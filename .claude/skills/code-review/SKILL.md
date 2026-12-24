@@ -5,7 +5,7 @@ description: Review a pull request, branch, or uncommitted diff for real failure
 
 # Code review
 
-Look for real scenarios in which the product behaves wrongly, not for flaws in the code.
+Look for critical failures first: lost or corrupted data, a security hole, a broken main flow, or false information shown to the user. Spend the time there, and do not mention trifles at all.
 
 1. Write down the 3 to 5 things the change promises, and try to break each one.
 2. Read beyond the diff: who calls the code, where its data comes from, who else changes that data, and who uses the result.
@@ -19,10 +19,10 @@ Look for real scenarios in which the product behaves wrongly, not for flaws in t
 Report a finding only if all of these hold:
 
 - Supported use can reach it, and you can name the exact steps. A rare case counts when it loses data or cannot be undone.
-- The user or the system loses something specific.
+- The user or the system loses something that matters.
 - This change causes it.
 - The author can fix it in this pull request.
 
 Leave out style, future needs, input the contract forbids, and what the automatic checks catch.
 
-For each finding give the file and line, the steps, the consequence, and the direction of a fix. Say what you assumed. No findings is a good result.
+Put the most severe finding first. For each, give the file and line, the steps, the consequence, and the direction of a fix. Say what you assumed. No findings is a good result.
