@@ -1,6 +1,7 @@
 import asyncio
 import socket
 import sys
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -47,7 +48,8 @@ def run(share: PrototypeShare, links: LinkRequests, when_parent_stops: WhenParen
             file=sys.stderr,
         )
         return 1
-    asyncio.run(_serve(share, links, when_parent_stops))
+    with suppress(KeyboardInterrupt):
+        asyncio.run(_serve(share, links, when_parent_stops))
     return 0
 
 

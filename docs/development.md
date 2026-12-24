@@ -93,7 +93,7 @@ The gallery, `npm run gallery` at `/gallery.html`, shows every shared component 
 - A connected browser keeps its access for 30 days at most, and only while the command runs. Codes and devices are kept in memory, so stopping it ends the access.
 - Without access every address answers with the same short refusal. The server has no Control Plane behind it, and the Control Plane does not know its cookies.
 - The build does not follow later changes in the code: stop the command and run it again.
-- It uses plain HTTP, so anyone on the network can read the traffic. Use it only on a home network you trust. Browsers allow the microphone (dictation) and the copy buttons only on HTTPS and `localhost`, so they do not work there.
+- It uses plain HTTP, so anyone on the network can read the traffic. Use it only on a home network you trust. Browsers allow the microphone (dictation) and the copy buttons only on HTTPS and `localhost`, so they do not work there. `crypto.randomUUID` is missing there too, so use `newId` from `frontend/src/domain/newId.ts`; ESLint checks it.
 
 The rules for links and devices are in `backend/src/nightdokk/features/device_gate/`.
 

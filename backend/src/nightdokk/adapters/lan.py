@@ -1,4 +1,5 @@
 import asyncio
+import os
 import socket
 import sys
 from collections.abc import Callable
@@ -9,6 +10,7 @@ from threading import Thread
 _HOME_NETWORKS = tuple(
     IPv4Network(network) for network in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
 )
+_CHUNK_BYTES = 1024
 _ELSEWHERE = ("192.0.2.1", 9)
 
 
@@ -30,7 +32,8 @@ def home_address() -> str:
 
 def when_stdin_closes(react: Callable[[], None]) -> None:
     def wait() -> None:
-        sys.stdin.buffer.read()
+        while os.read(sys.stdin.fileno(), _CHUNK_BYTES):
+            pass
         react()
 
     Thread(target=wait, daemon=True).start()

@@ -1,4 +1,7 @@
 import re
+import signal
+import subprocess
+import sys
 from collections.abc import Callable, Iterator
 from http.client import HTTPConnection
 from pathlib import Path
@@ -123,3 +126,44 @@ def test_a_link_socket_left_behind_does_not_stop_the_next_share(folder: Path) ->
     port, link = running.new_link()
     assert _request(port, "GET", link)[0] == 200
     running.stop()
+
+
+_SHARE = """
+import sys
+from pathlib import Path
+from demo.fakes import FakeClock
+from nightdokk.adapters.lan import LinkSocket, when_stdin_closes
+from nightdokk.features.prototype_link import feature
+folder = Path(sys.argv[1])
+share = feature.PrototypeShare(folder, "127.0.0.1", FakeClock())
+sys.exit(feature.run(share, LinkSocket(folder / "links.sock"), when_stdin_closes))
+"""
+
+
+@pytest.mark.parametrize("ending", ["ctrl-c", "parent"])
+def test_the_command_ends_without_an_error(folder: Path, ending: str) -> None:
+    process = subprocess.Popen(
+        [sys.executable, "-c", _SHARE, str(folder)],
+        cwd=Path(__file__).parents[1],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    assert process.stdin is not None
+    assert process.stdout is not None
+    assert process.stderr is not None
+    try:
+        while "stop this command" not in process.stdout.readline():
+            assert process.poll() is None
+        assert LinkSocket(folder / "links.sock").ask() is not None
+        if ending == "ctrl-c":
+            process.send_signal(signal.SIGINT)
+        else:
+            process.stdin.close()
+        assert process.wait(_SAFETY) == 0
+        assert process.stderr.read() == ""
+        assert not (folder / "links.sock").exists()
+    finally:
+        process.kill()
+        process.wait(_SAFETY)
