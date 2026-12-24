@@ -100,22 +100,6 @@ Useful simulated prompts with **Codex**:
 - `Capture a screenshot` — writes a sample PNG artifact.
 - `Read the worktree` — verifies that the selected worktree was cloned.
 
-## Verification suites
-
-Checks run by themselves in two places: the quick ones in the [commit hooks](#commit-hooks), all of them in [CI](#ci). To look into one failure, run only the check or test that failed.
-
-To run everything except the layout tests on demand:
-
-```sh
-npm run check
-```
-
-To run the frontend-only layout and navigation tests on demand:
-
-```sh
-npm run test:layout
-```
-
 ## Property tests
 
 A property test states what holds for every input, and the library looks for an input that breaks it: [Hypothesis](https://hypothesis.readthedocs.io) in the backend, [fast-check](https://fast-check.dev) in the frontend. They are for the pure logic of the product: parsers, validation, state changes, ordering. They use no database, process or rendering, so they stay fast. The domain logic of the prototype gets them too, because the product will take it over as it is. Mocks get none.

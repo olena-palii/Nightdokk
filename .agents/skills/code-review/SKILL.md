@@ -8,7 +8,7 @@ description: Review Nightdokk code changes for architectural boundary violations
 Use this skill when reviewing a PR, branch, or uncommitted diff in **Nightdokk**.
 
 ## 1. Leave Deterministic Gates to CI
-Never waste review effort on things static analysis catches. The hooks and CI run every check ([`docs/development.md`](../../../docs/development.md#ci) says which); read CI's result on the pull request and do not run the suites yourself.
+Never waste review effort on things static analysis catches. Read the result of [CI](../../../docs/development.md#ci) on the pull request instead of running its checks.
 
 ## 2. Review Checklist (High-Signal Judgment Only)
 

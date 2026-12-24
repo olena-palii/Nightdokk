@@ -1,12 +1,12 @@
 # Nightdokk rules
 
-Only the rules no check can decide. The commit hooks and CI enforce the rest, and each failure says what to fix. [SPEC.md](./SPEC.md) says how the system works, [docs/README.md](./docs/README.md) where everything else is.
+[SPEC.md](./SPEC.md) says how the system works, [docs/README.md](./docs/README.md) where everything else is.
 
 ## Before you finish
 
-- Fix what a check reports. Never use `--no-verify`, raise a limit, add a suppression or an allow-list line, or loosen a test.
+- Never use `--no-verify`, raise a limit, add a suppression or an allow-list line, or loosen a test.
 - If the same check fails twice, stop and report the exact error.
-- Name a branch `type/short-summary` before its first push, and commits and pull requests `type(scope): summary`. A description is one short paragraph on why, then at most 8 bullets ([details](./docs/development.md#names-of-branches-commits-and-pull-requests)).
+- A pull request title is `type(scope): summary`, and its description one short paragraph on why, then at most 8 bullets ([details](./docs/development.md#names-of-branches-commits-and-pull-requests)).
 - In the same change, update `SPEC.md` and `docs/architecture/` when behavior or structure changes, `docs/roadmap.md` when a feature is built, and `docs/known-issues.md` when a problem is fixed or left open.
 - Rewrite code across many files with a syntax-tree tool (ts-morph, libcst), never with find-and-replace.
 
