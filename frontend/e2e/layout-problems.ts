@@ -120,6 +120,7 @@ function findProblems(scrollsSideways: string): string[] {
     if (!sideways && (left < -1 || right > window.innerWidth + 1)) problems.add(`"${label(element)}" leaves the screen`);
     if (!downwards && box.bottom > window.innerHeight + 1 && bottom > window.innerHeight + 1)
       problems.add(`"${label(element)}" leaves the screen at the bottom`);
+    if (!downwards && box.top < -1 && top < -1) problems.add(`"${label(element)}" leaves the screen at the top`);
     if (right - left <= 1 || bottom - top <= 1) return [];
     return [{ element, control, floating, layer, left, right, top, bottom }];
   };
