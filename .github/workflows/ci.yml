@@ -3,7 +3,7 @@ name: CI
 # Each job installs from the lockfile, then runs the same root script that
 # developers and agents run locally (`npm run check`), so there is one path.
 #
-# To save Actions minutes (docs/development.md#ci):
+# To keep the wait short and the runs few (docs/development.md#ci):
 # - CI runs on pull requests only, not again on main. The ruleset does not require a
 #   branch to be up to date before it merges, which saves a second run; two pull
 #   requests merged one after the other are each checked against the older main.
@@ -11,9 +11,8 @@ name: CI
 # - A new push cancels the run of the previous one.
 # - The repository job decides which other jobs the changed files need. A skipped
 #   job counts as passed for the required checks.
-# - Every job is billed rounded up to a whole minute, so there are three: the pull
-#   request title is checked in the repository job, and the frontend job runs the
-#   frontend checks and the Playwright suite on a single install.
+# - Minutes are free in a public repository, so the slow frontend work is split into jobs
+#   that run at the same time: the frontend checks, and the Playwright suite in two parts.
 # - The architecture, duplicate, and test hygiene checks run in the repository job, which every
 #   pull request runs, so a commit made without the hooks cannot break the import rules, copy
 #   code, or add a test that sleeps.
@@ -118,8 +117,8 @@ jobs:
 
       # A pull request on main's lock file reads main's frontend caches. When main has none for
       # this lock file, such as after 7 days unused, this starts cache-frontend-dependencies.yml
-      # (or waits for the run that is already making them), so the frontend job unpacks instead
-      # of installing. If they do not come, the frontend job installs: this step never fails.
+      # (or waits for the run that is already making them), so the frontend jobs unpack
+      # instead of installing. If they do not come, those jobs install: this step never fails.
       - name: Make sure main has the frontend caches
         if: steps.changes.outputs.frontend == 'true' && steps.changes.outputs.lockfile == 'false'
         env:
@@ -137,9 +136,9 @@ jobs:
           }
           if ready; then echo "main has both caches."; exit 0; fi
           if [ "$(running)" = 0 ]; then
-            # Fails when main does not have the workflow yet: the frontend job then installs.
+            # Fails when main does not have the workflow yet: the frontend jobs then install.
             if ! gh workflow run cache-frontend-dependencies.yml --ref main; then
-              echo "::warning::Could not start cache-frontend-dependencies.yml; the frontend job installs."
+              echo "::warning::Could not start cache-frontend-dependencies.yml; the frontend jobs install."
               exit 0
             fi
             echo "Started cache-frontend-dependencies.yml on main."
@@ -155,7 +154,7 @@ jobs:
             sleep 15
           done
           if ready; then echo "main has both caches."; exit 0; fi
-          echo "::warning::main's frontend caches are not there; the frontend job installs."
+          echo "::warning::main's frontend caches are not there; the frontend jobs install."
 
       # The import rules of docs/architecture/model.c4. The check parses TypeScript with the
       # frontend's own compiler, so it unpacks the node_modules cache of the frontend job, or
@@ -250,9 +249,8 @@ jobs:
       - name: Ruff, Pyright, import-linter, Pytest
         run: npm run check:backend
 
-  # One install for the frontend checks and the Playwright suite, so the job is billed once.
   frontend:
-    name: Frontend Quality & Tests
+    name: Frontend Quality
     needs: repository
     if: needs.repository.outputs.frontend == 'true'
     runs-on: ubuntu-latest
@@ -263,10 +261,11 @@ jobs:
         with:
           node-version: "22"
 
-      # node_modules (about 50 MB packed) and the Playwright browsers, by the hash of the lock
-      # file: unpacking them is faster than installing. A pull request on main's lock file reads
-      # main's, which the repository job makes sure exist. One that changes the lock file saves
-      # its own, which only its later pushes read; the cache workflow deletes them once it closes.
+      # node_modules (about 50 MB packed), by the hash of the lock file: unpacking it is faster
+      # than installing; the layout jobs do the same with the Playwright browsers. A pull request
+      # on main's lock file reads main's, which the repository job makes sure exist. One that
+      # changes the lock file saves its own, which only its later pushes read; the cache workflow
+      # deletes them once it closes.
       - name: Restore node_modules
         id: node-modules
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
@@ -290,9 +289,38 @@ jobs:
       - name: Typecheck, ESLint, knip, dpdm, Vitest, build
         run: npm run check:frontend
 
+  # The prototype's layout and navigation, half of the tests in each job; they need no backend.
+  # Full-stack browser tests come back with the first feature that moves from the prototype into
+  # the product. These are two jobs with the same steps, not a matrix: a skipped matrix job
+  # reports one check with an unfilled name, so a required check for each part would never pass.
+  layout-1:
+    name: Layout tests (1 of 2)
+    needs: repository
+    if: needs.repository.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    env:
+      SHARD: 1/2
+    steps: &layout-steps
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      # Only the frontend job saves node_modules.
+      - name: Restore node_modules
+        id: node-modules
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: frontend/node_modules
+          key: node-modules-${{ runner.os }}-node22-${{ hashFiles('frontend/package-lock.json') }}
+
+      - name: Install locked dependencies
+        if: steps.node-modules.outputs.cache-hit != 'true'
+        working-directory: frontend
+        run: npm ci
+
       - name: Restore Playwright browsers
-        # Runs after a failed check too, so one push reports both.
-        if: ${{ !cancelled() }}
         id: playwright
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
@@ -300,7 +328,6 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
 
       - name: Install Chromium for Playwright
-        if: ${{ !cancelled() }}
         working-directory: frontend
         run: |
           if [ "${{ steps.playwright.outputs.cache-hit }}" != "true" ]; then
@@ -309,15 +336,26 @@ jobs:
             npx playwright install-deps chromium
           fi
 
+      # Both parts may try; the second finds the key taken and only warns.
       - name: Save Playwright browsers for this pull request
-        if: ${{ !cancelled() && steps.playwright.outputs.cache-hit != 'true' && needs.repository.outputs.lockfile == 'true' }}
+        if: steps.playwright.outputs.cache-hit != 'true' && needs.repository.outputs.lockfile == 'true'
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: ~/.cache/ms-playwright
           key: ${{ steps.playwright.outputs.cache-primary-key }}
 
-      # The prototype's layout and navigation; it needs no backend. Full-stack browser tests come
-      # back with the first feature that moves from the prototype into the product.
-      - name: Run Playwright layout and navigation suite
-        if: ${{ !cancelled() }}
-        run: npm run test:layout
+      # The build of the frontend job is on another machine.
+      - name: Build the prototype
+        run: npm --prefix frontend run build
+
+      - name: Run this part of the Playwright layout and navigation suite
+        run: npm --prefix frontend run test:layout -- --shard="$SHARD"
+
+  layout-2:
+    name: Layout tests (2 of 2)
+    needs: repository
+    if: needs.repository.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    env:
+      SHARD: 2/2
+    steps: *layout-steps
