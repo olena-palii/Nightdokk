@@ -16,23 +16,23 @@ const noParentImports = {
 const testRules = {
   classes: {
     selector: 'CallExpression[callee.property.name="toHaveClass"]',
-    message: 'Test observable behavior or semantic attributes instead of Tailwind CSS classes (AGENTS.md §3).',
+    message: 'Test observable behavior or semantic attributes instead of Tailwind CSS classes.',
   },
   snapshots: {
     selector: 'CallExpression[callee.property.name="toMatchSnapshot"]',
-    message: 'Full-DOM snapshots are banned; assert observable behavior instead (AGENTS.md §3).',
+    message: 'Full-DOM snapshots are banned; assert observable behavior instead.',
   },
   styles: {
     selector: 'CallExpression[callee.property.name="toHaveStyle"]',
-    message: 'Assert the state the user sees, not pixels or colors; jsdom has no layout, so check sizes in Playwright (AGENTS.md §3).',
+    message: 'Assert the state the user sees, not pixels or colors; jsdom has no layout, so check sizes in Playwright.',
   },
   testIds: {
     selector: 'CallExpression[callee.property.name=/^(get|query|find)(All)?ByTestId$/]',
-    message: 'Find the element by its role and accessible name; if it has none, give it one (AGENTS.md §3).',
+    message: 'Find the element by its role and accessible name; if it has none, give it one.',
   },
   positions: {
     selector: "MemberExpression[computed=true][property.type='Literal'][object.callee.property.name=/^(get|query|find)AllBy/]",
-    message: 'Find the one element by its role and name instead of its position in a list (AGENTS.md §3).',
+    message: 'Find the one element by its role and name instead of its position in a list.',
   },
 };
 

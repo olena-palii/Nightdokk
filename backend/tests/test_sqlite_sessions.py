@@ -27,8 +27,8 @@ from nightdokk.core.models import (
     Session,
 )
 from nightdokk.core.ports import TokenCounts, UsageRecord
-from nightdokk.core.state_machine import SessionState, transition
-from support import create_session
+from nightdokk.core.state_machine import InvalidTransitionError, SessionState, transition
+from support import create_session, session_like
 
 
 def test_session_round_trip_and_tag_filter(stored_session: tuple[Database, Session]) -> None:
@@ -40,8 +40,8 @@ def test_session_round_trip_and_tag_filter(stored_session: tuple[Database, Sessi
     state = transition(session.state, SessionState.PROVISIONING)
     state = transition(state, SessionState.RUNNING)
     state = transition(state, SessionState.PAUSED_LIMIT)
-    paused = session.validated_copy(
-        state=state, paused_limit=PausedLimitInfo(resume_at=NOW + timedelta(hours=1))
+    paused = session_like(
+        session, state=state, paused_limit=PausedLimitInfo(resume_at=NOW + timedelta(hours=1))
     )
     repo.update_session(paused)
     assert repo.list_sessions(state=SessionState.QUEUED) == []
@@ -63,9 +63,19 @@ def test_illegal_session_update_is_rejected_and_never_stored(
         {"no_such_field": 1},
     ]
     for update in illegal_updates:
-        with pytest.raises(ValidationError):
+        with pytest.raises((ValidationError, InvalidTransitionError)):
             repo.update_session(session.validated_copy(**update))
     assert repo.get_session(session.id) == session
+
+
+def test_a_copy_of_a_session_cannot_skip_its_lifecycle(
+    stored_session: tuple[Database, Session],
+) -> None:
+    _, session = stored_session
+    with pytest.raises(InvalidTransitionError):
+        session.validated_copy(state=SessionState.COMPLETED)
+    moved = session.validated_copy(state=SessionState.PROVISIONING)
+    assert moved.validated_copy(title="Renamed").state == SessionState.PROVISIONING
 
 
 def test_event_limit_counts_utf8_bytes(stored_session: tuple[Database, Session]) -> None:

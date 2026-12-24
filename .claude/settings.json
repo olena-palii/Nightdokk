@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/pr-description-hook.mjs\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/hooks/pr-description-hook.mjs\""
           }
         ]
       }
@@ -17,7 +17,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/pr-forbidden-hook.mjs\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/hooks/pr-forbidden-hook.mjs\""
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/hooks/skip-hooks-hook.mjs\""
           }
         ]
       }

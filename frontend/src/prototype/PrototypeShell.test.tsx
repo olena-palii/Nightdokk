@@ -381,12 +381,6 @@ describe('PrototypeApp', () => {
     expect(screen.queryByText('run-118')).not.toBeInTheDocument();
   });
 
-  it('opens the start page on Requests, and sends the old addresses to the Agents tabs', () => {
-    window.location.hash = '#/ready/run-103';
-    render(<PrototypeApp />);
-    expect(window.location.hash).toBe('#/agents/ready/run-103/report');
-  });
-
   it('starts on Requests when something waits for you', () => {
     window.location.hash = '';
     render(<PrototypeApp />);

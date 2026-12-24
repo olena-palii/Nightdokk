@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const PR_COMMAND = /\bgh\s+pr\s+(?:create|edit)\b/;
 const TITLE = /(?:--title|-t)(?:\s+|=)(?:"((?:[^"\\]|\\.)*)"|'([^']*)'|(\S+))/;
 const BODY_FILE = /(?:--body-file|-F)(?:\s+|=)(?:"([^"]+)"|'([^']+)'|(\S+))/;
-const BACKEND = resolve(import.meta.dirname, '..', 'backend');
+const BACKEND = resolve(import.meta.dirname, '../..', 'backend');
 const FORBIDDEN = ['run', '--frozen', '--project', BACKEND, 'python', '-m', 'repo_checks.forbidden', 'text'];
 
 const pick = (match) => match?.slice(1).find((part) => part !== undefined);

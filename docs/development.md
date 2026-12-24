@@ -1,6 +1,6 @@
 # Development & Testing Guide
 
-Internal commands for running the mock UI server, individual services, linters, typecheckers, unit/integration tests, and Playwright layout tests. See [AGENTS.md](../AGENTS.md) for engineering standards and [SPEC.md](../SPEC.md) for architecture.
+Internal commands for running the mock UI server, individual services, linters, typecheckers, unit/integration tests, and Playwright layout tests. See [SPEC.md](../SPEC.md) for architecture.
 
 ## Available npm scripts (from repo root)
 
@@ -100,20 +100,6 @@ Useful simulated prompts with **Codex**:
 - `Capture a screenshot` — writes a sample PNG artifact.
 - `Read the worktree` — verifies that the selected worktree was cloned.
 
-## Verification suites
-
-Run all required checks before opening a PR:
-
-```sh
-npm run check
-```
-
-To run the fast frontend-only layout and navigation regression suite:
-
-```sh
-npm run test:layout
-```
-
 ## Property tests
 
 A property test states what holds for every input, and the library looks for an input that breaks it: [Hypothesis](https://hypothesis.readthedocs.io) in the backend, [fast-check](https://fast-check.dev) in the frontend. They are for the pure logic of the product: parsers, validation, state changes, ordering. They use no database, process or rendering, so they stay fast. The domain logic of the prototype gets them too, because the product will take it over as it is. Mocks get none.
@@ -185,7 +171,7 @@ Whatever was saved after the copy was made is lost. If the update added no migra
 
 ## Commit hooks
 
-[Lefthook](https://lefthook.dev) formats the staged files and then runs quick checks before each commit, the checks in parallel, in a few seconds, and the architecture check again before each push. `npm install` in `frontend/` (which `npm run setup` does) turns the hook on for every worktree of the clone; `npm --prefix frontend run prepare` turns it on again.
+[Lefthook](https://lefthook.dev) formats the staged files and then runs quick checks before each commit, the checks in parallel, in a few seconds. It checks the commit message, and before each push the branch name and the architecture. `npm install` in `frontend/` (which `npm run setup` does) turns the hook on for every worktree of the clone; `npm --prefix frontend run prepare` turns it on again.
 
 | Before a commit | Only in CI |
 |---|---|
@@ -199,6 +185,7 @@ Whatever was saved after the copy was made is lost. If the update added no migra
 | the property test check, and the property tests with few examples, when code changes | the property tests with all their examples |
 | comments in Python and in `scripts/*.mjs`, when those change | |
 | forbidden phrases, in the added lines, the new file names and the commit message, when your private list exists | |
+| the first line of the commit message; see [names](#names-of-branches-commits-and-pull-requests) | the pull request's title and description |
 
 ### Forbidden phrases
 
@@ -209,23 +196,25 @@ Matching ignores case, treats a space, a hyphen, an underscore and no separator 
 It runs in three places, each failing with the matched phrase, where it was found (file and line, the commit message, the PR title or description) and an explanation. The explanation is the whole content of a second private file, `~/.config/nightdokk/forbidden-message.txt` or the file named by `NIGHTDOKK_FORBIDDEN_MESSAGE`, so its wording stays out of the repository too; without it a short neutral sentence is printed. It never prints the list.
 
 - A `pre-commit` job checks the lines a commit adds and the names of added files; a `commit-msg` job checks the message ([`repo_checks/forbidden.py`](../backend/src/repo_checks/forbidden.py)).
-- In Claude Code, a `PreToolUse` hook in [`.claude/settings.json`](../.claude/settings.json), [`scripts/pr-forbidden-hook.mjs`](../scripts/pr-forbidden-hook.mjs), checks the title, the description and a `--body-file` before `gh pr create` or `gh pr edit` runs, and blocks the command.
+- In Claude Code, a `PreToolUse` hook in [`.claude/settings.json`](../.claude/settings.json), [`scripts/hooks/pr-forbidden-hook.mjs`](../scripts/hooks/pr-forbidden-hook.mjs), checks the title, the description and a `--body-file` before `gh pr create` or `gh pr edit` runs, and blocks the command.
 
 The Control Plane applies the same rule to agents: before it fetches a step's commits from the agent's clone, it checks the new commits' messages, authors and committers, added file names and added lines on the host. On a match nothing reaches your repository, and the step starts again with the report as its input, counted in the round cap ([`SPEC.md`](../SPEC.md)). The list and the message file are never mounted into a container.
 
 ### Formatting
 
-A commit does not fail over the formatting of a fully staged file: before the checks, [`scripts/format-staged.mjs`](../scripts/format-staged.mjs) runs Prettier (`frontend/`, `scripts/` and the root `package.json`) and `ruff format` (Python) on the staged files and `git add`s them. `npm run check` and CI only check the format, because a container's clone may have no hook. A commit that changes nothing but formatting goes through empty.
+A commit does not fail over the formatting of a fully staged file: before the checks, [`scripts/hooks/format-staged.mjs`](../scripts/hooks/format-staged.mjs) runs Prettier (`frontend/`, `scripts/` and the root `package.json`) and `ruff format` (Python) on the staged files and `git add`s them. `npm run check` and CI only check the format, because a container's clone may have no hook. A commit that changes nothing but formatting goes through empty.
 
 A file staged only in part is never rewritten; only its staged content is checked. If that is not formatted, the commit fails: stage the whole file, or run `npm run format` and stage your lines again. Rewriting it would be unsafe: Lefthook puts unstaged changes back as a patch without context lines, so a formatter that adds or removes lines can move them to the wrong place with no error.
 
 The formatting runs in Lefthook's `setup` step, the last moment when unstaged changes are still in the files. A failing `setup` step does not stop a commit, so the `format` job reports the failure. `npm run check:hook` tests this with the real Lefthook.
 
-Before a push, `npm run check:architecture` runs on the whole code, with its own tests, so an import that breaks the layer rules fails here, before CI reports it.
+Before a push, the [branch name](#names-of-branches-commits-and-pull-requests) is checked, and a bad one stops the push. Then `npm run check:architecture` runs on the whole code, with its own tests, so an import that breaks the layer rules fails here, before CI reports it.
 
 `.git-blame-ignore-revs` lists the commits that only reformat code. Run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once in your clone so `git blame` skips them (GitHub reads the file by itself).
 
-The commands are in [`lefthook.yml`](../lefthook.yml). CI runs every one of these checks too, the architecture check included, because `git commit --no-verify` skips the hook. A container gets its own clone of a project, and a clone does not copy hooks: they run there only after `npm install` runs in its `frontend/`.
+In Claude Code, a `PreToolUse` hook, [`scripts/hooks/skip-hooks-hook.mjs`](../scripts/hooks/skip-hooks-hook.mjs), blocks a command that skips these hooks: `--no-verify`, `git commit -n`, `LEFTHOOK=0`, `LEFTHOOK_EXCLUDE`, or `-c core.hooksPath`. It reads the text of the command, so it does not see one hidden in a script.
+
+The commands are in [`lefthook.yml`](../lefthook.yml). CI runs these checks too, the architecture check included, because `git commit --no-verify` skips the hook. It does not check branch names, which [GitHub](#names-of-branches-commits-and-pull-requests) does, or commit messages, which a squash merge replaces with the pull request's title and description. A container gets its own clone of a project, and a clone does not copy hooks: they run there only after `npm install` runs in its `frontend/`.
 
 ## Dependencies
 
@@ -281,7 +270,7 @@ Ruff's `S603` is off: it flags every `subprocess` call without a shell, which is
 
 ## Code limits
 
-The checks keep functions and files small enough to read. When one fails, split the code into well-named functions, components, or files. Never raise a limit or silence it.
+The checks keep functions and files small enough to read. When one fails, split the code into well-named functions, components, or files.
 
 | Limit | Frontend (ESLint) | Backend |
 |---|---|---|
@@ -340,11 +329,24 @@ Today's violations are in [`scripts/test-hygiene/allowed.txt`](../scripts/test-h
 
 The version is `0.1.0` in `backend/pyproject.toml` and `backend/src/nightdokk/__init__.py`. Nothing raises it automatically and there is no changelog: the history of `main` holds one commit per pull request, with its title and description. Change the version by hand, in both files, and run `uv lock` in `backend/`, when a release is worth naming.
 
-## Pull request titles and descriptions
+## Names of branches, commits and pull requests
 
-A pull request title follows [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): summary`, such as `feat(boards): add item keys`. Pull requests are squashed, so the title becomes the commit on `main`. CI's `Repository checks` job checks it, and the description, on every push; [`.github/workflows/pr-title.yml`](../.github/workflows/pr-title.yml) checks them again when you edit them, which starts no CI run. The rule is in [`AGENTS.md`](../AGENTS.md).
+All of them follow [Conventional Commits](https://www.conventionalcommits.org/), with one list of types, `TYPES` in [`scripts/pr-title.mjs`](../scripts/pr-title.mjs): `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `chore`, `revert`.
 
-The squash commit takes the pull request's description as its body, so it has one shape: a short paragraph on why, then at most 8 bullets on what changed. [`scripts/pr-description.mjs`](../scripts/pr-description.mjs) rejects headings, a description that starts with a bullet, and one over 1,200 characters. It ignores `Co-Authored-By:` and "Generated with Claude Code" lines, which a description leaves out: GitHub adds the first from the branch's commits. [`scripts/pr-attribution.mjs`](../scripts/pr-attribution.mjs) removes both from the description on GitHub, and edits it only when it has one. It runs in two places:
+| What | Form | Checked by |
+|---|---|---|
+| Branch | `type/short-summary`, such as `ci/faster-checks`: lowercase letters, digits and hyphens, because Git allows no colon in a branch name | [`scripts/hooks/branch-name.mjs`](../scripts/hooks/branch-name.mjs), before a push; the ruleset `Branch names` on GitHub, which reads only the type |
+| Commit message, first line | `type(scope): summary`, as for a title | [`scripts/hooks/commit-message.mjs`](../scripts/hooks/commit-message.mjs), in the `commit-msg` hook |
+| Pull request title | `type(scope): summary`, such as `feat(boards): add item keys`, at most 100 characters | [`scripts/pr-title.mjs`](../scripts/pr-title.mjs), in CI |
+| Pull request description | a short paragraph on why, then at most 8 bullets | [`scripts/pr-description.mjs`](../scripts/pr-description.mjs), in CI |
+
+The type is the main purpose of the change. The scope is optional, usually the feature folder, and `!` marks a breaking change. Leave ticket keys out: a ticket is linked to the run.
+
+A tool may name a branch its own way, such as `claude/…` from the Claude app or `nightdokk/<id>` from Nightdokk itself. Rename it before the first push: `git branch -m ci/faster-checks`. The push check reads the names the branches get on the remote, and lets `main` and deleted branches through. The messages Git writes itself pass too: merges, reverts, and `fixup!`, `squash!` and `amend!` commits.
+
+Pull requests are squashed, so the title becomes the commit on `main`. CI's `Repository checks` job checks the title and the description on every push; [`.github/workflows/pr-title.yml`](../.github/workflows/pr-title.yml) checks the title and the description again when you edit them, which starts no CI run.
+
+The squash commit takes the pull request's description as its body, so it has one shape: a short paragraph on why, then at most 8 bullets on what changed, including any decision a reviewer would not guess. The check rejects headings, a second paragraph, a description that starts with a bullet, more than 8 bullets, nested ones included, and more than 1,200 characters. It does not judge how short the paragraph is; aim for 1–3 sentences. It ignores `Co-Authored-By:` and "Generated with Claude Code" lines, which a description leaves out: GitHub adds the first from the branch's commits. [`scripts/pr-attribution.mjs`](../scripts/pr-attribution.mjs) removes both from the description on GitHub, and edits it only when it has one. It runs in two places:
 
 - In Claude Code, a `PostToolUse` hook in [`.claude/settings.json`](../.claude/settings.json) runs it after `gh pr create` or `gh pr edit`, so it sees what GitHub stored, however the command passed the description. A failure of the hook does not fail the command.
 - [`.github/workflows/pr-title.yml`](../.github/workflows/pr-title.yml) runs it for pull requests made any other way, such as in the desktop app or on the web. Opening or reopening starts the job only when the description has such a line. Its own edit starts no run, as no event made with `GITHUB_TOKEN` does. The workflow runs the base branch's scripts, not the pull request's, as its job has a write token; a pull request can still change the workflow file itself.

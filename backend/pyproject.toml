@@ -55,7 +55,7 @@ select = [
     "RUF",  # ruff-specific rules
     "TID",  # flake8-tidy-imports
     "S",
-    # Limits that keep code readable (docs/development.md#code-limits). Never raise one; split the code.
+    # Limits that keep code readable (docs/development.md#code-limits).
     "C901",     # cyclomatic complexity
     "PLR0913",  # too many arguments
     "PLR0915",  # too many statements: Python's counterpart of the 100-line function limit
@@ -66,7 +66,12 @@ explicit-preview-rules = true
 ignore = ["S603"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S108"]
+"tests/**" = ["S101", "S108", "TID251"]
+# Only the wiring and the adapters read the environment; the rest gets its values passed in.
+"src/nightdokk/bootstrap.py" = ["TID251"]
+"src/nightdokk/adapters/**" = ["TID251"]
+"src/repo_checks/**" = ["TID251"]
+"demo/server.py" = ["TID251"]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 10
@@ -78,6 +83,10 @@ max-nested-blocks = 4
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"os.environ".msg = "Read the environment in bootstrap.py or an adapter and pass the value in; a feature flag comes from FeatureFlags."
+"os.getenv".msg = "Read the environment in bootstrap.py or an adapter and pass the value in; a feature flag comes from FeatureFlags."
 
 [tool.vulture]
 paths = ["src"]

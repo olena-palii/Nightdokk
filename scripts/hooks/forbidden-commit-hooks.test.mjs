@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { after, test } from 'node:test';
 
-const ROOT = resolve(import.meta.dirname, '..');
+const ROOT = resolve(import.meta.dirname, '../..');
 const LEFTHOOK = join(ROOT, 'frontend/node_modules/.bin/lefthook');
 const jobs = readFileSync(join(ROOT, 'lefthook.yml'), 'utf8').matchAll(/- name: forbidden phrases\n\s+run: (.+)/g);
 const [preCommit, commitMsg] = [...jobs].map((match) => match[1]);

@@ -74,7 +74,7 @@ Last checked against the code: 2026-12-22.
 | The state machine test compares the code with its own table, so a wrong transition would pass. Drive the whole session lifecycle with `hypothesis` against a table written by hand. | `tests/test_state_machine.py` | `property-tests` |
 | Older tests still assert styles, test ids or positions, and are exempt from those rules. | `TESTS_TO_FIX` in `frontend/eslint.config.js` | – |
 | A jsdom test fakes element sizes, which belongs in Playwright. | `ui/AutoGrowTextArea.test.tsx` | – |
-| The Claude Code hook that cleans pull request descriptions ignores every error it meets. | `scripts/pr-description-hook.mjs` | – |
+| The Claude Code hook that cleans pull request descriptions ignores every error it meets. | `scripts/hooks/pr-description-hook.mjs` | – |
 | `scripts/run.mjs` is not linted. | `scripts/` | – |
 | Git helpers are repeated across the backend tests. | `backend/tests/` | – |
 | There is no fixed set of tasks for checking whether a change to prompts, rules, or models helps. | – | `agent-evals` |
