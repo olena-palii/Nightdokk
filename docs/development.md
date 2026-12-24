@@ -212,7 +212,7 @@ Before a push, the [branch name](#names-of-branches-commits-and-pull-requests) i
 
 `.git-blame-ignore-revs` lists the commits that only reformat code. Run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once in your clone so `git blame` skips them (GitHub reads the file by itself).
 
-The commands are in [`lefthook.yml`](../lefthook.yml). CI runs these checks too, the branch name and the architecture check included, because `git commit --no-verify` skips the hook. Only commit messages are not checked again: a squash merge replaces them with the pull request's title and description. A container gets its own clone of a project, and a clone does not copy hooks: they run there only after `npm install` runs in its `frontend/`.
+The commands are in [`lefthook.yml`](../lefthook.yml). CI runs these checks too, the architecture check included, because `git commit --no-verify` skips the hook. It does not check branch names, which [GitHub](#names-of-branches-commits-and-pull-requests) does, or commit messages, which a squash merge replaces with the pull request's title and description. A container gets its own clone of a project, and a clone does not copy hooks: they run there only after `npm install` runs in its `frontend/`.
 
 ## Dependencies
 
@@ -333,16 +333,16 @@ All of them follow [Conventional Commits](https://www.conventionalcommits.org/),
 
 | What | Form | Checked by |
 |---|---|---|
-| Branch | `type/short-summary`, such as `ci/faster-checks`: lowercase letters, digits and hyphens, because Git allows no colon in a branch name | [`scripts/branch-name.mjs`](../scripts/branch-name.mjs), before a push and in CI |
+| Branch | `type/short-summary`, such as `ci/faster-checks`: lowercase letters, digits and hyphens, because Git allows no colon in a branch name | [`scripts/branch-name.mjs`](../scripts/branch-name.mjs), before a push; the ruleset `Branch names` on GitHub, which reads only the type |
 | Commit message, first line | `type(scope): summary`, as for a title | [`scripts/commit-message.mjs`](../scripts/commit-message.mjs), in the `commit-msg` hook |
 | Pull request title | `type(scope): summary`, such as `feat(boards): add item keys`, at most 100 characters | [`scripts/pr-title.mjs`](../scripts/pr-title.mjs), in CI |
 | Pull request description | a short paragraph on why, then at most 8 bullets | [`scripts/pr-description.mjs`](../scripts/pr-description.mjs), in CI |
 
 The type is the main purpose of the change. The scope is optional, usually the feature folder, and `!` marks a breaking change. Leave ticket keys out: a ticket is linked to the run.
 
-A tool may name a branch its own way, such as `claude/…` from the Claude app or `nightdokk/<id>` from Nightdokk itself. Rename it before the first push: `git branch -m ci/faster-checks`. A pull request cannot change its branch, so after that it needs a new pull request. The push check reads the names the branches get on the remote, and lets `main` and deleted branches through. The messages Git writes itself pass too: merges, reverts, and `fixup!`, `squash!` and `amend!` commits.
+A tool may name a branch its own way, such as `claude/…` from the Claude app or `nightdokk/<id>` from Nightdokk itself. Rename it before the first push: `git branch -m ci/faster-checks`. The push check reads the names the branches get on the remote, and lets `main` and deleted branches through. The messages Git writes itself pass too: merges, reverts, and `fixup!`, `squash!` and `amend!` commits.
 
-Pull requests are squashed, so the title becomes the commit on `main`. CI's `Repository checks` job checks the branch name, the title and the description on every push; [`.github/workflows/pr-title.yml`](../.github/workflows/pr-title.yml) checks the title and the description again when you edit them, which starts no CI run.
+Pull requests are squashed, so the title becomes the commit on `main`. CI's `Repository checks` job checks the title and the description on every push; [`.github/workflows/pr-title.yml`](../.github/workflows/pr-title.yml) checks the title and the description again when you edit them, which starts no CI run.
 
 The squash commit takes the pull request's description as its body, so it has one shape: a short paragraph on why, then at most 8 bullets on what changed, including any decision a reviewer would not guess. The check rejects headings, a second paragraph, a description that starts with a bullet, more than 8 bullets, nested ones included, and more than 1,200 characters. It does not judge how short the paragraph is; aim for 1–3 sentences. It ignores `Co-Authored-By:` and "Generated with Claude Code" lines, which a description leaves out: GitHub adds the first from the branch's commits. [`scripts/pr-attribution.mjs`](../scripts/pr-attribution.mjs) removes both from the description on GitHub, and edits it only when it has one. It runs in two places:
 
@@ -357,7 +357,7 @@ Review notes, checks and screenshots go in a comment.
 
 - A draft pull request runs nothing until it is marked ready for review.
 - A new push cancels the run of the previous one.
-- There are five jobs. `Repository checks` runs first: it checks the branch name, title and description, runs `npm run check:repo` and `npm run check:architecture`, labels the pull request, and decides which of the others the changed files need. Those then run at the same time.
+- There are five jobs. `Repository checks` runs first: it checks the title and description, runs `npm run check:repo` and `npm run check:architecture`, labels the pull request, and decides which of the others the changed files need. Those then run at the same time.
 - `Backend Quality & Tests` runs only when `backend/` changed.
 - `Frontend Quality`, `Layout tests (1 of 2)` and `Layout tests (2 of 2)` run only when `frontend/`, `.prettierrc` or `scripts/ports.mjs` changed. The first runs `npm run check:frontend`. The other two each build the prototype and run half of the Playwright layout suite, so one push reports failures of the checks and of both halves. They need no backend; full-stack browser tests come back with the first feature moved from the prototype. To run one half locally: `npm --prefix frontend run test:layout -- --shard=1/2`.
 - `Repository checks` also runs `npm run check:architecture`, `npm run check:duplicates`, `npm run check:format`, `npm run check:hook` and `npm run check:property-tests`. It installs `docs/architecture` with npm's download cache and unpacks the frontend jobs' `node_modules`, whose TypeScript compiler the check uses, so every pull request is checked against the import rules and for copied code, also one whose commits skipped the hooks. Last, it runs `npm run check:security`, with the whole history checked out for gitleaks.

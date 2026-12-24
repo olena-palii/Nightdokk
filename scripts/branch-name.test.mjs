@@ -48,15 +48,10 @@ test('a push is checked by the names it gives on the remote, except main and del
   assert.deepEqual(pushedBranches(lines.join('\n')), ['claude/pushed', 'ci/checks']);
 });
 
-test('the script fails on a bad name from CI or from a push, and passes a good one', () => {
-  const run = (args, options) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8', ...options });
-  const ci = (BRANCH) => run([], { env: { ...process.env, BRANCH } });
-  const push = (name) => run(['pre-push'], { input: `HEAD ${SHA} refs/heads/${name} ${NONE}\n` });
-  for (const check of [ci, push]) {
-    assert.equal(check('ci/faster-checks').status, 0);
-    const rejected = check('claude/faster-checks');
-    assert.equal(rejected.status, 1);
-    assert.match(rejected.stderr, /git branch -m/);
-  }
-  assert.equal(ci('').status, 1);
+test('the script stops a push with a bad name and lets a good one through', () => {
+  const push = (name) => spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8', input: `HEAD ${SHA} refs/heads/${name} ${NONE}\n` });
+  assert.equal(push('ci/faster-checks').status, 0);
+  const rejected = push('claude/faster-checks');
+  assert.equal(rejected.status, 1);
+  assert.match(rejected.stderr, /git branch -m/);
 });

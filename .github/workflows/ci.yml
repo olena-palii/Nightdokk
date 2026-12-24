@@ -67,12 +67,6 @@ jobs:
         working-directory: backend
         run: uv sync --locked
 
-      # The name comes from the pull request's author, so it goes through env, never into the script.
-      - name: Check the branch name
-        env:
-          BRANCH: ${{ github.head_ref }}
-        run: node scripts/branch-name.mjs
-
       # The title becomes the commit on main when the pull request is squashed; the description
       # becomes the commit body (docs/development.md).
       - name: Check the pull request title

@@ -137,7 +137,7 @@ pre-push:
   jobs:
     # Git passes the pushed branches on stdin.
     - name: branch name
-      run: node scripts/branch-name.mjs pre-push
+      run: node scripts/branch-name.mjs
       use_stdin: true
 
     - name: architecture
