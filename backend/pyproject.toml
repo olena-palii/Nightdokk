@@ -125,6 +125,7 @@ ignore_names = [
     "stream_offset",
     "reason",
     "session_ids",
+    "should_exit",
 ]
 
 [tool.pyright]

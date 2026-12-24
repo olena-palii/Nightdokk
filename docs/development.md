@@ -18,6 +18,8 @@ Internal commands for running the mock UI server, individual services, linters, 
 | `npm run backend` | Start only the real backend API on `http://127.0.0.1:8000` |
 | `npm run frontend` | Start only Vite on `http://localhost:5173` and open the browser |
 | `npm run prototype` | Open the mocked UI prototype, the reference for how the product will look |
+| `npm run prototype:share` | Build the prototype and [open it to a tablet or phone](#the-prototype-on-another-device) with a one-time link |
+| `npm run prototype:link` | Print another one-time link while `prototype:share` runs in this worktree |
 | `npm run gallery` | Open the component gallery with every shared component and state |
 | `npm run open` | Open `http://localhost:5173` in the default browser. Use the address Vite printed if it chose another port |
 | `npm run check` | Run all repository, backend, frontend, comment, format, architecture, duplicate code, property test, test hygiene, hook formatting, and security checks |
@@ -82,6 +84,18 @@ To choose the backend port for `npm run frontend` yourself, set `NIGHTDOKK_BACKE
 The prototype is the planned UI with mocked data from `frontend/src/mocks/`; it never calls the Control Plane. `npm run prototype` opens it at `/prototype.html`, and the `prototype` configuration in `.claude/launch.json` starts Vite with `--mode prototype`, which opens it at `/`. New features are built there first and move into the product one at a time; [`frontend/src/prototype/README.md`](../frontend/src/prototype/README.md) has the rules.
 
 The gallery, `npm run gallery` at `/gallery.html`, shows every shared component of `frontend/src/ui/` in each of its states. Code that only the gallery uses is marked `@galleryOnly`, so knip still finds what the app does not use.
+
+### The prototype on another device
+
+`npm run prototype:share` builds the prototype of the current worktree without the product and the gallery, serves only those files on a free port of the computer's home network address, and prints a link. Open the link on a tablet or phone on the same network and press **Connect**. Several worktrees can share at the same time.
+
+- A link works once and connects the browser it was opened in. For another device or browser, run `npm run prototype:link` in the same worktree. Opening a link without pressing **Connect** does not use it up, so a link preview in a chat is harmless.
+- A connected browser keeps its access for 30 days at most, and only while the command runs. Codes and devices are kept in memory, so stopping it ends the access.
+- Without access every address answers with the same short refusal. The server has no Control Plane behind it, and the Control Plane does not know its cookies.
+- The build does not follow later changes in the code: stop the command and run it again.
+- It uses plain HTTP, so anyone on the network can read the traffic. Use it only on a home network you trust. Browsers allow the microphone (dictation) and the copy buttons only on HTTPS and `localhost`, so they do not work there.
+
+The rules for links and devices are in `backend/src/nightdokk/features/device_gate/`.
 
 ## Mock demo mode (no Podman or provider credentials)
 

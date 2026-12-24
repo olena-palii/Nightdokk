@@ -6,22 +6,29 @@ import type { Plugin } from 'vite';
 import { configDefaults, defineConfig } from 'vitest/config';
 import { productBundleHasNoPrototype } from './vite.productBundle';
 
+const PROTOTYPE_ONLY = 'prototype';
+
 function prototypeAtRoot(): Plugin {
   return {
     name: 'prototype-at-root',
-    apply: (_, { command, mode }) => command === 'serve' && mode === 'prototype',
+    apply: (_, { command, mode }) => command === 'serve' && mode === PROTOTYPE_ONLY,
     transformIndexHtml: { order: 'pre', handler: (html) => html.replace('/src/main.tsx', '/src/prototype/main.tsx') },
   };
 }
 
-export default defineConfig({
-  plugins: [react(), tailwindcss(), productBundleHasNoPrototype(), prototypeAtRoot()],
+function pagesOf(mode: string): Record<string, string> {
+  if (mode === PROTOTYPE_ONLY) return { prototype: 'prototype.html' };
+  return { app: 'index.html', prototype: 'prototype.html', gallery: 'gallery.html' };
+}
+
+export default defineConfig(({ mode }) => ({
+  plugins: [react(), tailwindcss(), mode !== PROTOTYPE_ONLY && productBundleHasNoPrototype(), prototypeAtRoot()],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
   build: {
     rollupOptions: {
-      input: { app: 'index.html', prototype: 'prototype.html', gallery: 'gallery.html' },
+      input: pagesOf(mode),
     },
   },
   server: {
@@ -48,4 +55,4 @@ export default defineConfig({
       },
     ],
   },
-});
+}));

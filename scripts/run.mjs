@@ -1,4 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { AUTH_PROVIDERS, probeSignIns } from './auth-status.mjs';
@@ -173,6 +176,33 @@ function openUrl(url) {
   child.on('exit', (code) => process.exit(code ?? 0));
 }
 
+function prototypeLinkArgs() {
+  const worktree = createHash('sha256').update(process.cwd()).digest('hex').slice(0, 12);
+  const links = path.join(homedir(), '.cache', 'nightdokk', `prototype-${worktree}.sock`);
+  return ['--directory', 'backend', 'run', '--frozen', '--quiet', 'python', '-m', 'nightdokk', 'prototype-link', '--links', links];
+}
+
+function sharePrototype() {
+  if (!existsSync('frontend/node_modules')) {
+    console.error('The frontend is not installed in this worktree. Run `npm run setup` first.');
+    process.exit(1);
+  }
+  const site = mkdtempSync(path.join(tmpdir(), 'nightdokk-prototype-'));
+  process.on('exit', () => rmSync(site, { recursive: true, force: true }));
+  console.log('Building the prototype...');
+  const build = ['--prefix', 'frontend', '--silent', 'run', 'build', '--', '--mode', 'prototype', '--logLevel', 'error'];
+  runSyncOrExit('npm', [...build, '--outDir', site, '--emptyOutDir']);
+  copyFileSync(path.join(site, 'prototype.html'), path.join(site, 'index.html'));
+
+  const server = spawn('uv', [...prototypeLinkArgs(), '--site', site], { stdio: ['pipe', 'inherit', 'inherit'] });
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => server.stdin.end());
+  server.on('error', (error) => {
+    console.error(`Failed to run uv: ${error.message}`);
+    process.exit(1);
+  });
+  server.on('exit', (code) => process.exit(code ?? 0));
+}
+
 function backendEnv() {
   return {
     ...process.env,
@@ -298,11 +328,15 @@ if (command === 'setup') {
   runDoctor(process.argv.slice(3));
 } else if (command === 'open') {
   openUrl(FRONTEND_URL);
+} else if (command === 'prototype:share') {
+  sharePrototype();
+} else if (command === 'prototype:link') {
+  runSyncOrExit('uv', prototypeLinkArgs());
 } else if (command === 'start' || command === 'demo' || command === 'backend') {
   await runStack(command);
 } else {
   console.error(
-    'Usage: node scripts/run.mjs <setup|image:build|auth <claude|codex|antigravity>|auth:status|doctor|start|demo|backend|open>',
+    'Usage: node scripts/run.mjs <setup|image:build|auth <claude|codex|antigravity>|auth:status|doctor|start|demo|backend|open|prototype:share|prototype:link>',
   );
   process.exit(2);
 }
