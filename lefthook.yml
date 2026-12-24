@@ -8,10 +8,10 @@ pre-commit:
   # hides unstaged changes, and a partly staged file could no longer be told apart and
   # left alone. A failing setup step does not stop a commit, so a job reports it.
   setup:
-    - run: node scripts/format-staged.mjs
+    - run: node scripts/hooks/format-staged.mjs
   jobs:
     - name: format
-      run: node scripts/format-staged.mjs report
+      run: node scripts/hooks/format-staged.mjs report
 
     - name: whitespace and conflict markers
       run: git diff --cached --check
@@ -127,7 +127,7 @@ commit-msg:
 
     # The same rule as for a pull request title; messages git writes itself pass.
     - name: Conventional Commits
-      run: node scripts/commit-message.mjs {1}
+      run: node scripts/hooks/commit-message.mjs {1}
 
 # The branch name is checked first, and a bad one stops the push at once. The architecture
 # check runs again before each push, on the whole code, with its own tests, so a broken
@@ -137,7 +137,7 @@ pre-push:
   jobs:
     # Git passes the pushed branches on stdin.
     - name: branch name
-      run: node scripts/branch-name.mjs
+      run: node scripts/hooks/branch-name.mjs
       use_stdin: true
 
     - name: architecture

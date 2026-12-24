@@ -5,14 +5,14 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { after, test } from 'node:test';
 
-const ROOT = resolve(import.meta.dirname, '..');
+const ROOT = resolve(import.meta.dirname, '../..');
 const LEFTHOOK = join(ROOT, 'frontend/node_modules/.bin/lefthook');
 const CONFIG = `pre-commit:
   setup:
-    - run: node scripts/format-staged.mjs
+    - run: node scripts/hooks/format-staged.mjs
   jobs:
     - name: format
-      run: node scripts/format-staged.mjs report
+      run: node scripts/hooks/format-staged.mjs report
 `;
 const ENV = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_') && !name.startsWith('LEFTHOOK')));
 const BASE = 'export const top = 1;\n\nexport const list = 1;\n\nexport const end = 2;\n';
@@ -26,10 +26,10 @@ function repository() {
   const run = (program, ...args) => spawnSync(program, args, { cwd: folder, env: ENV, encoding: 'utf8' });
   const git = (...args) => run('git', ...args);
   const write = (text) => writeFileSync(join(folder, 'scripts/sample.mjs'), text);
-  mkdirSync(join(folder, 'scripts'));
+  mkdirSync(join(folder, 'scripts/hooks'), { recursive: true });
   mkdirSync(join(folder, 'frontend'));
   symlinkSync(join(ROOT, 'frontend/node_modules'), join(folder, 'frontend/node_modules'));
-  cpSync(join(ROOT, 'scripts/format-staged.mjs'), join(folder, 'scripts/format-staged.mjs'));
+  cpSync(join(ROOT, 'scripts/hooks/format-staged.mjs'), join(folder, 'scripts/hooks/format-staged.mjs'));
   cpSync(join(ROOT, '.prettierrc'), join(folder, '.prettierrc'));
   writeFileSync(join(folder, 'lefthook.yml'), CONFIG);
   write(BASE);

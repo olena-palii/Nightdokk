@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { TYPES } from './pr-title.mjs';
+import { TYPES } from '../pr-title.mjs';
 
 const FORMAT = new RegExp(`^(${TYPES.join('|')})/[a-z0-9]+(-[a-z0-9]+)*$`);
 const HEADS = 'refs/heads/';

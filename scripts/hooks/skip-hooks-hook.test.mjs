@@ -65,7 +65,7 @@ test('the hook blocks the command with advice, and Claude Code runs it before Ba
   const blocked = run('git push --no-verify');
   assert.equal(blocked.status, 2);
   assert.match(blocked.stderr, /fix what the hooks report/);
-  const settings = JSON.parse(readFileSync(join(import.meta.dirname, '../.claude/settings.json'), 'utf8'));
+  const settings = JSON.parse(readFileSync(join(import.meta.dirname, '../../.claude/settings.json'), 'utf8'));
   const commands = settings.hooks.PreToolUse.filter(({ matcher }) => matcher === 'Bash').flatMap(({ hooks }) => hooks);
-  assert.ok(commands.some(({ command }) => command.includes('scripts/skip-hooks-hook.mjs')));
+  assert.ok(commands.some(({ command }) => command.includes('scripts/hooks/skip-hooks-hook.mjs')));
 });

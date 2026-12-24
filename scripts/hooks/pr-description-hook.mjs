@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { gh, stripAttribution } from './pr-attribution.mjs';
+import { gh, stripAttribution } from '../pr-attribution.mjs';
 
 const PR_COMMAND = /\bgh\s+pr\s+(?:create|edit)\b(?:\s+(\d+)\b)?/;
 const PR_URL = /https:\/\/github\.com\/[^\s/"']+\/[^\s/"']+\/pull\/\d+/g;

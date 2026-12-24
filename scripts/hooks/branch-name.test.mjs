@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { checkBranch, pushedBranches } from './branch-name.mjs';
-import { TYPES } from './pr-title.mjs';
+import { TYPES } from '../pr-title.mjs';
 
 const SCRIPT = join(import.meta.dirname, 'branch-name.mjs');
 const SHA = 'a'.repeat(40);

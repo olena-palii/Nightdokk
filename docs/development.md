@@ -196,13 +196,13 @@ Matching ignores case, treats a space, a hyphen, an underscore and no separator 
 It runs in three places, each failing with the matched phrase, where it was found (file and line, the commit message, the PR title or description) and an explanation. The explanation is the whole content of a second private file, `~/.config/nightdokk/forbidden-message.txt` or the file named by `NIGHTDOKK_FORBIDDEN_MESSAGE`, so its wording stays out of the repository too; without it a short neutral sentence is printed. It never prints the list.
 
 - A `pre-commit` job checks the lines a commit adds and the names of added files; a `commit-msg` job checks the message ([`repo_checks/forbidden.py`](../backend/src/repo_checks/forbidden.py)).
-- In Claude Code, a `PreToolUse` hook in [`.claude/settings.json`](../.claude/settings.json), [`scripts/pr-forbidden-hook.mjs`](../scripts/pr-forbidden-hook.mjs), checks the title, the description and a `--body-file` before `gh pr create` or `gh pr edit` runs, and blocks the command.
+- In Claude Code, a `PreToolUse` hook in [`.claude/settings.json`](../.claude/settings.json), [`scripts/hooks/pr-forbidden-hook.mjs`](../scripts/hooks/pr-forbidden-hook.mjs), checks the title, the description and a `--body-file` before `gh pr create` or `gh pr edit` runs, and blocks the command.
 
 The Control Plane applies the same rule to agents: before it fetches a step's commits from the agent's clone, it checks the new commits' messages, authors and committers, added file names and added lines on the host. On a match nothing reaches your repository, and the step starts again with the report as its input, counted in the round cap ([`SPEC.md`](../SPEC.md)). The list and the message file are never mounted into a container.
 
 ### Formatting
 
-A commit does not fail over the formatting of a fully staged file: before the checks, [`scripts/format-staged.mjs`](../scripts/format-staged.mjs) runs Prettier (`frontend/`, `scripts/` and the root `package.json`) and `ruff format` (Python) on the staged files and `git add`s them. `npm run check` and CI only check the format, because a container's clone may have no hook. A commit that changes nothing but formatting goes through empty.
+A commit does not fail over the formatting of a fully staged file: before the checks, [`scripts/hooks/format-staged.mjs`](../scripts/hooks/format-staged.mjs) runs Prettier (`frontend/`, `scripts/` and the root `package.json`) and `ruff format` (Python) on the staged files and `git add`s them. `npm run check` and CI only check the format, because a container's clone may have no hook. A commit that changes nothing but formatting goes through empty.
 
 A file staged only in part is never rewritten; only its staged content is checked. If that is not formatted, the commit fails: stage the whole file, or run `npm run format` and stage your lines again. Rewriting it would be unsafe: Lefthook puts unstaged changes back as a patch without context lines, so a formatter that adds or removes lines can move them to the wrong place with no error.
 
@@ -212,7 +212,7 @@ Before a push, the [branch name](#names-of-branches-commits-and-pull-requests) i
 
 `.git-blame-ignore-revs` lists the commits that only reformat code. Run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once in your clone so `git blame` skips them (GitHub reads the file by itself).
 
-In Claude Code, a `PreToolUse` hook, [`scripts/skip-hooks-hook.mjs`](../scripts/skip-hooks-hook.mjs), blocks a command that skips these hooks: `--no-verify`, `git commit -n`, `LEFTHOOK=0`, `LEFTHOOK_EXCLUDE`, or `-c core.hooksPath`. It reads the text of the command, so it does not see one hidden in a script.
+In Claude Code, a `PreToolUse` hook, [`scripts/hooks/skip-hooks-hook.mjs`](../scripts/hooks/skip-hooks-hook.mjs), blocks a command that skips these hooks: `--no-verify`, `git commit -n`, `LEFTHOOK=0`, `LEFTHOOK_EXCLUDE`, or `-c core.hooksPath`. It reads the text of the command, so it does not see one hidden in a script.
 
 The commands are in [`lefthook.yml`](../lefthook.yml). CI runs these checks too, the architecture check included, because `git commit --no-verify` skips the hook. It does not check branch names, which [GitHub](#names-of-branches-commits-and-pull-requests) does, or commit messages, which a squash merge replaces with the pull request's title and description. A container gets its own clone of a project, and a clone does not copy hooks: they run there only after `npm install` runs in its `frontend/`.
 
@@ -335,8 +335,8 @@ All of them follow [Conventional Commits](https://www.conventionalcommits.org/),
 
 | What | Form | Checked by |
 |---|---|---|
-| Branch | `type/short-summary`, such as `ci/faster-checks`: lowercase letters, digits and hyphens, because Git allows no colon in a branch name | [`scripts/branch-name.mjs`](../scripts/branch-name.mjs), before a push; the ruleset `Branch names` on GitHub, which reads only the type |
-| Commit message, first line | `type(scope): summary`, as for a title | [`scripts/commit-message.mjs`](../scripts/commit-message.mjs), in the `commit-msg` hook |
+| Branch | `type/short-summary`, such as `ci/faster-checks`: lowercase letters, digits and hyphens, because Git allows no colon in a branch name | [`scripts/hooks/branch-name.mjs`](../scripts/hooks/branch-name.mjs), before a push; the ruleset `Branch names` on GitHub, which reads only the type |
+| Commit message, first line | `type(scope): summary`, as for a title | [`scripts/hooks/commit-message.mjs`](../scripts/hooks/commit-message.mjs), in the `commit-msg` hook |
 | Pull request title | `type(scope): summary`, such as `feat(boards): add item keys`, at most 100 characters | [`scripts/pr-title.mjs`](../scripts/pr-title.mjs), in CI |
 | Pull request description | a short paragraph on why, then at most 8 bullets | [`scripts/pr-description.mjs`](../scripts/pr-description.mjs), in CI |
 
