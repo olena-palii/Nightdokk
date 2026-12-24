@@ -22,6 +22,10 @@ Pick the fastest check that can catch the problem:
 
 ## Screen sizes for layout tests
 
-- **Desktop:** 1440 × 900
-- **Tablet:** 768 × 1024
-- **Phone:** 390 × 844
+The sizes are what the browser leaves for the page, in CSS pixels.
+
+- **Monitor:** 1920 × 950
+- **Laptop:** 1440 × 820
+- **Tablet, landscape:** 1210 × 750
+- **Tablet, portrait:** 834 × 1120
+- **Phone:** 360 × 732
