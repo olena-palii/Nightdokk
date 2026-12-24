@@ -4,7 +4,6 @@ Only the rules no check can decide. The commit hooks and CI enforce the rest, an
 
 ## Before you finish
 
-- Checks run in the hooks and in CI, nowhere else. Never run the whole suite on your own; run a single test or check only when you need its answer for the change at hand.
 - Fix what a check reports. Never use `--no-verify`, raise a limit, add a suppression or an allow-list line, or loosen a test.
 - If the same check fails twice, stop and report the exact error.
 - Name a branch `type/short-summary` before its first push, and commits and pull requests `type(scope): summary`. A description is one short paragraph on why, then at most 8 bullets ([details](./docs/development.md#names-of-branches-commits-and-pull-requests)).
