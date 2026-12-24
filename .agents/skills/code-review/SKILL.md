@@ -7,10 +7,9 @@ description: Review Nightdokk code changes for architectural boundary violations
 
 Use this skill when reviewing a PR, branch, or uncommitted diff in **Nightdokk**.
 
-## 1. Leave Deterministic Gates to CI
-Never waste review effort on things static analysis catches. Read the result of [CI](../../../docs/development.md#ci) on the pull request instead of running its checks.
+## 1. Review Checklist (High-Signal Judgment Only)
 
-## 2. Review Checklist (High-Signal Judgment Only)
+Leave out what static analysis catches.
 
 1. **Layer & Dependency Boundaries (`docs/architecture/README.md`):**
    - Does `core/` stay pure (no I/O, no FastAPI, no SQLite, no subprocess)?
@@ -44,7 +43,7 @@ Never waste review effort on things static analysis catches. Read the result of 
    - **Navigation & references:** Do links/Back navigation preserve entity, version, filter, and origin across refresh, and are visible run/issue IDs actionable?
    - **Analytics clarity:** Do comparisons clearly state metric, time period, sample size, baseline, and compared groups?
 
-## 3. Output Format
+## 2. Output Format
 Report findings grouped by severity:
 - **Blocker:** Security/isolation breach, broken state invariant, layer violation, or bug.
 - **Suggestion:** Simpler design, narrower type, or missing high-value test.
