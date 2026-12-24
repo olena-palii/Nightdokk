@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { phone, tabletLandscape } from './screens';
 
 async function open(page: Page, hash: string, width: number, height: number) {
   await page.setViewportSize({ width, height });
@@ -31,8 +32,8 @@ for (const width of [640, 680, 720, 768, 800]) {
 
 for (const [hash, width, height] of [
   ['agents/sessions', 360, 640],
-  ['agents/requests', 390, 844],
-  ['agents/orchestrators/run-110/overview', 1024, 768],
+  ['agents/requests', phone.width, phone.height],
+  ['agents/orchestrators/run-110/overview', tabletLandscape.width, tabletLandscape.height],
 ] as const) {
   test(`the Agents list tabs fit one row at ${String(width)}px`, async ({ page }) => {
     await open(page, hash, width, height);

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { laptop, monitor, phone, tabletLandscape, tabletPortrait } from './screens';
 
 async function open(page: Page, hash: string, width: number, height = 900) {
   await page.setViewportSize({ width, height });
@@ -21,14 +22,7 @@ async function createWithFourMetrics(page: Page) {
   return page.getByRole('article').filter({ hasText: 'Four watched numbers' });
 }
 
-for (const { width, height } of [
-  { width: 390, height: 844 },
-  { width: 768, height: 1024 },
-  { width: 1024, height: 768 },
-  { width: 1280, height: 720 },
-  { width: 1440, height: 900 },
-  { width: 1920, height: 1080 },
-]) {
+for (const { width, height } of [phone, tabletPortrait, tabletLandscape, { width: 1280, height: 720 }, laptop, monitor]) {
   test(`the improvement strip stays low and whole at ${String(width)}px`, async ({ page }) => {
     for (const hash of ['#/issues/issues', '#/issues/tags', '#/experiments']) {
       await open(page, hash, width, height);
@@ -64,7 +58,7 @@ for (const { width, rows, shown } of [
 }
 
 test('on a phone the card title uses the card, not the room left beside the buttons', async ({ page }) => {
-  await open(page, '#/experiments', 390, 844);
+  await open(page, '#/experiments', phone.width, phone.height);
   const card = page.getByRole('article').first();
   const title = await card.getByRole('heading', { level: 3 }).boundingBox();
   const box = await card.boundingBox();
@@ -72,7 +66,7 @@ test('on a phone the card title uses the card, not the room left beside the butt
 });
 
 test('the experiment report hides nothing sideways on a phone', async ({ page }) => {
-  await open(page, '#/experiments', 390, 844);
+  await open(page, '#/experiments', phone.width, phone.height);
   await page
     .getByRole('button', { name: /^Report for / })
     .first()

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { laptop, phone } from './screens';
 
 const PAGES = [
   '#/inbox',
@@ -132,7 +133,7 @@ for (const hash of ['#/agents/orchestrators', '#/experiments', '#/knowledge', '#
 }
 
 for (const { width, height, share } of [
-  { width: 390, height: 844, share: 0.55 },
+  { ...phone, share: 0.55 },
   { width: 360, height: 640, share: 0.45 },
 ]) {
   test(`a phone page keeps at least ${String(share * 100)}% of the height for its content at ${String(width)}x${String(height)}`, async ({
@@ -148,7 +149,7 @@ for (const { width, height, share } of [
 }
 
 test('the limits and the node status keep their place from page to page, with or without a manager', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize(laptop);
   const place = async (hash: string) => {
     await page.goto(`/prototype.html${hash}`);
     return page.locator('.workspace-tools .limits').boundingBox();
@@ -158,8 +159,8 @@ test('the limits and the node status keep their place from page to page, with or
   expect(without).toEqual(withManager);
 });
 
-test('in reading mode the floating launcher leaves the book frame alone at 1440x900', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+test('in reading mode the floating launcher leaves the book frame alone on a laptop', async ({ page }) => {
+  await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/knowledge');
   await page.getByRole('button', { name: 'Expand' }).last().click();
   await expect(page.locator('.shift-mast')).toBeHidden();
@@ -169,7 +170,7 @@ test('in reading mode the floating launcher leaves the book frame alone at 1440x
 });
 
 test('Boards All tasks keeps the column headings in view while the page scrolls', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/boards');
   await page.getByRole('button', { name: 'All tasks' }).click();
   const heading = page.getByRole('region', { name: 'All tasks Backlog' }).locator('header');

@@ -1,10 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { phone, tabletPortrait } from './screens';
 
-const TABLETS = [
-  { width: 768, height: 1024 },
-  { width: 820, height: 1180 },
-  { width: 1024, height: 1366 },
-] as const;
+const TABLETS = [tabletPortrait, { width: 1024, height: 1366 }] as const;
 
 const LAYOUTS = ['Grouped by story', 'All tasks'] as const;
 
@@ -92,10 +89,7 @@ for (const width of [1024, 1100]) {
   }
 }
 
-for (const size of [
-  { width: 390, height: 844 },
-  { width: 360, height: 640 },
-]) {
+for (const size of [phone, { width: 360, height: 640 }]) {
   test(`story titles are not cut off at ${String(size.width)}px`, async ({ page }) => {
     await openBoard(page, size, 'Grouped by story');
     const cut = await page

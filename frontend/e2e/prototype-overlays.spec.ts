@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { laptop } from './screens';
 
 async function topAt(page: Page, selector: string) {
   return page.evaluate((css) => {
@@ -19,7 +20,7 @@ async function topAt(page: Page, selector: string) {
 }
 
 test('keyboard reaches the Sources menu, Tab leaves it closed, and Escape gives focus back to its opener', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/agents/sessions');
   const opener = page.getByRole('button', { name: /Sources/ });
   await opener.focus();
@@ -38,7 +39,7 @@ test('keyboard reaches the Sources menu, Tab leaves it closed, and Escape gives 
 });
 
 test('a priority keeps its colour and weight in the picker', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/boards');
   const colours = await page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>('[role="combobox"][aria-label^="Priority of"]')].map(
@@ -66,7 +67,7 @@ test('a scrolling dialog shows nothing under its pinned buttons at 360x640', asy
 });
 
 test('closing a dropdown by clicking the dialog backdrop keeps the dialog and what was typed', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/agents/orchestrators');
   await page.getByRole('button', { name: 'Create new' }).click();
   const dialog = page.getByRole('dialog', { name: 'Create new' });
@@ -92,7 +93,7 @@ test('a long dropdown reopens with the chosen option in view', async ({ page }) 
 });
 
 test('the Workspace map is drawn above the open manager window', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/knowledge');
   await page.getByRole('button', { name: 'Open Quill · Knowledge Manager' }).click();
   await page.getByRole('button', { name: 'Workspace map' }).click();
@@ -100,7 +101,7 @@ test('the Workspace map is drawn above the open manager window', async ({ page }
 });
 
 test('a widened manager window keeps its resize handle on screen, also after the viewport shrinks', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/knowledge');
   await page.getByRole('button', { name: 'Open Quill · Knowledge Manager' }).click();
   const handle = page.getByRole('button', { name: 'Resize Quill · Knowledge Manager' });
@@ -113,7 +114,7 @@ test('a widened manager window keeps its resize handle on screen, also after the
 });
 
 test('a click on a page control while a menu is open closes the menu and still reaches the control', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/agents/sessions');
   await page.getByRole('button', { name: /^Sources/ }).click();
   await expect(page.getByRole('checkbox').first()).toBeVisible();

@@ -23,10 +23,12 @@ Pick the fastest check that can catch the problem:
 
 ## Screen sizes for layout tests
 
-The sizes are what the browser leaves for the page, in CSS pixels.
+Use the shared screens. One file next to the layout tests holds their sizes, so import a screen by its name and don't write its numbers in a test. The sizes are what the browser leaves for the page, in CSS pixels.
 
-- **Monitor:** 1920 × 995
-- **Laptop:** 1436 × 864
-- **Tablet, landscape:** 1210 × 750
-- **Tablet, portrait:** 834 × 1120
-- **Phone:** 412 × 847
+- Monitor
+- Laptop
+- Tablet, landscape
+- Tablet, portrait
+- Phone
+
+Write a size in the test itself only when the test needs that exact size, such as a width where the layout changes or a very short window.

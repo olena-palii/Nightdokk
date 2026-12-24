@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { laptop, phone, tabletPortrait } from './screens';
 
 const OPEN_LONG_NOTE = '/prototype.html#/knowledge';
 
@@ -100,11 +101,7 @@ test.describe('Knowledge book at 1440x700', () => {
   });
 });
 
-for (const [width, height] of [
-  [1440, 900],
-  [820, 1180],
-  [390, 844],
-] as const) {
+for (const { width, height } of [laptop, tabletPortrait, phone]) {
   test(`the manager button floats at the bottom right in reading mode at ${String(width)}x${String(height)}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto(OPEN_LONG_NOTE);
@@ -133,7 +130,7 @@ for (const [width, height] of [
 }
 
 test.describe('Knowledge book on a phone', () => {
-  test.use({ viewport: { width: 390, height: 844 } });
+  test.use({ viewport: phone });
 
   for (const reading of [false, true]) {
     test(`shows the contents and the note one at a time${reading ? ' in reading mode' : ''}`, async ({ page }) => {
@@ -152,7 +149,7 @@ test.describe('Knowledge book on a phone', () => {
       await page.getByRole('button', { name: 'Contents' }).click();
       await expect(contents).toBeVisible();
       await expect(note).toBeHidden();
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(phone.width);
     });
   }
 });

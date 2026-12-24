@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { laptop, phone } from './screens';
 import { pick } from './select';
 
 for (const width of [1024, 1440]) {
@@ -119,7 +120,7 @@ for (const width of [390, 768, 820, 1440]) {
 
 for (const hash of ['#/agents/sessions', '#/boards', '#/statistics/history']) {
   test(`the open Map is the top element at every point of its box on ${hash}`, async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.setViewportSize(laptop);
     await page.goto(`/prototype.html${hash}`);
     await page.getByRole('button', { name: 'Workspace map' }).click();
     const map = page.getByRole('navigation', { name: 'Main' });
@@ -182,10 +183,7 @@ const MAP_ROUTES = [
   '#/run/run-104/effort',
 ] as const;
 
-for (const { width, height } of [
-  { width: 1440, height: 900 },
-  { width: 390, height: 844 },
-]) {
+for (const { width, height } of [laptop, phone]) {
   test(`the mast, the sidebar and the footer keep one box on every page, also with the Map or the manager open at ${String(width)}px`, async ({
     page,
   }) => {
@@ -216,12 +214,12 @@ for (const { width, height } of [
 }
 
 test('an open dialog is drawn over the mast, the sidebar and the footer', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/agents/orchestrators');
   await page.getByRole('button', { name: 'Create new' }).click();
   const dialog = page.getByRole('dialog', { name: 'Create new' });
   await expect(dialog).toBeVisible();
-  for (const y of [40, 190, 880]) {
+  for (const y of [40, 190, laptop.height - 20]) {
     const covered = await page.evaluate(
       (top) => document.elementFromPoint(20, top)?.closest('[aria-modal="true"], [role="presentation"]') !== null,
       y,

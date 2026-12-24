@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { monitor, phone, tabletPortrait } from './screens';
 
 const PAGES = [
   'Knowledge',
@@ -15,11 +16,7 @@ const PAGES = [
   'Experiments',
 ];
 
-for (const { width, height } of [
-  { width: 1920, height: 1080 },
-  { width: 1280, height: 720 },
-  { width: 768, height: 1024 },
-]) {
+for (const { width, height } of [monitor, { width: 1280, height: 720 }, tabletPortrait]) {
   test(`the sidebar shows every page at once at ${String(width)}px and opens each one`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/prototype.html#/inbox');
@@ -36,7 +33,7 @@ for (const { width, height } of [
 }
 
 test('on a phone the Map alone opens every page and shows the counts', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize(phone);
   await page.goto('/prototype.html#/inbox');
   await expect(page.getByRole('heading', { name: 'Inbox', level: 1 })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Pages' })).toHaveCount(0);

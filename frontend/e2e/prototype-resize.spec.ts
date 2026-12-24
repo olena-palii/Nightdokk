@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { phone } from './screens';
 
 const WIDTHS = [1420, 1280, 1100, 1099, 1056, 1000, 976, 975, 920, 860, 820, 768, 720, 701];
 
@@ -47,13 +48,13 @@ for (const [route, tab] of [
   ['statistics/discover', 'Compare & Discover'],
 ] as const) {
   test(`a phone opens ${route} with its tab in view`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize(phone);
     await page.goto(`/prototype.html#/${route}`);
     await expect(page.getByRole('tab', { name: tab, selected: true })).toBeInViewport({ ratio: 0.99 });
   });
 
   test(`a phone keeps the tab of ${route} in view when a late font widens the tabs`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize(phone);
     await page.goto(`/prototype.html#/${route}`);
     const selected = page.getByRole('tab', { name: tab, selected: true });
     await expect(selected).toBeInViewport({ ratio: 0.99 });

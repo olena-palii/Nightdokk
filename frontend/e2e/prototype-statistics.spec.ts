@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { phone } from './screens';
 
 test('statistics comparison fits a phone without overlapping or sideways scrolling', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize(phone);
   await page.goto('/prototype.html#/statistics/discover');
   const finding = page.getByRole('listitem').filter({ hasText: 'fewer tokens' });
   const text = await finding.getByText(/^Claude \(/).boundingBox();

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { phone } from './screens';
 
 async function open(page: Page, hash: string) {
   await page.goto(`/prototype.html${hash}`);
@@ -273,7 +274,7 @@ const TOUCH: { name: string; hash: string; prepare?: (page: Page) => Promise<unk
 ];
 
 test.describe('on a touch screen', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test.use({ viewport: phone, hasTouch: true, isMobile: true });
 
   for (const { name, hash, prepare, controls } of TOUCH) {
     test(`controls of the ${name} have a 40px hit area of their own`, async ({ page }) => {

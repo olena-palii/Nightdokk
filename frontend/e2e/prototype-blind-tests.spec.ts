@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { laptop, phone, tabletLandscape, tabletPortrait } from './screens';
 import { pick } from './select';
 
 function card(page: Page, name: string) {
@@ -13,10 +14,7 @@ async function expectAboveBottomBar(page: Page, control: Locator) {
   expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
 }
 
-for (const size of [
-  { width: 844, height: 390 },
-  { width: 390, height: 844 },
-]) {
+for (const size of [{ width: 844, height: 390 }, phone]) {
   test(`the judging footer stays clear of the bottom bar at ${String(size.width)}x${String(size.height)}`, async ({ page }) => {
     await page.setViewportSize(size);
     await page.goto('/prototype.html#/blind-tests/bt-1');
@@ -48,14 +46,14 @@ test('a sideways phone shows the start of a report while judging and keeps the t
 });
 
 test('a tall screen shows the whole task while judging and has nothing to unfold', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/blind-tests/bt-1');
   await expect(page.getByText('Handle malformed UTF-8 quotes', { exact: false })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Show task' })).toBeHidden();
 });
 
 test('the next steps of a result are fully on screen on a laptop', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/blind-tests/bt-2');
   await expectAboveBottomBar(page, page.getByRole('button', { name: 'Repeat with 5 rounds' }));
   await expectAboveBottomBar(page, page.getByRole('button', { name: 'Set it on a step in Stages' }));
@@ -73,14 +71,14 @@ test('the outlook of a test shows while creating it and not on a finished one', 
   await expect(outlook).toHaveCount(0);
 });
 
-for (const [width, height] of [
-  [390, 844],
-  [844, 390],
-  [768, 1024],
-  [1024, 768],
-  [1280, 720],
-  [1440, 900],
-] as const) {
+for (const { width, height } of [
+  phone,
+  { width: 844, height: 390 },
+  tabletPortrait,
+  tabletLandscape,
+  { width: 1280, height: 720 },
+  laptop,
+]) {
   test(`Blind test pages need no sideways scroll at ${String(width)}x${String(height)}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     for (const path of ['', '/new', '/bt-3', '/bt-1', '/bt-2']) {

@@ -1,14 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
+import { laptop, monitor, phone, tabletLandscape, tabletPortrait } from './screens';
 
 const RUNS = ['run-103', 'run-104', 'run-105', 'run-110', 'run-111', 'run-115', 'run-117', 'run-118', 'desk-7f3a'] as const;
 const SIZES = [
-  { width: 1440, height: 900 },
+  laptop,
   { width: 1366, height: 768 },
   { width: 1280, height: 720 },
   { width: 1024, height: 640 },
   { width: 900, height: 700 },
   { width: 768, height: 600 },
-  { width: 390, height: 844 },
+  phone,
   { width: 360, height: 640 },
 ] as const;
 const DECISION = /^(Approve|Request changes|Allow|Deny|Continue|Raise|Stop the run|Ask agent|Answer in chat)/;
@@ -135,10 +136,7 @@ for (const { width, height } of [
   });
 }
 
-for (const { width, height } of [
-  { width: 1920, height: 1080 },
-  { width: 1440, height: 900 },
-] as const) {
+for (const { width, height } of [monitor, laptop] as const) {
   test(`Full view fills the page and leaves the chat log readable at ${String(width)}x${String(height)}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     for (const id of ['run-110', 'run-105', 'run-115']) {
@@ -229,13 +227,13 @@ async function geometry(page: Page) {
 }
 
 for (const { width, height } of [
-  { width: 1920, height: 1080 },
-  { width: 1440, height: 900 },
+  monitor,
+  laptop,
   { width: 1366, height: 768 },
   { width: 1280, height: 720 },
-  { width: 1024, height: 768 },
-  { width: 768, height: 1024 },
-  { width: 390, height: 844 },
+  tabletLandscape,
+  tabletPortrait,
+  phone,
   { width: 360, height: 640 },
   { width: 844, height: 390 },
 ] as const) {
@@ -332,7 +330,7 @@ for (const { width, height } of [
 }
 
 for (const { width, height } of [
-  { width: 1920, height: 1080 },
+  monitor,
   { width: 1280, height: 720 },
   { width: 360, height: 640 },
   { width: 844, height: 390 },
@@ -382,11 +380,7 @@ async function barFindings(page: Page) {
   });
 }
 
-for (const { width, height } of [
-  { width: 390, height: 844 },
-  { width: 1440, height: 900 },
-  { width: 1440, height: 1200 },
-] as const) {
+for (const { width, height } of [phone, laptop, { width: 1440, height: 1200 }] as const) {
   for (const path of ['agents/orchestrators', 'run'] as const) {
     test(`the decision bar in ${path} stays readable and uncovered at ${String(width)}x${String(height)}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
