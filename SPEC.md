@@ -128,7 +128,7 @@ Nightdokk is the home repository: it keeps the skills, agent settings, and rules
 
 ## 3. Backend layers
 
-Dependencies point inward: `api/` → `app/` → `core/`, and `adapters/` → `core/`. `bootstrap.py` connects them. An endpoint only calls a service in `app/`: it imports nothing from `adapters/`, only errors from `core/ports.py`, and no name ending in `Port`, `Repository` or `Repositories`, which `npm run check:architecture` checks by the imported module and name, and the services keep their repositories private. [`AGENTS.md` §2](./AGENTS.md#2-nightdokk-architectural-invariants) has the exact rules; the [architecture model](./docs/architecture/README.md) holds them as a table, and `npm run check:architecture` enforces them.
+Dependencies point inward: `api/` → `app/` → `core/`, and `adapters/` → `core/`. `bootstrap.py` connects them. An endpoint only calls a service in `app/`: it imports nothing from `adapters/`, only errors from `core/ports.py`, and no name ending in `Port`, `Repository` or `Repositories`, which `npm run check:architecture` checks by the imported module and name, and the services keep their repositories private. The [architecture model](./docs/architecture/README.md) holds the exact rules as a table, and `npm run check:architecture` enforces them.
 
 Product features live in `features/<name>/`, one folder each, on top of the engine in those layers. Each folder is split by the same layers and has a `feature.py` whose `install()` function `bootstrap.py` calls to add its routes. Tag analytics (`features/analytics/`) is the first; its endpoint is `GET /api/analytics/tags`.
 
