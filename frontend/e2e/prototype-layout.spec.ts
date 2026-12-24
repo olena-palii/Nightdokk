@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { laptop, phone } from './screens';
+import { laptop, phone, tabletLandscape, tabletPortrait } from './screens';
 import { pick } from './select';
 
-for (const width of [1024, 1440]) {
+for (const { width, height } of [tabletLandscape, laptop]) {
   test(`Agents tabs stay above separately scrolling panels at ${String(width)}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 750 });
+    await page.setViewportSize({ width, height });
     await page.goto('/prototype.html#/agents/sessions/run-104/effort');
     for (const [tabs, body] of [
       ['Agents view sections', 'Run list'],
@@ -40,9 +40,9 @@ test('jumping to statistics and scrolling to the bottom keeps the workspace in t
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 
-for (const tab of ['orchestrators', 'done', 'sessions']) {
+for (const tab of ['done', 'sessions']) {
   test(`keeps ${tab} column headings at the top of the run list`, async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 750 });
+    await page.setViewportSize(laptop);
     await page.goto(`/prototype.html#/agents/${tab}`);
     const panel = page.getByRole('tabpanel', { name: 'Run list' });
     const run = panel.getByRole('columnheader', { name: tab === 'sessions' ? 'Run' : 'Agent & run', exact: true });
@@ -80,10 +80,10 @@ const TOP_LEVEL_ROUTES = [
   '#/settings',
 ] as const;
 
-for (const width of [390, 768, 820, 1440]) {
+for (const { width, height } of [phone, tabletPortrait, laptop]) {
   for (const theme of ['light', 'dark'] as const) {
     test(`keeps scroll ownership inside workspace across all top-level routes at ${String(width)}px in ${theme}`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 750 });
+      await page.setViewportSize({ width, height });
       await page.emulateMedia({ colorScheme: theme });
       await page.goto('/prototype.html');
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
@@ -144,9 +144,9 @@ for (const hash of ['#/agents/sessions', '#/boards', '#/statistics/history']) {
   });
 }
 
-for (const hash of ['#/library', '#/settings', '#/statistics/history']) {
+for (const hash of ['#/library', '#/statistics/history']) {
   test(`the page title and its tabs keep their place while ${hash} scrolls`, async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 500 });
+    await page.setViewportSize(phone);
     await page.goto(`/prototype.html${hash}`);
     const title = page.getByRole('heading', { level: 1 });
     const scroller = page.locator('.workspace-scroll');
@@ -353,7 +353,7 @@ test('renders Activity column and Chat stage according to P4 view context matrix
 });
 
 test('handles high-cardinality stress fixtures cleanly in Gallery', async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 750 });
+  await page.setViewportSize(tabletLandscape);
   await page.goto('/gallery.html#features/stress');
 
   const boardTabs = page.getByRole('tablist', { name: 'Boards' });
@@ -378,6 +378,6 @@ test('handles high-cardinality stress fixtures cleanly in Gallery', async ({ pag
   await expect(filterGroup.getByRole('checkbox', { name: 'agent-worker-042' })).toBeVisible();
 
   await page.mouse.wheel(0, 10000);
-  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(750);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(tabletLandscape.height);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });

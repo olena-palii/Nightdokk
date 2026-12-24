@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { laptop } from './screens';
+import { laptop, phone, tabletLandscape } from './screens';
 
 async function topAt(page: Page, selector: string) {
   return page.evaluate((css) => {
@@ -51,8 +51,8 @@ test('a priority keeps its colour and weight in the picker', async ({ page }) =>
   expect(byValue.get('P0')).not.toBe(byValue.get('P1'));
 });
 
-test('a scrolling dialog shows nothing under its pinned buttons at 360x640', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 640 });
+test('a scrolling dialog shows nothing under its pinned buttons on a phone', async ({ page }) => {
+  await page.setViewportSize(phone);
   await page.goto('/prototype.html#/agents/orchestrators');
   await page.getByRole('button', { name: 'Create new' }).click();
   const gap = await page.evaluate(() => {
@@ -81,7 +81,7 @@ test('closing a dropdown by clicking the dialog backdrop keeps the dialog and wh
 });
 
 test('a long dropdown reopens with the chosen option in view', async ({ page }) => {
-  await page.setViewportSize({ width: 740, height: 360 });
+  await page.setViewportSize(phone);
   await page.goto('/prototype.html#/blind-tests/new');
   const select = page.getByRole('combobox', { name: 'Agent for Version 1' });
   await select.click();
@@ -108,7 +108,7 @@ test('a widened manager window keeps its resize handle on screen, also after the
   await handle.focus();
   for (let step = 0; step < 40; step += 1) await page.keyboard.press('ArrowLeft');
   expect((await handle.boundingBox())?.x ?? -1).toBeGreaterThanOrEqual(0);
-  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.setViewportSize(tabletLandscape);
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   expect((await handle.boundingBox())?.x ?? -1).toBeGreaterThanOrEqual(0);
 });

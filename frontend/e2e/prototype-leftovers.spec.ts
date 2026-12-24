@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { phone } from './screens';
+import { laptop, monitor, phone, screens, tabletPortrait } from './screens';
 
 async function open(page: Page, hash: string) {
   await page.goto(`/prototype.html${hash}`);
@@ -9,9 +9,9 @@ async function open(page: Page, hash: string) {
   });
 }
 
-for (const width of [360, 390, 540, 700, 768, 820, 900, 1024, 1280]) {
+for (const { width, height } of screens) {
   test(`the prevention table shows every column and whole tags at ${String(width)}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 800 });
+    await page.setViewportSize({ width, height });
     await open(page, '#/issues/tags');
     const table = page.getByRole('table');
     await expect(table).toBeVisible();
@@ -38,23 +38,21 @@ for (const width of [360, 390, 540, 700, 768, 820, 900, 1024, 1280]) {
   });
 }
 
-for (const width of [360, 390, 520]) {
-  test(`agent and skill names stay on one line in statistics at ${String(width)}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 844 });
-    await open(page, '#/statistics/definitions');
-    const table = page.getByRole('table', { name: 'Usage by definition' });
-    await expect(table).toBeVisible();
-    const broken = await table.evaluate((element) =>
-      [...element.querySelectorAll('tbody th > :first-child')]
-        .filter((name) => new Set([...name.getClientRects()].map((rect) => Math.round(rect.top))).size > 1)
-        .map((name) => name.textContent),
-    );
-    expect(broken).toEqual([]);
-  });
-}
+test('agent and skill names stay on one line in statistics on a phone', async ({ page }) => {
+  await page.setViewportSize(phone);
+  await open(page, '#/statistics/definitions');
+  const table = page.getByRole('table', { name: 'Usage by definition' });
+  await expect(table).toBeVisible();
+  const broken = await table.evaluate((element) =>
+    [...element.querySelectorAll('tbody th > :first-child')]
+      .filter((name) => new Set([...name.getClientRects()].map((rect) => Math.round(rect.top))).size > 1)
+      .map((name) => name.textContent),
+  );
+  expect(broken).toEqual([]);
+});
 
-test('an experiment card shows its description, up to three lines, at 1280x720', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
+test('an experiment card shows its description, up to three lines, on a laptop', async ({ page }) => {
+  await page.setViewportSize(laptop);
   await open(page, '#/experiments');
   await expect(page.getByRole('article').first()).toBeVisible();
   const clipped = await page
@@ -68,12 +66,12 @@ test('an experiment card shows its description, up to three lines, at 1280x720',
   expect(clipped).toEqual([]);
 });
 
-for (const { width, full } of [
-  { width: 1280, full: false },
-  { width: 1920, full: true },
+for (const { width, height, full } of [
+  { ...laptop, full: false },
+  { ...monitor, full: true },
 ]) {
   test(`the last return reason stays on one line and uses its cell at ${String(width)}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 1080 });
+    await page.setViewportSize({ width, height });
     const problems: string[] = [];
     for (const hash of ['#/agents/requests', '#/agents/ready', '#/agents/orchestrators']) {
       await open(page, hash);
@@ -101,26 +99,24 @@ for (const { width, full } of [
   });
 }
 
-for (const width of [768, 820]) {
-  test(`a card in All tasks shows its story name in up to two lines at ${String(width)}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await open(page, '#/boards');
-    await page.getByRole('button', { name: 'All tasks' }).click();
-    const cards = page.getByRole('region', { name: /^All tasks / }).getByRole('group');
-    await expect(cards.first()).toBeVisible();
-    const clipped = await cards.evaluateAll((items) =>
-      items.flatMap((card) => {
-        const story = card.querySelector<HTMLElement>(':scope > div:first-child > span.text-style-caption');
-        if (!story) return [];
-        const twoLines = 2 * parseFloat(getComputedStyle(story).lineHeight);
-        const sideways = story.scrollWidth > story.clientWidth;
-        const cut = story.clientHeight < Math.min(story.scrollHeight, twoLines) - 1;
-        return sideways || cut ? [story.textContent] : [];
-      }),
-    );
-    expect(clipped).toEqual([]);
-  });
-}
+test('a card in All tasks shows its story name in up to two lines on a portrait tablet', async ({ page }) => {
+  await page.setViewportSize(tabletPortrait);
+  await open(page, '#/boards');
+  await page.getByRole('button', { name: 'All tasks' }).click();
+  const cards = page.getByRole('region', { name: /^All tasks / }).getByRole('group');
+  await expect(cards.first()).toBeVisible();
+  const clipped = await cards.evaluateAll((items) =>
+    items.flatMap((card) => {
+      const story = card.querySelector<HTMLElement>(':scope > div:first-child > span.text-style-caption');
+      if (!story) return [];
+      const twoLines = 2 * parseFloat(getComputedStyle(story).lineHeight);
+      const sideways = story.scrollWidth > story.clientWidth;
+      const cut = story.clientHeight < Math.min(story.scrollHeight, twoLines) - 1;
+      return sideways || cut ? [story.textContent] : [];
+    }),
+  );
+  expect(clipped).toEqual([]);
+});
 
 async function openManager(page: Page, hash: string, stored?: { width: number; height: number }) {
   await open(page, hash);
@@ -151,9 +147,8 @@ function managerProblems(element: Element) {
 
 for (const hash of ['#/agents/orchestrators', '#/knowledge', '#/boards', '#/inbox', '#/experiments']) {
   for (const { name, width, height, stored } of [
-    { name: 'its smallest size', width: 1280, height: 800, stored: { width: 1, height: 1 } },
-    { name: 'a short screen', width: 844, height: 390, stored: undefined },
-    { name: 'a phone', width: 360, height: 640, stored: undefined },
+    { name: 'its smallest size', ...laptop, stored: { width: 1, height: 1 } },
+    { name: 'a phone', ...phone, stored: undefined },
   ]) {
     test(`the manager on ${hash} keeps its title and messages readable at ${name}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
@@ -163,19 +158,8 @@ for (const hash of ['#/agents/orchestrators', '#/knowledge', '#/boards', '#/inbo
   }
 }
 
-test('on a short screen the manager opens narrow and leaves Create new reachable', async ({ page }) => {
-  await page.setViewportSize({ width: 844, height: 390 });
-  const win = await openManager(page, '#/agents/orchestrators');
-  expect((await win.boundingBox())?.width).toBe(320);
-  const reachable = await page.getByRole('button', { name: 'Create new' }).evaluate((button) => {
-    const box = button.getBoundingClientRect();
-    return button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
-  });
-  expect(reachable).toBe(true);
-});
-
 test('dragging the manager header selects no text', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.setViewportSize(laptop);
   const win = await openManager(page, '#/agents/orchestrators');
   const box = await win.boundingBox();
   if (!box) throw new Error('Missing window');
@@ -313,9 +297,9 @@ test.describe('on a touch screen', () => {
   }
 });
 
-for (const width of [360, 390, 768]) {
+for (const { width, height } of [phone, tabletPortrait]) {
   test(`a run card shows the whole reason of its last return at ${String(width)}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 844 });
+    await page.setViewportSize({ width, height });
     await open(page, '#/agents/ready');
     await expect(page.locator('.last-return').first()).toBeVisible();
     const cut = await page

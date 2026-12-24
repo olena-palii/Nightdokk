@@ -27,7 +27,7 @@ async function columnWidths(page: Page) {
   return page.getByRole('columnheader').evaluateAll((headers) => headers.map((header) => Math.round(header.getBoundingClientRect().width)));
 }
 
-for (const { width, height } of [laptop, { width: 1280, height: 720 }, tabletLandscape] as const) {
+for (const { width, height } of [laptop, tabletLandscape] as const) {
   test(`your move widens no column, with or without an open run, at ${String(width)}x${String(height)}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     for (const path of ['requests/run-118', 'ready/run-103', 'requests', 'ready']) {
@@ -86,7 +86,7 @@ test('the day rows take no width from the run titles beside an open run', async 
 
 for (const tab of ['requests', 'sessions'] as const) {
   test(`no row of ${tab} changes height when another run is opened`, async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.setViewportSize(laptop);
     await page.goto(`/prototype.html#/agents/${tab}`);
     const rows = page.getByRole('table').locator('tbody tr');
     const heights = () => rows.evaluateAll((all) => all.map((row) => Math.round(row.getBoundingClientRect().height)));

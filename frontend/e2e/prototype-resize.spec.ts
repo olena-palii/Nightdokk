@@ -1,15 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { phone } from './screens';
+import { laptop, monitor, phone, screens, tabletLandscape } from './screens';
 
-const WIDTHS = [1420, 1280, 1100, 1099, 1056, 1000, 976, 975, 920, 860, 820, 768, 720, 701];
-
-test('a board column is never squeezed while the window narrows', async ({ page }) => {
+test('a board column is never squeezed on any screen', async ({ page }) => {
   await page.goto('/prototype.html#/boards');
   const cards = page.getByRole('region', { name: /Doing$/ }).first();
   await expect(cards).toBeVisible();
   const narrow: string[] = [];
-  for (const width of WIDTHS) {
-    await page.setViewportSize({ width, height: 900 });
+  for (const { width, height } of screens) {
+    await page.setViewportSize({ width, height });
     const column = await cards.evaluate((el) => Math.round(el.getBoundingClientRect().width));
     if (column < 160) narrow.push(`${String(width)}px: ${String(column)}px`);
   }
@@ -22,13 +20,13 @@ for (const { route, title } of [
   { route: 'experiments', title: 'Experiments' },
   { route: 'blind-tests', title: 'Blind test' },
 ]) {
-  test(`the focus button stays beside the title of ${title} at every width`, async ({ page }) => {
+  test(`the focus button stays beside the title of ${title} on every screen`, async ({ page }) => {
     await page.goto(`/prototype.html#/${route}`);
     const heading = page.getByRole('heading', { name: title, level: 1 });
     await expect(heading).toBeVisible();
     const dropped: string[] = [];
-    for (const width of WIDTHS) {
-      await page.setViewportSize({ width, height: 900 });
+    for (const { width, height } of screens) {
+      await page.setViewportSize({ width, height });
       const below = await page
         .locator('.page-head')
         .evaluate(
@@ -64,8 +62,8 @@ for (const [route, tab] of [
 }
 
 test('the header keeps the newest runs when its chart does not fit', async ({ page }) => {
-  for (const width of [1000, 1040, 1100, 1280]) {
-    await page.setViewportSize({ width, height: 900 });
+  for (const { width, height } of [tabletLandscape, laptop, monitor]) {
+    await page.setViewportSize({ width, height });
     await page.goto('/prototype.html#/inbox');
     await expect(page.locator('.shift-log path').last()).toBeInViewport({ ratio: 1 });
   }

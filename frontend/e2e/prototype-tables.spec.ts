@@ -1,9 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-
-const SIZES = [
-  ...[360, 390, 520, 640, 700, 768, 820, 900, 1024, 1100, 1168, 1280, 1440].map((width) => ({ width, height: 800 })),
-  { width: 844, height: 390 },
-];
+import { laptop, monitor, phone, screens } from './screens';
 
 const ROUTES = [
   '#/agents/orchestrators',
@@ -66,7 +62,7 @@ async function routeProblems(page: Page, hash: string, width: number) {
   return [...(await tableProblems(table)), ...(agents ? await selectedTabProblems(page) : [])];
 }
 
-for (const { width, height } of SIZES) {
+for (const { width, height } of screens) {
   test(`run and issue tables show every column at ${String(width)}x${String(height)}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     const problems: string[] = [];
@@ -77,8 +73,8 @@ for (const { width, height } of SIZES) {
   });
 }
 
-test('no run has its change count or worktree state alone on a line at 1280x720', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
+test('no run has its change count or worktree state alone on a line on a laptop', async ({ page }) => {
+  await page.setViewportSize(laptop);
   const problems: string[] = [];
   for (const hash of ['#/agents/requests', '#/agents/ready', '#/agents/orchestrators', '#/agents/done']) {
     await open(page, hash);
@@ -106,8 +102,8 @@ test('no run has its change count or worktree state alone on a line at 1280x720'
   expect(problems).toEqual([]);
 });
 
-test('an issue keeps its tags on one line and its task link beside its key at 1280x720', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
+test('an issue keeps its tags on one line and its task link beside its key on a laptop', async ({ page }) => {
+  await page.setViewportSize(laptop);
   await open(page, '#/issues/issues');
   const table = page.locator('table.issue-grid');
   await expect(table).toBeVisible();
@@ -123,7 +119,7 @@ test('an issue keeps its tags on one line and its task link beside its key at 12
 });
 
 test('the run list keeps its first visible row when it turns into cards', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.setViewportSize(laptop);
   await open(page, '#/agents/sessions');
   const panel = page.getByRole('tabpanel', { name: 'Run list' });
   const row = panel.locator('tbody tr').nth(8);
@@ -138,14 +134,14 @@ test('the run list keeps its first visible row when it turns into cards', async 
       return [...element.querySelectorAll('tbody tr')].findIndex((item) => item.getBoundingClientRect().bottom > top);
     });
   const before = await topRow();
-  await page.setViewportSize({ width: 600, height: 600 });
+  await page.setViewportSize(phone);
   await expect(panel.locator('table')).toHaveCSS('display', 'block');
   await nextFrames(panel);
   expect(await topRow()).toBe(before);
 });
 
 test('a dialog opened from an issue covers the viewport', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.setViewportSize(laptop);
   await open(page, '#/issues/issues');
   await page
     .getByRole('button', { name: /^Tasks that fix/ })
@@ -157,9 +153,9 @@ test('a dialog opened from an issue covers the viewport', async ({ page }) => {
   expect(corner).toBe(true);
 });
 
-for (const width of [1240, 1440, 1920]) {
+for (const { width, height } of [laptop, monitor]) {
   test(`the four stage columns are equally wide and sit under their names at ${String(width)}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 800 });
+    await page.setViewportSize({ width, height });
     await open(page, '#/agents/requests');
     const [names, bars] = await page.locator('.run-matrix').evaluate((table) =>
       ['thead .rail-names > [aria-hidden]', 'tbody tr:first-child .rail-marks > span'].map((selector) =>

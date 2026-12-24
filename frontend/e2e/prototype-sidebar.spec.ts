@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { monitor, phone, tabletPortrait } from './screens';
+import { laptop, monitor, phone, tabletPortrait } from './screens';
 
 const PAGES = [
   'Knowledge',
@@ -16,7 +16,7 @@ const PAGES = [
   'Experiments',
 ];
 
-for (const { width, height } of [monitor, { width: 1280, height: 720 }, tabletPortrait]) {
+for (const { width, height } of [monitor, laptop, tabletPortrait]) {
   test(`the sidebar shows every page at once at ${String(width)}px and opens each one`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/prototype.html#/inbox');

@@ -78,7 +78,7 @@ async function coveredPoints(page: Page): Promise<string[]> {
   }, POPUP);
 }
 
-for (const { width, height } of [laptop, tabletLandscape, tabletPortrait, { width: 620, height: 900 }, phone]) {
+for (const { width, height } of [laptop, tabletLandscape, tabletPortrait, phone]) {
   test(`every opener on every page opens a popup that is on top and inside the viewport at ${String(width)}px`, async ({ page }) => {
     test.setTimeout(300_000);
     await page.setViewportSize({ width, height });

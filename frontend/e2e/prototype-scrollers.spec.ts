@@ -64,18 +64,16 @@ for (const { width, height } of [laptop, phone]) {
   });
 }
 
-for (const { width, height } of [phone, { width: 360, height: 640 }]) {
-  test(`the Blind test detail has one scroller, the page, at ${String(width)}x${String(height)}`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
-    await page.goto('/prototype.html#/blind-tests/bt-1');
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    const scrollers = await page.evaluate(
-      () =>
-        [...document.querySelectorAll<HTMLElement>('*')].filter((el) => {
-          const { overflowY } = getComputedStyle(el);
-          return (overflowY === 'auto' || overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 1 && el.clientHeight > 0;
-        }).length,
-    );
-    expect(scrollers).toBe(1);
-  });
-}
+test('the Blind test detail has one scroller, the page, on a phone', async ({ page }) => {
+  await page.setViewportSize(phone);
+  await page.goto('/prototype.html#/blind-tests/bt-1');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  const scrollers = await page.evaluate(
+    () =>
+      [...document.querySelectorAll<HTMLElement>('*')].filter((el) => {
+        const { overflowY } = getComputedStyle(el);
+        return (overflowY === 'auto' || overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 1 && el.clientHeight > 0;
+      }).length,
+  );
+  expect(scrollers).toBe(1);
+});

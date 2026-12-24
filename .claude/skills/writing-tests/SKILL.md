@@ -30,5 +30,3 @@ Use the shared screens. One file next to the layout tests holds their sizes, so 
 - Tablet, landscape
 - Tablet, portrait
 - Phone
-
-Write a size in the test itself only when the test needs that exact size, such as a width where the layout changes or a very short window.

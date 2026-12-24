@@ -7,7 +7,7 @@ async function pageBox(page: Page) {
   return page.locator('.workspace-scroll').boundingBox();
 }
 
-for (const { width, height } of [laptop, phone, { width: 360, height: 640 }]) {
+for (const { width, height } of [laptop, phone]) {
   test(`the manager is a floating window that leaves the page alone at ${String(width)}x${String(height)}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/prototype.html#/knowledge');

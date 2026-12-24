@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { env } from 'node:process';
 import { defineConfig, devices } from '@playwright/test';
+import { laptop } from './e2e/screens';
 
 const frontendPort = env.NIGHTDOKK_FRONTEND_PORT ?? '4173';
 const frontendUrl = `http://127.0.0.1:${frontendPort}`;
@@ -14,7 +15,7 @@ export default defineConfig({
   workers: env.CI ? '100%' : undefined,
   testMatch: 'prototype-*.spec.ts',
   outputDir: './node_modules/.cache/playwright',
-  use: { ...devices['Desktop Chrome'], baseURL: frontendUrl },
+  use: { ...devices['Desktop Chrome'], viewport: laptop, baseURL: frontendUrl },
   webServer: {
     command: `${built ? '' : 'npm run build && '}npm run preview -- --host 127.0.0.1 --port ${frontendPort} --strictPort`,
     url: frontendUrl,

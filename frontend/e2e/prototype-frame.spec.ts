@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { laptop, phone } from './screens';
+import { laptop, monitor, phone, screens, tabletLandscape, tabletPortrait } from './screens';
 
 const PAGES = [
   '#/inbox',
@@ -20,10 +20,10 @@ const PAGES = [
   '#/settings',
 ] as const;
 
-for (const width of [620, 820, 1024, 1440]) {
+for (const { width, height } of screens) {
   test(`the page head is its own row that nothing scrolls under, with every control inside it, at ${String(width)}px`, async ({ page }) => {
     test.setTimeout(120_000);
-    await page.setViewportSize({ width, height: 800 });
+    await page.setViewportSize({ width, height });
     for (const hash of PAGES) {
       await page.goto(`/prototype.html${hash}`);
       await expect(page.locator('main')).toBeVisible();
@@ -62,9 +62,9 @@ for (const width of [620, 820, 1024, 1440]) {
   });
 }
 
-for (const width of [1024, 1280, 1440]) {
+for (const { width, height } of [tabletLandscape, laptop, monitor]) {
   test(`the Agents head and tab strip keep one box across the Agents tabs at ${String(width)}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 800 });
+    await page.setViewportSize({ width, height });
     await page.goto('/prototype.html#/agents/requests');
     const boxes = async () => {
       const head = await page.locator('.page-head-slot').boundingBox();
@@ -84,9 +84,9 @@ for (const width of [1024, 1280, 1440]) {
   });
 }
 
-for (const width of [390, 620, 760, 768, 820, 900, 1024, 1440]) {
+for (const { width, height } of screens) {
   test(`the footer is one aligned row without a scrollbar at ${String(width)}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 800 });
+    await page.setViewportSize({ width, height });
     await page.goto('/prototype.html#/issues/issues');
     const result = await page.evaluate(() => {
       const footer = document.querySelector<HTMLElement>('.workspace-tools');
@@ -106,8 +106,8 @@ for (const width of [390, 620, 760, 768, 820, 900, 1024, 1440]) {
 }
 
 for (const hash of ['#/agents/orchestrators', '#/experiments', '#/knowledge', '#/issues/issues', '#/boards']) {
-  test(`every dialog on ${hash} fits a 360x640 phone, with its title, close button and actions in view`, async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 640 });
+  test(`every dialog on ${hash} fits a phone, with its title, close button and actions in view`, async ({ page }) => {
+    await page.setViewportSize(phone);
     await page.goto(`/prototype.html${hash}`);
     const openers = await page.locator('main [aria-haspopup="dialog"]').count();
     for (let index = 0; index < openers; index += 1) {
@@ -116,7 +116,7 @@ for (const hash of ['#/agents/orchestrators', '#/experiments', '#/knowledge', '#
       await expect(dialog).toBeVisible();
       const box = await dialog.boundingBox();
       expect(
-        box && box.y >= 0 && box.y + box.height <= 640 && box.x >= 0 && box.x + box.width <= 360,
+        box && box.y >= 0 && box.y + box.height <= phone.height && box.x >= 0 && box.x + box.width <= phone.width,
         `${hash} dialog ${String(index)} box`,
       ).toBe(true);
       const heading = await dialog.getByRole('heading').first().boundingBox();
@@ -125,28 +125,21 @@ for (const hash of ['#/agents/orchestrators', '#/experiments', '#/knowledge', '#
         .getByRole('button', { name: /^(Close|Cancel)/ })
         .first()
         .boundingBox();
-      expect(close && close.y + close.height <= 640, 'a close control is in view').toBe(true);
+      expect(close && close.y + close.height <= phone.height, 'a close control is in view').toBe(true);
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toHaveCount(0);
     }
   });
 }
 
-for (const { width, height, share } of [
-  { ...phone, share: 0.55 },
-  { width: 360, height: 640, share: 0.45 },
-]) {
-  test(`a phone page keeps at least ${String(share * 100)}% of the height for its content at ${String(width)}x${String(height)}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height });
-    for (const hash of ['#/inbox', '#/projects', '#/statistics/efficiency', '#/agents/orchestrators', '#/boards', '#/settings']) {
-      await page.goto(`/prototype.html${hash}`);
-      const box = await page.locator('.workspace-scroll').boundingBox();
-      expect((box?.height ?? 0) / height, hash).toBeGreaterThanOrEqual(share);
-    }
-  });
-}
+test('a phone page keeps at least 55% of the height for its content', async ({ page }) => {
+  await page.setViewportSize(phone);
+  for (const hash of ['#/inbox', '#/projects', '#/statistics/efficiency', '#/agents/orchestrators', '#/boards', '#/settings']) {
+    await page.goto(`/prototype.html${hash}`);
+    const box = await page.locator('.workspace-scroll').boundingBox();
+    expect((box?.height ?? 0) / phone.height, hash).toBeGreaterThanOrEqual(0.55);
+  }
+});
 
 test('the limits and the node status keep their place from page to page, with or without a manager', async ({ page }) => {
   await page.setViewportSize(laptop);
@@ -182,8 +175,8 @@ test('Boards All tasks keeps the column headings in view while the page scrolls'
 });
 
 test('tags on Issues and Prevention never break inside a word', async ({ page }) => {
-  for (const width of [620, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
+  for (const { width, height } of [phone, laptop]) {
+    await page.setViewportSize({ width, height });
     for (const hash of ['#/issues/issues', '#/issues/tags']) {
       await page.goto(`/prototype.html${hash}`);
       const broken = await page.evaluate(
@@ -197,13 +190,16 @@ test('tags on Issues and Prevention never break inside a word', async ({ page })
   }
 });
 
-for (const width of [1440, 768]) {
+for (const { width, height, spare } of [
+  { ...laptop, spare: 1 },
+  { ...tabletPortrait, spare: 400 },
+]) {
   test(`the run list does not widen past its table at ${String(width)}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ width, height });
     await page.goto('/prototype.html#/agents/orchestrators');
     const panel = page.getByRole('tabpanel', { name: 'Run list' });
     const widths = await panel.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
-    expect(widths.scroll - widths.client).toBeLessThanOrEqual(width >= 1440 ? 1 : 400);
+    expect(widths.scroll - widths.client).toBeLessThanOrEqual(spare);
   });
 }
 
