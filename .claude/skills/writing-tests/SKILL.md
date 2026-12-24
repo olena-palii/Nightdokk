@@ -5,5 +5,17 @@ description: How to write tests. Use before adding or changing a test in the bac
 
 # Writing tests
 
-- Do not mock SQLite or Git. Create a temporary database and a temporary repository in `tmp_path`, never the ones in use. Fake only `podman`, `claude`, `codex`, and clocks.
-- Test at the cheapest level: a rule for all code in a static check, logic in `domain/`, a `ui/` component once in `ui/`, layout in Playwright, looks by eye in the gallery.
+## Real or fake
+
+- **SQLite and Git:** real, but temporary. Create a new database and a new repository in `tmp_path`, never use the existing ones.
+- **`podman`, `claude`, `codex`, and clocks:** fake.
+
+## Where a test goes
+
+Pick the cheapest level that can catch the problem:
+
+- **A rule for all code:** a static check.
+- **Logic:** a unit test in `domain/`.
+- **A shared component:** one test in `ui/`.
+- **Layout:** Playwright.
+- **Looks:** no test, check by eye in the gallery.
