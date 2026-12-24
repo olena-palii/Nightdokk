@@ -19,3 +19,9 @@ Pick the fastest check that can catch the problem:
 - **A shared component:** one test next to the component.
 - **Layout:** a browser test.
 - **Appearance:** no test. Look at it in the gallery.
+
+## Screen sizes for layout tests
+
+- **Desktop:** 1440 × 900
+- **Tablet:** 768 × 1024
+- **Phone:** 390 × 844
