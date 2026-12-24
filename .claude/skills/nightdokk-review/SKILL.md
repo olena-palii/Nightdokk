@@ -5,27 +5,28 @@ description: Review a Nightdokk pull request, branch, or uncommitted diff agains
 
 # Nightdokk review
 
-Check the change against `CLAUDE.md` and `.claude/rules/`. Leave out what static analysis catches.
+Find the problems below in the change. Leave out what static analysis catches.
 
 **Code**
 
-- Does each concept have one name and one type, and each outside program one adapter?
-- Can a type hold a state that must not exist: optional fields that are only set together, or a flag where a tagged union belongs?
-- Is a dependency optional only for the tests?
-- Is outside input parsed once, where it enters, with no `cast` after that?
-- Is session state kept anywhere besides SQLite, such as in a dict in memory?
+- Code that nothing needs now: a fallback, support for an old version or format, handling of input that cannot occur, or an option nobody sets. The prototype may be ahead of the product.
+- One concept with two names or two types, or an outside program with two adapters.
+- A type that can hold a state that must not exist: optional fields that are only set together, or a flag where a tagged union belongs.
+- A dependency that is optional only for the tests.
+- Outside input parsed anywhere but where it enters, or a `cast` after that.
+- Session state kept anywhere besides SQLite, such as in a dict in memory.
 
 **UI**
 
-- Is there a variant of a component that only the gallery uses?
-- Can the user open every run and issue whose id is shown?
-- Does a comparison state its metric, period, sample size, baseline, and the groups compared?
+- A variant of a component that only the gallery uses.
+- A run or an issue whose id is shown but which the user cannot open.
+- A comparison without its metric, period, sample size, baseline, or the groups compared.
 
 **Tests**
 
-- Does a test check internal state or a private helper instead of what a user or caller sees?
-- Does each test cover one behavior, with a name that says what broke?
-- Does a test repeat a table from the code, or what another level or a `ui/` component's own test checks?
+- A test that checks internal state or a private helper instead of what a user or caller sees.
+- A test that covers several behaviors, or whose name does not say what broke.
+- A test that repeats a table from the code, or what another level or a `ui/` component's own test checks.
 
 ## Report
 

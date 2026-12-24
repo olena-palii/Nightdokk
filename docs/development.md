@@ -1,6 +1,6 @@
 # Development & Testing Guide
 
-Internal commands for running the mock UI server, individual services, linters, typecheckers, unit/integration tests, and Playwright layout tests. See [CLAUDE.md](../CLAUDE.md) for engineering standards and [SPEC.md](../SPEC.md) for architecture.
+Internal commands for running the mock UI server, individual services, linters, typecheckers, unit/integration tests, and Playwright layout tests. See [SPEC.md](../SPEC.md) for architecture.
 
 ## Available npm scripts (from repo root)
 
@@ -270,7 +270,7 @@ Ruff's `S603` is off: it flags every `subprocess` call without a shell, which is
 
 ## Code limits
 
-The checks keep functions and files small enough to read. When one fails, split the code into well-named functions, components, or files. Never raise a limit or silence it.
+The checks keep functions and files small enough to read. When one fails, split the code into well-named functions, components, or files.
 
 | Limit | Frontend (ESLint) | Backend |
 |---|---|---|
