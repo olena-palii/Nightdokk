@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: Review a pull request, branch, or uncommitted diff. Use when asked to review a change.
+description: How to review a pull request, branch, or uncommitted diff. Use for every code review.
 ---
 
 # Code review
