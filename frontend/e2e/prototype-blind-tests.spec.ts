@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { laptop, phone, screens, tabletPortrait } from './screens';
+import { laptop, phone, tabletPortrait } from './screens';
 import { pick } from './select';
 
 function card(page: Page, name: string) {
@@ -53,19 +53,6 @@ test('the outlook of a test shows while creating it and not on a finished one', 
   await expect(page.getByRole('article', { name: 'Agent report' }).first()).toBeVisible();
   await expect(outlook).toHaveCount(0);
 });
-
-for (const { width, height } of screens) {
-  test(`Blind test pages need no sideways scroll at ${String(width)}x${String(height)}`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
-    for (const path of ['', '/new', '/bt-3', '/bt-1', '/bt-2']) {
-      await page.goto(`/prototype.html#/blind-tests${path}`);
-      const main = page.getByRole('main');
-      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-      expect(await main.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-    }
-  });
-}
 
 for (const { width, height } of [tabletPortrait, laptop]) {
   test(`Blind test pages fit the workspace at ${String(width)}px`, async ({ page }) => {

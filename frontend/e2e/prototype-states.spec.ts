@@ -1,0 +1,113 @@
+import { expect, test } from '@playwright/test';
+import { layoutProblems } from './layout-problems';
+import { pageStates } from './page-states';
+import { laptop, phone, screens } from './screens';
+
+for (const { width, height } of screens) {
+  for (const { name, route, open } of pageStates) {
+    test(`${name}: everything fits at ${String(width)}x${String(height)}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto(`/prototype.html#/${route}`);
+      await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+      await open?.(page);
+      expect(await layoutProblems(page)).toEqual([]);
+    });
+  }
+}
+
+for (const { fault, route, screen, css, found } of [
+  {
+    fault: 'a page wider than the screen',
+    route: 'library',
+    screen: phone,
+    css: '.workspace-scroll > * { width: 700px }',
+    found: /scrolls sideways/,
+  },
+  {
+    fault: 'a control cut at its side',
+    route: 'issues/tags',
+    screen: phone,
+    css: 'main button { max-width: 30px; overflow: hidden; white-space: nowrap }',
+    found: /is cut by/,
+  },
+  {
+    fault: 'a title cut at the bottom',
+    route: 'experiments',
+    screen: laptop,
+    css: 'main h3 { height: 9px; overflow: hidden }',
+    found: /at the bottom/,
+  },
+  {
+    fault: 'a button pushed below the screen',
+    route: 'agents/orchestrators/run-118/decisions',
+    screen: phone,
+    css: '[aria-label="Run details"] { min-height: 900px; flex-shrink: 0 }',
+    found: /at the bottom/,
+  },
+  {
+    fault: 'an absolute button over a title',
+    route: 'stages',
+    screen: laptop,
+    css: '.page-head { position: relative } .focus-toggle { position: absolute; left: 0; top: 0 }',
+    found: /overlaps/,
+  },
+  { fault: 'text over other text', route: 'settings', screen: laptop, css: 'main p { margin-top: -14px }', found: /overlaps/ },
+  {
+    fault: 'a dialog off the screen',
+    route: 'agents/orchestrators',
+    screen: phone,
+    css: '[role="dialog"] { translate: 200px }',
+    found: /leaves the screen$/m,
+  },
+  {
+    fault: 'a document wider than the screen',
+    route: 'settings',
+    screen: phone,
+    css: 'html, body, #root, .workspace-body { overflow: visible !important } body { width: 700px !important }',
+    found: /^the page scrolls sideways$/m,
+  },
+  {
+    fault: 'text past the side of its box',
+    route: 'experiments',
+    screen: laptop,
+    css: '[role="article"] { width: 200px } main h3 { width: 600px }',
+    found: /leaves its box at the side/m,
+  },
+  {
+    fault: 'text past the bottom of its box',
+    route: 'experiments',
+    screen: laptop,
+    css: '[role="article"] { height: 60px }',
+    found: /leaves its box at the bottom/m,
+  },
+  {
+    fault: 'a button past the side of the screen',
+    route: 'stages',
+    screen: laptop,
+    css: '.focus-toggle { position: fixed; left: 1420px; top: 200px }',
+    found: /leaves the screen$/m,
+  },
+  {
+    fault: 'a button past the bottom of the screen',
+    route: 'stages',
+    screen: laptop,
+    css: '.focus-toggle { position: fixed; left: 300px; top: 850px }',
+    found: /leaves the screen at the bottom/m,
+  },
+  {
+    fault: 'a button past the top of the screen',
+    route: 'stages',
+    screen: laptop,
+    css: '.focus-toggle { position: fixed; left: 300px; top: -30px }',
+    found: /leaves the screen at the top/m,
+  },
+]) {
+  test(`the check finds ${fault}`, async ({ page }) => {
+    await page.setViewportSize(screen);
+    await page.goto(`/prototype.html#/${route}`);
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+    if (fault.includes('dialog')) await page.getByRole('button', { name: 'Create new' }).click();
+    await page.addStyleTag({ content: css });
+    expect((await layoutProblems(page)).join('\n')).toMatch(found);
+  });
+}

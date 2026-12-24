@@ -64,14 +64,3 @@ test('on a phone the card title uses the card, not the room left beside the butt
   const box = await card.boundingBox();
   expect(title && box ? title.width / box.width : 0).toBeGreaterThan(0.85);
 });
-
-test('the experiment report hides nothing sideways on a phone', async ({ page }) => {
-  await open(page, '#/experiments', phone.width, phone.height);
-  await page
-    .getByRole('button', { name: /^Report for / })
-    .first()
-    .click();
-  await expect(page).toHaveURL(/#\/experiments\/.+/);
-  const table = page.getByRole('table');
-  expect(await table.evaluate((el) => (el.parentElement ? el.parentElement.scrollWidth - el.parentElement.clientWidth : -1))).toBe(0);
-});
