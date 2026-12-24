@@ -1,6 +1,7 @@
 import { ChevronDown, Plus, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { EffortLevel } from '@/domain/effort';
+import { newId } from '@/domain/newId';
 import { runModelIds, runModels, type ProviderId } from '@/domain/types';
 import type { AgentVariant, BlindVariantConfig } from '@/features/blind-test-data/blindTestTypes';
 import { ProfileSummary } from '@/features/blind-test-profiles/ProfilePicker';
@@ -29,7 +30,7 @@ function defaultVariant(index: number): AgentVariant {
   if (!preset) throw new Error('Missing blind test preset');
   return {
     kind: 'job',
-    id: crypto.randomUUID(),
+    id: newId(),
     label: `Version ${String(index + 1)}`,
     model: preset.model,
     effort: preset.effort,
@@ -106,7 +107,7 @@ function AddVersion({ comparison }: { comparison: Comparison }) {
         : {
             kind,
             profile: preselected,
-            id: crypto.randomUUID(),
+            id: newId(),
             label: preselected.name,
           };
     change([...versions, next]);

@@ -1,5 +1,6 @@
 import { patchById } from '@/domain/lists';
 import { useCallback, useMemo, useState } from 'react';
+import { newId } from '@/domain/newId';
 import { TODAY } from '@/domain/today';
 import type { Run } from '@/domain/types';
 import {
@@ -109,7 +110,7 @@ export function useMockBlindTests(setRuns: Setter<Run[]>) {
 
   const createBlindTest = useCallback(
     (input: CreateBlindTestInput): string => {
-      const test = buildBlindTest(`bt-${crypto.randomUUID()}`, input);
+      const test = buildBlindTest(`bt-${newId()}`, input);
       setRuns((previous) => [...blindRuns(test), ...previous]);
       setBlindTests((previous) => [test, ...previous]);
       return test.id;

@@ -135,7 +135,10 @@ function PrototypeShell() {
   );
 }
 
+const SERVED_ALONE = import.meta.env.PROD && import.meta.env.MODE === 'prototype';
+
 function PrototypeLinks() {
+  if (SERVED_ALONE) return null;
   return (
     <>
       <a
