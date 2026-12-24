@@ -521,6 +521,7 @@ export interface components {
       useful: boolean | null;
     };
     DeviceLink: {
+      device_id: string;
       expires_at: string;
       url: string;
     };

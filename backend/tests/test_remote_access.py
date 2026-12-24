@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack
 from datetime import timedelta
 from pathlib import Path
+from shutil import rmtree
 
 import pytest
 from fastapi import FastAPI
@@ -243,6 +244,61 @@ async def test_access_stays_off_when_it_cannot_be_opened(computer: Computer, mis
 
     assert (failed.status_code, failed.json()["detail"]) == (503, f"no {missing}")
     assert (await local.get(API)).json()["enabled"] is False
+
+
+async def test_a_new_home_address_forgets_the_devices_of_the_old_one(computer: Computer) -> None:
+    local = await computer.turn_on()
+    device = await computer.device(local)
+    computer.network = "localhost"
+
+    link = (await local.post(f"{API}/links")).json()
+
+    assert link["url"].startswith("http://localhost:")
+    assert (await local.get(API)).json()["devices"] == []
+    with pytest.raises(ConnectError):
+        await device.get("/")
+
+
+@pytest.mark.parametrize("address", [None, "192.0.2.1"])
+async def test_devices_keep_their_access_when_a_new_address_cannot_be_opened(
+    computer: Computer, address: str | None
+) -> None:
+    local = await computer.turn_on()
+    device = await computer.device(local)
+    computer.network = address
+
+    assert (await local.post(f"{API}/links")).status_code == 503
+
+    assert (await device.get("/")).text == "the product"
+    assert len((await local.get(API)).json()["devices"]) == 1
+
+
+async def test_a_lost_build_is_made_again(computer: Computer) -> None:
+    local = await computer.turn_on()
+    device = await computer.device(local)
+    rmtree(computer.builds[0])
+
+    await computer.turn_on()
+
+    assert (await device.get("/")).text == "the product"
+
+
+async def test_turning_on_twice_at_once_builds_once(computer: Computer) -> None:
+    await asyncio.gather(computer.turn_on(), computer.turn_on())
+
+    assert len(computer.builds) == 1
+
+
+async def test_a_link_names_the_device_it_lets_in(computer: Computer) -> None:
+    local = await computer.turn_on()
+    unused = (await local.post(f"{API}/links")).json()
+    used = (await local.post(f"{API}/links")).json()
+    base = used["url"].split("/connect/")[0]
+    async with AsyncClient(headers={"Origin": base}) as device:
+        assert (await device.post(used["url"])).status_code == 303
+
+    (listed,) = (await local.get(API)).json()["devices"]
+    assert listed["id"] == used["device_id"] != unused["device_id"]
 
 
 class _Kept(logging.Handler):

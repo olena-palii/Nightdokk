@@ -31,5 +31,6 @@ class RemoteAccessChange(BaseModel):
 class DeviceLink(BaseModel):
     model_config = ConfigDict(frozen=True)
 
+    device_id: UUID
     url: str
     expires_at: datetime

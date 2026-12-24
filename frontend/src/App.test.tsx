@@ -51,7 +51,8 @@ describe('the product Settings page', () => {
     window.location.hash = '';
     vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
       if (url.startsWith('/api/runs')) return reply(runs);
-      if (url === '/api/remote-access/links') return reply({ url: LINK, expires_at: new Date(Date.now() + 600_000).toISOString() }, 201);
+      if (url === '/api/remote-access/links')
+        return reply({ device_id: tablet.id, url: LINK, expires_at: new Date(Date.now() + 600_000).toISOString() }, 201);
       if (url.startsWith('/api/remote-access')) {
         if (init?.method === 'PUT') remoteAccess = { ...remoteAccess, ...(JSON.parse(init.body as string) as { enabled: boolean }) };
         if (init?.method === 'DELETE') remoteAccess = { ...remoteAccess, devices: [] };
@@ -102,6 +103,10 @@ describe('the product Settings page', () => {
     expect(await screen.findByRole('textbox', { name: 'One-time link' })).toHaveValue(LINK);
     expect(screen.queryByRole('button', { name: /connected device/ })).not.toBeInTheDocument();
 
+    remoteAccess = { ...remoteAccess, devices: [{ ...tablet, id: 'phone', name: 'iPhone, Safari' }] };
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(screen.getByRole('textbox', { name: 'One-time link' })).toBeInTheDocument();
+
     remoteAccess = { ...remoteAccess, devices: [tablet] };
     await act(() => vi.advanceTimersByTimeAsync(5000));
 
@@ -109,6 +114,7 @@ describe('the product Settings page', () => {
     expect(screen.getByRole('button', { name: '1 connected device' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Remove iPad, Safari' }));
     expect(await screen.findByText('No device is connected.')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'One-time link' })).not.toBeInTheDocument();
     vi.useRealTimers();
   });
 

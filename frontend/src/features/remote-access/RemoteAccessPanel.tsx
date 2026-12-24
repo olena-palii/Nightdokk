@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { formatAgo } from '@/domain/format';
-import { hasNewDevice, minutesSince } from '@/domain/remoteAccess';
+import { minutesSince } from '@/domain/remoteAccess';
 import { CopyButton } from '@/features/agents/CopyButton';
 import { useRemoteAccessStore, type ConnectedDevice, type DeviceLink } from '@/store/remoteAccess';
 import { Badge, Button, Input, Panel, Switch } from '@/ui';
@@ -50,14 +50,14 @@ function ConnectDevice() {
   const { devices, createLink } = useRemoteAccessStore();
   const { busy, failure, run } = useAction();
   const now = useNow(1000);
-  const [made, setMade] = useState<{ link: DeviceLink; before: string[] } | null>(null);
-  const ids = devices.map((device) => device.id);
-  const open = made && Date.parse(made.link.expires_at) > now && !hasNewDevice(made.before, ids) ? made.link : null;
+  const [link, setLink] = useState<DeviceLink | null>(null);
+  if (link && devices.some((device) => device.id === link.device_id)) setLink(null);
+  const open = link && Date.parse(link.expires_at) > now ? link : null;
   return (
     <li className="space-y-3 px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-style-caption min-w-0">A link lets one device in, for 30 days at most or until Nightdokk stops.</p>
-        <Button variant="primary" disabled={busy} onClick={() => void run(async () => setMade({ link: await createLink(), before: ids }))}>
+        <Button variant="primary" disabled={busy} onClick={() => void run(async () => setLink(await createLink()))}>
           Connect device
         </Button>
       </div>

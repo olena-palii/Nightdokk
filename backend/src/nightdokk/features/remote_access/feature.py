@@ -73,20 +73,24 @@ class _HomeNetworkSite:
             address = await asyncio.to_thread(self._wiring.home_address)
         except RuntimeError as exc:
             raise RemoteAccessUnavailableError(str(exc)) from exc
+        self._pages = self._pages or TemporaryDirectory(prefix="nightdokk-site-")
+        await asyncio.to_thread(self._build_missing, self._pages)
         if self._listening is not None and self._listening.address == address:
             return self._listening.url
+        opened = self._start_listening(address, Path(self._pages.name))
         await self._stop_listening()
-        self._pages = self._pages or await asyncio.to_thread(self._build)
-        self._listening = self._start_listening(address, Path(self._pages.name))
-        return self._listening.url
+        self._listening = opened
+        return opened.url
 
-    def _build(self) -> TemporaryDirectory[str]:
-        pages = TemporaryDirectory(prefix="nightdokk-site-")
-        problem = self._wiring.build_site(Path(pages.name))
+    def _build_missing(self, pages: TemporaryDirectory[str]) -> None:
+        folder = Path(pages.name)
+        if (folder / "index.html").is_file():
+            return
+        folder.mkdir(mode=0o700, exist_ok=True)
+        problem = self._wiring.build_site(folder)
         if problem is not None:
             pages.cleanup()
             raise RemoteAccessUnavailableError(problem)
-        return pages
 
     def _start_listening(self, address: str, pages: Path) -> _Listening:
         try:

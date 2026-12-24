@@ -1,7 +1,7 @@
 import asyncio
 from datetime import timedelta
 from typing import Protocol
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from nightdokk.core.ports import ClockPort
 from nightdokk.features.device_gate.service import CONNECT_PATH, DeviceRegistry
@@ -32,6 +32,7 @@ class RemoteAccessService:
         self._clock = clock
         self._changing = asyncio.Lock()
         self._enabled = False
+        self._address: str | None = None
 
     @property
     def enabled(self) -> bool:
@@ -39,8 +40,15 @@ class RemoteAccessService:
 
     async def turn_on(self) -> None:
         async with self._changing:
-            await self._site.open()
+            await self._open()
             self._enabled = True
+
+    async def _open(self) -> str:
+        address = await self._site.open()
+        if address != self._address:
+            self._registry.forget_everything()
+            self._address = address
+        return address
 
     async def turn_off(self) -> None:
         async with self._changing:
@@ -52,9 +60,11 @@ class RemoteAccessService:
         async with self._changing:
             if not self._enabled:
                 raise RemoteAccessOffError
-            address = await self._site.open()
+            address = await self._open()
+            device_id = uuid4()
             return DeviceLink(
-                url=f"{address}{CONNECT_PATH}{self._registry.new_link()}",
+                device_id=device_id,
+                url=f"{address}{CONNECT_PATH}{self._registry.new_link(device_id)}",
                 expires_at=self._clock.now() + LINK_LIFETIME,
             )
 

@@ -23,6 +23,12 @@ class Device:
     removed: asyncio.Event = field(default_factory=asyncio.Event, compare=False, repr=False)
 
 
+@dataclass(frozen=True)
+class _Link:
+    device_id: UUID
+    made_at: datetime
+
+
 def _digest(secret: str) -> bytes:
     return sha256(secret.encode("utf-8", "surrogatepass")).digest()
 
@@ -31,30 +37,29 @@ class DeviceRegistry:
     def __init__(self, clock: ClockPort, link_lifetime: timedelta = timedelta.max) -> None:
         self._clock = clock
         self._link_lifetime = link_lifetime
-        self._links: dict[bytes, datetime] = {}
+        self._links: dict[bytes, _Link] = {}
         self._devices: dict[bytes, Device] = {}
 
-    def new_link(self) -> str:
-        now = self._clock.now()
-        self._links = {link: made for link, made in self._links.items() if self._is_fresh(made)}
+    def new_link(self, device_id: UUID | None = None) -> str:
+        self._links = {code: link for code, link in self._links.items() if self._is_fresh(link)}
         code = token_urlsafe(_SECRET_BYTES)
-        self._links[_digest(code)] = now
+        self._links[_digest(code)] = _Link(device_id or uuid4(), self._clock.now())
         return code
 
-    def _is_fresh(self, made_at: datetime) -> bool:
-        return self._clock.now() - made_at < self._link_lifetime
+    def _is_fresh(self, link: _Link) -> bool:
+        return self._clock.now() - link.made_at < self._link_lifetime
 
     def link_works(self, code: str) -> bool:
-        made_at = self._links.get(_digest(code))
-        return made_at is not None and self._is_fresh(made_at)
+        link = self._links.get(_digest(code))
+        return link is not None and self._is_fresh(link)
 
     def redeem(self, code: str, name: str) -> str | None:
         if not self.link_works(code):
             return None
-        del self._links[_digest(code)]
+        device_id = self._links.pop(_digest(code)).device_id
         token = token_urlsafe(_SECRET_BYTES)
         now = self._clock.now()
-        self._devices[_digest(token)] = Device(uuid4(), name, now, now, now + DEVICE_LIFETIME)
+        self._devices[_digest(token)] = Device(device_id, name, now, now, now + DEVICE_LIFETIME)
         return token
 
     def recognise(self, token: str) -> Device | None:

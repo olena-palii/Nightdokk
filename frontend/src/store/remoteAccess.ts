@@ -9,6 +9,7 @@ export interface ConnectedDevice {
 }
 
 export interface DeviceLink {
+  device_id: string;
   url: string;
   expires_at: string;
 }
