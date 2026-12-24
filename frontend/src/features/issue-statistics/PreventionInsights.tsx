@@ -29,7 +29,7 @@ export function PreventionInsights({ tag }: { tag: string }) {
         <>
           <ul className="mt-3 grid gap-2 sm:grid-cols-3">
             {ranked.slice(0, 3).map(({ name, association }) => (
-              <li key={name} className="space-y-2 border border-border bg-surface-muted p-3">
+              <li key={name} className="space-y-2 border rounded-panel border-border bg-surface-muted p-panel-sm">
                 <h4 className="text-style-subheading">
                   <DefinitionLink name={name} />
                 </h4>

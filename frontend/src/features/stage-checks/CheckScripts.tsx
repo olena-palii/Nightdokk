@@ -51,7 +51,7 @@ export function CheckScriptRows({
   actions?: RowActions;
 }) {
   return (
-    <ol className="mt-2.5 divide-y divide-border/60 border-t border-border">
+    <ol className="mt-2.5 divide-y divide-divider/60 border-t border-divider">
       {scripts.map((script, index) => (
         <ScriptRow key={script.id} script={script} index={index} onToggle={(enabled) => onToggle(script.id, enabled)} actions={actions} />
       ))}
@@ -80,7 +80,7 @@ export function CheckScriptList({ scripts, onChange }: { scripts: readonly Check
   };
 
   return (
-    <div className="space-y-1 border-t border-border pt-4">
+    <div className="space-y-1 border-t border-divider pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h2 className="text-style-heading">Scripts</h2>
@@ -108,7 +108,7 @@ export function CheckScriptList({ scripts, onChange }: { scripts: readonly Check
         }}
       />
       {form ? (
-        <div className="flex flex-wrap items-center gap-2 border border-border bg-surface-muted p-3">
+        <div className="flex flex-wrap items-center gap-2 border rounded-panel border-border bg-surface-muted p-panel-sm">
           <Input
             aria-label="Script name"
             placeholder="Script name..."

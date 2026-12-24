@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react';
+
 interface Drawing {
   tone?: string;
   line: string;
@@ -84,12 +86,24 @@ export function isGlyphName(name: string): name is GlyphName {
   return name in DRAWINGS;
 }
 
+interface GlyphScale extends CSSProperties {
+  '--glyph-scale': number;
+}
+
 export function Glyph({ name, size, page }: { name: GlyphName; size: number; page?: string }) {
   const { tone, line, solid }: Drawing = DRAWINGS[name];
+  const style: GlyphScale = { '--glyph-scale': 20 / size };
   return (
-    <svg className={page ? 'page-icon' : 'glyph'} data-page={page} width={size} height={size} viewBox="0 0 20 20" aria-hidden="true">
-      {tone && <path fill="currentColor" fillOpacity=".22" d={tone} />}
-      <path fill="none" stroke="currentColor" strokeWidth={30 / size} d={line} />
+    <svg
+      style={style}
+      className={page ? 'page-icon' : 'glyph'}
+      data-page={page}
+      width={size}
+      height={size}
+      viewBox="0 0 20 20"
+      aria-hidden="true">
+      {tone && <path className="glyph-tone" fill="currentColor" d={tone} />}
+      <path fill="none" stroke="currentColor" className="glyph-line" d={line} />
       {solid && <path fill="currentColor" d={solid} />}
     </svg>
   );

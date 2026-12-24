@@ -66,7 +66,7 @@ interface TreeProps {
   onSelect: ((path: string) => void) | null;
 }
 
-const rowClass = 'flex w-full items-center gap-1.5 py-1.5 pr-3 text-left';
+const rowClass = 'flex w-full items-center gap-1.5 rounded-control py-1.5 pr-3 text-left';
 
 function indent(depth: number) {
   return { paddingLeft: `${String(0.75 + depth * 1.1)}rem` };
@@ -139,7 +139,7 @@ function FolderContents({ node, depth, ...tree }: TreeProps & { node: FolderNode
 
 export function FileTree({ files, ...tree }: TreeProps & { files: readonly FileChange[] }) {
   return (
-    <div className="overflow-hidden border border-border py-1">
+    <div className="overflow-hidden border rounded-panel border-border py-1">
       <FolderContents node={buildFileTree(files)} depth={0} {...tree} />
     </div>
   );

@@ -35,7 +35,7 @@ function PropertyImage({ src }: { src: string }) {
           alt=""
           loading="lazy"
           onError={() => setFailed(true)}
-          className="max-h-40 max-w-full border border-border object-cover"
+          className="max-h-40 max-w-full border rounded-panel border-border object-cover"
         />
       )}
       <ExternalLink href={src}>{src}</ExternalLink>
@@ -52,7 +52,7 @@ function PropertyValue({ name, value }: { name: string; value: NotePropertyValue
       return (
         <span className="flex flex-wrap gap-1.5">
           {(value as readonly string[]).map((item) => (
-            <span key={item} className="bg-surface-subtle px-2 py-0.5 text-style-caption text-text">
+            <span key={item} className="bg-surface-subtle px-2 rounded-badge py-0.5 text-style-caption text-text">
               {item}
             </span>
           ))}
@@ -76,7 +76,7 @@ export function NotePropertiesBlock({ properties }: { properties: NoteProperties
   const [open, setOpen] = useState(false);
   if (entries.length === 0) return null;
   return (
-    <section aria-label="Properties" className="border border-border bg-surface-subtle/50">
+    <section aria-label="Properties" className="border rounded-panel border-border bg-surface-subtle/50">
       <button
         type="button"
         aria-expanded={open}
@@ -90,7 +90,7 @@ export function NotePropertiesBlock({ properties }: { properties: NoteProperties
         <span className="text-style-caption text-text-faint">{entries.length}</span>
       </button>
       {open && (
-        <dl className="grid grid-cols-[minmax(7rem,max-content)_1fr] gap-x-4 gap-y-2.5 border-t border-border px-3 py-3">
+        <dl className="grid grid-cols-[minmax(7rem,max-content)_1fr] gap-x-4 gap-y-2.5 border-t border-divider px-3 py-3">
           {entries.map(([name, value]) => {
             const Icon = KIND_ICON[propertyKind(name, value)];
             return (

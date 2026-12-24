@@ -17,7 +17,11 @@ export function InboxConversionNotice({ onOpen }: { onOpen: (conversion: InboxCo
 
   return (
     <div
-      className={conversion ? 'flex flex-wrap items-center justify-between gap-3 border border-border bg-surface-subtle p-3' : 'sr-only'}>
+      className={
+        conversion
+          ? 'flex flex-wrap items-center justify-between gap-3 border rounded-panel border-border bg-surface-subtle p-panel-sm'
+          : 'sr-only'
+      }>
       <p role="status" className="min-w-0 flex-1 basis-64 text-style-body wrap-anywhere">
         {conversion ? (
           <>

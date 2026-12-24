@@ -32,7 +32,7 @@ export function HeadToHead({ a, b, onClose }: { a: Side; b: Side; onClose?: () =
     <section
       ref={panel}
       aria-label={`${a.group} against ${b.group}`}
-      className="grid gap-4 border border-border bg-surface-muted p-4 md:grid-cols-[16rem_1fr]">
+      className="grid gap-4 border rounded-panel border-border bg-surface-muted p-panel md:grid-cols-[16rem_1fr]">
       <ScoreRadar series={series} label={`${a.group} and ${b.group} on one radar; ${b.group} is dashed`} />
       <div className="min-w-0 space-y-2">
         <div className="flex items-center justify-between gap-2">
@@ -80,7 +80,7 @@ export function HeadToHead({ a, b, onClose }: { a: Side; b: Side; onClose?: () =
               const winner = left === null || right === null || left === right ? 'Even' : left > right ? a.group : b.group;
               const pct = (share: number | null) => (share === null ? '—' : `${String(Math.round(share * 100))}%`);
               return (
-                <tr key={axis} className="border-b border-border">
+                <tr key={axis} className="border-b border-divider">
                   <th scope="row" className="py-1 text-left font-normal">
                     {COMPARISON_AXES[axis].label}
                   </th>

@@ -23,7 +23,9 @@ export function NoteTags({ noteTitle, tags, onOpenTag, onChange }: NoteTagsProps
   return (
     <ul aria-label={`Tags of ${noteTitle}`} className="flex flex-wrap items-center gap-1.5">
       {tags.map((tag) => (
-        <li key={tag} className="inline-flex h-7 items-center gap-0.5 border border-border bg-surface-subtle pr-1 pl-2 text-style-code">
+        <li
+          key={tag}
+          className="inline-flex h-7 items-center gap-0.5 border rounded-badge border-border bg-surface-subtle pr-1 pl-2 text-style-code">
           <button
             type="button"
             aria-label={`Notes with ${tag}`}
@@ -38,7 +40,7 @@ export function NoteTags({ noteTitle, tags, onOpenTag, onChange }: NoteTagsProps
             title={`Remove tag ${tag}`}
             onClick={() => onChange(tags.filter((item) => item !== tag))}
             className={cx(
-              'inline-flex size-5 cursor-pointer items-center justify-center text-text-muted hover:bg-hover hover:text-heading',
+              'inline-flex size-5 rounded-badge cursor-pointer items-center justify-center text-text-muted hover:bg-hover hover:text-heading',
               focusRing,
             )}>
             <X size={14} strokeWidth={2} aria-hidden />
@@ -71,7 +73,7 @@ export function NoteTags({ noteTitle, tags, onOpenTag, onChange }: NoteTagsProps
             type="button"
             onClick={() => setAdding(true)}
             className={cx(
-              'inline-flex h-7 cursor-pointer items-center gap-1 border border-dashed border-border-strong px-2 text-style-label text-text-muted hover:border-highlight-border hover:bg-hover hover:text-heading',
+              'inline-flex h-7 cursor-pointer items-center gap-1 border rounded-badge border-dashed border-border-strong px-2 text-style-label text-text-muted hover:border-highlight-border hover:bg-hover hover:text-heading',
               focusRing,
             )}>
             <Plus size={14} strokeWidth={2} aria-hidden />

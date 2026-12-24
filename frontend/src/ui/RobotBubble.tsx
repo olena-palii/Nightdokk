@@ -1,6 +1,6 @@
 import { ownerOf } from './crewRegistry';
 import { CrewPortrait, type CrewMember } from './CrewPortrait';
-import { BADGE_TONE_CLASSES, type StatusTone } from './Badge';
+import { BADGE_BORDERS, BADGE_SURFACES, type StatusTone } from './Badge';
 import { cx, focusRing } from './cx';
 
 export interface RobotBubbleProps {
@@ -17,12 +17,12 @@ export function RobotBubble({ label, tone, onClick, member = ownerOf('boards'), 
       <div className="grid justify-items-center" data-member={member}>
         <CrewPortrait member={member} />
         {name ? (
-          <small aria-hidden="true" className="text-xs text-text-secondary">
+          <small aria-hidden="true" className="text-fine text-text-secondary">
             {name}
           </small>
         ) : null}
       </div>
-      <span className={cx('relative min-w-0 border px-2.5 py-1 text-left', BADGE_TONE_CLASSES[tone])}>
+      <span className={cx('relative min-w-0 border rounded-panel px-2.5 py-1 text-left', BADGE_SURFACES[tone], BADGE_BORDERS[tone])}>
         <span
           aria-hidden="true"
           className="absolute top-1/2 -left-[5px] h-2 w-2 -translate-y-1/2 rotate-45 border-b border-l border-inherit bg-inherit"

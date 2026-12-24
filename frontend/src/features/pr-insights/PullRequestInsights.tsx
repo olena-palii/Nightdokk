@@ -73,13 +73,16 @@ function ChartRow({
           const crowded = shown?.has(labelled.indexOf(index)) === false;
           return (
             <li key={bucket.start} title={description} aria-label={description} className="min-w-0 text-center">
-              <div className="chart-grid flex h-44 flex-col items-center justify-end border-b border-border-strong">
+              <div className="chart-base chart-grid flex h-44 flex-col items-center justify-end">
                 {amount !== null && (
                   <span data-chart-value="" className={cx('mb-1 truncate text-style-label', crowded && 'invisible')}>
                     {format(amount)}
                   </span>
                 )}
-                <div className={cx('w-3/5 max-w-12', barClass)} style={{ height: percent((0.75 * (amount ?? 0)) / peak) }} />
+                <div
+                  className={cx('w-(--token-chart-column) max-w-12', barClass)}
+                  style={{ height: percent((0.75 * (amount ?? 0)) / peak) }}
+                />
               </div>
             </li>
           );
@@ -146,7 +149,7 @@ export function PullRequestInsights({ pullRequests }: { pullRequests: readonly M
         buckets={buckets}
         value={(bucket) => bucket.merged}
         format={String}
-        barClass="bar-success"
+        barClass="chart-good"
       />
       <ChartRow
         title="Median time to merge"
@@ -154,7 +157,7 @@ export function PullRequestInsights({ pullRequests }: { pullRequests: readonly M
         buckets={buckets}
         value={(bucket) => bucket.medianHours}
         format={formatMergeTime}
-        barClass="bar-review"
+        barClass="chart-review"
       />
       <p className="text-style-caption">{NOTE[period]} Time to merge runs from opening a pull request to merging it.</p>
     </Panel>

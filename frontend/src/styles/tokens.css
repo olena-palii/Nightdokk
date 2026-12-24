@@ -1,6 +1,8 @@
 @theme inline {
   --shadow-*: initial;
-  --shadow-lg: var(--token-shadow-lg);
+  --shadow-control: var(--token-shadow-control);
+  --shadow-panel: var(--token-shadow-panel);
+  --shadow-overlay: var(--token-shadow-overlay);
 }
 
 @theme {
@@ -65,6 +67,10 @@
   --color-viz-8: var(--token-viz-8);
   --color-focus: var(--token-focus);
   --color-overlay: var(--token-overlay);
+  --color-divider: var(--token-divider);
+  --color-table-head: var(--token-table-head);
+  --color-tab-current: var(--token-tab-current);
+  --color-tab-current-text: var(--token-tab-current-text);
 }
 
 @theme {
@@ -77,198 +83,50 @@
   --text-color-info: var(--token-info-text);
   --text-color-primary: var(--token-accent-text);
   --text-color-primary-hover: var(--token-accent-text);
-  --radius-*: initial;
 }
 
-:root[data-theme='light'] {
-  color-scheme: light;
-  --token-surface: oklch(0.988 0.005 75);
-  --token-surface-muted: oklch(0.935 0.005 75);
-  --token-surface-subtle: oklch(0.9564 0.005 75);
-  --token-surface-elevated: oklch(0.988 0.005 75);
-  --token-border: oklch(0.8475 0.005 75);
-  --token-border-strong: oklch(0.5664 0.005 75);
-  --token-heading: oklch(0.215 0.005 75);
-  --token-text: oklch(0.215 0.005 75);
-  --token-text-secondary: oklch(0.2853 0.005 75);
-  --token-text-muted: oklch(0.3555 0.005 75);
-  --token-text-faint: oklch(0.3555 0.005 75);
-  --token-primary: oklch(0.74 0.135 259);
-  --token-primary-hover: oklch(0.79 0.108 259);
-  --token-primary-press: oklch(0.84 0.08 259);
-  --token-on-primary: oklch(0.1 0 0);
-  --token-hover: oklch(0.955 0.021 265);
-  --token-highlight: oklch(0.93 0.032 265);
-  --token-on-highlight: oklch(0.215 0.005 75);
-  --token-highlight-border: oklch(0.5977 0.148 265);
-  --token-accent: oklch(0.4191 0.17 265);
-  --token-accent-soft: oklch(0.955 0.021 265);
-  --token-on-accent: oklch(0.988 0.005 75);
-  --token-accent-text: oklch(0.3595 0.17 265);
-  --token-focus: oklch(0.5382 0.168 265);
-  --token-attention: oklch(0.626 0.148 58);
-  --token-attention-soft: oklch(0.94 0.04 70);
-  --token-attention-text: oklch(0.4 0.095 58);
-  --token-info: oklch(0.6 0.101 212);
-  --token-info-soft: oklch(0.9222 0.007 176.1);
-  --token-info-text: oklch(0.38 0.0645 205);
-  --token-review: oklch(0.61 0.205 303);
-  --token-review-soft: oklch(0.927 0.0269 312.2);
-  --token-review-text: oklch(0.415 0.2134 305);
-  --token-success: oklch(0.595 0.118 168);
-  --token-success-soft: oklch(0.9342 0.0123 153.3);
-  --token-success-text: oklch(0.375 0.071 174);
-  --token-danger: oklch(0.535 0.212 22);
-  --token-danger-soft: oklch(0.92 0.036 25);
-  --token-danger-text: oklch(0.405 0.1612 20);
-  --token-limit: oklch(0.5664 0.005 75);
-  --token-limit-soft: oklch(0.935 0.005 75);
-  --token-limit-text: oklch(0.2853 0.005 75);
-  --token-viz-1: oklch(0.63 0.2 20);
-  --token-viz-2: oklch(0.63 0.142 62);
-  --token-viz-3: oklch(0.63 0.198 140);
-  --token-viz-4: oklch(0.63 0.108 182);
-  --token-viz-5: oklch(0.63 0.116 220);
-  --token-viz-6: oklch(0.63 0.194 270);
-  --token-viz-7: oklch(0.63 0.198 302);
-  --token-viz-8: oklch(0.63 0.198 348);
-  --token-crew-fern: oklch(0.65 0.2 140);
-  --token-crew-orbit: oklch(0.65 0.2 302);
-  --token-crew-nori: oklch(0.65 0.2 348);
-  --token-crew-bolt: oklch(0.65 0.1303 85);
-  --token-crew-peach: oklch(0.65 0.2 35);
-  --token-crew-cove: oklch(0.65 0.1297 232);
-  --token-crew-dusk: oklch(0.65 0.2 282);
-  --token-crew-sunny: oklch(0.65 0.1396 68);
-  --token-crew-rune: oklch(0.65 0.2 322);
-  --token-crew-moss: oklch(0.65 0.1598 125);
-  --token-crew-finn: oklch(0.65 0.1086 205);
-  --token-crew-quill: oklch(0.65 0.1322 100);
-  --token-crew-pip: oklch(0.65 0.2 312);
-  --token-crew-byte: oklch(0.65 0.1636 52);
-  --token-crew-ember: oklch(0.65 0.2 20);
-  --token-crew-scout: oklch(0.65 0.1438 160);
-  --token-crew-nova: oklch(0.65 0.2 264);
-  --token-crew-mochi: oklch(0.65 0.2 5);
-  --token-project-sky: oklch(0.61 0.123 232);
-  --token-project-copper: oklch(0.61 0.1894 40);
-  --token-project-peach: oklch(0.61 0.1389 62);
-  --token-project-honey: oklch(0.61 0.1233 88);
-  --token-project-mint: oklch(0.61 0.1267 165);
-  --token-project-leaf: oklch(0.61 0.1864 138);
-  --token-project-silver: oklch(0.5664 0.005 75);
-  --token-project-orchid: oklch(0.61 0.2 318);
-  --token-project-lagoon: oklch(0.61 0.1028 195);
-  --token-project-iris: oklch(0.61 0.2 285);
-  --token-project-rose: oklch(0.61 0.2 5);
-  --token-screen: oklch(0.27 0 0);
-  --token-glass: oklch(0.95 0 0);
-  --token-work: oklch(0.56 0.19 262);
-  --token-on-fill: oklch(0.1 0 0);
-  --token-fill-work: oklch(0.69 0.158 259);
-  --token-fill-success: oklch(0.7 0.13 168);
-  --token-fill-attention: oklch(0.8 0.164 74);
-  --token-fill-danger: oklch(0.7 0.182 24);
-  --token-fill-review: oklch(0.77 0.122 308);
-  --token-fill-info: oklch(0.74 0.115 212);
-  --token-fill-neutral: oklch(0.8 0.006 75);
-  --token-overlay: oklch(0.215 0.005 75 / 45%);
-  --token-shadow-lg: 0 12px 32px oklch(0.215 0.005 75 / 22%);
-}
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --token-surface: oklch(0.285 0 75);
-  --token-surface-muted: oklch(0.3486 0 75);
-  --token-surface-subtle: oklch(0.3168 0 89.9);
-  --token-surface-elevated: oklch(0.285 0 75);
-  --token-border: oklch(0.4123 0 75);
-  --token-border-strong: oklch(0.6668 0 75);
-  --token-heading: oklch(0.985 0 75);
-  --token-text: oklch(0.985 0 75);
-  --token-text-secondary: oklch(0.9214 0 75);
-  --token-text-muted: oklch(0.8577 0 75);
-  --token-text-faint: oklch(0.8577 0 75);
-  --token-primary: oklch(0.7932 0.1024 265);
-  --token-primary-hover: oklch(0.8505 0.0724 265);
-  --token-primary-press: oklch(0.9077 0.0437 265);
-  --token-on-primary: oklch(0.285 0 75);
-  --token-hover: oklch(0.335 0.028 265);
-  --token-highlight: oklch(0.3923 0.048 265);
-  --token-on-highlight: oklch(0.985 0 75);
-  --token-highlight-border: oklch(0.6786 0.148 265);
-  --token-accent: oklch(0.7932 0.1024 265);
-  --token-accent-soft: oklch(0.335 0.028 265);
-  --token-on-accent: oklch(0.285 0 75);
-  --token-accent-text: oklch(0.9077 0.0437 265);
-  --token-focus: oklch(0.7932 0.1024 265);
-  --token-attention: oklch(0.8 0.1547 68);
-  --token-attention-soft: oklch(0.3571 0.0217 68);
-  --token-attention-text: oklch(0.905 0.0682 68);
-  --token-info: oklch(0.76 0.128 205);
-  --token-info-soft: oklch(0.3515 0.0179 205);
-  --token-info-text: oklch(0.89 0.114 205);
-  --token-review: oklch(0.7 0.1949 305);
-  --token-review-soft: oklch(0.3431 0.0273 305);
-  --token-review-text: oklch(0.905 0.0566 305);
-  --token-success: oklch(0.68 0.1276 174);
-  --token-success-soft: oklch(0.3403 0.0179 174);
-  --token-success-text: oklch(0.885 0.1276 174);
-  --token-danger: oklch(0.7 0.1881 26);
-  --token-danger-soft: oklch(0.3431 0.0263 26);
-  --token-danger-text: oklch(0.905 0.0485 26);
-  --token-limit: oklch(0.6668 0 75);
-  --token-limit-soft: oklch(0.3486 0 75);
-  --token-limit-text: oklch(0.9214 0 75);
-  --token-viz-1: oklch(0.735 0.1604 20);
-  --token-viz-2: oklch(0.735 0.179 52);
-  --token-viz-3: oklch(0.735 0.19 140);
-  --token-viz-4: oklch(0.735 0.1299 182);
-  --token-viz-5: oklch(0.735 0.135 220);
-  --token-viz-6: oklch(0.735 0.1343 270);
-  --token-viz-7: oklch(0.735 0.1633 302);
-  --token-viz-8: oklch(0.735 0.19 348);
-  --token-crew-fern: oklch(0.73 0.2 140);
-  --token-crew-orbit: oklch(0.73 0.1667 302);
-  --token-crew-nori: oklch(0.73 0.2 348);
-  --token-crew-bolt: oklch(0.79 0.1597 85);
-  --token-crew-peach: oklch(0.73 0.1663 35);
-  --token-crew-cove: oklch(0.73 0.1469 232);
-  --token-crew-dusk: oklch(0.73 0.1416 282);
-  --token-crew-sunny: oklch(0.79 0.1637 68);
-  --token-crew-rune: oklch(0.73 0.2 322);
-  --token-crew-moss: oklch(0.79 0.1958 125);
-  --token-crew-finn: oklch(0.73 0.123 205);
-  --token-crew-quill: oklch(0.79 0.162 100);
-  --token-crew-pip: oklch(0.73 0.1929 312);
-  --token-crew-byte: oklch(0.73 0.1832 52);
-  --token-crew-ember: oklch(0.73 0.1643 20);
-  --token-crew-scout: oklch(0.73 0.1629 160);
-  --token-crew-nova: oklch(0.73 0.1371 264);
-  --token-crew-mochi: oklch(0.73 0.1734 5);
-  --token-project-sky: oklch(0.735 0.1479 232);
-  --token-project-copper: oklch(0.735 0.1655 40);
-  --token-project-peach: oklch(0.735 0.1669 62);
-  --token-project-honey: oklch(0.735 0.1482 88);
-  --token-project-mint: oklch(0.735 0.1524 165);
-  --token-project-leaf: oklch(0.735 0.19 138);
-  --token-project-silver: oklch(0.6668 0 75);
-  --token-project-orchid: oklch(0.735 0.19 318);
-  --token-project-lagoon: oklch(0.735 0.1237 195);
-  --token-project-iris: oklch(0.735 0.1408 285);
-  --token-project-rose: oklch(0.735 0.1692 5);
-  --token-screen: oklch(0.27 0 0);
-  --token-glass: oklch(0.95 0 0);
-  --token-work: var(--token-accent);
-  --token-on-fill: oklch(0.1 0 0);
-  --token-fill-work: var(--token-accent);
-  --token-fill-success: var(--token-success);
-  --token-fill-attention: var(--token-attention);
-  --token-fill-danger: var(--token-danger);
-  --token-fill-review: var(--token-review);
-  --token-fill-info: var(--token-info);
-  --token-fill-neutral: oklch(0.82 0 75);
-  --token-overlay: oklch(0.15 0 0 / 60%);
-  --token-shadow-lg: 0 12px 32px oklch(0.15 0 0 / 50%);
+@theme {
+  --font-sans: var(--token-font-text);
+  --font-mono: var(--token-font-code);
+  --font-weight-normal: var(--token-weight-normal);
+  --font-weight-medium: var(--token-weight-medium);
+  --font-weight-semibold: var(--token-weight-semibold);
+  --font-weight-bold: var(--token-weight-bold);
+  --default-border-width: var(--token-line-width);
+  --radius-*: initial;
+  --radius-control: var(--token-radius-control);
+  --radius-panel: var(--token-radius-panel);
+  --radius-overlay: var(--token-radius-overlay);
+  --radius-badge: var(--token-radius-badge);
+  --radius-mark: var(--token-radius-mark);
+  --radius-tab: var(--token-radius-tab);
+  --radius-switch: var(--token-radius-switch);
+  --radius-stage: var(--token-stage-radius);
+  --radius-stack: var(--token-chart-stack-radius);
+  --text-fine: var(--token-size-fine);
+  --text-fine--line-height: calc(1 / 0.75);
+  --text-body: var(--token-size-body);
+  --text-body--line-height: calc(1.25 / 0.875);
+  --text-micro: var(--token-size-micro);
+  --spacing-control-x: var(--token-control-x);
+  --spacing-control-y: var(--token-control-y);
+  --spacing-control-sm-x: var(--token-control-sm-x);
+  --spacing-control-sm-y: var(--token-control-sm-y);
+  --spacing-field-x: var(--token-field-x);
+  --spacing-field-y: var(--token-field-y);
+  --spacing-badge-x: var(--token-badge-x);
+  --spacing-badge-y: var(--token-badge-y);
+  --spacing-panel: var(--token-panel-pad);
+  --spacing-panel-sm: var(--token-panel-pad-sm);
+  --spacing-cell-x: var(--token-cell-x);
+  --spacing-cell-y: var(--token-cell-y);
+  --spacing-cell-edge: var(--token-cell-edge);
+  --spacing-head-cell-y: var(--token-head-cell-y);
+  --spacing-tab-x: var(--token-tab-x);
+  --spacing-tab-top: var(--token-tab-top);
+  --spacing-tab-bottom: var(--token-tab-bottom);
+  --spacing-tab-gap: var(--token-tab-gap);
+  --spacing-tab-gap-narrow: var(--token-tab-gap-narrow);
 }
 
 :root {
@@ -286,37 +144,4 @@
   --shiki-token-inserted: var(--token-success-text);
   --shiki-token-deleted: var(--token-danger-text);
   --shiki-token-changed: var(--token-attention-text);
-}
-
-@utility bar-work {
-  background-color: var(--color-fill-work);
-  box-shadow: inset 0 0 0 1px var(--color-work);
-}
-@utility bar-success {
-  background-color: var(--color-fill-success);
-  box-shadow: inset 0 0 0 1px var(--color-success);
-}
-@utility bar-attention {
-  background-color: var(--color-fill-attention);
-  box-shadow: inset 0 0 0 1px var(--color-attention);
-}
-@utility bar-danger {
-  background-color: var(--color-fill-danger);
-  box-shadow: inset 0 0 0 1px var(--color-danger);
-}
-@utility bar-review {
-  background-color: var(--color-fill-review);
-  box-shadow: inset 0 0 0 1px var(--color-review);
-}
-@utility bar-info {
-  background-color: var(--color-fill-info);
-  box-shadow: inset 0 0 0 1px var(--color-info);
-}
-@utility bar-neutral {
-  background-color: var(--color-fill-neutral);
-  box-shadow: inset 0 0 0 1px var(--color-border-strong);
-}
-@utility bar-empty {
-  background-color: var(--color-surface);
-  box-shadow: inset 0 0 0 1px var(--color-border-strong);
 }

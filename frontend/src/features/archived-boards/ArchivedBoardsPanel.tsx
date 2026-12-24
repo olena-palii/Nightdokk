@@ -44,7 +44,7 @@ export function ArchivedBoardsPanel({
       {filtered.length === 0 ? (
         <EmptyState>{boards.length === 0 ? 'No archived boards.' : 'No archived boards match your filter.'}</EmptyState>
       ) : (
-        <ul className="max-h-56 divide-y divide-border overflow-y-auto border border-border">
+        <ul className="max-h-56 divide-y divide-divider overflow-y-auto border rounded-panel border-border">
           {filtered.map((board) => (
             <li key={board.id} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2">
               <div className="flex min-w-0 items-center gap-2.5">

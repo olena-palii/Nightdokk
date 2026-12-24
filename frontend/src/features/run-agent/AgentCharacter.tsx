@@ -23,7 +23,7 @@ function AgentCharacterDialog({ run: opened, onClose }: { run: AgentOf; onClose:
           <span className="agent-portrait-large">
             <CrewPortrait member={name} />
           </span>
-          <blockquote className="min-w-0 flex-1 border-l-[3px] border-(--member) bg-surface-subtle px-4 py-2.5 text-style-body">
+          <blockquote className="min-w-0 flex-1 border-l-(length:--token-line-width-metric) border-(--member) bg-surface-subtle rounded-r-panel px-4 py-2.5 text-style-body">
             {bio}
           </blockquote>
         </div>
@@ -31,7 +31,7 @@ function AgentCharacterDialog({ run: opened, onClose }: { run: AgentOf; onClose:
         {assigned.length === 0 ? (
           <p className="text-style-caption">No runs right now.</p>
         ) : (
-          <ul className="divide-y divide-border">
+          <ul className="divide-y divide-divider">
             {assigned.map((run) => (
               <li key={run.id} className="py-2">
                 <a href={`#/run/${run.id}`} className="text-action text-style-body" onClick={onClose}>

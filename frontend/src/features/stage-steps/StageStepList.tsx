@@ -56,7 +56,7 @@ function OverviewStepRow({ step, index, onToggle }: { step: StageStepConfig; ind
   const limitsText = formatStageLimits(step.limits);
 
   return (
-    <li className={`border-t border-border py-2.5 first:border-t-0 first:pt-0 last:pb-0 text-style-caption `}>
+    <li className={`border-t border-divider py-2.5 first:border-t-0 first:pt-0 last:pb-0 text-style-caption `}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -79,7 +79,7 @@ function OverviewStepRow({ step, index, onToggle }: { step: StageStepConfig; ind
 
 export function OrchestratorStepSummary({ step }: { step: StageStepConfig }) {
   return (
-    <div className="mt-2.5 space-y-1 border-t border-border pt-2.5 pl-6 text-style-caption">
+    <div className="mt-2.5 space-y-1 border-t border-divider pt-2.5 pl-6 text-style-caption">
       <div>
         <StepIdentity step={step} />
       </div>
@@ -96,9 +96,9 @@ export function OrchestratorStepEditor({ step, onChange }: { step: StageStepConf
   const toggleSkill = (skillName: string) => onChange(withSkillToggled(step, skillName));
 
   return (
-    <div className="space-y-3 border-t border-border pt-4">
+    <div className="space-y-3 border-t border-divider pt-4">
       <h2 className="text-style-heading">Agent and skills</h2>
-      <div className="space-y-2.5 border border-border bg-surface-muted px-3.5 py-3">
+      <div className="space-y-2.5 border rounded-panel border-border bg-surface-muted px-3.5 py-3">
         <div className="space-y-1">
           <div className="text-style-label text-heading">{step.name}</div>
           <StepIdentity step={step} />
@@ -146,7 +146,7 @@ export function OverviewStepList({
   onToggleStep: (stepId: string, enabled: boolean) => void;
 }) {
   return (
-    <ol className="mt-2.5 border-t border-border pt-2.5">
+    <ol className="mt-2.5 border-t border-divider pt-2.5">
       {steps.map((step, index) => (
         <OverviewStepRow key={step.id} step={step} index={index} onToggle={(enabled) => onToggleStep(step.id, enabled)} />
       ))}
@@ -175,7 +175,7 @@ export function StepEditorRow<T extends StepSettings>({
   const toggleSkill = (skillName: string) => onChange(withSkillToggled(step, skillName));
 
   return (
-    <li className={`space-y-2.5 border border-border bg-surface-muted px-3.5 py-3`}>
+    <li className={`space-y-2.5 border rounded-panel border-border bg-surface-muted px-3.5 py-3`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -268,7 +268,7 @@ function AddStepForm({
   const trimmed = name.trim();
 
   return (
-    <div className="flex flex-wrap items-center gap-2 border border-border bg-surface-muted p-3">
+    <div className="flex flex-wrap items-center gap-2 border rounded-panel border-border bg-surface-muted p-panel-sm">
       <Input
         aria-label="New step name"
         placeholder="Step name..."

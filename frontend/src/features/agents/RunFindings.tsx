@@ -16,7 +16,7 @@ export function RunFindings({ run }: { run: Run }) {
     (a, b) => Number(b.status === 'open') - Number(a.status === 'open') || comparePriority(a.priority, b.priority),
   );
   return (
-    <ul className="divide-y divide-border border border-border">
+    <ul className="divide-y divide-divider border rounded-panel border-border">
       {findings.map((finding) => (
         <li key={finding.id} className="flex flex-wrap items-start justify-between gap-2 px-3 py-2">
           <div className="min-w-0 flex-1">

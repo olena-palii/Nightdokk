@@ -24,8 +24,16 @@ export function cssColor(token: string, fallback: string): string {
 
 function watchTheme(notify: () => void): () => void {
   const observer = new MutationObserver(notify);
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-design'] });
   return () => observer.disconnect();
+}
+
+export function useThemeKey(): string {
+  return useSyncExternalStore(
+    watchTheme,
+    () => `${document.documentElement.dataset['design'] ?? ''} ${document.documentElement.dataset['theme'] ?? 'light'}`,
+    () => 'light',
+  );
 }
 
 export function useThemeName(): string {

@@ -19,7 +19,7 @@ function PendingImages({ count, onClear }: { count: number; onClear: () => void 
       aria-label={`Remove ${label}`}
       title={`Remove ${label}`}
       className={cx(
-        'absolute inset-y-1 right-2 inline-flex cursor-pointer items-center gap-0.5 bg-surface-subtle px-1.5 text-style-caption text-text-secondary hover:text-text',
+        'absolute inset-y-1 right-2 inline-flex cursor-pointer items-center gap-0.5 bg-surface-subtle px-1.5 rounded-badge text-style-caption text-text-secondary hover:text-text',
         focusRing,
       )}>
       {count}

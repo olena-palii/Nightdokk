@@ -62,7 +62,7 @@ export function RunIssues({ run }: { run: Run }) {
       {runIssues.length === 0 ? (
         <EmptyState>No issues logged for this run.</EmptyState>
       ) : (
-        <ul aria-label="Run issues" className="divide-y divide-border border border-border">
+        <ul aria-label="Run issues" className="divide-y divide-divider border rounded-panel border-border">
           {runIssues.map((issue) => (
             <li key={issue.id} className="flex flex-wrap items-start gap-2 px-3 py-2">
               {issue.state === 'resolved' ? <Badge tone="quiet">resolved</Badge> : <PriorityBadge priority={issue.severity} />}

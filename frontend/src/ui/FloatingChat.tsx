@@ -177,7 +177,7 @@ function ChatDialog({
       <ChatHeader {...view} onClose={onClose} />
       <QuickActionChips quickActions={view.quickActions} onSend={(prompt) => onSend(prompt, [])} />
       <MessageLog title={view.title} member={view.member} welcome={view.welcome} messages={view.messages} />
-      <div className="border-t border-border p-2.5">
+      <div className="border-t border-divider p-2.5">
         <ChatInput
           label={view.inputLabel}
           placeholder={view.inputPlaceholder}
@@ -211,7 +211,7 @@ function ChatDialog({
     <div
       role="dialog"
       aria-label={view.title}
-      className="flex h-[36rem] flex-col overflow-hidden border border-border bg-surface-elevated shadow-lg">
+      className="flex h-[36rem] flex-col overflow-hidden border rounded-overlay border-border bg-surface-elevated shadow-overlay">
       {content}
     </div>
   );
@@ -229,7 +229,7 @@ function ChatHeader({
   onClose: () => void;
 }) {
   return (
-    <div className="manager-head flex items-center justify-between gap-2 border-b border-border bg-surface-subtle px-3.5 py-2.5 select-none">
+    <div className="manager-head flex items-center justify-between gap-2 border-b border-divider bg-surface-subtle px-3.5 py-2.5 select-none">
       <div className="flex min-w-0 items-center gap-2">
         <CrewPortrait member={member} />
         <div className="min-w-0">
@@ -251,7 +251,7 @@ function ChatHeader({
             aria-label="Export the conversation as Markdown"
             title="Export the conversation as Markdown"
             href={`data:text/markdown;charset=utf-8,${encodeURIComponent(chatMarkdown(title, messages))}`}
-            className={cx('p-1 text-text-muted hover:bg-hover hover:text-heading', focusRing)}>
+            className={cx('p-1 rounded-control text-text-muted hover:bg-hover hover:text-heading', focusRing)}>
             <Download size={14} aria-hidden />
           </a>
         )}
@@ -272,7 +272,7 @@ function QuickActionChips({
 }) {
   if (quickActions.length === 0) return null;
   return (
-    <div className="manager-chips flex flex-wrap gap-1.5 border-b border-border px-3 py-2 select-none">
+    <div className="manager-chips flex flex-wrap gap-1.5 border-b border-divider px-3 py-2 select-none">
       {quickActions.map((action) => (
         <Chip key={action.label} onClick={() => onSend(action.prompt)}>
           {action.label}
@@ -323,7 +323,7 @@ function ChatLauncher({
       aria-label={`Open ${title}`}
       onClick={onOpen}
       className={cx(
-        'chat-launcher inline-flex items-center gap-2 border border-border-strong bg-surface-elevated px-3 py-1.5 text-style-label text-heading transition-colors hover:bg-hover cursor-pointer',
+        'chat-launcher inline-flex items-center gap-2 border rounded-control border-border-strong bg-surface-elevated px-3 py-1.5 text-style-label text-heading transition-colors hover:bg-hover cursor-pointer',
         focusRing,
       )}>
       <CrewPortrait member={member} />
@@ -331,7 +331,7 @@ function ChatLauncher({
       {unreadCount > 0 ? (
         <span
           aria-label={`${String(unreadCount)} waiting`}
-          className="bg-attention-soft px-1.5 py-0.25 text-style-caption font-medium tabular-nums text-attention-text">
+          className="bg-attention-soft px-1.5 rounded-badge py-0.25 text-style-caption font-medium tabular-nums text-attention-text">
           {unreadCount}
         </span>
       ) : null}

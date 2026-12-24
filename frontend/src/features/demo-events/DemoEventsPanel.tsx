@@ -69,7 +69,7 @@ export function DemoEventsPanel() {
   return (
     <section aria-labelledby={headingId}>
       <Panel>
-        <div className="border-b border-border px-4 py-3">
+        <div className="border-b border-divider px-4 py-3">
           <div className="flex flex-wrap items-center gap-2">
             <h2 id={headingId} className="text-style-heading">
               Demo events
@@ -79,7 +79,7 @@ export function DemoEventsPanel() {
           <p className="text-style-caption mt-0.5">Trigger what a real agent or provider would cause. Only mock data changes.</p>
         </div>
 
-        <ul aria-label="Demo events" className="divide-y divide-border">
+        <ul aria-label="Demo events" className="divide-y divide-divider">
           {events.map(({ event, label, hint, result: nextResult, available }) => (
             <li key={event} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
               <p id={`${id}-${event}`} className="text-style-caption min-w-48 flex-1">
@@ -99,7 +99,7 @@ export function DemoEventsPanel() {
           ))}
         </ul>
 
-        <p role="status" className="border-t border-border px-4 py-3 text-style-body">
+        <p role="status" className="border-t border-divider px-4 py-3 text-style-body">
           {result ?? 'Nothing triggered yet.'}
         </p>
       </Panel>

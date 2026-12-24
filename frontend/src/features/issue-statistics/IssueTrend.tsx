@@ -35,11 +35,11 @@ export function IssueTrend({ runs }: { runs: Usage[] }) {
           {count(runs.length, 'run')} · {count(agents + manual, 'linked issue')}
         </span>
         <span className="inline-flex items-center gap-2">
-          <span className="size-3 bar-review" />
+          <span className="chart-swatch chart-review" />
           Agent · {agents}
         </span>
         <span className="inline-flex items-center gap-2">
-          <span className="size-3 bar-info signal-strip" />
+          <span className="chart-swatch chart-manual signal-strip" />
           Manual review · {manual}
         </span>
       </div>
@@ -54,13 +54,15 @@ export function IssueTrend({ runs }: { runs: Usage[] }) {
           const summary = `${date} · ${String(agent)} agent · ${String(review)} manual`;
           return (
             <li key={date} title={summary} aria-label={summary} className="min-w-0 text-center">
-              <div className="flex h-48 flex-col items-center justify-end border-b border-border bg-surface-subtle/50">
+              <div className="chart-plot flex h-48 flex-col items-center justify-end">
                 <span className="mb-1 text-style-label tabular-nums text-heading font-semibold">{total}</span>
-                <div className="flex w-3/5 max-w-14 flex-col-reverse overflow-hidden" style={{ height: percent((0.78 * total) / peak) }}>
+                <div
+                  className="flex w-(--token-chart-column) max-w-14 flex-col-reverse rounded-stack overflow-hidden"
+                  style={{ height: percent((0.78 * total) / peak) }}>
                   {total > 0 && (
                     <>
-                      <span className="bar-review" style={{ height: percent(agent / total) }} />
-                      <span className="bar-info signal-strip" style={{ height: percent(review / total) }} />
+                      <span className="chart-review" style={{ height: percent(agent / total) }} />
+                      <span className="chart-manual signal-strip" style={{ height: percent(review / total) }} />
                     </>
                   )}
                 </div>

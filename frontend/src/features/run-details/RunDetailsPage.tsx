@@ -118,7 +118,7 @@ export function RunDetailsPage({ onBack, notFound }: { onBack: () => void; notFo
       <BackButton destination="runs" onBack={onBack} />
       <h1 className="text-style-title">{run.title}</h1>
       {offline && !isFinished(run) ? (
-        <p role="status" className="border border-border bg-surface-muted px-3 py-2 text-style-body">
+        <p role="status" className="border rounded-panel border-border bg-surface-muted px-3 py-2 text-style-body">
           No live connection to Nightdokk. This is the last state received.
         </p>
       ) : null}

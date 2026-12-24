@@ -51,7 +51,7 @@ export function VersionInsight({ definition, rows }: { definition: DefinitionUsa
   }
 
   return (
-    <section aria-labelledby={`${id}-heading`} className="min-w-0 space-y-3 border border-border bg-surface-muted p-3">
+    <section aria-labelledby={`${id}-heading`} className="min-w-0 space-y-3 border rounded-panel border-border bg-surface-muted p-panel-sm">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h4 id={`${id}-heading`} className="text-style-subheading">
           Compare versions
@@ -68,7 +68,7 @@ export function VersionInsight({ definition, rows }: { definition: DefinitionUsa
           return (
             <div key={slot} className="min-w-0 space-y-1.5">
               <label htmlFor={`${id}-${slot}`} className="flex items-center gap-1.5 text-style-label">
-                <span aria-hidden="true" className={cx('size-2', slot === 'comparison' ? 'bg-accent' : 'bg-text-muted')} />
+                <span aria-hidden="true" className={cx('size-2 rounded-mark', slot === 'comparison' ? 'bg-accent' : 'bg-text-muted')} />
                 {label}
               </label>
               <Select
@@ -102,12 +102,12 @@ export function VersionInsight({ definition, rows }: { definition: DefinitionUsa
             <section
               key={metric}
               aria-labelledby={`${id}-${metric}`}
-              className="min-w-0 space-y-2 border border-border bg-surface-elevated p-3">
+              className="min-w-0 space-y-2 border rounded-panel border-border bg-surface-elevated p-panel-sm">
               <h5 id={`${id}-${metric}`} className="text-style-label text-heading">
                 {metricLabels[metric]} per run
               </h5>
               <ComparisonBars bars={bars} formatValue={formatAverage} />
-              <p className="flex flex-wrap justify-between gap-x-2 border-t border-border pt-2 text-style-caption tabular-nums">
+              <p className="flex flex-wrap justify-between gap-x-2 border-t border-divider pt-2 text-style-caption tabular-nums">
                 <span>Change from baseline</span>
                 <span className="flex gap-1.5">
                   <strong className="font-semibold text-heading">{signedAverage.format(difference)}</strong>

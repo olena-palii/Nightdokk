@@ -47,12 +47,12 @@ function TaskPicker({ run, onClose }: { run: Run; onClose: () => void }) {
       />
       <p className="my-2 text-style-caption text-text-muted">Showing tasks in this project without a linked agent.</p>
       {options.length ? (
-        <ul className="max-h-[45vh] divide-y divide-border overflow-y-auto">
+        <ul className="max-h-[45vh] divide-y divide-divider overflow-y-auto">
           {options.map(({ task, board, story }) => (
             <li key={task.id}>
               <button
                 type="button"
-                className="block w-full cursor-pointer px-2 py-2 text-left hover:bg-hover focus-visible:bg-surface-subtle"
+                className="block w-full cursor-pointer rounded-control px-2 py-2 text-left hover:bg-hover focus-visible:bg-surface-subtle"
                 onClick={() => link(task.id)}>
                 <span className="block text-style-label text-heading wrap-anywhere">{task.title}</span>
                 <span className="text-style-caption text-text-muted">
@@ -113,7 +113,7 @@ export function BoardTaskField({ run }: { run: Run }) {
         title="Unlink board task"
         aria-label="Unlink board task"
         className={cx(
-          'grid size-6 shrink-0 cursor-pointer place-items-center text-text-muted hover:bg-hover hover:text-heading',
+          'grid size-6 shrink-0 rounded-control cursor-pointer place-items-center text-text-muted hover:bg-hover hover:text-heading',
           focusRing,
         )}
         onClick={() => setRunTask(run.id, null)}>

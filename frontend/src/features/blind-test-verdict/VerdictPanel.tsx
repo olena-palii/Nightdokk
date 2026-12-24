@@ -26,7 +26,7 @@ function RoundMarks({ row, onOpenRound }: { row: Standing; onOpenRound: (roundNu
           onClick={() => onOpenRound(mark.roundNumber)}
           aria-label={`Round ${String(mark.roundNumber)}: shown as option ${mark.optionKey}, ${mark.won ? 'picked' : 'not picked'}`}
           className={cx(
-            'flex h-8 w-8 cursor-pointer flex-col items-center justify-center border text-style-caption leading-none',
+            'flex h-8 w-8 cursor-pointer flex-col items-center justify-center border rounded-badge text-style-caption leading-none',
             mark.won ? 'border-primary bg-primary font-semibold text-on-primary' : 'border-border bg-surface-muted text-text-faint',
             focusRing,
           )}>
@@ -73,7 +73,7 @@ function StandingsList({
 }) {
   const cheapest = Math.min(...rows.map((row) => row.avgTokens));
   return (
-    <ol aria-label="Standings" className="divide-y divide-border border border-border">
+    <ol aria-label="Standings" className="divide-y divide-divider border rounded-panel border-border">
       {rows.map((row, index) => (
         <li
           key={row.variant.id}
@@ -255,7 +255,7 @@ export function VerdictPanel({
       </p>
       {revealed ? (
         <>
-          <div className="grid items-start gap-4 border-t border-border pt-3 @4xl:auto-cols-fr @4xl:grid-flow-col">
+          <div className="grid items-start gap-4 border-t border-divider pt-3 @4xl:auto-cols-fr @4xl:grid-flow-col">
             <Notes test={test} onOpenRound={onOpenRound} />
             <NextSteps test={test} verdict={verdict} onRepeat={onRepeat} onOpenStages={onOpenStages} />
           </div>

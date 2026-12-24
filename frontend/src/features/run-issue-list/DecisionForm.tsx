@@ -43,7 +43,7 @@ export function DecisionForm({
   };
 
   return (
-    <form onSubmit={submit} aria-label={`Decision for ${issue.title}`} className="space-y-3 border border-border p-3">
+    <form onSubmit={submit} aria-label={`Decision for ${issue.title}`} className="space-y-3 border rounded-panel border-border p-panel-sm">
       <div className="flex flex-wrap gap-3">
         <label className="block space-y-1">
           <span className="text-style-label">Decision</span>

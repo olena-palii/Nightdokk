@@ -16,7 +16,7 @@ export function NewProjectPanel() {
           <NewProjectForm />
         </div>
         {projectClones.length > 0 && (
-          <ul aria-label="Clones" className="divide-y divide-border border-t border-border">
+          <ul aria-label="Clones" className="divide-y divide-divider border-t border-divider">
             {projectClones.map((clone) => (
               <ProjectCloneRow
                 key={clone.folder}

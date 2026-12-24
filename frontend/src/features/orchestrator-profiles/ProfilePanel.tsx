@@ -53,7 +53,7 @@ function ProfileCard({ profile, profiles }: { profile: OrchestratorProfile; prof
     <li
       aria-label={name}
       className={cx(
-        'flex min-w-0 flex-col gap-2 border p-3',
+        'flex min-w-0 flex-col gap-2 border rounded-panel p-panel-sm',
         profiles.current.name === name ? 'border-accent bg-accent-soft' : 'border-border bg-surface',
       )}>
       <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -117,7 +117,7 @@ function SaveForm({ profiles, label }: { profiles: ProfilesStore; label: string 
 function UnsavedEdits({ draft, profiles }: { draft: NonNullable<ProfilesStore['draft']>; profiles: ProfilesStore }) {
   const changes = profileChanges(draft.base, draft.profile);
   return (
-    <section aria-label="Unsaved edits" className="space-y-2 border border-attention/35 bg-attention-soft p-3">
+    <section aria-label="Unsaved edits" className="space-y-2 border rounded-panel border-attention/35 bg-attention-soft p-panel-sm">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-style-subheading text-attention-text">Unsaved edits to {draft.base.name}</h3>
         <ShownBelow name={draft.profile.name} profiles={profiles} />

@@ -76,7 +76,7 @@ export function WeekBars({
   return (
     <span className="inline-flex items-end gap-1.5">
       <span
-        className="inline-flex h-6 items-end gap-[3px]"
+        className="spark inline-flex h-6 items-end"
         role="img"
         aria-label={`${label}: issues per ${meta.unit} (last ${meta.short}), oldest first: ${[...counts].reverse().join(', ')}`}>
         {counts
@@ -86,12 +86,10 @@ export function WeekBars({
             <span
               key={String(bucket)}
               title={`${String(count)} issues, ${String(bucket)} ${meta.unit} ago${appliedBuckets.has(bucket) ? ' · applied' : ''}`}
-              className={count === 0 ? 'bg-border-strong' : 'bar-work'}
-              style={{
-                width: 7,
-                height: 3 + count * 7,
-                boxShadow: appliedBuckets.has(bucket) ? 'inset 0 0 0 1px var(--color-work), -3px 0 0 -1px var(--color-primary)' : undefined,
-              }}
+              data-empty={count === 0 || undefined}
+              data-applied={appliedBuckets.has(bucket) || undefined}
+              className={count === 0 ? undefined : 'chart-lead'}
+              style={{ height: 3 + count * 7 }}
             />
           ))}
       </span>

@@ -49,7 +49,7 @@ export function buildProgressSegments(items: readonly BoardTask[], columnOf: (ta
 export function ColumnName({ column }: { column: BoardColumn }) {
   return (
     <span className="inline-flex items-center gap-2 text-style-overline">
-      <span aria-hidden="true" className={cx('h-3 w-3', COLUMN_DOT_CLASS[column])} />
+      <span aria-hidden="true" className={cx('chart-swatch', COLUMN_DOT_CLASS[column])} />
       <span>{COLUMN_LABELS[column]}</span>
     </span>
   );

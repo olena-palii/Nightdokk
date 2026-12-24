@@ -74,7 +74,7 @@ export function WeekTrend({ runs }: { runs: readonly Run[] }) {
             <div
               key={measure.question}
               data-trend={trend(value, measure.value(before), measure)}
-              className="metric space-y-1 border border-border bg-surface-muted p-3">
+              className="metric space-y-1 border rounded-panel border-border bg-surface-muted p-panel-sm">
               <dt className="text-style-overline">{measure.question}</dt>
               <dd className="tabular-nums text-style-title text-heading">{value === null ? '—' : measure.format(value)}</dd>
               <dd>

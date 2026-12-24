@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { ChangeDiagramSpec } from '@/domain/types';
 import { Badge, Button, cx, Dialog, focusRing } from '@/ui';
 import { CodeBlock } from '@/ui/CodeBlock';
-import { cssColor, useThemeName } from '@/ui/cssColor';
+import { cssColor, useThemeKey } from '@/ui/cssColor';
 import { MermaidDiagram } from '@/ui/MermaidDiagram';
 
 function resolveClassDefs(): string {
@@ -36,15 +36,15 @@ function Legend() {
 }
 
 export function ChangeDiagramCard({ spec }: { spec: ChangeDiagramSpec }) {
-  useThemeName();
+  useThemeKey();
   const [open, setOpen] = useState(true);
   const [showSource, setShowSource] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const styledCode = `${spec.code}\n${resolveClassDefs()}`;
 
   return (
-    <div className="overflow-hidden border border-border bg-surface-elevated">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-subtle px-3 py-2">
+    <div className="overflow-hidden border rounded-panel border-border bg-surface-elevated">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-divider bg-surface-subtle px-3 py-2">
         <button
           type="button"
           aria-expanded={open}

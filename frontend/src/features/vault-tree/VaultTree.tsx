@@ -14,7 +14,7 @@ export interface VaultTreeProps {
 
 const rowClass = (active: boolean) =>
   cx(
-    'flex w-full min-w-0 cursor-pointer items-center gap-2 py-2 pr-2 text-left text-style-label transition-colors',
+    'flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-control py-2 pr-2 text-left text-style-label transition-colors',
     active ? 'bg-highlight text-on-highlight font-semibold' : 'text-text-secondary hover:bg-hover hover:text-heading',
     focusRing,
   );
@@ -142,7 +142,7 @@ export function VaultTree({ notes, selectedId, query, onQueryChange, onSelectNot
           title="Words find titles; tag:name finds a tag"
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
-          className="w-full py-2 pl-8 pr-8 [&::-webkit-search-cancel-button]:hidden"
+          className="w-full py-2! pl-8 pr-8 [&::-webkit-search-cancel-button]:hidden"
         />
         {query && (
           <button
@@ -150,7 +150,7 @@ export function VaultTree({ notes, selectedId, query, onQueryChange, onSelectNot
             aria-label="Clear the search"
             onClick={() => onQueryChange('')}
             className={cx(
-              'absolute top-1/2 right-1.5 -translate-y-1/2 cursor-pointer p-1 text-text-muted hover:bg-hover hover:text-heading',
+              'absolute top-1/2 right-1.5 -translate-y-1/2 cursor-pointer p-1 rounded-control text-text-muted hover:bg-hover hover:text-heading',
               focusRing,
             )}>
             <X size={14} strokeWidth={2} aria-hidden />

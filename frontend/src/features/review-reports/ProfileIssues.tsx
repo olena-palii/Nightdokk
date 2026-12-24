@@ -4,9 +4,9 @@ import { Panel } from '@/ui';
 import { ProfileName } from './ProfileName';
 
 const PARTS = [
-  { key: 'useful', label: 'Useful: fixed', className: 'bar-success' },
-  { key: 'notUseful', label: 'Not useful: dismissed', className: 'bar-danger' },
-  { key: 'undecided', label: 'Not decided yet', className: 'bar-neutral' },
+  { key: 'useful', label: 'Useful: fixed', className: 'chart-good' },
+  { key: 'notUseful', label: 'Not useful: dismissed', className: 'chart-bad' },
+  { key: 'undecided', label: 'Not decided yet', className: 'chart-open' },
 ] as const;
 
 const pct = (share: number | null) => (share === null ? '—' : `${String(Math.round(share * 100))}%`);
@@ -36,7 +36,7 @@ export function ProfileIssues({ runs }: { runs: readonly Run[] }) {
             <div
               role="img"
               aria-label={`${row.profile}: ${String(row.useful)} useful, ${String(row.notUseful)} not useful, ${String(row.undecided)} not decided`}
-              className="flex h-6 gap-0.5 overflow-hidden"
+              className="chart-stack flex bar-height-6 overflow-hidden"
               style={{ width: `${String((100 * row.logged) / peak)}%` }}>
               {PARTS.filter(({ key }) => row[key] > 0).map(({ key, className }) => (
                 <div key={key} className={`grid place-items-center ${className}`} style={{ flexGrow: row[key] }}>
@@ -51,7 +51,7 @@ export function ProfileIssues({ runs }: { runs: readonly Run[] }) {
       <ul className="flex flex-wrap gap-3 text-style-caption">
         {PARTS.map(({ key, label, className }) => (
           <li key={key} className="flex items-center gap-1.5">
-            <span className={`size-3 ${className}`} />
+            <span className={`chart-swatch ${className}`} />
             {label}
           </li>
         ))}

@@ -12,7 +12,7 @@ export function PlanHistory({ versions, shown, onShow }: PlanHistoryProps) {
   return (
     <section aria-label="History" className="min-w-0">
       <h3 className="mb-2 text-style-overline">History</h3>
-      <ol className="divide-y divide-border overflow-hidden border border-border">
+      <ol className="divide-y divide-divider overflow-hidden border rounded-panel border-border">
         {[...versions].reverse().map((version) => (
           <li key={version.number}>
             <button

@@ -36,18 +36,20 @@ const COMPONENTS: Components = {
   h2: ({ children }) => <h3 className="mt-3 mb-1 text-style-heading">{children}</h3>,
   h3: ({ children }) => <h4 className="mt-2 mb-1 text-style-subheading">{children}</h4>,
   blockquote: ({ children }) => (
-    <blockquote className="my-1.5 border-l-2 border-border-strong pl-3 text-text-secondary">{children}</blockquote>
+    <blockquote className="my-1.5 border-l-(length:--token-line-width-quote) border-border-strong pl-3 text-text-secondary">
+      {children}
+    </blockquote>
   ),
   a: ({ href, children }) => <ExternalLink href={href}>{children}</ExternalLink>,
-  code: ({ children }) => <code className="bg-surface-subtle px-1 py-0.5 text-style-code">{children}</code>,
+  code: ({ children }) => <code className="bg-surface-subtle px-1 rounded-badge py-0.5 text-style-code">{children}</code>,
   pre: ({ children }) => <FencedBlock {...fencedCode(children)} />,
   table: ({ children }) => (
     <div className="my-2 overflow-x-auto">
       <table className="text-style-label">{children}</table>
     </div>
   ),
-  th: ({ children }) => <th className="border-b border-border px-2 py-1 text-left">{children}</th>,
-  td: ({ children }) => <td className="border-b border-border px-2 py-1">{children}</td>,
+  th: ({ children }) => <th className="border-b border-divider px-2 py-1 text-left">{children}</th>,
+  td: ({ children }) => <td className="border-b border-divider px-2 py-1">{children}</td>,
 };
 
 export type RenderLink = (href: string, children: ReactNode) => ReactNode | undefined;

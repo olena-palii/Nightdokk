@@ -24,7 +24,7 @@ export interface RunsListPageProps {
 
 function Notice({ connection }: { connection: 'loading' | 'offline' }) {
   return (
-    <p role="status" className="mb-3 border border-border bg-surface-muted px-3 py-2 text-style-body">
+    <p role="status" className="mb-3 border rounded-panel border-border bg-surface-muted px-3 py-2 text-style-body">
       {connection === 'offline'
         ? 'No live connection to Nightdokk. The list is the last one received, and no run is shown as running.'
         : 'Loading runs…'}
@@ -83,7 +83,7 @@ export function RunsListPage({ query, onQueryChange }: RunsListPageProps) {
       />
       {connection === 'live' ? null : <Notice connection={connection} />}
       <div
-        className="mt-3 min-h-0 flex-1 overflow-auto border border-border bg-surface-elevated"
+        className="mt-3 min-h-0 flex-1 overflow-auto border rounded-panel border-border bg-surface-elevated"
         onMouseEnter={() => setHeld(sorted.map((run) => run.id))}
         onMouseLeave={(event) => {
           if (!event.currentTarget.contains(document.activeElement)) setHeld(null);

@@ -44,7 +44,10 @@ export function ApprovalPrompt({
 }) {
   if (call.status === 'awaiting_approval') {
     return (
-      <div role="group" aria-label="Permission request" className="space-y-2 border border-attention/35 bg-attention-soft px-3 py-2">
+      <div
+        role="group"
+        aria-label="Permission request"
+        className="space-y-2 border rounded-panel border-attention/35 bg-attention-soft px-3 py-2">
         <p className="flex items-center gap-2 text-style-label text-attention-text">
           <ShieldAlert size={15} aria-hidden />
           The agent asks to run <code className="text-style-code">{command}</code>

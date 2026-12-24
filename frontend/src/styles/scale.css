@@ -7,6 +7,6 @@
   --space-6: 1.5rem;
   --space-8: 2rem;
   --space-10: 2.5rem;
-  --control-height: 2rem;
-  --bar-height: 0.25rem;
+  --control-height: var(--token-control-height);
+  --bar-height: var(--token-bar-height);
 }

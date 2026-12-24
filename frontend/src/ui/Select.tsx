@@ -17,8 +17,8 @@ export interface SelectProps<T extends string> extends Omit<ButtonHTMLAttributes
 }
 
 const FIELD =
-  'min-w-0 border border-border-strong bg-surface-elevated px-2.5 py-1.5 text-style-body text-text transition-colors hover:border-highlight-border';
-const QUIET = 'px-1 py-0.5 text-style-caption whitespace-nowrap text-inherit font-[inherit] hover:bg-hover';
+  'min-w-0 border rounded-control border-border-strong bg-surface-elevated px-field-x py-field-y text-style-body text-text transition-colors hover:border-highlight-border';
+const QUIET = 'rounded-control px-1 py-0.5 text-style-caption whitespace-nowrap text-inherit font-[inherit] hover:bg-hover';
 const TYPE_AHEAD_MS = 600;
 
 function useTypeAhead<T extends string>(options: readonly SelectOption<T>[]) {
@@ -95,7 +95,7 @@ function SelectList<T extends string>({ id, label, options, selected, active, tr
           onMouseMove={() => onActive(index)}
           onClick={() => onChoose(index)}
           className={cx(
-            'flex min-h-11 cursor-pointer items-center gap-2 px-3 py-1.5 text-style-body text-text sm:min-h-8',
+            'flex min-h-11 cursor-pointer items-center gap-2 rounded-control px-3 py-1.5 text-style-body text-text sm:min-h-8',
             index === active && 'bg-hover',
             index === selected && 'bg-highlight font-semibold text-heading',
           )}>

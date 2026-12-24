@@ -85,7 +85,7 @@ function EditPane({ versions, shown, onSaveCurrent, onSaveNew, onClose }: Instru
   const unchanged = !draft.trim() || draft.trim() === shown.text;
   const versionLabel = `v${String(shown.number)}`;
   return (
-    <div className="space-y-3 border border-focus/50 bg-surface p-4">
+    <div className="space-y-3 border rounded-panel border-focus/50 bg-surface p-panel">
       <div className="grid gap-4 lg:grid-cols-2">
         <AutoGrowTextArea
           rows={5}
@@ -128,7 +128,7 @@ export function InstructionsEditor(props: InstructionsEditorProps) {
   const [editing, setEditing] = useState(false);
   if (editing) return <EditPane {...props} onClose={() => setEditing(false)} />;
   return (
-    <div className="space-y-3 border border-border bg-surface p-4">
+    <div className="space-y-3 border rounded-panel border-border bg-surface p-panel">
       <p className="whitespace-pre-wrap wrap-anywhere text-style-body text-heading">{props.shown.text}</p>
       <div>
         <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>

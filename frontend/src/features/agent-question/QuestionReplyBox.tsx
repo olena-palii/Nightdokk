@@ -141,7 +141,7 @@ export function QuestionPrompt({
 
   return (
     <div className="space-y-2">
-      <div className="border border-attention/35 bg-attention-soft px-3 py-2.5 [overflow-wrap:anywhere]">
+      <div className="border rounded-panel border-attention/35 bg-attention-soft px-3 py-2.5 [overflow-wrap:anywhere]">
         <h3 id={promptId} className="flex items-start gap-2 text-style-heading">
           <MessageCircleQuestion size={17} aria-hidden className="mt-0.5 shrink-0 text-attention-text" />
           <span className="whitespace-pre-line">{prompt}</span>
@@ -159,7 +159,7 @@ export function QuestionPrompt({
               <button
                 type="button"
                 className={cx(
-                  'flex cursor-pointer items-start gap-2 border px-2 py-1.5 text-left text-style-label',
+                  'flex cursor-pointer items-start gap-2 border rounded-control px-2 py-1.5 text-left text-style-label',
                   selected
                     ? 'border-highlight-border bg-highlight text-on-highlight'
                     : 'border-border bg-surface-elevated hover:border-highlight-border hover:bg-accent-soft',
@@ -170,7 +170,7 @@ export function QuestionPrompt({
                 onClick={() => onSelect(multiple ? toggleOption(draft, value, option.key) : value)}>
                 <span
                   className={cx(
-                    'grid size-5 shrink-0 place-items-center text-style-code font-semibold',
+                    'grid size-5 shrink-0 rounded-badge place-items-center text-style-code font-semibold',
                     selected ? 'bg-primary text-on-primary' : 'bg-surface-subtle text-text-secondary',
                   )}>
                   {option.key}

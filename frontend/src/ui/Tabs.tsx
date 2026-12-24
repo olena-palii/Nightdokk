@@ -77,7 +77,10 @@ export function Tabs<T extends string>({ label, tabs, value, onChange, className
       role="tablist"
       aria-label={label}
       onKeyDown={onKeyDown}
-      className={cx('scroll-shadow-page flex items-center gap-5 @max-[42rem]:gap-3 overflow-x-auto overflow-y-hidden', className)}>
+      className={cx(
+        'tab-strip scroll-shadow-page flex items-center gap-tab-gap @max-[42rem]:gap-tab-gap-narrow overflow-x-auto overflow-y-hidden',
+        className,
+      )}>
       {tabs.map((tab) => {
         const selected = tab.id === value;
         const countTone = tab.count && tab.count > 0 && tab.tone ? tab.tone : 'quiet';
@@ -90,9 +93,9 @@ export function Tabs<T extends string>({ label, tabs, value, onChange, className
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(tab.id)}
             className={cx(
-              'touch-target relative inline-flex shrink-0 items-center gap-1.5 border-b-4 px-0 pt-2 pb-1 text-style-label transition-colors cursor-pointer',
+              'touch-target relative inline-flex shrink-0 items-center gap-1.5 border-b-(length:--token-tab-line) rounded-t-tab px-tab-x pt-tab-top pb-tab-bottom text-style-label transition-colors cursor-pointer',
               selected
-                ? 'tab-selected font-semibold text-heading'
+                ? 'tab-selected bg-tab-current font-semibold text-tab-current-text'
                 : 'border-transparent text-text-secondary hover:border-border-strong hover:text-heading',
               focusRing,
             )}>

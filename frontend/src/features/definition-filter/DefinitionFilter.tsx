@@ -24,7 +24,7 @@ function FilterGroup({
   onToggle: (option: string, checked: boolean) => void;
 }) {
   return (
-    <div className="border border-border p-2.5 space-y-1.5">
+    <div className="border rounded-panel border-border p-2.5 space-y-1.5">
       <div className="px-1 text-style-overline">{title}</div>
       {items.length === 0 ? (
         <p className="px-1 py-1 text-style-caption text-text-faint">No matching {title.toLowerCase()}.</p>
@@ -33,7 +33,7 @@ function FilterGroup({
           {items.map((option) => (
             <label
               key={option}
-              className="flex min-w-0 cursor-pointer items-center gap-2 px-2 py-1 text-style-caption wrap-anywhere hover:bg-hover">
+              className="flex min-w-0 cursor-pointer rounded-control items-center gap-2 px-2 py-1 text-style-caption wrap-anywhere hover:bg-hover">
               <input type="checkbox" checked={selected.includes(option)} onChange={(event) => onToggle(option, event.target.checked)} />
               {option}
             </label>

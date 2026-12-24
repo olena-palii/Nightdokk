@@ -5,9 +5,9 @@ import { Panel, cx } from '@/ui';
 
 const DAYS = 14;
 const PARTS = [
-  { key: 'firstRound', label: 'First try', colour: 'bar-success' },
-  { key: 'sentBack', label: 'Sent back, then done', colour: 'bar-attention' },
-  { key: 'failed', label: 'Failed', colour: 'bar-danger' },
+  { key: 'firstRound', label: 'First try', colour: 'chart-good' },
+  { key: 'sentBack', label: 'Sent back, then done', colour: 'chart-warn' },
+  { key: 'failed', label: 'Failed', colour: 'chart-bad' },
 ] as const;
 
 const shortDay = (day: string) =>
@@ -35,9 +35,7 @@ export function RunPath({ runs }: { runs: readonly Run[] }) {
       <p className="text-style-caption">
         {direction} Finished runs per day, last {DAYS} days.
       </p>
-      <ol
-        className="grid h-48 items-end gap-1 border-b border-border-strong"
-        style={{ gridTemplateColumns: `repeat(${String(DAYS)}, minmax(0, 1fr))` }}>
+      <ol className="grid h-48 items-end gap-1 chart-base" style={{ gridTemplateColumns: `repeat(${String(DAYS)}, minmax(0, 1fr))` }}>
         {days.map((day) => {
           const total = day.firstRound + day.sentBack + day.failed;
           const words = PARTS.map(({ key, label }) => `${String(day[key])} ${label.toLowerCase()}`).join(', ');
@@ -48,7 +46,7 @@ export function RunPath({ runs }: { runs: readonly Run[] }) {
               title={words}
               className="flex h-full flex-col justify-end">
               {total > 0 && <span className="text-center text-style-caption font-bold">{total}</span>}
-              <div className="flex flex-col-reverse gap-0.5 overflow-hidden" style={{ height: `${String((85 * total) / peak)}%` }}>
+              <div className="chart-stack flex flex-col-reverse overflow-hidden" style={{ height: `${String((85 * total) / peak)}%` }}>
                 {PARTS.filter(({ key }) => day[key] > 0).map(({ key, colour }) => (
                   <div key={key} className={colour} style={{ flexGrow: day[key] }} />
                 ))}
@@ -61,7 +59,7 @@ export function RunPath({ runs }: { runs: readonly Run[] }) {
       <ul className="flex flex-wrap gap-3 text-style-caption">
         {PARTS.map(({ key, label, colour }) => (
           <li key={key} className="flex items-center gap-1.5">
-            <span className={cx('size-3', colour)} />
+            <span className={cx('chart-swatch', colour)} />
             {label}
           </li>
         ))}

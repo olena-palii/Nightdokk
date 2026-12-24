@@ -26,7 +26,7 @@ export function NewIssueForm({ onAdd, onClose }: { onAdd: (issue: NewRunIssue) =
   };
 
   return (
-    <form onSubmit={submit} aria-label="New issue" className="space-y-3 border border-border p-3">
+    <form onSubmit={submit} aria-label="New issue" className="space-y-3 border rounded-panel border-border p-panel-sm">
       <label className="block space-y-1">
         <span className="text-style-label">Title</span>
         <Input

@@ -27,7 +27,7 @@ function BoardTab({
       tabIndex={selected ? 0 : -1}
       onClick={() => onSelect(board.id)}
       className={cx(
-        'relative shrink-0 cursor-pointer border-b-4 pt-2 pb-1 text-style-label whitespace-nowrap transition-colors',
+        'relative shrink-0 cursor-pointer border-b-(length:--token-tab-line) rounded-t-tab px-tab-x pt-tab-top pb-tab-bottom text-style-label whitespace-nowrap transition-colors',
         selected
           ? 'tab-selected font-semibold text-heading'
           : 'border-transparent text-text-secondary hover:border-border-strong hover:text-heading',
@@ -40,7 +40,7 @@ function BoardTab({
           <span
             aria-hidden="true"
             title={formatBoardNotificationTitle(counts)}
-            className="bg-attention-soft px-1.5 py-0.25 text-style-caption font-medium text-heading">
+            className="bg-attention-soft px-1.5 rounded-badge py-0.25 text-style-caption font-medium text-heading">
             {waitingTotal}
           </span>
         ) : null}
@@ -59,7 +59,7 @@ function AllBoardsSelect({
   onSelect: (id: string) => void;
 }) {
   return (
-    <div className="relative grid size-8 shrink-0 place-items-center hover:bg-hover focus-within:ring-2 focus-within:ring-focus">
+    <div className="relative grid size-8 shrink-0 rounded-control place-items-center hover:bg-hover focus-within:ring-2 focus-within:ring-focus">
       <List size={16} aria-hidden />
       <Select
         aria-label="All boards"
@@ -162,7 +162,7 @@ export function BoardTabsBar({
   const activeIsDisplayed = orderedBoards.some((board) => board.id === activeBoardId);
 
   return (
-    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1 border-b border-border pointer-coarse:gap-y-2">
+    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1 border-b border-divider pointer-coarse:gap-y-2">
       <div className="flex min-w-[min(100%,20rem)] max-w-full flex-1 items-center gap-1 overflow-hidden">
         {overflow && (
           <Button size="sm" variant="ghost" disabled={atStart} aria-label="Scroll boards left" onClick={() => scrollTabs(-1)}>

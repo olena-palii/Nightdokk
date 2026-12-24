@@ -108,7 +108,7 @@ function OrchestratorInstructions({
   const current = versions[shown - 1];
   if (!current) return null;
   return (
-    <div className="space-y-3 border-t border-border pt-4">
+    <div className="space-y-3 border-t border-divider pt-4">
       <h2 className="text-style-heading">Instructions</h2>
       <InstructionsEditor
         key={`${item.id}-v${String(shown)}`}
@@ -193,7 +193,7 @@ function StageDetail({
         />
       ) : null}
       {isOrch ? null : (
-        <div className="space-y-2 border-t border-border pt-4">
+        <div className="space-y-2 border-t border-divider pt-4">
           <h2 className="text-style-heading">Limits</h2>
           <LimitsEditor
             labelPrefix={item.name}
@@ -308,7 +308,7 @@ export function StagesView({ stageKey, version, backLabel, onBack, onSelectStage
       ) : null}
 
       {RUN_STAGES.map((id) => (
-        <section key={id} className="grid gap-3 border-t border-border pt-4 lg:grid-cols-[10rem_1fr]">
+        <section key={id} className="grid gap-3 border-t border-divider pt-4 lg:grid-cols-[10rem_1fr]">
           <h2 className="text-style-heading">
             <span className="block text-style-overline text-accent">
               {{ work: 'Crew', checks: 'Gate 1', agent_review: 'Gate 2', review: 'Sign-off' }[id]}

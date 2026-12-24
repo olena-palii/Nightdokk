@@ -19,7 +19,7 @@ const label = ({ number, main }: TextVersion) => `v${String(number)}${main ? ' Â
 
 function DiffRows({ lines }: { lines: readonly DiffLine[] }) {
   return (
-    <ol aria-label="Changed lines" className="overflow-hidden border border-border bg-surface py-2 font-mono text-style-code">
+    <ol aria-label="Changed lines" className="overflow-hidden border rounded-panel border-border bg-surface py-2 font-mono text-style-code">
       {foldUnchanged(lines).map((row, index) =>
         row.kind === 'skipped' ? (
           <li key={index} className="grid grid-cols-[1.5rem_1fr] px-3 py-0.5 text-text-faint">

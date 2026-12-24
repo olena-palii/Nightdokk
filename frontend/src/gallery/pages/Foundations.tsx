@@ -45,7 +45,7 @@ export function ColorsPage() {
             <Panel key={token.name} padding="sm" className="flex items-center gap-3">
               <div
                 aria-hidden="true"
-                className="h-10 w-10 shrink-0 border border-border-strong"
+                className="h-10 w-10 shrink-0 border rounded-panel border-border-strong"
                 style={{ backgroundColor: `var(${token.cssVar})` }}
               />
               <div className="min-w-0">
@@ -60,7 +60,7 @@ export function ColorsPage() {
 
       <Section title="Foreground / Background Pairs" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {CONTRAST_PAIRS.map((pair) => (
-          <div key={pair.label} className={`flex flex-col gap-1 border border-border px-3.5 py-2.5 ${pair.bgClass}`}>
+          <div key={pair.label} className={`flex flex-col gap-1 border rounded-panel border-border px-3.5 py-2.5 ${pair.bgClass}`}>
             <span className={`text-style-subheading ${pair.fgClass}`}>{pair.sample}</span>
             <span className={`text-style-code ${pair.fgClass}`}>{pair.label}</span>
           </div>
@@ -73,7 +73,7 @@ export function ColorsPage() {
 export function TypographyPage() {
   return (
     <Section title="Text styles" className="flex-col items-stretch">
-      <Panel className="divide-y divide-border">
+      <Panel className="divide-y divide-divider">
         {TYPOGRAPHY_SPECIMENS.map((specimen) => (
           <div key={specimen.name} className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-baseline sm:gap-6">
             <div className="w-40 shrink-0">

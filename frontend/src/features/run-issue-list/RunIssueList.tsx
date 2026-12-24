@@ -25,7 +25,7 @@ function IssueItem({ issue }: { issue: RunIssue }) {
   const { decide } = useRunIssuesStore();
   const [deciding, setDeciding] = useState(false);
   return (
-    <li className="space-y-1 border border-border p-3">
+    <li className="space-y-1 border rounded-panel border-border p-panel-sm">
       <div className="flex flex-wrap items-center gap-2">
         <Badge>{issue.priority}</Badge>
         <span className="text-style-body font-medium">{issue.title}</span>

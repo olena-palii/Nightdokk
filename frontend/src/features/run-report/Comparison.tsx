@@ -69,13 +69,13 @@ function Swipe({
 }) {
   return (
     <div className="space-y-2">
-      <div className="relative overflow-hidden border border-border focus-within:ring-2 focus-within:ring-focus">
+      <div className="relative overflow-hidden border rounded-panel border-border focus-within:ring-2 focus-within:ring-focus">
         <MockShot kind={screen.kind} version={right.version} final={right.final} label={`${screen.title} target`} />
         <div className="pointer-events-none absolute inset-0" style={{ clipPath: `inset(0 ${String(100 - swipePct)}% 0 0)` }}>
           <MockShot kind={screen.kind} version={left.version} final={left.final} label={`${screen.title} baseline`} />
         </div>
         <div aria-hidden className="pointer-events-none absolute inset-y-0 w-0.5 bg-primary" style={{ left: String(swipePct) + '%' }}>
-          <span className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 bg-primary p-1.5 text-on-primary">
+          <span className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 bg-primary p-1.5 rounded-control text-on-primary">
             <ChevronsLeftRight size={18} />
           </span>
         </div>

@@ -9,13 +9,13 @@ export interface PanelProps extends ComponentPropsWithRef<'div'> {
 
 const PADDING: Record<NonNullable<PanelProps['padding']>, string> = {
   none: '',
-  sm: 'p-3',
-  md: 'p-4',
+  sm: 'p-panel-sm',
+  md: 'p-panel',
 };
 
 export function Panel({ children, className, padding = 'none', ...props }: PanelProps) {
   return (
-    <div {...props} className={cx('border border-border bg-surface-elevated', PADDING[padding], className)}>
+    <div {...props} className={cx('border rounded-panel shadow-panel border-border bg-surface-elevated', PADDING[padding], className)}>
       {children}
     </div>
   );

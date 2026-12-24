@@ -172,7 +172,7 @@ export function Popover({ open, anchor, onClose, children, align, matchWidth, ta
       onKeyDown={takeFocus ? (event) => onTabOut(event, onClose, anchor) : undefined}
       style={{ position: 'fixed', ...box, ...style }}
       className={cx(
-        'z-(--layer-popover) overflow-y-auto overscroll-contain border border-border-strong bg-surface-elevated shadow-lg',
+        'z-(--layer-popover) overflow-y-auto overscroll-contain border rounded-overlay border-border-strong bg-surface-elevated shadow-overlay',
         className,
       )}>
       {children}

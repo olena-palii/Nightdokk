@@ -14,11 +14,11 @@ export function VersionRuns({ name, version, onOpenRun }: { name: string; versio
   const records = usage.filter((row) => row.name === name && row.version === version);
   if (!records.length) return <p className="text-style-caption">No runs yet.</p>;
   return (
-    <details className="border-t border-border pt-3 text-style-caption">
+    <details className="border-t border-divider pt-3 text-style-caption">
       <summary className="cursor-pointer">
         Runs using v{version} · {records.length}
       </summary>
-      <ul className="mt-2 max-h-60 divide-y divide-border overflow-y-auto" aria-label="Version runs">
+      <ul className="mt-2 max-h-60 divide-y divide-divider overflow-y-auto" aria-label="Version runs">
         {records.map(({ runId, day }) => {
           const run = runs.find((item) => item.id === runId);
           const entry = history.find((item) => item.runId === runId);

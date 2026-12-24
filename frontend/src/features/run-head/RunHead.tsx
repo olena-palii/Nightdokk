@@ -15,7 +15,7 @@ export function RunHeadBar({ run, actions, level = 2 }: { run: Run; actions: Rea
   const rounds = roundSummary(run);
   const trouble = runTrouble(run);
   return (
-    <div className="run-head-bar shrink-0 space-y-1.5 border-b border-border px-3 py-2">
+    <div className="run-head-bar shrink-0 space-y-1.5 border-b border-divider px-3 py-2">
       <div className="run-head-title flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <Title className="run-head-name min-w-0 flex-[1_1_12rem] truncate text-style-label" title={run.title}>
           {run.title}

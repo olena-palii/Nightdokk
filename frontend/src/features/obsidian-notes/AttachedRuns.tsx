@@ -19,7 +19,7 @@ export function AttachedRuns({ note, onOpenRun }: AttachedRunsProps) {
   }
 
   return (
-    <ul aria-label="Attached runs" className="divide-y divide-border border border-border">
+    <ul aria-label="Attached runs" className="divide-y divide-divider border rounded-panel border-border">
       {note.runIds.map((runId) => {
         const run = runs.find((item) => item.id === runId);
         const status = run ? runStatus(run) : null;

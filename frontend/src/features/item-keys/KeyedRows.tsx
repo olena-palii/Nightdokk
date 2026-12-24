@@ -18,7 +18,7 @@ export function KeyedRows({
   onRemove?: (id: string) => void;
 }) {
   return (
-    <ul className="divide-y divide-border border border-border">
+    <ul className="divide-y divide-divider border rounded-panel border-border">
       {rows.map((row) => (
         <li key={row.id} className="flex min-h-9 items-center gap-2 px-2.5 py-1">
           <ItemKey value={row.key} />

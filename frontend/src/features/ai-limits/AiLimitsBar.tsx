@@ -44,7 +44,7 @@ export function AiLimitsBar({ limits, nodeOnline = true }: AiLimitsBarProps) {
         <button
           {...opener}
           aria-label="Show provider limits"
-          className="inline-flex cursor-pointer items-center gap-1.5 border border-border-strong bg-surface-elevated px-2.5 py-1.5 text-style-caption">
+          className="inline-flex cursor-pointer items-center gap-1.5 border rounded-control border-border-strong bg-surface-elevated px-2.5 py-1.5 text-style-caption">
           <Beacon online={nodeOnline} />
           <span>{nodeOnline ? 'Online' : 'Offline'}</span>
           <ChevronUp size={13} aria-hidden className="text-text-faint max-[639px]:hidden" />

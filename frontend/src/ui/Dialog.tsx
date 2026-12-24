@@ -40,10 +40,10 @@ export function Dialog({ open, title, onClose, children, footer, className }: Di
         aria-modal="true"
         aria-labelledby={titleId}
         className={cx(
-          'flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden border border-border-strong bg-surface-elevated shadow-lg',
+          'flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden border rounded-overlay border-border-strong bg-surface-elevated shadow-overlay',
           className,
         )}>
-        <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
+        <div className="flex shrink-0 items-center justify-between border-b border-divider px-4 py-3">
           <h2 id={titleId} className="text-style-heading">
             {title}
           </h2>
@@ -52,7 +52,7 @@ export function Dialog({ open, title, onClose, children, footer, className }: Di
           </Button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-4">{children}</div>
-        {footer ? <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-4 py-3">{footer}</div> : null}
+        {footer ? <div className="flex shrink-0 items-center justify-end gap-2 border-t border-divider px-4 py-3">{footer}</div> : null}
       </div>
     </div>,
     document.body,
@@ -61,7 +61,7 @@ export function Dialog({ open, title, onClose, children, footer, className }: Di
 
 export function DialogActions({ children }: { children: ReactNode }) {
   return (
-    <div className="sticky -bottom-4 -mx-4 -mb-4 mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-border bg-surface-elevated px-4 py-3">
+    <div className="sticky -bottom-4 -mx-4 -mb-4 mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-divider bg-surface-elevated px-4 py-3">
       {children}
     </div>
   );

@@ -14,8 +14,8 @@
     color: var(--color-on-primary);
   }
   :focus-visible {
-    outline: 2px solid var(--color-focus);
-    outline-offset: 2px;
+    outline: var(--token-focus-width) solid var(--color-focus);
+    outline-offset: var(--token-focus-offset);
   }
   button,
   a,
@@ -24,9 +24,9 @@
     touch-action: manipulation;
   }
   .lucide {
-    stroke-width: 1.75;
-    stroke-linecap: butt;
-    stroke-linejoin: miter;
+    stroke-width: var(--token-icon-stroke-lucide);
+    stroke-linecap: var(--token-icon-cap);
+    stroke-linejoin: var(--token-icon-join);
   }
 }
 @layer components {
@@ -81,30 +81,35 @@
   .page-head h1 {
     overflow-wrap: anywhere;
   }
+  .tab-strip {
+    box-shadow: var(--token-tab-strip-edge);
+  }
+  .glyph-line {
+    stroke-width: calc(var(--token-icon-stroke) * var(--glyph-scale));
+    stroke-linecap: var(--token-icon-cap);
+    stroke-linejoin: var(--token-icon-join);
+  }
+  .glyph-tone {
+    fill-opacity: var(--token-icon-tone);
+  }
   .tab-selected {
-    border-image: linear-gradient(var(--color-focus), var(--color-focus)) 1;
+    border-image: linear-gradient(var(--token-tab-mark), var(--token-tab-mark)) 1;
   }
   .bar-figure {
     color: var(--color-on-fill);
-    font: 600 0.75rem/1.125rem var(--font-sans);
+    font: var(--font-weight-semibold) var(--token-size-fine) / 1.125rem var(--font-sans);
   }
   .bg-highlight,
   .side-nav [aria-current] {
     --color-text-muted: var(--token-text-secondary);
     --color-text-faint: var(--token-text-secondary);
   }
-  .chart-grid {
-    background: repeating-linear-gradient(to top, var(--color-border) 0 1px, transparent 1px 25%);
-  }
-  .signal-strip {
-    background-image: repeating-linear-gradient(120deg, transparent 0 4px, var(--color-surface) 4px 6px);
-  }
   .stage-skipped {
     background-image: repeating-linear-gradient(130deg, transparent 0 4px, var(--color-border) 4px 5px);
   }
   .metric {
     --signal: var(--color-border-strong);
-    border-top: 3px solid var(--signal);
+    border-top: var(--token-line-width-metric) solid var(--signal);
   }
   .metric[data-trend='better'] {
     --signal: var(--color-success);
@@ -115,13 +120,13 @@
   .metric strong {
     display: block;
     color: var(--color-heading);
-    font: 650 clamp(1.35rem, 2.4vw, 1.75rem) / 1.4 var(--font-sans);
-    letter-spacing: -0.03em;
+    font: var(--token-weight-title) clamp(1.35rem, 2.4vw, 1.75rem) / 1.4 var(--token-font-heading);
+    letter-spacing: var(--token-tracking-figure);
   }
 }
 @media (max-width: 640px) {
   .page-head h1 {
-    font-size: 1.25rem;
+    font-size: var(--token-size-title);
   }
   .page-head > div:first-child > p {
     display: none;

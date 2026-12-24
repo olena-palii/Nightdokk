@@ -23,7 +23,7 @@ export function PlanDocument({ plan }: { plan: PlanArtifact }) {
         ))}
       </ol>
       {plan.answers.length > 0 && (
-        <div className="border-t border-border pt-3">
+        <div className="border-t border-divider pt-3">
           <PlanAnswers answers={plan.answers} />
         </div>
       )}

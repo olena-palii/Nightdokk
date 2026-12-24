@@ -151,7 +151,7 @@ export function CohortSelector({
   };
 
   return (
-    <div className="space-y-2.5 border border-border bg-surface-subtle p-3">
+    <div className="space-y-2.5 border rounded-panel border-border bg-surface-subtle p-panel-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="text-style-label">{label}</span>

@@ -209,13 +209,13 @@ export function NumberField({
   return (
     <div
       className={cx(
-        'inline-flex min-w-0 items-stretch overflow-hidden pointer-coarse:overflow-visible border bg-surface-elevated transition-colors focus-within:ring-3',
+        'inline-flex min-w-0 items-stretch overflow-hidden pointer-coarse:overflow-visible border rounded-control bg-surface-elevated transition-colors focus-within:ring-3',
         frameClass(field.invalid),
         className,
       )}>
       <StepButton direction="decrease" label={label} disabled={value <= min} onStep={() => field.stepBy(-1)} />
       <span
-        className="flex min-w-0 flex-1 cursor-text items-baseline justify-end gap-1 px-2.5 py-1.5"
+        className="flex min-w-0 flex-1 cursor-text items-baseline justify-end gap-1 px-field-x py-field-y"
         onClick={() => {
           field.inputRef.current?.focus();
         }}>

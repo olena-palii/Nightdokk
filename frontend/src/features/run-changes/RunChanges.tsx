@@ -27,7 +27,7 @@ function CommitList({ run }: { run: Run }) {
       {run.commits.length === 0 ? (
         <p className="text-style-caption">No commits yet.</p>
       ) : (
-        <ul className="divide-y divide-border border border-border">
+        <ul className="divide-y divide-divider border rounded-panel border-border">
           {run.commits.map((commit) => (
             <li key={commit.sha} className="flex items-baseline gap-3 px-3 py-2">
               <span className="text-style-code text-text-muted">{commit.sha}</span>
@@ -76,7 +76,7 @@ function FileDiff({ path, truncated }: { path: string; truncated: boolean }) {
   return (
     <section aria-label={`Diff of ${path}`}>
       <h3 className="mb-2 text-style-code text-text-muted">{path} (sample diff)</h3>
-      <pre className="overflow-x-auto border border-border bg-surface-muted py-2 text-style-code">
+      <pre className="overflow-x-auto border rounded-panel border-border bg-surface-muted py-2 text-style-code">
         <code className="block w-max min-w-full">
           {SAMPLE_DIFF.split('\n').map((line, index) => (
             <span key={index} className={cx('block px-3', diffLineClass(line))}>
@@ -96,7 +96,7 @@ function FileDiff({ path, truncated }: { path: string; truncated: boolean }) {
 
 function WorktreeRemovedNote({ run }: { run: Run }) {
   return (
-    <p role="status" className="bg-surface-subtle px-3 py-2 text-style-body">
+    <p role="status" className="bg-surface-subtle px-3 py-2 rounded-panel text-style-body">
       <span className="font-medium text-heading">Worktree removed after the merge.</span> Commits and file counts were saved; open PR #
       {run.pr?.number} for the diff.
     </p>

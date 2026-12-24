@@ -24,7 +24,7 @@ export function JournalRow({ entry, onOpen }: { entry: JournalEntry; onOpen: (ta
   const { link, who } = entry;
   const agent = { agent: who.name, profile: who.role, stage: 'implement', status: { state: 'completed' } } as const;
   return (
-    <li data-kind={entry.kind} className={cx('min-w-0 space-y-1.5 border px-3 py-2', row)}>
+    <li data-kind={entry.kind} className={cx('min-w-0 space-y-1.5 border rounded-panel px-3 py-2', row)}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-style-caption" data-member={who.name}>
         <AgentPortrait run={agent} />
         <span>

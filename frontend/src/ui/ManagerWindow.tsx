@@ -174,12 +174,14 @@ export function ManagerWindow({ anchor, label, children }: ManagerWindowProps) {
           onPointerDown={(event) => onPointerDown(event)}
           onKeyDown={onKeyDown}
           className={cx(
-            'absolute -top-px -left-px z-10 size-4 cursor-nwse-resize touch-none border-t-3 border-l-3 border-border-strong hover:border-highlight-border',
+            'absolute -top-px -left-px z-10 size-4 cursor-nwse-resize touch-none border-t-(length:--token-line-width-metric) border-l-(length:--token-line-width-metric) border-border-strong hover:border-highlight-border',
             focusRing,
           )}
         />
       )}
-      <div className="flex h-full flex-col overflow-hidden border border-border-strong bg-surface-elevated shadow-lg">{children}</div>
+      <div className="flex h-full flex-col overflow-hidden border rounded-overlay border-border-strong bg-surface-elevated shadow-overlay">
+        {children}
+      </div>
     </div>,
     document.body,
   );

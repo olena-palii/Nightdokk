@@ -221,7 +221,7 @@ function LaunchActions({
   onCancel: () => void;
 }) {
   return (
-    <div className="space-y-3 border-t border-border pt-4">
+    <div className="space-y-3 border-t border-divider pt-4">
       {versions.length < 2 ? (
         <p className="text-style-caption text-text-muted">Select at least two versions to start.</p>
       ) : (

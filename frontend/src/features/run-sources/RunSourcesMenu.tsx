@@ -60,7 +60,7 @@ export function RunSourcesMenu({
           {SOURCE_OPTIONS.map((option) => (
             <label
               key={option.id}
-              className="flex cursor-pointer items-start justify-between gap-2 px-2 py-1.5 text-style-caption transition-colors hover:bg-hover">
+              className="flex cursor-pointer items-start rounded-control justify-between gap-2 px-2 py-1.5 text-style-caption transition-colors hover:bg-hover">
               <span className="flex items-start gap-2">
                 <input
                   type="checkbox"

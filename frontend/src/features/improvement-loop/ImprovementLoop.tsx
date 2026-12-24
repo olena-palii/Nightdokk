@@ -44,7 +44,7 @@ function Step({ step, counts, current }: { step: StepLook; counts: LoopCounts; c
   return (
     <div
       className={cx(
-        'flex min-w-0 flex-1 items-center gap-2.5 border px-2.5 py-1 sm:px-3',
+        'flex min-w-0 flex-1 items-center gap-2.5 border rounded-panel px-2.5 py-1 sm:px-3',
         current ? 'border-accent bg-accent-soft' : 'border-border bg-surface',
       )}>
       <Icon aria-hidden="true" size={20} className={cx('hidden sm:block', current ? 'text-heading' : 'text-text-muted')} />

@@ -16,7 +16,7 @@ import { useRunsStore } from '@/store/runs';
 function VariantConfigReveal({ variant, option }: { variant: BlindVariantConfig; option: BlindOptionResult }) {
   if (variant.kind === 'orchestrator') {
     return (
-      <div className="space-y-2 border border-border bg-surface-muted p-3">
+      <div className="space-y-2 border rounded-panel border-border bg-surface-muted p-panel-sm">
         <span className="text-style-overline">Orchestrator · {variant.label}</span>
         <ProfileSummary profile={variant.profile} showManager />
         <p className="text-style-caption">
@@ -28,7 +28,7 @@ function VariantConfigReveal({ variant, option }: { variant: BlindVariantConfig;
   const model = runModels[variant.model];
   const limitsText = formatStageLimits(variant.limits);
   return (
-    <div className="space-y-1 border border-border bg-surface-muted px-2.5 py-2 text-style-caption">
+    <div className="space-y-1 border rounded-panel border-border bg-surface-muted px-2.5 py-2 text-style-caption">
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
         <span className="text-style-overline">Agent</span>
         <span className="font-medium text-heading">{variant.label}</span>
@@ -96,7 +96,7 @@ export function BlindOptionCard({
         <RunReport run={run} />
       </div>
 
-      <div className="space-y-2.5 border-t border-border pt-2.5">
+      <div className="space-y-2.5 border-t border-divider pt-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2 text-style-caption text-text-muted">
           <span className="tabular-nums">{option.diffStats}</span>
           <span>{option.checksPassed}</span>

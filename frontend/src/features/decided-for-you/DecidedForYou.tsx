@@ -13,7 +13,7 @@ export function DecidedForYou({ runId, onOpenIssues }: { runId: string; onOpenIs
   return (
     <section aria-label="Decided for you" className="space-y-2 pt-5">
       <h3 className="text-style-heading">Decided for you</h3>
-      <ul className="divide-y divide-border border border-border">
+      <ul className="divide-y divide-divider border rounded-panel border-border">
         {decided.map(({ id, title, foundBy, decision }) => (
           <li key={id} className="space-y-1 px-3 py-2 [overflow-wrap:anywhere]">
             {onOpenIssues ? (

@@ -1,11 +1,15 @@
 import { heatKey, issueHeat, TOP_TAGS } from '@/domain/reviewReports';
 import type { Run } from '@/domain/types';
-import { Panel } from '@/ui';
+import type { CSSProperties } from 'react';
+import { Panel, cx } from '@/ui';
 import { ProfileName } from './ProfileName';
 import { TableScroll } from '@/ui';
 
-const shade = (value: number, peak: number) =>
-  `color-mix(in srgb, var(--color-work) ${String(Math.round(8 + (20 * value) / peak))}%, transparent)`;
+interface HeatStyle extends CSSProperties {
+  '--heat': number;
+}
+
+const heatOf = (value: number, peak: number): HeatStyle => ({ '--heat': Math.round((20 * value) / peak) / 20 });
 
 export function IssueHeatTable({ runs }: { runs: readonly Run[] }) {
   const heat = issueHeat(runs);
@@ -23,7 +27,7 @@ export function IssueHeatTable({ runs }: { runs: readonly Run[] }) {
         <p className="text-style-caption">No tagged issues yet.</p>
       ) : (
         <TableScroll label="Issues by profile and tag, scrollable">
-          <table className="w-full border-separate border-spacing-1 text-center text-style-label" aria-label="Issues by profile and tag">
+          <table className="w-full heat-grid border-separate text-center text-style-label" aria-label="Issues by profile and tag">
             <thead>
               <tr>
                 <th scope="col" className="text-left text-style-caption font-normal">
@@ -50,8 +54,8 @@ export function IssueHeatTable({ runs }: { runs: readonly Run[] }) {
                     return (
                       <td
                         key={tag}
-                        className="h-9 min-w-12 tabular-nums font-bold text-heading"
-                        style={value ? { background: shade(value, heat.peak) } : undefined}>
+                        className={cx('h-9 min-w-12 tabular-nums font-bold text-heading', value !== undefined && value > 0 && 'heat-cell')}
+                        style={value ? heatOf(value, heat.peak) : undefined}>
                         {value ?? ''}
                       </td>
                     );

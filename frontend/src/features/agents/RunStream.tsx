@@ -21,9 +21,9 @@ const STREAM_TONE: Record<StreamKind, StatusTone> = {
 };
 
 const TROUBLE_ROWS: Record<TroubleTone, string> = {
-  danger: 'border-l-4 border-l-danger bg-danger-soft',
-  attention: 'border-l-4 border-l-attention bg-attention-soft',
-  quiet: 'border-l-4 border-l-border-strong bg-surface-muted',
+  danger: 'border-l-(length:--token-line-width-accent) border-l-danger bg-danger-soft',
+  attention: 'border-l-(length:--token-line-width-accent) border-l-attention bg-attention-soft',
+  quiet: 'border-l-(length:--token-line-width-accent) border-l-border-strong bg-surface-muted',
 };
 
 const TROUBLE_CALLS: Record<TroubleTone, string> = { danger: 'failed', attention: 'needs approval', quiet: 'paused' };
@@ -81,7 +81,7 @@ export function RunStream({ run }: { run: Run }) {
       {events.length === 0 ? (
         <EmptyState>No stream events recorded yet.</EmptyState>
       ) : (
-        <ul aria-label="Stream events" className="divide-y divide-border border border-border">
+        <ul aria-label="Stream events" className="divide-y divide-divider border rounded-panel border-border">
           {events.map((event, index) => (
             <StreamRow key={`${event.at}-${event.kind}-${String(index)}`} event={event} />
           ))}

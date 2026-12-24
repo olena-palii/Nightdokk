@@ -81,7 +81,7 @@ export function RunProof({ run }: { run: Run }) {
   return (
     <section aria-label="Stage proof">
       <h3 className="mb-2 text-style-overline">Proof</h3>
-      <ul className="divide-y divide-border border border-border">
+      <ul className="divide-y divide-divider border rounded-panel border-border">
         {proofs.map(({ stage, title, content }) => {
           const state = boxes.get(stage)?.state ?? 'not_started';
           const reached = state !== 'not_started' && state !== 'skipped';

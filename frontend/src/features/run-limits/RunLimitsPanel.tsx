@@ -72,7 +72,7 @@ export function RunLimitsPanel() {
   return (
     <section aria-labelledby={headingId}>
       <Panel>
-        <div className="border-b border-border px-4 py-3">
+        <div className="border-b border-divider px-4 py-3">
           <h2 id={headingId} className="text-style-heading">
             Run limits
           </h2>
@@ -81,7 +81,7 @@ export function RunLimitsPanel() {
             theirs. A typed value is saved when you press Enter or leave the field.
           </p>
         </div>
-        <ul className="divide-y divide-border">
+        <ul className="divide-y divide-divider">
           {FIELDS.map((field) => (
             <li key={field.key} className="flex flex-wrap items-center justify-between gap-4 px-4 py-3">
               <label htmlFor={`${id}-${field.key}`} className="min-w-0">
@@ -102,7 +102,7 @@ export function RunLimitsPanel() {
             </li>
           ))}
         </ul>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-divider px-4 py-3">
           <p className="text-style-caption text-text-muted">Defaults: {DEFAULTS_TEXT}</p>
           <Button size="sm" disabled={isDefault(runLimits)} onClick={reset}>
             Reset to defaults

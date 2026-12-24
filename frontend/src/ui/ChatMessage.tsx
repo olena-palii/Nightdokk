@@ -37,7 +37,7 @@ export function Message({
   return (
     <div className={cx('flex items-start gap-2.5', mine && 'justify-end')}>
       {!mine && <CrewPortrait member={member} />}
-      <div className={cx('min-w-0 space-y-1', mine && 'max-w-[88%] bg-surface-muted px-3 py-2')}>
+      <div className={cx('min-w-0 space-y-1', mine && 'max-w-[88%] rounded-panel bg-surface-muted px-3 py-2')}>
         <div className="flex flex-wrap items-center gap-x-2 text-style-caption">
           <strong className="text-heading">{author}</strong>
           {meta}

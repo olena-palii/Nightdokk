@@ -2,7 +2,7 @@ import type { InputHTMLAttributes, ComponentPropsWithRef } from 'react';
 import { cx, focusRing } from './cx';
 
 const fieldBase =
-  'min-w-0 border border-border-strong bg-surface-elevated px-2.5 py-1.5 text-style-body text-text placeholder:text-text-muted transition-colors hover:border-highlight-border focus:border-focus focus:ring-1 focus:ring-focus disabled:border-border disabled:text-disabled';
+  'min-w-0 border rounded-control border-border-strong bg-surface-elevated px-field-x py-field-y text-style-body text-text placeholder:text-text-muted transition-colors hover:border-highlight-border focus:border-focus focus:ring-1 focus:ring-focus disabled:border-border disabled:text-disabled';
 
 export type InputProps = InputHTMLAttributes<HTMLInputElement>;
 

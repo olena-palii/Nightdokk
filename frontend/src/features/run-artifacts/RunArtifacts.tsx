@@ -27,7 +27,7 @@ export function RunArtifacts({ run, onTabChange, onOpenPlan }: RunArtifactsProps
         {run.artifacts.length === 0 ? (
           <p className="text-style-caption">No artifacts saved yet.</p>
         ) : (
-          <ul className="divide-y divide-border border border-border">
+          <ul className="divide-y divide-divider border rounded-panel border-border">
             {[...run.artifacts]
               .sort((a, b) => {
                 const priority = (name: string) => (name === 'PLAN.md' ? 0 : name === 'REPORT.md' ? 1 : name === 'stream.jsonl' ? 2 : 3);
@@ -71,7 +71,7 @@ export function RunArtifacts({ run, onTabChange, onOpenPlan }: RunArtifactsProps
           id="run-plan"
           tabIndex={-1}
           aria-label="Plan"
-          className="flex flex-wrap items-center justify-between gap-2 border border-border px-4 py-3 focus:outline-none">
+          className="flex flex-wrap items-center justify-between gap-2 border rounded-panel border-border px-4 py-3 focus:outline-none">
           <h3 className="text-style-overline">Plan</h3>
           <Button size="sm" onClick={onOpenPlan}>
             Open plan

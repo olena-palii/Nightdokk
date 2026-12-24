@@ -28,7 +28,12 @@ export function DefinitionVerdict({ definition, usage }: { definition: Definitio
           {signals.map(({ tone, title, detail, issueTag }) => {
             const Icon = TONE[tone].icon;
             return (
-              <li key={title} className={cx('space-y-1 border border-l-4 border-border bg-surface px-3 py-2', TONE[tone].edge)}>
+              <li
+                key={title}
+                className={cx(
+                  'space-y-1 border rounded-panel border-l-(length:--token-line-width-accent) border-border bg-surface px-3 py-2',
+                  TONE[tone].edge,
+                )}>
                 <p className={cx('flex items-start gap-1.5 text-style-label', TONE[tone].text)}>
                   <Icon size={14} aria-hidden className="mt-0.5 shrink-0" />
                   {title}

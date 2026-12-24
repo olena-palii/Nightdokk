@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { CodeBlock } from './CodeBlock';
-import { cssColor, useThemeName } from './cssColor';
+import { cssColor, useThemeKey } from './cssColor';
 
 type Drawn = { svg: string } | { error: string } | null;
 
@@ -60,7 +60,7 @@ export function MermaidDiagram({ code }: { code: string }) {
 
 function DiagramContent({ code }: { code: string }) {
   const id = `mermaid-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
-  const cacheKey = `${useThemeName()}\n${code}`;
+  const cacheKey = `${useThemeKey()}\n${code}`;
   const cached = svgCache.get(cacheKey);
   const [drawn, setDrawn] = useState<Drawn>(() => (cached ? { svg: cached } : null));
   useEffect(() => {
@@ -89,7 +89,7 @@ function DiagramContent({ code }: { code: string }) {
       <figure
         role="img"
         aria-label="Diagram"
-        className="my-2 overflow-x-auto border border-border bg-surface p-3 transition-opacity duration-200 ease-out starting:opacity-0 motion-reduce:transition-none [&_.node_*]:filter-none! [&_svg]:mx-auto [&_svg]:max-w-full"
+        className="my-2 overflow-x-auto border rounded-panel border-border bg-surface p-3 transition-opacity duration-200 ease-out starting:opacity-0 motion-reduce:transition-none [&_.node_*]:filter-none! [&_svg]:mx-auto [&_svg]:max-w-full"
         dangerouslySetInnerHTML={{ __html: drawn.svg }}
       />
     );
@@ -107,7 +107,7 @@ function DiagramContent({ code }: { code: string }) {
   return (
     <div
       role="status"
-      className="my-2 flex min-h-24 items-center justify-center border border-border bg-surface p-3 text-style-caption text-text-muted motion-safe:animate-pulse">
+      className="my-2 flex min-h-24 items-center justify-center border rounded-panel border-border bg-surface p-3 text-style-caption text-text-muted motion-safe:animate-pulse">
       Drawing the diagram…
     </div>
   );

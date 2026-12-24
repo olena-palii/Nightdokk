@@ -151,7 +151,7 @@ function TagTrends({ experiment, issues, runs }: { experiment: ExperimentRecord;
       {experiment.issueTags.length === 0 ? (
         <EmptyState>No issue tags targeted — this experiment tracks workflow and agent runs only.</EmptyState>
       ) : (
-        <div className="tag-trends-box overflow-x-auto border border-border">
+        <div className="tag-trends-box overflow-x-auto border rounded-panel border-border">
           <Table className="tag-trends-grid">
             <TableHead>
               <TableHeaderCell>Issue tag</TableHeaderCell>

@@ -15,9 +15,9 @@ export function ComparisonBars({ bars, formatValue }: { bars: readonly Compariso
         <div key={label} className="col-span-full grid grid-cols-subgrid items-center">
           <dt className="text-style-label [overflow-wrap:anywhere]">{label}</dt>
           <dd className="col-span-2 grid grid-cols-subgrid items-center">
-            <div aria-hidden="true" className="h-3.5 overflow-hidden bg-surface-subtle ring-1 ring-inset ring-border">
+            <div aria-hidden="true" data-edged className="chart-track bar-height-3.5">
               <div
-                className={cx('h-full motion-safe:transition-[width]', highlighted ? 'bar-work' : 'bar-neutral')}
+                className={cx('h-full motion-safe:transition-[width]', highlighted ? 'chart-lead' : 'chart-rest')}
                 style={{ width: `${String(maximum > 0 ? (100 * value) / maximum : 0)}%` }}
               />
             </div>

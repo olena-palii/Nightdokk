@@ -31,7 +31,7 @@ export function ReportListSection<T>({
         <EmptyState>{emptyText}</EmptyState>
       ) : (
         <>
-          <ul className="divide-y divide-border border border-border">
+          <ul className="divide-y divide-divider border rounded-panel border-border">
             {visibleItems.map((item) => (
               <li key={keyOf(item)}>{renderItem(item)}</li>
             ))}

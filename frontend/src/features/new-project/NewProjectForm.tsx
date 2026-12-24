@@ -72,7 +72,7 @@ function TextField({
 
 function CloneFooter({ folder }: { folder: string }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3 sm:col-span-2 xl:col-span-4">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-divider pt-3 sm:col-span-2 xl:col-span-4">
       <p className="text-style-caption flex flex-wrap items-center gap-1">
         Nightdokk clones the remote into <CodeTag>{projectPath(folder || '<folder>')}</CodeTag> and writes its config to{' '}
         <CodeTag>{configPath(folder || '<folder>')}</CodeTag>.

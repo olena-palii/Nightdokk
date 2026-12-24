@@ -46,7 +46,7 @@ export function ScoreRadar({ series, label }: { series: readonly RadarSeries[]; 
       aria-label={label}
       className="mx-auto block w-full max-w-64">
       {[0.5, 1].map((scale) => (
-        <polygon key={scale} points={polygon(COMPARISON_AXIS_IDS.map(() => scale))} fill="none" stroke="var(--color-border-strong)" />
+        <polygon key={scale} points={polygon(COMPARISON_AXIS_IDS.map(() => scale))} className="radar-web" />
       ))}
       {COMPARISON_AXIS_IDS.map((axis, index) => {
         const edge = point(index, 1);
@@ -54,12 +54,12 @@ export function ScoreRadar({ series, label }: { series: readonly RadarSeries[]; 
         const share = single?.shares[index]?.share ?? null;
         return (
           <g key={axis}>
-            <line x1={CENTER} y1={CENTER} x2={edge.x} y2={edge.y} stroke="var(--color-border)" />
-            <text x={at.x} y={at.y - 3} textAnchor="middle" fontSize="13" fill="var(--color-text-secondary)">
+            <line x1={CENTER} y1={CENTER} x2={edge.x} y2={edge.y} className="radar-spoke" />
+            <text x={at.x} y={at.y - 3} textAnchor="middle" className="radar-label">
               {AXIS_WORDS[axis]}
             </text>
             {single && (
-              <text x={at.x} y={at.y + 12} textAnchor="middle" fontSize="14" fontWeight="700" fill={inkOf(single.colour)}>
+              <text x={at.x} y={at.y + 12} textAnchor="middle" className="radar-value" fill={inkOf(single.colour)}>
                 {percent(share)}
               </text>
             )}
@@ -71,13 +71,13 @@ export function ScoreRadar({ series, label }: { series: readonly RadarSeries[]; 
           <polygon
             points={polygon(shares.map(({ share }) => share ?? 0))}
             stroke={colour}
-            strokeWidth="2"
+            className="radar-area"
+            data-shared={series.length > 1 || undefined}
             strokeDasharray={dashed ? '5 3' : undefined}
-            fillOpacity={series.length > 1 ? 0.12 : 0.22}
           />
           {shares.map(({ axis, share }, index) => {
             const { x, y } = point(index, share ?? 0);
-            return <circle key={axis} cx={x} cy={y} r={3} stroke="var(--color-surface)" />;
+            return <circle key={axis} cx={x} cy={y} className="radar-point" />;
           })}
         </g>
       ))}

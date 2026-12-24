@@ -97,7 +97,7 @@ function Intro({ onNewTest }: { onNewTest: () => void }) {
       />
       <ol aria-label="How a blind test works" className="grid gap-2 sm:grid-cols-3">
         {STEPS.map((step, index) => (
-          <li key={step.title} className="flex gap-2.5 border border-border bg-surface-muted px-3 py-2">
+          <li key={step.title} className="flex gap-2.5 border rounded-panel border-border bg-surface-muted px-3 py-2">
             <span className="text-style-title tabular-nums text-text-faint">{index + 1}</span>
             <span className="text-style-caption">
               <strong className="block text-style-label text-heading">{step.title}</strong>

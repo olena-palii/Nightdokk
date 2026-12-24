@@ -77,10 +77,10 @@ export function StageTrack({ items }: { items: readonly StageTrackItem[] }) {
             key={item.id}
             title={describeStage(item)}
             className="relative flex min-w-12 flex-1 flex-col items-center gap-1.5 after:absolute after:top-4 after:left-[calc(50%+1rem)] after:w-[calc(100%-2rem)] after:border-t after:border-border-strong last:after:hidden">
-            <span className={cx('relative grid size-8 place-items-center border', stageColors(item))}>
+            <span className={cx('relative grid size-8 place-items-center border rounded-stage', stageColors(item))}>
               <StageIcon state={tone} size={12} />
               {item.attempt > 1 && (
-                <span className="absolute -top-1.5 -right-1 z-(--layer-page) bg-surface-subtle px-1 text-[10px] leading-3.5 font-semibold tabular-nums text-text-secondary ring-1 ring-border-strong">
+                <span className="absolute -top-1.5 -right-1 z-(--layer-page) bg-surface-subtle px-1 rounded-badge text-micro leading-3.5 font-semibold tabular-nums text-text-secondary ring-1 ring-border-strong">
                   {item.attempt}
                 </span>
               )}

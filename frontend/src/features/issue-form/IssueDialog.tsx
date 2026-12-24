@@ -50,7 +50,7 @@ function initialDraft(existing: IssueRecord | null, fallbackProjectId: string): 
 function LinkedTasksSection({ issue }: { issue: IssueRecord }) {
   const { linker } = useIssueTaskLinker(issue);
   return (
-    <section aria-label="Fixed by tasks" className="space-y-2 border-t border-border pt-3">
+    <section aria-label="Fixed by tasks" className="space-y-2 border-t border-divider pt-3">
       <h3 className="text-style-overline">Fixed by</h3>
       <IssueTaskLinker {...linker} />
     </section>
@@ -152,7 +152,7 @@ function IssueFormBody({ existing, onClose }: { existing: IssueRecord | null; on
 
       {existing ? <LinkedTasksSection issue={existing} /> : null}
 
-      <div className="flex items-center justify-end gap-2 border-t border-border pt-3">
+      <div className="flex items-center justify-end gap-2 border-t border-divider pt-3">
         <Button type="button" variant="ghost" size="sm" onClick={onClose}>
           Cancel
         </Button>

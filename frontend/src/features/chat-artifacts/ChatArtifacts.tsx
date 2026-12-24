@@ -11,7 +11,7 @@ function Screenshot({ run }: { run: Run }) {
     ? run.review.criteria
     : run.steps.map((step) => ({ text: step.label, met: step.state === 'done' }));
   return (
-    <svg role="img" aria-label={title} viewBox="0 0 480 164" className="w-full bg-surface-subtle">
+    <svg role="img" aria-label={title} viewBox="0 0 480 164" className="w-full bg-surface-subtle rounded-panel">
       <rect width="480" height="24" className="fill-border" />
       {[12, 24, 36].map((x) => (
         <circle key={x} cx={x} cy="12" r="3" className="fill-text-muted" />
@@ -106,7 +106,7 @@ export function ChatArtifacts({ run, onChanges }: { run: Run; onChanges: () => v
   return (
     <div className="mt-2 flex flex-wrap items-start gap-2">
       {document && (
-        <div className="flex items-center border border-border bg-surface-elevated">
+        <div className="flex items-center border rounded-control border-border bg-surface-elevated">
           <button
             type="button"
             className="flex cursor-pointer items-center gap-2 p-2 text-style-label hover:underline"
@@ -127,7 +127,7 @@ export function ChatArtifacts({ run, onChanges }: { run: Run; onChanges: () => v
         <button
           type="button"
           onClick={() => setPreview(image)}
-          className="w-52 cursor-zoom-in border border-border p-1 hover:border-accent">
+          className="w-52 cursor-zoom-in border rounded-panel border-border p-1 hover:border-accent">
           <Screenshot run={run} />
           <span className="flex items-center justify-between px-1 pt-1 text-style-caption">
             {image.name}

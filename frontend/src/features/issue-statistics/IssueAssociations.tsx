@@ -47,7 +47,9 @@ export function IssueAssociations({
     return (
       <ul className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))]">
         {entries.map(({ name, association }) => (
-          <li key={JSON.stringify([name, association.tag])} className="space-y-3 border border-border bg-surface-muted p-3">
+          <li
+            key={JSON.stringify([name, association.tag])}
+            className="space-y-3 border rounded-panel border-border bg-surface-muted p-panel-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <CodeTag>{association.tag}</CodeTag>
               <span className="text-style-caption">
@@ -85,7 +87,7 @@ export function IssueAssociations({
       {strong.length > 0 ? (
         cards(strong.slice(0, 3))
       ) : (
-        <p className="border border-border bg-surface-muted p-3 text-style-label">
+        <p className="border rounded-panel border-border bg-surface-muted p-panel-sm text-style-label">
           {ranked.length > 0
             ? `No tag is tied to these definitions yet. Each of the ${String(weak.length)} differences found rests on one or two tagged runs, which is too few to tell a pattern from chance.`
             : 'A comparison needs tagged issues and runs in both groups.'}
