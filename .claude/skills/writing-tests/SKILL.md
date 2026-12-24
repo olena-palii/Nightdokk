@@ -7,15 +7,15 @@ description: How to write tests. Use before adding or changing a test in the bac
 
 ## Real or fake
 
-- **SQLite and Git:** real, but temporary. Create a new database and a new repository in `tmp_path`, never use the existing ones.
+- **SQLite and Git:** real. Create a new database and a new repository in `tmp_path`. Never use an existing one.
 - **`podman`, `claude`, `codex`, and clocks:** fake.
 
 ## Where a test goes
 
-Pick the cheapest level that can catch the problem:
+Pick the fastest check that can catch the problem:
 
 - **A rule for all code:** a static check.
 - **Logic:** a unit test in `domain/`.
 - **A shared component:** one test in `ui/`.
 - **Layout:** Playwright.
-- **Looks:** no test, check by eye in the gallery.
+- **Appearance:** no test. Look at it in the gallery.

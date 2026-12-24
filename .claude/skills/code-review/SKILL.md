@@ -9,12 +9,12 @@ Prioritize correctness, data integrity, security, and user-visible regressions.
 
 ## Where to look
 
-Write down the 3 to 5 guarantees the change makes, and try to disprove each one. Read beyond the diff.
+Write down the 3 to 5 guarantees the change makes, and try to disprove each one. Read the code that calls the changed code and the code that uses its result, not only the diff.
 
 - **Concurrency:** what can change between a read and a write?
-- **State machine:** do all transitions stay correct?
+- **State machine:** is every transition still correct?
 - **Partial failure:** what is left if the operation stops halfway?
-- **Data completeness:** did we get all the data the decision is based on?
+- **Data completeness:** does the code have all the data it needs for the decision?
 - **Ordering:** what if responses arrive in another order?
 - **Idempotency:** what if the operation runs twice?
 - **Persistence:** what happens after a restart?
@@ -24,32 +24,32 @@ Write down the 3 to 5 guarantees the change makes, and try to disprove each one.
 
 ## Before reporting a finding
 
-1. Identify the specific contract or invariant being violated.
-2. Trace a concrete execution path using supported inputs and existing production callers.
-3. Explain the observable consequence.
+1. Name the guarantee that the change breaks.
+2. Trace the exact steps that lead to the problem, with supported input and callers that exist in production.
+3. Explain the consequence for the user or the system.
 4. Verify that the change introduces the problem.
-5. Look for existing guarantees that disprove the finding.
+5. Look for a type, a transaction, or a contract that already prevents the problem.
 6. Confirm that fixing it is within the scope of this pull request.
 
-Rare scenarios deserve attention when their consequences are severe, irreversible, or involve data integrity.
+Report a rare scenario when its consequence is severe, cannot be undone, or damages data.
 
 ## Do not report
 
-- Hypothetical future requirements.
-- Unsupported inputs already excluded by the contract.
-- Defensive programming without a demonstrated failure.
-- Personal style preferences.
-- Speculative abstractions or premature optimizations.
-- Issues already covered by automatic checks.
-- Pre-existing problems unrelated to the change.
-- Missing tests without a specific meaningful risk.
+- Requirements that may appear later.
+- Input that the contract excludes.
+- Missing protection against a failure you cannot demonstrate.
+- Style preferences.
+- Abstractions or optimizations that nothing needs yet.
+- Problems that the automatic checks catch.
+- Problems that existed before the change.
+- Missing tests, unless you can name the risk.
 
 ## For every finding, describe
 
-- The affected file and line.
-- The concrete triggering scenario.
-- The observable impact.
-- A minimal direction for correction.
-- Any assumption you made.
+- The file and line.
+- The steps that lead to the problem.
+- The consequence.
+- The smallest fix.
+- Your assumptions.
 
-Prefer a clean review over low-confidence findings.
+A review without findings is better than one with findings you are not sure of.
