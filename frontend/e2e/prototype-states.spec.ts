@@ -37,6 +37,20 @@ for (const { fault, route, screen, css, found } of [
     css: 'main h3 { height: 9px; overflow: hidden }',
     found: 'at the bottom',
   },
+  {
+    fault: 'a button pushed below the screen',
+    route: 'agents/orchestrators/run-118/decisions',
+    screen: phone,
+    css: '[aria-label="Run details"] { min-height: 900px; flex-shrink: 0 }',
+    found: 'at the bottom',
+  },
+  {
+    fault: 'an absolute button over a title',
+    route: 'stages',
+    screen: laptop,
+    css: '.page-head { position: relative } .focus-toggle { position: absolute; left: 0; top: 0 }',
+    found: 'overlaps',
+  },
   { fault: 'text over other text', route: 'settings', screen: laptop, css: 'main p { margin-top: -14px }', found: 'overlaps' },
   {
     fault: 'a dialog off the screen',

@@ -1,9 +1,11 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 const SCROLLS_SIDEWAYS = '[role="tablist"], [data-table-scroll], [role="img"], pre, .snap-x';
 
 function findProblems(scrollsSideways: string): string[] {
-  const popup = [...document.querySelectorAll<HTMLElement>('[data-popover], [role="dialog"], .port-map')].at(-1);
+  const popup = [...document.querySelectorAll<HTMLElement>('[data-popover], [role="dialog"], .port-map')]
+    .filter((element) => element.checkVisibility({ visibilityProperty: true }))
+    .at(-1);
   const root = popup ?? document.body;
   const problems = new Set<string>();
   const label = (element: Element) => (element.getAttribute('aria-label') ?? element.textContent).trim().replace(/\s+/g, ' ').slice(0, 40);
@@ -24,11 +26,14 @@ function findProblems(scrollsSideways: string): string[] {
 
   const textLines = (element: Element) => {
     const range = document.createRange();
+    const size = parseFloat(getComputedStyle(element).fontSize);
     return [...element.childNodes]
       .filter((node) => node.nodeType === Node.TEXT_NODE && node.nodeValue?.trim())
       .flatMap((node) => {
         range.selectNodeContents(node);
-        return [...range.getClientRects()];
+        return [...range.getClientRects()].map(
+          (line) => new DOMRect(line.x, line.y + (line.height - size) / 2, line.width, Math.min(size, line.height)),
+        );
       });
   };
 
@@ -37,6 +42,12 @@ function findProblems(scrollsSideways: string): string[] {
       const style = getComputedStyle(box);
       if (style.textOverflow === 'ellipsis' || style.webkitLineClamp !== 'none') return true;
     }
+    return false;
+  };
+
+  const clamped = (element: Element) => {
+    for (let box: Element | null = element; box && box !== root.parentElement; box = box.parentElement)
+      if (getComputedStyle(box).webkitLineClamp !== 'none') return true;
     return false;
   };
 
@@ -64,8 +75,10 @@ function findProblems(scrollsSideways: string): string[] {
     let { left, right, top, bottom } = box;
     let layer: Element = root;
     let sideways = false;
+    let downwards = false;
+    let floating = getComputedStyle(element).position === 'absolute';
     let position = getComputedStyle(element).position;
-    if (['sticky', 'fixed', 'absolute'].includes(position)) layer = element;
+    if (['sticky', 'fixed'].includes(position)) layer = element;
     for (let frame = control ? element.parentElement : element; frame; frame = frame.parentElement) {
       const style = getComputedStyle(frame);
       if (position === 'fixed' && frame !== element) break;
@@ -80,25 +93,35 @@ function findProblems(scrollsSideways: string): string[] {
       if (clips(style.overflowY) && !(position === 'absolute' && style.position === 'static')) {
         const edge = frame.getBoundingClientRect();
         const hidden = bottom - edge.bottom;
-        if (
-          hidden > 2 &&
-          !scrolls(style.overflowY) &&
-          !shortened(element) &&
-          frame.scrollHeight > frame.clientHeight + 2 &&
-          top < edge.bottom
-        )
+        if (scrolls(style.overflowY) && frame.scrollHeight > frame.clientHeight + 1) downwards = true;
+        if (hidden > 2 && !downwards && !clamped(element))
           problems.add(`"${label(element)}" is cut by ${String(Math.round(hidden))}px at the bottom`);
         top = Math.max(top, edge.top);
         bottom = Math.min(bottom, edge.bottom);
       }
+      if (
+        frame !== element &&
+        !sideways &&
+        position !== 'absolute' &&
+        parseFloat(style.borderLeftWidth) > 0 &&
+        parseFloat(style.borderRightWidth) > 0
+      ) {
+        const edge = frame.getBoundingClientRect();
+        if ((left < edge.left - 1 || right > edge.right + 1) && right - left > 1)
+          problems.add(`"${label(element)}" leaves its box at the side`);
+        const closed = parseFloat(style.borderTopWidth) > 0 && parseFloat(style.borderBottomWidth) > 0;
+        if (closed && bottom > edge.bottom + 1 && top < bottom) problems.add(`"${label(element)}" leaves its box at the bottom`);
+      }
+      if (style.position === 'absolute' && frame !== root && layer === root) floating = true;
       if (style.position !== 'static') position = style.position;
-      if (layer === root && ['sticky', 'fixed', 'absolute'].includes(style.position) && root.contains(frame) && frame !== root)
-        layer = frame;
+      if (layer === root && ['sticky', 'fixed'].includes(style.position) && root.contains(frame) && frame !== root) layer = frame;
       if (frame === root) break;
     }
     if (!sideways && (left < -1 || right > window.innerWidth + 1)) problems.add(`"${label(element)}" leaves the screen`);
+    if (!downwards && box.bottom > window.innerHeight + 1 && bottom > window.innerHeight + 1)
+      problems.add(`"${label(element)}" leaves the screen at the bottom`);
     if (right - left <= 1 || bottom - top <= 1) return [];
-    return [{ element, layer, left, right, top, bottom }];
+    return [{ element, control, floating, layer, left, right, top, bottom }];
   };
   const visibleParts = parts.flatMap((element) => {
     const control = element.matches(CONTROL);
@@ -108,9 +131,15 @@ function findProblems(scrollsSideways: string): string[] {
     ].flat();
   });
 
+  const overlay = (one: (typeof visibleParts)[number], other: (typeof visibleParts)[number]) =>
+    one.floating &&
+    one.control &&
+    ((one.element.textContent.trim() === '' && !one.element.querySelector('svg')) || other.element.matches('input, textarea'));
+
   visibleParts.forEach((one, index) => {
     for (const other of visibleParts.slice(index + 1)) {
       if (one.layer !== other.layer || one.element.contains(other.element) || other.element.contains(one.element)) continue;
+      if (overlay(one, other) || overlay(other, one)) continue;
       const wide = Math.min(one.right, other.right) - Math.max(one.left, other.left);
       const tall = Math.min(one.bottom, other.bottom) - Math.max(one.top, other.top);
       if (wide > 2 && tall > 3) problems.add(`"${label(one.element)}" overlaps "${label(other.element)}"`);
@@ -120,6 +149,7 @@ function findProblems(scrollsSideways: string): string[] {
 }
 
 export async function layoutProblems(page: Page): Promise<string[]> {
+  await expect(page.getByText('Drawing the diagram')).toHaveCount(0);
   await page.evaluate(async () => {
     await document.fonts.ready;
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
