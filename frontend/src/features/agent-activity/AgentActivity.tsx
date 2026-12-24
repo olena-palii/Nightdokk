@@ -1,6 +1,6 @@
 import { Brain, Check, Circle, CircleDot, FilePen, FileText, Terminal } from 'lucide-react';
 import type { AgentTodo, SessionOrigin, StreamEvent, ToolCall, ToolKind } from '@/domain/types';
-import { Badge, cx, type StatusTone } from '@/ui';
+import { Badge, cx, type StatusTone, Panel } from '@/ui';
 import { ApprovalPrompt, type DecideCall } from './ApprovalPrompt';
 
 const TOOL_ICON = { bash: Terminal, edit: FilePen, read: FileText } satisfies Record<ToolKind, unknown>;
@@ -54,25 +54,26 @@ function ToolCallSummary({ event, call }: { event: ToolEvent; call: ToolCall }) 
   );
   if (!call.output) {
     return (
-      <div
-        className="flex items-center border border-border px-2.5 py-1.5"
-        role="group"
-        aria-label={`${TOOL_LABEL[event.kind]} ${event.text}`}>
+      <Panel className="flex items-center px-2.5 py-1.5 bg-transparent" role="group" aria-label={`${TOOL_LABEL[event.kind]} ${event.text}`}>
         {header}
-      </div>
+      </Panel>
     );
   }
   return (
-    <details open={call.status !== 'done'} className="group border border-border" aria-label={`${TOOL_LABEL[event.kind]} ${event.text}`}>
+    <Panel
+      as="details"
+      open={call.status !== 'done'}
+      className="group bg-transparent"
+      aria-label={`${TOOL_LABEL[event.kind]} ${event.text}`}>
       <summary className="flex cursor-pointer items-center gap-2 px-2.5 py-1.5">{header}</summary>
       {event.kind === 'bash' ? (
         <TerminalOutput command={event.text} output={call.output} status={call.status} />
       ) : (
-        <pre className="max-h-60 overflow-auto border-t border-border bg-surface-muted px-3 py-2 text-style-code whitespace-pre-wrap">
+        <pre className="max-h-60 overflow-auto border-t border-divider bg-surface-muted px-3 py-2 text-style-code whitespace-pre-wrap">
           {call.output}
         </pre>
       )}
-    </details>
+    </Panel>
   );
 }
 
@@ -83,7 +84,7 @@ function TerminalOutput({ command, output, status }: { command: string; output: 
       className={cx(
         'max-h-72 overflow-auto border-t px-3 py-2 text-style-code whitespace-pre-wrap',
         'border-border bg-heading text-surface',
-        status === 'error' && 'border-l-4 border-l-danger',
+        status === 'error' && 'border-l-(length:--token-line-width-accent) border-l-danger',
       )}>
       <span className="text-surface-subtle">$ </span>
       {command}
@@ -106,7 +107,9 @@ export function ThinkingBlock({ event }: { event: ThinkEvent }) {
         <Brain size={14} aria-hidden />
         {took ? `Thought for ${took}` : 'Thought'}
       </summary>
-      <p className="mt-1 border-l-2 border-border pl-3 text-style-label text-text-secondary">{event.text}</p>
+      <p className="mt-1 border-l-(length:--token-line-width-quote) border-border pl-3 text-style-label text-text-secondary">
+        {event.text}
+      </p>
     </details>
   );
 }
@@ -117,7 +120,7 @@ const TODO_LABEL: Record<AgentTodo['status'], string> = { pending: 'To do', in_p
 export function TodoList({ todos }: { todos: readonly AgentTodo[] }) {
   const done = todos.filter((todo) => todo.status === 'done').length;
   return (
-    <section className="border border-border px-3 py-2" aria-label="Agent task list">
+    <Panel as="section" className="px-3 py-2 bg-transparent" aria-label="Agent task list">
       <h4 className="mb-1 flex items-center justify-between text-style-label">
         Task list
         <span className="text-style-caption tabular-nums">
@@ -142,7 +145,7 @@ export function TodoList({ todos }: { todos: readonly AgentTodo[] }) {
           );
         })}
       </ul>
-    </section>
+    </Panel>
   );
 }
 

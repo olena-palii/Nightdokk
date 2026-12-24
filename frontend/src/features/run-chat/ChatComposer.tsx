@@ -67,7 +67,7 @@ export function ChatComposer({ runId, author, input, promptId, chat, mode, onSen
   const [problem, setProblem] = useState<string | null>(null);
   const send = (interrupt: boolean) => setProblem(onSend(interrupt));
   return (
-    <div className="border-t border-border pt-3">
+    <div className="border-t border-divider pt-3">
       <ChatInput
         inputRef={input}
         {...boxText(runId, author, mode)}

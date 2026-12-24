@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 
 import type { InboxConversion, InboxTarget } from '@/domain/types';
-import { Button } from '@/ui';
+import { Button, Panel } from '@/ui';
 import { useInboxStore } from '@/store/inbox';
 
 const TARGETS: Record<InboxTarget, { became: string; open: string }> = {
@@ -16,8 +16,9 @@ export function InboxConversionNotice({ onOpen }: { onOpen: (conversion: InboxCo
   useEffect(() => clearInboxConversion, [clearInboxConversion]);
 
   return (
-    <div
-      className={conversion ? 'flex flex-wrap items-center justify-between gap-3 border border-border bg-surface-subtle p-3' : 'sr-only'}>
+    <Panel
+      padding={conversion ? 'sm' : 'none'}
+      className={conversion ? 'flex flex-wrap items-center justify-between gap-3 bg-surface-subtle' : 'sr-only'}>
       <p role="status" className="min-w-0 flex-1 basis-64 text-style-body wrap-anywhere">
         {conversion ? (
           <>
@@ -36,6 +37,6 @@ export function InboxConversionNotice({ onOpen }: { onOpen: (conversion: InboxCo
           </Button>
         </div>
       ) : null}
-    </div>
+    </Panel>
   );
 }

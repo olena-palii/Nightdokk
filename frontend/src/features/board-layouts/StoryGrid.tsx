@@ -44,7 +44,7 @@ type StoryGridProps = BoardLayoutProps & {
 
 function ColumnHeader({ visibleTasks, columnOf }: Pick<BoardLayoutProps, 'visibleTasks' | 'columnOf'>) {
   return (
-    <div className="stick-below-head z-(--layer-sticky) hidden min-h-10 border-b border-border bg-surface-muted @min-[56rem]:grid @min-[56rem]:grid-cols-5">
+    <div className="stick-below-head z-(--layer-sticky) hidden min-h-10 border-b border-divider bg-surface-muted @min-[56rem]:grid @min-[56rem]:grid-cols-5">
       {boardColumns.map((column) => {
         const count = visibleTasks.filter((task) => columnOf(task) === column).length;
         return (
@@ -121,7 +121,7 @@ function StoryColumns({
   visibleStoryTasks: readonly BoardTask[];
 } & Pick<BoardLayoutProps, 'tasksInColumn' | 'columnDropProps' | 'renderCard'>) {
   return (
-    <div className="grid grid-cols-1 divide-y divide-border @min-[56rem]:grid-cols-5 @min-[56rem]:divide-x @min-[56rem]:divide-y-0">
+    <div className="grid grid-cols-1 divide-y divide-divider @min-[56rem]:grid-cols-5 @min-[56rem]:divide-x @min-[56rem]:divide-y-0">
       {boardColumns.map((column) => {
         const columnTasks = tasksInColumn(visibleStoryTasks, column);
         const { isDropTarget, handlers } = columnDropProps(column, story.id);
@@ -158,7 +158,7 @@ function StoryRow({ story, ...props }: Omit<StoryGridProps, 'stories'> & { story
 
   return (
     <section aria-label={`Story: ${story.title}`}>
-      <div className="relative z-(--layer-page) flex min-h-10 flex-wrap items-center justify-between gap-3 border-b border-border bg-surface-muted px-3 py-1">
+      <div className="relative z-(--layer-page) flex min-h-10 flex-wrap items-center justify-between gap-3 border-b border-divider bg-surface-muted px-3 py-1">
         <div className="flex min-w-[min(14rem,100%)] flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
           <CollapseButton story={story} collapsed={collapsed} onToggle={() => onToggleStory(story.id)} />
           <ItemKey value={story.key} />
@@ -179,7 +179,7 @@ export function StoryGrid({ stories, ...props }: StoryGridProps) {
     <Panel className="overflow-x-clip" padding="none">
       <ColumnHeader visibleTasks={props.visibleTasks} columnOf={props.columnOf} />
 
-      <div className="divide-y divide-border">
+      <div className="divide-y divide-divider">
         {stories.map((story) => (
           <StoryRow key={story.id} story={story} {...props} />
         ))}

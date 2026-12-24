@@ -1,0 +1,234 @@
+@utility drawn-shape {
+  background-color: var(--shape-fill);
+  box-shadow: inset 0 0 0 var(--token-bar-edge) var(--shape-edge);
+  border-radius: var(--shape-radius, var(--token-bar-radius));
+  fill: var(--shape-fill);
+  stroke: var(--shape-edge);
+  stroke-width: var(--token-bar-edge);
+}
+@utility bar-work {
+  --shape-fill: var(--color-fill-work);
+  --shape-edge: var(--color-work);
+  @apply drawn-shape;
+}
+@utility bar-success {
+  --shape-fill: var(--color-fill-success);
+  --shape-edge: var(--color-success);
+  @apply drawn-shape;
+}
+@utility bar-attention {
+  --shape-fill: var(--color-fill-attention);
+  --shape-edge: var(--color-attention);
+  @apply drawn-shape;
+}
+@utility bar-danger {
+  --shape-fill: var(--color-fill-danger);
+  --shape-edge: var(--color-danger);
+  @apply drawn-shape;
+}
+@utility bar-review {
+  --shape-fill: var(--color-fill-review);
+  --shape-edge: var(--color-review);
+  @apply drawn-shape;
+}
+@utility bar-info {
+  --shape-fill: var(--color-fill-info);
+  --shape-edge: var(--color-info);
+  @apply drawn-shape;
+}
+@utility bar-neutral {
+  --shape-fill: var(--color-fill-neutral);
+  --shape-edge: var(--color-border-strong);
+  @apply drawn-shape;
+}
+@utility bar-empty {
+  --shape-fill: var(--color-surface);
+  --shape-edge: var(--color-border-strong);
+  @apply drawn-shape;
+}
+@utility chart-work {
+  --shape-fill: var(--token-chart-work);
+  --shape-edge: var(--token-chart-work-edge);
+  @apply drawn-shape;
+}
+@utility chart-checks {
+  --shape-fill: var(--token-chart-checks);
+  --shape-edge: var(--token-chart-checks-edge);
+  @apply drawn-shape;
+}
+@utility chart-review {
+  --shape-fill: var(--token-chart-review);
+  --shape-edge: var(--token-chart-review-edge);
+  @apply drawn-shape;
+}
+@utility chart-manual {
+  --shape-fill: var(--token-chart-manual);
+  --shape-edge: var(--token-chart-manual-edge);
+  @apply drawn-shape;
+}
+@utility chart-waiting {
+  --shape-fill: var(--token-chart-waiting);
+  --shape-edge: var(--token-chart-waiting-edge);
+  @apply drawn-shape;
+}
+@utility chart-good {
+  --shape-fill: var(--token-chart-good);
+  --shape-edge: var(--token-chart-good-edge);
+  @apply drawn-shape;
+}
+@utility chart-warn {
+  --shape-fill: var(--token-chart-warn);
+  --shape-edge: var(--token-chart-warn-edge);
+  @apply drawn-shape;
+}
+@utility chart-bad {
+  --shape-fill: var(--token-chart-bad);
+  --shape-edge: var(--token-chart-bad-edge);
+  @apply drawn-shape;
+}
+@utility chart-open {
+  --shape-fill: var(--token-chart-open);
+  --shape-edge: var(--token-chart-open-edge);
+  @apply drawn-shape;
+}
+@utility chart-point {
+  --shape-fill: var(--token-chart-point);
+  --shape-edge: var(--token-chart-point-edge);
+  @apply drawn-shape;
+}
+@utility chart-lead {
+  --shape-fill: var(--token-chart-lead);
+  --shape-edge: var(--token-chart-lead-edge);
+  @apply drawn-shape;
+}
+@utility chart-rest {
+  --shape-fill: var(--token-chart-rest);
+  --shape-edge: var(--token-chart-rest-edge);
+  @apply drawn-shape;
+}
+@utility bar-height-* {
+  height: calc(var(--spacing) * --value(number) * var(--token-chart-bar-scale));
+}
+@utility focus-outline {
+  outline: var(--token-focus-width) solid var(--color-focus);
+  outline-offset: var(--token-focus-offset);
+}
+@utility focus-outline-inset {
+  outline: var(--token-focus-width) solid var(--color-focus);
+  outline-offset: calc(-1 * var(--token-focus-width));
+}
+
+@layer components {
+  .chart-stack {
+    --shape-radius: var(--token-chart-segment-radius);
+    gap: var(--token-chart-stack-gap);
+    border-radius: var(--token-chart-stack-radius);
+  }
+  .chart-swatch {
+    --shape-radius: var(--token-chart-swatch-radius);
+    width: 0.75rem;
+    height: 0.75rem;
+  }
+  .chart-grid {
+    background: repeating-linear-gradient(
+      to top,
+      var(--token-chart-grid) 0 var(--token-chart-grid-line),
+      transparent var(--token-chart-grid-line) 25%
+    );
+  }
+  .chart-plot {
+    border-bottom: var(--token-line-width) solid var(--token-chart-grid);
+    background: var(--token-chart-plot);
+  }
+  .chart-base {
+    border-bottom: var(--token-line-width) solid var(--token-chart-axis);
+  }
+  .chart-track {
+    overflow: hidden;
+    border-radius: var(--token-bar-radius);
+    background: var(--token-chart-track);
+  }
+  .chart-track[data-edged] {
+    box-shadow: inset 0 0 0 var(--token-line-width) var(--token-chart-track-edge);
+  }
+  .spark {
+    gap: var(--token-chart-spark-gap);
+  }
+  .spark > span {
+    width: var(--token-chart-spark-width);
+  }
+  .spark > [data-empty] {
+    border-radius: var(--token-bar-radius);
+    background: var(--token-chart-axis);
+  }
+  .spark > [data-applied] {
+    box-shadow:
+      inset 0 0 0 var(--token-bar-edge) var(--token-chart-lead-edge),
+      calc(-1 * var(--token-chart-spark-gap)) 0 0 -1px var(--color-primary) !important;
+  }
+  .signal-strip {
+    background-image: repeating-linear-gradient(
+      120deg,
+      transparent 0 var(--token-chart-pattern-gap),
+      var(--color-surface) var(--token-chart-pattern-gap) calc(var(--token-chart-pattern-gap) + var(--token-chart-pattern-line))
+    );
+  }
+  .chart-axis {
+    stroke: var(--token-chart-axis);
+  }
+  .chart-label {
+    font-size: var(--token-chart-label-size);
+    fill: var(--token-chart-label-text);
+  }
+  .chart-value {
+    font-size: var(--token-chart-label-size);
+    font-weight: var(--token-chart-value-weight);
+    paint-order: stroke;
+    stroke: var(--color-surface);
+    stroke-width: var(--token-chart-halo);
+    stroke-linejoin: round;
+  }
+  .chart-column {
+    rx: var(--token-bar-radius);
+  }
+  .chart-dot {
+    r: var(--token-chart-point-size);
+  }
+  .heat-grid {
+    border-spacing: var(--token-chart-heat-gap);
+  }
+  .heat-cell {
+    border-radius: var(--token-chart-heat-radius);
+    background: color-mix(
+      in srgb,
+      var(--token-chart-heat) calc(var(--token-chart-heat-from) + (var(--token-chart-heat-to) - var(--token-chart-heat-from)) * var(--heat)),
+      transparent
+    );
+  }
+  .radar-web {
+    fill: none;
+    stroke: var(--token-chart-axis);
+  }
+  .radar-spoke {
+    stroke: var(--token-chart-grid);
+  }
+  .radar-label {
+    font-size: var(--token-radar-label-size);
+    fill: var(--color-text-secondary);
+  }
+  .radar-value {
+    font-size: var(--token-radar-value-size);
+    font-weight: var(--token-chart-value-weight);
+  }
+  .radar-area {
+    stroke-width: var(--token-radar-line);
+    fill-opacity: var(--token-radar-area);
+  }
+  .radar-area[data-shared] {
+    fill-opacity: var(--token-radar-area-shared);
+  }
+  .radar-point {
+    r: var(--token-radar-point-size);
+    stroke: var(--color-surface);
+  }
+}

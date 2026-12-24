@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { priorities, type Priority } from '@/domain/priority';
 import { DECISION_LABELS, originLine } from '@/domain/runIssues';
 import type { Run } from '@/domain/types';
-import { Badge, Button, EmptyState, Input, Select, TagList } from '@/ui';
+import { Badge, Button, EmptyState, Input, Select, TagList, Panel } from '@/ui';
 import { LoopLink } from '@/features/loop-links/LoopLink';
 import { useLoopLinks } from '@/features/loop-links/loopLinks';
 import { PriorityBadge } from '@/features/priority-badge/PriorityBadge';
@@ -62,7 +62,7 @@ export function RunIssues({ run }: { run: Run }) {
       {runIssues.length === 0 ? (
         <EmptyState>No issues logged for this run.</EmptyState>
       ) : (
-        <ul aria-label="Run issues" className="divide-y divide-border border border-border">
+        <Panel as="ul" aria-label="Run issues" className="divide-y divide-divider bg-transparent">
           {runIssues.map((issue) => (
             <li key={issue.id} className="flex flex-wrap items-start gap-2 px-3 py-2">
               {issue.state === 'resolved' ? <Badge tone="quiet">resolved</Badge> : <PriorityBadge priority={issue.severity} />}
@@ -80,7 +80,7 @@ export function RunIssues({ run }: { run: Run }) {
               <span className="text-style-caption tabular-nums">{issue.date}</span>
             </li>
           ))}
-        </ul>
+        </Panel>
       )}
     </div>
   );

@@ -1,6 +1,6 @@
 import { ArrowRight } from 'lucide-react';
 import { formatRoute } from '@/domain/route';
-import { CodeTag, cx, focusRing } from '@/ui';
+import { CodeTag, cx, focusRing, Panel } from '@/ui';
 import { DefinitionLink } from '@/features/definition-link/DefinitionLink';
 import type { Usage } from '@/domain/usage';
 import { skillNames } from '@/features/usage-comparison/usage';
@@ -47,7 +47,7 @@ export function IssueAssociations({
     return (
       <ul className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))]">
         {entries.map(({ name, association }) => (
-          <li key={JSON.stringify([name, association.tag])} className="space-y-3 border border-border bg-surface-muted p-3">
+          <Panel as="li" padding="sm" key={JSON.stringify([name, association.tag])} className="space-y-3 bg-surface-muted">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <CodeTag>{association.tag}</CodeTag>
               <span className="text-style-caption">
@@ -67,7 +67,7 @@ export function IssueAssociations({
               href={formatRoute({ page: 'issues', tab: 'issues', tag: association.tag })}>
               View {association.tag} issues <ArrowRight size={13} aria-hidden />
             </a>
-          </li>
+          </Panel>
         ))}
       </ul>
     );
@@ -85,11 +85,11 @@ export function IssueAssociations({
       {strong.length > 0 ? (
         cards(strong.slice(0, 3))
       ) : (
-        <p className="border border-border bg-surface-muted p-3 text-style-label">
+        <Panel as="p" padding="sm" className="bg-surface-muted text-style-label">
           {ranked.length > 0
             ? `No tag is tied to these definitions yet. Each of the ${String(weak.length)} differences found rests on one or two tagged runs, which is too few to tell a pattern from chance.`
             : 'A comparison needs tagged issues and runs in both groups.'}
-        </p>
+        </Panel>
       )}
       {strong.length > 3 && (
         <details>

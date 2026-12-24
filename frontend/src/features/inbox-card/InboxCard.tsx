@@ -34,17 +34,18 @@ function Thumbnails({ images }: { images: readonly InboxImage[] }) {
       <ul className="flex flex-wrap gap-2">
         {images.map((image) => (
           <li key={image.id}>
-            <button
+            <Panel
+              as="button"
               type="button"
               aria-label={`Open ${image.name}`}
               onClick={() => setOpen(image)}
-              className={cx('block h-16 w-24 cursor-zoom-in overflow-hidden border border-border bg-surface-subtle', focusRing)}>
+              className={cx('block h-16 w-24 cursor-zoom-in overflow-hidden bg-surface-subtle', focusRing)}>
               {image.url ? (
                 <img src={image.url} alt="" className="h-full w-full object-cover" />
               ) : (
                 <span className="text-style-caption">{image.name}</span>
               )}
-            </button>
+            </Panel>
           </li>
         ))}
       </ul>

@@ -27,13 +27,13 @@ export function chatTab(run: Run, selected: boolean): TabItem<'chat'> {
 function ChatFooter({ run, composer }: { run: Run; composer: ReactNode }) {
   const origin = run.origin ?? 'nightdokk';
   if (origin !== 'nightdokk') return <ReadOnlyNote origin={origin} />;
-  if (!canCancelRun(run)) return <p className="border-t border-border pt-3 text-style-caption">Session ended · Read-only conversation</p>;
+  if (!canCancelRun(run)) return <p className="border-t border-divider pt-3 text-style-caption">Session ended · Read-only conversation</p>;
   return composer;
 }
 
 function ReadOnlyNote({ origin }: { origin: Exclude<NonNullable<Run['origin']>, 'nightdokk'> }) {
   return (
-    <p className="border-t border-border pt-3 text-style-caption">
+    <p className="border-t border-divider pt-3 text-style-caption">
       Started in {origin === 'claude-desktop' ? 'Claude Desktop' : 'a terminal'} · Nightdokk shows it read-only; write to it there.
     </p>
   );
@@ -46,7 +46,7 @@ function ExportLink({ run, author }: { run: Run; author: string }) {
       aria-label="Export the conversation as Markdown"
       title="Export the conversation as Markdown"
       href={`data:text/markdown;charset=utf-8,${encodeURIComponent(conversationMarkdown(run, author))}`}
-      className="touch-target p-1 text-text-muted hover:bg-hover hover:text-heading">
+      className="touch-target p-1 rounded-control text-text-muted hover:bg-hover hover:text-heading">
       <Download size={14} aria-hidden />
     </a>
   );
@@ -57,7 +57,7 @@ function ChatHeader({ run, session, author }: { run: Run; session: boolean; auth
   return (
     <div
       aria-label="Current agent"
-      className="run-chat-head flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border pb-3 @max-[30rem]:[&>span]:text-[11px]">
+      className="run-chat-head flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-divider pb-3 @max-[30rem]:[&>span]:text-(length:--token-size-tiny)">
       <AgentIdentity run={run} understated />
       <span className="text-style-caption text-text-muted">
         {showStage && <>{STAGE_LABELS[run.stage].label} · </>}

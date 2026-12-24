@@ -1,7 +1,7 @@
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import type { CheckScript } from '@/features/stage-config/stageData';
-import { Button, InfoHint, Input, Switch } from '@/ui';
+import { Button, InfoHint, Input, Switch, Panel } from '@/ui';
 
 interface RowActions {
   onEdit: (script: CheckScript) => void;
@@ -51,7 +51,7 @@ export function CheckScriptRows({
   actions?: RowActions;
 }) {
   return (
-    <ol className="mt-2.5 divide-y divide-border/60 border-t border-border">
+    <ol className="mt-2.5 divide-y divide-divider/60 border-t border-divider">
       {scripts.map((script, index) => (
         <ScriptRow key={script.id} script={script} index={index} onToggle={(enabled) => onToggle(script.id, enabled)} actions={actions} />
       ))}
@@ -80,7 +80,7 @@ export function CheckScriptList({ scripts, onChange }: { scripts: readonly Check
   };
 
   return (
-    <div className="space-y-1 border-t border-border pt-4">
+    <div className="space-y-1 border-t border-divider pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h2 className="text-style-heading">Scripts</h2>
@@ -108,7 +108,7 @@ export function CheckScriptList({ scripts, onChange }: { scripts: readonly Check
         }}
       />
       {form ? (
-        <div className="flex flex-wrap items-center gap-2 border border-border bg-surface-muted p-3">
+        <Panel padding="sm" className="flex flex-wrap items-center gap-2 bg-surface-muted">
           <Input
             aria-label="Script name"
             placeholder="Script name..."
@@ -129,7 +129,7 @@ export function CheckScriptList({ scripts, onChange }: { scripts: readonly Check
           <Button size="sm" variant="ghost" onClick={() => setForm(null)}>
             Cancel
           </Button>
-        </div>
+        </Panel>
       ) : null}
     </div>
   );

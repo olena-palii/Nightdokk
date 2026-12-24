@@ -29,12 +29,12 @@ export function PreventionInsights({ tag }: { tag: string }) {
         <>
           <ul className="mt-3 grid gap-2 sm:grid-cols-3">
             {ranked.slice(0, 3).map(({ name, association }) => (
-              <li key={name} className="space-y-2 border border-border bg-surface-muted p-3">
+              <Panel as="li" padding="sm" key={name} className="space-y-2 bg-surface-muted">
                 <h4 className="text-style-subheading">
                   <DefinitionLink name={name} />
                 </h4>
                 <IssueRateComparison association={association} name={name} />
-              </li>
+              </Panel>
             ))}
           </ul>
           <p className="mt-2 text-style-caption">Share of runs with the {tag} issue tag.</p>

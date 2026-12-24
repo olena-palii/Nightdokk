@@ -10,7 +10,7 @@ import { agents, skills } from '@/features/definition-link/definitions';
 import { EffortSelect, effortOptions, withModel } from '@/features/stage-config/stepEffort';
 import { formatStageLimits, type StageModelId, type StageStepConfig } from '@/features/stage-config/stageData';
 import { LimitsEditor } from '@/features/stage-config/LimitsEditor';
-import { Button, Chip, InfoHint, Input, Select, Switch, type SelectOption } from '@/ui';
+import { Button, Chip, InfoHint, Input, Select, Switch, type SelectOption, Panel } from '@/ui';
 
 const AGENT_OPTIONS: readonly SelectOption<string>[] = Object.keys(agents)
   .sort()
@@ -56,7 +56,7 @@ function OverviewStepRow({ step, index, onToggle }: { step: StageStepConfig; ind
   const limitsText = formatStageLimits(step.limits);
 
   return (
-    <li className={`border-t border-border py-2.5 first:border-t-0 first:pt-0 last:pb-0 text-style-caption `}>
+    <li className={`border-t border-divider py-2.5 first:border-t-0 first:pt-0 last:pb-0 text-style-caption `}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -79,7 +79,7 @@ function OverviewStepRow({ step, index, onToggle }: { step: StageStepConfig; ind
 
 export function OrchestratorStepSummary({ step }: { step: StageStepConfig }) {
   return (
-    <div className="mt-2.5 space-y-1 border-t border-border pt-2.5 pl-6 text-style-caption">
+    <div className="mt-2.5 space-y-1 border-t border-divider pt-2.5 pl-6 text-style-caption">
       <div>
         <StepIdentity step={step} />
       </div>
@@ -96,9 +96,9 @@ export function OrchestratorStepEditor({ step, onChange }: { step: StageStepConf
   const toggleSkill = (skillName: string) => onChange(withSkillToggled(step, skillName));
 
   return (
-    <div className="space-y-3 border-t border-border pt-4">
+    <div className="space-y-3 border-t border-divider pt-4">
       <h2 className="text-style-heading">Agent and skills</h2>
-      <div className="space-y-2.5 border border-border bg-surface-muted px-3.5 py-3">
+      <Panel className="space-y-2.5 bg-surface-muted px-3.5 py-3">
         <div className="space-y-1">
           <div className="text-style-label text-heading">{step.name}</div>
           <StepIdentity step={step} />
@@ -133,7 +133,7 @@ export function OrchestratorStepEditor({ step, onChange }: { step: StageStepConf
             </Chip>
           ))}
         </div>
-      </div>
+      </Panel>
     </div>
   );
 }
@@ -146,7 +146,7 @@ export function OverviewStepList({
   onToggleStep: (stepId: string, enabled: boolean) => void;
 }) {
   return (
-    <ol className="mt-2.5 border-t border-border pt-2.5">
+    <ol className="mt-2.5 border-t border-divider pt-2.5">
       {steps.map((step, index) => (
         <OverviewStepRow key={step.id} step={step} index={index} onToggle={(enabled) => onToggleStep(step.id, enabled)} />
       ))}
@@ -175,7 +175,7 @@ export function StepEditorRow<T extends StepSettings>({
   const toggleSkill = (skillName: string) => onChange(withSkillToggled(step, skillName));
 
   return (
-    <li className={`space-y-2.5 border border-border bg-surface-muted px-3.5 py-3`}>
+    <Panel as="li" className={`space-y-2.5 bg-surface-muted px-3.5 py-3`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -229,7 +229,7 @@ export function StepEditorRow<T extends StepSettings>({
           </Chip>
         ))}
       </div>
-    </li>
+    </Panel>
   );
 }
 
@@ -268,7 +268,7 @@ function AddStepForm({
   const trimmed = name.trim();
 
   return (
-    <div className="flex flex-wrap items-center gap-2 border border-border bg-surface-muted p-3">
+    <Panel padding="sm" className="flex flex-wrap items-center gap-2 bg-surface-muted">
       <Input
         aria-label="New step name"
         placeholder="Step name..."
@@ -300,7 +300,7 @@ function AddStepForm({
       <Button size="sm" variant="ghost" onClick={onClose}>
         Cancel
       </Button>
-    </div>
+    </Panel>
   );
 }
 

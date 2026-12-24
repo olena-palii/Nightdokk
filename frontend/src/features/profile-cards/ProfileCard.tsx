@@ -2,14 +2,14 @@ import { Crown } from 'lucide-react';
 import type { RunEnds, ScoreCard } from '@/domain/scoreCards';
 import { MIN_COMPARED_RUNS } from '@/domain/groupComparison';
 import { count } from '@/domain/usageMetrics';
-import { cx, type CrewMember } from '@/ui';
+import { cx, type CrewMember, Panel } from '@/ui';
 import { ScoreRadar } from '@/features/score-comparison/ScoreRadar';
 import { Coordinators } from './Coordinators';
 
 const ENDS: readonly { key: keyof RunEnds; label: string; colour: string }[] = [
-  { key: 'firstRound', label: 'first round', colour: 'bar-success' },
-  { key: 'sentBack', label: 'sent back, then done', colour: 'bar-attention' },
-  { key: 'failed', label: 'failed', colour: 'bar-danger' },
+  { key: 'firstRound', label: 'first round', colour: 'chart-good' },
+  { key: 'sentBack', label: 'sent back, then done', colour: 'chart-warn' },
+  { key: 'failed', label: 'failed', colour: 'chart-bad' },
 ];
 
 function EndsBar({ ends, profile }: { ends: RunEnds; profile: string }) {
@@ -18,7 +18,7 @@ function EndsBar({ ends, profile }: { ends: RunEnds; profile: string }) {
   return (
     <div className="space-y-1">
       <div className="text-style-overline">How its runs ended</div>
-      <div role="img" aria-label={`${profile}: ${words}`} className="flex h-5 gap-0.5 overflow-hidden">
+      <div role="img" aria-label={`${profile}: ${words}`} className="chart-stack flex bar-height-5 overflow-hidden">
         {ENDS.filter(({ key }) => ends[key] > 0).map(({ key, colour }) => (
           <div
             key={key}
@@ -59,23 +59,25 @@ export function ProfileCard({
 }) {
   if (card.kind === 'too_few') {
     return (
-      <article aria-label={card.group} className="space-y-2 border border-border bg-surface-elevated p-4 text-center">
+      <Panel as="article" padding="md" aria-label={card.group} className="space-y-2 text-center">
         <Coordinators names={coordinators} dim />
         <h3 className="text-style-heading">{card.group}</h3>
         <p className="text-style-caption">{card.model}</p>
         <p className="text-style-label">
           {count(card.finished, 'finished run')}: needs {MIN_COMPARED_RUNS} to get a score
         </p>
-      </article>
+      </Panel>
     );
   }
   return (
-    <article
+    <Panel
+      as="article"
+      padding="sm"
       aria-label={`${card.group}, rank ${String(card.rank)}`}
-      className="space-y-1.5 border border-border bg-surface-elevated p-3"
-      style={{ borderTop: `3px solid ${colour}` }}>
+      className="space-y-1.5"
+      style={{ borderTop: `var(--token-line-width-metric) solid ${colour}` }}>
       <div className="flex items-center gap-2">
-        <span className="inline-flex items-center gap-1 bg-surface-subtle px-2 py-0.5 text-style-label font-bold text-heading">
+        <span className="inline-flex items-center gap-1 bg-surface-subtle px-2 rounded-badge py-0.5 text-style-label font-bold text-heading">
           {card.rank === 1 && <Crown aria-hidden className="size-3.5 shrink-0" />}
           {card.tiedRank ? '=' : '#'}
           {card.rank}
@@ -85,7 +87,7 @@ export function ProfileCard({
           aria-pressed={comparing}
           onClick={() => onCompare(card.group)}
           className={cx(
-            'cursor-pointer border px-2 py-0.5 text-style-caption',
+            'cursor-pointer border rounded-control px-2 py-0.5 text-style-caption',
             comparing ? 'border-current font-bold' : 'border-border text-text-muted hover:text-text',
           )}>
           {comparing ? 'Comparing' : 'Compare'}
@@ -109,6 +111,6 @@ export function ProfileCard({
       </div>
       <ScoreRadar series={[{ key: card.group, colour, shares: card.comparison.shares }]} label={`${card.group}'s shares, in percent`} />
       <EndsBar ends={card.ends} profile={card.group} />
-    </article>
+    </Panel>
   );
 }

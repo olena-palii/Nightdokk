@@ -28,23 +28,23 @@ function Axes({
 }: Record<'axisY' | 'plotHeight' | 'peakAdded' | 'peakRemoved' | 'peakIssues', number>) {
   return (
     <>
-      <line x1={PAD.left} x2={WIDTH - PAD.right} y1={axisY} y2={axisY} stroke="var(--color-border-strong)" />
-      <text x={PAD.left - 6} y={PAD.top + 8} textAnchor="end" fontSize="12" fill="var(--color-success-text)">
+      <line x1={PAD.left} x2={WIDTH - PAD.right} y1={axisY} y2={axisY} className="chart-axis" />
+      <text x={PAD.left - 6} y={PAD.top + 8} textAnchor="end" className="chart-label fill-success-text">
         +{peakAdded}
       </text>
-      <text x={PAD.left - 6} y={axisY + 4} textAnchor="end" fontSize="12" fill="var(--color-text-muted)">
+      <text x={PAD.left - 6} y={axisY + 4} textAnchor="end" className="chart-label">
         0
       </text>
-      <text x={PAD.left - 6} y={PAD.top + plotHeight} textAnchor="end" fontSize="12" fill="var(--color-danger-text)">
+      <text x={PAD.left - 6} y={PAD.top + plotHeight} textAnchor="end" className="chart-label fill-danger-text">
         −{peakRemoved}
       </text>
-      <text x={WIDTH - PAD.right + 6} y={PAD.top + 8} fontSize="12" fill="var(--color-accent-text)">
+      <text x={WIDTH - PAD.right + 6} y={PAD.top + 8} className="chart-label fill-accent-text">
         {peakIssues}
       </text>
-      <text x={WIDTH - PAD.right + 6} y={PAD.top + 22} fontSize="12" fill="var(--color-accent-text)">
+      <text x={WIDTH - PAD.right + 6} y={PAD.top + 22} className="chart-label fill-accent-text">
         issues
       </text>
-      <text x={WIDTH - PAD.right + 6} y={PAD.top + plotHeight} fontSize="12" fill="var(--color-accent-text)">
+      <text x={WIDTH - PAD.right + 6} y={PAD.top + plotHeight} className="chart-label fill-accent-text">
         0
       </text>
     </>
@@ -87,16 +87,10 @@ export function ChangeSizeChart({ runs }: { runs: readonly Run[] }) {
               return (
                 <g key={size.runId}>
                   <title>{`${size.runId} · ${size.title}: +${String(size.added)} −${String(size.removed)}, ${String(size.issues)} issues`}</title>
-                  <rect
-                    x={x(index) - barWidth / 2}
-                    y={axisY - up}
-                    width={barWidth}
-                    height={up}
-                    className="fill-fill-success stroke-success"
-                  />
-                  <rect x={x(index) - barWidth / 2} y={axisY} width={barWidth} height={down} className="fill-fill-danger stroke-danger" />
+                  <rect x={x(index) - barWidth / 2} y={axisY - up} width={barWidth} height={up} className="chart-column chart-good" />
+                  <rect x={x(index) - barWidth / 2} y={axisY} width={barWidth} height={down} className="chart-column chart-bad" />
                   {index % 3 === 0 && (
-                    <text x={x(index)} y={HEIGHT - 8} textAnchor="middle" fontSize="12" fill="var(--color-text-muted)">
+                    <text x={x(index)} y={HEIGHT - 8} textAnchor="middle" className="chart-label">
                       {size.day.slice(5)}
                     </text>
                   )}
@@ -106,19 +100,9 @@ export function ChangeSizeChart({ runs }: { runs: readonly Run[] }) {
             {sizes.map((size, index) =>
               size.issues === 0 ? null : (
                 <g key={size.runId}>
-                  <circle cx={x(index)} cy={issueY(size.issues)} r={4} className="fill-fill-work stroke-work" />
+                  <circle cx={x(index)} cy={issueY(size.issues)} className="chart-dot chart-point" />
                   {size.issues > 0 && (
-                    <text
-                      x={x(index)}
-                      y={issueY(size.issues) - 8}
-                      textAnchor="middle"
-                      fontSize="12"
-                      fontWeight="700"
-                      paintOrder="stroke"
-                      stroke="var(--color-surface)"
-                      strokeWidth="4"
-                      strokeLinejoin="round"
-                      fill="var(--color-accent-text)">
+                    <text x={x(index)} y={issueY(size.issues) - 8} textAnchor="middle" className="chart-value fill-accent-text">
                       {size.issues}
                     </text>
                   )}
@@ -130,15 +114,15 @@ export function ChangeSizeChart({ runs }: { runs: readonly Run[] }) {
       )}
       <ul className="flex flex-wrap gap-3 text-style-caption">
         <li className="flex items-center gap-1.5">
-          <span className="size-3 bar-success" />
+          <span className="chart-swatch chart-good" />
           Lines added
         </li>
         <li className="flex items-center gap-1.5">
-          <span className="size-3 bar-danger" />
+          <span className="chart-swatch chart-bad" />
           Lines removed
         </li>
         <li className="flex items-center gap-1.5">
-          <span className="size-3 bar-work" />
+          <span className="chart-swatch chart-point" />
           Issues logged
         </li>
       </ul>

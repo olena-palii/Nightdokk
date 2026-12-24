@@ -9,7 +9,7 @@ export interface NoteActionsProps {
 
 export function NoteEnd({ note }: { note: KnowledgeNote }) {
   return (
-    <div className="mt-5 flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
+    <div className="mt-5 flex flex-wrap items-center justify-end gap-3 border-t border-divider pt-4">
       <ObsidianLink file={note.path}>Open note in Obsidian</ObsidianLink>
     </div>
   );

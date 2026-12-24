@@ -31,7 +31,7 @@ export function ProjectsView() {
 
       <section aria-labelledby="projects-list-heading">
         <Panel padding="none">
-          <div className="flex items-center justify-between border-b border-border px-4 py-3">
+          <div className="flex items-center justify-between border-b border-divider px-4 py-3">
             <div>
               <h2 id="projects-list-heading" className="text-style-heading">
                 Workspace Projects
@@ -51,9 +51,7 @@ export function ProjectsView() {
               const attentionCount = projectRuns.filter(needsAttention).length;
 
               return (
-                <li
-                  key={project.id}
-                  className="flex min-w-0 flex-col items-start justify-between gap-4 border border-border bg-surface p-4">
+                <Panel as="li" padding="md" key={project.id} className="flex min-w-0 flex-col items-start justify-between gap-4 bg-surface">
                   <div className="flex w-full min-w-0 items-center gap-3">
                     <ColorDot color={projectColor(project.paletteId)} className="h-3 w-3 shrink-0" />
                     <div className="min-w-0">
@@ -87,7 +85,7 @@ export function ProjectsView() {
                       onChange={(next) => setProjectIcon(project.id, next)}
                     />
                   </div>
-                </li>
+                </Panel>
               );
             })}
           </ul>

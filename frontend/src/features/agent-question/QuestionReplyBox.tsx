@@ -1,6 +1,6 @@
 import { MessageCircleQuestion } from 'lucide-react';
 import { useId, useState } from 'react';
-import { AutoGrowTextArea, Button, DictationButton, appendDictation, cx, focusRing } from '@/ui';
+import { AutoGrowTextArea, Button, DictationButton, appendDictation, cx, focusRing, Panel } from '@/ui';
 
 export interface QuestionOption {
   key: string;
@@ -141,13 +141,13 @@ export function QuestionPrompt({
 
   return (
     <div className="space-y-2">
-      <div className="border border-attention/35 bg-attention-soft px-3 py-2.5 [overflow-wrap:anywhere]">
+      <Panel kind="question" className="px-3 py-2.5 [overflow-wrap:anywhere]">
         <h3 id={promptId} className="flex items-start gap-2 text-style-heading">
           <MessageCircleQuestion size={17} aria-hidden className="mt-0.5 shrink-0 text-attention-text" />
           <span className="whitespace-pre-line">{prompt}</span>
         </h3>
         {context && <p className="mt-1 max-w-[90ch] text-style-label whitespace-pre-line text-text-secondary">{context}</p>}
-      </div>
+      </Panel>
 
       {options.length > 0 ? (
         <div className="grid gap-1.5" role="group" aria-label={`Quick options for ${targetId}`}>
@@ -159,7 +159,7 @@ export function QuestionPrompt({
               <button
                 type="button"
                 className={cx(
-                  'flex cursor-pointer items-start gap-2 border px-2 py-1.5 text-left text-style-label',
+                  'flex cursor-pointer items-start gap-2 border rounded-control px-2 py-1.5 text-left text-style-label',
                   selected
                     ? 'border-highlight-border bg-highlight text-on-highlight'
                     : 'border-border bg-surface-elevated hover:border-highlight-border hover:bg-accent-soft',
@@ -170,7 +170,7 @@ export function QuestionPrompt({
                 onClick={() => onSelect(multiple ? toggleOption(draft, value, option.key) : value)}>
                 <span
                   className={cx(
-                    'grid size-5 shrink-0 place-items-center text-style-code font-semibold',
+                    'grid size-5 shrink-0 rounded-badge place-items-center text-style-code font-semibold',
                     selected ? 'bg-primary text-on-primary' : 'bg-surface-subtle text-text-secondary',
                   )}>
                   {option.key}

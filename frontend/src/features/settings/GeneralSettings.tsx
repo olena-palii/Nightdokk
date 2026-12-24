@@ -22,10 +22,10 @@ function SettingsGroup({ title, children }: { title: string; children: ReactNode
   return (
     <section aria-labelledby={headingId}>
       <Panel>
-        <h2 id={headingId} className="text-style-heading border-b border-border px-4 py-3">
+        <h2 id={headingId} className="text-style-heading border-b border-divider px-4 py-3">
           {title}
         </h2>
-        <ul className="divide-y divide-border">{children}</ul>
+        <ul className="divide-y divide-divider">{children}</ul>
       </Panel>
     </section>
   );

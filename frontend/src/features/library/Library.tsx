@@ -107,7 +107,7 @@ export function Library({
                     .map((item) => (
                       <div
                         key={item.name}
-                        className="flex flex-wrap items-center gap-3 border-t border-border py-3 hover:bg-surface-subtle/50">
+                        className="flex flex-wrap items-center gap-3 border-t border-divider py-3 hover:bg-surface-subtle/50">
                         <div className="min-w-40 flex-1">
                           <div className="flex flex-wrap items-center gap-2 text-style-label">
                             <DefinitionLink name={item.name} />

@@ -139,7 +139,7 @@ function IconLibrary({ value, onChange }: Pick<ProjectIconPickerProps, 'value' |
                 aria-label={name}
                 aria-pressed={icon === value}
                 className={cx(
-                  'grid h-11 cursor-pointer place-items-center',
+                  'grid h-11 cursor-pointer rounded-control place-items-center',
                   icon === value ? 'bg-primary text-on-primary' : 'text-text-secondary hover:bg-hover hover:text-on-highlight',
                   focusRing,
                 )}

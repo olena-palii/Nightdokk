@@ -50,12 +50,12 @@ function ProfileCard({ profile, profiles }: { profile: OrchestratorProfile; prof
   const { name } = profile;
   const deprecated = profiles.marks.deprecated.includes(name);
   return (
-    <li
+    <Panel
+      as="li"
+      padding="sm"
       aria-label={name}
-      className={cx(
-        'flex min-w-0 flex-col gap-2 border p-3',
-        profiles.current.name === name ? 'border-accent bg-accent-soft' : 'border-border bg-surface',
-      )}>
+      kind={profiles.current.name === name ? 'selected' : 'card'}
+      className="flex min-w-0 flex-col gap-2">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <span className={cx('min-w-0 text-style-subheading [overflow-wrap:anywhere]', deprecated ? 'text-text-muted' : 'text-heading')}>
           {name}
@@ -75,7 +75,7 @@ function ProfileCard({ profile, profiles }: { profile: OrchestratorProfile; prof
         <ShownBelow name={name} profiles={profiles} />
         <Marks name={name} profiles={profiles} />
       </div>
-    </li>
+    </Panel>
   );
 }
 
@@ -117,7 +117,7 @@ function SaveForm({ profiles, label }: { profiles: ProfilesStore; label: string 
 function UnsavedEdits({ draft, profiles }: { draft: NonNullable<ProfilesStore['draft']>; profiles: ProfilesStore }) {
   const changes = profileChanges(draft.base, draft.profile);
   return (
-    <section aria-label="Unsaved edits" className="space-y-2 border border-attention/35 bg-attention-soft p-3">
+    <Panel as="section" padding="sm" aria-label="Unsaved edits" className="space-y-2 border-attention/35 bg-attention-soft">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-style-subheading text-attention-text">Unsaved edits to {draft.base.name}</h3>
         <ShownBelow name={draft.profile.name} profiles={profiles} />
@@ -130,7 +130,7 @@ function UnsavedEdits({ draft, profiles }: { draft: NonNullable<ProfilesStore['d
         {changes.length > SHOWN_CHANGES ? <li>and {changes.length - SHOWN_CHANGES} more</li> : null}
       </ul>
       <SaveForm profiles={profiles} label="Save the edits as a new profile" />
-    </section>
+    </Panel>
   );
 }
 

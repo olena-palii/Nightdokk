@@ -16,19 +16,19 @@ import { useRunsStore } from '@/store/runs';
 function VariantConfigReveal({ variant, option }: { variant: BlindVariantConfig; option: BlindOptionResult }) {
   if (variant.kind === 'orchestrator') {
     return (
-      <div className="space-y-2 border border-border bg-surface-muted p-3">
+      <Panel padding="sm" className="space-y-2 bg-surface-muted">
         <span className="text-style-overline">Orchestrator · {variant.label}</span>
         <ProfileSummary profile={variant.profile} showManager />
         <p className="text-style-caption">
           {formatTokens(option.tokens)} tokens · {formatElapsed(option.elapsedSec)}
         </p>
-      </div>
+      </Panel>
     );
   }
   const model = runModels[variant.model];
   const limitsText = formatStageLimits(variant.limits);
   return (
-    <div className="space-y-1 border border-border bg-surface-muted px-2.5 py-2 text-style-caption">
+    <Panel className="space-y-1 bg-surface-muted px-2.5 py-2 text-style-caption">
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
         <span className="text-style-overline">Agent</span>
         <span className="font-medium text-heading">{variant.label}</span>
@@ -52,7 +52,7 @@ function VariantConfigReveal({ variant, option }: { variant: BlindVariantConfig;
           </>
         ) : null}
       </div>
-    </div>
+    </Panel>
   );
 }
 
@@ -82,7 +82,7 @@ export function BlindOptionCard({
       )}>
       <div className="space-y-3 [@media(max-height:30rem)]:space-y-1">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-style-heading [@media(max-height:30rem)]:text-sm!">Option {option.optionKey}</h3>
+          <h3 className="text-style-heading [@media(max-height:30rem)]:text-body!">Option {option.optionKey}</h3>
           {picked ? (
             <Badge tone="done">
               <Check size={12} aria-hidden />
@@ -96,7 +96,7 @@ export function BlindOptionCard({
         <RunReport run={run} />
       </div>
 
-      <div className="space-y-2.5 border-t border-border pt-2.5">
+      <div className="space-y-2.5 border-t border-divider pt-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2 text-style-caption text-text-muted">
           <span className="tabular-nums">{option.diffStats}</span>
           <span>{option.checksPassed}</span>

@@ -203,7 +203,13 @@
   }
 }
 .table-rows > tr:nth-child(even):not(:hover, :active, [aria-selected='true'], .run-day) {
-  background: var(--color-surface-subtle);
+  background: var(--token-table-stripe);
+}
+.table-rows > tr:not(:last-child) > td {
+  border-bottom: var(--token-table-row-line) solid var(--color-border);
+}
+.table-rows > tr > td:not(:last-child) {
+  border-inline-end: var(--token-table-column-line) solid var(--color-border);
 }
 .table-rows > tr[aria-selected]:active {
   background: var(--color-highlight);
@@ -215,7 +221,7 @@
   gap: var(--space-2);
 }
 .rail-names {
-  font: 500 0.75rem/1.125rem var(--font-sans);
+  font: var(--font-weight-medium) var(--token-size-fine) / 1.125rem var(--font-sans);
   white-space: nowrap;
   color: var(--color-text-secondary);
 }
@@ -232,14 +238,18 @@
   align-items: center;
   gap: var(--space-1);
   height: 1.125rem;
+  border-radius: var(--token-stage-radius);
+  background: color-mix(in oklab, var(--phase) var(--token-stage-surface), transparent);
+  box-shadow: inset 0 0 0 var(--token-stage-edge) currentColor;
   color: var(--phase);
 }
 .rail-marks > span > i {
   flex: 1;
   min-width: 0;
   height: var(--bar-height);
+  border-radius: var(--token-bar-radius);
   background: var(--phase-fill);
-  box-shadow: inset 0 0 0 1px var(--phase);
+  box-shadow: inset 0 0 0 var(--token-bar-edge) var(--phase);
 }
 .state-mark,
 .return-mark {
@@ -249,7 +259,7 @@
   display: inline-flex;
   align-items: center;
   gap: calc(var(--space-1) / 2);
-  font: 600 0.6875rem/1 var(--font-sans);
+  font: var(--font-weight-semibold) var(--token-size-tiny) / 1 var(--font-sans);
   color: var(--color-heading);
 }
 .return-mark {
@@ -298,7 +308,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  font: 600 0.875rem/1.25rem var(--font-sans);
+  font: var(--font-weight-semibold) var(--token-size-body) / 1.25rem var(--font-sans);
   white-space: nowrap;
   color: var(--color-heading);
 }
@@ -312,7 +322,7 @@
   height: 1.125rem;
   padding-left: var(--space-5);
   overflow: hidden;
-  font: 400 0.75rem/1.125rem var(--font-sans);
+  font: var(--font-weight-normal) var(--token-size-fine) / 1.125rem var(--font-sans);
   white-space: nowrap;
   color: var(--color-text-secondary);
 }
@@ -343,10 +353,10 @@
 }
 .stage-line strong,
 .stage-line p:not([data-trouble]) {
-  font: 400 0.75rem/1.125rem var(--font-sans);
+  font: var(--font-weight-normal) var(--token-size-fine) / 1.125rem var(--font-sans);
 }
 .stage-line strong {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   white-space: nowrap;
   color: var(--color-heading);
 }
@@ -361,7 +371,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 0 var(--space-2);
-  font: 400 0.75rem/1.25rem var(--font-sans);
+  font: var(--font-weight-normal) var(--token-size-fine) / 1.25rem var(--font-sans);
   color: var(--color-text-muted);
 }
 .run-meta :is(button, span) {
@@ -390,7 +400,7 @@
 }
 .issue-total,
 .usage-total {
-  font: 500 0.8125rem/1.25rem var(--font-sans);
+  font: var(--font-weight-medium) var(--token-size-label) / 1.25rem var(--font-sans);
   color: var(--color-heading);
 }
 .usage-total {
@@ -415,7 +425,7 @@
   overflow: hidden;
   overflow-wrap: anywhere;
   color: var(--color-text-muted);
-  font: 400 0.75rem/1.125rem var(--font-sans);
+  font: var(--font-weight-normal) var(--token-size-fine) / 1.125rem var(--font-sans);
 }
 .last-return[data-tone='danger'] {
   color: var(--color-danger-text);
@@ -448,6 +458,7 @@
   left: 0;
   width: 9px;
   height: 9px;
+  border-radius: var(--token-radius-mark);
   background: var(--phase, currentColor);
 }
 .run-story > li:not(:last-child)::after {
@@ -456,10 +467,10 @@
   top: 18px;
   bottom: -2px;
   left: 4px;
-  border-left: 1px solid var(--color-border-strong);
+  border-left: var(--token-line-width) solid var(--color-border-strong);
 }
 .run-story time {
-  font: 500 12px/1.6 var(--font-sans);
+  font: var(--font-weight-medium) var(--token-size-fine) / 1.6 var(--font-sans);
   color: var(--color-text-faint);
 }
 .run-story p {
@@ -468,11 +479,11 @@
   min-width: 0;
 }
 .run-story strong {
-  font: 600 13px/1.45 var(--font-sans);
+  font: var(--font-weight-semibold) var(--token-size-label) / 1.45 var(--font-sans);
   color: var(--color-text);
 }
 .run-story span {
-  font-size: 13px;
+  font-size: var(--token-size-label);
   line-height: 1.45;
   color: var(--color-text-secondary);
 }
@@ -484,9 +495,9 @@
 .run-day > th {
   display: block;
   padding: var(--space-3) var(--space-4) var(--space-2);
-  background: var(--color-surface-muted);
+  background: var(--token-table-head);
   text-align: left;
-  font-weight: 400;
+  font-weight: var(--font-weight-normal);
 }
 .run-day > th > div {
   display: flex;
@@ -496,11 +507,11 @@
   contain: inline-size;
 }
 .run-day strong {
-  font: 600 14px/1.4 var(--font-sans);
+  font: var(--font-weight-semibold) var(--token-size-body) / 1.4 var(--font-sans);
   color: var(--color-heading);
 }
 .run-day span {
-  font: 500 12px/1.4 var(--font-sans);
+  font: var(--font-weight-medium) var(--token-size-fine) / 1.4 var(--font-sans);
   color: var(--color-text-secondary);
 }
 @variant table-full {
@@ -543,7 +554,7 @@
     min-width: 140px;
   }
   .rail-names {
-    font-size: 0.6875rem;
+    font-size: var(--token-size-tiny);
   }
   .rail-names .glyph {
     display: none;

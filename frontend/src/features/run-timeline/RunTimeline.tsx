@@ -22,11 +22,11 @@ import { type Run, type StepState } from '@/domain/types';
 import { EmptyState, cx } from '@/ui';
 
 const STEPS: Record<StepState, { icon: LucideIcon; bar: string; text: string }> = {
-  done: { icon: CircleCheck, bar: 'bar-success', text: 'text-success-text' },
-  running: { icon: CircleDot, bar: 'bar-work', text: 'text-accent' },
-  waiting: { icon: CirclePause, bar: 'bar-attention', text: 'text-attention-text' },
-  failed: { icon: CircleX, bar: 'bar-danger', text: 'text-danger-text' },
-  cancelled: { icon: Ban, bar: 'bar-neutral', text: 'text-text-muted' },
+  done: { icon: CircleCheck, bar: 'chart-good', text: 'text-success-text' },
+  running: { icon: CircleDot, bar: 'chart-work', text: 'text-accent' },
+  waiting: { icon: CirclePause, bar: 'chart-warn', text: 'text-attention-text' },
+  failed: { icon: CircleX, bar: 'chart-bad', text: 'text-danger-text' },
+  cancelled: { icon: Ban, bar: 'chart-rest', text: 'text-text-muted' },
   pending: { icon: CircleDashed, bar: 'bg-transparent', text: 'text-text-muted' },
 };
 
@@ -42,7 +42,7 @@ const EVENTS: Record<TimelineEvent['kind'], { icon: LucideIcon; color: string }>
 
 export function RunTimeline({ run }: { run: Run }) {
   return (
-    <div className="space-y-5 divide-y divide-border">
+    <div className="space-y-5 divide-y divide-divider">
       <RunSteps run={run} />
       <TimelineEvents run={run} />
     </div>
@@ -60,7 +60,7 @@ interface StepLook {
 
 function stepLook(run: Run, step: Step): StepLook {
   if (step.state === 'waiting' && run.status.state === 'paused_limit') {
-    return { icon: Timer, bar: 'bar-neutral', text: 'text-limit-text', state: 'Waiting for quota' };
+    return { icon: Timer, bar: 'chart-rest', text: 'text-limit-text', state: 'Waiting for quota' };
   }
   return { ...STEPS[step.state], state: step.state };
 }
@@ -114,7 +114,7 @@ function StepDetails({ runId, step, start, look }: { runId: string; step: Step; 
 function StepBar({ step, start, look, pct }: { step: Step; start: number; look: StepLook; pct: (minutes: number) => string }) {
   return (
     <div
-      className="relative h-2 overflow-hidden bg-surface-subtle"
+      className="chart-track relative bar-height-2"
       title={step.state === 'pending' ? 'Not reached' : `${formatMinutes(start)} – ${formatMinutes(start + step.minutes)} · ${look.state}`}>
       {step.minutes > 0 && step.state !== 'pending' && (
         <span className={cx('absolute inset-y-0 min-w-px', look.bar)} style={{ left: pct(start), width: pct(step.minutes) }} />
@@ -206,7 +206,7 @@ function TimelineEvents({ run }: { run: Run }) {
               <li key={index} className="group flex gap-2.5">
                 <span className="w-14 shrink-0 pt-1 text-right text-style-caption tabular-nums">{formatMinutes(event.atMin)}</span>
                 <span aria-hidden className="flex flex-col items-center">
-                  <span className={cx('grid size-6 place-items-center', color)}>
+                  <span className={cx('grid size-6 place-items-center rounded-stage', color)}>
                     <Icon size={14} />
                   </span>
                   <span className="my-1 w-px flex-1 bg-border-strong group-last:hidden" />

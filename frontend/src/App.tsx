@@ -26,7 +26,7 @@ import { provideBackups } from '@/store/backups';
 import { provideOrchestratorRuns } from '@/store/orchestratorRuns';
 import { provideRunDetails } from '@/store/runDetails';
 import { provideRunIssues } from '@/store/runIssues';
-import { Button, EmptyState, type Destination, type WorkspaceNavGroup } from '@/ui';
+import { Button, EmptyState, Panel, type Destination, type WorkspaceNavGroup } from '@/ui';
 
 const SETTINGS_HASH = formatRoute({ page: 'settings' });
 
@@ -43,7 +43,7 @@ function ProductSettings() {
 function Home() {
   return (
     <section className="home-port">
-      <div>
+      <Panel className="bg-transparent">
         <p className="text-style-overline text-accent">Control plane</p>
         <h1 className="text-style-title">Your watch</h1>
         <p className="text-style-body">Start a run or pick up a task that needs your review.</p>
@@ -54,7 +54,7 @@ function Home() {
           }}>
           Open agents
         </Button>
-      </div>
+      </Panel>
       <div>
         <p className="text-style-overline text-review">Explore</p>
         <h2 className="text-style-heading">Prototype</h2>

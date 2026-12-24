@@ -56,7 +56,7 @@ function ReviewForm({
   return (
     <div className={details ? 'flex flex-col gap-2' : 'flex flex-wrap items-center gap-2'}>
       {selections.map((selection) => (
-        <p key={selection} className="basis-full bg-accent-soft p-2 text-style-label">
+        <p key={selection} className="basis-full rounded-panel bg-accent-soft p-2 text-style-label">
           {selection}
         </p>
       ))}
@@ -107,7 +107,7 @@ export function PrReviewActions({ pr, base, blocks, mode, onDecide }: PrReviewAc
   if (details && !awaitingReview && !problems.length) return null;
 
   return (
-    <div className={details ? 'space-y-2 border-b border-border px-4 py-3' : 'space-y-2'}>
+    <div className={details ? 'space-y-2 border-b border-divider px-4 py-3' : 'space-y-2'}>
       {awaitingReview && (
         <ReviewForm
           pr={pr}

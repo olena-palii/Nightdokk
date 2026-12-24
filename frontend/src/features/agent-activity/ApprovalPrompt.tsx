@@ -1,7 +1,7 @@
 import { ShieldAlert, ShieldCheck, ShieldX } from 'lucide-react';
 import { useState } from 'react';
 import type { SessionOrigin, ToolCall } from '@/domain/types';
-import { Button, Input } from '@/ui';
+import { Button, Input, Panel } from '@/ui';
 
 export type DecideCall = (callId: string, approved: boolean, reason?: string) => void;
 
@@ -44,7 +44,7 @@ export function ApprovalPrompt({
 }) {
   if (call.status === 'awaiting_approval') {
     return (
-      <div role="group" aria-label="Permission request" className="space-y-2 border border-attention/35 bg-attention-soft px-3 py-2">
+      <Panel kind="question" role="group" aria-label="Permission request" className="space-y-2 px-3 py-2">
         <p className="flex items-center gap-2 text-style-label text-attention-text">
           <ShieldAlert size={15} aria-hidden />
           The agent asks to run <code className="text-style-code">{command}</code>
@@ -56,7 +56,7 @@ export function ApprovalPrompt({
             Answer it in {origin === 'nightdokk' ? 'the session' : ORIGIN_LABEL[origin]}; Nightdokk only shows this session.
           </p>
         )}
-      </div>
+      </Panel>
     );
   }
   if (!call.approval) return null;

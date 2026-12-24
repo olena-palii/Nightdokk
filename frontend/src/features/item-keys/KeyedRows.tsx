@@ -1,4 +1,4 @@
-import { Button } from '@/ui';
+import { Button, Panel } from '@/ui';
 import { ItemKey } from './ItemKey';
 
 export interface KeyedRow {
@@ -18,7 +18,7 @@ export function KeyedRows({
   onRemove?: (id: string) => void;
 }) {
   return (
-    <ul className="divide-y divide-border border border-border">
+    <Panel as="ul" className="divide-y divide-divider bg-transparent">
       {rows.map((row) => (
         <li key={row.id} className="flex min-h-9 items-center gap-2 px-2.5 py-1">
           <ItemKey value={row.key} />
@@ -31,6 +31,6 @@ export function KeyedRows({
           ) : null}
         </li>
       ))}
-    </ul>
+    </Panel>
   );
 }

@@ -2,6 +2,7 @@ import { CrewPortrait, type CrewMember } from './CrewPortrait';
 import type { ReactNode } from 'react';
 import { cx } from './cx';
 import { Markdown } from './Markdown';
+import { Panel } from './Panel';
 
 export function Attachment({ file }: { file: File }) {
   return (
@@ -34,18 +35,29 @@ export function Message({
   children: ReactNode;
 }) {
   const mine = member === null;
-  return (
-    <div className={cx('flex items-start gap-2.5', mine && 'justify-end')}>
-      {!mine && <CrewPortrait member={member} />}
-      <div className={cx('min-w-0 space-y-1', mine && 'max-w-[88%] bg-surface-muted px-3 py-2')}>
-        <div className="flex flex-wrap items-center gap-x-2 text-style-caption">
-          <strong className="text-heading">{author}</strong>
-          {meta}
-        </div>
-        <div className={cx('text-style-body [overflow-wrap:anywhere]', mine && 'whitespace-pre-wrap')}>
-          {typeof children === 'string' && !mine ? <Markdown>{children}</Markdown> : children}
-        </div>
+  const content = (
+    <>
+      <div className="flex flex-wrap items-center gap-x-2 text-style-caption">
+        <strong className="text-heading">{author}</strong>
+        {meta}
       </div>
+      <div className={cx('text-style-body [overflow-wrap:anywhere]', mine && 'whitespace-pre-wrap')}>
+        {typeof children === 'string' && !mine ? <Markdown>{children}</Markdown> : children}
+      </div>
+    </>
+  );
+  if (mine)
+    return (
+      <div className="flex items-start justify-end gap-2.5">
+        <Panel kind="message" className="max-w-[88%] min-w-0 space-y-1 px-3 py-2">
+          {content}
+        </Panel>
+      </div>
+    );
+  return (
+    <div className="flex items-start gap-2.5">
+      <CrewPortrait member={member} />
+      <div className="min-w-0 space-y-1">{content}</div>
     </div>
   );
 }

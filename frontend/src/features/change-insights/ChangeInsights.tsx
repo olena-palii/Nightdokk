@@ -56,7 +56,7 @@ const KIND_TONE = {
 function ChangeSectionItem({ group, index }: { group: ChangeGroup; index: number }) {
   const [reviewed, setReviewed] = useState(false);
   return (
-    <details open className="border border-border bg-surface-elevated">
+    <Panel as="details" open>
       <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 px-3 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-style-code text-text-muted">#{index + 1}</span>
@@ -79,7 +79,7 @@ function ChangeSectionItem({ group, index }: { group: ChangeGroup; index: number
           </Button>
         </div>
       </summary>
-      <div className="space-y-3 border-t border-border px-3 py-3">
+      <div className="space-y-3 border-t border-divider px-3 py-3">
         {group.description ? <p className="text-style-body text-text-secondary">{group.description}</p> : null}
         {group.diagram ? <ChangeDiagramCard spec={group.diagram} /> : null}
         <ul className="space-y-1 pl-4 text-style-code text-text-muted">
@@ -88,7 +88,7 @@ function ChangeSectionItem({ group, index }: { group: ChangeGroup; index: number
           ))}
         </ul>
       </div>
-    </details>
+    </Panel>
   );
 }
 

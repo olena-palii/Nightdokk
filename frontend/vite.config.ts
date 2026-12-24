@@ -39,6 +39,7 @@ export default defineConfig({
           name: 'logic',
           include: ['src/**/*.test.ts', '*.test.js'],
           environment: 'node',
+          css: true,
           setupFiles: './src/test/properties.ts',
         },
       },

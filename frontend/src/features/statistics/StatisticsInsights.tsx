@@ -21,7 +21,7 @@ export function StatisticsInsights({
   return (
     <Panel padding="md" className="space-y-3">
       <h3 className="flex items-center gap-2 text-style-heading">
-        <span className="grid size-7 place-items-center bg-accent-soft text-heading">
+        <span className="grid size-7 rounded-control place-items-center bg-accent-soft text-heading">
           <Lightbulb size={15} aria-hidden="true" />
         </span>
         What stands out about these definitions?

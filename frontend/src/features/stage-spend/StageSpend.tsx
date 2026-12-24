@@ -5,10 +5,10 @@ import { ProfileName } from '@/features/review-reports/ProfileName';
 import { InfoHint, Panel } from '@/ui';
 
 const PARTS: Record<TimePart, { label: string; className: string }> = {
-  work: { label: 'Work', className: 'bar-work' },
-  checks: { label: 'Checks', className: 'bar-info' },
-  agent_review: { label: 'Agent review', className: 'bar-review' },
-  waiting: { label: 'Waiting for you', className: 'bar-neutral' },
+  work: { label: 'Work', className: 'chart-work' },
+  checks: { label: 'Checks', className: 'chart-checks' },
+  agent_review: { label: 'Agent review', className: 'chart-review' },
+  waiting: { label: 'Waiting for you', className: 'chart-waiting' },
 };
 
 interface Measure {
@@ -71,7 +71,7 @@ function SpendRow({ row, peak, measure }: { row: ProfileSpend; peak: number; mea
         <div
           role="img"
           aria-label={`${row.profile}: ${words}`}
-          className="flex h-7 shrink-0 gap-0.5 overflow-hidden"
+          className="chart-stack flex bar-height-7 shrink-0 overflow-hidden"
           style={{ width: `calc((100% - 7rem) * ${String(length)})` }}>
           {measure.parts
             .filter((part) => amount(part) > 0)
@@ -111,7 +111,7 @@ function Chart({ rows, measure }: { rows: readonly ProfileSpend[]; measure: Meas
       <ul aria-label={`${measure.name} parts`} className="flex flex-wrap gap-3 text-style-caption sm:pl-[calc(8rem+var(--spacing)*3)]">
         {measure.parts.map((part) => (
           <li key={part} className="flex items-center gap-1.5">
-            <span className={`size-3 ${PARTS[part].className}`} />
+            <span className={`chart-swatch ${PARTS[part].className}`} />
             {PARTS[part].label}
           </li>
         ))}

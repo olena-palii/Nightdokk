@@ -80,7 +80,7 @@ export function ChatScroll({
         {children}
       </div>
       {readingHistory && (
-        <Button size="sm" onClick={jumpToLatest} className="chat-latest absolute bottom-1 left-1/2 -translate-x-1/2 shadow-lg">
+        <Button size="sm" onClick={jumpToLatest} className="chat-latest absolute bottom-1 left-1/2 -translate-x-1/2 shadow-overlay">
           <ArrowDown size={14} />
           Latest
         </Button>

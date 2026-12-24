@@ -1,11 +1,12 @@
 import type { PlanDeviation, PlanOmission } from '@/domain/types';
+import { Panel } from '@/ui';
 
 export function DeviationsSection({ items }: { items: readonly PlanDeviation[] }) {
   if (items.length === 0) return null;
   return (
     <section aria-label="Implemented differently from plan" className="space-y-2">
       <h3 className="text-style-heading">Implemented differently from plan</h3>
-      <ul className="divide-y divide-border border border-border bg-surface-subtle">
+      <Panel as="ul" className="divide-y divide-divider bg-surface-subtle">
         {items.map((item) => (
           <li key={item.planned} className="space-y-1 px-3 py-2.5">
             <div className="text-style-body text-heading">{item.actual}</div>
@@ -17,7 +18,7 @@ export function DeviationsSection({ items }: { items: readonly PlanDeviation[] }
             </p>
           </li>
         ))}
-      </ul>
+      </Panel>
     </section>
   );
 }
@@ -27,14 +28,14 @@ export function OmissionsSection({ items }: { items: readonly PlanOmission[] }) 
   return (
     <section aria-label="Not implemented" className="space-y-2">
       <h3 className="text-style-heading">Not implemented</h3>
-      <ul className="divide-y divide-border border border-border bg-surface-subtle">
+      <Panel as="ul" className="divide-y divide-divider bg-surface-subtle">
         {items.map((entry) => (
           <li key={entry.item} className="space-y-0.5 px-3 py-2.5">
             <div className="text-style-label text-heading">{entry.item}</div>
             <p className="text-style-caption text-text-secondary">{entry.reason}</p>
           </li>
         ))}
-      </ul>
+      </Panel>
     </section>
   );
 }

@@ -1,6 +1,6 @@
 import { boardColumns, type Story } from '@/domain/types';
 import { COLUMN_LABELS, ColumnName } from '@/features/board-columns/columns';
-import { cx } from '@/ui';
+import { cx, Panel } from '@/ui';
 import type { BoardLayoutProps } from './layout';
 
 export function FlatColumns({
@@ -17,15 +17,16 @@ export function FlatColumns({
         const { isDropTarget, handlers } = columnDropProps(column);
 
         return (
-          <section
+          <Panel
+            as="section"
             key={column}
             aria-label={`All tasks ${COLUMN_LABELS[column]}`}
             {...handlers}
             className={cx(
-              'flex min-h-10 @min-[56rem]:min-h-48 flex-col gap-2 border border-border bg-surface-subtle/60 px-2.5 pb-2.5 transition-colors @min-[56rem]:px-1 @min-[56rem]:pb-1 xl:px-2.5 xl:pb-2.5',
+              'flex min-h-10 @min-[56rem]:min-h-48 flex-col gap-2 bg-surface-subtle/60 px-2.5 pb-2.5 transition-colors @min-[56rem]:px-1 @min-[56rem]:pb-1 xl:px-2.5 xl:pb-2.5',
               isDropTarget && 'bg-highlight/50 ring-1 ring-inset ring-highlight-border',
             )}>
-            <header className="sticky top-0 z-(--layer-sticky) flex items-center justify-between gap-2 border-b border-border/70 bg-surface-subtle px-1 pt-2.5 pb-2 @min-[56rem]:pt-1.5 xl:pt-2.5">
+            <header className="sticky top-0 z-(--layer-sticky) flex items-center justify-between gap-2 border-b border-divider/70 bg-surface-subtle px-1 pt-2.5 pb-2 @min-[56rem]:pt-1.5 xl:pt-2.5">
               <ColumnName column={column} />
               <span className="text-style-caption tabular-nums">{columnTasks.length}</span>
             </header>
@@ -37,7 +38,7 @@ export function FlatColumns({
                 columnTasks.map((task) => renderCard(task, storyById.get(task.storyId)?.title))
               )}
             </div>
-          </section>
+          </Panel>
         );
       })}
     </div>

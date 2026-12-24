@@ -19,7 +19,7 @@ export interface WorkspaceNavGroup {
 
 export function DockMark({ icon: Icon = Layers, label }: { icon?: LucideIcon; label?: string }) {
   return (
-    <span className="grid size-7 shrink-0 place-items-center bg-primary text-on-primary">
+    <span className="grid size-7 rounded-control shrink-0 place-items-center bg-primary text-on-primary">
       <Icon size={17} role={label ? 'img' : undefined} aria-label={label} aria-hidden={!label} />
     </span>
   );

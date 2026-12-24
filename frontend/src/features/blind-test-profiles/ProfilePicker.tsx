@@ -15,7 +15,7 @@ export function ProfileSummary({ profile, showManager = false }: { profile: Orch
           'Profile details'
         )}
       </summary>
-      <ol className="divide-y divide-border">
+      <ol className="divide-y divide-divider">
         {profile.stages.map((stage) => {
           const entry = mainVersion(stage);
           const steps = entry.steps.filter((step) => stage.enabled && step.enabled);

@@ -88,7 +88,7 @@ export function RunDetailPanel({
   const content = (
     <>
       {run.status.state === 'paused_user' ? (
-        <div className="border-b border-border bg-surface-subtle px-4 py-3">
+        <div className="border-b border-divider bg-surface-subtle px-4 py-3">
           <PausedNote run={run} />
         </div>
       ) : null}

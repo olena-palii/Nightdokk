@@ -16,14 +16,14 @@ function ProjectColorsPanel() {
   return (
     <section aria-labelledby="settings-projects-heading">
       <Panel>
-        <div className="border-b border-border px-4 py-3">
+        <div className="border-b border-divider px-4 py-3">
           <h2 id="settings-projects-heading" className="text-style-heading">
             Project Colors
           </h2>
           <p className="text-style-caption mt-0.5">Choose a marker color for each project.</p>
         </div>
 
-        <ul className="divide-y divide-border">
+        <ul className="divide-y divide-divider">
           {projects.map((project) => (
             <li key={project.id} className="flex flex-wrap items-center justify-between gap-4 px-4 py-3">
               <div className="flex min-w-0 items-center gap-2.5">

@@ -55,7 +55,7 @@ function FindingList({
     return <EmptyState>Not enough varied runs in the {PERIOD_LABELS[period]} to surface clusters.</EmptyState>;
   }
   return (
-    <ul className="divide-y divide-border border border-border">
+    <Panel as="ul" className="divide-y divide-divider bg-transparent">
       {findings.map((item) => (
         <li key={item.id} className="flex flex-wrap items-start justify-between gap-3 px-3 py-2.5">
           <div className="flex min-w-0 flex-[1_1_16rem] items-start gap-2.5">
@@ -85,7 +85,7 @@ function FindingList({
           </div>
         </li>
       ))}
-    </ul>
+    </Panel>
   );
 }
 

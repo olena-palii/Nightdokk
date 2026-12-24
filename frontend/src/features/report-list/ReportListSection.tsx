@@ -31,11 +31,11 @@ export function ReportListSection<T>({
         <EmptyState>{emptyText}</EmptyState>
       ) : (
         <>
-          <ul className="divide-y divide-border border border-border">
+          <Panel as="ul" className="divide-y divide-divider bg-transparent">
             {visibleItems.map((item) => (
               <li key={keyOf(item)}>{renderItem(item)}</li>
             ))}
-          </ul>
+          </Panel>
           {hasMore ? (
             <div className="pt-1">
               <Button size="sm" variant="secondary" onClick={() => setExpanded((prev) => !prev)}>

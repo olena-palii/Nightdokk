@@ -1,0 +1,26 @@
+@layer components {
+  .panel-card {
+    border: var(--token-card-line-width) var(--token-card-line) var(--token-card-edge);
+    border-radius: var(--token-radius-panel);
+    background-color: var(--token-card-surface);
+    box-shadow: var(--token-card-shadow);
+  }
+  .panel-selected {
+    border: var(--token-selected-line-width) var(--token-selected-line) var(--token-selected-edge);
+    border-radius: var(--token-radius-panel);
+    background-color: var(--token-selected-surface);
+    box-shadow: var(--token-selected-shadow);
+  }
+  .panel-question {
+    border: var(--token-question-line-width) var(--token-question-line) var(--token-question-edge);
+    border-radius: var(--token-radius-panel);
+    background-color: var(--token-question-surface);
+    box-shadow: var(--token-question-shadow);
+  }
+  .panel-message {
+    border: var(--token-message-line-width) var(--token-message-line) var(--token-message-edge);
+    border-radius: var(--token-radius-panel);
+    background-color: var(--token-message-surface);
+    box-shadow: var(--token-message-shadow);
+  }
+}

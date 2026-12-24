@@ -35,6 +35,10 @@ export const PALETTE_TOKEN_GROUPS: PaletteTokenGroup[] = [
       { name: 'border', cssVar: '--color-border', description: 'Default hairline border' },
       { name: 'border-strong', cssVar: '--color-border-strong', description: 'Interactive control border' },
       { name: 'overlay', cssVar: '--color-overlay', description: 'Modal backdrop scrim' },
+      { name: 'divider', cssVar: '--color-divider', description: 'Lines between rows & sections' },
+      { name: 'table-head', cssVar: '--color-table-head', description: 'Table header background' },
+      { name: 'tab-current', cssVar: '--color-tab-current', description: 'Selected tab background' },
+      { name: 'tab-current-text', cssVar: '--color-tab-current-text', description: 'Selected tab text' },
     ],
   },
   {

@@ -42,7 +42,7 @@ function SpotCard({ spot }: { spot: Spotlight }) {
   const { question, unit, format } = WORDS[spot.metric];
   const peak = Math.max(1e-9, ...spot.ranked.map((entry) => entry.perRun));
   return (
-    <li aria-label={question} className={cx('space-y-2 border bg-surface-elevated p-3', spot.leader ? 'border-danger' : 'border-border')}>
+    <Panel as="li" padding="sm" aria-label={question} className={cx('space-y-2', spot.leader && 'border-danger')}>
       <h3 className="text-style-overline">{question}</h3>
       {spot.leader ? (
         <div>
@@ -71,9 +71,9 @@ function SpotCard({ spot }: { spot: Spotlight }) {
             <span className="truncate" title={entry.name}>
               {entry.name}
             </span>
-            <span aria-hidden className="h-2 overflow-hidden bg-surface-subtle">
+            <span aria-hidden className="chart-track bar-height-2">
               <span
-                className={cx('block h-full', entry === spot.leader ? 'bar-danger' : 'bar-neutral')}
+                className={cx('block h-full', entry === spot.leader ? 'chart-bad' : 'chart-rest')}
                 style={{ width: `${String((100 * entry.perRun) / peak)}%` }}
               />
             </span>
@@ -81,7 +81,7 @@ function SpotCard({ spot }: { spot: Spotlight }) {
           </li>
         ))}
       </ol>
-    </li>
+    </Panel>
   );
 }
 

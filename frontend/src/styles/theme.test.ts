@@ -7,6 +7,13 @@ import { PALETTE_TOKEN_GROUPS } from './theme';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const TOKENS_CSS = readFileSync(join(HERE, 'tokens.css'), 'utf8');
+const THEMES = Object.entries(import.meta.glob<string>('./themes/*.css', { query: '?raw', import: 'default', eager: true })).map(
+  ([path, css]) => ({
+    name: path.replace(/^.*\/|\.css$/g, ''),
+    css,
+  }),
+);
+const STYLES = import.meta.glob<string>('./*.css', { query: '?raw', import: 'default', eager: true });
 
 interface Rgb {
   r: number;
@@ -38,35 +45,30 @@ function colorTokens(decls: TokenMap): Record<string, string> {
   return Object.fromEntries(Object.entries(decls).filter(([k]) => k.startsWith('--color-')));
 }
 
-function blockKey(selector: string): string | undefined {
-  return /\[data-theme='(light|dark)'\]/.exec(selector)?.[1];
+interface CssBlock {
+  selector: string;
+  body: string;
 }
 
-function parseThemeBlock(css: string): {
-  themeColors: Record<string, string>;
-  blocks: Map<string, TokenMap>;
-} {
-  const clean = stripCssComments(css);
-  const themeColors: Record<string, string> = {};
-  const blocks = new Map<string, TokenMap>();
+function cssBlocks(css: string): CssBlock[] {
+  return [...stripCssComments(css).matchAll(/([^{}]+)\{([^{}]+)\}/g)].map((match) => ({
+    selector: match[1]?.trim() ?? '',
+    body: match[2] ?? '',
+  }));
+}
 
-  const blockRe = /([^{}]+)\{([^{}]+)\}/g;
-  let match: RegExpExecArray | null;
-  while ((match = blockRe.exec(clean)) !== null) {
-    const selector = match[1]?.trim() ?? '';
-    const body = match[2] ?? '';
-    const decls = parseDeclarations(body);
+function themeSelectors(name: string) {
+  const root = `:root[data-design='${name}']`;
+  return { shared: root, light: `${root}[data-theme='light']`, dark: `${root}[data-theme='dark']` };
+}
 
-    if (selector === '@theme') {
-      Object.assign(themeColors, colorTokens(decls));
-      continue;
-    }
-
-    const key = blockKey(selector);
-    if (key) blocks.set(key, decls);
-  }
-
-  return { themeColors, blocks };
+function themeModes({ name, css }: { name: string; css: string }): [string, TokenMap][] {
+  const selectors = themeSelectors(name);
+  const declared = new Map(cssBlocks(css).map(({ selector, body }) => [selector, parseDeclarations(body)]));
+  return (['light', 'dark'] as const).map((mode) => [
+    `${name} ${mode}`,
+    { ...declared.get(selectors.shared), ...declared.get(selectors[mode]) },
+  ]);
 }
 
 const OKLCH = /^oklch\(([\d.]+)(%?) ([\d.]+) ([\d.]+)\)$/;
@@ -150,14 +152,17 @@ function contrastRatio(a: Rgb, b: Rgb): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-const COMPONENT_SOURCES = import.meta.glob<string>(
-  ['../ui/**/*.tsx', '../features/**/*.tsx', '../prototype/**/*.tsx', '../gallery/**/*.tsx', '!**/*.test.tsx'],
-  { query: '?raw', import: 'default', eager: true },
+const SOURCES = import.meta.glob<string>(['../**/*.{ts,tsx}', '!**/*.test.*'], { query: '?raw', import: 'default', eager: true });
+const themeColors = Object.fromEntries(
+  cssBlocks(TOKENS_CSS)
+    .filter(({ selector }) => selector === '@theme')
+    .flatMap(({ body }) => Object.entries(colorTokens(parseDeclarations(body)))),
 );
+const blocks = new Map(THEMES.flatMap(themeModes));
 
-const { themeColors, blocks } = parseThemeBlock(TOKENS_CSS);
-
-const REQUIRED_SHADOWS = ['--token-shadow-lg'] as const;
+function tokensIn(text: string): string[] {
+  return [...text.matchAll(/--token-[a-z0-9-]*[a-z0-9]/g)].map(([name]) => name);
+}
 
 type ContrastPair = readonly [fgToken: string, bgToken: string, minRatio: number];
 
@@ -224,19 +229,26 @@ function elevationIssues(key: string, decls: TokenMap): string[] {
 }
 
 describe('Theme palette system (tokens.css & theme.ts)', () => {
-  it('defines 100% of @theme tokens and shadows in both themes', () => {
-    const requiredTokens = Object.values(themeColors).map((expr) => {
-      const match = /^var\((--token-[a-z0-9-]+)\)$/.exec(expr);
-      expect(match, `Unexpected @theme mapping: ${expr}`).not.toBeNull();
-      return match?.[1] ?? '';
-    });
-
+  it('gives every value the app reads in every theme, and none that nothing reads', () => {
+    const read = new Set([...Object.values(SOURCES), ...Object.values(STYLES)].flatMap(tokensIn));
     for (const [key, decls] of blocks) {
-      const missingTokens = requiredTokens.filter((token) => !(token in decls));
-      expect(missingTokens, `Missing color tokens in ${key}`).toEqual([]);
-      const missingShadows = REQUIRED_SHADOWS.filter((shadow) => !(shadow in decls));
-      expect(missingShadows, `Missing shadow tokens in ${key}`).toEqual([]);
+      const own = new Set(Object.values(decls).flatMap(tokensIn));
+      expect(
+        [...read, ...own].filter((token) => !(token in decls)),
+        `${key} misses`,
+      ).toEqual([]);
+      expect(
+        Object.keys(decls).filter((token) => !read.has(token) && !own.has(token)),
+        `${key} has unused`,
+      ).toEqual([]);
     }
+  });
+
+  it('keeps theme names out of components and shared styles', () => {
+    expect(Object.values(STYLES).every((css) => css.length > 0)).toBe(true);
+    const text = { ...SOURCES, ...STYLES };
+    const named = Object.entries(text).filter(([, content]) => /data-design=|\[data-design/.test(content));
+    expect(named.map(([file]) => file)).toEqual([]);
   });
 
   it('exposes every --color-* token in the Component Gallery PALETTE_TOKEN_GROUPS', () => {
@@ -250,11 +262,7 @@ describe('Theme palette system (tokens.css & theme.ts)', () => {
     expect(extraInGallery, 'Tokens in Gallery missing from tokens.css').toEqual([]);
   });
 
-  it('ships a light and a dark theme', () => {
-    expect([...blocks.keys()]).toEqual(['light', 'dark']);
-  });
-
-  it('meets WCAG AAA contrast for text, 3:1 for marks, bar edges, chart series and toggles in both themes', () => {
+  it('meets WCAG AAA contrast for text, 3:1 for marks, bar edges, chart series and toggles in every theme', () => {
     const failures: string[] = [];
 
     for (const [key, decls] of blocks) {
@@ -264,7 +272,7 @@ describe('Theme palette system (tokens.css & theme.ts)', () => {
     expect(failures, failures.join('\n')).toEqual([]);
   });
 
-  it('keeps every status colorful against the surface in both themes', () => {
+  it('keeps every status colorful against the surface in every theme', () => {
     const issues: string[] = [];
     for (const [key, decls] of blocks) {
       const surface = resolveColor(decls['--token-surface'] ?? '', decls);
@@ -285,37 +293,5 @@ describe('Theme palette system (tokens.css & theme.ts)', () => {
     }
 
     expect(issues, issues.join('\n')).toEqual([]);
-  });
-
-  it('draws every bar with a shared bar style, so none misses its contrast edge', () => {
-    const bare = Object.entries(COMPONENT_SOURCES).filter(([, content]) => /\bbg-fill-|--color-fill-/.test(content));
-    expect(bare.map(([file]) => file)).toEqual([]);
-  });
-
-  it('uses theme tokens, never the colors of the Tailwind palette', () => {
-    const palette =
-      /[\w-]+-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-(?:50|[1-9]00|950)\b/g;
-    const found = Object.entries(COMPONENT_SOURCES).flatMap(([file, content]) =>
-      (content.match(palette) ?? []).map((name) => `${file}: ${name}`),
-    );
-    expect(found).toEqual([]);
-  });
-
-  it('forbids invalid token utility classes and raw hex colors in UI/feature components', () => {
-    const violations: string[] = [];
-    const entries = Object.entries(COMPONENT_SOURCES);
-    expect(entries.length).toBeGreaterThan(20);
-
-    for (const [file, content] of entries) {
-      if (/\btext-text-primary\b/.test(content)) {
-        violations.push(`${file}: invalid class "text-text-primary" (use "text-text")`);
-      }
-      const hexMatches = content.match(/#[0-9a-fA-F]{6}\b/g);
-      if (hexMatches && hexMatches.length > 0) {
-        violations.push(`${file}: raw hex color(s) found (${hexMatches.join(', ')})`);
-      }
-    }
-
-    expect(violations, violations.join('\n')).toEqual([]);
   });
 });

@@ -30,7 +30,7 @@ function VolumeRow() {
     });
   };
   return (
-    <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3">
+    <div className="flex flex-wrap items-center gap-3 border-b border-divider px-4 py-3">
       <label htmlFor={volumeId} className="text-style-label">
         Volume
       </label>
@@ -46,7 +46,10 @@ function VolumeRow() {
         onPointerUp={saveVolume}
         onKeyUp={saveVolume}
         onBlur={saveVolume}
-        className={cx('h-1.5 min-w-32 max-w-xs flex-1 cursor-pointer appearance-none bg-border-strong accent-work', focusRing)}
+        className={cx(
+          'h-1.5 min-w-32 max-w-xs flex-1 cursor-pointer appearance-none rounded-stack bg-border-strong accent-work',
+          focusRing,
+        )}
       />
       <span aria-hidden="true" className="w-10 text-right text-style-label tabular-nums">
         {volumePct}%
@@ -73,7 +76,7 @@ export function SoundSettingsPanel() {
   return (
     <section aria-labelledby={headingId}>
       <Panel>
-        <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3">
+        <div className="flex items-start justify-between gap-3 border-b border-divider px-4 py-3">
           <div className="min-w-0">
             <h2 id={headingId} className="text-style-heading">
               Notification sounds
@@ -96,7 +99,7 @@ export function SoundSettingsPanel() {
 
         <VolumeRow />
 
-        <ul aria-label="Sounds" className="divide-y divide-border">
+        <ul aria-label="Sounds" className="divide-y divide-divider">
           {soundEvents.map((event) => {
             const { label, when } = SOUND_COPY[event];
             return (
@@ -120,7 +123,7 @@ export function SoundSettingsPanel() {
 
         <p role="status" className="text-style-caption">
           {previewFailed ? (
-            <span className="block border-t border-border px-4 py-3">The sound could not play. Check that this browser allows audio.</span>
+            <span className="block border-t border-divider px-4 py-3">The sound could not play. Check that this browser allows audio.</span>
           ) : null}
         </p>
       </Panel>

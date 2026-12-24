@@ -1,6 +1,6 @@
 import { versionLine } from './versionLine';
 import type { PlanVersion } from '@/domain/runPlan';
-import { cx, focusRing } from '@/ui';
+import { cx, focusRing, Panel } from '@/ui';
 
 interface PlanHistoryProps {
   versions: readonly PlanVersion[];
@@ -12,7 +12,7 @@ export function PlanHistory({ versions, shown, onShow }: PlanHistoryProps) {
   return (
     <section aria-label="History" className="min-w-0">
       <h3 className="mb-2 text-style-overline">History</h3>
-      <ol className="divide-y divide-border overflow-hidden border border-border">
+      <Panel as="ol" className="divide-y divide-divider overflow-hidden bg-transparent">
         {[...versions].reverse().map((version) => (
           <li key={version.number}>
             <button
@@ -31,7 +31,7 @@ export function PlanHistory({ versions, shown, onShow }: PlanHistoryProps) {
             </button>
           </li>
         ))}
-      </ol>
+      </Panel>
     </section>
   );
 }

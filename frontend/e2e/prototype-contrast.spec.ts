@@ -11,20 +11,24 @@ const PAGES = [
 ] as const;
 
 const BARS = ['work', 'success', 'attention', 'danger', 'review', 'info', 'neutral', 'empty'].map((name) => `.bar-${name}`);
+const CHART_SHAPES = ['work', 'checks', 'review', 'manual', 'waiting', 'good', 'warn', 'bad', 'open', 'point', 'lead', 'rest'].map(
+  (name) => `.chart-${name}`,
+);
 const SHAPES = [
   ...BARS,
+  ...CHART_SHAPES,
   '.rail-marks > :is([data-phase="done"], [data-phase="needs_you"], [data-phase="working"], [data-phase="failed"], [data-phase="review_ready"]) > i',
   '.level > *',
   '[role="switch"]',
   '.shift-log path',
-  'svg :is(rect, circle)[class*="fill-"]',
 ].join(', ');
 
 function shapeColors(page: Page) {
   return page.locator(SHAPES).evaluateAll((shapes) => {
+    const isClear = (color: string) => /^rgba\(.*, 0\)$|\/ 0\)$/.test(color);
     const behind = (element: Element) => {
       let parent = element.parentElement;
-      while (parent && getComputedStyle(parent).backgroundColor === 'rgba(0, 0, 0, 0)') parent = parent.parentElement;
+      while (parent && isClear(getComputedStyle(parent).backgroundColor)) parent = parent.parentElement;
       return parent ? getComputedStyle(parent).backgroundColor : 'Canvas';
     };
     const edge = (element: Element) => {

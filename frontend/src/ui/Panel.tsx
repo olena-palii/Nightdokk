@@ -1,24 +1,33 @@
-import type { ComponentPropsWithRef, ReactNode } from 'react';
+import type { ComponentPropsWithRef, ElementType, ReactNode } from 'react';
 import { InPageHead, PageHeadTrailing } from './PageFrame';
 import { cx } from './cx';
 
-export interface PanelProps extends ComponentPropsWithRef<'div'> {
-  children: ReactNode;
-  padding?: 'none' | 'sm' | 'md';
-}
+export type PanelKind = 'card' | 'selected' | 'question' | 'message';
+type PanelPadding = 'none' | 'sm' | 'md';
 
-const PADDING: Record<NonNullable<PanelProps['padding']>, string> = {
-  none: '',
-  sm: 'p-3',
-  md: 'p-4',
+export type PanelProps<Tag extends ElementType = 'div'> = Omit<ComponentPropsWithRef<Tag>, 'as' | 'kind' | 'padding'> & {
+  as?: Tag;
+  kind?: PanelKind;
+  padding?: PanelPadding;
+  className?: string;
 };
 
-export function Panel({ children, className, padding = 'none', ...props }: PanelProps) {
-  return (
-    <div {...props} className={cx('border border-border bg-surface-elevated', PADDING[padding], className)}>
-      {children}
-    </div>
-  );
+const KINDS: Record<PanelKind, string> = {
+  card: 'panel-card',
+  selected: 'panel-selected',
+  question: 'panel-question',
+  message: 'panel-message',
+};
+
+const PADDING: Record<PanelPadding, string> = {
+  none: '',
+  sm: 'p-panel-sm',
+  md: 'p-panel',
+};
+
+export function Panel<Tag extends ElementType = 'div'>({ as, kind = 'card', padding = 'none', className, ...props }: PanelProps<Tag>) {
+  const Element: ElementType = as ?? 'div';
+  return <Element {...props} className={cx(KINDS[kind], PADDING[padding], className)} />;
 }
 
 export interface PageHeaderProps {

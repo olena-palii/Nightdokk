@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { stageTrack } from '@/domain/stages';
 import type { Run, StageId } from '@/domain/types';
-import { STAGE_BOX_LABELS } from '@/ui';
+import { STAGE_BOX_LABELS, Panel } from '@/ui';
 
 function ProofList({ title, items }: { title: string; items: readonly string[] }) {
   if (items.length === 0) return null;
@@ -81,7 +81,7 @@ export function RunProof({ run }: { run: Run }) {
   return (
     <section aria-label="Stage proof">
       <h3 className="mb-2 text-style-overline">Proof</h3>
-      <ul className="divide-y divide-border border border-border">
+      <Panel as="ul" className="divide-y divide-divider bg-transparent">
         {proofs.map(({ stage, title, content }) => {
           const state = boxes.get(stage)?.state ?? 'not_started';
           const reached = state !== 'not_started' && state !== 'skipped';
@@ -98,7 +98,7 @@ export function RunProof({ run }: { run: Run }) {
             </li>
           );
         })}
-      </ul>
+      </Panel>
     </section>
   );
 }

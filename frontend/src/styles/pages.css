@@ -42,21 +42,21 @@
 }
 .book-leaf article .max-w-prose {
   max-width: none;
-  font-size: 15px;
+  font-size: var(--token-size-reading);
   line-height: 26px;
 }
 .book-leaf .max-w-prose :is(h3, h4) {
-  font: 650 1.1em/26px var(--font-sans);
+  font: var(--token-weight-title) 1.1em / 26px var(--token-font-heading);
   margin-block: 1.5rem 0.25rem;
 }
 .book-title {
   padding-bottom: var(--space-3);
-  font: 600 0.875rem/1.5rem var(--font-sans);
+  font: var(--font-weight-semibold) var(--token-size-body) / 1.5rem var(--font-sans);
   color: var(--color-heading);
 }
 .book-leaf .book-title {
   padding-bottom: var(--space-1);
-  font: 500 0.75rem/1.125rem var(--font-sans);
+  font: var(--font-weight-medium) var(--token-size-fine) / 1.125rem var(--font-sans);
   color: var(--color-text-muted);
 }
 .book-back,
@@ -70,8 +70,6 @@
   gap: var(--space-3);
   margin-top: var(--space-6);
   padding: var(--space-4);
-  border: 1px solid var(--color-border);
-  background: var(--color-surface-subtle);
 }
 .postcard {
   position: relative;
@@ -79,13 +77,13 @@
   grid-template-rows: auto 1fr auto;
   gap: var(--space-3);
   padding: var(--space-5) var(--space-4) var(--space-3);
-  border: 1px solid var(--color-border);
 }
 .postcard::before {
   content: '';
   position: absolute;
   inset: 0 0 auto;
   height: 6px;
+  border-radius: var(--token-radius-panel) var(--token-radius-panel) 0 0;
   background: repeating-linear-gradient(
     -50deg,
     var(--color-viz-1) 0 10px,
@@ -95,12 +93,12 @@
   );
 }
 .postcard > div > p {
-  font: 500 1rem/1.5rem var(--font-sans);
+  font: var(--font-weight-medium) var(--token-size-heading) / 1.5rem var(--font-sans);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .postcard > div:last-child {
-  border-top: 1px dashed var(--color-border-strong);
+  border-top: var(--token-line-width) dashed var(--color-border-strong);
   padding-top: var(--space-3);
 }
 .post-address {
@@ -110,14 +108,14 @@
   min-height: 2.5rem;
 }
 .post-address strong {
-  font: 700 0.8125rem/1.25rem var(--font-sans);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font: var(--font-weight-bold) var(--token-size-label) / 1.25rem var(--font-sans);
+  letter-spacing: var(--token-tracking-address);
+  text-transform: var(--token-case-address);
   color: var(--color-heading);
 }
 .post-address time {
   margin-inline-start: auto;
-  font: 500 0.75rem/1.125rem var(--font-sans);
+  font: var(--font-weight-medium) var(--token-size-fine) / 1.125rem var(--font-sans);
   color: var(--color-text-secondary);
 }
 .post-address .crew-face {

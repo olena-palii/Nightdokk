@@ -36,14 +36,14 @@ function RunningProgress({ test, onComplete }: { test: BlindTest; onComplete?: (
         </div>
         <Meter label="Rounds complete" value={(100 * doneRounds) / test.totalRounds} />
       </div>
-      <ol className="divide-y divide-border border border-border bg-surface-muted">
+      <Panel as="ol" className="divide-y divide-divider bg-surface-muted">
         {test.rounds.map((round) => (
           <li key={round.roundNumber} className="flex items-start justify-between gap-3 px-3.5 py-3">
             <span className="text-style-label text-heading">Round {round.roundNumber}</span>
             <BlindTestStatusBadge status={round.status} />
           </li>
         ))}
-      </ol>
+      </Panel>
       <p className="text-style-caption">
         To inspect the {test.variants.length * test.totalRounds} runs live, enable Blind tests under Agents → Sources.
       </p>
@@ -85,7 +85,7 @@ function RoundSelectorBar({
   return (
     <div
       ref={bar}
-      className="flex min-w-0 shrink-0 items-center justify-between gap-2 border-b border-border [@media(max-height:30rem)]:max-w-[55%]">
+      className="flex min-w-0 shrink-0 items-center justify-between gap-2 border-b border-divider [@media(max-height:30rem)]:max-w-[55%]">
       <Tabs
         label="Blind test rounds"
         className="min-w-0 flex-1 border-b-0!"

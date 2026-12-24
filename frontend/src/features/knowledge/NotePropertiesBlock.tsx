@@ -1,7 +1,7 @@
 import { Calendar, CheckSquare, ChevronRight, Hash, Image, Link2, List, Text, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { formatNoteDate, propertyKind, type NoteProperties, type NotePropertyValue, type PropertyKind } from '@/domain/vault';
-import { cx, focusRing } from '@/ui';
+import { cx, focusRing, Panel } from '@/ui';
 
 const KIND_ICON: Record<PropertyKind, LucideIcon> = {
   date: Calendar,
@@ -30,12 +30,13 @@ function PropertyImage({ src }: { src: string }) {
   return (
     <span className="flex flex-col items-start gap-1.5">
       {!failed && (
-        <img
+        <Panel
+          as="img"
           src={src}
           alt=""
           loading="lazy"
           onError={() => setFailed(true)}
-          className="max-h-40 max-w-full border border-border object-cover"
+          className="max-h-40 max-w-full object-cover bg-transparent"
         />
       )}
       <ExternalLink href={src}>{src}</ExternalLink>
@@ -52,7 +53,7 @@ function PropertyValue({ name, value }: { name: string; value: NotePropertyValue
       return (
         <span className="flex flex-wrap gap-1.5">
           {(value as readonly string[]).map((item) => (
-            <span key={item} className="bg-surface-subtle px-2 py-0.5 text-style-caption text-text">
+            <span key={item} className="bg-surface-subtle px-2 rounded-badge py-0.5 text-style-caption text-text">
               {item}
             </span>
           ))}
@@ -76,7 +77,7 @@ export function NotePropertiesBlock({ properties }: { properties: NoteProperties
   const [open, setOpen] = useState(false);
   if (entries.length === 0) return null;
   return (
-    <section aria-label="Properties" className="border border-border bg-surface-subtle/50">
+    <Panel as="section" aria-label="Properties" className="bg-surface-subtle/50">
       <button
         type="button"
         aria-expanded={open}
@@ -90,7 +91,7 @@ export function NotePropertiesBlock({ properties }: { properties: NoteProperties
         <span className="text-style-caption text-text-faint">{entries.length}</span>
       </button>
       {open && (
-        <dl className="grid grid-cols-[minmax(7rem,max-content)_1fr] gap-x-4 gap-y-2.5 border-t border-border px-3 py-3">
+        <dl className="grid grid-cols-[minmax(7rem,max-content)_1fr] gap-x-4 gap-y-2.5 border-t border-divider px-3 py-3">
           {entries.map(([name, value]) => {
             const Icon = KIND_ICON[propertyKind(name, value)];
             return (
@@ -107,6 +108,6 @@ export function NotePropertiesBlock({ properties }: { properties: NoteProperties
           })}
         </dl>
       )}
-    </section>
+    </Panel>
   );
 }

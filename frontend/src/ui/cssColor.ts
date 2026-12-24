@@ -22,10 +22,27 @@ export function cssColor(token: string, fallback: string): string {
   return toHex(computed) ?? fallback;
 }
 
+export function cssFontSize(token: string, fallback: string): string {
+  const probe = document.createElement('span');
+  probe.style.fontSize = `var(${token})`;
+  document.documentElement.appendChild(probe);
+  const computed = getComputedStyle(probe).fontSize;
+  probe.remove();
+  return computed.endsWith('px') ? computed : fallback;
+}
+
 function watchTheme(notify: () => void): () => void {
   const observer = new MutationObserver(notify);
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-design'] });
   return () => observer.disconnect();
+}
+
+export function useThemeKey(): string {
+  return useSyncExternalStore(
+    watchTheme,
+    () => `${document.documentElement.dataset['design'] ?? ''} ${document.documentElement.dataset['theme'] ?? 'light'}`,
+    () => 'light',
+  );
 }
 
 export function useThemeName(): string {

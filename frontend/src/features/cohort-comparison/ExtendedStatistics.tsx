@@ -1,6 +1,6 @@
 import { inkOf } from '@/styles/theme';
 import { comparisonBars, winnerOf, type Bar, type ComparedValues } from '@/domain/comparisonBars';
-import { TableScroll } from '@/ui';
+import { TableScroll, Panel } from '@/ui';
 
 export interface StatisticRow extends ComparedValues {
   label: string;
@@ -33,8 +33,8 @@ function Value({ text, colour, bar }: { text: string; colour: string; bar: Bar }
       <span className={bar.strong ? 'tabular-nums text-style-heading text-heading' : 'tabular-nums text-style-label text-text-muted'}>
         {text}
       </span>
-      <span aria-hidden className="mt-1 block h-1.5 bg-surface-subtle">
-        <span className="block h-full" style={{ width: `${String(bar.share)}%`, background: colour }} />
+      <span aria-hidden className="chart-track mt-1 block bar-height-1.5">
+        <span className="block h-full rounded-(--token-bar-radius)" style={{ width: `${String(bar.share)}%`, background: colour }} />
       </span>
     </td>
   );
@@ -48,10 +48,10 @@ export function ExtendedStatistics({ rows, a, b }: { rows: readonly StatisticRow
         <h3 className="text-style-subheading">Extended statistics</h3>
         <p className="text-style-caption">All runs of each group. The better figure of a row is large.</p>
       </div>
-      <TableScroll label={label} className="border border-border">
+      <Panel as={TableScroll} label={label} className="bg-transparent">
         <table className="w-full text-style-label [&_td]:px-2 [&_th]:px-2 sm:[&_td]:px-3 sm:[&_th]:px-3" aria-label={label}>
           <thead>
-            <tr className="border-b border-border text-style-caption">
+            <tr className="border-b border-divider text-style-caption">
               <th scope="col" className="py-2 text-left font-normal">
                 Metric
               </th>
@@ -71,7 +71,7 @@ export function ExtendedStatistics({ rows, a, b }: { rows: readonly StatisticRow
               const winner = winnerOf(row);
               const bars = comparisonBars(row);
               return (
-                <tr key={row.label} className="border-b border-border last:border-0">
+                <tr key={row.label} className="border-b border-divider last:border-0">
                   <th scope="row" className="py-2 text-left font-normal">
                     {row.label}
                   </th>
@@ -87,7 +87,7 @@ export function ExtendedStatistics({ rows, a, b }: { rows: readonly StatisticRow
             })}
           </tbody>
         </table>
-      </TableScroll>
+      </Panel>
     </section>
   );
 }

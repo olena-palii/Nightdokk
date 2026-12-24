@@ -79,7 +79,7 @@ function NoteArticle({
         <div className="book-title" aria-hidden>
           Quill’s field notes
         </div>
-        <header className="space-y-2.5 border-b border-border pr-10 pb-4">
+        <header className="space-y-2.5 border-b border-divider pr-10 pb-4">
           <h2 className="text-style-title wrap-anywhere">{note.title}</h2>
           <NoteTags
             noteTitle={note.title}

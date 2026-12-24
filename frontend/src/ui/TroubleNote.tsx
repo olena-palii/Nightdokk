@@ -25,8 +25,8 @@ export function TroubleNote({ tone, children, label, size = 'md' }: TroubleNoteP
       aria-label={label}
       data-trouble={tone}
       className={cx(
-        'flex min-w-0 items-start gap-2 border-l-4 px-2 font-semibold text-heading',
-        size === 'sm' ? 'py-0.5 text-xs leading-4.5' : 'py-1 text-sm leading-5',
+        'flex min-w-0 items-start gap-2 rounded-r-control border-l-(length:--token-line-width-accent) px-2 font-semibold text-heading',
+        size === 'sm' ? 'py-0.5 text-fine leading-4.5' : 'py-1 text-body leading-5',
         box,
       )}>
       <span className={cx('flex h-[1lh] shrink-0 items-center', mark)}>

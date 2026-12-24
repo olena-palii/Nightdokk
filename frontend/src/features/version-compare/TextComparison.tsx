@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { diffCounts, foldUnchanged, lineDiff, type DiffLine } from '@/domain/lineDiff';
-import { cx, Select } from '@/ui';
+import { cx, Select, Panel } from '@/ui';
 
 export interface TextVersion {
   number: number;
@@ -19,7 +19,7 @@ const label = ({ number, main }: TextVersion) => `v${String(number)}${main ? ' Â
 
 function DiffRows({ lines }: { lines: readonly DiffLine[] }) {
   return (
-    <ol aria-label="Changed lines" className="overflow-hidden border border-border bg-surface py-2 font-mono text-style-code">
+    <Panel as="ol" aria-label="Changed lines" className="overflow-hidden bg-surface py-2 font-mono text-style-code">
       {foldUnchanged(lines).map((row, index) =>
         row.kind === 'skipped' ? (
           <li key={index} className="grid grid-cols-[1.5rem_1fr] px-3 py-0.5 text-text-faint">
@@ -37,7 +37,7 @@ function DiffRows({ lines }: { lines: readonly DiffLine[] }) {
           </li>
         ),
       )}
-    </ol>
+    </Panel>
   );
 }
 

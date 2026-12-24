@@ -12,8 +12,8 @@ export function Table({ children, className }: TableProps) {
 
 export function TableHead({ children, className, sticky = false }: TableProps & { sticky?: boolean }) {
   return (
-    <thead className={sticky ? 'sticky top-0 z-(--layer-sticky) bg-surface-muted' : undefined}>
-      <tr className={cx('bg-surface-muted', className)}>{children}</tr>
+    <thead className={sticky ? 'sticky top-0 z-(--layer-sticky) bg-table-head' : undefined}>
+      <tr className={cx('bg-table-head', className)}>{children}</tr>
     </thead>
   );
 }
@@ -26,7 +26,13 @@ export interface TableHeaderCellProps {
 
 export function TableHeaderCell({ children, align = 'left', className }: TableHeaderCellProps) {
   return (
-    <th scope="col" className={cx('px-3 py-1.5 text-style-overline first:pl-4 last:pr-4', align === 'right' && 'text-right', className)}>
+    <th
+      scope="col"
+      className={cx(
+        'px-cell-x py-head-cell-y text-style-overline first:pl-cell-edge last:pr-cell-edge',
+        align === 'right' && 'text-right',
+        className,
+      )}>
       {children}
     </th>
   );
@@ -63,7 +69,7 @@ export function TableRow({ children, selected = false, hoverable = true, onClick
         })
       }
       className={cx(
-        onClick && 'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus',
+        onClick && 'focus-visible:focus-outline-inset',
         selected ? 'bg-highlight text-on-highlight' : hoverable ? 'hover:bg-hover' : undefined,
         className,
       )}>
@@ -79,5 +85,9 @@ export interface TableCellProps {
 }
 
 export function TableCell({ children, align = 'left', className }: TableCellProps) {
-  return <td className={cx('px-3 py-2 first:pl-4 last:pr-4', align === 'right' && 'text-right', className)}>{children}</td>;
+  return (
+    <td className={cx('px-cell-x py-cell-y first:pl-cell-edge last:pr-cell-edge', align === 'right' && 'text-right', className)}>
+      {children}
+    </td>
+  );
 }

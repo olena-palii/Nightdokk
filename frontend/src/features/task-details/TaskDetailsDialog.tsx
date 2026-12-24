@@ -138,7 +138,7 @@ export function TaskDetailsDialog({ taskId, onClose }: TaskDetailsDialogProps) {
           onRemoveWaitedForBy={(dependentId) => removeTaskDependency(dependentId, task.id)}
         />
         <FixesIssuesSection task={task} />
-        <div className="flex items-center justify-end gap-2 border-t border-border pt-3">
+        <div className="flex items-center justify-end gap-2 border-t border-divider pt-3">
           <Button type="button" variant="ghost" size="sm" onClick={onClose}>
             Cancel
           </Button>

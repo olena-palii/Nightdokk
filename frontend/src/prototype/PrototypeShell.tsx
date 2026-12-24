@@ -155,12 +155,18 @@ function PrototypeLinks() {
     <>
       <a
         href="/gallery.html"
-        className={cx('w-full px-2.5 py-1.5 text-left text-style-label text-text-secondary hover:bg-hover hover:text-heading', focusRing)}>
+        className={cx(
+          'w-full px-2.5 py-1.5 rounded-control text-left text-style-label text-text-secondary hover:bg-hover hover:text-heading',
+          focusRing,
+        )}>
         Component gallery
       </a>
       <a
         href="/"
-        className={cx('w-full px-2.5 py-1.5 text-left text-style-label text-text-muted hover:bg-hover hover:text-heading', focusRing)}>
+        className={cx(
+          'w-full px-2.5 py-1.5 rounded-control text-left text-style-label text-text-muted hover:bg-hover hover:text-heading',
+          focusRing,
+        )}>
         Exit prototype
       </a>
     </>
