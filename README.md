@@ -126,7 +126,7 @@ Set `NIGHTDOKK_FF_YAML_ORCHESTRATOR=0` on the backend to disable the orchestrato
 - [Development guide](docs/development.md) — demo mode without Podman (`npm run demo`), checks and tests (`npm run check`), and architecture diagrams (`npm run architecture`).
 - [Projects guide](docs/projects.md) — how to add a project to `projects/`, its config, and its labels.
 - [SPEC.md](SPEC.md) — how the system works.
-- [AGENTS.md](AGENTS.md) — engineering standards.
+- [CLAUDE.md](CLAUDE.md) — engineering standards.
 
 ## License
 

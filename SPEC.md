@@ -1,6 +1,6 @@
 # Nightdokk — Technical Specification
 
-How Nightdokk works now. Plans are in the [roadmap](./docs/roadmap.md), open problems in [known issues](./docs/known-issues.md), and engineering rules in [`AGENTS.md`](./AGENTS.md).
+How Nightdokk works now. Plans are in the [roadmap](./docs/roadmap.md), open problems in [known issues](./docs/known-issues.md), and engineering rules in [`CLAUDE.md`](./CLAUDE.md).
 
 ## 1. Purpose and scope
 

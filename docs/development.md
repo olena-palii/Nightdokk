@@ -1,6 +1,6 @@
 # Development & Testing Guide
 
-Internal commands for running the mock UI server, individual services, linters, typecheckers, unit/integration tests, and Playwright layout tests. See [AGENTS.md](../AGENTS.md) for engineering standards and [SPEC.md](../SPEC.md) for architecture.
+Internal commands for running the mock UI server, individual services, linters, typecheckers, unit/integration tests, and Playwright layout tests. See [CLAUDE.md](../CLAUDE.md) for engineering standards and [SPEC.md](../SPEC.md) for architecture.
 
 ## Available npm scripts (from repo root)
 

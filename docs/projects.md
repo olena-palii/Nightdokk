@@ -37,7 +37,7 @@ Nightdokk is the home repository: it keeps the skills, agent settings, and rules
        - poetry.lock
    ```
 
-3. **Give it one check command**, such as `npm run check` or `make check`, that runs every linter and test, and name it in the project's own `AGENTS.md`.
+3. **Give it one check command**, such as `npm run check` or `make check`, that runs every linter and test, and name it in the project's own `CLAUDE.md`.
 
 4. **Put each feature in its own folder**, as Nightdokk does in `frontend/src/features/`. The folder name becomes the feature's label, so write it in lower case with dashes, like `week-bars`. Python names cannot hold `-`, so a Python feature folder uses `_` instead, like `week_bars`, and gets the same label. Code that several features share gets a folder of its own, listed in `shared`.
 

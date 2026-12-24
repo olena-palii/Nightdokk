@@ -41,7 +41,7 @@ What a new project gets from its first commit, so nothing has to be remembered l
 
 ## 6. Agent judgment
 
-- `AGENTS.md` stays short: a rule goes there only when no check can decide it, and a check is preferred to a rule
+- `CLAUDE.md` stays short: a rule goes there only when no check can decide it, and a check is preferred to a rule
 
 ## Private repository
 
