@@ -1,6 +1,6 @@
 ---
 name: unslop
-description: Cut AI tells from any writing. Use for a pull request description, or when asked.
+description: Cut AI tells from any writing.
 ---
 
 # Unslop

@@ -12,8 +12,7 @@ Follow Conventional Commits in the title and the commits. Name the branch with t
 - One short paragraph on why.
 - Then at most 8 bullets on what changed.
 - No headings, and at most 1,200 characters.
-
-Apply the `unslop` skill to the text, write it to a file, and pass the file with `--body-file`.
+- Apply the `unslop` skill to the text.
 
 ## Comment
 
