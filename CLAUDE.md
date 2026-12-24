@@ -4,7 +4,7 @@
 
 ## Before you finish
 
-- Never use `--no-verify`, raise a limit, add a suppression or an allow-list line, or loosen a test.
+- Never raise a limit, add a suppression or an allow-list line, or loosen a test.
 - If the same check fails twice, stop and report the exact error.
 - A pull request title is `type(scope): summary`, and its description one short paragraph on why, then at most 8 bullets ([details](./docs/development.md#names-of-branches-commits-and-pull-requests)).
 - In the same change, update `SPEC.md` and `docs/architecture/` when behavior or structure changes, `docs/roadmap.md` when a feature is built, and `docs/known-issues.md` when a problem is fixed or left open.

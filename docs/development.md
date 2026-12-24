@@ -212,6 +212,8 @@ Before a push, the [branch name](#names-of-branches-commits-and-pull-requests) i
 
 `.git-blame-ignore-revs` lists the commits that only reformat code. Run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once in your clone so `git blame` skips them (GitHub reads the file by itself).
 
+In Claude Code, a `PreToolUse` hook, [`scripts/skip-hooks-hook.mjs`](../scripts/skip-hooks-hook.mjs), blocks a command that skips these hooks: `--no-verify`, `git commit -n`, `LEFTHOOK=0`, `LEFTHOOK_EXCLUDE`, or `-c core.hooksPath`. It reads the text of the command, so it does not see one hidden in a script.
+
 The commands are in [`lefthook.yml`](../lefthook.yml). CI runs these checks too, the architecture check included, because `git commit --no-verify` skips the hook. It does not check branch names, which [GitHub](#names-of-branches-commits-and-pull-requests) does, or commit messages, which a squash merge replaces with the pull request's title and description. A container gets its own clone of a project, and a clone does not copy hooks: they run there only after `npm install` runs in its `frontend/`.
 
 ## Dependencies

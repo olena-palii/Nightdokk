@@ -21,7 +21,7 @@
     "test:properties:quick": "PROPERTY_PROFILE=quick npm run test:properties",
     "test:properties:deep": "PROPERTY_PROFILE=deep npm run test:properties",
     "check:backend": "cd backend && uv run --frozen ruff check . && uv run --frozen ruff format --check . && uv run --frozen pyright && uv run --frozen lint-imports && uv run --frozen python -m repo_checks.comments .. && uv run --frozen complexipy src --max-complexity-allowed 15 --quiet && uv run --frozen vulture && uv run --frozen pytest",
-    "check:scripts": "node --test scripts/check-files.test.mjs scripts/ports.test.mjs scripts/branch-name.test.mjs scripts/commit-message.test.mjs scripts/pr-title.test.mjs scripts/pr-description.test.mjs scripts/pr-description-hook.test.mjs scripts/pr-forbidden-hook.test.mjs scripts/auth-status.test.mjs",
+    "check:scripts": "node --test scripts/check-files.test.mjs scripts/ports.test.mjs scripts/branch-name.test.mjs scripts/commit-message.test.mjs scripts/pr-title.test.mjs scripts/pr-description.test.mjs scripts/pr-description-hook.test.mjs scripts/pr-forbidden-hook.test.mjs scripts/skip-hooks-hook.test.mjs scripts/auth-status.test.mjs",
     "format": "node frontend/node_modules/prettier/bin/prettier.cjs --write \"scripts/**/*.{js,mjs}\" \"*.{js,mjs,json}\" && npm --prefix frontend run format",
     "format:check": "npm run check:format && npm --prefix frontend run format:check",
     "check:format": "node frontend/node_modules/prettier/bin/prettier.cjs --check \"scripts/**/*.{js,mjs}\" \"*.{js,mjs,json}\"",
