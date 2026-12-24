@@ -2,13 +2,9 @@
 
 [SPEC.md](./SPEC.md) says how the system works, [docs/README.md](./docs/README.md) where everything else is.
 
-## Before you finish
+## Checks
 
 - Never raise a limit, add a suppression or an allow-list line, or loosen a test.
-- If the same check fails twice, stop and report the exact error.
-- A pull request title is `type(scope): summary`, and its description one short paragraph on why, then at most 8 bullets ([details](./docs/development.md#names-of-branches-commits-and-pull-requests)).
-- In the same change, update `SPEC.md` and `docs/architecture/` when behavior or structure changes, `docs/roadmap.md` when a feature is built, and `docs/known-issues.md` when a problem is fixed or left open.
-- Rewrite code across many files with a syntax-tree tool (ts-morph, libcst), never with find-and-replace.
 
 ## Code
 
@@ -43,7 +39,3 @@
 - Test what a user or caller sees, never internal state or private helpers.
 - Test at the cheapest level: a rule for all code in a static check, logic in `domain/`, a `ui/` component once in `ui/`, layout in Playwright, looks by eye in the gallery.
 - One test covers one behavior, and its name says what broke. Do not repeat a table from the code.
-
-## Models
-
-- Use the cheapest model that can do the task; the strongest is for design, concurrency bugs, spec changes, and the final review.
