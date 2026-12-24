@@ -7,7 +7,7 @@ description: How to write tests. Use before adding or changing a test.
 
 ## Real or fake
 
-- **Database and Git:** real. Create a new temporary database and repository for the test. Never use an existing one.
+- **Database and Git:** real, not mocked. Each test creates its own empty database and repository in a temporary folder.
 - **Containers, AI agents, external services, and clocks:** fake.
 
 ## Where a test goes
