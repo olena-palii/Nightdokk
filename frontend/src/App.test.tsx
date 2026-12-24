@@ -59,10 +59,10 @@ describe('the product Settings page', () => {
 
   it('switches to the dark theme in Settings and remembers it', async () => {
     await openSettings();
-    fireEvent.click(screen.getByRole('combobox', { name: 'Theme' }));
+    fireEvent.click(screen.getByRole('combobox', { name: 'Light or dark' }));
     fireEvent.click(screen.getByRole('option', { name: 'Dark' }));
     expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
-    expect(screen.getByRole('combobox', { name: 'Theme' })).toHaveTextContent('Dark');
+    expect(screen.getByRole('combobox', { name: 'Light or dark' })).toHaveTextContent('Dark');
     expect(readAppearance()).toBe('dark');
   });
 

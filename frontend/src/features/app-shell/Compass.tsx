@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
+import { DesignPicker } from '@/features/appearance/DesignPicker';
 import { Glyph, PageIcon, useDismiss, type WorkspaceNavGroup } from '@/ui';
 
 export function Compass({
@@ -22,6 +23,7 @@ export function Compass({
     <div
       ref={root}
       className="compass"
+      data-popover-root
       onBlur={(event) => {
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
       }}
@@ -71,7 +73,13 @@ export function Compass({
               </section>
             ))}
           </div>
-          {footer && <footer>{footer}</footer>}
+          <footer>
+            {footer}
+            <div className="map-theme">
+              <span aria-hidden>Theme</span>
+              <DesignPicker />
+            </div>
+          </footer>
         </nav>
       )}
     </div>

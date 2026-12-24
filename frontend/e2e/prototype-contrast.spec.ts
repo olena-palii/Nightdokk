@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { designs, showDesign } from './designs';
 
 const PAGES = [
   { route: 'statistics/efficiency', title: 'Statistics', ready: 'How its runs ended' },
@@ -79,9 +80,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
       await expect(page.locator('main').getByText(ready).first()).toBeVisible();
       if (title === 'Settings') await page.getByRole('tab', { name: 'Sounds' }).click();
-      const { count, weak } = await weakShapes(page);
-      expect(count, `${route} shapes`).toBeGreaterThan(0);
-      expect(weak, route).toEqual([]);
+      for (const design of designs) {
+        await showDesign(page, design);
+        const { count, weak } = await weakShapes(page);
+        expect(count, `${design} ${route} shapes`).toBeGreaterThan(0);
+        expect(weak, `${design} ${route}`).toEqual([]);
+      }
     }
   });
 }

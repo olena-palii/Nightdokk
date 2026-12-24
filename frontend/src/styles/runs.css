@@ -222,6 +222,8 @@
 }
 .rail-names {
   font: var(--font-weight-medium) var(--token-size-fine) / 1.125rem var(--font-sans);
+  letter-spacing: normal;
+  text-transform: none;
   white-space: nowrap;
   color: var(--color-text-secondary);
 }

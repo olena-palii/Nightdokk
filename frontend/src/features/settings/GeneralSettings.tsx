@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from 'react';
 import { Panel, Switch, useSaveNotice } from '@/ui';
 import { AppearancePicker } from '@/features/appearance/AppearancePicker';
+import { DesignPicker } from '@/features/appearance/DesignPicker';
 import { useBackupsStore } from '@/store/backups';
 
 function SettingRow({ title, hint, hintId, children }: { title: string; hint: string; hintId?: string; children: ReactNode }) {
@@ -82,7 +83,10 @@ function BackupsGroup() {
 function AppearanceGroup() {
   return (
     <SettingsGroup title="Appearance">
-      <SettingRow title="Theme" hint="Light, dark, or the same as your computer.">
+      <SettingRow title="Theme" hint="The look of the whole app. Kept in this browser.">
+        <DesignPicker />
+      </SettingRow>
+      <SettingRow title="Light or dark" hint="Light, dark, or the same as your computer.">
         <AppearancePicker />
       </SettingRow>
     </SettingsGroup>
