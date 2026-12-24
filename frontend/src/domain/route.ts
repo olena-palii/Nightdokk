@@ -47,13 +47,7 @@ function oneOf<T extends string>(options: readonly T[], value: string | undefine
 
 type RouteParts = readonly (string | undefined)[];
 
-function oldAttentionAddress(tab: 'requests' | 'ready'): (parts: RouteParts) => PrototypeRoute {
-  return ([a, b]) => ({ ...agentsRoute(tab, a || null), detailTab: oneOf(detailTabs, b, DEFAULT_DETAIL_TAB[tab]) });
-}
-
 const routeParsers = new Map<string, (parts: RouteParts) => PrototypeRoute>([
-  ['requests', oldAttentionAddress('requests')],
-  ['ready', oldAttentionAddress('ready')],
   ['inbox', () => INBOX_ROUTE],
   [
     'agents',

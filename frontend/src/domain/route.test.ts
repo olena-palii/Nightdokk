@@ -29,10 +29,7 @@ describe('routes', () => {
     expect(parseRoute('#/agents/requests/run-104')).toMatchObject({ detailTab: 'chat' });
   });
 
-  it('sends the old Requests and Ready addresses and the start page to the Agents tabs', () => {
-    expect(parseRoute('#/requests')).toEqual(agentsRoute('requests'));
-    expect(parseRoute('#/requests/run-104/changes')).toEqual({ ...agentsRoute('requests', 'run-104'), detailTab: 'changes' });
-    expect(parseRoute('#/ready/run-103')).toEqual(agentsRoute('ready', 'run-103'));
+  it('opens Requests on the start page', () => {
     expect(parseRoute('#/')).toEqual(agentsRoute('requests'));
     expect(parseRoute('')).toEqual(agentsRoute('requests'));
   });

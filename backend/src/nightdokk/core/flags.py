@@ -27,11 +27,6 @@ class FeatureFlags:
     def from_env_mapping(
         cls, env: Mapping[str, str], prefix: str = "NIGHTDOKK_FF_"
     ) -> "FeatureFlags":
-        retired = f"{prefix}AUTO_BACKUP"
-        if retired in env:
-            raise InvalidFeatureFlagError(
-                f"{retired} is no longer a feature flag: unset it and turn backups on in Settings"
-            )
         defaults = cls()
 
         def read(field_name: str, default: bool) -> bool:
