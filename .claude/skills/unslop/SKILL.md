@@ -1,6 +1,6 @@
 ---
 name: unslop
-description: Cut AI tells from any writing. Use when you write a pull request description, or when asked.
+description: Cut AI tells from any writing. Use for every text you write, such as replies to the user, documentation, skills, commit messages, and pull requests.
 ---
 
 # Unslop
