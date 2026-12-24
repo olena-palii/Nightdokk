@@ -1,0 +1,76 @@
+import type { Page } from '@playwright/test';
+
+export interface PageState {
+  name: string;
+  route: string;
+  open?: (page: Page) => Promise<unknown>;
+}
+
+const press = (name: string | RegExp) => (page: Page) => page.getByRole('button', { name }).first().click();
+const tab = (name: string | RegExp) => (page: Page) => page.getByRole('tab', { name }).first().click();
+
+const RUN_TABS = ['chat', 'report', 'overview', 'plan', 'decisions', 'stream', 'changes', 'effort', 'issues'];
+
+export const pageStates: PageState[] = [
+  { name: 'Knowledge', route: 'knowledge' },
+  { name: 'Knowledge in reading mode', route: 'knowledge', open: press('Expand') },
+  { name: 'Knowledge, new note', route: 'knowledge', open: press('New note') },
+  { name: 'Inbox', route: 'inbox' },
+  { name: 'Workspace map', route: 'inbox', open: press('Workspace map') },
+  { name: 'Provider limits', route: 'inbox', open: press('Show provider limits') },
+  { name: 'Agents, requests', route: 'agents/requests' },
+  { name: 'Agents, ready for review', route: 'agents/ready' },
+  { name: 'Agents, running', route: 'agents/orchestrators' },
+  { name: 'Agents, done', route: 'agents/done' },
+  { name: 'Agents, sessions', route: 'agents/sessions' },
+  { name: 'Agents, sources menu', route: 'agents/sessions', open: press(/^Sources/) },
+  { name: 'Agents, create new', route: 'agents/orchestrators', open: press('Create new') },
+  { name: 'Agents, manager', route: 'agents/orchestrators', open: press(/^Open .* Manager$/) },
+  ...RUN_TABS.map((name) => ({ name: `Run beside the list, ${name}`, route: `agents/orchestrators/run-104/${name}` })),
+  ...RUN_TABS.map((name) => ({ name: `Run in full view, ${name}`, route: `run/run-103/${name}` })),
+  { name: 'Finished run, report', route: 'agents/done/run-111/report' },
+  { name: 'Finished run, issues', route: 'agents/done/run-111/issues' },
+  { name: 'Finished run, effort', route: 'agents/orchestrators/run-061/effort' },
+  { name: 'Run plan, compared versions', route: 'agents/orchestrators/run-104/plan', open: press('Compare versions') },
+  { name: 'Run plan, first version', route: 'agents/orchestrators/run-104/plan', open: press(/^Version 1/) },
+  { name: 'Working run, effort', route: 'agents/orchestrators/run-107/effort' },
+  { name: 'Second finished run, report', route: 'agents/done/run-112/report' },
+  { name: 'Second run, decisions', route: 'agents/orchestrators/run-108/decisions' },
+  { name: 'Run stopped at its budget, decisions', route: 'agents/orchestrators/run-118/decisions' },
+  {
+    name: 'Run decisions with actions',
+    route: 'agents/orchestrators/run-104/decisions',
+    open: (page) => page.getByRole('switch', { name: 'Show actions' }).click(),
+  },
+  { name: 'Run, request changes', route: 'agents/ready/run-103/overview', open: press('Request changes') },
+  { name: 'Stages', route: 'stages' },
+  { name: 'Stage, coordinator', route: 'stages/orchestrator' },
+  { name: 'Stage, implement', route: 'stages/implement' },
+  { name: 'Stage, verify', route: 'stages/verify' },
+  { name: 'Stage, ci', route: 'stages/ci' },
+  { name: 'Stage, review', route: 'stages/review' },
+  { name: 'Agents & Skills', route: 'library' },
+  { name: 'Skill', route: 'library/design-review' },
+  { name: 'Boards, grouped by story', route: 'boards', open: press('Grouped by story') },
+  { name: 'Boards, all tasks', route: 'boards', open: press('All tasks') },
+  { name: 'Projects', route: 'projects' },
+  { name: 'Statistics, efficiency', route: 'statistics/efficiency' },
+  { name: 'Statistics, history', route: 'statistics/history' },
+  { name: 'Statistics, insights', route: 'statistics/history', open: tab('Insights') },
+  { name: 'Statistics, reviews', route: 'statistics/reviews' },
+  { name: 'Statistics, definitions', route: 'statistics/definitions' },
+  { name: 'Statistics, compare', route: 'statistics/discover' },
+  { name: 'Blind tests', route: 'blind-tests' },
+  { name: 'Blind test, new', route: 'blind-tests/new' },
+  { name: 'Blind test, judging', route: 'blind-tests/bt-1' },
+  { name: 'Blind test, result', route: 'blind-tests/bt-2' },
+  { name: 'Blind test, running', route: 'blind-tests/bt-3' },
+  { name: 'Issues', route: 'issues/issues' },
+  { name: 'Issues, tasks that fix one', route: 'issues/issues', open: press(/^Tasks that fix/) },
+  { name: 'Prevention', route: 'issues/tags' },
+  { name: 'Experiments', route: 'experiments' },
+  { name: 'Experiments, create', route: 'experiments', open: press('Create experiment') },
+  { name: 'Experiment report', route: 'experiments', open: press(/^Report for /) },
+  { name: 'Settings', route: 'settings' },
+  { name: 'Settings, sounds', route: 'settings', open: tab('Sounds') },
+];
