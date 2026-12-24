@@ -7,7 +7,7 @@ description: How to write tests. Use before adding or changing a test.
 
 ## Real or fake
 
-- **Database:** real, not mocked. A test that needs one creates an empty database in a temporary folder.
+- **Database:** real, not mocked. A test that needs one creates an empty database in a temporary folder with the application's own migrations, not with tables written in the test.
 - **Git:** real, not mocked. A test of code that runs Git commands creates a small repository in a temporary folder.
 - **Containers, AI agents, external services, and clocks:** fake.
 
