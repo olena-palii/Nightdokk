@@ -82,7 +82,7 @@ export function BlindOptionCard({
       )}>
       <div className="space-y-3 [@media(max-height:30rem)]:space-y-1">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-style-heading [@media(max-height:30rem)]:text-sm!">Option {option.optionKey}</h3>
+          <h3 className="text-style-heading [@media(max-height:30rem)]:text-body!">Option {option.optionKey}</h3>
           {picked ? (
             <Badge tone="done">
               <Check size={12} aria-hidden />

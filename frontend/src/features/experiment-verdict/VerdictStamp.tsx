@@ -30,7 +30,7 @@ export function VerdictStamp({ verdict, size = 'md' }: { verdict: ExperimentVerd
       data-verdict={verdict.kind}
       className={cx(
         'inline-flex shrink-0 items-center border rounded-badge font-semibold whitespace-nowrap',
-        size === 'lg' ? 'gap-2 px-3.5 py-2 text-[17px] leading-6' : 'gap-1.5 px-2.5 py-1 text-[13px] leading-5',
+        size === 'lg' ? 'gap-2 px-3.5 py-2 text-stamp leading-6' : 'gap-1.5 px-2.5 py-1 text-(length:--token-size-label) leading-5',
         STAMP_TONE[verdict.tone],
       )}>
       <Icon aria-hidden="true" size={size === 'lg' ? 20 : 15} strokeWidth={2.2} />

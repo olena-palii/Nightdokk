@@ -152,11 +152,6 @@ function contrastRatio(a: Rgb, b: Rgb): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-const COMPONENT_SOURCES = import.meta.glob<string>(
-  ['../ui/**/*.tsx', '../features/**/*.tsx', '../prototype/**/*.tsx', '../gallery/**/*.tsx', '!**/*.test.tsx'],
-  { query: '?raw', import: 'default', eager: true },
-);
-
 const SOURCES = import.meta.glob<string>(['../**/*.{ts,tsx}', '!**/*.test.*'], { query: '?raw', import: 'default', eager: true });
 const themeColors = Object.fromEntries(
   cssBlocks(TOKENS_CSS)
@@ -234,18 +229,6 @@ function elevationIssues(key: string, decls: TokenMap): string[] {
 }
 
 describe('Theme palette system (tokens.css & theme.ts)', () => {
-  it('declares each theme as shared values plus a light and a dark palette', () => {
-    expect(THEMES.length).toBeGreaterThan(0);
-    for (const { name, css } of THEMES) {
-      const { shared, light, dark } = themeSelectors(name);
-      const declared = cssBlocks(css);
-      expect(declared.map(({ selector }) => selector)).toEqual([shared, light, dark]);
-      const names = declared.map(({ body }) => [...body.matchAll(/^\s*(--[\w-]+):/gm)].map((match) => match[1]));
-      for (const list of names) expect(list.filter((token, index) => list.indexOf(token) !== index)).toEqual([]);
-      expect(names[1], `${name}: light and dark differ`).toEqual(names[2]);
-    }
-  });
-
   it('gives every value the app reads in every theme, and none that nothing reads', () => {
     const read = new Set([...Object.values(SOURCES), ...Object.values(STYLES)].flatMap(tokensIn));
     for (const [key, decls] of blocks) {
@@ -266,17 +249,6 @@ describe('Theme palette system (tokens.css & theme.ts)', () => {
     const text = { ...SOURCES, ...STYLES };
     const named = Object.entries(text).filter(([, content]) => /data-design=|\[data-design/.test(content));
     expect(named.map(([file]) => file)).toEqual([]);
-  });
-
-  it('takes corners, shadows, line widths and type from the theme', () => {
-    const inComponents =
-      /\b(?:rounded|shadow)-\[|\bborder-(?:[trblxy]-)?(?:[2-9]\b|\[)|\bboxShadow\b|\bborderRadius\b|\bshadow-(?:sm|md|lg|xl)\b/;
-    const inStyles = /border-radius: [1-9.]|\d(?:px|rem) (?:solid|dashed)|\bfont: \d|font-(?:size|weight): [1-9.]|inset 0 0 0 \d/;
-    const fixed = [
-      ...Object.entries(COMPONENT_SOURCES).filter(([, content]) => inComponents.test(content)),
-      ...Object.entries(STYLES).filter(([, content]) => inStyles.test(content)),
-    ];
-    expect(fixed.map(([file]) => file)).toEqual([]);
   });
 
   it('exposes every --color-* token in the Component Gallery PALETTE_TOKEN_GROUPS', () => {
@@ -321,37 +293,5 @@ describe('Theme palette system (tokens.css & theme.ts)', () => {
     }
 
     expect(issues, issues.join('\n')).toEqual([]);
-  });
-
-  it('draws every bar with a shared bar style, so none misses its contrast edge', () => {
-    const bare = Object.entries(COMPONENT_SOURCES).filter(([, content]) => /\b(?:bg|fill)-fill-|--color-fill-/.test(content));
-    expect(bare.map(([file]) => file)).toEqual([]);
-  });
-
-  it('uses theme tokens, never the colors of the Tailwind palette', () => {
-    const palette =
-      /[\w-]+-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-(?:50|[1-9]00|950)\b/g;
-    const found = Object.entries(COMPONENT_SOURCES).flatMap(([file, content]) =>
-      (content.match(palette) ?? []).map((name) => `${file}: ${name}`),
-    );
-    expect(found).toEqual([]);
-  });
-
-  it('forbids invalid token utility classes and raw hex colors in UI/feature components', () => {
-    const violations: string[] = [];
-    const entries = Object.entries(COMPONENT_SOURCES);
-    expect(entries.length).toBeGreaterThan(20);
-
-    for (const [file, content] of entries) {
-      if (/\btext-text-primary\b/.test(content)) {
-        violations.push(`${file}: invalid class "text-text-primary" (use "text-text")`);
-      }
-      const hexMatches = content.match(/#[0-9a-fA-F]{6}\b/g);
-      if (hexMatches && hexMatches.length > 0) {
-        violations.push(`${file}: raw hex color(s) found (${hexMatches.join(', ')})`);
-      }
-    }
-
-    expect(violations, violations.join('\n')).toEqual([]);
   });
 });

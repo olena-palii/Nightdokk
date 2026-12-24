@@ -57,7 +57,7 @@ function ChatHeader({ run, session, author }: { run: Run; session: boolean; auth
   return (
     <div
       aria-label="Current agent"
-      className="run-chat-head flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-divider pb-3 @max-[30rem]:[&>span]:text-[11px]">
+      className="run-chat-head flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-divider pb-3 @max-[30rem]:[&>span]:text-(length:--token-size-tiny)">
       <AgentIdentity run={run} understated />
       <span className="text-style-caption text-text-muted">
         {showStage && <>{STAGE_LABELS[run.stage].label} · </>}

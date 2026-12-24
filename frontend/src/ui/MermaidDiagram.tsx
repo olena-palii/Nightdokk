@@ -1,10 +1,11 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { CodeBlock } from './CodeBlock';
-import { cssColor, useThemeKey } from './cssColor';
+import { cssColor, cssFontSize, useThemeKey } from './cssColor';
 
 type Drawn = { svg: string } | { error: string } | null;
 
+const NODE_PADDING = 14;
 const svgCache = new Map<string, string>();
 
 async function draw(id: string, code: string): Promise<string> {
@@ -14,7 +15,7 @@ async function draw(id: string, code: string): Promise<string> {
     securityLevel: 'strict',
     theme: 'base',
     fontFamily: 'inherit',
-    flowchart: { curve: 'basis', padding: 14, nodeSpacing: 36, rankSpacing: 46, useMaxWidth: true },
+    flowchart: { curve: 'basis', padding: NODE_PADDING, nodeSpacing: 36, rankSpacing: 46, useMaxWidth: true },
     themeVariables: {
       primaryColor: cssColor('--color-surface-elevated', 'Canvas'),
       primaryTextColor: cssColor('--color-heading', 'CanvasText'),
@@ -22,7 +23,7 @@ async function draw(id: string, code: string): Promise<string> {
       lineColor: cssColor('--color-text-muted', 'GrayText'),
       secondaryColor: cssColor('--color-surface-muted', 'Canvas'),
       tertiaryColor: cssColor('--color-surface', 'Canvas'),
-      fontSize: '13px',
+      fontSize: cssFontSize('--token-size-label', '13px'),
     },
   });
   const { svg } = await mermaid.render(id, code);

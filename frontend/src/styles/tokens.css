@@ -107,6 +107,7 @@
   --text-fine--line-height: calc(1 / 0.75);
   --text-body: var(--token-size-body);
   --text-body--line-height: calc(1.25 / 0.875);
+  --text-stamp: var(--token-size-stamp);
   --text-micro: var(--token-size-micro);
   --spacing-control-x: var(--token-control-x);
   --spacing-control-y: var(--token-control-y);
