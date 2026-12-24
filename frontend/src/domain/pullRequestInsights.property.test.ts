@@ -25,8 +25,9 @@ it('takes a median that has at least half of the values on each side', () => {
       expect(middle).not.toBeNull();
       expect(values.filter((value) => value <= (middle ?? 0)).length).toBeGreaterThanOrEqual(values.length / 2);
       expect(values.filter((value) => value >= (middle ?? 0)).length).toBeGreaterThanOrEqual(values.length / 2);
-      expect(median([...values].reverse())).toBe(middle);
+      expect(median([...values].reverse()) === middle).toBe(true);
     }),
+    { examples: [[[5e-324, 0, -0]]] },
   );
 });
 
