@@ -12,29 +12,6 @@ async function openBoard(page: Page, size: { width: number; height: number }, la
   await expect(page.locator('main [data-column]').first()).toBeVisible();
 }
 
-function cardCollisions(page: Page) {
-  return page.locator('main [data-column]').evaluateAll((cards) => {
-    const findings: string[] = [];
-    for (const card of cards) {
-      const edge = card.getBoundingClientRect();
-      const boxes = [...card.querySelectorAll<HTMLElement>('*')]
-        .filter((el) => !el.closest('svg') && [...el.childNodes].some((node) => node.nodeType === 3 && node.nodeValue?.trim()))
-        .map((el) => ({ el, text: el.textContent.trim(), box: (el.closest('[role="combobox"]') ?? el).getBoundingClientRect() }))
-        .filter(({ box }) => box.width > 1 && box.height > 1);
-      boxes.forEach((first, index) => {
-        if (first.box.left < edge.left - 1 || first.box.right > edge.right + 1) findings.push(`"${first.text}" leaves its card`);
-        for (const second of boxes.slice(index + 1)) {
-          if (first.el.contains(second.el)) continue;
-          const x = Math.min(first.box.right, second.box.right) - Math.max(first.box.left, second.box.left);
-          const y = Math.min(first.box.bottom, second.box.bottom) - Math.max(first.box.top, second.box.top);
-          if (x > 1 && y > 1) findings.push(`"${first.text}" covers "${second.text}" by ${x.toFixed(0)}x${y.toFixed(0)}px`);
-        }
-      });
-    }
-    return findings;
-  });
-}
-
 function doneColumnCut(page: Page) {
   return page
     .getByRole('region', { name: / Done$/ })
@@ -57,11 +34,6 @@ function doneColumnCut(page: Page) {
 for (const size of TABLETS) {
   for (const layout of LAYOUTS) {
     const where = `in ${layout} at ${String(size.width)}px`;
-
-    test(`no text on a card covers other text ${where}`, async ({ page }) => {
-      await openBoard(page, size, layout);
-      expect(await cardCollisions(page)).toEqual([]);
-    });
 
     test(`the whole Done column is on screen ${where}`, async ({ page }) => {
       await openBoard(page, size, layout);
@@ -96,10 +68,3 @@ test('story titles are not cut off on a phone', async ({ page }) => {
     );
   expect(cut).toEqual([]);
 });
-
-for (const layout of LAYOUTS) {
-  test(`cards stay readable in ${layout} on a phone`, async ({ page }) => {
-    await openBoard(page, phone, layout);
-    expect(await cardCollisions(page)).toEqual([]);
-  });
-}

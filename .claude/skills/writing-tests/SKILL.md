@@ -21,6 +21,10 @@ Pick the fastest check that can catch the problem:
 - **Layout:** a browser test.
 - **Appearance:** no test. Look at it in the gallery.
 
+## What a layout test checks
+
+One test opens every page state in a shared list on every screen and finds what is cut off, overlaps or leaves the screen. For a new page, or a menu, dialog or details that open on it, add a line to that list. Write a separate layout test only for something that test cannot see.
+
 ## Screen sizes for layout tests
 
 Use the shared screens. One file next to the layout tests holds their sizes, so import a screen by its name and don't write its numbers in a test. The sizes are what the browser leaves for the page, in CSS pixels.
