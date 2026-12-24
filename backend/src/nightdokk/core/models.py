@@ -6,7 +6,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
+from nightdokk.core.state_machine import TERMINAL_STATES, SessionState, transition
 
 NodeCapability = Literal["cpu", "xvfb", "gpu"]
 NodeStatus = Literal["online", "offline", "degraded"]
@@ -275,6 +275,12 @@ class Session(DomainModel):
     finished_at: AwareDatetime | None = None
     created_at: AwareDatetime
     updated_at: AwareDatetime
+
+    def validated_copy(self, **changes: object) -> Self:
+        state = changes.get("state", self.state)
+        if isinstance(state, SessionState) and state != self.state:
+            transition(self.state, state)
+        return super().validated_copy(**changes)
 
     @model_validator(mode="after")
     def _validate_session_invariants(self) -> "Session":

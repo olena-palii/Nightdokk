@@ -16,7 +16,7 @@ from nightdokk.core.models import Session
 from nightdokk.core.ports import TokenCounts, UsageRecord
 from nightdokk.core.state_machine import SessionState, transition
 from nightdokk.features.analytics import feature as analytics
-from support import GIT
+from support import GIT, session_like
 
 
 def test_tag_analytics(stored_session: tuple[Database, Session]) -> None:
@@ -25,7 +25,8 @@ def test_tag_analytics(stored_session: tuple[Database, Session]) -> None:
     usage = SqliteTokenUsageRepository(db)
     running = transition(transition(first.state, SessionState.PROVISIONING), SessionState.RUNNING)
     repository.update_session(
-        first.validated_copy(
+        session_like(
+            first,
             state=transition(running, SessionState.COMPLETED),
             started_at=NOW,
             finished_at=NOW + timedelta(seconds=10),
@@ -33,7 +34,8 @@ def test_tag_analytics(stored_session: tuple[Database, Session]) -> None:
     )
     identifier = uuid4()
     repository.create_session(
-        first.validated_copy(
+        session_like(
+            first,
             id=identifier,
             branch_name=f"nightdokk/{identifier}",
             state=transition(running, SessionState.FAILED),

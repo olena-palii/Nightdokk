@@ -5,13 +5,27 @@ description: Review a Nightdokk pull request, branch, or uncommitted diff agains
 
 # Nightdokk review
 
-Check the change against every rule in `CLAUDE.md` that it touches. Leave out what static analysis catches.
+Check the change against `CLAUDE.md` and `.claude/rules/`. Leave out what static analysis catches.
 
-Check these too:
+**Code**
 
-- Does a test repeat what another level already checks, or what a `ui/` component's own test checks?
+- Does each concept have one name and one type, and each outside program one adapter?
+- Can a type hold a state that must not exist: optional fields that are only set together, or a flag where a tagged union belongs?
+- Is a dependency optional only for the tests?
+- Is outside input parsed once, where it enters, with no `cast` after that?
+- Is session state kept anywhere besides SQLite, such as in a dict in memory?
+
+**UI**
+
+- Is there a variant of a component that only the gallery uses?
 - Can the user open every run and issue whose id is shown?
 - Does a comparison state its metric, period, sample size, baseline, and the groups compared?
+
+**Tests**
+
+- Does a test check internal state or a private helper instead of what a user or caller sees?
+- Does each test cover one behavior, with a name that says what broke?
+- Does a test repeat a table from the code, or what another level or a `ui/` component's own test checks?
 
 ## Report
 

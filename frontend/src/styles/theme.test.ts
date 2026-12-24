@@ -292,6 +292,15 @@ describe('Theme palette system (tokens.css & theme.ts)', () => {
     expect(bare.map(([file]) => file)).toEqual([]);
   });
 
+  it('uses theme tokens, never the colors of the Tailwind palette', () => {
+    const palette =
+      /[\w-]+-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-(?:50|[1-9]00|950)\b/g;
+    const found = Object.entries(COMPONENT_SOURCES).flatMap(([file, content]) =>
+      (content.match(palette) ?? []).map((name) => `${file}: ${name}`),
+    );
+    expect(found).toEqual([]);
+  });
+
   it('forbids invalid token utility classes and raw hex colors in UI/feature components', () => {
     const violations: string[] = [];
     const entries = Object.entries(COMPONENT_SOURCES);

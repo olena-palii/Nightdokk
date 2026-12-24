@@ -27,6 +27,7 @@ from nightdokk.core.models import (
 from nightdokk.core.ports import TokenCounts, UsageRecord
 from nightdokk.core.state_machine import SessionState, transition
 from nightdokk.features.analytics.sqlite import SqliteAnalyticsRepository
+from support import session_like
 
 
 def _host(clock: FakeClock, workspaces: Path, artifacts: Path) -> SessionHost:
@@ -83,7 +84,8 @@ def test_prunes_expired_storage_and_preserves_analytics(
     for age, pinned in [(31, False), (31, True), (7, False)]:
         identifier = uuid4()
         finished_at = NOW - timedelta(days=age)
-        session = initial.validated_copy(
+        session = session_like(
+            initial,
             id=identifier,
             branch_name=f"nightdokk/{identifier}",
             state=terminal,
@@ -149,7 +151,8 @@ def test_keeps_a_run_workspace_until_its_last_session_expires(
     SqliteOrchestratorRepository(db).create_run(run)
     for step_id, age in [("verify", 1), ("implement", 30)]:
         sessions.create_session(
-            initial.validated_copy(
+            session_like(
+                initial,
                 id=uuid4(),
                 orchestrator=OrchestratorLink(run_id=run.id, step_id=step_id),
                 branch_name=f"nightdokk/{run.id}",
@@ -240,7 +243,8 @@ def test_a_refused_fetch_is_tried_again_so_a_clone_with_fixed_commits_is_pruned(
         subprocess.run([*git, *arguments], cwd=repo, check=True, capture_output=True)
     identifier = uuid4()
     branch = f"nightdokk/{identifier}"
-    session = initial.validated_copy(
+    session = session_like(
+        initial,
         id=identifier,
         branch_name=branch,
         state=SessionState.COMPLETED,

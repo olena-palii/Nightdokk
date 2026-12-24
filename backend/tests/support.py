@@ -61,6 +61,10 @@ def create_session(db: Database, tmp_path: Path) -> Session:
     return session
 
 
+def session_like(session: Session, **fields: object) -> Session:
+    return Session.model_validate({**dict(session), **fields})
+
+
 def open_question(service: SessionService, session_id: UUID) -> int:
     question = service.get_session(session_id).question_id
     assert question is not None
