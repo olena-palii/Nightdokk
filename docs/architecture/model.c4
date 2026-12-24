@@ -287,6 +287,9 @@ model {
         analytics = module 'analytics/' {
           description 'Compares token usage by tag'
         }
+        device_gate = module 'device_gate/' {
+          description 'Lets in only devices of the home network that used a one-time link'
+        }
         doctor = module 'doctor/' {
           description 'Checks the local setup from the command line and says how to fix it'
         }
@@ -298,6 +301,9 @@ model {
         }
         local_checks = module 'local_checks/' {
           description 'Runs a run\'s checks on its handed-over commit in a container, with no agent, and records the verdict'
+        }
+        prototype_link = module 'prototype_link/' {
+          description 'Serves the built prototype, and nothing else, to devices of the home network'
         }
         settings = module 'settings/' {
           description 'Reads and changes the saved settings, such as daily backups'
@@ -383,6 +389,9 @@ model {
         }
         host = module 'LocalHost' {
           description 'Runs the commands the doctor asks for and tries its ports'
+        }
+        lan = module 'Home network' {
+          description 'Finds this computer\'s home network address and answers requests for another link on a local socket'
         }
         env = module 'Environment' {
           description 'Reads the feature flags from environment variables'
@@ -488,6 +497,7 @@ model {
   control.features.analytics -[uses]-> control.adapters.sqlite 'reads tags and usage through'
   control.features.analytics -[uses]-> control.core.models 'uses'
   control.features.doctor -[uses]-> control.features.doctor_database 'adds its checks from'
+  control.features.prototype_link -[uses]-> control.features.device_gate 'lets devices in through'
   control.features.doctor_database -[uses]-> control.services.retention 'reads the daily backups through'
   control.features.doctor_database -[uses]-> control.adapters.sqlite 'reads the database through'
   control.features.doctor_database -[uses]-> control.core.ports 'uses'

@@ -21,6 +21,7 @@ from starlette.types import Lifespan
 from nightdokk import __version__
 from nightdokk.adapters.env import load_feature_flags_from_env, load_podman_limits_from_env
 from nightdokk.adapters.host import LocalHost
+from nightdokk.adapters.lan import LinkSocket, NoHomeNetworkError, home_address, when_stdin_closes
 from nightdokk.adapters.podman import LocalPodmanNode
 from nightdokk.adapters.providers.antigravity import AntigravityProvider
 from nightdokk.adapters.providers.claude import ClaudeProvider
@@ -86,6 +87,7 @@ from nightdokk.features.analytics import feature as analytics
 from nightdokk.features.doctor import feature as doctor
 from nightdokk.features.issues import feature as issues
 from nightdokk.features.local_checks import feature as local_checks
+from nightdokk.features.prototype_link import feature as prototype_link
 from nightdokk.features.settings import feature as settings
 
 
@@ -447,9 +449,28 @@ def _doctor(options: list[str]) -> int:
     return doctor.run(LocalHost(), SystemClock(), setup, as_json=arguments.json)
 
 
+def _prototype_link(options: list[str]) -> int:
+    parser = argparse.ArgumentParser(prog="nightdokk prototype-link")
+    parser.add_argument("--links", type=Path, required=True)
+    parser.add_argument("--site", type=Path)
+    arguments = parser.parse_args(options)
+    links = LinkSocket(arguments.links)
+    if arguments.site is None:
+        return prototype_link.ask(links)
+    try:
+        address = home_address()
+    except NoHomeNetworkError as exc:
+        print(f"Cannot share the prototype. {exc}.", file=sys.stderr)
+        return 1
+    share = prototype_link.PrototypeShare(arguments.site, address, SystemClock())
+    return prototype_link.run(share, links, when_stdin_closes)
+
+
 def main() -> None:
     if sys.argv[1:2] == ["doctor"]:
         sys.exit(_doctor(sys.argv[2:]))
+    if sys.argv[1:2] == ["prototype-link"]:
+        sys.exit(_prototype_link(sys.argv[2:]))
     parser = argparse.ArgumentParser(prog="nightdokk")
     parser.add_argument("--host", required=True)
     parser.add_argument("--port", type=int, required=True)

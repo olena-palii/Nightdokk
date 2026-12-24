@@ -80,6 +80,10 @@ export default tseslint.config(
     files: ['src/**/*.{ts,tsx}'],
     plugins: { sonarjs },
     rules: {
+      'no-restricted-properties': [
+        'error',
+        { object: 'crypto', property: 'randomUUID', message: 'Use newId from @/domain/newId: a page without HTTPS has no randomUUID.' },
+      ],
       'sonarjs/cognitive-complexity': ['error', 15],
       complexity: ['error', 10],
       'max-depth': ['error', 4],
