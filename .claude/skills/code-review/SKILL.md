@@ -5,23 +5,51 @@ description: How to review a pull request, branch, or uncommitted diff. Use for 
 
 # Code review
 
-Look for real scenarios in which the product behaves wrongly, not for flaws in the code. Prioritize correctness, data integrity, security, and user-visible regressions.
+Prioritize correctness, data integrity, security, and user-visible regressions.
 
-1. Write down the 3 to 5 guarantees the change makes, and try to disprove each one.
-2. Read beyond the diff: who calls the code, where its data comes from, who else can change it, where it is stored, who uses the result, and what other layers already guarantee.
-3. Trace the execution where conditions change: concurrency, state transitions, partial failure, incomplete data, ordering, repeated operations, restarts, contracts between producer and consumer, migration of existing data, and false information shown to the user.
-4. Try to disprove each finding: a type, a transaction, a contract, or another layer may already prevent it.
+## Where to look
 
-Report a finding only if it is:
+Write down the 3 to 5 guarantees the change makes, and try to disprove each one. Read beyond the diff.
 
-- **Reachable:** supported use can cause it.
-- **Concrete:** you can describe the exact sequence of events.
-- **Impactful:** you can say what the user or the system loses.
-- **Introduced** by this change.
-- **Actionable:** the author can tell what to fix, within the scope of this pull request.
+- **Concurrency:** what can change between a read and a write?
+- **State machine:** do all transitions stay correct?
+- **Partial failure:** what is left if the operation stops halfway?
+- **Data completeness:** did we get all the data the decision is based on?
+- **Ordering:** what if responses arrive in another order?
+- **Idempotency:** what if the operation runs twice?
+- **Persistence:** what happens after a restart?
+- **Integration:** do the producer and the consumer read the contract the same way?
+- **Migration:** what happens to existing data?
+- **User experience:** can the user see false information?
 
-Rare scenarios count when their consequences are severe, irreversible, or involve data integrity.
+## Before reporting a finding
 
-Do not report hypothetical future requirements, input the contract excludes, defensive programming without a demonstrated failure, style preferences, speculative abstractions, premature optimizations, issues that automatic checks cover, or missing tests without a specific risk.
+1. Identify the specific contract or invariant being violated.
+2. Trace a concrete execution path using supported inputs and existing production callers.
+3. Explain the observable consequence.
+4. Verify that the change introduces the problem.
+5. Look for existing guarantees that disprove the finding.
+6. Confirm that fixing it is within the scope of this pull request.
 
-For each finding give the file and line, the triggering scenario, the impact, and a minimal direction for a fix. State your assumptions. Prefer a clean review over low-confidence findings.
+Rare scenarios deserve attention when their consequences are severe, irreversible, or involve data integrity.
+
+## Do not report
+
+- Hypothetical future requirements.
+- Unsupported inputs already excluded by the contract.
+- Defensive programming without a demonstrated failure.
+- Personal style preferences.
+- Speculative abstractions or premature optimizations.
+- Issues already covered by automatic checks.
+- Pre-existing problems unrelated to the change.
+- Missing tests without a specific meaningful risk.
+
+## For every finding, describe
+
+- The affected file and line.
+- The concrete triggering scenario.
+- The observable impact.
+- A minimal direction for correction.
+- Any assumption you made.
+
+Prefer a clean review over low-confidence findings.
