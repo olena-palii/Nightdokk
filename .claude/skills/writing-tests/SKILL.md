@@ -24,8 +24,8 @@ Pick the fastest check that can catch the problem:
 
 The sizes are what the browser leaves for the page, in CSS pixels.
 
-- **Monitor:** 1920 × 950
-- **Laptop:** 1440 × 820
+- **Monitor:** 1920 × 995
+- **Laptop:** 1436 × 864
 - **Tablet, landscape:** 1210 × 750
 - **Tablet, portrait:** 834 × 1120
-- **Phone:** 360 × 732
+- **Phone:** 412 × 847
