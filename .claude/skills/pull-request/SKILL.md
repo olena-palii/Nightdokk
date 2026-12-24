@@ -1,6 +1,6 @@
 ---
 name: pull-request
-description: Rules for opening or editing a Nightdokk pull request. Use before `gh pr create` or `gh pr edit`.
+description: Rules for opening or editing a pull request. Use before `gh pr create` or `gh pr edit`.
 ---
 
 # Pull request

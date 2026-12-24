@@ -1,6 +1,6 @@
 ---
 name: ui-feature
-description: How to build Nightdokk UI. Use before adding or changing a screen, a feature, or a component in `frontend/`.
+description: How to build UI. Use before adding or changing a screen, a feature, or a component in `frontend/`.
 ---
 
 # UI feature

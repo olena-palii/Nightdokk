@@ -1,9 +1,9 @@
 ---
 name: nightdokk-review
-description: Review a Nightdokk pull request, branch, or uncommitted diff against the project's rules, and report what no automatic check catches.
+description: Review a pull request, branch, or uncommitted diff against the project's rules, and report what no automatic check catches.
 ---
 
-# Nightdokk review
+# Review
 
 Find the problems below in the change. Leave out what static analysis catches.
 

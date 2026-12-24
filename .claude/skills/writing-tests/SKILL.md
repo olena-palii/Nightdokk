@@ -1,6 +1,6 @@
 ---
 name: writing-tests
-description: How to write Nightdokk tests. Use before adding or changing a test in the backend, the frontend, or `scripts/`.
+description: How to write tests. Use before adding or changing a test in the backend, the frontend, or `scripts/`.
 ---
 
 # Writing tests
