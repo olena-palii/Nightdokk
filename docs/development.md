@@ -102,7 +102,7 @@ Useful simulated prompts with **Codex**:
 
 ## Verification suites
 
-Checks run by themselves in two places: the quick ones in the [commit hooks](#commit-hooks), all of them in [CI](#ci). Nobody has to run them by hand before a commit or a pull request. To look into one failure, run only the check or test that failed.
+Checks run by themselves in two places: the quick ones in the [commit hooks](#commit-hooks), all of them in [CI](#ci). To look into one failure, run only the check or test that failed.
 
 To run everything except the layout tests on demand:
 
