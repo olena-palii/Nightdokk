@@ -1,6 +1,7 @@
 import { Check, Copy } from 'lucide-react';
 import { useEffect, useState, type CSSProperties } from 'react';
 import { cx, focusRing } from './cx';
+import { Panel } from './Panel';
 
 interface Token {
   content: string;
@@ -62,7 +63,7 @@ function CopyButton({ text }: { text: string }) {
 export function CodeBlock({ code, language = 'text' }: { code: string; language?: string }) {
   const tokens = useHighlight(code, language);
   return (
-    <div className="my-2 overflow-hidden border rounded-panel border-border bg-surface-muted">
+    <Panel className="my-2 overflow-hidden bg-surface-muted">
       <div className="flex items-center justify-between border-b border-divider px-2.5 py-1">
         <span className="text-style-caption">{language}</span>
         <CopyButton text={code} />
@@ -83,6 +84,6 @@ export function CodeBlock({ code, language = 'text' }: { code: string; language?
             : code}
         </code>
       </pre>
-    </div>
+    </Panel>
   );
 }

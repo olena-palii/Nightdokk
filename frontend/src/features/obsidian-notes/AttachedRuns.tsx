@@ -1,7 +1,7 @@
 import { runStatus } from '@/domain/format';
 
 import type { KnowledgeNote } from '@/domain/types';
-import { Badge, Button, cx, focusRing } from '@/ui';
+import { Badge, Button, cx, focusRing, Panel } from '@/ui';
 import { useRunsStore } from '@/store/runs';
 import { useNotesStore } from '@/store/notes';
 
@@ -19,7 +19,7 @@ export function AttachedRuns({ note, onOpenRun }: AttachedRunsProps) {
   }
 
   return (
-    <ul aria-label="Attached runs" className="divide-y divide-divider border rounded-panel border-border">
+    <Panel as="ul" aria-label="Attached runs" className="divide-y divide-divider bg-transparent">
       {note.runIds.map((runId) => {
         const run = runs.find((item) => item.id === runId);
         const status = run ? runStatus(run) : null;
@@ -45,6 +45,6 @@ export function AttachedRuns({ note, onOpenRun }: AttachedRunsProps) {
           </li>
         );
       })}
-    </ul>
+    </Panel>
   );
 }

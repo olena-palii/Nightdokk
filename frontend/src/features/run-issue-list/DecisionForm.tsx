@@ -1,6 +1,6 @@
 import { useState, type SubmitEvent } from 'react';
 import { DECISION_LABELS, ISSUE_LIMITS, type DecisionKind, type RunIssue, type RunIssueDecision } from '@/domain/runIssues';
-import { Select, TextArea, type SelectOption } from '@/ui';
+import { Select, TextArea, type SelectOption, Panel } from '@/ui';
 import { FormFooter } from './FormFooter';
 import { useSave } from './useSave';
 
@@ -43,7 +43,7 @@ export function DecisionForm({
   };
 
   return (
-    <form onSubmit={submit} aria-label={`Decision for ${issue.title}`} className="space-y-3 border rounded-panel border-border p-panel-sm">
+    <Panel as="form" padding="sm" onSubmit={submit} aria-label={`Decision for ${issue.title}`} className="space-y-3 bg-transparent">
       <div className="flex flex-wrap gap-3">
         <label className="block space-y-1">
           <span className="text-style-label">Decision</span>
@@ -71,6 +71,6 @@ export function DecisionForm({
         sending={sending}
         onCancel={onClose}
       />
-    </form>
+    </Panel>
   );
 }

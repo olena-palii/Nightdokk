@@ -4,7 +4,7 @@ import type { Run } from '@/domain/types';
 
 type ChangedFile = Run['files'][number];
 import { ChangeDiagram, ChangeGroups, ChangeRiskBanner } from '@/features/change-insights/ChangeInsights';
-import { EmptyState, cx, focusRing } from '@/ui';
+import { EmptyState, cx, focusRing, Panel } from '@/ui';
 import { FileTree } from './FileTree';
 import { SAMPLE_DIFF } from './sampleDiff';
 
@@ -27,14 +27,14 @@ function CommitList({ run }: { run: Run }) {
       {run.commits.length === 0 ? (
         <p className="text-style-caption">No commits yet.</p>
       ) : (
-        <ul className="divide-y divide-divider border rounded-panel border-border">
+        <Panel as="ul" className="divide-y divide-divider bg-transparent">
           {run.commits.map((commit) => (
             <li key={commit.sha} className="flex items-baseline gap-3 px-3 py-2">
               <span className="text-style-code text-text-muted">{commit.sha}</span>
               <span className="min-w-0 text-style-body">{commit.message}</span>
             </li>
           ))}
-        </ul>
+        </Panel>
       )}
     </section>
   );
@@ -76,7 +76,7 @@ function FileDiff({ path, truncated }: { path: string; truncated: boolean }) {
   return (
     <section aria-label={`Diff of ${path}`}>
       <h3 className="mb-2 text-style-code text-text-muted">{path} (sample diff)</h3>
-      <pre className="overflow-x-auto border rounded-panel border-border bg-surface-muted py-2 text-style-code">
+      <Panel as="pre" className="overflow-x-auto bg-surface-muted py-2 text-style-code">
         <code className="block w-max min-w-full">
           {SAMPLE_DIFF.split('\n').map((line, index) => (
             <span key={index} className={cx('block px-3', diffLineClass(line))}>
@@ -84,7 +84,7 @@ function FileDiff({ path, truncated }: { path: string; truncated: boolean }) {
             </span>
           ))}
         </code>
-      </pre>
+      </Panel>
       {truncated ? (
         <p role="status" className="mt-2 text-style-caption">
           Diff cut off at 160 KB. The branch has the rest.

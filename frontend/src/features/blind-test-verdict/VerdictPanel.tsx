@@ -73,7 +73,7 @@ function StandingsList({
 }) {
   const cheapest = Math.min(...rows.map((row) => row.avgTokens));
   return (
-    <ol aria-label="Standings" className="divide-y divide-divider border rounded-panel border-border">
+    <Panel as="ol" aria-label="Standings" className="divide-y divide-divider bg-transparent">
       {rows.map((row, index) => (
         <li
           key={row.variant.id}
@@ -92,7 +92,7 @@ function StandingsList({
           </span>
         </li>
       ))}
-    </ol>
+    </Panel>
   );
 }
 

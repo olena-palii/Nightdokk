@@ -2,7 +2,7 @@ import { Crown } from 'lucide-react';
 import type { RunEnds, ScoreCard } from '@/domain/scoreCards';
 import { MIN_COMPARED_RUNS } from '@/domain/groupComparison';
 import { count } from '@/domain/usageMetrics';
-import { cx, type CrewMember } from '@/ui';
+import { cx, type CrewMember, Panel } from '@/ui';
 import { ScoreRadar } from '@/features/score-comparison/ScoreRadar';
 import { Coordinators } from './Coordinators';
 
@@ -59,20 +59,22 @@ export function ProfileCard({
 }) {
   if (card.kind === 'too_few') {
     return (
-      <article aria-label={card.group} className="space-y-2 border rounded-panel border-border bg-surface-elevated p-panel text-center">
+      <Panel as="article" padding="md" aria-label={card.group} className="space-y-2 text-center">
         <Coordinators names={coordinators} dim />
         <h3 className="text-style-heading">{card.group}</h3>
         <p className="text-style-caption">{card.model}</p>
         <p className="text-style-label">
           {count(card.finished, 'finished run')}: needs {MIN_COMPARED_RUNS} to get a score
         </p>
-      </article>
+      </Panel>
     );
   }
   return (
-    <article
+    <Panel
+      as="article"
+      padding="sm"
       aria-label={`${card.group}, rank ${String(card.rank)}`}
-      className="space-y-1.5 border rounded-panel border-border bg-surface-elevated p-panel-sm"
+      className="space-y-1.5"
       style={{ borderTop: `var(--token-line-width-metric) solid ${colour}` }}>
       <div className="flex items-center gap-2">
         <span className="inline-flex items-center gap-1 bg-surface-subtle px-2 rounded-badge py-0.5 text-style-label font-bold text-heading">
@@ -109,6 +111,6 @@ export function ProfileCard({
       </div>
       <ScoreRadar series={[{ key: card.group, colour, shares: card.comparison.shares }]} label={`${card.group}'s shares, in percent`} />
       <EndsBar ends={card.ends} profile={card.group} />
-    </article>
+    </Panel>
   );
 }

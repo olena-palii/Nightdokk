@@ -10,7 +10,7 @@ import {
   type RunsQuery,
 } from '@/domain/orchestratorRuns';
 import { useOrchestratorRunsStore } from '@/store/orchestratorRuns';
-import { Button, Chip, EmptyState, PageHeader, Select, Tabs } from '@/ui';
+import { Button, Chip, EmptyState, PageHeader, Select, Tabs, Panel } from '@/ui';
 import { RunsTable } from './RunsTable';
 import { StartRunDialog } from './StartRunDialog';
 
@@ -24,11 +24,11 @@ export interface RunsListPageProps {
 
 function Notice({ connection }: { connection: 'loading' | 'offline' }) {
   return (
-    <p role="status" className="mb-3 border rounded-panel border-border bg-surface-muted px-3 py-2 text-style-body">
+    <Panel as="p" role="status" className="mb-3 bg-surface-muted px-3 py-2 text-style-body">
       {connection === 'offline'
         ? 'No live connection to Nightdokk. The list is the last one received, and no run is shown as running.'
         : 'Loading runs…'}
-    </p>
+    </Panel>
   );
 }
 
@@ -82,8 +82,8 @@ export function RunsListPage({ query, onQueryChange }: RunsListPageProps) {
         }}
       />
       {connection === 'live' ? null : <Notice connection={connection} />}
-      <div
-        className="mt-3 min-h-0 flex-1 overflow-auto border rounded-panel border-border bg-surface-elevated"
+      <Panel
+        className="mt-3 min-h-0 flex-1 overflow-auto"
         onMouseEnter={() => setHeld(sorted.map((run) => run.id))}
         onMouseLeave={(event) => {
           if (!event.currentTarget.contains(document.activeElement)) setHeld(null);
@@ -95,7 +95,7 @@ export function RunsListPage({ query, onQueryChange }: RunsListPageProps) {
         ) : (
           <RunsTable runs={rows} connection={connection} query={query} />
         )}
-      </div>
+      </Panel>
     </section>
   );
 }

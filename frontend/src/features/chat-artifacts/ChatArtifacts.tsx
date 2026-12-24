@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { Run, RunArtifact } from '@/domain/types';
 import { planMarkdown } from '@/domain/planning';
 import { PlanDocument } from '@/features/run-artifacts/PlanDocument';
-import { Dialog } from '@/ui';
+import { Dialog, Panel } from '@/ui';
 
 function Screenshot({ run }: { run: Run }) {
   const title = run.review.blocks.find((block) => block.kind === 'comparison')?.screens[0].title ?? run.branch;
@@ -124,16 +124,17 @@ export function ChatArtifacts({ run, onChanges }: { run: Run; onChanges: () => v
         </div>
       )}
       {image && (
-        <button
+        <Panel
+          as="button"
           type="button"
           onClick={() => setPreview(image)}
-          className="w-52 cursor-zoom-in border rounded-panel border-border p-1 hover:border-accent">
+          className="w-52 cursor-zoom-in p-1 hover:border-accent bg-transparent">
           <Screenshot run={run} />
           <span className="flex items-center justify-between px-1 pt-1 text-style-caption">
             {image.name}
             <Maximize2 size={12} aria-hidden />
           </span>
-        </button>
+        </Panel>
       )}
       {preview && <ArtifactPreview run={run} preview={preview} onClose={() => setPreview(null)} onChanges={onChanges} />}
     </div>

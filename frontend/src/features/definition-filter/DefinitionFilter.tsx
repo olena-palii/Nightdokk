@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { skills } from '@/features/definition-link/definitions';
-import { Button, Input } from '@/ui';
+import { Button, Input, Panel } from '@/ui';
 
 const skillNames = Object.keys(skills);
 
@@ -24,7 +24,7 @@ function FilterGroup({
   onToggle: (option: string, checked: boolean) => void;
 }) {
   return (
-    <div className="border rounded-panel border-border p-2.5 space-y-1.5">
+    <Panel className="p-2.5 space-y-1.5 bg-transparent">
       <div className="px-1 text-style-overline">{title}</div>
       {items.length === 0 ? (
         <p className="px-1 py-1 text-style-caption text-text-faint">No matching {title.toLowerCase()}.</p>
@@ -40,7 +40,7 @@ function FilterGroup({
           ))}
         </div>
       )}
-    </div>
+    </Panel>
   );
 }
 

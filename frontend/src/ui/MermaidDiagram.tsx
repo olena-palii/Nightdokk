@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 
 import { CodeBlock } from './CodeBlock';
 import { cssColor, cssFontSize, useThemeKey } from './cssColor';
+import { Panel } from './Panel';
 
 type Drawn = { svg: string } | { error: string } | null;
 
@@ -87,10 +88,11 @@ function DiagramContent({ code }: { code: string }) {
 
   if (drawn && 'svg' in drawn) {
     return (
-      <figure
+      <Panel
+        as="figure"
         role="img"
         aria-label="Diagram"
-        className="my-2 overflow-x-auto border rounded-panel border-border bg-surface p-3 transition-opacity duration-200 ease-out starting:opacity-0 motion-reduce:transition-none [&_.node_*]:filter-none! [&_svg]:mx-auto [&_svg]:max-w-full"
+        className="my-2 overflow-x-auto bg-surface p-3 transition-opacity duration-200 ease-out starting:opacity-0 motion-reduce:transition-none [&_.node_*]:filter-none! [&_svg]:mx-auto [&_svg]:max-w-full"
         dangerouslySetInnerHTML={{ __html: drawn.svg }}
       />
     );
@@ -106,10 +108,10 @@ function DiagramContent({ code }: { code: string }) {
     );
   }
   return (
-    <div
+    <Panel
       role="status"
-      className="my-2 flex min-h-24 items-center justify-center border rounded-panel border-border bg-surface p-3 text-style-caption text-text-muted motion-safe:animate-pulse">
+      className="my-2 flex min-h-24 items-center justify-center bg-surface p-3 text-style-caption text-text-muted motion-safe:animate-pulse">
       Drawing the diagram…
-    </div>
+    </Panel>
   );
 }

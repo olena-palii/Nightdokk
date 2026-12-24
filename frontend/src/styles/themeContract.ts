@@ -1,5 +1,5 @@
 export type ThemeValue =
-  'color' | 'length' | 'percent' | 'number' | 'weight' | 'font' | 'tracking' | 'case' | 'cap' | 'join' | 'shadow' | 'edge';
+  'color' | 'length' | 'percent' | 'number' | 'weight' | 'font' | 'tracking' | 'case' | 'cap' | 'join' | 'shadow' | 'edge' | 'line';
 
 export interface ThemeSection {
   section: string;
@@ -32,7 +32,6 @@ export const SHARED_SECTIONS: readonly ThemeSection[] = [
       'tracking-brand': 'tracking',
       'tracking-title': 'tracking',
       'tracking-heading': 'tracking',
-      'tracking-figure': 'tracking',
       'tracking-overline': 'tracking',
       'tracking-address': 'tracking',
       'case-brand': 'case',
@@ -70,6 +69,31 @@ export const SHARED_SECTIONS: readonly ThemeSection[] = [
     tokens: {
       'shadow-control': 'shadow',
       'shadow-panel': 'shadow',
+    },
+  },
+  {
+    section: 'cards',
+    tokens: {
+      'card-line': 'line',
+      'card-line-width': 'length',
+      'card-surface': 'color',
+      'card-edge': 'color',
+      'card-shadow': 'shadow',
+      'selected-line': 'line',
+      'selected-line-width': 'length',
+      'selected-surface': 'color',
+      'selected-edge': 'color',
+      'selected-shadow': 'shadow',
+      'question-line': 'line',
+      'question-line-width': 'length',
+      'question-surface': 'color',
+      'question-edge': 'color',
+      'question-shadow': 'shadow',
+      'message-line': 'line',
+      'message-line-width': 'length',
+      'message-surface': 'color',
+      'message-edge': 'color',
+      'message-shadow': 'shadow',
     },
   },
   {

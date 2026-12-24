@@ -25,6 +25,7 @@ const SHAPES: Record<ThemeValue, string> = {
   cap: 'butt|round|square',
   join: 'miter|round|bevel',
   shadow: LAYERS,
+  line: 'solid|dashed|dotted|double',
   edge: `none|${LAYERS}`,
 };
 
@@ -84,6 +85,7 @@ describe('the theme contract', () => {
     ['a length without a unit', '--token-bar-edge: 1px', '--token-bar-edge: 1'],
     ['a color for a length', '--token-radius-panel: 0px', '--token-radius-panel: var(--token-surface)'],
     ['no shadow where a layer is needed', /--token-shadow-panel: [^;]+/, '--token-shadow-panel: none'],
+    ['a color for the kind of a line', '--token-question-line: solid', '--token-question-line: red'],
     ['a color outside OKLCH', /--token-surface: [^;]+/, '--token-surface: #ffffff'],
     ['a layout declaration', '  color-scheme: light;', '  color-scheme: light;\n  display: none;'],
     ['a rule for a component', /$/, '\n.night-mast { display: none; }\n'],

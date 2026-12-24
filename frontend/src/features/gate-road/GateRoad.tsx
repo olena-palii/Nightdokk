@@ -7,12 +7,11 @@ const pct = (share: number | null) => (share === null ? '—' : `${String(Math.r
 
 function Station({ stop, weakest }: { stop: GateStop; weakest: boolean }) {
   return (
-    <li
+    <Panel
+      as="li"
+      padding="sm"
       aria-label={`${GATE_NAMES[stop.gate]}${weakest ? ', the weakest gate' : ''}`}
-      className={cx(
-        'relative min-w-0 flex-1 space-y-2 border rounded-panel bg-surface-elevated p-panel-sm',
-        weakest ? 'border-danger' : 'border-border',
-      )}>
+      className={cx('relative min-w-0 flex-1 space-y-2', weakest && 'border-danger')}>
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <h3 className="text-style-subheading">{GATE_NAMES[stop.gate]}</h3>
         {weakest && (
@@ -44,7 +43,7 @@ function Station({ stop, weakest }: { stop: GateStop; weakest: boolean }) {
           'Nothing sent back yet.'
         )}
       </p>
-    </li>
+    </Panel>
   );
 }
 
@@ -65,11 +64,15 @@ export function GateRoad({ runs }: { runs: readonly Run[] }) {
           : 'No gate stands out: none sent more back than the others.'}
       </p>
       <ol className="flex flex-col gap-2 md:flex-row md:items-stretch">
-        <li className="grid place-items-center border rounded-panel border-dashed border-border px-4 py-2 text-style-label">Work</li>
+        <Panel as="li" className="grid place-items-center border-dashed px-4 py-2 text-style-label bg-transparent">
+          Work
+        </Panel>
         {gates.map((stop) => (
           <Station key={stop.gate} stop={stop} weakest={stop.gate === weakest} />
         ))}
-        <li className="grid place-items-center border rounded-panel border-dashed border-border px-4 py-2 text-style-label">Merged</li>
+        <Panel as="li" className="grid place-items-center border-dashed px-4 py-2 text-style-label bg-transparent">
+          Merged
+        </Panel>
       </ol>
     </Panel>
   );

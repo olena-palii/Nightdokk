@@ -1,6 +1,6 @@
 import { inkOf } from '@/styles/theme';
 import { comparisonBars, winnerOf, type Bar, type ComparedValues } from '@/domain/comparisonBars';
-import { TableScroll } from '@/ui';
+import { TableScroll, Panel } from '@/ui';
 
 export interface StatisticRow extends ComparedValues {
   label: string;
@@ -48,7 +48,7 @@ export function ExtendedStatistics({ rows, a, b }: { rows: readonly StatisticRow
         <h3 className="text-style-subheading">Extended statistics</h3>
         <p className="text-style-caption">All runs of each group. The better figure of a row is large.</p>
       </div>
-      <TableScroll label={label} className="border rounded-panel border-border">
+      <Panel as={TableScroll} label={label} className="bg-transparent">
         <table className="w-full text-style-label [&_td]:px-2 [&_th]:px-2 sm:[&_td]:px-3 sm:[&_th]:px-3" aria-label={label}>
           <thead>
             <tr className="border-b border-divider text-style-caption">
@@ -87,7 +87,7 @@ export function ExtendedStatistics({ rows, a, b }: { rows: readonly StatisticRow
             })}
           </tbody>
         </table>
-      </TableScroll>
+      </Panel>
     </section>
   );
 }

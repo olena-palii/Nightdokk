@@ -21,7 +21,6 @@
   --token-tracking-brand: -0.035em;
   --token-tracking-title: -0.02em;
   --token-tracking-heading: -0.01em;
-  --token-tracking-figure: -0.03em;
   --token-tracking-overline: normal;
   --token-tracking-address: 0.06em;
   --token-case-brand: none;
@@ -47,6 +46,27 @@
 
   --token-shadow-control: 0 0 #0000;
   --token-shadow-panel: 0 0 #0000;
+
+  --token-card-line: solid;
+  --token-card-line-width: var(--token-line-width);
+  --token-card-surface: var(--token-surface-elevated);
+  --token-card-edge: var(--token-border);
+  --token-card-shadow: var(--token-shadow-panel);
+  --token-selected-line: solid;
+  --token-selected-line-width: var(--token-line-width);
+  --token-selected-surface: var(--token-accent-soft);
+  --token-selected-edge: var(--token-accent);
+  --token-selected-shadow: var(--token-shadow-panel);
+  --token-question-line: solid;
+  --token-question-line-width: var(--token-line-width);
+  --token-question-surface: var(--token-attention-soft);
+  --token-question-edge: color-mix(in oklab, var(--token-attention) 35%, transparent);
+  --token-question-shadow: var(--token-shadow-panel);
+  --token-message-line: solid;
+  --token-message-line-width: 0px;
+  --token-message-surface: var(--token-surface-muted);
+  --token-message-edge: transparent;
+  --token-message-shadow: var(--token-shadow-panel);
 
   --token-control-height: 2rem;
   --token-control-x: 0.875rem;

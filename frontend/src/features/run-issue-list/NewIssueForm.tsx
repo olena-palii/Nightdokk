@@ -2,7 +2,7 @@ import { useState, type SubmitEvent } from 'react';
 import { splitTags } from '@/domain/orchestratorRuns';
 import { priorities, type Priority } from '@/domain/priority';
 import { ISSUE_LIMITS, tagProblem, type NewRunIssue } from '@/domain/runIssues';
-import { Input, Select, TextArea, type SelectOption } from '@/ui';
+import { Input, Select, TextArea, type SelectOption, Panel } from '@/ui';
 import { FormFooter } from './FormFooter';
 import { useSave } from './useSave';
 
@@ -26,7 +26,7 @@ export function NewIssueForm({ onAdd, onClose }: { onAdd: (issue: NewRunIssue) =
   };
 
   return (
-    <form onSubmit={submit} aria-label="New issue" className="space-y-3 border rounded-panel border-border p-panel-sm">
+    <Panel as="form" padding="sm" onSubmit={submit} aria-label="New issue" className="space-y-3 bg-transparent">
       <label className="block space-y-1">
         <span className="text-style-label">Title</span>
         <Input
@@ -74,6 +74,6 @@ export function NewIssueForm({ onAdd, onClose }: { onAdd: (issue: NewRunIssue) =
         sending={sending}
         onCancel={onClose}
       />
-    </form>
+    </Panel>
   );
 }

@@ -71,10 +71,11 @@ export function WeekTrend({ runs }: { runs: readonly Run[] }) {
         {MEASURES.map((measure) => {
           const value = measure.value(now);
           return (
-            <div
+            <Panel
+              padding="sm"
               key={measure.question}
               data-trend={trend(value, measure.value(before), measure)}
-              className="metric space-y-1 border rounded-panel border-border bg-surface-muted p-panel-sm">
+              className="space-y-1 bg-surface-muted">
               <dt className="text-style-overline">{measure.question}</dt>
               <dd className="tabular-nums text-style-title text-heading">{value === null ? '—' : measure.format(value)}</dd>
               <dd>
@@ -84,7 +85,7 @@ export function WeekTrend({ runs }: { runs: readonly Run[] }) {
                   <Change now={value} before={measure.value(before)} measure={measure} />
                 )}
               </dd>
-            </div>
+            </Panel>
           );
         })}
       </dl>

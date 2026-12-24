@@ -2,12 +2,12 @@ import { ArrowRight } from 'lucide-react';
 import { formatMinutes } from '@/domain/format';
 import type { JournalEntry, JournalKind, JournalTab } from '@/domain/runDecisions';
 import { AgentName, AgentPortrait } from '@/features/run-agent/RunAgent';
-import { Badge, cx, focusRing, type StatusTone } from '@/ui';
+import { Badge, cx, focusRing, type StatusTone, Panel } from '@/ui';
 
 const KINDS: Record<JournalKind, { row: string; badge: { tone: StatusTone; label: string } | null }> = {
   decision: { row: 'border-attention bg-attention-soft', badge: { tone: 'attention', label: 'Decision' } },
   blocker: { row: 'border-danger bg-danger-soft', badge: { tone: 'danger', label: 'Blocker' } },
-  action: { row: 'border-border', badge: null },
+  action: { row: 'bg-transparent', badge: null },
 };
 
 function Note({ term, children }: { term: string; children: string }) {
@@ -24,7 +24,7 @@ export function JournalRow({ entry, onOpen }: { entry: JournalEntry; onOpen: (ta
   const { link, who } = entry;
   const agent = { agent: who.name, profile: who.role, stage: 'implement', status: { state: 'completed' } } as const;
   return (
-    <li data-kind={entry.kind} className={cx('min-w-0 space-y-1.5 border rounded-panel px-3 py-2', row)}>
+    <Panel as="li" data-kind={entry.kind} className={cx('min-w-0 space-y-1.5 px-3 py-2', row)}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-style-caption" data-member={who.name}>
         <AgentPortrait run={agent} />
         <span>
@@ -53,6 +53,6 @@ export function JournalRow({ entry, onOpen }: { entry: JournalEntry; onOpen: (ta
           <ArrowRight size={14} aria-hidden />
         </button>
       )}
-    </li>
+    </Panel>
   );
 }

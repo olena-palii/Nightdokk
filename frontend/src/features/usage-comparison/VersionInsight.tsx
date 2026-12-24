@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { ComparisonBars, cx, Select } from '@/ui';
+import { ComparisonBars, cx, Select, Panel } from '@/ui';
 import type { Usage } from '@/domain/usage';
 import {
   count,
@@ -51,7 +51,7 @@ export function VersionInsight({ definition, rows }: { definition: DefinitionUsa
   }
 
   return (
-    <section aria-labelledby={`${id}-heading`} className="min-w-0 space-y-3 border rounded-panel border-border bg-surface-muted p-panel-sm">
+    <Panel as="section" padding="sm" aria-labelledby={`${id}-heading`} className="min-w-0 space-y-3 bg-surface-muted">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h4 id={`${id}-heading`} className="text-style-subheading">
           Compare versions
@@ -99,10 +99,7 @@ export function VersionInsight({ definition, rows }: { definition: DefinitionUsa
           const difference = comparison.totals[metric] / comparison.totals.runs - baseline.totals[metric] / baseline.totals.runs;
 
           return (
-            <section
-              key={metric}
-              aria-labelledby={`${id}-${metric}`}
-              className="min-w-0 space-y-2 border rounded-panel border-border bg-surface-elevated p-panel-sm">
+            <Panel as="section" padding="sm" key={metric} aria-labelledby={`${id}-${metric}`} className="min-w-0 space-y-2">
               <h5 id={`${id}-${metric}`} className="text-style-label text-heading">
                 {metricLabels[metric]} per run
               </h5>
@@ -118,10 +115,10 @@ export function VersionInsight({ definition, rows }: { definition: DefinitionUsa
                   />
                 </span>
               </p>
-            </section>
+            </Panel>
           );
         })}
       </div>
-    </section>
+    </Panel>
   );
 }

@@ -51,9 +51,7 @@ export function ProjectsView() {
               const attentionCount = projectRuns.filter(needsAttention).length;
 
               return (
-                <li
-                  key={project.id}
-                  className="flex min-w-0 flex-col items-start justify-between gap-4 border rounded-panel border-border bg-surface p-panel">
+                <Panel as="li" padding="md" key={project.id} className="flex min-w-0 flex-col items-start justify-between gap-4 bg-surface">
                   <div className="flex w-full min-w-0 items-center gap-3">
                     <ColorDot color={projectColor(project.paletteId)} className="h-3 w-3 shrink-0" />
                     <div className="min-w-0">
@@ -87,7 +85,7 @@ export function ProjectsView() {
                       onChange={(next) => setProjectIcon(project.id, next)}
                     />
                   </div>
-                </li>
+                </Panel>
               );
             })}
           </ul>

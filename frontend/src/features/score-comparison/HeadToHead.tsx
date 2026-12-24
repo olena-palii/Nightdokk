@@ -2,7 +2,7 @@ import { inkOf } from '@/styles/theme';
 import { useEffect, useRef } from 'react';
 import type { ScoredCard } from '@/domain/scoreCards';
 import { COMPARISON_AXES, COMPARISON_AXIS_IDS } from '@/domain/groupComparison';
-import { Button } from '@/ui';
+import { Button, Panel } from '@/ui';
 import { ScoreRules } from './ScoreRules';
 import { ScoreRadar } from './ScoreRadar';
 
@@ -29,10 +29,12 @@ export function HeadToHead({ a, b, onClose }: { a: Side; b: Side; onClose?: () =
     { key: b.group, colour: b.colour, shares: b.comparison.shares, dashed: true },
   ];
   return (
-    <section
+    <Panel
+      as="section"
+      padding="md"
       ref={panel}
       aria-label={`${a.group} against ${b.group}`}
-      className="grid gap-4 border rounded-panel border-border bg-surface-muted p-panel md:grid-cols-[16rem_1fr]">
+      className="grid gap-4 bg-surface-muted md:grid-cols-[16rem_1fr]">
       <ScoreRadar series={series} label={`${a.group} and ${b.group} on one radar; ${b.group} is dashed`} />
       <div className="min-w-0 space-y-2">
         <div className="flex items-center justify-between gap-2">
@@ -93,6 +95,6 @@ export function HeadToHead({ a, b, onClose }: { a: Side; b: Side; onClose?: () =
           </tbody>
         </table>
       </div>
-    </section>
+    </Panel>
   );
 }

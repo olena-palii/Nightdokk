@@ -1,7 +1,7 @@
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import type { CheckScript } from '@/features/stage-config/stageData';
-import { Button, InfoHint, Input, Switch } from '@/ui';
+import { Button, InfoHint, Input, Switch, Panel } from '@/ui';
 
 interface RowActions {
   onEdit: (script: CheckScript) => void;
@@ -108,7 +108,7 @@ export function CheckScriptList({ scripts, onChange }: { scripts: readonly Check
         }}
       />
       {form ? (
-        <div className="flex flex-wrap items-center gap-2 border rounded-panel border-border bg-surface-muted p-panel-sm">
+        <Panel padding="sm" className="flex flex-wrap items-center gap-2 bg-surface-muted">
           <Input
             aria-label="Script name"
             placeholder="Script name..."
@@ -129,7 +129,7 @@ export function CheckScriptList({ scripts, onChange }: { scripts: readonly Check
           <Button size="sm" variant="ghost" onClick={() => setForm(null)}>
             Cancel
           </Button>
-        </div>
+        </Panel>
       ) : null}
     </div>
   );

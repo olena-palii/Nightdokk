@@ -1,7 +1,7 @@
 import { Calendar, CheckSquare, ChevronRight, Hash, Image, Link2, List, Text, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { formatNoteDate, propertyKind, type NoteProperties, type NotePropertyValue, type PropertyKind } from '@/domain/vault';
-import { cx, focusRing } from '@/ui';
+import { cx, focusRing, Panel } from '@/ui';
 
 const KIND_ICON: Record<PropertyKind, LucideIcon> = {
   date: Calendar,
@@ -30,12 +30,13 @@ function PropertyImage({ src }: { src: string }) {
   return (
     <span className="flex flex-col items-start gap-1.5">
       {!failed && (
-        <img
+        <Panel
+          as="img"
           src={src}
           alt=""
           loading="lazy"
           onError={() => setFailed(true)}
-          className="max-h-40 max-w-full border rounded-panel border-border object-cover"
+          className="max-h-40 max-w-full object-cover bg-transparent"
         />
       )}
       <ExternalLink href={src}>{src}</ExternalLink>
@@ -76,7 +77,7 @@ export function NotePropertiesBlock({ properties }: { properties: NoteProperties
   const [open, setOpen] = useState(false);
   if (entries.length === 0) return null;
   return (
-    <section aria-label="Properties" className="border rounded-panel border-border bg-surface-subtle/50">
+    <Panel as="section" aria-label="Properties" className="bg-surface-subtle/50">
       <button
         type="button"
         aria-expanded={open}
@@ -107,6 +108,6 @@ export function NotePropertiesBlock({ properties }: { properties: NoteProperties
           })}
         </dl>
       )}
-    </section>
+    </Panel>
   );
 }

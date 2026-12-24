@@ -2,6 +2,7 @@ import { ownerOf } from './crewRegistry';
 import { CrewPortrait, type CrewMember } from './CrewPortrait';
 import { BADGE_BORDERS, BADGE_SURFACES, type StatusTone } from './Badge';
 import { cx, focusRing } from './cx';
+import { Panel } from './Panel';
 
 export interface RobotBubbleProps {
   label: string;
@@ -22,13 +23,13 @@ export function RobotBubble({ label, tone, onClick, member = ownerOf('boards'), 
           </small>
         ) : null}
       </div>
-      <span className={cx('relative min-w-0 border rounded-panel px-2.5 py-1 text-left', BADGE_SURFACES[tone], BADGE_BORDERS[tone])}>
+      <Panel as="span" className={cx('relative min-w-0 px-2.5 py-1 text-left', BADGE_SURFACES[tone], BADGE_BORDERS[tone])}>
         <span
           aria-hidden="true"
           className="absolute top-1/2 -left-[5px] h-2 w-2 -translate-y-1/2 rotate-45 border-b border-l border-inherit bg-inherit"
         />
         <span className="relative">{label}</span>
-      </span>
+      </Panel>
     </button>
   );
 }

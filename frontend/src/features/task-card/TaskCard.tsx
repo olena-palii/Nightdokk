@@ -3,7 +3,7 @@ import { useEffect, useRef, type DragEvent } from 'react';
 import { runStatus } from '@/domain/format';
 import type { BoardColumn, BoardTask, Run, TaskPlan } from '@/domain/types';
 import { runAgent } from '@/domain/runAgents';
-import { Button, HumanLabel, RobotBubble, cx, focusRing, type StatusTone } from '@/ui';
+import { Button, HumanLabel, RobotBubble, cx, focusRing, type StatusTone, Panel } from '@/ui';
 import { ItemKey, KeyList } from '@/features/item-keys/ItemKey';
 import { BottleneckBadge } from '@/features/task-bottlenecks/BottleneckBadge';
 import { PriorityPicker, type PriorityPickerProps } from '@/features/task-priority/PriorityPicker';
@@ -143,7 +143,7 @@ export function TaskCard({
   const planBubble = task.work.kind === 'planning' ? PLAN_BUBBLES[task.work.plan.state] : null;
 
   return (
-    <div
+    <Panel
       ref={card}
       role="group"
       aria-label={task.title}
@@ -153,7 +153,7 @@ export function TaskCard({
       onDragStart={canDrag ? onDragStart : undefined}
       onDragEnd={canDrag ? onDragEnd : undefined}
       className={cx(
-        'flex flex-col overflow-hidden border rounded-panel border-border bg-surface-elevated transition-colors hover:border-highlight-border',
+        'flex flex-col overflow-hidden transition-colors hover:border-highlight-border',
         targeted && 'focus:focus-outline',
         canDrag && 'cursor-grab active:cursor-grabbing',
         isDragging && 'opacity-50',
@@ -179,6 +179,6 @@ export function TaskCard({
         <RunFileButton run={run} column={column} onOpenRun={onOpenRun} />
         <DelegateButton task={task} column={column} onDelegate={onDelegate} />
       </div>
-    </div>
+    </Panel>
   );
 }

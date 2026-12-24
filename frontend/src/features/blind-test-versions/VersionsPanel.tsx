@@ -9,7 +9,7 @@ import type { StageModelId } from '@/features/stage-config/stageData';
 import { withModel } from '@/features/stage-config/stepEffort';
 import { StepEditorRow } from '@/features/stage-steps/StageStepList';
 
-import { Button, Select, Popover, type SelectOption } from '@/ui';
+import { Button, Select, Popover, type SelectOption, Panel } from '@/ui';
 import { useProfilesStore } from '@/store/profiles';
 
 const PROVIDER_OPTIONS: readonly SelectOption<ProviderId>[] = [
@@ -163,7 +163,7 @@ function OrchestratorRow({
     comparison.change(comparison.versions.map((item) => (item.id === variant.id ? { ...variant, profile } : item)));
   };
   return (
-    <li className="space-y-2.5 border rounded-panel border-border bg-surface-muted px-3.5 py-3">
+    <Panel as="li" className="space-y-2.5 bg-surface-muted px-3.5 py-3">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="w-4 shrink-0 tabular-nums text-style-caption text-text-faint">{index + 1}.</span>
@@ -186,7 +186,7 @@ function OrchestratorRow({
         </label>
         <ProfileSummary profile={variant.profile} />
       </div>
-    </li>
+    </Panel>
   );
 }
 

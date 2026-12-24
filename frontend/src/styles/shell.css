@@ -481,8 +481,6 @@
   align-content: center;
   min-height: 18rem;
   padding: clamp(1.25rem, 3vw, 4rem);
-  border: var(--token-line-width) solid var(--color-border);
-  border-radius: var(--token-radius-panel);
 }
 .home-port h1 {
   font-size: clamp(2rem, 4vw, 3rem);

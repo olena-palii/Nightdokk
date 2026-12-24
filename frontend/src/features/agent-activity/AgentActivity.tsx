@@ -1,6 +1,6 @@
 import { Brain, Check, Circle, CircleDot, FilePen, FileText, Terminal } from 'lucide-react';
 import type { AgentTodo, SessionOrigin, StreamEvent, ToolCall, ToolKind } from '@/domain/types';
-import { Badge, cx, type StatusTone } from '@/ui';
+import { Badge, cx, type StatusTone, Panel } from '@/ui';
 import { ApprovalPrompt, type DecideCall } from './ApprovalPrompt';
 
 const TOOL_ICON = { bash: Terminal, edit: FilePen, read: FileText } satisfies Record<ToolKind, unknown>;
@@ -54,18 +54,16 @@ function ToolCallSummary({ event, call }: { event: ToolEvent; call: ToolCall }) 
   );
   if (!call.output) {
     return (
-      <div
-        className="flex items-center border rounded-panel border-border px-2.5 py-1.5"
-        role="group"
-        aria-label={`${TOOL_LABEL[event.kind]} ${event.text}`}>
+      <Panel className="flex items-center px-2.5 py-1.5 bg-transparent" role="group" aria-label={`${TOOL_LABEL[event.kind]} ${event.text}`}>
         {header}
-      </div>
+      </Panel>
     );
   }
   return (
-    <details
+    <Panel
+      as="details"
       open={call.status !== 'done'}
-      className="group border rounded-panel border-border"
+      className="group bg-transparent"
       aria-label={`${TOOL_LABEL[event.kind]} ${event.text}`}>
       <summary className="flex cursor-pointer items-center gap-2 px-2.5 py-1.5">{header}</summary>
       {event.kind === 'bash' ? (
@@ -75,7 +73,7 @@ function ToolCallSummary({ event, call }: { event: ToolEvent; call: ToolCall }) 
           {call.output}
         </pre>
       )}
-    </details>
+    </Panel>
   );
 }
 
@@ -122,7 +120,7 @@ const TODO_LABEL: Record<AgentTodo['status'], string> = { pending: 'To do', in_p
 export function TodoList({ todos }: { todos: readonly AgentTodo[] }) {
   const done = todos.filter((todo) => todo.status === 'done').length;
   return (
-    <section className="border rounded-panel border-border px-3 py-2" aria-label="Agent task list">
+    <Panel as="section" className="px-3 py-2 bg-transparent" aria-label="Agent task list">
       <h4 className="mb-1 flex items-center justify-between text-style-label">
         Task list
         <span className="text-style-caption tabular-nums">
@@ -147,7 +145,7 @@ export function TodoList({ todos }: { todos: readonly AgentTodo[] }) {
           );
         })}
       </ul>
-    </section>
+    </Panel>
   );
 }
 

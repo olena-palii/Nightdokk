@@ -1,5 +1,5 @@
 import { ChevronRight, CircleAlert, FlaskConical, ShieldCheck, type LucideIcon } from 'lucide-react';
-import { cx } from '@/ui';
+import { cx, Panel } from '@/ui';
 import { useLoopCounts, type LoopCounts } from './useLoopCounts';
 
 export type LoopStep = 'issues' | 'prevention' | 'experiments';
@@ -42,11 +42,7 @@ function Step({ step, counts, current }: { step: StepLook; counts: LoopCounts; c
   const figure = step.figure(counts);
   const Icon = step.icon;
   return (
-    <div
-      className={cx(
-        'flex min-w-0 flex-1 items-center gap-2.5 border rounded-panel px-2.5 py-1 sm:px-3',
-        current ? 'border-accent bg-accent-soft' : 'border-border bg-surface',
-      )}>
+    <Panel kind={current ? 'selected' : 'card'} className="flex min-w-0 flex-1 items-center gap-2.5 px-2.5 py-1 sm:px-3">
       <Icon aria-hidden="true" size={20} className={cx('hidden sm:block', current ? 'text-heading' : 'text-text-muted')} />
       <span className="min-w-0">
         <span className="block text-style-overline">{step.name}</span>
@@ -56,7 +52,7 @@ function Step({ step, counts, current }: { step: StepLook; counts: LoopCounts; c
           <span className="hidden pl-1.5 text-style-caption @4xl:inline">{step.detail(counts)}</span>
         </span>
       </span>
-    </div>
+    </Panel>
   );
 }
 

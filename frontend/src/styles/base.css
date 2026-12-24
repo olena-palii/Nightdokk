@@ -107,22 +107,6 @@
   .stage-skipped {
     background-image: repeating-linear-gradient(130deg, transparent 0 4px, var(--color-border) 4px 5px);
   }
-  .metric {
-    --signal: var(--color-border-strong);
-    border-top: var(--token-line-width-metric) solid var(--signal);
-  }
-  .metric[data-trend='better'] {
-    --signal: var(--color-success);
-  }
-  .metric[data-trend='worse'] {
-    --signal: var(--color-danger);
-  }
-  .metric strong {
-    display: block;
-    color: var(--color-heading);
-    font: var(--token-weight-title) clamp(1.35rem, 2.4vw, 1.75rem) / 1.4 var(--token-font-heading);
-    letter-spacing: var(--token-tracking-figure);
-  }
 }
 @media (max-width: 640px) {
   .page-head h1 {

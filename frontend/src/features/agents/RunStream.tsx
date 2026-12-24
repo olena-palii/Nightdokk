@@ -3,7 +3,7 @@ import { CopyButton } from './CopyButton';
 import { formatAgo } from '@/domain/format';
 import { eventTrouble, type TroubleTone } from '@/domain/runTrouble';
 import type { Run, StageId, StreamEvent, StreamKind } from '@/domain/types';
-import { Badge, cx, EmptyState, Select, type StatusTone } from '@/ui';
+import { Badge, cx, EmptyState, Select, type StatusTone, Panel } from '@/ui';
 
 const STREAM_TONE: Record<StreamKind, StatusTone> = {
   bash: 'quiet',
@@ -81,11 +81,11 @@ export function RunStream({ run }: { run: Run }) {
       {events.length === 0 ? (
         <EmptyState>No stream events recorded yet.</EmptyState>
       ) : (
-        <ul aria-label="Stream events" className="divide-y divide-divider border rounded-panel border-border">
+        <Panel as="ul" aria-label="Stream events" className="divide-y divide-divider bg-transparent">
           {events.map((event, index) => (
             <StreamRow key={`${event.at}-${event.kind}-${String(index)}`} event={event} />
           ))}
-        </ul>
+        </Panel>
       )}
     </div>
   );

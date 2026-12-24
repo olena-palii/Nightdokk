@@ -1,7 +1,7 @@
 import { ChevronsLeftRight } from 'lucide-react';
 import { useState } from 'react';
 import type { ReportBlock, Run } from '@/domain/types';
-import { Badge, Button, Chip, Select } from '@/ui';
+import { Badge, Button, Chip, Select, Panel } from '@/ui';
 import { MockShot } from './MockShot';
 
 function versionLabels(run: Run): string[] {
@@ -69,7 +69,7 @@ function Swipe({
 }) {
   return (
     <div className="space-y-2">
-      <div className="relative overflow-hidden border rounded-panel border-border focus-within:ring-2 focus-within:ring-focus">
+      <Panel className="relative overflow-hidden focus-within:ring-2 focus-within:ring-focus bg-transparent">
         <MockShot kind={screen.kind} version={right.version} final={right.final} label={`${screen.title} target`} />
         <div className="pointer-events-none absolute inset-0" style={{ clipPath: `inset(0 ${String(100 - swipePct)}% 0 0)` }}>
           <MockShot kind={screen.kind} version={left.version} final={left.final} label={`${screen.title} baseline`} />
@@ -88,7 +88,7 @@ function Swipe({
           onChange={(event) => onSwipe(event.target.valueAsNumber)}
           className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0"
         />
-      </div>
+      </Panel>
       <div className="flex items-center justify-between gap-3">
         <span className="text-style-caption">{left.name}</span>
         <span className="text-style-caption">{right.name}</span>

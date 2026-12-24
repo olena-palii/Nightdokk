@@ -43,9 +43,9 @@ export function ColorsPage() {
         <Section key={group.group} title={group.group} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {group.tokens.map((token) => (
             <Panel key={token.name} padding="sm" className="flex items-center gap-3">
-              <div
+              <Panel
                 aria-hidden="true"
-                className="h-10 w-10 shrink-0 border rounded-panel border-border-strong"
+                className="h-10 w-10 shrink-0 border-border-strong bg-transparent"
                 style={{ backgroundColor: `var(${token.cssVar})` }}
               />
               <div className="min-w-0">
@@ -60,10 +60,10 @@ export function ColorsPage() {
 
       <Section title="Foreground / Background Pairs" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {CONTRAST_PAIRS.map((pair) => (
-          <div key={pair.label} className={`flex flex-col gap-1 border rounded-panel border-border px-3.5 py-2.5 ${pair.bgClass}`}>
+          <Panel key={pair.label} className={`flex flex-col gap-1 px-3.5 py-2.5 ${pair.bgClass}`}>
             <span className={`text-style-subheading ${pair.fgClass}`}>{pair.sample}</span>
             <span className={`text-style-code ${pair.fgClass}`}>{pair.label}</span>
-          </div>
+          </Panel>
         ))}
       </Section>
     </div>

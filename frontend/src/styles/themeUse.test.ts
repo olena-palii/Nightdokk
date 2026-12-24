@@ -67,6 +67,24 @@ const COMPONENT_RULES: readonly Rule[] = [
   },
 ];
 
+const FRAME_RULES: readonly Rule[] = [
+  {
+    name: 'a card put together by hand instead of Panel',
+    pattern: /(?<![\w-])border(?=[\s"'`])(?=.*(?<![\w-])rounded-panel\b)|(?<![\w-])rounded-panel\b(?=.*(?<![\w-])border[\s"'`])/,
+    caught: ['className="border rounded-panel border-border"', 'className="rounded-panel bg-surface border"'],
+  },
+  {
+    name: 'a frame without corners from the theme',
+    pattern: /["'`](?:[^"'`]*\s)?border(?=[\s"'`])(?![^"'`]*(?<![\w-])rounded-)(?<!rounded-[^"'`]*)/,
+    caught: ['className="border border-border p-2"', "'flex border'"],
+  },
+  {
+    name: 'the line, corner and shadow of a card used apart',
+    pattern: /(?<![\w-])shadow-panel\b|(?<![\w-])panel-(?:card|selected|question|message)\b/,
+    caught: ['className="shadow-panel"', 'className="panel-card"'],
+  },
+];
+
 const DRAWING_RULES: readonly Rule[] = [
   {
     name: 'type set on a chart text',
@@ -109,6 +127,10 @@ const STYLES = import.meta.glob<string>('./*.css', { query: '?raw', import: 'def
 const REPORT_DRAWINGS = ['ChatArtifacts.tsx', 'MockShot.tsx'];
 const DRAWN = Object.fromEntries(Object.entries(COMPONENTS).filter(([file]) => !REPORT_DRAWINGS.some((name) => file.endsWith(`/${name}`))));
 
+const SCREENS = Object.fromEntries(
+  Object.entries(COMPONENTS).filter(([file]) => !file.startsWith('../ui/') && !file.endsWith('/Gallery.tsx')),
+);
+
 function broken(files: Readonly<Record<string, string>>, { pattern }: Rule): string[] {
   return Object.entries(files).flatMap(([file, content]) =>
     content.split('\n').flatMap((line, index) => (pattern.test(line) ? [`${file}:${String(index + 1)} ${line.trim().slice(0, 120)}`] : [])),
@@ -125,6 +147,10 @@ describe('what a component may set itself', () => {
     expect(broken(COMPONENTS, rule)).toEqual([]);
   });
 
+  it.each(FRAME_RULES)('no screen has $name', (rule) => {
+    expect(broken(SCREENS, rule)).toEqual([]);
+  });
+
   it.each(DRAWING_RULES)('no chart has $name', (rule) => {
     expect(broken(DRAWN, rule)).toEqual([]);
   });
@@ -133,10 +159,9 @@ describe('what a component may set itself', () => {
     expect(broken(STYLES, rule)).toEqual([]);
   });
 
-  it.each([...COMPONENT_RULES, ...DRAWING_RULES, ...STYLE_RULES].flatMap((rule) => rule.caught.map((code) => ({ code, rule }))))(
-    'catches $code',
-    ({ code, rule }) => {
-      expect(rule.pattern.test(code)).toBe(true);
-    },
-  );
+  it.each(
+    [...COMPONENT_RULES, ...FRAME_RULES, ...DRAWING_RULES, ...STYLE_RULES].flatMap((rule) => rule.caught.map((code) => ({ code, rule }))),
+  )('catches $code', ({ code, rule }) => {
+    expect(rule.pattern.test(code)).toBe(true);
+  });
 });

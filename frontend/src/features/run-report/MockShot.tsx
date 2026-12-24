@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { ScreenKind } from '@/domain/types';
+import { Panel } from '@/ui';
 
 export interface MockShotProps {
   kind: ScreenKind;
@@ -94,11 +95,7 @@ const SCREENS: Record<ScreenKind, (props: ScreenProps) => ReactNode> = {
 export function MockShot({ kind, version, final, label }: MockShotProps) {
   const Screen = SCREENS[kind];
   return (
-    <svg
-      className="block w-full border rounded-panel border-border bg-surface-elevated"
-      viewBox="0 0 320 200"
-      role="img"
-      aria-label={label}>
+    <Panel as="svg" className="block w-full" viewBox="0 0 320 200" role="img" aria-label={label}>
       <rect width="320" height="18" fill="var(--color-surface-subtle)" />
       {[10, 20, 30].map((cx) => (
         <circle key={cx} cx={cx} cy="9" r="3" fill="var(--color-border-strong)" />
@@ -116,6 +113,6 @@ export function MockShot({ kind, version, final, label }: MockShotProps) {
       ))}
       <rect x="70" y="28" width="86" height="7" fill="var(--color-text-muted)" />
       <Screen changed={version > 0} final={final} />
-    </svg>
+    </Panel>
   );
 }

@@ -4,7 +4,7 @@ import { RUN_STAGE_LABELS } from '@/domain/orchestratorRuns';
 import { runModels, type ProviderId } from '@/domain/types';
 import { ProviderLabel } from '@/features/ai-limits/ProviderLabel';
 import { agents, skills } from '@/features/definition-link/definitions';
-import { Badge, Button, Select } from '@/ui';
+import { Badge, Button, Select, Panel } from '@/ui';
 import { cohortEffortOptions, withValidEffort } from './cohortEfforts';
 import { COHORT_GATES, type CohortFilter } from './cohortTypes';
 
@@ -151,7 +151,7 @@ export function CohortSelector({
   };
 
   return (
-    <div className="space-y-2.5 border rounded-panel border-border bg-surface-subtle p-panel-sm">
+    <Panel padding="sm" className="space-y-2.5 bg-surface-subtle">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="text-style-label">{label}</span>
@@ -220,6 +220,6 @@ export function CohortSelector({
       ) : null}
 
       <AddFilterButtons keys={availableExtras} onAdd={(key) => setAddedExtras((prev) => [...prev, key])} />
-    </div>
+    </Panel>
   );
 }

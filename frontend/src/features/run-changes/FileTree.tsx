@@ -1,7 +1,7 @@
 import { ChevronRight, FileText, Folder } from 'lucide-react';
 import { useState } from 'react';
 import type { FileChange } from '@/domain/types';
-import { cx, focusRing } from '@/ui';
+import { cx, focusRing, Panel } from '@/ui';
 
 interface FolderNode {
   name: string;
@@ -139,8 +139,8 @@ function FolderContents({ node, depth, ...tree }: TreeProps & { node: FolderNode
 
 export function FileTree({ files, ...tree }: TreeProps & { files: readonly FileChange[] }) {
   return (
-    <div className="overflow-hidden border rounded-panel border-border py-1">
+    <Panel className="overflow-hidden py-1 bg-transparent">
       <FolderContents node={buildFileTree(files)} depth={0} {...tree} />
-    </div>
+    </Panel>
   );
 }

@@ -42,9 +42,7 @@ function SpotCard({ spot }: { spot: Spotlight }) {
   const { question, unit, format } = WORDS[spot.metric];
   const peak = Math.max(1e-9, ...spot.ranked.map((entry) => entry.perRun));
   return (
-    <li
-      aria-label={question}
-      className={cx('space-y-2 border rounded-panel bg-surface-elevated p-panel-sm', spot.leader ? 'border-danger' : 'border-border')}>
+    <Panel as="li" padding="sm" aria-label={question} className={cx('space-y-2', spot.leader && 'border-danger')}>
       <h3 className="text-style-overline">{question}</h3>
       {spot.leader ? (
         <div>
@@ -83,7 +81,7 @@ function SpotCard({ spot }: { spot: Spotlight }) {
           </li>
         ))}
       </ol>
-    </li>
+    </Panel>
   );
 }
 

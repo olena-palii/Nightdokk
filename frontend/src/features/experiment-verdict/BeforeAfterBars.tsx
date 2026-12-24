@@ -1,5 +1,5 @@
 import type { MetricDelta } from '@/features/experiment-impact/experimentImpact';
-import { Badge, cx } from '@/ui';
+import { Badge, cx, Panel } from '@/ui';
 
 const AFTER_BAR: Record<MetricDelta['direction'], string> = {
   better: 'chart-good',
@@ -32,14 +32,14 @@ function MetricPair({ item, className }: { item: MetricDelta; className?: string
   const after = Number.parseFloat(item.after) || 0;
   const top = Math.max(before, after, 1);
   return (
-    <li className={cx('space-y-1.5 border rounded-panel border-border bg-surface-muted px-3 py-2.5', className)}>
+    <Panel as="li" className={cx('space-y-1.5 bg-surface-muted px-3 py-2.5', className)}>
       <div className="flex items-center justify-between gap-2">
         <span className="text-style-label">{item.label}</span>
         <Badge tone={DELTA_TONE[item.direction]}>{item.deltaText}</Badge>
       </div>
       <Bar name="Before" text={item.before} share={before / top} barClass="chart-rest" />
       <Bar name="After" text={item.after} share={after / top} barClass={AFTER_BAR[item.direction]} />
-    </li>
+    </Panel>
   );
 }
 

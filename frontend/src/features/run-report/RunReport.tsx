@@ -5,7 +5,7 @@ import { isReadyForYou } from '@/domain/attention';
 import { Check, FileText } from 'lucide-react';
 
 import { choiceKeys, type ReportBlock, type ReportOption, type Run } from '@/domain/types';
-import { cx, focusRing, Markdown } from '@/ui';
+import { cx, focusRing, Markdown, Panel } from '@/ui';
 import { Comparison } from './Comparison';
 import { MockShot } from './MockShot';
 import { useRunsStore } from '@/store/runs';
@@ -42,11 +42,11 @@ function Preview({ option }: { option: ReportOption }) {
     return <MockShot kind={preview.screen} version={1} final label={option.label} />;
   }
   return (
-    <span className="flex min-h-0 flex-col items-center justify-center gap-1 border rounded-panel border-border bg-surface-elevated text-center">
+    <Panel as="span" className="flex min-h-0 flex-col items-center justify-center gap-1 text-center">
       <strong className="text-[clamp(10px,6cqw,20px)]">{preview.heading}</strong>
       <span className="text-[clamp(9px,4cqw,14px)] text-text-muted">{preview.detail}</span>
       <span className="mt-1 bg-primary rounded-control px-2 py-1 text-[clamp(9px,4cqw,14px)] text-on-primary">{preview.action}</span>
-    </span>
+    </Panel>
   );
 }
 
@@ -61,17 +61,17 @@ function Choices({ block, run, index }: { block: Extract<ReportBlock, { kind: 'c
           const option = block.options[key];
           const selected = key === block.selected;
           return (
-            <button
+            <Panel
+              as="button"
+              kind={selected ? 'selected' : 'card'}
               type="button"
               key={key}
               disabled={!editable}
               aria-pressed={selected}
               aria-label={key + ' · ' + option.label}
               className={cx(
-                '@container grid size-full min-h-0 min-w-0 enabled:cursor-pointer grid-rows-[auto_minmax(0,1fr)] gap-2 border rounded-panel p-2 text-left transition-colors [&>svg]:h-full',
-                selected
-                  ? 'border-accent bg-accent-soft ring-1 ring-accent'
-                  : 'border-border bg-surface-subtle enabled:hover:border-accent',
+                '@container grid size-full min-h-0 min-w-0 enabled:cursor-pointer grid-rows-[auto_minmax(0,1fr)] gap-2 p-2 text-left transition-colors [&>svg]:h-full',
+                selected ? 'ring-1 ring-accent' : 'bg-surface-subtle enabled:hover:border-accent',
                 focusRing,
               )}
               onClick={() => selectReportOption(run.id, index, key)}>
@@ -87,7 +87,7 @@ function Choices({ block, run, index }: { block: Extract<ReportBlock, { kind: 'c
                 {selected && <Check className="ml-auto shrink-0" size={16} aria-hidden />}
               </span>
               <Preview option={option} />
-            </button>
+            </Panel>
           );
         })}
       </div>
@@ -112,7 +112,7 @@ function Chart({ block }: { block: Extract<ReportBlock, { kind: 'chart' }> }) {
           Median of {block.samples} runs · Before: {block.before} · After: {block.after}
         </span>
       </figcaption>
-      <div className="space-y-4 border rounded-panel border-border bg-surface-subtle p-panel">
+      <Panel padding="md" className="space-y-4 bg-surface-subtle">
         {block.rows.map((row) => (
           <div key={row.label} className="space-y-1">
             <h4 className="text-style-label">{row.label}</h4>
@@ -130,7 +130,7 @@ function Chart({ block }: { block: Extract<ReportBlock, { kind: 'chart' }> }) {
             ))}
           </div>
         ))}
-      </div>
+      </Panel>
     </figure>
   );
 }
