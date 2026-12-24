@@ -85,8 +85,8 @@
   --token-page-pad-narrow: 0.5rem;
   --token-page-gutter: clamp(12px, 1.6vw, 32px);
 
-  --token-mast-height: 4.5rem;
-  --token-mast-height-narrow: 3.5rem;
+  --token-mast-height: 3.25rem;
+  --token-mast-height-narrow: 3rem;
   --token-mast-surface: var(--token-surface-muted);
   --token-mast-edge: none;
   --token-foot-height: 3.25rem;

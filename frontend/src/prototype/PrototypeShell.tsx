@@ -12,7 +12,6 @@ import { iconLabel, projectIcon } from '@/features/projects/ProjectIconPicker';
 import { QuickCaptureForm, useInboxTransfer } from '@/features/quick-capture/QuickCaptureForm';
 import { AgentCharacterProvider } from '@/features/run-agent/AgentCharacter';
 import { AppShell } from '@/features/app-shell/AppShell';
-import { ShiftLog } from '@/features/shift-log/ShiftLog';
 import { DockMark, cx, focusRing } from '@/ui';
 import { agentsRoute, formatRoute, type PrototypeRoute } from '@/domain/route';
 import { ActivePage } from './ActivePage';
@@ -22,9 +21,6 @@ import { useNavGroups } from './useNavGroups';
 import { PrototypeStoreProvider } from './store';
 import { useProjectsStore } from '@/store/projects';
 import { useLimitsStore } from '@/store/limits';
-import { useRunsStore } from '@/store/runs';
-import { isOwnRun } from '@/domain/format';
-import { runSignal } from '@/domain/stages';
 import { useInboxStore } from '@/store/inbox';
 
 export function PrototypeApp() {
@@ -73,7 +69,6 @@ function mainClass(route: PrototypeRoute): string {
 
 function PrototypeShell() {
   const { projects, selectedProjectIds, selectOnlyProject, selectAllProjects } = useProjectsStore();
-  const { runs } = useRunsStore();
   const { limits } = useLimitsStore();
   const { captureToInbox } = useInboxStore();
   useInboxTransfer(captureToInbox);
@@ -89,15 +84,6 @@ function PrototypeShell() {
       onClick: () => navigate(target),
     })),
   }));
-  const shifts = runs
-    .filter((run) => isOwnRun(run) && run.status.state !== 'queued')
-    .map((run) => ({
-      id: run.id,
-      title: run.title,
-      minutes: run.elapsedSec / 60,
-      startedMinAgo: run.updatedMinAgo + run.elapsedSec / 60,
-      state: runSignal(run).state,
-    }));
   useStartPage(route, navGroups.counts.requests, replace);
 
   return (
@@ -115,7 +101,6 @@ function PrototypeShell() {
           </button>
         </>
       }
-      panorama={<ShiftLog runs={shifts} />}
       groups={groups}
       project={
         activeProject && {
