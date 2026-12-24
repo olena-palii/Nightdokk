@@ -1,0 +1,18 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["src/main.tsx", "src/prototype/main.tsx"],
+  "project": ["src/**/*.{ts,tsx}", "!src/gallery/**", "!src/test/**", "!src/**/*.test.{ts,tsx}"],
+  "include": ["files", "exports", "types"],
+  // The live event stream, which nothing imports until sessions move from the prototype into the product.
+  "ignoreFiles": ["src/api/events.ts", "src/hooks/useEventStream.ts"],
+  "ignoreExportsUsedInFile": true,
+  "tags": ["-galleryOnly"],
+  "vite": false,
+  "vitest": false,
+  "playwright": false,
+  "ignoreIssues": {
+    "src/ui/index.ts": ["types"],
+    "src/api/schema.ts": ["types"],
+    "src/api/types.ts": ["types"]
+  }
+}

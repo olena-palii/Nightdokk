@@ -1,0 +1,95 @@
+@theme {
+  --font-sans: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@layer base {
+  :is(pre, code, kbd, samp) {
+    font-family: var(--font-mono);
+  }
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+@layer components {
+  .text-style-title {
+    font-family: var(--font-sans);
+    font-size: 1.25rem;
+    line-height: 1.75rem;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    color: var(--color-heading);
+  }
+
+  .text-style-heading {
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--color-heading);
+  }
+
+  .text-style-subheading {
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 600;
+    color: var(--color-heading);
+  }
+
+  .text-style-body {
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    line-height: 1.375rem;
+    font-weight: 400;
+    color: var(--color-text);
+  }
+
+  .text-style-label {
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
+    line-height: 1.15rem;
+    font-weight: 500;
+    color: var(--color-text-secondary);
+  }
+
+  .text-style-caption {
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    font-weight: 400;
+    color: var(--color-text-muted);
+  }
+
+  .text-style-overline {
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    line-height: 1.125rem;
+    font-weight: 500;
+    color: var(--color-text-secondary);
+  }
+
+  .text-style-code {
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    font-weight: 400;
+  }
+}
+
+.report-copy {
+  max-width: 70ch;
+  font: 400 1rem/1.6 var(--font-sans);
+  color: var(--color-text);
+}
+.report-copy :is(p, ul, ol) {
+  margin-block: 0.65em;
+}
+.report-copy li::marker {
+  color: var(--color-accent);
+}

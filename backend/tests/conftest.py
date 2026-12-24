@@ -1,0 +1,88 @@
+import os
+import subprocess
+from pathlib import Path
+from uuid import uuid4
+
+import pytest
+from hypothesis import settings
+
+from demo.fakes import FakeClock, FakeExecutionNode, FakeProvider
+from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository
+from nightdokk.adapters.sqlite.database import Database
+from nightdokk.adapters.sqlite.sessions import (
+    SqliteArtifactRepository,
+    SqliteEventRepository,
+    SqliteSessionRepository,
+)
+from nightdokk.adapters.sqlite.usage import SqliteLimitRepository, SqliteTokenUsageRepository
+from nightdokk.adapters.vcs import GitVcsAdapter
+from nightdokk.app.sessions import SessionHost, SessionRepositories, SessionService, SessionStorage
+from nightdokk.core.models import Session
+from support import GIT, Lifecycle, create_session
+
+PROPERTY_PROFILES = {"quick": (10, 10), "normal": (100, 50), "deep": (5000, 100)}
+
+for name, (examples, steps) in PROPERTY_PROFILES.items():
+    settings.register_profile(
+        name, max_examples=examples, stateful_step_count=steps, deadline=None, print_blob=True
+    )
+settings.load_profile(os.environ.get("PROPERTY_PROFILE", "normal"))
+
+
+@pytest.fixture
+def stored_session(tmp_path: Path) -> tuple[Database, Session]:
+    db = Database(tmp_path / "test.db")
+    db.migrate()
+    return db, create_session(db, tmp_path)
+
+
+@pytest.fixture
+def lifecycle(
+    stored_session: tuple[Database, Session],
+    tmp_path: Path,
+) -> Lifecycle:
+    db, previous = stored_session
+    project = SqliteProjectRepository(db).get_project(previous.project_id)
+    subprocess.run([GIT, "init", "-b", "main", str(project.repo_path)], check=True)
+    subprocess.run(
+        [
+            GIT,
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.com",
+            "commit",
+            "--allow-empty",
+            "-m",
+            "initial",
+        ],
+        cwd=project.repo_path,
+        check=True,
+    )
+    workspaces = tmp_path / "workspaces"
+    artifacts = tmp_path / "artifacts"
+    workspaces.mkdir()
+    artifacts.mkdir()
+    execution, clock = FakeExecutionNode(), FakeClock()
+    usage = SqliteTokenUsageRepository(db)
+    service = SessionService(
+        repositories=SessionRepositories(
+            sessions=SqliteSessionRepository(db),
+            events=SqliteEventRepository(db),
+            usage=usage,
+            limits=SqliteLimitRepository(db),
+            artifacts=SqliteArtifactRepository(db),
+            projects=SqliteProjectRepository(db),
+        ),
+        host=SessionHost(
+            execution=execution,
+            vcs=GitVcsAdapter(Path("/usr/bin/git")),
+            clock=clock,
+            storage=SessionStorage(workspaces, artifacts, 30, 64),
+        ),
+        providers={"codex": FakeProvider()},
+        image="test-image",
+    )
+    identifier = uuid4()
+    session = previous.validated_copy(id=identifier, branch_name=f"nightdokk/{identifier}")
+    return service, session, execution, clock, usage

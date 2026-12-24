@@ -1,0 +1,105 @@
+name: Cache frontend dependencies
+
+# Saves frontend/node_modules and the Playwright browsers on main, keyed by the hash of the
+# lock file. GitHub lets a pull request read the caches of its base branch, not those of other
+# pull requests, so they are made here. Nothing starts it on a schedule or after a merge: the
+# Repository checks job of a pull request starts it when main has no cache for its lock file,
+# and waits for it. Each run also deletes the caches that nothing will read again.
+
+on:
+  workflow_dispatch:
+
+# Pull requests that ask at the same time wait for one run instead of building in parallel;
+# a run that finds the caches already saved only cleans up.
+concurrency:
+  group: cache-frontend-dependencies
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  # Deleting caches needs write access to Actions.
+  actions: write
+  # The cleanup keeps the caches of open pull requests, so it lists them.
+  pull-requests: read
+
+jobs:
+  save:
+    name: Save node_modules and Playwright browsers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      # The same paths and keys as in ci.yml.
+      - name: Look for saved node_modules
+        id: node-modules
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: frontend/node_modules
+          key: node-modules-${{ runner.os }}-node22-${{ hashFiles('frontend/package-lock.json') }}
+          lookup-only: true
+
+      - name: Look for saved Playwright browsers
+        id: playwright
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
+          lookup-only: true
+
+      # Playwright comes with node_modules, so it is installed whenever either cache is missing.
+      - name: Install locked dependencies
+        if: steps.node-modules.outputs.cache-hit != 'true' || steps.playwright.outputs.cache-hit != 'true'
+        working-directory: frontend
+        run: npm ci
+
+      - name: Save node_modules
+        if: steps.node-modules.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: frontend/node_modules
+          key: ${{ steps.node-modules.outputs.cache-primary-key }}
+
+      # Only the browser: the system packages it needs are installed by each job that runs it.
+      - name: Download Chromium for Playwright
+        if: steps.playwright.outputs.cache-hit != 'true'
+        working-directory: frontend
+        run: npx playwright install chromium
+
+      - name: Save Playwright browsers
+        if: steps.playwright.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.playwright.outputs.cache-primary-key }}
+
+      # Deletes the caches of closed and merged pull requests and of other branches: nothing reads
+      # them again. On main it keeps the 4 newest versions of each frontend cache, so a pull
+      # request on a recent lock file still finds its own.
+      - name: Delete caches nothing will read
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP_ON_MAIN: 4
+        run: |
+          open=$(gh pr list --state open --limit 200 --json number -q '.[].number')
+          caches=$(gh cache list --limit 1000 --sort created_at --order desc --json id,key,ref)
+          stale=$(jq -r --arg open "$open" --argjson keep "$KEEP_ON_MAIN" '
+            ($open | split("\n") | map(select(. != ""))) as $open
+            | (map(select(.ref == "refs/heads/main" and (.key | test("^(node-modules|playwright)-"))))
+               | group_by(.key | capture("^(?<kind>node-modules|playwright)-").kind)
+               | map(.[$keep:]) | flatten | map(.id)) as $old_on_main
+            | .[]
+            | select(
+                (.ref | test("^refs/pull/")) and ((.ref | capture("^refs/pull/(?<n>[0-9]+)/").n) as $n | ($open | index($n) | not))
+                or ((.ref | startswith("refs/heads/")) and .ref != "refs/heads/main")
+                or (.id as $id | $old_on_main | index($id))
+              )
+            | "\(.id)\t\(.ref)\t\(.key)"' <<<"$caches")
+          if [ -z "$stale" ]; then echo "No caches to delete."; exit 0; fi
+          while IFS=$'\t' read -r id ref key; do
+            echo "Deleting $key ($ref)"
+            gh cache delete "$id"
+          done <<<"$stale"

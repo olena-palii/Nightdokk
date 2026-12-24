@@ -1,0 +1,146 @@
+import { Download } from 'lucide-react';
+import { useId, useRef, type ReactNode } from 'react';
+
+import { formatElapsed, formatUsage, runTotals } from '@/domain/format';
+import { STAGE_LABELS } from '@/domain/stages';
+import type { Run } from '@/domain/types';
+import { runAgent } from '@/domain/runAgents';
+import { Message, useFollowLatest, type TabItem } from '@/ui';
+import { QuestionPrompt } from '@/features/agent-question/QuestionReplyBox';
+import { AgentIdentity } from '@/features/agent-identity/AgentIdentity';
+import { ChatComposer } from './ChatComposer';
+import { ChatLog } from './ChatLog';
+import { conversationMarkdown } from '@/features/chat-export/exportChat';
+import { useRunsStore } from '@/store/runs';
+import { canCancelRun } from '@/domain/runState';
+import { useChatDraft } from '@/store/chatDrafts';
+
+export function chatTab(run: Run, selected: boolean): TabItem<'chat'> {
+  return {
+    id: 'chat',
+    label: 'Chat',
+    count: run.status.state === 'waiting_input' && run.question && !selected ? 1 : undefined,
+    tone: 'attention',
+  };
+}
+
+function ChatFooter({ run, composer }: { run: Run; composer: ReactNode }) {
+  const origin = run.origin ?? 'nightdokk';
+  if (origin !== 'nightdokk') return <ReadOnlyNote origin={origin} />;
+  if (!canCancelRun(run)) return <p className="border-t border-border pt-3 text-style-caption">Session ended · Read-only conversation</p>;
+  return composer;
+}
+
+function ReadOnlyNote({ origin }: { origin: Exclude<NonNullable<Run['origin']>, 'nightdokk'> }) {
+  return (
+    <p className="border-t border-border pt-3 text-style-caption">
+      Started in {origin === 'claude-desktop' ? 'Claude Desktop' : 'a terminal'} · Nightdokk shows it read-only; write to it there.
+    </p>
+  );
+}
+
+function ExportLink({ run, author }: { run: Run; author: string }) {
+  return (
+    <a
+      download={`${run.id}-chat.md`}
+      aria-label="Export the conversation as Markdown"
+      title="Export the conversation as Markdown"
+      href={`data:text/markdown;charset=utf-8,${encodeURIComponent(conversationMarkdown(run, author))}`}
+      className="touch-target p-1 text-text-muted hover:bg-hover hover:text-heading">
+      <Download size={14} aria-hidden />
+    </a>
+  );
+}
+
+function ChatHeader({ run, session, author }: { run: Run; session: boolean; author: string }) {
+  const showStage = !session && run.kind === 'orchestrator';
+  return (
+    <div
+      aria-label="Current agent"
+      className="run-chat-head flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border pb-3 @max-[30rem]:[&>span]:text-[11px]">
+      <AgentIdentity run={run} understated />
+      <span className="text-style-caption text-text-muted">
+        {showStage && <>{STAGE_LABELS[run.stage].label} · </>}
+        {run.contextPercent === null ? 'Context unavailable' : `${String(run.contextPercent)}% context`}
+      </span>
+      <span className="ml-auto text-style-caption text-text-faint tabular-nums">
+        {formatUsage(runTotals(run))} · {formatElapsed(run.elapsedSec)}
+      </span>
+      <ExportLink run={run} author={author} />
+    </div>
+  );
+}
+
+export function RunChat({ run, session, onChanges }: { run: Run; session: boolean; onChanges: () => void }) {
+  const { messageRun, replyToRun, decideToolCall } = useRunsStore();
+  const chat = useChatDraft(run.id);
+  const { draft, files, answer, correction, update } = chat;
+  const follow = useFollowLatest(run.stream.length);
+  const author = run.kind === 'job' ? 'Session agent' : 'Orchestrator manager';
+  const running = run.status.state === 'running';
+  const input = useRef<HTMLTextAreaElement>(null);
+  const promptId = useId();
+  const pending = run.status.state === 'waiting_input' && run.question;
+
+  const answering = Boolean(pending && !correction);
+  const ready = answering ? Boolean(answer.trim()) : Boolean(draft.trim() || files.length);
+
+  function send(interrupt: boolean): string | null {
+    if (!ready) return null;
+    if (!navigator.onLine) return 'You are offline, so nothing was sent. Your message is kept; send it again when you are back online.';
+    follow.setReadingHistory(false);
+    if (answering) {
+      replyToRun(run.id, answer);
+      update({ answer: '' });
+      return null;
+    }
+    messageRun(run.id, draft, files, interrupt);
+    update({ draft: '', files: [], correction: false });
+    return null;
+  }
+
+  const question = pending && (
+    <Message author={runAgent(run).name} member={runAgent(run).name} meta="Needs your answer">
+      <QuestionPrompt
+        question={pending}
+        targetId={run.id}
+        promptId={promptId}
+        draft={answer}
+        onSelect={(value) => {
+          update({ answer: value, correction: false });
+          input.current?.focus({ preventScroll: true });
+        }}
+      />
+    </Message>
+  );
+  return (
+    <section aria-label="Session chat" className="run-chat @container flex min-h-0 flex-1 flex-col gap-3">
+      <ChatLog
+        run={run}
+        author={runAgent(run).name}
+        member={runAgent(run).name}
+        header={<ChatHeader run={run} session={session} author={author} />}
+        follow={follow}
+        question={question}
+        onChanges={onChanges}
+        answers={{ origin: run.origin, onDecide: (callId, approved, reason) => decideToolCall(run.id, callId, approved, reason) }}
+      />
+      <div className="shrink-0" data-chat-footer>
+        <ChatFooter
+          run={run}
+          composer={
+            <ChatComposer
+              runId={run.id}
+              author={author}
+              input={input}
+              promptId={promptId}
+              chat={chat}
+              onSend={send}
+              mode={{ answering, pending: Boolean(pending), running, ready }}
+            />
+          }
+        />
+      </div>
+    </section>
+  );
+}

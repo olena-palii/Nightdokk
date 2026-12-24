@@ -1,0 +1,28 @@
+export const DEFINITION_SCOPES: Record<string, readonly string[]> = {
+  planner: ["manager:boards"],
+  triage: ["manager:inbox"],
+  "security-audit": ["stage:verify"],
+  "worktree-sync": ["session"],
+  "local-runner": ["session"],
+  architect: ["stage:implement"],
+  autonomous: ["general"],
+  coder: ["stage:implement", "stage:refactor"],
+  researcher: ["general"],
+  reviewer: ["stage:review"],
+  tester: ["stage:reproduce"],
+  verifier: ["stage:verify"],
+  "design-review": ["stage:implement", "stage:review"],
+  "test-suite": ["stage:reproduce", "stage:verify"],
+  "code-review": ["stage:verify", "stage:review"],
+  "repo-search": ["general"],
+};
+
+export const AGENT_SKILLS: Record<string, readonly string[]> = {
+  coder: ["repo-search", "code-review", "design-review"],
+  reviewer: ["code-review", "design-review"],
+  verifier: ["test-suite", "code-review"],
+  tester: ["test-suite", "repo-search"],
+  architect: ["repo-search"],
+  "security-audit": ["code-review", "repo-search"],
+  planner: ["repo-search"],
+};

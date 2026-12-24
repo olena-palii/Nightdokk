@@ -1,0 +1,31 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { INITIAL_RUNS } from '@/mocks/mockData';
+import { PrototypeStoreProvider } from '@/prototype/store';
+import { RunReport } from './RunReport';
+
+describe('RunReport', () => {
+  it('renders the summary as Markdown, so code shows as code and not as backticks', () => {
+    const base = INITIAL_RUNS.find((run) => run.id === 'run-103');
+    if (!base) throw new Error('Missing run-103');
+    const run = { ...base, review: { ...base.review, summary: 'Validates rows in `src/csv/validate.ts` before import.' } };
+    render(
+      <PrototypeStoreProvider>
+        <RunReport run={run} />
+      </PrototypeStoreProvider>,
+    );
+    expect(screen.getByText('src/csv/validate.ts').tagName).toBe('CODE');
+    expect(screen.queryByText(/`src\/csv/)).toBeNull();
+  });
+
+  it('ends with what was decided for you in a completed run', () => {
+    const run = INITIAL_RUNS.find((item) => item.id === 'run-111');
+    if (!run) throw new Error('Missing run-111');
+    render(
+      <PrototypeStoreProvider>
+        <RunReport run={run} />
+      </PrototypeStoreProvider>,
+    );
+    expect(screen.getByRole('region', { name: 'Decided for you' })).toBeInTheDocument();
+  });
+});

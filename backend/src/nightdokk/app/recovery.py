@@ -1,0 +1,89 @@
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+
+from nightdokk.core.models import LimitWindow, Recovery, Session
+from nightdokk.core.ports import (
+    CompletedEvent,
+    LimitRepositoryPort,
+    ProviderEvent,
+    RetryEvent,
+    ToolCallEvent,
+    ToolResultEvent,
+)
+
+MAX_RETRIES = 3
+RETRY_DELAY = timedelta(seconds=10)
+RETRY_GROWTH = 3
+UNKNOWN_RESET = timedelta(hours=5, minutes=1)
+RESET_MARGIN = timedelta(minutes=1)
+
+
+@dataclass(frozen=True)
+class Hold:
+    resume_at: datetime
+    recovery: Recovery
+
+
+@dataclass(frozen=True)
+class Fail:
+    message: str
+
+
+def hold_for_retry(recovery: Recovery, event: RetryEvent, now: datetime) -> Hold | Fail:
+    if event.reason == "turn_limit":
+        if recovery.continued:
+            return Fail(f"The turn limit was reached again: {event.message}")
+        return Hold(now, recovery.validated_copy(continued=True))
+    if recovery.retries >= MAX_RETRIES:
+        return Fail(f"The provider failed {MAX_RETRIES + 1} times: {event.message}")
+    delay = RETRY_DELAY * RETRY_GROWTH**recovery.retries
+    return Hold(now + delay, recovery.validated_copy(retries=recovery.retries + 1))
+
+
+def _known_reset(
+    limits: LimitRepositoryPort, session: Session, resets_at: datetime | None, now: datetime
+) -> datetime | None:
+    if resets_at is not None:
+        limits.upsert_limit(
+            LimitWindow(
+                provider=session.provider,
+                account_id="default",
+                window_kind="5h",
+                remaining_pct=0.0,
+                resets_at=resets_at,
+                source="rate_limit_signal",
+                updated_at=now,
+            )
+        )
+        return resets_at
+    known = [
+        window.resets_at
+        for window in limits.list_limits()
+        if window.provider == session.provider
+        and window.remaining_pct == 0.0
+        and window.resets_at is not None
+        and window.resets_at > now
+    ]
+    return max(known, default=None)
+
+
+def hold_for_limit(
+    limits: LimitRepositoryPort, session: Session, resets_at: datetime | None, now: datetime
+) -> Hold | Fail:
+    reset = _known_reset(limits, session, resets_at, now)
+    held = session.recovery.limit_reset
+    if held is not None and (reset is None or reset <= held):
+        return Fail(f"The usage limit was reached again without progress after {held.isoformat()}")
+    if reset is None:
+        resumes = now + UNKNOWN_RESET
+        return Hold(resumes, session.recovery.validated_copy(limit_reset=resumes))
+    return Hold(reset + RESET_MARGIN, session.recovery.validated_copy(limit_reset=reset))
+
+
+def progressed(session: Session, event: ProviderEvent) -> Session:
+    recovery = session.recovery
+    if not isinstance(event, (ToolCallEvent, ToolResultEvent, CompletedEvent)):
+        return session
+    if recovery.retries == 0 and recovery.limit_reset is None:
+        return session
+    return session.validated_copy(recovery=recovery.validated_copy(retries=0, limit_reset=None))

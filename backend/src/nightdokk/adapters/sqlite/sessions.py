@@ -1,0 +1,204 @@
+import json
+import sqlite3
+from collections.abc import Generator
+from contextlib import contextmanager
+from datetime import datetime
+from uuid import UUID
+
+from nightdokk.adapters.sqlite.database import Database
+from nightdokk.core.models import (
+    Artifact,
+    DomainEvent,
+    DomainEventKind,
+    Session,
+    TruncatedPayload,
+)
+from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
+
+
+def session_values(session: Session) -> dict[str, object]:
+    values: dict[str, object] = session.model_dump(
+        mode="json", exclude={"orchestrator", "paused_limit", "branch_fetch", "stop", "recovery"}
+    )
+    link = session.orchestrator
+    paused = session.paused_limit
+    values["orchestrator_run_id"] = str(link.run_id) if link else None
+    values["orchestrator_step_id"] = link.step_id if link else None
+    values["resume_at"] = paused.resume_at.isoformat() if paused else None
+    fetch = session.branch_fetch
+    values["branch_fetch_json"] = fetch.model_dump_json() if fetch else None
+    values["recovery_json"] = session.recovery.model_dump_json()
+    stop = session.stop
+    values["stop_kind"] = stop.kind if stop else None
+    values["stop_acknowledged"] = stop is not None and stop.acknowledged
+    return values
+
+
+def row_to_session(row: sqlite3.Row) -> Session:
+    values: dict[str, object] = dict(row)
+    run_id = values.pop("orchestrator_run_id")
+    step_id = values.pop("orchestrator_step_id")
+    resume_at = values.pop("resume_at")
+    branch_fetch = values.pop("branch_fetch_json")
+    values["recovery"] = json.loads(str(values.pop("recovery_json")))
+    stop_kind = values.pop("stop_kind")
+    stop_acknowledged = values.pop("stop_acknowledged") == 1
+    if stop_kind is not None:
+        values["stop"] = {
+            "number": values["stop_count"],
+            "kind": stop_kind,
+            "acknowledged": stop_acknowledged,
+        }
+    if run_id is not None or step_id is not None:
+        values["orchestrator"] = {"run_id": run_id, "step_id": step_id}
+    if resume_at is not None:
+        values["paused_limit"] = {"resume_at": resume_at}
+    if branch_fetch is not None:
+        values["branch_fetch"] = json.loads(str(branch_fetch))
+    values["needs_graphics"] = values["needs_graphics"] == 1
+    values["pinned"] = values["pinned"] == 1
+    return Session.model_validate_json(json.dumps(values))
+
+
+class SqliteSessionRepository:
+    def __init__(self, database: Database) -> None:
+        self._database = database
+
+    @contextmanager
+    def stream_transaction(self) -> Generator[None]:
+        with self._database.write():
+            yield
+
+    def create_session(self, session: Session, tags: tuple[str, ...] = ()) -> None:
+        values = session_values(session)
+        columns = ", ".join(values)
+        placeholders = ", ".join(f":{column}" for column in values)
+        with self._database.write() as conn:
+            conn.execute(f"INSERT INTO sessions ({columns}) VALUES ({placeholders})", values)  # noqa: S608
+            conn.executemany(
+                "INSERT OR IGNORE INTO run_tags (run_id, tag) VALUES (?, ?)",
+                (
+                    (str(session.orchestrator.run_id if session.orchestrator else session.id), tag)
+                    for tag in dict.fromkeys(tags)
+                ),
+            )
+
+    def get_session(self, session_id: UUID) -> Session:
+        with self._database.connect() as conn:
+            row = conn.execute("SELECT * FROM sessions WHERE id = ?", (str(session_id),)).fetchone()
+        if row is None:
+            raise LookupError(f"Session not found: {session_id}")
+        return row_to_session(row)
+
+    def update_session(self, session: Session) -> None:
+        values = session_values(session)
+        assignments = ", ".join(f"{column} = :{column}" for column in values if column != "id")
+        with self._database.write() as conn:
+            cursor = conn.execute(f"UPDATE sessions SET {assignments} WHERE id = :id", values)  # noqa: S608
+            if cursor.rowcount == 0:
+                raise LookupError(f"Session not found: {session.id}")
+
+    def list_sessions(
+        self,
+        *,
+        project_id: UUID | None = None,
+        state: SessionState | None = None,
+        tag: str | None = None,
+    ) -> list[Session]:
+        with self._database.connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT * FROM sessions
+                WHERE (:project IS NULL OR project_id = :project)
+                  AND (:state IS NULL OR state = :state)
+                  AND (:tag IS NULL OR EXISTS (
+                      SELECT 1 FROM run_tags
+                      WHERE run_id = COALESCE(sessions.orchestrator_run_id, sessions.id)
+                        AND tag = :tag
+                  ))
+                ORDER BY created_at, id
+                """,
+                {"project": str(project_id) if project_id else None, "state": state, "tag": tag},
+            ).fetchall()
+        return [row_to_session(row) for row in rows]
+
+    def list_unfetched_sessions(self) -> list[Session]:
+        with self._database.connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT * FROM sessions
+                WHERE branch_fetch_json IS NULL
+                  AND state IN (SELECT value FROM json_each(?))
+                ORDER BY created_at, id
+                """,
+                (json.dumps(tuple(TERMINAL_STATES)),),
+            ).fetchall()
+        return [row_to_session(row) for row in rows]
+
+
+class SqliteEventRepository:
+    def __init__(self, database: Database) -> None:
+        self._database = database
+
+    def append_event(
+        self, session_id: UUID, kind: DomainEventKind, payload_json: str, created_at: datetime
+    ) -> DomainEvent:
+        if len(payload_json.encode("utf-8")) > 8192:
+            payload_json = TruncatedPayload().model_dump_json()
+        with self._database.write() as conn:
+            row = conn.execute(
+                """
+                INSERT INTO events (session_id, kind, payload_json, created_at)
+                VALUES (?, ?, ?, ?) RETURNING *
+                """,
+                (str(session_id), kind, payload_json, created_at.isoformat()),
+            ).fetchone()
+            return DomainEvent.model_validate_json(json.dumps(dict(row)))
+
+    def count_events(self, session_id: UUID) -> int:
+        with self._database.connect() as conn:
+            row = conn.execute(
+                "SELECT COUNT(*) FROM events WHERE session_id = ?", (str(session_id),)
+            ).fetchone()
+        return int(row[0])
+
+    def list_events(
+        self, session_id: UUID, *, after_id: int = 0, kind: DomainEventKind | None = None
+    ) -> list[DomainEvent]:
+        with self._database.connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT * FROM events
+                WHERE session_id = ? AND id > ? AND kind = COALESCE(?, kind)
+                ORDER BY id
+                """,
+                (str(session_id), after_id, kind),
+            ).fetchall()
+        return [DomainEvent.model_validate_json(json.dumps(dict(row))) for row in rows]
+
+
+class SqliteArtifactRepository:
+    def __init__(self, database: Database) -> None:
+        self._database = database
+
+    def add_artifact(self, artifact: Artifact) -> None:
+        with self._database.write() as conn:
+            conn.execute(
+                """
+                INSERT INTO artifacts (
+                    id, session_id, direction, relative_path, mime_type, size_bytes, created_at
+                ) VALUES (
+                    :id, :session_id, :direction, :relative_path, :mime_type, :size_bytes,
+                    :created_at
+                )
+                """,
+                artifact.model_dump(mode="json"),
+            )
+
+    def list_artifacts(self, session_id: UUID) -> list[Artifact]:
+        with self._database.connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM artifacts WHERE session_id = ? ORDER BY created_at, id",
+                (str(session_id),),
+            ).fetchall()
+        return [Artifact.model_validate_json(json.dumps(dict(row))) for row in rows]

@@ -1,0 +1,133 @@
+import { useBoardLists } from '@/features/board-lists/useBoardLists';
+import { getBoardNotificationCounts } from '@/features/board-tabs/boardNotifications';
+import { isWorkingRun } from '@/domain/format';
+import { agentsRoute, INBOX_ROUTE, type PrototypeRoute } from '@/domain/route';
+import type { OwnedPage, StatusTone } from '@/ui';
+
+import { useProjectsStore } from '@/store/projects';
+import { useRunsStore } from '@/store/runs';
+import { useBoardsStore } from '@/store/boards';
+import { useChatsStore } from '@/store/chats';
+import { useAttention } from '@/store/attention';
+
+export interface NavItem {
+  page: OwnedPage;
+  label: string;
+  route: PrototypeRoute;
+  active: boolean;
+  count?: number;
+  tone?: StatusTone;
+}
+
+export interface NavGroup {
+  title: string;
+  items: NavItem[];
+}
+
+interface NavCounts {
+  requests: number;
+  ready: number;
+  waiting: number;
+  inbox: number;
+  running: number;
+  boardNotifications: number;
+}
+
+function families(route: PrototypeRoute, counts: NavCounts): NavGroup[] {
+  return [
+    {
+      title: 'Knowledge',
+      items: [{ page: 'knowledge', label: 'Knowledge', route: { page: 'knowledge', noteId: null }, active: route.page === 'knowledge' }],
+    },
+    {
+      title: 'Inbox',
+      items: [{ page: 'inbox', label: 'Inbox', route: INBOX_ROUTE, active: route.page === 'attention', count: counts.inbox }],
+    },
+    {
+      title: 'Agents',
+      items: [
+        {
+          page: 'agents',
+          label: 'Agents',
+          route: agentsRoute('requests'),
+          active: route.page === 'agents' || route.page === 'run',
+          count: counts.waiting,
+          tone: 'attention',
+        },
+        { page: 'stages', label: 'Stages', route: { page: 'stages', stageKey: null }, active: route.page === 'stages' },
+        { page: 'library', label: 'Agents & Skills', route: { page: 'library', name: null }, active: route.page === 'library' },
+      ],
+    },
+    {
+      title: 'Boards',
+      items: [
+        {
+          page: 'boards',
+          label: 'Boards',
+          route: { page: 'boards', boardId: null },
+          active: route.page === 'boards',
+          count: counts.boardNotifications,
+          tone: 'attention',
+        },
+        { page: 'projects', label: 'Projects', route: { page: 'projects' }, active: route.page === 'projects' },
+      ],
+    },
+    {
+      title: 'Statistics',
+      items: [
+        { page: 'statistics', label: 'Statistics', route: { page: 'statistics', tab: 'efficiency' }, active: route.page === 'statistics' },
+        { page: 'blind-tests', label: 'Blind test', route: { page: 'blind-tests', view: 'list' }, active: route.page === 'blind-tests' },
+      ],
+    },
+    {
+      title: 'Issues',
+      items: [
+        {
+          page: 'issues',
+          label: 'Issues',
+          route: { page: 'issues', tab: 'issues' },
+          active: route.page === 'issues' && route.tab === 'issues',
+        },
+        {
+          page: 'prevention',
+          label: 'Prevention',
+          route: { page: 'issues', tab: 'tags' },
+          active: route.page === 'issues' && route.tab === 'tags',
+        },
+        { page: 'experiments', label: 'Experiments', route: { page: 'experiments' }, active: route.page === 'experiments' },
+      ],
+    },
+  ];
+}
+
+export function useNavGroups(route: PrototypeRoute): { groups: NavGroup[]; counts: NavCounts } {
+  const { isProjectVisible } = useProjectsStore();
+  const { runs } = useRunsStore();
+  const { stories, tasks } = useBoardsStore();
+  const { unreadBoardChatCounts } = useChatsStore();
+  const attention = useAttention();
+  const { displayedBoards } = useBoardLists();
+  const counts: NavCounts = {
+    requests: attention.requests.length,
+    ready: attention.ready.length,
+    waiting: attention.waiting,
+    inbox: attention.inbox.length,
+    running: runs.filter((run) => isWorkingRun(run) && isProjectVisible(run.projectId) && run.status.state === 'running').length,
+    boardNotifications: displayedBoards.reduce(
+      (sum, board) =>
+        sum +
+        getBoardNotificationCounts({
+          boardId: board.id,
+          stories,
+          tasks,
+          runs,
+          unreadBoardChatCounts,
+        }).total,
+      0,
+    ),
+  };
+  return {
+    counts,
+    groups: families(route, counts),
+  };
+}

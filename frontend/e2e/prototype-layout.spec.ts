@@ -1,0 +1,385 @@
+import { expect, test } from '@playwright/test';
+import { pick } from './select';
+
+for (const width of [1024, 1440]) {
+  test(`Agents tabs stay above separately scrolling panels at ${String(width)}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 750 });
+    await page.goto('/prototype.html#/agents/sessions/run-104/effort');
+    for (const [tabs, body] of [
+      ['Agents view sections', 'Run list'],
+      ['Run detail sections', 'Run details'],
+    ] as const) {
+      const strip = page.getByRole('tablist', { name: tabs });
+      const panel = page.getByRole('tabpanel', { name: body });
+      await expect(panel).toBeVisible();
+      const bounds = await strip.boundingBox();
+      if (!bounds) throw new Error('Missing tab strip');
+      expect(await panel.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(bounds.y + bounds.height - 0.5);
+      await panel.hover();
+      await page.mouse.wheel(0, 900);
+      await expect.poll(() => panel.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+      expect(await strip.boundingBox()).toEqual(bounds);
+    }
+    await page.getByRole('tab', { name: /Chat/ }).click();
+    await expect(page.getByLabel('Current agent')).toHaveText(/68% context/);
+    await expect(page.getByLabel('Current agent')).not.toContainText('Refactor');
+    await expect(page.getByRole('columnheader', { name: 'Activity' })).toHaveCount(0);
+  });
+}
+
+test('jumping to statistics and scrolling to the bottom keeps the workspace in the viewport', async ({ page }) => {
+  await page.goto('/prototype.html#/library');
+  await page.getByRole('button', { name: 'All statistics' }).click();
+  await expect(page.getByRole('heading', { name: 'Statistics', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Issue trend' })).toBeAttached();
+  await page.locator('main').hover({ position: { x: 4, y: 4 } });
+  await page.mouse.wheel(0, 10000);
+  await page.mouse.wheel(0, 10000);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(page.viewportSize()?.height);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+for (const tab of ['orchestrators', 'done', 'sessions']) {
+  test(`keeps ${tab} column headings at the top of the run list`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 750 });
+    await page.goto(`/prototype.html#/agents/${tab}`);
+    const panel = page.getByRole('tabpanel', { name: 'Run list' });
+    const run = panel.getByRole('columnheader', { name: tab === 'sessions' ? 'Run' : 'Agent & run', exact: true });
+    const elapsed = panel.getByRole('columnheader', { name: tab === 'sessions' ? 'Cost / Time' : 'Cost · Time' });
+    await expect(run).toBeVisible();
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
+    const before = await run.boundingBox();
+    if (!before) throw new Error('Missing Run column');
+    await panel.evaluate((element) => element.scrollTo(element.scrollWidth, 450));
+    expect(await panel.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    expect(await panel.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+    expect((await elapsed.boundingBox())?.y).toBe(before.y);
+    expect((await run.boundingBox())?.y).toBe(before.y);
+    const firstRun = panel
+      .getByRole('row')
+      .filter({ has: page.getByRole('cell') })
+      .first();
+    const lastCell = firstRun.getByRole('cell').last();
+    expect((await elapsed.boundingBox())?.x).toBe((await lastCell.boundingBox())?.x);
+  });
+}
+
+const TOP_LEVEL_ROUTES = [
+  '#/agents/requests',
+  '#/agents/orchestrators',
+  '#/agents/sessions',
+  '#/boards',
+  '#/library',
+  '#/issues/issues',
+  '#/issues/tags',
+  '#/statistics/history',
+  '#/experiments',
+  '#/settings',
+] as const;
+
+for (const width of [390, 768, 820, 1440]) {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`keeps scroll ownership inside workspace across all top-level routes at ${String(width)}px in ${theme}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 750 });
+      await page.emulateMedia({ colorScheme: theme });
+      await page.goto('/prototype.html');
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      for (const hash of TOP_LEVEL_ROUTES) {
+        await page.goto(`/prototype.html${hash}`);
+        const main = page.locator('main');
+        await main.hover({ position: { x: 4, y: 4 } });
+        await page.mouse.wheel(0, 10000);
+        await expect
+          .poll(
+            () =>
+              main.evaluate((el) => {
+                const area = el.parentElement;
+                if (!area) throw new Error('Missing workspace scroll area');
+                return area.scrollHeight - area.clientHeight - area.scrollTop;
+              }),
+            `workspace scrolled to the bottom on ${hash}`,
+          )
+          .toBeLessThanOrEqual(1);
+        const metrics = await page.evaluate(() => ({
+          scrollHeight: document.documentElement.scrollHeight,
+          scrollWidth: document.documentElement.scrollWidth,
+          scrollY: window.scrollY,
+          innerWidth: window.innerWidth,
+          innerHeight: window.innerHeight,
+        }));
+        expect(metrics.scrollHeight, `document scrollHeight on ${hash}`).toBe(metrics.innerHeight);
+        expect(metrics.scrollY, `window.scrollY on ${hash}`).toBe(0);
+        expect(metrics.scrollWidth, `document scrollWidth on ${hash}`).toBeLessThanOrEqual(metrics.innerWidth);
+      }
+    });
+  }
+}
+
+for (const hash of ['#/agents/sessions', '#/boards', '#/statistics/history']) {
+  test(`the open Map is the top element at every point of its box on ${hash}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/prototype.html${hash}`);
+    await page.getByRole('button', { name: 'Workspace map' }).click();
+    const map = page.getByRole('navigation', { name: 'Main' });
+    await expect(map).toBeVisible();
+    const covered = await map.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const inset = 18;
+      const hits: string[] = [];
+      for (let row = 0; row <= 10; row += 1) {
+        for (let column = 0; column <= 10; column += 1) {
+          const x = box.left + inset + ((box.width - 2 * inset) * column) / 10;
+          const y = box.top + inset + ((box.height - 2 * inset) * row) / 10;
+          const top = document.elementFromPoint(x, y);
+          if (!top || !el.contains(top))
+            hits.push(`${String(Math.round(x))},${String(Math.round(y))} ${top?.tagName ?? 'none'}.${top?.className ?? ''}`);
+        }
+      }
+      return hits;
+    });
+    expect(covered).toEqual([]);
+  });
+}
+
+for (const hash of ['#/library', '#/settings', '#/statistics/history']) {
+  test(`the page title and its tabs keep their place while ${hash} scrolls`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 500 });
+    await page.goto(`/prototype.html${hash}`);
+    const title = page.getByRole('heading', { level: 1 });
+    const scroller = page.locator('.workspace-scroll');
+    const before = await title.boundingBox();
+    if (!before) throw new Error('Missing page title');
+    await scroller.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    expect(await scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(20);
+    expect((await title.boundingBox())?.y).toBeCloseTo(before.y, 0);
+    const tabs = page.locator('.page-head-slot [role="tablist"]');
+    if ((await tabs.count()) > 0) {
+      const head = await page.locator('.page-head-slot').boundingBox();
+      const strip = await tabs.first().boundingBox();
+      expect(strip && head && strip.y + strip.height <= head.y + head.height).toBe(true);
+    }
+  });
+}
+
+const MAP_ROUTES = [
+  '#/inbox',
+  '#/agents/requests',
+  '#/agents/ready',
+  '#/projects',
+  '#/stages',
+  '#/boards',
+  '#/agents/orchestrators',
+  '#/library',
+  '#/issues/issues',
+  '#/statistics/efficiency',
+  '#/experiments',
+  '#/blind-tests',
+  '#/knowledge',
+  '#/issues/tags',
+  '#/settings',
+  '#/run/run-104/effort',
+] as const;
+
+for (const { width, height } of [
+  { width: 1440, height: 900 },
+  { width: 390, height: 844 },
+]) {
+  test(`the mast, the sidebar and the footer keep one box on every page, also with the Map or the manager open at ${String(width)}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const shell = () =>
+      page.evaluate(() =>
+        ['.shift-mast', '.side-nav', '.workspace-tools'].map((selector) => {
+          const box = document.querySelector(selector)?.getBoundingClientRect();
+          return box ? [box.x, box.y, box.width, box.height].map((value) => Math.round(value * 100) / 100) : null;
+        }),
+      );
+    await page.goto('/prototype.html#/inbox');
+    const reference = await shell();
+    for (const hash of MAP_ROUTES) {
+      await page.goto(`/prototype.html${hash}`);
+      await expect(page.locator('main')).toBeVisible();
+      expect(await shell(), `${hash} closed`).toEqual(reference);
+      await page.getByRole('button', { name: 'Workspace map' }).click();
+      expect(await shell(), `${hash} with the Map`).toEqual(reference);
+      await page.keyboard.press('Escape');
+      const manager = page.getByRole('button', { name: /^Open .* Manager$/ });
+      if ((await manager.count()) > 0) {
+        await manager.click();
+        expect(await shell(), `${hash} with the manager`).toEqual(reference);
+      }
+    }
+  });
+}
+
+test('an open dialog is drawn over the mast, the sidebar and the footer', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/prototype.html#/agents/orchestrators');
+  await page.getByRole('button', { name: 'Create new' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Create new' });
+  await expect(dialog).toBeVisible();
+  for (const y of [40, 190, 880]) {
+    const covered = await page.evaluate(
+      (top) => document.elementFromPoint(20, top)?.closest('[aria-modal="true"], [role="presentation"]') !== null,
+      y,
+    );
+    expect(covered, `point y=${String(y)}`).toBe(true);
+  }
+});
+
+test('product UI text stays readable on its background', async ({ page }) => {
+  await page.goto('/');
+  const line = page.getByText('Features move here from the prototype one at a time.');
+  for (const text of [page.getByRole('heading', { name: 'Your watch' }), line]) {
+    await expect(text).toBeVisible();
+    const contrast = await text.evaluate((el) => {
+      const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      if (!context) throw new Error('Missing canvas context');
+      const luminance = () => {
+        const [r = 0, g = 0, b = 0] = [...context.getImageData(0, 0, 1, 1).data].map((value) => {
+          const channel = value / 255;
+          return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const paint = (color: string) => {
+        context.fillStyle = color;
+        context.fillRect(0, 0, 1, 1);
+      };
+      const ancestors: Element[] = [];
+      for (let node: Element | null = el; node; node = node.parentElement) ancestors.unshift(node);
+      paint('white');
+      for (const node of ancestors) paint(getComputedStyle(node).backgroundColor);
+      const background = luminance();
+      paint(getComputedStyle(el).color);
+      const foreground = luminance();
+      return (Math.max(background, foreground) + 0.05) / (Math.min(background, foreground) + 0.05);
+    });
+    expect(contrast).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
+test('preserves Prevention -> Agent -> reload -> Back destination', async ({ page }) => {
+  await page.goto('/prototype.html#/issues/tags');
+  await page.getByRole('button', { name: 'Report for ui-tokens' }).click();
+  await expect(page.getByRole('heading', { name: 'Prevention report: ui-tokens', level: 1 })).toBeVisible();
+  await page.getByRole('link', { name: 'coder' }).first().click();
+  await expect(page.getByRole('heading', { name: 'Agent · coder', level: 1 })).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Agent · coder', level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: '← Back to Prevention report' }).click();
+  await expect(page.getByRole('heading', { name: 'Prevention report: ui-tokens', level: 1 })).toBeVisible();
+});
+
+test('Back on a skill returns to the run that linked to it, also after preview, reload and browser Back', async ({ page }) => {
+  await page.goto('/prototype.html#/boards');
+  await page.goto('/prototype.html#/run/run-104/effort');
+  await page.getByText('Skills · 1').first().click();
+  await page.getByRole('link', { name: 'design-review v1' }).click();
+  await pick(page.getByRole('combobox', { name: 'Preview version' }), 'v2');
+  await page.reload();
+  await page.getByRole('button', { name: '← Back to Run' }).click();
+  await expect(page).toHaveURL(/#\/run\/run-104\/effort$/);
+
+  await page.getByText('Skills · 1').first().click();
+  await page.getByRole('link', { name: 'design-review v1' }).click();
+  await page.getByText(/Runs using v1/).click();
+  await page.getByRole('button', { name: 'run-104' }).click();
+  await page.goBack();
+  await page.getByRole('button', { name: '← Back to Run' }).click();
+  await expect(page).toHaveURL(/#\/run\/run-104\/effort$/);
+});
+
+test('Back on a skill opened directly goes to its parent page', async ({ page }) => {
+  await page.goto('/prototype.html#/library/design-review/v1');
+  await page.getByRole('button', { name: '← Back to Agents & Skills' }).click();
+  await expect(page).toHaveURL(/#\/library$/);
+});
+
+test('Effort opens exact historical skill version without changing main', async ({ page }) => {
+  await page.goto('/prototype.html#/agents/sessions/run-104/effort');
+  const skillsToggle = page.getByText('Skills · 1').first();
+  await skillsToggle.click();
+  await page.getByRole('link', { name: 'design-review v1' }).click();
+  await expect(page.getByRole('heading', { name: 'Skill · design-review', level: 1 })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Preview version' })).toHaveAttribute('data-value', 'v1');
+  await expect(page.getByRole('button', { name: 'Make v1 main' })).toBeVisible();
+});
+
+test('Issue association opens Issues pre-filtered to the selected tag', async ({ page }) => {
+  await page.goto('/prototype.html#/library/design-review');
+  await page.getByText(/differences? that rests? on too few runs/).click();
+  await page.getByRole('link', { name: 'View ui-tokens issues' }).click();
+  await expect(page.getByRole('heading', { name: 'Issues', level: 1 })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Clear filter' })).toBeVisible();
+});
+
+test('Agent version -> Run -> reload -> Back returns to version, and history-only runs open dialog', async ({ page }) => {
+  await page.goto('/prototype.html#/library/design-review/v1');
+  await page.getByText(/Runs using v1/).click();
+  await page.getByRole('button', { name: 'run-088' }).click();
+  await expect(page.getByRole('dialog', { name: 'Run history · run-088' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close' }).click();
+
+  await page.getByRole('button', { name: 'run-104' }).click();
+  await expect(page.getByRole('tab', { name: 'Effort', selected: true })).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: '← Back to Agents & Skills' }).click();
+  await expect(page.getByRole('heading', { name: 'Skill · design-review', level: 1 })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Preview version' })).toHaveAttribute('data-value', 'v1');
+});
+
+test('renders Activity column and Chat stage according to P4 view context matrix', async ({ page }) => {
+  await page.goto('/prototype.html#/agents/requests');
+  await expect(page.getByRole('columnheader', { name: 'Activity' })).toHaveCount(0);
+  await page
+    .getByRole('button', { name: /Resolve multi-currency rounding/i })
+    .first()
+    .click();
+  await page.getByRole('tab', { name: /Chat/ }).click();
+  await expect(page.getByLabel('Current agent')).toContainText('Implement');
+
+  await page.goto('/prototype.html#/agents/sessions');
+  await expect(page.getByRole('columnheader', { name: 'Activity' })).toHaveCount(1);
+  await page
+    .getByRole('button', { name: /Tune notification chime/i })
+    .first()
+    .click();
+  await expect(page.getByRole('columnheader', { name: 'Activity' })).toHaveCount(0);
+  await page.getByRole('tab', { name: /Chat/ }).click();
+  await expect(page.getByLabel('Current agent')).not.toContainText('Implement');
+});
+
+test('handles high-cardinality stress fixtures cleanly in Gallery', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 750 });
+  await page.goto('/gallery.html#features/stress');
+
+  const boardTabs = page.getByRole('tablist', { name: 'Boards' });
+  await expect(boardTabs).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Scroll boards right' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'All boards' })).toBeVisible();
+  const tabsGeometry = await boardTabs.evaluate((el) => ({
+    scrollHeight: el.scrollHeight,
+    clientHeight: el.clientHeight,
+  }));
+  expect(tabsGeometry.scrollHeight).toBeLessThanOrEqual(tabsGeometry.clientHeight + 1);
+
+  const search = page.getByRole('searchbox', { name: 'Search definitions' });
+  const filterGroup = page.getByRole('group', { name: 'Filter definitions' });
+  const listHeight = await filterGroup
+    .locator('div.overflow-y-auto')
+    .last()
+    .evaluate((el) => el.clientHeight);
+  expect(listHeight).toBeLessThanOrEqual(200);
+  await search.fill('agent-worker-042');
+  await expect(filterGroup.getByRole('checkbox')).toHaveCount(1);
+  await expect(filterGroup.getByRole('checkbox', { name: 'agent-worker-042' })).toBeVisible();
+
+  await page.mouse.wheel(0, 10000);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(750);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});

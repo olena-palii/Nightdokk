@@ -1,0 +1,173 @@
+import logging
+import subprocess
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+
+from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository
+from nightdokk.adapters.sqlite.database import Database
+from nightdokk.adapters.sqlite.retention import SqliteRetentionRepository
+from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
+from nightdokk.app.branches import BranchFetcher
+from nightdokk.app.retention import RetentionPolicy, RetentionService
+from nightdokk.core.models import BranchFetchDone, BranchFetchFailed, Session
+from support import Lifecycle
+
+
+def git(repo: Path, *args: str) -> str:
+    return subprocess.run(
+        ["/usr/bin/git", "-c", "user.name=Test", "-c", "user.email=t@example.com", *args],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+
+
+class Harness:
+    def __init__(self, lifecycle: Lifecycle, db: Database, root: Path) -> None:
+        self.service, self.session, self.execution, self.clock, _ = lifecycle
+        projects = SqliteProjectRepository(db)
+        self.repo = projects.get_project(self.session.project_id).repo_path
+        self.workspace = self.service.host.storage.workspace(self.session)
+        self.sessions = SqliteSessionRepository(db)
+        self.branches = BranchFetcher(
+            sessions=self.sessions,
+            projects=projects,
+            host=self.service.host,
+            environment={},
+        )
+        self.retention = RetentionService(
+            repository=SqliteRetentionRepository(db),
+            branches=self.branches,
+            host=self.service.host,
+            policy=RetentionPolicy(backups=root / "backups"),
+        )
+        self.service.start(self.session, "hello")
+        self.commit = self.commit_work()
+
+    def commit_work(self) -> str:
+        git(self.workspace, "commit", "--allow-empty", "-m", "agent work")
+        return git(self.workspace, "rev-parse", "HEAD")
+
+    def finish(self) -> None:
+        self.execution.lines = ["done\n"]
+        self.service.consume_logs(self.session.id)
+
+    def stored(self) -> Session:
+        return self.service.get_session(self.session.id)
+
+    def branch_heads(self) -> list[str]:
+        pattern = f"refs/heads/{self.session.branch_name}"
+        return git(self.repo, "for-each-ref", "--format=%(objectname)", pattern).splitlines()
+
+
+@pytest.fixture
+def harness(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session], tmp_path: Path
+) -> Harness:
+    return Harness(lifecycle, stored_session[0], tmp_path)
+
+
+@pytest.mark.parametrize("outcome", ["completed", "failed", "cancelled", "container_lost"])
+def test_every_finished_session_is_fetched(harness: Harness, outcome: str) -> None:
+    harness.branches.tick()
+    assert harness.stored().branch_fetch is None
+    assert harness.branch_heads() == []
+
+    match outcome:
+        case "completed":
+            harness.finish()
+        case "failed":
+            harness.execution.lines = ["x" * 65]
+            harness.service.consume_logs(harness.session.id)
+        case "cancelled":
+            harness.service.cancel(harness.session.id)
+        case _:
+            harness.service.fail_missing_container(harness.stored())
+    harness.branches.tick()
+
+    assert harness.branch_heads() == [harness.commit]
+    assert harness.stored().branch_fetch == BranchFetchDone(
+        kind="fetched", at=harness.clock.now(), head=harness.commit
+    )
+    assert "1" in harness.execution.stopped
+    assert harness.workspace.exists()
+
+
+def test_fetched_branch_is_not_recreated_after_the_user_deletes_it(harness: Harness) -> None:
+    harness.finish()
+    harness.branches.tick()
+    git(harness.repo, "branch", "-D", harness.session.branch_name)
+    harness.branches.tick()
+    harness.clock.offset = timedelta(days=8)
+    harness.retention.run()
+    assert harness.branch_heads() == []
+    assert not harness.workspace.exists()
+
+
+def test_failed_fetch_is_recorded_and_keeps_workspace_until_a_retry_succeeds(
+    harness: Harness, caplog: pytest.LogCaptureFixture
+) -> None:
+    harness.finish()
+    git_directory, hidden = harness.repo / ".git", harness.repo / "unavailable"
+    git_directory.rename(hidden)
+    with caplog.at_level(logging.WARNING):
+        harness.branches.tick()
+    assert isinstance(harness.stored().branch_fetch, BranchFetchFailed)
+    assert str(harness.session.id) in caplog.text
+
+    harness.clock.offset = timedelta(days=8)
+    harness.retention.run()
+    assert git(harness.workspace, "rev-parse", "HEAD") == harness.commit
+
+    hidden.rename(git_directory)
+    harness.retention.run()
+    assert harness.branch_heads() == [harness.commit]
+    assert not harness.workspace.exists()
+
+
+def test_retention_keeps_workspace_with_commits_on_another_branch(harness: Harness) -> None:
+    git(harness.workspace, "checkout", "-b", "feature")
+    stray = harness.commit_work()
+    harness.finish()
+    harness.branches.tick()
+    harness.clock.offset = timedelta(days=8)
+    harness.retention.run()
+
+    result = harness.stored().branch_fetch
+    assert isinstance(result, BranchFetchFailed)
+    assert "refs/heads/feature" in result.error
+    assert harness.branch_heads() == [harness.commit]
+    assert git(harness.workspace, "rev-parse", "feature") == stray
+
+
+def test_retention_fetches_before_deleting_an_unattempted_session(harness: Harness) -> None:
+    harness.finish()
+    harness.clock.offset = timedelta(days=8)
+    harness.retention.run()
+    assert harness.branch_heads() == [harness.commit]
+    assert not harness.workspace.exists()
+
+
+def test_uncommitted_changes_are_not_fetched_and_expire_with_the_workspace(
+    harness: Harness,
+) -> None:
+    (harness.workspace / "draft.txt").write_text("not committed")
+    harness.finish()
+    harness.branches.tick()
+    assert (harness.workspace / "draft.txt").exists()
+    assert git(harness.repo, "ls-tree", "--name-only", harness.session.branch_name) == ""
+    harness.clock.offset = timedelta(days=8)
+    harness.retention.run()
+    assert not harness.workspace.exists()
+
+
+def test_session_without_workspace_is_settled_once(harness: Harness) -> None:
+    harness.service.cancel(harness.session.id)
+    harness.workspace.rename(harness.workspace.with_name("gone"))
+    harness.branches.tick()
+    result = harness.stored().branch_fetch
+    assert result is not None and result.kind == "no_workspace"
+    assert harness.sessions.list_unfetched_sessions() == []

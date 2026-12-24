@@ -1,0 +1,16 @@
+{
+  "nightdokk-no-web-tools": {
+    "PreToolUse": [
+      {
+        "matcher": "search_web|read_url_content|open_browser_url|read_browser_page|browser_.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/nightdokk-deny-web-tools",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

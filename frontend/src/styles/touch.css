@@ -1,0 +1,27 @@
+@media (pointer: coarse) {
+  @layer components {
+    .touch-target {
+      position: relative;
+    }
+    .touch-target::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 40px);
+      height: max(100%, 40px);
+      translate: -50% -50%;
+    }
+  }
+  :where(:has(> .touch-target ~ .touch-target)) {
+    row-gap: var(--space-3);
+  }
+  [role='tablist'] > .touch-target {
+    min-height: 40px;
+    min-width: 40px;
+    justify-content: center;
+  }
+  .page-head-slot:not(:empty) + .workspace-scroll > main {
+    padding-block-start: var(--space-2);
+  }
+}

@@ -1,0 +1,496 @@
+from collections.abc import Callable, Generator, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from threading import Lock
+from uuid import UUID
+
+from nightdokk.app.containers import released_network
+from nightdokk.app.egress import manifest_names
+from nightdokk.app.recovery import Fail, Hold, hold_for_limit, hold_for_retry, progressed
+from nightdokk.app.reply_question import require_open_question
+from nightdokk.app.stopping import StartGate
+from nightdokk.app.stops import (
+    STOP_MESSAGES,
+    Stopped,
+    acknowledged,
+    can_cancel,
+    stop_changes,
+    track_tool_calls,
+    while_running,
+)
+from nightdokk.app.stream_files import (
+    LogReader,
+    ReplyFile,
+    UploadStore,
+    append_pending_line,
+    archive_stream,
+    new_warnings,
+    recover_pending_line,
+)
+from nightdokk.app.workspaces import (
+    CloneSource,
+    SharedWorkspace,
+    UnsafeWorkspaceError,
+    prepare_workspace,
+    worktree_path,
+)
+from nightdokk.core.egress import egress_policy
+from nightdokk.core.models import (
+    Artifact,
+    DomainEvent,
+    EventPayload,
+    InputRequestedPayload,
+    PausedLimitInfo,
+    Recovery,
+    Session,
+    StateChangedPayload,
+    StopKind,
+    ToolCallPayload,
+    UserReplyPayload,
+    WarningPayload,
+)
+from nightdokk.core.ports import (
+    ArtifactRepositoryPort,
+    ClockPort,
+    CompletedEvent,
+    ContainerSpec,
+    ErrorEvent,
+    EventRepositoryPort,
+    ExecutionNodePort,
+    LimitRepositoryPort,
+    ProjectRepositoryPort,
+    ProviderEvent,
+    ProviderPort,
+    RateLimitEvent,
+    RetryEvent,
+    SessionIdEvent,
+    SessionRepositoryPort,
+    StopEvent,
+    TokenUsageEvent,
+    TokenUsageRepositoryPort,
+    ToolCallEvent,
+    ToolResultEvent,
+    UnknownProviderError,
+    UsageRecord,
+    VcsPort,
+    WaitingInputEvent,
+    WarningEvent,
+)
+from nightdokk.core.state_machine import TERMINAL_STATES, SessionState, transition
+
+
+@dataclass(frozen=True)
+class SessionStorage:
+    workspaces: Path
+    artifacts: Path
+    max_events: int
+    max_stream_bytes: int
+
+    def workspace(self, session: Session) -> Path:
+        return self.workspaces / str(session.workspace_id) / "workspace"
+
+
+@dataclass(frozen=True)
+class SessionHost:
+    execution: ExecutionNodePort
+    vcs: VcsPort
+    clock: ClockPort
+    storage: SessionStorage
+
+
+@dataclass(frozen=True)
+class SessionRepositories:
+    sessions: SessionRepositoryPort
+    events: EventRepositoryPort
+    usage: TokenUsageRepositoryPort
+    limits: LimitRepositoryPort
+    artifacts: ArtifactRepositoryPort
+    projects: ProjectRepositoryPort
+
+
+class SessionService:
+    def __init__(
+        self,
+        *,
+        repositories: SessionRepositories,
+        host: SessionHost,
+        providers: Mapping[str, ProviderPort],
+        image: str,
+    ) -> None:
+        self._sessions = repositories.sessions
+        self._events = repositories.events
+        self._artifacts = repositories.artifacts
+        self._uploads = UploadStore(repositories.artifacts, host.clock)
+        self.host = host
+        self._usage = repositories.usage
+        self._limits = repositories.limits
+        self._projects = repositories.projects
+        self._execution = host.execution
+        self._providers = providers
+        self._vcs = host.vcs
+        self._clock = host.clock
+        self._storage = host.storage
+        self._image = image
+        self.starts = StartGate()
+        self._ending: set[UUID] = set()
+        self._replying = Lock()
+
+    def _session_directory(self, session_id: UUID) -> Path:
+        return self._storage.workspaces / str(session_id)
+
+    def artifact_directory(self, session_id: UUID) -> Path:
+        return self._storage.artifacts / str(session_id)
+
+    def get_session(self, session_id: UUID) -> Session:
+        return self._sessions.get_session(session_id)
+
+    def list_sessions(
+        self,
+        *,
+        project_id: UUID | None = None,
+        state: SessionState | None = None,
+        tag: str | None = None,
+    ) -> list[Session]:
+        return self._sessions.list_sessions(project_id=project_id, state=state, tag=tag)
+
+    def events_after(self, session_id: UUID, after_id: int) -> list[DomainEvent]:
+        return self._events.list_events(session_id, after_id=after_id)
+
+    def list_artifacts(self, session_id: UUID) -> list[Artifact]:
+        self._sessions.get_session(session_id)
+        return self._artifacts.list_artifacts(session_id)
+
+    def _event(self, session: Session, payload: EventPayload) -> DomainEvent:
+        return self._events.append_event(
+            session.id, payload.kind, payload.model_dump_json(), self._clock.now()
+        )
+
+    def _open_question(self, session: Session, state: SessionState) -> int | None:
+        if state != SessionState.WAITING_INPUT:
+            return None
+        return self._events.list_events(session.id, kind="input_requested")[-1].id
+
+    def _move(
+        self,
+        session: Session,
+        state: SessionState,
+        *,
+        paused: PausedLimitInfo | None = None,
+        error: str | Stopped | None = None,
+    ) -> Session:
+        state = transition(session.state, state)
+        now = self._clock.now()
+        running = state == SessionState.RUNNING
+        updated = session.validated_copy(
+            state=state,
+            updated_at=now,
+            paused_limit=paused,
+            question_id=self._open_question(session, state),
+            **stop_changes(session, error),
+            last_activity_at=now if running else session.last_activity_at,
+            open_tool_calls=0 if running else session.open_tool_calls,
+            started_at=session.started_at or (now if state == SessionState.RUNNING else None),
+            finished_at=now if state in TERMINAL_STATES else None,
+        )
+        blocked = (
+            released_network(self._execution, session)
+            if session.state == SessionState.RUNNING
+            else None
+        )
+        with self._sessions.stream_transaction():
+            self._sessions.update_session(updated)
+            if blocked is not None:
+                self._event(updated, blocked)
+            self._event(updated, StateChangedPayload(state=state))
+        return updated
+
+    def start(
+        self,
+        session: Session,
+        prompt: str,
+        *,
+        tags: tuple[str, ...] = (),
+        source: CloneSource | SharedWorkspace | None = None,
+    ) -> Session:
+        if session.state != SessionState.QUEUED:
+            raise ValueError("A new session must be queued")
+        with self.starts.starting():
+            provider = self._providers.get(session.provider)
+            if provider is None:
+                raise UnknownProviderError(session.provider)
+            command = provider.build_command(prompt, None, session.mode)
+            if source is None:
+                project = self._projects.get_project(session.project_id)
+                source = CloneSource(worktree_path(self._vcs, project, session.source_ref))
+            for root in (self._storage.workspaces, self._storage.artifacts):
+                self._execution.check_disk_space_bytes(root)
+            self._sessions.create_session(session, tags)
+            session = self._move(session, SessionState.PROVISIONING)
+            try:
+                self._session_directory(session.id).mkdir()
+                self.artifact_directory(session.id).mkdir()
+                folders = (self._storage.workspace(session), self.artifact_directory(session.id))
+                prepare_workspace(self._vcs, source, session, folders)
+                launched = self._launch(session, command)
+            except (OSError, RuntimeError) as exc:
+                self._move(session, SessionState.FAILED, error=str(exc))
+                raise
+            return self._move(launched, SessionState.RUNNING)
+
+    def _launch(self, session: Session, command: tuple[str, ...]) -> Session:
+        workspace = self._storage.workspace(session)
+        repository = self._projects.get_project(session.project_id).repo_path
+        provider = self._providers[session.provider]
+        if (problem := provider.workspace_problem(workspace)) is not None:
+            raise UnsafeWorkspaceError(problem)
+        egress = egress_policy(
+            provider.api_hosts,
+            self._vcs.remote_url(repository),
+            manifest_names(repository),
+        )
+        container_id = self._execution.start_container(
+            ContainerSpec(
+                session.id,
+                session.node_id,
+                self._image,
+                workspace,
+                self.artifact_directory(session.id),
+                command,
+                provider=session.provider,
+                egress=egress,
+                locked=provider.locked_paths(),
+                needs_graphics=session.needs_graphics,
+            )
+        )
+        updated = session.validated_copy(container_id=container_id, stream_line_offset=0)
+        self._sessions.update_session(updated)
+        return updated
+
+    def _archive(self, session_id: UUID) -> None:
+        self._pending_path(session_id).unlink(missing_ok=True)
+        archive_stream(self.artifact_directory(session_id) / "stream.jsonl")
+
+    def _end(
+        self,
+        session_id: UUID,
+        state: SessionState,
+        error: str | Stopped | None,
+        still: Callable[[Session], bool],
+    ) -> Session:
+        with self._sessions.stream_transaction():
+            session = self._sessions.get_session(session_id)
+            if session.id in self._ending or not still(session):
+                return session
+            self._ending.add(session.id)
+        try:
+            if session.container_id is not None:
+                self._execution.stop_container(session.container_id)
+            ended = self._move(session, state, error=error)
+            self._archive(session.id)
+        finally:
+            self._ending.discard(session.id)
+        return ended
+
+    def cancel(self, session_id: UUID) -> Session:
+        return self._end(
+            session_id,
+            SessionState.CANCELLED,
+            None,
+            can_cancel,
+        )
+
+    def stop(
+        self, session_id: UUID, kind: StopKind, still: Callable[[Session], bool] = lambda _: True
+    ) -> Session:
+        stopped = Stopped(kind, STOP_MESSAGES[kind])
+        return self._end(session_id, SessionState.FAILED, stopped, while_running(still))
+
+    def acknowledge_stop(self, session_id: UUID, number: int) -> Session:
+        with self._sessions.stream_transaction():
+            session = acknowledged(self._sessions.get_session(session_id), number)
+            self._sessions.update_session(session)
+        return session
+
+    def reply(
+        self, session_id: UUID, question: int, text: str, files: tuple[ReplyFile, ...] = ()
+    ) -> Session:
+        with self.starts.starting(), self._replying:
+            with self._sessions.stream_transaction():
+                session = self._sessions.get_session(session_id)
+                require_open_question(session, question)
+                directory = self.artifact_directory(session_id)
+                attachments = self._uploads.store_all(directory, session_id, files)
+                self._event(session, UserReplyPayload(text=text, files=tuple(attachments)))
+            session = session.validated_copy(recovery=Recovery())
+            return self._resume(session, "\n".join((text, *attachments)))
+
+    def resume_limit(self, session_id: UUID) -> Session:
+        session = self._sessions.get_session(session_id)
+        if session.paused_limit is None or session.paused_limit.resume_at > self._clock.now():
+            raise ValueError("The session has no expired quota pause")
+        with self.starts.starting():
+            return self._resume(session, "Continue the previous task.")
+
+    def _resume(self, session: Session, prompt: str) -> Session:
+        if session.provider_session_id is None:
+            raise ValueError("The provider has not reported a resumable session ID")
+        command = self._providers[session.provider].build_command(
+            prompt, session.provider_session_id, session.mode
+        )
+        return self._move(self._launch(session, command), SessionState.RUNNING)
+
+    def _handle(self, session: Session, event: ProviderEvent) -> Session:
+        match event:
+            case SessionIdEvent(session_id=identifier):
+                session = session.validated_copy(provider_session_id=identifier)
+                self._sessions.update_session(session)
+            case TokenUsageEvent(model=model, counts=counts):
+                self._usage.record_usage(
+                    UsageRecord(
+                        session.id, session.provider, "default", model, counts, self._clock.now()
+                    )
+                )
+            case ToolCallEvent(name=name):
+                self._event(session, ToolCallPayload(name=name))
+            case StopEvent(stop=kind, message=message):
+                return self._move(session, SessionState.FAILED, error=Stopped(kind, message))
+            case WaitingInputEvent(prompt=prompt):
+                self._event(session, InputRequestedPayload(prompt=prompt))
+                return self._move(session, SessionState.WAITING_INPUT)
+            case RateLimitEvent() | RetryEvent():
+                return self._recover(session, event)
+            case CompletedEvent():
+                return self._move(session, SessionState.COMPLETED)
+            case ErrorEvent(message=message):
+                return self._move(session, SessionState.FAILED, error=message)
+            case WarningEvent() | ToolResultEvent():
+                pass
+        return session
+
+    def _recover(self, session: Session, event: RateLimitEvent | RetryEvent) -> Session:
+        if isinstance(event, RetryEvent):
+            outcome = hold_for_retry(session.recovery, event, self._clock.now())
+        else:
+            outcome = hold_for_limit(self._limits, session, event.resets_at, self._clock.now())
+        if session.provider_session_id is None and isinstance(outcome, Hold):
+            outcome = Fail("The provider reported no session to resume")
+        if isinstance(outcome, Fail):
+            return self._move(session, SessionState.FAILED, error=outcome.message)
+        paused = PausedLimitInfo(resume_at=outcome.resume_at)
+        held = session.validated_copy(recovery=outcome.recovery)
+        return self._move(held, SessionState.PAUSED_LIMIT, paused=paused)
+
+    def reattach(self, session: Session, container_id: str) -> Session:
+        if session.container_id != container_id:
+            session = session.validated_copy(container_id=container_id, stream_line_offset=0)
+            self._sessions.update_session(session)
+        if session.state == SessionState.PROVISIONING:
+            return self._move(session, SessionState.RUNNING)
+        return session
+
+    def fail_missing_container(self, session: Session) -> Session:
+        updated = self._move(session, SessionState.FAILED, error="Managed container is missing")
+        self._archive(session.id)
+        return updated
+
+    def _pending_path(self, session_id: UUID) -> Path:
+        return self._session_directory(session_id) / "stream.pending"
+
+    def consume_logs(self, session_id: UUID) -> Session:
+        session = self._sessions.get_session(session_id)
+        container_id = session.container_id
+        if session.state != SessionState.RUNNING or container_id is None:
+            raise ValueError("A running session with a container is required")
+        reader = LogReader(
+            session_id,
+            container_id,
+            self._providers[session.provider],
+            self.artifact_directory(session_id) / "stream.jsonl",
+        )
+        with self._sessions.stream_transaction():
+            session = self._sessions.get_session(session_id)
+            recover_pending_line(self._pending_path(session.id), reader.stream, session)
+        lines = self._execution.stream_logs(container_id)
+        try:
+            for index, line in enumerate(lines):
+                if index < session.stream_line_offset:
+                    continue
+                session, stop = self._consume_line(reader, index, line)
+                if stop:
+                    return session
+        finally:
+            if isinstance(lines, Generator):
+                lines.close()
+        return self._finish_stream(reader)
+
+    def _reading(self, session: Session, reader: LogReader) -> bool:
+        running = session.state == SessionState.RUNNING
+        return (
+            running
+            and session.container_id == reader.container_id
+            and session.id not in self._ending
+        )
+
+    def _consume_line(self, reader: LogReader, index: int, line: str) -> tuple[Session, bool]:
+        with self._sessions.stream_transaction():
+            session = self._sessions.get_session(reader.session_id)
+            if not self._reading(session, reader):
+                return session, True
+            if index < session.stream_line_offset:
+                return session, False
+            recover_pending_line(self._pending_path(session.id), reader.stream, session)
+            session = self._record_line(reader, session, index, line)
+        if session.state != SessionState.RUNNING:
+            if session.state in TERMINAL_STATES:
+                self._archive(reader.session_id)
+            return session, True
+        return session, False
+
+    def _record_line(self, reader: LogReader, session: Session, index: int, line: str) -> Session:
+        raw = line.encode("utf-8")
+        parsed = reader.provider.parse_stream_line(line)
+        size = reader.stream.stat().st_size if reader.stream.exists() else 0
+        count = self._events.count_events(reader.session_id)
+        warnings = new_warnings(parsed, self._events, reader.session_id)
+        events = [event for event in parsed if not isinstance(event, WarningEvent)]
+        if (
+            size + len(raw) > self._storage.max_stream_bytes
+            or count + len(warnings) + len(events) > self._storage.max_events
+        ):
+            self._execution.stop_container(reader.container_id)
+            return self._move(session, SessionState.FAILED, error="Session output limit exceeded")
+        checkpoint = f"{session.container_id}\n{session.stream_line_offset}\n{size}\n"
+        append_pending_line(self._pending_path(session.id), reader.stream, raw, checkpoint)
+        session = session.validated_copy(
+            stream_line_offset=index + 1, last_activity_at=self._clock.now()
+        )
+        self._sessions.update_session(session)
+        written = session
+        for shape in warnings:
+            self._event(
+                session,
+                WarningPayload(shape=shape, provider=session.provider, stream_offset=size),
+            )
+        for event in events:
+            if isinstance(event, (WaitingInputEvent, RateLimitEvent, RetryEvent)):
+                self._execution.stop_container(reader.container_id)
+            session = self._handle(progressed(track_tool_calls(session, event), event), event)
+            if session.state != SessionState.RUNNING:
+                break
+        if session.state == SessionState.RUNNING and session != written:
+            self._sessions.update_session(session)
+        return session
+
+    def _finish_stream(self, reader: LogReader) -> Session:
+        session = self._sessions.get_session(reader.session_id)
+        if not self._reading(session, reader):
+            return session
+        result = self._execution.inspect_container(reader.container_id)
+        if result.exit_code == 0:
+            session = self._move(session, SessionState.COMPLETED)
+        else:
+            session = self._move(
+                session, SessionState.FAILED, error=f"Container exit code: {result.exit_code}"
+            )
+        self._archive(reader.session_id)
+        return session

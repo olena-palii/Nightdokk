@@ -1,0 +1,186 @@
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
+import { createPortal } from 'react-dom';
+import { cx, focusRing } from './cx';
+
+interface Size {
+  width: number;
+  height: number;
+}
+
+const STORAGE_KEY = 'nightdokk:manager-window';
+const DEFAULT_SIZE: Size = { width: 576, height: 600 };
+const MIN_SIZE: Size = { width: 320, height: 320 };
+const EDGE_PX = 8;
+const GAP_PX = 8;
+const KEY_STEP = 32;
+const PHONE_PX = 700;
+const SHORT_PX = 500;
+
+function stored(): Size | null {
+  try {
+    const raw: unknown = JSON.parse(window.sessionStorage.getItem(STORAGE_KEY) ?? 'null');
+    if (
+      typeof raw === 'object' &&
+      raw !== null &&
+      'width' in raw &&
+      'height' in raw &&
+      typeof raw.width === 'number' &&
+      typeof raw.height === 'number'
+    ) {
+      return { width: raw.width, height: raw.height };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function remember(size: Size): void {
+  try {
+    window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(size));
+  } catch {
+    return;
+  }
+}
+
+function limits(anchor: DOMRect | undefined) {
+  const topLimit = document.querySelector('.page-head-slot')?.getBoundingClientRect().bottom ?? 0;
+  const bottom = anchor ? window.innerHeight - anchor.top + GAP_PX : EDGE_PX;
+  const right = anchor && anchor.width > 0 ? Math.max(EDGE_PX, window.innerWidth - anchor.right) : EDGE_PX;
+  return {
+    initialHeight: Math.min(DEFAULT_SIZE.height, window.innerHeight - bottom - Math.max(topLimit, 0) - GAP_PX),
+    max: {
+      width: window.innerWidth - right - EDGE_PX,
+      height: window.innerHeight - bottom - EDGE_PX,
+    },
+    right,
+    bottom,
+  };
+}
+
+const clamp = (size: Size, max: Size): Size => ({
+  width: Math.round(Math.min(Math.max(size.width, MIN_SIZE.width), max.width)),
+  height: Math.round(Math.min(Math.max(size.height, MIN_SIZE.height), max.height)),
+});
+
+function useAnchorBox(anchor: RefObject<HTMLElement | null>) {
+  const [box, setBox] = useState(() => limits(anchor.current?.getBoundingClientRect()));
+  useEffect(() => {
+    let frame = 0;
+    let last = '';
+    const follow = () => {
+      const next = limits(anchor.current?.getBoundingClientRect());
+      const key = JSON.stringify(next);
+      if (key !== last) {
+        last = key;
+        setBox(next);
+      }
+      frame = window.requestAnimationFrame(follow);
+    };
+    follow();
+    return () => window.cancelAnimationFrame(frame);
+  }, [anchor]);
+  return box;
+}
+
+export interface ManagerWindowProps {
+  anchor: RefObject<HTMLElement | null>;
+  label: string;
+  children: ReactNode;
+}
+
+export function ManagerWindow({ anchor, label, children }: ManagerWindowProps) {
+  const [preferred, setSize] = useState(stored);
+  const dragged = useRef(false);
+  const box = useAnchorBox(anchor);
+  const phone = window.innerWidth < PHONE_PX;
+  const width = window.innerHeight < SHORT_PX ? MIN_SIZE.width : DEFAULT_SIZE.width;
+  const size = preferred ?? { width, height: box.initialHeight };
+  const shown = clamp(phone ? { ...size, width: box.max.width } : size, box.max);
+  const update = (next: Size) => {
+    const clamped = clamp(next, box.max);
+    const preference = phone ? { ...clamped, width: size.width } : clamped;
+    setSize(preference);
+    remember(preference);
+  };
+
+  const onPointerDown = (event: PointerEvent<HTMLElement>, vertical = false) => {
+    dragged.current = false;
+    event.preventDefault();
+    const handle = event.currentTarget;
+    handle.setPointerCapture(event.pointerId);
+    const start = { x: event.clientX, y: event.clientY, ...shown };
+    const move = (moved: globalThis.PointerEvent) => {
+      const dy = start.y - moved.clientY;
+      if (vertical && !dragged.current && Math.abs(dy) < 3) return;
+      dragged.current = true;
+      update({ width: vertical ? size.width : start.width + start.x - moved.clientX, height: start.height + dy });
+    };
+    const stop = () => {
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', stop);
+      handle.removeEventListener('pointercancel', stop);
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', stop);
+    handle.addEventListener('pointercancel', stop);
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    const steps: Record<string, [number, number]> = {
+      ArrowLeft: [KEY_STEP, 0],
+      ArrowRight: [-KEY_STEP, 0],
+      ArrowUp: [0, KEY_STEP],
+      ArrowDown: [0, -KEY_STEP],
+    };
+    const step = steps[event.key];
+    if (!step) return;
+    event.preventDefault();
+    update({ width: phone ? size.width : shown.width + step[0], height: shown.height + step[1] });
+  };
+
+  const style: CSSProperties = { position: 'fixed', right: box.right, bottom: box.bottom, width: shown.width, height: shown.height };
+  return createPortal(
+    <div role="dialog" aria-label={label} style={style} className="manager-window z-(--layer-window)">
+      <button
+        type="button"
+        aria-label={`Resize height of ${label}`}
+        title="Drag up or down, use arrow keys, or click to toggle full height"
+        onPointerDown={(event) => onPointerDown(event, true)}
+        onClick={(event) => {
+          if (event.detail && dragged.current) return;
+          update({ width: size.width, height: shown.height === box.max.height ? box.initialHeight : box.max.height });
+        }}
+        onKeyDown={onKeyDown}
+        className={cx(
+          'absolute -top-2 left-1/2 z-10 grid h-6 w-24 -translate-x-1/2 cursor-ns-resize touch-none place-items-center text-text-muted hover:text-accent-text',
+          focusRing,
+        )}>
+        <span className="h-1 w-12 bg-current" />
+      </button>
+      {!phone && (
+        <button
+          type="button"
+          aria-label={`Resize ${label}`}
+          title="Drag to resize; arrow keys work too"
+          onPointerDown={(event) => onPointerDown(event)}
+          onKeyDown={onKeyDown}
+          className={cx(
+            'absolute -top-px -left-px z-10 size-4 cursor-nwse-resize touch-none border-t-3 border-l-3 border-border-strong hover:border-highlight-border',
+            focusRing,
+          )}
+        />
+      )}
+      <div className="flex h-full flex-col overflow-hidden border border-border-strong bg-surface-elevated shadow-lg">{children}</div>
+    </div>,
+    document.body,
+  );
+}

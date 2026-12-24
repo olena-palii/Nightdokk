@@ -1,0 +1,106 @@
+# Rootless sandbox image for Nightdokk agent sessions.
+# Provides Git, Python, Node.js 22, Xvfb + Mesa, RTK, and Claude Code / Codex / Antigravity CLIs.
+# Security invariant: NEVER bake credentials, SSH keys, or Control Plane DB paths into this image.
+#
+# The base image, Node.js, the three CLIs and RTK are pinned, and changing one is a pull request
+# (docs/development.md#session-image). scripts/containerfile.mjs rejects a floating version.
+
+FROM docker.io/library/debian:bookworm-20261123-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+
+ARG NODE_VERSION=22.24.0
+ARG NODE_SHA256_AMD64=041b90ba23e6cdf953295aa9eb437e4eba1e161eb492d52b63c1860ae428a463
+ARG NODE_SHA256_ARM64=c43161714546e5d65752727747aa2cec49248b03429bc26d406a8c1b097cee85
+
+ARG CLAUDE_CODE_VERSION=2.1.346
+ARG CODEX_VERSION=0.177.4
+
+ARG AGY_VERSION=1.5.30
+ARG AGY_SHA256_AMD64=716f4af3c71492cb6b42a71bce39cce7f861c301f6919ba5348c295adb036060
+ARG AGY_SHA256_ARM64=7e03cd5ba796e4ee2c961e3085a1fe6561e7bb554e5f27f4c7535171c33ed192
+
+# rtk-oss is the Apache-2.0 edition. The plain rtk archive also holds code under BUSL-1.1.
+ARG RTK_VERSION=1.3.0
+ARG RTK_SHA256_AMD64=e24a74d05cc66fe7e4eaa31421198314bbb68ad434570141808c58ee2bf4035a
+ARG RTK_SHA256_ARM64=432098dc93120f5645c6e69c7b2b5bbd50f754fd0139fcac4faa35dcdd71b68e
+
+ENV AGY_CLI_DISABLE_AUTO_UPDATE=true \
+    DEBIAN_FRONTEND=noninteractive \
+    DISABLE_AUTOUPDATER=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/home/agent/.local/bin"
+
+COPY --chmod=0755 fetch-verified.sh /usr/local/bin/fetch-verified
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    curl \
+    git \
+    gnupg \
+    python3 \
+    python3-venv \
+    xvfb \
+    libgl1-mesa-dri \
+    libgl1-mesa-glx \
+    scrot \
+    && rm -rf /var/lib/apt/lists/*
+
+# npm installs only releases that are at least 7 days old (docs/development.md#dependencies). This
+# npm is older than the min-release-age setting, so the cutoff is given as a date with --before.
+RUN set -eu; \
+    case "$(dpkg --print-architecture)" in \
+      amd64) arch=x64 sha256="$NODE_SHA256_AMD64" ;; \
+      arm64) arch=arm64 sha256="$NODE_SHA256_ARM64" ;; \
+      *) echo "no pinned Node.js for this architecture" >&2; exit 1 ;; \
+    esac; \
+    fetch-verified "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${arch}.tar.gz" "$sha256" /tmp/node.tar.gz; \
+    tar -xzf /tmp/node.tar.gz -C /usr/local --strip-components=1 --no-same-owner; \
+    rm /tmp/node.tar.gz; \
+    npm install -g --before="$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)" \
+      "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
+      "@openai/codex@${CODEX_VERSION}"; \
+    npm cache clean --force
+
+# agy and rtk go to /usr/local/bin, owned by root, so the agent user cannot replace them.
+RUN set -eu; \
+    case "$(dpkg --print-architecture)" in \
+      amd64) arch=x64 sha256="$AGY_SHA256_AMD64" ;; \
+      arm64) arch=arm64 sha256="$AGY_SHA256_ARM64" ;; \
+      *) echo "no pinned agy for this architecture" >&2; exit 1 ;; \
+    esac; \
+    fetch-verified "https://github.com/google-antigravity/antigravity-cli/releases/download/${AGY_VERSION}/agy_cli_linux_${arch}.tar.gz" "$sha256" /tmp/agy.tar.gz; \
+    tar -xzf /tmp/agy.tar.gz -C /tmp antigravity; \
+    install -m 0755 /tmp/antigravity /usr/local/bin/agy; \
+    rm /tmp/agy.tar.gz /tmp/antigravity
+
+RUN set -eu; \
+    case "$(dpkg --print-architecture)" in \
+      amd64) target=x86_64-unknown-linux-musl sha256="$RTK_SHA256_AMD64" ;; \
+      arm64) target=aarch64-unknown-linux-musl sha256="$RTK_SHA256_ARM64" ;; \
+      *) echo "no pinned RTK for this architecture" >&2; exit 1 ;; \
+    esac; \
+    fetch-verified "https://github.com/rtk-ai/rtk/releases/download/v${RTK_VERSION}/rtk-oss-${target}.tar.gz" "$sha256" /tmp/rtk.tar.gz; \
+    mkdir /tmp/rtk; \
+    tar -xzf /tmp/rtk.tar.gz -C /tmp/rtk --no-same-owner rtk LICENSE; \
+    install -m 0755 /tmp/rtk/rtk /usr/local/bin/rtk; \
+    install -D -m 0644 /tmp/rtk/LICENSE /usr/local/share/doc/rtk/LICENSE; \
+    rm -r /tmp/rtk /tmp/rtk.tar.gz
+
+# agy reads this hook through `--add-dir /opt/nightdokk` and runs the script on every web tool call; both
+# belong to root on the read-only root, and podman.py locks agy's other hook sources (SPEC.md#25-the-network).
+COPY --chmod=0755 agy/deny-web-tools /usr/local/bin/nightdokk-deny-web-tools
+COPY --chmod=0644 agy/hooks.json /opt/nightdokk/.agents/hooks.json
+
+# Non-root workspace user. Its uid and gid are the 1000:1000 that podman.py and scripts/run.mjs
+# map to you with --userns=keep-id. DISPLAY is set by podman.py only for runs that start Xvfb.
+RUN groupadd --gid 1000 agent \
+    && useradd --uid 1000 --gid 1000 --create-home --shell /bin/bash agent \
+    && mkdir -p /workspace /artifacts /home/agent/.claude /home/agent/.codex /home/agent/.gemini \
+    && chown -R agent:agent /workspace /artifacts /home/agent
+
+USER agent
+WORKDIR /workspace
+
+ENV CLAUDE_CONFIG_DIR=/home/agent/.claude
+
+CMD ["/bin/bash"]

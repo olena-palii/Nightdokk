@@ -1,0 +1,547 @@
+import inspect
+import itertools
+import json
+import re
+import shlex
+from collections.abc import Iterator
+from dataclasses import replace
+from pathlib import Path, PurePosixPath
+from uuid import UUID, uuid4
+
+import pytest
+
+from nightdokk.adapters import egress_proxy
+from nightdokk.adapters.env import load_podman_limits_from_env
+from nightdokk.adapters.podman import (
+    CONTAINER_ENVIRONMENT,
+    LocalPodmanNode,
+    PodmanCommands,
+    PodmanLimits,
+    container_environment,
+)
+from nightdokk.core.egress import EgressPolicy
+from nightdokk.core.models import BlockedHost, NetworkBlockedPayload
+from nightdokk.core.ports import ContainerInfo, ContainerSpec, EmptyFolder, ReadOnlyFile
+
+INSTANCE = UUID("00000000-0000-0000-0000-000000000001")
+EGRESS = EgressPolicy(frozenset({"registry.npmjs.org", "api.openai.com"}))
+NO_DISK_GUARD = PodmanLimits(min_free_bytes=0)
+READY = '{"listening": 3128}\n'
+SECRET_NAME = re.compile(r"_(TOKEN|SECRET|KEY|PASSWORD|CREDENTIALS)$", re.IGNORECASE)
+HOST_SECRETS = {
+    "GH_TOKEN": "gh-secret",
+    "ANTHROPIC_API_KEY": "anthropic-secret",
+    "OPENAI_API_KEY": "openai-secret",
+    "CLAUDE_CODE_OAUTH_TOKEN": "claude-secret",
+    "AWS_SECRET_ACCESS_KEY": "aws-secret",
+    "NIGHTDOKK_CLIENT_SECRET": "config-secret",
+}
+HOST_PROXIES = {
+    name: f"http://user:{name}-proxy-secret@proxy.example:8080"
+    for name in ("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy")
+}
+CONTAINERFILE = Path(__file__).resolve().parents[2] / "containers" / "Containerfile"
+
+
+class FakePodman:
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, ...]] = []
+        self.responses: dict[str, str] = {"network": "", "container": "10.89.0.2\n"}
+        self.proxy_output = READY
+
+    def __call__(self, arguments: tuple[str, ...]) -> str:
+        self.calls.append(arguments)
+        return self.responses[arguments[1]]
+
+    def follow(self, arguments: tuple[str, ...]) -> Iterator[str]:
+        self.calls.append(arguments)
+        yield from self.proxy_output.splitlines(keepends=True)
+
+    def commands(self) -> PodmanCommands:
+        return PodmanCommands(self, self.follow)
+
+
+def _node(fake: FakePodman, limits: PodmanLimits = NO_DISK_GUARD) -> LocalPodmanNode:
+    return LocalPodmanNode(
+        Path("/configured/podman"), INSTANCE, limits=limits, commands=fake.commands()
+    )
+
+
+def _spec(path: Path) -> ContainerSpec:
+    return ContainerSpec(uuid4(), uuid4(), "image", path, path, ("codex", "exec"), "codex", EGRESS)
+
+
+def test_start_mounts_only_session_directories(tmp_path: Path) -> None:
+    fake = FakePodman()
+    fake.responses["run"] = "container\n"
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    artifacts = tmp_path / "artifacts"
+    artifacts.mkdir()
+    spec = ContainerSpec(
+        uuid4(), uuid4(), "image", workspace, artifacts, ("codex", "exec"), "codex", EGRESS, True
+    )
+    assert _node(fake).start_container(spec) == "container"
+    network = fake.calls[0][-1]
+    assert network.startswith("nightdokk-egress-")
+    labels = (
+        "--label",
+        f"nightdokk.instance_id={INSTANCE}",
+        "--label",
+        f"nightdokk.egress={network}",
+    )
+    proxy = "http://10.89.0.2:3128"
+    assert fake.calls == [
+        (
+            "/configured/podman",
+            "network",
+            "create",
+            "--internal",
+            "--disable-dns",
+            *labels,
+            "--",
+            network,
+        ),
+        (
+            "/configured/podman",
+            "run",
+            "-d",
+            "--name",
+            network,
+            *labels,
+            "--network",
+            "podman",
+            "--network",
+            network,
+            "--cap-drop=ALL",
+            "--security-opt",
+            "no-new-privileges",
+            "--read-only",
+            "--read-only-tmpfs=false",
+            "--http-proxy=false",
+            "--pids-limit",
+            "64",
+            "--cpus",
+            "1",
+            "--memory",
+            "128m",
+            "--memory-swap",
+            "128m",
+            "--",
+            "image",
+            "python3",
+            "-I",
+            "-c",
+            inspect.getsource(egress_proxy),
+            "3128",
+            "api.openai.com",
+            "registry.npmjs.org",
+        ),
+        ("/configured/podman", "logs", "--follow", "--", network),
+        (
+            "/configured/podman",
+            "container",
+            "inspect",
+            "--format",
+            f'{{{{(index .NetworkSettings.Networks "{network}").IPAddress}}}}',
+            "--",
+            network,
+        ),
+        (
+            "/configured/podman",
+            "run",
+            "-d",
+            "--userns=keep-id:uid=1000,gid=1000",
+            "--cap-drop=ALL",
+            "--security-opt",
+            "no-new-privileges",
+            "--read-only",
+            "--read-only-tmpfs=false",
+            "--http-proxy=false",
+            "--mount",
+            "type=tmpfs,dst=/home/agent,tmpfs-size=2048m,U=true,nosuid,nodev",
+            "--mount",
+            "type=tmpfs,dst=/tmp,tmpfs-size=1024m,tmpfs-mode=1777,nosuid,nodev",
+            "--mount",
+            "type=tmpfs,dst=/dev/shm,tmpfs-size=256m,tmpfs-mode=1777,noexec,nosuid,nodev",
+            "--mount",
+            "type=tmpfs,dst=/var/tmp,tmpfs-size=64m,tmpfs-mode=1777,noexec,nosuid,nodev",
+            "--pids-limit",
+            "4096",
+            "--cpus",
+            "2",
+            "--memory",
+            "4096m",
+            "--memory-swap",
+            "4096m",
+            "--network",
+            network,
+            "--env",
+            f"HTTPS_PROXY={proxy}",
+            "--env",
+            f"HTTP_PROXY={proxy}",
+            "--env",
+            "NO_PROXY=localhost,127.0.0.1,::1",
+            "--env",
+            f"https_proxy={proxy}",
+            "--env",
+            f"http_proxy={proxy}",
+            "--env",
+            "no_proxy=localhost,127.0.0.1,::1",
+            "--env",
+            "DISPLAY=:99",
+            "--workdir",
+            "/workspace",
+            "--label",
+            f"nightdokk.session_id={spec.session_id}",
+            "--label",
+            f"nightdokk.node_id={spec.node_id}",
+            "--label",
+            f"nightdokk.instance_id={INSTANCE}",
+            "--label",
+            f"nightdokk.egress={network}",
+            "--volume",
+            f"{workspace.resolve()}:/workspace",
+            "--volume",
+            f"{artifacts.resolve()}:/artifacts",
+            "--mount",
+            "type=volume,src=nightdokk-codex-state,dst=/home/agent/.codex",
+            "--",
+            "image",
+            "/bin/sh",
+            "-ec",
+            "Xvfb :99 -screen 0 1280x720x24 & i=0; "
+            "while [ ! -S /tmp/.X11-unix/X99 ]; do i=$((i + 1)); "
+            'if [ "$i" -gt 100 ]; then '
+            'echo "Xvfb did not start within 10 seconds" >&2; exit 1; fi; '
+            'sleep 0.1; done; exec "$@"',
+            "--",
+            "codex",
+            "exec",
+        ),
+    ]
+
+
+def test_list_parses_labels_and_exit_code() -> None:
+    fake = FakePodman()
+    session_id, node_id = uuid4(), uuid4()
+    fake.responses["ps"] = "short-id\n"
+    fake.responses["container"] = json.dumps(
+        {
+            "Id": "full-id",
+            "State": {"Running": False, "ExitCode": 1},
+            "Config": {
+                "Labels": {
+                    "nightdokk.session_id": str(session_id),
+                    "nightdokk.node_id": str(node_id),
+                }
+            },
+        }
+    )
+    assert _node(fake).list_managed_containers() == [
+        ContainerInfo("full-id", session_id, node_id, False, 1)
+    ]
+    assert fake.calls[0] == (
+        "/configured/podman",
+        "ps",
+        "--all",
+        "--filter",
+        "label=nightdokk.session_id",
+        "--filter",
+        "label=nightdokk.node_id",
+        "--filter",
+        f"label=nightdokk.instance_id={INSTANCE}",
+        "--format",
+        "{{.ID}}",
+    )
+    assert fake.calls[1][-1] == "short-id"
+
+
+def test_disk_guard_rejects_before_launch(tmp_path: Path) -> None:
+    fake = FakePodman()
+    node = _node(fake, PodmanLimits(min_free_bytes=10**30))
+    with pytest.raises(OSError, match="Insufficient disk space"):
+        node.start_container(_spec(tmp_path))
+    assert fake.calls == []
+
+
+def test_session_limits_come_from_the_environment() -> None:
+    environment = {"NIGHTDOKK_SESSION_CPUS": "4", "NIGHTDOKK_SESSION_MEMORY_MB": "8192"}
+    assert load_podman_limits_from_env(environment) == PodmanLimits(cpus=4, memory_mb=8192)
+    assert load_podman_limits_from_env({}) == PodmanLimits()
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("NIGHTDOKK_SESSION_CPUS", "0"),
+        ("NIGHTDOKK_SESSION_CPUS", "1.5"),
+        ("NIGHTDOKK_SESSION_CPUS", ""),
+        ("NIGHTDOKK_SESSION_MEMORY_MB", "511"),
+        ("NIGHTDOKK_SESSION_MEMORY_MB", "4g"),
+        ("NIGHTDOKK_SESSION_MEMORY_MB", "-1"),
+    ],
+)
+def test_unusable_session_limit_is_rejected(name: str, value: str) -> None:
+    with pytest.raises(ValueError):
+        load_podman_limits_from_env({name: value})
+
+
+def test_custom_limits_reach_podman_and_shrink_the_memory_mounts(tmp_path: Path) -> None:
+    fake = FakePodman()
+    fake.responses["run"] = "container\n"
+    node = _node(fake, PodmanLimits(min_free_bytes=0, cpus=6, memory_mb=512))
+    node.start_container(_spec(tmp_path))
+    arguments = fake.calls[-1]
+    for option, value in (("--cpus", "6"), ("--memory", "512m"), ("--memory-swap", "512m")):
+        assert arguments[arguments.index(option) + 1] == value
+    sizes = [part for part in arguments if part.startswith("type=tmpfs")]
+    assert [size.split("tmpfs-size=")[1].split(",")[0] for size in sizes] == [
+        "256m",
+        "128m",
+        "32m",
+        "32m",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("controllers", "message"),
+    [
+        ('["memory","pids"]', "cpu are not delegated.*Delegate="),
+        ('["cpu","memory","pids"]', "boom"),
+    ],
+)
+def test_failed_start_names_an_undelegated_cgroup_controller(
+    tmp_path: Path, controllers: str, message: str
+) -> None:
+    calls: list[tuple[str, ...]] = []
+
+    def podman(arguments: tuple[str, ...]) -> str:
+        calls.append(arguments)
+        if arguments[1] == "run":
+            raise RuntimeError("boom")
+        return controllers if arguments[1] == "info" else ""
+
+    node = LocalPodmanNode(
+        Path("/configured/podman"),
+        INSTANCE,
+        limits=PodmanLimits(min_free_bytes=0),
+        commands=PodmanCommands(podman),
+    )
+    with pytest.raises(RuntimeError, match=message):
+        node.start_container(_spec(tmp_path))
+    network = calls[0][-1]
+    assert calls[-2:] == [
+        ("/configured/podman", "rm", "--force", "--ignore", "--", network),
+        ("/configured/podman", "network", "ls", "--quiet", "--filter", f"name=^{network}$"),
+    ]
+
+
+def test_released_network_reports_the_proxy_summary() -> None:
+    fake = FakePodman()
+    fake.responses["ps"] = json.dumps([{"Labels": {"nightdokk.egress": "nightdokk-egress-1"}}])
+    fake.responses["stop"] = ""
+    fake.responses["logs"] = (
+        '{"refused": [{"host": "evil.example", "count": 2}, {"host": "pypi.org", "count": 1}], '
+        '"more_hosts": 3}\n'
+    )
+    assert _node(fake).release_network("session-container") == NetworkBlockedPayload(
+        hosts=(BlockedHost(host="evil.example", count=2), BlockedHost(host="pypi.org", count=1)),
+        more_hosts=3,
+    )
+    assert fake.calls[1:] == [
+        ("/configured/podman", "stop", "--ignore", "--time", "5", "--", "nightdokk-egress-1"),
+        ("/configured/podman", "logs", "--tail", "1", "--", "nightdokk-egress-1"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("last_line", "outcome"),
+    [('{"refused": [], "more_hosts": 0}', None), ('{"listening": 3128}', "left no summary")],
+)
+def test_a_proxy_that_refused_nothing_or_left_no_summary(
+    last_line: str, outcome: str | None
+) -> None:
+    fake = FakePodman()
+    fake.responses["ps"] = json.dumps([{"Labels": {"nightdokk.egress": "nightdokk-egress-1"}}])
+    fake.responses["stop"] = ""
+    fake.responses["logs"] = last_line
+    node = _node(fake)
+    if outcome is None:
+        assert node.release_network("session-container") is None
+    else:
+        with pytest.raises(RuntimeError, match=outcome):
+            node.release_network("session-container")
+
+
+def test_container_without_a_proxy_has_nothing_to_release() -> None:
+    fake = FakePodman()
+    fake.responses["ps"] = "[]"
+    assert _node(fake).release_network("gone") is None
+
+
+def test_removing_a_session_container_removes_its_proxy_and_network() -> None:
+    fake = FakePodman()
+    fake.responses["ps"] = json.dumps([{"Labels": {"nightdokk.egress": "nightdokk-egress-1"}}])
+    fake.responses["rm"] = ""
+    fake.responses["network"] = "abc\n"
+    _node(fake).remove_container("session-container")
+    assert fake.calls[1:] == [
+        ("/configured/podman", "rm", "--ignore", "--", "session-container"),
+        ("/configured/podman", "rm", "--force", "--ignore", "--", "nightdokk-egress-1"),
+        ("/configured/podman", "network", "ls", "--quiet", "--filter", "name=^nightdokk-egress-1$"),
+        ("/configured/podman", "network", "rm", "--", "nightdokk-egress-1"),
+    ]
+
+
+def test_a_proxy_that_does_not_start_fails_the_launch_and_is_removed(tmp_path: Path) -> None:
+    fake = FakePodman()
+    fake.responses["run"] = "proxy\n"
+    fake.responses["rm"] = ""
+    fake.responses["network"] = "abc\n"
+    fake.proxy_output = "Traceback (most recent call last):\n"
+    with pytest.raises(RuntimeError, match="did not start: Traceback"):
+        _node(fake).start_container(_spec(tmp_path))
+    assert [call[1] for call in fake.calls] == [
+        "network",
+        "run",
+        "logs",
+        "rm",
+        "network",
+        "network",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("proxy_output", "address", "message"),
+    [
+        ("", "10.89.0.2\n", "did not start: no answer within 30 seconds"),
+        ('{"invalid_hosts": ["my_gitlab"]}\n', "10.89.0.2\n", "did not start: .*my_gitlab"),
+        (READY, "\n", "has no address on its network"),
+    ],
+)
+def test_a_proxy_that_is_not_ready_fails_the_launch_and_is_removed(
+    tmp_path: Path, proxy_output: str, address: str, message: str
+) -> None:
+    fake = FakePodman()
+    fake.responses |= {"run": "proxy\n", "rm": "", "network": "abc\n", "container": address}
+    fake.proxy_output = proxy_output
+    with pytest.raises(RuntimeError, match=message):
+        _node(fake).start_container(_spec(tmp_path))
+    assert [call[1] for call in fake.calls][-3:] == ["rm", "network", "network"]
+
+
+class RefusingRemoval(FakePodman):
+    def __call__(self, arguments: tuple[str, ...]) -> str:
+        if arguments[1] == "rm":
+            raise RuntimeError("podman rm failed")
+        return super().__call__(arguments)
+
+
+def test_a_failed_cleanup_is_noted_on_the_original_error(tmp_path: Path) -> None:
+    fake = RefusingRemoval()
+    fake.responses["run"] = "proxy\n"
+    fake.proxy_output = "Traceback\n"
+    with pytest.raises(RuntimeError, match="did not start: Traceback") as failure:
+        _node(fake).start_container(_spec(tmp_path))
+    assert [note.split(" failed too: ")[1] for note in failure.value.__notes__] == [
+        "podman rm failed"
+    ]
+
+
+def test_locked_paths_are_written_beside_the_workspace_and_mounted_read_only(
+    tmp_path: Path,
+) -> None:
+    fake = FakePodman()
+    fake.responses["run"] = "container\n"
+    workspace = tmp_path / "session" / "workspace"
+    workspace.mkdir(parents=True)
+    hooks = ReadOnlyFile(PurePosixPath("/home/agent/.gemini/config/hooks.json"), "{}")
+    plugins = EmptyFolder(PurePosixPath("/home/agent/.gemini/config/plugins"))
+    spec = ContainerSpec(
+        uuid4(),
+        uuid4(),
+        "image",
+        workspace,
+        workspace,
+        ("agy",),
+        "antigravity",
+        EGRESS,
+        False,
+        (hooks, plugins),
+    )
+    _node(fake).start_container(spec)
+    mounts = [part for part in fake.calls[-1] if part.startswith("type=bind,")]
+    sources = [Path(mount.split("src=")[1].split(",")[0]) for mount in mounts]
+    assert mounts == [
+        f"type=bind,src={sources[0]},dst=/home/agent/.gemini/config/hooks.json,ro",
+        f"type=bind,src={sources[1]},dst=/home/agent/.gemini/config/plugins,ro",
+    ]
+    assert all(
+        source.parent.parent == workspace.resolve().parent / "launch-files" for source in sources
+    )
+    assert sources[0].read_text(encoding="utf-8") == "{}"
+    assert sources[1].is_dir() and not any(sources[1].iterdir())
+
+
+def test_a_container_without_a_provider_gets_no_provider_login(tmp_path: Path) -> None:
+    fake = FakePodman()
+    fake.responses["run"] = "container\n"
+    spec = replace(_spec(tmp_path), command=("/bin/sh", "-c", "true"), provider=None)
+
+    _node(fake).start_container(spec)
+
+    assert not any(part.startswith("type=volume,") for part in fake.calls[-1])
+
+
+def _environment_options(run: tuple[str, ...]) -> tuple[list[str], list[str]]:
+    options = run[: run.index("--")]
+    values = [value for flag, value in itertools.pairwise(options) if flag == "--env"]
+    others = [
+        part for part in options if part != "--env" and part.startswith(("-e", "--env", "--secret"))
+    ]
+    return values, others
+
+
+@pytest.mark.parametrize("provider", ["claude", "codex", "antigravity"])
+def test_containers_get_only_allowlisted_env_arguments_and_no_host_proxy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, provider: str
+) -> None:
+    for name, value in {**HOST_SECRETS, **HOST_PROXIES}.items():
+        monkeypatch.setenv(name, value)
+    fake = FakePodman()
+    fake.responses["run"] = "container\n"
+    spec = ContainerSpec(
+        uuid4(), uuid4(), "image", tmp_path, tmp_path, ("cli",), provider, EGRESS, True
+    )
+    _node(fake).start_container(spec)
+    host_values = [*HOST_SECRETS.values(), *HOST_PROXIES.values()]
+    assert not [part for call in fake.calls for part in call if any(v in part for v in host_values)]
+    runs = [call for call in fake.calls if call[1] == "run"]
+    assert len(runs) == 2
+    for run in runs:
+        assert "--http-proxy=false" in run
+        values, others = _environment_options(run)
+        assert others == []
+        assert {value.partition("=")[0] for value in values} <= CONTAINER_ENVIRONMENT
+        assert all("=" in value for value in values)
+    session_values, _ = _environment_options(runs[-1])
+    assert {f"{name}=http://10.89.0.2:3128" for name in HOST_PROXIES} <= set(session_values)
+
+
+@pytest.mark.parametrize("name", ["GH_TOKEN", "OPENAI_API_KEY", "CLIENT_SECRET", "HOME"])
+def test_a_variable_outside_the_allowlist_is_refused(name: str) -> None:
+    with pytest.raises(ValueError, match=name):
+        container_environment({"DISPLAY": ":99", name: "value"})
+
+
+def test_neither_the_allowlist_nor_the_image_names_a_secret() -> None:
+    text = CONTAINERFILE.read_text(encoding="utf-8").replace("\\\n", " ")
+    instructions = [shlex.split(line) for line in re.findall(r"^ENV\s+(.*)$", text, re.MULTILINE)]
+    image_names = {
+        word.partition("=")[0] if "=" in words[0] else words[0]
+        for words in instructions
+        for word in words
+    }
+    assert {"CLAUDE_CONFIG_DIR", "DISABLE_AUTOUPDATER"} <= image_names
+    assert not [n for n in CONTAINER_ENVIRONMENT | image_names if SECRET_NAME.search(n)]

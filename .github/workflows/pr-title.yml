@@ -1,0 +1,56 @@
+name: Pull request title
+
+# The title becomes the commit on main when the pull request is squashed, so it must follow
+# Conventional Commits; the description becomes
+# the commit body, so it has one short shape and no attribution lines (docs/development.md).
+# CI's repository job checks title and description on every push. This workflow covers an edit
+# of either, which starts no CI run, and removes attribution lines however the pull request was
+# made. To save Actions minutes, opening or reopening starts the job only for a description
+# that has such a line.
+# Its own edit cannot loop: an event made with GITHUB_TOKEN starts no workflow run.
+# The job runs the base branch's scripts, so a pull request cannot change what runs with the
+# write token; CI's repository job tests the pull request's own scripts.
+
+on:
+  pull_request:
+    types: [opened, edited, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  title:
+    name: Pull request title
+    if: >-
+      (github.event.action == 'edited' && !github.event.pull_request.draft) ||
+      contains(github.event.pull_request.body, 'Generated with [Claude Code]') ||
+      contains(github.event.pull_request.body, 'Co-Authored-By:')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.base_ref }}
+          sparse-checkout: scripts
+          persist-credentials: false
+
+      # Reads the description as it is now, and edits it only if it has such a line.
+      - name: Remove attribution lines
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: node scripts/pr-attribution.mjs "$PR_URL"
+
+      - name: Check the title
+        if: github.event.action == 'edited' && !github.event.pull_request.draft
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: node scripts/pr-title.mjs
+
+      - name: Check the description
+        if: github.event.action == 'edited' && !github.event.pull_request.draft
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node scripts/pr-description.mjs

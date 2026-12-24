@@ -1,0 +1,34 @@
+from hypothesis import given
+from hypothesis import strategies as st
+
+from nightdokk.core.run_start import (
+    MAX_TITLE,
+    built_in_workflow,
+    normalize_tags,
+    run_prompt,
+    run_title,
+)
+
+TASKS = st.text().filter(lambda text: text.strip() != "")
+
+
+@given(st.lists(st.text()))
+def test_tags_are_clean_and_without_duplicates(tags: list[str]) -> None:
+    result = normalize_tags(tags)
+    assert len(set(result)) == len(result)
+    assert all(tag and tag == " ".join(tag.split()) for tag in result)
+    assert normalize_tags(list(result)) == result
+
+
+@given(TASKS)
+def test_the_title_is_one_short_line(task: str) -> None:
+    title = run_title(task)
+    assert title and "\n" not in title
+    assert len(title) <= MAX_TITLE
+
+
+@given(TASKS)
+def test_the_task_reaches_the_prompt_unchanged(task: str) -> None:
+    assert run_prompt(task).endswith(f"<task>\n{task}\n</task>\n")
+    (step,) = built_in_workflow(task).steps
+    assert step.prompt == run_prompt(task)

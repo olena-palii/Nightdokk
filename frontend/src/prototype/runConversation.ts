@@ -1,0 +1,65 @@
+import type { Run } from '@/domain/types';
+import { elapsedMinutes, settleMessages } from './runHelpers';
+import type { PrDecision } from '@/store/runs';
+
+export function withMessage(run: Run, input: { text: string; files: readonly File[]; interrupt: boolean; at: string }): Run {
+  const { text, files, interrupt, at } = input;
+  const queued = run.status.state !== 'running';
+  const stamp = { stage: run.stage, minutesAgo: 0, at };
+  const worker = run.steps.find((step) => step.state === 'running')?.agent;
+  const response =
+    run.kind === 'job'
+      ? 'I’ll apply your correction in this worktree and check the affected files.'
+      : `I’ll pass your instructions to the ${worker ?? 'active worker'} and include them in the next review.`;
+  return {
+    ...run,
+    updatedMinAgo: 0,
+    stream: [
+      ...run.stream,
+      { ...stamp, kind: 'message', text: text.trim(), files, delivery: queued ? 'queued' : interrupt ? 'interrupt' : 'sent' },
+      ...(queued ? [] : [{ ...stamp, kind: 'text' as const, text: (interrupt ? 'I stopped the current action. ' : '') + response }]),
+    ],
+  };
+}
+
+export function withReply(run: Run, trimmed: string, at: string): Run {
+  return {
+    ...run,
+    status: { state: 'running' },
+    question: null,
+    now: `Continuing after reply: "${trimmed}"`,
+    updatedMinAgo: 0,
+    stream: [
+      ...settleMessages(run, 'sent'),
+      { stage: run.stage, minutesAgo: 0, at, kind: 'reply', text: trimmed },
+      {
+        stage: run.stage,
+        minutesAgo: 0,
+        at,
+        kind: 'text',
+        text:
+          run.kind === 'job'
+            ? 'Thanks, I’ll continue with that decision.'
+            : 'I’ll share your decision with the team and resume the workflow.',
+      },
+    ],
+    events: [...run.events, { atMin: elapsedMinutes(run), kind: 'reply', label: `You replied: ${trimmed}` }],
+  };
+}
+
+export function withPrDecision(run: Run, decision: PrDecision): Run {
+  const { pr } = run;
+  if (!pr) return run;
+  if (decision.kind === 'approved') {
+    return { ...run, now: `PR #${String(pr.number)} merged`, updatedMinAgo: 0, pr: { ...pr, review: 'approved', state: 'merged' } };
+  }
+  return {
+    ...run,
+    status: { state: 'running' },
+    stage: 'implement',
+    now: 'Working on your requested changes',
+    updatedMinAgo: 0,
+    loops: [...run.loops, { from: 'review', to: 'implement', reason: decision.comment, atMin: elapsedMinutes(run), byOwner: true }],
+    pr: { ...pr, review: 'none', conflict: false, unresolvedComments: 0 },
+  };
+}

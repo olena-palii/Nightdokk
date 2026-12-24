@@ -1,0 +1,105 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { FloatingChat, type FloatingChatMessage } from './FloatingChat';
+import { ManagerDockContext } from './ManagerDock';
+
+function renderChat(messages: FloatingChatMessage[] = [], onSend = vi.fn()) {
+  render(
+    <FloatingChat
+      title="Agents Manager"
+      subtitle="19 agents"
+      member="Byte"
+      quickActions={[]}
+      welcome="Hi"
+      messages={messages}
+      inputLabel="Ask Agents Manager"
+      inputPlaceholder="Ask…"
+      defaultOpen
+      onSend={onSend}
+    />,
+  );
+  return onSend;
+}
+
+describe('FloatingChat', () => {
+  it('closes on Escape and gives the focus back to its launcher', () => {
+    renderChat();
+    expect(screen.getByRole('dialog', { name: 'Agents Manager' })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Open Agents Manager' })).toHaveFocus();
+  });
+
+  it('leaves Escape to a modal dialog that is open above it', () => {
+    renderChat();
+    const modal = document.body.appendChild(document.createElement('div'));
+    modal.setAttribute('aria-modal', 'true');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.getByRole('dialog', { name: 'Agents Manager' })).toBeInTheDocument();
+    modal.remove();
+  });
+
+  it('keeps the launcher in the footer slot and floats the chat window above it', () => {
+    const launcher = document.body.appendChild(document.createElement('div'));
+    const props = {
+      title: 'Agents Manager',
+      subtitle: '19 agents',
+      member: 'Byte',
+      quickActions: [],
+      welcome: 'Hi',
+      messages: [],
+      inputLabel: 'Ask Agents Manager',
+      inputPlaceholder: 'Ask…',
+      onSend: vi.fn(),
+    } as const;
+    render(
+      <ManagerDockContext value={{ launcher }}>
+        <FloatingChat {...props} />
+      </ManagerDockContext>,
+    );
+    const opener = within(launcher).getByRole('button', { name: 'Open Agents Manager' });
+    fireEvent.click(opener);
+    expect(screen.getByRole('dialog', { name: 'Agents Manager' })).toBeInTheDocument();
+    expect(opener).toHaveAttribute('aria-expanded', 'true');
+    launcher.remove();
+  });
+
+  it('resizes from its corner and keeps the size when it is closed and opened again', () => {
+    window.sessionStorage.clear();
+    renderChat();
+    const dialog = () => screen.getByRole('dialog', { name: 'Agents Manager' });
+    const before = Number.parseInt(dialog().style.width, 10);
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Resize Agents Manager' }), { key: 'ArrowLeft' });
+    const after = Number.parseInt(dialog().style.width, 10);
+    expect(after).toBeGreaterThan(before);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: 'Open Agents Manager' }));
+    expect(Number.parseInt(dialog().style.width, 10)).toBe(after);
+  });
+
+  it("sends pasted files with the message, as an agent's chat does", () => {
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:test', revokeObjectURL: () => undefined }));
+    const onSend = renderChat();
+    const input = screen.getByRole('textbox', { name: 'Ask Agents Manager' });
+    const file = new File(['x'], 'notes.png', { type: 'image/png' });
+    fireEvent.paste(input, { clipboardData: { files: [file] } });
+    expect(screen.getByRole('button', { name: 'Remove notes.png' })).toBeInTheDocument();
+    fireEvent.change(input, { target: { value: 'Look at this' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onSend).toHaveBeenCalledWith('Look at this', [file]);
+    expect(screen.queryByRole('button', { name: 'Remove notes.png' })).toBeNull();
+  });
+
+  it('shows who wrote each message and when, and exports the conversation as Markdown', () => {
+    renderChat([
+      { id: 'u1', sender: 'user', text: 'What needs me?', at: '14:05' },
+      { id: 'a1', sender: 'assistant', text: '**run-105** waits for you.', at: '14:05' },
+    ]);
+    const log = screen.getByRole('log', { name: 'Conversation' });
+    expect(log).toHaveTextContent('You14:05What needs me?');
+    expect(within(log).getByText('run-105').tagName).toBe('STRONG');
+    expect(log).not.toHaveTextContent('**run-105**');
+    const exportLink = screen.getByRole('link', { name: 'Export the conversation as Markdown' });
+    expect(decodeURIComponent(exportLink.getAttribute('href') ?? '')).toContain('**You** · 14:05\n\nWhat needs me?');
+  });
+});

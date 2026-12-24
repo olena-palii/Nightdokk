@@ -1,0 +1,259 @@
+import type { ReactNode } from 'react';
+import { Library } from '@/features/library/Library';
+import { StagesView } from '@/features/stages/StagesView';
+import { BlindTestsView } from '@/features/blind-tests/BlindTestsView';
+import { initialFullTab } from '@/features/agents/RunSections';
+import type { DetailTab } from '@/domain/detailTabs';
+import { AgentsView } from '@/features/agents/AgentsView';
+import { InboxView } from '@/features/attention/InboxView';
+import { BoardsView } from '@/features/boards/BoardsView';
+import { ExperimentsView } from '@/features/experiments/ExperimentsView';
+import { FullPageReviewView } from '@/features/full-page-review/FullPageReviewView';
+import { IssuesView } from '@/features/issues/IssuesView';
+import { LoopLinksProvider, type LoopLinks } from '@/features/loop-links/loopLinks';
+import { experimentStartingToday } from '@/domain/experiment';
+import { agents } from '@/features/definition-link/definitions';
+import { KnowledgeView } from '@/features/knowledge/KnowledgeView';
+import { CompareDiscoverView } from '@/features/ab-discovery/CompareDiscoverView';
+import { StatisticsView } from '@/features/statistics/StatisticsView';
+import { ProjectsView } from '@/features/projects/ProjectsView';
+import { SettingsView } from '@/features/settings/SettingsView';
+import { routeLabel, type PrototypeRoute } from '@/domain/route';
+import type { InboxConversion } from '@/domain/types';
+
+import { useExperimentsStore } from '@/store/experiments';
+import { useProjectsStore } from '@/store/projects';
+import { useRunsStore } from '@/store/runs';
+
+interface Navigation {
+  navigate: (route: PrototypeRoute) => void;
+  replace: (route: PrototypeRoute) => void;
+  backRoute: PrototypeRoute;
+  goBack: () => void;
+}
+
+interface PageNavigation extends Navigation {
+  defaultTab: (runId: string) => DetailTab;
+  openRunById: (runId: string) => void;
+}
+
+type RouteOfPage = { [R in PrototypeRoute as R['page']]: R };
+type Page = keyof RouteOfPage;
+type PageProps<P extends Page> = { route: RouteOfPage[P]; nav: PageNavigation };
+
+function openConversion(conversion: InboxConversion, navigate: Navigation['navigate']) {
+  switch (conversion.target) {
+    case 'task':
+      navigate({ page: 'boards', boardId: conversion.boardId });
+      return;
+    case 'note':
+      navigate({ page: 'knowledge', noteId: conversion.noteId });
+      return;
+    case 'issue':
+      navigate({ page: 'issues', tab: 'issues' });
+  }
+}
+
+function AttentionPage({ nav: { navigate } }: PageProps<'attention'>) {
+  return <InboxView onOpenConversion={(conversion) => openConversion(conversion, navigate)} />;
+}
+
+function AgentsPage({ route, nav: { navigate, backRoute, defaultTab } }: PageProps<'agents'>) {
+  return (
+    <AgentsView
+      tab={route.tab}
+      selectedRunId={route.runId}
+      detailTab={route.detailTab}
+      onTabChange={(tab) => navigate({ ...route, tab, runId: null, target: undefined })}
+      onSelectRun={(runId, tab) => {
+        const previousTab = !route.runId && backRoute.page === 'agents' ? backRoute.detailTab : route.detailTab;
+        navigate({ ...route, runId, detailTab: tab ?? previousTab, target: undefined });
+      }}
+      onDetailTabChange={(detailTab) => navigate({ ...route, detailTab, target: undefined })}
+      onOpenFullPage={(runId) => navigate({ page: 'run', runId, tab: defaultTab(runId) })}
+    />
+  );
+}
+
+function RunPage({ route, nav: { replace, backRoute, goBack, defaultTab } }: PageProps<'run'>) {
+  return (
+    <FullPageReviewView
+      runId={route.runId}
+      tab={route.tab ?? defaultTab(route.runId)}
+      onTabChange={(tab) => replace({ ...route, tab, target: undefined })}
+      pinNavigation={route.target === 'plan'}
+      backLabel={routeLabel(backRoute)}
+      onBack={goBack}
+    />
+  );
+}
+
+function StagesPage({ route, nav: { navigate, replace, backRoute, goBack } }: PageProps<'stages'>) {
+  const { addExperiment } = useExperimentsStore();
+  const { selectedProjectIds } = useProjectsStore();
+  return (
+    <StagesView
+      stageKey={route.stageKey}
+      version={route.version}
+      backLabel={routeLabel(backRoute)}
+      onBack={goBack}
+      onSelectStage={(stageKey) => navigate({ page: 'stages', stageKey })}
+      onPreview={(stageKey, version) => replace({ page: 'stages', stageKey, version })}
+      onTrackExperiment={(id, name, version) => {
+        addExperiment(
+          experimentStartingToday({
+            title: `Track ${name} ${version}`,
+            category: 'workflow',
+            projectIds: [...selectedProjectIds],
+            agentTags: [id],
+            issueTags: [],
+            focusMetrics: ['avg_rounds', 'review_rejections', 'avg_tokens'],
+            notes: `Tracking impact after updating ${name} stage configuration to ${version}.`,
+          }),
+        );
+        navigate({ page: 'experiments' });
+      }}
+    />
+  );
+}
+
+function LibraryPage({ route, nav: { navigate, replace, backRoute, goBack } }: PageProps<'library'>) {
+  const { addExperiment } = useExperimentsStore();
+  const { selectedProjectIds } = useProjectsStore();
+  const preventionTag = route.name !== null ? route.preventionTag : undefined;
+  return (
+    <Library
+      name={route.name}
+      version={route.name === null ? undefined : route.version}
+      preventionTag={preventionTag}
+      backLabel={routeLabel(backRoute)}
+      onBack={goBack}
+      onOpenRun={(runId) => navigate({ page: 'run', runId, tab: 'effort' })}
+      onOpenStatistics={() => navigate({ page: 'statistics', tab: 'definitions' })}
+      onTrackExperiment={(name, version) => {
+        addExperiment(
+          experimentStartingToday({
+            title: `Track ${name} ${version}`,
+            category: Object.hasOwn(agents, name) ? 'agent' : 'skill',
+            projectIds: [...selectedProjectIds],
+            agentTags: [name],
+            issueTags: [],
+            notes: `Tracking impact after updating ${name} to ${version}.`,
+          }),
+        );
+        navigate({ page: 'experiments' });
+      }}
+      onPreview={(name, version) => replace({ page: 'library', name, version, preventionTag })}
+    />
+  );
+}
+
+function StatisticsRoutePage({ route, nav: { navigate, openRunById } }: PageProps<'statistics'>) {
+  return (
+    <StatisticsView
+      tab={route.tab}
+      onTabChange={(tab) => navigate({ page: 'statistics', tab })}
+      onOpenRun={openRunById}
+      discoverPanel={<CompareDiscoverView />}
+    />
+  );
+}
+
+function BoardsPage({ route, nav: { navigate, defaultTab } }: PageProps<'boards'>) {
+  return (
+    <BoardsView
+      boardId={route.boardId}
+      taskId={route.taskId}
+      onSelectBoard={(boardId) => navigate({ page: 'boards', boardId })}
+      onOpenRun={(runId, target) => {
+        if (target === 'report') navigate({ page: 'run', runId, tab: 'report' });
+        else navigate({ page: 'run', runId, tab: target === 'plan' ? 'overview' : defaultTab(runId), target });
+      }}
+    />
+  );
+}
+
+function KnowledgePage({ route, nav: { navigate, openRunById } }: PageProps<'knowledge'>) {
+  return <KnowledgeView noteId={route.noteId} onSelectNote={(noteId) => navigate({ page: 'knowledge', noteId })} onOpenRun={openRunById} />;
+}
+
+function IssuesPage({ route, nav: { navigate, replace, openRunById } }: PageProps<'issues'>) {
+  return (
+    <IssuesView
+      dialog={route.dialog ?? null}
+      onDialogChange={(dialog) => {
+        if (dialog) navigate({ ...route, dialog });
+        else replace({ ...route, dialog: undefined });
+      }}
+      tag={route.tag}
+      onTagChange={(tag) => navigate({ ...route, tag })}
+      tab={route.tab}
+      onTabChange={(tab) => navigate({ page: 'issues', tab })}
+      onOpenRun={openRunById}
+    />
+  );
+}
+
+function BlindTestsPage({ route, nav: { navigate, backRoute, goBack } }: PageProps<'blind-tests'>) {
+  return (
+    <BlindTestsView
+      view={route.view === 'test' ? { testId: route.testId } : route.view}
+      backLabel={routeLabel(backRoute)}
+      onBack={goBack}
+      onNewTest={() => navigate({ page: 'blind-tests', view: 'new' })}
+      onOpenTest={(testId) => navigate({ page: 'blind-tests', view: 'test', testId })}
+      onOpenStages={() => navigate({ page: 'stages', stageKey: null })}
+    />
+  );
+}
+
+function ExperimentsPage({ route, nav: { navigate } }: PageProps<'experiments'>) {
+  return (
+    <ExperimentsView
+      experimentId={route.experimentId}
+      onOpenExperiment={(experimentId) => navigate({ page: 'experiments', experimentId: experimentId ?? undefined })}
+    />
+  );
+}
+
+const PAGES: { [P in Page]: (props: PageProps<P>) => ReactNode } = {
+  attention: AttentionPage,
+  agents: AgentsPage,
+  run: RunPage,
+  stages: StagesPage,
+  library: LibraryPage,
+  projects: () => <ProjectsView />,
+  statistics: StatisticsRoutePage,
+  boards: BoardsPage,
+  knowledge: KnowledgePage,
+  experiments: ExperimentsPage,
+  issues: IssuesPage,
+  'blind-tests': BlindTestsPage,
+  settings: () => <SettingsView />,
+};
+
+function PageOf<P extends Page>({ page, route, nav }: PageProps<P> & { page: P }) {
+  const Component: (props: PageProps<P>) => ReactNode = PAGES[page];
+  return <Component route={route} nav={nav} />;
+}
+
+export function ActivePage({ route, ...navigation }: Navigation & { route: PrototypeRoute }) {
+  const { runs } = useRunsStore();
+  const defaultTab = (runId: string): DetailTab => {
+    const run = runs.find((item) => item.id === runId);
+    return run ? initialFullTab(run) : 'overview';
+  };
+  const openRunById = (runId: string) => navigation.navigate({ page: 'run', runId, tab: defaultTab(runId) });
+  const { navigate } = navigation;
+  const loopLinks: LoopLinks = {
+    openTag: (tag) => navigate({ page: 'issues', tab: 'tags', tag }),
+    openExperiment: (experimentId) => navigate({ page: 'experiments', experimentId }),
+    openIssue: (issueId) => navigate({ page: 'issues', tab: 'issues', dialog: { kind: 'edit', issueId } }),
+    openRun: openRunById,
+  };
+  return (
+    <LoopLinksProvider value={loopLinks}>
+      <PageOf page={route.page} route={route} nav={{ ...navigation, defaultTab, openRunById }} />
+    </LoopLinksProvider>
+  );
+}

@@ -1,0 +1,14 @@
+# Build output, dependencies and test output
+dist/
+coverage/
+node_modules/
+playwright-report/
+test-results/
+blob-report/
+.playwright/
+
+# Lockfile is written by npm
+package-lock.json
+
+# Mock data: left as written
+src/mocks/

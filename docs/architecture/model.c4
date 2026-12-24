@@ -1,0 +1,590 @@
+// The architecture as it is in the code today. Planned parts (remote nodes, the node agent)
+// are described in SPEC.md and are left out here on purpose.
+model {
+  you = actor 'You' {
+    description 'Start agents, answer their questions and review results'
+  }
+
+  nightdokk = system 'Nightdokk' {
+    description 'Runs coding agents in isolated containers and tracks what they do'
+
+    web = container 'Web UI' {
+      technology 'React, TypeScript, Vite, Tailwind'
+      description 'Product UI at /, mocked prototype at /prototype.html, component gallery at /gallery.html'
+
+      app = module 'App.tsx' {
+        description 'Entry point of the product page'
+        metadata {
+          path ['frontend/src/main.tsx', 'frontend/src/App.tsx']
+        }
+      }
+
+      product = layer 'Product UI' {
+        hooks = module 'hooks/' {
+          description 'Live session event stream and the product\'s store slices'
+          metadata {
+            path 'frontend/src/hooks'
+          }
+        }
+        client = module 'api/' {
+          description 'HTTP client and API types'
+          metadata {
+            path 'frontend/src/api'
+          }
+        }
+      }
+
+      mockup = layer 'Prototype' {
+        #mocked
+        description 'The future UI, running on mock data'
+
+        shell = module 'prototype/' {
+          description 'Navigation history, the pages, and the store on mock data'
+          metadata {
+            path 'frontend/src/prototype'
+          }
+
+          state = module 'prototype/store' {
+            description 'Provides the mock store, for the gallery to show components in'
+            metadata {
+              path 'frontend/src/prototype/store.tsx'
+            }
+          }
+        }
+        gallery = module 'gallery/' {
+          description 'Every component and state on its own page'
+          metadata {
+            path 'frontend/src/gallery'
+          }
+        }
+        features = module 'features/' {
+          description 'One folder per feature: agents, boards, issues, library…'
+          metadata {
+            path 'frontend/src/features'
+          }
+        }
+        mocks = module 'mocks/' {
+          description 'Mock data, planner and recorded usage'
+          style { color amber }
+          metadata {
+            path 'frontend/src/mocks'
+          }
+        }
+      }
+
+      shared = layer 'Shared' {
+        store = module 'store/' {
+          description 'What features read and change: one interface per slice, implemented by the prototype with mocks'
+          metadata {
+            path 'frontend/src/store'
+          }
+        }
+        domain = module 'domain/' {
+          description 'Types, formatting, routes and task rules; imports nothing outside domain/'
+          metadata {
+            path 'frontend/src/domain'
+          }
+        }
+        ui = module 'ui/' {
+          description 'Reusable components'
+          metadata {
+            path 'frontend/src/ui'
+          }
+        }
+        styles = module 'styles/' {
+          description 'Color tokens of both themes and global styles'
+          metadata {
+            path ['frontend/src/styles', 'frontend/src/index.css']
+          }
+        }
+      }
+
+      libraries = layer 'Libraries' {
+        description 'Outside libraries that only some parts may import'
+
+        react = library 'react' {
+          description 'React and React DOM; domain/ stays plain logic and never imports them'
+          metadata {
+            package ['react', 'react-dom']
+          }
+        }
+      }
+
+      tests = module 'Tests' {
+        #closed
+        description 'Unit tests next to the code, and their setup; they may import any part of the Web UI'
+        metadata {
+          path ['frontend/src/test', 'frontend/src/**/*.test.ts', 'frontend/src/**/*.test.tsx']
+        }
+      }
+    }
+
+    control = container 'Control Plane' {
+      technology 'Python, FastAPI'
+      description 'Starts sessions, follows their output and keeps their state'
+
+      bootstrap = module 'bootstrap' {
+        #closed
+        description 'Creates the adapters and passes them to the services; runs the background scheduler'
+        metadata {
+          path ['backend/src/nightdokk/bootstrap.py', 'backend/src/nightdokk/api_schema.py', 'backend/src/nightdokk/__init__.py', 'backend/src/nightdokk/__main__.py']
+        }
+      }
+
+      api = layer 'api/' {
+        description 'HTTP endpoints and the live event stream'
+        metadata {
+          path 'backend/src/nightdokk/api'
+        }
+
+        errors = module 'errors.py' {
+          description 'Turns domain errors into HTTP errors, for the feature endpoints too'
+          metadata {
+            path 'backend/src/nightdokk/api/errors.py'
+          }
+        }
+      }
+
+      services = layer 'app/' {
+        description 'Use cases'
+        metadata {
+          path 'backend/src/nightdokk/app'
+        }
+        // Each module names its file. The arrows between them are generated from the imports,
+        // and the check fails when a file in app/ has no module here.
+
+        sessions = module 'SessionService' {
+          description 'Start, follow, reply to, resume and cancel sessions'
+          metadata {
+            file 'backend/src/nightdokk/app/sessions.py'
+          }
+        }
+        runner = module 'OrchestratorRunner' {
+          description 'Runs multi-step YAML workflows, one session per step'
+          metadata {
+            file 'backend/src/nightdokk/app/orchestrator_runner.py'
+          }
+        }
+        limits = module 'LimitScheduler' {
+          description 'Resumes sessions when a provider limit resets'
+          metadata {
+            file 'backend/src/nightdokk/app/limits.py'
+          }
+        }
+        reconciler = module 'StartupReconciler' {
+          description 'Reconnects to containers after a restart'
+          metadata {
+            file 'backend/src/nightdokk/app/reconciler.py'
+          }
+        }
+        stopping = module 'StartGate' {
+          description 'Stops new session starts when Nightdokk stops and waits for those in flight'
+          metadata {
+            file 'backend/src/nightdokk/app/stopping.py'
+          }
+        }
+        containers = module 'ContainerCleanup' {
+          description 'Removes the containers of finished turns'
+          metadata {
+            file 'backend/src/nightdokk/app/containers.py'
+          }
+        }
+        branches = module 'BranchFetcher' {
+          description 'Copies a finished session\'s commits into your repository'
+          metadata {
+            file 'backend/src/nightdokk/app/branches.py'
+          }
+        }
+        streamFiles = module 'StreamFiles' {
+          description 'Appends a session\'s output lines to its stream file so a restart neither loses nor repeats one'
+          metadata {
+            file 'backend/src/nightdokk/app/stream_files.py'
+          }
+        }
+        stops = module 'Stops' {
+          description 'Decides when a turn has stalled and which stop a person has acknowledged'
+          metadata {
+            file 'backend/src/nightdokk/app/stops.py'
+          }
+        }
+        replyQuestion = module 'ReplyQuestion' {
+          description 'Refuses an answer to a question that is no longer the session\'s current one'
+          metadata {
+            file 'backend/src/nightdokk/app/reply_question.py'
+          }
+        }
+        recovery = module 'Recovery' {
+          description 'Decides how long a failed turn waits and whether it is retried, continued, or failed'
+          metadata {
+            file 'backend/src/nightdokk/app/recovery.py'
+          }
+        }
+        egress = module 'Manifests' {
+          description 'Finds the manifests in your checkout that decide which registries a session reaches'
+          metadata {
+            file 'backend/src/nightdokk/app/egress.py'
+          }
+        }
+        workspaces = module 'Workspaces' {
+          description 'Where a session\'s clone comes from'
+          metadata {
+            file 'backend/src/nightdokk/app/workspaces.py'
+          }
+        }
+        retention = module 'RetentionService' {
+          description 'Removes old events and workspaces; daily backups when turned on'
+          metadata {
+            file 'backend/src/nightdokk/app/retention.py'
+          }
+        }
+        projects = module 'ProjectService' {
+          description 'Projects and their Git worktrees'
+          metadata {
+            file 'backend/src/nightdokk/app/projects.py'
+          }
+        }
+        health = module 'HealthService' {
+          description 'Version and active feature flags'
+          metadata {
+            file 'backend/src/nightdokk/app/health.py'
+          }
+        }
+        runs = module 'RunService' {
+          description 'Single sessions and workflow runs as one list, with state, reason, usage and times'
+          metadata {
+            file 'backend/src/nightdokk/app/runs.py'
+          }
+        }
+        requests = module 'SessionRequests' {
+          description 'Starts a session from a request with its snapshot, and opens its artifacts'
+          metadata {
+            file 'backend/src/nightdokk/app/session_requests.py'
+          }
+        }
+        workflows = module 'WorkflowRequests' {
+          description 'Starts a workflow run from its YAML, and approves its steps'
+          metadata {
+            file 'backend/src/nightdokk/app/orchestrator_requests.py'
+          }
+        }
+        runStarts = module 'RunStarter' {
+          description 'Starts a workflow run from a task in the user words, with a built-in workflow'
+          metadata {
+            file 'backend/src/nightdokk/app/run_starts.py'
+          }
+        }
+        catalog = module 'CatalogService' {
+          description 'Lists execution nodes and provider limits'
+          metadata {
+            file 'backend/src/nightdokk/app/catalog.py'
+          }
+        }
+      }
+
+      features = layer 'features/' {
+        description 'One folder per product feature, each split into the same layers; bootstrap installs them'
+
+        analytics = module 'analytics/' {
+          description 'Compares token usage by tag'
+        }
+        doctor = module 'doctor/' {
+          description 'Checks the local setup from the command line and says how to fix it'
+        }
+        doctor_database = module 'doctor_database/' {
+          description 'The doctor\'s database and backup checks, and the shape of every check'
+        }
+        issues = module 'issues/' {
+          description 'Keeps a run\'s issues in one list, whoever logged them, with a decision from a fixed list'
+        }
+        local_checks = module 'local_checks/' {
+          description 'Runs a run\'s checks on its handed-over commit in a container, with no agent, and records the verdict'
+        }
+        settings = module 'settings/' {
+          description 'Reads and changes the saved settings, such as daily backups'
+        }
+
+        // The same five parts in every feature folder: `*` stands for the feature's name.
+        domain = module 'features/*/models.py, ports.py' {
+          description 'The feature\'s data types and the interfaces its storage implements'
+          metadata {
+            path ['backend/src/nightdokk/features/*/models.py', 'backend/src/nightdokk/features/*/ports.py']
+          }
+        }
+        service = module 'features/*/service.py' {
+          description 'The feature\'s use cases'
+          metadata {
+            path 'backend/src/nightdokk/features/*/service.py'
+          }
+        }
+        storage = module 'features/*/sqlite.py' {
+          description 'The feature\'s SQLite storage'
+          metadata {
+            path 'backend/src/nightdokk/features/*/sqlite.py'
+          }
+        }
+        http = module 'features/*/api.py' {
+          description 'The feature\'s HTTP endpoints'
+          metadata {
+            path 'backend/src/nightdokk/features/*/api.py'
+          }
+        }
+        wiring = module 'features/*/feature.py' {
+          description 'Creates the feature\'s parts and connects them; only bootstrap imports it'
+          metadata {
+            path ['backend/src/nightdokk/features/*/feature.py', 'backend/src/nightdokk/features/*/__init__.py', 'backend/src/nightdokk/features/__init__.py']
+          }
+        }
+      }
+
+      core = layer 'core/' {
+        #shared
+        description 'Models, state machine and ports; imports none of the other layers, and all of them may import it'
+        metadata {
+          path 'backend/src/nightdokk/core'
+        }
+
+        models = module 'Models and state machine' {
+          description 'Sessions, projects, runs and the allowed state changes'
+        }
+        flags = module 'Feature flags' {
+          description 'Which optional parts are switched on'
+        }
+        forbidden = module 'Forbidden phrases' {
+          description 'Finds the phrases of a private list on this machine in a text, and renders the report with the private explanation'
+        }
+        ports = module 'Ports' {
+          description 'Interfaces that the adapters implement'
+        }
+      }
+
+      adapters = layer 'adapters/' {
+        description 'Connections to the outside world'
+        metadata {
+          path 'backend/src/nightdokk/adapters'
+        }
+
+        sqlite = module 'SQLite repositories' {
+          description 'The database, its migrations and the engine\'s repositories; feature storage builds on it'
+          metadata {
+            path 'backend/src/nightdokk/adapters/sqlite'
+          }
+        }
+        podman = module 'LocalPodmanNode' {
+          description 'Runs the podman CLI'
+        }
+        git = module 'GitVcsAdapter' {
+          description 'Runs the git CLI'
+        }
+        providers = module 'Providers' {
+          description 'Builds each agent CLI command and reads its output: Claude, Codex, Antigravity'
+        }
+        yaml = module 'YAML loader' {
+          description 'Reads workflow definitions'
+        }
+        host = module 'LocalHost' {
+          description 'Runs the commands the doctor asks for and tries its ports'
+        }
+        env = module 'Environment' {
+          description 'Reads the feature flags from environment variables'
+        }
+      }
+
+      checks = module 'repo_checks/' {
+        description 'Checks CI runs on this repository: project configs and pull request labels. The Control Plane never imports it'
+        metadata {
+          path 'backend/src/repo_checks'
+        }
+      }
+
+      libraries = layer 'Libraries' {
+        description 'Outside libraries that only some parts may import'
+
+        fastapi = library 'fastapi' {
+          description 'The web framework, with Starlette under it: only the HTTP parts and bootstrap use it'
+          metadata {
+            package ['fastapi', 'starlette']
+          }
+        }
+        sqlite3 = library 'sqlite3' {
+          description 'The database driver: only the SQLite adapters use it'
+          metadata {
+            package 'sqlite3'
+          }
+        }
+        subprocess = library 'subprocess' {
+          description 'Runs other programs (podman, git, gh): only the adapters for them use it'
+          metadata {
+            package 'subprocess'
+          }
+        }
+      }
+    }
+
+    db = store 'SQLite database' {
+      technology 'SQLite, WAL mode'
+      description 'Nightdokk\'s own database file on this machine: projects, sessions, events, token usage, limits'
+    }
+    files = store 'Session files' {
+      technology 'Host folders'
+      description 'A folder per session on this machine: workspace/, the Git clone the agent works in (one for all steps of a workflow run), and artifacts/, its reports and raw output'
+    }
+    logins = store 'Agent logins' {
+      technology 'Podman volumes'
+      description 'One volume per provider'
+    }
+
+    sandbox = container 'Session container' {
+      technology 'Rootless Podman, Debian'
+      description 'One per session: an agent CLI with Git, Python, Node.js and an optional virtual display. No access to the database or Git push credentials'
+      style { multiple true; color indigo }
+    }
+  }
+
+  repos = external 'Your Git repositories' {
+    description 'The repositories of your projects on this machine, in projects/ and Nightdokk itself: sessions clone from them, and their commits come back as branches nightdokk/<id>'
+  }
+  ai = external 'AI providers' {
+    description 'Anthropic, OpenAI, Google'
+  }
+
+  // Runtime
+  you -[uses]-> web 'uses'
+  web.client -[uses]-> control.api 'calls' {
+    technology 'HTTP/JSON, server-sent events'
+  }
+  control.adapters.sqlite -[uses]-> db 'reads and writes'
+  control.services.sessions -[uses]-> files 'writes output, reads artifacts'
+  control.services.retention -[uses]-> files 'removes old folders'
+  control.adapters.git -[uses]-> repos 'lists worktrees, clones from, fetches session branches into'
+  control.adapters.git -[uses]-> files 'creates a clone per session'
+  control.adapters.podman -[uses]-> sandbox 'starts, stops, reads output' {
+    technology 'podman CLI'
+  }
+  sandbox -[uses]-> files 'edits the clone, saves artifacts'
+  sandbox -[uses]-> logins 'signs in with'
+  sandbox -[uses]-> ai 'sends prompts'
+
+  // Control Plane layers
+  control.bootstrap -[uses]-> control.api 'adds routes'
+  control.bootstrap -[uses]-> control.services 'creates'
+  control.bootstrap -[uses]-> control.adapters 'creates'
+  control.api -[uses]-> control.services 'calls'
+  control.api -[uses]-> control.core.flags 'checks'
+  control.services.health -[uses]-> control.core.flags 'reports'
+  control.services.sessions -[uses]-> control.core.models 'changes state through'
+  control.services.sessions -[uses]-> control.core.ports 'uses'
+  control.services.runner -[uses]-> control.core.ports 'uses'
+  control.services.reconciler -[uses]-> control.core.ports 'uses'
+  control.services.containers -[uses]-> control.core.ports 'uses'
+  control.services.limits -[uses]-> control.core.ports 'uses'
+  control.services.retention -[uses]-> control.core.ports 'uses'
+  control.services.branches -[uses]-> control.core.ports 'uses'
+  control.services.workspaces -[uses]-> control.core.ports 'uses'
+  control.services.projects -[uses]-> control.core.ports 'uses'
+  control.services.runs -[uses]-> control.core.ports 'reads through'
+  control.services.requests -[uses]-> control.core.ports 'uses'
+  control.services.catalog -[uses]-> control.core.ports 'reads through'
+  control.bootstrap -[uses]-> control.features 'installs'
+  control.features.analytics -[uses]-> control.adapters.sqlite 'reads tags and usage through'
+  control.features.analytics -[uses]-> control.core.models 'uses'
+  control.features.doctor -[uses]-> control.features.doctor_database 'adds its checks from'
+  control.features.doctor_database -[uses]-> control.services.retention 'reads the daily backups through'
+  control.features.doctor_database -[uses]-> control.adapters.sqlite 'reads the database through'
+  control.features.doctor_database -[uses]-> control.core.ports 'uses'
+  control.features.settings -[uses]-> control.services.retention 'turns backups on and off through'
+  control.features.issues -[uses]-> control.adapters.sqlite 'stores issues and reads runs through'
+  control.features.issues -[uses]-> control.core.ports 'uses'
+  control.features.local_checks -[uses]-> control.services.sessions 'starts check containers through the session host of'
+  control.features.local_checks -[uses]-> control.adapters.sqlite 'reads handed-over commits and writes verdicts through'
+  control.features.local_checks -[uses]-> control.core.ports 'uses'
+  control.adapters.sqlite -[implements]-> control.core.ports 'implements'
+  control.adapters.podman -[implements]-> control.core.ports 'implements'
+  control.adapters.git -[implements]-> control.core.ports 'implements'
+  control.adapters.providers -[implements]-> control.core.ports 'implements'
+  control.adapters.yaml -[uses]-> control.core.models 'validates with'
+
+  // Import rules. A rule says which part may import which; an import between two layers that
+  // no rule allows is forbidden. `importsTypes` allows type-only imports. Imports inside one
+  // layer are free. `npm run architecture:images` draws the rules as a table and as views.
+  web.app -[imports]-> web.mockup.features
+  web.app -[imports]-> web.shared.ui
+  web.app -[imports]-> web.shared.styles
+  web.app -[imports]-> web.shared.store
+  web.app -[imports]-> web.shared.domain
+  web.app -[imports]-> web.product.hooks
+
+  web.product.hooks -[imports]-> web.product.client
+  web.product.hooks -[importsTypes]-> web.shared.store
+
+  web.mockup.shell -[imports]-> web.mockup.features
+  web.mockup.shell -[imports]-> web.mockup.mocks
+  web.mockup.shell -[imports]-> web.shared.domain
+  web.mockup.shell -[imports]-> web.shared.ui
+  web.mockup.shell -[imports]-> web.shared.styles
+  web.mockup.shell -[imports]-> web.shared.store
+
+  web.mockup.gallery -[imports]-> web.mockup.features
+  web.mockup.gallery -[imports]-> web.mockup.shell.state
+  web.mockup.gallery -[imports]-> web.mockup.mocks
+  web.mockup.gallery -[imports]-> web.shared.domain
+  web.mockup.gallery -[imports]-> web.shared.ui
+  web.mockup.gallery -[imports]-> web.shared.styles
+  web.mockup.gallery -[imports]-> web.shared.store
+
+  web.mockup.features -[imports]-> web.shared.store
+  web.mockup.features -[imports]-> web.shared.domain
+  web.mockup.features -[imports]-> web.shared.ui
+  web.mockup.features -[imports]-> web.shared.styles
+
+  web.mockup.mocks -[imports]-> web.shared.domain
+  web.mockup.mocks -[importsTypes]-> web.mockup.features
+
+  web.shared.ui -[imports]-> web.shared.styles
+  web.shared.store -[imports]-> web.shared.domain
+  web.shared.store -[importsTypes]-> web.shared.ui
+  web.shared.store -[importsTypes]-> web.shared.styles
+  web.shared.store -[importsTypes]-> web.mockup.features
+
+  web.tests -[imports]-> web.app
+  web.tests -[imports]-> web.product
+  web.tests -[imports]-> web.mockup
+  web.tests -[imports]-> web.shared
+
+  web.app -[imports]-> web.libraries.react
+  web.product.hooks -[imports]-> web.libraries.react
+  web.mockup.shell -[imports]-> web.libraries.react
+  web.mockup.gallery -[imports]-> web.libraries.react
+  web.mockup.features -[imports]-> web.libraries.react
+  web.shared.ui -[imports]-> web.libraries.react
+  web.shared.store -[imports]-> web.libraries.react
+  web.tests -[imports]-> web.libraries.react
+
+  control.bootstrap -[imports]-> control.api
+  control.bootstrap -[imports]-> control.services
+  control.bootstrap -[imports]-> control.features.wiring
+  control.bootstrap -[imports]-> control.adapters
+  control.api -[imports]-> control.services
+
+  control.features.service -[imports]-> control.features.domain
+  control.features.service -[imports]-> control.services
+  control.features.storage -[imports]-> control.features.domain
+  control.features.storage -[imports]-> control.adapters.sqlite
+  control.features.http -[imports]-> control.features.service
+  control.features.http -[imports]-> control.services
+  control.features.http -[imports]-> control.features.domain
+  control.features.http -[imports]-> control.api.errors
+  control.features.wiring -[imports]-> control.features.service
+  control.features.wiring -[imports]-> control.features.storage
+  control.features.wiring -[imports]-> control.features.http
+  control.features.wiring -[imports]-> control.adapters.sqlite
+
+  control.bootstrap -[imports]-> control.libraries.fastapi
+  control.api -[imports]-> control.libraries.fastapi
+  control.features.http -[imports]-> control.libraries.fastapi
+  control.features.wiring -[imports]-> control.libraries.fastapi
+  control.adapters.sqlite -[imports]-> control.libraries.sqlite3
+  control.checks -[imports]-> control.adapters
+  control.checks -[imports]-> control.libraries.subprocess
+  control.features.storage -[imports]-> control.libraries.sqlite3
+  control.adapters -[imports]-> control.libraries.subprocess
+}

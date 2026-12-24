@@ -1,0 +1,38 @@
+import { comparePriority } from '@/domain/priority';
+import type { ReviewFinding, Run } from '@/domain/types';
+import { Badge, EmptyState, type StatusTone } from '@/ui';
+
+const FINDING_TONE: Record<ReviewFinding['status'], StatusTone> = {
+  open: 'attention',
+  fixed: 'done',
+  dismissed: 'quiet',
+};
+
+export function RunFindings({ run }: { run: Run }) {
+  if (run.findings.length === 0) {
+    return <EmptyState className="py-6">No review findings.</EmptyState>;
+  }
+  const findings = [...run.findings].sort(
+    (a, b) => Number(b.status === 'open') - Number(a.status === 'open') || comparePriority(a.priority, b.priority),
+  );
+  return (
+    <ul className="divide-y divide-border border border-border">
+      {findings.map((finding) => (
+        <li key={finding.id} className="flex flex-wrap items-start justify-between gap-2 px-3 py-2">
+          <div className="min-w-0 flex-1">
+            <p className="text-style-label text-heading">
+              <span className="mr-1.5 text-style-code text-text-muted">{finding.priority}</span>
+              {finding.title}
+            </p>
+            <p className="mt-0.5 text-style-code break-all text-text-muted">{finding.location}</p>
+            <p className="mt-0.5 text-style-caption">
+              Logged by {finding.foundBy ?? 'you'}
+              {finding.tags.length > 0 && <> · {finding.tags.join(', ')}</>}
+            </p>
+          </div>
+          <Badge tone={FINDING_TONE[finding.status]}>{finding.status}</Badge>
+        </li>
+      ))}
+    </ul>
+  );
+}

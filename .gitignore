@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+*.egg-info/
+dist/
+build/
+
+# Node / Frontend
+/node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+docs/architecture/node_modules/
+
+# Runtime / Local Data (never commit SQLite DBs or session artifacts)
+*.db
+*.db-wal
+*.db-shm
+/data/
+/artifacts/
+.env
+.env.local
+
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/
+
+# Projects: each folder is a clone that syncs with its own remote.
+# Their configs are tracked in projects-configs/.
+/projects/
+
+# Claude Code worktrees, one per session
+.claude/worktrees/
+
+/.tools/

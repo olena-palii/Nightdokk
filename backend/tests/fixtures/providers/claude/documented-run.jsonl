@@ -1,0 +1,10 @@
+{"type":"system","subtype":"init","cwd":"/workspace","session_id":"00000000-0000-4000-8000-000000000001","tools":["Bash","Read","AskUserQuestion"],"model":"claude-haiku-5-5","permissionMode":"bypassPermissions"}
+{"type":"system","subtype":"thinking_tokens","estimated_tokens":40,"session_id":"00000000-0000-4000-8000-000000000001"}
+{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","resetsAt":1798000000},"session_id":"00000000-0000-4000-8000-000000000001"}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"thinking","thinking":"Read the note.","signature":"sig"},{"type":"text","text":"Reading note.txt."},{"type":"tool_use","id":"toolu_1","name":"Read","input":{"file_path":"/workspace/note.txt"}}]},"parent_tool_use_id":null,"session_id":"00000000-0000-4000-8000-000000000001"}
+{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"hello"}]},"parent_tool_use_id":null,"session_id":"00000000-0000-4000-8000-000000000001"}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_2","name":"Bash","input":{"command":"echo hello"}}]},"parent_tool_use_id":null,"session_id":"00000000-0000-4000-8000-000000000001"}
+{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_2","content":"hello"}]},"parent_tool_use_id":null,"session_id":"00000000-0000-4000-8000-000000000001"}
+{"type":"tool_use_summary","summary":"Read a file and ran a command","preceding_tool_use_ids":["toolu_1","toolu_2"],"session_id":"00000000-0000-4000-8000-000000000001"}
+{"type":"system","subtype":"compact_boundary","compact_metadata":{"trigger":"auto","pre_tokens":150000},"session_id":"00000000-0000-4000-8000-000000000001"}
+{"type":"result","subtype":"success","is_error":false,"result":"done","session_id":"00000000-0000-4000-8000-000000000001","modelUsage":{"claude-haiku-5-5":{"inputTokens":12,"outputTokens":8,"cacheReadInputTokens":4,"cacheCreationInputTokens":2}}}

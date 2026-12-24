@@ -1,0 +1,146 @@
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from nightdokk.core.models import LimitWindow, NetworkBlockedPayload, StopKind
+from nightdokk.core.ports import (
+    CompletedEvent,
+    ContainerInfo,
+    ContainerSpec,
+    LockedPath,
+    ProviderEvent,
+    RateLimitEvent,
+    RetryEvent,
+    SessionIdEvent,
+    StopEvent,
+    TokenCounts,
+    TokenUsageEvent,
+    ToolCallEvent,
+    ToolResultEvent,
+    WaitingInputEvent,
+    WarningEvent,
+)
+
+NOW = datetime(2026, 12, 11, tzinfo=UTC)
+
+
+_SIGNALS: dict[str, ProviderEvent] = {
+    "tool": ToolCallEvent("bash", running=True),
+    "tool done": ToolResultEvent(1),
+    "signed out": StopEvent(StopKind.SIGN_IN, "Failed to authenticate"),
+    "overspent": StopEvent(StopKind.COST_LIMIT, "Budget used"),
+    "flaky": RetryEvent("transient", "Overloaded"),
+    "turns": RetryEvent("turn_limit", "Too many turns"),
+    "unknown reset": RateLimitEvent(None),
+}
+
+
+class FakeClock:
+    offset = timedelta()
+
+    def now(self) -> datetime:
+        return NOW + self.offset
+
+
+_CHECK = "check-"
+
+
+class FakeExecutionNode:
+    def __init__(self) -> None:
+        self.checks: list[ContainerSpec] = []
+        self.check_lines: list[str] = []
+        self.check_exit_code: int | None = None
+        self.checks_removed: list[str] = []
+        self.lines: list[str] = []
+        self.launched: list[ContainerSpec] = []
+        self.stopped: list[str] = []
+        self.removed: list[str] = []
+        self.released: list[str] = []
+        self.blocked: NetworkBlockedPayload | None = None
+        self.disk_full = False
+        self.running = False
+        self.interrupt = False
+
+    def start_container(self, spec: ContainerSpec) -> str:
+        if spec.provider is None:
+            self.checks.append(spec)
+            return f"{_CHECK}{len(self.checks)}"
+        self.launched.append(spec)
+        return str(len(self.launched))
+
+    def stop_container(self, container_id: str) -> None:
+        if not container_id.startswith(_CHECK):
+            self.stopped.append(container_id)
+
+    def remove_container(self, container_id: str) -> None:
+        if container_id.startswith(_CHECK):
+            self.checks_removed.append(container_id)
+        else:
+            self.removed.append(container_id)
+
+    def release_network(self, container_id: str) -> NetworkBlockedPayload | None:
+        self.released.append(container_id)
+        return self.blocked
+
+    def inspect_container(self, container_id: str) -> ContainerInfo:
+        if container_id.startswith(_CHECK):
+            check = self.checks[int(container_id.removeprefix(_CHECK)) - 1]
+            code = self.check_exit_code
+            return ContainerInfo(container_id, check.session_id, check.node_id, code is None, code)
+        spec = self.launched[int(container_id) - 1]
+        return ContainerInfo(
+            container_id, spec.session_id, spec.node_id, self.running, None if self.running else 0
+        )
+
+    def list_managed_containers(self) -> list[ContainerInfo]:
+        ids = (str(i + 1) for i in range(len(self.launched)))
+        return [self.inspect_container(i) for i in ids if i not in self.removed]
+
+    def stream_logs(self, container_id: str) -> Iterator[str]:
+        yield from self.check_lines if container_id.startswith(_CHECK) else self.lines
+        if self.interrupt:
+            raise ConnectionError("log connection interrupted")
+
+    def check_disk_space_bytes(self, path: Path) -> int:
+        if self.disk_full:
+            raise OSError("disk full")
+        return 10**10
+
+
+class FakeProvider:
+    api_hosts = frozenset({"api.provider.test"})
+
+    def build_command(
+        self, prompt: str, resume_session_id: str | None, mode: str
+    ) -> tuple[str, ...]:
+        if resume_session_id is not None:
+            return ("provider", "--resume", resume_session_id, prompt)
+        return ("provider", prompt)
+
+    def parse_stream_line(self, line: str) -> tuple[ProviderEvent, ...]:
+        if (signal := _SIGNALS.get(line.strip())) is not None:
+            return (signal,)
+        match line.strip():
+            case "id":
+                return (SessionIdEvent("provider-id"),)
+            case "wait":
+                return (WaitingInputEvent("Which file?"),)
+            case "quota":
+                return (RateLimitEvent(NOW + timedelta(minutes=5)),)
+            case "progress":
+                return (ToolCallEvent("read"), TokenUsageEvent(None, TokenCounts(5, 3)))
+            case "done":
+                return (TokenUsageEvent(None, TokenCounts(2, 1)), CompletedEvent())
+            case text if text.startswith("new "):
+                return (WarningEvent(text.split()[1]),)
+            case _:
+                return ()
+
+    def fetch_quota(self) -> list[LimitWindow]:
+        return []
+
+    def locked_paths(self) -> tuple[LockedPath, ...]:
+        return ()
+
+    def workspace_problem(self, workspace: Path) -> str | None:
+        return None

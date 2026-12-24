@@ -1,0 +1,12 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["src/main.tsx", "src/prototype/main.tsx", "src/gallery/main.tsx", "e2e/*.spec.ts", "playwright*.config.ts", "vite*.config.ts"],
+  "project": ["src/**/*.{ts,tsx}", "e2e/**/*.ts"],
+  // Root scripts run these: scripts/duplicates/check.mjs and scripts/api-types.mjs.
+  "ignoreDependencies": ["jscpd", "openapi-typescript"],
+  "ignoreExportsUsedInFile": true,
+  "ignoreIssues": {
+    "src/ui/**": ["exports", "types"],
+    "src/api/schema.ts": ["types"]
+  }
+}

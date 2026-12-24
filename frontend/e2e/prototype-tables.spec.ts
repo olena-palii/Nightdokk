@@ -1,0 +1,176 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+const SIZES = [
+  ...[360, 390, 520, 640, 700, 768, 820, 900, 1024, 1100, 1168, 1280, 1440].map((width) => ({ width, height: 800 })),
+  { width: 844, height: 390 },
+];
+
+const ROUTES = [
+  '#/agents/orchestrators',
+  '#/agents/done',
+  '#/agents/sessions',
+  '#/agents/requests',
+  '#/agents/ready',
+  '#/issues/issues',
+  '#/agents/orchestrators/run-110/overview',
+];
+
+async function open(page: Page, hash: string) {
+  await page.goto(`/prototype.html${hash}`);
+  await expect(page.locator('main')).toBeVisible();
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+}
+
+function nextFrames(element: Locator) {
+  return element.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))));
+}
+
+function tableProblems(table: Locator) {
+  return table.evaluate((element) => {
+    const out: string[] = [];
+    let scroller = element.parentElement;
+    while (scroller && !['auto', 'scroll'].includes(getComputedStyle(scroller).overflowX)) scroller = scroller.parentElement;
+    if (!scroller) return ['no scroller'];
+    const hidden = scroller.scrollWidth - scroller.clientWidth;
+    if (hidden > 0) out.push(`${String(hidden)}px of the table are hidden sideways`);
+    const box = scroller.getBoundingClientRect();
+    const cells = element.querySelectorAll('tbody tr:first-child td');
+    cells.forEach((cell, index) => {
+      const rect = cell.getBoundingClientRect();
+      if (rect.left < box.left - 0.5 || rect.right > box.right + 0.5) out.push(`column ${String(index + 1)} is outside the box`);
+    });
+    const title = cells[1]?.getBoundingClientRect().width ?? 0;
+    const shownAsTable = getComputedStyle(element).display === 'table';
+    if (element.classList.contains('issue-grid') && shownAsTable && title < 180) out.push(`Issue column is ${String(title)}px`);
+    return out;
+  });
+}
+
+async function selectedTabProblems(page: Page) {
+  const strip = page.getByRole('tablist', { name: 'Agents view sections' });
+  const box = await strip.boundingBox();
+  const tab = await strip.getByRole('tab', { selected: true }).boundingBox();
+  if (!box || !tab) return ['missing tab strip'];
+  const inside = tab.x >= box.x - 0.5 && tab.x + tab.width <= box.x + box.width + 0.5;
+  return inside && tab.y >= box.y - 0.5 && tab.y + tab.height <= box.y + box.height + 0.5 ? [] : ['selected tab is clipped'];
+}
+
+async function routeProblems(page: Page, hash: string, width: number) {
+  await open(page, hash);
+  const agents = hash.startsWith('#/agents');
+  const table = agents ? page.getByRole('tabpanel', { name: 'Run list' }).locator('table') : page.locator('table.issue-grid');
+  if (hash.includes('/run-') && width < 1024) return [];
+  await expect(table).toBeVisible();
+  return [...(await tableProblems(table)), ...(agents ? await selectedTabProblems(page) : [])];
+}
+
+for (const { width, height } of SIZES) {
+  test(`run and issue tables show every column at ${String(width)}x${String(height)}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const problems: string[] = [];
+    for (const hash of ROUTES) {
+      problems.push(...(await routeProblems(page, hash, width)).map((problem) => `${hash}: ${problem}`));
+    }
+    expect(problems).toEqual([]);
+  });
+}
+
+test('no run has its change count or worktree state alone on a line at 1280x720', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const problems: string[] = [];
+  for (const hash of ['#/agents/requests', '#/agents/ready', '#/agents/orchestrators', '#/agents/done']) {
+    await open(page, hash);
+    const table = page.getByRole('tabpanel', { name: 'Run list' }).locator('table');
+    await expect(table).toBeVisible();
+    problems.push(
+      ...(await table.evaluate((element) =>
+        [...element.querySelectorAll('.run-meta')].flatMap((meta) => {
+          const items = [...meta.querySelectorAll<HTMLElement>(':scope > *, :scope > .run-meta-tail > *')]
+            .filter((item) => !item.classList.contains('run-meta-tail'))
+            .map((item) => ({ text: item.textContent, rect: item.getBoundingClientRect() }));
+          const lines = new Map<number, string[]>();
+          for (const { text, rect } of items) {
+            const line = Math.round((rect.top + rect.bottom) / 20);
+            lines.set(line, [...(lines.get(line) ?? []), text]);
+          }
+          return [...lines.values()]
+            .slice(1)
+            .filter((line) => line.length === 1 && /^(Clean|Dirty|\+\d)/.test(line[0] ?? ''))
+            .map((line) => line.join());
+        }),
+      )),
+    );
+  }
+  expect(problems).toEqual([]);
+});
+
+test('an issue keeps its tags on one line and its task link beside its key at 1280x720', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await open(page, '#/issues/issues');
+  const table = page.locator('table.issue-grid');
+  await expect(table).toBeVisible();
+  const wrapped = await table.evaluate((element) =>
+    [...element.querySelectorAll('tbody td:nth-child(6) > span, tbody td:nth-child(7) > div')]
+      .filter((group) => {
+        const tops = [...group.children].map((child) => child.getBoundingClientRect()).map((rect) => rect.top + rect.height / 2);
+        return Math.max(...tops) - Math.min(...tops) > 8;
+      })
+      .map((group) => group.textContent),
+  );
+  expect(wrapped).toEqual([]);
+});
+
+test('the run list keeps its first visible row when it turns into cards', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await open(page, '#/agents/sessions');
+  const panel = page.getByRole('tabpanel', { name: 'Run list' });
+  const row = panel.locator('tbody tr').nth(8);
+  await expect(row).toBeVisible();
+  await row.evaluate((element) => {
+    element.scrollIntoView({ block: 'start' });
+  });
+  await nextFrames(panel);
+  const topRow = () =>
+    panel.evaluate((element) => {
+      const top = element.getBoundingClientRect().top + 45;
+      return [...element.querySelectorAll('tbody tr')].findIndex((item) => item.getBoundingClientRect().bottom > top);
+    });
+  const before = await topRow();
+  await page.setViewportSize({ width: 600, height: 600 });
+  await expect(panel.locator('table')).toHaveCSS('display', 'block');
+  await nextFrames(panel);
+  expect(await topRow()).toBe(before);
+});
+
+test('a dialog opened from an issue covers the viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await open(page, '#/issues/issues');
+  await page
+    .getByRole('button', { name: /^Tasks that fix/ })
+    .first()
+    .click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  const corner = await page.evaluate(() => document.elementFromPoint(5, 5)?.closest('[role="presentation"], [aria-modal="true"]') !== null);
+  expect(corner).toBe(true);
+});
+
+for (const width of [1240, 1440, 1920]) {
+  test(`the four stage columns are equally wide and sit under their names at ${String(width)}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await open(page, '#/agents/requests');
+    const [names, bars] = await page.locator('.run-matrix').evaluate((table) =>
+      ['thead .rail-names > [aria-hidden]', 'tbody tr:first-child .rail-marks > span'].map((selector) =>
+        [...table.querySelectorAll(selector)].map((part) => {
+          const box = part.getBoundingClientRect();
+          return { left: Math.round(box.left), width: Math.round(box.width) };
+        }),
+      ),
+    );
+    expect(bars).toHaveLength(4);
+    expect(new Set(bars?.map((bar) => bar.width)).size).toBe(1);
+    expect(names).toEqual(bars);
+  });
+}

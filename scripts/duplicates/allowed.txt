@@ -1,0 +1,3 @@
+# Pairs of files whose shared code stays, one per line: `first file | second file | reason`.
+# Paths are relative to the repository root. `npm run check:duplicates` fails on a clone whose
+# pair is not here, and on a pair here that no longer shares code.

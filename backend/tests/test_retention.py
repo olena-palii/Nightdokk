@@ -1,0 +1,273 @@
+import subprocess
+from datetime import timedelta
+from pathlib import Path
+from uuid import uuid4
+
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
+
+from demo.fakes import NOW, FakeClock, FakeExecutionNode
+from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository, SqliteSnapshotRepository
+from nightdokk.adapters.sqlite.database import Database
+from nightdokk.adapters.sqlite.orchestrators import SqliteOrchestratorRepository
+from nightdokk.adapters.sqlite.retention import SqliteRetentionRepository
+from nightdokk.adapters.sqlite.sessions import SqliteEventRepository, SqliteSessionRepository
+from nightdokk.adapters.sqlite.usage import SqliteTokenUsageRepository
+from nightdokk.adapters.vcs import GitVcsAdapter
+from nightdokk.app.branches import BranchFetcher
+from nightdokk.app.retention import RetentionPolicy, RetentionService
+from nightdokk.app.sessions import SessionHost, SessionStorage
+from nightdokk.core.models import (
+    BranchFetchRefused,
+    OrchestratorLink,
+    OrchestratorRun,
+    OrchestratorRunState,
+    Session,
+)
+from nightdokk.core.ports import TokenCounts, UsageRecord
+from nightdokk.core.state_machine import SessionState, transition
+from nightdokk.features.analytics.sqlite import SqliteAnalyticsRepository
+
+
+def _host(clock: FakeClock, workspaces: Path, artifacts: Path) -> SessionHost:
+    return SessionHost(
+        execution=FakeExecutionNode(),
+        vcs=GitVcsAdapter(Path("/usr/bin/git")),
+        clock=clock,
+        storage=SessionStorage(workspaces, artifacts, 100, 4096),
+    )
+
+
+def _branches(db: Database, host: SessionHost) -> BranchFetcher:
+    return BranchFetcher(
+        sessions=SqliteSessionRepository(db),
+        projects=SqliteProjectRepository(db),
+        host=host,
+        environment={},
+    )
+
+
+def test_prunes_expired_storage_and_preserves_analytics(
+    stored_session: tuple[Database, Session], tmp_path: Path
+) -> None:
+    db, initial = stored_session
+    sessions = SqliteSessionRepository(db)
+    events = SqliteEventRepository(db)
+    usage = SqliteTokenUsageRepository(db)
+    vcs = GitVcsAdapter(Path("/usr/bin/git"))
+    repo = SqliteProjectRepository(db).get_project(initial.project_id).repo_path
+    subprocess.run(
+        ["/usr/bin/git", "init", "-b", "main"], cwd=repo, check=True, capture_output=True
+    )
+    subprocess.run(
+        [
+            "/usr/bin/git",
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=t@example.com",
+            "commit",
+            "--allow-empty",
+            "-m",
+            "initial",
+        ],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+    )
+    workspaces, artifacts, backups = (
+        tmp_path / name for name in ("sessions", "artifacts", "backups")
+    )
+    running = transition(transition(initial.state, SessionState.PROVISIONING), SessionState.RUNNING)
+    terminal = transition(running, SessionState.COMPLETED)
+    for age, pinned in [(31, False), (31, True), (7, False)]:
+        identifier = uuid4()
+        finished_at = NOW - timedelta(days=age)
+        session = initial.validated_copy(
+            id=identifier,
+            branch_name=f"nightdokk/{identifier}",
+            state=terminal,
+            pinned=pinned,
+            started_at=finished_at - timedelta(seconds=1),
+            finished_at=finished_at,
+        )
+        sessions.create_session(session, ("retention-test",))
+        workspace = workspaces / str(identifier) / "workspace"
+        vcs.create_isolated_clone(repo, session.branch_name, workspace)
+        artifact = artifacts / str(identifier) / "PLAN.md"
+        artifact.parent.mkdir(parents=True)
+        artifact.write_text("plan")
+
+    events.append_event(initial.id, "tool_call", "{}", NOW - timedelta(days=91))
+    boundary = events.append_event(initial.id, "tool_call", "{}", NOW - timedelta(days=90))
+    usage.record_usage(UsageRecord(initial.id, "codex", "default", "x", TokenCounts(10, 4), NOW))
+
+    retention = RetentionService(
+        repository=SqliteRetentionRepository(db),
+        branches=_branches(db, _host(FakeClock(), workspaces, artifacts)),
+        host=_host(FakeClock(), workspaces, artifacts),
+        policy=RetentionPolicy(backups=backups),
+    )
+    retention.run()
+    retention.run()
+
+    assert events.list_events(initial.id) == [boundary]
+    tagged = sessions.list_sessions(tag="retention-test")
+    assert len(tagged) == 3
+    for session in tagged:
+        recent = session.finished_at == NOW - timedelta(days=7)
+        assert (workspaces / str(session.id) / "workspace").exists() == recent
+        assert (artifacts / str(session.id) / "PLAN.md").exists() == (recent or session.pinned)
+    assert sum(session.pinned for session in tagged) == 1
+    assert usage.usage_by_model(initial.id) == {"x": TokenCounts(10, 4)}
+    assert SqliteAnalyticsRepository(db).list_tags() == ["before", "retention-test"]
+    assert SqliteSnapshotRepository(db).get_snapshot(initial.snapshot_id).id == initial.snapshot_id
+    assert sessions.get_session(initial.id).id == initial.id
+    assert not backups.exists()
+
+
+def test_keeps_a_run_workspace_until_its_last_session_expires(
+    stored_session: tuple[Database, Session], tmp_path: Path
+) -> None:
+    db, initial = stored_session
+    sessions = SqliteSessionRepository(db)
+    repo = SqliteProjectRepository(db).get_project(initial.project_id).repo_path
+    git = ["/usr/bin/git", "-c", "user.name=Test", "-c", "user.email=t@example.com"]
+    for arguments in (["init", "-b", "main"], ["commit", "--allow-empty", "-m", "initial"]):
+        subprocess.run([*git, *arguments], cwd=repo, check=True, capture_output=True)
+    run = OrchestratorRun(
+        id=uuid4(),
+        project_id=initial.project_id,
+        node_id=initial.node_id,
+        snapshot_id=initial.snapshot_id,
+        name="build",
+        current_step_id=None,
+        state=OrchestratorRunState.COMPLETED,
+        created_at=NOW,
+        updated_at=NOW,
+    )
+    SqliteOrchestratorRepository(db).create_run(run)
+    for step_id, age in [("verify", 1), ("implement", 30)]:
+        sessions.create_session(
+            initial.validated_copy(
+                id=uuid4(),
+                orchestrator=OrchestratorLink(run_id=run.id, step_id=step_id),
+                branch_name=f"nightdokk/{run.id}",
+                state=SessionState.COMPLETED,
+                created_at=NOW - timedelta(days=age),
+                finished_at=NOW - timedelta(days=age),
+            )
+        )
+    clock = FakeClock()
+    host = _host(clock, tmp_path / "sessions", tmp_path / "artifacts")
+    workspace = host.storage.workspaces / str(run.id) / "workspace"
+    GitVcsAdapter(Path("/usr/bin/git")).create_isolated_clone(
+        repo, f"nightdokk/{run.id}", workspace
+    )
+    retention = RetentionService(
+        repository=SqliteRetentionRepository(db),
+        branches=_branches(db, host),
+        host=host,
+        policy=RetentionPolicy(backups=tmp_path / "backups"),
+    )
+
+    retention.run()
+    assert workspace.exists()
+
+    clock.offset = timedelta(days=8)
+    retention.run()
+    assert not workspace.exists()
+
+
+def test_rotates_online_backups_by_day_and_iso_week(
+    stored_session: tuple[Database, Session], tmp_path: Path
+) -> None:
+    db, initial = stored_session
+    clock = FakeClock()
+    backups = tmp_path / "backups"
+    SqliteRetentionRepository(db).set_auto_backup(True)
+    retention = RetentionService(
+        repository=SqliteRetentionRepository(db),
+        branches=_branches(db, _host(FakeClock(), tmp_path / "sessions", tmp_path / "artifacts")),
+        host=_host(clock, tmp_path / "sessions", tmp_path / "artifacts"),
+        policy=RetentionPolicy(backups=backups),
+    )
+    for days in range(35):
+        clock.offset = timedelta(days=days)
+        retention.run()
+    retention.run()
+
+    daily = sorted(backups.glob("daily-*.db"))
+    weekly = sorted(backups.glob("weekly-*.db"))
+    assert [path.stem for path in daily] == [
+        f"daily-{(NOW + timedelta(days=day)).date()}" for day in range(28, 35)
+    ]
+    assert [path.stem for path in weekly] == [
+        "weekly-2026-W52",
+        "weekly-2026-W53",
+        "weekly-2027-W01",
+        "weekly-2027-W02",
+    ]
+    for path in (daily[-1], weekly[0]):
+        copy = Database(path)
+        with copy.connect() as conn:
+            assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert SqliteSessionRepository(copy).get_session(initial.id) == initial
+
+
+@settings(deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
+@given(st.integers(min_value=-1000, max_value=1000))
+def test_event_pruning_uses_strict_age_boundary(
+    stored_session: tuple[Database, Session], seconds: int
+) -> None:
+    db, initial = stored_session
+    events = SqliteEventRepository(db)
+    repository = SqliteRetentionRepository(db)
+    cutoff = NOW - timedelta(days=90)
+    event = events.append_event(initial.id, "tool_call", "{}", cutoff + timedelta(seconds=seconds))
+    repository.prune_events_before(cutoff)
+    remaining_ids = {row.id for row in events.list_events(initial.id)}
+    assert (event.id in remaining_ids) == (seconds >= 0)
+
+
+def test_a_refused_fetch_is_tried_again_so_a_clone_with_fixed_commits_is_pruned(
+    stored_session: tuple[Database, Session], tmp_path: Path
+) -> None:
+    db, initial = stored_session
+    repo = SqliteProjectRepository(db).get_project(initial.project_id).repo_path
+    git = ["/usr/bin/git", "-c", "user.name=Test", "-c", "user.email=t@example.com"]
+    for arguments in (["init", "-b", "main"], ["commit", "--allow-empty", "-m", "initial"]):
+        subprocess.run([*git, *arguments], cwd=repo, check=True, capture_output=True)
+    identifier = uuid4()
+    branch = f"nightdokk/{identifier}"
+    session = initial.validated_copy(
+        id=identifier,
+        branch_name=branch,
+        state=SessionState.COMPLETED,
+        created_at=NOW - timedelta(days=30),
+        finished_at=NOW - timedelta(days=30),
+        branch_fetch=BranchFetchRefused(at=NOW, report="not listed any more"),
+    )
+    SqliteSessionRepository(db).create_session(session)
+    clock = FakeClock()
+    host = _host(clock, tmp_path / "sessions", tmp_path / "artifacts")
+    workspace = host.storage.workspace(session)
+    GitVcsAdapter(Path("/usr/bin/git")).create_isolated_clone(repo, branch, workspace)
+    subprocess.run(
+        [*git, "commit", "--allow-empty", "-m", "fixed"],
+        cwd=workspace,
+        check=True,
+        capture_output=True,
+    )
+    retention = RetentionService(
+        repository=SqliteRetentionRepository(db),
+        branches=_branches(db, host),
+        host=host,
+        policy=RetentionPolicy(backups=tmp_path / "backups"),
+    )
+
+    retention.run()
+
+    assert not workspace.exists()
+    refreshed = SqliteSessionRepository(db).get_session(session.id).branch_fetch
+    assert refreshed is not None and refreshed.kind == "fetched"

@@ -1,0 +1,411 @@
+import subprocess
+from collections.abc import Iterator
+from pathlib import Path
+from time import monotonic, sleep
+from uuid import uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+
+from demo.fakes import NOW, FakeClock, FakeExecutionNode, FakeProvider
+from nightdokk.app.sessions import SessionStorage
+from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
+from nightdokk.core.flags import FeatureFlags
+from nightdokk.core.models import LimitWindow
+from nightdokk.core.ports import ProviderEvent, TokenCounts, TokenUsageEvent
+
+
+class QuotaProvider(FakeProvider):
+    def parse_stream_line(self, line: str) -> tuple[ProviderEvent, ...]:
+        if line.strip() == "named-usage":
+            return (TokenUsageEvent("test-model", TokenCounts(10, 4, 3, 2)),)
+        return super().parse_stream_line(line)
+
+    def fetch_quota(self) -> list[LimitWindow]:
+        return [
+            LimitWindow(
+                provider="codex",
+                account_id="default",
+                window_kind="5h",
+                remaining_pct=42,
+                source="provider_telemetry",
+                updated_at=NOW,
+            )
+        ]
+
+
+@pytest.fixture
+def api(tmp_path: Path) -> Iterator[tuple[TestClient, FakeExecutionNode, str]]:
+    git = Path("/usr/bin/git")
+    repo = tmp_path / "repo"
+    subprocess.run([git, "init", "-b", "main", repo], check=True, capture_output=True)
+    subprocess.run(
+        [
+            git,
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.com",
+            "commit",
+            "--allow-empty",
+            "-m",
+            "initial",
+        ],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+    )
+    execution = FakeExecutionNode()
+    app = build_app(
+        flags=FeatureFlags(),
+        database=DatabaseFiles(tmp_path / "dock.db"),
+        git_binary=git,
+        runtime=SessionRuntime(
+            execution=execution,
+            providers={"codex": QuotaProvider()},
+            storage=SessionStorage(tmp_path / "sessions", tmp_path / "artifacts", 100, 4096),
+            image="test-image",
+            clock=FakeClock(),
+            home=Path("/nonexistent-home"),
+        ),
+    )
+    with TestClient(app) as client:
+        project = client.post("/api/projects", json={"name": "Test", "repo_path": str(repo)})
+        assert project.status_code == 201
+        yield client, execution, str(project.json()["id"])
+
+
+def _start(client: TestClient, project_id: str) -> str:
+    response = client.post(
+        "/api/sessions",
+        json={
+            "project_id": project_id,
+            "title": "Session",
+            "provider": "codex",
+            "agent": "coder",
+            "prompt": "Run tests",
+            "tags": ["before"],
+        },
+    )
+    assert response.status_code == 201, response.text
+    return str(response.json()["id"])
+
+
+def _wait_for(client: TestClient, session_id: str, state: str) -> None:
+    deadline = monotonic() + 3
+    while monotonic() < deadline:
+        response = client.get(f"/api/sessions/{session_id}")
+        assert response.status_code == 200
+        if response.json()["state"] == state:
+            return
+        sleep(0.01)
+    pytest.fail(f"Session did not reach {state}")
+
+
+def _question(client: TestClient, session_id: str) -> int:
+    question = client.get(f"/api/sessions/{session_id}").json()["question_id"]
+    assert isinstance(question, int)
+    return question
+
+
+def test_create_session_validates_node(api: tuple[TestClient, FakeExecutionNode, str]) -> None:
+    client, execution, project_id = api
+    (node,) = client.get("/api/nodes").json()
+    body = {
+        "project_id": project_id,
+        "title": "Session",
+        "provider": "codex",
+        "agent": "coder",
+        "prompt": "Run tests",
+    }
+    rejected = client.post("/api/sessions", json={**body, "node_id": str(uuid4())})
+    assert rejected.status_code == 422
+    assert "configured local execution node" in rejected.json()["detail"]
+    assert client.get("/api/sessions").json() == []
+    execution.lines = ["done\n"]
+    accepted = client.post("/api/sessions", json={**body, "node_id": node["id"]})
+    assert accepted.status_code == 201
+    assert accepted.json()["node_id"] == node["id"]
+    _wait_for(client, accepted.json()["id"], "completed")
+
+
+def test_list_nodes_and_session_usage(api: tuple[TestClient, FakeExecutionNode, str]) -> None:
+    client, execution, project_id = api
+    nodes = client.get("/api/nodes")
+    assert nodes.status_code == 200
+    (node,) = nodes.json()
+    assert node["name"] == "local"
+    assert node["transport"] == {"kind": "local"}
+    assert node["status"] == "online"
+    assert set(node["capabilities"]) == {"cpu", "xvfb"}
+
+    execution.lines = ["named-usage\n", "done\n"]
+    session_id = _start(client, project_id)
+    _wait_for(client, session_id, "completed")
+    assert client.get(f"/api/sessions/{session_id}").json()["node_id"] == node["id"]
+    response = client.get(f"/api/sessions/{session_id}/usage")
+    assert response.status_code == 200
+    usage = response.json()
+    assert {row["model"]: row for row in usage["by_model"]} == {
+        None: {
+            "model": None,
+            "input_tokens": 2,
+            "output_tokens": 1,
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
+        },
+        "test-model": {
+            "model": "test-model",
+            "input_tokens": 10,
+            "output_tokens": 4,
+            "cache_read_tokens": 3,
+            "cache_write_tokens": 2,
+        },
+    }
+    assert usage["totals"] == {
+        "input_tokens": 12,
+        "output_tokens": 5,
+        "cache_read_tokens": 3,
+        "cache_write_tokens": 2,
+    }
+    assert client.get(f"/api/sessions/{uuid4()}/usage").status_code == 404
+
+
+def test_create_filter_and_stream_terminal_events(
+    api: tuple[TestClient, FakeExecutionNode, str],
+) -> None:
+    client, execution, project_id = api
+    execution.lines = ["id\n", "progress\n", "done\n"]
+    session_id = _start(client, project_id)
+    _wait_for(client, session_id, "completed")
+    response = client.get(
+        "/api/sessions",
+        params={
+            "project_id": project_id,
+            "state": "completed",
+            "tag": "before",
+        },
+    )
+    assert response.status_code == 200
+    assert [entry["id"] for entry in response.json()] == [session_id]
+    assert client.get("/api/sessions", params={"tag": "after"}).json() == []
+    sse = client.get(f"/api/sessions/{session_id}/events/stream")
+    assert sse.headers["content-type"].startswith("text/event-stream")
+    assert '"kind":"tool_call"' in sse.text
+    assert '"finished_at"' not in sse.text
+    assert "completed" in sse.text
+    cursor = [line.split(": ", 1)[1] for line in sse.text.splitlines() if line.startswith("id: ")][
+        -1
+    ]
+    assert (
+        client.get(
+            f"/api/sessions/{session_id}/events/stream", headers={"Last-Event-ID": cursor}
+        ).text
+        == ""
+    )
+
+
+def test_multipart_reply_and_artifact_download(
+    api: tuple[TestClient, FakeExecutionNode, str],
+) -> None:
+    client, execution, project_id = api
+    execution.lines = ["id\n", "wait\n"]
+    session_id = _start(client, project_id)
+    _wait_for(client, session_id, "waiting_input")
+    execution.lines = ["done\n"]
+    reply = client.post(
+        f"/api/sessions/{session_id}/reply",
+        data={"question": _question(client, session_id), "text": "Use the attached file"},
+        files={"files": ("input.txt", b"sample", "text/plain")},
+    )
+    assert reply.status_code == 200, reply.text
+    _wait_for(client, session_id, "completed")
+    listed = client.get(f"/api/sessions/{session_id}/artifacts")
+    assert listed.status_code == 200
+    (artifact,) = listed.json()
+    assert artifact["direction"] == "user_input"
+    content = client.get(f"/api/sessions/{session_id}/artifacts/{artifact['id']}/content")
+    assert content.status_code == 200 and content.content == b"sample"
+    assert client.get(f"/api/sessions/{session_id}/artifacts/{uuid4()}/content").status_code == 404
+
+
+def test_cancel_missing_and_provider_limits(
+    api: tuple[TestClient, FakeExecutionNode, str],
+) -> None:
+    client, execution, project_id = api
+    execution.lines = ["id\n", "wait\n"]
+    session_id = _start(client, project_id)
+    _wait_for(client, session_id, "waiting_input")
+    response = client.post(f"/api/sessions/{session_id}/cancel")
+    assert response.status_code == 200 and response.json()["state"] == "cancelled"
+    assert client.get(f"/api/sessions/{uuid4()}").status_code == 404
+    assert client.post(f"/api/sessions/{session_id}/cancel").status_code == 409
+    (quota,) = client.get("/api/limits").json()
+    assert quota["remaining_pct"] == 42
+    assert quota["source"] == "provider_telemetry"
+
+
+def test_rate_limit_event_replaces_quota_window(
+    api: tuple[TestClient, FakeExecutionNode, str],
+) -> None:
+    client, execution, project_id = api
+    assert client.get("/api/limits").json()[0]["remaining_pct"] == 42
+    execution.lines = ["id\n", "quota\n"]
+    session_id = _start(client, project_id)
+    _wait_for(client, session_id, "paused_limit")
+
+    (quota,) = client.get("/api/limits").json()
+    assert quota["provider"] == "codex"
+    assert quota["window_kind"] == "5h"
+    assert quota["remaining_pct"] == 0.0
+    assert quota["resets_at"] == "2026-12-11T00:05:00Z"
+    assert quota["source"] == "rate_limit_signal"
+
+
+def test_oversized_reply_does_not_store_partial_attachments(
+    api: tuple[TestClient, FakeExecutionNode, str],
+) -> None:
+    client, execution, project_id = api
+    execution.lines = ["id\n", "wait\n"]
+    session_id = _start(client, project_id)
+    _wait_for(client, session_id, "waiting_input")
+    response = client.post(
+        f"/api/sessions/{session_id}/reply",
+        data={"question": _question(client, session_id), "text": "Use both files"},
+        files=[
+            ("files", ("first.txt", b"first", "text/plain")),
+            ("files", ("large.bin", bytes(25 * 1024 * 1024), "application/octet-stream")),
+        ],
+    )
+    assert response.status_code == 413
+    assert client.get(f"/api/sessions/{session_id}/artifacts").json() == []
+    assert client.get(f"/api/sessions/{session_id}").json()["state"] == "waiting_input"
+
+
+@pytest.mark.parametrize("by_path", [False, True])
+def test_create_clones_selected_worktree(
+    api: tuple[TestClient, FakeExecutionNode, str], tmp_path: Path, by_path: bool
+) -> None:
+    client, execution, project_id = api
+    repo = tmp_path / "repo"
+    worktree = tmp_path / "feature-worktree"
+    subprocess.run(
+        ["/usr/bin/git", "worktree", "add", "-b", "feature", str(worktree)],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+    )
+    marker = worktree / "feature.txt"
+    marker.write_text("feature checkout", encoding="utf-8")
+    subprocess.run(["/usr/bin/git", "add", "feature.txt"], cwd=worktree, check=True)
+    subprocess.run(
+        [
+            "/usr/bin/git",
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.com",
+            "commit",
+            "-m",
+            "feature commit",
+        ],
+        cwd=worktree,
+        check=True,
+        capture_output=True,
+    )
+    execution.lines = ["done\n"]
+    source_ref = str(worktree.resolve()) if by_path else "feature"
+    body = {
+        "project_id": project_id,
+        "title": "Session",
+        "provider": "codex",
+        "agent": "coder",
+        "prompt": "Run tests",
+        "source_ref": source_ref,
+    }
+    invalid = client.post("/api/sessions", json={**body, "source_ref": str(tmp_path)})
+    assert invalid.status_code == 422
+    assert client.get("/api/sessions").json() == []
+    response = client.post("/api/sessions", json=body)
+    assert response.status_code == 201, response.text
+    assert response.json()["source_ref"] == source_ref
+    _wait_for(client, response.json()["id"], "completed")
+    assert (execution.launched[-1].workspace / marker.name).read_text() == "feature checkout"
+    assert not (repo / marker.name).exists()
+
+
+def test_project_with_session_cannot_be_deleted(
+    api: tuple[TestClient, FakeExecutionNode, str],
+) -> None:
+    client, execution, project_id = api
+    execution.lines = ["done\n"]
+    session_id = _start(client, project_id)
+    _wait_for(client, session_id, "completed")
+
+    response = client.delete(f"/api/projects/{project_id}")
+
+    assert response.status_code == 409
+    assert "dependent records" in response.json()["detail"]
+    assert client.get(f"/api/projects/{project_id}").status_code == 200
+    assert client.get(f"/api/sessions/{session_id}").status_code == 200
+
+
+def test_a_stop_is_returned_by_the_api_and_acknowledged_once(
+    api: tuple[TestClient, FakeExecutionNode, str],
+) -> None:
+    client, execution, project_id = api
+    execution.lines = ["signed out"]
+    session_id = _start(client, project_id)
+    _wait_for(client, session_id, "failed")
+    stop = client.get(f"/api/sessions/{session_id}").json()["stop"]
+    assert stop == {"number": 1, "kind": "sign_in", "acknowledged": False}
+    url = f"/api/sessions/{session_id}/stop/acknowledge"
+    assert client.post(url, json={"number": 2}).status_code == 409
+    acknowledged = client.post(url, json={"number": 1})
+    assert acknowledged.json()["stop"] == {"number": 1, "kind": "sign_in", "acknowledged": True}
+
+
+def test_an_answer_names_the_question_it_answers(
+    api: tuple[TestClient, FakeExecutionNode, str],
+) -> None:
+    client, execution, project_id = api
+    execution.lines = ["id\n", "wait\n"]
+    session_id = _start(client, project_id)
+    _wait_for(client, session_id, "waiting_input")
+    execution.lines = ["done\n"]
+    response = client.post(
+        f"/api/sessions/{session_id}/reply",
+        data={"question": _question(client, session_id), "text": "yes"},
+    )
+    assert response.status_code == 200, response.text
+    _wait_for(client, session_id, "completed")
+
+
+@pytest.mark.parametrize("stale", ["older", "unknown", "answered"])
+def test_an_answer_to_a_question_that_is_not_current_is_refused_and_changes_nothing(
+    api: tuple[TestClient, FakeExecutionNode, str], stale: str
+) -> None:
+    client, execution, project_id = api
+    execution.lines = ["id\n", "wait\n"]
+    session_id = _start(client, project_id)
+    _wait_for(client, session_id, "waiting_input")
+    current = _question(client, session_id)
+    if stale == "answered":
+        execution.lines = ["wait\n"]
+        client.post(f"/api/sessions/{session_id}/reply", data={"question": current, "text": "one"})
+        _wait_for(client, session_id, "waiting_input")
+        question = current
+    else:
+        question = current - 1 if stale == "older" else current + 100
+    before = client.get(f"/api/sessions/{session_id}").json()
+    launched = len(execution.launched)
+    response = client.post(
+        f"/api/sessions/{session_id}/reply",
+        data={"question": question, "text": "late"},
+        files={"files": ("input.txt", b"sample", "text/plain")},
+    )
+    assert response.status_code == 409
+    assert response.json()["detail"] == "This question is no longer the current one"
+    assert client.get(f"/api/sessions/{session_id}").json() == before
+    assert len(execution.launched) == launched
+    assert client.get(f"/api/sessions/{session_id}/artifacts").json() == []

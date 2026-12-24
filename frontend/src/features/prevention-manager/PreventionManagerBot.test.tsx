@@ -1,0 +1,26 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { PrototypeStoreProvider } from '@/prototype/store';
+import { PreventionManagerBot } from './PreventionManagerBot';
+
+describe('PreventionManagerBot', () =>
+  it('summarizes recurring tags and adds a prevention measure via chat', () => {
+    render(
+      <PrototypeStoreProvider>
+        <PreventionManagerBot />
+      </PrototypeStoreProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open Scout · Prevention Manager' }));
+    expect(screen.getByRole('dialog', { name: 'Scout · Prevention Manager' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Top recurring' }));
+    expect(screen.getByText(/Recurring tags needing stronger prevention:/)).toBeInTheDocument();
+
+    const input = screen.getByLabelText('Ask Scout · Prevention Manager');
+    fireEvent.change(input, {
+      target: { value: 'add measure: Enforce contrast check | tag: contrast' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(screen.getByText(/Added prevention measure "Enforce contrast check" targeting "contrast"/)).toBeInTheDocument();
+  }));

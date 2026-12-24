@@ -1,0 +1,154 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "nightdokk"
+version = "0.1.0"
+description = "Personal web Control Plane and orchestrator for isolated CLI AI agents"
+license = "Apache-2.0"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115.0",
+    "pydantic>=2.10.0",
+    "python-multipart>=0.0.34",
+    "pyyaml>=6.0.2",
+    "uvicorn[standard]>=0.32.0",
+]
+
+[dependency-groups]
+dev = [
+    "complexipy>=9.0.0",
+    "httpx2>=2.17.1",
+    "hypothesis>=6.122.0",
+    "import-linter>=2.1",
+    "pip-audit>=2.10.1",
+    "pyright>=1.1.390",
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+    "ruff>=0.8.0",
+    "types-pyyaml>=6.0.12.20261122",
+    "vulture>=2.16",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/nightdokk", "src/repo_checks"]
+
+[tool.uv]
+# Install only releases that are at least 7 days old: a compromised release is usually found and
+# pulled within days (docs/development.md#dependencies).
+exclude-newer = "7 days"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "tests", "."]
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "F",    # pyflakes
+    "I",    # isort
+    "UP",   # pyupgrade
+    "B",    # flake8-bugbear
+    "SIM",  # flake8-simplify
+    "RUF",  # ruff-specific rules
+    "TID",  # flake8-tidy-imports
+    "S",
+    # Limits that keep code readable (docs/development.md#code-limits). Never raise one; split the code.
+    "C901",     # cyclomatic complexity
+    "PLR0913",  # too many arguments
+    "PLR0915",  # too many statements: Python's counterpart of the 100-line function limit
+    "PLR1702",  # too many nested blocks (a preview rule, enabled on its own below)
+]
+preview = true
+explicit-preview-rules = true
+ignore = ["S603"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S108"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-args = 4
+max-statements = 50
+max-nested-blocks = 4
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.vulture]
+paths = ["src"]
+min_confidence = 60
+ignore_decorators = ["@router.*", "@field_validator", "@model_validator"]
+ignore_names = [
+    "model_config",
+    "row_factory",
+    "build_app",
+    "build_app_from_env",
+    "last_heartbeat_at",
+    "accent_color",
+    "background_style",
+    "badge_icon",
+    "at",
+    "current_step_id",
+    "updated_at",
+    "pr_url",
+    "error_message",
+    "window_kind",
+    "direction",
+    "size_bytes",
+    "totals",
+    "session_count",
+    "completion_rate",
+    "median_duration_seconds",
+    "median_input_tokens",
+    "median_output_tokens",
+    "total_input_tokens",
+    "total_output_tokens",
+    "snapshot_ids",
+    "created",
+    "remote",
+    "media_type",
+    "truncated",
+    "stream_offset",
+    "reason",
+    "session_ids",
+]
+
+[tool.pyright]
+pythonVersion = "3.12"
+typeCheckingMode = "strict"
+include = ["src", "tests", "demo"]
+reportMissingTypeStubs = "error"
+reportUnnecessaryTypeIgnoreComment = "error"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# The demo's fakes are imported as `demo.fakes`, from backend/.
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = ["podman: starts real containers; runs only with NIGHTDOKK_SMOKE_IMAGE"]
+
+[tool.importlinter]
+root_package = "nightdokk"
+include_external_packages = true
+
+# Which layers and libraries each part may import lives in docs/architecture/model.c4 and is
+# checked by npm run check:architecture. These contracts keep what the model does not cover:
+# the rules between feature folders.
+
+[[tool.importlinter.contracts]]
+name = "Features do not wire each other"
+type = "forbidden"
+source_modules = ["nightdokk.features.*.feature"]
+forbidden_modules = ["nightdokk.features.*.feature"]
+
+[[tool.importlinter.contracts]]
+name = "Features do not depend on each other in circles"
+type = "acyclic_siblings"
+ancestors = ["nightdokk.features"]
+depth = 1

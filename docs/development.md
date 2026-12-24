@@ -1,0 +1,386 @@
+# Development & Testing Guide
+
+Internal commands for running the mock UI server, individual services, linters, typecheckers, unit/integration tests, and Playwright layout tests. See [AGENTS.md](../AGENTS.md) for engineering standards and [SPEC.md](../SPEC.md) for architecture.
+
+## Available npm scripts (from repo root)
+
+| Command | Purpose |
+|---|---|
+| `npm run setup` | Install backend (`uv sync --frozen`), frontend (`npm install`), the architecture tools (`npm --prefix docs/architecture ci`), and initialize Podman VM on macOS |
+| `npm run image:build` | Build `localhost/nightdokk-session:dev` with `claude`, `codex`, and `agy` |
+| `npm run doctor` | [Check the local setup](#doctor) and say how to fix what is wrong |
+| `npm run auth:claude` | Sign in to Claude Code inside the isolated `nightdokk-claude-state` volume |
+| `npm run auth:codex` | Sign in to Codex (`--device-auth`) inside `nightdokk-codex-state` |
+| `npm run auth:antigravity` | Sign in to Antigravity (`agy login --no-browser`) inside `nightdokk-antigravity-state` |
+| `npm run auth:status` | Check saved login status for Claude, Codex, and Antigravity inside the container |
+| `npm start` | Start real backend + frontend and open `http://localhost:5173` |
+| `npm run demo` | Start mock backend (no Podman/credentials) + frontend and open `http://localhost:5173` |
+| `npm run backend` | Start only the real backend API on `http://127.0.0.1:8000` |
+| `npm run frontend` | Start only Vite on `http://localhost:5173` and open the browser |
+| `npm run prototype` | Open the mocked UI prototype, the reference for how the product will look |
+| `npm run gallery` | Open the component gallery with every shared component and state |
+| `npm run open` | Open `http://localhost:5173` in the default browser. Use the address Vite printed if it chose another port |
+| `npm run check` | Run all repository, backend, frontend, comment, format, architecture, duplicate code, property test, test hygiene, hook formatting, and security checks |
+| `npm run check:repo` | Run the script tests, the session image check, the file check, feature folder check, roadmap check, status colors check, and project config check |
+| `npm run check:scripts` | Run the tests of the scripts in `scripts/` |
+| `npm run check:containerfile` | Check that the [session image](#session-image) has nothing floating, and that a download with a wrong checksum fails |
+| `npm run check:files` | Check every tracked file for whitespace errors, conflict markers, a newline at the end, and YAML and TOML syntax, and for comments in CSS, as the commit hook does for the staged ones |
+| `npm run check:projects` | Check the project configs in `projects-configs/`; see the [projects guide](./projects.md) |
+| `npm run check:backend` | Run Ruff, Pyright, import-linter, the Python comment check, complexipy (cognitive complexity), vulture (unused Python code), and Pytest |
+| `npm run check:comments` | Fail on a comment in `scripts/*.mjs`; see [comments](#comments) |
+| `npm run format` / `npm run format:check` | Format `frontend/`, `scripts/` and the root JS and JSON files with Prettier, or only check them. The settings are in `.prettierrc`; Markdown and `docs/` are not formatted |
+| `npm run check:hook` | Test the formatting of staged files and the forbidden phrase jobs with the real Lefthook and Prettier |
+| `npm run check:format` | Check the format of `scripts/` and the root JS and JSON files; `check:frontend` checks `frontend/` and `check:backend` checks Python |
+| `npm run check:frontend` | Run the Prettier check, the TypeScript typecheck, ESLint, knip (dead code, and code that only the gallery uses), dpdm (circular imports), Vitest, and Vite build |
+| `npm run check:features` | Check that every feature has its own small folder and that folders do not depend on each other in circles |
+| `npm run test:layout` | Run fast frontend-only Playwright layout & navigation regression tests against a build of the prototype; CI reuses the build of its earlier step |
+| `npm run architecture` | Start a live viewer for the architecture diagrams |
+| `npm run check:architecture` | Check every import against the layer rules of the architecture model, and that its tables are up to date |
+| `npm run check:duplicates` | Fail on code written twice in `frontend/src` or `backend/src`, tests left out, unless the pair of files is in `scripts/duplicates/allowed.txt` with a reason; see [duplicate code](#duplicate-code) |
+| `npm run check:property-tests` | Fail on pure logic of the product without a property test; see [property tests](#property-tests) |
+| `npm run test:properties` | Run only the [property tests](#property-tests); `test:properties:quick` and `test:properties:deep` run fewer or many more examples |
+| `npm run check:test-hygiene` | Fail on a test that sleeps, polls, retries, is focused, or is skipped without a reason; see [test hygiene](#test-hygiene) |
+| `npm run check:security` | Prove that each security check rejects a planted finding, audit every lock file, and scan the changes and every commit for secrets; see [security checks](#security-checks) |
+| `npm run architecture:images` | Draw the layer tables, views and the generated part of `docs/architecture/README.md` again |
+| `npm run roadmap` | Rewrite the waves and diagrams in the [roadmap](./roadmap.md) from its feature tables |
+| `npm run check:roadmap` | Check the roadmap's dependencies and that its waves and diagrams are up to date |
+| `npm run api-types` | Write `frontend/src/api/schema.ts` from the backend; see [API types](#api-types) |
+| `npm run check:api-types` | Fail when `schema.ts` does not match the backend |
+| `npm run schema` | Write `backend/src/nightdokk/adapters/sqlite/schema.sql` from the migrations; see [database schema](#database-schema) |
+
+## Doctor
+
+`npm run doctor` prints one line per check, `OK`, `WARN` or `FAIL` with the fix, and exits with `1` when a check fails. It starts no Podman machine, creates no database and applies no migration. For the sign-ins it runs a short-lived container from the session image, as `npm run auth:status` does, which creates a provider volume that is missing.
+
+| Check | Fails when | Warns when |
+|---|---|---|
+| git | Git is missing | – |
+| podman | Podman is missing, does not answer, or is not rootless | – |
+| session memory | – | a session's memory limit (`NIGHTDOKK_SESSION_MEMORY_MB`, 4096 by default) is more than the Podman machine has; skipped on Linux, which has no machine |
+| session image | the image is missing, or was not built from the current `containers/` | – |
+| database | it cannot be read and written, or its migrations differ from the code's | it does not exist yet, or another write keeps it busy |
+| backups | daily backups are on, the newest is older than yesterday (UTC) and Nightdokk is running, or there is none | the newest is old but Nightdokk is not running, or a file is named for no real past date |
+| sign-ins | no provider is signed in | one provider is signed out |
+| backend and frontend port | – | port `8000` or `5173` is held by another program, named with its PID, or by Nightdokk from another checkout |
+
+The sign-ins are checked only in an image that passed its check, because that run mounts the provider logins, read-only. A check that needs an earlier one is a warning, `not checked`.
+
+For programs, `--json` prints `{"checks": [{"name", "status", "message", "fix"}]}`, where `status` is `ok`, `warn` or `fail` and `ok` has no `fix`:
+
+```sh
+npm run --silent doctor -- --json
+```
+
+## Several copies at once
+
+Copies in different worktrees can run side by side. `npm start`, `npm run demo` and `npm run backend` use port `8000`, or another free port when it is taken, and print the address. Vite moves on from `5173` in the same way. The browser tests always use free ports.
+
+To choose the backend port for `npm run frontend` yourself, set `NIGHTDOKK_BACKEND_PORT`. The Playwright layout suite reads `NIGHTDOKK_FRONTEND_PORT`; `scripts/ports.mjs` sets it to a free port, so set it only to choose the port yourself.
+
+## Prototype and gallery
+
+The prototype is the planned UI with mocked data from `frontend/src/mocks/`; it never calls the Control Plane. `npm run prototype` opens it at `/prototype.html`, and the `prototype` configuration in `.claude/launch.json` starts Vite with `--mode prototype`, which opens it at `/`. New features are built there first and move into the product one at a time; [`frontend/src/prototype/README.md`](../frontend/src/prototype/README.md) has the rules.
+
+The gallery, `npm run gallery` at `/gallery.html`, shows every shared component of `frontend/src/ui/` in each of its states. Code that only the gallery uses is marked `@galleryOnly`, so knip still finds what the app does not use.
+
+## Mock demo mode (no Podman or provider credentials)
+
+To try the backend API without Podman or real CLI credentials:
+
+```sh
+npm run demo
+```
+
+This runs `backend/demo/server.py` (temporary SQLite DB, temporary Git repos, simulated Codex responses; `claude` is not registered and `audio_notifications` is disabled), waits for `http://127.0.0.1:8000/api/health`, then launches Vite and opens **[http://localhost:5173](http://localhost:5173)**.
+
+Interactive API docs are available at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) (opening `http://127.0.0.1:8000/` directly returns `404 Not Found` because port `8000` serves only the API).
+
+Useful simulated prompts with **Codex**:
+- `Wait for my reply` — pauses in `waiting_input` to test replies and file uploads.
+- `Capture a screenshot` — writes a sample PNG artifact.
+- `Read the worktree` — verifies that the selected worktree was cloned.
+
+## Verification suites
+
+Run all required checks before opening a PR:
+
+```sh
+npm run check
+```
+
+To run the fast frontend-only layout and navigation regression suite:
+
+```sh
+npm run test:layout
+```
+
+## Property tests
+
+A property test states what holds for every input, and the library looks for an input that breaks it: [Hypothesis](https://hypothesis.readthedocs.io) in the backend, [fast-check](https://fast-check.dev) in the frontend. They are for the pure logic of the product: parsers, validation, state changes, ordering. They use no database, process or rendering, so they stay fast. The domain logic of the prototype gets them too, because the product will take it over as it is. Mocks get none.
+
+`npm run check:property-tests` fails on a module without one:
+
+| Module with logic | Its property test |
+|---|---|
+| `backend/src/nightdokk/core/`, `adapters/providers/`, `features/*/models.py` | `backend/tests/properties/test_<path under nightdokk, with _>.py`, such as `test_core_state_machine.py`: it imports the module and uses `@given` or a `RuleBasedStateMachine` |
+| `frontend/src/domain/`, once `src/main.tsx` or `src/prototype/main.tsx` imports it, directly or through other files | `<module>.property.test.ts` next to it: it imports the module and calls `fc.assert` |
+
+A module has logic when it has a function: declarations, stubs and constructors alone need no test. Type-only imports do not count. The check reads which module a test imports, not how much of it the test covers.
+
+`PROPERTY_PROFILE` sets how many examples each test tries:
+
+| Profile | Examples | Runs in |
+|---|---|---|
+| `quick` | 10 | the commit hook, `npm run test:properties:quick` |
+| `normal`, the default | 100 | `npm run check` and CI |
+| `deep` | 5,000 | `npm run test:properties:deep`, on demand; it takes over a minute |
+
+Hypothesis keeps the inputs that failed in `backend/.hypothesis/`, which Git ignores, and tries them first the next time.
+
+## API types
+
+[`schema.ts`](../frontend/src/api/schema.ts) holds the frontend's types for the API and for live events, generated from the backend's OpenAPI schema and event payload models. After changing an endpoint, a model it returns or a payload, run this and commit the file:
+
+```bash
+npm run api-types
+```
+
+`npm run check:api-types`, part of `npm run check`, the commit hook and CI's Repository checks job, fails when the two disagree. Never edit the file by hand. A new payload or field also fails `tsc` until the live event checks in [`events.ts`](../frontend/src/api/events.ts) cover it.
+
+## Database schema
+
+[`schema.sql`](../backend/src/nightdokk/adapters/sqlite/schema.sql) is the schema that all migrations give an empty database. After adding a migration, run this and commit the file, so the pull request shows what changes:
+
+```sh
+npm run schema
+```
+
+[`test_schema.py`](../backend/tests/test_schema.py) fails in `check:backend` when the two disagree. Never edit the file by hand.
+
+## Restoring the database after an update
+
+Before an update changes the database schema, Nightdokk copies the database to `schema-<version>-<id>.db` in `backups/` next to it, or in `NIGHTDOKK_BACKUP_DIR`, and logs the path. `<version>` is the number or time that starts the name of the newest migration the copy holds, and `<id>` differs between sets of migrations, so two schemas never share a copy. The 3 newest copies are kept, whether `auto_backup` is on or not.
+
+To go back to the old version, for example after a migration failed:
+
+1. Stop Nightdokk.
+2. Check out the old version and print the `<version>` and `<id>` of its copy:
+
+   ```sh
+   names=$(git ls-files '*/migrations/*.sql' | awk -F/ '{print $NF}' | LC_ALL=C sort)
+   echo "$names" | tail -1 | cut -d_ -f1
+   echo "$names" | shasum -a 256 | cut -c1-8
+   ```
+
+3. In the database's folder (`data/` by default), replace the database with that copy, such as `schema-006-1a2b3c4d.db`. Remove the `-wal` and `-shm` files too, or SQLite applies the newer changes to the copy:
+
+   ```sh
+   rm -f nightdokk.db-wal nightdokk.db-shm
+   cp backups/schema-006-1a2b3c4d.db nightdokk.db
+   ```
+
+4. Start Nightdokk.
+
+Whatever was saved after the copy was made is lost. If the update added no migration, there is nothing to restore.
+
+## Commit hooks
+
+[Lefthook](https://lefthook.dev) formats the staged files and then runs quick checks before each commit, the checks in parallel, in a few seconds, and the architecture check again before each push. `npm install` in `frontend/` (which `npm run setup` does) turns the hook on for every worktree of the clone; `npm --prefix frontend run prepare` turns it on again.
+
+| Before a commit | Only in CI |
+|---|---|
+| whitespace, conflict markers, a newline at the end of files, YAML and TOML syntax, CSS comments | pytest |
+| Ruff on the staged Python files, Pyright, import-linter, complexipy on the staged Python files, vulture on `backend/src` | Vitest, Vite build |
+| ESLint on the staged frontend files, tsc, dpdm | knip, because it fails on half-finished work |
+| project configs; feature folders, script tests and roadmap, when those files change | Playwright layout tests |
+| gitleaks on the staged changes | npm audit, pip-audit, gitleaks on the whole history |
+| the architecture tables and the import check, when code or the model changes; they are redrawn and staged | |
+| the duplicate code check, when code changes | |
+| the property test check, and the property tests with few examples, when code changes | the property tests with all their examples |
+| comments in Python and in `scripts/*.mjs`, when those change | |
+| forbidden phrases, in the added lines, the new file names and the commit message, when your private list exists | |
+
+### Forbidden phrases
+
+The repository is about itself only: it must not mention certain other organisations, projects or people. The list of them is private, so it lives in a text file outside the repository, `~/.config/nightdokk/forbidden-phrases.txt`, or in the file named by `NIGHTDOKK_FORBIDDEN_PHRASES`. Write one word, phrase or name per line; `#` starts a comment and blank lines are ignored. To forbid something new, add a line. Without the file, such as in CI or on another machine, every check passes silently.
+
+Matching ignores case, treats a space, a hyphen, an underscore and no separator alike (the line `Acme Rocket` finds `acme-rocket`, `acme_rocket` and `AcmeRocket`), and finds whole words only, so a short entry does not fire inside another word. Write an entry with its spaces; `AcmeRocket` as a line finds only `AcmeRocket`. The rule is [`nightdokk/core/forbidden.py`](../backend/src/nightdokk/core/forbidden.py), the one place that also loads the explanation and renders the report.
+
+It runs in three places, each failing with the matched phrase, where it was found (file and line, the commit message, the PR title or description) and an explanation. The explanation is the whole content of a second private file, `~/.config/nightdokk/forbidden-message.txt` or the file named by `NIGHTDOKK_FORBIDDEN_MESSAGE`, so its wording stays out of the repository too; without it a short neutral sentence is printed. It never prints the list.
+
+- A `pre-commit` job checks the lines a commit adds and the names of added files; a `commit-msg` job checks the message ([`repo_checks/forbidden.py`](../backend/src/repo_checks/forbidden.py)).
+- In Claude Code, a `PreToolUse` hook in [`.claude/settings.json`](../.claude/settings.json), [`scripts/pr-forbidden-hook.mjs`](../scripts/pr-forbidden-hook.mjs), checks the title, the description and a `--body-file` before `gh pr create` or `gh pr edit` runs, and blocks the command.
+
+The Control Plane applies the same rule to agents: before it fetches a step's commits from the agent's clone, it checks the new commits' messages, authors and committers, added file names and added lines on the host. On a match nothing reaches your repository, and the step starts again with the report as its input, counted in the round cap ([`SPEC.md`](../SPEC.md)). The list and the message file are never mounted into a container.
+
+### Formatting
+
+A commit does not fail over the formatting of a fully staged file: before the checks, [`scripts/format-staged.mjs`](../scripts/format-staged.mjs) runs Prettier (`frontend/`, `scripts/` and the root `package.json`) and `ruff format` (Python) on the staged files and `git add`s them. `npm run check` and CI only check the format, because a container's clone may have no hook. A commit that changes nothing but formatting goes through empty.
+
+A file staged only in part is never rewritten; only its staged content is checked. If that is not formatted, the commit fails: stage the whole file, or run `npm run format` and stage your lines again. Rewriting it would be unsafe: Lefthook puts unstaged changes back as a patch without context lines, so a formatter that adds or removes lines can move them to the wrong place with no error.
+
+The formatting runs in Lefthook's `setup` step, the last moment when unstaged changes are still in the files. A failing `setup` step does not stop a commit, so the `format` job reports the failure. `npm run check:hook` tests this with the real Lefthook.
+
+Before a push, `npm run check:architecture` runs on the whole code, with its own tests, so an import that breaks the layer rules fails here, before CI reports it.
+
+`.git-blame-ignore-revs` lists the commits that only reformat code. Run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once in your clone so `git blame` skips them (GitHub reads the file by itself).
+
+The commands are in [`lefthook.yml`](../lefthook.yml). CI runs every one of these checks too, the architecture check included, because `git commit --no-verify` skips the hook. A container gets its own clone of a project, and a clone does not copy hooks: they run there only after `npm install` runs in its `frontend/`.
+
+## Dependencies
+
+Packages are installed only in versions released at least 7 days ago. A compromised release is usually found and pulled within days, so nobody here is the first to run it. The rule is part of the repository, so it holds on every machine and in CI:
+
+- Python: `exclude-newer = "7 days"` in `backend/pyproject.toml`; `uv.lock` records it.
+- npm: `min-release-age=7` in the `.npmrc` next to each `package.json` (the root, `frontend/`, `docs/architecture/`).
+- The agent image: its versions are [pinned by hand](#session-image), each at least 7 days old when it is picked. `npm install -g --before=<7 days ago>` in `containers/Containerfile` also refuses a newer `claude` or `codex`, because the image's npm is older than `min-release-age`.
+
+CI installs from the lock files with `npm ci` and `uv sync --locked`, which fail when a lock file does not match. Never pass `--no-config` to uv, `--before` with a later date, or `--min-release-age=0` to npm: each one turns the rule off.
+
+## Session image
+
+To check the [container sandbox](../SPEC.md#24-the-container-sandbox) in a real container, with a throwaway provider volume:
+
+```sh
+NIGHTDOKK_SMOKE_IMAGE=localhost/nightdokk-session:dev uv --directory backend run pytest tests/test_podman_smoke.py
+```
+
+`npm run image:build` builds [`containers/Containerfile`](../containers/Containerfile), the image agents run in, and labels it `nightdokk.image_source` with a hash of the files in `containers/`, so [`npm run doctor`](#doctor) can tell an image built from older files. What it pins, and where a new value comes from:
+
+| What | Pinned as | Release and checksums |
+|---|---|---|
+| Debian base image | a dated `bookworm-YYYYMMDD-slim` tag and its multi-platform digest | [Docker Hub](https://hub.docker.com/_/debian/tags) |
+| Node.js | `NODE_VERSION`, `NODE_SHA256_*` | `SHASUMS256.txt` of the release on [nodejs.org](https://nodejs.org/dist/) |
+| `claude`, `codex` | `CLAUDE_CODE_VERSION`, `CODEX_VERSION` | `npm view <package> time` |
+| `agy` | `AGY_VERSION`, `AGY_SHA256_*` | the asset digests of its [GitHub releases](https://github.com/google-antigravity/antigravity-cli/releases) |
+| RTK, the `rtk-oss` archive: the Apache-2.0 edition | `RTK_VERSION`, `RTK_SHA256_*` | `checksums.txt` of its [GitHub releases](https://github.com/rtk-ai/rtk/releases) |
+
+To change one, open a pull request that picks a release at least 7 days old and copies its checksums for both `amd64` and `arm64`. No check reads release dates, so the reviewer does.
+
+Every file the image downloads goes through [`containers/fetch-verified.sh`](../containers/fetch-verified.sh), which fetches over HTTPS only, so a wrong checksum fails the build. `npm run check:containerfile`, part of `check:repo`, tests that and rejects a `Containerfile` with a base image without a digest, a version that is not exact, a download that skips the checksum, or an installer it cannot read. It builds no image.
+
+`claude` and `agy` cannot update themselves in a running container: `DISABLE_AUTOUPDATER` and `AGY_CLI_DISABLE_AUTO_UPDATE` are set, and the binaries belong to root. Debian packages still [float](./known-issues.md).
+
+## Security checks
+
+`npm run check:security` runs in `npm run check` and in the `Repository checks` job, so each of these blocks a pull request:
+
+| What | Tool | Where |
+|---|---|---|
+| Python: SQL built from strings, shell calls, `eval`, `pickle` and other unsafe functions | Ruff's bandit rules (`S`) | `check:backend`, the commit hook |
+| TypeScript: SQL in a template literal, `child_process`, `eval` | [eslint-plugin-security](https://github.com/eslint-community/eslint-plugin-security), [eslint-plugin-sql](https://github.com/gajus/eslint-plugin-sql)'s `no-unsafe-query`, and sonarjs's `sql-queries`, `os-command` and `code-eval` | `check:frontend`, the commit hook |
+| Known vulnerabilities in every tracked `package-lock.json` | `npm audit` | `check:security` |
+| Known vulnerabilities in `backend/uv.lock` | [pip-audit](https://github.com/pypa/pip-audit), a backend dev dependency, on `uv export` with every hash | `check:security` |
+| Secrets | [gitleaks](https://github.com/gitleaks/gitleaks) (MIT) | the staged changes before each commit; the uncommitted changes and every commit in `check:security` |
+
+[`scripts/security/security.test.mjs`](../scripts/security/security.test.mjs) plants a SQL string, a shell call, `eval`, a vulnerable locked package for npm and for uv, and a fake token in a repository, and fails unless each check rejects it; it also fails unless a gitleaks download with a wrong checksum is refused.
+
+gitleaks is a pinned release, run directly and not through `gitleaks-action`. [`scripts/security/gitleaks.mjs`](../scripts/security/gitleaks.mjs) downloads it once into `.tools/`, from GitHub's release page, and refuses it unless its SHA-256 is the one written in the script. The 7-day rule of [dependencies](#dependencies) holds for it too: to update it, pick a release at least 7 days old and copy its checksums from the release's `checksums.txt`. TruffleHog and ggshield are not used because they send what they scan outside.
+
+Ruff's `S603` is off: it flags every `subprocess` call without a shell, which is the safe form, and `S602`, `S604`, `S605` and `S607` stay on. In the frontend, `security/detect-object-injection` flags every `object[key]`, and `security/detect-unsafe-regex` guesses wrong about linear patterns; both are off. Any other finding that is not real gets a suppression on its own line with the reason.
+
+## Code limits
+
+The checks keep functions and files small enough to read. When one fails, split the code into well-named functions, components, or files. Never raise a limit or silence it.
+
+| Limit | Frontend (ESLint) | Backend |
+|---|---|---|
+| Cognitive complexity 15 | `sonarjs/cognitive-complexity` | `complexipy` |
+| Cyclomatic complexity 10 | `complexity` | Ruff `C901` |
+| Nesting 4 | `max-depth` | Ruff `PLR1702` |
+| Parameters 4; pass more as one object | `max-params` | Ruff `PLR0913` |
+| Function size | 100 lines, tests not counted (`max-lines-per-function`) | 50 statements (Ruff `PLR0915`) |
+| File size 500 lines, tests not counted | `scripts/features.mjs` | `scripts/features.mjs` |
+
+The numbers follow common standards: 15 is Sonar's limit for cognitive complexity, and 10 is McCabe's for cyclomatic complexity (NIST SP 500-235). They are in `frontend/eslint.config.js`, `backend/pyproject.toml`, `package.json` (`complexipy`), and `scripts/features.mjs`.
+
+## Unused Python code
+
+[vulture](https://github.com/jendrikseipp/vulture) scans `backend/src`, without the tests, so code that only a test uses fails too. Its minimum confidence is 60, the value it gives every unused function, class, method, attribute and variable: a higher one would report none of them. What it cannot see, such as routes, validators, and Pydantic fields that are only serialized, is listed under `[tool.vulture]` in `backend/pyproject.toml`. A name there is ignored everywhere in `backend/src`, so add one only when the code is used.
+
+## Comments
+
+Code carries no comments or docstrings: say it with names, types or a test, and record a known problem in [known issues](./known-issues.md).
+
+| Code | Check | What stays |
+|---|---|---|
+| TypeScript, JavaScript | ESLint rule [`frontend/eslint-no-comments.js`](../frontend/eslint-no-comments.js), JSDoc included | `eslint-disable*`, `@ts-expect-error`, `/// <reference>`, `/** @galleryOnly */`, shebangs |
+| Python, docstrings included | [`repo_checks/comments.py`](../backend/src/repo_checks/comments.py) | `# type: ignore`, `# noqa`, `# pyright: ignore`, shebangs |
+| CSS | `scripts/check-files.mjs` | – |
+
+YAML, TOML, `Containerfile`, `.npmrc`, ignore files, JSON, LikeC4 and SQL files may have comments; no check reads them.
+
+## Duplicate code
+
+`npm run check:duplicates` fails when the same code is written twice in `frontend/src` or `backend/src`, tests and the mock data in `frontend/src/mocks/` left out. It needs no model and gives the same answer every time:
+
+- It copies the code to a temporary folder and prepares the copies, every line kept in its place: imports, re-exports, interfaces and type aliases, Python methods whose body is only `...`, and `__init__` methods that only store their arguments become empty lines, because every file repeats them in its own words. A Python string over several lines becomes one string with its hash, because jscpd reads the inside of triple quotes as code. A unique string after each top-level statement, def, and class stops a match from running from one function into the next.
+- [jscpd](https://github.com/kucherenko/jscpd) compares the tokens with names ignored and literals kept: at least 50 tokens on 5 lines, with up to 3 changed lines inside a match. A list that matches itself a line further on is dropped.
+- It prints both places of every match with their lines. Move the shared code into one function, hook, or component. Only when both copies must stay, add the pair of files to [`scripts/duplicates/allowed.txt`](../scripts/duplicates/allowed.txt) with the reason, which the review of the pull request accepts or not. A pair there that no longer shares code fails too.
+- A `jscpd:ignore` comment in the code fails the check, because it would hide the lines from it.
+
+## Test hygiene
+
+`npm run check:test-hygiene` reads the syntax tree of the backend tests and of the frontend, Playwright and script tests, so a test that only mentions a word in a string passes. It fails on:
+
+| Rule | Backend | Frontend, Playwright and scripts |
+|---|---|---|
+| `sleep` | `time.sleep`, and `asyncio.sleep` with anything but `0` | `setTimeout`, `setInterval` or `sleep` with a delay other than `0`, `page.waitForTimeout`, and the polls `toPass`, `expect.poll`, `vi.waitFor`, `vi.waitUntil`, and Testing Library's `waitFor` and `waitForElementToBeRemoved` |
+| `retry` | a `flaky` or `rerun` mark, `flaky` or `pytest-rerunfailures`, and a loop that catches a failed `assert` | a `retry` or `retries` option or setting, and a loop that catches a failed `expect` or `assert` |
+| `skip` | `skip`, `skipif`, `importorskip`, `pytest.skip` or `unittest.SkipTest` without a reason; `xfail` without a reason and `strict=True`; `pytest.xfail` | `skip`, `fixme`, `todo`, `fail`, `fails`, `xit`, `skipIf` and `runIf`. Only a form that takes a reason passes, with the reason written: `test.skip(condition, 'why')` and `test.fail(condition, 'why')` in Playwright, `context.skip('why')`, and `{ skip: 'why' }` in `node:test`. Vitest's `it.skip`, `it.todo` and `it.fails` take none |
+| `only` | | `.only`, `{ only: true }`, and `allowOnly` |
+
+A bounded poll counts as a sleep in both languages: a loop around `sleep` in Python, and `toPass`, `expect.poll` or `waitFor` in TypeScript. A `setTimeout` or `setInterval` after `vi.useFakeTimers()` in the same block, or with it in a `beforeEach`, is no sleep; `toFake` and `shouldAdvanceTime` leave some time real, so they do not count. Testing Library's `findBy` queries and Playwright's waiting assertions, such as `toBeVisible`, are allowed.
+
+The flags `--retry`, `--retries`, `--reruns` and `--allowOnly` are rejected in the `package.json` scripts, the GitHub workflows, `lefthook.yml`, and pytest's settings (`pyproject.toml`, `pytest.ini`, `tox.ini`, `setup.cfg`); `curl --retry` retries a download, not a test. Vitest already refuses `.only` in CI, and Playwright does with `forbidOnly`.
+
+Today's violations are in [`scripts/test-hygiene/allowed.txt`](../scripts/test-hygiene/allowed.txt), one line each: `file | function or test | rule | reason`. The list only shrinks: a line that nothing needs any more fails the check, and the review of a pull request accepts no new one. The check follows names, not behavior, so a wait hidden in a helper of another package is not seen.
+
+## Versions
+
+The version is `0.1.0` in `backend/pyproject.toml` and `backend/src/nightdokk/__init__.py`. Nothing raises it automatically and there is no changelog: the history of `main` holds one commit per pull request, with its title and description. Change the version by hand, in both files, and run `uv lock` in `backend/`, when a release is worth naming.
+
+## Pull request titles and descriptions
+
+A pull request title follows [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): summary`, such as `feat(boards): add item keys`. Pull requests are squashed, so the title becomes the commit on `main`. CI's `Repository checks` job checks it, and the description, on every push; [`.github/workflows/pr-title.yml`](../.github/workflows/pr-title.yml) checks them again when you edit them, which starts no CI run. The rule is in [`AGENTS.md`](../AGENTS.md).
+
+The squash commit takes the pull request's description as its body, so it has one shape: a short paragraph on why, then at most 8 bullets on what changed. [`scripts/pr-description.mjs`](../scripts/pr-description.mjs) rejects headings, a description that starts with a bullet, and one over 1,200 characters. It ignores `Co-Authored-By:` and "Generated with Claude Code" lines, which a description leaves out: GitHub adds the first from the branch's commits. [`scripts/pr-attribution.mjs`](../scripts/pr-attribution.mjs) removes both from the description on GitHub, and edits it only when it has one. It runs in two places:
+
+- In Claude Code, a `PostToolUse` hook in [`.claude/settings.json`](../.claude/settings.json) runs it after `gh pr create` or `gh pr edit`, so it sees what GitHub stored, however the command passed the description. A failure of the hook does not fail the command.
+- [`.github/workflows/pr-title.yml`](../.github/workflows/pr-title.yml) runs it for pull requests made any other way, such as in the desktop app or on the web. Opening or reopening starts the job only when the description has such a line. Its own edit starts no run, as no event made with `GITHUB_TOKEN` does. The workflow runs the base branch's scripts, not the pull request's, as its job has a write token; a pull request can still change the workflow file itself.
+
+Review notes, checks and screenshots go in a comment.
+
+## CI
+
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on pull requests, not again on `main`. The ruleset does not require a branch to be up to date before it merges, which saves a second run; two pull requests merged one after the other are each checked against the older `main`, so merge one that touches the other's code only after updating it. GitHub bills every job by the minute, rounded up, so CI runs as few jobs as it can:
+
+- A draft pull request runs nothing until it is marked ready for review.
+- A new push cancels the run of the previous one.
+- There are three jobs, because each one is billed rounded up to a whole minute and its install costs time too. `Repository checks` checks the title and description, runs `npm run check:repo` and `npm run check:architecture`, and labels the pull request. `Backend Quality & Tests` runs only when `backend/` changed. `Frontend Quality & Tests` runs only when `frontend/`, `.prettierrc` or `scripts/ports.mjs` changed, and installs the frontend once for its checks and the Playwright layout suite; Playwright runs even after a failed check, so one push reports both. It needs no backend; full-stack browser tests come back with the first feature moved from the prototype.
+- `Repository checks` also runs `npm run check:architecture`, `npm run check:duplicates`, `npm run check:format`, `npm run check:hook` and `npm run check:property-tests`. It installs `docs/architecture` with npm's download cache and unpacks the frontend job's `node_modules`, whose TypeScript compiler the check uses, so every pull request is checked against the import rules and for copied code, also one whose commits skipped the hooks. Last, it runs `npm run check:security`, with the whole history checked out for gitleaks.
+- `Frontend Quality & Tests` unpacks `frontend/node_modules` (about 50 MB packed) and the Playwright browsers from the Actions cache, keyed by the hash of `frontend/package-lock.json`, and installs only what no cache holds. A pull request can read the caches of `main`, not of other pull requests, so [`.github/workflows/cache-frontend-dependencies.yml`](../.github/workflows/cache-frontend-dependencies.yml) makes them on `main`. Nobody starts it by hand, on a schedule, or after a merge: when a pull request keeps `main`'s lock file and `main` has no cache for it, such as after a lock change or 7 days unused, `Repository checks` starts it, or waits for the run already going, and the frontend job then unpacks. A pull request that changes the lock file saves its own caches once, for its later pushes.
+- Each run of that workflow deletes the caches of closed and merged pull requests and of other branches, and keeps the 4 newest versions of each frontend cache on `main`. GitHub itself deletes a cache unused for 7 days, and the oldest ones when the repository passes 10 GB.
+- A change to `ci.yml` or the root `package.json` runs every job. A skipped job counts as passed for the required checks.
+- Push a pull request once it is ready, and push review fixes together: every push runs CI again. Keep it a draft while it is still changing. When two pull requests are ready, merge them one right after the other.
+
+## Pull request labels
+
+The `Repository checks` job in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) labels a pull request when it is opened, updated, reopened, or marked ready. It reads [`projects-configs/nightdokk.yml`](../projects-configs/nightdokk.yml), lists the pull request's changed files, and sets its `area/`, `feature/`, `lang/`, and `size/` labels as described in the [projects guide](./projects.md#labels). A pull request from a fork gets a read-only token, so it is not labelled.
+
+To see the labels a pull request would get without changing it, run the same command with `--dry-run` (here for pull request 22; `gh` must be signed in):
+
+```sh
+cd backend && uv run --frozen python -m repo_checks.github_labels olena-palii/Nightdokk 22 ../projects-configs/nightdokk.yml --dry-run
+```
+
+## Architecture diagrams
+
+The architecture is described in [LikeC4](https://likec4.dev) files in [`docs/architecture/`](./architecture/): `model.c4` holds the parts and their relationships, `views.c4` the diagrams. They show the code as it is today, not the plans in the [roadmap](./roadmap.md). Install the viewer once, then start it; it reloads as you edit:
+
+```sh
+npm --prefix docs/architecture ci
+npm run architecture
+```
+
+Open the address it prints, usually <http://localhost:5173>. The model also holds which part may import which: each part names its folders, and its `imports` arrows are the only imports allowed. `npm run check:architecture` checks the code against them, and the commit hook draws them as tables. [`docs/architecture/README.md`](./architecture/README.md) shows the tables and how to change a rule.

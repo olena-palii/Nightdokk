@@ -1,0 +1,72 @@
+import json
+
+from hypothesis import given
+from hypothesis import strategies as st
+
+from json_lines import is_json_object, reported, shaped_objects
+from nightdokk.adapters.providers.codex import CodexProvider
+from nightdokk.core.ports import CompletedEvent, TokenCounts, TokenUsageEvent
+
+PROVIDER = CodexProvider("/opt/bin/codex")
+TYPES = (
+    "thread.started",
+    "turn.started",
+    "item.completed",
+    "turn.completed",
+    "turn.failed",
+    "error",
+)
+FIELDS = ("thread_id", "item", "usage", "error", "message")
+TOKENS = st.integers(min_value=0)
+
+
+@given(st.text().filter(lambda text: text.strip() != "" and not is_json_object(text)))
+def test_any_text_that_is_not_an_object_is_reported(text: str) -> None:
+    assert reported(PROVIDER.parse_stream_line(text))
+
+
+@given(st.text())
+def test_a_new_line_type_is_reported(name: str) -> None:
+    line = json.dumps({"type": "future:" + name})
+    assert reported(PROVIDER.parse_stream_line(line))
+
+
+@given(st.integers(max_value=-1))
+def test_negative_token_counts_are_reported_not_counted(value: int) -> None:
+    usage = {"input_tokens": value, "cached_input_tokens": 50, "output_tokens": 20}
+    line = json.dumps({"type": "turn.completed", "usage": usage})
+    events = PROVIDER.parse_stream_line(line)
+    assert reported(events)
+    assert len(events) == 1
+
+
+@given(st.text(), st.none() | st.text())
+def test_prompt_is_never_read_as_an_option(prompt: str, resume: str | None) -> None:
+    command = PROVIDER.build_command(prompt, resume, "autonomous")
+    assert command[-1] == prompt
+    assert "--" in command[:-1]
+    if resume is not None:
+        assert resume in command[:-1]
+
+
+@given(shaped_objects(TYPES, FIELDS))
+def test_any_shape_of_a_known_line_is_read_or_reported(line: dict[str, object]) -> None:
+    text = json.dumps(line)
+    events = PROVIDER.parse_stream_line(text)
+    silent = line["type"] in ("item.completed", "turn.started")
+    assert reported(events) or events or silent
+
+
+@given(TOKENS, TOKENS, TOKENS, TOKENS)
+def test_token_counts_keep_their_values(read: int, written: int, cached: int, write: int) -> None:
+    usage = {
+        "input_tokens": read,
+        "output_tokens": written,
+        "cached_input_tokens": cached,
+        "cache_write_input_tokens": write,
+    }
+    line = json.dumps({"type": "turn.completed", "usage": usage})
+    assert PROVIDER.parse_stream_line(line) == (
+        TokenUsageEvent(None, TokenCounts(read, written, cached, write)),
+        CompletedEvent(),
+    )

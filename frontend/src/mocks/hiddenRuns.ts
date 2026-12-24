@@ -1,0 +1,41 @@
+import type { Run } from "@/domain/types";
+import { createRun } from "./createRun";
+
+export const MANAGER_BOT_RUNS: Run[] = [
+  createRun({
+    id: "mgr-inbox",
+    kind: "job",
+    category: "manager",
+    workflow: null,
+    origin: "nightdokk",
+    projectId: "nightdokk",
+    title: "Inbox Manager bot",
+    model: "claude-sonnet-5-5", effort: "medium",
+    status: { state: "running" },
+    stage: "implement",
+    now: "Watching 3 inbox items and proposing board tasks",
+    branch: "main",
+    worktree: "~/Projects/worktrees/nightdokk/mgr-inbox",
+    updatedMinAgo: 4,
+    elapsedSec: 620,
+    contextPercent: 18,
+  }),
+  createRun({
+    id: "mgr-boards",
+    kind: "job",
+    category: "manager",
+    workflow: null,
+    origin: "nightdokk",
+    projectId: "grand-capital",
+    title: "Boards Manager bot",
+    model: "claude-sonnet-5-5", effort: "medium",
+    status: { state: "completed" },
+    stage: "review",
+    now: "Grouped 2 rounding issues under CSV import story",
+    branch: "main",
+    worktree: "~/Projects/worktrees/grand-capital/mgr-boards",
+    updatedMinAgo: 26,
+    elapsedSec: 210,
+    contextPercent: 12,
+  }),
+];

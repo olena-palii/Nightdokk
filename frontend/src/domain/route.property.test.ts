@@ -1,0 +1,32 @@
+import fc from 'fast-check';
+import { describe, it } from 'vitest';
+import { formatRoute, parseRoute, type PrototypeRoute } from './route';
+
+const id = fc.string({ minLength: 1, unit: 'grapheme' });
+
+const routes: fc.Arbitrary<PrototypeRoute> = fc.oneof(
+  fc.constant<PrototypeRoute>({ page: 'settings' }),
+  fc.constant<PrototypeRoute>({ page: 'projects' }),
+  id.map((runId): PrototypeRoute => ({ page: 'run', runId, tab: null, target: undefined })),
+  id.map((boardId): PrototypeRoute => ({ page: 'boards', boardId, taskId: undefined })),
+  id.map((noteId): PrototypeRoute => ({ page: 'knowledge', noteId })),
+  id.map((experimentId): PrototypeRoute => ({ page: 'experiments', experimentId })),
+);
+
+describe('routes', () => {
+  it('reads back every address it writes, whatever the ids contain', () => {
+    fc.assert(fc.property(routes, (route) => formatRoute(parseRoute(formatRoute(route))) === formatRoute(route)));
+  });
+
+  it('reads any address without failing, even one that is badly encoded', () => {
+    fc.assert(
+      fc.property(
+        fc.oneof(
+          fc.string(),
+          fc.string().map((text) => `#/%${text}`),
+        ),
+        (hash) => Boolean(parseRoute(hash).page),
+      ),
+    );
+  });
+});

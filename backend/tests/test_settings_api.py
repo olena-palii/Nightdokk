@@ -1,0 +1,98 @@
+from pathlib import Path
+from uuid import uuid4
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from demo.fakes import FakeClock, FakeExecutionNode, FakeProvider
+from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository
+from nightdokk.adapters.sqlite.database import Database
+from nightdokk.app.sessions import SessionStorage
+from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
+from nightdokk.core.flags import FeatureFlags
+from nightdokk.core.models import Project, ProjectTheme
+from nightdokk.core.ports import ProjectNotFoundError
+from support import GIT
+
+
+def _app(root: Path) -> FastAPI:
+    return build_app(
+        flags=FeatureFlags(),
+        database=DatabaseFiles(root / "test.db"),
+        git_binary=Path(GIT),
+        runtime=SessionRuntime(
+            execution=FakeExecutionNode(),
+            providers={"codex": FakeProvider()},
+            storage=SessionStorage(root / "sessions", root / "artifacts", 100, 4096),
+            image="test-image",
+            clock=FakeClock(),
+            home=Path("/nonexistent-home"),
+        ),
+    )
+
+
+def test_auto_backup_is_off_until_turned_on_and_stays_after_a_restart(tmp_path: Path) -> None:
+    client = TestClient(_app(tmp_path))
+    assert client.get("/api/settings/backup").json() == {"auto_backup": False}
+    assert not (tmp_path / "backups").exists()
+
+    response = client.put("/api/settings/backup", json={"auto_backup": True})
+
+    assert response.json() == {"auto_backup": True}
+    assert len(list((tmp_path / "backups").glob("daily-*.db"))) == 1
+    assert len(list((tmp_path / "backups").glob("weekly-*.db"))) == 1
+    assert TestClient(_app(tmp_path)).get("/api/settings/backup").json() == {"auto_backup": True}
+
+
+def test_auto_backup_can_be_turned_off_without_removing_copies(tmp_path: Path) -> None:
+    client = TestClient(_app(tmp_path))
+    client.put("/api/settings/backup", json={"auto_backup": True})
+
+    client.put("/api/settings/backup", json={"auto_backup": False})
+
+    assert client.get("/api/settings/backup").json() == {"auto_backup": False}
+    assert len(list((tmp_path / "backups").glob("daily-*.db"))) == 1
+
+
+def test_a_backup_setting_that_is_not_a_boolean_is_rejected(tmp_path: Path) -> None:
+    client = TestClient(_app(tmp_path))
+
+    response = client.put("/api/settings/backup", json={"auto_backup": "yes"})
+
+    assert response.status_code == 422
+
+
+def test_auto_backup_stays_off_when_the_first_copy_cannot_be_made(tmp_path: Path) -> None:
+    client = TestClient(_app(tmp_path))
+    (tmp_path / "backups").write_text("not a folder")
+
+    response = client.put("/api/settings/backup", json={"auto_backup": True})
+
+    assert response.status_code == 503
+    assert "backup folder" in response.json()["detail"]
+    assert client.get("/api/settings/backup").json() == {"auto_backup": False}
+
+
+def test_turning_backups_on_again_the_same_day_copies_what_changed_meanwhile(
+    tmp_path: Path,
+) -> None:
+    client = TestClient(_app(tmp_path))
+    client.put("/api/settings/backup", json={"auto_backup": True})
+    client.put("/api/settings/backup", json={"auto_backup": False})
+    project = Project(
+        id=uuid4(),
+        name="added while off",
+        repo_path=tmp_path,
+        theme=ProjectTheme(accent_color="#20a890", background_style="tint"),
+        created_at=FakeClock().now(),
+    )
+    SqliteProjectRepository(Database(tmp_path / "test.db")).create_project(project)
+
+    client.put("/api/settings/backup", json={"auto_backup": True})
+
+    daily = next((tmp_path / "backups").glob("daily-*.db"))
+    weekly = next((tmp_path / "backups").glob("weekly-*.db"))
+    assert SqliteProjectRepository(Database(daily)).get_project(project.id) == project
+    with pytest.raises(ProjectNotFoundError):
+        SqliteProjectRepository(Database(weekly)).get_project(project.id)

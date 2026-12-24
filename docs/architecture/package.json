@@ -1,0 +1,13 @@
+{
+  "name": "nightdokk-architecture",
+  "private": true,
+  "license": "Apache-2.0",
+  "scripts": {
+    "start": "likec4 start",
+    "check": "likec4 validate",
+    "build": "likec4 build -o dist"
+  },
+  "devDependencies": {
+    "likec4": "1.61.1"
+  }
+}

@@ -1,0 +1,113 @@
+import type { paths } from './schema';
+import type { BackupSettings, CreateSessionRequest, IssueDecision, NewIssue, SessionState, TagComparison } from './types';
+
+type JsonBody<Response> = Response extends { content: { 'application/json': infer Body } } ? Body : never;
+type Reply<Operation> = Operation extends { responses: infer Responses } ? JsonBody<Responses[keyof Responses & (200 | 201)]> : never;
+type Get<Path extends keyof paths> = Reply<paths[Path]['get']>;
+type Post<Path extends keyof paths> = Reply<paths[Path]['post']>;
+type Put<Path extends keyof paths> = Reply<paths[Path]['put']>;
+
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, init);
+  if (!response.ok) {
+    const body: unknown = await response.json().catch(() => undefined);
+    const detail = typeof body === 'object' && body !== null && 'detail' in body ? body.detail : undefined;
+    const message = Array.isArray(detail)
+      ? detail
+          .flatMap((issue: unknown) =>
+            typeof issue === 'object' && issue !== null && 'msg' in issue && typeof issue.msg === 'string' ? [issue.msg] : [],
+          )
+          .join('; ')
+      : typeof detail === 'string'
+        ? detail
+        : '';
+    throw new ApiError(response.status, message || `Request failed (HTTP ${String(response.status)})`);
+  }
+  const body: unknown = await response.json();
+  return body as T;
+}
+
+function sessionPath(id: string) {
+  return `/api/sessions/${encodeURIComponent(id)}`;
+}
+
+function runIssuesPath(runId: string) {
+  return `/api/runs/${encodeURIComponent(runId)}/issues`;
+}
+
+function tagAnalytics(): Promise<string[]>;
+function tagAnalytics(tags: string[]): Promise<TagComparison>;
+function tagAnalytics(tags?: string[]): Promise<Get<'/api/analytics/tags'>> {
+  const path = '/api/analytics/tags';
+  return request<Get<'/api/analytics/tags'>>(tags === undefined ? path : `${path}?${new URLSearchParams({ tags: tags.join(',') })}`);
+}
+
+export const api = {
+  tagAnalytics,
+  health: () => request<Get<'/api/health'>>('/api/health'),
+  backupSettings: () => request<Get<'/api/settings/backup'>>('/api/settings/backup'),
+  changeBackupSettings: (body: BackupSettings) =>
+    request<Put<'/api/settings/backup'>>('/api/settings/backup', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+  runs: () => request<Get<'/api/runs'>>('/api/runs?kind=workflow&limit=500'),
+  run: (id: string) => request<Get<'/api/runs/{run_id}'>>(`/api/runs/${encodeURIComponent(id)}`),
+  startRun: (task: string, tags: readonly string[]) =>
+    request<Post<'/api/runs'>>('/api/runs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ task, tags }),
+    }),
+  runIssues: (runId: string) => request<Get<'/api/runs/{run_id}/issues'>>(runIssuesPath(runId)),
+  addIssue: (runId: string, body: NewIssue) =>
+    request<Post<'/api/runs/{run_id}/issues'>>(runIssuesPath(runId), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+  decideIssue: (issueId: string, body: IssueDecision) =>
+    request<Put<'/api/issues/{issue_id}/decision'>>(`/api/issues/${encodeURIComponent(issueId)}/decision`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+  nodes: () => request<Get<'/api/nodes'>>('/api/nodes'),
+  limits: () => request<Get<'/api/limits'>>('/api/limits'),
+  projects: () => request<Get<'/api/projects'>>('/api/projects'),
+  worktrees: (id: string) => request<Get<'/api/projects/{project_id}/worktrees'>>(`/api/projects/${encodeURIComponent(id)}/worktrees`),
+  sessions: (filters: { project_id?: string; state?: SessionState; tag?: string } = {}) => {
+    const query = new URLSearchParams(filters).toString();
+    return request<Get<'/api/sessions'>>(query ? `/api/sessions?${query}` : '/api/sessions');
+  },
+  session: (id: string) => request<Get<'/api/sessions/{session_id}'>>(sessionPath(id)),
+  createSession: (body: CreateSessionRequest) =>
+    request<Post<'/api/sessions'>>('/api/sessions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+  usage: (id: string) => request<Get<'/api/sessions/{session_id}/usage'>>(`${sessionPath(id)}/usage`),
+  reply: (id: string, question: number, text: string, files: readonly File[]) => {
+    const body = new FormData();
+    body.append('question', String(question));
+    body.append('text', text);
+    for (const file of files) body.append('files', file);
+    return request<Post<'/api/sessions/{session_id}/reply'>>(`${sessionPath(id)}/reply`, { method: 'POST', body });
+  },
+  cancel: (id: string) => request<Post<'/api/sessions/{session_id}/cancel'>>(`${sessionPath(id)}/cancel`, { method: 'POST' }),
+  artifacts: (id: string) => request<Get<'/api/sessions/{session_id}/artifacts'>>(`${sessionPath(id)}/artifacts`),
+  artifactContentUrl: (id: string, artifactId: string) => `${sessionPath(id)}/artifacts/${encodeURIComponent(artifactId)}/content`,
+  eventStream: (id: string) => new EventSource(`${sessionPath(id)}/events/stream`),
+};

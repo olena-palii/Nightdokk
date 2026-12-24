@@ -1,0 +1,124 @@
+import type { HistoryEntry } from "@/domain/history";
+import { TODAY } from "@/domain/today";
+import { runModels, type AgentTelemetry, type ReviewFinding, type Run, type RunModelId, type RunStep, type StageId, type StageLoop } from "@/domain/types";
+import { createRun } from "./createRun";
+import { PAST_SEEDS, type Gate, type PastSeed } from "./pastRunSeeds";
+
+const STEP_STAGE_OF: Record<string, StageId> = {
+  tester: "reproduce",
+  architect: "implement",
+  coder: "implement",
+  verifier: "verify",
+  reviewer: "review",
+  "security-audit": "review",
+};
+
+const LOOP_FROM: Record<Gate, Pick<StageLoop, "from"> & Partial<StageLoop>> = {
+  checks: { from: "verify" },
+  agent_review: { from: "review" },
+  you: { from: "review", byOwner: true },
+};
+
+const priced = (model: RunModelId) => runModels[model].provider === "claude";
+const SEEDS = PAST_SEEDS;
+
+function findings(seed: PastSeed): ReviewFinding[] {
+  return (seed.issues ?? []).map(([foundBy, priority, title, tags, status], index) => ({
+    id: `${seed.id}-f${String(index + 1)}`,
+    priority,
+    title,
+    location: seed.file[0],
+    status,
+    foundBy,
+    tags,
+  }));
+}
+
+const minutesOf = (seed: PastSeed) => seed.steps.reduce((sum, [, , , , minutes]) => sum + minutes, 0);
+const daysAgo = (date: string) => Math.round((Date.parse(TODAY) - Date.parse(date)) / 86_400_000);
+const LAST_MINUTE_OF_DAY = 1439;
+const finishedMinAgo = ({ date, time }: PastSeed) =>
+  daysAgo(date) * 1440 + LAST_MINUTE_OF_DAY - (Number(time.slice(0, 2)) * 60 + Number(time.slice(3)));
+
+function steps(seed: PastSeed): RunStep[] {
+  return seed.steps.map(([agent, model, tokens, costUsd, minutes], index) => ({
+    id: `s${String(index + 1)}`,
+    stage: STEP_STAGE_OF[agent] ?? "implement",
+    label: `${agent[0]?.toUpperCase() ?? ""}${agent.slice(1)} step`,
+    model,
+    effort: seed.effort,
+    agent,
+    state: seed.failed && index === seed.steps.length - 1 ? "failed" : "done",
+    attempts: 1 + (seed.back?.length ?? 0),
+    minutes,
+    tokens,
+    costUsd,
+  }));
+}
+
+function events(seed: PastSeed): Run["events"] {
+  const asked: Run["events"] = seed.asked
+    ? [{ atMin: 4, kind: "ask", label: seed.asked }, { atMin: 6, kind: "reply", label: "You replied" }]
+    : [];
+  const end: Run["events"] = seed.failed
+    ? [{ atMin: minutesOf(seed), kind: "fail", label: seed.failed[1] }]
+    : [{ atMin: minutesOf(seed) - 2, kind: "pr", label: `PR #${String(seed.pr)} opened` }];
+  return [...asked, ...end];
+}
+
+function pastRun(seed: PastSeed): Run {
+  const { id, agent, profile, report, projectId, title, model, effort, failed, pr } = seed;
+  const [path, added, removed] = seed.file;
+  const loops = (seed.back ?? []).map(([gate, reason], index) => ({ ...LOOP_FROM[gate], to: "implement" as const, reason, atMin: 12 * (index + 1) }));
+  return createRun({
+    id,
+    agent,
+    profile,
+    report,
+    projectId,
+    title,
+    model,
+    effort,
+    status: failed ? { state: "failed" } : { state: "completed" },
+    stage: failed ? failed[0] : "review",
+    now: failed ? failed[1] : `PR #${String(pr)} merged`,
+    branch: `past/${id}`,
+    worktreeRemoved: true,
+    loops,
+    events: events(seed),
+    stream: failed ? [{ stage: failed[0], minutesAgo: finishedMinAgo(seed), at: `${seed.time}:00`, kind: "error", text: failed[1] }] : [],
+    maxRounds: seed.maxRounds ?? 7,
+    budget: priced(model) ? { unit: "usd", max: seed.budget } : { unit: "tokens", max: seed.budget },
+    steps: steps(seed),
+    files: [{ path, added, removed, uncommitted: false }],
+    findings: findings(seed),
+    elapsedSec: minutesOf(seed) * 60,
+    updatedMinAgo: finishedMinAgo(seed),
+    pr: pr
+      ? { number: pr, title, state: "merged", checks: { passed: 8, failed: 0, pending: 0 }, review: "approved", conflict: false, unresolvedComments: 0, unavailableReason: null }
+      : null,
+  });
+}
+
+export const PAST_RUNS: Run[] = SEEDS.map(pastRun);
+
+const fresh = SEEDS.filter((seed) => !seed.recorded);
+
+export const PAST_HISTORY: readonly HistoryEntry[] = fresh.map((seed) => ({
+  id: `h-${seed.id}`,
+  projectId: seed.projectId,
+  date: seed.date,
+  time: seed.time,
+  kind: seed.failed ? "failed" : "merged",
+  title: seed.title,
+  runId: seed.id,
+  contributions: seed.steps.map(([agent, model, tokens]) => ({ agent, provider: runModels[model].provider, tokens })),
+  ...(seed.back?.some(([gate]) => gate === "agent_review") ? { reviewRejections: seed.back.filter(([gate]) => gate === "agent_review").length } : {}),
+}));
+
+export const PAST_TELEMETRY: AgentTelemetry = Object.fromEntries(
+  fresh.map((seed) => [
+    seed.id,
+    Object.fromEntries(seed.steps.map(([agent, , tokens]) => [agent, [1, Math.round(tokens / 2500), seed.back?.length ? 1 : 0] as const])),
+  ]),
+);

@@ -1,0 +1,9 @@
+:root {
+  --layer-behind: -1;
+  --layer-page: 1;
+  --layer-sticky: 10;
+  --layer-bar: 20;
+  --layer-window: 25;
+  --layer-popover: 30;
+  --layer-dialog: 40;
+}

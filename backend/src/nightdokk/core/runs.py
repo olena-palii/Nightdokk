@@ -1,0 +1,192 @@
+from collections.abc import Iterable, Mapping, Sequence
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import AwareDatetime, Field
+
+from nightdokk.core.models import (
+    BranchFetchFailedReason,
+    DomainModel,
+    LaunchFailedReason,
+    OrchestratorRun,
+    OrchestratorRunState,
+    RetriesExhaustedReason,
+    RoundsExhaustedReason,
+    Session,
+    SessionFailedReason,
+    StepFailedReason,
+    UsageLimitReason,
+    WorkflowFailure,
+)
+from nightdokk.core.ports import RunRecords, TokenCounts
+from nightdokk.core.run_stages import RunStage, stage
+from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
+
+SessionReason = Annotated[SessionFailedReason | UsageLimitReason, Field(discriminator="kind")]
+WorkflowReason = Annotated[
+    LaunchFailedReason
+    | StepFailedReason
+    | BranchFetchFailedReason
+    | RetriesExhaustedReason
+    | RoundsExhaustedReason
+    | UsageLimitReason,
+    Field(discriminator="kind"),
+]
+
+NO_USAGE = TokenCounts(0, 0)
+
+
+class OpenQuestion(DomainModel):
+    session_id: UUID
+    id: int = Field(ge=1)
+    prompt: str
+
+
+class StepEffort(DomainModel):
+    session_id: UUID
+    models: tuple[str, ...]
+    usage: TokenCounts
+
+
+class RunBase(DomainModel):
+    id: UUID
+    project_id: UUID
+    node_id: UUID
+    title: str
+    state: SessionState
+    usage: TokenCounts
+    session_ids: tuple[UUID, ...]
+    question: OpenQuestion | None
+    tags: tuple[str, ...]
+    created_at: AwareDatetime
+    started_at: AwareDatetime | None
+    finished_at: AwareDatetime | None
+    updated_at: AwareDatetime
+
+
+class SessionRun(RunBase):
+    kind: Literal["session"] = "session"
+    reason: SessionReason | None
+    provider: str
+    agent: str
+
+
+class WorkflowRun(RunBase):
+    kind: Literal["workflow"] = "workflow"
+    reason: WorkflowReason | None
+    current_step_id: str | None
+    stage: RunStage
+    steps: tuple[StepEffort, ...]
+
+
+Run = Annotated[SessionRun | WorkflowRun, Field(discriminator="kind")]
+
+
+def add_counts(counts: Iterable[TokenCounts]) -> TokenCounts:
+    listed = list(counts)
+    return TokenCounts(
+        input_tokens=sum(entry.input_tokens for entry in listed),
+        output_tokens=sum(entry.output_tokens for entry in listed),
+        cache_read_tokens=sum(entry.cache_read_tokens for entry in listed),
+        cache_write_tokens=sum(entry.cache_write_tokens for entry in listed),
+    )
+
+
+def _session_reason(session: Session) -> SessionFailedReason | UsageLimitReason | None:
+    if session.paused_limit is not None:
+        return UsageLimitReason(resume_at=session.paused_limit.resume_at)
+    if session.state == SessionState.FAILED:
+        return SessionFailedReason(error=session.error_message)
+    return None
+
+
+QUESTION_UNAVAILABLE = "This question is no longer available."
+
+
+def _question(session: Session | None, prompts: Mapping[UUID, str]) -> OpenQuestion | None:
+    if session is None or session.question_id is None:
+        return None
+    prompt = prompts.get(session.id, QUESTION_UNAVAILABLE)
+    return OpenQuestion(session_id=session.id, id=session.question_id, prompt=prompt)
+
+
+def _session_run(session: Session, records: RunRecords) -> SessionRun:
+    return SessionRun(
+        id=session.id,
+        project_id=session.project_id,
+        node_id=session.node_id,
+        title=session.title,
+        state=session.state,
+        reason=_session_reason(session),
+        usage=records.usage.get(session.id, NO_USAGE),
+        session_ids=(session.id,),
+        question=_question(session, records.questions),
+        tags=records.tags.get(session.id, ()),
+        created_at=session.created_at,
+        started_at=session.started_at,
+        finished_at=session.finished_at,
+        updated_at=session.updated_at,
+        provider=session.provider,
+        agent=session.agent,
+    )
+
+
+def _workflow_reason(
+    run: OrchestratorRun, steps: Sequence[Session]
+) -> WorkflowFailure | UsageLimitReason | None:
+    latest = steps[-1].paused_limit if steps else None
+    if run.state == OrchestratorRunState.PAUSED_LIMIT and latest is not None:
+        return UsageLimitReason(resume_at=latest.resume_at)
+    return run.failure
+
+
+def _workflow_run(
+    run: OrchestratorRun,
+    steps: Sequence[Session],
+    records: RunRecords,
+) -> WorkflowRun:
+    state = SessionState(run.state.value)
+    asking = steps[-1] if steps and steps[-1].question_id is not None else None
+    asking = None if state in TERMINAL_STATES else asking
+    state = SessionState.WAITING_INPUT if asking else state
+    started = [step.started_at for step in steps if step.started_at is not None]
+    return WorkflowRun(
+        id=run.id,
+        project_id=run.project_id,
+        node_id=run.node_id,
+        title=run.name,
+        state=state,
+        reason=_workflow_reason(run, steps),
+        usage=add_counts(records.usage.get(step.id, NO_USAGE) for step in steps),
+        session_ids=tuple(step.id for step in steps),
+        question=_question(asking, records.questions),
+        tags=records.tags.get(run.id, ()),
+        created_at=run.created_at,
+        started_at=min(started, default=None),
+        finished_at=run.updated_at if state in TERMINAL_STATES else None,
+        updated_at=run.updated_at,
+        current_step_id=run.current_step_id,
+        stage=stage(records.facts[run.id]),
+        steps=tuple(
+            StepEffort(
+                session_id=step.id,
+                models=records.models.get(step.id, ()),
+                usage=records.usage.get(step.id, NO_USAGE),
+            )
+            for step in steps
+        ),
+    )
+
+
+def build_runs(records: RunRecords) -> list[SessionRun | WorkflowRun]:
+    steps: dict[UUID, list[Session]] = {run.id: [] for run in records.workflows}
+    singles: list[SessionRun | WorkflowRun] = []
+    for session in records.sessions:
+        if session.orchestrator is None:
+            singles.append(_session_run(session, records))
+        elif session.orchestrator.run_id in steps:
+            steps[session.orchestrator.run_id].append(session)
+        else:
+            raise ValueError(f"Session {session.id} belongs to a run that was not read")
+    workflows = [_workflow_run(run, steps[run.id], records) for run in records.workflows]
+    return sorted([*singles, *workflows], key=lambda run: (run.created_at, run.id), reverse=True)

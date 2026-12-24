@@ -1,0 +1,323 @@
+name: CI
+
+# Each job installs from the lockfile, then runs the same root script that
+# developers and agents run locally (`npm run check`), so there is one path.
+#
+# To save Actions minutes (docs/development.md#ci):
+# - CI runs on pull requests only, not again on main. The ruleset does not require a
+#   branch to be up to date before it merges, which saves a second run; two pull
+#   requests merged one after the other are each checked against the older main.
+# - Draft pull requests run nothing until they are marked ready for review.
+# - A new push cancels the run of the previous one.
+# - The repository job decides which other jobs the changed files need. A skipped
+#   job counts as passed for the required checks.
+# - Every job is billed rounded up to a whole minute, so there are three: the pull
+#   request title is checked in the repository job, and the frontend job runs the
+#   frontend checks and the Playwright suite on a single install.
+# - The architecture, duplicate, and test hygiene checks run in the repository job, which every
+#   pull request runs, so a commit made without the hooks cannot break the import rules, copy
+#   code, or add a test that sleeps.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  repository:
+    name: Repository checks
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      # To read main's caches and start cache-frontend-dependencies.yml when one is missing.
+      actions: write
+    outputs:
+      backend: ${{ steps.changes.outputs.backend }}
+      frontend: ${{ steps.changes.outputs.frontend }}
+      lockfile: ${{ steps.changes.outputs.lockfile }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: "**/uv.lock"
+          prune-cache: true
+
+      # Caches npm's downloads for the architecture model's dependencies by their lock file.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: docs/architecture/package-lock.json
+
+      # Python comes from backend/.python-version; --locked fails if uv.lock is stale.
+      - name: Install locked dependencies
+        working-directory: backend
+        run: uv sync --locked
+
+      # The title becomes the commit on main when the pull request is squashed; the description
+      # becomes the commit body (docs/development.md).
+      - name: Check the pull request title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: node scripts/pr-title.mjs
+
+      - name: Check the pull request description
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node scripts/pr-description.mjs
+
+      - name: Script tests, files, feature folders, roadmap, project configs
+        run: npm run check:repo
+
+      # A change to CI or to the root scripts runs every job, and so does a run whose pull
+      # request cannot be found.
+      - name: Choose the jobs the changed files need
+        id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          if [ -z "$PR" ]; then
+            PR=$(gh pr list --repo "${{ github.repository }}" --head "$BRANCH" --state open --json number -q '.[0].number // empty')
+          fi
+          if [ -z "$PR" ]; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+            echo "frontend=true" >> "$GITHUB_OUTPUT"
+            echo "lockfile=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(gh api --paginate "repos/${{ github.repository }}/pulls/$PR/files" \
+            -q '.[] | .filename, (.previous_filename // empty)')
+          echo "$files"
+          all='^(\.github/workflows/ci\.yml|package\.json)$'
+          has() { grep -qE "$1" <<<"$files" && echo true || echo false; }
+          if [ "$(has "$all")" = true ]; then backend=true; frontend=true; else
+            backend=$(has '^(backend/|scripts/.*\.py$)')
+            frontend=$(has '^(frontend/|\.prettierrc$|scripts/ports\.mjs$)')
+          fi
+          echo "backend=$backend" >> "$GITHUB_OUTPUT"
+          echo "frontend=$frontend" >> "$GITHUB_OUTPUT"
+          lockfile=$(has '^frontend/package-lock\.json$')
+          echo "lockfile=$lockfile" >> "$GITHUB_OUTPUT"
+          echo "backend=$backend frontend=$frontend lockfile=$lockfile"
+
+      # A pull request on main's lock file reads main's frontend caches. When main has none for
+      # this lock file, such as after 7 days unused, this starts cache-frontend-dependencies.yml
+      # (or waits for the run that is already making them), so the frontend job unpacks instead
+      # of installing. If they do not come, the frontend job installs: this step never fails.
+      - name: Make sure main has the frontend caches
+        if: steps.changes.outputs.frontend == 'true' && steps.changes.outputs.lockfile == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NODE_MODULES: node-modules-${{ runner.os }}-node22-${{ hashFiles('frontend/package-lock.json') }}
+          PLAYWRIGHT: playwright-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
+        run: |
+          saved() {
+            gh cache list --ref refs/heads/main --key "$1" --json key -q ".[] | select(.key == \"$1\") | .key" | grep -q .
+          }
+          ready() { saved "$NODE_MODULES" && saved "$PLAYWRIGHT"; }
+          running() {
+            gh run list --workflow cache-frontend-dependencies.yml --json status \
+              -q '[.[] | select(.status != "completed")] | length' 2>/dev/null || echo 0
+          }
+          if ready; then echo "main has both caches."; exit 0; fi
+          if [ "$(running)" = 0 ]; then
+            # Fails when main does not have the workflow yet: the frontend job then installs.
+            if ! gh workflow run cache-frontend-dependencies.yml --ref main; then
+              echo "::warning::Could not start cache-frontend-dependencies.yml; the frontend job installs."
+              exit 0
+            fi
+            echo "Started cache-frontend-dependencies.yml on main."
+            sleep 10
+          else
+            echo "cache-frontend-dependencies.yml is already running; waiting for it."
+          fi
+          # Waits while the run goes on, at most 10 minutes; a run that ends without the caches
+          # stops the wait at once.
+          for _ in $(seq 40); do
+            if ready; then echo "main has both caches."; exit 0; fi
+            if [ "$(running)" = 0 ]; then break; fi
+            sleep 15
+          done
+          if ready; then echo "main has both caches."; exit 0; fi
+          echo "::warning::main's frontend caches are not there; the frontend job installs."
+
+      # The import rules of docs/architecture/model.c4. The check parses TypeScript with the
+      # frontend's own compiler, so it unpacks the node_modules cache of the frontend job, or
+      # installs when there is none for this lock file. It comes after the step above, which
+      # waits for main's caches.
+      - name: Restore frontend node_modules
+        id: node-modules
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: frontend/node_modules
+          key: node-modules-${{ runner.os }}-node22-${{ hashFiles('frontend/package-lock.json') }}
+
+      - name: Install frontend dependencies
+        if: steps.node-modules.outputs.cache-hit != 'true'
+        working-directory: frontend
+        run: npm ci
+
+      # Generates the frontend's API types from the backend and compares them with the committed
+      # file, on every pull request: a backend change alone can make them stale.
+      - name: API types
+        run: npm run check:api-types
+
+      - name: Install the architecture model's dependencies
+        run: npm ci --prefix docs/architecture
+
+      - name: Architecture rules
+        run: npm run check:architecture
+
+      # jscpd and the TypeScript compiler come from the frontend's node_modules restored above,
+      # and Python's parser from the backend's environment.
+      - name: Duplicate code
+        run: npm run check:duplicates
+
+      - name: Property test coverage
+        run: npm run check:property-tests
+
+      # No test sleeps, retries, or is skipped without a reason, unless it is on the list that only shrinks.
+      - name: Test hygiene
+        run: npm run check:test-hygiene
+
+      - name: Comments in root scripts
+        run: npm run check:comments
+
+      # Prettier comes from the frontend's node_modules restored above; the frontend job
+      # checks the format of frontend/.
+      - name: Format of root scripts and configs
+        run: npm run check:format
+
+      # Real lefthook and Prettier: fails if an upgrade changes when the setup step runs.
+      - name: Formatting in the commit hook
+        run: npm run check:hook
+
+      - name: Security checks
+        run: npm run check:security
+
+      # Labels area/, feature/, lang/ and size/ from the changed files and
+      # projects-configs/nightdokk.yml (docs/projects.md#labels). A fork's token is read-only.
+      - name: Label the pull request
+        if: github.event.pull_request && github.event.pull_request.head.repo.full_name == github.repository
+        working-directory: backend
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          uv run --frozen python -m repo_checks.github_labels
+          "${{ github.repository }}"
+          "${{ github.event.pull_request.number }}"
+          ../projects-configs/nightdokk.yml
+
+  backend:
+    name: Backend Quality & Tests
+    needs: repository
+    if: needs.repository.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: "**/uv.lock"
+          prune-cache: true
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      - name: Install locked dependencies
+        working-directory: backend
+        run: uv sync --locked
+
+      - name: Ruff, Pyright, import-linter, Pytest
+        run: npm run check:backend
+
+  # One install for the frontend checks and the Playwright suite, so the job is billed once.
+  frontend:
+    name: Frontend Quality & Tests
+    needs: repository
+    if: needs.repository.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      # node_modules (about 50 MB packed) and the Playwright browsers, by the hash of the lock
+      # file: unpacking them is faster than installing. A pull request on main's lock file reads
+      # main's, which the repository job makes sure exist. One that changes the lock file saves
+      # its own, which only its later pushes read; the cache workflow deletes them once it closes.
+      - name: Restore node_modules
+        id: node-modules
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: frontend/node_modules
+          key: node-modules-${{ runner.os }}-node22-${{ hashFiles('frontend/package-lock.json') }}
+
+      - name: Install locked dependencies
+        if: steps.node-modules.outputs.cache-hit != 'true'
+        working-directory: frontend
+        run: npm ci
+
+      # Saved before the checks run, so nothing they write gets into the cache.
+      - name: Save node_modules for this pull request
+        if: steps.node-modules.outputs.cache-hit != 'true' && needs.repository.outputs.lockfile == 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: frontend/node_modules
+          key: ${{ steps.node-modules.outputs.cache-primary-key }}
+
+      - name: Typecheck, ESLint, knip, dpdm, Vitest, build
+        run: npm run check:frontend
+
+      - name: Restore Playwright browsers
+        # Runs after a failed check too, so one push reports both.
+        if: ${{ !cancelled() }}
+        id: playwright
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
+
+      - name: Install Chromium for Playwright
+        if: ${{ !cancelled() }}
+        working-directory: frontend
+        run: |
+          if [ "${{ steps.playwright.outputs.cache-hit }}" != "true" ]; then
+            npx playwright install --with-deps chromium
+          else
+            npx playwright install-deps chromium
+          fi
+
+      - name: Save Playwright browsers for this pull request
+        if: ${{ !cancelled() && steps.playwright.outputs.cache-hit != 'true' && needs.repository.outputs.lockfile == 'true' }}
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.playwright.outputs.cache-primary-key }}
+
+      # The prototype's layout and navigation; it needs no backend. Full-stack browser tests come
+      # back with the first feature that moves from the prototype into the product.
+      - name: Run Playwright layout and navigation suite
+        if: ${{ !cancelled() }}
+        run: npm run test:layout

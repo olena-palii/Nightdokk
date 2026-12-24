@@ -1,0 +1,960 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Agent runs · Nightdokk</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    :root {
+      --canvas: #f6f7fa;
+      --surface: white;
+      --line: #e1e5ed;
+      --ink: #192238;
+      --muted: #606d83;
+      --quiet: #8994a6;
+      --accent: #5948d5;
+      --soft: #efedff;
+      --pass: #12805f;
+      --good: #e2f6ed;
+      --warn: #904b04;
+      --gold: #ffebbe;
+      --fail: #ba3642;
+      --bad: #ffe9ea;
+      --neutral: #edf0f5;
+      --attention: #fffbf1;
+      --edge: #e7a12d;
+      font:
+        14px/1.45 -apple-system,
+        BlinkMacSystemFont,
+        'Segoe UI',
+        Arial,
+        sans-serif;
+      color: var(--ink);
+      background: var(--canvas);
+    }
+    body {
+      margin: 0;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header,
+    .toolbar,
+    nav,
+    .flex,
+    .meta,
+    .track,
+    .part,
+    .tag,
+    .search,
+    footer,
+    .heading {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--line);
+      padding: 13px 3%;
+      gap: 14px;
+    }
+    svg {
+      width: 16px;
+      height: 16px;
+      flex: none;
+      vertical-align: middle;
+    }
+    .logo {
+      background: var(--accent);
+      color: white;
+      border-radius: 9px;
+      padding: 6px;
+      display: flex;
+    }
+    .logo svg {
+      width: 20px;
+      height: 20px;
+    }
+    .brand {
+      font-size: 16px;
+      letter-spacing: -0.4px;
+    }
+    .muted,
+    small,
+    .meta,
+    footer {
+      color: var(--muted);
+    }
+    nav {
+      margin-left: auto;
+      background: var(--neutral);
+      border-radius: 9px;
+      padding: 4px;
+      gap: 3px;
+    }
+    button,
+    input {
+      font: inherit;
+      color: inherit;
+    }
+    button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      cursor: pointer;
+      background: none;
+      border: 0;
+      padding: 0;
+    }
+    nav button,
+    .outline,
+    .primary,
+    .filters button {
+      font-size: 13px;
+      font-weight: 550;
+      border-radius: 6px;
+      padding: 7px 12px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    nav [aria-pressed='true'] {
+      background: var(--surface);
+      color: var(--accent);
+      box-shadow: 0 1px 4px #19223821;
+    }
+    button:hover,
+    .link {
+      color: var(--accent);
+    }
+    main {
+      width: 94%;
+      max-width: 1550px;
+      margin: 0 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+    .heading {
+      margin: 24px 0 17px;
+      justify-content: space-between;
+    }
+    h1,
+    h2 {
+      margin: 0;
+      letter-spacing: -0.8px;
+      font-size: 25px;
+    }
+    .outline,
+    .search {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+    .outline {
+      color: var(--ink);
+    }
+    .toolbar {
+      justify-content: space-between;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .filters {
+      gap: 4px;
+    }
+    .filters button[aria-pressed='true'] {
+      color: var(--accent);
+      background: var(--soft);
+    }
+    .filters button b {
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 6px;
+      background: var(--neutral);
+    }
+    .filters button:first-child {
+      margin-left: 0;
+    }
+    .filters button:nth-child(2) b,
+    .waiting {
+      color: var(--warn);
+      background: var(--gold);
+    }
+    .search {
+      padding: 7px 11px;
+      color: var(--muted);
+    }
+    input {
+      border: none;
+      background: none;
+      width: 200px;
+      font-size: 13px;
+    }
+    .scroll {
+      overflow: auto;
+      min-height: 0;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      box-shadow: 0 2px 6px #19223805;
+    }
+    table {
+      position: relative;
+      width: 100%;
+      border-spacing: 0;
+      text-align: left;
+      font-size: 13px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    th,
+    td {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--line);
+    }
+    thead th,
+    .group {
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--canvas);
+      font-weight: 600;
+    }
+    thead th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+    td:last-child,
+    thead th:last-child {
+      text-align: right;
+    }
+    tbody tr:last-child td {
+      border: 0;
+    }
+    tbody tr:hover {
+      background: var(--canvas);
+    }
+    .attention {
+      background: var(--attention);
+    }
+    .attention td:first-child {
+      box-shadow: inset 3px 0 var(--edge);
+    }
+    .tag {
+      display: inline-flex;
+      font-weight: 600;
+      border-radius: 20px;
+      font-size: 12px;
+      padding: 4px 10px;
+      gap: 6px;
+    }
+    .tag svg {
+      width: 14px;
+      height: 14px;
+    }
+    .live {
+      color: var(--accent);
+      background: var(--soft);
+    }
+    .pass {
+      color: var(--pass);
+      background: var(--good);
+    }
+    .red,
+    .p1 {
+      color: var(--fail);
+      background: var(--bad);
+    }
+    .idle,
+    .paused,
+    .p3 {
+      background: var(--neutral);
+      color: var(--muted);
+    }
+    .p2 {
+      color: var(--warn);
+      background: var(--gold);
+    }
+    .task {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.15px;
+    }
+    .meta,
+    small,
+    .message {
+      font-size: 12px;
+      margin-top: 5px;
+    }
+    .meta {
+      gap: 7px;
+    }
+    .meta svg {
+      width: 13px;
+      height: 13px;
+    }
+    .dirty {
+      color: var(--warn);
+    }
+    .stage {
+      width: 34%;
+    }
+    .track {
+      gap: 7px;
+    }
+    .part {
+      font-size: 12px;
+      gap: 5px;
+      font-weight: 550;
+      background: transparent;
+    }
+    .part.idle {
+      font-weight: 400;
+    }
+    .node {
+      width: 17px;
+      height: 17px;
+      display: inline-grid;
+      place-items: center;
+      border-radius: 50%;
+      flex: none;
+    }
+    .node svg {
+      width: 13px;
+      height: 13px;
+      stroke-width: 2.7;
+    }
+    .node.idle {
+      border: 1px solid var(--line);
+      background: transparent;
+    }
+    .node.pass {
+      color: white;
+      background: var(--pass);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      background: currentColor;
+      border-radius: 50%;
+      animation: pulse 1.65s ease-out infinite;
+    }
+    @keyframes pulse {
+      0% {
+        box-shadow: 0 0 0 0 currentColor;
+      }
+      80%,
+      100% {
+        box-shadow: 0 0 0 5px transparent;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .dot {
+        animation: none;
+      }
+    }
+    .line {
+      height: 1px;
+      flex: 1;
+      background: var(--line);
+      min-width: 9px;
+    }
+    .line.complete {
+      background: var(--pass);
+    }
+    .message,
+    small {
+      display: block;
+      color: var(--muted);
+    }
+    .message strong {
+      color: var(--ink);
+    }
+    .attention .message strong {
+      color: var(--warn);
+    }
+    .return {
+      color: var(--fail);
+    }
+    .count {
+      font-size: 11px;
+      padding: 2px 5px;
+      border-radius: 5px;
+      margin-left: 5px;
+      font-weight: 600;
+    }
+    footer {
+      padding: 14px 0 18px;
+      font-size: 12px;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+    footer span:first-child {
+      margin-right: auto;
+    }
+    .matrix {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      text-align: center;
+      gap: 4px;
+    }
+    .matrix .node {
+      width: 100%;
+      border-radius: 4px;
+      height: 20px;
+    }
+    .matrix .idle {
+      background: var(--neutral);
+      border: 0;
+    }
+    .matrix .pass {
+      background: var(--good);
+      color: var(--pass);
+    }
+    .compact td {
+      padding-block: 7px;
+    }
+    .bars {
+      display: inline-flex;
+      gap: 3px;
+      margin-right: 10px;
+      vertical-align: middle;
+    }
+    .bars i {
+      width: 25px;
+      height: 6px;
+      border-radius: 3px;
+      background: var(--line);
+    }
+    .bars .pass {
+      background: var(--pass);
+    }
+    .bars .live {
+      background: var(--accent);
+    }
+    .bars .waiting {
+      background: var(--edge);
+    }
+    .bars .red {
+      background: var(--fail);
+    }
+    .bars .paused {
+      background: var(--quiet);
+    }
+    .group {
+      padding-block: 7px;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      font-size: 11px;
+    }
+    .queue .part {
+      padding: 3px 8px;
+      border-radius: 5px;
+    }
+    .queue .part.pass {
+      background: var(--good);
+    }
+    .queue .part.live {
+      background: var(--soft);
+    }
+    .queue .part.red {
+      background: var(--bad);
+    }
+    .queue .part.waiting {
+      background: var(--gold);
+    }
+    dialog {
+      border: none;
+      border-radius: 16px;
+      color: inherit;
+      width: min(510px, 94vw);
+      padding: 26px;
+      box-shadow: 0 20px 70px #19223830;
+    }
+    dialog::backdrop {
+      background: #19223855;
+    }
+    dialog h2 {
+      font-size: 20px;
+      white-space: normal;
+    }
+    dialog .track {
+      margin: 23px 0;
+    }
+    dialog p {
+      color: var(--muted);
+    }
+    .primary {
+      background: var(--accent);
+      color: white;
+    }
+    .primary:hover {
+      color: white;
+      filter: brightness(0.93);
+    }
+    .actions {
+      margin-top: 22px;
+      justify-content: space-between;
+    }
+    @media (max-width: 1190px) {
+      td,
+      th {
+        padding-inline: 10px;
+      }
+      main {
+        width: 97%;
+      }
+      .track {
+        gap: 4px;
+      }
+    }
+    @media (max-width: 850px) {
+      header {
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      nav {
+        width: 100%;
+        justify-content: space-around;
+      }
+      nav button,
+      .filters button {
+        padding: 6px;
+        font-size: 12px;
+      }
+      .heading {
+        margin: 10px 0;
+      }
+      h1 {
+        font-size: 21px;
+      }
+      .toolbar {
+        margin-bottom: 8px;
+      }
+      .search,
+      input {
+        width: 100%;
+      }
+      footer {
+        gap: 8px;
+        padding: 8px 0;
+      }
+      footer span:first-child {
+        display: none;
+      }
+    }
+    @media (max-width: 550px) {
+      dialog {
+        padding: 16px;
+      }
+      dialog .part {
+        font-size: 11px;
+        gap: 2px;
+      }
+      dialog .line {
+        min-width: 2px;
+      }
+      nav svg,
+      .filters b {
+        display: none;
+      }
+      header {
+        padding: 7px;
+      }
+      .filters {
+        justify-content: space-around;
+        width: 100%;
+      }
+    }
+  </style>
+  <header>
+    <div class="flex brand"><span class="logo" id="logo"></span><b>Nightdokk</b></div>
+    <span class="muted">/</span> Agents
+    <nav aria-label="Table variant"></nav>
+  </header>
+  <main>
+    <div class="heading">
+      <h1>Agent runs</h1>
+      <button class="outline" id="demo">Walk through a run</button>
+    </div>
+    <div class="toolbar">
+      <div class="flex filters" aria-label="Filter runs"></div>
+      <label class="search"><input type="search" aria-label="Search runs" placeholder="Search runs, projects, PRs" /></label>
+    </div>
+    <div class="scroll">
+      <table aria-label="Agent runs">
+        <thead></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <footer></footer>
+  </main>
+  <dialog aria-labelledby="title"></dialog>
+  <script>
+    const $ = (selector) => document.querySelector(selector);
+    const paths = {
+      logo: 'M12 2 2 7l10 5 10-5z M2 12l10 5 10-5 M2 17l10 5 10-5',
+      Pipeline: 'M3 9h6v6H3z M9 12h6 M15 9h6v6h-6z',
+      Matrix: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+      Compact: 'M3 5h18 M3 10h18 M3 15h18 M3 20h18',
+      Queue: 'M3 4h7 M6 9h15 M3 15h7 M6 20h15',
+      search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6',
+      pr: 'M6 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5v8 M6 16a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5 M18 16a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5V9q0-4-4-4h-3l3-3m-3 3 3 3',
+      pass: 'M4 12l5 5L20 6',
+      red: 'M6 6l12 12M6 18 18 6',
+      paused: 'M8 5v14M16 5v14',
+      waiting: 'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21q0-7 8-7t8 7',
+      clock: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M12 6v6l4 2',
+      play: 'M6 4v16l13-8z',
+    };
+    function icon(name) {
+      if (name === 'live') return '<i class="dot"></i>';
+      return paths[name]
+        ? '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' +
+            paths[name] +
+            '"/></svg>'
+        : '';
+    }
+    const stages = ['Work', 'Checks', 'Agent review', 'You'];
+    const labels = ['Work', 'Gate 1 · Checks', 'Gate 2 · Agent review', 'Your review'];
+    const tones = {
+      'Needs you': 'waiting',
+      Working: 'live',
+      Paused: 'paused',
+      Failed: 'red',
+      Done: 'pass',
+      Queued: 'idle',
+      Cancelled: 'idle',
+    };
+    const views = ['Pipeline', 'Matrix', 'Compact', 'Queue'];
+    const filters = ['All runs', 'Needs you', 'Running', 'Stopped', 'Done'];
+    const params = new URLSearchParams(location.search);
+    let view = views.includes(params.get('view')) ? params.get('view') : views[0];
+    let filter = filters.includes(params.get('filter')) ? params.get('filter') : filters[0];
+    $('input').value = params.get('q') || '';
+    // Sample runs, ordered by attention and activity.
+    const runs = [
+      {
+        id: 248,
+        title: 'Add workspace invitations',
+        project: 'Console',
+        pr: 184,
+        status: 'Needs you',
+        step: 3,
+        msg: 'Both gates passed',
+        round: 2,
+        last: 'Checks: 2 tests',
+        cost: '3.84',
+        time: '18m 42s',
+        sha: '7bc8d41',
+      },
+      {
+        id: 245,
+        title: 'Restore saved filters',
+        project: 'Dashboard',
+        pr: 96,
+        status: 'Needs you',
+        step: 3,
+        msg: 'Ready for approval',
+        round: 1,
+        cost: '1.26',
+        time: '8m 15s',
+        sha: 'ac298ea',
+      },
+      {
+        id: 252,
+        title: 'Fix duplicate webhook events',
+        project: 'Core API',
+        pr: 327,
+        status: 'Working',
+        step: 0,
+        msg: 'Codex fixing retries',
+        round: 3,
+        last: 'Agent review: 3 issues',
+        issues: 3,
+        priority: 1,
+        cost: '5.12',
+        time: '26m 04s',
+        dirty: true,
+      },
+      {
+        id: 251,
+        title: 'Cache project permissions',
+        project: 'Core API',
+        pr: 326,
+        status: 'Working',
+        step: 1,
+        msg: 'Running tests · 142 / 186',
+        round: 2,
+        last: 'Checks: types',
+        cost: '2.07',
+        time: '12m 31s',
+        sha: 'f59a312',
+      },
+      {
+        id: 250,
+        title: 'Export activity as CSV',
+        project: 'Dashboard',
+        pr: 98,
+        status: 'Working',
+        step: 2,
+        msg: 'Claude · step 2 of 3',
+        round: 1,
+        issues: 1,
+        priority: 2,
+        cost: '1.93',
+        time: '10m 08s',
+        sha: '27e13fe',
+      },
+      {
+        id: 249,
+        title: 'Improve keyboard navigation',
+        project: 'Console',
+        pr: 185,
+        status: 'Working',
+        step: 0,
+        msg: 'Claude updating focus order',
+        round: 2,
+        last: 'You: focus order',
+        dirty: true,
+        cost: '2.43',
+        time: '14m 20s',
+      },
+      {
+        id: 244,
+        title: 'Handle expired sessions',
+        project: 'Core API',
+        pr: 323,
+        status: 'Failed',
+        step: 1,
+        msg: '2 tests failed · round limit reached',
+        round: 5,
+        last: 'Checks: 4 tests',
+        cost: '8.69',
+        time: '47m 11s',
+        sha: '6d2c382',
+      },
+      {
+        id: 243,
+        title: 'Split billing permissions',
+        project: 'Console',
+        pr: 182,
+        status: 'Paused',
+        step: 2,
+        msg: 'Paused by you · step 1 of 3',
+        round: 2,
+        last: 'Checks: lint',
+        issues: 2,
+        priority: 2,
+        cost: '3.62',
+        time: '21m 13s',
+        sha: '58ed8bf',
+      },
+      {
+        id: 253,
+        title: 'Update API examples',
+        project: 'Docs',
+        status: 'Queued',
+        step: 0,
+        msg: 'Waiting for a worker',
+        round: 0,
+        cost: '0.00',
+        time: '42s',
+      },
+      {
+        id: 242,
+        title: 'Add audit log pagination',
+        project: 'Dashboard',
+        pr: 95,
+        status: 'Done',
+        step: 3,
+        msg: 'Approved and merged',
+        round: 2,
+        last: 'Agent review: 1 issue',
+        cost: '3.11',
+        time: '17m 54s',
+        sha: 'af91c85',
+      },
+      {
+        id: 241,
+        title: 'Rename project settings',
+        project: 'Console',
+        status: 'Cancelled',
+        step: 0,
+        msg: 'Cancelled by you',
+        round: 1,
+        cost: '0.58',
+        time: '3m 06s',
+      },
+    ];
+    function state(r, i) {
+      if (i < r.step) return 'pass';
+      if (i > r.step) return 'idle';
+      return tones[r.status];
+    }
+    function hint(r, i) {
+      const tone = state(r, i);
+      if (i === 0 && tone === 'pass') return 'Handed over ' + r.sha;
+      if (i === r.step) return r.msg;
+      return tone === 'pass' ? 'Passed' : 'Not reached';
+    }
+    function node(r, i) {
+      const tone = state(r, i);
+      return `<span class="node ${tone}" role="img" aria-label="${labels[i]} · ${hint(r, i)}">${icon(tone)}</span>`;
+    }
+    function track(r, mode) {
+      const matrix = mode === 'Matrix';
+      return (
+        '<div class="' +
+        (matrix ? 'matrix' : 'track') +
+        '">' +
+        stages
+          .map((s, i) => {
+            const tone = state(r, i);
+            const link = i && !matrix ? '<i class="line ' + (i <= r.step ? 'complete' : '') + '"></i>' : '';
+            return link + `<span class="part ${tone}" title="${labels[i]} · ${hint(r, i)}">${node(r, i)}${matrix ? '' : s}</span>`;
+          })
+          .join('') +
+        '</div>'
+      );
+    }
+    function stage(r) {
+      const name = r.step === 3 ? 'Your review' : stages[r.step];
+      const message = `<div class="message"><strong>${name}</strong> · ${r.msg}</div>`;
+      if (view === 'Compact') {
+        const bars = labels.map((s, i) => `<i class="${state(r, i)}" title="${s} · ${hint(r, i)}"></i>`).join('');
+        return `<div class="bars">${bars}</div><b>${name}</b><small>${r.msg}</small>`;
+      }
+      if (view === 'Queue' && r.status === 'Done') return '<b>Merged</b><small>Approved by you</small>';
+      return track(r, view) + message;
+    }
+    function issues(r) {
+      return r.issues ? `<b>${r.issues}</b><span class="count p${r.priority}">P${r.priority}</span>` : '<span class="muted">0</span>';
+    }
+    function badge(r) {
+      const tone = tones[r.status];
+      const marker = r.status === 'Queued' ? 'clock' : r.status === 'Cancelled' ? 'red' : tone;
+      return `<span class="tag ${tone}">${icon(marker)}${r.status}</span>`;
+    }
+    function row(r) {
+      const pr = r.pr ? `<button class="link" data-run="${r.id}">${icon('pr')}PR #${r.pr}</button>` : '';
+      const clean = r.round ? `<span class="${r.dirty ? 'dirty' : ''}">${r.dirty ? 'Dirty' : 'Clean'}</span>` : '';
+      return `<tr class="${r.status === 'Needs you' ? 'attention' : ''}">
+ <td>${badge(r)}</td>
+ <td><button class="task" data-run="${r.id}">${r.title}</button><div class="meta">${r.project} · #${r.id} ${pr} ${clean}</div></td>
+ <td class="stage">${stage(r)}${view === 'Queue' && r.issues ? '<small>Open issues · ' + issues(r) + '</small>' : ''}</td>
+ <td><b>${r.round}</b> <span class="muted">/ 5</span>${r.last ? '<small class="return" title="Previous round">↩ ' + r.last + '</small>' : ''}</td>
+ ${view === 'Queue' ? '' : '<td>' + issues(r) + '</td>'}
+ <td><b>$${r.cost}</b><small>${r.time}</small></td></tr>`;
+    }
+    function matches(r, f) {
+      if (f === 'Running') return r.status === 'Working';
+      if (f === 'Stopped') return ['Failed', 'Paused', 'Cancelled'].includes(r.status);
+      return f === 'All runs' || r.status === f;
+    }
+    function render() {
+      const q = $('input').value.toLowerCase().trim();
+      const list = runs.filter((r) => `${r.title} ${r.project} #${r.id} ${r.pr ? 'PR #' + r.pr : ''}`.toLowerCase().includes(q));
+      const visible = list.filter((r) => matches(r, filter));
+      $('nav').innerHTML = views.map((v) => `<button aria-pressed="${v === view}" data-view="${v}">${icon(v)}${v}</button>`).join('');
+      $('.filters').innerHTML = filters
+        .map(
+          (f) =>
+            `<button aria-pressed="${f === filter}" data-filter="${f}">${f}<b>${list.filter((r) => matches(r, f)).length}</b></button>`,
+        )
+        .join('');
+      $('table').className = view === 'Matrix' ? '' : view.toLowerCase();
+      const head =
+        view === 'Matrix'
+          ? '<div class="matrix"><span>Work</span><span>G1 · Checks</span><span>G2 · Review</span><span>You</span></div>'
+          : 'Stage';
+      $('thead').innerHTML =
+        '<tr><th>Status</th><th>Run</th><th>' +
+        head +
+        '</th><th>Round</th>' +
+        (view === 'Queue' ? '' : '<th>Issues</th>') +
+        '<th>Cost · Time</th></tr>';
+      let html = visible.map(row).join('');
+      if (view === 'Queue') {
+        html = ['Needs you', 'Running', 'Stopped', 'Queued', 'Done']
+          .map((f) => {
+            const group = visible.filter((r) => matches(r, f));
+            return group.length ? `<tr><th colspan="5" class="group">${f} · ${group.length}</th></tr>` + group.map(row).join('') : '';
+          })
+          .join('');
+      }
+      $('tbody').innerHTML = html || '<tr><td colspan="6">No matches. Try another filter or search.</td></tr>';
+      $('footer').innerHTML =
+        `<span>${visible.length} of ${runs.length} runs · Sample data</span><span class="flex">${visible.filter((r) => r.status === 'Working').length} running</span><span>Gate 1 · Checks</span><span>Gate 2 · Agent review</span>`;
+      $('.scroll').scrollTop = 0;
+    }
+    const dialog = $('dialog');
+    function detail(r) {
+      dialog.innerHTML = `<h2 id="title">${r.title}</h2><p>${r.project} · Run #${r.id} ${r.pr ? '· Sample PR #' + r.pr : ''}</p>
+ ${badge(r)} &nbsp; Round ${r.round} / 5
+ ${track(r, 'Pipeline')}
+ <b>${labels[r.step]} · ${r.msg}</b>
+ <p>${r.sha ? 'Work handed over commit ' + r.sha + '. ' : ''}${r.last ? 'Last return from ' + r.last + '.' : ''}</p>
+ <p>Open issues · ${issues(r)} &nbsp; Cost · $${r.cost} &nbsp; Time · ${r.time}</p>
+ <div class="actions flex"><span class="muted">Coordinator · Atlas</span><button class="outline" data-close>Close</button></div>`;
+      dialog.showModal();
+    }
+    const steps = [
+      [1, 0, 'Working', 'Codex updates the webhook handler.'],
+      [1, 1, 'Working', 'Commit 820c1de starts the required tests, lint and type checks.'],
+      [1, 1, 'Failed', 'Two tests failed. Checks sends the run back to Work.'],
+      [2, 0, 'Working', 'Codex fixes both tests. The gates reset for this round.'],
+      [2, 1, 'Working', 'Commit 9ff4b23 starts all checks again.'],
+      [2, 2, 'Working', 'Checks passed. Separate reviewers inspect the commit and log issues. Step 2 of 3.'],
+      [2, 2, 'Failed', 'Agent review found 3 issues. The highest priority is P1.'],
+      [3, 0, 'Working', 'Codex fixes the 3 open issues.'],
+      [3, 1, 'Working', 'Commit c617a30 starts all checks again.'],
+      [3, 2, 'Working', 'Checks passed. Reviewers verify the fixes. Step 3 of 3.'],
+      [3, 3, 'Needs you', 'Both gates passed. No issues remain. The run waits for your decision.'],
+      [3, 3, 'Done', 'You approved the change and merged the pull request.'],
+    ];
+    function walk(index) {
+      const [round, step, status, msg] = steps[index];
+      const r = { round, step, status, msg, sha: ['820c1de', '9ff4b23', 'c617a30'][round - 1] };
+      dialog.innerHTML = `<h2 id="title">Fix duplicate webhook events</h2>
+ <p>Round ${round} / 5 · ${labels[step]}</p>${track(r, 'Pipeline')}
+ <b>${msg}</b><p>Both gates run automatically. Agents cannot skip them. A failed gate in round 5 stops the run.</p>
+ <div class="actions flex"><button class="outline" data-close>Close</button>
+ <div class="flex">${index ? '<button class="outline" data-step="' + (index - 1) + '">Back</button>' : ''}
+ <button class="primary" data-step="${(index + 1) % steps.length}">${['Start checks', 'Fail checks', 'Start round 2', 'Start checks', 'Pass checks', 'Return issues', 'Start round 3', 'Start checks', 'Pass checks', 'Pass review', 'Approve and merge', 'Restart'][index]}</button></div></div>`;
+      if (!dialog.open) dialog.showModal();
+      $('.primary').focus();
+    }
+    function update() {
+      const url = new URL(location.href);
+      url.search = new URLSearchParams({ view, filter, q: $('input').value });
+      history.replaceState(null, '', url);
+      render();
+    }
+    document.addEventListener('click', (e) => {
+      const button = e.target.closest('button');
+      if (!button) return;
+      const d = button.dataset;
+      if (d.view || d.filter) {
+        view = d.view || view;
+        filter = d.filter || filter;
+        update();
+        $(d.view ? 'nav [aria-pressed=true]' : '.filters [aria-pressed=true]').focus();
+      }
+      if (d.run) detail(runs.find((r) => r.id === Number(d.run)));
+      if ('close' in d) dialog.close();
+      if ('step' in d) walk(Number(d.step));
+      if (button.id === 'demo') walk(0);
+    });
+    $('input').addEventListener('input', update);
+    $('#logo').innerHTML = icon('logo');
+    $('.search').insertAdjacentHTML('afterbegin', icon('search'));
+    $('#demo').insertAdjacentHTML('afterbegin', icon('play'));
+    render();
+  </script>
+</html>

@@ -1,0 +1,1112 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Night Shift • Nightdokk</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --sky: #0c1020;
+      --panel: #13192a;
+      --raised: #1b2339;
+      --line: #28324a;
+      --ink: #f4f4ff;
+      --muted: #a0aec9;
+      --gold: #ffda69;
+      --gold-bg: #302b24;
+      --teal: #66e8bc;
+      --green-bg: #173738;
+      --blue: #75caff;
+      --blue-bg: #1a3352;
+      --red: #ff8c92;
+      --red-bg: #462631;
+      --lilac: #c2afff;
+      --mono: ui-monospace, 'SFMono-Regular', Consolas, monospace;
+      font:
+        14px/1.35 -apple-system,
+        BlinkMacSystemFont,
+        'Segoe UI',
+        sans-serif;
+      background: var(--sky);
+      color: var(--ink);
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    main,
+    header {
+      width: min(95%, 1510px);
+      margin: auto;
+    }
+    main {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      height: 142px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    canvas {
+      position: absolute;
+      width: 100%;
+      height: 142px;
+      image-rendering: pixelated;
+      z-index: -1;
+    }
+    .brand {
+      text-shadow:
+        0 3px 0 var(--sky),
+        0 0 15px var(--sky);
+    }
+    .mini,
+    small,
+    .meta,
+    th,
+    footer,
+    .status,
+    .stat,
+    .issues,
+    .chip {
+      font: 12px/1.45 var(--mono);
+      color: var(--muted);
+    }
+    .mini,
+    th {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      font-weight: 650;
+    }
+    h1 {
+      font-size: 40px;
+      margin: 4px 0 6px;
+      letter-spacing: -1.9px;
+      line-height: 1.1;
+    }
+    h2 {
+      font-size: 21px;
+      letter-spacing: -0.6px;
+      margin: 0;
+    }
+    .gold,
+    .wait {
+      color: var(--gold);
+    }
+    .flex,
+    .crew,
+    .tools,
+    footer,
+    .identity,
+    .rail,
+    .filters,
+    .actions,
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    button,
+    input {
+      font: inherit;
+      color: inherit;
+      background: none;
+      border: none;
+      padding: 0;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:hover {
+      color: var(--gold);
+    }
+    button:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--blue);
+      outline-offset: 2px;
+    }
+    .primary,
+    .secondary {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 13px;
+      font-weight: 600;
+    }
+    .primary {
+      color: var(--sky);
+      background: var(--gold);
+      border-color: var(--gold);
+      box-shadow: 0 3px 0 #b37938;
+    }
+    .primary:hover {
+      color: var(--sky);
+      filter: brightness(1.1);
+    }
+    #capture input {
+      width: clamp(115px, 23vw, 300px);
+    }
+    @media (max-width: 600px) {
+      header {
+        flex-wrap: wrap;
+      }
+      #capture {
+        width: 100%;
+      }
+      #capture input {
+        flex: 1;
+      }
+    }
+
+    .crew {
+      margin-top: 8px;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+    }
+    .crew button {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+      background: linear-gradient(110deg, color-mix(in srgb, var(--fur) 14%, var(--panel)), var(--panel) 76%);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 9px 13px;
+      position: relative;
+    }
+    .crew button:hover,
+    .crew [aria-pressed='true'] {
+      border-color: var(--fur);
+      box-shadow: inset 0 -2px var(--fur);
+    }
+    .crew b {
+      font-size: 15px;
+      color: var(--fur);
+    }
+    .crew small,
+    .stat small,
+    td small {
+      display: block;
+      margin-top: 3px;
+    }
+    .crew .plus {
+      margin-left: auto;
+      color: var(--muted);
+    }
+    .portrait {
+      width: 42px;
+      height: 42px;
+      display: block;
+      flex: none;
+      filter: drop-shadow(0 3px 0 #0005);
+    }
+    .crew .portrait {
+      width: 54px;
+      height: 54px;
+    }
+    .crew button:hover svg {
+      transform: translateY(-3px);
+    }
+    .tools {
+      justify-content: space-between;
+      margin: 19px 0 13px;
+    }
+    .filters {
+      gap: 6px;
+    }
+    .filters button {
+      border: 1px solid transparent;
+      color: var(--muted);
+      padding: 6px 10px;
+      font-weight: 550;
+      font-size: 13px;
+      border-radius: 7px;
+      white-space: nowrap;
+    }
+    .filters b {
+      margin-left: 7px;
+      font: 12px var(--mono);
+    }
+    .filters [aria-pressed='true'] {
+      background: var(--raised);
+      border-color: var(--line);
+      color: var(--ink);
+    }
+    .filters button:hover,
+    .filters [data-filter='Needs you'] {
+      color: var(--gold);
+    }
+    input {
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--panel);
+      width: 208px;
+      font-size: 13px;
+    }
+    input::placeholder {
+      color: var(--muted);
+    }
+    .scroll {
+      min-height: 0;
+      overflow: auto;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      scrollbar-color: var(--line) var(--panel);
+    }
+    table {
+      position: relative;
+      width: 100%;
+      text-align: left;
+      border-spacing: 0;
+      white-space: nowrap;
+    }
+    th,
+    td {
+      padding: 11px 15px;
+      border-bottom: 1px solid var(--line);
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: var(--raised);
+      z-index: 1;
+    }
+    td:last-child,
+    th:last-child {
+      text-align: right;
+    }
+    tr:last-child td {
+      border-bottom: 0;
+    }
+    tr.ready {
+      background: linear-gradient(90deg, var(--gold-bg), var(--panel) 86%);
+    }
+    .ready td:first-child {
+      box-shadow: inset 3px 0 var(--gold);
+    }
+    tbody tr:hover {
+      background: var(--raised);
+    }
+    .status {
+      font-weight: bold;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .status.wait {
+      padding: 5px 8px;
+      border: 1px solid var(--gold);
+      border-radius: 6px;
+    }
+    .status.wait:hover {
+      color: var(--sky);
+      background: var(--gold);
+    }
+    .title {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.1px;
+    }
+    .meta {
+      margin-top: 5px;
+      display: flex;
+      gap: 7px;
+      align-items: center;
+      font-size: 11px;
+    }
+    .meta button {
+      color: var(--lilac);
+    }
+    .meta button:hover {
+      text-decoration: underline;
+    }
+    .live {
+      color: var(--blue);
+    }
+    .fail,
+    .history {
+      color: var(--red);
+    }
+    .pass {
+      color: var(--teal);
+    }
+    .pause {
+      color: var(--lilac);
+    }
+    .stage {
+      width: 34%;
+      min-width: 343px;
+    }
+    .rail {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      text-align: center;
+      gap: 6px;
+      letter-spacing: 0;
+    }
+    .rail span {
+      font-size: 11px;
+    }
+    .block {
+      font: 700 13px/18px var(--mono);
+      background: var(--raised);
+      border-radius: 3px;
+      position: relative;
+      color: var(--muted);
+    }
+    .block.pass {
+      color: var(--teal);
+      background: var(--green-bg);
+    }
+    .block.live {
+      color: var(--blue);
+      background: repeating-linear-gradient(120deg, var(--blue-bg) 0 5px, #24476a 5px 10px);
+      box-shadow: inset 0 0 0 1px var(--blue);
+    }
+    .block.fail {
+      color: var(--red);
+      background: var(--red-bg);
+    }
+    .block.wait {
+      background: var(--gold);
+      color: var(--sky);
+    }
+    .block.pause {
+      background: var(--raised);
+      color: var(--lilac);
+    }
+    .pulse {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      vertical-align: 1px;
+      background: currentColor;
+      animation: signal 1.65s ease-out infinite;
+    }
+    @keyframes signal {
+      from {
+        box-shadow: 0 0 0 0 currentColor;
+      }
+      85%,
+      to {
+        box-shadow: 0 0 0 5px transparent;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .pulse {
+        animation: none;
+      }
+    }
+    .note {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .stat {
+      font-size: 13px;
+      color: var(--ink);
+    }
+    .history {
+      font-size: 11px;
+    }
+    .issues {
+      border: 1px solid currentColor;
+      border-radius: 4px;
+      padding: 2px 4px;
+      margin-left: 5px;
+    }
+    footer {
+      padding: 12px 0;
+      justify-content: space-between;
+      gap: 16px;
+      font-size: 11px;
+    }
+    dialog {
+      background: var(--panel);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      width: min(510px, 95vw);
+      padding: 22px;
+    }
+    dialog::backdrop {
+      background: #050618bf;
+      backdrop-filter: blur(4px);
+    }
+    dialog .portrait {
+      width: 76px;
+      height: 76px;
+    }
+    dialog .identity {
+      margin: 18px 0;
+    }
+    dialog p {
+      color: var(--muted);
+      line-height: 1.6;
+    }
+    dialog .rail {
+      margin: 8px 0;
+    }
+    .actions {
+      justify-content: space-between;
+      margin-top: 20px;
+    }
+    blockquote {
+      border-left: 3px solid var(--fur);
+      padding: 10px 15px;
+      margin: 14px 0;
+      background: var(--raised);
+      line-height: 1.6;
+    }
+    .entry {
+      border-bottom: 1px solid var(--line);
+      padding: 12px 0;
+    }
+
+    @media (max-width: 1150px) {
+      th,
+      td {
+        padding-inline: 9px;
+      }
+      .crew button {
+        padding: 8px;
+        gap: 6px;
+      }
+      .crew .portrait {
+        width: 42px;
+        height: 42px;
+      }
+      .plus {
+        display: none;
+      }
+    }
+    @media (max-width: 900px) {
+      header,
+      canvas {
+        height: 105px;
+      }
+      h1 {
+        font-size: 30px;
+      }
+      .crew {
+        gap: 4px;
+      }
+      .crew button {
+        flex-direction: column;
+        gap: 2px;
+        padding: 5px 0;
+      }
+      .crew small {
+        display: none;
+      }
+      .crew b {
+        font-size: 12px;
+      }
+      .tools {
+        flex-wrap: wrap;
+        margin: 9px 0;
+      }
+      .filters {
+        gap: 0;
+        max-width: 100%;
+        overflow: auto;
+      }
+      .filters button {
+        padding: 6px;
+      }
+      .tools input {
+        width: 100%;
+      }
+      footer {
+        font-size: 10px;
+      }
+      .legend {
+        display: none;
+      }
+    }
+    @media (max-width: 540px) {
+      .brand small,
+      .filters b {
+        display: none;
+      }
+      .filters button {
+        font-size: 12px;
+      }
+      .crew .portrait {
+        width: 36px;
+        height: 36px;
+      }
+    }
+  </style>
+  <canvas aria-hidden="true"></canvas>
+  <header>
+    <div class="brand">
+      <div class="mini gold">▰ ▰ ▰ &nbsp; NIGHTDOKK &nbsp; / &nbsp; AGENT RUNS</div>
+      <h1>Night shift<span class="gold">.</span></h1>
+      <small id="summary"></small>
+    </div>
+    <form class="flex" id="capture">
+      <input id="idea" aria-label="Inbox note" placeholder="Capture an idea…" required /><button class="primary">Inbox ↵</button>
+    </form>
+  </header>
+  <main>
+    <section class="crew" aria-label="Meet the crew"></section>
+    <div class="tools">
+      <div class="filters"></div>
+      <input type="search" placeholder="Search runs or agents  /" aria-label="Search runs or agents" />
+    </div>
+    <div class="scroll">
+      <table aria-label="Night shift runs">
+        <thead>
+          <tr>
+            <th>Status</th>
+            <th>Agent &amp; run</th>
+            <th>
+              <div class="rail"><span>Work</span><span>G1 Checks</span><span>G2 Review</span><span>You</span></div>
+            </th>
+            <th>Round</th>
+            <th>Issues</th>
+            <th>Cost · Time</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <footer>
+      <span>◈ &nbsp; Night shift &nbsp; / &nbsp; Interactive demo</span
+      ><span class="legend">✓ Passed &nbsp; ▥ Running &nbsp; ↩ Last return &nbsp; ◆ Your turn</span><button id="reset">↺ Reset demo</button>
+    </footer>
+  </main>
+  <dialog aria-labelledby="heading"></dialog>
+  <script>
+    const $ = (s) => document.querySelector(s);
+    function harbor() {
+      const c = $('canvas'),
+        w = (c.width = Math.ceil(innerWidth / 2)),
+        h = (c.height = 71),
+        ctx = c.getContext('2d');
+      let seed = 78;
+      function rand(n) {
+        seed = (seed * 16807) % 2147483647;
+        return Math.floor((n * seed) / 2147483647);
+      }
+      function box(x, y, a, b, color) {
+        ctx.fillStyle = color;
+        ctx.fillRect(Math.floor(x), y, a, b);
+      }
+      const sky = ['#101327', '#191e40', '#29295a', '#49417a', '#935785', '#ed8c86'];
+      sky.forEach((s, i) => box(0, [0, 13, 26, 36, 43, 48][i], w, 14, s));
+      const night = '#0c1020',
+        light = '#ffdf86',
+        moon = Math.floor(w * 0.71);
+      for (let i = 0; i < 80; i++) box(rand(w), rand(35), 1, 1, i % 4 ? '#abaee0' : light);
+      for (let y = -10; y <= 10; y++) {
+        const a = Math.round(Math.sqrt(105 - y * y));
+        box(moon - a, 21 + y, 2 * a, 1, light);
+      }
+      for (let x = 0; x < w; x += 7) box(x, 52 - rand(15), 9, 22, '#363456');
+      for (let x = 0; x < w;) {
+        const b = 8 + rand(14),
+          y = 55 - rand(22);
+        if (Math.abs(x - moon) > 44) {
+          box(x, y, b, 57 - y, night);
+          box(x + 2, y - 2, 4, 2, night);
+          for (let i = 2; i < b - 2; i += 4)
+            for (let j = y + 3; j < 55; j += 4) if (rand(4) === 1) box(x + i, j, 2, 1, rand(2) ? light : '#7588ba');
+        }
+        x += b;
+      }
+      function crane(x, y) {
+        box(x, y, 4, 57 - y, night);
+        box(x - 12, y, 52, 3, night);
+        box(x - 10, y + 3, 7, 5, night);
+        box(x + 30, y, 1, 16, night);
+        box(x + 27, y + 16, 8, 5, night);
+        for (let i = 0; i < 13; i++) {
+          box(x - i, y - 12 + i, 2, 1, night);
+          box(x + 3 * i, y - 12 + i, 4, 1, night);
+        }
+        box(x, y - 13, 2, 14, night);
+        box(x, y - 14, 2, 1, '#ff848c');
+      }
+      crane(Math.floor(w * 0.44), 26);
+      crane(Math.floor(w * 0.53), 34);
+      crane(Math.floor(w * 0.83), 25);
+      box(0, 57, w, 14, '#171c39');
+      for (let i = 0; i < 220; i++) box(rand(w), 58 + rand(13), rand(8), 1, '#30365e');
+      for (let i = 0; i < 40; i++) box(moon + rand(32) - 16, 57 + rand(13), rand(8), 1, rand(2) ? '#dc8792' : light);
+      const ship = moon - 34;
+      box(ship, 55, 33, 4, night);
+      box(ship + 4, 50, 8, 5, night);
+      box(ship + 6, 47, 2, 4, night);
+      box(ship + 6, 51, 4, 1, light);
+      for (let i = 0; i < 3; i++) box(ship + 14 + i * 6, 52, 5, 3, ['#ef9261', '#60468b', '#538aaa'][i]);
+      const shade = ctx.createLinearGradient(0, 0, w, 0);
+      shade.addColorStop(0, night);
+      shade.addColorStop(0.33, '#0c1020cf');
+      shade.addColorStop(0.58, '#0c102000');
+      shade.addColorStop(1, '#0c10205e');
+      box(0, 0, w, h, shade);
+    }
+    harbor();
+    addEventListener('resize', harbor);
+    const crew = [
+      ['Pip', 'Coordinator', '#b7abff', '#786bbd', 'I keep the queue moving. Nobody gets a shortcut past the gates.', 'owl'],
+      [
+        'Ember',
+        'Backend',
+        '#ffa375',
+        '#c75344',
+        'I make retries boring. If a webhook lands twice, you should still get one receipt.',
+        'fox',
+      ],
+      ['Mochi', 'Interface', '#f7a9cd', '#b96191', 'My mouse is unplugged until every dialog works with a keyboard.', 'bunny'],
+      ['Byte', 'Infrastructure', '#73d6ff', '#3873a7', 'Give me the logs and a reproducible failure. I’ll bring the stopwatch.', 'bot'],
+      ['Scout', 'Reviewer', '#a2e584', '#549568', 'I look for the case nobody put in the happy path. Then I file it.', 'frog'],
+    ];
+    function portrait(i) {
+      const [name, , fur, shadow, , kind] = crew[i];
+      let shapes = '';
+      const ink = '#0b1021',
+        cream = '#fff0ce';
+      function rect(x, y, w, h, fill) {
+        shapes += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + fill + '"/>';
+      }
+      function pair(x, y, w, h, c) {
+        rect(x, y, w, h, c);
+        rect(24 - x - w, y, w, h, c);
+      }
+      rect(5, 19, 14, 5, shadow);
+      rect(3, 21, 18, 3, fur);
+      rect(8, 20, 8, 3, ink);
+      rect(10, 21, 4, 2, cream);
+      if (kind === 'bunny') {
+        pair(5, 0, 5, 11, fur);
+        pair(6, 2, 2, 7, shadow);
+      }
+      if (kind === 'fox' || kind === 'owl') {
+        pair(3, 2, 4, 9, fur);
+        pair(5, 4, 4, 6, fur);
+        pair(4, 4, 2, 4, shadow);
+      }
+      if (kind === 'bot') {
+        rect(11, 2, 2, 6, shadow);
+        rect(10, 0, 4, 3, cream);
+        pair(0, 10, 3, 6, shadow);
+      }
+      rect(5, 6, 14, 14, shadow);
+      rect(2, 9, 20, 8, shadow);
+      rect(4, 7, 16, 11, fur);
+      rect(3, 9, 18, 7, fur);
+      rect(6, 16, 12, 3, fur);
+      if (kind === 'frog') {
+        pair(4, 3, 6, 7, fur);
+        pair(3, 5, 8, 5, fur);
+        pair(5, 5, 4, 5, cream);
+        pair(6, 6, 2, 3, ink);
+        rect(7, 14, 10, 1, ink);
+        pair(6, 13, 1, 1, ink);
+        pair(4, 12, 3, 1, '#ff9585');
+      } else if (kind === 'bot') {
+        rect(5, 9, 14, 8, ink);
+        pair(7, 11, 2, 4, fur);
+        rect(11, 15, 2, 1, cream);
+        rect(6, 7, 7, 1, cream);
+      } else {
+        if (kind === 'owl') {
+          pair(4, 9, 7, 7, ink);
+          pair(5, 10, 5, 5, cream);
+          rect(11, 15, 2, 2, '#ffbe50');
+        }
+        if (kind === 'fox') {
+          pair(3, 14, 6, 3, cream);
+          rect(7, 15, 10, 4, cream);
+          rect(10, 14, 4, 2, ink);
+          pair(6, 9, 3, 1, ink);
+        }
+        if (kind === 'bunny') {
+          pair(4, 14, 3, 2, shadow);
+          rect(10, 15, 4, 1, ink);
+          rect(11, 16, 2, 2, cream);
+        }
+        pair(7, 11, 2, 4, ink);
+        pair(7, 11, 1, 1, 'white');
+      }
+      return `<svg role="img" aria-label="${name}" class="portrait" viewBox="0 0 24 24" shape-rendering="crispEdges">${shapes}</svg>`;
+    }
+    const samples = [
+      {
+        id: 248,
+        title: 'Add workspace invitations',
+        project: 'Console',
+        pr: 184,
+        status: 'Needs you',
+        step: 3,
+        msg: 'Both gates passed',
+        round: 2,
+        last: 'Checks: 2 tests',
+        cost: '3.84',
+        time: '18m 42s',
+        sha: '7bc8d41',
+      },
+      {
+        id: 245,
+        title: 'Restore saved filters',
+        project: 'Dashboard',
+        pr: 96,
+        status: 'Needs you',
+        step: 3,
+        msg: 'Ready for approval',
+        round: 1,
+        cost: '1.26',
+        time: '8m 15s',
+        sha: 'ac298ea',
+      },
+      {
+        id: 252,
+        title: 'Fix duplicate webhook events',
+        project: 'Core API',
+        pr: 327,
+        status: 'Working',
+        step: 0,
+        msg: 'Codex fixing retries',
+        round: 3,
+        last: 'Agent review: 3 issues',
+        issues: 3,
+        priority: 1,
+        cost: '5.12',
+        time: '26m 04s',
+        dirty: true,
+      },
+      {
+        id: 251,
+        title: 'Cache project permissions',
+        project: 'Core API',
+        pr: 326,
+        status: 'Working',
+        step: 1,
+        msg: 'Running tests · 142 / 186',
+        round: 2,
+        last: 'Checks: types',
+        cost: '2.07',
+        time: '12m 31s',
+        sha: 'f59a312',
+      },
+      {
+        id: 250,
+        title: 'Export activity as CSV',
+        project: 'Dashboard',
+        pr: 98,
+        status: 'Working',
+        step: 2,
+        msg: 'Claude · step 2 of 3',
+        round: 1,
+        issues: 1,
+        priority: 2,
+        cost: '1.93',
+        time: '10m 08s',
+        sha: '27e13fe',
+      },
+      {
+        id: 249,
+        title: 'Improve keyboard navigation',
+        project: 'Console',
+        pr: 185,
+        status: 'Working',
+        step: 0,
+        msg: 'Claude updating focus order',
+        round: 2,
+        last: 'You: focus order',
+        dirty: true,
+        cost: '2.43',
+        time: '14m 20s',
+      },
+      {
+        id: 244,
+        title: 'Handle expired sessions',
+        project: 'Core API',
+        pr: 323,
+        status: 'Failed',
+        step: 1,
+        msg: '2 tests failed · round limit reached',
+        round: 5,
+        last: 'Checks: 4 tests',
+        cost: '8.69',
+        time: '47m 11s',
+        sha: '6d2c382',
+      },
+      {
+        id: 243,
+        title: 'Split billing permissions',
+        project: 'Console',
+        pr: 182,
+        status: 'Paused',
+        step: 2,
+        msg: 'Paused by you · step 1 of 3',
+        round: 2,
+        last: 'Checks: lint',
+        issues: 2,
+        priority: 2,
+        cost: '3.62',
+        time: '21m 13s',
+        sha: '58ed8bf',
+      },
+      {
+        id: 253,
+        title: 'Update API examples',
+        project: 'Docs',
+        status: 'Queued',
+        step: 0,
+        msg: 'Waiting for a worker',
+        round: 0,
+        cost: '0.00',
+        time: '42s',
+      },
+      {
+        id: 242,
+        title: 'Add audit log pagination',
+        project: 'Dashboard',
+        pr: 95,
+        status: 'Done',
+        step: 3,
+        msg: 'Approved and merged',
+        round: 2,
+        last: 'Agent review: 1 issue',
+        cost: '3.11',
+        time: '17m 54s',
+        sha: 'af91c85',
+      },
+      {
+        id: 241,
+        title: 'Rename project settings',
+        project: 'Console',
+        status: 'Cancelled',
+        step: 0,
+        msg: 'Cancelled by you',
+        round: 1,
+        cost: '0.58',
+        time: '3m 06s',
+      },
+    ];
+    const owners = [1, 2, 1, 3, 2, 2, 3, 1, 0, 3, 2];
+    const reports = [
+      'The invitation expires in 24 hours. I also checked that a second click can’t create another membership.',
+      'Your filters now survive a reload. Try the date picker with just the arrow keys.',
+      'Found it. Two deliveries can race before either writes a receipt. I’m moving the check into the transaction.',
+      'The permission cache compiles again. I’m timing cold reads against the baseline.',
+      'A comma in a project name splits one field into two. I logged a P2 and I’m checking line breaks next.',
+      'I’m putting focus back on the button that opened the dialog.',
+      'Two expiry tests still fail at midnight. We hit the round limit, so I stopped.',
+      'I found two roles that can still see invoices. My review is on hold.',
+      'Docs are next. I’ll hand this off when a worker frees up.',
+      'Merged. The audit log now fetches one page at a time.',
+      'Stopped before I handed over a commit.',
+    ];
+    const filters = ['All', 'Needs you', 'Running', 'Stopped', 'Queued', 'Done'];
+    const params = new URLSearchParams(location.search);
+    let filter = filters.find((f) => f === params.get('filter')) || 'All';
+    const notes = [];
+    $('#capture').onsubmit = (e) => {
+      e.preventDefault();
+      const note = $('#idea').value.trim();
+      if (!note) return;
+      notes.unshift(note);
+      $('#idea').value = '';
+      show('Inbox', '<p>Saved until reload</p><ol id="notes"></ol>', '');
+      for (const text of notes) {
+        const item = document.createElement('li');
+        item.textContent = text;
+        $('#notes').append(item);
+      }
+    };
+    let runs;
+    const dialog = $('dialog');
+    $('input[type=search]').value = params.get('q') || '';
+    function reset() {
+      runs = samples.map((r, i) => ({ ...r, owner: owners[i], report: reports[i] }));
+    }
+    reset();
+    function lead(r) {
+      return r.step === 2 ? 4 : r.owner;
+    }
+    const stages = ['Work', 'Checks', 'Agent review', 'Your review'];
+    const colors = { 'Needs you': 'wait', Working: 'live', Done: 'pass', Failed: 'fail', Paused: 'pause', Cancelled: '', Queued: '' };
+    const signs = { wait: '◆', live: '<i class="pulse"></i>', fail: '×', pass: '✓', pause: 'Ⅱ', '': '·' };
+    function rail(r) {
+      return (
+        '<div class="rail">' +
+        stages
+          .map((s, i) => {
+            const tone = i < r.step ? 'pass' : i === r.step ? colors[r.status] : '';
+            const detail = i === 0 && r.sha ? 'Commit ' + r.sha : i < r.step ? 'Passed' : i === r.step ? r.msg : 'Not reached';
+            return `<div class="block ${tone}" role="img" aria-label="${s} · ${detail}" title="${s} · ${detail}">${signs[tone]}</div>`;
+          })
+          .join('') +
+        '</div>'
+      );
+    }
+    function status(r) {
+      const tone = colors[r.status];
+      return `<button data-id="${r.id}" class="status ${tone}">${signs[tone]} ${r.status}</button>`;
+    }
+    function line(r) {
+      const name = crew[r.owner][0];
+      if (!r.round) return r.msg;
+      if (r.step === 0 && r.status === 'Working') return r.msg.replace(/^(Codex|Claude)/, name);
+      if (r.step === 2) return r.msg.replace('Claude', 'Scout');
+      if (r.status === 'Needs you') return 'Ready to review · ' + r.sha;
+      return r.msg;
+    }
+    function row(r) {
+      const id = 'data-id="' + r.id + '"';
+      const pr = r.pr ? `<button ${id}>PR #${r.pr}</button>` : '';
+      const tree = r.round ? (r.dirty ? '<span class="gold">Dirty</span>' : 'Clean') : '';
+      return `<tr class="${r.status === 'Needs you' ? 'ready' : ''}">
+ <td>${status(r)}</td>
+ <td><div class="identity"><button data-agent="${lead(r)}">${portrait(lead(r))}</button>
+ <div><button class="title" ${id}>${r.title}</button><div class="meta"><span style="color:${crew[lead(r)][2]}">${crew[lead(r)][0]}</span> · ${r.project} #${r.id} ${pr} ${tree}</div></div></div></td>
+ <td class="stage">${rail(r)}<div class="note"><b class="${colors[r.status]}">${stages[r.step]}</b> · ${line(r)}</div></td>
+ <td class="stat"><b>${r.round}</b> / 5${r.last ? '<small class="history">↩ ' + r.last + '</small>' : ''}</td>
+ <td class="stat">${r.issues ? r.issues + '<span class="issues ' + (r.priority === 1 ? 'fail' : 'gold') + '">P' + r.priority + '</span>' : '<small>0</small>'}</td>
+ <td class="stat">$${r.cost}<small>${r.time}</small></td></tr>`;
+    }
+    function matches(r, f) {
+      if (f === 'Stopped') return ['Failed', 'Paused', 'Cancelled'].includes(r.status);
+      return f === 'All' || r.status === (f === 'Running' ? 'Working' : f);
+    }
+    function render() {
+      const term = $('input[type=search]').value.trim().toLowerCase();
+      const found = runs.filter((r) =>
+        [r.title, r.project, '#' + r.id, r.pr ? 'PR #' + r.pr : '', crew[r.owner][0], crew[lead(r)][0]]
+          .join(' ')
+          .toLowerCase()
+          .includes(term),
+      );
+      const list = found.filter((r) => matches(r, filter));
+      $('#summary').textContent =
+        runs.filter((r) => r.status === 'Working').length +
+        ' running  /  ' +
+        runs.filter((r) => r.status === 'Needs you').length +
+        ' waiting for you';
+      $('.filters').innerHTML = filters
+        .map(
+          (f) =>
+            `<button data-filter="${f}" aria-pressed="${filter === f}">${f}<b>${found.filter((r) => matches(r, f)).length}</b></button>`,
+        )
+        .join('');
+
+      $('tbody').innerHTML =
+        list.map(row).join('') || '<tr><td colspan="6">No matches. <button data-clear>Clear filters</button></td></tr>';
+      const url = new URL(location.href);
+      url.search = new URLSearchParams({ filter, q: $('input[type=search]').value });
+      history.replaceState(null, '', url);
+    }
+    function show(title, body, actions) {
+      dialog.innerHTML = `<div class="mini gold">NIGHTDOKK &nbsp; / &nbsp; NIGHT SHIFT</div><h2 id="heading">${title}</h2>${body}
+ <div class="actions"><button class="secondary" data-close>Close</button>${actions}</div>`;
+      if (!dialog.open) dialog.showModal();
+    }
+    function profile(i) {
+      const [name, role, color, , bio] = crew[i];
+      const assigned = runs.filter((r) => i === 0 || r.owner === i || lead(r) === i);
+      show(
+        name + ' · ' + role,
+        `<div class="identity">${portrait(i)}<blockquote style="--fur:${color}">${bio}</blockquote></div>
+ <div class="mini">${i ? 'Assigned runs' : 'Coordinating all runs'}</div>` +
+          assigned.map((r) => `<div class="entry"><button data-id="${r.id}">#${r.id} · ${r.title}</button></div>`).join(''),
+        '',
+      );
+    }
+    function inspect(r) {
+      const i = lead(r);
+      const actions =
+        r.status === 'Needs you'
+          ? `<button data-return="${r.id}" class="secondary">Request changes</button><button data-approve="${r.id}" class="primary">Approve</button>`
+          : '';
+      show(
+        r.title,
+        `<small>#${r.id} · ${r.project} ${r.pr ? '· Sample PR #' + r.pr : ''} · $${r.cost} · ${r.time}</small>
+ <div class="identity">${portrait(i)}<div><b style="color:${crew[i][2]}">${crew[i][0]} · ${crew[i][1]}</b><p>${r.report}</p></div></div>
+ <div class="mini">Round ${r.round} / 5 · ${r.status}</div>${rail(r)}
+ <div class="entry">${r.sha ? 'Handed over ' + r.sha + ' · ' : ''}${line(r)}</div>
+ ${r.last ? '<div class="entry history">↩ Previous round · ' + r.last + '</div>' : ''}
+ <p>Checks run tests, lint and types. Separate agents review the commit and log issues. Both gates are required. A failed gate at round 5 stops the run.</p>
+ <small>Coordinator · Pip &nbsp; / &nbsp; Open issues · ${r.issues || 0}${r.issues ? ' (P' + r.priority + ')' : ''}</small>`,
+        actions,
+      );
+    }
+    function decide(r, approve) {
+      if (approve)
+        Object.assign(r, {
+          step: 3,
+          status: 'Done',
+          msg: 'Approved by you',
+          report: 'Thanks for the sign-off. I marked this run complete.',
+        });
+      else
+        Object.assign(r, {
+          round: r.round + 1,
+          step: 0,
+          status: 'Working',
+          last: 'You: changes requested',
+          dirty: true,
+          sha: null,
+          msg: crew[r.owner][0] + ' revising the patch',
+          report: 'I’ll revise the patch and send the new commit through both gates.',
+        });
+      dialog.close();
+      render();
+    }
+    $('.crew').innerHTML = crew
+      .map(
+        ([name, role, color], i) =>
+          `<button data-agent="${i}" style="--fur:${color}">${portrait(i)}<span><b>${name}</b><small>${role}</small></span><span class="plus">↗</span></button>`,
+      )
+      .join('');
+    document.addEventListener('click', (e) => {
+      const button = e.target.closest('button');
+      if (!button) return;
+      const d = button.dataset;
+      const find = (id) => runs.find((r) => r.id === Number(id));
+      if (d.id) inspect(find(d.id));
+      if (d.agent) profile(Number(d.agent));
+      if ('close' in d) dialog.close();
+      if (d.return || d.approve) decide(find(d.return || d.approve), !!d.approve);
+      if (button.id === 'reset') reset();
+      if (button.id === 'reset' || 'clear' in d) {
+        filter = 'All';
+        $('input[type=search]').value = '';
+        render();
+      }
+      if (d.filter) {
+        filter = d.filter || filter;
+
+        render();
+        $('.scroll').scrollTop = 0;
+        if (d.filter) $('.filters [aria-pressed=true]').focus();
+      }
+    });
+    $('input[type=search]').oninput = render;
+    document.addEventListener('keydown', (e) => {
+      if (e.key === '/' && !dialog.open && e.target.tagName !== 'INPUT') {
+        e.preventDefault();
+        $('input[type=search]').focus();
+      }
+    });
+    render();
+  </script>
+</html>

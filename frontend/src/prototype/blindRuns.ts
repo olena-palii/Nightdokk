@@ -1,0 +1,53 @@
+import { reported } from '@/domain/runAgents';
+import { DEFAULT_RUN_LIMITS } from '@/domain/limits';
+import type { Run } from '@/domain/types';
+import type { BlindOptionResult, BlindRound, BlindTest } from '@/features/blind-test-data/blindTestTypes';
+import { profilePlan, managerSettings } from '@/features/orchestrator-profiles/profiles';
+import { createRun } from '@/mocks/createRun';
+
+function optionRun(test: BlindTest, round: BlindRound, option: BlindOptionResult): Run {
+  const variant = test.variants.find((item) => item.id === option.variantId);
+  if (!variant) throw new Error(`Missing configuration for ${option.runId}`);
+  const done = round.status === 'done';
+  const config =
+    variant.kind === 'orchestrator'
+      ? {
+          ...profilePlan(variant.profile, []),
+          maxRounds: managerSettings(variant.profile).limits?.maxRounds ?? DEFAULT_RUN_LIMITS.maxRounds,
+        }
+      : { model: variant.model, effort: variant.effort, workflow: null, steps: [], stage: 'implement' as const };
+  const run = createRun({
+    id: option.runId,
+    kind: variant.kind,
+    ...config,
+    category: 'blind_test',
+    projectId: test.projectId,
+    title: `Blind test: ${test.title} · R${String(round.roundNumber)}`,
+    status: { state: 'running' },
+    now: round.prompt,
+    branch: `blind/${option.runId}`,
+    worktree: `~/Projects/worktrees/${test.projectId}/${option.runId}`,
+    elapsedSec: option.elapsedSec,
+    review: {
+      summary: option.summary,
+      criteria: [],
+      blocks: [{ kind: 'text', title: 'Changes', body: option.output }],
+    },
+  });
+  return done ? finishBlindRun(run) : run;
+}
+
+export function finishBlindRun(run: Run): Run {
+  return {
+    ...reported(run, 'finished'),
+    status: { state: 'completed' },
+    stage: 'review',
+    now: 'Completed blind-test round',
+    updatedMinAgo: 0,
+    steps: run.steps.map((step) => ({ ...step, state: 'done', attempts: 1 })),
+  };
+}
+
+export function blindRuns(test: BlindTest) {
+  return test.rounds.flatMap((round) => round.options.map((option) => optionRun(test, round, option)));
+}

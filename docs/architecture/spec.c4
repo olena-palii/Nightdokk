@@ -1,0 +1,65 @@
+specification {
+  element actor {
+    style { shape person; color green }
+  }
+  element system
+  element container
+  element layer
+  element module
+  element store {
+    style { shape storage; color amber }
+  }
+  element external {
+    style { color muted }
+  }
+  // An outside library that only the parts with a rule to it may import.
+  element library {
+    style { color slate; shape component }
+  }
+
+  // LikeC4 draws plain relationships dashed, so ordinary use has its own solid kind.
+  relationship uses {
+    line solid
+  }
+  relationship implements {
+    line dashed
+  }
+  // A rule: code of the source may import code of the target.
+  relationship imports {
+    color gray
+    line solid
+  }
+  // A rule for type-only imports, which vanish from the built code.
+  relationship importsTypes {
+    color gray
+    line dotted
+  }
+  // Drawn only in the generated views: an arrow to a #shared part, which needs no rule.
+  relationship importsShared {
+    color green
+  }
+  // Generated from the code: one module imports another of the same layer. The title lists
+  // what it imports.
+  relationship importsModule {
+    line solid
+  }
+
+  // Runs on mock data only; not connected to the Control Plane yet.
+  tag mocked
+  // Every part may import it, with no rule.
+  tag shared
+  // Nothing outside it may import it, and no rule may point to it.
+  tag closed
+}
+
+// Every view that says `global style layerTags` colors #shared parts green and #closed ones red.
+global {
+  styleGroup layerTags {
+    style element.tag = #shared {
+      color green
+    }
+    style element.tag = #closed {
+      color red
+    }
+  }
+}

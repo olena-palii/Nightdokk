@@ -1,0 +1,398 @@
+import { useState } from 'react';
+import {
+  AutoGrowTextArea,
+  BackButton,
+  Badge,
+  Button,
+  Chip,
+  ColorDot,
+  ComparisonBars,
+  Dialog,
+  DictationButton,
+  appendDictation,
+  EmptyState,
+  Input,
+  Meter,
+  NumberField,
+  PageHeader,
+  Panel,
+  SaveNoticeProvider,
+  SegmentedMeter,
+  Select,
+  STAGE_BOX_LABELS,
+  StageBar,
+  StageTrack,
+  Switch,
+  Tabs,
+  TagList,
+  TextArea,
+  useSaveNotice,
+  stageBoxStates,
+  type StageBoxState,
+  type StageTrackItem,
+  type StatusTone,
+} from '@/ui';
+import { Example, Section } from '@/gallery/chrome';
+
+export function ButtonsPage() {
+  return (
+    <div className="flex flex-col gap-6">
+      <Section title="Variants">
+        <Example title="Primary">
+          <Button variant="primary">Send reply</Button>
+        </Example>
+        <Example title="Success">
+          <Button variant="success">Approve &amp; merge</Button>
+        </Example>
+        <Example title="Secondary">
+          <Button variant="secondary">Inspect diff</Button>
+        </Example>
+        <Example title="Ghost">
+          <Button variant="ghost">Dismiss</Button>
+        </Example>
+      </Section>
+
+      <Section title="Back">
+        <Example title="Back to the previous page">
+          <BackButton destination="Agents" onBack={() => {}} />
+        </Example>
+      </Section>
+
+      <Section title="Sizes & States">
+        <Example title="Small">
+          <Button variant="primary" size="sm">
+            Delegate
+          </Button>
+        </Example>
+        <Example title="Disabled">
+          <Button variant="primary" disabled>
+            Offline node
+          </Button>
+        </Example>
+      </Section>
+    </div>
+  );
+}
+
+const TONES: StatusTone[] = ['attention', 'review', 'danger', 'limit', 'run', 'done', 'quiet'];
+
+const SAMPLE_TAGS = ['ui-tokens', 'sqlite', 'architecture'];
+
+export function BadgesChipsPage() {
+  const [tags, setTags] = useState(SAMPLE_TAGS);
+  const [selected, setSelected] = useState(true);
+  const [switchOn, setSwitchOn] = useState(true);
+  const [switchOff, setSwitchOff] = useState(false);
+  return (
+    <div className="flex flex-col gap-6">
+      <Section title="Switches">
+        <Example title="Enabled">
+          <Switch aria-label="Enabled switch" checked={switchOn} onCheckedChange={setSwitchOn} />
+        </Example>
+        <Example title="Disabled (off)">
+          <Switch aria-label="Off switch" checked={switchOff} onCheckedChange={setSwitchOff} />
+        </Example>
+      </Section>
+
+      <Section title="Status badges">
+        {TONES.map((tone) => (
+          <Badge key={tone} tone={tone}>
+            {tone}
+          </Badge>
+        ))}
+      </Section>
+
+      <Section title="Project chips">
+        <Chip selected={selected} leading={<ColorDot />} onClick={() => setSelected(!selected)}>
+          Nightdokk
+        </Chip>
+        <Chip selected={false} leading={<ColorDot color="var(--color-review)" />}>
+          GrandCapital
+        </Chip>
+      </Section>
+
+      <Section title="Tags">
+        <TagList tags={tags} onRemove={(tag) => setTags(tags.filter((value) => value !== tag))} />
+        {tags.length < SAMPLE_TAGS.length && (
+          <Button size="sm" variant="ghost" onClick={() => setTags(SAMPLE_TAGS)}>
+            Restore tags
+          </Button>
+        )}
+      </Section>
+    </div>
+  );
+}
+
+const STAGE_DEMO_LABELS = ['Work', 'G1 Checks', 'G2 Review', 'You'] as const;
+
+function demoTrack(states: readonly StageBoxState[]): StageTrackItem[] {
+  return STAGE_DEMO_LABELS.map((label, index) => ({
+    id: label,
+    label,
+    shortLabel: label,
+    state: states[index] ?? 'not_started',
+    attempt: 1,
+  }));
+}
+
+function repeatedTrack(attempt: number): StageTrackItem[] {
+  return demoTrack(['done', 'working']).map((item) => (item.state === 'working' ? { ...item, attempt } : item));
+}
+
+function trackWithCurrent(state: StageBoxState): StageTrackItem[] {
+  return demoTrack(state === 'not_started' ? [] : ['skipped', 'done', state]);
+}
+
+export function StageTrackPage() {
+  return (
+    <div className="flex flex-col gap-6">
+      <Section title="Agents table" className="flex-col items-stretch">
+        {stageBoxStates.map((state) => (
+          <Example key={state} title={STAGE_BOX_LABELS[state]}>
+            <div className="w-56">
+              <StageBar items={trackWithCurrent(state)} />
+            </div>
+          </Example>
+        ))}
+        <Example title="third attempt">
+          <div className="w-56">
+            <StageBar items={repeatedTrack(3)} />
+          </div>
+        </Example>
+      </Section>
+
+      <Section title="Run details" className="flex-col items-stretch">
+        {stageBoxStates.map((state) => (
+          <Example key={state} title={STAGE_BOX_LABELS[state]}>
+            <StageTrack items={trackWithCurrent(state)} />
+          </Example>
+        ))}
+        <Example title="Third attempt">
+          <StageTrack items={repeatedTrack(3)} />
+        </Example>
+      </Section>
+    </div>
+  );
+}
+
+function NumberFieldExamples() {
+  const [tokens, setTokens] = useState(2_000_000);
+  const [budget, setBudget] = useState(5);
+  return (
+    <SaveNoticeProvider>
+      <NumberFieldRow tokens={tokens} budget={budget} setTokens={setTokens} setBudget={setBudget} />
+    </SaveNoticeProvider>
+  );
+}
+
+function NumberFieldRow({
+  tokens,
+  budget,
+  setTokens,
+  setBudget,
+}: {
+  tokens: number;
+  budget: number;
+  setTokens: (value: number) => void;
+  setBudget: (value: number) => void;
+}) {
+  const notifySaved = useSaveNotice();
+  const saveTokens = (value: number) => {
+    const before = tokens;
+    setTokens(value);
+    notifySaved({ key: 'tokens', message: `Gallery tokens saved: ${String(value)}`, undo: () => setTokens(before) });
+  };
+  return (
+    <Section title="Number field and save notice" className="items-end">
+      <Example title="Grouped, with units and steps">
+        <NumberField
+          aria-label="Gallery tokens"
+          label="Gallery tokens"
+          value={tokens}
+          min={10_000}
+          step={100_000}
+          suffix="tokens"
+          onChange={saveTokens}
+          className="w-52"
+        />
+      </Example>
+      <Example title="Decimals and a prefix">
+        <NumberField
+          aria-label="Gallery budget"
+          label="Gallery budget"
+          value={budget}
+          min={0.5}
+          step={0.5}
+          prefix="$"
+          onChange={setBudget}
+          className="w-40"
+        />
+      </Example>
+    </Section>
+  );
+}
+
+export function FieldsPage() {
+  const [text, setText] = useState('Check token contrast in dark mode');
+  const [provider, setProvider] = useState<'claude' | 'codex' | 'antigravity'>('claude');
+  const [dictated, setDictated] = useState('');
+  const [chat, setChat] = useState('');
+
+  return (
+    <div className="flex flex-col gap-6">
+      <Section title="Inputs & Select" className="items-end">
+        <Example title="Text input">
+          <Input aria-label="Gallery input" value={text} onChange={(event) => setText(event.target.value)} className="w-64" />
+        </Example>
+        <Example title="Select">
+          <Select
+            aria-label="Provider"
+            value={provider}
+            onChange={setProvider}
+            options={[
+              { value: 'claude', label: 'Claude' },
+              { value: 'codex', label: 'Codex' },
+              { value: 'antigravity', label: 'Antigravity' },
+            ]}
+          />
+        </Example>
+      </Section>
+
+      <NumberFieldExamples />
+
+      <Section title="Textarea" className="flex-col items-stretch">
+        <Example title="Prompt / reply">
+          <TextArea aria-label="Gallery textarea" rows={3} defaultValue="Run full check suite before opening PR." />
+        </Example>
+        <Example title="Chat input (grows to 10 lines)">
+          <AutoGrowTextArea
+            aria-label="Gallery chat input"
+            value={chat}
+            onChange={(event) => setChat(event.target.value)}
+            placeholder="Write several lines…"
+          />
+        </Example>
+      </Section>
+
+      <Section title="Dictation" className="items-end">
+        <Example title="Dictate into a chat input">
+          <div className="flex items-center gap-2">
+            <Input
+              aria-label="Gallery dictation input"
+              value={dictated}
+              onChange={(event) => setDictated(event.target.value)}
+              placeholder="Start dictation and speak…"
+              className="w-72"
+            />
+            <DictationButton onText={(spoken) => setDictated((current) => appendDictation(current, spoken))} />
+          </div>
+        </Example>
+      </Section>
+    </div>
+  );
+}
+
+export function TabsMetersPage() {
+  const [tab, setTab] = useState<'requests' | 'ready' | 'inbox'>('requests');
+  return (
+    <div className="flex flex-col gap-6">
+      <Section title="Tabs" className="flex-col items-stretch">
+        <Panel>
+          <div className="px-3 pt-1">
+            <Tabs
+              label="Gallery tabs"
+              value={tab}
+              onChange={setTab}
+              tabs={[
+                { id: 'requests', label: 'Requests', count: 2, tone: 'attention' },
+                { id: 'ready', label: 'Ready', count: 1, tone: 'review' },
+                { id: 'inbox', label: 'Inbox', count: 4 },
+              ]}
+            />
+          </div>
+          <div className="p-4 text-style-body">Active tab: {tab}</div>
+        </Panel>
+      </Section>
+
+      <Section title="Comparison bars" className="flex-col items-stretch">
+        <Panel padding="md" className="max-w-xl">
+          <ComparisonBars
+            formatValue={(value) => `${String(value)}k`}
+            bars={[
+              { label: 'v1', value: 84 },
+              { label: 'v2', value: 61, highlighted: true },
+              { label: 'v3', value: 0 },
+            ]}
+          />
+        </Panel>
+      </Section>
+
+      <Section title="Meters" className="grid grid-cols-1 gap-4 @lg:grid-cols-2">
+        <Example title="Context usage (42%)">
+          <Meter value={42} label="Context usage" tone="accent" />
+        </Example>
+        <Example title="Quota warning (85%)">
+          <Meter value={85} label="Quota warning" tone="warn" />
+        </Example>
+        <Example title="Limit reached (100%)">
+          <Meter value={100} label="Limit reached" tone="danger" />
+        </Example>
+        <Example title="Completion (100%)">
+          <Meter value={100} label="Completion" tone="success" />
+        </Example>
+        <Example title="Board status breakdown" className="@lg:col-span-2">
+          <SegmentedMeter
+            label="Sprint status breakdown"
+            total={10}
+            valueNow={30}
+            segments={[
+              { id: 'done', label: 'Done', count: 3, tone: 'progress-done' },
+              { id: 'review', label: 'Review', count: 2, tone: 'progress-review' },
+              { id: 'doing', label: 'Doing', count: 2, tone: 'progress-doing' },
+              { id: 'ready', label: 'Ready', count: 1, tone: 'progress-ready' },
+            ]}
+          />
+        </Example>
+      </Section>
+    </div>
+  );
+}
+
+export function DialogsPanelsPage() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex flex-col gap-6">
+      <Section title="Page header & Panel" className="flex-col items-stretch">
+        <Panel padding="md">
+          <PageHeader
+            title="Example Page"
+            subtitle="Consistent header with action slot."
+            actions={
+              <Button variant="primary" onClick={() => setOpen(true)}>
+                Open dialog
+              </Button>
+            }
+          />
+          <EmptyState>No items match the current filter.</EmptyState>
+        </Panel>
+      </Section>
+
+      <Dialog
+        open={open}
+        title="Confirm action"
+        onClose={() => setOpen(false)}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" onClick={() => setOpen(false)}>
+              Confirm
+            </Button>
+          </>
+        }>
+        <p className="text-style-body">Modal dialog using centralized surface, border, and overlay tokens.</p>
+      </Dialog>
+    </div>
+  );
+}

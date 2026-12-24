@@ -1,0 +1,92 @@
+import json
+from dataclasses import asdict
+from uuid import UUID
+
+from nightdokk.adapters.sqlite.database import Database
+from nightdokk.core.models import (
+    LimitWindow,
+    TokenUsage,
+)
+from nightdokk.core.ports import (
+    TokenCounts,
+    UsageRecord,
+)
+
+
+class SqliteTokenUsageRepository:
+    def __init__(self, database: Database) -> None:
+        self._database = database
+
+    def record_usage(self, record: UsageRecord) -> TokenUsage:
+        with self._database.write() as conn:
+            row = conn.execute(
+                """
+                INSERT INTO token_usage (
+                    session_id, provider, account_id, model, input_tokens, output_tokens,
+                    cache_read_tokens, cache_write_tokens, recorded_at
+                ) VALUES (
+                    :session_id, :provider, :account_id, :model, :input_tokens, :output_tokens,
+                    :cache_read_tokens, :cache_write_tokens, :recorded_at
+                ) RETURNING *
+                """,
+                {
+                    "session_id": str(record.session_id),
+                    "provider": record.provider,
+                    "account_id": record.account_id,
+                    "model": record.model,
+                    "recorded_at": record.recorded_at.isoformat(),
+                    **asdict(record.counts),
+                },
+            ).fetchone()
+            return TokenUsage.model_validate_json(json.dumps(dict(row)))
+
+    def usage_by_model(self, session_id: UUID) -> dict[str | None, TokenCounts]:
+        with self._database.connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT model, SUM(input_tokens), SUM(output_tokens),
+                    SUM(cache_read_tokens), SUM(cache_write_tokens)
+                FROM token_usage WHERE session_id = ? GROUP BY model
+                """,
+                (str(session_id),),
+            ).fetchall()
+        return {
+            (None if row[0] is None else str(row[0])): TokenCounts(
+                int(row[1]), int(row[2]), int(row[3]), int(row[4])
+            )
+            for row in rows
+        }
+
+
+class SqliteLimitRepository:
+    def __init__(self, database: Database) -> None:
+        self._database = database
+
+    def upsert_limit(self, window: LimitWindow) -> None:
+        with self._database.write() as conn:
+            conn.execute(
+                """
+                INSERT INTO limit_windows (
+                    provider, account_id, window_kind, remaining_pct, resets_at, source, updated_at
+                ) VALUES (
+                    :provider, :account_id, :window_kind, :remaining_pct, :resets_at, :source,
+                    :updated_at
+                )
+                ON CONFLICT(provider, account_id, window_kind) DO UPDATE SET
+                    remaining_pct = excluded.remaining_pct, resets_at = excluded.resets_at,
+                    source = excluded.source, updated_at = excluded.updated_at
+                WHERE excluded.updated_at > limit_windows.updated_at
+                   OR (excluded.updated_at = limit_windows.updated_at AND (
+                       excluded.source = 'rate_limit_signal'
+                       OR limit_windows.source != 'rate_limit_signal'
+                   ))
+                """,
+                window.model_dump(mode="json"),
+            )
+
+    def list_limits(self) -> list[LimitWindow]:
+        with self._database.connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM limit_windows ORDER BY provider, account_id, window_kind"
+            ).fetchall()
+        return [LimitWindow.model_validate_json(json.dumps(dict(row))) for row in rows]

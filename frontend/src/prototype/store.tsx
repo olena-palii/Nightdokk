@@ -1,0 +1,130 @@
+import type { ReactNode } from 'react';
+import type { ProjectClone } from '@/domain/newProject';
+import type { Run } from '@/domain/types';
+import { MANAGER_BOT_RUNS } from '@/mocks/hiddenRuns';
+import { INITIAL_RUNS } from '@/mocks/mockData';
+import { mockPlanOf } from '@/mocks/runPlans';
+import { RUN_JOURNALS } from '@/mocks/runDecisions';
+import { provideBackups } from '@/store/backups';
+import { provideBlindTests } from '@/store/blindTests';
+import { provideBoards } from '@/store/boards';
+import { ChatDraftProvider } from '@/store/chatDrafts';
+import { provideChats } from '@/store/chats';
+import { StoreProviders, type Provide } from '@/store/createSlice';
+import { provideDemoControls } from '@/store/demo';
+import { provideExperiments } from '@/store/experiments';
+import { provideInbox } from '@/store/inbox';
+import { provideInsights } from '@/store/insights';
+import { provideIssues } from '@/store/issues';
+import { provideLibrary } from '@/store/library';
+import { provideLimits } from '@/store/limits';
+import { provideNotes } from '@/store/notes';
+import { provideProfiles } from '@/store/profiles';
+import { provideProjects } from '@/store/projects';
+import { provideRunLoad } from '@/store/runLoad';
+import { provideRunPlans } from '@/store/runPlans';
+import { provideRunDecisions } from '@/store/runDecisions';
+import { provideRuns } from '@/store/runs';
+import { provideSounds } from '@/store/sounds';
+import { useMockBackups } from './slices/backups';
+import { INITIAL_BLIND_RUNS, useMockBlindTests } from './slices/blindTests';
+import { useMockBoards } from './slices/boards';
+import { useMockChats } from './slices/chats';
+import { useMockDemo } from './slices/demo';
+import { useMockExperiments } from './slices/experiments';
+import { useMockInbox } from './slices/inbox';
+import { MOCK_INSIGHTS } from './slices/insights';
+import { useMockIssues } from './slices/issues';
+import { MOCK_LIBRARY } from './slices/library';
+import { useMockLimits } from './slices/limits';
+import { useMockNotes } from './slices/notes';
+import { useMockProfiles } from './slices/profiles';
+import { useMockProjects } from './slices/projects';
+import { MOCK_RUN_LOAD } from './slices/runLoad';
+import { useMockRuns } from './slices/runs';
+import { useMockSounds } from './slices/sounds';
+
+export interface PrototypeStoreProviderProps {
+  initialRuns?: Run[];
+  /** @galleryOnly */
+  initialProjectClones?: ProjectClone[];
+  children: ReactNode;
+}
+
+function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[]): Provide[] {
+  const projects = useMockProjects(initialProjectClones);
+  const { nextKey } = projects;
+  const { projects: projectList, selectedProjectIds, isProjectVisible } = projects.store;
+  const runs = useMockRuns(initialRuns);
+  const { setRuns } = runs;
+  const limits = useMockLimits();
+  const profiles = useMockProfiles();
+  const notes = useMockNotes(projectList);
+  const boards = useMockBoards({
+    runs: runs.store.runs,
+    setRuns,
+    runLimits: limits.store.runLimits,
+    profile: profiles.preselected,
+    nextKey,
+  });
+  const issues = useMockIssues({ ...boards.store, runs: runs.store.runs, nextKey });
+  const inbox = useMockInbox({
+    projects: projectList,
+    selectedProjectIds,
+    boards: boards.store.boards,
+    stories: boards.store.stories,
+    nextKey,
+    addNote: notes.store.addNote,
+    setIssues: issues.setIssues,
+    setBoards: boards.setBoards,
+    setStories: boards.setStories,
+    setTasks: boards.setTasks,
+  });
+  const experiments = useMockExperiments();
+  const chats = useMockChats();
+  const sounds = useMockSounds();
+  const backups = useMockBackups();
+  const blindTests = useMockBlindTests(setRuns);
+  const demo = useMockDemo({
+    setLimits: limits.setLimits,
+    setRuns,
+    isProjectVisible,
+    completeBlindRounds: blindTests.completeBlindRounds,
+  });
+
+  return [
+    provideProjects(projects.store),
+    provideRuns(runs.store),
+    provideLimits(limits.store),
+    provideProfiles(profiles),
+    provideNotes(notes.store),
+    provideBoards(boards.store),
+    provideIssues(issues.store),
+    provideInbox(inbox.store),
+    provideExperiments(experiments.store),
+    provideChats(chats.store),
+    provideSounds(sounds.store),
+    provideBackups(backups.store),
+    provideBlindTests(blindTests.store),
+    provideInsights(MOCK_INSIGHTS),
+    provideRunLoad(MOCK_RUN_LOAD),
+    provideLibrary(MOCK_LIBRARY),
+    provideRunPlans(MOCK_RUN_PLANS),
+    provideDemoControls(demo.store),
+    provideRunDecisions(RUN_DECISIONS),
+  ];
+}
+
+const MOCK_RUN_PLANS = { planOf: mockPlanOf };
+const RUN_DECISIONS = { journals: RUN_JOURNALS };
+
+const DEFAULT_RUNS: Run[] = [...INITIAL_RUNS, ...MANAGER_BOT_RUNS, ...INITIAL_BLIND_RUNS];
+
+export function PrototypeStoreProvider({ initialRuns = DEFAULT_RUNS, initialProjectClones = [], children }: PrototypeStoreProviderProps) {
+  const slices = useMockSlices(initialRuns, initialProjectClones);
+  return (
+    <StoreProviders slices={slices}>
+      <ChatDraftProvider>{children}</ChatDraftProvider>
+    </StoreProviders>
+  );
+}

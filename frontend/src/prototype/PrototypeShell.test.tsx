@@ -1,0 +1,417 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { PrototypeApp } from './PrototypeShell';
+
+describe('PrototypeApp', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    window.location.hash = '';
+  });
+
+  it('opens a board plan from Overview on the Plan tab and returns to the board', () => {
+    window.location.hash = '#/boards/brd-1';
+    render(<PrototypeApp />);
+    const card = screen.getByRole('group', { name: 'Extract AI Limits header widget' });
+    expect(within(card).queryByRole('link', { name: /Download/ })).toBeNull();
+    fireEvent.click(within(card).getByRole('button', { name: 'PLAN.md' }));
+    expect(screen.getByRole('tab', { name: 'Overview', selected: true })).toBeVisible();
+    const plan = screen.getByRole('region', { name: 'Plan' });
+    expect(plan).toHaveFocus();
+    expect(plan).not.toHaveTextContent('Extract the AI Limits widget from the header');
+    fireEvent.click(within(plan).getByRole('button', { name: 'Open plan' }));
+    expect(screen.getByRole('tab', { name: 'Plan', selected: true })).toBeVisible();
+    expect(screen.getByRole('list', { name: 'What to do' })).toHaveTextContent('Extract the AI Limits widget from the header');
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+    fireEvent.click(within(screen.getByRole('region', { name: 'Artifacts' })).getByRole('button', { name: 'PLAN.md' }));
+    expect(screen.getByRole('tab', { name: 'Plan', selected: true })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: '← Back to Boards' }));
+    expect(window.location.hash).toBe('#/boards/brd-1');
+    expect(screen.getByRole('group', { name: 'Extract AI Limits header widget' })).toBeVisible();
+  });
+
+  it('opens the report of a done card instead of its plan', () => {
+    window.location.hash = '#/boards/brd-1';
+    render(<PrototypeApp />);
+    const card = screen.getByRole('group', { name: 'Centralize light/dark palette tokens' });
+    expect(within(card).queryByRole('button', { name: 'PLAN.md' })).toBeNull();
+    fireEvent.click(within(card).getByRole('button', { name: 'REPORT.md' }));
+    expect(screen.getByRole('tab', { name: /Report/, selected: true })).toBeVisible();
+  });
+
+  it('keeps the approved steps and decisions with a newly queued agent', () => {
+    window.location.hash = '#/boards/brd-1';
+    render(<PrototypeApp />);
+    const card = screen.getByRole('group', { name: 'Add Full-Page Review gallery page' });
+    fireEvent.click(within(card).getByRole('button', { name: "Let's start?" }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Add Full-Page Review gallery page' }));
+    for (const answer of ['B) Feature', 'A) Automated tests only']) {
+      fireEvent.change(dialog.getByRole('textbox'), { target: { value: answer } });
+      fireEvent.click(dialog.getByRole('button', { name: 'Answer' }));
+    }
+    fireEvent.click(dialog.getByRole('button', { name: 'Change plan' }));
+    fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'Include the compact layout' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Answer' }));
+    const steps = dialog.getAllByRole('listitem').map((step) => step.textContent);
+    fireEvent.click(dialog.getByRole('button', { name: 'Approve plan' }));
+    const queued = screen.getByRole('group', { name: 'Add Full-Page Review gallery page' });
+    fireEvent.click(within(queued).getByRole('button', { name: 'PLAN.md' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open plan' }));
+    const todo = within(screen.getByRole('list', { name: 'What to do' }));
+    expect(todo.getAllByRole('listitem').map((step) => step.textContent)).toEqual(steps);
+    expect(within(screen.getByRole('region', { name: 'Planning answers' })).getByText('Include the compact layout')).toBeVisible();
+  });
+
+  it('keeps the active detail tab when switching sessions rows', () => {
+    window.location.hash = '#/agents/sessions/run-105/chat';
+    render(<PrototypeApp />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+    const status = screen.getByRole('group', { name: 'Run status' });
+    expect(status).toHaveTextContent('Needs you');
+    expect(screen.queryByText('1 blocking finding open')).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Review gate' })).toHaveTextContent(
+      'Line-item sum drifts from bank footer on >40 converted rows',
+    );
+    fireEvent.click(screen.getByRole('row', { name: /run-103/ }));
+    expect(screen.getByRole('tab', { name: 'Overview', selected: true })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Close run details' }));
+    fireEvent.click(screen.getByRole('row', { name: /run-103/ }));
+    expect(screen.getByRole('tab', { name: 'Overview', selected: true })).toBeVisible();
+    const href = 'https://github.com/nightdokk-demo/grand-capital/pull/218';
+    expect(screen.getByRole('link', { name: 'PR #218' })).toHaveAttribute('href', href);
+    fireEvent.click(screen.getByRole('tab', { name: 'Report' }));
+    expect(screen.getByRole('link', { name: 'PR #218' })).toHaveAttribute('href', href);
+    fireEvent.click(screen.getByRole('row', { name: /run-104/ }));
+    expect(screen.getByRole('tab', { name: 'Overview', selected: true })).toBeVisible();
+    fireEvent.click(screen.getByRole('row', { name: /run-103/ }));
+    expect(screen.getByRole('tab', { name: 'Report', selected: true })).toBeVisible();
+  });
+
+  it.each([
+    ['orchestrators', 'run-114', /run-114/, /run-107/],
+    ['done', 'run-111', /run-111/, /run-112/],
+  ])('keeps the active detail tab when switching %s rows', (tab, first, firstRow, secondRow) => {
+    window.location.hash = `#/agents/${tab}/${first}/chat`;
+    render(<PrototypeApp />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+    fireEvent.click(screen.getByRole('row', { name: secondRow }));
+    expect(screen.getByRole('tab', { name: 'Overview', selected: true })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Close run details' }));
+    fireEvent.click(screen.getByRole('row', { name: firstRow }));
+    expect(screen.getByRole('tab', { name: 'Overview', selected: true })).toBeVisible();
+    expect(window.location.hash).toBe(`#/agents/${tab}/${first}/overview`);
+  });
+
+  it.each(['sessions', 'requests'])('opens uncommitted Changes from the %s Run column', (tab) => {
+    window.location.hash = `#/agents/${tab}`;
+    render(<PrototypeApp />);
+
+    const run = within(screen.getByRole('row', { name: /run-104/ }));
+    const dirty = within(run.getByRole('cell', { name: /run-104/ })).getByRole('button', { name: 'Dirty' });
+    fireEvent.click(dirty);
+    expect(screen.getByRole('tab', { name: /^Changes/, selected: true })).toBeVisible();
+    expect(window.location.hash).toBe(`#/agents/${tab}/run-104/changes`);
+
+    const files = within(screen.getByRole('region', { name: 'Changed files' }));
+    const filter = files.getByRole('checkbox', { name: 'Uncommitted changes' });
+    expect(filter).toBeChecked();
+    expect(files.getByRole('button', { name: 'frontend/src/styles/palette.css' })).toBeVisible();
+    expect(files.queryByRole('button', { name: 'frontend/src/ui/Button.tsx' })).not.toBeInTheDocument();
+    fireEvent.click(filter);
+    fireEvent.click(files.getByRole('button', { name: 'frontend/src/ui/Button.tsx' }));
+    expect(screen.getByRole('region', { name: 'Diff of frontend/src/ui/Button.tsx' })).toBeVisible();
+    fireEvent.click(dirty);
+    expect(filter).toBeChecked();
+    expect(screen.getByRole('region', { name: 'Diff of frontend/src/styles/palette.css' })).toBeVisible();
+  });
+
+  it('shares the draft and sent messages between session details and Full view', () => {
+    window.location.hash = '#/agents/sessions/run-102/chat';
+    render(<PrototypeApp />);
+    fireEvent.change(screen.getByLabelText('Message Session agent'), {
+      target: { value: 'Verify the restored index' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Full view' }));
+    expect(window.location.hash).toBe('#/run/run-102/chat');
+    expect(screen.getByLabelText('Message Session agent')).toHaveValue('Verify the restored index');
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    fireEvent.click(screen.getByRole('button', { name: '← Back to Agents' }));
+    expect(screen.getByRole('log', { name: 'Conversation' })).toHaveTextContent('Verify the restored index');
+    expect(screen.getByLabelText('Message Session agent')).toHaveValue('');
+  });
+
+  it('resolves the same question from full view and returns to a running agent', () => {
+    window.location.hash = '#/agents/orchestrators/run-105/chat';
+    render(<PrototypeApp />);
+    fireEvent.click(screen.getByRole('button', { name: /Keep full 6-decimal/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Full view' }));
+    expect(screen.getByRole('button', { name: /Keep full 6-decimal/ })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Reply' }));
+    fireEvent.click(screen.getByRole('button', { name: '← Back to Agents' }));
+    expect(screen.queryByLabelText('Reply to run-105')).toBeNull();
+    expect(screen.getByRole('log', { name: 'Conversation' })).toHaveTextContent('B) Keep full 6-decimal');
+    expect(screen.getByLabelText('Message Orchestrator manager')).toBeVisible();
+  });
+
+  it.each(['run-111', 'run-112', 'run-113'])('keeps the merged report for %s in both views', (id) => {
+    window.location.hash = `#/agents/orchestrators/${id}/chat`;
+    render(<PrototypeApp />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Report' }));
+    const report = screen.getByRole('article', { name: 'Agent report' });
+    expect(report).toHaveTextContent('Acceptance criteria');
+    fireEvent.click(screen.getByRole('button', { name: 'Full view' }));
+    expect(window.location.hash).toBe(`#/run/${id}/report`);
+    expect(screen.getByRole('article', { name: 'Agent report' }).textContent).toBe(report.textContent);
+    expect(screen.queryByRole('button', { name: 'Approve & merge' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Request changes' })).toBeNull();
+  });
+
+  it('opens a ready run on Report and preserves its selection across both views', () => {
+    window.location.hash = '#/agents/orchestrators/run-115/chat';
+    render(<PrototypeApp />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Report' }));
+    fireEvent.click(screen.getByRole('button', { name: 'B · Transfer details' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Full view' }));
+    expect(window.location.hash).toBe('#/run/run-115/report');
+    expect(screen.getByRole('tab', { name: 'Report', selected: true })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'B · Transfer details', pressed: true })).toBeVisible();
+  });
+
+  it('opens an active run in Chat and a ready run in Report from a bare link', () => {
+    window.location.hash = '#/run/run-107';
+    const first = render(<PrototypeApp />);
+    expect(screen.getByRole('tab', { name: 'Chat', selected: true })).toBeVisible();
+    first.unmount();
+    window.location.hash = '#/run/run-103';
+    render(<PrototypeApp />);
+    expect(screen.getByRole('tab', { name: 'Report', selected: true })).toBeVisible();
+  });
+
+  it('opens the final report from Ready', () => {
+    window.location.hash = '#/agents/ready';
+    render(<PrototypeApp />);
+    fireEvent.click(screen.getByRole('row', { name: /run-103/ }));
+    expect(screen.getByRole('tab', { name: 'Report', selected: true })).toBeVisible();
+  });
+
+  it("opens the linked board and focuses the run's task from Overview", async () => {
+    window.location.hash = '#/agents/orchestrators/run-103/overview';
+    render(<PrototypeApp />);
+    const title = 'Reject mixed-currency CSV rows';
+    const link = screen.getByRole('link', { name: title });
+    expect(link).toHaveAttribute('href', '#/boards/brd-2/tsk-5');
+    fireEvent.click(link);
+    expect(await screen.findByRole('group', { name: title })).toHaveFocus();
+    expect(screen.getByRole('tab', { name: 'Statement Importer' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('keeps project colors local to markers across reloads', () => {
+    const first = render(<PrototypeApp />);
+    fireEvent.click(screen.getByRole('button', { name: 'GrandCapital' }));
+    expect(document.documentElement).not.toHaveAttribute('data-palette');
+    first.unmount();
+    render(<PrototypeApp />);
+    expect(screen.queryByRole('combobox', { name: 'Workspace palette' })).not.toBeInTheDocument();
+  });
+
+  it("shows the focused project's name and chosen icon on the workspace map", () => {
+    render(<PrototypeApp />);
+    const map = screen.getByRole('button', { name: 'Workspace map' });
+    fireEvent.click(map);
+    const nav = () => within(screen.getByRole('navigation', { name: 'Main' }));
+    fireEvent.click(nav().getByRole('button', { name: 'Projects' }));
+    fireEvent.click(screen.getByRole('button', { name: 'GrandCapital' }));
+    fireEvent.click(map);
+    expect(nav().getByText('GrandCapital')).toBeInTheDocument();
+    expect(nav().getByRole('img', { name: 'Chart Line' })).toBeInTheDocument();
+    fireEvent.click(map);
+    fireEvent.click(screen.getByRole('button', { name: 'GrandCapital icon: Chart Line' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rocket' }));
+    fireEvent.click(map);
+    expect(nav().getByRole('img', { name: 'Rocket' })).toBeInTheDocument();
+    fireEvent.click(map);
+    fireEvent.click(screen.getByRole('button', { name: 'OrbitAudio' }));
+    fireEvent.click(map);
+    expect(nav().getByRole('img', { name: 'Headphones' })).toBeInTheDocument();
+    fireEvent.click(map);
+    fireEvent.click(screen.getByRole('button', { name: 'GrandCapital' }));
+    fireEvent.click(map);
+    expect(nav().getByRole('img', { name: 'Rocket' })).toBeInTheDocument();
+    fireEvent.click(map);
+    fireEvent.click(screen.getByRole('button', { name: 'All projects' }));
+    fireEvent.click(map);
+    expect(nav().getByText('Workspace map')).toBeInTheDocument();
+  });
+
+  it('closes the map after navigation and returns focus on Escape', () => {
+    render(<PrototypeApp />);
+    const trigger = screen.getByRole('button', { name: 'Workspace map' });
+    fireEvent.click(trigger);
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    fireEvent.click(within(nav).getByRole('button', { name: 'Agents' }));
+    expect(screen.getByRole('heading', { name: 'Agents' })).toBeVisible();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(trigger);
+    fireEvent.keyDown(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Projects' }), {
+      key: 'Escape',
+    });
+    expect(trigger).toHaveFocus();
+    expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
+  });
+
+  it('keeps the workspace consistent across project selections', () => {
+    render(<PrototypeApp />);
+
+    expect(screen.getByRole('group', { name: 'Provider limits' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Boards' })).toBeInTheDocument();
+
+    expect(document.documentElement).not.toHaveAttribute('data-palette');
+
+    fireEvent.click(screen.getByRole('button', { name: 'OrbitAudio' }));
+    expect(document.documentElement).not.toHaveAttribute('data-palette');
+
+    expect(document.documentElement.style.getPropertyValue('--token-accent')).toBe('');
+    expect(screen.getByRole('button', { name: 'OrbitAudio' })).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Nightdokk' }));
+    expect(screen.getByRole('button', { name: 'Nightdokk' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'OrbitAudio' })).toHaveAttribute('aria-pressed', 'false');
+    expect(document.documentElement).not.toHaveAttribute('data-palette');
+
+    fireEvent.click(screen.getByRole('button', { name: 'All projects' }));
+    expect(document.documentElement).not.toHaveAttribute('data-palette');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
+  });
+
+  it('shows Ember · Boards Manager only on the Boards page', () => {
+    render(<PrototypeApp />);
+
+    expect(screen.queryByRole('button', { name: 'Open Ember · Boards Manager' })).not.toBeInTheDocument();
+
+    const boardsNav = screen.getByRole('button', { name: 'Boards' });
+    expect(boardsNav).toHaveTextContent('9');
+    fireEvent.click(boardsNav);
+    expect(screen.getByRole('button', { name: 'Open Ember · Boards Manager' })).toBeInTheDocument();
+
+    expect(screen.getByRole('tab', { name: 'Prototype Refactor' })).toHaveTextContent('1');
+    const releaseTab = screen.getByRole('tab', { name: 'Release v0.2' });
+    expect(releaseTab).toHaveTextContent('1');
+    expect(screen.getByRole('tab', { name: 'Statement Importer' })).toHaveTextContent('3');
+    fireEvent.click(releaseTab);
+
+    fireEvent.click(screen.getByRole('button', { name: /Open Ember · Boards Manager/i }));
+    expect(screen.getByRole('tab', { name: 'Release v0.2' })).not.toHaveTextContent('1');
+    expect(screen.getByRole('button', { name: 'Boards' })).toHaveTextContent('8');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(screen.queryByRole('button', { name: 'Open Ember · Boards Manager' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Prevention' }));
+    expect(screen.getByRole('heading', { name: 'Prevention', level: 1 })).toBeInTheDocument();
+    expect(within(screen.getByRole('list', { name: 'Improvement loop' })).getByText('came back')).toBeInTheDocument();
+  });
+
+  it('returns to the exact previous page and board from Full-Page Review', () => {
+    render(<PrototypeApp />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Boards' }));
+    const statementTab = screen.getByRole('tab', { name: 'Statement Importer' });
+    fireEvent.click(statementTab);
+    expect(statementTab).toHaveAttribute('aria-selected', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Review ready' }));
+    expect(
+      screen.getByRole('heading', {
+        name: 'Add CSV import validation for multi-currency statements',
+        level: 1,
+      }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Effort' }));
+    expect(window.location.hash).toBe('#/run/run-103/effort');
+
+    fireEvent.click(screen.getByRole('button', { name: '← Back to Boards' }));
+    expect(screen.getByRole('tab', { name: 'Statement Importer' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('syncs experiment report project filter with header project selection', () => {
+    render(<PrototypeApp />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Experiments' }));
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Report for Strict ESLint + palette token lint before reviewer handoff',
+      }),
+    );
+    fireEvent.click(screen.getByRole('tab', { name: /Issues/ }));
+    expect(screen.getByText('Affected Issues (6)')).toBeInTheDocument();
+
+    const headerFilter = screen.getByRole('group', { name: 'Project filter' });
+    fireEvent.click(within(headerFilter).getByRole('button', { name: 'GrandCapital' }));
+    expect(screen.getByText('Affected Issues (0)')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /Runs/ }));
+    expect(screen.getByText('Related Runs (15)')).toBeInTheDocument();
+
+    fireEvent.click(within(headerFilter).getByRole('button', { name: 'All projects' }));
+    expect(screen.getByText('Related Runs (39)')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /Issues/ }));
+    expect(screen.getByText('Affected Issues (6)')).toBeInTheDocument();
+  });
+
+  it('lists ready runs in the Ready tab and opens review details on click', () => {
+    window.location.hash = '#/agents/ready';
+    render(<PrototypeApp />);
+    fireEvent.click(screen.getByRole('row', { name: /Show account names/ }));
+    expect(screen.getByRole('group', { name: 'Run status' })).toHaveTextContent(/Round \d+ \/ \d+/);
+    expect(screen.getByRole('button', { name: 'Full view' })).toBeVisible();
+  });
+
+  it('lets a run past its round limit, or stops one at its budget, from the Requests tab', () => {
+    window.location.hash = '#/agents/requests';
+    render(<PrototypeApp />);
+    fireEvent.click(screen.getByText('run-117'));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue with one more round' }));
+    expect(screen.queryByText('run-117')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('run-118'));
+    fireEvent.click(screen.getByRole('button', { name: 'Stop the run' }));
+    expect(screen.queryByText('run-118')).not.toBeInTheDocument();
+  });
+
+  it('opens the start page on Requests, and sends the old addresses to the Agents tabs', () => {
+    window.location.hash = '#/ready/run-103';
+    render(<PrototypeApp />);
+    expect(window.location.hash).toBe('#/agents/ready/run-103/report');
+  });
+
+  it('starts on Requests when something waits for you', () => {
+    window.location.hash = '';
+    render(<PrototypeApp />);
+    expect(screen.getByRole('tab', { name: /^Requests/, selected: true })).toBeVisible();
+  });
+
+  it('shows the same numbers in the mast, on Agents in the sidebar and on the tabs', () => {
+    window.location.hash = '#/agents/requests';
+    render(<PrototypeApp />);
+    const count = (name: RegExp) => Number(/\d+$/.exec(screen.getByRole('tab', { name }).textContent)?.[0]);
+    const requests = count(/^Requests/);
+    const ready = count(/^Ready for review/);
+    expect(screen.getByRole('button', { name: `${String(requests)} requests` })).toBeVisible();
+    expect(screen.getByRole('button', { name: `${String(ready)} ready` })).toBeVisible();
+    const agents = within(screen.getByRole('navigation', { name: 'Pages' })).getByRole('button', { name: 'Agents' });
+    expect(agents).toHaveTextContent(String(requests + ready));
+  });
+
+  it('opens the character of the run agent from its name in the run head', () => {
+    window.location.hash = '#/agents/orchestrators/run-104/chat';
+    render(<PrototypeApp />);
+    const head = within(screen.getByRole('group', { name: 'Run agent' }));
+    fireEvent.click(head.getByRole('button', { name: 'Nori' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Nori · default' }));
+    expect(dialog.getByText('My mouse is unplugged until every dialog works with a keyboard.')).toBeVisible();
+    expect(dialog.getByRole('link', { name: /run-104/ })).toBeVisible();
+  });
+});

@@ -1,0 +1,9 @@
+# Tests that sleep, poll, retry, or are skipped today: file | function or test | sleep, retry, skip, or only | reason.
+# One line per violation. This list only shrinks, and a line nothing needs any more fails the check.
+backend/tests/test_orchestrator_runner.py | wait_for | sleep | Polls the API until a background run reaches a state, within 6 seconds.
+backend/tests/test_orchestrator_runner.py | wait_for_fetches | sleep | Polls the API until the background branch fetches are recorded, within 6 seconds.
+backend/tests/test_runs_api.py | _settled | sleep | Polls the API until the background runs reach their states, within 8 seconds.
+backend/tests/test_sessions_api.py | _wait_for | sleep | Polls the API until a background session reaches a state, within 3 seconds.
+frontend/e2e/prototype-layout.spec.ts | Agents tabs stay above separately scrolling panels at ${String(width)}px | sleep | Polls until the wheel has scrolled the panel.
+frontend/e2e/prototype-layout.spec.ts | keeps scroll ownership inside workspace across all top-level routes at ${String(width)}px in ${theme} | sleep | Polls until the wheel has scrolled the workspace to the bottom.
+frontend/src/ui/Markdown.test.tsx | Markdown > shows a code block with its language and copies its code | sleep | Waits for the code block to be highlighted.

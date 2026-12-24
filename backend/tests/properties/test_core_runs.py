@@ -1,0 +1,263 @@
+from collections import Counter
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+
+from nightdokk.core.models import (
+    OrchestratorLink,
+    OrchestratorRun,
+    OrchestratorRunState,
+    PausedLimitInfo,
+    RetriesExhaustedReason,
+    Session,
+    SessionFailedReason,
+    UsageLimitReason,
+)
+from nightdokk.core.ports import RunRecords, TokenCounts
+from nightdokk.core.run_stages import RunFacts, stage
+from nightdokk.core.runs import WorkflowRun, add_counts, build_runs
+from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
+
+NOW = datetime(2026, 12, 11, 12, 0, 0, tzinfo=UTC)
+PROJECT = UUID(int=1)
+NODE = UUID(int=2)
+SNAPSHOT = UUID(int=3)
+
+
+@dataclass(frozen=True)
+class Plan:
+    singles: list[SessionState]
+    workflows: list[tuple[OrchestratorRunState, list[SessionState]]]
+    usage: list[list[TokenCounts]]
+    facts: list[RunFacts]
+
+
+counts = st.builds(
+    TokenCounts,
+    st.integers(0, 10**6),
+    st.integers(0, 10**6),
+    st.integers(0, 10**6),
+    st.integers(0, 10**6),
+)
+
+
+commits = st.sampled_from(["a" * 40, "b" * 40])
+run_facts = st.builds(
+    RunFacts,
+    head=st.none() | commits,
+    handed_over=st.frozensets(commits),
+    checks_passed=st.dictionaries(commits, st.booleans()),
+    reviewed=st.frozensets(commits),
+)
+
+
+@st.composite
+def plans(draw: st.DrawFn) -> Plan:
+    singles = draw(st.lists(st.sampled_from(SessionState), max_size=6))
+    workflows = draw(
+        st.lists(
+            st.tuples(
+                st.sampled_from(OrchestratorRunState),
+                st.lists(st.sampled_from(SessionState), max_size=5),
+            ),
+            max_size=4,
+        )
+    )
+    sessions = len(singles) + sum(len(steps) for _, steps in workflows)
+    usage = draw(st.lists(st.lists(counts, max_size=4), min_size=sessions, max_size=sessions))
+    facts = draw(st.lists(run_facts, min_size=len(workflows), max_size=len(workflows)))
+    return Plan(singles, workflows, usage, facts)
+
+
+def _session(number: int, state: SessionState, run: UUID | None) -> Session:
+    identifier = UUID(int=1000 + number)
+    return Session(
+        id=identifier,
+        node_id=NODE,
+        project_id=PROJECT,
+        snapshot_id=SNAPSHOT,
+        orchestrator=OrchestratorLink(run_id=run, step_id="step") if run else None,
+        title=f"Session {number}",
+        provider="codex",
+        agent="coder",
+        mode="autonomous",
+        state=state,
+        question_id=number + 1 if state == SessionState.WAITING_INPUT else None,
+        paused_limit=PausedLimitInfo(resume_at=NOW) if state == SessionState.PAUSED_LIMIT else None,
+        error_message="broke" if state == SessionState.FAILED else None,
+        source_ref="main",
+        branch_name=f"nightdokk/{run or identifier}",
+        started_at=NOW if state != SessionState.QUEUED else None,
+        finished_at=NOW if state in TERMINAL_STATES else None,
+        created_at=NOW + timedelta(seconds=number),
+        updated_at=NOW + timedelta(seconds=number),
+    )
+
+
+def _records(plan: Plan) -> RunRecords:
+    sessions = [_session(number, state, None) for number, state in enumerate(plan.singles)]
+    workflows: list[OrchestratorRun] = []
+    for index, (state, steps) in enumerate(plan.workflows):
+        run_id = UUID(int=500 + index)
+        workflows.append(
+            OrchestratorRun(
+                id=run_id,
+                project_id=PROJECT,
+                node_id=NODE,
+                snapshot_id=SNAPSHOT,
+                name=f"Workflow {index}",
+                current_step_id="step",
+                state=state,
+                failure=RetriesExhaustedReason(step_id="step")
+                if state == OrchestratorRunState.FAILED
+                else None,
+                created_at=NOW,
+                updated_at=NOW + timedelta(hours=1),
+            )
+        )
+        sessions.extend(_session(len(sessions), step, run_id) for step in steps)
+    usage = {
+        session.id: add_counts(rows) for session, rows in zip(sessions, plan.usage, strict=True)
+    }
+    heads = [session.id for session in sessions if session.orchestrator is None]
+    tags = {
+        head: (f"tag-{head.int % 3}", "shared")
+        for head in [*heads, *(run.id for run in workflows)]
+        if head.int % 2 == 0
+    }
+    facts = {run.id: entry for run, entry in zip(workflows, plan.facts, strict=True)}
+    questions = {session.id: f"Question of {session.title}" for session in sessions}
+    return RunRecords(
+        sessions=sessions,
+        workflows=workflows,
+        usage=usage,
+        models={session.id: (f"model-{session.id.int % 3}",) for session in sessions},
+        tags=tags,
+        facts=facts,
+        questions=questions,
+    )
+
+
+@given(plans())
+def test_every_session_belongs_to_exactly_one_run(plan: Plan) -> None:
+    records = _records(plan)
+
+    runs = build_runs(records)
+
+    owners = Counter(session_id for run in runs for session_id in run.session_ids)
+    assert owners == Counter(session.id for session in records.sessions)
+    assert len(runs) == len(plan.singles) + len(plan.workflows)
+
+
+@given(plans())
+def test_run_usage_adds_up_to_every_recorded_row(plan: Plan) -> None:
+    records = _records(plan)
+
+    runs = build_runs(records)
+
+    every_row = add_counts(row for rows in plan.usage for row in rows)
+    assert add_counts(run.usage for run in runs) == every_row
+    for run in runs:
+        assert run.usage == add_counts(records.usage[session] for session in run.session_ids)
+
+
+@given(plans())
+def test_a_run_reports_the_state_and_reason_it_is_in(plan: Plan) -> None:
+    records = _records(plan)
+
+    for run in build_runs(records):
+        assert (run.finished_at is not None) == (run.state in TERMINAL_STATES)
+        if run.kind == "workflow":
+            stored = next(entry for entry in records.workflows if entry.id == run.id)
+            steps = [entry for entry in records.sessions if entry.id in run.session_ids]
+            paused = stored.state == OrchestratorRunState.PAUSED_LIMIT and bool(steps)
+            limited = paused and steps[-1].state == SessionState.PAUSED_LIMIT
+            asking = (
+                bool(steps)
+                and steps[-1].state == SessionState.WAITING_INPUT
+                and SessionState(stored.state.value) not in TERMINAL_STATES
+            )
+            assert run.state == (
+                SessionState.WAITING_INPUT if asking else SessionState(stored.state.value)
+            )
+            assert run.reason == (UsageLimitReason(resume_at=NOW) if limited else stored.failure)
+        elif run.state == SessionState.FAILED:
+            assert run.reason == SessionFailedReason(error="broke")
+        elif run.state == SessionState.PAUSED_LIMIT:
+            assert run.reason == UsageLimitReason(resume_at=NOW)
+        else:
+            assert run.reason is None
+
+
+@given(plans())
+def test_a_run_carries_the_tags_stored_under_its_id(plan: Plan) -> None:
+    records = _records(plan)
+
+    for run in build_runs(records):
+        assert run.tags == records.tags.get(run.id, ())
+
+
+@given(plans())
+def test_a_workflow_run_is_in_the_stage_its_facts_give(plan: Plan) -> None:
+    records = _records(plan)
+
+    for run in build_runs(records):
+        if isinstance(run, WorkflowRun):
+            assert run.stage == stage(records.facts[run.id])
+
+
+@given(plans())
+def test_runs_are_listed_newest_first(plan: Plan) -> None:
+    runs = build_runs(_records(plan))
+
+    keys = [(run.created_at, run.id) for run in runs]
+    assert keys == sorted(keys, reverse=True)
+
+
+def test_a_step_of_a_run_that_was_not_read_is_rejected() -> None:
+    orphan = _session(0, SessionState.RUNNING, UUID(int=99))
+
+    with pytest.raises(ValueError, match="was not read"):
+        build_runs(
+            RunRecords(
+                sessions=[orphan],
+                workflows=[],
+                usage={},
+                models={},
+                tags={},
+                facts={},
+                questions={},
+            )
+        )
+
+
+@given(plans())
+def test_a_run_shows_the_question_of_the_step_that_waits_for_you(plan: Plan) -> None:
+    records = _records(plan)
+    sessions = {entry.id: entry for entry in records.sessions}
+
+    for run in build_runs(records):
+        latest = sessions[run.session_ids[-1]] if run.session_ids else None
+        if latest is None or latest.question_id is None or run.state in TERMINAL_STATES:
+            assert run.question is None
+            continue
+        assert run.state == SessionState.WAITING_INPUT
+        assert run.question is not None
+        assert (run.question.session_id, run.question.id) == (latest.id, latest.question_id)
+        assert run.question.prompt == records.questions[latest.id]
+
+
+@given(plans())
+def test_a_workflow_run_lists_the_effort_of_each_step_in_order(plan: Plan) -> None:
+    records = _records(plan)
+    for run in build_runs(records):
+        if not isinstance(run, WorkflowRun):
+            continue
+        assert [step.session_id for step in run.steps] == list(run.session_ids)
+        assert add_counts(step.usage for step in run.steps) == run.usage
+        for step in run.steps:
+            assert step.models == records.models[step.session_id]

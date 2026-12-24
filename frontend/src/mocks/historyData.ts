@@ -1,0 +1,42 @@
+import { TODAY } from "@/domain/today";
+import type { ProviderId } from "@/domain/types";
+import type { HistoryContribution, HistoryEntry } from "@/domain/history";
+import { PAST_HISTORY } from "./pastRuns";
+
+const by = (agent: string, provider: ProviderId, tokens: number): HistoryContribution => ({
+  agent,
+  provider,
+  tokens,
+});
+
+export const PROJECT_HISTORY: readonly HistoryEntry[] = [
+  { id: "h-1", projectId: "nightdokk", date: TODAY, time: "09:08", kind: "waiting", title: "Choose container workspace cleanup policy for idle worktrees", runId: "run-106", contributions: [by("researcher", "codex", 24_900), by("coder", "codex", 12_300)] },
+  { id: "h-2", projectId: "nightdokk", date: TODAY, time: "08:58", kind: "waiting", title: "Unify hover colors on secondary buttons", runId: "run-110", contributions: [by("coder", "claude", 41_000)] },
+  { id: "h-3", projectId: "nightdokk", date: TODAY, time: "08:43", kind: "started", title: "Highlight P0/P1 findings in decision rail", runId: "run-107", contributions: [by("coder", "claude", 72_000)] },
+  { id: "h-4", projectId: "nightdokk", date: TODAY, time: "06:10", kind: "merged", title: "Centralize light/dark palette tokens", runId: "run-111", contributions: [by("coder", "claude", 118_000)] },
+  { id: "h-5", projectId: "nightdokk", date: TODAY, time: "03:40", kind: "merged", title: "Render acceptance criteria checklist", runId: "run-112", contributions: [by("coder", "claude", 64_000)] },
+  { id: "h-24", projectId: "nightdokk", date: TODAY, time: "10:02", kind: "waiting", title: "Group run history by day", runId: "run-118", contributions: [by("coder", "claude", 690_000), by("verifier", "claude", 260_000)] },
+  { id: "h-25", projectId: "nightdokk", date: TODAY, time: "09:40", kind: "waiting", title: "Show the last backup time in Settings", runId: "run-119", contributions: [by("coder", "claude", 142_000), by("verifier", "claude", 21_000), by("reviewer", "claude", 38_000)] },
+  { id: "h-6", projectId: "nightdokk", date: TODAY, time: "02:36", kind: "waiting", title: "Refactor prototype into feature-flagged modules", runId: "run-104", contributions: [by("coder", "claude", 131_600)] },
+  { id: "h-7", projectId: "nightdokk", date: TODAY, time: "02:30", kind: "started", title: "SQLite WAL backup verification under concurrent writes", runId: "run-102", contributions: [by("autonomous", "claude", 88_400)] },
+  { id: "h-8", projectId: "nightdokk", date: TODAY, time: "02:29", kind: "merged", title: "Inline reply box for waiting_input runs", runId: "run-113", contributions: [by("coder", "claude", 83_000)] },
+  { id: "h-9", projectId: "nightdokk", date: "2026-12-12", time: "16:20", kind: "merged", title: "Add busy timeout to worker database connections", runId: "run-096", contributions: [by("verifier", "codex", 46_000), by("reviewer", "claude", 21_500)] },
+  { id: "h-10", projectId: "nightdokk", date: "2026-12-11", time: "17:45", kind: "waiting", title: "Add busy timeout to worker database connections", runId: "run-096", contributions: [by("coder", "codex", 138_000)], reviewRejections: 1 },
+  { id: "h-11", projectId: "nightdokk", date: "2026-12-11", time: "11:15", kind: "failed", title: "Stopped after three loops on the same lint error", runId: "run-093", contributions: [by("coder", "codex", 412_000), by("reviewer", "claude", 96_000)] },
+  { id: "h-12", projectId: "nightdokk", date: "2026-12-08", time: "14:05", kind: "merged", title: "Use the on-primary token in the header badge", runId: "run-088", contributions: [by("coder", "claude", 37_000)] },
+
+  { id: "h-13", projectId: "grand-capital", date: TODAY, time: "09:16", kind: "waiting", title: "Resolve multi-currency rounding discrepancy on statement export", runId: "run-105", contributions: [by("tester", "claude", 31_200), by("coder", "claude", 18_400)] },
+  { id: "h-14", projectId: "grand-capital", date: TODAY, time: "09:15", kind: "ready", title: "Show account names in the transfer list", runId: "run-115", contributions: [by("coder", "claude", 67_000)] },
+  { id: "h-15", projectId: "grand-capital", date: TODAY, time: "08:22", kind: "started", title: "Fix duplicate rows after re-importing a statement", runId: "run-114", contributions: [by("tester", "codex", 22_000), by("coder", "codex", 96_000)] },
+  { id: "h-16", projectId: "grand-capital", date: TODAY, time: "02:14", kind: "ready", title: "Add CSV import validation for multi-currency statements", runId: "run-103", contributions: [by("tester", "codex", 34_000), by("coder", "codex", 51_000), by("reviewer", "claude", 19_200)] },
+  { id: "h-17", projectId: "grand-capital", date: "2026-12-11", time: "15:30", kind: "merged", title: "Import holdings from a bank statement", runId: "run-094", contributions: [by("reviewer", "claude", 58_000)] },
+  { id: "h-18", projectId: "grand-capital", date: "2026-12-10", time: "18:10", kind: "ready", title: "Import holdings from a bank statement", runId: "run-094", contributions: [by("architect", "claude", 74_000), by("coder", "codex", 286_000)], reviewRejections: 1 },
+  { id: "h-19", projectId: "grand-capital", date: "2026-12-07", time: "10:40", kind: "failed", title: "Chart export ran out of memory", runId: "run-085", contributions: [by("coder", "codex", 121_000)], reviewRejections: 1 },
+
+  { id: "h-25", projectId: "grand-capital", date: TODAY, time: "09:40", kind: "waiting", title: "Match transfers that arrive split into several payments", runId: "run-117", contributions: [by("tester", "codex", 31_000), by("coder", "codex", 412_000), by("verifier", "codex", 88_000)] },
+  { id: "h-20", projectId: "orbit-audio", date: TODAY, time: "09:14", kind: "failed", title: "Debounce rapid notification bursts", runId: "run-108", contributions: [by("coder", "codex", 58_000)] },
+  { id: "h-21", projectId: "orbit-audio", date: TODAY, time: "01:08", kind: "started", title: "Tune notification chime envelope to prevent clipping", runId: "run-101", contributions: [by("coder", "codex", 95_000)] },
+  { id: "h-22", projectId: "orbit-audio", date: "2026-12-12", time: "13:25", kind: "merged", title: "Load chimes before the first notification", runId: "run-098", contributions: [by("coder", "antigravity", 84_000), by("reviewer", "claude", 26_000)] },
+  { id: "h-23", projectId: "orbit-audio", date: "2026-12-09", time: "16:50", kind: "merged", title: "Keep the chosen output device after a restart", runId: "run-091", contributions: [by("coder", "claude", 62_000)] },
+  ...PAST_HISTORY,
+];

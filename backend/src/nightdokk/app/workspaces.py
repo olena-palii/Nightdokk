@@ -1,0 +1,52 @@
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+from nightdokk.core.models import Project, Session
+from nightdokk.core.ports import VcsPort
+
+
+class UnknownSourceRefError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class CloneSource:
+    path: Path
+
+
+@dataclass(frozen=True)
+class SharedWorkspace:
+    stage_artifacts: Callable[[Path], None]
+
+
+def worktree_path(vcs: VcsPort, project: Project, source_ref: str) -> Path:
+    selected = [
+        tree
+        for tree in vcs.list_worktrees(project.repo_path, project.worktrees_root)
+        if str(tree.path) == source_ref or tree.branch == source_ref
+    ]
+    if len(selected) != 1:
+        raise UnknownSourceRefError(
+            f"Expected one discovered worktree for source ref {source_ref!r}"
+        )
+    return selected[0].path
+
+
+def prepare_workspace(
+    vcs: VcsPort,
+    source: CloneSource | SharedWorkspace,
+    session: Session,
+    folders: tuple[Path, Path],
+) -> None:
+    workspace, artifacts = folders
+    if isinstance(source, CloneSource):
+        vcs.create_isolated_clone(source.path, session.branch_name, workspace)
+        return
+    if not workspace.is_dir():
+        raise RuntimeError(f"Run workspace is missing: {workspace}")
+    source.stage_artifacts(artifacts)
+
+
+class UnsafeWorkspaceError(RuntimeError):
+    pass

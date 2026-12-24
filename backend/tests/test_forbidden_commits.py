@@ -1,0 +1,203 @@
+import subprocess
+from pathlib import Path
+
+from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository
+from nightdokk.adapters.sqlite.database import Database
+from nightdokk.core.forbidden import ENV_VAR, FALLBACK_MESSAGE, MESSAGE_ENV
+from nightdokk.core.models import OrchestratorRunState, RoundsExhaustedReason, Session
+from nightdokk.core.run_stages import MAX_WORK_ROUNDS
+from support import Lifecycle
+from test_orchestrator_runner import (
+    RETRY_PIPELINE,
+    DirectRun,
+    LoggingNode,
+    git,
+    start_direct_run_in,
+)
+from test_stage_loops import ONE_STEP
+
+NOTE = "Invented note: say it without Rocketry."
+
+
+class Setup:
+    def __init__(self, direct: DirectRun, execution: LoggingNode, repo: Path) -> None:
+        self.direct = direct
+        self.execution = execution
+        self.repo = repo
+
+    def finish_last(self) -> None:
+        self.execution.lines = ["done"]
+        self.direct.service.consume_logs(self.direct.runs.step_sessions(self.direct.run.id)[-1].id)
+
+    def tick(self) -> None:
+        self.direct.runner.tick()
+        self.direct.branches.tick()
+        self.direct.runner.tick()
+
+    def branch_exists(self) -> bool:
+        name = self.direct.first().branch_name
+        out = subprocess.run(
+            ["/usr/bin/git", "branch", "--list", name],
+            cwd=self.repo,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+        return bool(out.strip())
+
+    def last_prompt(self) -> str:
+        return self.execution.launched[-1].command[-1]
+
+
+def _environment(tmp_path: Path, *, message: bool = True, listed: bool = True) -> dict[str, str]:
+    phrases = tmp_path / "phrases.txt"
+    note = tmp_path / "message.txt"
+    if listed:
+        phrases.write_text("Acme Rocket\n", encoding="utf-8")
+    if message:
+        note.write_text(NOTE + "\n", encoding="utf-8")
+    return {ENV_VAR: str(phrases), MESSAGE_ENV: str(note)}
+
+
+def _setup(
+    lifecycle: Lifecycle,
+    stored: tuple[Database, Session],
+    environment: dict[str, str],
+    pipeline: str = ONE_STEP,
+) -> Setup:
+    execution = LoggingNode()
+    direct = start_direct_run_in(lifecycle[0], stored, execution, (pipeline, environment))
+    repo = SqliteProjectRepository(stored[0]).get_project(stored[1].project_id).repo_path
+    return Setup(direct, execution, repo)
+
+
+def _commit(setup: Setup, name: str, text: str, message: str) -> None:
+    workspace = setup.execution.launched[-1].workspace
+    (workspace / name).write_text(text, encoding="utf-8")
+    git(workspace, "add", name)
+    git(workspace, "commit", "-m", message)
+
+
+def test_a_mention_in_a_commit_message_fetches_nothing_and_sends_the_step_back(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session], tmp_path: Path
+) -> None:
+    setup = _setup(lifecycle, stored_session, _environment(tmp_path))
+    _commit(setup, "a.txt", "fine\n", "feat: add it, like acme-rocket")
+    setup.finish_last()
+
+    setup.tick()
+
+    assert not setup.branch_exists()
+    first = setup.direct.first()
+    assert first.branch_fetch is not None and first.branch_fetch.kind == "forbidden_mention"
+    assert len(setup.execution.launched) == 2
+    prompt = setup.last_prompt()
+    assert prompt.startswith("Implement it.")
+    assert 'Forbidden mention of "Acme Rocket" in the message of commit' in prompt
+    assert f"{NOTE}\n</forbidden-mentions>" in prompt
+    assert "rewrite your own commits" in prompt.lower()
+    assert setup.execution.launched[1].workspace == setup.execution.launched[0].workspace
+
+
+def test_the_rewritten_history_is_fetched_and_the_run_goes_on(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session], tmp_path: Path
+) -> None:
+    setup = _setup(lifecycle, stored_session, _environment(tmp_path))
+    _commit(setup, "a.txt", "fine\n", "feat: add it, like acme-rocket")
+    setup.finish_last()
+    setup.tick()
+
+    workspace = setup.execution.launched[1].workspace
+    git(workspace, "commit", "--amend", "-m", "feat: add it")
+    setup.finish_last()
+    setup.tick()
+
+    assert setup.branch_exists()
+    second = setup.direct.runs.step_sessions(setup.direct.run.id)[1]
+    assert second.branch_fetch is not None and second.branch_fetch.kind == "fetched"
+    assert len(setup.execution.launched) == 2
+
+
+def test_an_added_line_and_a_file_name_are_named_with_their_place(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session], tmp_path: Path
+) -> None:
+    setup = _setup(lifecycle, stored_session, _environment(tmp_path))
+    _commit(setup, "AcmeRocket_notes.txt", "fine\nsee Acme_Rocket here\n", "feat: add notes")
+    setup.finish_last()
+
+    setup.tick()
+
+    prompt = setup.last_prompt()
+    assert "in the name of AcmeRocket_notes.txt (commit" in prompt
+    assert "in AcmeRocket_notes.txt:2 (commit" in prompt
+    assert not setup.branch_exists()
+
+
+def test_without_a_list_nothing_changes(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session], tmp_path: Path
+) -> None:
+    setup = _setup(lifecycle, stored_session, _environment(tmp_path, listed=False))
+    _commit(setup, "a.txt", "Acme Rocket\n", "feat: Acme Rocket")
+    setup.finish_last()
+    setup.tick()
+    assert setup.branch_exists()
+    assert len(setup.execution.launched) == 1
+
+
+def test_the_fallback_message_is_sent_when_the_message_file_is_missing(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session], tmp_path: Path
+) -> None:
+    setup = _setup(lifecycle, stored_session, _environment(tmp_path, message=False))
+    _commit(setup, "a.txt", "fine\n", "feat: Acme Rocket")
+    setup.finish_last()
+
+    setup.tick()
+
+    assert f"{FALLBACK_MESSAGE}\n</forbidden-mentions>" in setup.last_prompt()
+
+
+def test_an_agent_that_keeps_the_mention_fails_the_run_after_the_round_cap(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session], tmp_path: Path
+) -> None:
+    setup = _setup(lifecycle, stored_session, _environment(tmp_path))
+    _commit(setup, "a.txt", "fine\n", "feat: Acme Rocket")
+    for _ in range(MAX_WORK_ROUNDS):
+        setup.finish_last()
+        setup.tick()
+
+    run = setup.direct.runs.get_run(setup.direct.run.id)
+    assert run.state == OrchestratorRunState.FAILED
+    assert isinstance(run.failure, RoundsExhaustedReason)
+    assert run.failure.rounds == MAX_WORK_ROUNDS
+    assert run.failure.cause == "forbidden_mention"
+    assert len(setup.execution.launched) == MAX_WORK_ROUNDS
+    assert not setup.branch_exists()
+
+
+def test_the_prompt_never_holds_more_than_the_matched_phrase(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session], tmp_path: Path
+) -> None:
+    environment = _environment(tmp_path)
+    Path(environment[ENV_VAR]).write_text("Acme Rocket\nOther Secret\n", encoding="utf-8")
+    setup = _setup(lifecycle, stored_session, environment)
+    _commit(setup, "a.txt", "fine\n", "feat: Acme Rocket")
+    setup.finish_last()
+
+    setup.tick()
+
+    assert "Other Secret" not in setup.last_prompt()
+
+
+def test_a_failed_step_follows_its_own_retry_rule_before_a_refused_fetch_sends_it_back(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session], tmp_path: Path
+) -> None:
+    setup = _setup(lifecycle, stored_session, _environment(tmp_path), RETRY_PIPELINE)
+    _commit(setup, "a.txt", "fine\n", "feat: Acme Rocket")
+    setup.execution.lines = ["failure"]
+    setup.direct.service.consume_logs(setup.direct.runs.step_sessions(setup.direct.run.id)[-1].id)
+
+    setup.tick()
+
+    assert len(setup.execution.launched) == 2
+    assert setup.last_prompt() == "Fix the failure."
+    assert "<forbidden-mentions>" not in setup.last_prompt()

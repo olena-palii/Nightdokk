@@ -1,0 +1,23 @@
+import type { ChoiceKey, Run } from '@/domain/types';
+import type { NewRunInput } from '@/features/new-run/newRunTypes';
+import { createSlice } from './createSlice';
+
+export type PrDecision = { kind: 'approved' } | { kind: 'changes_requested'; comment: string };
+
+export interface RunsStore {
+  runs: Run[];
+  selectReportOption: (runId: string, index: number, option: ChoiceKey) => void;
+  messageRun: (runId: string, text: string, files: readonly File[], interrupt: boolean) => void;
+  replyToRun: (runId: string, reply: string) => void;
+  decideToolCall: (runId: string, callId: string, approved: boolean, reason?: string) => void;
+  decidePr: (runId: string, decision: PrDecision) => void;
+  startRun: (input: NewRunInput) => string;
+  cancelRun: (runId: string) => void;
+  pauseRun: (runId: string) => void;
+  resumeRun: (runId: string) => void;
+  continueRun: (runId: string) => void;
+  addRunTag: (runId: string, tag: string) => void;
+  removeRunTag: (runId: string, tag: string) => void;
+}
+
+export const [useRunsStore, provideRuns] = createSlice<RunsStore>('runs');

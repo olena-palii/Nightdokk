@@ -1,0 +1,51 @@
+import { CrewPortrait, type CrewMember } from './CrewPortrait';
+import type { ReactNode } from 'react';
+import { cx } from './cx';
+import { Markdown } from './Markdown';
+
+export function Attachment({ file }: { file: File }) {
+  return (
+    <a
+      className="block max-w-full truncate text-style-caption underline"
+      download={file.name}
+      ref={(link) => {
+        if (!link) return;
+        const url = URL.createObjectURL(file);
+        link.href = url;
+        const image = link.querySelector('img');
+        if (image) image.src = url;
+        return () => URL.revokeObjectURL(url);
+      }}>
+      {file.type.startsWith('image/') && <img alt={file.name} className="my-1 max-h-32" />}
+      {file.name}
+    </a>
+  );
+}
+
+export function Message({
+  author,
+  member,
+  meta,
+  children,
+}: {
+  author: string;
+  member: CrewMember | null;
+  meta?: string;
+  children: ReactNode;
+}) {
+  const mine = member === null;
+  return (
+    <div className={cx('flex items-start gap-2.5', mine && 'justify-end')}>
+      {!mine && <CrewPortrait member={member} />}
+      <div className={cx('min-w-0 space-y-1', mine && 'max-w-[88%] bg-surface-muted px-3 py-2')}>
+        <div className="flex flex-wrap items-center gap-x-2 text-style-caption">
+          <strong className="text-heading">{author}</strong>
+          {meta}
+        </div>
+        <div className={cx('text-style-body [overflow-wrap:anywhere]', mine && 'whitespace-pre-wrap')}>
+          {typeof children === 'string' && !mine ? <Markdown>{children}</Markdown> : children}
+        </div>
+      </div>
+    </div>
+  );
+}

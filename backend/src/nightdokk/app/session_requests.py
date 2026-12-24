@@ -1,0 +1,150 @@
+import hashlib
+import os
+import stat
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import BinaryIO, Literal
+from uuid import UUID, uuid4
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from nightdokk.app.sessions import SessionService
+from nightdokk.app.stream_files import ReplyFile
+from nightdokk.app.workspaces import UnknownSourceRefError
+from nightdokk.core.models import Artifact, ConfigSnapshot, Session
+from nightdokk.core.ports import (
+    ProjectRepositoryPort,
+    SnapshotRepositoryPort,
+    UnknownProviderError,
+)
+from nightdokk.core.state_machine import SessionState
+
+
+class CreateSessionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    project_id: UUID
+    node_id: UUID | None = None
+    title: str = Field(min_length=1)
+    provider: Literal["claude", "codex", "antigravity"]
+    agent: str = Field(min_length=1)
+    mode: Literal["autonomous"] = "autonomous"
+    prompt: str = Field(min_length=1)
+    tags: tuple[str, ...] = ()
+    needs_graphics: bool = False
+    source_ref: str | None = Field(default=None, min_length=1)
+
+
+class ArtifactUnavailableError(LookupError):
+    pass
+
+
+class NodeMismatchError(ValueError):
+    def __init__(self) -> None:
+        super().__init__("node_id must match the configured local execution node")
+
+
+REQUEST_ERRORS = (NodeMismatchError, UnknownProviderError, UnknownSourceRefError)
+
+
+@dataclass(frozen=True)
+class ArtifactFile:
+    artifact: Artifact
+    content: BinaryIO
+
+
+@dataclass(frozen=True)
+class RequestRepositories:
+    projects: ProjectRepositoryPort
+    snapshots: SnapshotRepositoryPort
+
+
+def _open_artifact(directory: Path, relative_path: str) -> BinaryIO:
+    parts = Path(relative_path).parts
+    parent = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        for part in parts[:-1]:
+            child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
+            os.close(parent)
+            parent = child
+        fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                raise OSError("Artifact content must be a regular file")
+            return os.fdopen(fd, "rb")
+        except BaseException:
+            os.close(fd)
+            raise
+    finally:
+        os.close(parent)
+
+
+class SessionRequests:
+    def __init__(
+        self,
+        service: SessionService,
+        repositories: RequestRepositories,
+        node_id: UUID,
+        attach: Callable[[UUID], None],
+    ) -> None:
+        self._service = service
+        self._projects = repositories.projects
+        self._snapshots = repositories.snapshots
+        self._node_id = node_id
+        self._attach = attach
+
+    def create(self, request: CreateSessionRequest) -> Session:
+        if request.node_id is not None and request.node_id != self._node_id:
+            raise NodeMismatchError
+        project = self._projects.get_project(request.project_id)
+        payload = request.model_dump_json()
+        now = self._service.host.clock.now()
+        snapshot = self._snapshots.save_or_get_snapshot(
+            ConfigSnapshot(
+                id=uuid4(),
+                kind="session",
+                sha256=hashlib.sha256(payload.encode()).hexdigest(),
+                payload_json=payload,
+                created_at=now,
+            )
+        )
+        identifier = uuid4()
+        session = Session(
+            id=identifier,
+            node_id=self._node_id,
+            project_id=project.id,
+            snapshot_id=snapshot.id,
+            title=request.title,
+            provider=request.provider,
+            agent=request.agent,
+            mode=request.mode,
+            source_ref=request.source_ref or project.default_branch,
+            needs_graphics=request.needs_graphics,
+            branch_name=f"nightdokk/{identifier}",
+            state=SessionState.QUEUED,
+            created_at=now,
+            updated_at=now,
+        )
+        started = self._service.start(session, request.prompt, tags=request.tags)
+        self._attach(identifier)
+        return started
+
+    def reply(
+        self, session_id: UUID, question: int, text: str, files: tuple[ReplyFile, ...]
+    ) -> Session:
+        resumed = self._service.reply(session_id, question, text, files)
+        self._attach(session_id)
+        return resumed
+
+    def open_artifact(self, session_id: UUID, artifact_id: UUID) -> ArtifactFile:
+        artifacts = self._service.list_artifacts(session_id)
+        artifact = next((entry for entry in artifacts if entry.id == artifact_id), None)
+        if artifact is None:
+            raise ArtifactUnavailableError("Artifact not found")
+        directory = self._service.artifact_directory(session_id)
+        try:
+            content = _open_artifact(directory, artifact.relative_path)
+        except (OSError, IndexError) as exc:
+            raise ArtifactUnavailableError("Artifact content unavailable") from exc
+        return ArtifactFile(artifact, content)

@@ -1,0 +1,35 @@
+# Nightdokk itself. It lives at the repository root, not in projects/.
+# The format and how to add a project: docs/projects.md
+name: nightdokk
+key: ND
+remote: https://github.com/olena-palii/Nightdokk.git
+folder: .
+labels:
+  areas:
+    ui:
+      - frontend/**
+    backend:
+      - backend/**
+    data:
+      - backend/src/nightdokk/adapters/sqlite/**
+      - backend/src/nightdokk/features/*/sqlite.py
+    infra:
+      - containers/**
+      - scripts/**
+      - .github/**
+      - package.json
+      - lefthook.yml
+      - projects-configs/**
+    docs:
+      - "*.md"
+      - docs/**
+  features:
+    - frontend/src/features/{feature}/**
+    - backend/src/nightdokk/features/{feature}/**
+  shared:
+    - week-bars
+    - definition-link
+    - pull-request-link
+  size_ignores:
+    - "**/package-lock.json"
+    - backend/uv.lock

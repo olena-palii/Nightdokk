@@ -1,0 +1,1653 @@
+export interface paths {
+  '/api/analytics/tags': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['tag_analytics_api_analytics_tags_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/health': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['get_health_api_health_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/issues/{issue_id}/decision': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations['set_decision_api_issues__issue_id__decision_put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/limits': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['list_limits_api_limits_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/nodes': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['list_nodes_api_nodes_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/orchestrators': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['create_run_api_orchestrators_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/orchestrators/{run_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['get_run_api_orchestrators__run_id__get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/orchestrators/{run_id}/approve': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['approve_api_orchestrators__run_id__approve_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/projects': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['list_projects_api_projects_get'];
+    put?: never;
+    post: operations['create_project_api_projects_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/projects/{project_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['get_project_api_projects__project_id__get'];
+    put?: never;
+    post?: never;
+    delete: operations['delete_project_api_projects__project_id__delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/projects/{project_id}/worktrees': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['list_worktrees_api_projects__project_id__worktrees_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/runs': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['list_runs_api_runs_get'];
+    put?: never;
+    post: operations['start_run_api_runs_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/runs/{run_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['get_run_api_runs__run_id__get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/runs/{run_id}/issues': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['list_issues_api_runs__run_id__issues_get'];
+    put?: never;
+    post: operations['add_issue_api_runs__run_id__issues_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/sessions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['list_sessions_api_sessions_get'];
+    put?: never;
+    post: operations['create_session_api_sessions_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/sessions/{session_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['get_session_api_sessions__session_id__get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/sessions/{session_id}/artifacts': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['list_artifacts_api_sessions__session_id__artifacts_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/sessions/{session_id}/artifacts/{artifact_id}/content': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['artifact_content_api_sessions__session_id__artifacts__artifact_id__content_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/sessions/{session_id}/cancel': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['cancel_api_sessions__session_id__cancel_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/sessions/{session_id}/events/stream': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['stream_api_sessions__session_id__events_stream_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/sessions/{session_id}/reply': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['reply_api_sessions__session_id__reply_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/sessions/{session_id}/stop/acknowledge': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['acknowledge_stop_api_sessions__session_id__stop_acknowledge_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/sessions/{session_id}/usage': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['get_usage_api_sessions__session_id__usage_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/settings/backup': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['backup_settings_api_settings_backup_get'];
+    put: operations['change_backup_settings_api_settings_backup_put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+}
+export type webhooks = Record<string, never>;
+export interface components {
+  schemas: {
+    AcknowledgeStop: {
+      number: number;
+    };
+    Artifact: {
+      created_at: string;
+      direction: 'agent_output' | 'user_input';
+      id: string;
+      mime_type: string;
+      relative_path: string;
+      session_id: string;
+      size_bytes: number;
+    };
+    BackupSettings: {
+      auto_backup: boolean;
+    };
+    BlockedHost: {
+      count: number;
+      host: string;
+    };
+    Body_reply_api_sessions__session_id__reply_post: {
+      files?: string[] | null;
+      question: number;
+      text: string;
+    };
+    BranchFetchDone: {
+      at: string;
+      head: string | null;
+      kind: 'fetched' | 'no_workspace' | 'up_to_date';
+    };
+    BranchFetchFailed: {
+      at: string;
+      error: string;
+      kind: 'failed';
+    };
+    BranchFetchFailedReason: {
+      error: string;
+      kind: 'branch_fetch_failed';
+      step_id: string;
+    };
+    BranchFetchRefused: {
+      at: string;
+      kind: 'forbidden_mention';
+      report: string;
+    };
+    CreateOrchestratorRun: {
+      project_id: string;
+      source_ref?: string | null;
+      yaml: string;
+    };
+    CreateProjectRequest: {
+      default_branch?: string;
+      name: string;
+      repo_path: string;
+      theme?: components['schemas']['ProjectTheme-Input'];
+      worktrees_root?: string | null;
+    };
+    CreateSessionRequest: {
+      agent: string;
+      mode?: 'autonomous';
+      needs_graphics?: boolean;
+      node_id?: string | null;
+      project_id: string;
+      prompt: string;
+      provider: 'claude' | 'codex' | 'antigravity';
+      source_ref?: string | null;
+      tags?: string[];
+      title: string;
+    };
+    'Decision-Input': {
+      kind: 'fix_now' | 'out_of_plan' | 'not_a_problem' | 'duplicate' | 'deferred' | 'needs_you';
+      reason: string;
+      useful?: boolean | null;
+    };
+    'Decision-Output': {
+      kind: 'fix_now' | 'out_of_plan' | 'not_a_problem' | 'duplicate' | 'deferred' | 'needs_you';
+      reason: string;
+      useful: boolean | null;
+    };
+    DomainEvent: {
+      created_at: string;
+      id: number;
+      kind: 'state_changed' | 'tool_call' | 'input_requested' | 'user_reply' | 'warning' | 'network_blocked';
+      payload_json: string;
+      session_id: string;
+    };
+    EventPayloads: {
+      input_requested: components['schemas']['InputRequestedPayload'] | components['schemas']['TruncatedPayload'];
+      network_blocked: components['schemas']['NetworkBlockedPayload'] | components['schemas']['TruncatedPayload'];
+      state_changed: components['schemas']['StateChangedPayload'] | components['schemas']['TruncatedPayload'];
+      tool_call: components['schemas']['ToolCallPayload'] | components['schemas']['TruncatedPayload'];
+      user_reply: components['schemas']['UserReplyPayload'] | components['schemas']['TruncatedPayload'];
+      warning: components['schemas']['WarningPayload'] | components['schemas']['TruncatedPayload'];
+    };
+    HTTPValidationError: {
+      detail?: components['schemas']['ValidationError'][];
+    };
+    HealthResponse: {
+      flags: {
+        [key: string]: boolean;
+      };
+      status: string;
+      version: string;
+    };
+    InputRequestedPayload: {
+      prompt: string;
+    };
+    Issue: {
+      created_at: string;
+      decision: components['schemas']['Decision-Output'] | null;
+      details: string;
+      found_by: string | null;
+      id: string;
+      priority: 'P0' | 'P1' | 'P2' | 'P3' | 'P4';
+      process_cause: string | null;
+      run_id: string;
+      source: 'user' | 'review' | 'check' | 'coordinator';
+      tags: string[];
+      title: string;
+    };
+    LaunchFailedReason: {
+      error: string;
+      kind: 'launch_failed';
+      step_id: string;
+    };
+    LimitWindow: {
+      account_id: string;
+      provider: string;
+      remaining_pct: number | null;
+      resets_at: string | null;
+      source: 'provider_telemetry' | 'rate_limit_signal';
+      updated_at: string;
+      window_kind: '5h' | '7d';
+    };
+    LocalTransport: {
+      kind: 'local';
+    };
+    ModelUsage: {
+      cache_read_tokens: number;
+      cache_write_tokens: number;
+      input_tokens: number;
+      model: string | null;
+      output_tokens: number;
+    };
+    NetworkBlockedPayload: {
+      hosts: components['schemas']['BlockedHost'][];
+      more_hosts: number;
+    };
+    NewIssue: {
+      details?: string;
+      priority: 'P0' | 'P1' | 'P2' | 'P3' | 'P4';
+      process_cause?: string | null;
+      tags?: string[];
+      title: string;
+    };
+    Node: {
+      capabilities: ('cpu' | 'xvfb' | 'gpu')[];
+      created_at: string;
+      id: string;
+      last_heartbeat_at: string | null;
+      name: string;
+      status: 'online' | 'offline' | 'degraded';
+      transport: components['schemas']['LocalTransport'] | components['schemas']['RemoteAgentTransport'];
+    };
+    OpenQuestion: {
+      id: number;
+      prompt: string;
+      session_id: string;
+    };
+    OrchestratorLink: {
+      run_id: string;
+      step_id: string;
+    };
+    OrchestratorRun: {
+      created_at: string;
+      current_step_id: string | null;
+      failure:
+        | (
+            | components['schemas']['LaunchFailedReason']
+            | components['schemas']['StepFailedReason']
+            | components['schemas']['BranchFetchFailedReason']
+            | components['schemas']['RetriesExhaustedReason']
+            | components['schemas']['RoundsExhaustedReason']
+          )
+        | null;
+      id: string;
+      name: string;
+      node_id: string;
+      project_id: string;
+      snapshot_id: string;
+      source_ref: string | null;
+      state: components['schemas']['OrchestratorRunState'];
+      updated_at: string;
+    };
+    OrchestratorRunState: 'queued' | 'running' | 'waiting_input' | 'paused_limit' | 'completed' | 'failed' | 'cancelled';
+    PausedLimitInfo: {
+      resume_at: string;
+    };
+    ProjectResponse: {
+      created_at: string;
+      default_branch: string;
+      id: string;
+      name: string;
+      repo_path: string;
+      theme: components['schemas']['ProjectTheme-Output'];
+      worktrees_root: string | null;
+    };
+    'ProjectTheme-Input': {
+      accent_color?: string | null;
+      background_style?: ('solid' | 'tint' | 'gradient') | null;
+      badge_icon?: string | null;
+    };
+    'ProjectTheme-Output': {
+      accent_color: string | null;
+      background_style: ('solid' | 'tint' | 'gradient') | null;
+      badge_icon: string | null;
+    };
+    Recovery: {
+      continued: boolean;
+      limit_reset: string | null;
+      retries: number;
+    };
+    RemoteAgentTransport: {
+      endpoint: string;
+      kind: 'remote_agent';
+    };
+    RetriesExhaustedReason: {
+      kind: 'retries_exhausted';
+      step_id: string;
+    };
+    RoundsExhaustedReason: {
+      cause: 'checks' | 'forbidden_mention';
+      kind: 'rounds_exhausted';
+      rounds: number;
+      step_id: string;
+    };
+    RunStage: 'work' | 'checks' | 'agent_review' | 'review';
+    Session: {
+      agent: string;
+      branch_fetch:
+        | (
+            | components['schemas']['BranchFetchDone']
+            | components['schemas']['BranchFetchFailed']
+            | components['schemas']['BranchFetchRefused']
+          )
+        | null;
+      branch_name: string;
+      container_id: string | null;
+      created_at: string;
+      error_message: string | null;
+      finished_at: string | null;
+      id: string;
+      last_activity_at: string | null;
+      mode: string;
+      needs_graphics: boolean;
+      node_id: string;
+      open_tool_calls: number;
+      orchestrator: components['schemas']['OrchestratorLink'] | null;
+      paused_limit: components['schemas']['PausedLimitInfo'] | null;
+      pinned: boolean;
+      pr_url: string | null;
+      project_id: string;
+      provider: string;
+      provider_session_id: string | null;
+      question_id: number | null;
+      recovery: components['schemas']['Recovery'];
+      snapshot_id: string;
+      source_ref: string;
+      started_at: string | null;
+      state: components['schemas']['SessionState'];
+      stop: components['schemas']['SessionStop'] | null;
+      stop_count: number;
+      stream_line_offset: number;
+      title: string;
+      updated_at: string;
+    };
+    SessionFailedReason: {
+      error: string | null;
+      kind: 'session_failed';
+    };
+    SessionRun: {
+      agent: string;
+      created_at: string;
+      finished_at: string | null;
+      id: string;
+      kind: 'session';
+      node_id: string;
+      project_id: string;
+      provider: string;
+      question: components['schemas']['OpenQuestion'] | null;
+      reason: (components['schemas']['SessionFailedReason'] | components['schemas']['UsageLimitReason']) | null;
+      session_ids: string[];
+      started_at: string | null;
+      state: components['schemas']['SessionState'];
+      tags: string[];
+      title: string;
+      updated_at: string;
+      usage: components['schemas']['TokenCounts'];
+    };
+    SessionState:
+      'queued' | 'provisioning' | 'running' | 'waiting_input' | 'paused_limit' | 'paused_user' | 'completed' | 'failed' | 'cancelled';
+    SessionStop: {
+      acknowledged: boolean;
+      kind: components['schemas']['StopKind'];
+      number: number;
+    };
+    SessionUsage: {
+      by_model: components['schemas']['ModelUsage'][];
+      totals: components['schemas']['TokenCounts'];
+    };
+    StartRun: {
+      tags?: string[];
+      task: string;
+    };
+    StateChangedPayload: {
+      state: components['schemas']['SessionState'];
+    };
+    StepEffort: {
+      models: string[];
+      session_id: string;
+      usage: components['schemas']['TokenCounts'];
+    };
+    StepFailedReason: {
+      kind: 'step_failed';
+      step_id: string;
+    };
+    StopKind: 'sign_in' | 'time_limit' | 'cost_limit' | 'stalled';
+    TagAnalytics: {
+      completion_rate: number | null;
+      median_duration_seconds: number | null;
+      median_input_tokens: number | null;
+      median_output_tokens: number | null;
+      session_count: number;
+      snapshot_ids: string[];
+      tag: string;
+      total_input_tokens: number;
+      total_output_tokens: number;
+    };
+    TokenCounts: {
+      cache_read_tokens: number;
+      cache_write_tokens: number;
+      input_tokens: number;
+      output_tokens: number;
+    };
+    ToolCallPayload: {
+      name: string;
+    };
+    TruncatedPayload: {
+      truncated: true;
+    };
+    UsageLimitReason: {
+      kind: 'usage_limit';
+      resume_at: string;
+    };
+    UserReplyPayload: {
+      files: string[];
+      text: string;
+    };
+    ValidationError: {
+      ctx?: Record<string, never>;
+      input?: unknown;
+      loc: (string | number)[];
+      msg: string;
+      type: string;
+    };
+    WarningPayload: {
+      provider: string;
+      shape: string;
+      stream_offset: number;
+    };
+    WorkflowRun: {
+      created_at: string;
+      current_step_id: string | null;
+      finished_at: string | null;
+      id: string;
+      kind: 'workflow';
+      node_id: string;
+      project_id: string;
+      question: components['schemas']['OpenQuestion'] | null;
+      reason:
+        | (
+            | components['schemas']['LaunchFailedReason']
+            | components['schemas']['StepFailedReason']
+            | components['schemas']['BranchFetchFailedReason']
+            | components['schemas']['RetriesExhaustedReason']
+            | components['schemas']['RoundsExhaustedReason']
+            | components['schemas']['UsageLimitReason']
+          )
+        | null;
+      session_ids: string[];
+      stage: components['schemas']['RunStage'];
+      started_at: string | null;
+      state: components['schemas']['SessionState'];
+      steps: components['schemas']['StepEffort'][];
+      tags: string[];
+      title: string;
+      updated_at: string;
+      usage: components['schemas']['TokenCounts'];
+    };
+    WorktreeResponse: {
+      branch: string | null;
+      head_sha: string;
+      is_dirty: boolean;
+      path: string;
+    };
+  };
+  responses: never;
+  parameters: never;
+  requestBodies: never;
+  headers: never;
+  pathItems: never;
+}
+export type $defs = Record<string, never>;
+export interface operations {
+  tag_analytics_api_analytics_tags_get: {
+    parameters: {
+      query?: {
+        tags?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': string[] | components['schemas']['TagAnalytics'][];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_health_api_health_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HealthResponse'];
+        };
+      };
+    };
+  };
+  set_decision_api_issues__issue_id__decision_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        issue_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['Decision-Input'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Issue'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  list_limits_api_limits_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['LimitWindow'][];
+        };
+      };
+    };
+  };
+  list_nodes_api_nodes_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Node'][];
+        };
+      };
+    };
+  };
+  create_run_api_orchestrators_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateOrchestratorRun'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OrchestratorRun'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_run_api_orchestrators__run_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OrchestratorRun'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  approve_api_orchestrators__run_id__approve_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OrchestratorRun'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  list_projects_api_projects_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProjectResponse'][];
+        };
+      };
+    };
+  };
+  create_project_api_projects_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateProjectRequest'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProjectResponse'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_project_api_projects__project_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProjectResponse'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  delete_project_api_projects__project_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  list_worktrees_api_projects__project_id__worktrees_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WorktreeResponse'][];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  list_runs_api_runs_get: {
+    parameters: {
+      query?: {
+        project_id?: string | null;
+        before?: string | null;
+        kind?: ('session' | 'workflow') | null;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': (components['schemas']['SessionRun'] | components['schemas']['WorkflowRun'])[];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  start_run_api_runs_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['StartRun'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SessionRun'] | components['schemas']['WorkflowRun'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_run_api_runs__run_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SessionRun'] | components['schemas']['WorkflowRun'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  list_issues_api_runs__run_id__issues_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Issue'][];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  add_issue_api_runs__run_id__issues_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['NewIssue'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Issue'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  list_sessions_api_sessions_get: {
+    parameters: {
+      query?: {
+        project_id?: string | null;
+        state?: components['schemas']['SessionState'] | null;
+        tag?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Session'][];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  create_session_api_sessions_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateSessionRequest'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Session'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_session_api_sessions__session_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        session_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Session'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  list_artifacts_api_sessions__session_id__artifacts_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        session_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Artifact'][];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  artifact_content_api_sessions__session_id__artifacts__artifact_id__content_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        session_id: string;
+        artifact_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': unknown;
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  cancel_api_sessions__session_id__cancel_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        session_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Session'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  stream_api_sessions__session_id__events_stream_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        session_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'text/event-stream': components['schemas']['DomainEvent'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  reply_api_sessions__session_id__reply_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        session_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'multipart/form-data': components['schemas']['Body_reply_api_sessions__session_id__reply_post'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Session'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  acknowledge_stop_api_sessions__session_id__stop_acknowledge_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        session_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AcknowledgeStop'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Session'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_usage_api_sessions__session_id__usage_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        session_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SessionUsage'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  backup_settings_api_settings_backup_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BackupSettings'];
+        };
+      };
+    };
+  };
+  change_backup_settings_api_settings_backup_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['BackupSettings'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BackupSettings'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+}

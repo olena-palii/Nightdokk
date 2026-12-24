@@ -1,0 +1,46 @@
+views {
+  view index {
+    title 'Nightdokk and what it talks to'
+    include *, nightdokk.*
+    exclude nightdokk
+    autoLayout TopBottom
+  }
+
+  view services of nightdokk.control.services {
+    title 'Control Plane services'
+    description 'Which use cases in app/ import each other, generated from the code. core/ is left out: every one of them uses it.'
+    include *
+    exclude nightdokk.control.core, nightdokk.control.core.*
+    autoLayout LeftRight
+  }
+
+  dynamic view startSession {
+    title 'Starting a session'
+    you -> nightdokk.web 'picks a project, agent and prompt'
+    nightdokk.web -> nightdokk.control.api 'POST /api/sessions'
+    nightdokk.control.api -> nightdokk.control.services.sessions 'start'
+    nightdokk.control.services.sessions -> nightdokk.control.adapters.git 'create an isolated clone'
+    nightdokk.control.adapters.git -> repos 'git clone --local'
+    nightdokk.control.services.sessions -> nightdokk.control.adapters.podman 'start the container'
+    nightdokk.control.adapters.podman -> nightdokk.sandbox 'podman run'
+    nightdokk.sandbox -> ai 'works on the prompt'
+    nightdokk.control.adapters.podman -> nightdokk.sandbox 'podman logs --follow'
+    nightdokk.control.services.sessions -> nightdokk.files 'append raw output'
+    nightdokk.control.services.sessions -> nightdokk.control.adapters.sqlite 'save events, usage and state'
+    nightdokk.web -> nightdokk.control.api 'live events'
+    autoLayout LeftRight
+  }
+
+  dynamic view finishSession {
+    title 'Keeping a finished session\'s commits'
+    description 'Runs for completed, failed and cancelled sessions. If the fetch fails, the clone is kept and retried at cleanup.'
+    nightdokk.control.services.branches -> nightdokk.control.adapters.podman 'make sure the container has stopped'
+    nightdokk.control.adapters.podman -> nightdokk.sandbox 'podman stop'
+    nightdokk.control.services.branches -> nightdokk.control.adapters.git 'fetch the session branch'
+    nightdokk.control.adapters.git -> repos 'git fetch from the clone'
+    nightdokk.control.services.branches -> nightdokk.control.adapters.sqlite 'save the result'
+    nightdokk.control.services.retention -> nightdokk.control.adapters.git 'after 7 days, if the commits are safe'
+    nightdokk.control.adapters.git -> nightdokk.files 'delete the clone'
+    autoLayout LeftRight
+  }
+}

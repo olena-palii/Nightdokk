@@ -1,0 +1,133 @@
+# Quick checks before each commit; they take a few seconds. CI runs them too,
+# because `git commit --no-verify` skips them; the architecture and duplicate
+# checks run in the Repository checks job, and here also again before each push.
+# See docs/development.md#commit-hooks.
+pre-commit:
+  parallel: true
+  # Formats the staged files before the jobs. It has to be here: after this step lefthook
+  # hides unstaged changes, and a partly staged file could no longer be told apart and
+  # left alone. A failing setup step does not stop a commit, so a job reports it.
+  setup:
+    - run: node scripts/format-staged.mjs
+  jobs:
+    - name: format
+      run: node scripts/format-staged.mjs report
+
+    - name: whitespace and conflict markers
+      run: git diff --cached --check
+
+    - name: final newline, YAML and TOML
+      run: node scripts/check-files.mjs {staged_files}
+
+    - name: ruff
+      root: backend/
+      glob: "*.py"
+      run: uv run --frozen ruff check {staged_files}
+
+    - name: pyright
+      root: backend/
+      glob: "*.py"
+      run: uv run --frozen pyright
+
+    - name: import-linter
+      root: backend/
+      glob: "*.py"
+      run: uv run --frozen lint-imports
+
+    - name: cognitive complexity
+      root: backend/
+      glob: "*.py"
+      run: uv run --frozen complexipy {staged_files} --max-complexity-allowed 15 --quiet
+
+    - name: unused Python code
+      root: backend/
+      glob: "*.py"
+      run: uv run --frozen vulture
+
+    - name: comments in Python
+      glob: "*.py"
+      run: cd backend && uv run --frozen python -m repo_checks.comments ..
+
+    - name: comments in root scripts
+      glob: "scripts/*.mjs"
+      run: npm run check:comments
+
+    - name: tsc
+      root: frontend/
+      glob: "*.{ts,tsx}"
+      run: npm run typecheck
+
+    - name: eslint
+      root: frontend/
+      glob: "*.{ts,tsx,js,mjs}"
+      run: npx eslint --max-warnings 0 --no-warn-ignored {staged_files}
+
+    - name: import cycles
+      root: frontend/
+      glob: "*.{ts,tsx}"
+      run: npm run cycles
+
+    - name: property tests
+      glob: "{backend/src/**,backend/tests/properties/**,frontend/src/domain/**}"
+      run: npm run test:properties:quick
+
+    - name: property test coverage
+      glob: "{frontend/src/**,backend/src/**,backend/tests/properties/**,scripts/property-tests/*}"
+      run: npm run check:property-tests
+
+    - name: test hygiene
+      glob: "{.github/workflows/*,lefthook.yml,pytest.ini,tox.ini,setup.cfg,backend/*.ini,backend/setup.cfg,backend/pyproject.toml,backend/src/**,backend/tests/**,frontend/*,frontend/src/**,frontend/e2e/**,package.json,scripts/**}"
+      run: npm run check:test-hygiene
+
+    - name: feature folders
+      glob: "{frontend/src/**,backend/src/**,scripts/features*}"
+      run: npm run check:features
+
+    - name: script tests
+      glob: "scripts/*.mjs"
+      run: npm run check:scripts
+
+    - name: container image pins
+      glob: "{containers/*,scripts/containerfile*}"
+      run: npm run check:containerfile
+
+    - name: roadmap
+      glob: "{docs/roadmap.md,scripts/roadmap*}"
+      run: npm run check:roadmap
+
+    - name: API types
+      glob: "{backend/src/**,backend/uv.lock,frontend/src/api/schema.ts,frontend/package-lock.json,scripts/api-types.mjs}"
+      run: npm run check:api-types
+
+    # Draws the layer tables again and stages them, then checks the imports against the model.
+    - name: architecture
+      glob: "{frontend/src/**,backend/src/**,docs/architecture/*.c4,scripts/architecture/*}"
+      run: node scripts/architecture/images.mjs --stage && node scripts/architecture/check.mjs
+
+    # jscpd on prepared copies of the code; it takes about a second.
+    - name: duplicate code
+      glob: "{frontend/src/**,backend/src/**,scripts/duplicates/*}"
+      run: npm run check:duplicates
+
+    - name: secrets
+      run: node scripts/security/gitleaks.mjs staged
+
+    # The list of forbidden phrases lives outside the repository; without it this passes.
+    - name: forbidden phrases
+      run: uv run --frozen --project backend python -m repo_checks.forbidden staged
+
+    # Runs on every commit: moving or deleting any file can break a config's patterns.
+    - name: project configs
+      run: npm run check:projects
+
+commit-msg:
+  jobs:
+    - name: forbidden phrases
+      run: uv run --frozen --project backend python -m repo_checks.forbidden message {1}
+
+# The architecture check runs again before each push, on the whole code, with its own
+# tests, so a broken import fails here before CI's Repository checks job reports it.
+pre-push:
+  jobs:
+    - name: architecture
+      run: npm run check:architecture

@@ -1,0 +1,46 @@
+@import '@fontsource-variable/inter/wght.css';
+@import '@fontsource-variable/jetbrains-mono/wght.css';
+@import './styles/layers.css';
+@import './styles/scale.css';
+@import 'tailwindcss';
+@import './styles/tokens.css';
+@import './styles/typography.css';
+@import './styles/base.css';
+@import './styles/crew.css';
+@import './styles/shell.css';
+@import './styles/runs.css';
+@import './styles/pages.css';
+@import './styles/run-panel.css';
+@import './styles/touch.css';
+
+@keyframes status-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.animate-breathe {
+  animation: status-breathe 2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@keyframes stage-rotate {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .animate-stage-working {
+    animation: stage-rotate 1.6s linear infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-breathe {
+    animation: none;
+  }
+}

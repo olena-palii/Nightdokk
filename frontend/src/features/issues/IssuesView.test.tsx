@@ -1,0 +1,112 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { useState } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { PrototypeStoreProvider } from '@/prototype/store';
+import { LoopLinksProvider } from '@/features/loop-links/loopLinks';
+import type { IssueDialogMode, IssueTab } from '@/domain/route';
+import { IssuesView } from './IssuesView';
+
+function IssuesHarness({ initialTab = 'issues', onOpenRun = vi.fn() }: { initialTab?: IssueTab; onOpenRun?: (runId: string) => void }) {
+  const [tag, setTag] = useState<string>();
+  const [tab, setTab] = useState<IssueTab>(initialTab);
+  const [dialog, setDialog] = useState<IssueDialogMode | null>(null);
+  const idle = () => undefined;
+  const links = {
+    openTag: idle,
+    openExperiment: idle,
+    openIssue: idle,
+    openRun: onOpenRun,
+  };
+  return (
+    <LoopLinksProvider value={links}>
+      <button type="button" onClick={() => setTab('tags')}>
+        Go to Prevention
+      </button>
+      <IssuesView
+        dialog={dialog}
+        onDialogChange={setDialog}
+        tag={tag}
+        onTagChange={setTag}
+        tab={tab}
+        onTabChange={setTab}
+        onOpenRun={onOpenRun}
+      />
+    </LoopLinksProvider>
+  );
+}
+
+describe('IssuesView', () => {
+  it('renders visible issues with severity, run link, and switches to tags & prevention', () => {
+    const onOpenRun = vi.fn();
+    render(
+      <PrototypeStoreProvider>
+        <IssuesHarness onOpenRun={onOpenRun} />
+      </PrototypeStoreProvider>,
+    );
+
+    expect(screen.getByText('Hardcoded hex colors leaked into prototype4 CSS')).toBeInTheDocument();
+    expect(screen.getByText('Agent looped 3× on WebAudio gain ramp without failing fast')).toBeInTheDocument();
+
+    const rows = screen.getAllByRole('row');
+    expect(rows[1]).toHaveTextContent('open');
+    expect(rows[1]).toHaveTextContent('P1');
+    expect(rows[2]).toHaveTextContent('open');
+    expect(rows[3]).toHaveTextContent('resolved');
+
+    expect(within(rows[1] as HTMLElement).getByText('P1')).toHaveAttribute('data-tone', 'attention');
+    expect(within(rows[2] as HTMLElement).getByText('P2')).toHaveAttribute('data-tone', 'quiet');
+    expect(within(rows[3] as HTMLElement).getByText('P1')).toHaveAttribute('data-tone', 'quiet');
+
+    fireEvent.click(screen.getByRole('button', { name: 'run-101' }));
+    expect(onOpenRun).toHaveBeenCalledWith('run-101');
+
+    const [uiTokensButton] = screen.getAllByRole('button', { name: 'ui-tokens' });
+    expect(uiTokensButton).toBeDefined();
+    if (uiTokensButton) fireEvent.click(uiTokensButton);
+    expect(screen.getByRole('button', { name: 'Clear filter' })).toBeInTheDocument();
+    expect(screen.queryByText('Agent looped 3× on WebAudio gain ramp without failing fast')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }));
+    expect(screen.getByText('Agent looped 3× on WebAudio gain ramp without failing fast')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Go to Prevention' }));
+
+    const table = screen.getByRole('table');
+    expect(within(table).getByText('Runs')).toBeInTheDocument();
+    expect(within(table).getByText('Trend')).toBeInTheDocument();
+    expect(within(table).getByText('Newest experiment')).toBeInTheDocument();
+
+    const uiTokensRow = within(table).getByText('ui-tokens').closest('tr');
+    expect(uiTokensRow).not.toBeNull();
+    if (uiTokensRow) {
+      expect(within(uiTokensRow).getByText('6')).toBeInTheDocument();
+      expect(
+        within(uiTokensRow).getByRole('button', { name: 'Strict ESLint + palette token lint before reviewer handoff' }),
+      ).toBeInTheDocument();
+      expect(within(uiTokensRow).getByText('Started 2026-12-12 14:00')).toBeInTheDocument();
+      expect(within(uiTokensRow).getByText('Too early · 1 came back')).toBeInTheDocument();
+      expect(within(uiTokensRow).queryByText('Recurred ×1')).not.toBeInTheDocument();
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: 'Report for ui-tokens' }));
+    expect(screen.getByRole('heading', { name: 'Prevention report: ui-tokens' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Experiments against this tag (1)' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Affected Issues (6)' })).toBeInTheDocument();
+    expect(screen.queryByText('Diff deletion background missed dark-theme variable override')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show more (1)' }));
+    expect(screen.getByText('Diff deletion background missed dark-theme variable override')).toBeInTheDocument();
+    expect(screen.getByText('Strict ESLint + palette token lint before reviewer handoff')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '← Back to Prevention' }));
+
+    const audioRow = within(screen.getByRole('table')).getByText('audio').closest('tr');
+    expect(audioRow).not.toBeNull();
+    if (audioRow) {
+      expect(within(audioRow).getByText('2')).toBeInTheDocument();
+      expect(within(audioRow).getByText(/^Started /)).toBeInTheDocument();
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: 'Report for audio' }));
+    expect(screen.getByRole('heading', { name: 'Prevention report: audio' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'run-101' }));
+    expect(onOpenRun).toHaveBeenCalledWith('run-101');
+  });
+});

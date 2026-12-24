@@ -1,0 +1,88 @@
+[data-member] {
+  --member-mid: color-mix(in oklab, var(--member) 78%, var(--token-screen));
+  --member-deep: color-mix(in oklab, var(--member) 50%, var(--token-screen));
+  --member-lite: color-mix(in oklab, var(--member) 18%, var(--token-glass));
+}
+[data-member='Fern'] {
+  --member: var(--token-crew-fern);
+}
+[data-member='Orbit'] {
+  --member: var(--token-crew-orbit);
+}
+[data-member='Nori'] {
+  --member: var(--token-crew-nori);
+}
+[data-member='Bolt'] {
+  --member: var(--token-crew-bolt);
+}
+[data-member='Peach'] {
+  --member: var(--token-crew-peach);
+}
+[data-member='Cove'] {
+  --member: var(--token-crew-cove);
+}
+[data-member='Dusk'] {
+  --member: var(--token-crew-dusk);
+}
+[data-member='Sunny'] {
+  --member: var(--token-crew-sunny);
+}
+[data-member='Rune'] {
+  --member: var(--token-crew-rune);
+}
+[data-member='Moss'] {
+  --member: var(--token-crew-moss);
+}
+[data-member='Finn'] {
+  --member: var(--token-crew-finn);
+}
+[data-member='Quill'] {
+  --member: var(--token-crew-quill);
+}
+[data-member='Pip'] {
+  --member: var(--token-crew-pip);
+}
+[data-member='Byte'] {
+  --member: var(--token-crew-byte);
+}
+[data-member='Ember'] {
+  --member: var(--token-crew-ember);
+}
+[data-member='Scout'] {
+  --member: var(--token-crew-scout);
+}
+[data-member='Nova'] {
+  --member: var(--token-crew-nova);
+}
+[data-member='Mochi'] {
+  --member: var(--token-crew-mochi);
+}
+.crew-face {
+  width: 2.25rem;
+  height: auto;
+  flex: none;
+}
+.chat-launcher .crew-face,
+.run-head-bar .crew-face {
+  width: 1.75rem;
+}
+.agent-portrait-large .crew-face {
+  width: 4.5rem;
+}
+.worker-call {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 100%;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.worker-call:hover > span {
+  border-color: var(--color-highlight-border);
+}
+@media (max-width: 640px) {
+  .crew-face {
+    width: 1.75rem;
+  }
+}
