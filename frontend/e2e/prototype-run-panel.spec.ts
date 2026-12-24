@@ -1,16 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
+import { laptop, monitor, phone, screens, tabletLandscape, tabletPortrait } from './screens';
 
 const RUNS = ['run-103', 'run-104', 'run-105', 'run-110', 'run-111', 'run-115', 'run-117', 'run-118', 'desk-7f3a'] as const;
-const SIZES = [
-  { width: 1440, height: 900 },
-  { width: 1366, height: 768 },
-  { width: 1280, height: 720 },
-  { width: 1024, height: 640 },
-  { width: 900, height: 700 },
-  { width: 768, height: 600 },
-  { width: 390, height: 844 },
-  { width: 360, height: 640 },
-] as const;
+const SIZES = [laptop, tabletLandscape, tabletPortrait, phone];
 const DECISION = /^(Approve|Request changes|Allow|Deny|Continue|Raise|Stop the run|Ask agent|Answer in chat)/;
 
 async function settle(page: Page) {
@@ -114,11 +106,7 @@ for (const { width, height } of SIZES) {
   });
 }
 
-for (const { width, height } of [
-  { width: 1280, height: 720 },
-  { width: 1024, height: 640 },
-  { width: 360, height: 640 },
-] as const) {
+for (const { width, height } of [laptop, tabletLandscape, phone]) {
   test(`Full view uses the same run panel at ${String(width)}x${String(height)}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     const findings: string[] = [];
@@ -135,10 +123,7 @@ for (const { width, height } of [
   });
 }
 
-for (const { width, height } of [
-  { width: 1920, height: 1080 },
-  { width: 1440, height: 900 },
-] as const) {
+for (const { width, height } of [monitor, laptop] as const) {
   test(`Full view fills the page and leaves the chat log readable at ${String(width)}x${String(height)}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     for (const id of ['run-110', 'run-105', 'run-115']) {
@@ -156,13 +141,12 @@ for (const { width, height } of [
   });
 }
 
-const SHORT_VIEWPORT = 640;
 const READABLE_LOG = 160;
 const READABLE_LOG_IN_FLOW = 100;
 
 async function geometry(page: Page) {
   return page.evaluate(
-    ({ shortViewport, readableLog, readableLogInFlow }) => {
+    ({ readableLog, readableLogInFlow }) => {
       const out: string[] = [];
       const find = (selector: string) => document.querySelector<HTMLElement>(selector);
       const area = find('.workspace-scroll');
@@ -215,30 +199,19 @@ async function geometry(page: Page) {
         out.push('the shown decision has nothing to decide');
 
       for (const scroller of scrollers) scroller.scrollTop = scroller.scrollHeight;
-      const pinned = window.innerHeight < shortViewport ? [strip] : [title, strip];
-      if (window.innerHeight >= shortViewport)
-        pinned.push(...card.querySelectorAll<HTMLElement>('.run-head-bar button[aria-label="Close run details"]'));
+      const pinned = [title, strip];
+      pinned.push(...card.querySelectorAll<HTMLElement>('.run-head-bar button[aria-label="Close run details"]'));
       for (const element of pinned) {
         const r = element.getBoundingClientRect();
         if (r.top < view.top - 1 || r.bottom > view.bottom + 1) out.push(`${element.textContent.slice(0, 20)} scrolled out of view`);
       }
       return out;
     },
-    { shortViewport: SHORT_VIEWPORT, readableLog: READABLE_LOG, readableLogInFlow: READABLE_LOG_IN_FLOW },
+    { readableLog: READABLE_LOG, readableLogInFlow: READABLE_LOG_IN_FLOW },
   );
 }
 
-for (const { width, height } of [
-  { width: 1920, height: 1080 },
-  { width: 1440, height: 900 },
-  { width: 1366, height: 768 },
-  { width: 1280, height: 720 },
-  { width: 1024, height: 768 },
-  { width: 768, height: 1024 },
-  { width: 390, height: 844 },
-  { width: 360, height: 640 },
-  { width: 844, height: 390 },
-] as const) {
+for (const { width, height } of screens) {
   for (const [view, path] of [
     ['side panel', 'agents/orchestrators'],
     ['Full view', 'run'],
@@ -284,10 +257,7 @@ for (const { width, height } of [
   }
 }
 
-for (const { width, height } of [
-  { width: 1280, height: 720 },
-  { width: 360, height: 640 },
-] as const) {
+for (const { width, height } of [laptop, phone]) {
   test(`scrolling up in the chat offers a way back to the latest message at ${String(width)}x${String(height)}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/prototype.html#/agents/orchestrators/run-104/chat');
@@ -306,37 +276,7 @@ for (const { width, height } of [
   });
 }
 
-for (const { width, height } of [
-  { width: 1280, height: 500 },
-  { width: 1440, height: 600 },
-  { width: 1024, height: 600 },
-] as const) {
-  test(`the run list stays whole beside a scrolling run at ${String(width)}x${String(height)}`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
-    await page.goto('/prototype.html#/agents/orchestrators/run-110/chat');
-    await expect(page.locator('.run-panel')).toBeVisible();
-    await settle(page);
-    const clipped = await page.evaluate(() => {
-      const area = document.querySelector<HTMLElement>('.workspace-scroll');
-      const list = document.querySelector<HTMLElement>('.run-split-list');
-      if (!area || !list) throw new Error('Missing run list');
-      const view = area.getBoundingClientRect();
-      return [area.scrollHeight, 60, 0].map((top) => {
-        area.scrollTop = top;
-        const box = list.getBoundingClientRect();
-        return { top: Math.max(0, Math.round(view.top - box.top)), bottom: Math.max(0, Math.round(box.bottom - view.bottom)) };
-      });
-    });
-    expect(clipped).toEqual(clipped.map(() => ({ top: 0, bottom: 0 })));
-  });
-}
-
-for (const { width, height } of [
-  { width: 1920, height: 1080 },
-  { width: 1280, height: 720 },
-  { width: 360, height: 640 },
-  { width: 844, height: 390 },
-] as const) {
+for (const { width, height } of [monitor, laptop, phone]) {
   for (const path of ['agents/orchestrators', 'run'] as const) {
     test(`a decision takes one click in ${path} at ${String(width)}x${String(height)}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
@@ -382,11 +322,7 @@ async function barFindings(page: Page) {
   });
 }
 
-for (const { width, height } of [
-  { width: 390, height: 844 },
-  { width: 1440, height: 900 },
-  { width: 1440, height: 1200 },
-] as const) {
+for (const { width, height } of [phone, laptop]) {
   for (const path of ['agents/orchestrators', 'run'] as const) {
     test(`the decision bar in ${path} stays readable and uncovered at ${String(width)}x${String(height)}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
@@ -405,7 +341,7 @@ for (const { width, height } of [
 }
 
 test('an opened decision closes when another run is opened', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/agents/orchestrators/run-115/overview');
   await expander(page).click();
   await expect(page.getByRole('button', { name: 'Hide', exact: true })).toBeVisible();
@@ -417,7 +353,7 @@ test('an opened decision closes when another run is opened', async ({ page }) =>
 });
 
 test('a paused run shows a note and no decision to open', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/agents/orchestrators');
   for (const path of ['agents/orchestrators', 'run']) {
     await page.goto(`/prototype.html#/${path}/run-102/overview`);

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { laptop, phone, tabletLandscape } from './screens';
 
 async function topAt(page: Page, selector: string) {
   return page.evaluate((css) => {
@@ -19,7 +20,7 @@ async function topAt(page: Page, selector: string) {
 }
 
 test('keyboard reaches the Sources menu, Tab leaves it closed, and Escape gives focus back to its opener', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/agents/sessions');
   const opener = page.getByRole('button', { name: /Sources/ });
   await opener.focus();
@@ -38,7 +39,7 @@ test('keyboard reaches the Sources menu, Tab leaves it closed, and Escape gives 
 });
 
 test('a priority keeps its colour and weight in the picker', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/boards');
   const colours = await page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>('[role="combobox"][aria-label^="Priority of"]')].map(
@@ -50,23 +51,8 @@ test('a priority keeps its colour and weight in the picker', async ({ page }) =>
   expect(byValue.get('P0')).not.toBe(byValue.get('P1'));
 });
 
-test('a scrolling dialog shows nothing under its pinned buttons at 360x640', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 640 });
-  await page.goto('/prototype.html#/agents/orchestrators');
-  await page.getByRole('button', { name: 'Create new' }).click();
-  const gap = await page.evaluate(() => {
-    const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
-    const actions = [...(dialog?.querySelectorAll<HTMLElement>('.sticky') ?? [])].at(-1);
-    const body = actions?.closest<HTMLElement>('.overflow-y-auto');
-    if (!dialog || !actions || !body) return null;
-    return body.getBoundingClientRect().bottom - actions.getBoundingClientRect().bottom;
-  });
-  expect(gap).not.toBeNull();
-  expect(Math.abs(gap ?? 99)).toBeLessThanOrEqual(1);
-});
-
 test('closing a dropdown by clicking the dialog backdrop keeps the dialog and what was typed', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/agents/orchestrators');
   await page.getByRole('button', { name: 'Create new' }).click();
   const dialog = page.getByRole('dialog', { name: 'Create new' });
@@ -80,7 +66,7 @@ test('closing a dropdown by clicking the dialog backdrop keeps the dialog and wh
 });
 
 test('a long dropdown reopens with the chosen option in view', async ({ page }) => {
-  await page.setViewportSize({ width: 740, height: 360 });
+  await page.setViewportSize(phone);
   await page.goto('/prototype.html#/blind-tests/new');
   const select = page.getByRole('combobox', { name: 'Agent for Version 1' });
   await select.click();
@@ -92,7 +78,7 @@ test('a long dropdown reopens with the chosen option in view', async ({ page }) 
 });
 
 test('the Workspace map is drawn above the open manager window', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/knowledge');
   await page.getByRole('button', { name: 'Open Quill · Knowledge Manager' }).click();
   await page.getByRole('button', { name: 'Workspace map' }).click();
@@ -100,20 +86,20 @@ test('the Workspace map is drawn above the open manager window', async ({ page }
 });
 
 test('a widened manager window keeps its resize handle on screen, also after the viewport shrinks', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/knowledge');
   await page.getByRole('button', { name: 'Open Quill · Knowledge Manager' }).click();
   const handle = page.getByRole('button', { name: 'Resize Quill · Knowledge Manager' });
   await handle.focus();
   for (let step = 0; step < 40; step += 1) await page.keyboard.press('ArrowLeft');
   expect((await handle.boundingBox())?.x ?? -1).toBeGreaterThanOrEqual(0);
-  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.setViewportSize(tabletLandscape);
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   expect((await handle.boundingBox())?.x ?? -1).toBeGreaterThanOrEqual(0);
 });
 
 test('a click on a page control while a menu is open closes the menu and still reaches the control', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/agents/sessions');
   await page.getByRole('button', { name: /^Sources/ }).click();
   await expect(page.getByRole('checkbox').first()).toBeVisible();

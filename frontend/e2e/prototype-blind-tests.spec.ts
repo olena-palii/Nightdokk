@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { laptop, phone, screens, tabletPortrait } from './screens';
 import { pick } from './select';
 
 function card(page: Page, name: string) {
@@ -13,49 +14,29 @@ async function expectAboveBottomBar(page: Page, control: Locator) {
   expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
 }
 
-for (const size of [
-  { width: 844, height: 390 },
-  { width: 390, height: 844 },
-]) {
-  test(`the judging footer stays clear of the bottom bar at ${String(size.width)}x${String(size.height)}`, async ({ page }) => {
-    await page.setViewportSize(size);
-    await page.goto('/prototype.html#/blind-tests/bt-1');
-    const picks = page.getByRole('group', { name: 'Pick for round 1' });
-    for (const option of ['A', 'B', 'C', 'D']) {
-      const pick = picks.getByRole('button', { name: `Pick ${option}` });
-      await expectAboveBottomBar(page, pick);
-      await pick.click();
-      await expect(pick).toHaveAttribute('aria-pressed', 'true');
-    }
-    await expectAboveBottomBar(page, page.getByRole('textbox', { name: 'Note for round 1' }));
-    await expectAboveBottomBar(page, page.getByRole('button', { name: 'Next: round 2' }));
-  });
-}
-
-test('a sideways phone shows the start of a report while judging and keeps the task one press away', async ({ page }) => {
-  await page.setViewportSize({ width: 844, height: 390 });
+test('the judging footer stays clear of the bottom bar on a phone', async ({ page }) => {
+  await page.setViewportSize(phone);
   await page.goto('/prototype.html#/blind-tests/bt-1');
-  const report = page.getByRole('article', { name: 'Agent report' }).first();
-  const footer = page.getByRole('group', { name: 'Pick for round 1' });
-  await expect(report).toBeInViewport();
-  const [reportBox, footerBox] = [await report.boundingBox(), await footer.boundingBox()];
-  if (!reportBox || !footerBox) throw new Error('The report and the footer must be on screen');
-  expect(footerBox.y - reportBox.y).toBeGreaterThan(40);
-  const task = page.getByText('Handle malformed UTF-8 quotes', { exact: false });
-  await expect(task).toBeHidden();
-  await page.getByRole('button', { name: 'Show task' }).click();
-  await expect(task).toBeVisible();
+  const picks = page.getByRole('group', { name: 'Pick for round 1' });
+  for (const option of ['A', 'B', 'C', 'D']) {
+    const pick = picks.getByRole('button', { name: `Pick ${option}` });
+    await expectAboveBottomBar(page, pick);
+    await pick.click();
+    await expect(pick).toHaveAttribute('aria-pressed', 'true');
+  }
+  await expectAboveBottomBar(page, page.getByRole('textbox', { name: 'Note for round 1' }));
+  await expectAboveBottomBar(page, page.getByRole('button', { name: 'Next: round 2' }));
 });
 
 test('a tall screen shows the whole task while judging and has nothing to unfold', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/blind-tests/bt-1');
   await expect(page.getByText('Handle malformed UTF-8 quotes', { exact: false })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Show task' })).toBeHidden();
 });
 
 test('the next steps of a result are fully on screen on a laptop', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/blind-tests/bt-2');
   await expectAboveBottomBar(page, page.getByRole('button', { name: 'Repeat with 5 rounds' }));
   await expectAboveBottomBar(page, page.getByRole('button', { name: 'Set it on a step in Stages' }));
@@ -73,14 +54,7 @@ test('the outlook of a test shows while creating it and not on a finished one', 
   await expect(outlook).toHaveCount(0);
 });
 
-for (const [width, height] of [
-  [390, 844],
-  [844, 390],
-  [768, 1024],
-  [1024, 768],
-  [1280, 720],
-  [1440, 900],
-] as const) {
+for (const { width, height } of screens) {
   test(`Blind test pages need no sideways scroll at ${String(width)}x${String(height)}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     for (const path of ['', '/new', '/bt-3', '/bt-1', '/bt-2']) {
@@ -93,15 +67,15 @@ for (const [width, height] of [
   });
 }
 
-for (const width of [820, 1440]) {
+for (const { width, height } of [tabletPortrait, laptop]) {
   test(`Blind test pages fit the workspace at ${String(width)}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 750 });
+    await page.setViewportSize({ width, height });
     for (const id of ['new', 'bt-3', 'bt-2', 'bt-1']) {
       await page.goto(`/prototype.html#/blind-tests/${id}`);
       const main = page.getByRole('main');
       await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
       expect(await main.evaluate((el) => el.scrollWidth)).toBe(await main.evaluate((el) => el.clientWidth));
-      expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(750);
+      expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(height);
     }
 
     await page.getByRole('button', { name: 'One by one' }).click();

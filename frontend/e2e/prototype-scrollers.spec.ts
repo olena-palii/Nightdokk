@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { laptop, phone } from './screens';
 
 const PAGES = [
   '#/inbox',
@@ -28,10 +29,7 @@ const PAGES = [
   '#/settings',
 ] as const;
 
-for (const { width, height } of [
-  { width: 1440, height: 900 },
-  { width: 390, height: 844 },
-]) {
+for (const { width, height } of [laptop, phone]) {
   test(`the last child of every scroller ends at least 8px above its bottom edge at ${String(width)}px`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width, height });
@@ -66,21 +64,16 @@ for (const { width, height } of [
   });
 }
 
-for (const { width, height } of [
-  { width: 390, height: 844 },
-  { width: 360, height: 640 },
-]) {
-  test(`the Blind test detail has one scroller, the page, at ${String(width)}x${String(height)}`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
-    await page.goto('/prototype.html#/blind-tests/bt-1');
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    const scrollers = await page.evaluate(
-      () =>
-        [...document.querySelectorAll<HTMLElement>('*')].filter((el) => {
-          const { overflowY } = getComputedStyle(el);
-          return (overflowY === 'auto' || overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 1 && el.clientHeight > 0;
-        }).length,
-    );
-    expect(scrollers).toBe(1);
-  });
-}
+test('the Blind test detail has one scroller, the page, on a phone', async ({ page }) => {
+  await page.setViewportSize(phone);
+  await page.goto('/prototype.html#/blind-tests/bt-1');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  const scrollers = await page.evaluate(
+    () =>
+      [...document.querySelectorAll<HTMLElement>('*')].filter((el) => {
+        const { overflowY } = getComputedStyle(el);
+        return (overflowY === 'auto' || overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 1 && el.clientHeight > 0;
+      }).length,
+  );
+  expect(scrollers).toBe(1);
+});

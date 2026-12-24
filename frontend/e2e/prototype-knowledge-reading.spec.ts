@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { laptop, phone, tabletLandscape, tabletPortrait } from './screens';
 
 const OPEN_LONG_NOTE = '/prototype.html#/knowledge';
 
@@ -19,8 +20,8 @@ async function scrollNote(page: Page, top: number) {
   return leaf;
 }
 
-test.describe('Knowledge book at 1440x700', () => {
-  test.use({ viewport: { width: 1440, height: 700 } });
+test.describe('Knowledge book on a landscape tablet', () => {
+  test.use({ viewport: tabletLandscape });
 
   test('keeps the title row and the book still while the note scrolls, with two leaves of one height', async ({ page }) => {
     await page.goto(OPEN_LONG_NOTE);
@@ -35,7 +36,7 @@ test.describe('Knowledge book at 1440x700', () => {
 
     const outer = page.locator('.workspace-scroll');
     expect(await outer.evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(0);
-    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(700);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(tabletLandscape.height);
   });
 
   test('reading mode hides the mast, crew, title and footer, keeps the manager button, and Collapse restores the boxes', async ({
@@ -43,7 +44,7 @@ test.describe('Knowledge book at 1440x700', () => {
   }) => {
     await page.goto(OPEN_LONG_NOTE);
     const before = await boxes(page);
-    const leaf = await scrollNote(page, 120);
+    const leaf = await scrollNote(page, 60);
     const scrolled = await leaf.evaluate((element) => element.scrollTop);
     expect(scrolled).toBeGreaterThan(0);
     const title = await page.getByRole('article').getByRole('heading', { level: 2 }).textContent();
@@ -56,7 +57,9 @@ test.describe('Knowledge book at 1440x700', () => {
     await expect(page.getByRole('region', { name: 'Contents' })).toBeVisible();
     await expect(page.getByRole('group', { name: 'Provider limits' })).toBeHidden();
     await expect(page.getByRole('button', { name: 'GrandCapital' })).toBeHidden();
-    expect(await page.locator('.workspace-body').evaluate((element) => element.getBoundingClientRect().bottom)).toBe(700);
+    expect(await page.locator('.workspace-body').evaluate((element) => element.getBoundingClientRect().bottom)).toBe(
+      tabletLandscape.height,
+    );
     const manager = page.getByRole('button', { name: /Knowledge Manager/ });
     await expect(manager).toBeVisible();
     await expect(page.getByRole('article').getByRole('heading', { level: 2 })).toHaveText(title ?? '');
@@ -100,11 +103,7 @@ test.describe('Knowledge book at 1440x700', () => {
   });
 });
 
-for (const [width, height] of [
-  [1440, 900],
-  [820, 1180],
-  [390, 844],
-] as const) {
+for (const { width, height } of [laptop, tabletPortrait, phone]) {
   test(`the manager button floats at the bottom right in reading mode at ${String(width)}x${String(height)}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto(OPEN_LONG_NOTE);
@@ -133,7 +132,7 @@ for (const [width, height] of [
 }
 
 test.describe('Knowledge book on a phone', () => {
-  test.use({ viewport: { width: 390, height: 844 } });
+  test.use({ viewport: phone });
 
   for (const reading of [false, true]) {
     test(`shows the contents and the note one at a time${reading ? ' in reading mode' : ''}`, async ({ page }) => {
@@ -152,7 +151,7 @@ test.describe('Knowledge book on a phone', () => {
       await page.getByRole('button', { name: 'Contents' }).click();
       await expect(contents).toBeVisible();
       await expect(note).toBeHidden();
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(phone.width);
     });
   }
 });

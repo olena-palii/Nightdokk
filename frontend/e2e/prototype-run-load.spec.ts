@@ -1,11 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { laptop, phone, tabletLandscape, tabletPortrait } from './screens';
 
-const SIZES = [
-  { width: 1440, height: 900 },
-  { width: 1024, height: 768 },
-  { width: 768, height: 1024 },
-  { width: 390, height: 844 },
-] as const;
+const SIZES = [laptop, tabletLandscape, tabletPortrait, phone] as const;
 const RUNS = [
   { id: 'run-107', meters: 2 },
   { id: 'run-061', meters: 0 },

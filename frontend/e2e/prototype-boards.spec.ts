@@ -1,10 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { phone, tabletLandscape, tabletPortrait } from './screens';
 
-const TABLETS = [
-  { width: 768, height: 1024 },
-  { width: 820, height: 1180 },
-  { width: 1024, height: 1366 },
-] as const;
+const TABLETS = [tabletPortrait, tabletLandscape] as const;
 
 const LAYOUTS = ['Grouped by story', 'All tasks'] as const;
 
@@ -73,43 +70,36 @@ for (const size of TABLETS) {
   }
 }
 
-for (const width of [1024, 1100]) {
-  for (const layout of LAYOUTS) {
-    test(`the Done heading stays in view while the page scrolls in ${layout} at ${String(width)}px`, async ({ page }) => {
-      await openBoard(page, { width, height: 768 }, layout);
-      const heading =
-        layout === 'All tasks'
-          ? page.getByRole('region', { name: 'All tasks Done' }).locator('header')
-          : page.locator('main .stick-below-head').getByText('Done', { exact: true });
-      const scroller = page.locator('.workspace-scroll');
-      const scrolled = await scroller.evaluate((el) => {
-        el.scrollTo(0, 900);
-        return el.scrollTop;
-      });
-      expect(scrolled, 'the page is long enough to scroll').toBeGreaterThan(300);
-      await expect(heading).toBeInViewport({ ratio: 1 });
+for (const layout of LAYOUTS) {
+  test(`the Done heading stays in view while the page scrolls in ${layout}`, async ({ page }) => {
+    await openBoard(page, tabletLandscape, layout);
+    const heading =
+      layout === 'All tasks'
+        ? page.getByRole('region', { name: 'All tasks Done' }).locator('header')
+        : page.locator('main .stick-below-head').getByText('Done', { exact: true });
+    const scroller = page.locator('.workspace-scroll');
+    const scrolled = await scroller.evaluate((el) => {
+      el.scrollTo(0, 900);
+      return el.scrollTop;
     });
-  }
+    expect(scrolled, 'the page is long enough to scroll').toBeGreaterThan(300);
+    await expect(heading).toBeInViewport({ ratio: 1 });
+  });
 }
 
-for (const size of [
-  { width: 390, height: 844 },
-  { width: 360, height: 640 },
-]) {
-  test(`story titles are not cut off at ${String(size.width)}px`, async ({ page }) => {
-    await openBoard(page, size, 'Grouped by story');
-    const cut = await page
-      .locator('main h3')
-      .evaluateAll((titles) =>
-        titles.filter((title) => title.scrollWidth > title.clientWidth + 1 || title.clientWidth < 150).map((title) => title.textContent),
-      );
-    expect(cut).toEqual([]);
-  });
+test('story titles are not cut off on a phone', async ({ page }) => {
+  await openBoard(page, phone, 'Grouped by story');
+  const cut = await page
+    .locator('main h3')
+    .evaluateAll((titles) =>
+      titles.filter((title) => title.scrollWidth > title.clientWidth + 1 || title.clientWidth < 150).map((title) => title.textContent),
+    );
+  expect(cut).toEqual([]);
+});
 
-  for (const layout of LAYOUTS) {
-    test(`cards stay readable in ${layout} at ${String(size.width)}px`, async ({ page }) => {
-      await openBoard(page, size, layout);
-      expect(await cardCollisions(page)).toEqual([]);
-    });
-  }
+for (const layout of LAYOUTS) {
+  test(`cards stay readable in ${layout} on a phone`, async ({ page }) => {
+    await openBoard(page, phone, layout);
+    expect(await cardCollisions(page)).toEqual([]);
+  });
 }

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { laptop, phone, tabletLandscape, tabletPortrait } from './screens';
 
 const PAGES = ['#/stages', '#/stages/orchestrator', '#/stages/implement', '#/stages/verify', '#/stages/ci', '#/stages/review'] as const;
 
@@ -30,12 +31,7 @@ function layoutProblems(): string[] {
   return problems;
 }
 
-for (const { width, height } of [
-  { width: 1440, height: 900 },
-  { width: 1024, height: 768 },
-  { width: 768, height: 1024 },
-  { width: 390, height: 844 },
-]) {
+for (const { width, height } of [laptop, tabletLandscape, tabletPortrait, phone]) {
   for (const hash of PAGES) {
     test(`nothing on ${hash} overflows or overlaps at ${String(width)}x${String(height)}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
@@ -48,7 +44,7 @@ for (const { width, height } of [
 }
 
 test('the four stages follow the coordinator in the order of a run', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/stages');
   const tops = async (name: string) => (await page.getByRole('button', { name, exact: true }).boundingBox())?.y ?? -1;
   const order = [];

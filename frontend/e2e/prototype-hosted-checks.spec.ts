@@ -1,11 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { laptop, phone, tabletLandscape, tabletPortrait } from './screens';
 
-for (const { width, height } of [
-  { width: 1440, height: 900 },
-  { width: 1024, height: 768 },
-  { width: 768, height: 1024 },
-  { width: 390, height: 844 },
-]) {
+for (const { width, height } of [laptop, tabletLandscape, tabletPortrait, phone]) {
   test(`a run whose hosted checks cannot start asks to accept local checks at ${String(width)}px`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/prototype.html#/agents/requests/run-119/overview');

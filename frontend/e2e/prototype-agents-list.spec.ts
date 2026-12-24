@@ -1,9 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { laptop, monitor, phone, tabletLandscape } from './screens';
 
-const SIZES = [
-  { width: 1440, height: 900 },
-  { width: 390, height: 844 },
-] as const;
+const SIZES = [laptop, phone] as const;
 
 const days = (page: Page) => page.getByRole('rowheader');
 
@@ -29,11 +27,7 @@ async function columnWidths(page: Page) {
   return page.getByRole('columnheader').evaluateAll((headers) => headers.map((header) => Math.round(header.getBoundingClientRect().width)));
 }
 
-for (const { width, height } of [
-  { width: 1440, height: 900 },
-  { width: 1280, height: 720 },
-  { width: 1024, height: 768 },
-] as const) {
+for (const { width, height } of [laptop, tabletLandscape] as const) {
   test(`your move widens no column, with or without an open run, at ${String(width)}x${String(height)}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     for (const path of ['requests/run-118', 'ready/run-103', 'requests', 'ready']) {
@@ -64,12 +58,7 @@ async function moves(page: Page) {
 }
 
 test('your move stays on one line and hides when the column is too narrow for it', async ({ page }) => {
-  for (const { width, height } of [
-    { width: 1920, height: 1080 },
-    { width: 1440, height: 900 },
-    { width: 1024, height: 768 },
-    { width: 390, height: 844 },
-  ]) {
+  for (const { width, height } of [monitor, laptop, tabletLandscape, phone]) {
     await page.setViewportSize({ width, height });
     for (const path of width < 1024 ? ['requests', 'ready'] : ['requests', 'ready', 'ready/run-103/report']) {
       await page.goto(`/prototype.html#/agents/${path}`);
@@ -77,7 +66,7 @@ test('your move stays on one line and hides when the column is too narrow for it
       expect((await moves(page)).filter((move) => move.lines !== 1 || !move.shown)).toEqual([]);
     }
   }
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/agents/ready');
   await page
     .locator('.owner-move')
@@ -87,7 +76,7 @@ test('your move stays on one line and hides when the column is too narrow for it
 });
 
 test('the day rows take no width from the run titles beside an open run', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/agents/done/run-111/overview');
   await expect(days(page).first()).toBeVisible();
   const withDays = await columnWidths(page);
@@ -97,7 +86,7 @@ test('the day rows take no width from the run titles beside an open run', async 
 
 for (const tab of ['requests', 'sessions'] as const) {
   test(`no row of ${tab} changes height when another run is opened`, async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.setViewportSize(laptop);
     await page.goto(`/prototype.html#/agents/${tab}`);
     const rows = page.getByRole('table').locator('tbody tr');
     const heights = () => rows.evaluateAll((all) => all.map((row) => Math.round(row.getBoundingClientRect().height)));

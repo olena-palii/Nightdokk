@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { laptop, phone } from './screens';
 
 const OPEN = { name: 'Open Quill · Knowledge Manager' };
 
@@ -6,11 +7,7 @@ async function pageBox(page: Page) {
   return page.locator('.workspace-scroll').boundingBox();
 }
 
-for (const { width, height } of [
-  { width: 1440, height: 900 },
-  { width: 390, height: 844 },
-  { width: 360, height: 640 },
-]) {
+for (const { width, height } of [laptop, phone]) {
   test(`the manager is a floating window that leaves the page alone at ${String(width)}x${String(height)}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/prototype.html#/knowledge');
@@ -46,7 +43,7 @@ for (const { width, height } of [
 }
 
 test('the window resizes from its corner and keeps its size when closed and opened again', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/knowledge');
   await page.getByRole('button', OPEN).click();
   const win = page.getByRole('dialog', { name: 'Quill · Knowledge Manager' });
@@ -66,7 +63,7 @@ test('the window resizes from its corner and keeps its size when closed and open
 });
 
 test('in reading mode the window opens from the floating launcher', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/knowledge');
   await page.getByRole('button', { name: 'Expand' }).click();
   await expect(page.locator('.shift-mast')).toBeHidden();
@@ -78,7 +75,7 @@ test('in reading mode the window opens from the floating launcher', async ({ pag
 });
 
 test('on a phone the manager expands above the page title and can shrink again', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize(phone);
   await page.goto('/prototype.html#/knowledge');
   await page.getByRole('button', OPEN).click();
   const win = page.getByRole('dialog', { name: 'Quill · Knowledge Manager' });

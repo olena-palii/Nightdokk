@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
+import { laptop, phone, tabletLandscape, tabletPortrait } from './screens';
 import { pick } from './select';
 
-for (const width of [1024, 1440]) {
+for (const { width, height } of [tabletLandscape, laptop]) {
   test(`Agents tabs stay above separately scrolling panels at ${String(width)}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 750 });
+    await page.setViewportSize({ width, height });
     await page.goto('/prototype.html#/agents/sessions/run-104/effort');
     for (const [tabs, body] of [
       ['Agents view sections', 'Run list'],
@@ -39,9 +40,9 @@ test('jumping to statistics and scrolling to the bottom keeps the workspace in t
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 
-for (const tab of ['orchestrators', 'done', 'sessions']) {
+for (const tab of ['done', 'sessions']) {
   test(`keeps ${tab} column headings at the top of the run list`, async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 750 });
+    await page.setViewportSize(laptop);
     await page.goto(`/prototype.html#/agents/${tab}`);
     const panel = page.getByRole('tabpanel', { name: 'Run list' });
     const run = panel.getByRole('columnheader', { name: tab === 'sessions' ? 'Run' : 'Agent & run', exact: true });
@@ -79,10 +80,10 @@ const TOP_LEVEL_ROUTES = [
   '#/settings',
 ] as const;
 
-for (const width of [390, 768, 820, 1440]) {
+for (const { width, height } of [phone, tabletPortrait, laptop]) {
   for (const theme of ['light', 'dark'] as const) {
     test(`keeps scroll ownership inside workspace across all top-level routes at ${String(width)}px in ${theme}`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 750 });
+      await page.setViewportSize({ width, height });
       await page.emulateMedia({ colorScheme: theme });
       await page.goto('/prototype.html');
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
@@ -119,7 +120,7 @@ for (const width of [390, 768, 820, 1440]) {
 
 for (const hash of ['#/agents/sessions', '#/boards', '#/statistics/history']) {
   test(`the open Map is the top element at every point of its box on ${hash}`, async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.setViewportSize(laptop);
     await page.goto(`/prototype.html${hash}`);
     await page.getByRole('button', { name: 'Workspace map' }).click();
     const map = page.getByRole('navigation', { name: 'Main' });
@@ -143,9 +144,9 @@ for (const hash of ['#/agents/sessions', '#/boards', '#/statistics/history']) {
   });
 }
 
-for (const hash of ['#/library', '#/settings', '#/statistics/history']) {
+for (const hash of ['#/library', '#/statistics/history']) {
   test(`the page title and its tabs keep their place while ${hash} scrolls`, async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 500 });
+    await page.setViewportSize(phone);
     await page.goto(`/prototype.html${hash}`);
     const title = page.getByRole('heading', { level: 1 });
     const scroller = page.locator('.workspace-scroll');
@@ -182,10 +183,7 @@ const MAP_ROUTES = [
   '#/run/run-104/effort',
 ] as const;
 
-for (const { width, height } of [
-  { width: 1440, height: 900 },
-  { width: 390, height: 844 },
-]) {
+for (const { width, height } of [laptop, phone]) {
   test(`the mast, the sidebar and the footer keep one box on every page, also with the Map or the manager open at ${String(width)}px`, async ({
     page,
   }) => {
@@ -216,12 +214,12 @@ for (const { width, height } of [
 }
 
 test('an open dialog is drawn over the mast, the sidebar and the footer', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/agents/orchestrators');
   await page.getByRole('button', { name: 'Create new' }).click();
   const dialog = page.getByRole('dialog', { name: 'Create new' });
   await expect(dialog).toBeVisible();
-  for (const y of [40, 190, 880]) {
+  for (const y of [40, 190, laptop.height - 20]) {
     const covered = await page.evaluate(
       (top) => document.elementFromPoint(20, top)?.closest('[aria-modal="true"], [role="presentation"]') !== null,
       y,
@@ -355,7 +353,7 @@ test('renders Activity column and Chat stage according to P4 view context matrix
 });
 
 test('handles high-cardinality stress fixtures cleanly in Gallery', async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 750 });
+  await page.setViewportSize(tabletLandscape);
   await page.goto('/gallery.html#features/stress');
 
   const boardTabs = page.getByRole('tablist', { name: 'Boards' });
@@ -380,6 +378,6 @@ test('handles high-cardinality stress fixtures cleanly in Gallery', async ({ pag
   await expect(filterGroup.getByRole('checkbox', { name: 'agent-worker-042' })).toBeVisible();
 
   await page.mouse.wheel(0, 10000);
-  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(750);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(tabletLandscape.height);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });

@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { laptop, phone } from './screens';
 
-for (const width of [390, 1440]) {
+for (const { width, height } of [phone, laptop]) {
   test(`Create new starts an orchestrator and opens its run at ${String(width)}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 800 });
+    await page.setViewportSize({ width, height });
     await page.goto('/prototype.html#/agents');
     await page.getByRole('button', { name: 'Create new' }).click();
     const dialog = page.getByRole('dialog', { name: 'Create new' });

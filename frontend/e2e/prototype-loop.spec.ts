@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { laptop, phone, screens, tabletPortrait } from './screens';
 
-async function open(page: Page, hash: string, width: number, height = 900) {
+async function open(page: Page, hash: string, width: number, height: number) {
   await page.setViewportSize({ width, height });
   await page.goto(`/prototype.html${hash}`);
   await expect(page.locator('main')).toBeVisible();
@@ -21,14 +22,7 @@ async function createWithFourMetrics(page: Page) {
   return page.getByRole('article').filter({ hasText: 'Four watched numbers' });
 }
 
-for (const { width, height } of [
-  { width: 390, height: 844 },
-  { width: 768, height: 1024 },
-  { width: 1024, height: 768 },
-  { width: 1280, height: 720 },
-  { width: 1440, height: 900 },
-  { width: 1920, height: 1080 },
-]) {
+for (const { width, height } of screens) {
   test(`the improvement strip stays low and whole at ${String(width)}px`, async ({ page }) => {
     for (const hash of ['#/issues/issues', '#/issues/tags', '#/experiments']) {
       await open(page, hash, width, height);
@@ -46,13 +40,13 @@ for (const { width, height } of [
   });
 }
 
-for (const { width, rows, shown } of [
-  { width: 390, rows: 1, shown: 1 },
-  { width: 768, rows: 2, shown: 4 },
-  { width: 1440, rows: 1, shown: 4 },
+for (const { width, height, rows, shown } of [
+  { ...phone, rows: 1, shown: 1 },
+  { ...tabletPortrait, rows: 2, shown: 4 },
+  { ...laptop, rows: 1, shown: 4 },
 ]) {
   test(`a card with four watched metrics lays them out whole at ${String(width)}px`, async ({ page }) => {
-    await open(page, '#/experiments', width);
+    await open(page, '#/experiments', width, height);
     const card = await createWithFourMetrics(page);
     const pairs = card.getByRole('list', { name: 'Before and after' }).getByRole('listitem').filter({ visible: true });
     await expect(pairs).toHaveCount(shown);
@@ -64,7 +58,7 @@ for (const { width, rows, shown } of [
 }
 
 test('on a phone the card title uses the card, not the room left beside the buttons', async ({ page }) => {
-  await open(page, '#/experiments', 390, 844);
+  await open(page, '#/experiments', phone.width, phone.height);
   const card = page.getByRole('article').first();
   const title = await card.getByRole('heading', { level: 3 }).boundingBox();
   const box = await card.boundingBox();
@@ -72,7 +66,7 @@ test('on a phone the card title uses the card, not the room left beside the butt
 });
 
 test('the experiment report hides nothing sideways on a phone', async ({ page }) => {
-  await open(page, '#/experiments', 390, 844);
+  await open(page, '#/experiments', phone.width, phone.height);
   await page
     .getByRole('button', { name: /^Report for / })
     .first()

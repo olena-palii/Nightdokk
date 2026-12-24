@@ -1,12 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
+import { laptop, phone, tabletLandscape, tabletPortrait } from './screens';
 
 const RUNS = ['run-104', 'run-108', 'run-103', 'run-118'] as const;
-const SIZES = [
-  { width: 1440, height: 900 },
-  { width: 1024, height: 768 },
-  { width: 768, height: 1024 },
-  { width: 390, height: 844 },
-] as const;
+const SIZES = [laptop, tabletLandscape, tabletPortrait, phone] as const;
 
 const journal = (page: Page) => page.getByRole('list', { name: 'Coordinator journal' });
 

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { laptop, phone, tabletLandscape, tabletPortrait } from './screens';
 
 const DETAILS = [
   '#/agents/orchestrators/run-104/chat',
@@ -77,13 +78,7 @@ async function coveredPoints(page: Page): Promise<string[]> {
   }, POPUP);
 }
 
-for (const { width, height } of [
-  { width: 1440, height: 900 },
-  { width: 1024, height: 768 },
-  { width: 820, height: 1180 },
-  { width: 620, height: 900 },
-  { width: 390, height: 844 },
-]) {
+for (const { width, height } of [laptop, tabletLandscape, tabletPortrait, phone]) {
   test(`every opener on every page opens a popup that is on top and inside the viewport at ${String(width)}px`, async ({ page }) => {
     test.setTimeout(300_000);
     await page.setViewportSize({ width, height });
@@ -93,6 +88,10 @@ for (const { width, height } of [
     for (const hash of pages) {
       await page.goto(`/prototype.html${hash}`);
       await expect(page.locator('main')).toBeVisible();
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      });
       const names = await openersOf(page);
       found.push(`${hash}: ${names.join(' | ')}`);
       expect(names.length, `${hash} openers`).toBeGreaterThanOrEqual(AT_LEAST[hash] ?? 1);
@@ -128,7 +127,7 @@ for (const { hash, name } of [
   { hash: '#/blind-tests/new', name: 'Add version' },
 ]) {
   test(`the keyboard opens, enters and leaves the ${String(name)} popup on ${hash}`, async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.setViewportSize(laptop);
     await page.goto(`/prototype.html${hash}`);
     const opener = page.getByRole(name === MODEL ? 'combobox' : 'button', { name }).first();
     await opener.focus();

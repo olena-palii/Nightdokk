@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { laptop, phone, tabletLandscape } from './screens';
 
 const PROFILES = ['default', 'low-cost', 'double-review'];
 
@@ -11,11 +12,7 @@ async function open(page: Page, hash: string, width: number, height: number) {
   });
 }
 
-for (const [width, height] of [
-  [1440, 900],
-  [1024, 768],
-  [390, 844],
-] as const) {
+for (const { width, height } of [laptop, tabletLandscape, phone]) {
   test(`every run in the list shows its profile at ${String(width)}x${String(height)}`, async ({ page }) => {
     for (const hash of ['agents/orchestrators', 'agents/requests/run-104/chat', 'agents/done']) {
       if (hash.includes('/run-') && width < 1024) continue;
@@ -36,8 +33,8 @@ for (const [width, height] of [
   });
 }
 
-test('the profile cards stay under 430px with a full-size radar at 1440x900', async ({ page }) => {
-  await open(page, 'statistics/efficiency', 1440, 900);
+test('the profile cards stay under 430px with a full-size radar on a laptop', async ({ page }) => {
+  await open(page, 'statistics/efficiency', laptop.width, laptop.height);
   for (const profile of PROFILES) {
     const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name: profile, exact: true }) });
     await expect(card).toBeVisible();
