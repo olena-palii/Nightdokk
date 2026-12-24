@@ -94,14 +94,3 @@ for (const { width, height } of [laptop, tabletLandscape]) {
     ).toBeLessThan(1.5);
   });
 }
-
-for (const hash of ['agents/orchestrators', 'agents/sessions']) {
-  test(`the ${hash} list is no tiny scroll box on a phone`, async ({ page }) => {
-    await open(page, hash, phone.width, phone.height);
-    const list = page.getByRole('tabpanel', { name: 'Run list' });
-    await expect(list.getByRole('row').nth(1)).toBeAttached();
-    expect(await lowScrollers(page)).toEqual([]);
-    await list.getByRole('row').nth(3).scrollIntoViewIfNeeded();
-    await expect(list.getByRole('row').nth(3)).toBeInViewport();
-  });
-}

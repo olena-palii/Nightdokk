@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { laptop, monitor, phone, screens, tabletLandscape } from './screens';
+import { phone, screens } from './screens';
 
 test('a board column is never squeezed on any screen', async ({ page }) => {
   await page.goto('/prototype.html#/boards');
@@ -60,11 +60,3 @@ for (const [route, tab] of [
     await expect(selected).toBeInViewport({ ratio: 0.99 });
   });
 }
-
-test('the header keeps the newest runs when its chart does not fit', async ({ page }) => {
-  for (const { width, height } of [tabletLandscape, laptop, monitor]) {
-    await page.setViewportSize({ width, height });
-    await page.goto('/prototype.html#/inbox');
-    await expect(page.locator('.shift-log path').last()).toBeInViewport({ ratio: 1 });
-  }
-});

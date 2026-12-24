@@ -88,6 +88,10 @@ for (const { width, height } of [laptop, tabletLandscape, tabletPortrait, phone]
     for (const hash of pages) {
       await page.goto(`/prototype.html${hash}`);
       await expect(page.locator('main')).toBeVisible();
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      });
       const names = await openersOf(page);
       found.push(`${hash}: ${names.join(' | ')}`);
       expect(names.length, `${hash} openers`).toBeGreaterThanOrEqual(AT_LEAST[hash] ?? 1);

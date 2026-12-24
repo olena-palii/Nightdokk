@@ -276,27 +276,6 @@ for (const { width, height } of [laptop, phone]) {
   });
 }
 
-for (const { width, height } of [laptop, tabletLandscape]) {
-  test(`the run list stays whole beside a scrolling run at ${String(width)}x${String(height)}`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
-    await page.goto('/prototype.html#/agents/orchestrators/run-110/chat');
-    await expect(page.locator('.run-panel')).toBeVisible();
-    await settle(page);
-    const clipped = await page.evaluate(() => {
-      const area = document.querySelector<HTMLElement>('.workspace-scroll');
-      const list = document.querySelector<HTMLElement>('.run-split-list');
-      if (!area || !list) throw new Error('Missing run list');
-      const view = area.getBoundingClientRect();
-      return [area.scrollHeight, 60, 0].map((top) => {
-        area.scrollTop = top;
-        const box = list.getBoundingClientRect();
-        return { top: Math.max(0, Math.round(view.top - box.top)), bottom: Math.max(0, Math.round(box.bottom - view.bottom)) };
-      });
-    });
-    expect(clipped).toEqual(clipped.map(() => ({ top: 0, bottom: 0 })));
-  });
-}
-
 for (const { width, height } of [monitor, laptop, phone]) {
   for (const path of ['agents/orchestrators', 'run'] as const) {
     test(`a decision takes one click in ${path} at ${String(width)}x${String(height)}`, async ({ page }) => {

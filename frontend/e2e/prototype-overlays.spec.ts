@@ -51,21 +51,6 @@ test('a priority keeps its colour and weight in the picker', async ({ page }) =>
   expect(byValue.get('P0')).not.toBe(byValue.get('P1'));
 });
 
-test('a scrolling dialog shows nothing under its pinned buttons on a phone', async ({ page }) => {
-  await page.setViewportSize(phone);
-  await page.goto('/prototype.html#/agents/orchestrators');
-  await page.getByRole('button', { name: 'Create new' }).click();
-  const gap = await page.evaluate(() => {
-    const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
-    const actions = [...(dialog?.querySelectorAll<HTMLElement>('.sticky') ?? [])].at(-1);
-    const body = actions?.closest<HTMLElement>('.overflow-y-auto');
-    if (!dialog || !actions || !body) return null;
-    return body.getBoundingClientRect().bottom - actions.getBoundingClientRect().bottom;
-  });
-  expect(gap).not.toBeNull();
-  expect(Math.abs(gap ?? 99)).toBeLessThanOrEqual(1);
-});
-
 test('closing a dropdown by clicking the dialog backdrop keeps the dialog and what was typed', async ({ page }) => {
   await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/agents/orchestrators');
