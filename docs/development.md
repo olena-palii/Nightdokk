@@ -102,13 +102,15 @@ Useful simulated prompts with **Codex**:
 
 ## Verification suites
 
-Run all required checks before opening a PR:
+Checks run by themselves in two places: the quick ones in the [commit hooks](#commit-hooks), all of them in [CI](#ci). Nobody has to run them by hand before a commit or a pull request. To look into one failure, run only the check or test that failed.
+
+To run everything except the layout tests on demand:
 
 ```sh
 npm run check
 ```
 
-To run the fast frontend-only layout and navigation regression suite:
+To run the frontend-only layout and navigation tests on demand:
 
 ```sh
 npm run test:layout

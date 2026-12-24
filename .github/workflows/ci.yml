@@ -1,7 +1,7 @@
 name: CI
 
-# Each job installs from the lockfile, then runs the same root script that
-# developers and agents run locally (`npm run check`), so there is one path.
+# Each job installs from the lockfile, then runs the same root scripts that
+# `npm run check` runs on demand, so there is one path.
 #
 # To keep the wait short and the runs few (docs/development.md#ci):
 # - CI runs on pull requests only, not again on main. The ruleset does not require a
