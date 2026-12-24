@@ -175,6 +175,54 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/remote-access': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['remote_access_api_remote_access_get'];
+    put: operations['change_remote_access_api_remote_access_put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/remote-access/devices/{device_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete: operations['remove_device_api_remote_access_devices__device_id__delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/remote-access/links': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['connect_device_api_remote_access_links_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/runs': {
     parameters: {
       query?: never;
@@ -431,6 +479,13 @@ export interface components {
       kind: 'forbidden_mention';
       report: string;
     };
+    ConnectedDevice: {
+      connected_at: string;
+      id: string;
+      last_seen_at: string;
+      name: string;
+      this_device: boolean;
+    };
     CreateOrchestratorRun: {
       project_id: string;
       source_ref?: string | null;
@@ -464,6 +519,10 @@ export interface components {
       kind: 'fix_now' | 'out_of_plan' | 'not_a_problem' | 'duplicate' | 'deferred' | 'needs_you';
       reason: string;
       useful: boolean | null;
+    };
+    DeviceLink: {
+      expires_at: string;
+      url: string;
     };
     DomainEvent: {
       created_at: string;
@@ -607,6 +666,14 @@ export interface components {
       continued: boolean;
       limit_reset: string | null;
       retries: number;
+    };
+    RemoteAccess: {
+      devices: components['schemas']['ConnectedDevice'][];
+      enabled: boolean;
+      on_this_computer: boolean;
+    };
+    RemoteAccessChange: {
+      enabled: boolean;
     };
     RemoteAgentTransport: {
       endpoint: string;
@@ -1139,6 +1206,104 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  remote_access_api_remote_access_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RemoteAccess'];
+        };
+      };
+    };
+  };
+  change_remote_access_api_remote_access_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RemoteAccessChange'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RemoteAccess'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  remove_device_api_remote_access_devices__device_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        device_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RemoteAccess'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  connect_device_api_remote_access_links_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DeviceLink'];
         };
       };
     };

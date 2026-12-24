@@ -1,19 +1,24 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { formatRunsQuery, needsYouCount, parseRunsQuery, titleWithCount, type RunsQuery } from '@/domain/orchestratorRuns';
+import { BUILT_ALONE } from '@/domain/builtAlone';
 import { detailTabs } from '@/domain/detailTabs';
 import { formatRoute, parseRoute } from '@/domain/route';
 import { AppShell } from '@/features/app-shell/AppShell';
 import { InboxTransfer } from '@/features/quick-capture/QuickCaptureForm';
+import { ConnectedDevicesCount } from '@/features/remote-access/ConnectedDevicesCount';
+import { RemoteAccessPanel } from '@/features/remote-access/RemoteAccessPanel';
 import { RunDetailsPage } from '@/features/run-details/RunDetailsPage';
 import { RunsListPage } from '@/features/runs-list/RunsListPage';
 import { GeneralSettings } from '@/features/settings/GeneralSettings';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import { useApiBackups } from '@/hooks/useApiBackups';
+import { useApiRemoteAccess } from '@/hooks/useApiRemoteAccess';
 import { useApiRunDetails } from '@/hooks/useApiRunDetails';
 import { useApiRunIssues } from '@/hooks/useApiRunIssues';
 import { useApiRuns } from '@/hooks/useApiRuns';
 import { provideBackups } from '@/store/backups';
 import { provideOrchestratorRuns } from '@/store/orchestratorRuns';
+import { provideRemoteAccess } from '@/store/remoteAccess';
 import { provideRunDetails } from '@/store/runDetails';
 import { provideRunIssues } from '@/store/runIssues';
 import { Button, EmptyState, Panel, type Destination, type WorkspaceNavGroup } from '@/ui';
@@ -25,9 +30,23 @@ function subscribeToHash(onChange: () => void) {
   return () => window.removeEventListener('hashchange', onChange);
 }
 
-function ProductSettings() {
+const openSettingsSection = (section: string) => {
+  window.location.hash = formatRoute({ page: 'settings', section });
+};
+
+function ProductSettings({ hash }: { hash: string }) {
+  const route = parseRoute(hash);
   const backups = useApiBackups();
-  return provideBackups(backups)(<SettingsPage sections={[{ id: 'general', label: 'General', content: <GeneralSettings /> }]} />);
+  return provideBackups(backups)(
+    <SettingsPage
+      section={route.page === 'settings' ? route.section : undefined}
+      onSection={openSettingsSection}
+      sections={[
+        { id: 'general', label: 'General', content: <GeneralSettings /> },
+        { id: 'remote-access', label: 'Remote access', content: <RemoteAccessPanel /> },
+      ]}
+    />,
+  );
 }
 
 function Home() {
@@ -45,12 +64,14 @@ function Home() {
           Open agents
         </Button>
       </Panel>
-      <div>
-        <p className="text-style-overline text-review">Explore</p>
-        <h2 className="text-style-heading">Prototype</h2>
-        <p className="text-style-caption">Features move here from the prototype one at a time.</p>
-        <Button onClick={() => window.location.assign('/prototype.html')}>Open the prototype</Button>
-      </div>
+      {BUILT_ALONE ? null : (
+        <div>
+          <p className="text-style-overline text-review">Explore</p>
+          <h2 className="text-style-heading">Prototype</h2>
+          <p className="text-style-caption">Features move here from the prototype one at a time.</p>
+          <Button onClick={() => window.location.assign('/prototype.html')}>Open the prototype</Button>
+        </div>
+      )}
     </section>
   );
 }
@@ -120,6 +141,10 @@ const open = (target: string) => () => {
 
 function navGroups(page: ReturnType<typeof pageAt>): WorkspaceNavGroup[] {
   const link = (id: Destination, label: string, onClick: () => void, active = false) => ({ id, page: id, label, active, onClick });
+  const prototypeGroup = {
+    title: 'Prototype',
+    items: [link('knowledge', 'Knowledge demo', () => window.location.assign('/prototype.html#/knowledge'))],
+  };
   return [
     {
       title: 'System',
@@ -135,10 +160,7 @@ function navGroups(page: ReturnType<typeof pageAt>): WorkspaceNavGroup[] {
         link('newest', 'Newest', open(AGENTS_HASH + '?sort=newest')),
       ],
     },
-    {
-      title: 'Prototype',
-      items: [link('knowledge', 'Knowledge demo', () => window.location.assign('/prototype.html#/knowledge'))],
-    },
+    ...(BUILT_ALONE ? [] : [prototypeGroup]),
   ];
 }
 
@@ -148,29 +170,37 @@ export function App() {
   const runs = useApiRuns();
   const details = useApiRunDetails(page === 'agents' ? openRunId(hash) : null);
   const issues = useApiRunIssues(page === 'agents' ? openRunId(hash) : null);
+  const remoteAccess = useApiRemoteAccess();
   const Page = PAGES[page];
   const needYou = needsYouCount(runs.runs);
   useEffect(() => {
     document.title = titleWithCount('Nightdokk', needYou);
   }, [needYou]);
 
-  return provideOrchestratorRuns(runs)(
-    provideRunDetails(details)(
-      provideRunIssues(issues)(
-        <AppShell
-          pageKey={page}
-          settingsActive={page === 'settings'}
-          onSettings={open(SETTINGS_HASH)}
-          inbox={<InboxTransfer />}
-          summary={
-            runs.connection === 'live'
-              ? String(runs.runs.filter((run) => run.state === 'running').length) + ' running  /  ' + String(needYou) + ' need you'
-              : 'Control plane · ' + runs.connection
-          }
-          groups={navGroups(page)}
-          mainClassName={MAIN_CLASSES[page]}>
-          <Page hash={hash} />
-        </AppShell>,
+  return provideRemoteAccess(remoteAccess)(
+    provideOrchestratorRuns(runs)(
+      provideRunDetails(details)(
+        provideRunIssues(issues)(
+          <AppShell
+            pageKey={page}
+            settingsActive={page === 'settings'}
+            onSettings={open(SETTINGS_HASH)}
+            inbox={BUILT_ALONE ? null : <InboxTransfer />}
+            summary={
+              <>
+                <span>
+                  {runs.connection === 'live'
+                    ? String(runs.runs.filter((run) => run.state === 'running').length) + ' running  /  ' + String(needYou) + ' need you'
+                    : 'Control plane · ' + runs.connection}
+                </span>
+                <ConnectedDevicesCount onOpen={() => openSettingsSection('remote-access')} />
+              </>
+            }
+            groups={navGroups(page)}
+            mainClassName={MAIN_CLASSES[page]}>
+            <Page hash={hash} />
+          </AppShell>,
+        ),
       ),
     ),
   );

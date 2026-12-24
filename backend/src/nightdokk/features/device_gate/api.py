@@ -1,14 +1,26 @@
+import asyncio
+from collections.abc import Generator
+from contextlib import contextmanager
 from http import HTTPStatus
+from typing import Any
 
 import uvicorn
 from starlette.datastructures import MutableHeaders
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
+from uvicorn.protocols.http.h11_impl import H11Protocol
+from uvicorn.server import ServerState
 
-from nightdokk.features.device_gate.service import DEVICE_LIFETIME, DeviceRegistry
+from nightdokk.features.device_gate.models import device_name
+from nightdokk.features.device_gate.service import (
+    CONNECT_PATH,
+    DEVICE_LIFETIME,
+    Device,
+    DeviceRegistry,
+)
 
-_CONNECT_PATH = "/connect/"
+DEVICE_IN_SCOPE = "nightdokk.device"
 _CLOSE_SECONDS = 1
 _READING = frozenset({"GET", "HEAD"})
 _REFUSED = (
@@ -89,28 +101,47 @@ class DeviceGate:
         self._cookie = cookie
 
     def new_link(self) -> str:
-        return f"{_CONNECT_PATH}{self._registry.new_link()}"
+        return f"{CONNECT_PATH}{self._registry.new_link()}"
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             raise RuntimeError(f"The device gate serves only http, not {scope['type']}")
-        request = Request(scope, receive)
-        answer = self._answer(request) or self._site
-        await answer(scope, receive, _with_shared_headers(send))
+        send = _with_shared_headers(send)
+        answer = self._answer(Request(scope, receive))
+        if isinstance(answer, Response):
+            await answer(scope, receive, send)
+        else:
+            await self._serve(answer, {**scope, DEVICE_IN_SCOPE: answer.id}, receive, send)
 
-    def _answer(self, request: Request) -> Response | None:
+    async def _serve(self, device: Device, scope: Scope, receive: Receive, send: Send) -> None:
+        async def serve() -> None:
+            await self._site(scope, receive, send)
+
+        served = asyncio.create_task(serve())
+        gone = asyncio.create_task(self._registry.until_gone(device))
+        try:
+            await asyncio.wait({served, gone}, return_when=asyncio.FIRST_COMPLETED)
+            if served.done():
+                await served
+        finally:
+            served.cancel()
+            gone.cancel()
+            await asyncio.gather(served, gone, return_exceptions=True)
+
+    def _answer(self, request: Request) -> Response | Device:
         if not _is_addressed_here(request):
             return _refusal()
-        allowed = self._registry.is_allowed(request.cookies.get(self._cookie, ""))
+        device = self._registry.recognise(request.cookies.get(self._cookie, ""))
         path: str = request.scope["path"]
-        if path.startswith(_CONNECT_PATH):
-            return _home() if allowed else self._connect(request, path.removeprefix(_CONNECT_PATH))
-        return None if allowed else _refusal()
+        if path.startswith(CONNECT_PATH):
+            return _home() if device else self._connect(request, path.removeprefix(CONNECT_PATH))
+        return device or _refusal()
 
     def _connect(self, request: Request, code: str) -> Response:
         if request.method in _READING and self._registry.link_works(code):
             return HTMLResponse(_CONNECT_PAGE, headers=_OWN_HEADERS)
-        token = self._registry.redeem(code) if request.method == "POST" else None
+        name = device_name(request.headers.get("user-agent", ""))
+        token = self._registry.redeem(code, name) if request.method == "POST" else None
         if token is None:
             return _refusal()
         response = _home()
@@ -124,16 +155,40 @@ class DeviceGate:
         return response
 
 
+class _UnloggedProtocol(H11Protocol):
+    def __init__(
+        self,
+        config: uvicorn.Config,
+        server_state: ServerState,
+        app_state: dict[str, Any],
+        _loop: asyncio.AbstractEventLoop | None = None,
+    ) -> None:
+        super().__init__(config, server_state, app_state, _loop)
+        self.access_log = False
+
+
 def network_server(gate: DeviceGate) -> uvicorn.Server:
-    return uvicorn.Server(
-        uvicorn.Config(
-            gate,
-            access_log=False,
-            lifespan="off",
-            log_level="warning",
-            proxy_headers=False,
-            server_header=False,
-            timeout_graceful_shutdown=_CLOSE_SECONDS,
-            ws="none",
-        )
+    return uvicorn.Server(_network_config(gate))
+
+
+def embedded_network_server(gate: DeviceGate) -> uvicorn.Server:
+    return _EmbeddedServer(_network_config(gate))
+
+
+def _network_config(gate: DeviceGate) -> uvicorn.Config:
+    return uvicorn.Config(
+        gate,
+        http=_UnloggedProtocol,
+        lifespan="off",
+        log_config=None,
+        proxy_headers=False,
+        server_header=False,
+        timeout_graceful_shutdown=_CLOSE_SECONDS,
+        ws="none",
     )
+
+
+class _EmbeddedServer(uvicorn.Server):
+    @contextmanager
+    def capture_signals(self) -> Generator[None]:
+        yield

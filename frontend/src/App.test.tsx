@@ -5,6 +5,17 @@ import { App } from './App';
 
 let autoBackup: boolean;
 let runs: unknown[];
+let remoteAccess: { enabled: boolean; on_this_computer: boolean; devices: unknown[] };
+
+const LINK = 'http://192.168.1.20:5180/connect/code';
+
+const tablet = {
+  id: 'tablet',
+  name: 'iPad, Safari',
+  connected_at: '2026-01-01T10:00:00Z',
+  last_seen_at: '2026-01-01T10:00:00Z',
+  this_device: false,
+};
 
 const waitingRun = {
   kind: 'workflow',
@@ -35,10 +46,17 @@ describe('the product Settings page', () => {
   beforeEach(() => {
     autoBackup = false;
     runs = [];
+    remoteAccess = { enabled: false, on_this_computer: true, devices: [] };
     window.localStorage.clear();
     window.location.hash = '';
     vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
       if (url.startsWith('/api/runs')) return reply(runs);
+      if (url === '/api/remote-access/links') return reply({ url: LINK, expires_at: new Date(Date.now() + 600_000).toISOString() }, 201);
+      if (url.startsWith('/api/remote-access')) {
+        if (init?.method === 'PUT') remoteAccess = { ...remoteAccess, ...(JSON.parse(init.body as string) as { enabled: boolean }) };
+        if (init?.method === 'DELETE') remoteAccess = { ...remoteAccess, devices: [] };
+        return reply(remoteAccess);
+      }
       if (init?.method === 'PUT') autoBackup = (JSON.parse(init.body as string) as { auto_backup: boolean }).auto_backup;
       return reply({ auto_backup: autoBackup });
     });
@@ -73,6 +91,35 @@ describe('the product Settings page', () => {
     fireEvent.click(toggle);
     expect(await screen.findByRole('alert')).toHaveTextContent('disk full');
     expect(toggle).not.toBeChecked();
+  });
+
+  it('turns remote access on, makes a link, and hides the link once a device used it', async () => {
+    window.location.hash = '#/settings/remote-access';
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('switch', { name: 'Devices on your home network', checked: false }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect device' }));
+    expect(await screen.findByRole('textbox', { name: 'One-time link' })).toHaveValue(LINK);
+    expect(screen.queryByRole('button', { name: /connected device/ })).not.toBeInTheDocument();
+
+    remoteAccess = { ...remoteAccess, devices: [tablet] };
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+
+    expect(screen.queryByRole('textbox', { name: 'One-time link' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '1 connected device' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove iPad, Safari' }));
+    expect(await screen.findByText('No device is connected.')).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it('lets a connected device see and remove devices, and nothing more', async () => {
+    remoteAccess = { enabled: true, on_this_computer: false, devices: [{ ...tablet, this_device: true }] };
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: '1 connected device' }));
+    expect(await screen.findByText('This device')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove iPad, Safari' })).toBeEnabled();
+    expect(screen.getByRole('switch', { name: 'Devices on your home network' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Connect device' })).not.toBeInTheDocument();
   });
 
   it('leads back to the start page from Settings', async () => {

@@ -1,0 +1,271 @@
+import asyncio
+import logging
+from collections.abc import AsyncIterator
+from contextlib import AsyncExitStack
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+from fastapi import FastAPI
+from fastapi.responses import StreamingResponse
+from httpx2 import ASGITransport, AsyncClient, ConnectError, RemoteProtocolError, Response
+
+from demo.fakes import FakeClock
+from nightdokk.features.remote_access import feature as remote_access
+
+API = "/api/remote-access"
+LOCAL = "http://localhost:5173"
+IPAD = "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1"
+
+
+class Computer:
+    def __init__(self, clients: AsyncExitStack) -> None:
+        self.clients = clients
+        self.clock = FakeClock()
+        self.network: str | None = "127.0.0.1"
+        self.build_problem: str | None = None
+        self.builds: list[Path] = []
+        self.app = FastAPI()
+        self.app.add_api_route("/api/health", lambda: "healthy")
+        self.app.add_api_route("/api/stream", self._stream)
+        wiring = remote_access.RemoteAccessWiring(self.clock, self._address, self._build, port=0)
+        remote_access.install(self.app, wiring)
+
+    def _address(self) -> str:
+        if self.network is None:
+            raise RuntimeError("no network")
+        return self.network
+
+    def _build(self, folder: Path) -> str | None:
+        self.builds.append(folder)
+        (folder / "index.html").write_text("the product", encoding="utf-8")
+        return self.build_problem
+
+    async def _stream(self) -> StreamingResponse:
+        async def frames() -> AsyncIterator[str]:
+            yield "data: first\n\n"
+            await asyncio.Event().wait()
+
+        return StreamingResponse(frames(), media_type="text/event-stream")
+
+    async def client(self, *, address: str = "127.0.0.1", url: str = LOCAL) -> AsyncClient:
+        transport = ASGITransport(self.app, client=(address, 50000))
+        return await self.clients.enter_async_context(
+            AsyncClient(transport=transport, base_url=url)
+        )
+
+    async def turn_on(self) -> AsyncClient:
+        local = await self.client()
+        assert (await local.put(API, json={"enabled": True})).status_code == 200
+        return local
+
+    async def device(self, local: AsyncClient) -> AsyncClient:
+        url: str = (await local.post(f"{API}/links")).json()["url"]
+        base = url.split("/connect/", maxsplit=1)[0]
+        headers = {"Origin": base, "User-Agent": IPAD}
+        device = await self.clients.enter_async_context(AsyncClient(base_url=base, headers=headers))
+        assert (await device.post(url)).status_code == 303
+        return device
+
+
+@pytest.fixture
+async def computer() -> AsyncIterator[Computer]:
+    async with AsyncExitStack() as clients:
+        made = Computer(clients)
+        await clients.enter_async_context(made.app.router.lifespan_context(made.app))
+        yield made
+
+
+async def test_network_access_is_off_until_it_is_turned_on(computer: Computer) -> None:
+    local = await computer.client()
+
+    assert (await local.get(API)).json() == {
+        "enabled": False,
+        "on_this_computer": True,
+        "devices": [],
+    }
+    assert (await local.post(f"{API}/links")).status_code == 409
+    assert computer.builds == []
+
+
+async def test_a_link_connects_one_device_to_the_product(computer: Computer) -> None:
+    local = await computer.turn_on()
+    url = (await local.post(f"{API}/links")).json()["url"]
+    base, code = url.split("/connect/")
+    async with AsyncClient(base_url=base, headers={"Origin": base, "User-Agent": IPAD}) as device:
+        for path in ("/", "/api/health", API, "/docs"):
+            assert (await device.get(path)).status_code == 403
+        assert (await device.get(url)).status_code == 200
+
+        assert (await device.post(url)).status_code == 303
+
+        assert (await device.get("/")).text == "the product"
+        assert (await device.get("/api/health")).json() == "healthy"
+        for path in ("/docs", "/openapi.json", "/prototype.html"):
+            assert (await device.get(path)).status_code == 404
+        device.cookies.clear()
+        assert (await device.post(url)).status_code == 403
+    (listed,) = (await local.get(API)).json()["devices"]
+    assert (listed["name"], listed["this_device"]) == ("iPad, Safari", False)
+    assert code not in (await local.get(API)).text
+
+
+async def test_an_unused_link_expires_after_ten_minutes(computer: Computer) -> None:
+    local = await computer.turn_on()
+    link = (await local.post(f"{API}/links")).json()
+    base = link["url"].split("/connect/")[0]
+    async with AsyncClient(headers={"Origin": base}) as device:
+        computer.clock.offset = timedelta(minutes=9, seconds=59)
+        assert (await device.get(link["url"])).status_code == 200
+
+        computer.clock.offset = timedelta(minutes=10)
+
+        assert (await device.get(link["url"])).status_code == 403
+        assert (await device.post(link["url"])).status_code == 403
+
+
+async def test_a_device_may_see_and_remove_devices_but_not_let_others_in(
+    computer: Computer,
+) -> None:
+    local = await computer.turn_on()
+    device = await computer.device(local)
+    other = await computer.device(local)
+
+    assert (await device.post(f"{API}/links")).status_code == 403
+    assert (await device.put(API, json={"enabled": False})).status_code == 403
+    seen = (await device.get(API)).json()
+    assert seen["on_this_computer"] is False
+    assert [item["this_device"] for item in seen["devices"]] == [True, False]
+
+    left = await device.delete(f"{API}/devices/{seen['devices'][1]['id']}")
+
+    assert len(left.json()["devices"]) == 1
+    assert (await other.get("/")).status_code == 403
+    assert (await device.get("/")).status_code == 200
+
+
+def _is_refused(response: Response) -> bool:
+    return response.status_code == 403
+
+
+@pytest.mark.parametrize(
+    ("address", "url", "origin"),
+    [
+        ("192.168.1.9", LOCAL, None),
+        ("127.0.0.1", "http://192.168.1.20:5173", None),
+        ("127.0.0.1", "http://evil.test", None),
+        ("127.0.0.1", "http://localhost.evil.test:5173", None),
+        ("127.0.0.1", LOCAL, "http://evil.test"),
+        ("127.0.0.1", LOCAL, "http://localhost:4000"),
+        ("127.0.0.1", LOCAL, "null"),
+    ],
+)
+async def test_a_forwarded_or_foreign_request_is_not_taken_for_this_computer(
+    computer: Computer, address: str, url: str, origin: str | None
+) -> None:
+    local = await computer.turn_on()
+    await computer.device(local)
+    device_id = (await local.get(API)).json()["devices"][0]["id"]
+    visitor = await computer.client(address=address, url=url)
+    headers = {} if origin is None else {"Origin": origin}
+
+    assert _is_refused(await visitor.post(f"{API}/links", headers=headers))
+    assert _is_refused(await visitor.put(API, json={"enabled": False}, headers=headers))
+    assert _is_refused(await visitor.delete(f"{API}/devices/{device_id}", headers=headers))
+    state = (await visitor.get(API, headers=headers)).json()
+    assert state["on_this_computer"] is False
+    assert len(state["devices"]) == 1
+
+
+@pytest.mark.parametrize("address", ["127.0.0.1", "::1", "::ffff:127.0.0.1"])
+async def test_the_page_on_this_computer_makes_links(computer: Computer, address: str) -> None:
+    await computer.turn_on()
+    local = await computer.client(address=address)
+
+    made = await local.post(f"{API}/links", headers={"Origin": LOCAL})
+
+    assert made.status_code == 201
+
+
+@pytest.mark.parametrize("ending", ["removed", "turned off"])
+async def test_losing_access_cuts_an_open_event_stream(computer: Computer, ending: str) -> None:
+    local = await computer.turn_on()
+    device = await computer.device(local)
+    device_id = (await local.get(API)).json()["devices"][0]["id"]
+
+    async with device.stream("GET", "/api/stream") as stream:
+        lines = stream.aiter_lines()
+        assert await anext(lines) == "data: first"
+        if ending == "removed":
+            assert (await local.delete(f"{API}/devices/{device_id}")).json()["devices"] == []
+        else:
+            await local.put(API, json={"enabled": False})
+        with pytest.raises(RemoteProtocolError):
+            async with asyncio.timeout(10):
+                async for _ in lines:
+                    pass
+
+    if ending == "removed":
+        assert (await device.get("/api/stream")).status_code == 403
+
+
+async def test_turning_off_closes_the_port_and_forgets_the_devices(computer: Computer) -> None:
+    local = await computer.turn_on()
+    device = await computer.device(local)
+
+    off = await local.put(API, json={"enabled": False})
+
+    assert off.json() == {"enabled": False, "on_this_computer": True, "devices": []}
+    with pytest.raises(ConnectError):
+        await device.get("/")
+    assert not computer.builds[0].exists()
+
+
+async def test_stopping_nightdokk_ends_the_access() -> None:
+    async with AsyncExitStack() as clients:
+        computer = Computer(clients)
+        async with computer.app.router.lifespan_context(computer.app):
+            device = await computer.device(await computer.turn_on())
+            assert (await device.get("/")).status_code == 200
+        with pytest.raises(ConnectError):
+            await device.get("/")
+
+
+@pytest.mark.parametrize("missing", ["network", "site"])
+async def test_access_stays_off_when_it_cannot_be_opened(computer: Computer, missing: str) -> None:
+    if missing == "network":
+        computer.network = None
+    else:
+        computer.build_problem = "no site"
+    local = await computer.client()
+
+    failed = await local.put(API, json={"enabled": True})
+
+    assert (failed.status_code, failed.json()["detail"]) == (503, f"no {missing}")
+    assert (await local.get(API)).json()["enabled"] is False
+
+
+class _Kept(logging.Handler):
+    def __init__(self) -> None:
+        super().__init__()
+        self.lines: list[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.lines.append(record.getMessage())
+
+
+async def test_the_access_log_keeps_no_code_and_still_works_for_the_main_server(
+    computer: Computer,
+) -> None:
+    kept = _Kept()
+    log = logging.getLogger("uvicorn.access")
+    log.addHandler(kept)
+    level = log.level
+    log.setLevel(logging.INFO)
+    try:
+        await computer.device(await computer.turn_on())
+        log.info("a request to the main server")
+    finally:
+        log.setLevel(level)
+        log.removeHandler(kept)
+    assert kept.lines == ["a request to the main server"]
