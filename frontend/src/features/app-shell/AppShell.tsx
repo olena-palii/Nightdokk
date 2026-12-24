@@ -9,7 +9,6 @@ import { ReadingModeProvider, useReadingMode, useReadingModeState } from './read
 interface AppShellProps {
   groups: readonly WorkspaceNavGroup[];
   summary: ReactNode;
-  panorama: ReactNode;
   project?: { name: string; icon: ReactNode };
   footerLinks?: ReactNode;
   onSettings: () => void;
@@ -51,7 +50,6 @@ export function AppShell({
   children,
   managers,
   summary,
-  panorama,
 }: AppShellProps) {
   const [launcher, setLauncher] = useState<HTMLElement | null>(null);
   const [headElement, setHeadSlot] = useState<HTMLElement | null>(null);
@@ -75,7 +73,6 @@ export function AppShell({
               </div>
               <p>{summary}</p>
             </div>
-            <div className="mast-panorama">{panorama}</div>
             <div className="mast-actions">
               <div className="mast-inbox">{inbox}</div>
               <SettingsButton onClick={onSettings} active={settingsActive} />

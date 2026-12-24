@@ -27,8 +27,11 @@
   z-index: var(--layer-popover);
 }
 .shift-brand {
+  display: flex;
   flex: none;
-  width: 14rem;
+  align-items: baseline;
+  gap: var(--space-4);
+  margin-inline-end: auto;
 }
 .shift-title {
   font: var(--font-weight-bold) var(--token-size-brand) / 1.75rem var(--token-font-heading);
@@ -53,33 +56,6 @@
   color: var(--token-accent-text);
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-.mast-panorama {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  justify-content: flex-end;
-  overflow: hidden;
-}
-.shift-log {
-  flex: none;
-  margin-inline-end: auto;
-  fill: var(--color-border-strong);
-}
-.shift-log [data-phase='needs_you'] {
-  fill: var(--color-attention);
-}
-.shift-log [data-phase='working'] {
-  fill: var(--color-info);
-}
-.shift-log [data-phase='review_ready'] {
-  fill: var(--color-review);
-}
-.shift-log [data-phase='failed'] {
-  fill: var(--color-danger);
-}
-.shift-log path:hover {
-  fill: var(--color-accent);
 }
 .mast-actions {
   display: flex;
@@ -570,13 +546,9 @@
     max-width: 21rem;
   }
 }
-@media (max-width: 999px) {
-  .mast-panorama {
-    display: none;
-  }
+@media (max-width: 819px) {
   .shift-brand {
-    width: auto;
-    margin-inline-end: auto;
+    display: block;
   }
 }
 @media (max-width: 1099px) {

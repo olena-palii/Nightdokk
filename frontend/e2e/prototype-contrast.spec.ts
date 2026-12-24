@@ -20,7 +20,6 @@ const SHAPES = [
   '.rail-marks > :is([data-phase="done"], [data-phase="needs_you"], [data-phase="working"], [data-phase="failed"], [data-phase="review_ready"]) > i',
   '.level > *',
   '[role="switch"]',
-  '.shift-log path',
 ].join(', ');
 
 function shapeColors(page: Page) {

@@ -1,15 +1,5 @@
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
-import {
-  durationSeconds,
-  formatRunsQuery,
-  needsYouCount,
-  parseRunsQuery,
-  titleWithCount,
-  type ListedRun,
-  type RunsQuery,
-} from '@/domain/orchestratorRuns';
-import { stageItems } from '@/domain/stages';
-import { ShiftLog, type ShiftRun } from '@/features/shift-log/ShiftLog';
+import { useEffect, useSyncExternalStore } from 'react';
+import { formatRunsQuery, needsYouCount, parseRunsQuery, titleWithCount, type RunsQuery } from '@/domain/orchestratorRuns';
 import { detailTabs } from '@/domain/detailTabs';
 import { formatRoute, parseRoute } from '@/domain/route';
 import { AppShell } from '@/features/app-shell/AppShell';
@@ -152,20 +142,6 @@ function navGroups(page: ReturnType<typeof pageAt>): WorkspaceNavGroup[] {
   ];
 }
 
-function shiftOf(run: ListedRun): ShiftRun[] {
-  const seconds = durationSeconds(run);
-  if (run.started_at === null || seconds === null) return [];
-  return [
-    {
-      id: run.id,
-      title: run.title,
-      minutes: seconds / 60,
-      startedMinAgo: (Date.now() - Date.parse(run.started_at)) / 60_000,
-      state: stageItems(run).find(({ id }) => id === run.stage)?.state ?? 'done',
-    },
-  ];
-}
-
 export function App() {
   const hash = useSyncExternalStore(subscribeToHash, () => window.location.hash);
   const page = pageAt(hash);
@@ -174,7 +150,6 @@ export function App() {
   const issues = useApiRunIssues(page === 'agents' ? openRunId(hash) : null);
   const Page = PAGES[page];
   const needYou = needsYouCount(runs.runs);
-  const shifts = useMemo(() => runs.runs.flatMap(shiftOf), [runs.runs]);
   useEffect(() => {
     document.title = titleWithCount('Nightdokk', needYou);
   }, [needYou]);
@@ -192,7 +167,6 @@ export function App() {
               ? String(runs.runs.filter((run) => run.state === 'running').length) + ' running  /  ' + String(needYou) + ' need you'
               : 'Control plane · ' + runs.connection
           }
-          panorama={<ShiftLog runs={shifts} />}
           groups={navGroups(page)}
           mainClassName={MAIN_CLASSES[page]}>
           <Page hash={hash} />
