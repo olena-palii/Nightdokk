@@ -9,7 +9,7 @@ Find the problems below in the change. Leave out what static analysis catches.
 
 **Code**
 
-- Code that nothing needs now: a fallback, support for an old version or format, handling of input that cannot occur, or an option nobody sets. The prototype may be ahead of the product.
+- A fallback, support for an old version or format, handling of input that cannot occur, or an option that always has the same value.
 - One concept with two names or two types, or an outside program with two adapters.
 - A type that can hold a state that must not exist: optional fields that are only set together, or a flag where a tagged union belongs.
 - A dependency that is optional only for the tests.
