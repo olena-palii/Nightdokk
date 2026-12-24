@@ -41,7 +41,7 @@ What a new project gets from its first commit, so nothing has to be remembered l
 
 ## 6. Agent judgment
 
-- A rule is a check where a check can decide it. Otherwise it goes in `.claude/rules/` for the files it concerns, or in a skill for the task it concerns; `CLAUDE.md` holds only what every session needs
+- A rule is a check where a check can decide it. Otherwise it goes in a skill for the task it concerns; `CLAUDE.md` holds only what every session needs
 
 ## Private repository
 
