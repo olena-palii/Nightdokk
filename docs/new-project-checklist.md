@@ -34,8 +34,8 @@ What a new project gets from its first commit, so nothing has to be remembered l
 ## 5. Feedback loop
 
 - One entry point, `npm run check`, used by the hooks, CI, and agents
-- Lefthook: quick checks on staged files before a commit, the architecture check before a push
-- Pull request title and description checks; squash merges
+- Lefthook: quick checks on staged files before a commit, the commit message, and the branch name and architecture check before a push
+- Branch names, commit messages and pull request titles follow Conventional Commits, checked from one list of types; pull request description checks; squash merges
 - `.git-blame-ignore-revs` lists commits that only reformat
 - Agents run in a container image (*planned:* pinned) with no host secrets, skills, or MCP servers
 
