@@ -9,9 +9,14 @@ const STORAGE_KEY = 'nightdokk.prototype.orchestrator-profiles';
 
 function Edit() {
   const { current, update } = useProfilesStore();
-  const [stage] = current.stages;
-  if (!stage) throw new Error('Missing stage');
-  return <button onClick={() => update({ ...stage, enabled: !stage.enabled })}>Toggle the first stage</button>;
+  const [stage, second] = current.stages;
+  if (!stage || !second) throw new Error('Missing stage');
+  return (
+    <>
+      <button onClick={() => update({ ...stage, enabled: !stage.enabled })}>Toggle the first stage</button>
+      <button onClick={() => update({ ...second, enabled: !second.enabled })}>Toggle the second stage</button>
+    </>
+  );
 }
 
 function show() {
@@ -102,10 +107,12 @@ it('lists an unsaved edit against the profile it started from, and drops it when
 
 it('saves the unsaved edits as a new profile and clears them', () => {
   show();
-  fireEvent.click(screen.getByRole('button', { name: 'Toggle the first stage' }));
+  expect(card('default').getByText('9 of 10 steps on')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Toggle the second stage' }));
   fireEvent.change(screen.getByLabelText('Profile name'), { target: { value: 'No manager' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save as profile' }));
   expect(names()).toEqual(['default', 'low-cost', 'double-review', 'No manager']);
+  expect(card('No manager').getByText('7 of 10 steps on')).toBeVisible();
   expect(screen.queryByRole('region', { name: 'Unsaved edits' })).not.toBeInTheDocument();
   expect(card('default').getByText('Preferred')).toBeVisible();
 });

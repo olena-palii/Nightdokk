@@ -56,6 +56,13 @@ describe('usage', () => {
   });
 
   it('counts only returns by agent review as rejections', () => {
+    const back = { to: 'implement', reason: 'Sent back', atMin: 1 } as const;
+    const loops: Run['loops'] = [
+      { ...back, from: 'verify' },
+      { ...back, from: 'review' },
+      { ...back, from: 'review', byOwner: true },
+    ];
+    expect(reviewRejections({ ...seed, loops })).toBe(1);
     fc.assert(
       fc.property(run, (item) => {
         const count = reviewRejections(item);

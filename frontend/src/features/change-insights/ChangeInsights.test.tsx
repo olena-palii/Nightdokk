@@ -30,7 +30,11 @@ describe('change-insights', () => {
       { path: 'tests/user.test.ts', added: 30, removed: 0, uncommitted: false },
     ]);
     expect(diagram).toContain('flowchart LR');
-    expect(diagram).toContain('src/api');
+    expect(diagram).toContain('["src/api (1f, +12/-1)"]');
+    expect(diagram).toContain('["src/core (1f, +8/-2)"]');
+    expect(diagram).toContain('["tests/user.test.ts (1f, +30/-0)"]');
+    const oneArea = ['users', 'teams', 'roles'].map((name) => ({ path: `src/api/${name}.ts`, added: 1, removed: 0, uncommitted: false }));
+    expect(buildAutoChangeDiagram(oneArea)).toBeNull();
   });
 
   it('renders risk banner and grouped repetitive edits', () => {

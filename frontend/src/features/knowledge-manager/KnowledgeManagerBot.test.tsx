@@ -30,10 +30,10 @@ describe('KnowledgeManagerBot', () => {
   });
 
   it('takes the open note as its context and summarizes it', () => {
-    const log = renderBot('note-3');
-    expect(screen.getByRole('dialog', { name: 'Quill · Knowledge Manager' })).toHaveTextContent('Give your agent a goal');
+    const log = renderBot('note-5');
+    expect(screen.getByRole('dialog', { name: 'Quill · Knowledge Manager' })).toHaveTextContent('Hill climbing');
     fireEvent.click(screen.getByRole('button', { name: 'Summarize' }));
-    expect(within(log).getByText(/Give the agent a measurable goal/)).toBeInTheDocument();
+    expect(within(log).getByText(/Improving a system step by step against a fixed score/)).toBeInTheDocument();
     expect(log).toHaveTextContent('Say yes to confirm');
     expect(within(log).getByText('yes').tagName).toBe('STRONG');
   });
@@ -42,6 +42,7 @@ describe('KnowledgeManagerBot', () => {
     const log = renderBot('note-3');
     fireEvent.click(screen.getByRole('button', { name: 'Suggest links' }));
     expect(log).toHaveTextContent('[[Hill climbing]] · Dictionary');
+    expect(log).toHaveTextContent('[[Context engineering for coding agents]] · Discovery');
     expect(log).toHaveTextContent('I add them only when you confirm.');
   });
 

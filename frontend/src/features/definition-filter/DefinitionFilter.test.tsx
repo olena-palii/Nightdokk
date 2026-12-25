@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { DefinitionFilter } from './DefinitionFilter';
 
@@ -20,8 +20,11 @@ function Filter() {
 describe('DefinitionFilter', () =>
   it('separates Agents and Skills, keeps selections across searches, and clears the combination filter', () => {
     render(<Filter />);
-    expect(screen.getByText('Agents')).toBeVisible();
-    expect(screen.getByText('Skills')).toBeVisible();
+    const group = (title: string) => within(screen.getByText(title).parentElement as HTMLElement);
+    expect(group('Agents').getByLabelText('writer')).toBeVisible();
+    expect(group('Agents').getAllByRole('checkbox')).toHaveLength(1);
+    expect(group('Skills').getByLabelText('design-review')).toBeVisible();
+    expect(group('Skills').getByLabelText('test-suite')).toBeVisible();
 
     fireEvent.click(screen.getByLabelText('design-review'));
     fireEvent.change(screen.getByLabelText('Search definitions'), { target: { value: 'TEST' } });
