@@ -204,7 +204,7 @@ def test_approval_and_handoff_in_one_workspace(
     assert first.artifacts != second.artifacts
     assert (second.workspace / "predecessor.txt").read_text() == "committed"
     assert (second.artifacts / "PLAN.md").read_text() == "the approved plan"
-    assert not (second.artifacts / "skipped").is_symlink()
+    assert "skipped" not in {path.name for path in second.artifacts.iterdir()}
     assert git(second.workspace, "config", "--get", "remote.origin.pushurl") == "DISABLED"
 
     repo = first.workspace.parents[2] / "repo"

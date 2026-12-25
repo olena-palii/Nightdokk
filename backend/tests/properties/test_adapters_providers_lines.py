@@ -1,7 +1,7 @@
 import json
 import re
 
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 from pydantic import BaseModel
 
@@ -17,9 +17,38 @@ def _read(line: str, event: _Line) -> tuple[ProviderEvent, ...]:
     return (ToolCallEvent(event.type),)
 
 
-@given(st.text() | st.dictionaries(st.text(), st.text()).map(json.dumps))
+free_text = st.text()
+labels = st.fixed_dictionaries(
+    {}, optional={"type": free_text, "event": free_text, "subtype": free_text}
+)
+nested_labels = st.fixed_dictionaries(
+    {},
+    optional={
+        "item": st.fixed_dictionaries({"type": free_text}),
+        "step_update": st.fixed_dictionaries({"step_type": free_text}),
+        "result": st.fixed_dictionaries({"status": free_text}),
+    },
+)
+LONGEST = "a" * 40
+
+
+@given(st.text() | (st.dictionaries(st.text(), st.text()) | labels | nested_labels).map(json.dumps))
+@example(
+    json.dumps(
+        {
+            "type": LONGEST,
+            "event": LONGEST,
+            "subtype": LONGEST,
+            "item": {"type": LONGEST},
+            "step_update": {"step_type": LONGEST},
+            "result": {"status": LONGEST},
+        }
+    )
+)
 def test_a_shape_never_carries_free_text(line: str) -> None:
-    assert re.fullmatch(r"[A-Za-z0-9_./-]{1,204}", warning_for(line).shape)
+    parts = warning_for(line).shape.split("/")
+    assert len(parts) <= 6
+    assert all(re.fullmatch(r"[A-Za-z0-9_.-]{1,40}", part) for part in parts)
 
 
 @given(st.text().map(lambda text: "!" + text))

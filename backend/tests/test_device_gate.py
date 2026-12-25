@@ -1,4 +1,5 @@
 from collections.abc import AsyncIterator
+from datetime import timedelta
 
 import pytest
 from httpx2 import ASGITransport, AsyncClient, Response
@@ -6,7 +7,7 @@ from starlette.responses import PlainTextResponse
 
 from demo.fakes import FakeClock
 from nightdokk.features.device_gate.api import DeviceGate
-from nightdokk.features.device_gate.service import DEVICE_LIFETIME, DeviceRegistry
+from nightdokk.features.device_gate.service import DeviceRegistry
 
 HOST = "192.168.1.20:4321"
 ORIGIN = {"Origin": f"http://{HOST}"}
@@ -88,13 +89,13 @@ async def test_a_connected_device_does_not_use_up_another_link(site: Site) -> No
 
 async def test_a_device_is_forgotten_after_its_lifetime_and_after_a_restart(site: Site) -> None:
     await site.connect()
-    site.clock.offset = DEVICE_LIFETIME / 2
+    site.clock.offset = timedelta(days=29)
     assert (await site.client.get("/")).text == PAGE
     async with Site().client as restarted:
         restarted.cookies = site.client.cookies
         assert _is_refused(await restarted.get("/"))
 
-    site.clock.offset = DEVICE_LIFETIME
+    site.clock.offset = timedelta(days=30)
 
     assert _is_refused(await site.client.get("/"))
 
