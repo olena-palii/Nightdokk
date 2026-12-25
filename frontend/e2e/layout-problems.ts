@@ -158,6 +158,11 @@ function findProblems(scrollsSideways: string): string[] {
       if (wide > 2 && tall > 3) problems.add(`"${label(text.element)}" overlaps an icon`);
     }
   }
+  for (const cell of [...root.querySelectorAll('td')].filter(shown)) {
+    const { display, borderBottomWidth, borderRightWidth } = getComputedStyle(cell);
+    if (display !== 'table-cell' && parseFloat(borderBottomWidth) + parseFloat(borderRightWidth) > 0)
+      problems.add(`"${label(cell)}" has a table line inside a card`);
+  }
   return [...problems];
 }
 

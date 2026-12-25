@@ -62,6 +62,13 @@ for (const { fault, route, screen, css, found } of [
     css: '.side-nav button { gap: 0 } .side-nav button > span { margin-left: -14px }',
     found: /overlaps an icon/,
   },
+  {
+    fault: 'table lines inside a card',
+    route: 'agents/requests',
+    screen: phone,
+    css: '.table-rows td { border-bottom: 1px solid }',
+    found: /has a table line inside a card/,
+  },
   { fault: 'text over other text', route: 'settings', screen: laptop, css: 'main p { margin-top: -14px }', found: /overlaps/ },
   {
     fault: 'a dialog off the screen',
