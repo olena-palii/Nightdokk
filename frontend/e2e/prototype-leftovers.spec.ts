@@ -220,7 +220,7 @@ function overlapProblems() {
     boxes
       .slice(index + 1)
       .filter((other) => {
-        const [first, second] = one.enlarged && other.enlarged ? [one.area, other.area] : [one.box, other.box];
+        const [first, second] = [one.enlarged ? one.area : one.box, other.enlarged ? other.area : other.box];
         return (
           one.layer === other.layer &&
           Math.min(first.right, second.right) - Math.max(first.left, second.left) > 0.5 &&

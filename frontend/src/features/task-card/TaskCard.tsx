@@ -96,7 +96,7 @@ function DelegateButton({ task, column, onDelegate }: { task: BoardTask; column:
 
 function CardTags({ task, blocksCount, onPriorityChange }: Pick<TaskCardProps, 'task' | 'blocksCount' | 'onPriorityChange'>) {
   return (
-    <div className="@container">
+    <div className="@container pointer-coarse:mb-1">
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
         <ItemKey value={task.key} />
         <div className="empty:hidden @max-[13rem]:order-last @max-[13rem]:basis-full">
