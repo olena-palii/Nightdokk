@@ -76,9 +76,9 @@ def build_remote_access_router(service: RemoteAccessService) -> APIRouter:
         with http_errors((RemoteAccessOffError, 409), (RemoteAccessUnavailableError, 503)):
             return await service.new_link()
 
-    @router.delete("/devices/{device_id}", dependencies=[Depends(_known_visitor)])
-    async def remove_device(request: Request, device_id: UUID) -> RemoteAccess:
-        service.remove(device_id)
+    @router.delete("/devices", dependencies=[Depends(_known_visitor)])
+    async def remove_all_devices(request: Request) -> RemoteAccess:
+        service.remove_all()
         return state(request)
 
     return router

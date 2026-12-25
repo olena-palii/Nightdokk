@@ -191,7 +191,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/api/remote-access/devices/{device_id}': {
+  '/api/remote-access/devices': {
     parameters: {
       query?: never;
       header?: never;
@@ -201,7 +201,7 @@ export interface paths {
     get?: never;
     put?: never;
     post?: never;
-    delete: operations['remove_device_api_remote_access_devices__device_id__delete'];
+    delete: operations['remove_all_devices_api_remote_access_devices_delete'];
     options?: never;
     head?: never;
     patch?: never;
@@ -1261,13 +1261,11 @@ export interface operations {
       };
     };
   };
-  remove_device_api_remote_access_devices__device_id__delete: {
+  remove_all_devices_api_remote_access_devices_delete: {
     parameters: {
       query?: never;
       header?: never;
-      path: {
-        device_id: string;
-      };
+      path?: never;
       cookie?: never;
     };
     requestBody?: never;
@@ -1278,14 +1276,6 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['RemoteAccess'];
-        };
-      };
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
         };
       };
     };

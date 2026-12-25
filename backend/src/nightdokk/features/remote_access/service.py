@@ -80,5 +80,5 @@ class RemoteAccessService:
             for device in self._registry.devices()
         )
 
-    def remove(self, device_id: UUID) -> None:
-        self._registry.remove(device_id)
+    def remove_all(self) -> None:
+        self._registry.remove_all()

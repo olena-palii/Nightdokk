@@ -79,8 +79,7 @@ export const api = {
       body: JSON.stringify(body),
     }),
   connectDevice: () => request<Post<'/api/remote-access/links'>>('/api/remote-access/links', { method: 'POST' }),
-  removeDevice: (id: string) =>
-    request<Delete<'/api/remote-access/devices/{device_id}'>>(`/api/remote-access/devices/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  removeAllDevices: () => request<Delete<'/api/remote-access/devices'>>('/api/remote-access/devices', { method: 'DELETE' }),
   runs: () => request<Get<'/api/runs'>>('/api/runs?kind=workflow&limit=500'),
   run: (id: string) => request<Get<'/api/runs/{run_id}'>>(`/api/runs/${encodeURIComponent(id)}`),
   startRun: (task: string, tags: readonly string[]) =>

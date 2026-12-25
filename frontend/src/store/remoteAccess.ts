@@ -21,7 +21,7 @@ export interface RemoteAccessStore {
   devices: readonly ConnectedDevice[];
   setEnabled: (enabled: boolean) => Promise<void>;
   createLink: () => Promise<DeviceLink>;
-  removeDevice: (id: string) => Promise<void>;
+  removeAllDevices: () => Promise<void>;
 }
 
 export const [useRemoteAccessStore, provideRemoteAccess] = createSlice<RemoteAccessStore>('remote access');

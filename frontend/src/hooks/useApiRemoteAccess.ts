@@ -47,17 +47,13 @@ export function useApiRemoteAccess(): RemoteAccessStore {
   }, []);
 
   const setEnabled = useCallback(async (enabled: boolean) => show(await api.changeRemoteAccess({ enabled })), [show]);
-  const removeDevice = useCallback(
-    async (id: string) => {
-      const removesItself = state.devices.some((device) => device.id === id && device.this_device);
-      try {
-        show(await api.removeDevice(id));
-      } finally {
-        if (removesItself) window.location.reload();
-      }
-    },
-    [show, state.devices],
-  );
+  const removeAllDevices = useCallback(async () => {
+    try {
+      show(await api.removeAllDevices());
+    } finally {
+      if (!state.onThisComputer) window.location.reload();
+    }
+  }, [show, state.onThisComputer]);
 
-  return useMemo(() => ({ ...state, setEnabled, createLink: api.connectDevice, removeDevice }), [state, setEnabled, removeDevice]);
+  return useMemo(() => ({ ...state, setEnabled, createLink: api.connectDevice, removeAllDevices }), [state, setEnabled, removeAllDevices]);
 }

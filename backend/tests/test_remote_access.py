@@ -1,7 +1,7 @@
 import asyncio
 import logging
 from collections.abc import AsyncIterator
-from contextlib import AsyncExitStack
+from contextlib import AsyncExitStack, suppress
 from datetime import timedelta
 from pathlib import Path
 from shutil import rmtree
@@ -125,7 +125,7 @@ async def test_an_unused_link_expires_after_ten_minutes(computer: Computer) -> N
         assert (await device.post(link["url"])).status_code == 403
 
 
-async def test_a_device_may_see_and_remove_devices_but_not_let_others_in(
+async def test_a_device_may_remove_every_device_but_not_let_others_in(
     computer: Computer,
 ) -> None:
     local = await computer.turn_on()
@@ -138,11 +138,14 @@ async def test_a_device_may_see_and_remove_devices_but_not_let_others_in(
     assert seen["on_this_computer"] is False
     assert [item["this_device"] for item in seen["devices"]] == [True, False]
 
-    left = await device.delete(f"{API}/devices/{seen['devices'][1]['id']}")
+    with suppress(RemoteProtocolError):
+        await device.delete(f"{API}/devices")
 
-    assert len(left.json()["devices"]) == 1
     assert (await other.get("/")).status_code == 403
-    assert (await device.get("/")).status_code == 200
+    assert (await device.get("/")).status_code == 403
+    after = (await local.get(API)).json()
+    assert (after["enabled"], after["devices"]) == (True, [])
+    assert (await (await computer.device(local)).get("/")).status_code == 200
 
 
 def _is_refused(response: Response) -> bool:
@@ -166,13 +169,12 @@ async def test_a_forwarded_or_foreign_request_is_not_taken_for_this_computer(
 ) -> None:
     local = await computer.turn_on()
     await computer.device(local)
-    device_id = (await local.get(API)).json()["devices"][0]["id"]
     visitor = await computer.client(address=address, url=url)
     headers = {} if origin is None else {"Origin": origin}
 
     assert _is_refused(await visitor.post(f"{API}/links", headers=headers))
     assert _is_refused(await visitor.put(API, json={"enabled": False}, headers=headers))
-    assert _is_refused(await visitor.delete(f"{API}/devices/{device_id}", headers=headers))
+    assert _is_refused(await visitor.delete(f"{API}/devices", headers=headers))
     state = (await visitor.get(API, headers=headers)).json()
     assert state["on_this_computer"] is False
     assert len(state["devices"]) == 1
@@ -192,13 +194,12 @@ async def test_the_page_on_this_computer_makes_links(computer: Computer, address
 async def test_losing_access_cuts_an_open_event_stream(computer: Computer, ending: str) -> None:
     local = await computer.turn_on()
     device = await computer.device(local)
-    device_id = (await local.get(API)).json()["devices"][0]["id"]
 
     async with device.stream("GET", "/api/stream") as stream:
         lines = stream.aiter_lines()
         assert await anext(lines) == "data: first"
         if ending == "removed":
-            assert (await local.delete(f"{API}/devices/{device_id}")).json()["devices"] == []
+            assert (await local.delete(f"{API}/devices")).json()["devices"] == []
         else:
             await local.put(API, json={"enabled": False})
         with pytest.raises(RemoteProtocolError):
@@ -206,7 +207,7 @@ async def test_losing_access_cuts_an_open_event_stream(computer: Computer, endin
                 async for _ in lines:
                     pass
 
-    if ending == "removed":
+    if ending != "turned off":
         assert (await device.get("/api/stream")).status_code == 403
 
 

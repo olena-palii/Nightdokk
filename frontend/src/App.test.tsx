@@ -112,18 +112,27 @@ describe('the product Settings page', () => {
 
     expect(screen.queryByRole('textbox', { name: 'One-time link' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: '1 connected device' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Remove iPad, Safari' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove all devices' }));
     expect(await screen.findByText('No device is connected.')).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: 'One-time link' })).not.toBeInTheDocument();
     vi.useRealTimers();
   });
 
-  it('lets a connected device see and remove devices, and nothing more', async () => {
+  it('removes every device from the computer', async () => {
+    window.location.hash = '#/settings/remote-access';
+    remoteAccess = { enabled: true, on_this_computer: true, devices: [tablet, { ...tablet, id: 'phone', name: 'iPhone, Safari' }] };
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove all devices' }));
+    expect(await screen.findByText('No device is connected.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove all devices' })).not.toBeInTheDocument();
+  });
+
+  it('lets a connected device see the devices and remove them only all at once', async () => {
     remoteAccess = { enabled: true, on_this_computer: false, devices: [{ ...tablet, this_device: true }] };
     render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: '1 connected device' }));
     expect(await screen.findByText('This device')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Remove iPad, Safari' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Remove all devices' })).toBeEnabled();
     expect(screen.getByRole('switch', { name: 'Devices on your home network' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Connect device' })).not.toBeInTheDocument();
   });

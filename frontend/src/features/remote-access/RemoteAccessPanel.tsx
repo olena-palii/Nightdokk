@@ -76,25 +76,15 @@ function Failure({ children }: { children: React.ReactNode }) {
 }
 
 function DeviceRow({ device, now }: { device: ConnectedDevice; now: number }) {
-  const { removeDevice } = useRemoteAccessStore();
-  const { busy, failure, run } = useAction();
   return (
-    <li className="space-y-2 px-4 py-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-style-subheading flex flex-wrap items-center gap-2">
-            {device.name}
-            {device.this_device ? <Badge>This device</Badge> : null}
-          </p>
-          <p className="text-style-caption">
-            Connected {formatAgo(minutesSince(device.connected_at, now))}, last used {formatAgo(minutesSince(device.last_seen_at, now))}
-          </p>
-        </div>
-        <Button size="sm" disabled={busy} aria-label={`Remove ${device.name}`} onClick={() => void run(() => removeDevice(device.id))}>
-          Remove
-        </Button>
-      </div>
-      {failure ? <Failure>The device was not removed: {failure}</Failure> : null}
+    <li className="px-4 py-3">
+      <p className="text-style-subheading flex flex-wrap items-center gap-2">
+        {device.name}
+        {device.this_device ? <Badge>This device</Badge> : null}
+      </p>
+      <p className="text-style-caption">
+        Connected {formatAgo(minutesSince(device.connected_at, now))}, last used {formatAgo(minutesSince(device.last_seen_at, now))}
+      </p>
     </li>
   );
 }
@@ -133,15 +123,31 @@ function AccessSwitch() {
 }
 
 function DeviceList() {
-  const { devices } = useRemoteAccessStore();
+  const { devices, onThisComputer, removeAllDevices } = useRemoteAccessStore();
+  const { busy, failure, run } = useAction();
   const now = useNow(10_000);
   const headingId = useId();
   return (
     <section aria-labelledby={headingId}>
       <Panel>
-        <h2 id={headingId} className="text-style-heading border-b border-border px-4 py-3">
-          Connected devices
-        </h2>
+        <div className="space-y-1 border-b border-border px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id={headingId} className="text-style-heading">
+              Connected devices
+            </h2>
+            {devices.length > 0 ? (
+              <Button size="sm" disabled={busy} onClick={() => void run(removeAllDevices)}>
+                Remove all devices
+              </Button>
+            ) : null}
+          </div>
+          {devices.length > 0 ? (
+            <p className="text-style-caption">
+              {onThisComputer ? 'Removing all' : 'Removing all, this one too,'} ends their access at once. Agents keep working.
+            </p>
+          ) : null}
+          {failure ? <Failure>The devices were not removed: {failure}</Failure> : null}
+        </div>
         {devices.length === 0 ? (
           <p className="text-style-caption px-4 py-3">No device is connected.</p>
         ) : (

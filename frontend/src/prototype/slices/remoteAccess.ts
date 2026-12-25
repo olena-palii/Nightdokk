@@ -25,8 +25,8 @@ export function useMockRemoteAccess() {
         return Promise.resolve();
       },
       createLink: () => Promise.resolve({ device_id: 'new', url: LINK, expires_at: ago(-10) }),
-      removeDevice: (id) => {
-        setDevices((previous) => previous.filter((device) => device.id !== id));
+      removeAllDevices: () => {
+        setDevices([]);
         return Promise.resolve();
       },
     }),

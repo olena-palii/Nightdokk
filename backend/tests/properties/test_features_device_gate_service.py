@@ -52,24 +52,19 @@ class LinksAndDevices(RuleBasedStateMachine):
         self.used.append(code)
         self.devices[token] = timedelta()
 
-    @rule(last=st.booleans())
-    def remove_device(self, last: bool) -> None:
-        if not self.devices:
-            return
-        token = list(self.devices)[-1 if last else 0]
-        device = self.registry.recognise(token)
-        del self.devices[token]
-        if device is not None:
-            assert self.registry.remove(device.id)
-            assert device.removed.is_set()
-            assert not self.registry.remove(device.id)
-        assert self.registry.recognise(token) is None
-
     @rule()
     def forget_everything(self) -> None:
         self.registry.forget_everything()
         assert not any(self.registry.link_works(code) for code in self.unused)
         self.unused.clear()
+        self.devices.clear()
+
+    @rule()
+    def remove_all_devices(self) -> None:
+        gone = [device for token in self.devices if (device := self.registry.recognise(token))]
+        self.registry.remove_all()
+        assert all(device.removed.is_set() for device in gone)
+        assert not any(self.registry.recognise(token) for token in self.devices)
         self.devices.clear()
 
     @rule(days=st.integers(1, 20))
