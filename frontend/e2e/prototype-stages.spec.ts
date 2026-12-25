@@ -10,8 +10,8 @@ test('the four stages follow the coordinator in the order of a run', async ({ pa
   expect(order).toEqual([...order].sort((a, b) => a - b));
   expect(order[0]).toBeGreaterThan(0);
   const main = page.getByRole('main');
-  const headings = main.getByRole('heading', { level: 2, name: /^(Crew|Gate 1|Gate 2|Sign-off) / });
-  const cards = main.getByRole('button', { name: /^(Coordinator|Reproduce|Implement|Refactor|Local checks|Hosted checks|Agent review)$/ });
+  const headings = main.locator('section > h2');
+  const cards = main.locator('.text-style-heading > button');
   await expect(headings.or(cards)).toHaveText([
     'Coordinator',
     'CrewWork',

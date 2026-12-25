@@ -92,7 +92,9 @@ test('a widened manager window keeps its resize handle on screen, also after the
   const handle = page.getByRole('button', { name: 'Resize Quill · Knowledge Manager' });
   await handle.focus();
   for (let step = 0; step < 40; step += 1) await page.keyboard.press('ArrowLeft');
-  expect((await page.getByRole('dialog', { name: 'Quill · Knowledge Manager' }).boundingBox())?.width).toBeGreaterThan(576);
+  expect((await page.getByRole('dialog', { name: 'Quill · Knowledge Manager' }).boundingBox())?.width).toBeGreaterThan(
+    tabletLandscape.width,
+  );
   expect((await handle.boundingBox())?.x ?? -1).toBeGreaterThanOrEqual(0);
   await page.setViewportSize(tabletLandscape);
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
