@@ -95,5 +95,12 @@ export const pageStates: PageState[] = [
   { name: 'Experiment report', route: 'experiments', open: press(/^Report for /) },
   { name: 'Settings', route: 'settings' },
   { name: 'Settings, run limits', route: 'settings', open: tab('Run Limits') },
+  { name: 'Settings, remote access', route: 'settings/remote-access' },
+  { name: 'Settings, remote access with a link', route: 'settings/remote-access', open: press('Connect device') },
+  {
+    name: 'Settings, remote access off',
+    route: 'settings/remote-access',
+    open: (page) => page.getByRole('switch', { name: 'Devices on your home network' }).click(),
+  },
   { name: 'Settings, sounds', route: 'settings', open: tab('Sounds') },
 ];

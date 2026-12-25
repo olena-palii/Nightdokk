@@ -9,7 +9,7 @@ Nightdokk is a personal web app for running CLI coding agents. It has two goals:
 1. **One control plane:** start agents in any of your projects, follow them live, answer their questions, and see what they produced, in one browser UI.
 2. **An experimentation lab:** tag sessions and compare the groups by duration, token usage, and completion rate.
 
-It runs on one machine for one user. The API listens on `127.0.0.1` and has no sign-in.
+It runs on one machine for one user. The API listens on `127.0.0.1` and has no sign-in. Devices of the home network get in only through [remote access](#26-remote-access), which is off until you turn it on.
 
 **Design constraint:** more machines are planned (see the [roadmap](./docs/roadmap.md#later)). Keep `node_id` on sessions and runs, the `ExecutionNodePort` interface, paths relative to the artifact folder, and backups through SQLite's backup API, so that adding them needs no schema rewrite.
 
@@ -117,7 +117,19 @@ Each session container gets a Podman network of its own, and its only way out is
   - **During a run:** agy reads hooks and plugins only when it starts. A hook or plugin the agent writes into the clone during a turn did not take effect in that turn, and the next launch refuses it.
 - **What stays open:** every allowed host accepts requests made with an account or key an attacker names in a prompt, so data can leave through it: the provider's API (`www.googleapis.com` is the widest), the git host, and the registries. The proxy sees only the host of `CONNECT`, not the TLS server name or the `Host` header inside the tunnel, so it relies on those services refusing a request for another domain. See [known issues](./docs/known-issues.md#fix-first).
 
-### 2.6 Projects
+### 2.6 Remote access
+
+Settings → Remote access opens the product to a tablet or phone on the home network (`features/remote_access/`, `features/device_gate/`).
+
+- **Off by default,** and off again after every restart. Turning it on builds the product without the prototype and the gallery, then opens a second listener on the computer's private network address, on port 5180 or another free one. It serves those files and `/api/*`. The API itself stays on `127.0.0.1`.
+- **Links:** a link has a random 256-bit code, works once and expires after 10 minutes. Only the **Connect** button uses it up, so a link preview does not. It gives the browser an `HttpOnly`, `SameSite=Lax` cookie for 30 days at most.
+- **In memory only:** codes and device tokens are kept as SHA-256 digests in memory, never in the database or the log. Turning access off, stopping Nightdokk or a new address of the computer forgets them all; a new address is noticed when you make the next link.
+- **Every request** needs the listener's exact `Host` and a connected device's cookie; a request that changes something also needs the listener's own `Origin`. Anything else gets a short refusal. Removing the devices closes their open requests at once, live event streams included.
+- **On this computer only:** turning access on or off and making a link. The listener marks its requests, so they never count as local. Other requests count as local only from a loopback client with a loopback `Host` and no foreign `Origin`. Vite passes the real client on (`xfwd` in `vite.config.ts`), so opening its dev server to the network does not help either. A connected device can do everything else. Devices are removed only all at once, so a device cannot shut out the others and stay. Running agents are not affected.
+- **Agent sessions** cannot reach the listener: their [network](#25-the-network) has no route to the computer, and the proxy opens only port 443 of allowed hosts, which the listener never uses.
+- **No HTTPS:** others on the network can read the traffic, so it is only for a home network you trust. Browsers do not allow the microphone (dictation) over plain HTTP.
+
+### 2.7 Projects
 
 Nightdokk is the home repository: it keeps the skills, agent settings, and rules, and its agents work on any project.
 
@@ -269,6 +281,8 @@ Capture to inbox takes text, and a picture pasted or dropped on the field.
 The sidebar lists every page at once, with its icon, name and count, and marks the open one (`frontend/src/features/app-shell/SideNav.tsx`). Below 1100px it narrows to icons with the names as tooltips, and at 700px and below it is hidden, so the Map is the way between pages. **Map** in the masthead lists the same pages by family: Knowledge; Inbox; Agents with Stages and Agents & Skills; Boards with Projects; Statistics with Blind test; Issues with Prevention and Experiments. The masthead counts open their views. In the prototype, Statistics compares orchestrators and jobs within the project filter. The four stage names appear above aligned status markers and repeat inside each card on narrow screens. The live list reports tokens and time. The prototype shows dollar costs when all reached steps report them.
 
 **Settings** has a General section with the theme and daily backups (`auto_backup`), kept by the Control Plane. The prototype shows the same section beside its run limits and sounds.
+
+Its **Remote access** section (`#/settings/remote-access`) turns [remote access](#26-remote-access) on and off, makes one-time links with **Connect device**, and lists the connected devices, with **Remove all devices** beside the heading. On a connected device the switch is disabled and there is no **Connect device**. The masthead shows the number of connected devices, which opens this section; it is hidden when there are none and on a phone, and narrower screens say only "2 devices".
 
 The [prototype](./frontend/src/prototype/README.md) (`npm run prototype`) shows the planned UI with mocked data and does not call the Control Plane. A one-time link [opens it on another device](./docs/development.md#the-prototype-on-another-device) of the home network, from a server that has no Control Plane behind it. Features move from it into the product one at a time, and it stays beside the product for the next ones.
 

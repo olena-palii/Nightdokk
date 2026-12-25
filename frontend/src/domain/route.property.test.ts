@@ -6,6 +6,7 @@ const id = fc.string({ minLength: 1, unit: 'grapheme' });
 
 const routes: fc.Arbitrary<PrototypeRoute> = fc.oneof(
   fc.constant<PrototypeRoute>({ page: 'settings' }),
+  fc.constant<PrototypeRoute>({ page: 'settings', section: 'remote-access' }),
   fc.constant<PrototypeRoute>({ page: 'projects' }),
   id.map((runId): PrototypeRoute => ({ page: 'run', runId, tab: null, target: undefined })),
   id.map((boardId): PrototypeRoute => ({ page: 'boards', boardId, taskId: undefined })),

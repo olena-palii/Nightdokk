@@ -1,0 +1,36 @@
+import { useMemo, useState } from 'react';
+import type { ConnectedDevice, RemoteAccessStore } from '@/store/remoteAccess';
+
+const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+
+const DEVICES: readonly ConnectedDevice[] = [
+  { id: 'tablet', name: 'iPad or Mac, Safari', connected_at: ago(3 * 1440), last_seen_at: ago(0), this_device: false },
+  { id: 'phone', name: 'Android device, Samsung Internet', connected_at: ago(95), last_seen_at: ago(42), this_device: false },
+];
+
+const LINK = 'http://192.168.1.20:5180/connect/Zk3vQ8sT1yLw6RbN0pXe4HcJ7uMdA2gFo9iVtKqBnSE';
+
+export function useMockRemoteAccess() {
+  const [enabled, setEnabled] = useState(true);
+  const [devices, setDevices] = useState(DEVICES);
+  const store = useMemo<RemoteAccessStore>(
+    () => ({
+      status: 'ready',
+      enabled,
+      onThisComputer: true,
+      devices,
+      setEnabled: (next) => {
+        setEnabled(next);
+        if (!next) setDevices([]);
+        return Promise.resolve();
+      },
+      createLink: () => Promise.resolve({ device_id: 'new', url: LINK, expires_at: ago(-10) }),
+      removeAllDevices: () => {
+        setDevices([]);
+        return Promise.resolve();
+      },
+    }),
+    [enabled, devices],
+  );
+  return { store };
+}

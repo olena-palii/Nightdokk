@@ -552,6 +552,9 @@
   }
 }
 @media (max-width: 1099px) {
+  .mast-connected {
+    display: none;
+  }
   .night-workspace {
     --side-width: 3.25rem;
   }

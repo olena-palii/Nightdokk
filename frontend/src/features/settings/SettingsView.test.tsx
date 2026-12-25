@@ -16,7 +16,7 @@ describe('SettingsView', () => {
 
   it('opens on General, the first of its tabs', () => {
     renderSettingsView();
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['General', 'Run Limits', 'Sounds']);
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['General', 'Run Limits', 'Sounds', 'Remote access']);
     expect(screen.getByRole('tab', { name: 'General' })).toHaveAttribute('aria-selected', 'true');
   });
 

@@ -1,3 +1,5 @@
+import { BUILT_ALONE } from '@/domain/builtAlone';
+import { ConnectedDevicesCount } from '@/features/remote-access/ConnectedDevicesCount';
 import { LibraryProvider } from '@/features/library/Library';
 import { useLayoutEffect, useRef } from 'react';
 import { AgentsManagerBot } from '@/features/agents-manager/AgentsManagerBot';
@@ -99,6 +101,7 @@ function PrototypeShell() {
           <button type="button" onClick={() => navigate(agentsRoute('orchestrators'))}>
             {navGroups.counts.running} running
           </button>
+          <ConnectedDevicesCount onOpen={() => navigate({ page: 'settings', section: 'remote-access' })} />
         </>
       }
       groups={groups}
@@ -135,10 +138,8 @@ function PrototypeShell() {
   );
 }
 
-const SERVED_ALONE = import.meta.env.PROD && import.meta.env.MODE === 'prototype';
-
 function PrototypeLinks() {
-  if (SERVED_ALONE) return null;
+  if (BUILT_ALONE) return null;
   return (
     <>
       <a
