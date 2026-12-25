@@ -1,12 +1,12 @@
 from collections import deque
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Literal, NamedTuple
 
 FINAL = frozenset({"completed", "failed", "cancelled"})
 
-type Work = Literal["agent", "proxy", "report"]
+type Work = Literal["agent", "proxy", "report", "remove"]
 type Todo = tuple[tuple[int, Work], ...]
 
 
@@ -18,6 +18,8 @@ class Protection(StrEnum):
     CLEANUP_TAKES_TURNS = "a launch and the cleanup take turns"
     CANCEL_WAITS = "a cancel waits for a launch"
     READER_YIELDS = "the log reader yields to a cancel"
+    REMOVAL_TAKES_TURNS = "a launch and the hourly removal take turns"
+    REMOVAL_KEEPS_UNREPORTED = "a container without its report is not removed"
     FAILED_START_WAITS = "a failed start waits for the cancel"
 
 
@@ -25,6 +27,7 @@ class Container(NamedTuple):
     agent: bool = True
     proxy: bool = True
     reports: int = 0
+    removed: bool = False
 
 
 class Place(NamedTuple):
@@ -49,12 +52,14 @@ class State(NamedTuple):
     second: Place = IDLE
     stop: Place = IDLE
     cleanup: Place = IDLE
+    removal: Place = IDLE
     fetch: Place = IDLE
     fetches: int = 0
     outages: int = 0
     stop_failures: int = 0
     proxy_failures: int = 0
     save_failures: int = 0
+    report_failures: int = 0
     restarts: int = 0
     answers: frozenset[str] = frozenset()
 
@@ -78,6 +83,21 @@ class Step(NamedTuple):
     optional: bool = False
 
 
+def _todo(s: State, actor: str) -> Todo:
+    place: Place = getattr(s, actor)
+    return place.todo
+
+
+def _go_on(start: State, actor: str, done: State, todo: Todo) -> State:
+    if todo:
+        return start._replace(**{actor: getattr(start, actor)._replace(todo=todo)})
+    return done._replace(
+        containers=start.containers,
+        proxy_failures=start.proxy_failures,
+        report_failures=start.report_failures,
+    )
+
+
 @dataclass(frozen=True)
 class Model:
     without: Protection | None = None
@@ -88,35 +108,54 @@ class Model:
 
     def all_of_session(self, s: State) -> Todo:
         numbers = s.numbers() if self.has(Protection.FIND_BY_LABEL) else (s.saved,)
-        return tuple((number, "agent") for number in numbers if number)
+        return tuple(
+            (number, "agent") for number in numbers if number and not s.container(number).removed
+        )
 
     def work(self, s: State, actor: str, done: State, failed: State) -> Iterator[Step]:
-        place: Place = getattr(s, actor)
-        (number, kind), rest = place.todo[0], place.todo[1:]
+        (number, kind), *rest = _todo(s, actor)
         container = s.container(number)
+        match kind:
+            case "agent":
+                stopped = s.with_container(number, container._replace(agent=False))
+                todo: Todo = ((number, "proxy"), *rest)
+                yield Step(f"{actor} stops {number}", _go_on(stopped, actor, done, todo))
+                if container.agent and s.stop_failures:
+                    left = failed._replace(stop_failures=s.stop_failures - 1)
+                    yield Step(f"{actor} cannot stop {number}", left)
+            case "proxy":
+                yield from self._closes_proxy(s, actor, done)
+            case "report":
+                yield from self._reports(s, actor, done)
+            case "remove":
+                gone = s.with_container(number, container._replace(removed=True))
+                yield Step(f"{number} is removed", _go_on(gone, actor, done, tuple(rest)))
 
-        def go(start: State, todo: Todo) -> State:
-            if todo:
-                return start._replace(**{actor: place._replace(todo=todo)})
-            return done._replace(containers=start.containers, proxy_failures=start.proxy_failures)
+    def _closes_proxy(self, s: State, actor: str, done: State) -> Iterator[Step]:
+        (number, _), *rest = _todo(s, actor)
+        container = s.container(number)
+        closed = s.with_container(number, container._replace(proxy=False))
+        todo: Todo = ((number, "report"), *rest)
+        yield Step(f"{actor} closes proxy {number}", _go_on(closed, actor, done, todo))
+        if container.proxy and s.proxy_failures:
+            left = s._replace(proxy_failures=s.proxy_failures - 1)
+            kept = _go_on(left, actor, done, self._without_report(number, rest))
+            yield Step(f"{actor} cannot close proxy {number}", kept)
 
-        if kind == "agent":
-            stopped = s.with_container(number, container._replace(agent=False))
-            yield Step(f"{actor} stops {number}", go(stopped, ((number, "proxy"), *rest)))
-            if container.agent and s.stop_failures:
-                left = failed._replace(stop_failures=s.stop_failures - 1)
-                yield Step(f"{actor} cannot stop {number}", left)
-        elif kind == "proxy":
-            closed = s.with_container(number, container._replace(proxy=False))
-            yield Step(f"{actor} closes proxy {number}", go(closed, ((number, "report"), *rest)))
-            if container.proxy and s.proxy_failures:
-                left = s._replace(proxy_failures=s.proxy_failures - 1)
-                yield Step(f"{actor} cannot close proxy {number}", go(left, rest))
-        else:
-            again = not self.has(Protection.REPORT_ONCE)
-            count = container.reports + 1 if again else 1
-            reported = s.with_container(number, container._replace(reports=min(count, 2)))
-            yield Step(f"{actor} reports {number}", go(reported, rest))
+    def _reports(self, s: State, actor: str, done: State) -> Iterator[Step]:
+        (number, _), *rest = _todo(s, actor)
+        container = s.container(number)
+        count = 1 if self.has(Protection.REPORT_ONCE) else min(container.reports + 1, 2)
+        reported = s.with_container(number, container._replace(reports=count))
+        yield Step(f"{actor} reports {number}", _go_on(reported, actor, done, tuple(rest)))
+        if s.report_failures:
+            left = s._replace(report_failures=s.report_failures - 1)
+            kept = _go_on(left, actor, done, self._without_report(number, rest))
+            yield Step(f"{actor} cannot save the report of {number}", kept)
+
+    def _without_report(self, number: int, rest: Iterable[tuple[int, Work]]) -> Todo:
+        keeps = self.has(Protection.REMOVAL_KEEPS_UNREPORTED)
+        return tuple(work for work in rest if not (keeps and work == (number, "remove")))
 
     def launches(self, s: State) -> Iterator[Step]:
         place, free = s.launch, s._replace(launch=IDLE, turn="")
@@ -187,10 +226,6 @@ class Model:
                 yield Step(f"the reader writes {place.then}", ended)
 
     def _ends_turn(self, s: State, number: int, *, reading: bool) -> Iterator[Step]:
-        container = s.container(number)
-        if container.agent:
-            exited = s.with_container(number, container._replace(agent=False))
-            yield Step(f"{number} exits", exited, optional=True)
         if not s.needs(number):
             yield Step("the reader stops reading", s._replace(reader=IDLE))
         elif reading:
@@ -242,7 +277,7 @@ class Model:
             (number, "agent")
             for number in s.numbers()
             if not s.needs(number)
-            and (s.container(number).agent or (proxies and s.container(number)[1:] != (False, 1)))
+            and (s.container(number).agent or (proxies and s.container(number).proxy))
         )
 
     def cleans(self, s: State) -> Iterator[Step]:
@@ -261,6 +296,37 @@ class Model:
             elif not s.turn and not s.cancels:
                 claimed = s._replace(cleanup=Place("look"), turn="cleanup")
                 yield Step("the cleanup begins", claimed)
+
+    def ended(self, s: State) -> Todo:
+        return tuple(
+            (number, kind)
+            for number in s.numbers()
+            if not s.container(number).agent and not s.container(number).removed
+            for kind in ("proxy", "remove")
+        )
+
+    def removes(self, s: State) -> Iterator[Step]:
+        takes_turns = self.has(Protection.REMOVAL_TAKES_TURNS)
+        reading = s.session in {"provisioning", "running"}
+        rest = s._replace(removal=IDLE, turn="" if s.turn == "removal" else s.turn)
+        if s.removal.todo:
+            yield from self.work(s, "removal", rest, rest)
+        elif s.removal.at == "look":
+            todo = () if takes_turns and reading else self.ended(s)
+            looked = s._replace(removal=Place("remove", todo)) if todo else rest
+            yield Step("the removal lists the containers", looked)
+        elif not reading and self.ended(s):
+            if not takes_turns:
+                yield Step("the removal begins", s._replace(removal=Place("look")))
+            elif not s.turn and not s.cancels:
+                begun = s._replace(removal=Place("look"), turn="removal")
+                yield Step("the removal begins", begun)
+
+    def exits(self, s: State) -> Iterator[Step]:
+        number = len(s.containers)
+        if number and s.container(number).agent:
+            exited = s.with_container(number, s.container(number)._replace(agent=False))
+            yield Step(f"{number} exits", exited, optional=True)
 
     def fetches(self, s: State) -> Iterator[Step]:
         if s.fetch.todo:
@@ -286,6 +352,8 @@ class Model:
         for actor in ("first", "second", "stop"):
             yield from self.ends(s, actor)
         yield from self.cleans(s)
+        yield from self.removes(s)
+        yield from self.exits(s)
         yield from self.fetches(s)
         yield from self.breaks(s)
 
@@ -306,7 +374,7 @@ def _restarted(s: State) -> State:
     gone = {
         actor: DONE if getattr(s, actor) != IDLE else IDLE for actor in ("first", "second", "stop")
     }
-    calm = {"launch": IDLE, "reader": IDLE, "cleanup": IDLE}
+    calm = {"launch": IDLE, "reader": IDLE, "cleanup": IDLE, "removal": IDLE}
     fetch = IDLE if s.fetch.todo else s.fetch
     lost = s._replace(session=session, saved=saved, turn="", cancels=0, fetch=fetch)
     return lost._replace(**gone, **calm, restarts=s.restarts - 1)
@@ -321,12 +389,16 @@ def broken_guarantees(s: State, *, settled: bool) -> Iterator[str]:
         yield "a cancel never loses"
     if any(s.needs(number) for number, _ in s.cleanup.todo):
         yield "the cleanup never stops a container that is needed"
+    if any(s.needs(number) and s.container(number).removed for number in s.numbers()):
+        yield "the log of a running session is never removed"
     if any(container.reports > 1 for container in s.containers):
         yield "refused hosts are reported once"
     if not settled:
         return
-    if any(s.container(number) != (False, False, 1) for number in unneeded):
-        yield "in the end no unneeded container or proxy runs, and each is reported"
+    if any(s.container(number)[:2] != (False, False) for number in unneeded):
+        yield "in the end no unneeded container or proxy runs"
+    if s.session != "running" and any(container[2:] != (1, True) for container in s.containers):
+        yield "in the end each container is reported and removed"
     if s.turn or s.cancels or s.session == "provisioning":
         yield "nothing waits for ever"
 

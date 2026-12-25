@@ -420,3 +420,113 @@ def test_podman_is_never_asked_while_the_database_is_locked(
     service.consume_logs(session.id)
 
     assert len(written) == (1 if line == "done\n" else 2)
+
+
+def test_a_container_started_while_the_removal_looks_around_keeps_its_log(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    question = _ask(lifecycle)
+    listed = execution.list_managed_containers
+
+    def reply_first() -> list[ContainerInfo]:
+        monkeypatch.setattr(execution, "list_managed_containers", listed)
+        service.reply(session.id, question, "go on")
+        execution.exited.add("2")
+        return listed()
+
+    monkeypatch.setattr(execution, "list_managed_containers", reply_first)
+    ContainerCleanup(service).remove_finished()
+
+    assert service.get_session(session.id).container_id == "2"
+    assert "2" not in execution.removed
+    execution.lines = ["done\n"]
+    assert service.consume_logs(session.id).state is SessionState.COMPLETED
+
+
+def _reject_reports(database: Database, *, reject: bool) -> None:
+    statement = (
+        "CREATE TRIGGER reject BEFORE INSERT ON network_reports "
+        "BEGIN SELECT RAISE(ABORT, 'no reports'); END"
+        if reject
+        else "DROP TRIGGER reject"
+    )
+    with database.connect() as conn, conn:
+        conn.execute(statement)
+
+
+def test_a_report_the_database_refuses_neither_stops_a_cancel_nor_gets_lost(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session]
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    execution.blocked = BLOCKED
+    cleanup = ContainerCleanup(service)
+
+    _reject_reports(stored_session[0], reject=True)
+    assert service.cancel(session.id).state is SessionState.CANCELLED
+    cleanup.remove_finished()
+    assert execution.removed == []
+
+    _reject_reports(stored_session[0], reject=False)
+    cleanup.remove_finished()
+    assert execution.removed == ["1"]
+    assert _reports(service, session) == 1
+
+
+def test_a_report_that_can_never_be_read_does_not_keep_the_container_for_ever(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    service.cancel(session.id)
+    cleanup = ContainerCleanup(service)
+    monkeypatch.setattr(execution, "release_network", _refuse)
+
+    cleanup.remove_finished()
+    cleanup.remove_finished()
+    assert execution.removed == []
+
+    cleanup.remove_finished()
+    assert execution.removed == ["1"]
+
+
+def test_one_container_that_cannot_be_removed_does_not_hold_back_the_next(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, _, execution, _, _ = lifecycle
+    _lose_the_second_container(lifecycle, monkeypatch)
+    cleanup = ContainerCleanup(service)
+    cleanup.stop_unneeded()
+    removed: list[str] = []
+
+    def remove(container_id: str) -> None:
+        if container_id == "1":
+            _refuse(container_id)
+        removed.append(container_id)
+
+    monkeypatch.setattr(execution, "remove_container", remove)
+    cleanup.remove_finished()
+
+    assert removed == ["2"]
+
+
+def test_nothing_else_changes_the_containers_of_a_session_during_a_removal(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    _ask(lifecycle)
+    remove = execution.remove_container
+    changed: list[Session] = []
+
+    def change_meanwhile(container_id: str) -> None:
+        service.change_containers(session.id, changed.append)
+        remove(container_id)
+
+    monkeypatch.setattr(execution, "remove_container", change_meanwhile)
+    ContainerCleanup(service).remove_finished()
+
+    assert execution.removed == ["1"]
+    assert changed == []
+    service.change_containers(session.id, changed.append)
+    assert len(changed) == 1

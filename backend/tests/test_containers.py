@@ -23,7 +23,9 @@ def test_a_container_stays_until_its_session_has_read_it(lifecycle: Lifecycle) -
     assert execution.list_managed_containers() == []
 
 
-def test_running_containers_are_kept_and_orphans_removed(lifecycle: Lifecycle) -> None:
+def test_a_container_without_a_session_is_removed_when_it_is_seen_ended_twice(
+    lifecycle: Lifecycle,
+) -> None:
     service, session, execution, _, _ = lifecycle
     orphan = execution.start_container(
         ContainerSpec(
@@ -38,10 +40,13 @@ def test_running_containers_are_kept_and_orphans_removed(lifecycle: Lifecycle) -
         )
     )
 
+    cleanup = ContainerCleanup(service)
+
     execution.running = True
-    ContainerCleanup(service).remove_finished()
+    cleanup.remove_finished()
+    execution.running = False
+    cleanup.remove_finished()
     assert execution.removed == []
 
-    execution.running = False
-    ContainerCleanup(service).remove_finished()
+    cleanup.remove_finished()
     assert execution.removed == [orphan]

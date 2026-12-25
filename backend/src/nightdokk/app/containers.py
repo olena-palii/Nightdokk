@@ -75,7 +75,7 @@ class SessionContainers:
             try:
                 if container.id != needed:
                     self._stop_once(container)
-            except (RuntimeError, OSError) as exc:
+            except Exception as exc:
                 failures.append(exc)
         if failures:
             raise ExceptionGroup("Not every container stopped", failures)
@@ -93,11 +93,13 @@ class SessionContainers:
         elif ending is not None:
             self.close_network(reader.session_id, reader.container_id)
 
-    def close_network(self, session_id: UUID, container_id: str) -> None:
+    def close_network(self, session_id: UUID, container_id: str) -> bool:
         try:
             self._report_network(session_id, container_id)
-        except (RuntimeError, OSError):
-            _logger.exception("The refused hosts of session %s could not be read", session_id)
+        except Exception:
+            _logger.exception("The refused hosts of session %s are not reported", session_id)
+            return False
+        return True
 
     def _report_network(self, session_id: UUID, container_id: str) -> None:
         blocked = self._execution.release_network(container_id)

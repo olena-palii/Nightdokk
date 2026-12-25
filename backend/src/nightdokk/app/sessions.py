@@ -253,10 +253,10 @@ class SessionService:
                 self.containers.stop(session.id, new)
                 raise
 
-    def stop_unneeded_containers(self, session_id: UUID) -> None:
+    def change_containers(self, session_id: UUID, change: Callable[[Session], None]) -> None:
         with self.starts.starting(), self._ending.changing_if_free(session_id) as free:
             if free:
-                self.containers.stop_unneeded(self._sessions.get_session(session_id))
+                change(self._sessions.get_session(session_id))
 
     def _archive(self, session_id: UUID) -> None:
         self._pending_path(session_id).unlink(missing_ok=True)
