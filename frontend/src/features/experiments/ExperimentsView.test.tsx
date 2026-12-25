@@ -161,6 +161,7 @@ describe('ExperimentsView dates', () => {
       </PrototypeStoreProvider>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Create experiment' }));
+    fireEvent.change(screen.getByLabelText('Experiment title'), { target: { value: 'Dated check' } });
     const field = screen.getByLabelText('Start date & time');
 
     fireEvent.change(field, { target: { value: '2026-12' } });
