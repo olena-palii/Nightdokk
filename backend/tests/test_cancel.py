@@ -9,11 +9,15 @@ from uuid import UUID
 
 import pytest
 
+from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository
+from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
 from nightdokk.app import endings
+from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.containers import NetworkReleases
 from nightdokk.app.endings import End, Endings, Reason
 from nightdokk.app.limits import LimitScheduler
+from nightdokk.app.sessions import SessionService
 from nightdokk.app.stops import can_cancel
 from nightdokk.core.models import BlockedHost, NetworkBlockedPayload, Session, StopKind
 from nightdokk.core.ports import (
@@ -125,6 +129,14 @@ def test_a_cancel_is_refused_when_the_container_takes_too_long_to_start(
     assert service.cancel(session.id).state is SessionState.CANCELLED
 
 
+BLOCKED = NetworkBlockedPayload(hosts=(BlockedHost(host="example.com", count=1),), more_hosts=0)
+
+
+def _network_reports(service: SessionService, session: Session) -> int:
+    kinds = [event.kind for event in service.events_after(session.id, 0)]
+    return kinds.count("network_blocked")
+
+
 def _refuse_to_save_a_running_session(monkeypatch: pytest.MonkeyPatch) -> None:
     update = SqliteSessionRepository.update_session
 
@@ -172,16 +184,19 @@ def test_a_cancel_stops_a_container_that_could_be_neither_saved_nor_stopped(
     assert [type(error) for error in cancel.refused] == [NodeUnavailableError]
     assert service.get_session(session.id).state is not SessionState.CANCELLED
 
+    execution.blocked = BLOCKED
     ended = service.cancel(session.id)
     assert (ended.state, ended.container_id) == (SessionState.CANCELLED, launched)
     assert execution.stopped[-1] == launched
+    assert execution.released.count(launched) == 1
+    assert _network_reports(service, session) == 1
 
 
 @pytest.mark.parametrize("launch", [_reply, _limit_resume])
 def test_the_next_resume_stops_a_container_that_could_be_neither_saved_nor_stopped(
     lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, launch: Launch
 ) -> None:
-    _, _, execution, _, _ = lifecycle
+    service, session, execution, _, _ = lifecycle
     _prepare(lifecycle, launch)
     start = execution.start_container
 
@@ -196,9 +211,47 @@ def test_the_next_resume_stops_a_container_that_could_be_neither_saved_nor_stopp
             launch(lifecycle)
     assert len(execution.launched) == 2
     execution.stopped.clear()
+    execution.blocked = BLOCKED
 
     assert launch(lifecycle).container_id == "3"
     assert execution.stopped == ["2"]
+    assert execution.released.count("2") == 1
+    assert _network_reports(service, session) == 1
+
+
+def test_a_session_that_ran_out_of_resumes_keeps_the_container_that_still_runs(
+    lifecycle: Lifecycle,
+    stored_session: tuple[Database, Session],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    service, session, execution, clock, _ = lifecycle
+    _prepare(lifecycle, _limit_resume)
+    stop = execution.stop_container
+
+    def stop_only_the_old(container_id: str) -> None:
+        if container_id == "2":
+            raise RuntimeError("podman stop failed")
+        stop(container_id)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(execution, "stop_container", stop_only_the_old)
+        _refuse_to_save_a_running_session(patch)
+        for _ in range(7):
+            clock.offset += timedelta(hours=1)
+            LimitScheduler(service, clock, lambda _: None).tick()
+
+    failed = service.get_session(session.id)
+    assert (failed.state, failed.container_id) == (SessionState.FAILED, "2")
+    assert len(execution.launched) == 2
+
+    database = stored_session[0]
+    BranchFetcher(
+        sessions=SqliteSessionRepository(database),
+        projects=SqliteProjectRepository(database),
+        host=service.host,
+        environment={},
+    ).fetch(failed)
+    assert execution.stopped[-1] == "2"
 
 
 def test_a_failed_first_start_keeps_the_container_that_could_not_be_stopped(

@@ -3,10 +3,10 @@ from contextlib import contextmanager
 from threading import Condition
 from uuid import UUID
 
-from nightdokk.app.containers import stop_or_try_again
+from nightdokk.app.containers import released_network, stop_or_try_again
 from nightdokk.app.stops import Stopped, can_cancel
-from nightdokk.core.models import Session
-from nightdokk.core.ports import ExecutionNodePort, NodeUnavailableError
+from nightdokk.core.models import NetworkBlockedPayload, Session
+from nightdokk.core.ports import ContainerSpec, ExecutionNodePort, NodeUnavailableError
 from nightdokk.core.state_machine import InvalidTransitionError, SessionState
 
 LAUNCH_WAIT_SECONDS = 60
@@ -47,9 +47,10 @@ class Endings:
                 self._launches.discard(session_id)
                 self._changed.notify_all()
 
-    def keep_container(self, session_id: UUID, container_id: str) -> None:
+    def start_container(self, execution: ExecutionNodePort, spec: ContainerSpec) -> None:
+        container_id = execution.start_container(spec)
         with self._changed:
-            self._unsaved[session_id] = container_id
+            self._unsaved[spec.session_id] = container_id
 
     def with_unsaved_container(self, session: Session) -> Session:
         with self._changed:
@@ -60,11 +61,15 @@ class Endings:
         with self._changed:
             self._unsaved.pop(session_id, None)
 
-    def stop_container(self, execution: ExecutionNodePort, session: Session) -> Session:
-        session = self.with_unsaved_container(session)
-        stop_or_try_again(execution, session.container_id)
+    def stop_container(
+        self, execution: ExecutionNodePort, session: Session
+    ) -> tuple[Session, NetworkBlockedPayload | None]:
+        stopped = self.with_unsaved_container(session)
+        stop_or_try_again(execution, stopped.container_id)
+        if stopped.container_id == session.container_id:
+            return session, None
         self.forget_container(session.id)
-        return session
+        return stopped, released_network(execution, stopped)
 
     def wait_for_launch(self, session_id: UUID) -> None:
         with self._changed:
