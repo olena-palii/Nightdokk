@@ -14,7 +14,11 @@ async function open(page: Page, hash: string, width: number, height: number) {
 
 for (const { width, height } of [laptop, tabletLandscape, phone]) {
   test(`every run in the list shows its profile at ${String(width)}x${String(height)}`, async ({ page }) => {
-    for (const hash of ['agents/orchestrators', 'agents/requests/run-104/chat', 'agents/done']) {
+    for (const { hash, expected } of [
+      { hash: 'agents/orchestrators', expected: { 'run-102': 'default', 'run-107': 'double-review', 'run-109': 'low-cost' } },
+      { hash: 'agents/requests/run-104/chat', expected: { 'run-104': 'default', 'run-106': 'double-review' } },
+      { hash: 'agents/done', expected: { 'run-061': 'default', 'run-076': 'double-review', 'run-086': 'low-cost' } },
+    ]) {
       if (hash.includes('/run-') && width < 1024) continue;
       await open(page, hash, width, height);
       const rows = page
@@ -28,6 +32,9 @@ for (const { width, height } of [laptop, tabletLandscape, phone]) {
       for (const label of await shown.all()) {
         await expect(label).toBeVisible();
         expect(PROFILES).toContain(await label.textContent());
+      }
+      for (const [id, profile] of Object.entries(expected)) {
+        await expect(rows.filter({ hasText: id }).getByTitle('Orchestrator profile')).toHaveText(profile);
       }
     }
   });

@@ -92,6 +92,9 @@ test('a widened manager window keeps its resize handle on screen, also after the
   const handle = page.getByRole('button', { name: 'Resize Quill · Knowledge Manager' });
   await handle.focus();
   for (let step = 0; step < 40; step += 1) await page.keyboard.press('ArrowLeft');
+  expect((await page.getByRole('dialog', { name: 'Quill · Knowledge Manager' }).boundingBox())?.width).toBeGreaterThan(
+    tabletLandscape.width,
+  );
   expect((await handle.boundingBox())?.x ?? -1).toBeGreaterThanOrEqual(0);
   await page.setViewportSize(tabletLandscape);
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
@@ -102,7 +105,9 @@ test('a click on a page control while a menu is open closes the menu and still r
   await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/agents/sessions');
   await page.getByRole('button', { name: /^Sources/ }).click();
-  await expect(page.getByRole('checkbox').first()).toBeVisible();
+  const menu = page.getByRole('group', { name: 'Visible run sources' });
+  await expect(menu).toBeVisible();
   await page.getByRole('button', { name: 'Create new' }).click();
   await expect(page.getByRole('dialog', { name: 'Create new' })).toBeVisible();
+  await expect(menu).toHaveCount(0);
 });
