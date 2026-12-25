@@ -1,4 +1,17 @@
 @layer components {
+  .side-note {
+    border: var(--token-note-line-width) solid var(--note-line);
+    border-radius: var(--token-note-radius);
+  }
+  [data-note='danger'] {
+    --note: var(--color-danger);
+  }
+  [data-note='attention'] {
+    --note: var(--color-attention);
+  }
+  [data-note='success'] {
+    --note: var(--color-success);
+  }
   .panel-card {
     border: var(--token-card-line-width) var(--token-card-line) var(--token-card-edge);
     border-radius: var(--token-radius-panel);
@@ -22,5 +35,10 @@
     border-radius: var(--token-radius-panel);
     background-color: var(--token-message-surface);
     box-shadow: var(--token-message-shadow);
+  }
+  .side-note,
+  .side-edge {
+    --note-line: color-mix(in oklab, var(--note, var(--color-border-strong)) var(--token-note-edge), transparent);
+    border-left: var(--token-note-side-width) solid var(--note-line);
   }
 }

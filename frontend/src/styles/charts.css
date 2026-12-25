@@ -198,6 +198,10 @@
     stroke-width: var(--token-chart-halo);
     stroke-linejoin: round;
   }
+  .column-figure {
+    color: var(--token-chart-figure-text);
+    font-weight: var(--token-chart-figure-weight);
+  }
   .chart-column {
     rx: var(--token-bar-radius);
   }

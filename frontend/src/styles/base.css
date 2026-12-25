@@ -129,6 +129,16 @@
   .tab-selected {
     border-image: linear-gradient(var(--token-tab-mark), var(--token-tab-mark)) 1;
   }
+  .soft-stroke {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .soft-stroke[data-filled] {
+    fill: currentColor;
+  }
   .bar-figure {
     color: var(--color-on-fill);
     font: var(--font-weight-semibold) var(--token-size-fine) / 1.125rem var(--font-sans);

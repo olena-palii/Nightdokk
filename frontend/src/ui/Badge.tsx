@@ -62,7 +62,7 @@ export function Badge({ tone = 'quiet', children, className }: BadgeProps) {
         BADGE_EDGES[tone],
         className,
       )}>
-      {BADGE_MARKS[tone] && <span aria-hidden className={cx('size-1.5 shrink-0 rounded-mark', BADGE_MARKS[tone])} />}
+      {BADGE_MARKS[tone] && <span aria-hidden className={cx('size-1.5 shrink-0 rounded-dot', BADGE_MARKS[tone])} />}
       {children}
     </span>
   );
@@ -86,7 +86,7 @@ export function CountBadge({ count, tone = 'quiet', ariaHidden, className }: Cou
 }
 
 export function PulsingDot() {
-  return <span aria-hidden="true" className="size-1.5 shrink-0 rounded-mark bg-current animate-breathe" />;
+  return <span aria-hidden="true" className="size-1.5 shrink-0 rounded-dot bg-current animate-breathe" />;
 }
 
 export interface ColorDotProps {
@@ -98,7 +98,7 @@ export function ColorDot({ color, className }: ColorDotProps) {
   return (
     <span
       aria-hidden="true"
-      className={cx('inline-block h-2 w-2 shrink-0 rounded-mark bg-accent', className)}
+      className={cx('inline-block h-2 w-2 shrink-0 rounded-dot bg-accent', className)}
       style={color ? { backgroundColor: color } : undefined}
     />
   );

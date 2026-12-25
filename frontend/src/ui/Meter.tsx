@@ -85,12 +85,12 @@ export function SegmentedMeter({ segments, total, label, valueNow, remainderLabe
         aria-valuenow={clamped}
         aria-valuetext={summary ? `${String(clamped)}% · ${summary}` : 'No items'}
         title={summary || 'No items'}
-        className={cx('flex h-(--token-meter-height) w-full overflow-hidden rounded-stack', total === 0 && 'bar-empty')}>
+        className={cx('chart-stack flex h-(--token-meter-height) w-full overflow-hidden', total === 0 && 'bar-empty')}>
         {parts.map((part) => (
           <span
             key={part.id}
             data-segment={part.id}
-            className={cx('border-surface-elevated first:border-0 border-l-(length:--token-chart-stack-gap)', part.color)}
+            className={cx('first:rounded-l-stack last:rounded-r-stack', part.color)}
             style={{ flex: part.count }}
           />
         ))}

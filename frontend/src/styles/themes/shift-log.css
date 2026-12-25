@@ -30,7 +30,6 @@
 
   --token-line-width: 1px;
   --token-line-width-metric: 3px;
-  --token-line-width-accent: 4px;
   --token-line-width-quote: 2px;
   --token-divider: var(--token-border);
   --token-overlay-edge: var(--token-border-strong);
@@ -42,6 +41,7 @@
   --token-radius-overlay: 0px;
   --token-radius-badge: 0px;
   --token-radius-mark: 0px;
+  --token-radius-dot: 0px;
   --token-radius-tab: 0px;
   --token-radius-switch: 0px;
 
@@ -68,6 +68,10 @@
   --token-message-surface: var(--token-surface-muted);
   --token-message-edge: transparent;
   --token-message-shadow: var(--token-shadow-panel);
+  --token-note-line-width: 0px;
+  --token-note-side-width: 4px;
+  --token-note-radius: 0px;
+  --token-note-edge: 100%;
 
   --token-control-height: 2rem;
   --token-control-x: 0.875rem;
@@ -170,6 +174,8 @@
   --token-chart-label-size: 12px;
   --token-chart-label-text: var(--token-text-muted);
   --token-chart-value-weight: 700;
+  --token-chart-figure-text: currentColor;
+  --token-chart-figure-weight: inherit;
   --token-chart-halo: 4px;
   --token-chart-axis: var(--token-border-strong);
   --token-chart-grid: var(--token-border);

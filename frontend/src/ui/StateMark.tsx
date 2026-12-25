@@ -17,7 +17,8 @@ const PATHS: Record<StageBoxState, string> = {
 export function ReturnMark() {
   return (
     <svg className="return-mark" width={10} height={10} viewBox="0 0 10 10" aria-hidden="true">
-      <path fill="currentColor" d="M4 0v2.5h6V9H8V4.5H4V7L0 3.5z" />
+      <path className="shape-sharp" fill="currentColor" d="M4 0v2.5h6V9H8V4.5H4V7L0 3.5z" />
+      <path className="shape-soft soft-stroke" d="M3.4 1.2L1 3.6 3.4 6M1.2 3.6h5.2a2.4 2.4 0 0 1 0 4.8H4.6" />
     </svg>
   );
 }
@@ -26,7 +27,7 @@ export function StateMark({ state, size = 12 }: { state: StageBoxState; size?: n
   return (
     <svg className="state-mark" width={size} height={size} viewBox="0 0 12 12" aria-hidden="true">
       <path className="shape-sharp" fill="currentColor" fillRule="evenodd" d={PATHS[state]} />
-      <path className="shape-soft" fill="currentColor" fillRule="evenodd" d={SOFT_MARKS[state]} />
+      <path className="shape-soft soft-stroke" data-filled={state === 'working' || undefined} d={SOFT_MARKS[state]} />
     </svg>
   );
 }

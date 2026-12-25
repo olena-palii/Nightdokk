@@ -4,7 +4,7 @@ import { roundSummary, flowStage, pipelineTrack, returnReason } from '@/domain/s
 import { RUN_STAGE_LABELS } from '@/domain/orchestratorRuns';
 import { byPriority, isBlocking } from '@/domain/priority';
 import type { Run } from '@/domain/types';
-import { Badge, ReturnMark, StageBar, TableCell, TroubleNote } from '@/ui';
+import { Badge, ReturnMark, StageBar, StateMark, TableCell, TroubleNote } from '@/ui';
 
 function statusLine(run: Run): string {
   const named = run.status.state === 'paused_limit' || (run.status.state === 'completed' && run.pr?.review === 'awaiting_you');
@@ -60,13 +60,13 @@ export function RoundsCell({ run }: { run: Run }) {
           <span className="text-right font-semibold text-text">{rounds.current}</span>
           <span className="text-text-faint">/{rounds.max}</span>
           {rounds.tone === 'success' && (
-            <span aria-hidden className="text-success-text">
-              {rounds.mark}
+            <span className="state-color" data-phase="done">
+              <StateMark state="done" size={10} />
             </span>
           )}
           {rounds.tone === 'danger' && (
-            <span aria-hidden className="text-danger-text">
-              {rounds.mark}
+            <span className="state-color" data-phase="failed">
+              <StateMark state="failed" size={10} />
             </span>
           )}
         </span>
