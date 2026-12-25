@@ -331,3 +331,26 @@ def test_every_unfinished_run_says_that_podman_is_down_until_it_answers(
     execution.available = True
     watch.check()
     assert service.list_runs(50, kind="workflow") == before
+
+
+@pytest.mark.parametrize("unanswered", range(1, 7))
+def test_no_queued_run_overtakes_an_older_one_when_podman_misses_one_check(
+    started: tuple[DirectRun, LoggingNode, Database],
+    monkeypatch: pytest.MonkeyPatch,
+    unanswered: int,
+) -> None:
+    direct, execution, _ = started
+    working = _fill(direct)
+    older, newer = _queue(direct, 2)
+    for run_id in working[:2]:
+        _finish(direct, execution, run_id)
+    checks = iter(range(1, 100))
+
+    with monkeypatch.context() as patch:
+        patch.setattr(execution, "is_available", lambda: next(checks) != unanswered)
+        direct.runner.tick()
+
+    if _state(direct, newer) == State.RUNNING:
+        assert _state(direct, older) == State.RUNNING
+    direct.runner.tick()
+    assert [_state(direct, run_id) for run_id in (older, newer)] == [State.RUNNING] * 2

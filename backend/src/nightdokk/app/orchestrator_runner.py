@@ -223,10 +223,8 @@ class OrchestratorRunner:
 
     def _start_queued(self) -> None:
         queued, free = self._runs.list_queued_runs(), self._free_places()
-        if not queued or free <= 0 or not self._execution.is_available():
-            return
         for run in queued:
-            if free <= 0:
+            if free <= 0 or not self._execution.is_available():
                 return
             try:
                 self._launch_first(run)
@@ -236,8 +234,6 @@ class OrchestratorRunner:
             free -= 1
 
     def _launch_first(self, run: OrchestratorRun) -> OrchestratorRun:
-        if not self._execution.is_available():
-            return run
         spec = self._spec(run)
         return self._launch(run, spec, self._first_start(run, spec))
 
@@ -392,7 +388,7 @@ class OrchestratorRunner:
     def _advance(self, run: OrchestratorRun, *, approved: bool = False) -> OrchestratorRun:
         attempts = self._runs.step_sessions(run.id)
         if not attempts:
-            return self._launch_first(run)
+            return self._launch_first(run) if self._execution.is_available() else run
         previous = attempts[-1]
         link = previous.orchestrator
         if link is None:

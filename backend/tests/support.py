@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from demo.fakes import NOW, FakeClock, FakeExecutionNode
+from demo.fakes import NOW, FakeClock, FakeExecutionNode, FakeProvider
 from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository, SqliteSnapshotRepository
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.sessions import (
@@ -105,6 +105,15 @@ def log_readers(service: SessionService) -> list[Callable[[], None]]:
     jobs = service.host.spawn
     assert isinstance(jobs, Jobs)
     return jobs.waiting
+
+
+def after_a_restart(service: SessionService, database: Database) -> SessionService:
+    return SessionService(
+        repositories=session_repositories(database),
+        host=service.host,
+        providers={"codex": FakeProvider()},
+        image="test-image",
+    )
 
 
 class CancelDuringLaunch:

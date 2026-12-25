@@ -47,7 +47,7 @@ class LimitScheduler:
         self._quiet_from = clock.now()
 
     def tick(self) -> None:
-        self._sessions.readers.start_late()
+        self._sessions.readers.start_missing()
         now = self._clock.now()
         if self._last_tick is None or now - self._last_tick > _TICK_GAP:
             self._quiet_from = now
@@ -65,11 +65,11 @@ class LimitScheduler:
                     self._resume(session.id)
 
     def _stop_stalled(self, now: datetime) -> None:
-        stalled = {
-            session.id: quiet_from
-            for session in self._sessions.list_sessions(state=SessionState.RUNNING)
-            if is_stalled(session, now, quiet_from := self._quiet_since(session.id))
-        }
+        stalled: dict[UUID, datetime] = {}
+        for session in self._sessions.list_sessions(state=SessionState.RUNNING):
+            quiet_from = self._sessions.readers.quiet_from(session, self._quiet_from)
+            if is_stalled(session, now, quiet_from):
+                stalled[session.id] = quiet_from
         if stalled and not self._execution.is_available():
             self._quiet_from = now
             return
@@ -77,9 +77,6 @@ class LimitScheduler:
             with _one_session(session_id):
                 still = partial(is_stalled, now=now, quiet_from=quiet_from)
                 self._sessions.stop(session_id, StopKind.STALLED, still)
-
-    def _quiet_since(self, session_id: UUID) -> datetime:
-        return self._sessions.readers.quiet_from(session_id, self._quiet_from)
 
     def _resume(self, session_id: UUID) -> None:
         try:

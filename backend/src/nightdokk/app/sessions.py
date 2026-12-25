@@ -233,7 +233,7 @@ class SessionService:
             except Exception:
                 self.containers.stop(session.id, new)
                 raise
-        self.readers.start(session.id)
+        self.readers.start(session.id, new)
         return session
 
     def change_containers(self, session_id: UUID, change: Callable[[Session], None]) -> None:
@@ -377,7 +377,7 @@ class SessionService:
         if session.state == SessionState.PROVISIONING:
             self._move(session, SessionState.RUNNING)
         if container.running:
-            self.readers.start(session.id)
+            self.readers.start(session.id, container.id)
         else:
             self.consume_logs(session.id)
 

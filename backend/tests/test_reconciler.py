@@ -4,16 +4,20 @@ from uuid import uuid4
 
 import pytest
 
+from nightdokk.adapters.sqlite.database import Database
 from nightdokk.app.limits import LimitScheduler
 from nightdokk.app.reconciler import StartupReconciler
 from nightdokk.core.egress import EgressPolicy
+from nightdokk.core.models import Session
 from nightdokk.core.ports import ContainerSpec, TokenCounts
 from nightdokk.core.state_machine import SessionState
-from support import Lifecycle, log_readers
+from support import Lifecycle, after_a_restart, log_readers
 
 
 @pytest.mark.parametrize("running", [True, False])
-def test_container_replay_is_idempotent(lifecycle: Lifecycle, running: bool) -> None:
+def test_container_replay_is_idempotent(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session], running: bool
+) -> None:
     service, session, execution, _, usage = lifecycle
     service.start(session, "hello")
     execution.lines = ["id\n", "progress\n"]
@@ -35,6 +39,7 @@ def test_container_replay_is_idempotent(lifecycle: Lifecycle, running: bool) -> 
     execution.lines.append("done\n")
     readers = log_readers(service)
     readers.clear()
+    service = after_a_restart(service, stored_session[0])
     StartupReconciler(service, execution).reconcile()
     if running:
         assert len(readers) == 1
