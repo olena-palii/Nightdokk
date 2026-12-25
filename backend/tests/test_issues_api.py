@@ -10,8 +10,8 @@ from demo.fakes import FakeClock, FakeExecutionNode, FakeProvider
 from nightdokk.app.sessions import SessionStorage
 from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
 from nightdokk.core.flags import FeatureFlags
+from support import GIT
 
-GIT = "/usr/bin/git"
 IDENTITY = (GIT, "-c", "user.name=T", "-c", "user.email=t@example.com")
 ISSUE = {"title": "Login fails", "priority": "P1", "tags": ["auth", " auth ", "bug"]}
 DECISIONS = (

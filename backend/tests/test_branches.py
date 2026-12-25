@@ -12,12 +12,12 @@ from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
 from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.retention import RetentionPolicy, RetentionService
 from nightdokk.core.models import BranchFetchDone, BranchFetchFailed, Session
-from support import Lifecycle
+from support import GIT, Lifecycle
 
 
 def git(repo: Path, *args: str) -> str:
     return subprocess.run(
-        ["/usr/bin/git", "-c", "user.name=Test", "-c", "user.email=t@example.com", *args],
+        [GIT, "-c", "user.name=Test", "-c", "user.email=t@example.com", *args],
         cwd=repo,
         check=True,
         capture_output=True,
