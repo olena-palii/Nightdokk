@@ -154,16 +154,26 @@ describe('the product Settings page', () => {
     window.location.hash = '#/settings/remote-access';
     remoteAccess = { enabled: true, on_this_computer: true, devices: [tablet, { ...tablet, id: 'phone', name: 'iPhone, Safari' }] };
     render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove all devices' }));
+    expect(await screen.findByRole('button', { name: 'Remove all devices' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Disconnect' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove all devices' }));
     expect(await screen.findByText('No device is connected.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Remove all devices' })).not.toBeInTheDocument();
   });
 
-  it('lets a connected device see the devices and remove them only all at once', async () => {
-    remoteAccess = { enabled: true, on_this_computer: false, devices: [{ ...tablet, this_device: true }] };
+  it('lets a connected device see the devices and disconnect itself or all of them', async () => {
+    remoteAccess = {
+      enabled: true,
+      on_this_computer: false,
+      devices: [
+        { ...tablet, this_device: true },
+        { ...tablet, id: 'phone', name: 'iPhone, Safari' },
+      ],
+    };
     render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: '1 connected device' }));
-    expect(await screen.findByText('This device')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: '2 connected devices' }));
+    const row = (await screen.findByText('This device')).closest('li');
+    expect(row).toContainElement(screen.getByRole('button', { name: 'Disconnect' }));
     expect(screen.getByRole('button', { name: 'Remove all devices' })).toBeEnabled();
     expect(screen.getByRole('switch', { name: 'Devices on your home network' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Connect device' })).not.toBeInTheDocument();
