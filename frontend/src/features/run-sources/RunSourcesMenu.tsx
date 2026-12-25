@@ -66,7 +66,7 @@ export function RunSourcesMenu({
                   type="checkbox"
                   checked={value[option.id]}
                   onChange={(event) => onChange({ ...value, [option.id]: event.target.checked })}
-                  className="mt-0.5 accent-work"
+                  className="mt-px"
                 />
                 <span className="min-w-0">
                   <span className="block text-text">{option.label}</span>
