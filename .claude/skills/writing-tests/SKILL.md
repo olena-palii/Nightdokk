@@ -21,6 +21,8 @@ Break the code the test covers, see the test fail, then restore the code. These 
 - **Data that hides the mistake.** When the code picks one item, make the right one different from the first and from the default.
 - **A "not shown" check alone.** Also check a case where the same thing is shown.
 
+A refactoring must not make the test fail, unless the test checks a rule for all code.
+
 ## A test must pass on every computer
 
 Set the language and the time zone that a test depends on. Don't write a path that only some computers have, such as `/opt/homebrew/bin/git`.
