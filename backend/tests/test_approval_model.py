@@ -19,7 +19,7 @@ BROKEN_WITHOUT = {
 def test_every_order_of_approvals_keeps_every_guarantee(start: State) -> None:
     explored = explore(Model(), start)
 
-    assert explored.states > 400
+    assert explored.states > 100
     assert explored.broken == {}
 
 

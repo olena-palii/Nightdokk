@@ -1,5 +1,4 @@
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from threading import Event
@@ -188,6 +187,31 @@ def test_two_copies_that_arrive_together_start_one_step(gated: Gated) -> None:
     assert gated.steps() == ["plan", "implement"]
 
 
+def test_a_tick_during_an_approval_does_not_ask_for_it_again(gated: Gated) -> None:
+    gated.finish_step()
+    plan = gated.shown()
+    saved, ticked = Event(), Event()
+    update = SqliteOrchestratorRepository.update_run
+
+    def pause_after_the_write(runs: SqliteOrchestratorRepository, run: OrchestratorRun) -> None:
+        update(runs, run)
+        if not saved.is_set():
+            saved.set()
+            ticked.wait(0.5)
+
+    with pytest.MonkeyPatch.context() as patch, ThreadPoolExecutor(2) as pool:
+        patch.setattr(SqliteOrchestratorRepository, "update_run", pause_after_the_write)
+        approved = pool.submit(gated.approve, plan)
+        assert saved.wait(10)
+        tick = pool.submit(gated.direct.runner.tick)
+        tick.add_done_callback(lambda _: ticked.set())
+        assert approved.result().status_code == 200
+        tick.result()
+
+    assert (gated.run()["state"], gated.shown()) == ("running", None)
+    assert gated.steps() == ["plan", "implement"]
+
+
 @pytest.mark.parametrize(
     "body", [None, {}, {"session_id": None}, {"session_id": "plan"}, {"step_id": "plan"}]
 )
@@ -246,7 +270,7 @@ def test_a_cut_off_approval_is_asked_again_for_the_same_attempt(gated: Gated) ->
         update(runs, run)
         raise OSError("cut off after the write")
 
-    with pytest.MonkeyPatch.context() as patch, suppress(OSError):
+    with pytest.MonkeyPatch.context() as patch:
         patch.setattr(SqliteOrchestratorRepository, "update_run", cut_off)
         assert gated.approve(plan).status_code == 500
     assert gated.shown() is None

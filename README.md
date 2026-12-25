@@ -106,7 +106,7 @@ python3 -c 'import json, pathlib, sys; print(json.dumps({"project_id": sys.argv[
   -H 'Content-Type: application/json' --data-binary @-
 ```
 
-Check the run. Once `plan` waits for you, its `state` is `waiting_input` and its `approval` holds the `session_id` of the finished step:
+Check the run. Once `plan` waits for your approval, its `state` is `waiting_input` and its `approval` holds the `session_id` of the finished step:
 
 ```sh
 RUN_ID="your-run-uuid"
