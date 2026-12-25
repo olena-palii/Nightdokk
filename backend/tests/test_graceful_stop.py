@@ -13,7 +13,7 @@ from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
 
 from demo.fakes import FakeClock, FakeExecutionNode, FakeProvider
-from nightdokk.app.sessions import SessionStorage
+from nightdokk.app.session_host import SessionStorage
 from nightdokk.app.stopping import StartGate, StoppingError
 from nightdokk.app.stream_files import ReplyFile
 from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app

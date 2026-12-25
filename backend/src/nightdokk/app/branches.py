@@ -6,8 +6,8 @@ from uuid import UUID
 
 from nightdokk.app.containers import SessionContainers
 from nightdokk.app.node_watch import require_node
+from nightdokk.app.session_host import SessionHost
 from nightdokk.app.session_repositories import SessionRepositories
-from nightdokk.app.sessions import SessionHost
 from nightdokk.core.forbidden import (
     Finding,
     ForbiddenPhrases,

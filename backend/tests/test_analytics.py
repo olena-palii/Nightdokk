@@ -9,7 +9,7 @@ from demo.fakes import NOW, FakeClock, FakeExecutionNode, FakeProvider
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
 from nightdokk.adapters.sqlite.usage import SqliteTokenUsageRepository
-from nightdokk.app.sessions import SessionStorage
+from nightdokk.app.session_host import SessionStorage
 from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
 from nightdokk.core.flags import FeatureFlags
 from nightdokk.core.models import Session

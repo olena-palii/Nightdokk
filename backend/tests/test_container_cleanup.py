@@ -206,7 +206,7 @@ def test_only_a_check_container_left_from_before_a_restart_is_stopped(
     ContainerCleanup(service).stop_unneeded()
     assert execution.stopped == []
 
-    reconciler = StartupReconciler(service, execution, lambda _: None)
+    reconciler = StartupReconciler(service, execution)
     with monkeypatch.context() as patch:
         patch.setattr(execution, "stop_container", _refuse)
         reconciler.reconcile()

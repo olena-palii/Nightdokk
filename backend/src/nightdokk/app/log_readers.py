@@ -1,11 +1,13 @@
 import logging
 from collections.abc import Callable
 from datetime import timedelta
-from threading import Thread
+from functools import partial
 from time import sleep
+from typing import Protocol
 from uuid import UUID
 
-from nightdokk.app.sessions import SessionService
+from nightdokk.app.session_host import SessionHost, Spawn
+from nightdokk.core.models import Session
 from nightdokk.core.state_machine import SessionState
 
 _logger = logging.getLogger(__name__)
@@ -17,14 +19,42 @@ class _CancelPendingError(RuntimeError):
     pass
 
 
+class ReadSessions(Protocol):
+    host: SessionHost
+
+    def get_session(self, session_id: UUID) -> Session: ...
+
+    def consume_logs(self, session_id: UUID) -> Session: ...
+
+    def hold_for_problem(
+        self, session_id: UUID, expected: SessionState, error: Exception
+    ) -> None: ...
+
+    def fail_reading(self, session_id: UUID, error: str) -> None: ...
+
+
 class LogReaders:
-    def __init__(self, sessions: SessionService, wait: Callable[[float], None] = sleep) -> None:
+    def __init__(
+        self, sessions: ReadSessions, spawn: Spawn, wait: Callable[[float], None] = sleep
+    ) -> None:
         self._sessions = sessions
+        self._spawn = spawn
+        self._not_started: set[UUID] = set()
         self._clock = sessions.host.clock
         self._wait = wait
 
-    def attach(self, session_id: UUID) -> None:
-        Thread(target=self.follow, args=(session_id,), daemon=True).start()
+    def start(self, session_id: UUID) -> None:
+        try:
+            self._spawn(partial(self.follow, session_id))
+        except RuntimeError:
+            _logger.exception("The log reader of session %s could not start", session_id)
+            self._not_started.add(session_id)
+        else:
+            self._not_started.discard(session_id)
+
+    def start_again(self) -> None:
+        for session_id in tuple(self._not_started):
+            self.start(session_id)
 
     def follow(self, session_id: UUID) -> None:
         failures, reached = 0, 0

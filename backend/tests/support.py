@@ -1,5 +1,6 @@
 import hashlib
 import shutil
+from collections.abc import Callable
 from pathlib import Path
 from threading import Event, Thread, current_thread
 from uuid import UUID, uuid4
@@ -90,6 +91,20 @@ def open_question(service: SessionService, session_id: UUID) -> int:
     question = service.get_session(session_id).question_id
     assert question is not None
     return question
+
+
+class Jobs:
+    def __init__(self) -> None:
+        self.waiting: list[Callable[[], None]] = []
+
+    def __call__(self, job: Callable[[], None]) -> None:
+        self.waiting.append(job)
+
+
+def log_readers(service: SessionService) -> list[Callable[[], None]]:
+    jobs = service.host.spawn
+    assert isinstance(jobs, Jobs)
+    return jobs.waiting
 
 
 class CancelDuringLaunch:

@@ -1,5 +1,4 @@
 from collections.abc import Callable, Generator, Mapping
-from dataclasses import dataclass
 from pathlib import Path
 from threading import Lock
 from uuid import UUID
@@ -8,7 +7,9 @@ from nightdokk.app import recovery
 from nightdokk.app.containers import SessionContainers
 from nightdokk.app.endings import Endings
 from nightdokk.app.launching import LaunchPlace, container_spec
+from nightdokk.app.log_readers import LogReaders
 from nightdokk.app.reply_question import require_open_question
+from nightdokk.app.session_host import SessionHost
 from nightdokk.app.session_repositories import SessionRepositories
 from nightdokk.app.stopping import StartGate
 from nightdokk.app.stops import (
@@ -52,10 +53,9 @@ from nightdokk.core.models import (
     WarningPayload,
 )
 from nightdokk.core.ports import (
-    ClockPort,
     CompletedEvent,
+    ContainerInfo,
     ErrorEvent,
-    ExecutionNodePort,
     NodeUnavailableError,
     ProviderEvent,
     ProviderPort,
@@ -68,30 +68,10 @@ from nightdokk.core.ports import (
     ToolResultEvent,
     UnknownProviderError,
     UsageRecord,
-    VcsPort,
     WaitingInputEvent,
     WarningEvent,
 )
 from nightdokk.core.state_machine import TERMINAL_STATES, SessionState, transition
-
-
-@dataclass(frozen=True)
-class SessionStorage:
-    workspaces: Path
-    artifacts: Path
-    max_events: int
-    max_stream_bytes: int
-
-    def workspace(self, session: Session) -> Path:
-        return self.workspaces / str(session.workspace_id) / "workspace"
-
-
-@dataclass(frozen=True)
-class SessionHost:
-    execution: ExecutionNodePort
-    vcs: VcsPort
-    clock: ClockPort
-    storage: SessionStorage
 
 
 class SessionService:
@@ -123,6 +103,7 @@ class SessionService:
         self._ending = Endings()
         self.containers = SessionContainers(repositories, host.execution, host.clock)
         self._replying = Lock()
+        self.readers = LogReaders(self, host.spawn)
 
     def _session_directory(self, session_id: UUID) -> Path:
         return self._storage.workspaces / str(session_id)
@@ -248,10 +229,12 @@ class SessionService:
             clean = session.recovery.validated_copy(failed_resumes=0, problem=None)
             session = session.validated_copy(container_id=new, recovery=clean, stream_line_offset=0)
             try:
-                return self._move(session, SessionState.RUNNING)
+                session = self._move(session, SessionState.RUNNING)
             except Exception:
                 self.containers.stop(session.id, new)
                 raise
+        self.readers.start(session.id)
+        return session
 
     def change_containers(self, session_id: UUID, change: Callable[[Session], None]) -> None:
         with self.starts.starting(), self._ending.changing_if_free(session_id) as free:
@@ -387,13 +370,16 @@ class SessionService:
         self._sessions.update_session(held)
         return held
 
-    def reattach(self, session: Session, container_id: str) -> Session:
-        if session.container_id != container_id:
-            session = session.validated_copy(container_id=container_id, stream_line_offset=0)
+    def reattach(self, session: Session, container: ContainerInfo) -> None:
+        if session.container_id != container.id:
+            session = session.validated_copy(container_id=container.id, stream_line_offset=0)
             self._sessions.update_session(session)
         if session.state == SessionState.PROVISIONING:
-            return self._move(session, SessionState.RUNNING)
-        return session
+            self._move(session, SessionState.RUNNING)
+        if container.running:
+            self.readers.start(session.id)
+        else:
+            self.consume_logs(session.id)
 
     def fail_missing_container(self, session: Session) -> Session:
         updated = self._move(session, SessionState.FAILED, error="Managed container is missing")

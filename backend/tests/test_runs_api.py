@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from demo.fakes import FakeClock, FakeExecutionNode, FakeProvider
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.orchestrators import SqliteOrchestratorRepository
-from nightdokk.app.sessions import SessionStorage
+from nightdokk.app.session_host import SessionStorage
 from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
 from nightdokk.core.flags import FeatureFlags
 from nightdokk.core.ports import ErrorEvent, ProviderEvent, TokenUsageEvent

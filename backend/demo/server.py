@@ -14,7 +14,7 @@ from demo.fakes import FakeExecutionNode, FakeProvider
 from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.sessions import SqliteArtifactRepository
-from nightdokk.app.sessions import SessionStorage
+from nightdokk.app.session_host import SessionStorage
 from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, SystemClock, build_app
 from nightdokk.core.flags import FeatureFlags
 from nightdokk.core.models import Artifact, Project, ProjectTheme

@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Callable, Generator, Mapping
+from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from uuid import UUID
@@ -38,17 +38,15 @@ class QuotaRefresher:
 
 
 class LimitScheduler:
-    def __init__(
-        self, sessions: SessionService, clock: ClockPort, attach: Callable[[UUID], None]
-    ) -> None:
+    def __init__(self, sessions: SessionService, clock: ClockPort) -> None:
         self._sessions = sessions
         self._execution = sessions.host.execution
         self._clock = clock
-        self._attach = attach
         self._last_tick: datetime | None = None
         self._quiet_from = clock.now()
 
     def tick(self) -> None:
+        self._sessions.readers.start_again()
         now = self._clock.now()
         if self._last_tick is None or now - self._last_tick > _TICK_GAP:
             self._quiet_from = now
@@ -89,5 +87,3 @@ class LimitScheduler:
         except Exception as exc:
             _logger.exception("Session %s could not resume", session_id)
             self._sessions.hold_for_problem(session_id, SessionState.PAUSED_LIMIT, exc)
-        else:
-            self._attach(session_id)

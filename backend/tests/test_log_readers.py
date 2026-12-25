@@ -22,7 +22,7 @@ def test_a_log_that_was_cut_off_is_read_on_from_where_it_stopped(lifecycle: Life
         execution.lines = ["id\n", "tool\n", "tool done\n", "done\n"]
         execution.interrupt = False
 
-    LogReaders(service, reconnect).follow(session.id)
+    LogReaders(service, service.host.spawn, reconnect).follow(session.id)
 
     assert waits == [1]
     assert service.get_session(session.id).state is SessionState.COMPLETED
@@ -38,7 +38,7 @@ def test_a_log_that_never_opens_fails_the_session_and_stops_its_container(
     execution.interrupt = True
     waits: list[float] = []
 
-    LogReaders(service, waits.append).follow(session.id)
+    LogReaders(service, service.host.spawn, waits.append).follow(session.id)
 
     failed = service.get_session(session.id)
     assert waits == list(READ_AGAIN_SECONDS)
@@ -58,7 +58,7 @@ def test_new_output_starts_the_count_of_failed_reads_again(lifecycle: Lifecycle)
         execution.lines.append("tool\n")
         execution.interrupt = len(waits) < 10
 
-    LogReaders(service, add_a_line).follow(session.id)
+    LogReaders(service, service.host.spawn, add_a_line).follow(session.id)
 
     assert waits == [1] * 10
 
@@ -74,7 +74,7 @@ def test_reading_ends_when_podman_goes_away(lifecycle: Lifecycle) -> None:
         waits.append(seconds)
         execution.available = False
 
-    LogReaders(service, shut_down).follow(session.id)
+    LogReaders(service, service.host.spawn, shut_down).follow(session.id)
 
     assert waits == [1]
     assert service.get_session(session.id).state is SessionState.PAUSED_LIMIT
@@ -98,7 +98,7 @@ def test_a_session_that_cannot_be_ended_is_tried_again(
 
     monkeypatch.setattr(service, "fail_reading", fail_second_time)
 
-    LogReaders(service, waits.append).follow(session.id)
+    LogReaders(service, service.host.spawn, waits.append).follow(session.id)
 
     assert waits == [*READ_AGAIN_SECONDS, READ_AGAIN_SECONDS[-1]]
     assert service.get_session(session.id).state is SessionState.FAILED
@@ -133,7 +133,7 @@ def test_a_session_whose_cancel_failed_is_read_on(
     cancelled.start()
     assert cancelling.wait(5)
 
-    LogReaders(service, wait).follow(session.id)
+    LogReaders(service, service.host.spawn, wait).follow(session.id)
     cancelled.join(5)
 
     assert service.get_session(session.id).state is SessionState.COMPLETED
@@ -155,7 +155,7 @@ def test_waiting_for_a_cancel_costs_no_attempt_to_read(
     monkeypatch.setattr(service, "consume_logs", cut_off_by_a_cancel)
     execution.lines = ["id\n", "done\n"]
 
-    LogReaders(service, waits.append).follow(session.id)
+    LogReaders(service, service.host.spawn, waits.append).follow(session.id)
 
     assert waits == [1] * 10
     assert service.get_session(session.id).state is SessionState.COMPLETED
@@ -175,7 +175,7 @@ def test_a_question_is_kept_when_stopping_its_container_times_out_once(
 
     monkeypatch.setattr(execution, "stop_container", hang_once)
 
-    LogReaders(service, lambda _: None).follow(session.id)
+    LogReaders(service, service.host.spawn, lambda _: None).follow(session.id)
 
     assert service.get_session(session.id).state is SessionState.WAITING_INPUT
     assert len(execution.launched) == 1
@@ -208,7 +208,7 @@ def test_a_reader_that_would_give_up_goes_on_when_a_cancel_under_way_fails(
 
     monkeypatch.setattr(service, "fail_reading", cancel_that_fails)
 
-    LogReaders(service, answer_again).follow(session.id)
+    LogReaders(service, service.host.spawn, answer_again).follow(session.id)
 
     assert waits == [*READ_AGAIN_SECONDS, READ_AGAIN_SECONDS[-1]]
     assert service.get_session(session.id).state is SessionState.COMPLETED

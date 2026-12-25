@@ -13,7 +13,7 @@ import pytest
 from demo.fakes import FakeClock, FakeExecutionNode, FakeProvider
 from nightdokk.adapters.sqlite.database import Database, migration_directories, migration_files
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
-from nightdokk.app.sessions import SessionStorage
+from nightdokk.app.session_host import SessionStorage
 from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
 from nightdokk.core.flags import FeatureFlags
 from support import GIT, create_session

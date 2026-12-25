@@ -16,7 +16,7 @@ from nightdokk.adapters.sqlite.usage import SqliteTokenUsageRepository
 from nightdokk.adapters.vcs import GitVcsAdapter
 from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.retention import RetentionPolicy, RetentionService
-from nightdokk.app.sessions import SessionHost, SessionStorage
+from nightdokk.app.session_host import SessionHost, SessionStorage
 from nightdokk.core.models import (
     BranchFetchRefused,
     OrchestratorLink,
@@ -27,7 +27,7 @@ from nightdokk.core.models import (
 from nightdokk.core.ports import TokenCounts, UsageRecord
 from nightdokk.core.state_machine import SessionState, transition
 from nightdokk.features.analytics.sqlite import SqliteAnalyticsRepository
-from support import GIT, session_like, session_repositories
+from support import GIT, Jobs, session_like, session_repositories
 
 
 def _host(clock: FakeClock, workspaces: Path, artifacts: Path) -> SessionHost:
@@ -36,6 +36,7 @@ def _host(clock: FakeClock, workspaces: Path, artifacts: Path) -> SessionHost:
         vcs=GitVcsAdapter(Path(GIT)),
         clock=clock,
         storage=SessionStorage(workspaces, artifacts, 100, 4096),
+        spawn=Jobs(),
     )
 
 

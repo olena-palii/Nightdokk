@@ -43,7 +43,7 @@ def _reply(lifecycle: Lifecycle) -> Session:
 def _limit_resume(lifecycle: Lifecycle) -> Session:
     service, session, _, clock, _ = lifecycle
     clock.offset += timedelta(minutes=6)
-    LimitScheduler(service, clock, lambda _: None).tick()
+    LimitScheduler(service, clock).tick()
     return service.get_session(session.id)
 
 

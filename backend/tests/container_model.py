@@ -20,6 +20,8 @@ class Protection(StrEnum):
     READER_YIELDS = "the log reader yields to a cancel"
     REMOVAL_TAKES_TURNS = "a launch and the hourly removal take turns"
     REMOVAL_KEEPS_UNREPORTED = "a container without its report is not removed"
+    READER_STARTS = "whoever saves a running session starts its log reader"
+    READER_STARTS_AGAIN = "a log reader that cannot start is started again"
     FAILED_START_WAITS = "a failed start waits for the cancel"
 
 
@@ -47,6 +49,7 @@ class State(NamedTuple):
     turn: str = "launch"
     cancels: int = 0
     launch: Place = Place("start")
+    attach: Place = IDLE
     reader: Place = IDLE
     first: Place = IDLE
     second: Place = IDLE
@@ -60,6 +63,7 @@ class State(NamedTuple):
     proxy_failures: int = 0
     save_failures: int = 0
     report_failures: int = 0
+    thread_failures: int = 0
     restarts: int = 0
     answers: frozenset[str] = frozenset()
 
@@ -172,7 +176,7 @@ class Model:
                 yield Step(f"{number} starts", s._replace(containers=started, launch=save))
                 yield Step("no start", free._replace(launch=after_failure))
             case "save":
-                saved = free._replace(session="running", saved=place.container)
+                saved = self.runs(free._replace(saved=place.container))
                 yield Step(
                     f"launch saves {place.container}", saved if s.session not in FINAL else free
                 )
@@ -205,24 +209,42 @@ class Model:
         elif not self.has(Protection.FAILED_START_WAITS):
             yield Step("the failed start leaves the session to the cancel", free)
 
+    def runs(self, s: State) -> State:
+        starts = Place("start") if self.has(Protection.READER_STARTS) else IDLE
+        return s._replace(session="running", attach=starts)
+
+    def attaches(self, s: State) -> Iterator[Step]:
+        if s.attach == IDLE:
+            return
+        free = s._replace(attach=IDLE)
+        if s.session != "running":
+            yield Step("the new reader finds an ended session", free)
+        elif s.reader == IDLE:
+            follow = Place("follow", container=s.saved)
+            yield Step("the reader follows", free._replace(reader=follow))
+        if s.thread_failures:
+            left = s if self.has(Protection.READER_STARTS_AGAIN) else free
+            fewer = left._replace(thread_failures=s.thread_failures - 1)
+            yield Step("the reader cannot start", fewer)
+
     def reads(self, s: State) -> Iterator[Step]:
         place, number = s.reader, s.reader.container
         yields = self.has(Protection.READER_YIELDS) and s.cancels
         reading = s.needs(number) and s.turn != "ending" and not yields
         match place.at:
             case "idle":
-                if s.session == "running":
-                    follow = s._replace(reader=Place("follow", container=s.saved))
-                    yield Step("the reader follows", follow, optional=True)
+                return
             case "follow":
                 yield from self._ends_turn(s, number, reading=reading)
             case "clean":
                 write = s._replace(reader=place._replace(at="write", todo=()))
-                yield from self.work(s, "reader", write, s._replace(reader=IDLE))
+                yield from self.work(
+                    s, "reader", write, s._replace(reader=Place("follow", container=number))
+                )
             case _:
-                ended = s._replace(reader=IDLE)
+                ended = s._replace(reader=Place("follow", container=number))
                 if reading:
-                    ended = ended._replace(session=place.then)
+                    ended = s._replace(reader=IDLE, session=place.then)
                 yield Step(f"the reader writes {place.then}", ended)
 
     def _ends_turn(self, s: State, number: int, *, reading: bool) -> Iterator[Step]:
@@ -344,10 +366,14 @@ class Model:
             if not s.cancels:
                 yield Step("an outage fails", left._replace(session="failed"), optional=True)
         if s.restarts:
-            yield Step("Nightdokk restarts", _restarted(s), optional=True)
+            restarted = _restarted(s)
+            if restarted.session == "running":
+                restarted = self.runs(restarted)
+            yield Step("Nightdokk restarts", restarted, optional=True)
 
     def steps(self, s: State) -> Iterator[Step]:
         yield from self.launches(s)
+        yield from self.attaches(s)
         yield from self.reads(s)
         for actor in ("first", "second", "stop"):
             yield from self.ends(s, actor)
@@ -374,7 +400,7 @@ def _restarted(s: State) -> State:
     gone = {
         actor: DONE if getattr(s, actor) != IDLE else IDLE for actor in ("first", "second", "stop")
     }
-    calm = {"launch": IDLE, "reader": IDLE, "cleanup": IDLE, "removal": IDLE}
+    calm = {"launch": IDLE, "attach": IDLE, "reader": IDLE, "cleanup": IDLE, "removal": IDLE}
     fetch = IDLE if s.fetch.todo else s.fetch
     lost = s._replace(session=session, saved=saved, turn="", cancels=0, fetch=fetch)
     return lost._replace(**gone, **calm, restarts=s.restarts - 1)
@@ -382,7 +408,6 @@ def _restarted(s: State) -> State:
 
 def broken_guarantees(s: State, *, settled: bool) -> Iterator[str]:
     agents = {number for number in s.numbers() if s.container(number).agent}
-    unneeded = [number for number in s.numbers() if not s.needs(number)]
     if "cancelled" in s.answers and (s.session != "cancelled" or agents):
         yield "after a successful cancel no container runs"
     if "lost" in s.answers:
@@ -391,10 +416,16 @@ def broken_guarantees(s: State, *, settled: bool) -> Iterator[str]:
         yield "the cleanup never stops a container that is needed"
     if any(s.needs(number) and s.container(number).removed for number in s.numbers()):
         yield "the log of a running session is never removed"
+    if s.session == "running" and s.reader == IDLE and s.attach == IDLE:
+        yield "a running session has a log reader or gets one"
     if any(container.reports > 1 for container in s.containers):
         yield "refused hosts are reported once"
-    if not settled:
-        return
+    if settled:
+        yield from _broken_in_the_end(s)
+
+
+def _broken_in_the_end(s: State) -> Iterator[str]:
+    unneeded = [number for number in s.numbers() if not s.needs(number)]
     if any(s.container(number)[:2] != (False, False) for number in unneeded):
         yield "in the end no unneeded container or proxy runs"
     if s.session != "running" and any(container[2:] != (1, True) for container in s.containers):

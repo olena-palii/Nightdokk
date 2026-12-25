@@ -26,7 +26,8 @@ from nightdokk.app.orchestrator_runner import (
     Placement,
     StepHooks,
 )
-from nightdokk.app.sessions import SessionService, SessionStorage
+from nightdokk.app.session_host import SessionStorage
+from nightdokk.app.sessions import SessionService
 from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
 from nightdokk.core.flags import FeatureFlags
 from nightdokk.core.models import (
@@ -366,9 +367,7 @@ def start_direct_run_in(
         ),
         sessions=service,
         placement=Placement(seed.node_id, MAX_WORKING_RUNS),
-        hooks=StepHooks(
-            branches.fetch_once, lambda _: None, _check_log(execution), _is_checked(execution)
-        ),
+        hooks=StepHooks(branches.fetch_once, _check_log(execution), _is_checked(execution)),
     )
     run = runner.start(parse_orchestrator_data(safe_load(pipeline)), seed.project_id, None)
     return DirectRun(service, runner, branches, runs, run)

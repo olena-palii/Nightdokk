@@ -10,7 +10,7 @@ from nightdokk.app.stopping import StoppingError
 from nightdokk.core.models import ResumeProblem, Session
 from nightdokk.core.ports import ContainerInfo, ContainerSpec
 from nightdokk.core.state_machine import SessionState
-from support import CancelDuringLaunch, Lifecycle
+from support import CancelDuringLaunch, Lifecycle, log_readers
 
 RESET = timedelta(minutes=6)
 
@@ -67,8 +67,9 @@ def test_a_failed_resume_does_not_hold_back_other_sessions(
     _pause(lifecycle, broken)
     _pause(lifecycle, healthy)
     refused = _break_launches(lifecycle, monkeypatch, {broken.id})
-    attached: list[UUID] = []
-    scheduler = LimitScheduler(service, clock, attached.append)
+    readers = log_readers(service)
+    readers.clear()
+    scheduler = LimitScheduler(service, clock)
     clock.offset = RESET
 
     scheduler.tick()
@@ -76,7 +77,7 @@ def test_a_failed_resume_does_not_hold_back_other_sessions(
 
     assert service.get_session(broken.id).state is SessionState.PAUSED_LIMIT
     assert service.get_session(healthy.id).state is SessionState.RUNNING
-    assert attached == [healthy.id]
+    assert len(readers) == 1
     assert refused == [broken.id]
 
 
@@ -86,7 +87,7 @@ def test_a_resume_that_keeps_failing_waits_longer_and_then_fails_the_session(
     service, session, _, clock, _ = lifecycle
     _pause(lifecycle, session)
     _break_launches(lifecycle, monkeypatch, {session.id})
-    scheduler = LimitScheduler(service, clock, lambda _: None)
+    scheduler = LimitScheduler(service, clock)
     _wait_for_resume(lifecycle)
 
     delays: list[timedelta] = []
@@ -108,7 +109,7 @@ def test_a_successful_resume_starts_the_count_again(
     _pause(lifecycle, session)
     broken = {session.id}
     _break_launches(lifecycle, monkeypatch, broken)
-    scheduler = LimitScheduler(service, clock, lambda _: None)
+    scheduler = LimitScheduler(service, clock)
     _wait_for_resume(lifecycle)
     scheduler.tick()
     failing = service.get_session(session.id).recovery
@@ -137,7 +138,7 @@ def test_a_session_cancelled_during_a_failing_resume_stays_cancelled(
     cancel = CancelDuringLaunch(service, execution, monkeypatch)
     clock.offset = RESET
 
-    LimitScheduler(service, clock, lambda _: None).tick()
+    LimitScheduler(service, clock).tick()
     cancel.thread.join(5)
 
     assert service.get_session(session.id).state is SessionState.CANCELLED
@@ -151,7 +152,7 @@ def test_a_stop_of_nightdokk_is_not_counted_as_a_failed_resume(lifecycle: Lifecy
     service.starts.stop(60)
 
     with pytest.raises(StoppingError):
-        LimitScheduler(service, clock, lambda _: None).tick()
+        LimitScheduler(service, clock).tick()
 
     assert service.get_session(session.id) == paused
 
@@ -172,7 +173,7 @@ def test_a_stalled_session_that_cannot_be_stopped_does_not_hold_back_the_next(
         stop(container_id)
 
     monkeypatch.setattr(execution, "stop_container", refuse)
-    scheduler = LimitScheduler(service, clock, lambda _: None)
+    scheduler = LimitScheduler(service, clock)
     for minute in range(21):
         clock.offset = timedelta(minutes=minute)
         scheduler.tick()
@@ -186,8 +187,9 @@ def test_a_paused_session_waits_for_podman_and_continues_when_it_answers(
 ) -> None:
     service, session, execution, clock, _ = lifecycle
     _pause(lifecycle, session)
-    attached: list[UUID] = []
-    scheduler = LimitScheduler(service, clock, attached.append)
+    readers = log_readers(service)
+    readers.clear()
+    scheduler = LimitScheduler(service, clock)
     clock.offset = RESET
     execution.available = False
     for _ in range(240):
@@ -205,7 +207,7 @@ def test_a_paused_session_waits_for_podman_and_continues_when_it_answers(
     resumed = service.get_session(session.id)
     assert resumed.state is SessionState.RUNNING
     assert resumed.recovery.problem is None
-    assert attached == [session.id]
+    assert len(readers) == 1
 
 
 def test_a_running_session_continues_after_podman_was_down(lifecycle: Lifecycle) -> None:
@@ -221,7 +223,7 @@ def test_a_running_session_continues_after_podman_was_down(lifecycle: Lifecycle)
 
     execution.available = True
     clock.offset = timedelta(seconds=30)
-    LimitScheduler(service, clock, lambda _: None).tick()
+    LimitScheduler(service, clock).tick()
 
     assert service.get_session(session.id).state is SessionState.RUNNING
     assert execution.stopped == ["1"]
@@ -257,7 +259,7 @@ def test_a_container_whose_start_cannot_be_stored_is_stopped_and_counted(
         raise RuntimeError("database is locked")
 
     monkeypatch.setattr(service, "_move", refuse)
-    scheduler = LimitScheduler(service, clock, lambda _: None)
+    scheduler = LimitScheduler(service, clock)
     for _ in range(3):
         _wait_for_resume(lifecycle)
         scheduler.tick()
@@ -275,7 +277,7 @@ def test_an_error_after_the_last_attempt_does_not_hold_back_other_sessions(
     healthy = _younger(broken)
     _pause(lifecycle, broken)
     _break_launches(lifecycle, monkeypatch, {broken.id})
-    scheduler = LimitScheduler(service, clock, lambda _: None)
+    scheduler = LimitScheduler(service, clock)
     _wait_for_resume(lifecycle)
     for _ in range(6):
         scheduler.tick()
@@ -294,7 +296,7 @@ def test_an_error_after_the_last_attempt_does_not_hold_back_other_sessions(
 def test_silence_while_podman_does_not_answer_is_not_a_stall(lifecycle: Lifecycle) -> None:
     service, session, execution, clock, _ = lifecycle
     service.start(session, "hello")
-    scheduler = LimitScheduler(service, clock, lambda _: None)
+    scheduler = LimitScheduler(service, clock)
 
     def pass_minutes(count: int) -> SessionState:
         for _ in range(count):
@@ -331,7 +333,7 @@ def test_a_container_stopped_just_before_podman_waits_for_podman(
     ended = _end_with(lifecycle, monkeypatch, code)
     assert ended.state is SessionState.PAUSED_LIMIT
     execution.available = False
-    scheduler = LimitScheduler(service, clock, lambda _: None)
+    scheduler = LimitScheduler(service, clock)
     clock.offset = timedelta(seconds=10)
     scheduler.tick()
     problem = service.get_session(session.id).recovery.problem
@@ -349,7 +351,7 @@ def test_a_container_that_keeps_being_stopped_fails_the_session(
 ) -> None:
     service, session, _, clock, _ = lifecycle
     service.start(session, "hello")
-    scheduler = LimitScheduler(service, clock, lambda _: None)
+    scheduler = LimitScheduler(service, clock)
     for _ in range(3):
         assert _end_with(lifecycle, monkeypatch, 137).state is SessionState.PAUSED_LIMIT
         _wait_for_resume(lifecycle)
@@ -366,7 +368,7 @@ def test_a_stop_explained_by_podman_going_away_is_not_counted(
 ) -> None:
     service, session, execution, _, _ = lifecycle
     service.start(session, "hello")
-    scheduler = LimitScheduler(service, lifecycle[3], lambda _: None)
+    scheduler = LimitScheduler(service, lifecycle[3])
     for _ in range(4):
         assert _end_with(lifecycle, monkeypatch, 143).state is SessionState.PAUSED_LIMIT
         _wait_for_resume(lifecycle)
@@ -394,7 +396,7 @@ def test_podman_answering_again_right_after_the_check_costs_no_attempt(
     _pause(lifecycle, session)
     broken = {session.id}
     _break_launches(lifecycle, monkeypatch, broken)
-    scheduler = LimitScheduler(service, clock, lambda _: None)
+    scheduler = LimitScheduler(service, clock)
     _wait_for_resume(lifecycle)
     for _ in range(6):
         scheduler.tick()

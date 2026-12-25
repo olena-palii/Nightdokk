@@ -96,7 +96,6 @@ class OrchestratorRepositories:
 @dataclass(frozen=True)
 class StepHooks:
     fetch_branch: Callable[[UUID], BranchFetch | None]
-    attach: Callable[[UUID], None]
     check_log: Callable[[UUID, str], str | None]
     is_checked: Callable[[UUID], bool]
 
@@ -301,9 +300,7 @@ class OrchestratorRunner:
                 failure = LaunchFailedReason(step_id=step.id, error=str(exc))
                 self._state(run, OrchestratorRunState.FAILED, step.id, failure)
                 raise
-            updated = self._state(run, OrchestratorRunState.RUNNING, step.id)
-        self._hooks.attach(identifier)
-        return updated
+            return self._state(run, OrchestratorRunState.RUNNING, step.id)
 
     def tick(self) -> None:
         with self._lock:

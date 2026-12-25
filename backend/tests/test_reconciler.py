@@ -1,6 +1,6 @@
 import gzip
 from datetime import timedelta
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
 
@@ -9,7 +9,7 @@ from nightdokk.app.reconciler import StartupReconciler
 from nightdokk.core.egress import EgressPolicy
 from nightdokk.core.ports import ContainerSpec, TokenCounts
 from nightdokk.core.state_machine import SessionState
-from support import Lifecycle
+from support import Lifecycle, log_readers
 
 
 @pytest.mark.parametrize("running", [True, False])
@@ -33,13 +33,14 @@ def test_container_replay_is_idempotent(lifecycle: Lifecycle, running: bool) -> 
     execution.running = running
     execution.interrupt = False
     execution.lines.append("done\n")
-    attached: list[UUID] = []
-    StartupReconciler(service, execution, attached.append).reconcile()
+    readers = log_readers(service)
+    readers.clear()
+    StartupReconciler(service, execution).reconcile()
     if running:
-        assert attached == [session.id]
+        assert len(readers) == 1
         service.consume_logs(session.id)
     else:
-        assert attached == []
+        assert readers == []
 
     final = service.get_session(session.id)
     assert final.state is SessionState.COMPLETED
@@ -64,10 +65,11 @@ def test_reconciler_stops_running_orphan(lifecycle: Lifecycle) -> None:
             egress=EgressPolicy(frozenset()),
         )
     )
-    attached: list[UUID] = []
-    StartupReconciler(service, execution, attached.append).reconcile()
+    readers = log_readers(service)
+    readers.clear()
+    StartupReconciler(service, execution).reconcile()
     assert execution.stopped == ["1"]
-    assert attached == []
+    assert readers == []
 
 
 def test_scheduler_resumes_expired_pause_with_fresh_offset(lifecycle: Lifecycle) -> None:
@@ -77,10 +79,11 @@ def test_scheduler_resumes_expired_pause_with_fresh_offset(lifecycle: Lifecycle)
     paused = service.consume_logs(session.id)
     assert paused.state is SessionState.PAUSED_LIMIT
     assert paused.stream_line_offset == 2
-    attached: list[UUID] = []
-    scheduler = LimitScheduler(service, clock, attached.append)
+    readers = log_readers(service)
+    readers.clear()
+    scheduler = LimitScheduler(service, clock)
     scheduler.tick()
-    assert attached == []
+    assert readers == []
 
     clock.offset = timedelta(minutes=6)
     scheduler.tick()
@@ -88,7 +91,7 @@ def test_scheduler_resumes_expired_pause_with_fresh_offset(lifecycle: Lifecycle)
     assert resumed.state is SessionState.RUNNING
     assert resumed.container_id != paused.container_id
     assert resumed.stream_line_offset == 0
-    assert attached == [session.id]
+    assert len(readers) == 1
 
 
 def test_a_log_that_cannot_be_archived_stops_only_one_start(lifecycle: Lifecycle) -> None:
@@ -99,7 +102,7 @@ def test_a_log_that_cannot_be_archived_stops_only_one_start(lifecycle: Lifecycle
     artifacts.mkdir(parents=True, exist_ok=True)
     (artifacts / "stream.jsonl").write_text("line\n", encoding="utf-8")
     (artifacts / "stream.jsonl.gz.tmp").touch()
-    reconciler = StartupReconciler(service, execution, lambda _: None)
+    reconciler = StartupReconciler(service, execution)
 
     with pytest.raises(FileExistsError):
         reconciler.reconcile()

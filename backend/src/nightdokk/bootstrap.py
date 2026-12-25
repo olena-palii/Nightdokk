@@ -56,7 +56,6 @@ from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.catalog import CatalogService
 from nightdokk.app.health import HealthService
 from nightdokk.app.limits import LimitScheduler, QuotaRefresher
-from nightdokk.app.log_readers import LogReaders
 from nightdokk.app.node_watch import NodeWatch
 from nightdokk.app.orchestrator_requests import WorkflowRequests
 from nightdokk.app.orchestrator_runner import (
@@ -70,9 +69,10 @@ from nightdokk.app.reconciler import StartupReconciler
 from nightdokk.app.retention import RetentionPolicy, RetentionService
 from nightdokk.app.run_starts import RunStarter
 from nightdokk.app.runs import RunService
+from nightdokk.app.session_host import SessionHost, SessionStorage, in_thread
 from nightdokk.app.session_repositories import SessionRepositories
 from nightdokk.app.session_requests import RequestRepositories, SessionRequests
-from nightdokk.app.sessions import SessionHost, SessionService, SessionStorage
+from nightdokk.app.sessions import SessionService
 from nightdokk.core.flags import FeatureFlags
 from nightdokk.core.ports import (
     ClockPort,
@@ -184,7 +184,9 @@ def _compose(
     for directory in (runtime.storage.workspaces, runtime.storage.artifacts):
         directory.mkdir(parents=True, exist_ok=True)
     projects = SqliteProjectRepository(db)
-    host = SessionHost(runtime.execution, GitVcsAdapter(git_binary), clock, runtime.storage)
+    host = SessionHost(
+        runtime.execution, GitVcsAdapter(git_binary), clock, runtime.storage, in_thread
+    )
     limits = SqliteLimitRepository(db)
     sessions = SqliteSessionRepository(db)
     usage = SqliteTokenUsageRepository(db)
@@ -202,11 +204,10 @@ def _compose(
         providers=runtime.providers,
         image=runtime.image,
     )
-    attach = LogReaders(service).attach
     snapshots = SqliteSnapshotRepository(db)
     nodes = SqliteNodeRepository(db)
     branches = BranchFetcher(repositories=repositories, host=host, environment=os.environ)
-    reconciler = StartupReconciler(service, runtime.execution, attach)
+    reconciler = StartupReconciler(service, runtime.execution)
     cleanup = reconciler.cleanup
     runner = OrchestratorRunner(
         repositories=OrchestratorRepositories(
@@ -219,7 +220,6 @@ def _compose(
         placement=Placement(node_id, MAX_WORKING_RUNS),
         hooks=StepHooks(
             branches.fetch_once,
-            attach,
             local_checks.log_reader(host.storage.artifacts),
             local_checks.run_is_checked(db, runtime.home.resolve()),
         ),
@@ -240,7 +240,7 @@ def _compose(
     jobs = BackgroundLoop(
         clock,
         Jobs(
-            scheduler=LimitScheduler(service, clock, attach),
+            scheduler=LimitScheduler(service, clock),
             node=node,
             refresh_quotas=QuotaRefresher(limits, runtime.providers).refresh,
             keep_database=retention.run,
@@ -256,7 +256,7 @@ def _compose(
     _register_home(project_service, home)
     runs = RunService(SqliteRunRepository(db), sessions, usage, node)
     starter = RunStarter(runner, projects, home)
-    requests = SessionRequests(service, RequestRepositories(projects, snapshots), node_id, attach)
+    requests = SessionRequests(service, RequestRepositories(projects, snapshots), node_id)
     catalog = CatalogService(nodes, limits)
     routers = [
         build_api_router(HealthService(version=__version__, flags=flags)),
