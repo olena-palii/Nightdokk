@@ -405,7 +405,7 @@
   color: var(--color-text-secondary);
   white-space: nowrap;
 }
-.quota > span {
+.quota > span:first-child {
   font-size: 0;
   gap: 0;
 }
@@ -423,6 +423,16 @@
   font-weight: var(--font-weight-medium);
   text-align: right;
   color: var(--color-heading);
+}
+.quota-short {
+  gap: var(--space-1);
+  line-height: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 700px) {
+  .quota-short {
+    display: none;
+  }
 }
 .level {
   display: block;
