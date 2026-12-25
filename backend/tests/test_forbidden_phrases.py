@@ -7,7 +7,6 @@ import pytest
 
 from nightdokk.core.forbidden import (
     ENV_VAR,
-    FALLBACK_MESSAGE,
     MESSAGE_ENV,
     ForbiddenPhrases,
     list_path,
@@ -41,10 +40,11 @@ def repo(tmp_path: Path) -> Path:
     return folder
 
 
-def run_check(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
+def run_check(cwd: Path, *args: str, text: str = "") -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [sys.executable, "-m", "repo_checks.forbidden", *args],
         cwd=cwd,
+        input=text,
         capture_output=True,
         text=True,
         check=False,
@@ -68,7 +68,7 @@ def test_a_missing_list_passes_every_check(
 
     assert run_check(repo, "staged").returncode == 0
     assert run_check(repo, "message", str(message)).returncode == 0
-    assert run_check(repo, "text", "PR title").stdout == ""
+    assert run_check(repo, "text", "PR title", text="Acme Rocket").returncode == 0
 
 
 def test_the_default_list_is_in_the_config_folder_of_the_home() -> None:
@@ -136,14 +136,7 @@ def test_the_commit_message_is_checked_without_its_comment_lines(tmp_path: Path)
 
 @pytest.mark.usefixtures("phrases_file")
 def test_a_single_line_text_is_named_by_its_label_alone(tmp_path: Path) -> None:
-    result = subprocess.run(
-        [sys.executable, "-m", "repo_checks.forbidden", "text", "PR title"],
-        cwd=tmp_path,
-        input="feat: like acme_rocket",
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    result = run_check(tmp_path, "text", "PR title", text="feat: like acme_rocket")
 
     assert result.returncode == 1
     assert 'Forbidden mention of "Acme Rocket" in PR title\n' in result.stderr
@@ -155,7 +148,7 @@ def test_without_a_message_file_the_neutral_fallback_is_printed(
     monkeypatch.setenv(MESSAGE_ENV, str(phrases_file.parent / "absent.txt"))
     stage(repo, "a.txt", "Acme Rocket\n")
 
-    assert FALLBACK_MESSAGE in run_check(repo, "staged").stderr
+    assert run_check(repo, "staged").stderr.endswith("Rewrite the text without it.\n")
 
 
 def test_the_default_message_file_is_next_to_the_list() -> None:

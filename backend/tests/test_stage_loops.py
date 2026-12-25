@@ -6,7 +6,6 @@ import pytest
 from demo.fakes import FakeExecutionNode
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.core.models import OrchestratorRunState, Session
-from nightdokk.core.run_stages import MAX_WORK_ROUNDS
 from support import Lifecycle
 from test_orchestrator_runner import DirectRun, LoggingNode, git, run_stage, start_direct_run
 
@@ -128,7 +127,7 @@ def test_a_run_that_stays_red_fails_after_the_round_cap_with_its_reason(
 ) -> None:
     direct, execution, database = looping
     broken = _first_commit(execution, "broken")
-    for _ in range(MAX_WORK_ROUNDS):
+    for _ in range(5):
         _finish_last(direct, execution)
         direct.runner.tick()
         _verdict(database, broken, passed=False)
@@ -140,10 +139,10 @@ def test_a_run_that_stays_red_fails_after_the_round_cap_with_its_reason(
     assert json.loads(run.failure.model_dump_json()) == {
         "kind": "rounds_exhausted",
         "step_id": "implement",
-        "rounds": MAX_WORK_ROUNDS,
+        "rounds": 5,
         "cause": "checks",
     }
-    assert len(execution.launched) == MAX_WORK_ROUNDS
+    assert len(execution.launched) == 5
 
 
 def test_a_missing_log_still_sends_the_run_back_to_work(

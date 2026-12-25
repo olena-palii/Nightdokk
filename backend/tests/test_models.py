@@ -203,6 +203,16 @@ def test_node_capabilities_must_include_cpu() -> None:
 
 
 def test_limit_window_bounds_and_rate_limit_signal() -> None:
+    signal = LimitWindow(
+        provider="claude",
+        account_id="default",
+        window_kind="5h",
+        remaining_pct=0.0,
+        source="rate_limit_signal",
+        updated_at=NOW,
+    )
+    assert signal.remaining_pct == 0.0
+
     with pytest.raises(ValidationError):
         LimitWindow(
             provider="claude",

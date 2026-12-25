@@ -133,6 +133,8 @@ def test_green_checks_on_the_handed_over_commit_open_agent_review(checked: Check
     assert checked.node.checked_out == [commit]
     (spec,) = checked.node.checks
     assert spec.command == ("/bin/sh", "-c", NIGHTDOKK_CHECKS.script())
+    assert " && npm ci --prefix frontend || exit" in spec.command[-1]
+    assert " && npm run check:frontend || exit" in spec.command[-1]
     assert spec.egress.hosts == frozenset()
     assert checked.node.launched == []
     assert checked.node.checks_removed == ["check-1"]
