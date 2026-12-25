@@ -64,4 +64,13 @@ it('starts an expectation with everything and can remove it', () => {
   for (const all of ['All agents', 'All tags', 'All files']) expect(panel().getByText(all)).toBeVisible();
   fireEvent.click(panel().getByRole('button', { name: 'Remove expectation' }));
   expect(panel().getByRole('button', { name: 'Set expectation' })).toBeVisible();
+  expect(screen.getByRole('region', { name: 'Expected and actual use' })).toHaveFocus();
+});
+
+it('says that no step was expected while it lists suspicious ones', () => {
+  open('design-review');
+  fireEvent.click(panel().getByRole('button', { name: 'Change files' }));
+  fireEvent.change(popover('Files').getByLabelText('Nightdokk'), { target: { value: 'docs' } });
+  expect(panel().getByText('No finished step where it was expected yet.')).toBeVisible();
+  expect(panel().getAllByText('Used, suspicious').length).toBeGreaterThan(0);
 });

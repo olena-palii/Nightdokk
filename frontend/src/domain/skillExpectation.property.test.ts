@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
-import { checkSkill, isExpected, isForbidden, needsLook, nextChoice, parsePaths, type SkillExpectation } from './skillExpectation';
+import { checkSkill, nextChoice, parsePaths, type SkillExpectation, type SkillOutcome } from './skillExpectation';
 import type { Run } from './types';
 
 const SKILL = 'paint';
@@ -32,7 +32,25 @@ const runs = fc.array(
   { maxLength: 6 },
 );
 
-it('names a miss only without use and a wrong use only where it is not expected', () => {
+type Given = typeof runs extends fc.Arbitrary<(infer Item)[]> ? Item : never;
+
+function outcomeByHand(rule: SkillExpectation, { agent, tags, files, projectId, state, used }: Given): SkillOutcome | null {
+  const marked = [...rule.agents.notExpected, ...rule.tags.notExpected];
+  const wrong = marked.some((value) => [agent, ...tags].includes(value));
+  const folders = projectId === 'shop' ? (rule.paths.shop ?? []) : [];
+  const conditions = [
+    { wanted: rule.agents.expected, found: [agent] },
+    { wanted: rule.tags.expected, found: tags },
+    { wanted: folders, found: files.map((file) => file.path.replace('/a.ts', '')) },
+  ];
+  const due = !wrong && conditions.every(({ wanted, found }) => wanted.length === 0 || wanted.some((value) => found.includes(value)));
+  if (!used) return due && state === 'done' ? 'missed' : null;
+  if (due) return 'as_expected';
+  if (wrong) return 'forbidden';
+  return rule.elsewhere === 'suspicious' ? 'suspicious' : null;
+}
+
+it('gives every step the outcome worked out by hand', () => {
   fc.assert(
     fc.property(rules, runs, (rule, given) => {
       const list = given.map(
@@ -42,13 +60,8 @@ it('names a miss only without use and a wrong use only where it is not expected'
       const item = { version: 1, name: SKILL, minutes: 1, tokens: 1, events: 1, errors: 0 };
       const invocations = Object.fromEntries(given.map(({ used }, index) => [`r${String(index)}`, { s1: used ? [item] : [] }]));
       const checks = checkSkill(SKILL, rule, list, { invocations, agentSkills: { coder: [SKILL], tester: [SKILL] } });
-      for (const check of checks) {
-        const used = given[list.indexOf(check.run)]?.used;
-        expect(used).toBe(check.outcome !== 'missed');
-        expect(isExpected(rule, check.run, check.step)).toBe(check.outcome === 'as_expected' || check.outcome === 'missed');
-        expect(isForbidden(rule, check.run, check.step)).toBe(check.outcome === 'forbidden');
-        expect(needsLook(check)).toBe(check.outcome !== 'as_expected');
-      }
+      const outcomes = list.map((run) => checks.find((check) => check.run === run)?.outcome ?? null);
+      expect(outcomes).toEqual(given.map((one) => outcomeByHand(rule, one)));
     }),
   );
 });

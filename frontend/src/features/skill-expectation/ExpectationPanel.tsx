@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { EVERYWHERE, needsLook, type SkillCheck, type SkillExpectation, type SkillOutcome } from '@/domain/skillExpectation';
 import { agents } from '@/features/definition-link/definitions';
 import { useLibraryStore } from '@/store/library';
@@ -57,7 +58,7 @@ function summaryOf(checks: SkillCheck[]): string {
   const count = (outcome: SkillOutcome) => checks.filter((check) => check.outcome === outcome).length;
   const used = count('as_expected');
   const due = used + count('missed');
-  if (due === 0) return 'No finished step to compare with yet.';
+  if (due === 0) return 'No finished step where it was expected yet.';
   return `Used in ${String(used)} of ${String(due)} steps where it was expected.`;
 }
 
@@ -88,12 +89,17 @@ export function ExpectationPanel({ name, onOpenRun }: { name: string; onOpenRun:
   const { skillExpectations, setSkillExpectation } = useLibraryStore();
   const checks = useSkillChecks(name);
   const rule = skillExpectations[name];
+  const panel = useRef<HTMLElement>(null);
+  const replaceRule = (next: SkillExpectation | null) => {
+    setSkillExpectation(name, next);
+    panel.current?.focus();
+  };
   return (
-    <Panel as="section" padding="md" aria-label="Expected and actual use" className="space-y-3">
+    <Panel as="section" ref={panel} tabIndex={-1} padding="md" aria-label="Expected and actual use" className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="flex-1 text-style-heading">Expected and actual use</h2>
         {rule && (
-          <Button size="sm" variant="ghost" onClick={() => setSkillExpectation(name, null)}>
+          <Button size="sm" variant="ghost" onClick={() => replaceRule(null)}>
             Remove expectation
           </Button>
         )}
@@ -106,7 +112,7 @@ export function ExpectationPanel({ name, onOpenRun }: { name: string; onOpenRun:
       ) : (
         <>
           <p className="text-style-caption">Say when agents should use this skill, and see the steps where they did not.</p>
-          <Button size="sm" onClick={() => setSkillExpectation(name, EVERYWHERE)}>
+          <Button size="sm" onClick={() => replaceRule(EVERYWHERE)}>
             Set expectation
           </Button>
         </>

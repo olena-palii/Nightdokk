@@ -56,7 +56,7 @@ export function parsePaths(text: string): string[] {
   const paths = text.split(',').map((part) =>
     part
       .trim()
-      .replace(/^\.\//, '')
+      .replace(/^\.?\/+/, '')
       .replace(/\/(\*\*?)?$/, ''),
   );
   return [...new Set(paths.filter(Boolean))];

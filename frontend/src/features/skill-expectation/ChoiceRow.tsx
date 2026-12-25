@@ -53,7 +53,7 @@ function ChoiceList({ label, options, choice, onChange }: ChoiceRowProps) {
       </ul>
       {found.length === 0 && <p className="text-style-caption">Nothing found.</p>}
       <Button size="sm" variant="secondary" onClick={() => onChange(ANY)}>
-        All {label.toLowerCase()}
+        Clear
       </Button>
     </>
   );

@@ -67,7 +67,7 @@ describe('a skill against its expectation', () => {
 });
 
 it('reads folders and files from a comma-separated list', () => {
-  expect(parsePaths(' ./frontend/, src/ui/**, , src/ui,README.md')).toEqual(['frontend', 'src/ui', 'README.md']);
+  expect(parsePaths(' ./frontend/, /src/ui/**, , src/ui,README.md')).toEqual(['frontend', 'src/ui', 'README.md']);
 });
 
 it('turns a value from expected to not expected and back to unset', () => {
