@@ -6,11 +6,10 @@ import pytest
 
 from demo.fakes import FakeProvider
 from nightdokk.adapters.sqlite.database import Database
-from nightdokk.adapters.sqlite.orchestrators import SqliteOrchestratorRepository
 from nightdokk.app.limits import LimitScheduler
 from nightdokk.app.reconciler import StartupReconciler
 from nightdokk.app.sessions import SessionService
-from nightdokk.core.models import OrchestratorRun, OrchestratorRunState, Session
+from nightdokk.core.models import OrchestratorRunState, Session
 from nightdokk.core.state_machine import SessionState
 from support import (
     CancelDuringLaunch,
@@ -87,66 +86,87 @@ def test_the_reader_of_a_session_cancelled_during_its_launch_reads_nothing(
     assert opened == []
 
 
-def test_a_reader_that_cannot_start_is_started_again_until_it_does(
-    lifecycle: Lifecycle, stored_session: tuple[Database, Session]
-) -> None:
-    base, session, execution, clock, _ = lifecycle
-    execution.running = True
-    failures = [RuntimeError("can't start new thread")] * 2
+class FailingThreads:
+    def __init__(self, base: SessionService) -> None:
+        self._spawn = base.host.spawn
+        self.failing = True
+        self.asked = 0
 
-    def fail_twice(read: Callable[[], None]) -> None:
-        if failures:
-            raise failures.pop()
-        base.host.spawn(read)
+    def __call__(self, read: Callable[[], None]) -> None:
+        self.asked += 1
+        if self.failing:
+            raise RuntimeError("can't start new thread")
+        self._spawn(read)
 
+
+def _with_failing_threads(
+    lifecycle: Lifecycle, database: Database
+) -> tuple[SessionService, FailingThreads]:
+    base = lifecycle[0]
+    threads = FailingThreads(base)
     service = SessionService(
-        repositories=session_repositories(stored_session[0]),
-        host=replace(base.host, spawn=fail_twice),
+        repositories=session_repositories(database),
+        host=replace(base.host, spawn=threads),
         providers={"codex": FakeProvider()},
         image="test-image",
     )
-    scheduler = LimitScheduler(service, clock)
+    return service, threads
 
+
+def _pass_minutes(lifecycle: Lifecycle, scheduler: LimitScheduler, minutes: int) -> None:
+    for _ in range(minutes * 2):
+        lifecycle[3].offset += timedelta(seconds=30)
+        scheduler.tick()
+
+
+def test_a_session_without_a_reader_is_not_silent_until_its_reader_had_time(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session]
+) -> None:
+    _, session, execution, clock, _ = lifecycle
+    execution.running = True
+    service, threads = _with_failing_threads(lifecycle, stored_session[0])
+    scheduler = LimitScheduler(service, clock)
     service.start(session, "hello")
-    scheduler.tick()
-    assert log_readers(base) == []
-    scheduler.tick()
-    scheduler.tick()
+    _pass_minutes(lifecycle, scheduler, 45)
+
+    threads.failing = False
+    _pass_minutes(lifecycle, scheduler, 19)
 
     assert execution.stopped == []
     assert _run_reader(lifecycle, ["id\n", "done\n"]) is SessionState.COMPLETED
 
 
-def test_a_workflow_step_has_its_reader_even_when_the_run_cannot_be_saved(
-    lifecycle: Lifecycle, stored_session: tuple[Database, Session], monkeypatch: pytest.MonkeyPatch
+def test_a_session_whose_late_reader_stays_silent_is_stopped(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session]
 ) -> None:
-    service = lifecycle[0]
-    execution = LoggingNode()
-    execution.checked = False
-    direct = start_direct_run(service, stored_session, execution, TWO_STEP_PIPELINE)
-    assert len(log_readers(service)) == 1
-    direct.finish_first(execution)
-    log_readers(service).clear()
-    update = SqliteOrchestratorRepository.update_run
+    _, session, execution, clock, _ = lifecycle
+    execution.running = True
+    service, threads = _with_failing_threads(lifecycle, stored_session[0])
+    scheduler = LimitScheduler(service, clock)
+    service.start(session, "hello")
+    _pass_minutes(lifecycle, scheduler, 45)
+    threads.failing = False
 
-    def lose_once(runs: SqliteOrchestratorRepository, run: OrchestratorRun) -> None:
-        monkeypatch.setattr(SqliteOrchestratorRepository, "update_run", update)
-        raise OSError(f"disk full: {run.id}")
+    _pass_minutes(lifecycle, scheduler, 21)
 
-    monkeypatch.setattr(SqliteOrchestratorRepository, "update_run", lose_once)
-    with pytest.raises(OSError, match="disk full"):
-        direct.runner.tick()
-
-    second = direct.runs.step_sessions(direct.run.id)[1]
-    assert second.state is SessionState.RUNNING
-    (read,) = log_readers(service)
-    execution.lines = ["done"]
-    read()
-    direct.runner.tick()
-    assert direct.runner.get_run(direct.run.id).state == OrchestratorRunState.COMPLETED
+    stopped = service.get_session(session.id)
+    assert stopped.stop is not None and stopped.stop.kind == "stalled"
 
 
-def test_a_step_that_ends_before_its_run_is_saved_moves_the_run_on(
+def test_no_reader_is_started_again_for_a_session_that_has_ended(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session]
+) -> None:
+    service, threads = _with_failing_threads(lifecycle, stored_session[0])
+    service.start(lifecycle[1], "hello")
+    service.cancel(lifecycle[1].id)
+    asked = threads.asked
+
+    _pass_minutes(lifecycle, LimitScheduler(service, lifecycle[3]), 1)
+
+    assert threads.asked == asked
+
+
+def test_a_workflow_step_whose_reader_finishes_at_once_moves_the_run_on(
     lifecycle: Lifecycle, stored_session: tuple[Database, Session]
 ) -> None:
     base = lifecycle[0]

@@ -1,6 +1,6 @@
 import logging
 from collections.abc import Callable
-from datetime import timedelta
+from datetime import datetime, timedelta
 from functools import partial
 from time import sleep
 from typing import Protocol
@@ -39,7 +39,7 @@ class LogReaders:
     ) -> None:
         self._sessions = sessions
         self._spawn = spawn
-        self._not_started: set[UUID] = set()
+        self._late: dict[UUID, datetime | None] = {}
         self._clock = sessions.host.clock
         self._wait = wait
 
@@ -47,14 +47,30 @@ class LogReaders:
         try:
             self._spawn(partial(self.follow, session_id))
         except RuntimeError:
-            _logger.exception("The log reader of session %s could not start", session_id)
-            self._not_started.add(session_id)
+            if session_id not in self._late:
+                _logger.exception("The log reader of session %s could not start", session_id)
+            self._late[session_id] = None
         else:
-            self._not_started.discard(session_id)
+            if session_id in self._late:
+                self._late[session_id] = self._clock.now()
 
-    def start_again(self) -> None:
-        for session_id in tuple(self._not_started):
-            self.start(session_id)
+    def start_late(self) -> None:
+        for session_id, started in tuple(self._late.items()):
+            if not self._runs(session_id):
+                self._late.pop(session_id, None)
+            elif started is None:
+                self.start(session_id)
+
+    def _runs(self, session_id: UUID) -> bool:
+        try:
+            return self._sessions.get_session(session_id).state == SessionState.RUNNING
+        except LookupError:
+            return False
+
+    def quiet_from(self, session_id: UUID, checked_from: datetime) -> datetime:
+        if session_id not in self._late:
+            return checked_from
+        return max(checked_from, self._late[session_id] or self._clock.now())
 
     def follow(self, session_id: UUID) -> None:
         failures, reached = 0, 0

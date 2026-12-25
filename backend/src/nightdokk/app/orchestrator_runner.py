@@ -229,12 +229,17 @@ class OrchestratorRunner:
             if free <= 0:
                 return
             try:
-                spec = self._spec(run)
-                self._launch(run, spec, self._first_start(run, spec))
+                self._launch_first(run)
             except _START_ERRORS as exc:
                 self._fail_unstarted(run, exc)
                 continue
             free -= 1
+
+    def _launch_first(self, run: OrchestratorRun) -> OrchestratorRun:
+        if not self._execution.is_available():
+            return run
+        spec = self._spec(run)
+        return self._launch(run, spec, self._first_start(run, spec))
 
     def _spec(self, run: OrchestratorRun) -> OrchestratorSpec:
         snapshot = self._snapshots.get_snapshot(run.snapshot_id)
@@ -294,13 +299,14 @@ class OrchestratorRunner:
             updated_at=now,
         )
         with self._sessions.starts.starting():
+            run = self._state(run, OrchestratorRunState.RUNNING, step.id)
             try:
                 self._sessions.start(session, step.prompt, source=start.source)
             except (LookupError, ValueError, OSError, RuntimeError) as exc:
                 failure = LaunchFailedReason(step_id=step.id, error=str(exc))
                 self._state(run, OrchestratorRunState.FAILED, step.id, failure)
                 raise
-            return self._state(run, OrchestratorRunState.RUNNING, step.id)
+        return run
 
     def tick(self) -> None:
         with self._lock:
@@ -385,6 +391,8 @@ class OrchestratorRunner:
 
     def _advance(self, run: OrchestratorRun, *, approved: bool = False) -> OrchestratorRun:
         attempts = self._runs.step_sessions(run.id)
+        if not attempts:
+            return self._launch_first(run)
         previous = attempts[-1]
         link = previous.orchestrator
         if link is None:

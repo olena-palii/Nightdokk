@@ -21,6 +21,8 @@ class Protection(StrEnum):
     REMOVAL_TAKES_TURNS = "a launch and the hourly removal take turns"
     REMOVAL_KEEPS_UNREPORTED = "a container without its report is not removed"
     READER_STARTS = "whoever saves a running session starts its log reader"
+    ENDED_READERS_DROPPED = "a session that has ended waits for no log reader"
+    UNREAD_IS_NOT_SILENT = "a session without a log reader does not count as silent"
     READER_STARTS_AGAIN = "a log reader that cannot start is started again"
     FAILED_START_WAITS = "a failed start waits for the cancel"
 
@@ -64,6 +66,7 @@ class State(NamedTuple):
     save_failures: int = 0
     report_failures: int = 0
     thread_failures: int = 0
+    stopped_unread: bool = False
     restarts: int = 0
     answers: frozenset[str] = frozenset()
 
@@ -218,7 +221,8 @@ class Model:
             return
         free = s._replace(attach=IDLE)
         if s.session != "running":
-            yield Step("the new reader finds an ended session", free)
+            if self.has(Protection.ENDED_READERS_DROPPED):
+                yield Step("the new reader finds an ended session", free)
         elif s.reader == IDLE:
             follow = Place("follow", container=s.saved)
             yield Step("the reader follows", free._replace(reader=follow))
@@ -226,6 +230,9 @@ class Model:
             left = s if self.has(Protection.READER_STARTS_AGAIN) else free
             fewer = left._replace(thread_failures=s.thread_failures - 1)
             yield Step("the reader cannot start", fewer)
+        if s.session == "running" and not self.has(Protection.UNREAD_IS_NOT_SILENT):
+            stopped = free._replace(session="failed", stopped_unread=True)
+            yield Step("the stall check stops an unread session", stopped, optional=True)
 
     def reads(self, s: State) -> Iterator[Step]:
         place, number = s.reader, s.reader.container
@@ -418,6 +425,8 @@ def broken_guarantees(s: State, *, settled: bool) -> Iterator[str]:
         yield "the log of a running session is never removed"
     if s.session == "running" and s.reader == IDLE and s.attach == IDLE:
         yield "a running session has a log reader or gets one"
+    if s.stopped_unread:
+        yield "a session that nobody reads is not stopped as silent"
     if any(container.reports > 1 for container in s.containers):
         yield "refused hosts are reported once"
     if settled:
@@ -430,6 +439,8 @@ def _broken_in_the_end(s: State) -> Iterator[str]:
         yield "in the end no unneeded container or proxy runs"
     if s.session != "running" and any(container[2:] != (1, True) for container in s.containers):
         yield "in the end each container is reported and removed"
+    if s.attach != IDLE:
+        yield "in the end no session waits for a log reader"
     if s.turn or s.cancels or s.session == "provisioning":
         yield "nothing waits for ever"
 
