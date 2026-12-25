@@ -84,7 +84,6 @@ class Orders:
         start, stop = execution.start_container, execution.stop_container
         release, inspect = execution.release_network, execution.inspect_container
         transaction = SqliteSessionRepository.stream_transaction
-        wait_for_launch = Endings.wait_for_launch
 
         def start_container(spec: ContainerSpec) -> str:
             self.current.pause()
@@ -119,17 +118,23 @@ class Orders:
                 yield
             self.current.pause()
 
-        def signal_and_wait(endings: Endings, session_id: UUID) -> None:
-            if current_thread() is self.current.other:
-                self.current.other_is_on_its_way.set()
-            wait_for_launch(endings, session_id)
-
         monkeypatch.setattr(execution, "start_container", start_container)
         monkeypatch.setattr(execution, "stop_container", stop_container)
         monkeypatch.setattr(execution, "release_network", release_network)
         monkeypatch.setattr(execution, "inspect_container", inspect_container)
         monkeypatch.setattr(SqliteSessionRepository, "stream_transaction", stream_transaction)
-        monkeypatch.setattr(Endings, "wait_for_launch", signal_and_wait)
+        for name in ("wait_for_launch", "wait_until_free"):
+            self._watch(name, monkeypatch)
+
+    def _watch(self, name: str, monkeypatch: pytest.MonkeyPatch) -> None:
+        wait: Callable[[Endings, UUID], None] = getattr(Endings, name)
+
+        def signal_and_wait(endings: Endings, session_id: UUID) -> None:
+            if current_thread() is self.current.other:
+                self.current.other_is_on_its_way.set()
+            wait(endings, session_id)
+
+        monkeypatch.setattr(Endings, name, signal_and_wait)
 
 
 type Action = Callable[[Lifecycle, Session], object]

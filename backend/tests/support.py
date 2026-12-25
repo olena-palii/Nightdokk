@@ -9,9 +9,14 @@ import pytest
 from demo.fakes import NOW, FakeClock, FakeExecutionNode
 from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository, SqliteSnapshotRepository
 from nightdokk.adapters.sqlite.database import Database
-from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
-from nightdokk.adapters.sqlite.usage import SqliteTokenUsageRepository
+from nightdokk.adapters.sqlite.sessions import (
+    SqliteArtifactRepository,
+    SqliteEventRepository,
+    SqliteSessionRepository,
+)
+from nightdokk.adapters.sqlite.usage import SqliteLimitRepository, SqliteTokenUsageRepository
 from nightdokk.app.endings import Endings
+from nightdokk.app.session_repositories import SessionRepositories
 from nightdokk.app.sessions import SessionService
 from nightdokk.core.models import ConfigSnapshot, Project, Session
 from nightdokk.core.ports import ContainerSpec
@@ -64,6 +69,17 @@ def create_session(db: Database, tmp_path: Path) -> Session:
     )
     SqliteSessionRepository(db).create_session(session, ("before", "before"))
     return session
+
+
+def session_repositories(db: Database) -> SessionRepositories:
+    return SessionRepositories(
+        sessions=SqliteSessionRepository(db),
+        events=SqliteEventRepository(db),
+        usage=SqliteTokenUsageRepository(db),
+        limits=SqliteLimitRepository(db),
+        artifacts=SqliteArtifactRepository(db),
+        projects=SqliteProjectRepository(db),
+    )
 
 
 def session_like(session: Session, **fields: object) -> Session:

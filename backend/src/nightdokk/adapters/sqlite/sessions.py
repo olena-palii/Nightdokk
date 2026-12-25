@@ -155,6 +155,14 @@ class SqliteEventRepository:
             ).fetchone()
             return DomainEvent.model_validate_json(json.dumps(dict(row)))
 
+    def claim_network_report(self, session_id: UUID, container_id: str) -> bool:
+        with self._database.write() as conn:
+            claimed = conn.execute(
+                "INSERT OR IGNORE INTO network_reports (container_id, session_id) VALUES (?, ?)",
+                (container_id, str(session_id)),
+            )
+            return claimed.rowcount == 1
+
     def count_events(self, session_id: UUID) -> int:
         with self._database.connect() as conn:
             row = conn.execute(

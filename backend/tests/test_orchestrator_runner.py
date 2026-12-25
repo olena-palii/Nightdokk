@@ -19,12 +19,6 @@ from nightdokk.adapters.sqlite.catalog import (
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.orchestrators import SqliteOrchestratorRepository
 from nightdokk.adapters.sqlite.runs import SqliteRunRepository
-from nightdokk.adapters.sqlite.sessions import (
-    SqliteArtifactRepository,
-    SqliteEventRepository,
-    SqliteSessionRepository,
-)
-from nightdokk.adapters.sqlite.usage import SqliteLimitRepository, SqliteTokenUsageRepository
 from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.orchestrator_runner import (
     OrchestratorRepositories,
@@ -32,7 +26,6 @@ from nightdokk.app.orchestrator_runner import (
     Placement,
     StepHooks,
 )
-from nightdokk.app.session_repositories import SessionRepositories
 from nightdokk.app.sessions import SessionService, SessionStorage
 from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
 from nightdokk.core.flags import FeatureFlags
@@ -48,7 +41,7 @@ from nightdokk.core.ports import ContainerInfo, ContainerSpec, ErrorEvent, Provi
 from nightdokk.core.run_capacity import MAX_WORKING_RUNS
 from nightdokk.core.runs import WorkflowRun, build_runs
 from nightdokk.core.state_machine import SessionState
-from support import GIT, CancelDuringLaunch, Lifecycle
+from support import GIT, CancelDuringLaunch, Lifecycle, session_repositories
 
 PIPELINE = """\
 version: 1
@@ -354,22 +347,14 @@ def start_direct_run_in(
     pipeline, environment = pipeline_and_environment
     db, seed = stored
     projects = SqliteProjectRepository(db)
-    sessions = SqliteSessionRepository(db)
     service = SessionService(
-        repositories=SessionRepositories(
-            sessions=sessions,
-            events=SqliteEventRepository(db),
-            usage=SqliteTokenUsageRepository(db),
-            limits=SqliteLimitRepository(db),
-            artifacts=SqliteArtifactRepository(db),
-            projects=projects,
-        ),
+        repositories=session_repositories(db),
         host=replace(base.host, execution=execution),
         providers={"codex": TestProvider()},
         image="test-image",
     )
     branches = BranchFetcher(
-        sessions=sessions, projects=projects, host=service.host, environment=environment
+        repositories=session_repositories(db), host=service.host, environment=environment
     )
     runs = SqliteOrchestratorRepository(db)
     runner = OrchestratorRunner(

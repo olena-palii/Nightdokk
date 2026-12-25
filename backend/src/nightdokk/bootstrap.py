@@ -54,7 +54,6 @@ from nightdokk.api.sessions import SessionApi, build_sessions_router
 from nightdokk.app.background import BackgroundLoop, Jobs
 from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.catalog import CatalogService
-from nightdokk.app.containers import ContainerCleanup
 from nightdokk.app.health import HealthService
 from nightdokk.app.limits import LimitScheduler, QuotaRefresher
 from nightdokk.app.log_readers import LogReaders
@@ -189,15 +188,16 @@ def _compose(
     limits = SqliteLimitRepository(db)
     sessions = SqliteSessionRepository(db)
     usage = SqliteTokenUsageRepository(db)
+    repositories = SessionRepositories(
+        sessions=sessions,
+        events=SqliteEventRepository(db),
+        usage=usage,
+        limits=limits,
+        artifacts=SqliteArtifactRepository(db),
+        projects=projects,
+    )
     service = SessionService(
-        repositories=SessionRepositories(
-            sessions=sessions,
-            events=SqliteEventRepository(db),
-            usage=usage,
-            limits=limits,
-            artifacts=SqliteArtifactRepository(db),
-            projects=projects,
-        ),
+        repositories=repositories,
         host=host,
         providers=runtime.providers,
         image=runtime.image,
@@ -205,9 +205,9 @@ def _compose(
     attach = LogReaders(service).attach
     snapshots = SqliteSnapshotRepository(db)
     nodes = SqliteNodeRepository(db)
-    branches = BranchFetcher(
-        sessions=sessions, projects=projects, host=host, environment=os.environ
-    )
+    branches = BranchFetcher(repositories=repositories, host=host, environment=os.environ)
+    reconciler = StartupReconciler(service, runtime.execution, attach)
+    cleanup = reconciler.cleanup
     runner = OrchestratorRunner(
         repositories=OrchestratorRepositories(
             runs=SqliteOrchestratorRepository(db),
@@ -247,7 +247,8 @@ def _compose(
             fetch_branches=branches.tick,
             advance_workflows=runner.tick,
             run_checks=checks.tick,
-            remove_containers=ContainerCleanup(sessions, runtime.execution).remove_finished,
+            remove_containers=cleanup.remove_finished,
+            stop_containers=cleanup.stop_unneeded,
         ),
     )
     project_service = ProjectService(projects=projects, vcs=host.vcs, clock=clock)
@@ -271,9 +272,7 @@ def _compose(
     app = create_fastapi_app(
         __version__,
         routers,
-        lifespan=_lifespan(
-            db, service, StartupReconciler(service, runtime.execution, attach), jobs
-        ),
+        lifespan=_lifespan(db, service, reconciler, jobs),
     )
     analytics.install(app, db)
     issues.install(app, db, clock)

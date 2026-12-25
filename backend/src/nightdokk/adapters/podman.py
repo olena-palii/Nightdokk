@@ -49,6 +49,7 @@ _PROXY_SOURCE = inspect.getsource(egress_proxy)
 _PROXY_READY = json.dumps({"listening": PROXY_PORT})
 _NO_PROXY = "localhost,127.0.0.1,::1"
 _CGROUP_CONTROLLERS = frozenset({"cpu", "memory", "pids"})
+_LIVE_STATES = frozenset({"running", "paused", "stopping"})
 _Controllers = TypeAdapter(list[str])
 
 type PodmanRunner = Callable[[tuple[str, ...]], str]
@@ -143,7 +144,14 @@ def container_environment(variables: Mapping[str, str]) -> tuple[str, ...]:
 
 
 class _Listed(BaseModel):
+    Id: str = ""
+    State: str = ""
+    ExitCode: int = 0
     Labels: dict[str, str]
+
+    @property
+    def running(self) -> bool:
+        return self.State in _LIVE_STATES
 
 
 _Listings = TypeAdapter(list[_Listed])
@@ -415,19 +423,28 @@ class LocalPodmanNode:
         return self._commands.answers((self._binary, "ps", "--quiet", "--last", "1"))
 
     def list_managed_containers(self) -> list[ContainerInfo]:
-        ids = self._invoke(
-            "ps",
-            "--all",
-            "--filter",
-            f"label={SESSION_LABEL}",
-            "--filter",
-            f"label={NODE_LABEL}",
-            "--filter",
-            f"label={self._instance_label}",
-            "--format",
-            "{{.ID}}",
-        ).splitlines()
-        return [self.inspect_container(container_id) for container_id in ids]
+        listed = _Listings.validate_json(
+            self._invoke(
+                "ps", "--all", "--filter", f"label={self._instance_label}", "--format", "json"
+            )
+        )
+        proxies = {
+            container.Labels.get(EGRESS_LABEL)
+            for container in listed
+            if container.running and SESSION_LABEL not in container.Labels
+        }
+        return [
+            ContainerInfo(
+                id=container.Id,
+                session_id=UUID(container.Labels[SESSION_LABEL]),
+                node_id=UUID(container.Labels[NODE_LABEL]),
+                running=container.running,
+                exit_code=None if container.running else container.ExitCode,
+                network_open=container.Labels.get(EGRESS_LABEL, "") in proxies,
+            )
+            for container in listed
+            if SESSION_LABEL in container.Labels
+        ]
 
     def stream_logs(self, container_id: str) -> Iterator[str]:
         return self._commands.follow((self._binary, "logs", "--follow", "--", container_id))

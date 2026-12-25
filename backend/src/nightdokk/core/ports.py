@@ -194,6 +194,8 @@ class EventRepositoryPort(Protocol):
         self, session_id: UUID, kind: DomainEventKind, payload_json: str, created_at: datetime
     ) -> DomainEvent: ...
 
+    def claim_network_report(self, session_id: UUID, container_id: str) -> bool: ...
+
     def count_events(self, session_id: UUID) -> int: ...
 
     def list_events(
@@ -299,6 +301,7 @@ class ContainerInfo:
     node_id: UUID
     running: bool
     exit_code: int | None
+    network_open: bool = False
 
 
 class NodeTimeoutError(RuntimeError):

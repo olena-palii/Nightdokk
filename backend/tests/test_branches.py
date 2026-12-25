@@ -13,7 +13,7 @@ from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.retention import RetentionPolicy, RetentionService
 from nightdokk.core.forbidden import ENV_VAR
 from nightdokk.core.models import BranchFetchDone, BranchFetchFailed, Session
-from support import GIT, Lifecycle
+from support import GIT, Lifecycle, session_repositories
 
 
 def git(repo: Path, *args: str) -> str:
@@ -35,8 +35,7 @@ class Harness:
         self.workspace = self.service.host.storage.workspace(self.session)
         self.sessions = SqliteSessionRepository(db)
         self.branches = BranchFetcher(
-            sessions=self.sessions,
-            projects=projects,
+            repositories=session_repositories(db),
             host=self.service.host,
             environment={},
         )
@@ -46,6 +45,7 @@ class Harness:
             host=self.service.host,
             policy=RetentionPolicy(backups=root / "backups"),
         )
+        self.execution.running = True
         self.service.start(self.session, "hello")
         self.commit = self.commit_work()
 
@@ -221,8 +221,8 @@ def test_podman_answering_again_right_after_the_check_does_not_fail_the_fetch(
     assert harness.branch_heads() == [harness.commit]
 
 
-@pytest.mark.parametrize(("failures", "kind"), [(1, "fetched"), (2, "failed")])
-def test_a_container_that_cannot_be_stopped_is_tried_once_more_before_the_fetch_fails(
+@pytest.mark.parametrize(("failures", "kind"), [(2, "fetched"), (4, "failed")])
+def test_a_container_that_cannot_be_stopped_is_tried_in_two_rounds_before_the_fetch_fails(
     harness: Harness, monkeypatch: pytest.MonkeyPatch, failures: int, kind: str
 ) -> None:
     harness.finish()
@@ -245,27 +245,6 @@ def test_a_container_that_cannot_be_stopped_is_tried_once_more_before_the_fetch_
     assert fetch is not None and fetch.kind == kind
 
 
-def test_a_fetch_that_began_before_a_new_container_was_stored_is_done_again(
-    harness: Harness, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    harness.finish()
-    stop = harness.execution.stop_container
-
-    def replace_container(container_id: str) -> None:
-        stop(container_id)
-        if container_id == "1":
-            harness.sessions.update_session(harness.stored().validated_copy(container_id="2"))
-
-    monkeypatch.setattr(harness.execution, "stop_container", replace_container)
-
-    harness.branches.tick()
-    assert harness.stored().branch_fetch is None
-
-    harness.branches.tick()
-    assert harness.execution.stopped[-1] == "2"
-    assert harness.stored().branch_fetch is not None
-
-
 def test_a_commit_made_after_the_check_is_checked_before_it_reaches_the_project(
     harness: Harness, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -273,8 +252,7 @@ def test_a_commit_made_after_the_check_is_checked_before_it_reaches_the_project(
     phrases.write_text("Acme Rocket\n", encoding="utf-8")
     vcs = harness.service.host.vcs
     fetcher = BranchFetcher(
-        sessions=harness.sessions,
-        projects=SqliteProjectRepository(harness.db),
+        repositories=session_repositories(harness.db),
         host=harness.service.host,
         environment={ENV_VAR: str(phrases)},
     )

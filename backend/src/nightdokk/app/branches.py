@@ -4,7 +4,9 @@ from pathlib import Path
 from threading import RLock
 from uuid import UUID
 
+from nightdokk.app.containers import SessionContainers
 from nightdokk.app.node_watch import require_node
+from nightdokk.app.session_repositories import SessionRepositories
 from nightdokk.app.sessions import SessionHost
 from nightdokk.core.forbidden import (
     Finding,
@@ -22,9 +24,8 @@ from nightdokk.core.models import (
 )
 from nightdokk.core.ports import (
     BranchMovedError,
+    ContainerNotStoppedError,
     NodeUnavailableError,
-    ProjectRepositoryPort,
-    SessionRepositoryPort,
 )
 
 _logger = logging.getLogger(__name__)
@@ -40,14 +41,14 @@ class BranchFetcher:
     def __init__(
         self,
         *,
-        sessions: SessionRepositoryPort,
-        projects: ProjectRepositoryPort,
+        repositories: SessionRepositories,
         host: SessionHost,
         environment: Mapping[str, str],
     ) -> None:
+        self._containers = SessionContainers(repositories, host.execution, host.clock)
         self._environment = environment
-        self._sessions = sessions
-        self._projects = projects
+        self._sessions = repositories.sessions
+        self._projects = repositories.projects
         self._execution = host.execution
         self._vcs = host.vcs
         self._clock = host.clock
@@ -88,8 +89,6 @@ class BranchFetcher:
         self._stop_failed.discard(session.id)
         with self._sessions.stream_transaction():
             current = self._sessions.get_session(session.id)
-            if current.container_id != session.container_id:
-                return None
             self._sessions.update_session(current.validated_copy(branch_fetch=result))
         return result
 
@@ -99,14 +98,13 @@ class BranchFetcher:
         self._waits_for_node = True
 
     def _stop_so_no_commit_follows_the_fetch(self, session: Session) -> None:
-        if session.container_id is None:
-            return
         require_node(self._execution)
         try:
-            self._execution.stop_container(session.container_id)
+            self._containers.stop_all(session.id)
         except (OSError, RuntimeError) as exc:
+            require_node(self._execution)
             if session.id in self._stop_failed:
-                raise
+                raise ContainerNotStoppedError(exc) from exc
             self._stop_failed.add(session.id)
             raise _StopAgainError(str(exc)) from exc
 

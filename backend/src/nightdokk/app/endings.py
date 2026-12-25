@@ -3,10 +3,9 @@ from contextlib import contextmanager
 from threading import Condition
 from uuid import UUID
 
-from nightdokk.app.containers import released_network, stop_or_try_again
 from nightdokk.app.stops import Stopped, can_cancel
-from nightdokk.core.models import NetworkBlockedPayload, Session
-from nightdokk.core.ports import ContainerSpec, ExecutionNodePort, NodeUnavailableError
+from nightdokk.core.models import Session
+from nightdokk.core.ports import NodeUnavailableError
 from nightdokk.core.state_machine import InvalidTransitionError, SessionState
 
 LAUNCH_WAIT_SECONDS = 60
@@ -19,8 +18,7 @@ type End = Callable[[UUID, SessionState, Reason, Callable[[Session], bool]], Ses
 class Endings:
     def __init__(self) -> None:
         self._under_way: set[UUID] = set()
-        self._launches: set[UUID] = set()
-        self._unsaved: dict[UUID, str] = {}
+        self._changing_containers: set[UUID] = set()
         self._cancels: list[UUID] = []
         self._changed = Condition()
 
@@ -29,54 +27,52 @@ class Endings:
 
     def claim(self, session_id: UUID) -> bool:
         with self._changed:
-            if session_id in self._launches:
+            if session_id in self._changing_containers:
                 return False
             self._under_way.add(session_id)
             return True
 
-    def begin_launch(self, session_id: UUID) -> None:
+    def _is_free(self, session_id: UUID) -> bool:
+        return session_id not in self._changing_containers and not self.ends(session_id)
+
+    def begin_container_change(self, session_id: UUID) -> bool:
         with self._changed:
-            self._launches.add(session_id)
+            if not self._is_free(session_id):
+                return False
+            self._changing_containers.add(session_id)
+            return True
 
     @contextmanager
-    def launching(self, session_id: UUID) -> Generator[None]:
+    def changing_containers(self, session_id: UUID) -> Generator[None]:
         try:
             yield
         finally:
             with self._changed:
-                self._launches.discard(session_id)
+                self._changing_containers.discard(session_id)
                 self._changed.notify_all()
 
-    def start_container(self, execution: ExecutionNodePort, spec: ContainerSpec) -> None:
-        container_id = execution.start_container(spec)
-        with self._changed:
-            self._unsaved[spec.session_id] = container_id
+    @contextmanager
+    def changing_if_free(self, session_id: UUID) -> Generator[bool]:
+        if not self.begin_container_change(session_id):
+            yield False
+            return
+        with self.changing_containers(session_id):
+            yield True
 
-    def with_unsaved_container(self, session: Session) -> Session:
+    def _wait_for(self, ready: Callable[[], bool]) -> None:
         with self._changed:
-            container_id = self._unsaved.get(session.id, session.container_id)
-        return session.validated_copy(container_id=container_id)
-
-    def forget_container(self, session_id: UUID) -> None:
-        with self._changed:
-            self._unsaved.pop(session_id, None)
-
-    def stop_container(
-        self, execution: ExecutionNodePort, session: Session
-    ) -> tuple[Session, NetworkBlockedPayload | None]:
-        stopped = self.with_unsaved_container(session)
-        stop_or_try_again(execution, stopped.container_id)
-        if stopped.container_id == session.container_id:
-            return session, None
-        self.forget_container(session.id)
-        return stopped, released_network(execution, stopped)
+            if not self._changed.wait_for(ready, LAUNCH_WAIT_SECONDS):
+                raise NodeUnavailableError
 
     def wait_for_launch(self, session_id: UUID) -> None:
+        self._wait_for(lambda: session_id not in self._changing_containers)
+
+    def wait_until_free(self, session_id: UUID) -> None:
+        self._wait_for(lambda: self._is_free(session_id))
+
+    def wait_until_settled(self, session_id: UUID) -> None:
         with self._changed:
-            if not self._changed.wait_for(
-                lambda: session_id not in self._launches, LAUNCH_WAIT_SECONDS
-            ):
-                raise NodeUnavailableError
+            self._changed.wait_for(lambda: not self.ends(session_id))
 
     def discard(self, session_id: UUID) -> None:
         with self._changed:
@@ -128,3 +124,4 @@ class Endings:
         finally:
             with self._changed:
                 self._cancels.remove(session_id)
+                self._changed.notify_all()

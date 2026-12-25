@@ -13,6 +13,7 @@ _logger = logging.getLogger(__name__)
 _QUOTA_REFRESH = timedelta(minutes=1)
 _CONTAINER_CLEANUP = timedelta(hours=1)
 _NODE_CHECK = timedelta(seconds=10)
+_CONTAINER_CHECK = timedelta(seconds=10)
 _RETENTION = timedelta(days=1)
 _RETENTION_RETRY = timedelta(minutes=5)
 
@@ -39,6 +40,7 @@ class Jobs:
     advance_workflows: Callable[[], None]
     run_checks: Callable[[], None]
     remove_containers: Callable[[], None]
+    stop_containers: Callable[[], None]
 
 
 class BackgroundLoop:
@@ -50,6 +52,7 @@ class BackgroundLoop:
         self._next_quotas = now + _QUOTA_REFRESH
         self._next_retention = now
         self._next_cleanup = now
+        self._next_container_check = now
 
     def refresh_quotas(self) -> None:
         _guarded(self._jobs.refresh_quotas, "Provider quota refresh failed")
@@ -80,6 +83,9 @@ class BackgroundLoop:
         _guarded(jobs.fetch_branches, "Branch fetch scheduler tick failed")
         _guarded(jobs.advance_workflows, "Orchestrator scheduler tick failed")
         _guarded(jobs.run_checks, "Local checks tick failed")
+        if self._clock.now() >= self._next_container_check:
+            _guarded(jobs.stop_containers, "Unneeded containers could not be listed")
+            self._next_container_check = self._clock.now() + _CONTAINER_CHECK
         if self._clock.now() >= self._next_cleanup:
             _guarded(jobs.remove_containers, "Container cleanup failed")
             self._next_cleanup = self._clock.now() + _CONTAINER_CLEANUP

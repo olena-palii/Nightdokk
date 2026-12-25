@@ -259,36 +259,29 @@ def test_a_stop_that_hangs_times_out(tmp_path: Path) -> None:
 def test_list_parses_labels_and_exit_code() -> None:
     fake = FakePodman()
     session_id, node_id = uuid4(), uuid4()
-    fake.responses["ps"] = "short-id\n"
-    fake.responses["container"] = json.dumps(
-        {
-            "Id": "full-id",
-            "State": {"Running": False, "ExitCode": 1},
-            "Config": {
-                "Labels": {
-                    "nightdokk.session_id": str(session_id),
-                    "nightdokk.node_id": str(node_id),
-                }
-            },
-        }
+    owner = {"nightdokk.session_id": str(session_id), "nightdokk.node_id": str(node_id)}
+
+    def listed(name: str, state: str, code: int, labels: dict[str, str]) -> dict[str, object]:
+        return {"Id": name, "State": state, "ExitCode": code, "Labels": labels}
+
+    fake.responses["ps"] = json.dumps(
+        [
+            listed("exited", "exited", 1, {**owner, "nightdokk.egress": "open"}),
+            listed("proxy", "running", 0, {"nightdokk.egress": "open"}),
+            listed("working", "running", 0, {**owner, "nightdokk.egress": "closed"}),
+            listed("old-proxy", "exited", 0, {"nightdokk.egress": "closed"}),
+            listed("ending", "stopping", 0, owner),
+        ]
     )
     assert _node(fake).list_managed_containers() == [
-        ContainerInfo("full-id", session_id, node_id, False, 1)
+        ContainerInfo("exited", session_id, node_id, False, 1, network_open=True),
+        ContainerInfo("working", session_id, node_id, True, None),
+        ContainerInfo("ending", session_id, node_id, True, None),
     ]
-    assert fake.calls[0] == (
-        "/configured/podman",
-        "ps",
-        "--all",
-        "--filter",
-        "label=nightdokk.session_id",
-        "--filter",
-        "label=nightdokk.node_id",
-        "--filter",
-        f"label=nightdokk.instance_id={INSTANCE}",
-        "--format",
-        "{{.ID}}",
-    )
-    assert fake.calls[1][-1] == "short-id"
+    label = f"label=nightdokk.instance_id={INSTANCE}"
+    assert fake.calls == [
+        ("/configured/podman", "ps", "--all", "--filter", label, "--format", "json")
+    ]
 
 
 def test_disk_guard_rejects_before_launch(tmp_path: Path) -> None:

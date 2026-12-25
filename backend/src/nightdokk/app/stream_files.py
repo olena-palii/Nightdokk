@@ -17,6 +17,8 @@ from nightdokk.core.ports import (
     WarningEvent,
 )
 
+OUTPUT_FULL = "Session output limit exceeded"
+
 
 def open_without_symlinks(path: str, flags: int) -> int:
     return os.open(path, flags | os.O_NOFOLLOW, 0o600)
@@ -143,3 +145,27 @@ class LogReader:
     container_id: str
     provider: ProviderPort
     stream: Path
+
+
+@dataclass(frozen=True)
+class OutputLine:
+    index: int
+    raw: bytes
+    events: tuple[ProviderEvent, ...]
+
+
+@dataclass(frozen=True)
+class OutputLimits:
+    events: EventRepositoryPort
+    max_events: int
+    max_bytes: int
+
+    def is_full(self, reader: LogReader, line: OutputLine) -> bool:
+        size = reader.stream.stat().st_size if reader.stream.exists() else 0
+        if size + len(line.raw) > self.max_bytes:
+            return True
+        warnings = new_warnings(line.events, self.events, reader.session_id)
+        others = sum(not isinstance(event, WarningEvent) for event in line.events)
+        return (
+            self.events.count_events(reader.session_id) + len(warnings) + others > self.max_events
+        )

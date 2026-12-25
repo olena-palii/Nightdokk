@@ -9,17 +9,11 @@ from hypothesis import settings
 from demo.fakes import FakeClock, FakeExecutionNode, FakeProvider
 from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository
 from nightdokk.adapters.sqlite.database import Database
-from nightdokk.adapters.sqlite.sessions import (
-    SqliteArtifactRepository,
-    SqliteEventRepository,
-    SqliteSessionRepository,
-)
-from nightdokk.adapters.sqlite.usage import SqliteLimitRepository, SqliteTokenUsageRepository
+from nightdokk.adapters.sqlite.usage import SqliteTokenUsageRepository
 from nightdokk.adapters.vcs import GitVcsAdapter
-from nightdokk.app.session_repositories import SessionRepositories
 from nightdokk.app.sessions import SessionHost, SessionService, SessionStorage
 from nightdokk.core.models import Session
-from support import GIT, Lifecycle, create_session
+from support import GIT, Lifecycle, create_session, session_repositories
 
 PROPERTY_PROFILES = {"quick": (10, 10), "normal": (100, 50), "deep": (5000, 100)}
 
@@ -67,14 +61,7 @@ def lifecycle(
     execution, clock = FakeExecutionNode(), FakeClock()
     usage = SqliteTokenUsageRepository(db)
     service = SessionService(
-        repositories=SessionRepositories(
-            sessions=SqliteSessionRepository(db),
-            events=SqliteEventRepository(db),
-            usage=usage,
-            limits=SqliteLimitRepository(db),
-            artifacts=SqliteArtifactRepository(db),
-            projects=SqliteProjectRepository(db),
-        ),
+        repositories=session_repositories(db),
         host=SessionHost(
             execution=execution,
             vcs=GitVcsAdapter(Path(GIT)),

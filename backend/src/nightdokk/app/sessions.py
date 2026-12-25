@@ -5,7 +5,7 @@ from threading import Lock
 from uuid import UUID
 
 from nightdokk.app import recovery
-from nightdokk.app.containers import NetworkReleases
+from nightdokk.app.containers import SessionContainers
 from nightdokk.app.endings import Endings
 from nightdokk.app.launching import LaunchPlace, container_spec
 from nightdokk.app.reply_question import require_open_question
@@ -20,7 +20,10 @@ from nightdokk.app.stops import (
     while_running,
 )
 from nightdokk.app.stream_files import (
+    OUTPUT_FULL,
     LogReader,
+    OutputLimits,
+    OutputLine,
     ReplyFile,
     UploadStore,
     append_pending_line,
@@ -115,8 +118,10 @@ class SessionService:
         self._storage = host.storage
         self._image = image
         self.starts = StartGate()
+        limits = host.storage.max_events, host.storage.max_stream_bytes
+        self._output = OutputLimits(repositories.events, *limits)
         self._ending = Endings()
-        self._networks = NetworkReleases(host.execution)
+        self.containers = SessionContainers(repositories, host.execution, host.clock)
         self._replying = Lock()
 
     def _session_directory(self, session_id: UUID) -> Path:
@@ -162,7 +167,6 @@ class SessionService:
         paused: PausedLimitInfo | None = None,
         error: str | Stopped | None = None,
     ) -> Session:
-        session = self._ending.with_unsaved_container(session)
         state = transition(session.state, state)
         updated = session.validated_copy(
             paused_limit=paused,
@@ -170,11 +174,8 @@ class SessionService:
             **progress_changes(session, state, self._clock.now()),
             **stop_changes(session, error),
         )
-        blocked = self._networks.release(session)
         with self._sessions.stream_transaction():
             self._sessions.update_session(updated)
-            if blocked is not None:
-                self._event(updated, blocked)
             self._event(updated, StateChangedPayload(state=state))
         return updated
 
@@ -208,15 +209,19 @@ class SessionService:
                 prepare_workspace(self._vcs, source, session, folders)
                 return self._launch(session, command)
             except (OSError, RuntimeError) as exc:
-                with self._sessions.stream_transaction():
-                    current = self._sessions.get_session(session.id)
-                    if self._superseded(session, current):
-                        return current
-                    self._move(session, SessionState.FAILED, error=str(exc))
+                if (current := self._fail_start(session, str(exc))).state != SessionState.FAILED:
+                    return current
                 raise
 
-    def _superseded(self, session: Session, current: Session) -> bool:
-        return current.state != session.state or self._ending.ends(session.id)
+    def _fail_start(self, session: Session, error: str) -> Session:
+        while True:
+            self._ending.wait_until_settled(session.id)
+            with self._sessions.stream_transaction():
+                current = self._sessions.get_session(session.id)
+                if current.state != session.state:
+                    return current
+                if not self._ending.ends(session.id):
+                    return self._move(current, SessionState.FAILED, error=error)
 
     def _launch(self, session: Session, command: tuple[str, ...]) -> Session:
         repository = self._projects.get_project(session.project_id).repo_path
@@ -228,31 +233,32 @@ class SessionService:
             self._image,
         )
         spec = container_spec(session, self._providers[session.provider], command, place)
-        with self._sessions.stream_transaction():
-            current = self._sessions.get_session(session.id)
-            if self._superseded(session, current):
-                return current
-            self._ending.begin_launch(session.id)
-        with self._ending.launching(session.id):
-            self._ending.start_container(self._execution, spec)
+        while True:
+            self._ending.wait_until_free(session.id)
+            with self._sessions.stream_transaction():
+                current = self._sessions.get_session(session.id)
+                if current.state != session.state:
+                    return current
+                if self._ending.begin_container_change(session.id):
+                    break
+        with self._ending.changing_containers(session.id):
+            if session.state != SessionState.PROVISIONING:
+                self.containers.stop_all(session.id)
+            new = self._execution.start_container(spec)
             clean = session.recovery.validated_copy(failed_resumes=0, problem=None)
-            launched = session.validated_copy(stream_line_offset=0, recovery=clean)
+            session = session.validated_copy(container_id=new, recovery=clean, stream_line_offset=0)
             try:
-                launched = self._move(launched, SessionState.RUNNING)
+                return self._move(session, SessionState.RUNNING)
             except Exception:
-                self._stop_container(session)
+                self.containers.stop(session.id, new)
                 raise
-            self._ending.forget_container(session.id)
-            return launched
 
-    def _stop_container(self, session: Session) -> Session:
-        session, blocked = self._ending.stop_container(self._execution, session)
-        if blocked is not None:
-            self._event(session, blocked)
-        return session
+    def stop_unneeded_containers(self, session_id: UUID) -> None:
+        with self.starts.starting(), self._ending.changing_if_free(session_id) as free:
+            if free:
+                self.containers.stop_unneeded(self._sessions.get_session(session_id))
 
     def _archive(self, session_id: UUID) -> None:
-        self._ending.forget_container(session_id)
         self._pending_path(session_id).unlink(missing_ok=True)
         archive_stream(self.artifact_directory(session_id) / "stream.jsonl")
 
@@ -272,12 +278,10 @@ class SessionService:
                 if self._ending.claim(session_id):
                     break
         with self._ending.finishing(session_id):
-            session = self._stop_container(session)
-            with self._networks.released(session), self._sessions.stream_transaction():
-                current = self._sessions.get_session(session_id)
-                current = current.validated_copy(container_id=session.container_id)
+            self.containers.stop_all(session_id)
+            with self._sessions.stream_transaction():
                 state, error = self._ending.outcome(session_id, state, error)
-                ended = self._move(current, state, error=error)
+                ended = self._move(self._sessions.get_session(session_id), state, error=error)
             self._archive(session_id)
         return ended
 
@@ -326,8 +330,7 @@ class SessionService:
             session = self._sessions.get_session(session_id)
             if not self._ending.claim_hold(session, expected):
                 return
-        released = self._networks.released(session)
-        with self._ending.finishing(session_id), released, self._sessions.stream_transaction():
+        with self._ending.finishing(session_id), self._sessions.stream_transaction():
             session = self._sessions.get_session(session_id)
             outcome = recovery.hold_for_problem(session, str(error), self._clock.now(), not down)
             if isinstance(outcome, recovery.Fail) and self._ending.is_cancelled(session_id):
@@ -342,7 +345,7 @@ class SessionService:
         command = self._providers[session.provider].build_command(
             prompt, session.provider_session_id, session.mode
         )
-        return self._launch(self._stop_container(session), command)
+        return self._launch(session, command)
 
     def _handle(self, session: Session, event: ProviderEvent) -> Session:
         match event:
@@ -430,7 +433,12 @@ class SessionService:
     def _reading(self, session: Session, reader: LogReader) -> bool:
         return session.container_id == reader.container_id and self._ending.allows_reading(session)
 
-    def _consume_line(self, reader: LogReader, index: int, line: str) -> tuple[Session, bool]:
+    def _consume_line(self, reader: LogReader, index: int, text: str) -> tuple[Session, bool]:
+        line = OutputLine(index, text.encode("utf-8"), reader.provider.parse_stream_line(text))
+        full = self._output.is_full(reader, line)
+        session = self._sessions.get_session(reader.session_id)
+        if self._reading(session, reader) and index >= session.stream_line_offset:
+            self.containers.clean_up_before_ending(reader, line, full=full)
         with self._sessions.stream_transaction():
             session = self._sessions.get_session(reader.session_id)
             if not self._reading(session, reader):
@@ -438,28 +446,22 @@ class SessionService:
             if index < session.stream_line_offset:
                 return session, False
             recover_pending_line(self._pending_path(session.id), reader.stream, session)
-            session = self._record_line(reader, session, index, line)
+            if full:
+                session = self._move(session, SessionState.FAILED, error=OUTPUT_FULL)
+            else:
+                session = self._record_line(reader, session, line)
         if session.state in TERMINAL_STATES:
             self._archive(reader.session_id)
         return session, session.state != SessionState.RUNNING
 
-    def _record_line(self, reader: LogReader, session: Session, index: int, line: str) -> Session:
-        raw = line.encode("utf-8")
-        parsed = reader.provider.parse_stream_line(line)
+    def _record_line(self, reader: LogReader, session: Session, line: OutputLine) -> Session:
         size = reader.stream.stat().st_size if reader.stream.exists() else 0
-        count = self._events.count_events(reader.session_id)
-        warnings = new_warnings(parsed, self._events, reader.session_id)
-        events = [event for event in parsed if not isinstance(event, WarningEvent)]
-        if (
-            size + len(raw) > self._storage.max_stream_bytes
-            or count + len(warnings) + len(events) > self._storage.max_events
-        ):
-            self._execution.stop_container(reader.container_id)
-            return self._move(session, SessionState.FAILED, error="Session output limit exceeded")
+        warnings = new_warnings(line.events, self._events, reader.session_id)
+        events = [event for event in line.events if not isinstance(event, WarningEvent)]
         checkpoint = f"{session.container_id}\n{session.stream_line_offset}\n{size}\n"
-        append_pending_line(self._pending_path(session.id), reader.stream, raw, checkpoint)
+        append_pending_line(self._pending_path(session.id), reader.stream, line.raw, checkpoint)
         session = session.validated_copy(
-            stream_line_offset=index + 1, last_activity_at=self._clock.now()
+            stream_line_offset=line.index + 1, last_activity_at=self._clock.now()
         )
         self._sessions.update_session(session)
         written = session
@@ -469,8 +471,6 @@ class SessionService:
                 WarningPayload(shape=shape, provider=session.provider, stream_offset=size),
             )
         for event in events:
-            if isinstance(event, (WaitingInputEvent, RateLimitEvent, RetryEvent)):
-                self._execution.stop_container(reader.container_id)
             tracked = track_tool_calls(session, event)
             session = self._handle(recovery.progressed(tracked, event), event)
             if session.state != SessionState.RUNNING:
@@ -485,10 +485,10 @@ class SessionService:
             return session
         code = self._execution.inspect_container(reader.container_id).exit_code
         available = code == 0 or self._execution.is_available()
-        with self._networks.released(session), self._sessions.stream_transaction():
+        self.containers.close_network(session.id, reader.container_id)
+        with self._sessions.stream_transaction():
             session = self._sessions.get_session(reader.session_id)
             if not self._reading(session, reader):
-                self._networks.forget(session)
                 return session
             if code == 0:
                 session = self._move(session, SessionState.COMPLETED)

@@ -246,6 +246,11 @@ def test_cancel_missing_and_provider_limits(
     assert quota["source"] == "provider_telemetry"
 
 
+def _still_run(execution: FakeExecutionNode) -> None:
+    execution.stopped.clear()
+    execution.exited.clear()
+
+
 def test_a_cancel_answers_503_when_podman_drops_out_on_the_second_stop(
     api: tuple[TestClient, FakeExecutionNode, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -262,6 +267,7 @@ def test_a_cancel_answers_503_when_podman_drops_out_on_the_second_stop(
 
     with monkeypatch.context() as patch:
         patch.setattr(execution, "stop_container", drop_out)
+        _still_run(execution)
         refused = client.post(f"/api/sessions/{session_id}/cancel")
     assert refused.status_code == 503
     assert refused.json()["detail"] == "Podman is not responding"
@@ -284,6 +290,7 @@ def test_a_cancel_answers_503_when_the_container_does_not_stop_but_podman_answer
 
     with monkeypatch.context() as patch:
         patch.setattr(execution, "stop_container", refuse)
+        _still_run(execution)
         refused = client.post(f"/api/sessions/{session_id}/cancel")
     assert refused.status_code == 503
     assert refused.json()["detail"] == "The container did not stop: podman stop failed"
@@ -307,6 +314,7 @@ def test_a_reply_answers_503_when_stopping_the_old_container_times_out(
 
     with monkeypatch.context() as patch:
         patch.setattr(execution, "stop_container", hang)
+        _still_run(execution)
         refused = client.post(f"/api/sessions/{session_id}/reply", data=answer)
     assert refused.status_code == 503
     assert client.get(f"/api/sessions/{session_id}").json()["state"] == "waiting_input"

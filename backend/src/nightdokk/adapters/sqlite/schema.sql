@@ -64,6 +64,11 @@ CREATE TABLE limit_windows (
     PRIMARY KEY (provider, account_id, window_kind)
 );
 
+CREATE TABLE network_reports (
+    container_id TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE
+);
+
 CREATE TABLE nodes (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL UNIQUE,
