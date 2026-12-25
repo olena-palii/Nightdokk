@@ -42,12 +42,16 @@ class LogReaders:
 
     def _read(self, session_id: UUID) -> Exception | None:
         try:
-            if self._sessions.get_session(session_id).state == SessionState.RUNNING:
-                self._sessions.consume_logs(session_id)
+            before = self._sessions.get_session(session_id)
+            if before.state != SessionState.RUNNING:
+                return None
+            after = self._sessions.consume_logs(session_id)
         except Exception as exc:
             _logger.exception("Session log reader failed for %s", session_id)
             return exc
-        return None
+        if after.state != SessionState.RUNNING or after.container_id != before.container_id:
+            return None
+        return RuntimeError("Reading stopped for a cancel that did not finish")
 
     def _offset_to_continue(self, session_id: UUID, error: Exception, reached: int) -> int | None:
         try:

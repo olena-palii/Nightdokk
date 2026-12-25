@@ -3,8 +3,8 @@ from uuid import UUID
 
 from nightdokk.app.node_watch import require_node
 from nightdokk.core.models import NetworkBlockedPayload, Session
-from nightdokk.core.ports import ExecutionNodePort, SessionRepositoryPort
-from nightdokk.core.state_machine import SessionState
+from nightdokk.core.ports import ExecutionNodePort, NodeUnavailableError, SessionRepositoryPort
+from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
 
 _logger = logging.getLogger(__name__)
 _READING = (SessionState.PROVISIONING, SessionState.RUNNING)
@@ -36,7 +36,16 @@ def stop_or_try_again(execution: ExecutionNodePort, container_id: str) -> None:
     except (RuntimeError, OSError):
         _logger.exception("Container %s did not stop, trying once more", container_id)
         require_node(execution)
+        _stop_or_report_node(execution, container_id)
+
+
+def _stop_or_report_node(execution: ExecutionNodePort, container_id: str) -> None:
+    try:
         execution.stop_container(container_id)
+    except (RuntimeError, OSError) as exc:
+        if execution.is_available():
+            raise
+        raise NodeUnavailableError from exc
 
 
 def stop_unwanted(execution: ExecutionNodePort, container_id: str) -> None:
@@ -64,9 +73,16 @@ class NetworkReleases:
         self._early: dict[UUID, NetworkBlockedPayload | None] = {}
 
     def release_early(self, session: Session) -> None:
-        self._early[session.id] = released_network(self._execution, session)
+        if session.state == SessionState.RUNNING:
+            self._early[session.id] = released_network(self._execution, session)
+
+    def forget(self, session: Session) -> None:
+        if session.state in TERMINAL_STATES:
+            self._early.pop(session.id, None)
 
     def release(self, session: Session) -> NetworkBlockedPayload | None:
+        if session.state != SessionState.RUNNING:
+            return None
         try:
             return self._early.pop(session.id)
         except KeyError:

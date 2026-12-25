@@ -20,10 +20,17 @@ from nightdokk.adapters.podman import (
     PodmanLimits,
     answers_within,
     container_environment,
+    run_within,
 )
 from nightdokk.core.egress import EgressPolicy
 from nightdokk.core.models import BlockedHost, NetworkBlockedPayload
-from nightdokk.core.ports import ContainerInfo, ContainerSpec, EmptyFolder, ReadOnlyFile
+from nightdokk.core.ports import (
+    ContainerInfo,
+    ContainerSpec,
+    EmptyFolder,
+    NodeUnavailableError,
+    ReadOnlyFile,
+)
 
 INSTANCE = UUID("00000000-0000-0000-0000-000000000001")
 EGRESS = EgressPolicy(frozenset({"registry.npmjs.org", "api.openai.com"}))
@@ -237,6 +244,16 @@ def test_podman_is_available_only_while_it_answers_in_time(
     commands = PodmanCommands(answers=partial(answers_within, seconds))
     node = LocalPodmanNode(podman, INSTANCE, limits=NO_DISK_GUARD, commands=commands)
     assert node.is_available() is available
+
+
+def test_a_stop_that_hangs_counts_as_podman_not_responding(tmp_path: Path) -> None:
+    podman = tmp_path / "podman"
+    podman.write_text("#!/bin/sh\nexec sleep 60\n")
+    podman.chmod(0o755)
+    commands = PodmanCommands(partial(run_within, 0.2))
+    node = LocalPodmanNode(podman, INSTANCE, limits=NO_DISK_GUARD, commands=commands)
+    with pytest.raises(NodeUnavailableError):
+        node.stop_container("container")
 
 
 def test_list_parses_labels_and_exit_code() -> None:

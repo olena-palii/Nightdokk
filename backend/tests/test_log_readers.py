@@ -1,3 +1,4 @@
+from threading import Event, Thread
 from uuid import UUID
 
 import pytest
@@ -99,3 +100,38 @@ def test_a_session_that_cannot_be_ended_is_tried_again(
 
     assert waits == [*READ_AGAIN_SECONDS, READ_AGAIN_SECONDS[-1]]
     assert service.get_session(session.id).state is SessionState.FAILED
+
+
+def test_a_session_whose_cancel_failed_is_read_on(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    execution.lines = ["id\n", "done\n"]
+    cancelling, waiting, failed = Event(), Event(), Event()
+    stop = execution.stop_container
+
+    def refuse(_: str) -> None:
+        cancelling.set()
+        assert waiting.wait(5)
+        raise RuntimeError("podman stop failed")
+
+    def wait(_: float) -> None:
+        waiting.set()
+        assert failed.wait(5)
+
+    def cancel() -> None:
+        with pytest.raises(RuntimeError, match="podman stop failed"):
+            service.cancel(session.id)
+        monkeypatch.setattr(execution, "stop_container", stop)
+        failed.set()
+
+    monkeypatch.setattr(execution, "stop_container", refuse)
+    cancelled = Thread(target=cancel)
+    cancelled.start()
+    assert cancelling.wait(5)
+
+    LogReaders(service, wait).follow(session.id)
+    cancelled.join(5)
+
+    assert service.get_session(session.id).state is SessionState.COMPLETED

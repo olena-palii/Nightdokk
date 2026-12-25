@@ -245,6 +245,31 @@ def test_cancel_missing_and_provider_limits(
     assert quota["source"] == "provider_telemetry"
 
 
+def test_a_cancel_answers_503_when_podman_drops_out_on_the_second_stop(
+    api: tuple[TestClient, FakeExecutionNode, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, execution, project_id = api
+    execution.lines = ["id\n", "wait\n"]
+    session_id = _start(client, project_id)
+    _wait_for(client, session_id, "waiting_input")
+    attempts: list[str] = []
+
+    def drop_out(container_id: str) -> None:
+        attempts.append(container_id)
+        execution.available = len(attempts) < 2
+        raise RuntimeError("Cannot connect to Podman")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(execution, "stop_container", drop_out)
+        refused = client.post(f"/api/sessions/{session_id}/cancel")
+    assert refused.status_code == 503
+    assert refused.json()["detail"] == "Podman is not responding"
+
+    execution.available = True
+    again = client.post(f"/api/sessions/{session_id}/cancel")
+    assert again.status_code == 200 and again.json()["state"] == "cancelled"
+
+
 def test_rate_limit_event_replaces_quota_window(
     api: tuple[TestClient, FakeExecutionNode, str],
 ) -> None:

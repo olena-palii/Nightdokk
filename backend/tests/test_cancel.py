@@ -8,8 +8,9 @@ from threading import Event, Thread
 
 import pytest
 
+from nightdokk.app.containers import NetworkReleases
 from nightdokk.app.limits import LimitScheduler
-from nightdokk.core.models import Session
+from nightdokk.core.models import BlockedHost, NetworkBlockedPayload, Session
 from nightdokk.core.ports import ContainerInfo, ContainerSpec, NodeUnavailableError
 from nightdokk.core.state_machine import SessionState
 from support import Lifecycle
@@ -103,7 +104,8 @@ def test_a_container_that_started_while_a_cancel_was_under_way_is_stopped(
     launched.set()
     cancel.join(5)
 
-    assert service.get_session(session.id).state is SessionState.CANCELLED
+    ended = service.get_session(session.id)
+    assert (ended.state, ended.container_id) == (SessionState.CANCELLED, "2")
     assert set(execution.stopped) == {"1", "2"}
 
 
@@ -228,3 +230,67 @@ def test_the_database_is_free_while_the_network_of_an_ended_container_is_release
     service.consume_logs(session.id)
 
     assert locked == [False]
+
+
+def test_an_early_network_result_waits_for_a_cancel_under_way_and_is_dropped_after_it(
+    lifecycle: Lifecycle,
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    running = service.start(session, "hello")
+    networks = NetworkReleases(execution)
+
+    networks.release_early(running)
+    networks.forget(running)
+    networks.release(running)
+    assert execution.released == ["1"]
+
+    networks.release_early(running)
+    networks.forget(service.cancel(session.id))
+    execution.released.clear()
+    networks.release(running)
+    assert execution.released == ["1"]
+
+
+def test_a_repeated_cancel_releases_the_network_that_could_not_be_released_before(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    execution.lines = ["id\n"]
+    stopping, read = Event(), Event()
+    inspect = execution.inspect_container
+
+    def refuse_cancel() -> None:
+        with pytest.raises(RuntimeError, match="Cannot connect"):
+            service.cancel(session.id)
+
+    cancel = Thread(target=refuse_cancel)
+
+    def fail_stop(_: str) -> None:
+        stopping.set()
+        assert read.wait(5)
+        raise RuntimeError("Cannot connect to Podman")
+
+    def fail_release(_: str) -> None:
+        raise RuntimeError("Cannot connect to Podman")
+
+    def cancel_meanwhile(container_id: str) -> ContainerInfo:
+        cancel.start()
+        assert stopping.wait(5)
+        return inspect(container_id)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(execution, "inspect_container", cancel_meanwhile)
+        patch.setattr(execution, "stop_container", fail_stop)
+        patch.setattr(execution, "release_network", fail_release)
+        service.consume_logs(session.id)
+        read.set()
+        cancel.join(5)
+    assert service.get_session(session.id).state is SessionState.RUNNING
+
+    refused = BlockedHost(host="example.com", count=1)
+    execution.blocked = NetworkBlockedPayload(hosts=(refused,), more_hosts=0)
+    assert service.cancel(session.id).state is SessionState.CANCELLED
+
+    kinds = [event.kind for event in service.events_after(session.id, 0)]
+    assert "network_blocked" in kinds

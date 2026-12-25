@@ -13,7 +13,7 @@ from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from nightdokk.adapters import egress_proxy
 from nightdokk.core.models import BlockedHost, NetworkBlockedPayload
-from nightdokk.core.ports import ContainerInfo, ContainerSpec, EmptyFolder
+from nightdokk.core.ports import ContainerInfo, ContainerSpec, EmptyFolder, NodeUnavailableError
 
 SESSION_LABEL = "nightdokk.session_id"
 NODE_LABEL = "nightdokk.node_id"
@@ -24,6 +24,7 @@ PROXY_PORT = 3128
 PROXY_START_SECONDS = 30
 PROXY_STOP_SECONDS = 5
 ANSWER_SECONDS = 5
+STOP_SECONDS = 30
 MIN_SESSION_MEMORY_MB = 512
 _PROVIDER_STATE_MOUNTS: dict[str, tuple[str, str]] = {
     "claude": ("nightdokk-claude-state", "/home/agent/.claude"),
@@ -76,14 +77,23 @@ _START_WITH_XVFB = (
 )
 
 
-def _run(arguments: tuple[str, ...]) -> str:
-    result = subprocess.run(arguments, check=False, capture_output=True, text=True)
+def run_within(seconds: float | None, arguments: tuple[str, ...]) -> str:
+    try:
+        result = subprocess.run(
+            arguments, check=False, capture_output=True, text=True, timeout=seconds
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise NodeUnavailableError from exc
     if result.returncode != 0:
         detail = (
             result.stderr.strip() or result.stdout.strip() or f"exit status {result.returncode}"
         )
         raise RuntimeError(f"Podman command failed ({' '.join(arguments)}): {detail}")
     return result.stdout
+
+
+def _run(arguments: tuple[str, ...]) -> str:
+    return run_within(STOP_SECONDS if arguments[1] == "stop" else None, arguments)
 
 
 def answers_within(seconds: float, arguments: tuple[str, ...]) -> bool:

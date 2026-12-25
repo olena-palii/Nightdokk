@@ -80,6 +80,8 @@ class BranchFetcher:
         self._stop_failed.discard(session.id)
         with self._sessions.stream_transaction():
             current = self._sessions.get_session(session.id)
+            if current.container_id != session.container_id:
+                return None
             self._sessions.update_session(current.validated_copy(branch_fetch=result))
         return result
 

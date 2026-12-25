@@ -241,3 +241,24 @@ def test_a_container_that_cannot_be_stopped_is_tried_once_more_before_the_fetch_
     harness.branches.tick()
     fetch = harness.stored().branch_fetch
     assert fetch is not None and fetch.kind == kind
+
+
+def test_a_fetch_that_began_before_a_new_container_was_stored_is_done_again(
+    harness: Harness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    harness.finish()
+    stop = harness.execution.stop_container
+
+    def replace_container(container_id: str) -> None:
+        stop(container_id)
+        if container_id == "1":
+            harness.sessions.update_session(harness.stored().validated_copy(container_id="2"))
+
+    monkeypatch.setattr(harness.execution, "stop_container", replace_container)
+
+    harness.branches.tick()
+    assert harness.stored().branch_fetch is None
+
+    harness.branches.tick()
+    assert harness.execution.stopped[-1] == "2"
+    assert harness.stored().branch_fetch is not None

@@ -116,7 +116,7 @@ class SessionService:
         self._storage = host.storage
         self._image = image
         self.starts = StartGate()
-        self._ending: set[UUID] = set()
+        self._ending: dict[UUID, str | None] = {}
         self._networks = NetworkReleases(host.execution)
         self._replying = Lock()
 
@@ -170,7 +170,7 @@ class SessionService:
             **progress_changes(session, state, self._clock.now()),
             **stop_changes(session, error),
         )
-        blocked = self._networks.release(session) if session.state == SessionState.RUNNING else None
+        blocked = self._networks.release(session)
         with self._sessions.stream_transaction():
             self._sessions.update_session(updated)
             if blocked is not None:
@@ -241,6 +241,8 @@ class SessionService:
                 if current.state in TERMINAL_STATES:
                     current = current.validated_copy(container_id=container_id, branch_fetch=None)
                     self._sessions.update_session(current)
+                elif session.id in self._ending:
+                    self._ending[session.id] = container_id
         except Exception:
             self._execution.stop_container(container_id)
             raise
@@ -262,14 +264,17 @@ class SessionService:
             session = self._sessions.get_session(session_id)
             if session.id in self._ending or not still(session):
                 return session
-            self._ending.add(session.id)
+            self._ending[session.id] = session.container_id
         try:
             if session.container_id is not None:
                 stop_or_try_again(self._execution, session.container_id)
-            ended = self._move(session, state, error=error)
+            self._networks.release_early(session)
+            with self._sessions.stream_transaction():
+                session = session.validated_copy(container_id=self._ending[session.id])
+                ended = self._move(session, state, error=error)
             self._archive(session.id)
         finally:
-            self._ending.discard(session.id)
+            self._ending.pop(session.id, None)
         return ended
 
     def cancel(self, session_id: UUID) -> Session:
@@ -418,9 +423,8 @@ class SessionService:
         return self._finish_stream(reader)
 
     def _reading(self, session: Session, reader: LogReader) -> bool:
-        running = session.state == SessionState.RUNNING
         return (
-            running
+            session.state == SessionState.RUNNING
             and session.container_id == reader.container_id
             and session.id not in self._ending
         )
@@ -434,11 +438,9 @@ class SessionService:
                 return session, False
             recover_pending_line(self._pending_path(session.id), reader.stream, session)
             session = self._record_line(reader, session, index, line)
-        if session.state != SessionState.RUNNING:
-            if session.state in TERMINAL_STATES:
-                self._archive(reader.session_id)
-            return session, True
-        return session, False
+        if session.state in TERMINAL_STATES:
+            self._archive(reader.session_id)
+        return session, session.state != SessionState.RUNNING
 
     def _record_line(self, reader: LogReader, session: Session, index: int, line: str) -> Session:
         raw = line.encode("utf-8")
@@ -486,6 +488,7 @@ class SessionService:
         with self._sessions.stream_transaction():
             session = self._sessions.get_session(reader.session_id)
             if not self._reading(session, reader):
+                self._networks.forget(session)
                 return session
             if code == 0:
                 session = self._move(session, SessionState.COMPLETED)
