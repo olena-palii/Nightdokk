@@ -193,6 +193,11 @@ def test_a_run_reports_the_state_and_reason_it_is_in(plan: Plan) -> None:
             assert run.reason is None
 
 
+def _workflows(plan: Plan) -> list[WorkflowRun]:
+    runs = [run for run in build_runs(_records(plan)) if isinstance(run, WorkflowRun)]
+    return sorted(runs, key=lambda run: run.id)
+
+
 @given(plans())
 def test_a_run_carries_the_tags_stored_under_its_id(plan: Plan) -> None:
     records = _records(plan)
@@ -261,3 +266,12 @@ def test_a_workflow_run_lists_the_effort_of_each_step_in_order(plan: Plan) -> No
         assert add_counts(step.usage for step in run.steps) == run.usage
         for step in run.steps:
             assert step.models == records.models[step.session_id]
+
+
+@given(plans())
+def test_a_workflow_run_shows_an_approval_only_while_its_gate_waits(plan: Plan) -> None:
+    for run, (state, steps) in zip(_workflows(plan), plan.workflows, strict=True):
+        waits = state == OrchestratorRunState.WAITING_INPUT and len(steps) > 0
+        assert (run.approval is not None) == waits
+        if run.approval is not None:
+            assert run.approval.session_id == run.session_ids[-1]

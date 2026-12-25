@@ -8,6 +8,7 @@ from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
+from httpx2 import Response
 from yaml import safe_load
 
 from demo.fakes import FakeClock, FakeExecutionNode, FakeProvider
@@ -179,6 +180,11 @@ def wait_for_fetches(client: TestClient) -> list[dict[str, Any]]:
         sleep(0.03)
 
 
+def approve_shown_step(client: TestClient, run_id: str) -> Response:
+    shown = client.get(f"/api/runs/{run_id}").json()["approval"]
+    return client.post(f"/api/orchestrators/{run_id}/approve", json=shown)
+
+
 def test_approval_and_handoff_in_one_workspace(
     runner_api: tuple[TestClient, FakeExecutionNode, str, Database],
 ) -> None:
@@ -190,7 +196,7 @@ def test_approval_and_handoff_in_one_workspace(
     run_id = str(created.json()["id"])
     wait_for(client, run_id, "waiting_input")
     assert len(execution.launched) == 1
-    approved = client.post(f"/api/orchestrators/{run_id}/approve")
+    approved = approve_shown_step(client, run_id)
     assert approved.status_code == 200, approved.text
     wait_for(client, run_id, "completed")
 
@@ -524,7 +530,7 @@ def test_the_handed_over_commit_is_the_steps_even_if_the_branch_moves_before_app
     repo = workspace.parents[2] / "repo"
     git(repo, "branch", "-f", f"nightdokk/{run_id}", "main")
 
-    assert client.post(f"/api/orchestrators/{run_id}/approve").status_code == 200
+    assert approve_shown_step(client, run_id).status_code == 200
     wait_for(client, run_id, "running")
 
     with database.connect() as conn:

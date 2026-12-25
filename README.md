@@ -106,13 +106,22 @@ python3 -c 'import json, pathlib, sys; print(json.dumps({"project_id": sys.argv[
   -H 'Content-Type: application/json' --data-binary @-
 ```
 
-Check run status and approve the human gate once `plan` enters `waiting_input`:
+Check the run. Once `plan` waits for you, its `state` is `waiting_input` and its `approval` holds the `session_id` of the finished step:
 
 ```sh
 RUN_ID="your-run-uuid"
-curl -fsS "http://127.0.0.1:8000/api/orchestrators/$RUN_ID"
-curl -fsS -X POST "http://127.0.0.1:8000/api/orchestrators/$RUN_ID/approve"
+curl -fsS "http://127.0.0.1:8000/api/runs/$RUN_ID"
 ```
+
+Look at what that step made, then approve it with the same `session_id`:
+
+```sh
+SESSION_ID="session-id-from-approval"
+curl -fsS -X POST "http://127.0.0.1:8000/api/orchestrators/$RUN_ID/approve" \
+  -H 'Content-Type: application/json' -d "{\"session_id\":\"$SESSION_ID\"}"
+```
+
+An approval counts only for that step. If the run waits for something else, the answer is `409`.
 
 Set `NIGHTDOKK_FF_YAML_ORCHESTRATOR=0` on the backend to disable the orchestrator API.
 
