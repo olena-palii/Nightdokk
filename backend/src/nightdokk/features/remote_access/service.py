@@ -61,6 +61,7 @@ class RemoteAccessService:
             if not self._enabled:
                 raise RemoteAccessOffError
             address = await self._open()
+            self._registry.forget_links()
             device_id = uuid4()
             return DeviceLink(
                 device_id=device_id,
