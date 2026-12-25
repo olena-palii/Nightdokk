@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { laptop, monitor, phone, screens } from './screens';
+import { laptop, monitor, phone, screens, tabletLandscape, tabletPortrait } from './screens';
 
 const ROUTES = [
   '#/agents/orchestrators',
@@ -117,6 +117,26 @@ test('an issue keeps its tags on one line and its task link beside its key on a 
   );
   expect(wrapped).toEqual([]);
 });
+
+for (const { width, height } of [tabletLandscape, tabletPortrait]) {
+  test(`an issue card uses the width of a ${String(width)}px tablet`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, '#/issues/issues');
+    const table = page.locator('table.issue-grid');
+    await expect(table).toBeVisible();
+    const spread = await table.evaluate((element) =>
+      [...element.querySelectorAll('tbody tr')].flatMap((row, index) => {
+        const centers = [...row.querySelectorAll('td:nth-child(n + 4)')]
+          .map((cell) => cell.getBoundingClientRect())
+          .map((rect) => rect.top + rect.height / 2);
+        const apart = Math.max(...centers) - Math.min(...centers) > 8;
+        const tall = row.getBoundingClientRect().height > 120;
+        return apart || tall ? [`row ${String(index + 1)}: ${String(row.getBoundingClientRect().height)}px`] : [];
+      }),
+    );
+    expect(spread).toEqual([]);
+  });
+}
 
 test('the run list keeps its first visible row when it turns into cards', async ({ page }) => {
   await page.setViewportSize(laptop);
