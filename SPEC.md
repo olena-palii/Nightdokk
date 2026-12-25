@@ -282,7 +282,7 @@ The sidebar lists every page at once, with its icon, name and count, and marks t
 
 **Settings** has a General section with the theme and daily backups (`auto_backup`), kept by the Control Plane. The prototype shows the same section beside its run limits and sounds.
 
-Its **Remote access** section (`#/settings/remote-access`) turns [remote access](#26-remote-access) on and off, makes one-time links with **Connect device**, and lists the connected devices, with **Remove all devices** beside the heading. On a connected device the switch is disabled and there is no **Connect device**. The masthead shows the number of connected devices, which opens this section; it is hidden when there are none and on a phone, and narrower screens say only "2 devices".
+Its **Remote access** section (`#/settings/remote-access`) turns [remote access](#26-remote-access) on and off, makes one-time links with **Connect device**, shown with a QR code to scan (drawn in the browser), and lists the connected devices, with **Remove all devices** beside the heading. On a connected device the switch is disabled and there is no **Connect device**. The masthead shows the number of connected devices, which opens this section; it is hidden when there are none and on a phone, and narrower screens say only "2 devices".
 
 The [prototype](./frontend/src/prototype/README.md) (`npm run prototype`) shows the planned UI with mocked data and does not call the Control Plane. A one-time link [opens it on another device](./docs/development.md#the-prototype-on-another-device) of the home network, from a server that has no Control Plane behind it. Features move from it into the product one at a time, and it stays beside the product for the next ones.
 

@@ -67,6 +67,7 @@ export {
   type TableProps,
   type TableRowProps,
 } from './Table';
+export { QrCode } from './QrCode';
 export { nextTabIndex, Tabs, type TabItem, type TabsProps } from './Tabs';
 
 export { managerName, ownerOf, type OwnedPage } from './crewRegistry';
