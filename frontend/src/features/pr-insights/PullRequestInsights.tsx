@@ -73,9 +73,9 @@ function ChartRow({
           const crowded = shown?.has(labelled.indexOf(index)) === false;
           return (
             <li key={bucket.start} title={description} aria-label={description} className="min-w-0 text-center">
-              <div className="chart-base chart-grid flex h-44 flex-col items-center justify-end">
+              <div className="chart-base chart-grid flex h-44 flex-col items-center justify-end text-style-label">
                 {amount !== null && (
-                  <span data-chart-value="" className={cx('mb-1 truncate text-style-label', crowded && 'invisible')}>
+                  <span data-chart-value="" className={cx('column-figure mb-1 truncate', crowded && 'invisible')}>
                     {format(amount)}
                   </span>
                 )}

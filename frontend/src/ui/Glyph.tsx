@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { SOFT_DRAWINGS } from './softShapes';
 
 interface Drawing {
   tone?: string;
@@ -90,8 +91,17 @@ interface GlyphScale extends CSSProperties {
   '--glyph-scale': number;
 }
 
+function Strokes({ drawing: { tone, line, solid }, className }: { drawing: Drawing; className: string }) {
+  return (
+    <g className={className}>
+      {tone && <path className="glyph-tone" fill="currentColor" d={tone} />}
+      <path fill="none" stroke="currentColor" className="glyph-line" d={line} />
+      {solid && <path fill="currentColor" d={solid} />}
+    </g>
+  );
+}
+
 export function Glyph({ name, size, page }: { name: GlyphName; size: number; page?: string }) {
-  const { tone, line, solid }: Drawing = DRAWINGS[name];
   const style: GlyphScale = { '--glyph-scale': 20 / size };
   return (
     <svg
@@ -102,9 +112,8 @@ export function Glyph({ name, size, page }: { name: GlyphName; size: number; pag
       height={size}
       viewBox="0 0 20 20"
       aria-hidden="true">
-      {tone && <path className="glyph-tone" fill="currentColor" d={tone} />}
-      <path fill="none" stroke="currentColor" className="glyph-line" d={line} />
-      {solid && <path fill="currentColor" d={solid} />}
+      <Strokes drawing={DRAWINGS[name]} className="shape-sharp" />
+      <Strokes drawing={SOFT_DRAWINGS[name]} className="shape-soft" />
     </svg>
   );
 }

@@ -21,7 +21,9 @@ export function ComparisonBars({ bars, formatValue }: { bars: readonly Compariso
                 style={{ width: `${String(maximum > 0 ? (100 * value) / maximum : 0)}%` }}
               />
             </div>
-            <span className="text-right text-style-label tabular-nums text-heading">{formatValue(value)}</span>
+            <span className="text-right text-style-label tabular-nums text-heading">
+              <span className="column-figure">{formatValue(value)}</span>
+            </span>
           </dd>
         </div>
       ))}

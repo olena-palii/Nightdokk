@@ -25,7 +25,7 @@ export function HistoryEntryItem({ entry, run, onOpenRun }: HistoryEntryItemProp
 
   return (
     <li className="relative ml-1 flex gap-3 border-l border-border pb-3.5 pl-5">
-      <span aria-hidden="true" className={cx('absolute top-1.5 -left-[4.5px] h-2 w-2 rounded-mark ring-3 ring-surface', dotClass)} />
+      <span aria-hidden="true" className={cx('absolute top-1.5 -left-[4.5px] h-2 w-2 rounded-dot ring-3 ring-surface', dotClass)} />
       <time dateTime={`${entry.date}T${entry.time}`} className="w-9 shrink-0 pt-0.5 text-style-caption tabular-nums">
         {entry.time}
       </time>

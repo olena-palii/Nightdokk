@@ -20,7 +20,7 @@ function Level({ remainingPct }: { remainingPct: number }) {
 
 function Beacon({ online }: { online: boolean }) {
   return (
-    <span className={online ? 'text-success' : 'text-danger'}>
+    <span className="state-color" data-phase={online ? 'done' : 'failed'}>
       <StateMark state={online ? 'done' : 'failed'} />
     </span>
   );
@@ -44,10 +44,13 @@ export function AiLimitsBar({ limits, nodeOnline = true }: AiLimitsBarProps) {
         <button
           {...opener}
           aria-label="Show provider limits"
-          className="inline-flex cursor-pointer items-center gap-1.5 border rounded-control border-(--token-button-edge) bg-surface-elevated px-2.5 py-1.5 text-style-caption">
-          <Beacon online={nodeOnline} />
-          <span>{nodeOnline ? 'Online' : 'Offline'}</span>
-          <ChevronUp size={13} aria-hidden className="text-text-faint max-[639px]:hidden" />
+          className="inline-flex cursor-pointer items-center gap-3 border rounded-control border-(--token-button-edge) bg-surface-elevated px-2.5 py-1.5 text-style-caption">
+          <ShortLimits limits={limits} />
+          <span className="inline-flex items-center gap-1.5">
+            <Beacon online={nodeOnline} />
+            <span>{nodeOnline ? 'Online' : 'Offline'}</span>
+            <ChevronUp size={13} aria-hidden className="text-text-faint max-[639px]:hidden" />
+          </span>
         </button>
       ) : (
         <>
@@ -64,6 +67,17 @@ export function AiLimitsBar({ limits, nodeOnline = true }: AiLimitsBarProps) {
       </Popover>
     </div>
   );
+}
+
+function ShortLimits({ limits }: { limits: readonly ProviderLimit[] }) {
+  return limits.map(({ provider, windows }) => (
+    <span key={provider} className="quota quota-short" title={provider}>
+      <ProviderLabel provider={provider} />
+      <span className="grid">
+        {windows === null ? '—' : windows.map(({ kind, remainingPct }) => <strong key={kind}>{remainingPct}%</strong>)}
+      </span>
+    </span>
+  ));
 }
 
 function LimitsDetail({ limits }: { limits: readonly ProviderLimit[] }) {

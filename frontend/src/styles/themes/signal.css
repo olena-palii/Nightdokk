@@ -30,7 +30,6 @@
 
   --token-line-width: 1px;
   --token-line-width-metric: 3px;
-  --token-line-width-accent: 4px;
   --token-line-width-quote: 2px;
   --token-divider: var(--token-border);
   --token-overlay-edge: var(--token-border-strong);
@@ -42,6 +41,7 @@
   --token-radius-overlay: 4px;
   --token-radius-badge: 4px;
   --token-radius-mark: 2px;
+  --token-radius-dot: 2px;
   --token-radius-tab: 4px;
   --token-radius-switch: 4px;
 
@@ -68,6 +68,10 @@
   --token-message-surface: var(--token-highlight);
   --token-message-edge: transparent;
   --token-message-shadow: var(--token-shadow-panel);
+  --token-note-line-width: 0px;
+  --token-note-side-width: 4px;
+  --token-note-radius: 0px;
+  --token-note-edge: 100%;
 
   --token-control-height: 2rem;
   --token-control-x: 0.875rem;
@@ -104,11 +108,15 @@
   --token-nav-item-x: 0.625rem;
   --token-nav-item-gap: 0.625rem;
   --token-nav-item-edge: none;
+  --token-nav-item-text: var(--token-text-secondary);
+  --token-nav-item-weight: 500;
   --token-nav-current: var(--token-highlight);
   --token-nav-current-text: var(--token-accent-text);
   --token-nav-current-icon: var(--token-accent-text);
   --token-nav-current-weight: 600;
   --token-nav-current-edge: inset 0 0 0 1px var(--token-highlight-border);
+  --token-menu-item-text: var(--token-text);
+  --token-menu-current: var(--token-nav-current);
 
   --token-tab-gap: 0.25rem;
   --token-tab-gap-narrow: 0.125rem;
@@ -135,16 +143,21 @@
   --token-stage-surface: 0%;
   --token-stage-edge: 0px;
   --token-stage-radius: 2px;
+  --token-stage-motion: work-signal 1.6s ease-in-out infinite alternate;
 
   --token-icon-stroke: 1.5px;
   --token-icon-stroke-lucide: 1.75;
   --token-icon-tone: 0;
   --token-icon-cap: round;
   --token-icon-join: round;
+  --token-icon-sharp: inline;
+  --token-icon-soft: none;
 
   --token-bar-height: 0.25rem;
   --token-bar-edge: 1px;
   --token-bar-radius: 2px;
+  --token-bar-track: var(--token-border-strong);
+  --token-bar-track-height: 1px;
   --token-meter-height: 0.375rem;
 
   --token-chart-bar-scale: 1;
@@ -158,6 +171,9 @@
   --token-chart-label-size: 12px;
   --token-chart-label-text: var(--token-text-muted);
   --token-chart-value-weight: 700;
+  --token-chart-figure-text: currentColor;
+  --token-chart-figure-weight: inherit;
+  --token-chart-total-size: 1em;
   --token-chart-halo: 4px;
   --token-chart-axis: var(--token-border-strong);
   --token-chart-grid: var(--token-border);
@@ -187,8 +203,8 @@
   --token-chart-checks-edge: var(--token-info);
   --token-chart-review: var(--token-fill-review);
   --token-chart-review-edge: var(--token-review);
-  --token-chart-manual: var(--token-fill-info);
-  --token-chart-manual-edge: var(--token-info);
+  --token-chart-manual: var(--token-fill-attention);
+  --token-chart-manual-edge: var(--token-attention);
   --token-chart-waiting: var(--token-fill-neutral);
   --token-chart-waiting-edge: var(--token-border-strong);
   --token-chart-good: var(--token-fill-success);
@@ -311,6 +327,8 @@
   --token-fill-review: oklch(0.76 0.14 309);
   --token-fill-info: oklch(0.76 0.13 224);
   --token-fill-neutral: oklch(0.8 0.012 256);
+  --token-meter: var(--token-fill-work);
+  --token-meter-edge: var(--token-work);
 
   --token-overlay: oklch(0.18 0.02 256 / 45%);
   --token-shadow-overlay: 0 10px 32px oklch(0.18 0.02 256 / 21%);
@@ -420,6 +438,8 @@
   --token-fill-review: oklch(0.76 0.14 309);
   --token-fill-info: oklch(0.76 0.13 224);
   --token-fill-neutral: oklch(0.76 0 0);
+  --token-meter: var(--token-fill-work);
+  --token-meter-edge: var(--token-work);
 
   --token-overlay: oklch(0.13 0 0 / 60%);
   --token-shadow-overlay: 0 10px 32px oklch(0.1 0 0 / 50%);

@@ -1,5 +1,19 @@
 export type ThemeValue =
-  'color' | 'length' | 'percent' | 'number' | 'weight' | 'font' | 'tracking' | 'case' | 'cap' | 'join' | 'shadow' | 'edge' | 'line';
+  | 'color'
+  | 'length'
+  | 'percent'
+  | 'number'
+  | 'weight'
+  | 'font'
+  | 'tracking'
+  | 'case'
+  | 'cap'
+  | 'join'
+  | 'shadow'
+  | 'edge'
+  | 'line'
+  | 'shown'
+  | 'motion';
 
 export interface ThemeSection {
   section: string;
@@ -45,7 +59,6 @@ export const SHARED_SECTIONS: readonly ThemeSection[] = [
     tokens: {
       'line-width': 'length',
       'line-width-metric': 'length',
-      'line-width-accent': 'length',
       'line-width-quote': 'length',
       divider: 'color',
       'overlay-edge': 'color',
@@ -61,6 +74,7 @@ export const SHARED_SECTIONS: readonly ThemeSection[] = [
       'radius-overlay': 'length',
       'radius-badge': 'length',
       'radius-mark': 'length',
+      'radius-dot': 'length',
       'radius-tab': 'length',
       'radius-switch': 'length',
     },
@@ -95,6 +109,10 @@ export const SHARED_SECTIONS: readonly ThemeSection[] = [
       'message-surface': 'color',
       'message-edge': 'color',
       'message-shadow': 'shadow',
+      'note-line-width': 'length',
+      'note-side-width': 'length',
+      'note-radius': 'length',
+      'note-edge': 'percent',
     },
   },
   {
@@ -147,11 +165,15 @@ export const SHARED_SECTIONS: readonly ThemeSection[] = [
       'nav-item-x': 'length',
       'nav-item-gap': 'length',
       'nav-item-edge': 'edge',
+      'nav-item-text': 'color',
+      'nav-item-weight': 'weight',
       'nav-current': 'color',
       'nav-current-text': 'color',
       'nav-current-icon': 'color',
       'nav-current-weight': 'weight',
       'nav-current-edge': 'edge',
+      'menu-item-text': 'color',
+      'menu-current': 'color',
     },
   },
   {
@@ -194,6 +216,7 @@ export const SHARED_SECTIONS: readonly ThemeSection[] = [
       'stage-surface': 'percent',
       'stage-edge': 'length',
       'stage-radius': 'length',
+      'stage-motion': 'motion',
     },
   },
   {
@@ -204,6 +227,8 @@ export const SHARED_SECTIONS: readonly ThemeSection[] = [
       'icon-tone': 'number',
       'icon-cap': 'cap',
       'icon-join': 'join',
+      'icon-sharp': 'shown',
+      'icon-soft': 'shown',
     },
   },
   {
@@ -212,6 +237,8 @@ export const SHARED_SECTIONS: readonly ThemeSection[] = [
       'bar-height': 'length',
       'bar-edge': 'length',
       'bar-radius': 'length',
+      'bar-track': 'color',
+      'bar-track-height': 'length',
       'meter-height': 'length',
     },
   },
@@ -229,6 +256,9 @@ export const SHARED_SECTIONS: readonly ThemeSection[] = [
       'chart-label-size': 'length',
       'chart-label-text': 'color',
       'chart-value-weight': 'weight',
+      'chart-figure-text': 'color',
+      'chart-figure-weight': 'weight',
+      'chart-total-size': 'length',
       'chart-halo': 'length',
       'chart-axis': 'color',
       'chart-grid': 'color',
@@ -425,6 +455,8 @@ export const PALETTE_SECTIONS: readonly ThemeSection[] = [
       'fill-review': 'color',
       'fill-info': 'color',
       'fill-neutral': 'color',
+      meter: 'color',
+      'meter-edge': 'color',
     },
   },
   {

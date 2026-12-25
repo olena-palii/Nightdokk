@@ -44,8 +44,8 @@ export function RunPath({ runs }: { runs: readonly Run[] }) {
               key={day.day}
               aria-label={`${shortDay(day.day)}: ${total === 0 ? 'no finished runs' : words}`}
               title={words}
-              className="flex h-full flex-col justify-end">
-              {total > 0 && <span className="text-center text-style-caption font-bold">{total}</span>}
+              className="flex h-full flex-col justify-end text-style-caption font-bold">
+              {total > 0 && <span className="column-figure text-center">{total}</span>}
               <div className="chart-stack flex flex-col-reverse overflow-hidden" style={{ height: `${String((85 * total) / peak)}%` }}>
                 {PARTS.filter(({ key }) => day[key] > 0).map(({ key, colour }) => (
                   <div key={key} className={colour} style={{ flexGrow: day[key] }} />
