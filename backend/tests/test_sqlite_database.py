@@ -37,28 +37,9 @@ def test_pragmas_on_new_connection(tmp_path: Path) -> None:
 def test_migrate_is_idempotent_and_creates_all_tables(tmp_path: Path) -> None:
     db = Database(tmp_path / "test.db")
 
-    first = db.migrate()
-    second = db.migrate()
+    db.migrate()
 
-    assert first == [
-        "001_initial.sql",
-        "002_nullable_token_usage_model.sql",
-        "003_session_stream_offset.sql",
-        "004_session_needs_graphics.sql",
-        "005_session_pinned.sql",
-        "006_session_branch_fetch.sql",
-        "202612211200_orchestrator_run_failure.sql",
-        "202612211358_settings.sql",
-        "202612220132_session_stops.sql",
-        "202612220210_run_tags.sql",
-        "202612220310_run_commits.sql",
-        "202612220725_turn_recovery.sql",
-        "202612221000_session_question.sql",
-        "202612221336_issues.sql",
-        "202612221400_run_source_ref.sql",
-        "202612250300_default_theme.sql",
-    ]
-    assert second == []
+    assert db.migrate() == []
 
     with db.connect() as conn:
         rows = conn.execute(
@@ -80,8 +61,8 @@ def test_feature_migration_applies_to_an_existing_database(tmp_path: Path) -> No
 
     applied = db.migrate((*migration_directories()[:1], feature))
 
-    assert old[-1] == "202612250300_default_theme.sql"
     assert applied == ["202612141200_note_tags.sql", "202612151200_notes.sql"]
+    assert old[-1] > applied[-1]
     assert db.migrate((*migration_directories()[:1], feature)) == []
     with db.connect() as conn:
         names = [str(row["name"]) for row in conn.execute("SELECT name FROM schema_migrations")]

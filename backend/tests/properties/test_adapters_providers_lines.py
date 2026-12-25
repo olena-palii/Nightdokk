@@ -17,7 +17,13 @@ def _read(line: str, event: _Line) -> tuple[ProviderEvent, ...]:
     return (ToolCallEvent(event.type),)
 
 
-@given(st.text() | st.dictionaries(st.text(), st.text()).map(json.dumps))
+free_text = st.text()
+labels = st.fixed_dictionaries(
+    {}, optional={"type": free_text, "event": free_text, "subtype": free_text}
+)
+
+
+@given(st.text() | (st.dictionaries(st.text(), st.text()) | labels).map(json.dumps))
 def test_a_shape_never_carries_free_text(line: str) -> None:
     assert re.fullmatch(r"[A-Za-z0-9_./-]{1,204}", warning_for(line).shape)
 

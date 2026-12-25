@@ -133,9 +133,9 @@ def test_keeps_the_three_newest_copies_and_other_backups(tmp_path: Path) -> None
     backups.mkdir()
     for age, name in enumerate(
         (
-            "schema-003-00000000.db",
             "schema-002-00000000.db",
             "schema-001-00000000.db",
+            "schema-003-00000000.db",
         ),
         start=1,
     ):
@@ -150,8 +150,8 @@ def test_keeps_the_three_newest_copies_and_other_backups(tmp_path: Path) -> None
 
     assert sorted(path.name for path in backups.iterdir()) == [
         "daily-2026-12-20.db",
+        "schema-001-00000000.db",
         "schema-002-00000000.db",
-        "schema-003-00000000.db",
         "schema-004-00000000.db",
         CURRENT,
     ]

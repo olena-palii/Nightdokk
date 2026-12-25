@@ -158,7 +158,10 @@ def test_a_new_commit_starts_with_empty_facts_and_waits_for_its_own_checks(facts
     assert work_outcome(after) == WorkOutcome.WAIT_FOR_CHECKS
 
 
-@given(st.text(max_size=30_000))
+long_logs = st.text(min_size=1, max_size=50).map(lambda line: (line * 20_000)[:20_000])
+
+
+@given(st.text(max_size=300) | long_logs)
 def test_the_rework_prompt_keeps_the_end_of_a_long_log_and_bounds_its_size(log: str) -> None:
     prompt = rework_prompt("Do it.", COMMITS[0], log)
     assert prompt.startswith("Do it.")
