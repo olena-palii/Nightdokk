@@ -11,11 +11,13 @@ from nightdokk.core.ports import (
     TokenCounts,
     TokenUsageEvent,
     ToolCallEvent,
+    ToolResultEvent,
 )
 
 PROVIDER = AntigravityProvider("/opt/bin/agy")
 FIELDS = ("conversation_id", "step_update", "result")
 TOKENS = st.integers(min_value=0)
+QUIET_STEPS = ("user_input", "agent_response", "system_message", "unknown")
 
 
 @given(st.text().filter(lambda text: text.strip() != "" and not is_json_object(text)))
@@ -37,22 +39,38 @@ def test_prompt_is_never_read_as_an_option(prompt: str, resume: str | None) -> N
         assert resume in command[:-1]
 
 
+def _may_be_quiet(line: dict[str, object]) -> bool:
+    match line:
+        case {"event": "step_update", "step_update": {"step_type": str(step)}} if (
+            step in QUIET_STEPS
+        ):
+            return True
+        case _:
+            return False
+
+
 @given(shaped_objects(("init", "step_update", "result"), FIELDS, key="event"))
 def test_any_shape_of_a_known_line_is_read_or_reported(line: dict[str, object]) -> None:
     text = json.dumps(line)
     events = PROVIDER.parse_stream_line(text)
-    silent = line["event"] == "step_update"
-    assert reported(events) or events or silent
+    assert events or _may_be_quiet(line)
 
 
-@given(st.text(min_size=1), st.sampled_from(("ACTIVE", "DONE", "ERROR")), st.text())
-def test_every_tool_step_is_a_call_once_it_ends(step_type: str, state: str, tool: str) -> None:
+@given(
+    st.sampled_from(("tool", "subagent", *QUIET_STEPS)) | st.text(),
+    st.sampled_from(("ACTIVE", "DONE", "ERROR")),
+    st.text(),
+)
+def test_every_tool_step_is_a_call_and_then_a_result(step_type: str, state: str, tool: str) -> None:
     step = {"step_type": step_type, "state": state, "tool_name": tool}
     line = json.dumps({"event": "step_update", "step_update": step})
     events = PROVIDER.parse_stream_line(line)
     if step_type in ("tool", "subagent"):
-        assert events == (() if state == "ACTIVE" else (ToolCallEvent(tool),))
-    elif step_type not in ("user_input", "agent_response", "system_message", "unknown"):
+        call = ToolCallEvent(tool, running=True)
+        assert events == ((call,) if state == "ACTIVE" else (ToolResultEvent(1),))
+    elif step_type in QUIET_STEPS:
+        assert events == ()
+    else:
         assert reported(events)
 
 

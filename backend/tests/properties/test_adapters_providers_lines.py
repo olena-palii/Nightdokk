@@ -63,10 +63,12 @@ def test_lines_of_one_type_share_a_shape(name: str, number: int) -> None:
     assert warning_for(first).shape == warning_for(second).shape
 
 
-@given(st.text() | st.fixed_dictionaries({"type": st.text()}).map(json.dumps))
-def test_every_line_that_is_not_blank_is_read_or_reported(text: str) -> None:
+@given(st.text())
+def test_a_line_of_the_expected_shape_is_read(name: str) -> None:
+    assert parse_line(json.dumps({"type": name}), _Line, _read) == (ToolCallEvent(name),)
+
+
+@given(st.text().filter(lambda text: not text.lstrip().startswith("{")))
+def test_any_other_line_is_reported_unless_it_is_blank(text: str) -> None:
     events = parse_line(text, _Line, _read)
-    if not text.strip():
-        assert events == ()
-    else:
-        assert events[0] == warning_for(text) or isinstance(events[0], ToolCallEvent)
+    assert events == ((warning_for(text),) if text.strip() else ())

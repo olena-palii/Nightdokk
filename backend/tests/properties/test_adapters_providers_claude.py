@@ -1,4 +1,5 @@
 import json
+from datetime import UTC, datetime
 
 from hypothesis import given
 from hypothesis import strategies as st
@@ -41,12 +42,30 @@ def test_prompt_is_never_read_as_an_option(prompt: str, resume: str | None) -> N
         assert resume in command[:-1]
 
 
+def _may_be_quiet(line: dict[str, object]) -> bool:
+    match line:
+        case (
+            {"type": "user"}
+            | {"type": "system", "subtype": str()}
+            | {"type": "assistant", "message": {"content": list()}}
+            | {"type": "rate_limit_event", "rate_limit_info": {"status": str()}}
+        ):
+            return True
+        case _:
+            return False
+
+
 @given(shaped_objects(TYPES, FIELDS))
 def test_any_shape_of_a_known_line_is_read_or_reported(line: dict[str, object]) -> None:
     text = json.dumps(line)
     events = PROVIDER.parse_stream_line(text)
-    silent = line["type"] in ("assistant", "rate_limit_event", "system", "user")
-    assert reported(events) or events or silent
+    assert events or _may_be_quiet(line)
+
+
+@given(st.text())
+def test_a_new_system_notice_is_reported(name: str) -> None:
+    line = json.dumps({"type": "system", "subtype": "future:" + name})
+    assert reported(PROVIDER.parse_stream_line(line))
 
 
 @given(st.lists(st.sampled_from(("text", "thinking", "tool_use")) | st.text(), max_size=5))
@@ -66,6 +85,15 @@ def test_session_id_and_tool_calls_keep_their_values(session_id: str, tools: lis
     assert PROVIDER.parse_stream_line(json.dumps(init)) == (SessionIdEvent(session_id),)
     assert PROVIDER.parse_stream_line(json.dumps(assistant)) == tuple(
         ToolCallEvent(tool, running=True) for tool in tools
+    )
+
+
+@given(st.integers(min_value=0, max_value=4_000_000_000))
+def test_a_reset_time_of_this_century_is_kept(resets_at: int) -> None:
+    info = {"status": "rejected", "resetsAt": resets_at}
+    line = json.dumps({"type": "rate_limit_event", "rate_limit_info": info})
+    assert PROVIDER.parse_stream_line(line) == (
+        RateLimitEvent(datetime.fromtimestamp(resets_at, UTC)),
     )
 
 

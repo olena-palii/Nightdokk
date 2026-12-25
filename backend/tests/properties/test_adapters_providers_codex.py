@@ -49,12 +49,25 @@ def test_prompt_is_never_read_as_an_option(prompt: str, resume: str | None) -> N
         assert resume in command[:-1]
 
 
+def _may_be_quiet(line: dict[str, object]) -> bool:
+    match line:
+        case {"type": "turn.started"} | {"type": "item.completed", "item": {"type": str()}}:
+            return True
+        case _:
+            return False
+
+
 @given(shaped_objects(TYPES, FIELDS))
 def test_any_shape_of_a_known_line_is_read_or_reported(line: dict[str, object]) -> None:
     text = json.dumps(line)
     events = PROVIDER.parse_stream_line(text)
-    silent = line["type"] in ("item.completed", "turn.started")
-    assert reported(events) or events or silent
+    assert events or _may_be_quiet(line)
+
+
+@given(st.sampled_from(("item.started", "item.updated", "item.completed")), st.text())
+def test_a_new_item_type_is_reported(kind: str, name: str) -> None:
+    line = json.dumps({"type": kind, "item": {"type": "future:" + name}})
+    assert reported(PROVIDER.parse_stream_line(line))
 
 
 @given(TOKENS, TOKENS, TOKENS, TOKENS)
