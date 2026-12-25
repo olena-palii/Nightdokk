@@ -42,8 +42,8 @@ function MenuToggle({ collapsed, onToggle }: { collapsed: boolean; onToggle: () 
   const label = collapsed ? 'Expand the menu' : 'Collapse the menu to icons';
   const Icon = collapsed ? PanelLeftOpen : PanelLeftClose;
   return (
-    <button type="button" className="mast-button menu-toggle" aria-label={label} title={label} onClick={onToggle}>
-      <Icon size={16} aria-hidden />
+    <button type="button" className="menu-toggle touch-target" aria-label={label} title={label} onClick={onToggle}>
+      <Icon size={20} aria-hidden />
     </button>
   );
 }
