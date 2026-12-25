@@ -61,14 +61,16 @@ function AllBoardsSelect({
   return (
     <div className="relative grid size-8 shrink-0 rounded-control place-items-center hover:bg-hover focus-within:ring-2 focus-within:ring-focus">
       <List size={16} aria-hidden />
-      <Select
-        aria-label="All boards"
-        title="All boards"
-        value={activeBoardId ?? ''}
-        onChange={onSelect}
-        options={boards.map(({ id, name }) => ({ value: id, label: name }))}
-        className="absolute inset-0 h-full w-full opacity-0"
-      />
+      <div className="absolute inset-0 grid opacity-0">
+        <Select
+          aria-label="All boards"
+          title="All boards"
+          value={activeBoardId ?? ''}
+          onChange={onSelect}
+          options={boards.map(({ id, name }) => ({ value: id, label: name }))}
+          className="h-full w-full"
+        />
+      </div>
     </div>
   );
 }

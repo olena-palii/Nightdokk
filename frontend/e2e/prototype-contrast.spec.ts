@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { designs, showDesign } from './designs';
 
 const PAGES = [
   { route: 'statistics/efficiency', title: 'Statistics', ready: 'How its runs ended' },
@@ -20,6 +21,7 @@ const SHAPES = [
   '.rail-marks > :is([data-phase="done"], [data-phase="needs_you"], [data-phase="working"], [data-phase="failed"], [data-phase="review_ready"]) > i',
   '.level > *',
   '[role="switch"]',
+  'input[type="checkbox"]',
 ].join(', ');
 
 function shapeColors(page: Page) {
@@ -33,7 +35,7 @@ function shapeColors(page: Page) {
     const edge = (element: Element) => {
       const style = getComputedStyle(element);
       if (element instanceof SVGElement) return style.stroke === 'none' ? style.fill : style.stroke;
-      if (element.matches('[role="switch"]')) return style.borderTopColor;
+      if (element.matches('[role="switch"], input')) return style.borderTopColor;
       return style.boxShadow.replace(/ 0px 0px 0px 1px inset.*$/, '');
     };
     return shapes
@@ -78,10 +80,21 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.goto(`/prototype.html#/${route}`);
       await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
       await expect(page.locator('main').getByText(ready).first()).toBeVisible();
+      if (route === 'agents/requests') {
+        await page.getByRole('button', { name: /^Sources/ }).click();
+        const boxes = page.getByRole('group', { name: 'Visible run sources' }).getByRole('checkbox');
+        await boxes.first().press('Space');
+        await expect(boxes.first()).not.toBeChecked();
+        await expect(boxes.nth(1)).toBeChecked();
+        await expect(boxes.first()).toHaveCSS('appearance', 'none');
+      }
       if (title === 'Settings') await page.getByRole('tab', { name: 'Sounds' }).click();
-      const { count, weak } = await weakShapes(page);
-      expect(count, `${route} shapes`).toBeGreaterThan(0);
-      expect(weak, route).toEqual([]);
+      for (const design of designs) {
+        await showDesign(page, design);
+        const { count, weak } = await weakShapes(page);
+        expect(count, `${design} ${route} shapes`).toBeGreaterThan(0);
+        expect(weak, `${design} ${route}`).toEqual([]);
+      }
     }
   });
 }

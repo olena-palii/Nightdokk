@@ -205,11 +205,16 @@
 .table-rows > tr:nth-child(even):not(:hover, :active, [aria-selected='true'], .run-day) {
   background: var(--token-table-stripe);
 }
-.table-rows > tr:not(:last-child) > td {
+.table-rows > tr:not(:last-child) {
   border-bottom: var(--token-table-row-line) solid var(--color-border);
 }
 .table-rows > tr > td:not(:last-child) {
   border-inline-end: var(--token-table-column-line) solid var(--color-border);
+}
+@variant table-cards {
+  .table-rows > tr > td:not(:last-child) {
+    border-inline-end: 0;
+  }
 }
 .table-rows > tr[aria-selected]:active {
   background: var(--color-highlight);
@@ -222,6 +227,8 @@
 }
 .rail-names {
   font: var(--font-weight-medium) var(--token-size-fine) / 1.125rem var(--font-sans);
+  letter-spacing: normal;
+  text-transform: none;
   white-space: nowrap;
   color: var(--color-text-secondary);
 }

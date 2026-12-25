@@ -4,6 +4,7 @@
 @import './styles/scale.css';
 @import 'tailwindcss';
 @import './styles/themes/shift-log.css';
+@import './styles/themes/signal.css';
 @import './styles/tokens.css';
 @import './styles/charts.css';
 @import './styles/cards.css';
