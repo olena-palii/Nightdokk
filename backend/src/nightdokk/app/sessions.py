@@ -6,7 +6,7 @@ from uuid import UUID
 
 from nightdokk.app.containers import released_network
 from nightdokk.app.egress import manifest_names
-from nightdokk.app.recovery import Fail, Hold, hold_for_limit, hold_for_retry, progressed
+from nightdokk.app.recovery import Fail, hold_for_event, postponed, progressed
 from nightdokk.app.reply_question import require_open_question
 from nightdokk.app.stopping import StartGate
 from nightdokk.app.stops import (
@@ -292,12 +292,7 @@ class SessionService:
         return ended
 
     def cancel(self, session_id: UUID) -> Session:
-        return self._end(
-            session_id,
-            SessionState.CANCELLED,
-            None,
-            can_cancel,
-        )
+        return self._end(session_id, SessionState.CANCELLED, None, can_cancel)
 
     def stop(
         self, session_id: UUID, kind: StopKind, still: Callable[[Session], bool] = lambda _: True
@@ -331,13 +326,28 @@ class SessionService:
         with self.starts.starting():
             return self._resume(session, "Continue the previous task.")
 
+    def postpone_resume(self, session_id: UUID, error: str) -> Session:
+        with self._sessions.stream_transaction():
+            session = self._sessions.get_session(session_id)
+            if session.state != SessionState.PAUSED_LIMIT or session.id in self._ending:
+                return session
+            outcome = postponed(session, error, self._clock.now())
+            if isinstance(outcome, Session):
+                self._sessions.update_session(outcome)
+                return outcome
+            failed = self._move(session, SessionState.FAILED, error=outcome.message)
+        self._archive(session_id)
+        return failed
+
     def _resume(self, session: Session, prompt: str) -> Session:
         if session.provider_session_id is None:
             raise ValueError("The provider has not reported a resumable session ID")
         command = self._providers[session.provider].build_command(
             prompt, session.provider_session_id, session.mode
         )
-        return self._move(self._launch(session, command), SessionState.RUNNING)
+        recovery = session.recovery.validated_copy(failed_resumes=0)
+        launched = self._launch(session.validated_copy(recovery=recovery), command)
+        return self._move(launched, SessionState.RUNNING)
 
     def _handle(self, session: Session, event: ProviderEvent) -> Session:
         match event:
@@ -368,12 +378,7 @@ class SessionService:
         return session
 
     def _recover(self, session: Session, event: RateLimitEvent | RetryEvent) -> Session:
-        if isinstance(event, RetryEvent):
-            outcome = hold_for_retry(session.recovery, event, self._clock.now())
-        else:
-            outcome = hold_for_limit(self._limits, session, event.resets_at, self._clock.now())
-        if session.provider_session_id is None and isinstance(outcome, Hold):
-            outcome = Fail("The provider reported no session to resume")
+        outcome = hold_for_event(self._limits, session, event, self._clock.now())
         if isinstance(outcome, Fail):
             return self._move(session, SessionState.FAILED, error=outcome.message)
         paused = PausedLimitInfo(resume_at=outcome.resume_at)
@@ -485,12 +490,9 @@ class SessionService:
         session = self._sessions.get_session(reader.session_id)
         if not self._reading(session, reader):
             return session
-        result = self._execution.inspect_container(reader.container_id)
-        if result.exit_code == 0:
-            session = self._move(session, SessionState.COMPLETED)
-        else:
-            session = self._move(
-                session, SessionState.FAILED, error=f"Container exit code: {result.exit_code}"
-            )
+        code = self._execution.inspect_container(reader.container_id).exit_code
+        state = SessionState.COMPLETED if code == 0 else SessionState.FAILED
+        error = None if code == 0 else f"Container exit code: {code}"
+        session = self._move(session, state, error=error)
         self._archive(reader.session_id)
         return session

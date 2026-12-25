@@ -214,7 +214,7 @@ model {
           }
         }
         recovery = module 'Recovery' {
-          description 'Decides how long a failed turn waits and whether it is retried, continued, or failed'
+          description 'Decides how long a failed turn or resume waits and whether it is retried, continued, or failed'
           metadata {
             file 'backend/src/nightdokk/app/recovery.py'
           }

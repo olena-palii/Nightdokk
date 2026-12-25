@@ -697,6 +697,7 @@ export interface components {
     };
     Recovery: {
       continued: boolean;
+      failed_resumes: number;
       limit_reset: string | null;
       retries: number;
     };

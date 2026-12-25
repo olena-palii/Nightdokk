@@ -235,6 +235,7 @@ class Recovery(DomainModel):
     retries: int = Field(default=0, ge=0)
     continued: bool = False
     limit_reset: AwareDatetime | None = None
+    failed_resumes: int = Field(default=0, ge=0)
 
 
 class SessionStop(DomainModel):

@@ -1,11 +1,12 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from nightdokk.core.models import LimitWindow, Recovery, Session
+from nightdokk.core.models import LimitWindow, PausedLimitInfo, Recovery, Session
 from nightdokk.core.ports import (
     CompletedEvent,
     LimitRepositoryPort,
     ProviderEvent,
+    RateLimitEvent,
     RetryEvent,
     ToolCallEvent,
     ToolResultEvent,
@@ -14,6 +15,9 @@ from nightdokk.core.ports import (
 MAX_RETRIES = 3
 RETRY_DELAY = timedelta(seconds=10)
 RETRY_GROWTH = 3
+MAX_RESUME_RETRIES = 6
+RESUME_DELAY = timedelta(minutes=1)
+RESUME_GROWTH = 2
 UNKNOWN_RESET = timedelta(hours=5, minutes=1)
 RESET_MARGIN = timedelta(minutes=1)
 
@@ -38,6 +42,18 @@ def hold_for_retry(recovery: Recovery, event: RetryEvent, now: datetime) -> Hold
         return Fail(f"The provider failed {MAX_RETRIES + 1} times: {event.message}")
     delay = RETRY_DELAY * RETRY_GROWTH**recovery.retries
     return Hold(now + delay, recovery.validated_copy(retries=recovery.retries + 1))
+
+
+def postponed(session: Session, error: str, now: datetime) -> Session | Fail:
+    recovery = session.recovery
+    if recovery.failed_resumes >= MAX_RESUME_RETRIES:
+        return Fail(f"The session could not resume {MAX_RESUME_RETRIES + 1} times: {error}")
+    delay = RESUME_DELAY * RESUME_GROWTH**recovery.failed_resumes
+    return session.validated_copy(
+        recovery=recovery.validated_copy(failed_resumes=recovery.failed_resumes + 1),
+        paused_limit=PausedLimitInfo(resume_at=now + delay),
+        updated_at=now,
+    )
 
 
 def _known_reset(
@@ -78,6 +94,18 @@ def hold_for_limit(
         resumes = now + UNKNOWN_RESET
         return Hold(resumes, session.recovery.validated_copy(limit_reset=resumes))
     return Hold(reset + RESET_MARGIN, session.recovery.validated_copy(limit_reset=reset))
+
+
+def hold_for_event(
+    limits: LimitRepositoryPort, session: Session, event: RateLimitEvent | RetryEvent, now: datetime
+) -> Hold | Fail:
+    if isinstance(event, RetryEvent):
+        outcome = hold_for_retry(session.recovery, event, now)
+    else:
+        outcome = hold_for_limit(limits, session, event.resets_at, now)
+    if session.provider_session_id is None and isinstance(outcome, Hold):
+        return Fail("The provider reported no session to resume")
+    return outcome
 
 
 def progressed(session: Session, event: ProviderEvent) -> Session:
