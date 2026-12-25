@@ -14,6 +14,11 @@ function latestKind(run: Run): HistoryKind {
 }
 
 describe("project history data", () => {
+  it("gives every entry a unique id", () => {
+    const ids = PROJECT_HISTORY.map((entry) => entry.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
   it.each(INITIAL_PROJECTS)("covers several days up to today for $name", ({ id }) => {
     const entries = PROJECT_HISTORY.filter((entry) => entry.projectId === id);
     const days = groupByDay(entries);
