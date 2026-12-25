@@ -20,6 +20,20 @@ FIELDS = (
     "result",
     "rate_limit_info",
 )
+QUIET_BLOCKS = (
+    "text",
+    "thinking",
+    "redacted_thinking",
+    "server_tool_use",
+    "web_search_tool_result",
+)
+NOTICES = (
+    "auth_status",
+    "conversation_reset",
+    "prompt_suggestion",
+    "tool_progress",
+    "tool_use_summary",
+)
 SYSTEM_NOTICES = (
     "api_retry",
     "background_tasks_changed",
@@ -46,8 +60,13 @@ SYSTEM_NOTICES = (
 QUIET_LINES: tuple[dict[str, object], ...] = (
     {"type": "user"},
     *({"type": "system", "subtype": notice} for notice in SYSTEM_NOTICES),
-    {"type": "assistant", "message": {"content": [{"type": "text"}]}},
+    {"type": "assistant", "message": {"content": [{"type": block} for block in QUIET_BLOCKS]}},
     {"type": "rate_limit_event", "rate_limit_info": {"status": "allowed"}},
+    {
+        "type": "rate_limit_event",
+        "rate_limit_info": {"status": "allowed_warning", "resetsAt": 1_760_000_000},
+    },
+    *({"type": notice} for notice in NOTICES),
 )
 FIELD_TYPES = {
     "subtype": str,
@@ -152,8 +171,7 @@ def test_every_content_block_is_read_or_reported(types: list[str]) -> None:
     content = [{"type": block, "name": "Read"} for block in types]
     line = json.dumps({"type": "assistant", "message": {"content": content}})
     events = PROVIDER.parse_stream_line(line)
-    silent = ("text", "thinking", "redacted_thinking", "server_tool_use", "web_search_tool_result")
-    assert len(events) == sum(block not in silent for block in types)
+    assert len(events) == sum(block not in QUIET_BLOCKS for block in types)
 
 
 @given(st.text(), st.lists(st.text().filter(lambda name: name != "AskUserQuestion"), max_size=4))
