@@ -481,7 +481,7 @@ def test_a_port_with_a_holder_that_lsof_cannot_see_warns(
 def test_another_program_named_like_vite_is_not_nightdokk(
     setup: _Setup, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    other = ("node", "node vitest --watch", setup.repository / "frontend")
+    other = ("node", "node /app/node_modules/.bin/vitest --watch", setup.repository / "frontend")
     setup.machine.listeners[5173] = {9: other}
 
     _, checks = setup.doctor(capsys)

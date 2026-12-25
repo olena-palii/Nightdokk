@@ -10,8 +10,9 @@ from nightdokk.core.egress import (
 )
 
 MANIFESTS = st.lists(st.sampled_from([*REGISTRY_HOSTS, "README.md", "Makefile"]))
-HOSTS = st.frozensets(st.from_regex(r"[a-z0-9]([a-z0-9.-]{0,28}[a-z0-9])?", fullmatch=True))
-KNOWN = frozenset(host for hosts in REGISTRY_HOSTS.values() for host in hosts)
+HOST = st.from_regex(r"[a-z0-9]([a-z0-9.-]{0,28}[a-z0-9])?", fullmatch=True)
+HOSTS = st.frozensets(HOST)
+REMOTES = st.sampled_from(("https://{}/team/repo.git", "ssh://git@{}/repo.git", "git@{}:repo.git"))
 
 
 @given(st.text())
@@ -20,14 +21,20 @@ def test_any_remote_gives_a_lowercase_host_or_none(url: str) -> None:
     assert host is None or (host == host.lower() and host != "" and "/" not in host)
 
 
-@given(HOSTS, st.none() | st.text(), MANIFESTS)
+@given(HOSTS, HOST, REMOTES, MANIFESTS)
 def test_a_policy_allows_the_provider_and_nothing_it_was_not_given(
-    provider: frozenset[str], remote: str | None, manifests: list[str]
+    provider: frozenset[str], git: str, remote: str, manifests: list[str]
 ) -> None:
-    hosts = egress_policy(provider, remote, manifests).hosts
-    git = None if remote is None else remote_host(remote)
-    assert provider <= hosts
-    assert hosts - provider - {git} <= KNOWN
+    registries = {host for name in manifests for host in REGISTRY_HOSTS.get(name, ())}
+    assert egress_policy(provider, remote.format(git), manifests).hosts == (
+        provider | {git} | registries
+    )
+    assert egress_policy(provider, None, manifests).hosts == provider | registries
+
+
+@given(HOST, REMOTES)
+def test_the_host_of_a_remote_is_read_in_lowercase(git: str, remote: str) -> None:
+    assert remote_host(remote.format(git.upper())) == git
 
 
 @given(st.text())

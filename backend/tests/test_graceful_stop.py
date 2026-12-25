@@ -5,6 +5,7 @@ from collections.abc import AsyncIterator, Iterator
 from datetime import timedelta
 from pathlib import Path
 from threading import Event
+from time import monotonic
 from uuid import uuid4
 
 import pytest
@@ -199,7 +200,9 @@ def test_the_wait_ends_at_the_deadline_of_the_first_stop_request() -> None:
     with gate.starting():
         gate.stop(0)
         gate.stop(60)
+        asked = monotonic()
         assert gate.wait() is False
+        assert monotonic() - asked < 30
     assert gate.wait() is True
 
 

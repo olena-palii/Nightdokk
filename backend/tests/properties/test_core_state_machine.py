@@ -73,7 +73,10 @@ class SessionLifecycle(RuleBasedStateMachine):
             return
         before = self.session
         with pytest.raises(InvalidTransitionError):
-            self._enter(wanted)
+            transition(before.state, wanted)
+        if wanted != before.state:
+            with pytest.raises(InvalidTransitionError):
+                before.validated_copy(state=wanted)
         assert self.session is before
 
     @rule()

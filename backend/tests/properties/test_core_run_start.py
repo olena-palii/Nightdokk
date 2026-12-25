@@ -2,7 +2,6 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from nightdokk.core.run_start import (
-    MAX_TITLE,
     built_in_workflow,
     normalize_tags,
     run_prompt,
@@ -18,13 +17,16 @@ def test_tags_are_clean_and_without_duplicates(tags: list[str]) -> None:
     assert len(set(result)) == len(result)
     assert all(tag and tag == " ".join(tag.split()) for tag in result)
     assert normalize_tags(list(result)) == result
+    assert {word for tag in tags for word in tag.split()} == {
+        word for tag in result for word in tag.split()
+    }
 
 
-@given(TASKS)
+@given(TASKS | st.text(alphabet="ab ", min_size=81, max_size=200).map(lambda text: "a" + text))
 def test_the_title_is_one_short_line(task: str) -> None:
     title = run_title(task)
     assert title and "\n" not in title
-    assert len(title) <= MAX_TITLE
+    assert len(title) <= 80
 
 
 @given(TASKS)
