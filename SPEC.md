@@ -280,7 +280,7 @@ Capture to inbox takes text, and a picture pasted or dropped on the field.
 
 The sidebar lists every page at once, with its icon, name and count, and marks the open one (`frontend/src/features/app-shell/SideNav.tsx`). Below 1100px it narrows to icons with the names as tooltips, and at 700px and below it is hidden, so the Map is the way between pages. **Map** in the masthead lists the same pages by family: Knowledge; Inbox; Agents with Stages and Agents & Skills; Boards with Projects; Statistics with Blind test; Issues with Prevention and Experiments. The masthead counts open their views. In the prototype, Statistics compares orchestrators and jobs within the project filter. The four stage names appear above aligned status markers and repeat inside each card on narrow screens. The live list reports tokens and time. The prototype shows dollar costs when all reached steps report them.
 
-**Settings** has a General section with the theme and daily backups (`auto_backup`), kept by the Control Plane. The prototype shows the same section beside its run limits, project colors and sounds.
+**Settings** has a General section with the theme and daily backups (`auto_backup`), kept by the Control Plane. The prototype shows the same section beside its run limits and sounds.
 
 Its **Remote access** section (`#/settings/remote-access`) turns [remote access](#26-remote-access) on and off, makes one-time links with **Connect device**, and lists the connected devices, with **Remove all devices** beside the heading. On a connected device the switch is disabled and there is no **Connect device**. The masthead shows the number of connected devices, which opens this section; it is hidden when there are none and on a phone, and narrower screens say only "2 devices".
 

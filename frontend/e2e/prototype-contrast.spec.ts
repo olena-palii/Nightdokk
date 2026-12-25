@@ -8,7 +8,7 @@ const PAGES = [
   { route: 'boards', title: 'Boards', ready: 'Backlog' },
   { route: 'experiments', title: 'Experiments', ready: 'Before' },
   { route: 'stages', title: 'Stages', ready: 'Orchestrator profiles' },
-  { route: 'settings', title: 'Settings', ready: 'Run limits' },
+  { route: 'settings', title: 'Settings', ready: 'Appearance' },
 ] as const;
 
 const BARS = ['work', 'success', 'attention', 'danger', 'review', 'info', 'neutral', 'empty'].map((name) => `.bar-${name}`);

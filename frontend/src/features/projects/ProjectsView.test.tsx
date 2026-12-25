@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { ProjectsView } from './ProjectsView';
 
-describe('ProjectsView', () =>
+describe('ProjectsView', () => {
   it("shows each project's key prefix and lets its icon change", () => {
     render(
       <PrototypeStoreProvider>
@@ -26,4 +26,23 @@ describe('ProjectsView', () =>
     fireEvent.click(screen.getByRole('button', { name: 'Smartphone' }));
     expect(screen.getByRole('button', { name: 'OrbitAudio icon: Smartphone' })).toHaveFocus();
     expect(screen.queryByRole('button', { name: /^(Switch to|Included|Hidden|Active)$/ })).toBeNull();
-  }));
+  });
+
+  it('says a project color was saved, and undoes it back to Automatic', () => {
+    render(
+      <PrototypeStoreProvider>
+        <ProjectsView />
+      </PrototypeStoreProvider>,
+    );
+
+    const selector = screen.getByRole('combobox', { name: 'Nightdokk color' });
+    expect(selector).toHaveTextContent('Automatic');
+    fireEvent.click(selector);
+    fireEvent.click(screen.getByRole('option', { name: 'Mint' }));
+    expect(selector).toHaveTextContent('Mint');
+    expect(screen.getByRole('status')).toHaveTextContent('Nightdokk color saved: Mint');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(selector).toHaveTextContent('Automatic');
+  });
+});

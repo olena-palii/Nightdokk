@@ -11,8 +11,3 @@ export function runTab(run: Run): Exclude<AgentTab, 'sessions'> {
   if (isReadyForYou(run)) return 'ready';
   return run.status.state === 'completed' || run.status.state === 'cancelled' ? 'done' : 'orchestrators';
 }
-
-export function demoEventRun(runs: readonly Run[], isProjectVisible: (projectId: string | null) => boolean): Run | undefined {
-  const running = runs.filter((run) => isWorkingRun(run) && run.status.state === 'running');
-  return running.find((run) => isProjectVisible(run.projectId)) ?? running[0];
-}
