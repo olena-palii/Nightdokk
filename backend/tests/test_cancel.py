@@ -1,6 +1,9 @@
+import sqlite3
 from collections.abc import Callable
+from contextlib import closing
 from dataclasses import replace
 from datetime import timedelta
+from pathlib import Path
 from threading import Event, Thread
 
 import pytest
@@ -174,3 +177,54 @@ def test_a_cancel_says_so_when_podman_does_not_answer(lifecycle: Lifecycle) -> N
 
     execution.available = True
     assert service.cancel(session.id).state is SessionState.CANCELLED
+
+
+def test_a_container_that_survives_a_cancelled_launch_is_kept_for_the_next_stop(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    _during_launch(lifecycle, monkeypatch, lambda: service.cancel(session.id))
+
+    def refuse(_: str) -> None:
+        raise RuntimeError("podman stop failed")
+
+    monkeypatch.setattr(execution, "stop_container", refuse)
+
+    assert service.start(session, "hello").state is SessionState.CANCELLED
+
+    stored = service.get_session(session.id)
+    assert (stored.state, stored.container_id) == (SessionState.CANCELLED, "1")
+    assert "Container 1 is still running" in caplog.text
+
+
+@pytest.mark.parametrize("code", [0, 1, 137])
+def test_the_database_is_free_while_the_network_of_an_ended_container_is_released(
+    lifecycle: Lifecycle,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    code: int,
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    execution.lines = ["id\n"]
+    inspect = execution.inspect_container
+    locked: list[bool] = []
+
+    def release(_: str) -> None:
+        with closing(sqlite3.connect(tmp_path / "test.db", timeout=0)) as other:
+            try:
+                other.execute("BEGIN IMMEDIATE")
+            except sqlite3.OperationalError:
+                locked.append(True)
+            else:
+                locked.append(False)
+
+    def exited(container_id: str) -> ContainerInfo:
+        return replace(inspect(container_id), exit_code=code)
+
+    monkeypatch.setattr(execution, "release_network", release)
+    monkeypatch.setattr(execution, "inspect_container", exited)
+
+    service.consume_logs(session.id)
+
+    assert locked == [False]

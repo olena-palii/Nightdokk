@@ -5,7 +5,7 @@ from threading import Lock
 from uuid import UUID
 
 from nightdokk.app import recovery
-from nightdokk.app.containers import released_network, stop_or_try_again
+from nightdokk.app.containers import NetworkReleases, stop_or_try_again, stop_unwanted
 from nightdokk.app.launching import LaunchPlace, container_spec
 from nightdokk.app.reply_question import require_open_question
 from nightdokk.app.session_repositories import SessionRepositories
@@ -117,6 +117,7 @@ class SessionService:
         self._image = image
         self.starts = StartGate()
         self._ending: set[UUID] = set()
+        self._networks = NetworkReleases(host.execution)
         self._replying = Lock()
 
     def _session_directory(self, session_id: UUID) -> Path:
@@ -169,11 +170,7 @@ class SessionService:
             **progress_changes(session, state, self._clock.now()),
             **stop_changes(session, error),
         )
-        blocked = (
-            released_network(self._execution, session)
-            if session.state == SessionState.RUNNING
-            else None
-        )
+        blocked = self._networks.release(session) if session.state == SessionState.RUNNING else None
         with self._sessions.stream_transaction():
             self._sessions.update_session(updated)
             if blocked is not None:
@@ -241,10 +238,13 @@ class SessionService:
                 current = self._sessions.get_session(session.id)
                 if not self._superseded(session, current):
                     return self._move(launched, SessionState.RUNNING)
+                if current.state in TERMINAL_STATES:
+                    current = current.validated_copy(container_id=container_id, branch_fetch=None)
+                    self._sessions.update_session(current)
         except Exception:
             self._execution.stop_container(container_id)
             raise
-        stop_or_try_again(self._execution, container_id)
+        stop_unwanted(self._execution, container_id)
         return current
 
     def _archive(self, session_id: UUID) -> None:
@@ -482,6 +482,7 @@ class SessionService:
             return session
         code = self._execution.inspect_container(reader.container_id).exit_code
         available = code == 0 or self._execution.is_available()
+        self._networks.release_early(session)
         with self._sessions.stream_transaction():
             session = self._sessions.get_session(reader.session_id)
             if not self._reading(session, reader):

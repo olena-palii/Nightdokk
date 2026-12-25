@@ -1,4 +1,5 @@
 import logging
+from uuid import UUID
 
 from nightdokk.app.node_watch import require_node
 from nightdokk.core.models import NetworkBlockedPayload, Session
@@ -38,6 +39,13 @@ def stop_or_try_again(execution: ExecutionNodePort, container_id: str) -> None:
         execution.stop_container(container_id)
 
 
+def stop_unwanted(execution: ExecutionNodePort, container_id: str) -> None:
+    try:
+        stop_or_try_again(execution, container_id)
+    except (RuntimeError, OSError):
+        _logger.exception("Container %s is still running", container_id)
+
+
 def released_network(
     execution: ExecutionNodePort, session: Session
 ) -> NetworkBlockedPayload | None:
@@ -48,3 +56,18 @@ def released_network(
     except (RuntimeError, OSError):
         _logger.exception("The refused hosts of session %s could not be read", session.id)
         return None
+
+
+class NetworkReleases:
+    def __init__(self, execution: ExecutionNodePort) -> None:
+        self._execution = execution
+        self._early: dict[UUID, NetworkBlockedPayload | None] = {}
+
+    def release_early(self, session: Session) -> None:
+        self._early[session.id] = released_network(self._execution, session)
+
+    def release(self, session: Session) -> NetworkBlockedPayload | None:
+        try:
+            return self._early.pop(session.id)
+        except KeyError:
+            return released_network(self._execution, session)
