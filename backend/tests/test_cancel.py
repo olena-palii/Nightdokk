@@ -12,6 +12,7 @@ import pytest
 from nightdokk.app.containers import NetworkReleases
 from nightdokk.app.endings import Endings
 from nightdokk.app.limits import LimitScheduler
+from nightdokk.app.stops import can_cancel
 from nightdokk.core.models import BlockedHost, NetworkBlockedPayload, Session, StopKind
 from nightdokk.core.ports import (
     ContainerInfo,
@@ -19,7 +20,7 @@ from nightdokk.core.ports import (
     NodeTimeoutError,
     NodeUnavailableError,
 )
-from nightdokk.core.state_machine import SessionState
+from nightdokk.core.state_machine import InvalidTransitionError, SessionState
 from support import Lifecycle
 
 type Launch = Callable[[Lifecycle], Session]
@@ -505,3 +506,64 @@ def test_the_database_is_free_while_an_outage_is_recorded(
 
     assert locked == [False]
     assert service.get_session(session.id).state is not SessionState.RUNNING
+
+
+def test_a_cancel_whose_work_another_stop_has_just_done_succeeds(lifecycle: Lifecycle) -> None:
+    service, session, _, _, _ = lifecycle
+    service.start(session, "hello")
+
+    def end_after_another_stop(session_id: UUID, *_: object) -> Session:
+        service.cancel(session_id)
+        current = service.get_session(session_id)
+        assert can_cancel(current)
+        return current
+
+    ended = Endings().cancel(session.id, end_after_another_stop, service.get_session)
+
+    assert ended.state is SessionState.CANCELLED
+    with pytest.raises(InvalidTransitionError):
+        service.cancel(session.id)
+
+
+@pytest.mark.parametrize(
+    ("lines", "ended"),
+    [(["id\n"], SessionState.PAUSED_LIMIT), ([], SessionState.CANCELLED)],
+)
+def test_a_cancel_waits_until_an_outage_is_recorded(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, lines: list[str], ended: SessionState
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    execution.lines = lines
+    execution.interrupt = True
+    with suppress(OSError, RuntimeError):
+        service.consume_logs(session.id)
+    settled = Event()
+    wait = Endings.wait
+
+    def refuse(_: str) -> None:
+        raise RuntimeError("podman stop failed")
+
+    def cancel() -> None:
+        with suppress(RuntimeError):
+            service.cancel(session.id)
+        settled.set()
+
+    def wait_for_the_outage(endings: Endings, session_id: UUID) -> None:
+        settled.set()
+        wait(endings, session_id)
+
+    canceller = Thread(target=cancel)
+
+    def cancel_meanwhile(_: str) -> None:
+        canceller.start()
+        assert settled.wait(5)
+
+    monkeypatch.setattr(Endings, "wait", wait_for_the_outage)
+    monkeypatch.setattr(execution, "stop_container", refuse)
+    monkeypatch.setattr(execution, "release_network", cancel_meanwhile)
+
+    service.hold_for_problem(session.id, SessionState.RUNNING, NodeUnavailableError())
+    canceller.join(5)
+
+    assert service.get_session(session.id).state is ended

@@ -162,6 +162,7 @@ class SessionService:
         paused: PausedLimitInfo | None = None,
         error: str | Stopped | None = None,
     ) -> Session:
+        state, error = self._ending.outcome(session.id, state, error)
         state = transition(session.state, state)
         updated = session.validated_copy(
             paused_limit=paused,
@@ -270,7 +271,6 @@ class SessionService:
                 stop_or_try_again(self._execution, session.container_id)
             with self._networks.released(session), self._sessions.stream_transaction():
                 current = self._sessions.get_session(session_id)
-                state, error = self._ending.outcome(session_id, state, error)
                 ended = self._move(current, state, error=error)
             self._archive(session.id)
         finally:
@@ -318,14 +318,14 @@ class SessionService:
         down = isinstance(error, NodeUnavailableError) or not self._execution.is_available()
         if not down and expected == SessionState.RUNNING:
             return
-        session = self._sessions.get_session(session_id)
-        if self._ending.prevents_hold(session, expected):
-            return
-        with self._networks.released(session), self._sessions.stream_transaction():
+        with self._sessions.stream_transaction():
             session = self._sessions.get_session(session_id)
-            if self._ending.prevents_hold(session, expected):
-                self._networks.forget(session)
+            if session.state != expected or session.id in self._ending:
                 return
+            self._ending.add(session_id)
+        released = self._networks.released(session)
+        with self._ending.finishing(session_id), released, self._sessions.stream_transaction():
+            session = self._sessions.get_session(session_id)
             outcome = recovery.hold_for_problem(session, str(error), self._clock.now(), not down)
             self._hold(session, outcome)
         if isinstance(outcome, recovery.Fail):

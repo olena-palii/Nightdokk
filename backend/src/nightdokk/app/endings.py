@@ -1,10 +1,11 @@
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from threading import Condition
 from uuid import UUID
 
 from nightdokk.app.stops import Stopped, can_cancel
 from nightdokk.core.models import Session
-from nightdokk.core.state_machine import SessionState
+from nightdokk.core.state_machine import InvalidTransitionError, SessionState
 
 type Reason = str | Stopped | None
 type Outcome = tuple[SessionState, Reason]
@@ -32,21 +33,31 @@ class Endings:
         with self._changed:
             self._changed.wait_for(lambda: session_id not in self._under_way)
 
-    def prevents_hold(self, session: Session, expected: SessionState) -> bool:
-        return session.state != expected or session.id in self
-
     def outcome(self, session_id: UUID, state: SessionState, error: Reason) -> Outcome:
-        return (SessionState.CANCELLED, None) if session_id in self._cancels else (state, error)
+        if state == SessionState.FAILED and session_id in self._cancels:
+            return SessionState.CANCELLED, None
+        return state, error
+
+    @contextmanager
+    def finishing(self, session_id: UUID) -> Generator[None]:
+        try:
+            yield
+        finally:
+            self.discard(session_id)
 
     def cancel(self, session_id: UUID, end: End, read: Callable[[UUID], Session]) -> Session:
+        can_cancel(read(session_id))
         self._cancels.append(session_id)
         try:
-            session = end(session_id, SessionState.CANCELLED, None, can_cancel)
-            while session.state != SessionState.CANCELLED:
+            while True:
+                session = end(session_id, SessionState.CANCELLED, None, can_cancel)
+                if session.state == SessionState.CANCELLED:
+                    return session
                 self.wait(session_id)
-                session = read(session_id)
-                if session.state != SessionState.CANCELLED:
-                    session = end(session_id, SessionState.CANCELLED, None, can_cancel)
+        except InvalidTransitionError:
+            session = read(session_id)
+            if session.state != SessionState.CANCELLED:
+                raise
             return session
         finally:
             self._cancels.remove(session_id)
