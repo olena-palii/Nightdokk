@@ -323,7 +323,7 @@ function ChatLauncher({
       aria-label={`Open ${title}`}
       onClick={onOpen}
       className={cx(
-        'chat-launcher inline-flex items-center gap-2 border rounded-control border-border-strong bg-surface-elevated px-3 py-1.5 text-style-label text-heading transition-colors hover:bg-hover cursor-pointer',
+        'chat-launcher inline-flex items-center gap-2 border rounded-control border-(--token-button-edge) bg-surface-elevated px-3 py-1.5 text-style-label text-heading transition-colors hover:bg-hover cursor-pointer',
         focusRing,
       )}>
       <CrewPortrait member={member} />

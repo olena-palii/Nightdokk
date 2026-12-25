@@ -55,7 +55,7 @@ export function SaveNoticeProvider({ children }: { children: ReactNode }) {
               onMouseLeave={release}
               onFocus={hold}
               onBlur={release}
-              className="pointer-events-auto flex max-w-full items-center gap-3 border rounded-overlay border-border-strong bg-surface-elevated py-2 pr-2 pl-3 shadow-overlay">
+              className="pointer-events-auto flex max-w-full items-center gap-3 border rounded-overlay border-(--token-overlay-edge) bg-surface-elevated py-2 pr-2 pl-3 shadow-overlay">
               <span className="inline-flex size-5 shrink-0 rounded-mark items-center justify-center bg-success-soft text-success-text">
                 <Check aria-hidden="true" className="size-3.5" />
               </span>

@@ -40,7 +40,7 @@ export function Dialog({ open, title, onClose, children, footer, className }: Di
         aria-modal="true"
         aria-labelledby={titleId}
         className={cx(
-          'flex max-h-[calc(var(--visible-height,100dvh)-2rem)] w-full max-w-lg flex-col overflow-hidden border rounded-overlay border-border-strong bg-surface-elevated shadow-overlay',
+          'flex max-h-[calc(var(--visible-height,100dvh)-2rem)] w-full max-w-lg flex-col overflow-hidden border rounded-overlay border-(--token-overlay-edge) bg-surface-elevated shadow-overlay',
           className,
         )}>
         <div className="flex shrink-0 items-center justify-between border-b border-divider px-4 py-3">

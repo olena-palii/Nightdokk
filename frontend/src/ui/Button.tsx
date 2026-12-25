@@ -13,7 +13,7 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
     'shadow-control bg-primary text-on-primary font-semibold border-work enabled:hover:bg-primary-hover enabled:active:bg-primary-press',
   secondary:
-    'shadow-control bg-surface-elevated text-text border-border-strong enabled:hover:border-highlight-border enabled:hover:bg-hover enabled:active:bg-highlight',
+    'shadow-control bg-surface-elevated text-(--token-button-text) border-(--token-button-edge) enabled:hover:border-highlight-border enabled:hover:bg-hover enabled:active:bg-highlight',
   ghost:
     'bg-transparent text-text-secondary border-transparent enabled:hover:bg-hover enabled:hover:text-heading enabled:active:bg-highlight',
   success:
