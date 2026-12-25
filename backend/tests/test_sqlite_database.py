@@ -87,6 +87,16 @@ def test_closing_leaves_the_whole_database_in_one_file(tmp_path: Path) -> None:
         assert copy.execute("SELECT COUNT(*) FROM notes").fetchone()[0] == 0
 
 
+def test_a_query_that_ends_after_closing_closes_its_connection(tmp_path: Path) -> None:
+    db = Database(tmp_path / "test.db")
+    with db.connect() as conn:
+        db.close()
+        conn.execute("SELECT 1")
+
+    with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+        conn.execute("SELECT 1")
+
+
 def test_a_released_migration_keeps_its_name(tmp_path: Path) -> None:
     assert set(Database(tmp_path / "test.db").migrate()) >= RELEASED_MIGRATIONS
 

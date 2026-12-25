@@ -10,6 +10,7 @@ from contextvars import ContextVar
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Lock
 
 _MIGRATION_NAME_RE = re.compile(r"^(00[1-6]|\d{12})_[a-z0-9_]+\.sql$")
 _ENGINE_MIGRATIONS = Path(__file__).parent / "migrations"
@@ -126,6 +127,7 @@ class Database:
         )
         self._idle: list[sqlite3.Connection] = []
         self._idle_limit = _IDLE_CONNECTIONS
+        self._idle_lock = Lock()
 
     @contextmanager
     def connect(self) -> Generator[sqlite3.Connection]:
@@ -140,16 +142,18 @@ class Database:
             self._give_back(conn)
 
     def _take(self) -> sqlite3.Connection:
-        try:
-            return self._idle.pop()
-        except IndexError:
-            return self._open()
+        with self._idle_lock:
+            if self._idle:
+                return self._idle.pop()
+        return self._open()
 
     def _give_back(self, conn: sqlite3.Connection) -> None:
-        if conn.in_transaction or len(self._idle) >= self._idle_limit:
-            conn.close()
-        else:
-            self._idle.append(conn)
+        if not conn.in_transaction:
+            with self._idle_lock:
+                if len(self._idle) < self._idle_limit:
+                    self._idle.append(conn)
+                    return
+        conn.close()
 
     def _open(self) -> sqlite3.Connection:
         self._path.parent.mkdir(parents=True, exist_ok=True)
@@ -170,9 +174,11 @@ class Database:
         return conn
 
     def close(self) -> None:
-        self._idle_limit = 0
-        while self._idle:
-            self._idle.pop().close()
+        with self._idle_lock:
+            self._idle_limit = 0
+            idle, self._idle = self._idle, []
+        for conn in idle:
+            conn.close()
 
     @contextmanager
     def write(self) -> Generator[sqlite3.Connection]:
