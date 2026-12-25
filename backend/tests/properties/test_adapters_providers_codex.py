@@ -5,7 +5,13 @@ from hypothesis import strategies as st
 
 from json_lines import has_types, is_json_object, reported, shaped_objects
 from nightdokk.adapters.providers.codex import CodexProvider
-from nightdokk.core.ports import CompletedEvent, TokenCounts, TokenUsageEvent
+from nightdokk.core.ports import (
+    CompletedEvent,
+    TokenCounts,
+    TokenUsageEvent,
+    ToolCallEvent,
+    ToolResultEvent,
+)
 
 PROVIDER = CodexProvider("/opt/bin/codex")
 TYPES = (
@@ -18,10 +24,13 @@ TYPES = (
 )
 FIELDS = ("thread_id", "item", "usage", "error", "message")
 TOKENS = st.integers(min_value=0)
+ITEM_EVENTS = ("item.started", "item.updated", "item.completed")
+TOOL_ITEMS = ("command_execution", "mcp_tool_call", "file_change", "web_search")
 QUIET_ITEMS = ("agent_message", "reasoning", "collab_tool_call", "todo_list")
 QUIET_LINES: tuple[dict[str, object], ...] = (
     {"type": "turn.started"},
-    *({"type": "item.completed", "item": {"type": item}} for item in QUIET_ITEMS),
+    *({"type": kind, "item": {"type": item}} for kind in ITEM_EVENTS for item in QUIET_ITEMS),
+    *({"type": "item.updated", "item": {"type": item}} for item in TOOL_ITEMS),
 )
 FIELD_TYPES = {"thread_id": str, "item": dict, "usage": dict, "error": dict, "message": str}
 
@@ -90,7 +99,17 @@ def test_a_broken_field_is_reported_on_a_quiet_line(
     assert reported(PROVIDER.parse_stream_line(json.dumps({**line, field: value})))
 
 
-@given(st.sampled_from(("item.started", "item.updated", "item.completed")), st.text())
+@given(st.sampled_from(TOOL_ITEMS))
+def test_every_tool_item_is_a_call_and_then_a_result(item: str) -> None:
+    started, completed = (
+        PROVIDER.parse_stream_line(json.dumps({"type": kind, "item": {"type": item}}))
+        for kind in ("item.started", "item.completed")
+    )
+    assert started == (ToolCallEvent(item, running=True),)
+    assert completed == (ToolResultEvent(1),)
+
+
+@given(st.sampled_from(ITEM_EVENTS), st.text())
 def test_a_new_item_type_is_reported(kind: str, name: str) -> None:
     line = json.dumps({"type": kind, "item": {"type": "future:" + name}})
     assert reported(PROVIDER.parse_stream_line(line))
