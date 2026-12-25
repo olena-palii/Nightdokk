@@ -21,7 +21,7 @@ Break the code the test covers, see the test fail, then restore the code. These 
 - **Data that hides the mistake.** When the code picks one item, make the right one different from the first and from the default.
 - **A "not shown" check alone.** Also check a case where the same thing is shown.
 
-A change that keeps the behavior the same must not make the test fail.
+A change that users and callers can't notice must not make the test fail, unless the test checks a rule for all code.
 
 ## A test must pass on every computer
 
