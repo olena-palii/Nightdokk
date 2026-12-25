@@ -21,6 +21,7 @@ import { provideLimits } from '@/store/limits';
 import { provideNotes } from '@/store/notes';
 import { provideProfiles } from '@/store/profiles';
 import { provideProjects } from '@/store/projects';
+import { provideRemoteAccess } from '@/store/remoteAccess';
 import { provideRunLoad } from '@/store/runLoad';
 import { provideRunPlans } from '@/store/runPlans';
 import { provideRunDecisions } from '@/store/runDecisions';
@@ -40,6 +41,7 @@ import { useMockLimits } from './slices/limits';
 import { useMockNotes } from './slices/notes';
 import { useMockProfiles } from './slices/profiles';
 import { useMockProjects } from './slices/projects';
+import { useMockRemoteAccess } from './slices/remoteAccess';
 import { MOCK_RUN_LOAD } from './slices/runLoad';
 import { useMockRuns } from './slices/runs';
 import { useMockSounds } from './slices/sounds';
@@ -84,6 +86,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
   const chats = useMockChats();
   const sounds = useMockSounds();
   const backups = useMockBackups();
+  const remoteAccess = useMockRemoteAccess();
   const blindTests = useMockBlindTests(setRuns);
   const demo = useMockDemo({
     setLimits: limits.setLimits,
@@ -105,6 +108,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
     provideChats(chats.store),
     provideSounds(sounds.store),
     provideBackups(backups.store),
+    provideRemoteAccess(remoteAccess.store),
     provideBlindTests(blindTests.store),
     provideInsights(MOCK_INSIGHTS),
     provideRunLoad(MOCK_RUN_LOAD),

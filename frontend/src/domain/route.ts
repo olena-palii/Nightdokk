@@ -39,7 +39,7 @@ export type PrototypeRoute =
   | { page: 'issues'; tab: IssueTab; tag?: string; dialog?: IssueDialogMode }
   | { page: 'blind-tests'; view: 'list' | 'new' }
   | { page: 'blind-tests'; view: 'test'; testId: string }
-  | { page: 'settings' };
+  | { page: 'settings'; section?: string };
 
 function oneOf<T extends string>(options: readonly T[], value: string | undefined, fallback: T): T {
   return options.find((option) => option === value) ?? fallback;
@@ -99,7 +99,7 @@ const routeParsers = new Map<string, (parts: RouteParts) => PrototypeRoute>([
       return a === 'new' ? { page: 'blind-tests', view: 'new' } : { page: 'blind-tests', view: 'test', testId: a };
     },
   ],
-  ['settings', () => ({ page: 'settings' })],
+  ['settings', ([section]) => (section ? { page: 'settings', section } : { page: 'settings' })],
 ]);
 
 function decodePart(part: string): string {
@@ -140,7 +140,7 @@ const routeFormatters: { [P in PrototypeRoute['page']]: (route: RouteOf<P>) => (
     if (route.view === 'list') return ['blind-tests'];
     return ['blind-tests', route.view === 'test' ? route.testId : 'new'];
   },
-  settings: () => ['settings'],
+  settings: (route) => ['settings', route.section ?? null],
 };
 
 function formatParts<P extends PrototypeRoute['page']>(route: RouteOf<P>): (string | null)[] {
