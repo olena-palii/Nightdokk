@@ -162,7 +162,6 @@ class SessionService:
         paused: PausedLimitInfo | None = None,
         error: str | Stopped | None = None,
     ) -> Session:
-        state, error = self._ending.outcome(session.id, state, error)
         state = transition(session.state, state)
         updated = session.validated_copy(
             paused_limit=paused,
@@ -266,15 +265,14 @@ class SessionService:
             if session.id in self._ending or not still(session):
                 return session
             self._ending.add(session.id)
-        try:
+        with self._ending.finishing(session.id):
             if session.container_id is not None:
                 stop_or_try_again(self._execution, session.container_id)
             with self._networks.released(session), self._sessions.stream_transaction():
                 current = self._sessions.get_session(session_id)
+                state, error = self._ending.outcome(session_id, state, error)
                 ended = self._move(current, state, error=error)
             self._archive(session.id)
-        finally:
-            self._ending.discard(session.id)
         return ended
 
     def cancel(self, session_id: UUID) -> Session:
@@ -320,13 +318,14 @@ class SessionService:
             return
         with self._sessions.stream_transaction():
             session = self._sessions.get_session(session_id)
-            if session.state != expected or session.id in self._ending:
+            if not self._ending.claim_hold(session, expected):
                 return
-            self._ending.add(session_id)
         released = self._networks.released(session)
         with self._ending.finishing(session_id), released, self._sessions.stream_transaction():
             session = self._sessions.get_session(session_id)
             outcome = recovery.hold_for_problem(session, str(error), self._clock.now(), not down)
+            if isinstance(outcome, recovery.Fail) and self._ending.is_cancelled(session_id):
+                return
             self._hold(session, outcome)
         if isinstance(outcome, recovery.Fail):
             self._archive(session_id)

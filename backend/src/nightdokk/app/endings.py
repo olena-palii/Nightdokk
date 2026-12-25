@@ -22,7 +22,8 @@ class Endings:
         return session_id in self._under_way
 
     def add(self, session_id: UUID) -> None:
-        self._under_way.add(session_id)
+        with self._changed:
+            self._under_way.add(session_id)
 
     def discard(self, session_id: UUID) -> None:
         with self._changed:
@@ -33,10 +34,18 @@ class Endings:
         with self._changed:
             self._changed.wait_for(lambda: session_id not in self._under_way)
 
+    def is_cancelled(self, session_id: UUID) -> bool:
+        with self._changed:
+            return session_id in self._cancels
+
     def outcome(self, session_id: UUID, state: SessionState, error: Reason) -> Outcome:
-        if state == SessionState.FAILED and session_id in self._cancels:
-            return SessionState.CANCELLED, None
-        return state, error
+        return (SessionState.CANCELLED, None) if self.is_cancelled(session_id) else (state, error)
+
+    def claim_hold(self, session: Session, expected: SessionState) -> bool:
+        if session.state != expected or session.id in self:
+            return False
+        self.add(session.id)
+        return True
 
     @contextmanager
     def finishing(self, session_id: UUID) -> Generator[None]:
@@ -47,7 +56,8 @@ class Endings:
 
     def cancel(self, session_id: UUID, end: End, read: Callable[[UUID], Session]) -> Session:
         can_cancel(read(session_id))
-        self._cancels.append(session_id)
+        with self._changed:
+            self._cancels.append(session_id)
         try:
             while True:
                 session = end(session_id, SessionState.CANCELLED, None, can_cancel)
@@ -60,4 +70,5 @@ class Endings:
                 raise
             return session
         finally:
-            self._cancels.remove(session_id)
+            with self._changed:
+                self._cancels.remove(session_id)

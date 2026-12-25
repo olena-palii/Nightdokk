@@ -527,10 +527,17 @@ def test_a_cancel_whose_work_another_stop_has_just_done_succeeds(lifecycle: Life
 
 @pytest.mark.parametrize(
     ("lines", "ended"),
-    [(["id\n"], SessionState.PAUSED_LIMIT), ([], SessionState.CANCELLED)],
+    [
+        (["id\n"], SessionState.PAUSED_LIMIT),
+        ([], SessionState.RUNNING),
+        ([], SessionState.CANCELLED),
+    ],
 )
 def test_a_cancel_waits_until_an_outage_is_recorded(
-    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, lines: list[str], ended: SessionState
+    lifecycle: Lifecycle,
+    monkeypatch: pytest.MonkeyPatch,
+    lines: list[str],
+    ended: SessionState,
 ) -> None:
     service, session, execution, _, _ = lifecycle
     service.start(session, "hello")
@@ -538,6 +545,7 @@ def test_a_cancel_waits_until_an_outage_is_recorded(
     execution.interrupt = True
     with suppress(OSError, RuntimeError):
         service.consume_logs(session.id)
+    stops = ended is SessionState.CANCELLED
     settled = Event()
     wait = Endings.wait
 
@@ -560,10 +568,12 @@ def test_a_cancel_waits_until_an_outage_is_recorded(
         assert settled.wait(5)
 
     monkeypatch.setattr(Endings, "wait", wait_for_the_outage)
-    monkeypatch.setattr(execution, "stop_container", refuse)
+    if not stops:
+        monkeypatch.setattr(execution, "stop_container", refuse)
     monkeypatch.setattr(execution, "release_network", cancel_meanwhile)
 
     service.hold_for_problem(session.id, SessionState.RUNNING, NodeUnavailableError())
     canceller.join(5)
 
     assert service.get_session(session.id).state is ended
+    assert execution.stopped == (["1"] if stops else [])
