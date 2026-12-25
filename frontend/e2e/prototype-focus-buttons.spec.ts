@@ -1,0 +1,85 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { laptop, screens } from './screens';
+
+const enter = (page: Page) => page.getByRole('button', { name: 'Enter focus mode' });
+const exit = (page: Page) => page.getByRole('button', { name: 'Exit focus mode' });
+const manager = (page: Page) => page.getByRole('button', { name: /^Open .* Manager$/ });
+
+async function box(locator: Locator) {
+  const bounds = await locator.boundingBox();
+  if (!bounds) throw new Error('Not on the screen');
+  return bounds;
+}
+
+const headedRoutes = [
+  'inbox',
+  'agents/orchestrators',
+  'agents/sessions',
+  'stages',
+  'library',
+  'boards',
+  'projects',
+  'statistics/history',
+  'blind-tests',
+  'issues/issues',
+  'issues/tags',
+  'experiments',
+  'settings',
+];
+
+for (const screen of screens) {
+  test.describe(`at ${String(screen.width)}x${String(screen.height)}`, () => {
+    test.use({ viewport: screen });
+
+    for (const route of ['agents/orchestrators', 'inbox', 'run/run-105/chat', 'boards']) {
+      test(`the manager button keeps its place in focus mode on ${route}`, async ({ page }) => {
+        await page.goto(`/prototype.html#/${route}`);
+        const before = await box(manager(page));
+        await enter(page).click();
+        await expect(page.getByRole('banner')).toBeHidden();
+        const after = await box(manager(page));
+        expect(after.x + after.width).toBe(before.x + before.width);
+      });
+    }
+
+    test('the full view of a run has its focus button at the top right, in the row with the way back', async ({ page }) => {
+      await page.goto('/prototype.html#/run/run-105/chat');
+      const back = page.getByRole('button', { name: '← Back to Agents' });
+      for (const toggle of [enter(page), exit(page)]) {
+        const button = await box(toggle);
+        const way = await box(back);
+        const view = await box(page.locator('.run-full-view'));
+        expect(button.x + button.width).toBeCloseTo(view.x + view.width, 0);
+        expect(button.y + button.height / 2).toBeCloseTo(way.y + way.height / 2, 0);
+        await toggle.click();
+      }
+    });
+
+    for (const route of headedRoutes) {
+      test(`the focus button stays at the top right of the page head on ${route}`, async ({ page }) => {
+        await page.goto(`/prototype.html#/${route}`);
+        for (const toggle of [enter(page), exit(page)]) {
+          const button = await box(toggle);
+          const head = await box(page.locator('.page-head'));
+          expect(button.x + button.width).toBeCloseTo(head.x + head.width, 0);
+          const title = await box(page.locator('.page-head > div:first-child'));
+          expect(button.y + button.height / 2).toBeCloseTo(title.y + title.height / 2, 0);
+          await toggle.click();
+        }
+      });
+    }
+  });
+}
+
+test.describe('an expanded note', () => {
+  test.use({ viewport: laptop });
+
+  test('has no other exit button than its own, and Escape still leaves', async ({ page }) => {
+    await page.goto('/prototype.html#/knowledge');
+    await page.getByRole('button', { name: 'Expand' }).last().click();
+    await expect(page.getByRole('banner')).toBeHidden();
+    await expect(exit(page)).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('banner')).toBeVisible();
+  });
+});

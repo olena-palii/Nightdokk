@@ -302,7 +302,7 @@
   max-width: 1760px;
   margin-inline: auto;
 }
-.night-workspace:not([data-reading='book']):has(.page-head .focus-toggle) > .workspace-tools > .focus-toggle {
+.night-workspace:has(.page-head .focus-toggle) > .workspace-tools > .focus-toggle {
   display: none;
 }
 .night-workspace[data-room='Knowledge'] .page-head > .focus-toggle {
@@ -541,6 +541,11 @@
     grid-template-columns: 1rem 4rem 1.875rem;
   }
 }
+@media (min-width: 701px) {
+  .page-head:has(> .focus-toggle) {
+    flex-wrap: nowrap;
+  }
+}
 @media (max-width: 975px) {
   .workspace-tools .project-filter {
     max-width: 21rem;
@@ -665,13 +670,15 @@
   right: 0;
   bottom: 0;
   z-index: var(--layer-bar);
-  justify-content: space-between;
   min-height: 0;
   overflow: visible;
   background: none;
 }
 .night-workspace[data-reading] > .workspace-tools > :not(.focus-toggle):not(.manager-launcher) {
   display: none;
+}
+.night-workspace[data-reading] .manager-launcher {
+  margin-inline-start: auto;
 }
 .night-workspace[data-reading] {
   --launcher-room: 3.5rem;

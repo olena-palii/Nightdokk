@@ -3,7 +3,7 @@ import { PullRequestLink } from '@/features/pull-request-link/PullRequestLink';
 import { prProblems } from '@/domain/format';
 
 import type { Run } from '@/domain/types';
-import { Badge, BackButton, EmptyState, Panel } from '@/ui';
+import { Badge, BackButton, EmptyState, PageHeadTrailing, Panel } from '@/ui';
 import { RunHeadBar } from '@/features/run-head/RunHead';
 import { decisionSummary, type DecisionSummary } from '@/features/quick-decision/RunDecision';
 import { QuickDecision } from '@/features/quick-decision/QuickDecision';
@@ -40,8 +40,9 @@ export function FullPageReviewView({ runId, tab, onTabChange, backLabel = 'agent
 
   return (
     <div className="run-full-view flex h-full min-h-0 flex-col gap-3" data-pinned-navigation={pinNavigation ? 'true' : undefined}>
-      <div className="flex shrink-0 flex-wrap items-center gap-3">
+      <div className="page-head shrink-0">
         <BackButton destination={backLabel} onBack={onBack} />
+        <PageHeadTrailing />
       </div>
       <RunSections
         session={run.kind === 'job'}

@@ -25,7 +25,7 @@ export { Markdown, type RenderLink } from './Markdown';
 export { DictationButton, appendDictation } from './Dictation';
 export { FloatingChat, type FloatingChatMessage, type FloatingChatProps, type FloatingChatQuickAction } from './FloatingChat';
 export { Input, TextArea, type InputProps, type TextAreaProps } from './Input';
-export { PageHeadContext, type PageHeadSlot } from './PageFrame';
+export { PageHeadContext, PageHeadTrailing, type PageHeadSlot } from './PageFrame';
 export { useMediaQuery } from './useMediaQuery';
 export { TableScroll } from './TableScroll';
 export { InfoHint } from './InfoHint';
