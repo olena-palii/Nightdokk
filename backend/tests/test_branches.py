@@ -11,6 +11,7 @@ from nightdokk.adapters.sqlite.retention import SqliteRetentionRepository
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
 from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.retention import RetentionPolicy, RetentionService
+from nightdokk.core.forbidden import ENV_VAR
 from nightdokk.core.models import BranchFetchDone, BranchFetchFailed, Session
 from support import Lifecycle
 
@@ -28,6 +29,7 @@ def git(repo: Path, *args: str) -> str:
 class Harness:
     def __init__(self, lifecycle: Lifecycle, db: Database, root: Path) -> None:
         self.service, self.session, self.execution, self.clock, _ = lifecycle
+        self.db = db
         projects = SqliteProjectRepository(db)
         self.repo = projects.get_project(self.session.project_id).repo_path
         self.workspace = self.service.host.storage.workspace(self.session)
@@ -262,3 +264,36 @@ def test_a_fetch_that_began_before_a_new_container_was_stored_is_done_again(
     harness.branches.tick()
     assert harness.execution.stopped[-1] == "2"
     assert harness.stored().branch_fetch is not None
+
+
+def test_a_commit_made_after_the_check_is_checked_before_it_reaches_the_project(
+    harness: Harness, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    phrases = tmp_path / "phrases.txt"
+    phrases.write_text("Acme Rocket\n", encoding="utf-8")
+    vcs = harness.service.host.vcs
+    fetcher = BranchFetcher(
+        sessions=harness.sessions,
+        projects=SqliteProjectRepository(harness.db),
+        host=harness.service.host,
+        environment={ENV_VAR: str(phrases)},
+    )
+    harness.finish()
+    check = vcs.added_by_branch
+
+    def commit_after_the_check(repo: Path, clone: Path, branch: str) -> object:
+        checked = check(repo, clone, branch)
+        monkeypatch.setattr(vcs, "added_by_branch", check)
+        git(harness.workspace, "commit", "--allow-empty", "-m", "Acme Rocket")
+        return checked
+
+    monkeypatch.setattr(vcs, "added_by_branch", commit_after_the_check)
+
+    fetcher.tick()
+    assert harness.branch_heads() == []
+    assert harness.stored().branch_fetch is None
+
+    fetcher.tick()
+    assert harness.branch_heads() == []
+    refused = harness.stored().branch_fetch
+    assert refused is not None and refused.kind == "forbidden_mention"

@@ -48,7 +48,7 @@ def _scan(tmp_path: Path, work: Callable[[Path], None]) -> list[tuple[str, str]]
     clone = tmp_path / "clone"
     adapter.create_isolated_clone(host, branch, clone)
     work(clone)
-    added = adapter.added_by_branch(host, clone, branch)
+    added = adapter.added_by_branch(host, clone, branch).texts
     return [(item.where, item.text) for item in added]
 
 

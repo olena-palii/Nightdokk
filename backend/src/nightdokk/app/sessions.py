@@ -269,8 +269,7 @@ class SessionService:
         try:
             if session.container_id is not None:
                 stop_or_try_again(self._execution, session.container_id)
-            self._networks.release_early(session)
-            with self._sessions.stream_transaction():
+            with self._networks.released(session), self._sessions.stream_transaction():
                 current = self._sessions.get_session(session_id)
                 ended = self._move(current, state, error=error)
             self._archive(session.id)
@@ -337,7 +336,7 @@ class SessionService:
             prompt, session.provider_session_id, session.mode
         )
         if session.container_id is not None:
-            self._execution.stop_container(session.container_id)
+            stop_or_try_again(self._execution, session.container_id)
         return self._launch(session, command)
 
     def _handle(self, session: Session, event: ProviderEvent) -> Session:
@@ -484,8 +483,7 @@ class SessionService:
             return session
         code = self._execution.inspect_container(reader.container_id).exit_code
         available = code == 0 or self._execution.is_available()
-        self._networks.release_early(session)
-        with self._sessions.stream_transaction():
+        with self._networks.released(session), self._sessions.stream_transaction():
             session = self._sessions.get_session(reader.session_id)
             if not self._reading(session, reader):
                 self._networks.forget(session)

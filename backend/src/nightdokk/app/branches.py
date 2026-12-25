@@ -20,7 +20,12 @@ from nightdokk.core.models import (
     BranchFetchRefused,
     Session,
 )
-from nightdokk.core.ports import NodeUnavailableError, ProjectRepositoryPort, SessionRepositoryPort
+from nightdokk.core.ports import (
+    BranchMovedError,
+    NodeUnavailableError,
+    ProjectRepositoryPort,
+    SessionRepositoryPort,
+)
 
 _logger = logging.getLogger(__name__)
 
@@ -70,6 +75,9 @@ class BranchFetcher:
         except (NodeUnavailableError, _StopAgainError) as exc:
             self._report_wait(session, exc)
             return None
+        except BranchMovedError as exc:
+            _logger.warning("The branch fetch of session %s starts again: %s", session.id, exc)
+            return None
         except (OSError, RuntimeError, ValueError) as exc:
             if not self._execution.is_available():
                 self._report_wait(session, exc)
@@ -108,22 +116,23 @@ class BranchFetcher:
             return BranchFetchDone(kind="no_workspace", at=self._clock.now())
         self._stop_so_no_commit_follows_the_fetch(session)
         project = self._projects.get_project(session.project_id)
-        refusal = self._refusal(project.repo_path, workspace, session.branch_name)
-        if refusal is not None:
-            return refusal
-        fetched = self._vcs.fetch_branch(project.repo_path, workspace, session.branch_name)
+        checked = self._check(project.repo_path, workspace, session.branch_name)
+        if isinstance(checked, BranchFetchRefused):
+            return checked
+        fetched = self._vcs.fetch_branch(project.repo_path, workspace, session.branch_name, checked)
         kind = "fetched" if fetched.changed else "up_to_date"
         return BranchFetchDone(kind=kind, at=self._clock.now(), head=fetched.head)
 
-    def _refusal(self, repo: Path, workspace: Path, branch: str) -> BranchFetchRefused | None:
+    def _check(self, repo: Path, workspace: Path, branch: str) -> BranchFetchRefused | str | None:
         phrases = ForbiddenPhrases.load(self._environment)
         if not phrases.rules:
             return None
         found: list[Finding] = []
-        for added in self._vcs.added_by_branch(repo, workspace, branch):
+        additions = self._vcs.added_by_branch(repo, workspace, branch)
+        for added in additions.texts:
             found.extend(findings_in_text(phrases, added.where, added.text))
         shown = list(dict.fromkeys(found))[:SHOWN_FINDINGS]
         if not shown:
-            return None
+            return additions.head
         report = render(shown, load_message(self._environment))
         return BranchFetchRefused(at=self._clock.now(), report=report)

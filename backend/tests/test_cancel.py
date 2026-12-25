@@ -252,13 +252,13 @@ def test_an_early_network_result_waits_for_a_cancel_under_way_and_is_dropped_aft
     refused = BlockedHost(host="example.com", count=1)
     execution.blocked = NetworkBlockedPayload(hosts=(refused,), more_hosts=0)
 
-    networks.release_early(running)
-    networks.forget(running)
+    with networks.released(running):
+        networks.forget(running)
     assert networks.release(running) == execution.blocked
     assert execution.released == ["1"]
 
-    networks.release_early(running)
-    networks.forget(service.cancel(session.id))
+    with networks.released(running):
+        networks.forget(service.cancel(session.id))
     execution.released.clear()
     networks.release(running)
     assert execution.released == ["1"]
@@ -366,15 +366,16 @@ def test_a_network_release_that_failed_is_tried_again_and_never_replaces_a_resul
 
     with monkeypatch.context() as patch:
         patch.setattr(execution, "release_network", fail)
-        networks.release_early(running)
-        networks.forget(running)
+        with networks.released(running):
+            networks.forget(running)
     execution.blocked = blocked
     assert networks.release(running) == blocked
 
-    networks.release_early(running)
+    with networks.released(running):
+        networks.forget(running)
     monkeypatch.setattr(execution, "release_network", fail)
-    networks.release_early(running)
-    assert networks.release(running) == blocked
+    with networks.released(running):
+        assert networks.release(running) == blocked
 
 
 @pytest.mark.parametrize("launch", [_reply, _limit_resume])
@@ -396,16 +397,33 @@ def test_no_container_starts_once_a_cancel_has_finished(
     assert len(execution.launched) == 1
 
 
-def test_an_empty_network_result_is_kept_for_a_cancel_under_way(lifecycle: Lifecycle) -> None:
+@pytest.mark.parametrize("fails", [False, True])
+def test_a_cancel_asks_for_the_network_once_while_the_log_reader_finishes(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, *, fails: bool
+) -> None:
     service, session, execution, _, _ = lifecycle
     running = service.start(session, "hello")
     networks = NetworkReleases(execution)
+    asked: list[str] = []
 
-    networks.release_early(running)
-    networks.forget(running)
+    def release(container_id: str) -> None:
+        asked.append(container_id)
+        if fails:
+            raise RuntimeError("Cannot connect to Podman")
 
-    assert networks.release(running) is None
-    assert execution.released == ["1"]
+    def finish_reading() -> None:
+        with networks.released(running):
+            networks.forget(running)
+
+    monkeypatch.setattr(execution, "release_network", release)
+    reader = Thread(target=finish_reading)
+
+    with networks.released(running):
+        reader.start()
+        reader.join(5)
+        assert networks.release(running) is None
+
+    assert asked == ["1", "1"]
 
 
 def test_a_cancel_whose_stops_time_out_can_be_sent_again(

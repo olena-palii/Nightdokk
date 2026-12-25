@@ -61,6 +61,10 @@ class BackupFailedError(RuntimeError):
     pass
 
 
+class BranchMovedError(RuntimeError):
+    pass
+
+
 class VcsError(RuntimeError):
     pass
 
@@ -131,6 +135,12 @@ class AddedText:
     text: str
 
 
+@dataclass(frozen=True)
+class BranchAdditions:
+    head: str
+    texts: tuple[AddedText, ...]
+
+
 class VcsPort(Protocol):
     def list_worktrees(
         self, repo_path: Path, worktrees_root: Path | None
@@ -141,12 +151,12 @@ class VcsPort(Protocol):
     ) -> None: ...
 
     def fetch_branch(
-        self, target_repo: Path, source_clone: Path, branch_name: str
+        self, target_repo: Path, source_clone: Path, branch_name: str, checked: str | None = None
     ) -> FetchedBranch: ...
 
     def added_by_branch(
         self, target_repo: Path, source_clone: Path, branch_name: str
-    ) -> tuple[AddedText, ...]: ...
+    ) -> BranchAdditions: ...
 
     def clone_commit(self, source_path: Path, commit: str, target_dir: Path) -> None: ...
 

@@ -7,7 +7,13 @@ from tempfile import TemporaryDirectory
 from nightdokk.adapters.git import CloneGit, Git
 from nightdokk.core.forbidden import added_lines
 from nightdokk.core.models import WorktreeInfo
-from nightdokk.core.ports import AddedText, FetchedBranch, VcsError
+from nightdokk.core.ports import (
+    AddedText,
+    BranchAdditions,
+    BranchMovedError,
+    FetchedBranch,
+    VcsError,
+)
 
 _IGNORED_WORKTREE_MARKERS = ("locked", "prunable")
 
@@ -181,13 +187,15 @@ class GitVcsAdapter:
             return False
 
     def fetch_branch(
-        self, target_repo: Path, source_clone: Path, branch_name: str
+        self, target_repo: Path, source_clone: Path, branch_name: str, checked: str | None = None
     ) -> FetchedBranch:
         with self._git.agent_clone(source_clone) as clone:
             tips = _branch_tips(clone)
             branch_ref = f"refs/heads/{branch_name}"
             if branch_ref not in tips:
                 raise VcsError(f"Branch {branch_name} does not exist in {source_clone}")
+            if checked not in (None, tips[branch_ref]):
+                raise BranchMovedError(f"Branch {branch_name} changed after it was checked")
             changed = not self._has_commit(target_repo, tips[branch_ref])
             if changed:
                 self._run(
@@ -198,7 +206,7 @@ class GitVcsAdapter:
                         "--no-recurse-submodules",
                         "--no-write-fetch-head",
                         str(clone.repository),
-                        f"{branch_ref}:{branch_ref}",
+                        f"{tips[branch_ref]}:{branch_ref}",
                     ],
                     target_repo,
                 )
@@ -212,11 +220,13 @@ class GitVcsAdapter:
 
     def added_by_branch(
         self, target_repo: Path, source_clone: Path, branch_name: str
-    ) -> tuple[AddedText, ...]:
+    ) -> BranchAdditions:
         with self._git.agent_clone(source_clone) as clone:
             tip = _branch_tips(clone).get(f"refs/heads/{branch_name}")
-            if tip is None or self._has_commit(target_repo, tip):
-                return ()
+            if tip is None:
+                raise VcsError(f"Branch {branch_name} does not exist in {source_clone}")
+            if self._has_commit(target_repo, tip):
+                return BranchAdditions(tip, ())
             with TemporaryDirectory(prefix="nightdokk-quarantine-") as directory:
                 scratch = Path(directory) / "scratch.git"
                 self._borrow_objects(target_repo, scratch)
@@ -227,7 +237,7 @@ class GitVcsAdapter:
                 git(["fetch", "--quiet", "--no-tags", str(target_repo), _TARGET_REFS])
                 new = f"refs/heads/{branch_name}:refs/new/tip"
                 git(["fetch", "--quiet", "--no-tags", str(clone.repository), new])
-                return tuple(_additions(git, tip))
+                return BranchAdditions(tip, tuple(_additions(git, tip)))
 
     def _borrow_objects(self, target_repo: Path, scratch: Path) -> None:
         object_format = self._run(["rev-parse", "--show-object-format"], target_repo).strip()
