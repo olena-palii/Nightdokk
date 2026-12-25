@@ -52,7 +52,7 @@
   --member: var(--token-crew-scout);
 }
 [data-member='Nova'] {
-  --member: var(--token-crew-nova);
+  --member: var(--token-crew-experiments);
 }
 [data-member='Mochi'] {
   --member: var(--token-crew-mochi);

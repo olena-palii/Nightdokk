@@ -104,11 +104,11 @@
   gap: var(--space-2);
   min-width: var(--control-height);
   height: var(--control-height);
-  border: var(--token-line-width) solid var(--color-border-strong);
+  border: var(--token-line-width) solid var(--token-button-edge);
   border-radius: var(--token-radius-control);
   box-shadow: var(--token-shadow-control);
   background: var(--color-surface);
-  color: var(--color-text);
+  color: var(--token-button-text);
   font: var(--font-weight-medium) var(--token-size-body) var(--font-sans);
   cursor: pointer;
 }
@@ -132,7 +132,7 @@
   max-height: calc(var(--visible-height, 100dvh) - 8rem);
   overflow: auto;
   background: var(--color-surface-elevated);
-  border: var(--token-line-width) solid var(--color-border-strong);
+  border: var(--token-line-width) solid var(--token-overlay-edge);
   border-radius: var(--token-radius-overlay);
   box-shadow: var(--token-shadow-overlay);
   padding-bottom: var(--space-3);
