@@ -18,7 +18,7 @@ const CHART_SHAPES = ['work', 'checks', 'review', 'manual', 'waiting', 'good', '
 const SHAPES = [
   ...BARS,
   ...CHART_SHAPES,
-  '.rail-marks > :is([data-phase="done"], [data-phase="needs_you"], [data-phase="working"], [data-phase="failed"], [data-phase="review_ready"]) > i',
+  '.rail-marks > :is([data-phase="needs_you"], [data-phase="working"], [data-phase="failed"], [data-phase="review_ready"]) > i',
   '.level > *',
   '[role="switch"]',
   'input[type="checkbox"]',

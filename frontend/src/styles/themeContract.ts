@@ -1,5 +1,19 @@
 export type ThemeValue =
-  'color' | 'length' | 'percent' | 'number' | 'weight' | 'font' | 'tracking' | 'case' | 'cap' | 'join' | 'shadow' | 'edge' | 'line';
+  | 'color'
+  | 'length'
+  | 'percent'
+  | 'number'
+  | 'weight'
+  | 'font'
+  | 'tracking'
+  | 'case'
+  | 'cap'
+  | 'join'
+  | 'shadow'
+  | 'edge'
+  | 'line'
+  | 'shown'
+  | 'motion';
 
 export interface ThemeSection {
   section: string;
@@ -147,11 +161,15 @@ export const SHARED_SECTIONS: readonly ThemeSection[] = [
       'nav-item-x': 'length',
       'nav-item-gap': 'length',
       'nav-item-edge': 'edge',
+      'nav-item-text': 'color',
+      'nav-item-weight': 'weight',
       'nav-current': 'color',
       'nav-current-text': 'color',
       'nav-current-icon': 'color',
       'nav-current-weight': 'weight',
       'nav-current-edge': 'edge',
+      'menu-item-text': 'color',
+      'menu-current': 'color',
     },
   },
   {
@@ -194,6 +212,10 @@ export const SHARED_SECTIONS: readonly ThemeSection[] = [
       'stage-surface': 'percent',
       'stage-edge': 'length',
       'stage-radius': 'length',
+      'stage-done': 'color',
+      'stage-done-edge': 'color',
+      'stage-done-mark': 'shown',
+      'stage-motion': 'motion',
     },
   },
   {
@@ -204,6 +226,8 @@ export const SHARED_SECTIONS: readonly ThemeSection[] = [
       'icon-tone': 'number',
       'icon-cap': 'cap',
       'icon-join': 'join',
+      'icon-sharp': 'shown',
+      'icon-soft': 'shown',
     },
   },
   {
@@ -212,6 +236,8 @@ export const SHARED_SECTIONS: readonly ThemeSection[] = [
       'bar-height': 'length',
       'bar-edge': 'length',
       'bar-radius': 'length',
+      'bar-track': 'color',
+      'bar-track-height': 'length',
       'meter-height': 'length',
     },
   },

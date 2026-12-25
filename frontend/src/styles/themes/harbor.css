@@ -104,11 +104,15 @@
   --token-nav-item-x: 0.625rem;
   --token-nav-item-gap: 0.625rem;
   --token-nav-item-edge: none;
+  --token-nav-item-text: var(--token-text-muted);
+  --token-nav-item-weight: 400;
   --token-nav-current: var(--token-border);
   --token-nav-current-text: var(--token-heading);
   --token-nav-current-icon: var(--token-heading);
   --token-nav-current-weight: 600;
   --token-nav-current-edge: none;
+  --token-menu-item-text: var(--token-text-muted);
+  --token-menu-current: var(--token-hover);
 
   --token-tab-gap: 1.375rem;
   --token-tab-gap-narrow: 0.875rem;
@@ -135,16 +139,24 @@
   --token-stage-surface: 0%;
   --token-stage-edge: 0px;
   --token-stage-radius: 3px;
+  --token-stage-done: color-mix(in oklab, var(--token-work) 50%, transparent);
+  --token-stage-done-edge: transparent;
+  --token-stage-done-mark: none;
+  --token-stage-motion: work-sweep 2.4s ease-in-out infinite;
 
   --token-icon-stroke: 1.5px;
   --token-icon-stroke-lucide: 1.75;
   --token-icon-tone: 0;
   --token-icon-cap: round;
   --token-icon-join: round;
+  --token-icon-sharp: none;
+  --token-icon-soft: inline;
 
   --token-bar-height: 0.3125rem;
   --token-bar-edge: 1px;
   --token-bar-radius: 3px;
+  --token-bar-track: var(--token-border);
+  --token-bar-track-height: var(--token-bar-height);
   --token-meter-height: 0.375rem;
 
   --token-chart-bar-scale: 1;
@@ -183,12 +195,12 @@
 
   --token-chart-work: var(--token-fill-work);
   --token-chart-work-edge: var(--token-work);
-  --token-chart-checks: var(--token-fill-info);
-  --token-chart-checks-edge: var(--token-info);
+  --token-chart-checks: oklch(0.664 0.102 205);
+  --token-chart-checks-edge: oklch(0.616 0.095 205);
   --token-chart-review: var(--token-fill-review);
   --token-chart-review-edge: var(--token-review);
-  --token-chart-manual: var(--token-fill-info);
-  --token-chart-manual-edge: var(--token-info);
+  --token-chart-manual: oklch(0.664 0.102 205);
+  --token-chart-manual-edge: oklch(0.616 0.095 205);
   --token-chart-waiting: var(--token-fill-neutral);
   --token-chart-waiting-edge: var(--token-border-strong);
   --token-chart-good: var(--token-fill-success);
@@ -220,15 +232,15 @@
   --token-heading: oklch(0.2695 0.0173 270.7);
   --token-text: oklch(0.2695 0.0173 270.7);
   --token-text-secondary: oklch(0.4083 0.024 267);
-  --token-text-muted: oklch(0.438 0.0231 267.1);
-  --token-text-faint: oklch(0.438 0.0231 267.1);
+  --token-text-muted: oklch(0.434 0.0231 267.1);
+  --token-text-faint: oklch(0.434 0.0231 267.1);
 
   --token-primary: oklch(0.4733 0.1858 266.4);
   --token-primary-hover: oklch(0.4333 0.1858 266.4);
   --token-primary-press: oklch(0.3933 0.1858 266.4);
   --token-on-primary: oklch(1 0 0);
-  --token-hover: oklch(0.9702 0.0041 271.4);
-  --token-highlight: oklch(0.9494 0.0196 270.2);
+  --token-hover: oklch(0.9615 0.0054 275);
+  --token-highlight: oklch(0.9521 0.0183 269.1);
   --token-on-highlight: oklch(0.2695 0.0173 270.7);
   --token-highlight-border: oklch(0.6232 0.1552 268);
   --token-accent: oklch(0.4204 0.1798 265.9);
@@ -237,21 +249,21 @@
   --token-accent-text: oklch(0.4204 0.1798 265.9);
   --token-focus: var(--token-highlight-border);
 
-  --token-attention: oklch(0.632 0.1339 72.6);
+  --token-attention: oklch(0.64 0.156 56);
   --token-attention-soft: oklch(0.9748 0.0199 84.6);
-  --token-attention-text: oklch(0.4283 0.0926 71.8);
-  --token-info: oklch(0.6043 0.0969 203.9);
-  --token-info-soft: oklch(0.9652 0.0117 203.5);
-  --token-info-text: oklch(0.4201 0.0723 207.2);
-  --token-review: oklch(0.5849 0.1743 295.3);
+  --token-attention-text: oklch(0.4323 0.0926 71.8);
+  --token-info: oklch(0.5493 0.1858 266.4);
+  --token-info-soft: oklch(0.9613 0.0153 270);
+  --token-info-text: oklch(0.4404 0.1798 265.9);
+  --token-review: oklch(0.644 0.17 298);
   --token-review-soft: oklch(0.9617 0.0165 301.2);
   --token-review-text: oklch(0.446 0.1731 293.9);
-  --token-success: oklch(0.5479 0.1092 159.7);
+  --token-success: oklch(0.608 0.15 155);
   --token-success-soft: oklch(0.967 0.0132 159.9);
-  --token-success-text: oklch(0.4131 0.0925 160.9);
-  --token-danger: oklch(0.5791 0.1723 26.9);
+  --token-success-text: oklch(0.4171 0.0925 160.9);
+  --token-danger: oklch(0.64 0.2 26);
   --token-danger-soft: oklch(0.9673 0.013 23.2);
-  --token-danger-text: oklch(0.444 0.1558 26.8);
+  --token-danger-text: oklch(0.448 0.1558 26.8);
   --token-limit: var(--token-border-strong);
   --token-limit-soft: var(--token-surface-subtle);
   --token-limit-text: var(--token-text-secondary);
@@ -302,14 +314,14 @@
   --token-glass: oklch(0.95 0 0);
 
   --token-work: oklch(0.5493 0.1858 266.4);
-  --token-on-fill: oklch(0.14 0.01 266);
-  --token-fill-work: oklch(0.8 0.1 266);
-  --token-fill-success: oklch(0.8 0.1 158);
-  --token-fill-attention: oklch(0.8 0.1 78);
-  --token-fill-danger: oklch(0.8 0.1 25);
-  --token-fill-review: oklch(0.8 0.1 298);
-  --token-fill-info: oklch(0.8 0.1 200);
-  --token-fill-neutral: oklch(0.84 0.01 266);
+  --token-on-fill: oklch(0 0 0);
+  --token-fill-work: oklch(0.68 0.15 266);
+  --token-fill-success: oklch(0.66 0.148 155);
+  --token-fill-attention: oklch(0.688 0.146 56);
+  --token-fill-danger: oklch(0.7 0.19 26);
+  --token-fill-review: oklch(0.692 0.16 298);
+  --token-fill-info: oklch(0.68 0.15 266);
+  --token-fill-neutral: oklch(0.676 0.012 266);
 
   --token-overlay: oklch(0.27 0.017 268 / 30%);
   --token-shadow-overlay: 0 12px 40px -8px oklch(0.27 0.017 268 / 24%);
@@ -345,19 +357,19 @@
   --token-accent-text: oklch(0.832 0.082 266);
   --token-focus: var(--token-highlight-border);
 
-  --token-attention: oklch(0.72 0.1439 72.6);
+  --token-attention: oklch(0.7 0.148 72.6);
   --token-attention-soft: oklch(0.29 0.035 71.8);
   --token-attention-text: oklch(0.84 0.09 71.8);
-  --token-info: oklch(0.72 0.0969 203.9);
-  --token-info-soft: oklch(0.29 0.035 207.2);
-  --token-info-text: oklch(0.84 0.09 207.2);
-  --token-review: oklch(0.72 0.1623 295.3);
+  --token-info: oklch(0.7 0.156 266.4);
+  --token-info-soft: oklch(0.29 0.035 265.9);
+  --token-info-text: oklch(0.84 0.078 265.9);
+  --token-review: oklch(0.7 0.16 295.3);
   --token-review-soft: oklch(0.29 0.035 293.9);
   --token-review-text: oklch(0.84 0.088 293.9);
-  --token-success: oklch(0.72 0.1092 159.7);
+  --token-success: oklch(0.7 0.158 159.7);
   --token-success-soft: oklch(0.29 0.035 160.9);
   --token-success-text: oklch(0.84 0.09 160.9);
-  --token-danger: oklch(0.72 0.1723 26.9);
+  --token-danger: oklch(0.7 0.16 26.9);
   --token-danger-soft: oklch(0.29 0.035 26.8);
   --token-danger-text: oklch(0.84 0.088 26.8);
   --token-limit: var(--token-border-strong);
@@ -410,14 +422,14 @@
   --token-glass: oklch(0.95 0 0);
 
   --token-work: oklch(0.68 0.15 266);
-  --token-on-fill: oklch(0.14 0.01 266);
-  --token-fill-work: oklch(0.76 0.1 266);
-  --token-fill-success: oklch(0.76 0.1 158);
-  --token-fill-attention: oklch(0.76 0.1 78);
-  --token-fill-danger: oklch(0.76 0.1 25);
-  --token-fill-review: oklch(0.76 0.1 298);
-  --token-fill-info: oklch(0.76 0.1 200);
-  --token-fill-neutral: oklch(0.76 0.012 266);
+  --token-on-fill: oklch(0 0 0);
+  --token-fill-work: oklch(0.68 0.15 266);
+  --token-fill-success: oklch(0.66 0.152 155);
+  --token-fill-attention: oklch(0.688 0.152 56);
+  --token-fill-danger: oklch(0.7 0.19 26);
+  --token-fill-review: oklch(0.692 0.16 298);
+  --token-fill-info: oklch(0.68 0.15 266);
+  --token-fill-neutral: oklch(0.676 0.012 266);
 
   --token-overlay: oklch(0.12 0.01 268 / 62%);
   --token-shadow-overlay: 0 12px 40px -8px oklch(0.08 0.01 268 / 65%);

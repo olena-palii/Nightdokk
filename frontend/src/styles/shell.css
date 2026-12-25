@@ -195,12 +195,15 @@
   margin-inline-start: auto;
   color: var(--color-text-secondary);
 }
+.port-families button {
+  color: var(--token-menu-item-text);
+}
 .port-families button:hover {
   background: var(--color-hover);
 }
 .port-families button[aria-current] {
   font-weight: var(--token-nav-current-weight);
-  background: var(--token-nav-current);
+  background: var(--token-menu-current);
   color: var(--token-nav-current-text);
   box-shadow: var(--token-nav-current-edge);
 }
@@ -235,8 +238,8 @@
   padding-inline: var(--token-nav-item-x);
   border-radius: var(--token-radius-control);
   box-shadow: var(--token-nav-item-edge);
-  color: var(--color-text-secondary);
-  font: var(--font-weight-medium) var(--token-size-body) / 1.25rem var(--font-sans);
+  color: var(--token-nav-item-text);
+  font: var(--token-nav-item-weight) var(--token-size-body) / 1.25rem var(--font-sans);
   text-transform: var(--token-case-nav);
   text-align: left;
   white-space: nowrap;
@@ -385,7 +388,7 @@
   height: var(--bar-height);
   overflow: hidden;
   border-radius: var(--token-bar-radius);
-  background: linear-gradient(var(--color-border-strong), var(--color-border-strong)) center / 100% 1px no-repeat;
+  background: linear-gradient(var(--token-bar-track), var(--token-bar-track)) center / 100% var(--token-bar-track-height) no-repeat;
 }
 .level > span {
   display: block;

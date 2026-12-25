@@ -1,3 +1,4 @@
+import { SOFT_MARKS } from './softShapes';
 import type { StageBoxState } from './stageStates';
 
 const PATHS: Record<StageBoxState, string> = {
@@ -24,7 +25,8 @@ export function ReturnMark() {
 export function StateMark({ state, size = 12 }: { state: StageBoxState; size?: number }) {
   return (
     <svg className="state-mark" width={size} height={size} viewBox="0 0 12 12" aria-hidden="true">
-      <path fill="currentColor" fillRule="evenodd" d={PATHS[state]} />
+      <path className="shape-sharp" fill="currentColor" fillRule="evenodd" d={PATHS[state]} />
+      <path className="shape-soft" fill="currentColor" fillRule="evenodd" d={SOFT_MARKS[state]} />
     </svg>
   );
 }

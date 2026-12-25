@@ -27,6 +27,8 @@ const SHAPES: Record<ThemeValue, string> = {
   shadow: LAYERS,
   line: 'solid|dashed|dotted|double',
   edge: `none|${LAYERS}`,
+  shown: 'none|inline',
+  motion: String.raw`none|[a-z-]+ [\d.]+s [a-z-]+ infinite(?: alternate)?`,
 };
 
 function fits(type: ThemeValue, value: string): boolean {

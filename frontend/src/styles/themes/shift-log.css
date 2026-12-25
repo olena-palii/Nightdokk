@@ -104,11 +104,15 @@
   --token-nav-item-x: 0.75rem;
   --token-nav-item-gap: 0.75rem;
   --token-nav-item-edge: none;
+  --token-nav-item-text: var(--token-text-secondary);
+  --token-nav-item-weight: 500;
   --token-nav-current: var(--token-highlight);
   --token-nav-current-text: var(--token-heading);
   --token-nav-current-icon: var(--token-accent-text);
   --token-nav-current-weight: 600;
   --token-nav-current-edge: none;
+  --token-menu-item-text: var(--token-text);
+  --token-menu-current: var(--token-nav-current);
 
   --token-tab-gap: 1.25rem;
   --token-tab-gap-narrow: 0.75rem;
@@ -135,16 +139,24 @@
   --token-stage-surface: 0%;
   --token-stage-edge: 0px;
   --token-stage-radius: 0px;
+  --token-stage-done: var(--token-fill-success);
+  --token-stage-done-edge: var(--token-success);
+  --token-stage-done-mark: inline;
+  --token-stage-motion: work-signal 1.6s ease-in-out infinite alternate;
 
   --token-icon-stroke: 1.5px;
   --token-icon-stroke-lucide: 1.75;
   --token-icon-tone: 0.22;
   --token-icon-cap: butt;
   --token-icon-join: miter;
+  --token-icon-sharp: inline;
+  --token-icon-soft: none;
 
   --token-bar-height: 0.25rem;
   --token-bar-edge: 1px;
   --token-bar-radius: 0px;
+  --token-bar-track: var(--token-border-strong);
+  --token-bar-track-height: 1px;
   --token-meter-height: 0.375rem;
 
   --token-chart-bar-scale: 1;

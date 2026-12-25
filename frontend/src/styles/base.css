@@ -112,6 +112,12 @@
   .tab-strip {
     box-shadow: var(--token-tab-strip-edge);
   }
+  .shape-sharp {
+    display: var(--token-icon-sharp);
+  }
+  .shape-soft {
+    display: var(--token-icon-soft);
+  }
   .glyph-line {
     stroke-width: calc(var(--token-icon-stroke) * var(--glyph-scale));
     stroke-linecap: var(--token-icon-cap);

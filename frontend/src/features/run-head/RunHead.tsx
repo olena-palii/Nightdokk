@@ -39,7 +39,7 @@ export function RunHeadBar({ run, actions, level = 2 }: { run: Run; actions: Rea
             {runStatus(run).label}
           </p>
           <div className="min-w-64 flex-[1_1_16rem]">
-            <StageBar icons items={pipelineTrack(run)} commit={run.commits.at(-1)?.sha} />
+            <StageBar items={pipelineTrack(run)} commit={run.commits.at(-1)?.sha} />
           </div>
         </div>
       </div>
