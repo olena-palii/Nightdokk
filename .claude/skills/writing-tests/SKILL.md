@@ -5,6 +5,8 @@ description: How to write tests. Use before adding or changing a test.
 
 # Writing tests
 
+When a new test passes, break the code it covers and see the test fail. Write out the expected value, don't compute it with that code.
+
 ## Real or fake
 
 - **Database:** real, not mocked. A test that needs one creates an empty database in a temporary folder with the application's own migrations, not with tables written in the test.
