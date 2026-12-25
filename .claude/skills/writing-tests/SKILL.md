@@ -23,7 +23,7 @@ Break the code the test covers, see the test fail, then restore the code. These 
 
 ## A test must pass on every computer
 
-Set the language, the time zone and the paths that a test depends on. Don't take them from the computer that runs it.
+Set the language and the time zone that a test depends on. Don't write a path that only some computers have, such as `/opt/homebrew/bin/git`.
 
 ## Where a test goes
 
