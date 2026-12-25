@@ -1,6 +1,7 @@
 import re
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 
@@ -10,6 +11,14 @@ from nightdokk.core.models import WorktreeInfo
 from nightdokk.core.ports import AddedText, FetchedBranch, VcsError
 
 _IGNORED_WORKTREE_MARKERS = ("locked", "prunable")
+_CHECKOUTS_READ_AT_ONCE = 8
+
+
+def _read_checkouts[Checkout](
+    read: Callable[[Checkout], WorktreeInfo], checkouts: Iterable[Checkout]
+) -> list[WorktreeInfo]:
+    with ThreadPoolExecutor(_CHECKOUTS_READ_AT_ONCE) as pool:
+        return list(pool.map(read, checkouts))
 
 
 def _is_ignored_marker(line: str) -> bool:
@@ -126,11 +135,10 @@ class GitVcsAdapter:
             raise VcsError(f"Repository path does not exist or is not a directory: {repo_path}")
 
         porcelain = self._run(["worktree", "list", "--porcelain"], repo_path)
-        worktrees: list[WorktreeInfo] = []
         blocks = [block for block in porcelain.strip().split("\n\n") if block.strip()]
-        for block in blocks:
-            path, branch, head_sha = _parse_worktree_block(block)
-            worktrees.append(self._worktree(path, branch, head_sha))
+        worktrees = _read_checkouts(
+            lambda block: self._worktree(*_parse_worktree_block(block)), blocks
+        )
 
         if worktrees_root is not None:
             seen_paths = {worktree.path for worktree in worktrees}
@@ -144,19 +152,18 @@ class GitVcsAdapter:
     def _checkouts_in(self, worktrees_root: Path, seen_paths: set[Path]) -> list[WorktreeInfo]:
         if not worktrees_root.is_dir():
             raise VcsError(f"worktrees_root does not exist or is not a directory: {worktrees_root}")
-        checkouts: list[WorktreeInfo] = []
-        for child in sorted(worktrees_root.iterdir()):
-            if not child.is_dir() or not (child / ".git").exists():
-                continue
-            resolved = child.resolve()
-            if resolved in seen_paths:
-                continue
-            head_sha = self._run(["rev-parse", "HEAD"], resolved).strip()
-            branch_raw = self._run(["rev-parse", "--abbrev-ref", "HEAD"], resolved).strip()
-            branch = None if branch_raw == "HEAD" else branch_raw
-            checkouts.append(self._worktree(resolved, branch, head_sha))
-            seen_paths.add(resolved)
-        return checkouts
+        folders = (
+            child.resolve()
+            for child in sorted(worktrees_root.iterdir())
+            if child.is_dir() and (child / ".git").exists()
+        )
+        unseen = dict.fromkeys(folder for folder in folders if folder not in seen_paths)
+        return _read_checkouts(self._checkout, unseen)
+
+    def _checkout(self, path: Path) -> WorktreeInfo:
+        head_sha = self._run(["rev-parse", "HEAD"], path).strip()
+        branch = self._run(["rev-parse", "--abbrev-ref", "HEAD"], path).strip()
+        return self._worktree(path, None if branch == "HEAD" else branch, head_sha)
 
     def _clone(self, source_path: Path, target_dir: Path, *options: str) -> None:
         if target_dir.exists():
