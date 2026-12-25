@@ -103,6 +103,7 @@ describe('the product Settings page', () => {
     expect(document.documentElement).toHaveAttribute('data-design', 'harbor');
     render(<App />);
     await screen.findByText(/^Signal\. Every browser/);
+    expect(await within(screen.getByRole('combobox', { name: 'Theme' })).findByText('Signal')).toBeInTheDocument();
     expect(document.documentElement).toHaveAttribute('data-design', 'signal');
   });
 
