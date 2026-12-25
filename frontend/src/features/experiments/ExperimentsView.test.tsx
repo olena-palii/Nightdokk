@@ -129,6 +129,7 @@ describe('ExperimentsView dates', () => {
     expect(screen.getByRole('dialog', { name: 'Create Experiment' })).toBeInTheDocument();
     expect(field).toHaveAttribute('aria-invalid', 'true');
     expect(field).toHaveAccessibleDescription(problem);
+    expect(field).toHaveFocus();
     expect(screen.getAllByText(problem)).toHaveLength(1);
     expect(screen.queryByRole('heading', { name: 'Dated check' })).not.toBeInTheDocument();
 

@@ -214,6 +214,7 @@ function ExperimentForm({
         if (!input.title) return;
         if (found.startAt || found.endAt) {
           setSaveTried(true);
+          event.currentTarget.querySelector<HTMLInputElement>(found.startAt ? '#exp-start-at' : '#exp-end-at')?.focus();
           return;
         }
         onSave(draft.id, input);
