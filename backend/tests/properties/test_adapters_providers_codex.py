@@ -3,7 +3,7 @@ import json
 from hypothesis import given
 from hypothesis import strategies as st
 
-from json_lines import is_json_object, reported, shaped_objects
+from json_lines import has_types, is_json_object, reported, shaped_objects
 from nightdokk.adapters.providers.codex import CodexProvider
 from nightdokk.core.ports import CompletedEvent, TokenCounts, TokenUsageEvent
 
@@ -18,10 +18,12 @@ TYPES = (
 )
 FIELDS = ("thread_id", "item", "usage", "error", "message")
 TOKENS = st.integers(min_value=0)
+QUIET_ITEMS = ("agent_message", "reasoning", "collab_tool_call", "todo_list")
 QUIET_LINES: tuple[dict[str, object], ...] = (
     {"type": "turn.started"},
-    {"type": "item.completed", "item": {"type": "agent_message"}},
+    *({"type": "item.completed", "item": {"type": item}} for item in QUIET_ITEMS),
 )
+FIELD_TYPES = {"thread_id": str, "item": dict, "usage": dict, "error": dict, "message": str}
 
 
 @given(st.text().filter(lambda text: text.strip() != "" and not is_json_object(text)))
@@ -54,11 +56,13 @@ def test_prompt_is_never_read_as_an_option(prompt: str, resume: str | None) -> N
 
 
 def _may_be_quiet(line: dict[str, object]) -> bool:
+    if not has_types(line, FIELD_TYPES) or {} in line.values():
+        return False
     match line:
         case {"type": "turn.started"}:
-            return all(value is None or isinstance(value, str | dict) for value in line.values())
+            return True
         case {"type": "item.completed", "item": {"type": str(item)}}:
-            return item in ("agent_message", "reasoning", "collab_tool_call", "todo_list")
+            return item in QUIET_ITEMS
         case _:
             return False
 

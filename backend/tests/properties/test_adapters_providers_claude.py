@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from hypothesis import given
 from hypothesis import strategies as st
 
-from json_lines import is_json_object, reported, shaped_objects
+from json_lines import has_types, is_json_object, reported, shaped_objects
 from nightdokk.adapters.providers.claude import ClaudeProvider
 from nightdokk.core.ports import RateLimitEvent, SessionIdEvent, ToolCallEvent
 
@@ -20,12 +20,44 @@ FIELDS = (
     "result",
     "rate_limit_info",
 )
+SYSTEM_NOTICES = (
+    "api_retry",
+    "background_tasks_changed",
+    "commands_changed",
+    "compact_boundary",
+    "control_request_progress",
+    "files_persisted",
+    "hook_progress",
+    "hook_response",
+    "hook_started",
+    "informational",
+    "model_refusal_fallback",
+    "plugin_install",
+    "session_state_changed",
+    "session_writes_lost",
+    "status",
+    "task_notification",
+    "task_progress",
+    "task_started",
+    "task_updated",
+    "thinking_tokens",
+    "worker_shutting_down",
+)
 QUIET_LINES: tuple[dict[str, object], ...] = (
     {"type": "user"},
-    {"type": "system", "subtype": "status"},
+    *({"type": "system", "subtype": notice} for notice in SYSTEM_NOTICES),
     {"type": "assistant", "message": {"content": [{"type": "text"}]}},
     {"type": "rate_limit_event", "rate_limit_info": {"status": "allowed"}},
 )
+FIELD_TYPES = {
+    "subtype": str,
+    "session_id": str,
+    "modelUsage": dict,
+    "is_error": bool,
+    "errors": list,
+    "result": str,
+    "rate_limit_info": dict,
+}
 
 
 @given(st.text().filter(lambda text: text.strip() != "" and not is_json_object(text)))
@@ -49,15 +81,24 @@ def test_prompt_is_never_read_as_an_option(prompt: str, resume: str | None) -> N
 
 
 def _may_be_quiet(line: dict[str, object]) -> bool:
+    if not has_types(line, FIELD_TYPES):
+        return False
     match line:
-        case {"type": "user", "message": None | str() | {"content": str() | []}}:
+        case {
+            "type": "user",
+            "message": None | str() | {"content": str() | [] | [{"type": "text"}]},
+        }:
             return True
         case {"type": "user"}:
             return "message" not in line
         case {"type": "system", "subtype": str(notice)}:
-            return notice not in ("init", "permission_denied", "model_refusal_no_fallback")
-        case {"type": "assistant", "message": {"content": []}}:
+            return notice in SYSTEM_NOTICES
+        case {"type": "assistant", "message": {"content": [] | [{"type": "text"}]}}:
             return True
+        case {"type": "rate_limit_event", "rate_limit_info": {"status": "rejected"}}:
+            return False
+        case {"type": "rate_limit_event", "rate_limit_info": {"resetsAt": str() | {} | list()}}:
+            return False
         case {"type": "rate_limit_event", "rate_limit_info": {"status": str(status)}}:
             return status in ("allowed", "allowed_warning")
         case _:
@@ -78,13 +119,26 @@ def test_a_line_that_says_nothing_new_gives_no_event(line: dict[str, object]) ->
 
 @given(
     st.sampled_from(QUIET_LINES),
-    st.sampled_from(("session_id", "message", "result", "errors", "modelUsage")),
+    st.sampled_from(FIELDS),
     st.integers(),
 )
 def test_a_broken_field_is_reported_on_a_quiet_line(
     line: dict[str, object], field: str, value: int
 ) -> None:
     assert reported(PROVIDER.parse_stream_line(json.dumps({**line, field: value})))
+
+
+INCOMPLETE_LINES: tuple[dict[str, object], ...] = (
+    {"type": "system", "subtype": "init"},
+    {"type": "assistant", "message": {"content": "text"}},
+    {"type": "rate_limit_event", "rate_limit_info": {"status": "rejected"}},
+    {"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "resetsAt": "soon"}},
+)
+
+
+@given(st.sampled_from(INCOMPLETE_LINES))
+def test_a_known_line_without_what_it_needs_is_reported(line: dict[str, object]) -> None:
+    assert reported(PROVIDER.parse_stream_line(json.dumps(line)))
 
 
 @given(st.text())

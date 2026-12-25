@@ -41,8 +41,8 @@ def test_prompt_is_never_read_as_an_option(prompt: str, resume: str | None) -> N
 
 def _may_be_quiet(line: dict[str, object]) -> bool:
     match line:
-        case {"event": "step_update", "step_update": {"step_type": str(step), "state": str()}}:
-            return step in QUIET_STEPS
+        case {"event": "step_update", "step_update": {"step_type": str(step), "state": str(state)}}:
+            return step in QUIET_STEPS and state in ("ACTIVE", "DONE", "ERROR")
         case _:
             return False
 

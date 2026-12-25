@@ -72,6 +72,8 @@ BROKEN_OBJECTS = st.sampled_from(("{", "{}", '{"type": 1}', '{"type": null}', '{
 
 
 @given(st.text().filter(lambda text: not text.lstrip().startswith("{")) | BROKEN_OBJECTS)
+@example("")
+@example("  \n")
 def test_any_other_line_is_reported_unless_it_is_blank(text: str) -> None:
     events = parse_line(text, _Line, _read)
     assert events == ((warning_for(text),) if text.strip() else ())
