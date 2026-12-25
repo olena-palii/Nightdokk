@@ -76,7 +76,7 @@ export function ChatScroll({
         onLoadCapture={() => {
           if (!readingHistory) jumpToLatest();
         }}
-        className={cx('space-y-4 overflow-y-auto overscroll-contain pr-2 pb-2', className)}>
+        className={cx('space-y-4 overflow-x-hidden overflow-y-auto overscroll-contain pr-2 pb-2', className)}>
         {children}
       </div>
       {readingHistory && (
