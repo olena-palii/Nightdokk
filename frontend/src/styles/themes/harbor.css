@@ -176,6 +176,7 @@
   --token-chart-value-weight: 400;
   --token-chart-figure-text: var(--token-text-muted);
   --token-chart-figure-weight: 400;
+  --token-chart-total-size: var(--token-size-label);
   --token-chart-halo: 4px;
   --token-chart-axis: var(--token-border-strong);
   --token-chart-grid: var(--token-border);
@@ -185,7 +186,7 @@
   --token-chart-track-edge: var(--token-border);
   --token-chart-point-size: 4px;
   --token-chart-pattern-gap: 4px;
-  --token-chart-pattern-line: 2px;
+  --token-chart-pattern-line: 0px;
   --token-chart-heat: var(--token-work);
   --token-chart-heat-from: 8%;
   --token-chart-heat-to: 28%;
@@ -328,6 +329,8 @@
   --token-fill-review: oklch(0.692 0.16 298);
   --token-fill-info: oklch(0.68 0.15 266);
   --token-fill-neutral: oklch(0.676 0.012 266);
+  --token-meter: oklch(0.5493 0.1858 266.4);
+  --token-meter-edge: var(--token-meter);
 
   --token-overlay: oklch(0.27 0.017 268 / 30%);
   --token-shadow-overlay: 0 12px 40px -8px oklch(0.27 0.017 268 / 24%);
@@ -436,6 +439,8 @@
   --token-fill-review: oklch(0.692 0.16 298);
   --token-fill-info: oklch(0.68 0.15 266);
   --token-fill-neutral: oklch(0.676 0.012 266);
+  --token-meter: oklch(0.68 0.15 266);
+  --token-meter-edge: var(--token-meter);
 
   --token-overlay: oklch(0.12 0.01 268 / 62%);
   --token-shadow-overlay: 0 12px 40px -8px oklch(0.08 0.01 268 / 65%);

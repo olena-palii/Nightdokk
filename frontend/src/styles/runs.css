@@ -499,6 +499,9 @@
 .last-return[data-tone='danger'] {
   color: var(--color-danger-text);
 }
+.last-return[data-tone='danger'] .return-mark {
+  color: var(--color-danger);
+}
 .last-return .return-mark {
   display: inline-block;
   margin-inline-end: var(--space-1);

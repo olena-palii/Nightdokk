@@ -16,7 +16,9 @@ function Bar({ name, text, share, barClass }: { name: string; text: string; shar
       <span aria-hidden="true" className="level">
         <span className={cx('block h-full', barClass)} style={{ width: `${String(Math.max(share * 100, 2))}%` }} />
       </span>
-      <span className="min-w-9 text-right text-style-label text-heading tabular-nums">{text}</span>
+      <span className="min-w-9 text-right text-style-label text-heading tabular-nums">
+        <span className="column-figure">{text}</span>
+      </span>
     </div>
   );
 }

@@ -10,7 +10,7 @@ export interface MeterProps {
 }
 
 const FILL_CLASSES: Record<MeterTone, string> = {
-  accent: 'bar-work',
+  accent: 'bar-meter',
   warn: 'bar-attention',
   danger: 'bar-danger',
   success: 'bar-success',

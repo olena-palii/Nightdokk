@@ -11,6 +11,11 @@
   --shape-edge: var(--color-work);
   @apply drawn-shape;
 }
+@utility bar-meter {
+  --shape-fill: var(--token-meter);
+  --shape-edge: var(--token-meter-edge);
+  @apply drawn-shape;
+}
 @utility bar-success {
   --shape-fill: var(--color-fill-success);
   --shape-edge: var(--color-success);
@@ -201,6 +206,9 @@
   .column-figure {
     color: var(--token-chart-figure-text);
     font-weight: var(--token-chart-figure-weight);
+  }
+  .bar-total {
+    font-size: var(--token-chart-total-size);
   }
   .chart-column {
     rx: var(--token-bar-radius);

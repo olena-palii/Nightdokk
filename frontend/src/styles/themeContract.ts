@@ -261,6 +261,7 @@ export const SHARED_SECTIONS: readonly ThemeSection[] = [
       'chart-value-weight': 'weight',
       'chart-figure-text': 'color',
       'chart-figure-weight': 'weight',
+      'chart-total-size': 'length',
       'chart-halo': 'length',
       'chart-axis': 'color',
       'chart-grid': 'color',
@@ -456,6 +457,8 @@ export const PALETTE_SECTIONS: readonly ThemeSection[] = [
       'fill-review': 'color',
       'fill-info': 'color',
       'fill-neutral': 'color',
+      meter: 'color',
+      'meter-edge': 'color',
     },
   },
   {
