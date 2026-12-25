@@ -72,13 +72,15 @@ export function WeekBars({
     }),
   );
   const meta = SCALE_LABEL[scale];
+  const startDays = [...new Set(appliedDates)].sort();
+  const started = startDays.length === 0 ? '' : `; started ${startDays.join(', ')}`;
 
   return (
     <span className="inline-flex items-end gap-1.5">
       <span
-        className="spark inline-flex h-6 items-end"
+        className="spark inline-flex items-end"
         role="img"
-        aria-label={`${label}: issues per ${meta.unit} (last ${meta.short}), oldest first: ${[...counts].reverse().join(', ')}`}>
+        aria-label={`${label}: issues per ${meta.unit} (last ${meta.short}), oldest first: ${[...counts].reverse().join(', ')}${started}`}>
         {counts
           .map((count, bucket) => ({ count, bucket }))
           .reverse()
