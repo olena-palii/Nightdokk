@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { designs, showDesign } from './designs';
 import { phone, tabletLandscape, tabletPortrait } from './screens';
 
 test.use({ hasTouch: true, isMobile: true });
@@ -15,6 +16,13 @@ async function expectNoSidewaysScroll(log: Locator) {
   expect(sideways).toBe(0);
 }
 
+async function expectNoSidewaysScrollInEveryTheme(page: Page, log: Locator) {
+  for (const design of designs) {
+    await showDesign(page, design);
+    await expectNoSidewaysScroll(log);
+  }
+}
+
 async function openManager(page: Page) {
   await page.goto('/prototype.html#/inbox');
   await page.getByRole('button', { name: /^Open .*manager/i }).click();
@@ -26,9 +34,9 @@ for (const screen of [tabletLandscape, tabletPortrait, phone]) {
     await page.setViewportSize(screen);
     for (const hash of RUN_CHATS) {
       await page.goto(`/prototype.html${hash}`);
-      await expectNoSidewaysScroll(page.getByRole('log'));
+      await expectNoSidewaysScrollInEveryTheme(page, page.getByRole('log'));
     }
-    await expectNoSidewaysScroll(await openManager(page));
+    await expectNoSidewaysScrollInEveryTheme(page, await openManager(page));
   });
 }
 
