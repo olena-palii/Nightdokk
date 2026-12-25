@@ -22,6 +22,26 @@ EXPECTED_TABLES = {
 }
 
 
+RELEASED_MIGRATIONS = {
+    "001_initial.sql",
+    "002_nullable_token_usage_model.sql",
+    "003_session_stream_offset.sql",
+    "004_session_needs_graphics.sql",
+    "005_session_pinned.sql",
+    "006_session_branch_fetch.sql",
+    "202612211200_orchestrator_run_failure.sql",
+    "202612211358_settings.sql",
+    "202612220132_session_stops.sql",
+    "202612220210_run_tags.sql",
+    "202612220310_run_commits.sql",
+    "202612220725_turn_recovery.sql",
+    "202612221000_session_question.sql",
+    "202612221336_issues.sql",
+    "202612221400_run_source_ref.sql",
+    "202612250300_default_theme.sql",
+}
+
+
 def test_pragmas_on_new_connection(tmp_path: Path) -> None:
     db = Database(tmp_path / "test.db")
     with db.connect() as conn:
@@ -32,6 +52,10 @@ def test_pragmas_on_new_connection(tmp_path: Path) -> None:
     assert str(journal_mode).lower() == "wal"
     assert foreign_keys == 1
     assert auto_vacuum == 2
+
+
+def test_a_released_migration_keeps_its_name(tmp_path: Path) -> None:
+    assert set(Database(tmp_path / "test.db").migrate()) >= RELEASED_MIGRATIONS
 
 
 def test_migrate_is_idempotent_and_creates_all_tables(tmp_path: Path) -> None:
