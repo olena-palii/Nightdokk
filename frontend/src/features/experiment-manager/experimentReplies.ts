@@ -47,17 +47,8 @@ function editReply(prompt: Prompt, context: ExperimentContext): string | null {
     return 'No visible experiments to edit yet.';
   }
   const nextTitle = editMatch[1].trim();
-  context.updateExperiment(target.id, {
-    title: nextTitle,
-    category: target.category,
-    status: target.status,
-    startAt: target.startAt,
-    endAt: target.endAt,
-    projectIds: target.projectIds,
-    agentTags: target.agentTags,
-    issueTags: target.issueTags,
-    notes: target.notes,
-  });
+  const { id, ...fields } = target;
+  context.updateExperiment(id, { ...fields, title: nextTitle });
   return `Renamed "${target.title}" to "${nextTitle}".`;
 }
 
