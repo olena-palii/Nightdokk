@@ -10,12 +10,12 @@ from uuid import uuid4
 import uvicorn
 from fastapi import FastAPI
 
-from demo.fakes import FakeClock, FakeExecutionNode, FakeProvider
+from demo.fakes import FakeExecutionNode, FakeProvider
 from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.sessions import SqliteArtifactRepository
 from nightdokk.app.sessions import SessionStorage
-from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
+from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, SystemClock, build_app
 from nightdokk.core.flags import FeatureFlags
 from nightdokk.core.models import Artifact, Project, ProjectTheme
 
@@ -53,7 +53,7 @@ class SmokeExecutionNode(FakeExecutionNode):
                     relative_path=name,
                     mime_type="image/png",
                     size_bytes=len(SCREENSHOT),
-                    created_at=FakeClock().now(),
+                    created_at=SystemClock().now(),
                 )
             )
         yield "done\n"
@@ -91,7 +91,7 @@ def _seed_projects(repo: Path, database: Database) -> None:
                 name=name,
                 repo_path=repo,
                 theme=ProjectTheme(accent_color=accent, background_style="tint"),
-                created_at=FakeClock().now(),
+                created_at=SystemClock().now(),
             )
         )
 
@@ -109,7 +109,7 @@ def build_demo(git: Path, root: Path) -> FastAPI:
             providers={"codex": FakeProvider(), "claude": FakeProvider()},
             storage=SessionStorage(root / "sessions", root / "artifacts", 100, 4096),
             image="smoke-test",
-            clock=FakeClock(),
+            clock=SystemClock(),
             home=repo,
         ),
     )
