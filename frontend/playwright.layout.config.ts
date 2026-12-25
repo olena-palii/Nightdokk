@@ -15,7 +15,7 @@ export default defineConfig({
   workers: env.CI ? '100%' : undefined,
   testMatch: 'prototype-*.spec.ts',
   outputDir: './node_modules/.cache/playwright',
-  use: { ...devices['Desktop Chrome'], viewport: laptop, baseURL: frontendUrl },
+  use: { ...devices['Desktop Chrome'], viewport: laptop, baseURL: frontendUrl, timezoneId: 'Europe/Prague' },
   webServer: {
     command: `${built ? '' : 'npm run build && '}npm run preview -- --host 127.0.0.1 --port ${frontendPort} --strictPort`,
     url: frontendUrl,
