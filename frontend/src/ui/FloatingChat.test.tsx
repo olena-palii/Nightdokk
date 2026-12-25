@@ -97,9 +97,12 @@ describe('FloatingChat', () => {
     ]);
     const log = screen.getByRole('log', { name: 'Conversation' });
     expect(log).toHaveTextContent('You14:05What needs me?');
+    expect(log).toHaveTextContent('Agents Manager14:05run-105 waits for you.');
     expect(within(log).getByText('run-105').tagName).toBe('STRONG');
     expect(log).not.toHaveTextContent('**run-105**');
     const exportLink = screen.getByRole('link', { name: 'Export the conversation as Markdown' });
-    expect(decodeURIComponent(exportLink.getAttribute('href') ?? '')).toContain('**You** · 14:05\n\nWhat needs me?');
+    const exported = decodeURIComponent(exportLink.getAttribute('href') ?? '');
+    expect(exported).toContain('**You** · 14:05\n\nWhat needs me?');
+    expect(exported).toContain('**Agents Manager** · 14:05\n\n**run-105** waits for you.');
   });
 });

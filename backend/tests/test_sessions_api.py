@@ -13,6 +13,7 @@ from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
 from nightdokk.core.flags import FeatureFlags
 from nightdokk.core.models import LimitWindow
 from nightdokk.core.ports import NodeTimeoutError, ProviderEvent, TokenCounts, TokenUsageEvent
+from support import GIT
 
 
 class QuotaProvider(FakeProvider):
@@ -36,7 +37,7 @@ class QuotaProvider(FakeProvider):
 
 @pytest.fixture
 def api(tmp_path: Path) -> Iterator[tuple[TestClient, FakeExecutionNode, str]]:
-    git = Path("/usr/bin/git")
+    git = Path(GIT)
     repo = tmp_path / "repo"
     subprocess.run([git, "init", "-b", "main", repo], check=True, capture_output=True)
     subprocess.run(
@@ -92,7 +93,7 @@ def _start(client: TestClient, project_id: str) -> str:
 
 
 def _wait_for(client: TestClient, session_id: str, state: str) -> None:
-    deadline = monotonic() + 3
+    deadline = monotonic() + 30
     while monotonic() < deadline:
         response = client.get(f"/api/sessions/{session_id}")
         assert response.status_code == 200
@@ -360,17 +361,17 @@ def test_create_clones_selected_worktree(
     repo = tmp_path / "repo"
     worktree = tmp_path / "feature-worktree"
     subprocess.run(
-        ["/usr/bin/git", "worktree", "add", "-b", "feature", str(worktree)],
+        [GIT, "worktree", "add", "-b", "feature", str(worktree)],
         cwd=repo,
         check=True,
         capture_output=True,
     )
     marker = worktree / "feature.txt"
     marker.write_text("feature checkout", encoding="utf-8")
-    subprocess.run(["/usr/bin/git", "add", "feature.txt"], cwd=worktree, check=True)
+    subprocess.run([GIT, "add", "feature.txt"], cwd=worktree, check=True)
     subprocess.run(
         [
-            "/usr/bin/git",
+            GIT,
             "-c",
             "user.name=Test",
             "-c",

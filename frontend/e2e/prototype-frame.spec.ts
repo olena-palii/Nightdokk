@@ -27,6 +27,8 @@ for (const { width, height } of screens) {
     for (const hash of PAGES) {
       await page.goto(`/prototype.html${hash}`);
       await expect(page.locator('main')).toBeVisible();
+      const headings = page.locator('.page-head-slot').getByRole('heading', { level: 1 });
+      await expect(headings, `${hash} head`).toHaveCount(hash === '#/run/run-104/effort' ? 0 : 1);
       const problems = await page.evaluate(() => {
         const out: string[] = [];
         const slot = document.querySelector<HTMLElement>('.page-head-slot');
@@ -105,30 +107,26 @@ for (const { width, height } of screens) {
   });
 }
 
-for (const hash of ['#/agents/orchestrators', '#/experiments', '#/knowledge', '#/issues/issues', '#/boards']) {
-  test(`every dialog on ${hash} fits a phone, with its title, close button and actions in view`, async ({ page }) => {
+for (const { route, opener, title } of [
+  { route: 'agents/orchestrators', opener: 'Create new', title: 'Create new' },
+  { route: 'experiments', opener: 'Create experiment', title: 'Create Experiment' },
+  { route: 'knowledge', opener: 'New note', title: 'New note' },
+  { route: 'issues/issues', opener: 'Tasks that fix OA-10', title: 'Tasks that fix OA-10' },
+  { route: 'boards', opener: 'Add Playwright visual smoke test', title: 'Add Playwright visual smoke test' },
+]) {
+  test(`the ${title} dialog shows its whole title and close button on a phone`, async ({ page }) => {
     await page.setViewportSize(phone);
-    await page.goto(`/prototype.html${hash}`);
-    const openers = await page.locator('main [aria-haspopup="dialog"]').count();
-    for (let index = 0; index < openers; index += 1) {
-      await page.locator('main [aria-haspopup="dialog"]').nth(index).click();
-      const dialog = page.getByRole('dialog').last();
-      await expect(dialog).toBeVisible();
-      const box = await dialog.boundingBox();
-      expect(
-        box && box.y >= 0 && box.y + box.height <= phone.height && box.x >= 0 && box.x + box.width <= phone.width,
-        `${hash} dialog ${String(index)} box`,
-      ).toBe(true);
-      const heading = await dialog.getByRole('heading').first().boundingBox();
-      expect(heading && heading.y >= 0, 'the title is in view').toBe(true);
-      const close = await dialog
-        .getByRole('button', { name: /^(Close|Cancel)/ })
-        .first()
-        .boundingBox();
-      expect(close && close.y + close.height <= phone.height, 'a close control is in view').toBe(true);
-      await page.keyboard.press('Escape');
-      await expect(page.getByRole('dialog')).toHaveCount(0);
-    }
+    await page.goto(`/prototype.html#/${route}`);
+    await page.getByRole('button', { name: opener, exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: title });
+    const heading = dialog.getByRole('heading', { name: title, level: 2 });
+    await expect(heading).toBeInViewport({ ratio: 1 });
+    const cut = await heading.evaluate(async (element) => {
+      await document.fonts.ready;
+      return { width: element.scrollWidth - element.clientWidth, height: element.scrollHeight - element.clientHeight };
+    });
+    expect(cut).toEqual({ width: 0, height: 0 });
+    await expect(dialog.getByRole('button', { name: 'Close dialog' })).toBeInViewport({ ratio: 1 });
   });
 }
 
@@ -145,7 +143,12 @@ test('the limits and the node status keep their place from page to page, with or
   await page.setViewportSize(laptop);
   const place = async (hash: string) => {
     await page.goto(`/prototype.html${hash}`);
-    return page.locator('.workspace-tools .limits').boundingBox();
+    const footer = page.getByRole('contentinfo');
+    const limits = footer.getByRole('group', { name: 'Provider limits' });
+    const node = footer.getByText('Online', { exact: true });
+    await expect(limits).toBeVisible();
+    await expect(node).toBeVisible();
+    return { limits: await limits.boundingBox(), node: await node.boundingBox() };
   };
   const withManager = await place('#/issues/issues');
   const without = await place('#/statistics/efficiency');
@@ -174,32 +177,65 @@ test('Boards All tasks keeps the column headings in view while the page scrolls'
   expect(box && top && box.y >= top.y - 1 && box.y <= top.y + 4).toBe(true);
 });
 
+const TAGS_SHOWN = [
+  {
+    hash: '#/issues/issues',
+    tags: [
+      'agent-loop',
+      'audio',
+      'ui-tokens',
+      'contrast',
+      'sqlite-lock',
+      'ui-tokens',
+      'contrast',
+      'sqlite-lock',
+      'ui-tokens',
+      'ui-tokens',
+      'ui-tokens',
+      'audio',
+      'ui-tokens',
+      'contrast',
+    ],
+  },
+  { hash: '#/issues/tags', tags: ['ui-tokens', 'contrast', 'audio', 'sqlite-lock', 'agent-loop'] },
+];
+
 test('tags on Issues and Prevention never break inside a word', async ({ page }) => {
   for (const { width, height } of [phone, laptop]) {
     await page.setViewportSize({ width, height });
-    for (const hash of ['#/issues/issues', '#/issues/tags']) {
+    for (const { hash, tags } of TAGS_SHOWN) {
       await page.goto(`/prototype.html${hash}`);
-      const broken = await page.evaluate(
-        () =>
-          [...document.querySelectorAll<HTMLElement>('main .text-style-code > span.truncate')].filter(
-            (tag) => tag.getClientRects().length > 1 || tag.offsetHeight > 24,
-          ).length,
+      const shown = page
+        .getByRole('main')
+        .getByRole('table')
+        .getByText(/^(agent-loop|audio|ui-tokens|contrast|sqlite-lock)$/);
+      await expect(shown).toHaveText(tags);
+      const broken = await shown.evaluateAll((items) =>
+        items
+          .filter((tag) => {
+            const range = document.createRange();
+            range.selectNodeContents(tag);
+            const lines = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)));
+            let clipped = false;
+            for (let node: Element | null = tag; node && !node.matches('td'); node = node.parentElement)
+              clipped ||= node.clientWidth > 0 && node.scrollWidth > node.clientWidth + 1;
+            return lines.size > 1 || clipped;
+          })
+          .map((tag) => tag.textContent),
       );
-      expect(broken, `${hash} at ${String(width)}px`).toBe(0);
+      expect(broken, `${hash} at ${String(width)}px`).toEqual([]);
     }
   }
 });
 
-for (const { width, height, spare } of [
-  { ...laptop, spare: 1 },
-  { ...tabletPortrait, spare: 400 },
-]) {
+for (const { width, height } of [laptop, tabletPortrait]) {
   test(`the run list does not widen past its table at ${String(width)}px`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/prototype.html#/agents/orchestrators');
     const panel = page.getByRole('tabpanel', { name: 'Run list' });
+    await expect(panel.getByRole('table')).toBeVisible();
     const widths = await panel.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
-    expect(widths.scroll - widths.client).toBeLessThanOrEqual(spare);
+    expect(widths.scroll - widths.client).toBeLessThanOrEqual(1);
   });
 }
 

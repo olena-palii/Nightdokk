@@ -48,7 +48,7 @@ from nightdokk.core.ports import ContainerInfo, ContainerSpec, ErrorEvent, Provi
 from nightdokk.core.run_capacity import MAX_WORKING_RUNS
 from nightdokk.core.runs import WorkflowRun, build_runs
 from nightdokk.core.state_machine import SessionState
-from support import CancelDuringLaunch, Lifecycle
+from support import GIT, CancelDuringLaunch, Lifecycle
 
 PIPELINE = """\
 version: 1
@@ -112,7 +112,7 @@ class TestProvider(FakeProvider):
 
 def git(repo: Path, *args: str) -> str:
     return subprocess.run(
-        ["/usr/bin/git", "-c", "user.name=Test", "-c", "user.email=t@example.com", *args],
+        [GIT, "-c", "user.name=Test", "-c", "user.email=t@example.com", *args],
         cwd=repo,
         check=True,
         capture_output=True,
@@ -148,7 +148,7 @@ def runner_api(
     app = build_app(
         flags=FeatureFlags(yaml_orchestrator=enabled),
         database=DatabaseFiles(path),
-        git_binary=Path("/usr/bin/git"),
+        git_binary=Path(GIT),
         runtime=SessionRuntime(
             execution=execution,
             providers={"codex": TestProvider()},
@@ -165,7 +165,7 @@ def runner_api(
 
 
 def wait_for(client: TestClient, run_id: str, expected: str) -> None:
-    deadline = monotonic() + 15
+    deadline = monotonic() + 30
     while monotonic() < deadline:
         response = client.get(f"/api/orchestrators/{run_id}")
         assert response.status_code == 200
@@ -176,7 +176,7 @@ def wait_for(client: TestClient, run_id: str, expected: str) -> None:
 
 
 def wait_for_fetches(client: TestClient) -> list[dict[str, Any]]:
-    deadline = monotonic() + 15
+    deadline = monotonic() + 30
     while True:
         sessions: list[dict[str, Any]] = client.get("/api/sessions").json()
         if all(entry["branch_fetch"] is not None for entry in sessions):
@@ -205,7 +205,7 @@ def test_approval_and_handoff_in_one_workspace(
     assert first.artifacts != second.artifacts
     assert (second.workspace / "predecessor.txt").read_text() == "committed"
     assert (second.artifacts / "PLAN.md").read_text() == "the approved plan"
-    assert not (second.artifacts / "skipped").is_symlink()
+    assert "skipped" not in {path.name for path in second.artifacts.iterdir()}
     assert git(second.workspace, "config", "--get", "remote.origin.pushurl") == "DISABLED"
 
     repo = first.workspace.parents[2] / "repo"

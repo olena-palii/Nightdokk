@@ -1,3 +1,5 @@
+from collections.abc import Mapping
+
 from hypothesis import strategies as st
 
 from nightdokk.core.ports import ProviderEvent, WarningEvent
@@ -17,6 +19,10 @@ def shaped_objects(
     return st.fixed_dictionaries(
         {key: st.sampled_from(types)}, optional={field: _VALUES for field in fields}
     )
+
+
+def has_types(line: Mapping[str, object], types: Mapping[str, type]) -> bool:
+    return all(line.get(key) is None or isinstance(line[key], types[key]) for key in types)
 
 
 def reported(events: tuple[ProviderEvent, ...]) -> bool:

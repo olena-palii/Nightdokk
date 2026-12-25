@@ -66,6 +66,13 @@ test('accumulates events once and closes on a final state', () => {
   expect(stream.close).toHaveBeenCalledOnce();
 });
 
+test('keeps the stream open when a session starts running', () => {
+  const stream = renderStream([frame(1, 'state_changed', { state: 'running' })]);
+
+  expect(stream.events).toEqual(['state_changed']);
+  expect(stream.close).not.toHaveBeenCalled();
+});
+
 test('passes a warning about an unread line of output into the events', () => {
   const stream = renderStream([frame(3, 'warning', { shape: 'non_json', provider: 'claude', stream_offset: 0 })]);
 

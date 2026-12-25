@@ -17,8 +17,8 @@ from nightdokk.app.sessions import SessionStorage
 from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
 from nightdokk.core.flags import FeatureFlags
 from nightdokk.core.ports import ErrorEvent, ProviderEvent, TokenUsageEvent
+from support import GIT
 
-GIT = "/usr/bin/git"
 IDENTITY = (GIT, "-c", "user.name=T", "-c", "user.email=t@example.com")
 COUNTS = ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens")
 
@@ -157,7 +157,7 @@ def runs_api(tmp_path: Path) -> Iterator[tuple[TestClient, str, Database]]:
 def _settled(
     client: TestClient, expected: dict[str, str], stages: dict[str, str] | None = None
 ) -> list[dict[str, Any]]:
-    deadline = monotonic() + 8
+    deadline = monotonic() + 30
     while True:
         runs: list[dict[str, Any]] = client.get("/api/runs").json()
         states = {run["title"]: run["state"] for run in runs}

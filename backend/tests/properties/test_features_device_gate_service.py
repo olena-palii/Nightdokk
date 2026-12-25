@@ -5,7 +5,7 @@ from hypothesis import strategies as st
 from hypothesis.stateful import RuleBasedStateMachine, invariant, rule
 
 from demo.fakes import FakeClock
-from nightdokk.features.device_gate.service import DEVICE_LIFETIME, DeviceRegistry
+from nightdokk.features.device_gate.service import DeviceRegistry
 
 
 @given(st.text())
@@ -79,7 +79,7 @@ class LinksAndDevices(RuleBasedStateMachine):
         assert not any(self.registry.recognise(token) for token in self.devices)
         self.devices.clear()
 
-    @rule(days=st.integers(1, 20))
+    @rule(days=st.integers(1, 40))
     def wait(self, days: int) -> None:
         self.clock.offset += timedelta(days=days)
         self.devices = {token: age + timedelta(days=days) for token, age in self.devices.items()}
@@ -91,7 +91,7 @@ class LinksAndDevices(RuleBasedStateMachine):
 
     @invariant()
     def a_device_is_allowed_for_its_lifetime(self) -> None:
-        allowed = {token for token, age in self.devices.items() if age < DEVICE_LIFETIME}
+        allowed = {token for token, age in self.devices.items() if age < timedelta(days=30)}
         assert len(self.registry.devices()) == len(allowed)
         assert {t for t in self.devices if self.registry.recognise(t) is not None} == allowed
 

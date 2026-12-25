@@ -125,7 +125,10 @@ _STOP_WAIT = timedelta(seconds=60)
 
 
 def _lifespan(
-    service: SessionService, reconciler: StartupReconciler, jobs: BackgroundLoop
+    database: Database,
+    service: SessionService,
+    reconciler: StartupReconciler,
+    jobs: BackgroundLoop,
 ) -> Lifespan[FastAPI]:
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
@@ -141,6 +144,7 @@ def _lifespan(
             stopped.set()
             if not await asyncio.to_thread(service.starts.wait):
                 _logger.warning("Sessions were still being prepared when the stop deadline passed")
+            database.close()
 
     return lifespan
 
@@ -267,7 +271,9 @@ def _compose(
     app = create_fastapi_app(
         __version__,
         routers,
-        lifespan=_lifespan(service, StartupReconciler(service, runtime.execution, attach), jobs),
+        lifespan=_lifespan(
+            db, service, StartupReconciler(service, runtime.execution, attach), jobs
+        ),
     )
     analytics.install(app, db)
     issues.install(app, db, clock)

@@ -12,7 +12,10 @@ describe('Markdown', () => {
     expect(screen.getByText('six').tagName).toBe('STRONG');
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
     expect(screen.getByText('a.csv').tagName).toBe('CODE');
-    expect(screen.getByRole('link', { name: 'docs' })).toHaveAttribute('rel', 'noreferrer');
+    const link = screen.getByRole('link', { name: 'docs' });
+    expect(link).toHaveAttribute('href', 'https://example.com');
+    expect(link).toHaveAttribute('rel', 'noreferrer');
+    expect(screen.getByText('<img src=x onerror=alert(1)>')).toBeInTheDocument();
     expect(document.querySelector('img')).toBeNull();
   });
 

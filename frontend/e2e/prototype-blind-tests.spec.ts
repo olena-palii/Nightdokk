@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { laptop, phone, tabletPortrait } from './screens';
+import { keyboardScreens, openKeyboard } from './keyboard';
+import { laptop, phone, tabletLandscape, tabletPortrait } from './screens';
 import { pick } from './select';
 
 function card(page: Page, name: string) {
@@ -29,10 +30,23 @@ test('the judging footer stays clear of the bottom bar on a phone', async ({ pag
 });
 
 test('a tall screen shows the whole task while judging and has nothing to unfold', async ({ page }) => {
-  await page.setViewportSize(laptop);
-  await page.goto('/prototype.html#/blind-tests/bt-1');
-  await expect(page.getByText('Handle malformed UTF-8 quotes', { exact: false })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Show task' })).toBeHidden();
+  const unfold = page.getByRole('button', { name: 'Show task' });
+  for (const screen of [laptop, phone]) {
+    await page.setViewportSize(screen);
+    await page.goto('/prototype.html#/blind-tests/bt-1');
+    const round = page.getByRole('heading', { level: 2, name: /^Round 1 .*mixed-currency rows/ });
+    const task = page.getByText('Handle malformed UTF-8 quotes', { exact: false });
+    for (const text of [round, task]) {
+      await expect(text).toBeVisible();
+      expect(await text.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
+    }
+    await expect(unfold).toBeHidden();
+  }
+  const short = keyboardScreens.find((item) => item.screen === tabletLandscape);
+  if (!short) throw new Error('No keyboard height for a landscape tablet');
+  await page.setViewportSize(short.screen);
+  await openKeyboard(page, 'shrinks the window', short.keyboard);
+  await expect(unfold).toBeVisible();
 });
 
 test('the next steps of a result are fully on screen on a laptop', async ({ page }) => {
@@ -167,8 +181,10 @@ test('Add version mixes an agent and orchestrator without revealing either befor
   await button('Decrease Rounds').click({ clickCount: 2 });
   await pick(main.getByLabel('Effort for Version 1'), 'max');
   await pick(main.getByLabel('Version 1 provider'), 'codex');
-  await expect(main.getByLabel('Effort for Version 1')).toHaveAttribute('data-value', 'medium');
-  await expect(main.getByLabel('Effort for Version 1').getByRole('option', { name: 'Max' })).toHaveCount(0);
+  await expect(main.getByLabel('Effort for Version 1')).toHaveText('Medium');
+  await main.getByLabel('Effort for Version 1').click();
+  await expect(page.getByRole('listbox').getByRole('option')).toHaveText(['Low', 'Medium', 'High', 'Extra high']);
+  await page.keyboard.press('Escape');
   await button('Remove version 2').click();
   await expect(button('Start blind test')).toBeDisabled();
   await button('Add version').click();

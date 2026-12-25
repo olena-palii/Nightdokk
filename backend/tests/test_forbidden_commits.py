@@ -3,10 +3,9 @@ from pathlib import Path
 
 from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository
 from nightdokk.adapters.sqlite.database import Database
-from nightdokk.core.forbidden import ENV_VAR, FALLBACK_MESSAGE, MESSAGE_ENV
+from nightdokk.core.forbidden import ENV_VAR, MESSAGE_ENV
 from nightdokk.core.models import OrchestratorRunState, RoundsExhaustedReason, Session
-from nightdokk.core.run_stages import MAX_WORK_ROUNDS
-from support import Lifecycle
+from support import GIT, Lifecycle
 from test_orchestrator_runner import (
     RETRY_PIPELINE,
     DirectRun,
@@ -37,7 +36,7 @@ class Setup:
     def branch_exists(self) -> bool:
         name = self.direct.first().branch_name
         out = subprocess.run(
-            ["/usr/bin/git", "branch", "--list", name],
+            [GIT, "branch", "--list", name],
             cwd=self.repo,
             check=True,
             capture_output=True,
@@ -153,7 +152,8 @@ def test_the_fallback_message_is_sent_when_the_message_file_is_missing(
 
     setup.tick()
 
-    assert f"{FALLBACK_MESSAGE}\n</forbidden-mentions>" in setup.last_prompt()
+    advice = "Rewrite the text without it.\n</forbidden-mentions>"
+    assert advice in setup.last_prompt()
 
 
 def test_an_agent_that_keeps_the_mention_fails_the_run_after_the_round_cap(
@@ -161,16 +161,16 @@ def test_an_agent_that_keeps_the_mention_fails_the_run_after_the_round_cap(
 ) -> None:
     setup = _setup(lifecycle, stored_session, _environment(tmp_path))
     _commit(setup, "a.txt", "fine\n", "feat: Acme Rocket")
-    for _ in range(MAX_WORK_ROUNDS):
+    for _ in range(5):
         setup.finish_last()
         setup.tick()
 
     run = setup.direct.runs.get_run(setup.direct.run.id)
     assert run.state == OrchestratorRunState.FAILED
     assert isinstance(run.failure, RoundsExhaustedReason)
-    assert run.failure.rounds == MAX_WORK_ROUNDS
+    assert run.failure.rounds == 5
     assert run.failure.cause == "forbidden_mention"
-    assert len(setup.execution.launched) == MAX_WORK_ROUNDS
+    assert len(setup.execution.launched) == 5
     assert not setup.branch_exists()
 
 
@@ -201,3 +201,4 @@ def test_a_failed_step_follows_its_own_retry_rule_before_a_refused_fetch_sends_i
     assert len(setup.execution.launched) == 2
     assert setup.last_prompt() == "Fix the failure."
     assert "<forbidden-mentions>" not in setup.last_prompt()
+    assert not setup.branch_exists()

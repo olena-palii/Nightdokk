@@ -1,5 +1,5 @@
 import fc from 'fast-check';
-import { describe, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { formatRoute, parseRoute, type PrototypeRoute } from './route';
 
 const id = fc.string({ minLength: 1, unit: 'grapheme' });
@@ -16,7 +16,11 @@ const routes: fc.Arbitrary<PrototypeRoute> = fc.oneof(
 
 describe('routes', () => {
   it('reads back every address it writes, whatever the ids contain', () => {
-    fc.assert(fc.property(routes, (route) => formatRoute(parseRoute(formatRoute(route))) === formatRoute(route)));
+    fc.assert(
+      fc.property(routes, (route) => {
+        expect(parseRoute(formatRoute(route))).toEqual(route);
+      }),
+    );
   });
 
   it('reads any address without failing, even one that is badly encoded', () => {

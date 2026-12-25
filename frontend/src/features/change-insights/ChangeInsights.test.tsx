@@ -24,13 +24,20 @@ describe('change-insights', () => {
   });
 
   it('auto-generates a Mermaid diagram when changes span multiple areas', () => {
-    const diagram = buildAutoChangeDiagram([
+    const threeFiles = [
       { path: 'src/api/users.ts', added: 12, removed: 1, uncommitted: false },
       { path: 'src/core/user.ts', added: 8, removed: 2, uncommitted: false },
       { path: 'tests/user.test.ts', added: 30, removed: 0, uncommitted: false },
-    ]);
+    ];
+    const diagram = buildAutoChangeDiagram(threeFiles);
     expect(diagram).toContain('flowchart LR');
-    expect(diagram).toContain('src/api');
+    expect(diagram).toContain('["src/api (1f, +12/-1)"]');
+    expect(diagram).toContain('["src/core (1f, +8/-2)"]');
+    expect(diagram).toContain('["tests/user.test.ts (1f, +30/-0)"]');
+    const withTeams = [...threeFiles, { path: 'src/api/teams.ts', added: 3, removed: 2, uncommitted: false }];
+    expect(buildAutoChangeDiagram(withTeams)).toContain('["src/api (2f, +15/-3)"]');
+    const oneArea = ['users', 'teams', 'roles'].map((name) => ({ path: `src/api/${name}.ts`, added: 1, removed: 0, uncommitted: false }));
+    expect(buildAutoChangeDiagram(oneArea)).toBeNull();
   });
 
   it('renders risk banner and grouped repetitive edits', () => {

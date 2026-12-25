@@ -141,7 +141,12 @@ def test_author_and_committer_name_and_email_have_their_own_places(
         author = f"{PHRASE} Author <author@acme-rocket.example>"
         _git(clone, "commit", "--allow-empty", "-m", "change", f"--author={author}")
 
-    places = [where.rsplit(" of commit", 1)[0] for where, _ in _scan(tmp_path, work)]
+    found = {(where.rsplit(" of commit", 1)[0], text) for where, text in _scan(tmp_path, work)}
 
-    for label in ("author name", "author email", "committer name", "committer email"):
-        assert f"the {label}" in places
+    assert found >= {
+        ("the message", "change"),
+        ("the author name", f"{PHRASE} Author"),
+        ("the author email", "author@acme-rocket.example"),
+        ("the committer name", f"{PHRASE} Committer"),
+        ("the committer email", "committer@acme-rocket.example"),
+    }

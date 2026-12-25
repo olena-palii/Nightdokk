@@ -31,8 +31,11 @@ describe('the decision bar of the run panel', () => {
   it('raises a reached limit with one click and shows each choice once', () => {
     open('run-118');
     expect(screen.getAllByRole('button', { name: 'Stop the run' })).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: /^Raise to .* and continue$/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Raise to $10.00 and continue' }));
     expect(screen.queryByRole('button', { name: 'Stop the run' })).not.toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Run status' })).toHaveTextContent('Working');
+    fireEvent.click(screen.getByRole('tab', { name: 'Effort' }));
+    expect(document.body).toHaveTextContent('$10.00');
   });
 
   it('keeps the review form closed until you ask to request changes', () => {

@@ -99,11 +99,11 @@ def test_projects_crud_and_worktrees_flow(tmp_path: Path, isolated_git_env: None
 
     list_resp = client.get("/api/projects")
     assert list_resp.status_code == 200
-    assert [item["id"] for item in list_resp.json()] == [project_id]
+    assert list_resp.json() == [created]
 
     get_resp = client.get(f"/api/projects/{project_id}")
     assert get_resp.status_code == 200
-    assert get_resp.json()["id"] == project_id
+    assert get_resp.json() == created
 
     wt_resp = client.get(f"/api/projects/{project_id}/worktrees")
     assert wt_resp.status_code == 200
@@ -121,7 +121,9 @@ def test_projects_crud_and_worktrees_flow(tmp_path: Path, isolated_git_env: None
     assert after_del.status_code == 404
 
 
-def test_projects_error_mapping_and_validation(tmp_path: Path, isolated_git_env: None) -> None:
+def test_projects_error_mapping_and_validation(
+    tmp_path: Path, isolated_git_env: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     repo = tmp_path / "repo"
     _init_repo_with_commit(repo)
     non_git_dir = tmp_path / "plain"
@@ -147,9 +149,10 @@ def test_projects_error_mapping_and_validation(tmp_path: Path, isolated_git_env:
     )
     assert not_git.status_code == 400
 
+    monkeypatch.chdir(tmp_path)
     relative = client.post(
         "/api/projects",
-        json={"name": "rel", "repo_path": "relative/repo"},
+        json={"name": "rel", "repo_path": "repo"},
     )
     assert relative.status_code == 400
 

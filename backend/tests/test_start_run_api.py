@@ -9,9 +9,8 @@ from demo.fakes import FakeClock, FakeExecutionNode, FakeProvider
 from nightdokk.app.sessions import SessionStorage
 from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
 from nightdokk.core.flags import FeatureFlags
-from nightdokk.core.run_capacity import MAX_WORKING_RUNS
+from support import GIT
 
-GIT = "/usr/bin/git"
 IDENTITY = [GIT, "-c", "user.name=Test", "-c", "user.email=t@example.com"]
 
 
@@ -81,13 +80,13 @@ def test_a_run_starts_on_its_own_branch_with_the_task_as_data(
 def test_a_run_over_the_limit_is_accepted_and_waits_queued_without_a_container(
     client: TestClient, execution: FakeExecutionNode
 ) -> None:
-    states = [
-        client.post("/api/runs", json={"task": f"Task {n}"}) for n in range(MAX_WORKING_RUNS + 1)
-    ]
+    states = [client.post("/api/runs", json={"task": f"Task {n}"}) for n in range(4)]
 
-    assert [response.status_code for response in states] == [201] * (MAX_WORKING_RUNS + 1)
+    assert [response.status_code for response in states] == [201] * 4
     assert [response.json()["state"] for response in states] == [
-        *["running"] * MAX_WORKING_RUNS,
+        "running",
+        "running",
+        "running",
         "queued",
     ]
     queued = client.get(f"/api/runs/{states[-1].json()['id']}").json()
@@ -96,7 +95,7 @@ def test_a_run_over_the_limit_is_accepted_and_waits_queued_without_a_container(
         [],
         states[-1].json()["title"],
     )
-    assert len(execution.launched) == MAX_WORKING_RUNS
+    assert len(execution.launched) == 3
 
 
 def test_an_empty_task_is_refused(client: TestClient, execution: FakeExecutionNode) -> None:

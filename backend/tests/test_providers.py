@@ -184,12 +184,25 @@ def test_the_image_hook_denies_every_web_tool_through_a_root_owned_script() -> N
 
 
 def test_agy_config_in_the_state_volume_is_locked_for_every_launch() -> None:
-    locked = {str(path.path): path for path in ANTIGRAVITY.locked_paths()}
-    state = "/home/agent/.gemini/"
-    for name in ("config/hooks.json", "config/plugins.json", "hooks.json"):
-        assert locked[state + name] == ReadOnlyFile(PurePosixPath(state + name), "{}")
-    for name in ("config/plugins", "plugins", "antigravity-cli/plugins"):
-        assert locked[state + name] == EmptyFolder(PurePosixPath(state + name))
+    files = {
+        "hooks.json": "{}",
+        "settings.json": "{}",
+        "config/hooks.json": "{}",
+        "config/config.json": "{}",
+        "config/plugins.json": "{}",
+        "config/plugins.txt": "",
+        "config/agents.json": "{}",
+        "config/agents.txt": "",
+        "antigravity-cli/hooks.json": "{}",
+        "antigravity-cli/settings.json": "{}",
+        "antigravity-cli/secplugins/config.json": "{}",
+    }
+    folders = ("plugins", "config/plugins", "config/agents", "antigravity-cli/plugins")
+    state = PurePosixPath("/home/agent/.gemini")
+    assert set(ANTIGRAVITY.locked_paths()) == {
+        *(ReadOnlyFile(state / name, content) for name, content in files.items()),
+        *(EmptyFolder(state / name) for name in folders),
+    }
     assert CLAUDE.locked_paths() == CODEX.locked_paths() == ()
 
 

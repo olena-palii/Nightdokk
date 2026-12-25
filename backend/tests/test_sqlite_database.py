@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 from uuid import uuid4
 
@@ -22,43 +23,91 @@ EXPECTED_TABLES = {
 }
 
 
+RELEASED_MIGRATIONS = {
+    "001_initial.sql",
+    "002_nullable_token_usage_model.sql",
+    "003_session_stream_offset.sql",
+    "004_session_needs_graphics.sql",
+    "005_session_pinned.sql",
+    "006_session_branch_fetch.sql",
+    "202612211200_orchestrator_run_failure.sql",
+    "202612211358_settings.sql",
+    "202612220132_session_stops.sql",
+    "202612220210_run_tags.sql",
+    "202612220310_run_commits.sql",
+    "202612220725_turn_recovery.sql",
+    "202612221000_session_question.sql",
+    "202612221336_issues.sql",
+    "202612221400_run_source_ref.sql",
+    "202612250300_default_theme.sql",
+    "202612250330_session_indexes.sql",
+}
+
+
 def test_pragmas_on_new_connection(tmp_path: Path) -> None:
     db = Database(tmp_path / "test.db")
     with db.connect() as conn:
         journal_mode = conn.execute("PRAGMA journal_mode;").fetchone()[0]
         foreign_keys = conn.execute("PRAGMA foreign_keys;").fetchone()[0]
         auto_vacuum = conn.execute("PRAGMA auto_vacuum;").fetchone()[0]
+        synchronous = conn.execute("PRAGMA synchronous;").fetchone()[0]
 
     assert str(journal_mode).lower() == "wal"
     assert foreign_keys == 1
     assert auto_vacuum == 2
+    assert synchronous == 2
+
+
+def test_the_next_query_reuses_an_idle_connection(tmp_path: Path) -> None:
+    db = Database(tmp_path / "test.db")
+    with db.connect() as first, db.connect() as nested:
+        assert nested is not first
+    with db.connect() as later:
+        assert later in (first, nested)
+
+
+def test_uncommitted_changes_do_not_reach_the_next_query(tmp_path: Path) -> None:
+    db = Database(tmp_path / "test.db")
+    with db.connect() as conn:
+        conn.execute("CREATE TABLE notes (id INTEGER)")
+        conn.execute("INSERT INTO notes VALUES (1)")
+    with db.connect() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM notes").fetchone()[0] == 0
+
+
+def test_closing_leaves_the_whole_database_in_one_file(tmp_path: Path) -> None:
+    db = Database(tmp_path / "test.db")
+    with db.connect() as conn:
+        conn.execute("CREATE TABLE notes (id INTEGER)")
+
+    db.close()
+
+    alone = tmp_path / "alone.db"
+    alone.write_bytes((tmp_path / "test.db").read_bytes())
+    with closing(sqlite3.connect(alone)) as copy:
+        assert copy.execute("SELECT COUNT(*) FROM notes").fetchone()[0] == 0
+
+
+def test_a_query_that_ends_after_closing_closes_its_connection(tmp_path: Path) -> None:
+    db = Database(tmp_path / "test.db")
+    with db.connect() as conn:
+        db.close()
+        conn.execute("SELECT 1")
+
+    with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+        conn.execute("SELECT 1")
+
+
+def test_a_released_migration_keeps_its_name(tmp_path: Path) -> None:
+    assert set(Database(tmp_path / "test.db").migrate()) >= RELEASED_MIGRATIONS
 
 
 def test_migrate_is_idempotent_and_creates_all_tables(tmp_path: Path) -> None:
     db = Database(tmp_path / "test.db")
 
-    first = db.migrate()
-    second = db.migrate()
+    db.migrate()
 
-    assert first == [
-        "001_initial.sql",
-        "002_nullable_token_usage_model.sql",
-        "003_session_stream_offset.sql",
-        "004_session_needs_graphics.sql",
-        "005_session_pinned.sql",
-        "006_session_branch_fetch.sql",
-        "202612211200_orchestrator_run_failure.sql",
-        "202612211358_settings.sql",
-        "202612220132_session_stops.sql",
-        "202612220210_run_tags.sql",
-        "202612220310_run_commits.sql",
-        "202612220725_turn_recovery.sql",
-        "202612221000_session_question.sql",
-        "202612221336_issues.sql",
-        "202612221400_run_source_ref.sql",
-        "202612250300_default_theme.sql",
-    ]
-    assert second == []
+    assert db.migrate() == []
 
     with db.connect() as conn:
         rows = conn.execute(
@@ -80,8 +129,8 @@ def test_feature_migration_applies_to_an_existing_database(tmp_path: Path) -> No
 
     applied = db.migrate((*migration_directories()[:1], feature))
 
-    assert old[-1] == "202612250300_default_theme.sql"
     assert applied == ["202612141200_note_tags.sql", "202612151200_notes.sql"]
+    assert old[-1] > applied[-1]
     assert db.migrate((*migration_directories()[:1], feature)) == []
     with db.connect() as conn:
         names = [str(row["name"]) for row in conn.execute("SELECT name FROM schema_migrations")]

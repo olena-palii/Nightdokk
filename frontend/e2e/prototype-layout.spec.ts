@@ -144,23 +144,28 @@ for (const hash of ['#/agents/sessions', '#/boards', '#/statistics/history']) {
   });
 }
 
-for (const hash of ['#/library', '#/statistics/history']) {
+for (const { hash, tabs } of [
+  { hash: '#/library', tabs: null },
+  { hash: '#/statistics/history', tabs: 'Statistics sections' },
+]) {
   test(`the page title and its tabs keep their place while ${hash} scrolls`, async ({ page }) => {
     await page.setViewportSize(phone);
     await page.goto(`/prototype.html${hash}`);
     const title = page.getByRole('heading', { level: 1 });
     const scroller = page.locator('.workspace-scroll');
-    const before = await title.boundingBox();
-    if (!before) throw new Error('Missing page title');
+    const kept = tabs ? [title, page.getByRole('tablist', { name: tabs })] : [title];
+    const places = async () => {
+      const boxes = [];
+      for (const item of kept) {
+        await expect(item).toBeVisible();
+        boxes.push(await item.boundingBox());
+      }
+      return boxes;
+    };
+    const before = await places();
     await scroller.evaluate((el) => el.scrollTo(0, el.scrollHeight));
     expect(await scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(20);
-    expect((await title.boundingBox())?.y).toBeCloseTo(before.y, 0);
-    const tabs = page.locator('.page-head-slot [role="tablist"]');
-    if ((await tabs.count()) > 0) {
-      const head = await page.locator('.page-head-slot').boundingBox();
-      const strip = await tabs.first().boundingBox();
-      expect(strip && head && strip.y + strip.height <= head.y + head.height).toBe(true);
-    }
+    expect(await places()).toEqual(before);
   });
 }
 
@@ -188,13 +193,19 @@ for (const { width, height } of [laptop, phone]) {
     page,
   }) => {
     await page.setViewportSize({ width, height });
-    const shell = () =>
-      page.evaluate(() =>
-        ['.shift-mast', '.side-nav', '.workspace-tools'].map((selector) => {
-          const box = document.querySelector(selector)?.getBoundingClientRect();
-          return box ? [box.x, box.y, box.width, box.height].map((value) => Math.round(value * 100) / 100) : null;
-        }),
-      );
+    const pages = page.getByRole('navigation', { name: 'Pages' });
+    const narrow = width === phone.width;
+    const parts = [page.getByRole('banner', { name: 'Nightdokk' }), page.getByRole('contentinfo'), ...(narrow ? [] : [pages])];
+    const shell = async () => {
+      if (narrow) await expect(pages).toBeHidden();
+      const boxes = [];
+      for (const part of parts) {
+        await expect(part).toBeVisible();
+        const box = await part.boundingBox();
+        boxes.push(box && [box.x, box.y, box.width, box.height].map((value) => Math.round(value * 100) / 100));
+      }
+      return boxes;
+    };
     await page.goto('/prototype.html#/inbox');
     const reference = await shell();
     for (const hash of MAP_ROUTES) {
@@ -314,6 +325,8 @@ test('Issue association opens Issues pre-filtered to the selected tag', async ({
   await page.getByRole('link', { name: 'View ui-tokens issues' }).click();
   await expect(page.getByRole('heading', { name: 'Issues', level: 1 })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Clear filter' })).toBeVisible();
+  await expect(page.getByText('Prototype3 header badge used literal #fff instead of on-primary token')).toBeVisible();
+  await expect(page.getByText('Agent looped 3× on WebAudio gain ramp without failing fast')).toHaveCount(0);
 });
 
 test('Agent version -> Run -> reload -> Back returns to version, and history-only runs open dialog', async ({ page }) => {

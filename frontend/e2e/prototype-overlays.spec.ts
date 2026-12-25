@@ -38,17 +38,27 @@ test('keyboard reaches the Sources menu, Tab leaves it closed, and Escape gives 
   await expect(opener).toBeFocused();
 });
 
-test('a priority keeps its colour and weight in the picker', async ({ page }) => {
+test('only a P0 task shows its priority in the danger colour on a board', async ({ page }) => {
   await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/boards');
-  const colours = await page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('[role="combobox"][aria-label^="Priority of"]')].map(
-      (el) => `${getComputedStyle(el).color}|${el.dataset.value ?? ''}`,
-    ),
+  const pickers = page.getByRole('combobox', { name: /^Priority of/ });
+  await expect(pickers).toHaveCount(18);
+  const marked = await pickers.evaluateAll((items) =>
+    items
+      .filter((item) => {
+        const sample = item.parentElement?.appendChild(document.createElement('i'));
+        if (!sample) return false;
+        sample.style.color = 'var(--color-danger-text)';
+        const danger = getComputedStyle(sample).color;
+        sample.remove();
+        return getComputedStyle(item).color === danger;
+      })
+      .map((item) => `${item.textContent} ${item.getAttribute('aria-label') ?? ''}`),
   );
-  const byValue = new Map(colours.map((entry) => [entry.split('|')[1], entry.split('|')[0]]));
-  expect(byValue.get('P0')).toBeDefined();
-  expect(byValue.get('P0')).not.toBe(byValue.get('P1'));
+  expect(marked).toEqual([
+    'P0 Priority of Highlight P0/P1 findings in decision rail',
+    'P0 Priority of Inline reply box for waiting_input runs',
+  ]);
 });
 
 test('closing a dropdown by clicking the dialog backdrop keeps the dialog and what was typed', async ({ page }) => {
@@ -92,6 +102,9 @@ test('a widened manager window keeps its resize handle on screen, also after the
   const handle = page.getByRole('button', { name: 'Resize Quill · Knowledge Manager' });
   await handle.focus();
   for (let step = 0; step < 40; step += 1) await page.keyboard.press('ArrowLeft');
+  expect((await page.getByRole('dialog', { name: 'Quill · Knowledge Manager' }).boundingBox())?.width).toBeGreaterThan(
+    tabletLandscape.width,
+  );
   expect((await handle.boundingBox())?.x ?? -1).toBeGreaterThanOrEqual(0);
   await page.setViewportSize(tabletLandscape);
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
@@ -102,7 +115,9 @@ test('a click on a page control while a menu is open closes the menu and still r
   await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/agents/sessions');
   await page.getByRole('button', { name: /^Sources/ }).click();
-  await expect(page.getByRole('checkbox').first()).toBeVisible();
+  const menu = page.getByRole('group', { name: 'Visible run sources' });
+  await expect(menu).toBeVisible();
   await page.getByRole('button', { name: 'Create new' }).click();
   await expect(page.getByRole('dialog', { name: 'Create new' })).toBeVisible();
+  await expect(menu).toHaveCount(0);
 });

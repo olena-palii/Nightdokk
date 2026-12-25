@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { PrototypeStoreProvider } from '@/prototype/store';
+import { useBoardsStore } from '@/store/boards';
 import { BoardsView } from './BoardsView';
 
 function dragWithMouse(from: Element, to: Element) {
@@ -231,10 +232,20 @@ describe('BoardsView', () => {
   });
 
   it('creates another board in the same project', () => {
-    const onSelectBoard = vi.fn();
+    function CreateHarness() {
+      const [boardId, setBoardId] = useState('brd-2');
+      const created = useBoardsStore().boards.find((board) => board.name === 'Q1 Roadmap');
+      return (
+        <>
+          <BoardsView boardId={boardId} onSelectBoard={setBoardId} onOpenRun={vi.fn()} />
+          <output aria-label="Project of the new board">{created?.projectId}</output>
+        </>
+      );
+    }
+
     render(
       <PrototypeStoreProvider>
-        <BoardsView boardId="brd-1" onSelectBoard={onSelectBoard} onOpenRun={vi.fn()} />
+        <CreateHarness />
       </PrototypeStoreProvider>,
     );
 
@@ -244,8 +255,8 @@ describe('BoardsView', () => {
     fireEvent.change(input, { target: { value: 'Q1 Roadmap' } });
     fireEvent.submit(input);
 
-    expect(screen.getByRole('tab', { name: 'Q1 Roadmap' })).toBeInTheDocument();
-    expect(onSelectBoard).toHaveBeenCalled();
+    expect(screen.getByRole('tab', { name: 'Q1 Roadmap' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('status', { name: 'Project of the new board' })).toHaveTextContent('grand-capital');
   });
 
   it('archives a board and browses/restores archived boards', () => {

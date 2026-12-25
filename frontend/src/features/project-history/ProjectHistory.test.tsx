@@ -26,6 +26,7 @@ describe('HistoryPage', () => {
     renderHistory('orbit-audio');
     fireEvent.click(screen.getByRole('tab', { name: 'Insights' }));
     expect(screen.getByRole('region', { name: 'Pull request throughput' })).toBeInTheDocument();
+    expect(screen.getByText(/^47 merged/)).toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 2, name: /2026$/ })).not.toBeInTheDocument();
   });
 
@@ -55,6 +56,9 @@ describe('HistoryPage', () => {
     const entry = within(day.getByText('Load chimes before the first notification').closest('li') ?? document.body);
     expect(entry.getByRole('link', { name: 'coder · antigravity' }).parentElement).toHaveTextContent('84k');
     expect(entry.getByRole('link', { name: 'reviewer · claude' }).parentElement).toHaveTextContent('26k');
+    const today = within(screen.getByRole('region', { name: 'Sunday 13 December 2026' }));
+    const alone = within(today.getByText('Debounce rapid notification bursts').closest('li') ?? document.body);
+    expect(alone.getByRole('link', { name: 'coder · codex' }).parentElement).toHaveTextContent(/^coder · codex$/);
   });
 
   it('sums up tokens, runs, days, and the share of each agent without dollars', () => {

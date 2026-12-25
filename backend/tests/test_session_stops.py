@@ -2,12 +2,12 @@ import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from pathlib import Path
+from uuid import UUID
 
 import pytest
 
-from demo.fakes import NOW, FakeClock
+from demo.fakes import FakeClock
 from nightdokk.app.limits import LimitScheduler
-from nightdokk.app.stops import is_stalled
 from nightdokk.core.models import NetworkBlockedPayload, StopKind
 from nightdokk.core.state_machine import SessionState
 from support import Lifecycle
@@ -93,21 +93,28 @@ def test_a_sleeping_laptop_does_not_stall_a_session(lifecycle: Lifecycle) -> Non
 
 
 def test_output_between_the_scan_and_the_stop_keeps_the_session_running(
-    lifecycle: Lifecycle,
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     service, session, execution, clock, _ = lifecycle
+    stalls = LimitScheduler(service, clock, lambda _: None)
     service.start(session, "hello")
-    clock.offset = QUIET
-    (scanned,) = service.list_sessions(state=SessionState.RUNNING)
-    assert is_stalled(scanned, clock.now(), NOW)
+    stalls.tick()
+    _wait(stalls, clock, QUIET - timedelta(seconds=30))
     execution.interrupt = True
     execution.lines = ["id\n"]
-    with pytest.raises(ConnectionError):
-        service.consume_logs(session.id)
-    kept = service.stop(
-        session.id, StopKind.STALLED, lambda current: is_stalled(current, clock.now(), NOW)
-    )
-    assert kept.state is SessionState.RUNNING
+    arrived: list[UUID] = []
+
+    def answer_after_new_output() -> bool:
+        with pytest.raises(ConnectionError):
+            service.consume_logs(session.id)
+        arrived.append(session.id)
+        return True
+
+    monkeypatch.setattr(execution, "is_available", answer_after_new_output)
+    _wait(stalls, clock, timedelta(seconds=30))
+
+    assert arrived == [session.id]
+    assert service.get_session(session.id).state is SessionState.RUNNING
     assert execution.stopped == []
 
 

@@ -21,6 +21,7 @@ Write down the 3 to 5 guarantees the change makes, and try to disprove each one.
 - **Integration:** do the producer and the consumer read the contract the same way?
 - **Migration:** what happens to existing data?
 - **User experience:** can the user see false information?
+- **Tests:** which break in the code makes each new or changed test fail?
 
 ## Before reporting a finding
 

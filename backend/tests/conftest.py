@@ -77,7 +77,7 @@ def lifecycle(
         ),
         host=SessionHost(
             execution=execution,
-            vcs=GitVcsAdapter(Path("/usr/bin/git")),
+            vcs=GitVcsAdapter(Path(GIT)),
             clock=clock,
             storage=SessionStorage(workspaces, artifacts, 30, 64),
         ),

@@ -54,15 +54,13 @@ test('agent and skill names stay on one line in statistics on a phone', async ({
 test('an experiment card shows its description, up to three lines, on a laptop', async ({ page }) => {
   await page.setViewportSize(laptop);
   await open(page, '#/experiments');
-  await expect(page.getByRole('article').first()).toBeVisible();
-  const clipped = await page
-    .getByRole('article')
-    .locator('h3 + p')
-    .evaluateAll((notes) =>
-      notes
-        .filter((note) => note.clientHeight < Math.min(note.scrollHeight, 3 * parseFloat(getComputedStyle(note).lineHeight)) - 1)
-        .map((note) => `${String(note.clientHeight)} of ${String(note.scrollHeight)}px: ${note.textContent}`),
-    );
+  const descriptions = page.getByRole('article').getByText(/of measuring, read the numbers after day 3/);
+  await expect(descriptions).toHaveCount(2);
+  const clipped = await descriptions.evaluateAll((notes) =>
+    notes
+      .filter((note) => note.clientHeight < Math.min(note.scrollHeight, 3 * parseFloat(getComputedStyle(note).lineHeight)) - 1)
+      .map((note) => `${String(note.clientHeight)} of ${String(note.scrollHeight)}px: ${note.textContent}`),
+  );
   expect(clipped).toEqual([]);
 });
 
@@ -104,11 +102,12 @@ test('a card in All tasks shows its story name in up to two lines on a portrait 
   await open(page, '#/boards');
   await page.getByRole('button', { name: 'All tasks' }).click();
   const cards = page.getByRole('region', { name: /^All tasks / }).getByRole('group');
-  await expect(cards.first()).toBeVisible();
-  const clipped = await cards.evaluateAll((items) =>
-    items.flatMap((card) => {
-      const story = card.querySelector<HTMLElement>(':scope > div:first-child > span.text-style-caption');
-      if (!story) return [];
+  const stories = cards.getByText(
+    /^(Modular Feature Architecture|Visual Gallery & Theme Tokens|Full-Page Review & Screenshot Diff|Attention Center & Quick Capture|Knowledge & Tag Prevention|Container Security & SQLite Hygiene)$/,
+  );
+  await expect(stories).toHaveCount(18);
+  const clipped = await stories.evaluateAll((items) =>
+    items.flatMap((story) => {
       const twoLines = 2 * parseFloat(getComputedStyle(story).lineHeight);
       const sideways = story.scrollWidth > story.clientWidth;
       const cut = story.clientHeight < Math.min(story.scrollHeight, twoLines) - 1;
@@ -185,33 +184,49 @@ function hitProblems(control: Element) {
 
 function overlapProblems() {
   const boxes = [...document.querySelectorAll<HTMLElement>('button, [role="tab"], [role="switch"], [role="combobox"]')]
-    .filter((control) => getComputedStyle(control, '::after').content === '""')
     .filter((control) => {
       const box = control.getBoundingClientRect();
       return control.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
     })
     .map((control) => {
       const box = control.getBoundingClientRect();
-      const width = Math.max(box.width, 40);
-      const height = Math.max(box.height, 40);
+      const seen = { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
+      for (let node = control.parentElement; node; node = node.parentElement) {
+        if (getComputedStyle(node).overflowX === 'visible') continue;
+        const clip = node.getBoundingClientRect();
+        seen.left = Math.max(seen.left, clip.left);
+        seen.right = Math.min(seen.right, clip.right);
+        seen.top = Math.max(seen.top, clip.top);
+        seen.bottom = Math.min(seen.bottom, clip.bottom);
+      }
+      const areas = ['::before', '::after'].map((part) => getComputedStyle(control, part)).filter((style) => style.content === '""');
+      const width = Math.max(box.width, ...areas.map((style) => parseFloat(style.width) || 0));
+      const height = Math.max(box.height, ...areas.map((style) => parseFloat(style.height) || 0));
       return {
         name: control.getAttribute('aria-label') ?? control.textContent,
         layer: control.closest('[role="dialog"]'),
-        left: box.x + (box.width - width) / 2,
-        right: box.x + (box.width + width) / 2,
-        top: box.y + (box.height - height) / 2,
-        bottom: box.y + (box.height + height) / 2,
+        enlarged: areas.length > 0,
+        box: seen,
+        area: {
+          left: box.x + (box.width - width) / 2,
+          right: box.x + (box.width + width) / 2,
+          top: box.y + (box.height - height) / 2,
+          bottom: box.y + (box.height + height) / 2,
+        },
       };
     });
+  if (boxes.length === 0) return ['no controls to compare'];
   return boxes.flatMap((one, index) =>
     boxes
       .slice(index + 1)
-      .filter(
-        (other) =>
+      .filter((other) => {
+        const [first, second] = one.enlarged && other.enlarged ? [one.area, other.area] : [one.box, other.box];
+        return (
           one.layer === other.layer &&
-          Math.min(one.right, other.right) - Math.max(one.left, other.left) > 0.5 &&
-          Math.min(one.bottom, other.bottom) - Math.max(one.top, other.top) > 0.5,
-      )
+          Math.min(first.right, second.right) - Math.max(first.left, second.left) > 0.5 &&
+          Math.min(first.bottom, second.bottom) - Math.max(first.top, second.top) > 0.5
+        );
+      })
       .map((other) => `${one.name} overlaps ${other.name}`),
   );
 }

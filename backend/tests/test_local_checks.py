@@ -133,6 +133,8 @@ def test_green_checks_on_the_handed_over_commit_open_agent_review(checked: Check
     assert checked.node.checked_out == [commit]
     (spec,) = checked.node.checks
     assert spec.command == ("/bin/sh", "-c", NIGHTDOKK_CHECKS.script())
+    assert " && npm ci --prefix frontend || exit" in spec.command[-1]
+    assert " && npm run check:frontend || exit" in spec.command[-1]
     assert spec.egress.hosts == frozenset()
     assert checked.node.launched == []
     assert checked.node.checks_removed == ["check-1"]
@@ -340,7 +342,13 @@ def test_the_checked_commit_is_checked_out_without_hooks_filters_or_global_confi
 
 
 def test_only_one_check_set_runs_at_a_time(checked: Checked) -> None:
-    checked.hand_over(checked.commit("implemented"))
+    runs = SqliteOrchestratorRepository(checked.database)
+    second = runs.get_run(checked.run_id).validated_copy(id=uuid4())
+    runs.create_run(second)
+    commit = checked.commit("implemented")
+    checked.hand_over(commit)
+    replace(checked, run_id=second.id).hand_over(commit)
+    checked.node.check_exit_code = 0
     queued: list[Callable[[], None]] = []
     settings = CheckSettings(NIGHTDOKK_CHECKS, "test-image", uuid4())
     host = replace(checked.host, execution=checked.node)
@@ -349,8 +357,11 @@ def test_only_one_check_set_runs_at_a_time(checked: Checked) -> None:
 
     checks.tick()
     checks.tick()
-
     assert len(queued) == 1
+
+    queued[0]()
+    checks.tick()
+    assert len(queued) == 2
 
 
 def test_a_check_set_needs_a_command() -> None:
