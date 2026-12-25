@@ -5,7 +5,7 @@ import logging
 import os
 import shutil
 import sys
-from collections.abc import AsyncGenerator, Callable, Mapping
+from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -51,6 +51,7 @@ from nightdokk.api.projects import build_projects_router
 from nightdokk.api.routes import build_api_router, create_fastapi_app
 from nightdokk.api.runs import build_runs_router
 from nightdokk.api.sessions import SessionApi, build_sessions_router
+from nightdokk.app.background import BackgroundLoop, Jobs
 from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.catalog import CatalogService
 from nightdokk.app.containers import ContainerCleanup
@@ -77,7 +78,6 @@ from nightdokk.app.sessions import (
     SessionService,
     SessionStorage,
 )
-from nightdokk.app.stopping import StoppingError
 from nightdokk.core.flags import FeatureFlags
 from nightdokk.core.ports import (
     ClockPort,
@@ -125,68 +125,11 @@ class DatabaseFiles:
 _logger = logging.getLogger(__name__)
 
 
-def _guarded(job: Callable[[], None], failure: str) -> bool:
-    try:
-        job()
-    except StoppingError:
-        _logger.info("Skipped because Nightdokk is stopping: %s", failure)
-        return False
-    except Exception:
-        _logger.exception(failure)
-        return False
-    return True
-
-
-_QUOTA_REFRESH = timedelta(minutes=1)
-_CONTAINER_CLEANUP = timedelta(hours=1)
-_NODE_CHECK = timedelta(seconds=10)
 _STOP_WAIT = timedelta(seconds=60)
 
 
-@dataclass(frozen=True)
-class _BackgroundJobs:
-    clock: ClockPort
-    scheduler: LimitScheduler
-    quotas: QuotaRefresher
-    branches: BranchFetcher
-    runner: OrchestratorRunner
-    retention: RetentionService
-    containers: ContainerCleanup
-    checks: Callable[[], None]
-    node: NodeWatch
-
-    def refresh_quotas(self) -> None:
-        _guarded(self.quotas.refresh, "Provider quota refresh failed")
-
-    def run(self, stopped: Event) -> None:
-        next_retention = self.clock.now()
-        next_quotas = self.clock.now() + _QUOTA_REFRESH
-        next_cleanup = self.clock.now()
-        next_node_check = self.clock.now()
-        while not stopped.wait(1):
-            if self.clock.now() >= next_node_check:
-                _guarded(self.node.check, "Podman check failed")
-                next_node_check = self.clock.now() + _NODE_CHECK
-            _guarded(self.scheduler.tick, "Limit scheduler tick failed")
-            if self.clock.now() >= next_quotas:
-                self.refresh_quotas()
-                next_quotas = self.clock.now() + _QUOTA_REFRESH
-            if self.node.down:
-                continue
-            _guarded(self.branches.tick, "Branch fetch scheduler tick failed")
-            _guarded(self.runner.tick, "Orchestrator scheduler tick failed")
-            _guarded(self.checks, "Local checks tick failed")
-            if self.clock.now() >= next_retention:
-                ran = _guarded(self.retention.run, "Retention scheduler tick failed")
-                delay = timedelta(days=1) if ran else timedelta(minutes=5)
-                next_retention = self.clock.now() + delay
-            if self.clock.now() >= next_cleanup:
-                _guarded(self.containers.remove_finished, "Container cleanup failed")
-                next_cleanup = self.clock.now() + _CONTAINER_CLEANUP
-
-
 def _lifespan(
-    service: SessionService, reconciler: StartupReconciler, jobs: _BackgroundJobs
+    service: SessionService, reconciler: StartupReconciler, jobs: BackgroundLoop
 ) -> Lifespan[FastAPI]:
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
@@ -288,21 +231,24 @@ def _compose(
         policy=RetentionPolicy(backups=database.backups),
     )
     node = NodeWatch(runtime.execution)
-    jobs = _BackgroundJobs(
-        node=node,
-        clock=clock,
-        scheduler=LimitScheduler(service, clock, attach),
-        quotas=QuotaRefresher(limits, runtime.providers),
-        branches=branches,
-        runner=runner,
-        retention=retention,
-        containers=ContainerCleanup(sessions, runtime.execution),
-        checks=local_checks.build(
-            db,
-            local_checks.CheckWiring(
-                host, service.starts, runtime.image, node_id, runtime.home.resolve()
-            ),
-        ).tick,
+    checks = local_checks.build(
+        db,
+        local_checks.CheckWiring(
+            host, service.starts, runtime.image, node_id, runtime.home.resolve()
+        ),
+    )
+    jobs = BackgroundLoop(
+        clock,
+        Jobs(
+            scheduler=LimitScheduler(service, clock, attach),
+            node=node,
+            refresh_quotas=QuotaRefresher(limits, runtime.providers).refresh,
+            keep_database=retention.run,
+            fetch_branches=branches.tick,
+            advance_workflows=runner.tick,
+            run_checks=checks.tick,
+            remove_containers=ContainerCleanup(sessions, runtime.execution).remove_finished,
+        ),
     )
     project_service = ProjectService(projects=projects, vcs=host.vcs, clock=clock)
     home = runtime.home.resolve()

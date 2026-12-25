@@ -4,6 +4,7 @@ from pathlib import Path
 from threading import RLock
 from uuid import UUID
 
+from nightdokk.app.node_watch import require_node
 from nightdokk.app.sessions import SessionHost
 from nightdokk.core.forbidden import (
     Finding,
@@ -79,6 +80,7 @@ class BranchFetcher:
         self._waits_for_node = True
 
     def _stop_so_no_commit_follows_the_fetch(self, container_id: str) -> None:
+        require_node(self._execution)
         self._execution.stop_container(container_id)
 
     def _attempt(self, session: Session) -> BranchFetch:

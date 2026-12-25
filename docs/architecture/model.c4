@@ -219,6 +219,12 @@ model {
             file 'backend/src/nightdokk/app/node_watch.py'
           }
         }
+        background = module 'BackgroundLoop' {
+          description 'Runs the periodic jobs, and holds back those that need Podman while it does not answer'
+          metadata {
+            file 'backend/src/nightdokk/app/background.py'
+          }
+        }
         logReaders = module 'LogReaders' {
           description 'Reads each running container\'s log and reads it again when it is cut off'
           metadata {

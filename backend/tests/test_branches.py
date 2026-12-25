@@ -184,3 +184,22 @@ def test_commits_are_fetched_once_podman_answers_again(harness: Harness) -> None
     harness.branches.tick()
 
     assert harness.branch_heads() == [harness.commit]
+
+
+def test_daily_maintenance_backs_up_and_keeps_an_unfetched_clone_while_podman_is_down(
+    harness: Harness, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    harness.finish()
+    harness.retention.set_auto_backup(True)
+    before = set((tmp_path / "backups").iterdir())
+    harness.clock.offset = timedelta(days=8)
+    harness.execution.available = False
+    asked: list[str] = []
+    monkeypatch.setattr(harness.execution, "stop_container", asked.append)
+
+    harness.retention.run()
+
+    assert set((tmp_path / "backups").iterdir()) - before
+    assert harness.workspace.exists()
+    assert harness.stored().branch_fetch is None
+    assert asked == []
