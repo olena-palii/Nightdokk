@@ -152,7 +152,8 @@ for (const { hash, tabs } of [
     await page.setViewportSize(phone);
     await page.goto(`/prototype.html${hash}`);
     const title = page.getByRole('heading', { level: 1 });
-    const scroller = page.locator('.workspace-scroll');
+    const main = page.getByRole('main');
+    const lastLink = main.getByRole('link').last();
     const kept = tabs ? [title, page.getByRole('tablist', { name: tabs })] : [title];
     const places = async () => {
       const boxes = [];
@@ -163,8 +164,10 @@ for (const { hash, tabs } of [
       return boxes;
     };
     const before = await places();
-    await scroller.evaluate((el) => el.scrollTo(0, el.scrollHeight));
-    expect(await scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(20);
+    await expect(lastLink).not.toBeInViewport();
+    await main.hover({ position: { x: 4, y: 4 } });
+    await page.mouse.wheel(0, 10000);
+    await expect(lastLink).toBeInViewport();
     expect(await places()).toEqual(before);
   });
 }
@@ -381,11 +384,8 @@ test('handles high-cardinality stress fixtures cleanly in Gallery', async ({ pag
 
   const search = page.getByRole('searchbox', { name: 'Search definitions' });
   const filterGroup = page.getByRole('group', { name: 'Filter definitions' });
-  const listHeight = await filterGroup
-    .locator('div.overflow-y-auto')
-    .last()
-    .evaluate((el) => el.clientHeight);
-  expect(listHeight).toBeLessThanOrEqual(200);
+  await expect(filterGroup.getByRole('checkbox')).toHaveCount(100);
+  expect((await filterGroup.boundingBox())?.height).toBeLessThanOrEqual(330);
   await search.fill('agent-worker-042');
   await expect(filterGroup.getByRole('checkbox')).toHaveCount(1);
   await expect(filterGroup.getByRole('checkbox', { name: 'agent-worker-042' })).toBeVisible();
