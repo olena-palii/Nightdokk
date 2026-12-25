@@ -245,11 +245,13 @@ def _send_cancel(service: SessionService, session: Session) -> str:
     return "cancelled"
 
 
-def _problem(service: SessionService, session: Session, order: Order, answer: str) -> str | None:
+def _problem(
+    service: SessionService, session: Session, order: Order, answers: list[str]
+) -> str | None:
     ended = service.get_session(session.id)
-    story = f"point {order.point}: {answer}, {ended.state}, running {sorted(order.alive)}"
+    story = f"point {order.point}: {answers}, {ended.state}, running {sorted(order.alive)}"
     cancelled = ended.state is SessionState.CANCELLED and not order.alive
-    if answer == "lost" or (answer == "cancelled" and not cancelled):
+    if "lost" in answers or ("cancelled" in answers and not cancelled):
         return story
     if not order.alive <= {ended.container_id}:
         return story
@@ -273,7 +275,10 @@ def test_a_cancel_wins_at_every_point_of(
         session = _prepare(lifecycle, situation, order)
         answers: list[str] = []
 
-        def act(session: Session = session) -> None:
+        def act(session: Session = session, answers: list[str] = answers) -> None:
+            if situation.action is cancel:
+                answers.append(_send_cancel(service, session))
+                return
             with suppress(NodeUnavailableError, NodeTimeoutError, ValueError):
                 situation.action(lifecycle, session)
 
@@ -284,7 +289,7 @@ def test_a_cancel_wins_at_every_point_of(
         if not order.run(first):
             break
         points = point
-        if (problem := _problem(service, session, order, answers[0])) is not None:
+        if (problem := _problem(service, session, order, answers)) is not None:
             problems.append(problem)
     assert points > 1
     assert problems == []

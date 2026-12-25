@@ -270,6 +270,27 @@ def test_a_cancel_answers_503_when_podman_drops_out_on_the_second_stop(
     assert again.status_code == 200 and again.json()["state"] == "cancelled"
 
 
+def test_a_cancel_answers_503_when_the_container_does_not_stop_but_podman_answers(
+    api: tuple[TestClient, FakeExecutionNode, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, execution, project_id = api
+    execution.lines = ["id\n", "wait\n"]
+    session_id = _start(client, project_id)
+    _wait_for(client, session_id, "waiting_input")
+
+    def refuse(_: str) -> None:
+        raise RuntimeError("podman stop failed")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(execution, "stop_container", refuse)
+        refused = client.post(f"/api/sessions/{session_id}/cancel")
+    assert refused.status_code == 503
+    assert refused.json()["detail"] == "The container did not stop: podman stop failed"
+
+    again = client.post(f"/api/sessions/{session_id}/cancel")
+    assert again.status_code == 200 and again.json()["state"] == "cancelled"
+
+
 def test_a_reply_answers_503_when_stopping_the_old_container_times_out(
     api: tuple[TestClient, FakeExecutionNode, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -7,6 +7,7 @@ from uuid import UUID
 from nightdokk.app.node_watch import require_node
 from nightdokk.core.models import NetworkBlockedPayload, Session
 from nightdokk.core.ports import (
+    ContainerNotStoppedError,
     ExecutionNodePort,
     NodeTimeoutError,
     NodeUnavailableError,
@@ -55,7 +56,7 @@ def _stop_or_report_node(execution: ExecutionNodePort, container_id: str) -> Non
         execution.stop_container(container_id)
     except (RuntimeError, OSError) as exc:
         if not isinstance(exc, NodeTimeoutError) and execution.is_available():
-            raise
+            raise ContainerNotStoppedError(exc) from exc
         raise NodeUnavailableError from exc
 
 

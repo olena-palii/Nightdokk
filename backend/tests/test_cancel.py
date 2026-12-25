@@ -9,6 +9,7 @@ from uuid import UUID
 
 import pytest
 
+from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
 from nightdokk.app import endings
 from nightdokk.app.containers import NetworkReleases
 from nightdokk.app.endings import End, Endings, Reason
@@ -41,7 +42,7 @@ def _reply(lifecycle: Lifecycle) -> Session:
 
 def _limit_resume(lifecycle: Lifecycle) -> Session:
     service, session, _, clock, _ = lifecycle
-    clock.offset = timedelta(minutes=6)
+    clock.offset += timedelta(minutes=6)
     LimitScheduler(service, clock, lambda _: None).tick()
     return service.get_session(session.id)
 
@@ -122,6 +123,96 @@ def test_a_cancel_is_refused_when_the_container_takes_too_long_to_start(
 
     assert service.start(session, "hello").state is SessionState.RUNNING
     assert service.cancel(session.id).state is SessionState.CANCELLED
+
+
+def _refuse_to_save_a_running_session(monkeypatch: pytest.MonkeyPatch) -> None:
+    update = SqliteSessionRepository.update_session
+
+    def refuse(repository: SqliteSessionRepository, session: Session) -> None:
+        if session.state is SessionState.RUNNING:
+            raise sqlite3.OperationalError("database is locked")
+        update(repository, session)
+
+    monkeypatch.setattr(SqliteSessionRepository, "update_session", refuse)
+
+
+def _time_out(_: str) -> None:
+    raise NodeTimeoutError
+
+
+@pytest.mark.parametrize("launch", [_reply, _limit_resume])
+def test_a_cancel_stops_a_container_that_could_be_neither_saved_nor_stopped(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, launch: Launch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    _prepare(lifecycle, launch)
+    stop = execution.stop_container
+
+    def stop_only_the_old(container_id: str) -> None:
+        if container_id == str(len(execution.launched)):
+            raise NodeTimeoutError
+        stop(container_id)
+
+    with monkeypatch.context() as patch:
+        _refuse_to_save_a_running_session(patch)
+        cancel = CancelDuringLaunch(service, execution, patch)
+        start = execution.start_container
+
+        def start_and_lose(spec: ContainerSpec) -> str:
+            container_id = start(spec)
+            patch.setattr(execution, "stop_container", stop_only_the_old)
+            return container_id
+
+        patch.setattr(execution, "start_container", start_and_lose)
+        with suppress(NodeUnavailableError):
+            launch(lifecycle)
+        cancel.thread.join(5)
+
+    launched = str(len(execution.launched))
+    assert [type(error) for error in cancel.refused] == [NodeUnavailableError]
+    assert service.get_session(session.id).state is not SessionState.CANCELLED
+
+    ended = service.cancel(session.id)
+    assert (ended.state, ended.container_id) == (SessionState.CANCELLED, launched)
+    assert execution.stopped[-1] == launched
+
+
+@pytest.mark.parametrize("launch", [_reply, _limit_resume])
+def test_the_next_resume_stops_a_container_that_could_be_neither_saved_nor_stopped(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, launch: Launch
+) -> None:
+    _, _, execution, _, _ = lifecycle
+    _prepare(lifecycle, launch)
+    start = execution.start_container
+
+    def start_and_lose(spec: ContainerSpec) -> str:
+        patch.setattr(execution, "stop_container", _time_out)
+        return start(spec)
+
+    with monkeypatch.context() as patch:
+        _refuse_to_save_a_running_session(patch)
+        patch.setattr(execution, "start_container", start_and_lose)
+        with suppress(NodeUnavailableError):
+            launch(lifecycle)
+    assert len(execution.launched) == 2
+    execution.stopped.clear()
+
+    assert launch(lifecycle).container_id == "3"
+    assert execution.stopped == ["2"]
+
+
+def test_a_failed_first_start_keeps_the_container_that_could_not_be_stopped(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    _refuse_to_save_a_running_session(monkeypatch)
+    monkeypatch.setattr(execution, "stop_container", _time_out)
+
+    with pytest.raises(NodeUnavailableError):
+        service.start(session, "hello")
+
+    failed = service.get_session(session.id)
+    assert (failed.state, failed.container_id) == (SessionState.FAILED, "1")
 
 
 def test_a_failed_start_does_not_replace_a_cancel(

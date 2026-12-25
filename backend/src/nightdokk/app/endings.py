@@ -3,9 +3,10 @@ from contextlib import contextmanager
 from threading import Condition
 from uuid import UUID
 
+from nightdokk.app.containers import stop_or_try_again
 from nightdokk.app.stops import Stopped, can_cancel
 from nightdokk.core.models import Session
-from nightdokk.core.ports import NodeUnavailableError
+from nightdokk.core.ports import ExecutionNodePort, NodeUnavailableError
 from nightdokk.core.state_machine import InvalidTransitionError, SessionState
 
 LAUNCH_WAIT_SECONDS = 60
@@ -19,6 +20,7 @@ class Endings:
     def __init__(self) -> None:
         self._under_way: set[UUID] = set()
         self._launches: set[UUID] = set()
+        self._unsaved: dict[UUID, str] = {}
         self._cancels: list[UUID] = []
         self._changed = Condition()
 
@@ -44,6 +46,25 @@ class Endings:
             with self._changed:
                 self._launches.discard(session_id)
                 self._changed.notify_all()
+
+    def keep_container(self, session_id: UUID, container_id: str) -> None:
+        with self._changed:
+            self._unsaved[session_id] = container_id
+
+    def with_unsaved_container(self, session: Session) -> Session:
+        with self._changed:
+            container_id = self._unsaved.get(session.id, session.container_id)
+        return session.validated_copy(container_id=container_id)
+
+    def forget_container(self, session_id: UUID) -> None:
+        with self._changed:
+            self._unsaved.pop(session_id, None)
+
+    def stop_container(self, execution: ExecutionNodePort, session: Session) -> Session:
+        session = self.with_unsaved_container(session)
+        stop_or_try_again(execution, session.container_id)
+        self.forget_container(session.id)
+        return session
 
     def wait_for_launch(self, session_id: UUID) -> None:
         with self._changed:

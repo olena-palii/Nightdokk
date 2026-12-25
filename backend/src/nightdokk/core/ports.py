@@ -311,6 +311,11 @@ class NodeUnavailableError(RuntimeError):
         super().__init__("Podman is not responding")
 
 
+class ContainerNotStoppedError(RuntimeError):
+    def __init__(self, reason: Exception) -> None:
+        super().__init__(f"The container did not stop: {reason}")
+
+
 class ExecutionNodePort(Protocol):
     def start_container(self, spec: ContainerSpec) -> str: ...
 

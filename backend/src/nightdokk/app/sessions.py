@@ -5,7 +5,7 @@ from threading import Lock
 from uuid import UUID
 
 from nightdokk.app import recovery
-from nightdokk.app.containers import NetworkReleases, stop_or_try_again
+from nightdokk.app.containers import NetworkReleases
 from nightdokk.app.endings import Endings
 from nightdokk.app.launching import LaunchPlace, container_spec
 from nightdokk.app.reply_question import require_open_question
@@ -211,7 +211,8 @@ class SessionService:
                     current = self._sessions.get_session(session.id)
                     if self._superseded(session, current):
                         return current
-                    self._move(session, SessionState.FAILED, error=str(exc))
+                    failed = self._ending.with_unsaved_container(session)
+                    self._move(failed, SessionState.FAILED, error=str(exc))
                 raise
 
     def _superseded(self, session: Session, current: Session) -> bool:
@@ -234,15 +235,18 @@ class SessionService:
             self._ending.begin_launch(session.id)
         with self._ending.launching(session.id):
             container_id = self._execution.start_container(spec)
+            self._ending.keep_container(session.id, container_id)
             clean = session.recovery.validated_copy(failed_resumes=0, problem=None)
             launched = session.validated_copy(
                 container_id=container_id, stream_line_offset=0, recovery=clean
             )
             try:
-                return self._move(launched, SessionState.RUNNING)
+                launched = self._move(launched, SessionState.RUNNING)
             except Exception:
-                stop_or_try_again(self._execution, container_id)
+                self._ending.stop_container(self._execution, session)
                 raise
+            self._ending.forget_container(session.id)
+            return launched
 
     def _archive(self, session_id: UUID) -> None:
         self._pending_path(session_id).unlink(missing_ok=True)
@@ -264,9 +268,10 @@ class SessionService:
                 if self._ending.claim(session_id):
                     break
         with self._ending.finishing(session_id):
-            stop_or_try_again(self._execution, session.container_id)
+            session = self._ending.stop_container(self._execution, session)
             with self._networks.released(session), self._sessions.stream_transaction():
                 current = self._sessions.get_session(session_id)
+                current = current.validated_copy(container_id=session.container_id)
                 state, error = self._ending.outcome(session_id, state, error)
                 ended = self._move(current, state, error=error)
             self._archive(session_id)
@@ -333,8 +338,7 @@ class SessionService:
         command = self._providers[session.provider].build_command(
             prompt, session.provider_session_id, session.mode
         )
-        stop_or_try_again(self._execution, session.container_id)
-        return self._launch(session, command)
+        return self._launch(self._ending.stop_container(self._execution, session), command)
 
     def _handle(self, session: Session, event: ProviderEvent) -> Session:
         match event:
