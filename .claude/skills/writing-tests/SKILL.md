@@ -11,6 +11,16 @@ description: How to write tests. Use before adding or changing a test.
 - **Git:** real, not mocked. A test of code that runs Git commands creates a small repository in a temporary folder.
 - **Containers, AI agents, external services, and clocks:** fake.
 
+## A test must be able to fail
+
+Break the code the test covers, see the test fail, then restore the code. These mistakes let a test pass on broken code:
+
+- **An empty list.** Before a loop over found elements, check that there is at least one.
+- **An expected value from the code under test.** Write the value itself, such as `30 days`, not the constant the code uses.
+- **A reply instead of a result.** After an action, check what changed, such as the new task on the board, not only the message about it.
+- **Data that hides the mistake.** When the code picks one item, make the right one different from the first and from the default.
+- **A "not shown" check alone.** Also check a case where the same thing is shown.
+
 ## Where a test goes
 
 Pick the fastest check that can catch the problem:
