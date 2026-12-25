@@ -7,6 +7,7 @@ import type {
   RemoteAccessChange,
   SessionState,
   TagComparison,
+  ThemeSettings,
 } from './types';
 
 type JsonBody<Response> = Response extends { content: { 'application/json': infer Body } } ? Body : never;
@@ -67,6 +68,13 @@ export const api = {
   backupSettings: () => request<Get<'/api/settings/backup'>>('/api/settings/backup'),
   changeBackupSettings: (body: BackupSettings) =>
     request<Put<'/api/settings/backup'>>('/api/settings/backup', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+  themeSettings: () => request<Get<'/api/settings/theme'>>('/api/settings/theme'),
+  changeThemeSettings: (body: ThemeSettings) =>
+    request<Put<'/api/settings/theme'>>('/api/settings/theme', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),

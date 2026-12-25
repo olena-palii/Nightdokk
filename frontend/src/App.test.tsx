@@ -1,9 +1,10 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readAppearance } from '@/features/appearance/appearance';
+import { chooseDesign, startDesign } from '@/features/appearance/design';
 import { App } from './App';
 
-let autoBackup: boolean;
+let settings: Record<string, unknown>;
 let runs: unknown[];
 let remoteAccess: { enabled: boolean; on_this_computer: boolean; devices: unknown[] };
 
@@ -44,7 +45,7 @@ async function openSettings() {
 
 describe('the product Settings page', () => {
   beforeEach(() => {
-    autoBackup = false;
+    settings = { '/api/settings/backup': { auto_backup: false }, '/api/settings/theme': { default_theme: null } };
     runs = [];
     remoteAccess = { enabled: false, on_this_computer: true, devices: [] };
     window.localStorage.clear();
@@ -58,8 +59,8 @@ describe('the product Settings page', () => {
         if (init?.method === 'DELETE') remoteAccess = { ...remoteAccess, devices: [] };
         return reply(remoteAccess);
       }
-      if (init?.method === 'PUT') autoBackup = (JSON.parse(init.body as string) as { auto_backup: boolean }).auto_backup;
-      return reply({ auto_backup: autoBackup });
+      if (init?.method === 'PUT') settings[url] = JSON.parse(init.body as string);
+      return reply(settings[url]);
     });
   });
 
@@ -83,6 +84,35 @@ describe('the product Settings page', () => {
     expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
     expect(screen.getByRole('combobox', { name: 'Light or dark' })).toHaveTextContent('Dark');
     expect(readAppearance()).toBe('dark');
+  });
+
+  it('opens a browser without a choice of its own in the saved default theme', async () => {
+    startDesign();
+    await openSettings();
+    const save = screen.getByRole('button', { name: 'Save current as default' });
+    fireEvent.click(screen.getByRole('combobox', { name: 'Theme' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Signal' }));
+    await screen.findByText(/^Shift log\. Every browser/);
+    fireEvent.click(save);
+    expect(await screen.findByText('Default theme: Signal')).toBeInTheDocument();
+    expect(save).toBeDisabled();
+
+    cleanup();
+    window.localStorage.clear();
+    startDesign();
+    expect(document.documentElement).toHaveAttribute('data-design', 'shift-log');
+    render(<App />);
+    await screen.findByText(/^Signal\. Every browser/);
+    expect(document.documentElement).toHaveAttribute('data-design', 'signal');
+  });
+
+  it("keeps this browser's own theme when the default is another one", async () => {
+    settings['/api/settings/theme'] = { default_theme: 'signal' };
+    chooseDesign('shift-log');
+    await openSettings();
+    await screen.findByText(/^Signal\. Every browser/);
+    expect(screen.getByRole('button', { name: 'Save current as default' })).toBeEnabled();
+    expect(document.documentElement).toHaveAttribute('data-design', 'shift-log');
   });
 
   it('says the change was not saved, and why, when the backend cannot make the copy', async () => {

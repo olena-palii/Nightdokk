@@ -11,6 +11,7 @@ import { provideBoards } from '@/store/boards';
 import { ChatDraftProvider } from '@/store/chatDrafts';
 import { provideChats } from '@/store/chats';
 import { StoreProviders, type Provide } from '@/store/createSlice';
+import { provideDefaultTheme } from '@/store/defaultTheme';
 import { provideDemoControls } from '@/store/demo';
 import { provideExperiments } from '@/store/experiments';
 import { provideInbox } from '@/store/inbox';
@@ -31,6 +32,7 @@ import { useMockBackups } from './slices/backups';
 import { INITIAL_BLIND_RUNS, useMockBlindTests } from './slices/blindTests';
 import { useMockBoards } from './slices/boards';
 import { useMockChats } from './slices/chats';
+import { useMockDefaultTheme } from './slices/defaultTheme';
 import { useMockDemo } from './slices/demo';
 import { useMockExperiments } from './slices/experiments';
 import { useMockInbox } from './slices/inbox';
@@ -86,6 +88,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
   const chats = useMockChats();
   const sounds = useMockSounds();
   const backups = useMockBackups();
+  const defaultTheme = useMockDefaultTheme();
   const remoteAccess = useMockRemoteAccess();
   const blindTests = useMockBlindTests(setRuns);
   const demo = useMockDemo(blindTests.completeBlindRounds);
@@ -103,6 +106,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
     provideChats(chats.store),
     provideSounds(sounds.store),
     provideBackups(backups.store),
+    provideDefaultTheme(defaultTheme.store),
     provideRemoteAccess(remoteAccess.store),
     provideBlindTests(blindTests.store),
     provideInsights(MOCK_INSIGHTS),

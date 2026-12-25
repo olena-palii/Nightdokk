@@ -200,6 +200,7 @@ def test_upgrade_preserves_and_aggregates_token_usage(tmp_path: Path) -> None:
         "202612221000_session_question.sql",
         "202612221336_issues.sql",
         "202612221400_run_source_ref.sql",
+        "202612250300_default_theme.sql",
     ]
     migrated = SqliteSessionRepository(db).get_session(session.id)
     assert migrated.needs_graphics is False

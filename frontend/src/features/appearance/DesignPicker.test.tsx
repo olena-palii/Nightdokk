@@ -2,7 +2,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, it } from 'vitest';
 import { DesignPicker } from './DesignPicker';
-import { DESIGNS, startDesign } from './design';
+import { applyDefaultDesign, chooseDesign, DESIGNS, followDefaultDesign, startDesign } from './design';
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -35,5 +35,15 @@ it('changes the theme in every picker at once and keeps it for the next visit', 
 it('falls back to the first theme when the saved one no longer exists', () => {
   window.localStorage.setItem('nightdokk:design', 'gone');
   startDesign();
+  expect(document.documentElement).toHaveAttribute('data-design', 'shift-log');
+});
+
+it('opens in the default theme at once on the next visit, and follows a new default after saving its own as default', () => {
+  chooseDesign('signal');
+  applyDefaultDesign('signal');
+  followDefaultDesign('signal');
+  startDesign();
+  expect(document.documentElement).toHaveAttribute('data-design', 'signal');
+  applyDefaultDesign('shift-log');
   expect(document.documentElement).toHaveAttribute('data-design', 'shift-log');
 });

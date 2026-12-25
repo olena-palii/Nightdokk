@@ -12,11 +12,14 @@ import { RunsListPage } from '@/features/runs-list/RunsListPage';
 import { GeneralSettings } from '@/features/settings/GeneralSettings';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import { useApiBackups } from '@/hooks/useApiBackups';
+import { useApiDefaultTheme } from '@/hooks/useApiDefaultTheme';
 import { useApiRemoteAccess } from '@/hooks/useApiRemoteAccess';
 import { useApiRunDetails } from '@/hooks/useApiRunDetails';
 import { useApiRunIssues } from '@/hooks/useApiRunIssues';
 import { useApiRuns } from '@/hooks/useApiRuns';
 import { provideBackups } from '@/store/backups';
+import { StoreProviders } from '@/store/createSlice';
+import { provideDefaultTheme } from '@/store/defaultTheme';
 import { provideOrchestratorRuns } from '@/store/orchestratorRuns';
 import { provideRemoteAccess } from '@/store/remoteAccess';
 import { provideRunDetails } from '@/store/runDetails';
@@ -171,37 +174,41 @@ export function App() {
   const details = useApiRunDetails(page === 'agents' ? openRunId(hash) : null);
   const issues = useApiRunIssues(page === 'agents' ? openRunId(hash) : null);
   const remoteAccess = useApiRemoteAccess();
+  const defaultTheme = useApiDefaultTheme();
   const Page = PAGES[page];
   const needYou = needsYouCount(runs.runs);
   useEffect(() => {
     document.title = titleWithCount('Nightdokk', needYou);
   }, [needYou]);
 
-  return provideRemoteAccess(remoteAccess)(
-    provideOrchestratorRuns(runs)(
-      provideRunDetails(details)(
-        provideRunIssues(issues)(
-          <AppShell
-            pageKey={page}
-            settingsActive={page === 'settings'}
-            onSettings={open(SETTINGS_HASH)}
-            inbox={BUILT_ALONE ? null : <InboxTransfer />}
-            summary={
-              <>
-                <span>
-                  {runs.connection === 'live'
-                    ? String(runs.runs.filter((run) => run.state === 'running').length) + ' running  /  ' + String(needYou) + ' need you'
-                    : 'Control plane · ' + runs.connection}
-                </span>
-                <ConnectedDevicesCount onOpen={() => openSettingsSection('remote-access')} />
-              </>
-            }
-            groups={navGroups(page)}
-            mainClassName={MAIN_CLASSES[page]}>
-            <Page hash={hash} />
-          </AppShell>,
-        ),
-      ),
-    ),
+  const stores = [
+    provideRemoteAccess(remoteAccess),
+    provideDefaultTheme(defaultTheme),
+    provideOrchestratorRuns(runs),
+    provideRunDetails(details),
+    provideRunIssues(issues),
+  ];
+  return (
+    <StoreProviders slices={stores}>
+      <AppShell
+        pageKey={page}
+        settingsActive={page === 'settings'}
+        onSettings={open(SETTINGS_HASH)}
+        inbox={BUILT_ALONE ? null : <InboxTransfer />}
+        summary={
+          <>
+            <span>
+              {runs.connection === 'live'
+                ? String(runs.runs.filter((run) => run.state === 'running').length) + ' running  /  ' + String(needYou) + ' need you'
+                : 'Control plane · ' + runs.connection}
+            </span>
+            <ConnectedDevicesCount onOpen={() => openSettingsSection('remote-access')} />
+          </>
+        }
+        groups={navGroups(page)}
+        mainClassName={MAIN_CLASSES[page]}>
+        <Page hash={hash} />
+      </AppShell>
+    </StoreProviders>
   );
 }

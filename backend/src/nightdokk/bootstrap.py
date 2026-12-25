@@ -330,7 +330,7 @@ def _compose(
     )
     analytics.install(app, db)
     issues.install(app, db, clock)
-    settings.install(app, retention)
+    settings.install(app, db, retention)
     remote_access.install(
         app,
         remote_access.RemoteAccessWiring(clock, home_address, build_product_pages),

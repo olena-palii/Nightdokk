@@ -4,22 +4,32 @@ export const DESIGNS = [
 ] as const;
 export type Design = (typeof DESIGNS)[number]['value'];
 
-const STORAGE_KEY = 'nightdokk:design';
+const OWN_KEY = 'nightdokk:design';
+const DEFAULT_KEY = 'nightdokk:design-default';
 
-function knownDesign(name: string | null | undefined): Design {
-  return DESIGNS.find(({ value }) => value === name)?.value ?? DESIGNS[0].value;
-}
+let own: Design | undefined;
 
-function savedDesign(): Design {
+const findDesign = (name: string | null | undefined): Design | undefined => DESIGNS.find(({ value }) => value === name)?.value;
+
+export const designOrFirst = (name: string | null | undefined): Design => findDesign(name) ?? DESIGNS[0].value;
+
+export const designLabel = (design: Design): string => DESIGNS.find(({ value }) => value === design)?.label ?? design;
+
+function read(key: string): string | null {
   try {
-    return knownDesign(window.localStorage.getItem(STORAGE_KEY));
+    return window.localStorage.getItem(key);
   } catch {
-    return DESIGNS[0].value;
+    return null;
   }
 }
 
-function paint(design: Design): void {
-  document.documentElement.dataset['design'] = design;
+function keep(key: string, name: string | null): void {
+  try {
+    if (name === null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, name);
+  } catch {
+    return;
+  }
 }
 
 const listeners = new Set<() => void>();
@@ -29,20 +39,35 @@ export function onDesign(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+function show(design: Design): void {
+  document.documentElement.dataset['design'] = design;
+  for (const listener of listeners) listener();
+}
+
 export function shownDesign(): Design {
-  return knownDesign(document.documentElement.dataset['design']);
+  return designOrFirst(document.documentElement.dataset['design']);
 }
 
 export function chooseDesign(design: Design): void {
-  paint(design);
-  for (const listener of listeners) listener();
-  try {
-    window.localStorage.setItem(STORAGE_KEY, design);
-  } catch {
-    return;
-  }
+  own = design;
+  keep(OWN_KEY, design);
+  show(design);
+}
+
+export const keptDefaultDesign = (): string | null => read(DEFAULT_KEY);
+
+export function applyDefaultDesign(name: string | null): void {
+  keep(DEFAULT_KEY, name);
+  if (own === undefined) show(designOrFirst(name));
+}
+
+export function followDefaultDesign(design: Design): void {
+  if (own !== design) return;
+  own = undefined;
+  keep(OWN_KEY, null);
 }
 
 export function startDesign(): void {
-  paint(savedDesign());
+  own = findDesign(read(OWN_KEY));
+  show(own ?? designOrFirst(keptDefaultDesign()));
 }

@@ -56,6 +56,7 @@ def test_migrate_is_idempotent_and_creates_all_tables(tmp_path: Path) -> None:
         "202612221000_session_question.sql",
         "202612221336_issues.sql",
         "202612221400_run_source_ref.sql",
+        "202612250300_default_theme.sql",
     ]
     assert second == []
 
@@ -79,7 +80,7 @@ def test_feature_migration_applies_to_an_existing_database(tmp_path: Path) -> No
 
     applied = db.migrate((*migration_directories()[:1], feature))
 
-    assert old[-1] == "202612221400_run_source_ref.sql"
+    assert old[-1] == "202612250300_default_theme.sql"
     assert applied == ["202612141200_note_tags.sql", "202612151200_notes.sql"]
     assert db.migrate((*migration_directories()[:1], feature)) == []
     with db.connect() as conn:
