@@ -1,0 +1,33 @@
+import { expect, test, type Page } from '@playwright/test';
+import { laptop, monitor, phone, tabletLandscape, tabletPortrait } from './screens';
+
+const menu = (page: Page) => page.getByRole('navigation', { name: 'Pages' });
+const toggle = (page: Page) => page.getByRole('button', { name: /^(Collapse|Expand) the menu/ });
+const names = (page: Page) => menu(page).getByText('Knowledge', { exact: true });
+
+for (const screen of [monitor, laptop, tabletLandscape]) {
+  test(`the menu collapses to icons and stays so after a reload at ${String(screen.width)}px`, async ({ page }) => {
+    await page.setViewportSize(screen);
+    await page.goto('/prototype.html#/agents/orchestrators');
+    await expect(names(page)).toBeVisible();
+
+    await toggle(page).click();
+    await expect(names(page)).toBeHidden();
+    await expect(menu(page).getByRole('button', { name: 'Knowledge' })).toBeInViewport({ ratio: 1 });
+    await page.reload();
+    await expect(menu(page)).toBeVisible();
+    await expect(names(page)).toBeHidden();
+
+    await toggle(page).click();
+    await expect(names(page)).toBeVisible();
+  });
+}
+
+for (const screen of [tabletPortrait, phone]) {
+  test(`there is no button for the menu at ${String(screen.width)}px`, async ({ page }) => {
+    await page.setViewportSize(screen);
+    await page.goto('/prototype.html#/agents/orchestrators');
+    await expect(page.locator('main')).toBeVisible();
+    await expect(toggle(page)).toBeHidden();
+  });
+}

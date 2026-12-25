@@ -1,10 +1,11 @@
 import { useMemo, useState, type ReactNode, type Ref } from 'react';
-import { Maximize2, Minimize2 } from 'lucide-react';
+import { Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { Glyph, ManagerDockContext, PageHeadContext, type ManagerDock, type WorkspaceNavGroup } from '@/ui';
 import { DefaultDesign } from '@/features/appearance/DefaultDesign';
 import { ThemeButton } from '@/features/appearance/ThemeButton';
 import { Compass } from './Compass';
 import { SideNav } from './SideNav';
+import { useMenuWidth } from './menuWidth';
 import { ReadingModeProvider, useReadingMode, useReadingModeState } from './readingMode';
 
 interface AppShellProps {
@@ -37,6 +38,16 @@ function FocusToggle() {
   );
 }
 
+function MenuToggle({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+  const label = collapsed ? 'Expand the menu' : 'Collapse the menu to icons';
+  const Icon = collapsed ? PanelLeftOpen : PanelLeftClose;
+  return (
+    <button type="button" className="mast-button menu-toggle" aria-label={label} title={label} onClick={onToggle}>
+      <Icon size={16} aria-hidden />
+    </button>
+  );
+}
+
 export function AppShell({
   groups,
   project,
@@ -57,6 +68,7 @@ export function AppShell({
   const headSlot = useMemo(() => ({ element: headElement, trailing: <FocusToggle /> }), [headElement]);
   const dock = useMemo<ManagerDock>(() => ({ launcher }), [launcher]);
   const readingMode = useReadingModeState(pageKey);
+  const menu = useMenuWidth();
   const active = groups.flatMap((group) => group.items).find((item) => item.active);
   return (
     <ManagerDockContext value={dock}>
@@ -64,10 +76,12 @@ export function AppShell({
         <div
           className="night-workspace"
           data-room={settingsActive ? 'Settings' : active?.label}
+          data-menu={menu.collapsed ? 'icons' : undefined}
           data-reading={readingMode.reading ? (pageKey === 'knowledge' ? 'book' : 'focus') : undefined}
           data-reading-moved={readingMode.moved ? 'true' : undefined}>
           <DefaultDesign />
           <header className="shift-mast" aria-label="Nightdokk">
+            <MenuToggle collapsed={menu.collapsed} onToggle={menu.toggle} />
             <div className="shift-brand">
               <div className="shift-title">
                 <span>Nightdokk</span>
