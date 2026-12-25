@@ -384,10 +384,15 @@ test('handles high-cardinality stress fixtures cleanly in Gallery', async ({ pag
 
   const search = page.getByRole('searchbox', { name: 'Search definitions' });
   const filterGroup = page.getByRole('group', { name: 'Filter definitions' });
-  await expect(filterGroup.getByRole('checkbox')).toHaveCount(100);
+  const options = filterGroup.getByRole('checkbox');
+  await expect(options).toHaveCount(100);
   expect((await filterGroup.boundingBox())?.height).toBeLessThanOrEqual(330);
+  await expect(options.last()).not.toBeInViewport();
+  await options.first().hover();
+  await page.mouse.wheel(0, 10000);
+  await expect(options.last()).toBeInViewport();
   await search.fill('agent-worker-042');
-  await expect(filterGroup.getByRole('checkbox')).toHaveCount(1);
+  await expect(options).toHaveCount(1);
   await expect(filterGroup.getByRole('checkbox', { name: 'agent-worker-042' })).toBeVisible();
 
   await page.mouse.wheel(0, 10000);
