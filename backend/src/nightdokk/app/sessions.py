@@ -389,8 +389,9 @@ class SessionService:
         return session
 
     def fail_missing_container(self, session: Session) -> Session:
+        updated = self._move(session, SessionState.FAILED, error="Managed container is missing")
         self._archive(session.id)
-        return self._move(session, SessionState.FAILED, error="Managed container is missing")
+        return updated
 
     def _pending_path(self, session_id: UUID) -> Path:
         return self._session_directory(session_id) / "stream.pending"
