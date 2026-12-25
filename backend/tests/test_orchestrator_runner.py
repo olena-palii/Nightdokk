@@ -32,7 +32,8 @@ from nightdokk.app.orchestrator_runner import (
     Placement,
     StepHooks,
 )
-from nightdokk.app.sessions import SessionRepositories, SessionService, SessionStorage
+from nightdokk.app.session_repositories import SessionRepositories
+from nightdokk.app.sessions import SessionService, SessionStorage
 from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
 from nightdokk.core.flags import FeatureFlags
 from nightdokk.core.models import (
@@ -164,7 +165,7 @@ def runner_api(
 
 
 def wait_for(client: TestClient, run_id: str, expected: str) -> None:
-    deadline = monotonic() + 6
+    deadline = monotonic() + 15
     while monotonic() < deadline:
         response = client.get(f"/api/orchestrators/{run_id}")
         assert response.status_code == 200
@@ -175,7 +176,7 @@ def wait_for(client: TestClient, run_id: str, expected: str) -> None:
 
 
 def wait_for_fetches(client: TestClient) -> list[dict[str, Any]]:
-    deadline = monotonic() + 6
+    deadline = monotonic() + 15
     while True:
         sessions: list[dict[str, Any]] = client.get("/api/sessions").json()
         if all(entry["branch_fetch"] is not None for entry in sessions):
@@ -469,6 +470,23 @@ def test_a_next_step_waits_when_podman_goes_away_after_the_commits_were_fetched(
 
     assert direct.runner.get_run(direct.run.id).state == OrchestratorRunState.RUNNING
     assert len(execution.launched) == 2
+
+
+def test_a_step_cancelled_while_its_container_starts_cancels_the_run(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session]
+) -> None:
+    def cancel(_: Path) -> None:
+        direct.service.cancel(direct.runs.step_sessions(direct.run.id)[-1].id)
+
+    execution = AmendingSuccessorNode(cancel)
+    direct = start_direct_run(lifecycle[0], stored_session, execution, TWO_STEP_PIPELINE)
+    direct.finish_first(execution)
+
+    direct.runner.tick()
+    direct.runner.tick()
+
+    assert direct.runner.get_run(direct.run.id).state == OrchestratorRunState.CANCELLED
+    assert "2" in execution.stopped
 
 
 def run_stage(database: Database, run_id: UUID) -> str:

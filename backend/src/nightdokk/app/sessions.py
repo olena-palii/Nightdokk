@@ -5,15 +5,17 @@ from threading import Lock
 from uuid import UUID
 
 from nightdokk.app import recovery
-from nightdokk.app.containers import released_network
+from nightdokk.app.containers import released_network, stop_or_try_again
 from nightdokk.app.launching import LaunchPlace, container_spec
 from nightdokk.app.reply_question import require_open_question
+from nightdokk.app.session_repositories import SessionRepositories
 from nightdokk.app.stopping import StartGate
 from nightdokk.app.stops import (
     STOP_MESSAGES,
     Stopped,
     acknowledged,
     can_cancel,
+    progress_changes,
     stop_changes,
     track_tool_calls,
     while_running,
@@ -48,24 +50,18 @@ from nightdokk.core.models import (
     WarningPayload,
 )
 from nightdokk.core.ports import (
-    ArtifactRepositoryPort,
     ClockPort,
     CompletedEvent,
     ErrorEvent,
-    EventRepositoryPort,
     ExecutionNodePort,
-    LimitRepositoryPort,
     NodeUnavailableError,
-    ProjectRepositoryPort,
     ProviderEvent,
     ProviderPort,
     RateLimitEvent,
     RetryEvent,
     SessionIdEvent,
-    SessionRepositoryPort,
     StopEvent,
     TokenUsageEvent,
-    TokenUsageRepositoryPort,
     ToolCallEvent,
     ToolResultEvent,
     UnknownProviderError,
@@ -94,16 +90,6 @@ class SessionHost:
     vcs: VcsPort
     clock: ClockPort
     storage: SessionStorage
-
-
-@dataclass(frozen=True)
-class SessionRepositories:
-    sessions: SessionRepositoryPort
-    events: EventRepositoryPort
-    usage: TokenUsageRepositoryPort
-    limits: LimitRepositoryPort
-    artifacts: ArtifactRepositoryPort
-    projects: ProjectRepositoryPort
 
 
 class SessionService:
@@ -177,18 +163,11 @@ class SessionService:
         error: str | Stopped | None = None,
     ) -> Session:
         state = transition(session.state, state)
-        now = self._clock.now()
-        running = state == SessionState.RUNNING
         updated = session.validated_copy(
-            state=state,
-            updated_at=now,
             paused_limit=paused,
             question_id=self._open_question(session, state),
+            **progress_changes(session, state, self._clock.now()),
             **stop_changes(session, error),
-            last_activity_at=now if running else session.last_activity_at,
-            open_tool_calls=0 if running else session.open_tool_calls,
-            started_at=session.started_at or (now if state == SessionState.RUNNING else None),
-            finished_at=now if state in TERMINAL_STATES else None,
         )
         blocked = (
             released_network(self._execution, session)
@@ -222,8 +201,9 @@ class SessionService:
                 source = CloneSource(worktree_path(self._vcs, project, session.source_ref))
             for root in (self._storage.workspaces, self._storage.artifacts):
                 self._execution.check_disk_space_bytes(root)
-            self._sessions.create_session(session, tags)
-            session = self._move(session, SessionState.PROVISIONING)
+            with self._sessions.stream_transaction():
+                self._sessions.create_session(session, tags)
+                session = self._move(session, SessionState.PROVISIONING)
             try:
                 self._session_directory(session.id).mkdir()
                 self.artifact_directory(session.id).mkdir()
@@ -231,8 +211,15 @@ class SessionService:
                 prepare_workspace(self._vcs, source, session, folders)
                 return self._launch(session, command)
             except (OSError, RuntimeError) as exc:
-                self._move(session, SessionState.FAILED, error=str(exc))
+                with self._sessions.stream_transaction():
+                    current = self._sessions.get_session(session.id)
+                    if self._superseded(session, current):
+                        return current
+                    self._move(session, SessionState.FAILED, error=str(exc))
                 raise
+
+    def _superseded(self, session: Session, current: Session) -> bool:
+        return current.state != session.state or session.id in self._ending
 
     def _launch(self, session: Session, command: tuple[str, ...]) -> Session:
         repository = self._projects.get_project(session.project_id).repo_path
@@ -246,14 +233,19 @@ class SessionService:
         spec = container_spec(session, self._providers[session.provider], command, place)
         container_id = self._execution.start_container(spec)
         clean = session.recovery.validated_copy(failed_resumes=0, problem=None)
+        launched = session.validated_copy(
+            container_id=container_id, stream_line_offset=0, recovery=clean
+        )
         try:
-            launched = session.validated_copy(
-                container_id=container_id, stream_line_offset=0, recovery=clean
-            )
-            return self._move(launched, SessionState.RUNNING)
+            with self._sessions.stream_transaction():
+                current = self._sessions.get_session(session.id)
+                if not self._superseded(session, current):
+                    return self._move(launched, SessionState.RUNNING)
         except Exception:
             self._execution.stop_container(container_id)
             raise
+        stop_or_try_again(self._execution, container_id)
+        return current
 
     def _archive(self, session_id: UUID) -> None:
         self._pending_path(session_id).unlink(missing_ok=True)
@@ -273,7 +265,7 @@ class SessionService:
             self._ending.add(session.id)
         try:
             if session.container_id is not None:
-                self._execution.stop_container(session.container_id)
+                stop_or_try_again(self._execution, session.container_id)
             ended = self._move(session, state, error=error)
             self._archive(session.id)
         finally:
@@ -489,11 +481,16 @@ class SessionService:
         if not self._reading(session, reader):
             return session
         code = self._execution.inspect_container(reader.container_id).exit_code
-        if code == 0:
-            session = self._move(session, SessionState.COMPLETED)
-        else:
-            available, now = self._execution.is_available(), self._clock.now()
-            session = self._hold(session, recovery.hold_for_exit(session, code, now, available))
+        available = code == 0 or self._execution.is_available()
+        with self._sessions.stream_transaction():
+            session = self._sessions.get_session(reader.session_id)
+            if not self._reading(session, reader):
+                return session
+            if code == 0:
+                session = self._move(session, SessionState.COMPLETED)
+            else:
+                now = self._clock.now()
+                session = self._hold(session, recovery.hold_for_exit(session, code, now, available))
         if session.state in TERMINAL_STATES:
             self._archive(reader.session_id)
         return session

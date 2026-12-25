@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 from nightdokk.core.models import Session, SessionStop, StopKind
 from nightdokk.core.ports import ProviderEvent, ToolCallEvent, ToolResultEvent
-from nightdokk.core.state_machine import SessionState, transition
+from nightdokk.core.state_machine import TERMINAL_STATES, SessionState, transition
 
 STOP_MESSAGES: dict[StopKind, str] = {
     StopKind.SIGN_IN: "The provider is signed out",
@@ -55,6 +55,18 @@ def while_running(still: Callable[[Session], bool]) -> Callable[[Session], bool]
 def can_cancel(session: Session) -> bool:
     transition(session.state, SessionState.CANCELLED)
     return True
+
+
+def progress_changes(session: Session, state: SessionState, now: datetime) -> dict[str, object]:
+    running = state == SessionState.RUNNING
+    return {
+        "state": state,
+        "updated_at": now,
+        "last_activity_at": now if running else session.last_activity_at,
+        "open_tool_calls": 0 if running else session.open_tool_calls,
+        "started_at": session.started_at or (now if running else None),
+        "finished_at": now if state in TERMINAL_STATES else None,
+    }
 
 
 def stop_changes(session: Session, error: str | Stopped | None) -> dict[str, object]:

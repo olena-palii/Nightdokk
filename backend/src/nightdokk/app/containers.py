@@ -1,5 +1,6 @@
 import logging
 
+from nightdokk.app.node_watch import require_node
 from nightdokk.core.models import NetworkBlockedPayload, Session
 from nightdokk.core.ports import ExecutionNodePort, SessionRepositoryPort
 from nightdokk.core.state_machine import SessionState
@@ -26,6 +27,15 @@ class ContainerCleanup:
         ]
         for container in finished:
             self._execution.remove_container(container.id)
+
+
+def stop_or_try_again(execution: ExecutionNodePort, container_id: str) -> None:
+    try:
+        execution.stop_container(container_id)
+    except (RuntimeError, OSError):
+        _logger.exception("Container %s did not stop, trying once more", container_id)
+        require_node(execution)
+        execution.stop_container(container_id)
 
 
 def released_network(

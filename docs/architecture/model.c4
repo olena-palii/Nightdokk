@@ -201,6 +201,12 @@ model {
             file 'backend/src/nightdokk/app/stream_files.py'
           }
         }
+        sessionRepositories = module 'SessionRepositories' {
+          description 'Names the stores a session is saved in'
+          metadata {
+            file 'backend/src/nightdokk/app/session_repositories.py'
+          }
+        }
         stops = module 'Stops' {
           description 'Decides when a turn has stalled and which stop a person has acknowledged'
           metadata {

@@ -42,7 +42,8 @@ class LogReaders:
 
     def _read(self, session_id: UUID) -> Exception | None:
         try:
-            self._sessions.consume_logs(session_id)
+            if self._sessions.get_session(session_id).state == SessionState.RUNNING:
+                self._sessions.consume_logs(session_id)
         except Exception as exc:
             _logger.exception("Session log reader failed for %s", session_id)
             return exc

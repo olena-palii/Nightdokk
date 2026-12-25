@@ -16,7 +16,8 @@ from nightdokk.adapters.sqlite.sessions import (
 )
 from nightdokk.adapters.sqlite.usage import SqliteLimitRepository, SqliteTokenUsageRepository
 from nightdokk.adapters.vcs import GitVcsAdapter
-from nightdokk.app.sessions import SessionHost, SessionRepositories, SessionService, SessionStorage
+from nightdokk.app.session_repositories import SessionRepositories
+from nightdokk.app.sessions import SessionHost, SessionService, SessionStorage
 from nightdokk.core.models import Session
 from support import GIT, Lifecycle, create_session
 

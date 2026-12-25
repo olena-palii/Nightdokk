@@ -131,7 +131,7 @@ def build_sessions_router(api: SessionApi) -> APIRouter:
     @router.post("/{session_id}/cancel")
     def cancel(session_id: UUID) -> Session:
         get_session(session_id)
-        with http_errors((ValueError, 409)):
+        with http_errors((ValueError, 409), (UNAVAILABLE, 503)):
             return service.cancel(session_id)
 
     @router.get(
