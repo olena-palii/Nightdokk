@@ -1,5 +1,5 @@
 import { FileText } from 'lucide-react';
-import { useEffect, useRef, type DragEvent } from 'react';
+import { useEffect, useRef, type PointerEvent } from 'react';
 import { runStatus } from '@/domain/format';
 import type { BoardColumn, BoardTask, Run, TaskPlan } from '@/domain/types';
 import { runAgent } from '@/domain/runAgents';
@@ -25,8 +25,7 @@ export interface TaskCardProps {
   fixes: readonly string[];
   targeted?: boolean;
   isDragging: boolean;
-  onDragStart: (event: DragEvent<HTMLDivElement>) => void;
-  onDragEnd: () => void;
+  onDragPress: (event: PointerEvent<HTMLDivElement>) => void;
   onDelegate: () => void;
   onOpenPlan: () => void;
   onOpenRun: (runId: string, target?: RunFileTarget) => void;
@@ -129,8 +128,7 @@ export function TaskCard({
   fixes,
   targeted,
   isDragging,
-  onDragStart,
-  onDragEnd,
+  onDragPress,
   onDelegate,
   onOpenPlan,
   onOpenRun,
@@ -149,13 +147,11 @@ export function TaskCard({
       aria-label={task.title}
       tabIndex={targeted ? -1 : undefined}
       data-column={column}
-      draggable={canDrag}
-      onDragStart={canDrag ? onDragStart : undefined}
-      onDragEnd={canDrag ? onDragEnd : undefined}
+      onPointerDown={canDrag ? onDragPress : undefined}
       className={cx(
         'flex flex-col overflow-hidden transition-colors hover:border-highlight-border',
         targeted && 'focus:focus-outline',
-        canDrag && 'cursor-grab active:cursor-grabbing',
+        canDrag && 'cursor-grab select-none active:cursor-grabbing',
         isDragging && 'opacity-50',
       )}>
       <div className="flex flex-1 flex-col gap-1.5 px-2 xl:px-3 py-2.5">

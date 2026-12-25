@@ -14,14 +14,14 @@ export function FlatColumns({
     <div className="grid grid-cols-1 gap-3 @min-[56rem]:grid-cols-5 @min-[56rem]:gap-1.5 xl:gap-3">
       {boardColumns.map((column) => {
         const columnTasks = tasksInColumn(visibleTasks, column);
-        const { isDropTarget, handlers } = columnDropProps(column);
+        const { isDropTarget, attributes } = columnDropProps(column);
 
         return (
           <Panel
             as="section"
             key={column}
             aria-label={`All tasks ${COLUMN_LABELS[column]}`}
-            {...handlers}
+            {...attributes}
             className={cx(
               'flex min-h-10 @min-[56rem]:min-h-48 flex-col gap-2 bg-surface-subtle/60 px-2.5 pb-2.5 transition-colors @min-[56rem]:px-1 @min-[56rem]:pb-1 xl:px-2.5 xl:pb-2.5',
               isDropTarget && 'bg-highlight/50 ring-1 ring-inset ring-highlight-border',
