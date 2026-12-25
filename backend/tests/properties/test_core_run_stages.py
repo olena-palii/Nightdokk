@@ -158,7 +158,9 @@ def test_a_new_commit_starts_with_empty_facts_and_waits_for_its_own_checks(facts
     assert work_outcome(after) == WorkOutcome.WAIT_FOR_CHECKS
 
 
-long_logs = st.text(min_size=1, max_size=50).map(lambda line: (line * 20_000)[:20_000])
+long_logs = st.integers(2_000, 3_000).map(
+    lambda count: "\n".join(f"line {number}" for number in range(count))
+)
 
 
 @given(st.text(max_size=300) | long_logs)
