@@ -4,6 +4,7 @@ from uuid import UUID
 import pytest
 
 from nightdokk.app.log_readers import READ_AGAIN_SECONDS, LogReaders
+from nightdokk.core.models import Session
 from nightdokk.core.state_machine import SessionState
 from support import Lifecycle
 
@@ -134,4 +135,26 @@ def test_a_session_whose_cancel_failed_is_read_on(
     LogReaders(service, wait).follow(session.id)
     cancelled.join(5)
 
+    assert service.get_session(session.id).state is SessionState.COMPLETED
+
+
+def test_waiting_for_a_cancel_costs_no_attempt_to_read(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    started = service.start(session, "hello")
+    consume = service.consume_logs
+    waits: list[float] = []
+    reads: list[UUID] = []
+
+    def cut_off_by_a_cancel(session_id: UUID) -> Session:
+        reads.append(session_id)
+        return started if len(reads) <= 10 else consume(session_id)
+
+    monkeypatch.setattr(service, "consume_logs", cut_off_by_a_cancel)
+    execution.lines = ["id\n", "done\n"]
+
+    LogReaders(service, waits.append).follow(session.id)
+
+    assert waits == [1] * 10
     assert service.get_session(session.id).state is SessionState.COMPLETED

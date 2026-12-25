@@ -71,10 +71,16 @@ def test_a_cancel_while_a_container_starts_stops_it_and_stays(
     _prepare(lifecycle, launch)
     _during_launch(lifecycle, monkeypatch, lambda: service.cancel(session.id))
 
+    refused = BlockedHost(host="example.com", count=1)
+    execution.blocked = NetworkBlockedPayload(hosts=(refused,), more_hosts=0)
+
     assert launch(lifecycle).state is SessionState.CANCELLED
 
     assert service.get_session(session.id).state is SessionState.CANCELLED
-    assert execution.stopped[-1] == str(len(execution.launched))
+    launched = str(len(execution.launched))
+    assert execution.stopped[-1] == launched
+    assert execution.released[-1] == launched
+    assert "network_blocked" in [event.kind for event in service.events_after(session.id, 0)]
 
 
 @pytest.mark.parametrize("launch", [_reply, _limit_resume])
@@ -238,10 +244,12 @@ def test_an_early_network_result_waits_for_a_cancel_under_way_and_is_dropped_aft
     service, session, execution, _, _ = lifecycle
     running = service.start(session, "hello")
     networks = NetworkReleases(execution)
+    refused = BlockedHost(host="example.com", count=1)
+    execution.blocked = NetworkBlockedPayload(hosts=(refused,), more_hosts=0)
 
     networks.release_early(running)
     networks.forget(running)
-    networks.release(running)
+    assert networks.release(running) == execution.blocked
     assert execution.released == ["1"]
 
     networks.release_early(running)
@@ -296,14 +304,13 @@ def test_a_repeated_cancel_releases_the_network_that_could_not_be_released_befor
     assert "network_blocked" in kinds
 
 
+@pytest.mark.parametrize("launch", [_reply, _limit_resume])
 def test_a_container_left_by_a_cancel_that_failed_is_stopped_before_the_next_resume(
-    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, launch: Launch
 ) -> None:
-    service, session, execution, clock, _ = lifecycle
-    _stop_at(lifecycle, "quota")
+    service, session, execution, _, _ = lifecycle
+    _prepare(lifecycle, launch)
     stopping, resumed = Event(), Event()
-    scheduler = LimitScheduler(service, clock, lambda _: None)
-    clock.offset = timedelta(minutes=6)
 
     def refuse_cancel() -> None:
         with pytest.raises(RuntimeError, match="podman stop failed"):
@@ -327,13 +334,39 @@ def test_a_container_left_by_a_cancel_that_failed_is_stopped_before_the_next_res
 
     monkeypatch.setattr(execution, "stop_container", fail_during_cancel)
     _during_launch(lifecycle, monkeypatch, cancel_meanwhile)
-    scheduler.tick()
+    launch(lifecycle)
     resumed.set()
     cancel.join(5)
-    assert service.get_session(session.id).state is SessionState.PAUSED_LIMIT
+    waiting = service.get_session(session.id)
+    assert waiting.state in (SessionState.PAUSED_LIMIT, SessionState.WAITING_INPUT)
     execution.stopped.clear()
 
-    scheduler.tick()
+    launch(lifecycle)
 
     assert service.get_session(session.id).container_id == "3"
     assert execution.stopped == ["2"]
+
+
+def test_a_network_release_that_failed_is_tried_again_and_never_replaces_a_result(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    running = service.start(session, "hello")
+    refused = BlockedHost(host="example.com", count=1)
+    blocked = NetworkBlockedPayload(hosts=(refused,), more_hosts=0)
+    networks = NetworkReleases(execution)
+
+    def fail(_: str) -> None:
+        raise RuntimeError("Cannot connect to Podman")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(execution, "release_network", fail)
+        networks.release_early(running)
+        networks.forget(running)
+    execution.blocked = blocked
+    assert networks.release(running) == blocked
+
+    networks.release_early(running)
+    monkeypatch.setattr(execution, "release_network", fail)
+    networks.release_early(running)
+    assert networks.release(running) == blocked

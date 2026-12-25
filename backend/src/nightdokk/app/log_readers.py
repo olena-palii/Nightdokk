@@ -13,6 +13,10 @@ READ_AGAIN_SECONDS = (1, 5, 15, 30, 60)
 _READ_WELL = timedelta(minutes=1)
 
 
+class _CancelPendingError(RuntimeError):
+    pass
+
+
 class LogReaders:
     def __init__(self, sessions: SessionService, wait: Callable[[float], None] = sleep) -> None:
         self._sessions = sessions
@@ -29,6 +33,9 @@ class LogReaders:
             error = self._read(session_id)
             if error is None:
                 return
+            if isinstance(error, _CancelPendingError):
+                self._wait(READ_AGAIN_SECONDS[0])
+                continue
             offset = self._offset_to_continue(session_id, error, reached)
             if offset is None:
                 return
@@ -51,7 +58,7 @@ class LogReaders:
             return exc
         if after.state != SessionState.RUNNING or after.container_id != before.container_id:
             return None
-        return RuntimeError("Reading stopped for a cancel that did not finish")
+        return _CancelPendingError()
 
     def _offset_to_continue(self, session_id: UUID, error: Exception, reached: int) -> int | None:
         try:

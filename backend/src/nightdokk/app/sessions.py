@@ -244,7 +244,8 @@ class SessionService:
         except Exception:
             self._execution.stop_container(container_id)
             raise
-        stop_unwanted(self._execution, container_id)
+        if (blocked := stop_unwanted(self._execution, current, container_id)) is not None:
+            self._event(current, blocked)
         return current
 
     def _archive(self, session_id: UUID) -> None:
@@ -308,8 +309,6 @@ class SessionService:
         if session.paused_limit is None or session.paused_limit.resume_at > self._clock.now():
             raise ValueError("The session has no expired quota pause")
         with self.starts.starting():
-            if session.container_id is not None:
-                self._execution.stop_container(session.container_id)
             return self._resume(session, "Continue the previous task.")
 
     def fail_reading(self, session_id: UUID, error: str) -> None:
@@ -335,6 +334,8 @@ class SessionService:
         command = self._providers[session.provider].build_command(
             prompt, session.provider_session_id, session.mode
         )
+        if session.container_id is not None:
+            self._execution.stop_container(session.container_id)
         return self._launch(session, command)
 
     def _handle(self, session: Session, event: ProviderEvent) -> Session:

@@ -48,13 +48,6 @@ def _stop_or_report_node(execution: ExecutionNodePort, container_id: str) -> Non
         raise NodeUnavailableError from exc
 
 
-def stop_unwanted(execution: ExecutionNodePort, container_id: str) -> None:
-    try:
-        stop_or_try_again(execution, container_id)
-    except (RuntimeError, OSError):
-        _logger.exception("Container %s is still running", container_id)
-
-
 def released_network(
     execution: ExecutionNodePort, session: Session
 ) -> NetworkBlockedPayload | None:
@@ -67,17 +60,30 @@ def released_network(
         return None
 
 
+def stop_unwanted(
+    execution: ExecutionNodePort, session: Session, container_id: str
+) -> NetworkBlockedPayload | None:
+    try:
+        stop_or_try_again(execution, container_id)
+    except (RuntimeError, OSError):
+        _logger.exception("Container %s is still running", container_id)
+    return released_network(execution, session.validated_copy(container_id=container_id))
+
+
 class NetworkReleases:
     def __init__(self, execution: ExecutionNodePort) -> None:
         self._execution = execution
         self._early: dict[UUID, NetworkBlockedPayload | None] = {}
 
     def release_early(self, session: Session) -> None:
-        if session.state == SessionState.RUNNING:
-            self._early[session.id] = released_network(self._execution, session)
+        if session.state != SessionState.RUNNING:
+            return
+        blocked = released_network(self._execution, session)
+        if blocked is not None or session.id not in self._early:
+            self._early[session.id] = blocked
 
     def forget(self, session: Session) -> None:
-        if session.state in TERMINAL_STATES:
+        if session.state in TERMINAL_STATES or self._early.get(session.id) is None:
             self._early.pop(session.id, None)
 
     def release(self, session: Session) -> NetworkBlockedPayload | None:
