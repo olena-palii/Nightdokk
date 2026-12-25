@@ -39,30 +39,106 @@ _SHARED_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "SAMEORIGIN",
 }
-_CONNECT_PAGE = """<!doctype html>
+
+
+_STYLE = """
+:root {
+  color-scheme: light dark;
+  --page: #f7f8fa;
+  --card: #ffffff;
+  --line: #e3e6ec;
+  --text: #23262f;
+  --quiet: #4b515e;
+  --focus: #5f80e4;
+  --button: #2c50bd;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #15171c;
+    --card: #1b1e24;
+    --line: #353943;
+    --text: #eceef3;
+    --quiet: #b4b9c5;
+    --focus: #7f9bef;
+  }
+}
+* { box-sizing: border-box }
+body {
+  display: grid;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 1.5rem;
+  place-items: center;
+  background: var(--page);
+  color: var(--text);
+  font: 1rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main {
+  width: 100%;
+  max-width: 25rem;
+  padding: 2rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+h1 { margin: 0; font-size: 1.375rem; font-weight: 600; line-height: 1.3 }
+p { margin: 0.5rem 0 0; color: var(--quiet) }
+.brand { margin: 0 0 1.5rem; color: var(--text); font-size: 1.25rem; font-weight: 600 }
+button {
+  width: 100%;
+  min-height: 3rem;
+  margin-top: 1.5rem;
+  border: 0;
+  border-radius: 8px;
+  background: var(--button);
+  color: #ffffff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+button:hover { background: #2444a3 }
+button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px }
+"""
+
+
+def _page(title: str, content: str) -> str:
+    return f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark light">
-<title>Connect this device</title>
-<style>
-body { font: 1.125rem/1.5 system-ui, sans-serif; max-width: 26rem; margin: 20vh auto 0 }
-body { padding: 0 1.5rem }
-button { font: inherit; font-weight: 600; width: 100%; min-height: 3.5rem; margin-top: 1rem }
-</style>
+<meta name="color-scheme" content="light dark">
+<title>{title}</title>
+<style>{_STYLE}</style>
 </head>
 <body>
-<h1>Connect this device</h1>
-<p>The link works once. This browser then stays connected
-until the site stops, for 30 days at most.</p>
-<form method="post"><button>Connect</button></form>
+<main>
+{content}
+</main>
 </body>
 </html>
 """
 
 
-def _refusal() -> Response:
+_CONNECT_PAGE = _page(
+    "Connect this device",
+    """<p class="brand">Nightdokk</p>
+<h1>Connect this device</h1>
+<p>This link works once. This browser then stays connected
+until the site stops, for 30 days at most.</p>
+<form method="post"><button>Connect</button></form>""",
+)
+_REFUSED_PAGE = _page(
+    "Nothing to see here",
+    """<h1>Nothing to see here</h1>
+<p>If you opened a link, it was used or has expired. Ask for a new one.</p>""",
+)
+
+
+def _refusal(request: Request) -> Response:
+    if "text/html" in request.headers.get("accept", ""):
+        return HTMLResponse(_REFUSED_PAGE, HTTPStatus.FORBIDDEN, _OWN_HEADERS)
     return PlainTextResponse(_REFUSED, HTTPStatus.FORBIDDEN, _OWN_HEADERS)
 
 
@@ -130,12 +206,12 @@ class DeviceGate:
 
     def _answer(self, request: Request) -> Response | Device:
         if not _is_addressed_here(request):
-            return _refusal()
+            return _refusal(request)
         device = self._registry.recognise(request.cookies.get(self._cookie, ""))
         path: str = request.scope["path"]
         if path.startswith(CONNECT_PATH):
             return _home() if device else self._connect(request, path.removeprefix(CONNECT_PATH))
-        return device or _refusal()
+        return device or _refusal(request)
 
     def _connect(self, request: Request, code: str) -> Response:
         if request.method in _READING and self._registry.link_works(code):
@@ -143,7 +219,7 @@ class DeviceGate:
         name = device_name(request.headers.get("user-agent", ""))
         token = self._registry.redeem(code, name) if request.method == "POST" else None
         if token is None:
-            return _refusal()
+            return _refusal(request)
         response = _home()
         response.set_cookie(
             self._cookie,
