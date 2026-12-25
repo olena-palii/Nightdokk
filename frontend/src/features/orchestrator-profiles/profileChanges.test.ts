@@ -41,10 +41,8 @@ it('shows only the setting of a step that changed', () => {
 });
 
 it('counts one step fewer as on after it is turned off', () => {
-  const on = Number.parseInt(profileFacts(base).steps, 10);
-  expect(profileFacts(withStep(implement.id, (step) => ({ ...step, enabled: false }))).steps.startsWith(`${String(on - 1)} of `)).toBe(
-    true,
-  );
+  expect(profileFacts(base).steps).toBe('9 of 10 steps on');
+  expect(profileFacts(withStep(implement.id, (step) => ({ ...step, enabled: false }))).steps).toBe('8 of 10 steps on');
 });
 
 it('names the check script that was turned off', () => {

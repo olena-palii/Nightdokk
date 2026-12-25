@@ -6,15 +6,26 @@ import { readSignIns } from './auth-status.mjs';
 
 const output = (claude, codex, agy) => `@@CLAUDE@@\n${claude}\n@@CODEX@@\n${codex}\n@@AGY@@\n${agy}\n`;
 
-const signedIn = (text) => Object.values(readSignIns(text)).map((signIn) => signIn.signedIn);
+const states = (text) => {
+  const { claude, codex, antigravity } = readSignIns(text);
+  return { claude: claude.signedIn, codex: codex.signedIn, antigravity: antigravity.signedIn };
+};
+const LOGGED_OUT = ['{"loggedIn": false}', 'Not logged in', 'NO'];
 
-test('reads each provider as signed in', () => {
-  assert.deepEqual(signedIn(output('{"loggedIn": true}', 'Logged in using ChatGPT', 'OK')), [true, true, true]);
+test('reads every provider as signed out', () => {
+  assert.deepEqual(states(output(...LOGGED_OUT)), { claude: false, codex: false, antigravity: false });
 });
 
-test('reads each provider as signed out', () => {
-  assert.deepEqual(signedIn(output('{"loggedIn": false}', 'Not logged in', 'NO')), [false, false, false]);
-});
+for (const [index, name, signedIn] of [
+  [0, 'claude', '{"loggedIn": true}'],
+  [1, 'codex', 'Logged in using ChatGPT'],
+  [2, 'antigravity', 'OK'],
+]) {
+  test(`reads only ${name} as signed in`, () => {
+    const all = { claude: false, codex: false, antigravity: false };
+    assert.deepEqual(states(output(...LOGGED_OUT.with(index, signedIn))), { ...all, [name]: true });
+  });
+}
 
 test('asks for an image when run without one', () => {
   const script = fileURLToPath(new URL('./auth-status.mjs', import.meta.url));
