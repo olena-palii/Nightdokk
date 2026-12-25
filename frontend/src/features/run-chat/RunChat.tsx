@@ -46,7 +46,7 @@ function ExportLink({ run, author }: { run: Run; author: string }) {
       aria-label="Export the conversation as Markdown"
       title="Export the conversation as Markdown"
       href={`data:text/markdown;charset=utf-8,${encodeURIComponent(conversationMarkdown(run, author))}`}
-      className="touch-target p-1 rounded-control text-text-muted hover:bg-hover hover:text-heading">
+      className="touch-target px-1.5 py-1 rounded-control text-text-muted hover:bg-hover hover:text-heading">
       <Download size={14} aria-hidden />
     </a>
   );
