@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { laptop, monitor, phone, screens, tabletLandscape, tabletPortrait } from './screens';
+import { collapseMenu } from './menu';
+import { laptop, monitor, phone, screens, tabletLandscape, tabletPortrait, wideScreens } from './screens';
 
 const ROUTES = [
   '#/agents/orchestrators',
@@ -188,5 +189,33 @@ for (const { width, height } of [laptop, monitor]) {
     expect(bars).toHaveLength(4);
     expect(new Set(bars?.map((bar) => bar.width)).size).toBe(1);
     expect(names).toEqual(bars);
+  });
+}
+
+for (const { width, height } of wideScreens) {
+  test(`collapsing the menu keeps the runs and issues as easy to read at ${String(width)}px`, async ({ page, context }) => {
+    const wide = await context.newPage();
+    await collapseMenu(wide);
+    const lines = async (view: Page, hash: string, parts: string) => {
+      await view.setViewportSize({ width, height });
+      await open(view, hash);
+      return view.locator(parts).evaluateAll((all) =>
+        all.map((part) => ({
+          text: part.textContent,
+          lines: Math.round(part.getBoundingClientRect().height / parseFloat(getComputedStyle(part).lineHeight)),
+          cut: part.scrollHeight > part.clientHeight + 1,
+        })),
+      );
+    };
+    for (const [hash, parts] of [
+      ['#/agents/requests', '.run-identity .text-style-subheading, .stage-line p, .last-return'],
+      ['#/issues/issues', '.issue-grid td:nth-child(2) button'],
+    ] as const) {
+      const before = await lines(page, hash, parts);
+      const after = await lines(wide, hash, parts);
+      expect(before.length).toBeGreaterThan(5);
+      expect(after.filter(({ cut }) => cut)).toEqual([]);
+      expect(after.filter((part, index) => part.lines > (before[index]?.lines ?? 0))).toEqual([]);
+    }
   });
 }
