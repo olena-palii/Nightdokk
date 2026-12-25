@@ -46,6 +46,8 @@ npm start
 
 This starts the Podman machine (on macOS if not already running), launches the backend API (`http://127.0.0.1:8000`) and web dashboard, and automatically opens **[http://localhost:5173](http://localhost:5173)** in your browser.
 
+To use Nightdokk from a tablet or phone on your home network, turn on **Settings → Remote access** and press **Connect device** to get a one-time link.
+
 If something does not work, run `npm run doctor`. It checks Podman, the session image, the database, backups, provider sign-ins and ports, and prints the fix for each problem.
 
 To override defaults, set `NIGHTDOKK_DB_PATH` (default: `./data/nightdokk.db`) or `NIGHTDOKK_SESSION_IMAGE` (default: `localhost/nightdokk-session:dev`) before running `npm start`. To re-open the running dashboard in your browser at any time, run:

@@ -97,5 +97,12 @@ export const pageStates: PageState[] = [
   { name: 'Settings, general', route: 'settings', open: tab('General') },
   { name: 'Settings, project colors', route: 'settings', open: tab(/Project Colors/) },
   { name: 'Settings, demo events', route: 'settings', open: tab('Demo Events') },
+  { name: 'Settings, remote access', route: 'settings/remote-access' },
+  { name: 'Settings, remote access with a link', route: 'settings/remote-access', open: press('Connect device') },
+  {
+    name: 'Settings, remote access off',
+    route: 'settings/remote-access',
+    open: (page) => page.getByRole('switch', { name: 'Devices on your home network' }).click(),
+  },
   { name: 'Settings, sounds', route: 'settings', open: tab('Sounds') },
 ];

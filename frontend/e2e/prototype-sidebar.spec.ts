@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { laptop, monitor, phone, tabletPortrait } from './screens';
+import { pick } from './select';
 
 const PAGES = [
   'Knowledge',
@@ -47,11 +48,25 @@ test('on a phone the Map alone opens every page and shows the counts', async ({ 
   }
 });
 
+for (const screen of [laptop, phone]) {
+  test(`a theme chosen in the Map at ${String(screen.width)}px keeps the Map open and stays after a reload`, async ({ page }) => {
+    await page.setViewportSize(screen);
+    await page.goto('/prototype.html#/inbox');
+    await page.getByRole('button', { name: 'Workspace map' }).click();
+    const map = page.getByRole('navigation', { name: 'Main' });
+    await pick(map.getByRole('combobox', { name: 'Theme' }), 'signal');
+    await expect(page.locator('html')).toHaveAttribute('data-design', 'signal');
+    await expect(map).toBeVisible();
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-design', 'signal');
+  });
+}
+
 for (const theme of ['Light', 'Dark']) {
   test(`the ${theme} theme chosen in Settings stays after a reload`, async ({ page }) => {
     await page.goto('/prototype.html#/settings');
     await page.getByRole('tab', { name: 'General' }).click();
-    await page.getByRole('combobox', { name: 'Theme' }).click();
+    await page.getByRole('combobox', { name: 'Light or dark' }).click();
     await page.getByRole('option', { name: theme }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme.toLowerCase());
     await page.reload();
