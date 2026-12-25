@@ -83,9 +83,7 @@ function RoundSelectorBar({
   const bar = useRef<HTMLDivElement>(null);
   useSelectedTabInView(bar, active);
   return (
-    <div
-      ref={bar}
-      className="flex min-w-0 shrink-0 items-center justify-between gap-2 border-b border-divider [@media(max-height:30rem)]:max-w-[55%]">
+    <div ref={bar} className="flex min-w-0 shrink-0 items-center justify-between gap-2 border-b border-divider in-data-short:max-w-[55%]">
       <Tabs
         label="Blind test rounds"
         className="min-w-0 flex-1 border-b-0!"
@@ -94,7 +92,7 @@ function RoundSelectorBar({
         onChange={(id) => onSelect(id === 'result' ? 'result' : Number(id))}
       />
       {active === 'result' ? null : (
-        <Button size="sm" variant="secondary" className="max-md:hidden [@media(max-height:30rem)]:hidden" onClick={onToggleStacked}>
+        <Button size="sm" variant="secondary" className="max-md:hidden in-data-short:hidden" onClick={onToggleStacked}>
           {stacked ? <Columns4 size={14} aria-hidden /> : <Rows3 size={14} aria-hidden />}
           {stacked ? 'Split view' : 'One by one'}
         </Button>
@@ -105,18 +103,18 @@ function RoundSelectorBar({
 
 function DetailHeader({ test, backLabel, onBack }: { test: BlindTest; backLabel: string; onBack: () => void }) {
   return (
-    <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 [@media(max-height:30rem)]:flex-1 [@media(max-height:30rem)]:flex-nowrap">
-      <div className="w-full shrink-0 [@media(max-height:30rem)]:w-auto">
+    <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 in-data-short:flex-1 in-data-short:flex-nowrap">
+      <div className="w-full shrink-0 in-data-short:w-auto">
         <BackButton destination={backLabel} onBack={onBack} />
       </div>
-      <h1 className="line-clamp-2 min-w-0 text-style-title [@media(max-height:30rem)]:line-clamp-1">{test.title}</h1>
-      <span className="max-md:hidden [@media(max-height:30rem)]:hidden">
+      <h1 className="line-clamp-2 min-w-0 text-style-title in-data-short:line-clamp-1">{test.title}</h1>
+      <span className="max-md:hidden in-data-short:hidden">
         <ProjectLabel projectId={test.projectId} />
       </span>
-      <span className={cx(test.status === 'running' ? null : '[@media(max-height:30rem)]:hidden')}>
+      <span className={cx(test.status === 'running' ? null : 'in-data-short:hidden')}>
         <BlindTestStatusBadge status={test.status} />
       </span>
-      <span className="ml-auto text-style-caption text-text-muted max-md:hidden [@media(max-height:30rem)]:hidden">
+      <span className="ml-auto text-style-caption text-text-muted max-md:hidden in-data-short:hidden">
         {test.variants.length} versions · {test.totalRounds} rounds
       </span>
     </div>
@@ -132,24 +130,18 @@ function RoundHeading({ round, task, blind }: { round: BlindRound; task: string 
   return (
     <div className="space-y-1">
       <div className="flex items-start justify-between gap-2">
-        <h2 className={cx('min-w-0 text-style-heading whitespace-pre-wrap', folded && '[@media(max-height:30rem)]:line-clamp-1')}>
-          {round.prompt}
-        </h2>
+        <h2 className={cx('min-w-0 text-style-heading whitespace-pre-wrap', folded && 'in-data-short:line-clamp-1')}>{round.prompt}</h2>
         {blind ? (
-          <span className="hidden shrink-0 [@media(max-height:30rem)]:block">
+          <span className="hidden shrink-0 in-data-short:block">
             <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
               {open ? 'Hide task' : 'Show task'}
             </Button>
           </span>
         ) : null}
       </div>
-      {repeatsTask ? null : <p className={cx('text-style-caption', folded && '[@media(max-height:30rem)]:hidden')}>{task}</p>}
+      {repeatsTask ? null : <p className={cx('text-style-caption', folded && 'in-data-short:hidden')}>{task}</p>}
       {blind ? (
-        <p
-          className={cx(
-            'inline-flex items-center gap-1.5 text-style-caption text-text-muted',
-            folded && '[@media(max-height:30rem)]:hidden',
-          )}>
+        <p className={cx('inline-flex items-center gap-1.5 text-style-caption text-text-muted', folded && 'in-data-short:hidden')}>
           <EyeOff size={12} aria-hidden />
           The letters are shuffled every round. Pick the result you would merge.
         </p>
@@ -215,10 +207,10 @@ export function BlindTestDetail({ test, backLabel, actions }: { test: BlindTest;
       aria-label={test.title}
       data-judging={judging}
       className={cx(
-        'flex flex-col gap-3 sm:h-full [overflow-wrap:anywhere] [@media(max-height:30rem)]:gap-1',
+        'flex flex-col gap-3 sm:h-full [overflow-wrap:anywhere] in-data-short:gap-1',
         test.status === 'running' && 'mx-auto max-w-6xl',
       )}>
-      <div className="flex shrink-0 flex-col gap-3 [@media(max-height:30rem)]:flex-row [@media(max-height:30rem)]:items-end">
+      <div className="flex shrink-0 flex-col gap-3 in-data-short:flex-row in-data-short:items-end">
         <DetailHeader test={test} backLabel={backLabel} onBack={onBack} />
         {test.status === 'running' ? null : (
           <RoundSelectorBar
@@ -240,7 +232,7 @@ export function BlindTestDetail({ test, backLabel, actions }: { test: BlindTest;
         <>
           <div
             key={`${test.status}-${String(active)}`}
-            className="@container min-h-0 space-y-3 p-0.5 pb-16 sm:flex-1 sm:overflow-y-auto [@media(max-height:30rem)]:space-y-1 [@media(max-height:30rem)]:pb-2">
+            className="@container min-h-0 space-y-3 p-0.5 pb-16 sm:flex-1 sm:overflow-y-auto in-data-short:space-y-1 in-data-short:pb-2">
             {round ? (
               <>
                 <RoundHeading round={round} task={test.taskPrompt} blind={judging} />

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { closeKeyboard, frameBoxes, keyboardScreens, keyboardWays, openKeyboard, typingProblems } from './keyboard';
+import { designs, showDesign } from './designs';
 import { layoutProblems } from './layout-problems';
 import { pageStates } from './page-states';
 
@@ -84,10 +85,11 @@ for (const { screen, keyboard } of keyboardScreens) {
     });
   }
 
-  for (const way of keyboardWays) {
-    test(`the manager chat keeps room to read when the keyboard ${way} at ${size}`, async ({ page }) => {
+  for (const [way, design] of keyboardWays.flatMap((way) => designs.map((design) => [way, design] as const))) {
+    test(`the manager chat keeps room to read when the keyboard ${way} at ${size} in ${design}`, async ({ page }) => {
       await page.setViewportSize(screen);
       await page.goto('/prototype.html#/agents/orchestrators');
+      await showDesign(page, design);
       await page.getByRole('button', { name: /^Open .* Manager$/ }).click();
       const chat = page.getByRole('dialog', { name: /Manager$/ });
       const before = await chat.boundingBox();
