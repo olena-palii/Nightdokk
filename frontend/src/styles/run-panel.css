@@ -200,9 +200,17 @@
     display: none;
   }
 }
-.run-panel-body:has(+ .run-panel-decision[data-open]) {
+.run-panel-body:has(+ .run-panel-decision[data-open]):not(:has(:is(input, textarea):focus)) {
   @variant panel-compact {
     display: none;
+  }
+}
+.run-panel-body:has(:is(input, textarea):focus) + .run-panel-decision[data-open] {
+  @variant panel-compact {
+    flex: none;
+    > .run-panel-decision-content {
+      display: none;
+    }
   }
 }
 
@@ -358,8 +366,8 @@
     }
   }
 }
-@media (height < 480px) and (width < 1024px) {
-  .page-head-slot:has(+ .workspace-scroll .run-panel) {
+@media (width < 1024px) {
+  [data-short] .page-head-slot:has(+ .workspace-scroll .run-panel) {
     display: none;
   }
 }
@@ -379,13 +387,13 @@
     order: 3;
   }
 }
-@media (height < 480px) and (width < 720px) {
-  .run-split:not(:has(.run-panel)) {
+@media (width < 720px) {
+  [data-short] .run-split:not(:has(.run-panel)) {
     flex: none;
     grid-template-rows: auto;
     padding-bottom: var(--space-3);
   }
-  .run-split:not(:has(.run-panel)) > .run-split-list > [role='tabpanel'] {
+  [data-short] .run-split:not(:has(.run-panel)) > .run-split-list > [role='tabpanel'] {
     overflow: visible;
   }
 }

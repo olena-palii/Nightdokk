@@ -120,7 +120,7 @@ function IconLibrary({ value, onChange }: Pick<ProjectIconPickerProps, 'value' |
       </div>
       <div
         key={search}
-        className="h-[min(21rem,50dvh)] overflow-y-auto overscroll-contain p-1"
+        className="h-[min(21rem,calc(var(--visible-height,100dvh)/2))] overflow-y-auto overscroll-contain p-1"
         onScroll={(event) => {
           const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
           if (limit < matches.length && scrollHeight - scrollTop - clientHeight < 120) {

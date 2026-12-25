@@ -60,6 +60,9 @@ export function RunDecision({
       aria-label={decision.actionable ? 'Decision' : 'Run note'}
       data-pinned={decision.pinned || undefined}
       data-open={open || undefined}
+      onFocus={(event) => {
+        if (!open && event.target.matches('textarea')) onOpenChange(true);
+      }}
       className="run-panel-decision">
       <div className="run-panel-decision-row">
         <p className="run-panel-decision-text text-style-label" title={decision.text}>
