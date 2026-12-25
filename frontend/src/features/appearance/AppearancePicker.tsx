@@ -9,13 +9,13 @@ export function AppearancePicker() {
   const notifySaved = useSaveNotice();
   return (
     <Select
-      aria-label="Theme"
+      aria-label="Light or dark"
       className="w-44"
       value={appearance}
       options={APPEARANCES.map((value) => ({ value, label: LABELS[value] }))}
       onChange={(next) => {
         chooseAppearance(next);
-        notifySaved({ key: 'appearance', message: `Theme: ${LABELS[next]}` });
+        notifySaved({ key: 'appearance', message: `Light or dark: ${LABELS[next]}` });
       }}
     />
   );
