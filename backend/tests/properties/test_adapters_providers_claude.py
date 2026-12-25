@@ -6,7 +6,15 @@ from hypothesis import strategies as st
 
 from json_lines import has_types, is_json_object, reported, shaped_objects
 from nightdokk.adapters.providers.claude import ClaudeProvider
-from nightdokk.core.ports import RateLimitEvent, SessionIdEvent, ToolCallEvent
+from nightdokk.core.ports import (
+    ErrorEvent,
+    RateLimitEvent,
+    SessionIdEvent,
+    TokenCounts,
+    TokenUsageEvent,
+    ToolCallEvent,
+    ToolResultEvent,
+)
 
 PROVIDER = ClaudeProvider("/opt/bin/claude")
 TYPES = ("system", "assistant", "user", "result", "rate_limit_event")
@@ -19,6 +27,13 @@ FIELDS = (
     "errors",
     "result",
     "rate_limit_info",
+)
+TOKENS = st.integers(min_value=0)
+USAGE_FIELDS = (
+    "inputTokens",
+    "outputTokens",
+    "cacheReadInputTokens",
+    "cacheCreationInputTokens",
 )
 QUIET_BLOCKS = (
     "text",
@@ -59,6 +74,9 @@ SYSTEM_NOTICES = (
 )
 QUIET_LINES: tuple[dict[str, object], ...] = (
     {"type": "user"},
+    {"type": "user", "message": "hi"},
+    {"type": "user", "message": {"content": "hi"}},
+    {"type": "user", "message": {"content": [{"type": "text"}]}},
     *({"type": "system", "subtype": notice} for notice in SYSTEM_NOTICES),
     {"type": "assistant", "message": {"content": [{"type": block} for block in QUIET_BLOCKS]}},
     {"type": "rate_limit_event", "rate_limit_info": {"status": "allowed"}},
@@ -149,6 +167,12 @@ def test_a_broken_field_is_reported_on_a_quiet_line(
 
 INCOMPLETE_LINES: tuple[dict[str, object], ...] = (
     {"type": "system", "subtype": "init"},
+    {"type": "result", "subtype": "future", "is_error": False},
+    {"type": "assistant", "message": {"content": [{"type": "tool_use"}]}},
+    {
+        "type": "assistant",
+        "message": {"content": [{"type": "tool_use", "name": "AskUserQuestion", "input": {}}]},
+    },
     {"type": "assistant", "message": {"content": "text"}},
     {"type": "rate_limit_event", "rate_limit_info": {"status": "rejected"}},
     {"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "resetsAt": "soon"}},
@@ -183,6 +207,39 @@ def test_session_id_and_tool_calls_keep_their_values(session_id: str, tools: lis
     assert PROVIDER.parse_stream_line(json.dumps(assistant)) == tuple(
         ToolCallEvent(tool, running=True) for tool in tools
     )
+
+
+@given(st.integers(min_value=1, max_value=5))
+def test_every_tool_result_in_a_message_is_counted(count: int) -> None:
+    line = {"type": "user", "message": {"content": [{"type": "tool_result"}] * count}}
+    assert PROVIDER.parse_stream_line(json.dumps(line)) == (ToolResultEvent(count),)
+
+
+@given(TOKENS, TOKENS, TOKENS, TOKENS)
+def test_a_failed_result_keeps_its_tokens_and_errors(
+    read: int, written: int, cached: int, write: int
+) -> None:
+    usage = dict(zip(USAGE_FIELDS, (read, written, cached, write), strict=True))
+    line = {
+        "type": "result",
+        "subtype": "error_during_execution",
+        "is_error": True,
+        "errors": ["first", "second"],
+        "modelUsage": {"opus": usage},
+    }
+    assert PROVIDER.parse_stream_line(json.dumps(line)) == (
+        TokenUsageEvent("opus", TokenCounts(read, written, cached, write)),
+        ErrorEvent("first\nsecond"),
+    )
+
+
+@given(st.sampled_from(USAGE_FIELDS), st.integers(max_value=-1))
+def test_negative_token_counts_are_reported_not_counted(field: str, value: int) -> None:
+    usage = {**dict.fromkeys(USAGE_FIELDS, 1), field: value}
+    line = {"type": "result", "subtype": "success", "is_error": False, "modelUsage": {"m": usage}}
+    events = PROVIDER.parse_stream_line(json.dumps(line))
+    assert reported(events)
+    assert len(events) == 1
 
 
 @given(st.integers(min_value=0, max_value=4_000_000_000))

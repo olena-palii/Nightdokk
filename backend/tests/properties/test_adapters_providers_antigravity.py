@@ -88,6 +88,33 @@ def test_every_tool_step_is_a_call_and_then_a_result(step_type: str, state: str,
         assert reported(events)
 
 
+@given(st.sampled_from(("tool", "subagent")), st.sampled_from(("ACTIVE", "DONE", "ERROR")))
+def test_a_tool_step_without_a_name_is_reported(step_type: str, state: str) -> None:
+    step = {"step_type": step_type, "state": state}
+    line = json.dumps({"event": "step_update", "step_update": step})
+    assert reported(PROVIDER.parse_stream_line(line))
+
+
+@given(
+    st.sampled_from(("input_tokens", "output_tokens", "cache_read_tokens")),
+    st.integers(max_value=-1),
+)
+def test_negative_token_counts_are_reported_not_counted(field: str, value: int) -> None:
+    usage = {"input_tokens": 1, "output_tokens": 1, "cache_read_tokens": 1, field: value}
+    line = json.dumps({"event": "result", "result": {"status": "SUCCESS", "usage": usage}})
+    events = PROVIDER.parse_stream_line(line)
+    assert reported(events)
+    assert len(events) == 1
+
+
+@given(st.text(min_size=1))
+def test_token_usage_names_the_chosen_model(model: str) -> None:
+    usage = {"input_tokens": 1, "output_tokens": 2, "cache_read_tokens": 3}
+    line = json.dumps({"event": "result", "result": {"status": "SUCCESS", "usage": usage}})
+    events = AntigravityProvider("agy", model=model).parse_stream_line(line)
+    assert events[0] == TokenUsageEvent(model, TokenCounts(1, 2, 3))
+
+
 @given(st.tuples(TOKENS, TOKENS, TOKENS), st.booleans(), st.text(min_size=1))
 def test_result_keeps_token_counts_and_ends_one_way(
     counts: tuple[int, int, int], failed: bool, error: str
