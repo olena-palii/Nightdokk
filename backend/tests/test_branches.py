@@ -203,3 +203,41 @@ def test_daily_maintenance_backs_up_and_keeps_an_unfetched_clone_while_podman_is
     assert harness.workspace.exists()
     assert harness.stored().branch_fetch is None
     assert asked == []
+
+
+def test_podman_answering_again_right_after_the_check_does_not_fail_the_fetch(
+    harness: Harness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    harness.finish()
+    answers = iter([False])
+    monkeypatch.setattr(harness.execution, "is_available", lambda: next(answers, True))
+
+    harness.branches.tick()
+    assert harness.stored().branch_fetch is None
+
+    harness.branches.tick()
+    assert harness.branch_heads() == [harness.commit]
+
+
+@pytest.mark.parametrize(("failures", "kind"), [(1, "fetched"), (2, "failed")])
+def test_a_container_that_cannot_be_stopped_is_tried_once_more_before_the_fetch_fails(
+    harness: Harness, monkeypatch: pytest.MonkeyPatch, failures: int, kind: str
+) -> None:
+    harness.finish()
+    stop = harness.execution.stop_container
+    refused: list[str] = []
+
+    def refuse(container_id: str) -> None:
+        if len(refused) < failures:
+            refused.append(container_id)
+            raise RuntimeError("podman stop failed")
+        stop(container_id)
+
+    monkeypatch.setattr(harness.execution, "stop_container", refuse)
+
+    harness.branches.tick()
+    assert harness.stored().branch_fetch is None
+
+    harness.branches.tick()
+    fetch = harness.stored().branch_fetch
+    assert fetch is not None and fetch.kind == kind

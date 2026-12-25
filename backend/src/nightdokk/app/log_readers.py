@@ -40,15 +40,15 @@ class LogReaders:
             failures = min(failures + 1, len(READ_AGAIN_SECONDS))
             self._wait(READ_AGAIN_SECONDS[failures - 1])
 
-    def _read(self, session_id: UUID) -> str | None:
+    def _read(self, session_id: UUID) -> Exception | None:
         try:
             self._sessions.consume_logs(session_id)
         except Exception as exc:
             _logger.exception("Session log reader failed for %s", session_id)
-            return str(exc)
+            return exc
         return None
 
-    def _offset_to_continue(self, session_id: UUID, error: str, reached: int) -> int | None:
+    def _offset_to_continue(self, session_id: UUID, error: Exception, reached: int) -> int | None:
         try:
             self._sessions.hold_for_problem(session_id, SessionState.RUNNING, error)
             session = self._sessions.get_session(session_id)
@@ -57,9 +57,9 @@ class LogReaders:
             return reached
         return session.stream_line_offset if session.state == SessionState.RUNNING else None
 
-    def _gave_up(self, session_id: UUID, error: str) -> bool:
+    def _gave_up(self, session_id: UUID, error: Exception) -> bool:
         try:
-            self._sessions.fail_reading(session_id, error)
+            self._sessions.fail_reading(session_id, str(error))
         except Exception:
             _logger.exception("Session %s could not be stopped", session_id)
             return False

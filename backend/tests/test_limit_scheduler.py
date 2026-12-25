@@ -215,7 +215,7 @@ def test_a_running_session_continues_after_podman_was_down(lifecycle: Lifecycle)
     with pytest.raises(ConnectionError):
         service.consume_logs(session.id)
     execution.available = False
-    service.hold_for_problem(session.id, SessionState.RUNNING, "log connection interrupted")
+    service.hold_for_problem(session.id, SessionState.RUNNING, RuntimeError("log cut off"))
     assert service.get_session(session.id).state is SessionState.PAUSED_LIMIT
 
     execution.available = True
@@ -232,7 +232,7 @@ def test_a_reader_error_while_podman_answers_leaves_the_session_running(
 ) -> None:
     service, session, *_ = lifecycle
     service.start(session, "hello")
-    service.hold_for_problem(session.id, SessionState.RUNNING, "bad line")
+    service.hold_for_problem(session.id, SessionState.RUNNING, RuntimeError("bad line"))
     assert service.get_session(session.id).state is SessionState.RUNNING
 
 
@@ -240,7 +240,7 @@ def test_a_session_podman_stopped_before_it_could_be_resumed_fails(lifecycle: Li
     service, session, execution, *_ = lifecycle
     service.start(session, "hello")
     execution.available = False
-    service.hold_for_problem(session.id, SessionState.RUNNING, "connection lost")
+    service.hold_for_problem(session.id, SessionState.RUNNING, RuntimeError("connection lost"))
     failed = service.get_session(session.id)
     assert failed.state is SessionState.FAILED
     assert failed.error_message is not None and "Podman stopped" in failed.error_message
@@ -384,3 +384,29 @@ def test_an_agent_that_exits_with_its_own_error_fails_at_once(
     service, session, *_ = lifecycle
     service.start(session, "hello")
     assert _end_with(lifecycle, monkeypatch, 1).state is SessionState.FAILED
+
+
+def test_podman_answering_again_right_after_the_check_costs_no_attempt(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, clock, _ = lifecycle
+    _pause(lifecycle, session)
+    broken = {session.id}
+    _break_launches(lifecycle, monkeypatch, broken)
+    scheduler = LimitScheduler(service, clock, lambda _: None)
+    _wait_for_resume(lifecycle)
+    for _ in range(6):
+        scheduler.tick()
+        _wait_for_resume(lifecycle)
+    answers = iter([False])
+    monkeypatch.setattr(execution, "is_available", lambda: next(answers, True))
+
+    scheduler.tick()
+
+    waiting = service.get_session(session.id)
+    assert waiting.state is SessionState.PAUSED_LIMIT
+    assert waiting.recovery.failed_resumes == 6
+    broken.clear()
+    _wait_for_resume(lifecycle)
+    scheduler.tick()
+    assert service.get_session(session.id).state is SessionState.RUNNING

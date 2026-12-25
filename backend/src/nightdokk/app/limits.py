@@ -88,6 +88,6 @@ class LimitScheduler:
             raise
         except Exception as exc:
             _logger.exception("Session %s could not resume", session_id)
-            self._sessions.hold_for_problem(session_id, SessionState.PAUSED_LIMIT, str(exc))
+            self._sessions.hold_for_problem(session_id, SessionState.PAUSED_LIMIT, exc)
         else:
             self._attach(session_id)

@@ -55,6 +55,7 @@ from nightdokk.core.ports import (
     EventRepositoryPort,
     ExecutionNodePort,
     LimitRepositoryPort,
+    NodeUnavailableError,
     ProjectRepositoryPort,
     ProviderEvent,
     ProviderPort,
@@ -320,15 +321,15 @@ class SessionService:
         message = f"The session log cannot be read: {error}"
         self._end(session_id, SessionState.FAILED, message, while_running(lambda _: True))
 
-    def hold_for_problem(self, session_id: UUID, expected: SessionState, error: str) -> None:
-        available = self._execution.is_available()
-        if available and expected == SessionState.RUNNING:
+    def hold_for_problem(self, session_id: UUID, expected: SessionState, error: Exception) -> None:
+        down = isinstance(error, NodeUnavailableError) or not self._execution.is_available()
+        if not down and expected == SessionState.RUNNING:
             return
         with self._sessions.stream_transaction():
             session = self._sessions.get_session(session_id)
             if session.state != expected or session.id in self._ending:
                 return
-            outcome = recovery.hold_for_problem(session, error, self._clock.now(), available)
+            outcome = recovery.hold_for_problem(session, str(error), self._clock.now(), not down)
             self._hold(session, outcome)
         if isinstance(outcome, recovery.Fail):
             self._archive(session_id)
