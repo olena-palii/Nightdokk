@@ -44,7 +44,7 @@ export function ProjectsView() {
               </div>
             </div>
 
-            <ul aria-labelledby="projects-list-heading" className="grid gap-3 p-3 xl:grid-cols-2">
+            <ul aria-labelledby="projects-list-heading" className="grid gap-3 p-3 2xl:grid-cols-2">
               {projects.map((project) => {
                 const isVisible = selectedProjectIds.includes(project.id);
                 const isSoleFocus = isVisible && selectedProjectIds.length === 1;
@@ -53,12 +53,8 @@ export function ProjectsView() {
                 const attentionCount = projectRuns.filter(needsAttention).length;
 
                 return (
-                  <Panel
-                    as="li"
-                    padding="md"
-                    key={project.id}
-                    className="flex min-w-0 flex-col items-start justify-between gap-4 bg-surface">
-                    <div className="flex w-full min-w-0 items-center gap-3">
+                  <Panel as="li" padding="md" key={project.id} className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-3 bg-surface">
+                    <div className="flex min-w-0 flex-[1_1_18rem] items-center gap-3">
                       <ColorDot color={projectColor(project.paletteId)} className="h-3 w-3 shrink-0" />
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
@@ -78,7 +74,7 @@ export function ProjectsView() {
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex flex-none items-center gap-3">
                       <ProjectColorPicker project={project} />
 
                       <ProjectIconPicker
