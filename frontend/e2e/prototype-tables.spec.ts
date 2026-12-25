@@ -77,10 +77,16 @@ for (const { width, height } of screens) {
 test('no run has its change count or worktree state alone on a line on a laptop', async ({ page }) => {
   await page.setViewportSize(laptop);
   const problems: string[] = [];
-  for (const hash of ['#/agents/requests', '#/agents/ready', '#/agents/orchestrators', '#/agents/done']) {
+  for (const { hash, runs } of [
+    { hash: '#/agents/requests', runs: 10 },
+    { hash: '#/agents/ready', runs: 2 },
+    { hash: '#/agents/orchestrators', runs: 5 },
+    { hash: '#/agents/done', runs: 31 },
+  ]) {
     await open(page, hash);
     const table = page.getByRole('tabpanel', { name: 'Run list' }).locator('table');
     await expect(table).toBeVisible();
+    await expect(table.locator('.run-meta'), hash).toHaveCount(runs);
     problems.push(
       ...(await table.evaluate((element) =>
         [...element.querySelectorAll('.run-meta')].flatMap((meta) => {
@@ -106,16 +112,25 @@ test('no run has its change count or worktree state alone on a line on a laptop'
 test('an issue keeps its tags on one line and its task link beside its key on a laptop', async ({ page }) => {
   await page.setViewportSize(laptop);
   await open(page, '#/issues/issues');
-  const table = page.locator('table.issue-grid');
+  const table = page.getByRole('table');
   await expect(table).toBeVisible();
-  const wrapped = await table.evaluate((element) =>
-    [...element.querySelectorAll('tbody td:nth-child(6) > span, tbody td:nth-child(7) > div')]
-      .filter((group) => {
-        const tops = [...group.children].map((child) => child.getBoundingClientRect()).map((rect) => rect.top + rect.height / 2);
-        return Math.max(...tops) - Math.min(...tops) > 8;
-      })
-      .map((group) => group.textContent),
-  );
+  const headers = await table.getByRole('columnheader').allTextContents();
+  const column = (name: string) => table.getByRole('row').locator(`td:nth-child(${String(headers.indexOf(name) + 1)})`);
+  const tags = column('Tags').getByRole('button');
+  const links = column('Fixed by').getByRole('button', { name: /^Tasks that fix/ });
+  await expect(tags).toHaveCount(14);
+  await expect(links).toHaveCount(18);
+  await expect(column('Fixed by').getByText(/^[A-Z]+-\d+$/)).toHaveCount(4);
+  const wrapped: string[] = [];
+  for (const cell of [...(await column('Tags').all()), ...(await column('Fixed by').all())]) {
+    wrapped.push(
+      ...(await cell.evaluate((element) => {
+        const items = [...element.querySelectorAll('*')].filter((item) => item.childElementCount === 0 && item.textContent);
+        const tops = items.map((item) => item.getBoundingClientRect()).map((rect) => rect.top + rect.height / 2);
+        return Math.max(...tops) - Math.min(...tops) > 8 ? [element.textContent] : [];
+      })),
+    );
+  }
   expect(wrapped).toEqual([]);
 });
 

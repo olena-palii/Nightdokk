@@ -16,14 +16,13 @@ for (const { width, height } of [laptop, phone]) {
     const win = page.getByRole('dialog', { name: 'Quill · Knowledge Manager' });
     await expect(win).toBeVisible();
     expect(await pageBox(page), 'the page keeps its width and height').toEqual(before);
-    const covered = await page.evaluate(() => {
-      const el = document.querySelector<HTMLElement>('.manager-window');
-      if (!el) return ['no window'];
+    const heading = await page.getByRole('heading', { level: 1 }).boundingBox();
+    if (!heading) throw new Error('Missing page heading');
+    const covered = await win.evaluate((el, headBottom) => {
       const box = el.getBoundingClientRect();
       const out: string[] = [];
       if (box.left < -1 || box.top < -1 || box.right > window.innerWidth + 1 || box.bottom > window.innerHeight + 1)
         out.push('outside the viewport');
-      const headBottom = document.querySelector('.page-head-slot')?.getBoundingClientRect().bottom ?? 0;
       if (box.top < headBottom - 1) out.push('covers the page head');
       for (let row = 0; row <= 6; row += 1) {
         for (let column = 0; column <= 6; column += 1) {
@@ -34,7 +33,7 @@ for (const { width, height } of [laptop, phone]) {
         }
       }
       return out;
-    });
+    }, heading.y + heading.height);
     expect(covered).toEqual([]);
     await expect(win.getByRole('button', { name: 'Close Quill · Knowledge Manager' })).toBeVisible();
     await page.keyboard.press('Escape');

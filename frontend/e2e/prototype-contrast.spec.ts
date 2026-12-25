@@ -2,30 +2,66 @@ import { expect, test, type Page } from '@playwright/test';
 import { designs, showDesign } from './designs';
 
 const PAGES = [
-  { route: 'statistics/efficiency', title: 'Statistics', ready: 'How its runs ended' },
-  { route: 'statistics/reviews', title: 'Statistics', ready: 'Not useful: dismissed' },
-  { route: 'agents/requests', title: 'Agents', ready: 'Needs you' },
-  { route: 'boards', title: 'Boards', ready: 'Backlog' },
-  { route: 'experiments', title: 'Experiments', ready: 'Before' },
-  { route: 'stages', title: 'Stages', ready: 'Orchestrator profiles' },
-  { route: 'settings', title: 'Settings', ready: 'Appearance' },
+  {
+    route: 'statistics/efficiency',
+    title: 'Statistics',
+    ready: 'How its runs ended',
+    shapes: ['.chart-bad', '.chart-checks', '.chart-good', '.chart-review', '.chart-waiting', '.chart-warn', '.chart-work', '.level > *'],
+  },
+  {
+    route: 'statistics/reviews',
+    title: 'Statistics',
+    ready: 'Not useful: dismissed',
+    shapes: ['.chart-bad', '.chart-good', '.chart-open', '.chart-point', '.level > *'],
+  },
+  {
+    route: 'agents/requests',
+    title: 'Agents',
+    ready: 'Needs you',
+    shapes: [
+      '.level > *',
+      '.rail-marks > [data-phase="done"] > i',
+      '.rail-marks > [data-phase="failed"] > i',
+      '.rail-marks > [data-phase="needs_you"] > i',
+      'input[type="checkbox"]',
+    ],
+  },
+  {
+    route: 'boards',
+    title: 'Boards',
+    ready: 'Backlog',
+    shapes: ['.bar-empty', '.bar-info', '.bar-neutral', '.bar-review', '.bar-success', '.level > *'],
+  },
+  {
+    route: 'experiments',
+    title: 'Experiments',
+    ready: 'Before',
+    shapes: ['.chart-bad', '.chart-good', '.chart-lead', '.chart-rest', '.level > *'],
+  },
+  {
+    route: 'stages',
+    title: 'Stages',
+    ready: 'Orchestrator profiles',
+    shapes: ['.level > *', '[role="switch"]'],
+  },
+  {
+    route: 'settings',
+    title: 'Settings',
+    ready: 'Appearance',
+    shapes: ['.level > *', '[role="switch"]'],
+  },
 ] as const;
 
 const BARS = ['work', 'success', 'attention', 'danger', 'review', 'info', 'neutral', 'meter', 'empty'].map((name) => `.bar-${name}`);
 const CHART_SHAPES = ['work', 'checks', 'review', 'manual', 'waiting', 'good', 'warn', 'bad', 'open', 'point', 'lead', 'rest'].map(
   (name) => `.chart-${name}`,
 );
-const SHAPES = [
-  ...BARS,
-  ...CHART_SHAPES,
-  '.rail-marks > :is([data-phase="done"], [data-phase="needs_you"], [data-phase="working"], [data-phase="failed"], [data-phase="review_ready"]) > i',
-  '.level > *',
-  '[role="switch"]',
-  'input[type="checkbox"]',
-].join(', ');
+const RAIL_MARKS = ['done', 'needs_you', 'working', 'failed', 'review_ready'].map((phase) => `.rail-marks > [data-phase="${phase}"] > i`);
+const KINDS = [...BARS, ...CHART_SHAPES, ...RAIL_MARKS, '.level > *', '[role="switch"]', 'input[type="checkbox"]'];
+const SHAPES = KINDS.join(', ');
 
 function shapeColors(page: Page) {
-  return page.locator(SHAPES).evaluateAll((shapes) => {
+  return page.locator(SHAPES).evaluateAll((shapes, kinds) => {
     const isClear = (color: string) => /^rgba\(.*, 0\)$|\/ 0\)$/.test(color);
     const behind = (element: Element) => {
       let parent = element.parentElement;
@@ -40,8 +76,13 @@ function shapeColors(page: Page) {
     };
     return shapes
       .filter((shape) => shape.checkVisibility())
-      .map((shape) => ({ name: shape.getAttribute('class') ?? shape.tagName, edge: edge(shape), behind: behind(shape) }));
-  });
+      .map((shape) => ({
+        kinds: kinds.filter((kind) => shape.matches(kind)),
+        name: shape.getAttribute('class') ?? shape.tagName,
+        edge: edge(shape),
+        behind: behind(shape),
+      }));
+  }, KINDS);
 }
 
 function luminances(page: Page, colors: readonly string[]) {
@@ -70,13 +111,13 @@ async function weakShapes(page: Page) {
     const ratio = (Math.max(one, other) + 0.05) / (Math.min(one, other) + 0.05);
     return ratio < 3 ? [`${name}: ${ratio.toFixed(2)}`] : [];
   });
-  return { count: shapes.length, weak: [...new Set(weak)] };
+  return { measured: [...new Set(shapes.flatMap(({ kinds }) => kinds))].sort(), weak: [...new Set(weak)] };
 }
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`every bar, chart shape and toggle keeps 3:1 contrast in ${colorScheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
-    for (const { route, title, ready } of PAGES) {
+    for (const { route, title, ready, shapes } of PAGES) {
       await page.goto(`/prototype.html#/${route}`);
       await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
       await expect(page.locator('main').getByText(ready).first()).toBeVisible();
@@ -91,8 +132,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
       if (title === 'Settings') await page.getByRole('tab', { name: 'Sounds' }).click();
       for (const design of designs) {
         await showDesign(page, design);
-        const { count, weak } = await weakShapes(page);
-        expect(count, `${design} ${route} shapes`).toBeGreaterThan(0);
+        const { measured, weak } = await weakShapes(page);
+        expect(measured, `${design} ${route} shapes`).toEqual(shapes);
         expect(weak, `${design} ${route}`).toEqual([]);
       }
     }

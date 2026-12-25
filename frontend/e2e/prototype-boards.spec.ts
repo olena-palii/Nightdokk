@@ -5,6 +5,15 @@ const TABLETS = [tabletPortrait, tabletLandscape] as const;
 
 const LAYOUTS = ['Grouped by story', 'All tasks'] as const;
 
+const STORIES = [
+  'Modular Feature Architecture',
+  'Visual Gallery & Theme Tokens',
+  'Full-Page Review & Screenshot Diff',
+  'Attention Center & Quick Capture',
+  'Knowledge & Tag Prevention',
+  'Container Security & SQLite Hygiene',
+];
+
 async function openBoard(page: Page, size: { width: number; height: number }, layout: (typeof LAYOUTS)[number]) {
   await page.setViewportSize(size);
   await page.goto('/prototype.html#/boards');
@@ -61,10 +70,14 @@ for (const layout of LAYOUTS) {
 
 test('story titles are not cut off on a phone', async ({ page }) => {
   await openBoard(page, phone, 'Grouped by story');
-  const cut = await page
-    .locator('main h3')
-    .evaluateAll((titles) =>
-      titles.filter((title) => title.scrollWidth > title.clientWidth + 1 || title.clientWidth < 150).map((title) => title.textContent),
+  const titles = page
+    .getByRole('region', { name: /^Story: / })
+    .getByText(
+      /^(Modular Feature Architecture|Visual Gallery & Theme Tokens|Full-Page Review & Screenshot Diff|Attention Center & Quick Capture|Knowledge & Tag Prevention|Container Security & SQLite Hygiene)$/,
     );
+  await expect(titles).toHaveText(STORIES);
+  const cut = await titles.evaluateAll((items) =>
+    items.filter((title) => title.scrollWidth > title.clientWidth + 1 || title.clientWidth < 150).map((title) => title.textContent),
+  );
   expect(cut).toEqual([]);
 });
