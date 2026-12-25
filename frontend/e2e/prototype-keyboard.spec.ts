@@ -66,6 +66,7 @@ for (const { screen, keyboard } of keyboardScreens) {
       const count = await (
         await fieldsOn(page, name)
       ).evaluateAll((elements) => elements.map((element, index) => element.setAttribute('data-field', String(index))).length);
+      expect(count, 'the page has fields').toBeGreaterThan(0);
       const fields = Array.from({ length: count }, (_, index) => page.locator(`[data-field="${String(index)}"]`));
       for (const field of fields) {
         if (await field.evaluate((element) => element.matches('textarea'))) await field.fill(LONG_DRAFT);
