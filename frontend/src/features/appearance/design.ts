@@ -1,7 +1,7 @@
 export const DESIGNS = [
+  { value: 'harbor', label: 'Harbor' },
   { value: 'shift-log', label: 'Shift log' },
   { value: 'signal', label: 'Signal' },
-  { value: 'harbor', label: 'Harbor' },
 ] as const;
 export type Design = (typeof DESIGNS)[number]['value'];
 

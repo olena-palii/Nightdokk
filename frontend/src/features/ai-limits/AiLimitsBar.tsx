@@ -20,7 +20,7 @@ function Level({ remainingPct }: { remainingPct: number }) {
 
 function Beacon({ online }: { online: boolean }) {
   return (
-    <span className={online ? 'text-success' : 'text-danger'}>
+    <span className="state-color" data-phase={online ? 'done' : 'failed'}>
       <StateMark state={online ? 'done' : 'failed'} />
     </span>
   );

@@ -81,10 +81,11 @@ function TerminalOutput({ command, output, status }: { command: string; output: 
   return (
     <pre
       aria-label="Terminal output"
+      data-note={status === 'error' ? 'danger' : undefined}
       className={cx(
         'max-h-72 overflow-auto border-t px-3 py-2 text-style-code whitespace-pre-wrap',
         'border-border bg-heading text-surface',
-        status === 'error' && 'border-l-(length:--token-line-width-accent) border-l-danger',
+        status === 'error' && 'side-edge',
       )}>
       <span className="text-surface-subtle">$ </span>
       {command}
@@ -137,7 +138,7 @@ export function TodoList({ todos }: { todos: readonly AgentTodo[] }) {
                 aria-label={TODO_LABEL[todo.status]}
                 className={cx(
                   'mt-0.5 shrink-0',
-                  todo.status === 'done' ? 'text-success' : todo.status === 'in_progress' ? 'text-accent' : 'text-text-faint',
+                  todo.status === 'done' ? 'text-success-text' : todo.status === 'in_progress' ? 'text-accent' : 'text-text-faint',
                 )}
               />
               <span className={cx(todo.status === 'done' && 'text-text-muted line-through')}>{todo.title}</span>

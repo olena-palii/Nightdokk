@@ -68,7 +68,7 @@ export function VersionInsight({ definition, rows }: { definition: DefinitionUsa
           return (
             <div key={slot} className="min-w-0 space-y-1.5">
               <label htmlFor={`${id}-${slot}`} className="flex items-center gap-1.5 text-style-label">
-                <span aria-hidden="true" className={cx('size-2 rounded-mark', slot === 'comparison' ? 'bg-accent' : 'bg-text-muted')} />
+                <span aria-hidden="true" className={cx('size-2 rounded-dot', slot === 'comparison' ? 'bg-accent' : 'bg-text-muted')} />
                 {label}
               </label>
               <Select

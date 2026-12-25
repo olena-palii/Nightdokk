@@ -112,6 +112,12 @@
   .tab-strip {
     box-shadow: var(--token-tab-strip-edge);
   }
+  .shape-sharp {
+    display: var(--token-icon-sharp);
+  }
+  .shape-soft {
+    display: var(--token-icon-soft);
+  }
   .glyph-line {
     stroke-width: calc(var(--token-icon-stroke) * var(--glyph-scale));
     stroke-linecap: var(--token-icon-cap);
@@ -122,6 +128,16 @@
   }
   .tab-selected {
     border-image: linear-gradient(var(--token-tab-mark), var(--token-tab-mark)) 1;
+  }
+  .soft-stroke {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .soft-stroke[data-filled] {
+    fill: currentColor;
   }
   .bar-figure {
     color: var(--color-on-fill);

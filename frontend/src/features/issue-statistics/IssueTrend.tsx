@@ -54,10 +54,10 @@ export function IssueTrend({ runs }: { runs: Usage[] }) {
           const summary = `${date} · ${String(agent)} agent · ${String(review)} manual`;
           return (
             <li key={date} title={summary} aria-label={summary} className="min-w-0 text-center">
-              <div className="chart-plot flex h-48 flex-col items-center justify-end">
-                <span className="mb-1 text-style-label tabular-nums text-heading font-semibold">{total}</span>
+              <div className="chart-plot flex h-48 flex-col items-center justify-end text-style-label text-heading font-semibold">
+                <span className="column-figure mb-1 tabular-nums">{total}</span>
                 <div
-                  className="flex w-(--token-chart-column) max-w-14 flex-col-reverse rounded-stack overflow-hidden"
+                  className="chart-stack flex w-(--token-chart-column) max-w-14 flex-col-reverse overflow-hidden"
                   style={{ height: percent((0.78 * total) / peak) }}>
                   {total > 0 && (
                     <>

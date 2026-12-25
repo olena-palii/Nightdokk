@@ -278,7 +278,7 @@
   align-items: center;
   gap: var(--space-1);
 }
-.run-head-bar .rail-names > span[aria-hidden] {
+.run-head-bar .rail-names .glyph {
   display: none;
 }
 .rail-marks > span {
@@ -302,13 +302,6 @@
 .state-mark,
 .return-mark {
   flex: none;
-}
-.rail-returns {
-  display: inline-flex;
-  align-items: center;
-  gap: calc(var(--space-1) / 2);
-  font: var(--font-weight-semibold) var(--token-size-tiny) / 1 var(--font-sans);
-  color: var(--color-heading);
 }
 .return-mark {
   color: var(--color-attention);
@@ -338,12 +331,25 @@
   --phase-fill: var(--color-fill-review);
 }
 .rail-marks > :is([data-phase='not_started'], [data-phase='skipped'], [data-phase='cancelled']) > i {
-  background: linear-gradient(var(--color-border-strong), var(--color-border-strong)) center / 100% 1px no-repeat;
+  background: linear-gradient(var(--token-bar-track), var(--token-bar-track)) center / 100% var(--token-bar-track-height) no-repeat;
   box-shadow: none;
 }
 @media (prefers-reduced-motion: no-preference) {
   .rail-marks > [data-phase='working'] > i {
-    animation: work-signal 1.6s ease-in-out infinite alternate;
+    animation: var(--token-stage-motion);
+  }
+}
+@keyframes work-sweep {
+  from {
+    background: linear-gradient(90deg, var(--phase-fill) 50%, color-mix(in oklab, var(--phase-fill) 30%, var(--color-surface)) 50%) 100% 0 /
+      200% 100%;
+    box-shadow: none;
+  }
+  75%,
+  to {
+    background: linear-gradient(90deg, var(--phase-fill) 50%, color-mix(in oklab, var(--phase-fill) 30%, var(--color-surface)) 50%) 0 0 /
+      200% 100%;
+    box-shadow: none;
   }
 }
 @keyframes work-signal {
@@ -360,6 +366,7 @@
   white-space: nowrap;
   color: var(--color-heading);
 }
+.state-color,
 .run-signal > .state-mark {
   color: var(--phase);
 }
@@ -396,11 +403,9 @@
   flex: 1;
   width: 0;
 }
-.stage-line [data-trouble] {
-  align-self: flex-start;
-}
 .stage-line strong,
-.stage-line p:not([data-trouble]) {
+.stage-line p,
+.run-failure {
   font: var(--font-weight-normal) var(--token-size-fine) / 1.125rem var(--font-sans);
 }
 .stage-line strong {
@@ -408,8 +413,13 @@
   white-space: nowrap;
   color: var(--color-heading);
 }
-.stage-line p:not([data-trouble], .text-heading) {
+.stage-line p:not(.text-heading) {
   color: var(--color-text-muted);
+}
+.run-failure,
+.stage-line p.run-failure {
+  overflow-wrap: anywhere;
+  color: var(--color-danger-text);
 }
 .rail-cell .stage-line {
   margin-top: var(--space-1);
@@ -478,6 +488,9 @@
 .last-return[data-tone='danger'] {
   color: var(--color-danger-text);
 }
+.last-return[data-tone='danger'] .return-mark {
+  color: var(--color-danger);
+}
 .last-return .return-mark {
   display: inline-block;
   margin-inline-end: var(--space-1);
@@ -506,7 +519,7 @@
   left: 0;
   width: 9px;
   height: 9px;
-  border-radius: var(--token-radius-mark);
+  border-radius: var(--token-radius-dot);
   background: var(--phase, currentColor);
 }
 .run-story > li:not(:last-child)::after {

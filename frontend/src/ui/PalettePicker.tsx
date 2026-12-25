@@ -11,7 +11,7 @@ const AUTOMATIC = 'automatic';
 type PaletteChoice = ThemePaletteId | typeof AUTOMATIC;
 
 function swatch(color: string | undefined) {
-  return <span aria-hidden="true" className="size-3 shrink-0 border rounded-mark border-current" style={{ color, background: color }} />;
+  return <span aria-hidden="true" className="size-3 shrink-0 border rounded-dot border-current" style={{ color, background: color }} />;
 }
 
 export function PalettePicker({ label, value, onChange }: PalettePickerProps) {

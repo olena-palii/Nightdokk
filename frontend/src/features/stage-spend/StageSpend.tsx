@@ -90,7 +90,9 @@ function SpendRow({ row, peak, measure }: { row: ProfileSpend; peak: number; mea
         {perAccepted === null ? (
           <span className="text-style-caption">none accepted</span>
         ) : (
-          <b className="tabular-nums text-style-title whitespace-nowrap text-heading">{measure.format(perAccepted)}</b>
+          <b className="tabular-nums text-style-title whitespace-nowrap text-heading">
+            <span className="column-figure bar-total">{measure.format(perAccepted)}</span>
+          </b>
         )}
       </div>
     </li>

@@ -1,5 +1,5 @@
 import { Glyph, isGlyphName } from './Glyph';
-import { ReturnMark, StateMark } from './StateMark';
+import { StateMark } from './StateMark';
 import { describeStage, stageTone, type StageTrackItem } from './StageTrack';
 import type { StageBoxState } from './stageStates';
 
@@ -33,10 +33,9 @@ export function StageNames({ items }: { items: readonly { id: string; shortLabel
 export interface StageBarProps {
   items: readonly StageTrackItem[];
   commit?: string;
-  icons?: boolean;
 }
 
-export function StageBar({ items, commit, icons = false }: StageBarProps) {
+export function StageBar({ items, commit }: StageBarProps) {
   return (
     <div role="img" aria-label={'Stages. ' + items.map(describeStage).join('; ')} className="shift-rail">
       <StageNames items={items} />
@@ -46,15 +45,7 @@ export function StageBar({ items, commit, icons = false }: StageBarProps) {
           const title = item.id === 'work' && state === 'done' && commit ? 'Commit ' + commit : describeStage(item);
           return (
             <span key={item.id} title={title} data-phase={state}>
-              {icons && <StageGlyph id={item.id} size={16} />}
               <i />
-              {state === 'not_started' ? null : <StateMark state={state} size={10} />}
-              {item.returns ? (
-                <b className="rail-returns">
-                  <ReturnMark />
-                  {item.returns}
-                </b>
-              ) : null}
             </span>
           );
         })}

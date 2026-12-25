@@ -10,7 +10,7 @@ const [firstTheme] = THEMES;
 const TYPES = new Map<string, ThemeValue>([...SHARED_SECTIONS, ...PALETTE_SECTIONS].flatMap(({ tokens }) => Object.entries(tokens)));
 
 const LENGTH = String.raw`-?[\d.]+(?:px|rem|em)`;
-const COLOR = String.raw`(?:transparent|#0000|oklch\([\d.]+ [\d.]+ [\d.]+(?: \/ [\d.]+%)?\)|color-mix\(in oklab, var\(--token-[\w-]+\) [\d.]+%, transparent\)|var\(--token-[\w-]+\))`;
+const COLOR = String.raw`(?:transparent|currentColor|#0000|oklch\([\d.]+ [\d.]+ [\d.]+(?: \/ [\d.]+%)?\)|color-mix\(in oklab, var\(--token-[\w-]+\) [\d.]+%, transparent\)|var\(--token-[\w-]+\))`;
 const LAYER = String.raw`(?:inset )?(?:(?:0|${LENGTH}) ){2,4}${COLOR}`;
 const LAYERS = String.raw`${LAYER}(?:, ${LAYER})*`;
 const SHAPES: Record<ThemeValue, string> = {
@@ -18,7 +18,7 @@ const SHAPES: Record<ThemeValue, string> = {
   length: String.raw`${LENGTH}|clamp\([\w., ]+\)`,
   percent: String.raw`[\d.]+%`,
   number: String.raw`[\d.]+`,
-  weight: '[1-9][0-9]{2}',
+  weight: '[1-9][0-9]{2}|inherit',
   font: String.raw`(?:'[^']+'|-?[\w-]+)(?:, (?:'[^']+'|-?[\w-]+))*`,
   tracking: 'normal|-?[0-9.]+em',
   case: 'none|uppercase|lowercase|capitalize',
@@ -27,6 +27,8 @@ const SHAPES: Record<ThemeValue, string> = {
   shadow: LAYERS,
   line: 'solid|dashed|dotted|double',
   edge: `none|${LAYERS}`,
+  shown: 'none|inline',
+  motion: String.raw`none|[a-z-]+ [\d.]+s [a-z-]+ infinite(?: alternate)?`,
 };
 
 function fits(type: ThemeValue, value: string): boolean {

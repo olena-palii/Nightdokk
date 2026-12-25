@@ -28,7 +28,7 @@ const COMPONENT_RULES: readonly Rule[] = [
   {
     name: 'a corner of its own',
     pattern:
-      /(?<![\w-])rounded(?:-(?:[trblse]|[trbl][lr]|[se][se]))?(?![\w-]*(?<=-)(?:control|panel|overlay|badge|mark|tab|switch|stage|stack|\(--token-))(?=[-\s"'`])|\bborder\w*Radius\b/,
+      /(?<![\w-])rounded(?:-(?:[trblse]|[trbl][lr]|[se][se]))?(?![\w-]*(?<=-)(?:control|panel|overlay|badge|mark|dot|tab|switch|stage|stack|\(--token-))(?=[-\s"'`])|\bborder\w*Radius\b/,
     caught: ['className="rounded"', 'className="rounded-full"', 'className="rounded-t-lg"', 'className="rounded-[8px]"', 'borderRadius: 8'],
   },
   {

@@ -11,7 +11,7 @@ const PAGES = [
   { route: 'settings', title: 'Settings', ready: 'Appearance' },
 ] as const;
 
-const BARS = ['work', 'success', 'attention', 'danger', 'review', 'info', 'neutral', 'empty'].map((name) => `.bar-${name}`);
+const BARS = ['work', 'success', 'attention', 'danger', 'review', 'info', 'neutral', 'meter', 'empty'].map((name) => `.bar-${name}`);
 const CHART_SHAPES = ['work', 'checks', 'review', 'manual', 'waiting', 'good', 'warn', 'bad', 'open', 'point', 'lead', 'rest'].map(
   (name) => `.chart-${name}`,
 );

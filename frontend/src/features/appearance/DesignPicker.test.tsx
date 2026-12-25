@@ -35,7 +35,7 @@ it('changes the theme in every picker at once and keeps it for the next visit', 
 it('falls back to the first theme when the saved one no longer exists', () => {
   window.localStorage.setItem('nightdokk:design', 'gone');
   startDesign();
-  expect(document.documentElement).toHaveAttribute('data-design', 'shift-log');
+  expect(document.documentElement).toHaveAttribute('data-design', 'harbor');
 });
 
 it('opens in the default theme at once on the next visit, and follows a new default after saving its own as default', () => {

@@ -21,9 +21,9 @@ const STREAM_TONE: Record<StreamKind, StatusTone> = {
 };
 
 const TROUBLE_ROWS: Record<TroubleTone, string> = {
-  danger: 'border-l-(length:--token-line-width-accent) border-l-danger bg-danger-soft',
-  attention: 'border-l-(length:--token-line-width-accent) border-l-attention bg-attention-soft',
-  quiet: 'border-l-(length:--token-line-width-accent) border-l-border-strong bg-surface-muted',
+  danger: 'bg-danger-soft',
+  attention: 'bg-attention-soft',
+  quiet: 'bg-surface-muted',
 };
 
 const TROUBLE_CALLS: Record<TroubleTone, string> = { danger: 'failed', attention: 'needs approval', quiet: 'paused' };
@@ -31,7 +31,9 @@ const TROUBLE_CALLS: Record<TroubleTone, string> = { danger: 'failed', attention
 function StreamRow({ event }: { event: StreamEvent }) {
   const trouble = eventTrouble(event);
   return (
-    <li className={cx('flex items-start gap-2.5 px-3 py-2', trouble && TROUBLE_ROWS[trouble])}>
+    <li
+      data-note={trouble ?? undefined}
+      className={cx('flex items-start gap-2.5 px-3 py-2', trouble && 'side-note', trouble && TROUBLE_ROWS[trouble])}>
       <span className="shrink-0 pt-0.5 text-style-code text-text-faint tabular-nums">{event.at}</span>
       <Badge tone={trouble && trouble !== 'quiet' ? trouble : STREAM_TONE[event.kind]} className="shrink-0">
         {event.kind}

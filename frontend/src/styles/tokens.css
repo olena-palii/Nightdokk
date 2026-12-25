@@ -99,6 +99,7 @@
   --radius-overlay: var(--token-radius-overlay);
   --radius-badge: var(--token-radius-badge);
   --radius-mark: var(--token-radius-mark);
+  --radius-dot: var(--token-radius-dot);
   --radius-tab: var(--token-radius-tab);
   --radius-switch: var(--token-radius-switch);
   --radius-stage: var(--token-stage-radius);

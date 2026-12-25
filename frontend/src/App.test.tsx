@@ -92,7 +92,7 @@ describe('the product Settings page', () => {
     const save = screen.getByRole('button', { name: 'Save current as default' });
     fireEvent.click(screen.getByRole('combobox', { name: 'Theme' }));
     fireEvent.click(screen.getByRole('option', { name: 'Signal' }));
-    await screen.findByText(/^Shift log\. Every browser/);
+    await screen.findByText(/^Harbor\. Every browser/);
     fireEvent.click(save);
     expect(await screen.findByText('Default theme: Signal')).toBeInTheDocument();
     expect(save).toBeDisabled();
@@ -100,7 +100,7 @@ describe('the product Settings page', () => {
     cleanup();
     window.localStorage.clear();
     startDesign();
-    expect(document.documentElement).toHaveAttribute('data-design', 'shift-log');
+    expect(document.documentElement).toHaveAttribute('data-design', 'harbor');
     render(<App />);
     await screen.findByText(/^Signal\. Every browser/);
     expect(document.documentElement).toHaveAttribute('data-design', 'signal');
