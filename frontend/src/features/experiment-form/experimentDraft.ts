@@ -18,7 +18,7 @@ export interface ExperimentDraft {
 
 export type ExperimentInput = Omit<ExperimentRecord, 'id'>;
 
-export type DateField = 'startAt' | 'endAt';
+export type DateProblems = Partial<Record<'startAt' | 'endAt', string>>;
 
 const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 const DATE_PROBLEM = 'Enter a real date and time as YYYY-MM-DD HH:MM';
@@ -29,7 +29,7 @@ function isRealDateTime(value: string): boolean {
   return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value);
 }
 
-export function draftDateProblems(draft: ExperimentDraft): Partial<Record<DateField, string>> {
+export function draftDateProblems(draft: ExperimentDraft): DateProblems {
   return {
     startAt: isRealDateTime(draft.startAt) ? undefined : DATE_PROBLEM,
     endAt: !hasExperimentEndDate(draft.status) || isRealDateTime(draft.endAt) ? undefined : DATE_PROBLEM,

@@ -154,7 +154,7 @@ describe('ExperimentsView dates', () => {
     expect(screen.getByRole('heading', { name: 'Experiments' })).toBeInTheDocument();
   });
 
-  it('shows the reason when the user leaves the field, not while they type', () => {
+  it('shows the reason only after saving, so leaving a field moves nothing', () => {
     render(
       <PrototypeStoreProvider>
         <ExperimentsView />
@@ -166,6 +166,8 @@ describe('ExperimentsView dates', () => {
     fireEvent.change(field, { target: { value: '2026-12' } });
     expect(screen.queryByText(problem)).not.toBeInTheDocument();
     fireEvent.blur(field);
+    expect(screen.queryByText(problem)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save experiment' }));
     expect(screen.getByText(problem)).toBeInTheDocument();
   });
 });

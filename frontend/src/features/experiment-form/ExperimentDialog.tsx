@@ -3,7 +3,14 @@ import { useState } from 'react';
 import { TODAY } from '@/domain/today';
 import { coreFocusMetrics, type ExperimentCategory, type ExperimentStatus, type FocusMetric } from '@/domain/types';
 import { Button, Chip, Dialog, DialogActions, Input, Select, type SelectOption } from '@/ui';
-import { draftDateProblems, draftInput, parseTagList, type DateField, type ExperimentDraft, type ExperimentInput } from './experimentDraft';
+import {
+  draftDateProblems,
+  draftInput,
+  parseTagList,
+  type DateProblems,
+  type ExperimentDraft,
+  type ExperimentInput,
+} from './experimentDraft';
 import {
   EXPERIMENT_CATEGORIES,
   EXPERIMENT_STATUSES,
@@ -27,8 +34,7 @@ interface DraftProps {
 }
 
 interface DateProps {
-  problem: (field: DateField) => string | undefined;
-  onLeave: (field: DateField) => void;
+  problems: DateProblems;
 }
 
 function TextField({
@@ -39,7 +45,6 @@ function TextField({
   dateTime,
   problem,
   onChange,
-  onBlur,
 }: {
   id: string;
   label: string;
@@ -48,7 +53,6 @@ function TextField({
   dateTime?: boolean;
   problem?: string;
   onChange: (value: string) => void;
-  onBlur?: () => void;
 }) {
   return (
     <div className="space-y-1">
@@ -62,7 +66,6 @@ function TextField({
         placeholder={dateTime ? 'YYYY-MM-DD HH:MM' : placeholder}
         value={dateTime ? value.replace('T', ' ') : value}
         onChange={(event) => onChange(dateTime ? event.target.value.replace(' ', 'T') : event.target.value)}
-        onBlur={onBlur}
         aria-invalid={problem ? true : undefined}
         aria-describedby={problem ? `${id}-problem` : undefined}
         className="w-full"
@@ -76,7 +79,7 @@ function TextField({
   );
 }
 
-function StatusFields({ draft, onChange, problem, onLeave }: DraftProps & DateProps) {
+function StatusFields({ draft, onChange, problems }: DraftProps & DateProps) {
   return (
     <div className="grid gap-3 sm:grid-cols-3">
       <div className="space-y-1">
@@ -115,8 +118,7 @@ function StatusFields({ draft, onChange, problem, onLeave }: DraftProps & DatePr
           label="End date & time"
           dateTime
           value={draft.endAt}
-          problem={problem('endAt')}
-          onBlur={() => onLeave('endAt')}
+          problem={problems.endAt}
           onChange={(endAt) => onChange({ ...draft, endAt })}
         />
       ) : null}
@@ -199,10 +201,9 @@ function ExperimentForm({
   onCancel: () => void;
   onSave: (id: string | null, input: ExperimentInput) => void;
 }) {
-  const [shown, setShown] = useState<ReadonlySet<DateField>>(new Set());
-  const problems = draftDateProblems(draft);
-  const problem = (field: DateField) => (shown.has(field) ? problems[field] : undefined);
-  const show = (field: DateField) => setShown((previous) => new Set(previous).add(field));
+  const [saveTried, setSaveTried] = useState(false);
+  const found = draftDateProblems(draft);
+  const problems = saveTried ? found : {};
 
   return (
     <form
@@ -211,8 +212,8 @@ function ExperimentForm({
         event.preventDefault();
         const input = draftInput(draft);
         if (!input.title) return;
-        if (problems.startAt || problems.endAt) {
-          setShown(new Set<DateField>(['startAt', 'endAt']));
+        if (found.startAt || found.endAt) {
+          setSaveTried(true);
           return;
         }
         onSave(draft.id, input);
@@ -230,13 +231,12 @@ function ExperimentForm({
           label="Start date & time"
           dateTime
           value={draft.startAt}
-          problem={problem('startAt')}
-          onBlur={() => show('startAt')}
+          problem={problems.startAt}
           onChange={(startAt) => onChange({ ...draft, startAt })}
         />
       </div>
 
-      <StatusFields draft={draft} onChange={onChange} problem={problem} onLeave={show} />
+      <StatusFields draft={draft} onChange={onChange} problems={problems} />
       <ProjectChips draft={draft} onChange={onChange} projects={projects} />
 
       <div className="grid gap-3 sm:grid-cols-2">
