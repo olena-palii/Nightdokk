@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from nightdokk.core.models import LimitWindow, PausedLimitInfo, Recovery, Session
+from nightdokk.core.models import LimitWindow, Recovery, ResumeProblem, Session
 from nightdokk.core.ports import (
     CompletedEvent,
     LimitRepositoryPort,
@@ -18,6 +18,7 @@ RETRY_GROWTH = 3
 MAX_RESUME_RETRIES = 6
 RESUME_DELAY = timedelta(minutes=1)
 RESUME_GROWTH = 2
+NODE_CHECK_DELAY = timedelta(seconds=30)
 UNKNOWN_RESET = timedelta(hours=5, minutes=1)
 RESET_MARGIN = timedelta(minutes=1)
 
@@ -44,16 +45,28 @@ def hold_for_retry(recovery: Recovery, event: RetryEvent, now: datetime) -> Hold
     return Hold(now + delay, recovery.validated_copy(retries=recovery.retries + 1))
 
 
-def postponed(session: Session, error: str, now: datetime) -> Session | Fail:
-    recovery = session.recovery
+def _hold_for_resume(recovery: Recovery, error: str, now: datetime) -> Hold | Fail:
     if recovery.failed_resumes >= MAX_RESUME_RETRIES:
         return Fail(f"The session could not resume {MAX_RESUME_RETRIES + 1} times: {error}")
     delay = RESUME_DELAY * RESUME_GROWTH**recovery.failed_resumes
-    return session.validated_copy(
-        recovery=recovery.validated_copy(failed_resumes=recovery.failed_resumes + 1),
-        paused_limit=PausedLimitInfo(resume_at=now + delay),
-        updated_at=now,
-    )
+    problem = ResumeProblem(kind="resume_failed", error=error)
+    failed = recovery.failed_resumes + 1
+    return Hold(now + delay, recovery.validated_copy(failed_resumes=failed, problem=problem))
+
+
+def _hold_for_node(session: Session, error: str, now: datetime) -> Hold | Fail:
+    if session.provider_session_id is None:
+        return Fail(f"Podman stopped before the provider reported a session to resume: {error}")
+    problem = ResumeProblem(kind="node_unavailable", error=error)
+    return Hold(now + NODE_CHECK_DELAY, session.recovery.validated_copy(problem=problem))
+
+
+def hold_for_problem(
+    session: Session, error: str, now: datetime, *, available: bool
+) -> Hold | Fail:
+    if available:
+        return _hold_for_resume(session.recovery, error, now)
+    return _hold_for_node(session, error, now)
 
 
 def _known_reset(

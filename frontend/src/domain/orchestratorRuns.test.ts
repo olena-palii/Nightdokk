@@ -51,6 +51,19 @@ describe('orchestrator runs list', () => {
     expect(whyLine(run('c', { state: 'waiting_input' }), 'live')).toBe('Waiting for your approval');
   });
 
+  it('says that Podman is down, and counts the run as needing you until it answers', () => {
+    const down = run('a', { state: 'paused_limit', reason: { kind: 'node_unavailable', error: 'Cannot connect to Podman' } });
+    expect(whyLine(down, 'live')).toBe('Podman is not responding. Start it, and the work continues by itself');
+    const limited = run('b', { state: 'paused_limit', reason: { kind: 'usage_limit', resume_at: '2026-01-01T12:00:00Z' } });
+    expect(whyLine(limited, 'live')).toBe('Waiting for a usage limit to reset');
+    expect(needsYouCount([down, limited])).toBe(1);
+  });
+
+  it('shows the error of a resume that will be tried again', () => {
+    const reason = { kind: 'resume_failed', resume_at: '2026-01-01T12:00:00Z', error: 'no such image' } as const;
+    expect(whyLine(run('a', { state: 'paused_limit', reason }), 'live')).toBe('Could not continue, will try again: no such image');
+  });
+
   it('names a forbidden mention, not failed checks, when the rounds ran out on it', () => {
     const exhausted = (cause?: 'checks' | 'forbidden_mention') =>
       run('a', { state: 'failed', reason: { kind: 'rounds_exhausted', step_id: 'build', rounds: 5, cause } });

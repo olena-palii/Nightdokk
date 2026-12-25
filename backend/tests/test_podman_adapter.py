@@ -222,6 +222,22 @@ def test_start_mounts_only_session_directories(tmp_path: Path) -> None:
     ]
 
 
+@pytest.mark.parametrize("answers", [True, False])
+def test_podman_is_available_only_while_it_answers(answers: bool) -> None:
+    def podman(_: tuple[str, ...]) -> str:
+        if not answers:
+            raise RuntimeError("Cannot connect to Podman")
+        return ""
+
+    node = LocalPodmanNode(
+        Path("/configured/podman"),
+        INSTANCE,
+        limits=NO_DISK_GUARD,
+        commands=PodmanCommands(podman),
+    )
+    assert node.is_available() is answers
+
+
 def test_list_parses_labels_and_exit_code() -> None:
     fake = FakePodman()
     session_id, node_id = uuid4(), uuid4()

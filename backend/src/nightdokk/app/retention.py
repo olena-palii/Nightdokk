@@ -113,7 +113,7 @@ class RetentionService:
         fetch = session.branch_fetch
         if fetch is None or fetch.kind in ("failed", "no_workspace", "forbidden_mention"):
             fetch = self._branches.fetch(session)
-        return fetch.kind in ("fetched", "up_to_date")
+        return fetch is not None and fetch.kind in ("fetched", "up_to_date")
 
     def _rotate(
         self, name: str, pattern: re.Pattern[str], keep: int, *, refresh: bool = False

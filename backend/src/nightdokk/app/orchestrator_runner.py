@@ -94,7 +94,7 @@ class OrchestratorRepositories:
 
 @dataclass(frozen=True)
 class StepHooks:
-    fetch_branch: Callable[[UUID], BranchFetch]
+    fetch_branch: Callable[[UUID], BranchFetch | None]
     attach: Callable[[UUID], None]
     check_log: Callable[[UUID, str], str | None]
     is_checked: Callable[[UUID], bool]
@@ -221,8 +221,10 @@ class OrchestratorRunner:
                 self._state(run, OrchestratorRunState.RUNNING, run.current_step_id)
 
     def _start_queued(self) -> None:
-        free = self._free_places()
-        for run in self._runs.list_queued_runs():
+        queued, free = self._runs.list_queued_runs(), self._free_places()
+        if not queued or free <= 0 or not self._execution.is_available():
+            return
+        for run in queued:
             if free <= 0:
                 return
             try:
@@ -329,17 +331,27 @@ class OrchestratorRunner:
         if (
             previous.branch_fetch is None
             and previous.container_id
-            and self._execution.inspect_container(previous.container_id).running
+            and self._may_still_run(previous.container_id)
         ):
             return run
         if previous.state == SessionState.CANCELLED:
             return self._state(run, OrchestratorRunState.CANCELLED, None)
         return self._after_fetch(run, previous, step_id)
 
+    def _may_still_run(self, container_id: str) -> bool:
+        try:
+            return self._execution.inspect_container(container_id).running
+        except (OSError, RuntimeError):
+            if self._execution.is_available():
+                raise
+            return True
+
     def _after_fetch(
         self, run: OrchestratorRun, previous: Session, step_id: str
     ) -> OrchestratorRun | None:
         fetch = self._hooks.fetch_branch(previous.id)
+        if fetch is None:
+            return run
         handed_over = previous.state == SessionState.COMPLETED
         if isinstance(fetch, BranchFetchFailed):
             failure = BranchFetchFailedReason(step_id=step_id, error=fetch.error)

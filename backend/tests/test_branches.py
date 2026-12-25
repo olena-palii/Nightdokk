@@ -171,3 +171,16 @@ def test_session_without_workspace_is_settled_once(harness: Harness) -> None:
     result = harness.stored().branch_fetch
     assert result is not None and result.kind == "no_workspace"
     assert harness.sessions.list_unfetched_sessions() == []
+
+
+def test_commits_are_fetched_once_podman_answers_again(harness: Harness) -> None:
+    harness.finish()
+    harness.execution.available = False
+    harness.branches.tick()
+    assert harness.stored().branch_fetch is None
+    assert harness.branch_heads() == []
+
+    harness.execution.available = True
+    harness.branches.tick()
+
+    assert harness.branch_heads() == [harness.commit]

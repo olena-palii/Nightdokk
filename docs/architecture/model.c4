@@ -213,6 +213,12 @@ model {
             file 'backend/src/nightdokk/app/reply_question.py'
           }
         }
+        launching = module 'Launching' {
+          description 'Describes the container a session starts in'
+          metadata {
+            file 'backend/src/nightdokk/app/launching.py'
+          }
+        }
         recovery = module 'Recovery' {
           description 'Decides how long a failed turn or resume waits and whether it is retried, continued, or failed'
           metadata {

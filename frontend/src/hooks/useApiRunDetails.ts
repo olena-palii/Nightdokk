@@ -6,8 +6,14 @@ const POLL_MS = 5000;
 
 type StepReason = Extract<RunDetailsLoad, { phase: 'found' }>['steps'][number]['reason'];
 
-function stepReason(session: { state: string; error_message: string | null; paused_limit: { resume_at: string } | null }): StepReason {
-  if (session.paused_limit !== null) return { kind: 'usage_limit', resume_at: session.paused_limit.resume_at };
+type ApiSession = Awaited<ReturnType<typeof api.session>>;
+
+function stepReason(session: Pick<ApiSession, 'state' | 'error_message' | 'paused_limit' | 'recovery'>): StepReason {
+  if (session.paused_limit !== null) {
+    const { resume_at } = session.paused_limit;
+    const { problem } = session.recovery;
+    return problem === null ? { kind: 'usage_limit', resume_at } : { ...problem, resume_at };
+  }
   return session.state === 'failed' ? { kind: 'session_failed', error: session.error_message } : null;
 }
 

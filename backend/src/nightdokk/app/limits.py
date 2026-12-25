@@ -1,5 +1,6 @@
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Generator, Mapping
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 from uuid import UUID
 
@@ -12,6 +13,16 @@ from nightdokk.core.state_machine import SessionState
 
 _logger = logging.getLogger(__name__)
 _TICK_GAP = timedelta(minutes=1)
+
+
+@contextmanager
+def _one_session(session_id: UUID) -> Generator[None]:
+    try:
+        yield
+    except StoppingError:
+        raise
+    except Exception:
+        _logger.exception("The limit scheduler skipped session %s", session_id)
 
 
 class QuotaRefresher:
@@ -42,11 +53,17 @@ class LimitScheduler:
         self._last_tick = now
         for session in self._sessions.list_sessions(state=SessionState.PAUSED_LIMIT):
             if session.paused_limit is not None and session.paused_limit.resume_at <= now:
-                self._resume(session.id)
+                with _one_session(session.id):
+                    self._resume(session.id)
         quiet_from = self._quiet_from
         for session in self._sessions.list_sessions(state=SessionState.RUNNING):
             if is_stalled(session, now, quiet_from):
-                self._stop_stalled(session.id, now, quiet_from)
+                with _one_session(session.id):
+                    self._sessions.stop(
+                        session.id,
+                        StopKind.STALLED,
+                        lambda current: is_stalled(current, now, quiet_from),
+                    )
 
     def _resume(self, session_id: UUID) -> None:
         try:
@@ -58,13 +75,3 @@ class LimitScheduler:
             self._sessions.postpone_resume(session_id, str(exc))
         else:
             self._attach(session_id)
-
-    def _stop_stalled(self, session_id: UUID, now: datetime, quiet_from: datetime) -> None:
-        try:
-            self._sessions.stop(
-                session_id,
-                StopKind.STALLED,
-                lambda current: is_stalled(current, now, quiet_from),
-            )
-        except Exception:
-            _logger.exception("Stalled session %s could not be stopped", session_id)

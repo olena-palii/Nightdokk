@@ -43,6 +43,8 @@ Last checked against the code: 2026-12-22.
 | Problem | Where | Roadmap |
 |---|---|---|
 | Logging is minimal. Orphaned containers are stopped without a log entry, and an event over 8 KB is replaced by a marker. | `app/reconciler.py`, `adapters/sqlite/sessions.py` | `observability` |
+| If Podman shuts down in order, a container can end, and its exit code be read, before Podman stops answering. That session fails with the exit code instead of waiting for Podman. Not measured on a real shutdown. | `app/sessions.py` | – |
+| While Podman does not answer, a queued run still says "Waiting for a free slot", and a run whose step has just finished still says "Running". | `domain/orchestratorRuns.ts`, `core/runs.py` | – |
 | A node's heartbeat is never updated. | `core/models.py` | `limits-header` |
 | A session's network proxy and network are removed with its container. If Nightdokk stops between creating them and starting the container, or the container is removed outside Nightdokk, they stay until you remove them (`podman ps --filter label=nightdokk.egress`). | `adapters/podman.py`, `app/reconciler.py` | – |
 | The network proxy listens on every interface, so other containers on Podman's `podman` network can use it with that session's allowlist. Binding to the session network alone needs its address before the proxy starts. | `adapters/egress_proxy.py` | – |

@@ -1,11 +1,12 @@
 from datetime import timedelta
+from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
 
 from nightdokk.app.limits import LimitScheduler
 from nightdokk.app.stopping import StoppingError
-from nightdokk.core.models import Session
+from nightdokk.core.models import ResumeProblem, Session
 from nightdokk.core.ports import ContainerSpec
 from nightdokk.core.state_machine import SessionState
 from support import Lifecycle
@@ -109,7 +110,9 @@ def test_a_successful_resume_starts_the_count_again(
     scheduler = LimitScheduler(service, clock, lambda _: None)
     _wait_for_resume(lifecycle)
     scheduler.tick()
-    assert service.get_session(session.id).recovery.failed_resumes == 1
+    failing = service.get_session(session.id).recovery
+    assert failing.failed_resumes == 1
+    assert failing.problem == ResumeProblem(kind="resume_failed", error="no such image")
     _wait_for_resume(lifecycle)
     broken.clear()
 
@@ -174,3 +177,113 @@ def test_a_stalled_session_that_cannot_be_stopped_does_not_hold_back_the_next(
 
     assert service.get_session(stuck.id).state is SessionState.RUNNING
     assert service.get_session(healthy.id).state is SessionState.FAILED
+
+
+def test_a_paused_session_waits_for_podman_and_continues_when_it_answers(
+    lifecycle: Lifecycle,
+) -> None:
+    service, session, execution, clock, _ = lifecycle
+    _pause(lifecycle, session)
+    attached: list[UUID] = []
+    scheduler = LimitScheduler(service, clock, attached.append)
+    clock.offset = RESET
+    execution.available = False
+    for _ in range(240):
+        scheduler.tick()
+        clock.offset += timedelta(seconds=30)
+    waiting = service.get_session(session.id)
+    assert waiting.state is SessionState.PAUSED_LIMIT
+    assert waiting.recovery.failed_resumes == 0
+    assert waiting.recovery.problem is not None
+    assert waiting.recovery.problem.kind == "node_unavailable"
+
+    execution.available = True
+    scheduler.tick()
+
+    resumed = service.get_session(session.id)
+    assert resumed.state is SessionState.RUNNING
+    assert resumed.recovery.problem is None
+    assert attached == [session.id]
+
+
+def test_a_running_session_continues_after_podman_was_down(lifecycle: Lifecycle) -> None:
+    service, session, execution, clock, _ = lifecycle
+    service.start(session, "hello")
+    execution.lines = ["id\n"]
+    execution.interrupt = True
+    with pytest.raises(ConnectionError):
+        service.consume_logs(session.id)
+    execution.available = False
+    service.reading_failed(session.id, "log connection interrupted")
+    assert service.get_session(session.id).state is SessionState.PAUSED_LIMIT
+
+    execution.available = True
+    clock.offset = timedelta(seconds=30)
+    LimitScheduler(service, clock, lambda _: None).tick()
+
+    assert service.get_session(session.id).state is SessionState.RUNNING
+    assert execution.stopped == ["1"]
+    assert len(execution.launched) == 2
+
+
+def test_a_reader_error_while_podman_answers_leaves_the_session_running(
+    lifecycle: Lifecycle,
+) -> None:
+    service, session, *_ = lifecycle
+    service.start(session, "hello")
+    service.reading_failed(session.id, "bad line")
+    assert service.get_session(session.id).state is SessionState.RUNNING
+
+
+def test_a_session_podman_stopped_before_it_could_be_resumed_fails(lifecycle: Lifecycle) -> None:
+    service, session, execution, *_ = lifecycle
+    service.start(session, "hello")
+    execution.available = False
+    service.reading_failed(session.id, "connection lost")
+    failed = service.get_session(session.id)
+    assert failed.state is SessionState.FAILED
+    assert failed.error_message is not None and "Podman stopped" in failed.error_message
+
+
+def test_a_container_whose_start_cannot_be_stored_is_stopped_and_counted(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, clock, _ = lifecycle
+    _pause(lifecycle, session)
+
+    def refuse(*_: object, **__: object) -> Session:
+        raise RuntimeError("database is locked")
+
+    monkeypatch.setattr(service, "_move", refuse)
+    scheduler = LimitScheduler(service, clock, lambda _: None)
+    for _ in range(3):
+        _wait_for_resume(lifecycle)
+        scheduler.tick()
+
+    assert service.get_session(session.id).recovery.failed_resumes == 3
+    assert [str(number) for number in range(2, 5)] == [
+        container for container in execution.stopped if container != "1"
+    ]
+
+
+def test_an_error_after_the_last_attempt_does_not_hold_back_other_sessions(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, broken, _, clock, _ = lifecycle
+    healthy = _younger(broken)
+    _pause(lifecycle, broken)
+    _break_launches(lifecycle, monkeypatch, {broken.id})
+    scheduler = LimitScheduler(service, clock, lambda _: None)
+    _wait_for_resume(lifecycle)
+    for _ in range(6):
+        scheduler.tick()
+        _wait_for_resume(lifecycle)
+    _pause(lifecycle, healthy)
+    clock.offset += RESET
+    leftover: Path = service.artifact_directory(broken.id) / "stream.jsonl.gz.tmp"
+    leftover.touch()
+
+    scheduler.tick()
+
+    assert service.get_session(broken.id).state is SessionState.FAILED
+    assert service.get_session(healthy.id).state is SessionState.RUNNING

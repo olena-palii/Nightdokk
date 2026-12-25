@@ -5,8 +5,8 @@ from threading import Lock
 from uuid import UUID
 
 from nightdokk.app.containers import released_network
-from nightdokk.app.egress import manifest_names
-from nightdokk.app.recovery import Fail, hold_for_event, postponed, progressed
+from nightdokk.app.launching import LaunchPlace, container_spec
+from nightdokk.app.recovery import Fail, Hold, hold_for_event, hold_for_problem, progressed
 from nightdokk.app.reply_question import require_open_question
 from nightdokk.app.stopping import StartGate
 from nightdokk.app.stops import (
@@ -30,11 +30,9 @@ from nightdokk.app.stream_files import (
 from nightdokk.app.workspaces import (
     CloneSource,
     SharedWorkspace,
-    UnsafeWorkspaceError,
     prepare_workspace,
     worktree_path,
 )
-from nightdokk.core.egress import egress_policy
 from nightdokk.core.models import (
     Artifact,
     DomainEvent,
@@ -53,7 +51,6 @@ from nightdokk.core.ports import (
     ArtifactRepositoryPort,
     ClockPort,
     CompletedEvent,
-    ContainerSpec,
     ErrorEvent,
     EventRepositoryPort,
     ExecutionNodePort,
@@ -231,40 +228,31 @@ class SessionService:
                 self.artifact_directory(session.id).mkdir()
                 folders = (self._storage.workspace(session), self.artifact_directory(session.id))
                 prepare_workspace(self._vcs, source, session, folders)
-                launched = self._launch(session, command)
+                return self._launch(session, command)
             except (OSError, RuntimeError) as exc:
                 self._move(session, SessionState.FAILED, error=str(exc))
                 raise
-            return self._move(launched, SessionState.RUNNING)
 
     def _launch(self, session: Session, command: tuple[str, ...]) -> Session:
-        workspace = self._storage.workspace(session)
         repository = self._projects.get_project(session.project_id).repo_path
-        provider = self._providers[session.provider]
-        if (problem := provider.workspace_problem(workspace)) is not None:
-            raise UnsafeWorkspaceError(problem)
-        egress = egress_policy(
-            provider.api_hosts,
+        place = LaunchPlace(
+            repository,
             self._vcs.remote_url(repository),
-            manifest_names(repository),
+            self._storage.workspace(session),
+            self.artifact_directory(session.id),
+            self._image,
         )
-        container_id = self._execution.start_container(
-            ContainerSpec(
-                session.id,
-                session.node_id,
-                self._image,
-                workspace,
-                self.artifact_directory(session.id),
-                command,
-                provider=session.provider,
-                egress=egress,
-                locked=provider.locked_paths(),
-                needs_graphics=session.needs_graphics,
+        spec = container_spec(session, self._providers[session.provider], command, place)
+        container_id = self._execution.start_container(spec)
+        recovery = session.recovery.validated_copy(failed_resumes=0, problem=None)
+        try:
+            launched = session.validated_copy(
+                container_id=container_id, stream_line_offset=0, recovery=recovery
             )
-        )
-        updated = session.validated_copy(container_id=container_id, stream_line_offset=0)
-        self._sessions.update_session(updated)
-        return updated
+            return self._move(launched, SessionState.RUNNING)
+        except Exception:
+            self._execution.stop_container(container_id)
+            raise
 
     def _archive(self, session_id: UUID) -> None:
         self._pending_path(session_id).unlink(missing_ok=True)
@@ -324,20 +312,29 @@ class SessionService:
         if session.paused_limit is None or session.paused_limit.resume_at > self._clock.now():
             raise ValueError("The session has no expired quota pause")
         with self.starts.starting():
+            if session.container_id is not None:
+                self._execution.stop_container(session.container_id)
             return self._resume(session, "Continue the previous task.")
 
-    def postpone_resume(self, session_id: UUID, error: str) -> Session:
+    def postpone_resume(self, session_id: UUID, error: str) -> None:
+        available = self._execution.is_available()
+        self._hold_for_problem(session_id, SessionState.PAUSED_LIMIT, error, available)
+
+    def reading_failed(self, session_id: UUID, error: str) -> None:
+        if not self._execution.is_available():
+            self._hold_for_problem(session_id, SessionState.RUNNING, error, False)
+
+    def _hold_for_problem(
+        self, session_id: UUID, expected: SessionState, error: str, available: bool
+    ) -> None:
         with self._sessions.stream_transaction():
             session = self._sessions.get_session(session_id)
-            if session.state != SessionState.PAUSED_LIMIT or session.id in self._ending:
-                return session
-            outcome = postponed(session, error, self._clock.now())
-            if isinstance(outcome, Session):
-                self._sessions.update_session(outcome)
-                return outcome
-            failed = self._move(session, SessionState.FAILED, error=outcome.message)
-        self._archive(session_id)
-        return failed
+            if session.state != expected or session.id in self._ending:
+                return
+            outcome = hold_for_problem(session, error, self._clock.now(), available=available)
+            self._hold(session, outcome)
+        if isinstance(outcome, Fail):
+            self._archive(session_id)
 
     def _resume(self, session: Session, prompt: str) -> Session:
         if session.provider_session_id is None:
@@ -345,9 +342,7 @@ class SessionService:
         command = self._providers[session.provider].build_command(
             prompt, session.provider_session_id, session.mode
         )
-        recovery = session.recovery.validated_copy(failed_resumes=0)
-        launched = self._launch(session.validated_copy(recovery=recovery), command)
-        return self._move(launched, SessionState.RUNNING)
+        return self._launch(session, command)
 
     def _handle(self, session: Session, event: ProviderEvent) -> Session:
         match event:
@@ -378,12 +373,18 @@ class SessionService:
         return session
 
     def _recover(self, session: Session, event: RateLimitEvent | RetryEvent) -> Session:
-        outcome = hold_for_event(self._limits, session, event, self._clock.now())
+        return self._hold(session, hold_for_event(self._limits, session, event, self._clock.now()))
+
+    def _hold(self, session: Session, outcome: Hold | Fail) -> Session:
         if isinstance(outcome, Fail):
             return self._move(session, SessionState.FAILED, error=outcome.message)
         paused = PausedLimitInfo(resume_at=outcome.resume_at)
         held = session.validated_copy(recovery=outcome.recovery)
-        return self._move(held, SessionState.PAUSED_LIMIT, paused=paused)
+        if session.state == SessionState.RUNNING:
+            return self._move(held, SessionState.PAUSED_LIMIT, paused=paused)
+        held = held.validated_copy(paused_limit=paused)
+        self._sessions.update_session(held)
+        return held
 
     def reattach(self, session: Session, container_id: str) -> Session:
         if session.container_id != container_id:

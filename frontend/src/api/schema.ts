@@ -642,6 +642,10 @@ export interface components {
       status: 'online' | 'offline' | 'degraded';
       transport: components['schemas']['LocalTransport'] | components['schemas']['RemoteAgentTransport'];
     };
+    NodeUnavailableReason: {
+      error: string;
+      kind: 'node_unavailable';
+    };
     OpenQuestion: {
       id: number;
       prompt: string;
@@ -699,6 +703,7 @@ export interface components {
       continued: boolean;
       failed_resumes: number;
       limit_reset: string | null;
+      problem: components['schemas']['ResumeProblem'] | null;
       retries: number;
     };
     RemoteAccess: {
@@ -712,6 +717,15 @@ export interface components {
     RemoteAgentTransport: {
       endpoint: string;
       kind: 'remote_agent';
+    };
+    ResumeFailedReason: {
+      error: string;
+      kind: 'resume_failed';
+      resume_at: string;
+    };
+    ResumeProblem: {
+      error: string;
+      kind: 'node_unavailable' | 'resume_failed';
     };
     RetriesExhaustedReason: {
       kind: 'retries_exhausted';
@@ -777,7 +791,14 @@ export interface components {
       project_id: string;
       provider: string;
       question: components['schemas']['OpenQuestion'] | null;
-      reason: (components['schemas']['SessionFailedReason'] | components['schemas']['UsageLimitReason']) | null;
+      reason:
+        | (
+            | components['schemas']['SessionFailedReason']
+            | components['schemas']['UsageLimitReason']
+            | components['schemas']['NodeUnavailableReason']
+            | components['schemas']['ResumeFailedReason']
+          )
+        | null;
       session_ids: string[];
       started_at: string | null;
       state: components['schemas']['SessionState'];
@@ -877,6 +898,8 @@ export interface components {
             | components['schemas']['RetriesExhaustedReason']
             | components['schemas']['RoundsExhaustedReason']
             | components['schemas']['UsageLimitReason']
+            | components['schemas']['NodeUnavailableReason']
+            | components['schemas']['ResumeFailedReason']
           )
         | null;
       session_ids: string[];

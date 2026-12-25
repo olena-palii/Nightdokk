@@ -430,6 +430,26 @@ def test_a_run_waiting_for_a_usage_limit_is_left_as_it_is_on_every_tick(
     assert direct.first().state == SessionState.PAUSED_LIMIT
 
 
+def test_a_run_moves_on_after_podman_was_down_when_its_step_finished(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session]
+) -> None:
+    execution = FakeExecutionNode()
+    direct = start_direct_run(lifecycle[0], stored_session, execution, TWO_STEP_PIPELINE)
+    direct.finish_first(execution)
+    execution.available = False
+    direct.branches.tick()
+    direct.runner.tick()
+    assert direct.runner.get_run(direct.run.id).state == OrchestratorRunState.RUNNING
+    assert len(execution.launched) == 1
+
+    execution.available = True
+    direct.branches.tick()
+    direct.runner.tick()
+
+    assert direct.runner.get_run(direct.run.id).state == OrchestratorRunState.RUNNING
+    assert len(execution.launched) == 2
+
+
 def run_stage(database: Database, run_id: UUID) -> str:
     (run,) = build_runs(SqliteRunRepository(database).get_run_records(run_id))
     assert isinstance(run, WorkflowRun)

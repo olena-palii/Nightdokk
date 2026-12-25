@@ -380,6 +380,13 @@ class LocalPodmanNode:
             exit_code=None if inspected.State.Running else inspected.State.ExitCode,
         )
 
+    def is_available(self) -> bool:
+        try:
+            self._invoke("ps", "--quiet", "--last", "1")
+        except (RuntimeError, OSError):
+            return False
+        return True
+
     def list_managed_containers(self) -> list[ContainerInfo]:
         ids = self._invoke(
             "ps",

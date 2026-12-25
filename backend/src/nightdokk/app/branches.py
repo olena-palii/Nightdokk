@@ -43,30 +43,40 @@ class BranchFetcher:
         self._clock = host.clock
         self._storage = host.storage
         self._lock = RLock()
+        self._waits_for_node = False
 
     def tick(self) -> None:
         for session in self._sessions.list_unfetched_sessions():
             self.fetch_once(session.id)
 
-    def fetch_once(self, session_id: UUID) -> BranchFetch:
+    def fetch_once(self, session_id: UUID) -> BranchFetch | None:
         with self._lock:
             session = self._sessions.get_session(session_id)
             return session.branch_fetch or self.fetch(session)
 
-    def fetch(self, session: Session) -> BranchFetch:
+    def fetch(self, session: Session) -> BranchFetch | None:
         with self._lock:
             return self._record_fetch(session)
 
-    def _record_fetch(self, session: Session) -> BranchFetch:
+    def _record_fetch(self, session: Session) -> BranchFetch | None:
         try:
             result = self._attempt(session)
         except (OSError, RuntimeError, ValueError) as exc:
+            if not self._execution.is_available():
+                self._report_wait(session, exc)
+                return None
             _logger.warning("Branch fetch failed for session %s: %s", session.id, exc)
             result = BranchFetchFailed(at=self._clock.now(), error=str(exc))
+        self._waits_for_node = False
         with self._sessions.stream_transaction():
             current = self._sessions.get_session(session.id)
             self._sessions.update_session(current.validated_copy(branch_fetch=result))
         return result
+
+    def _report_wait(self, session: Session, exc: Exception) -> None:
+        if not self._waits_for_node:
+            _logger.warning("Branch fetches wait for Podman, first for %s: %s", session.id, exc)
+        self._waits_for_node = True
 
     def _stop_so_no_commit_follows_the_fetch(self, container_id: str) -> None:
         self._execution.stop_container(container_id)

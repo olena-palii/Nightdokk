@@ -221,8 +221,9 @@ def _log_readers(service: SessionService) -> Callable[[UUID], None]:
     def consume(session_id: UUID) -> None:
         try:
             service.consume_logs(session_id)
-        except Exception:
+        except Exception as exc:
             _logger.exception("Session log reader failed for %s", session_id)
+            service.reading_failed(session_id, str(exc))
 
     def attach(session_id: UUID) -> None:
         Thread(target=consume, args=(session_id,), daemon=True).start()
