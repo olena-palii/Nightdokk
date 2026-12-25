@@ -152,7 +152,9 @@ async def test_orchestrators_and_replies_are_refused_after_the_stop(
     created = await client.post(
         "/api/orchestrators", json={"project_id": project_id, "yaml": PIPELINE}
     )
-    approved = await client.post(f"/api/orchestrators/{uuid4()}/approve")
+    approved = await client.post(
+        f"/api/orchestrators/{uuid4()}/approve", json={"session_id": str(uuid4())}
+    )
     replied = await client.post(
         f"/api/sessions/{session['id']}/reply",
         data={"question": 1, "text": "Use this"},

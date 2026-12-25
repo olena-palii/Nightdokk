@@ -12,6 +12,7 @@ from nightdokk.adapters.sqlite.orchestrators import SqliteOrchestratorRepository
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
 from nightdokk.app.sessions import SessionService
 from nightdokk.app.stopping import StoppingError
+from nightdokk.core.approvals import ApprovalNotCurrentError
 from nightdokk.core.models import ConfigSnapshot, OrchestratorRun, OrchestratorRunState, Session
 from nightdokk.core.orchestrator import parse_orchestrator_data
 from nightdokk.core.state_machine import SessionState
@@ -84,6 +85,12 @@ def _finish_working_steps(service: SessionService) -> None:
         readers.pop()()
 
 
+def _refuses_late_copies(direct: DirectRun, run_id: UUID, copies: set[UUID]) -> None:
+    for copy in copies:
+        with pytest.raises(ApprovalNotCurrentError):
+            direct.runner.approve(run_id, copy)
+
+
 @pytest.mark.parametrize("moment", ["before", "after"])
 @pytest.mark.parametrize("broken", range(1, RUN_WRITES + 1))
 def test_a_step_starts_once_and_only_after_the_step_you_saw_was_approved(
@@ -95,6 +102,7 @@ def test_a_step_starts_once_and_only_after_the_step_you_saw_was_approved(
     log_readers(service).clear()
     breaks = _BrokenOnce(broken, moment)
     approved: list[str | None] = []
+    sent: list[UUID] = []
     spec = parse_orchestrator_data(safe_load(GATED_PIPELINE))
 
     with pytest.MonkeyPatch.context() as patch:
@@ -107,8 +115,11 @@ def test_a_step_starts_once_and_only_after_the_step_you_saw_was_approved(
             run = direct.runs.get_run(run.id)
             with suppress(OSError):
                 if run.state == OrchestratorRunState.WAITING_INPUT:
+                    shown = direct.runs.step_sessions(run.id)[-1].id
+                    _refuses_late_copies(direct, run.id, set(sent) - {shown})
                     approved.append(run.current_step_id)
-                    direct.runner.approve(run.id)
+                    sent.append(shown)
+                    direct.runner.approve(run.id, shown)
                 else:
                     direct.runner.tick()
 
@@ -120,6 +131,7 @@ def test_a_step_starts_once_and_only_after_the_step_you_saw_was_approved(
     assert run.state == OrchestratorRunState.COMPLETED
     assert steps == ["plan", "implement", "verify"]
     assert set(approved) == {"plan", "implement"}
+    assert len(set(sent)) == 2
 
 
 def _cut_off_before_the_first_step(direct: DirectRun, database: Database) -> UUID:

@@ -210,6 +210,6 @@ def test_a_gated_last_step_waits_for_the_verdict_then_asks_once(
     direct.runner.tick()
     assert _state(direct) == OrchestratorRunState.WAITING_INPUT
 
-    direct.runner.approve(direct.run.id)
+    direct.runner.approve(direct.run.id, direct.first().id)
     direct.runner.tick()
     assert _state(direct) == OrchestratorRunState.COMPLETED

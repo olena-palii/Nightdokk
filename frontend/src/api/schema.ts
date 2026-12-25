@@ -470,6 +470,9 @@ export interface components {
     AcknowledgeStop: {
       number: number;
     };
+    ApproveStep: {
+      session_id: string;
+    };
     Artifact: {
       created_at: string;
       direction: 'agent_output' | 'user_input';
@@ -644,6 +647,9 @@ export interface components {
     };
     NodeUnavailableReason: {
       kind: 'node_unavailable';
+    };
+    OpenApproval: {
+      session_id: string;
     };
     OpenQuestion: {
       id: number;
@@ -882,6 +888,7 @@ export interface components {
       stream_offset: number;
     };
     WorkflowRun: {
+      approval: components['schemas']['OpenApproval'] | null;
       created_at: string;
       current_step_id: string | null;
       finished_at: string | null;
@@ -1115,7 +1122,11 @@ export interface operations {
       };
       cookie?: never;
     };
-    requestBody?: never;
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ApproveStep'];
+      };
+    };
     responses: {
       200: {
         headers: {

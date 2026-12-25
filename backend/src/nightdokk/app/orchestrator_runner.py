@@ -14,6 +14,7 @@ from nightdokk.app.node_watch import require_node
 from nightdokk.app.sessions import SessionService
 from nightdokk.app.stopping import StoppingError
 from nightdokk.app.workspaces import CloneSource, SharedWorkspace
+from nightdokk.core.approvals import require_moved, require_open_approval
 from nightdokk.core.models import (
     BranchFetch,
     BranchFetchFailed,
@@ -328,13 +329,14 @@ class OrchestratorRunner:
                     _logger.exception("Workflow run %s could not move on", run.id)
             self._start_queued()
 
-    def approve(self, run_id: UUID) -> OrchestratorRun:
+    def approve(self, run_id: UUID, session_id: UUID) -> OrchestratorRun:
         with self._lock, self._sessions.starts.starting():
             run = self._runs.get_run(run_id)
-            if run.state != OrchestratorRunState.WAITING_INPUT:
-                raise ValueError("Orchestrator run is not waiting for approval")
+            require_open_approval(run, self._runs.step_sessions(run_id), session_id)
             require_node(self._execution)
-            return self._advance(run, approved=True)
+            moved = self._advance(run, approved=True)
+            require_moved(moved)
+            return moved
 
     def _held(
         self, run: OrchestratorRun, previous: Session, step_id: str

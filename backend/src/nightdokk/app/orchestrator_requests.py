@@ -19,5 +19,5 @@ class WorkflowRequests:
     def get_run(self, run_id: UUID) -> OrchestratorRun:
         return self._runner.get_run(run_id)
 
-    def approve(self, run_id: UUID) -> OrchestratorRun:
-        return self._runner.approve(run_id)
+    def approve(self, run_id: UUID, session_id: UUID) -> OrchestratorRun:
+        return self._runner.approve(run_id, session_id)

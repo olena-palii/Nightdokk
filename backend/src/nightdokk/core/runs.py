@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, Field
 
+from nightdokk.core.approvals import OpenApproval, open_approval
 from nightdokk.core.models import (
     BranchFetchFailedReason,
     DomainModel,
@@ -78,6 +79,7 @@ class WorkflowRun(RunBase):
     kind: Literal["workflow"] = "workflow"
     reason: WorkflowReason | None
     current_step_id: str | None
+    approval: OpenApproval | None
     stage: RunStage
     steps: tuple[StepEffort, ...]
 
@@ -180,6 +182,7 @@ def _workflow_run(
         finished_at=run.updated_at if state in TERMINAL_STATES else None,
         updated_at=run.updated_at,
         current_step_id=run.current_step_id,
+        approval=open_approval(run, steps),
         stage=stage(records.facts[run.id]),
         steps=tuple(
             StepEffort(

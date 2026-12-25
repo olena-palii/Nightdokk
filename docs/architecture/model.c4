@@ -310,7 +310,7 @@ model {
           }
         }
         workflows = module 'WorkflowRequests' {
-          description 'Starts a workflow run from its YAML, and approves its steps'
+          description 'Starts a workflow run from its YAML, and approves the finished step that a request names'
           metadata {
             file 'backend/src/nightdokk/app/orchestrator_requests.py'
           }

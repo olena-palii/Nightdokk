@@ -18,6 +18,12 @@ class CreateOrchestratorRun(BaseModel):
     source_ref: str | None = Field(default=None, min_length=1)
 
 
+class ApproveStep(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: UUID
+
+
 @dataclass(frozen=True)
 class OrchestratorApi:
     workflows: WorkflowRequests
@@ -45,9 +51,9 @@ def build_orchestrators_router(api: OrchestratorApi) -> APIRouter:
             return workflows.get_run(run_id)
 
     @router.post("/{run_id}/approve")
-    def approve(run_id: UUID) -> OrchestratorRun:
+    def approve(run_id: UUID, body: ApproveStep) -> OrchestratorRun:
         require_enabled()
         with http_errors((LookupError, 404), (ValueError, 409), (UNAVAILABLE, 503)):
-            return workflows.approve(run_id)
+            return workflows.approve(run_id, body.session_id)
 
     return router
