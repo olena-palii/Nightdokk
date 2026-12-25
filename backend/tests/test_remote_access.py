@@ -125,6 +125,20 @@ async def test_an_unused_link_expires_after_ten_minutes(computer: Computer) -> N
         assert (await device.post(link["url"])).status_code == 403
 
 
+async def test_a_new_link_turns_off_the_unused_one_and_keeps_the_devices(
+    computer: Computer,
+) -> None:
+    local = await computer.turn_on()
+    connected = await computer.device(local)
+    earlier = (await local.post(f"{API}/links")).json()["url"]
+    latest = (await local.post(f"{API}/links")).json()["url"]
+    async with AsyncClient(headers={"Origin": latest.split("/connect/")[0]}) as device:
+        assert (await device.get(earlier)).status_code == 403
+        assert (await device.post(earlier)).status_code == 403
+        assert (await device.post(latest)).status_code == 303
+    assert (await connected.get("/")).text == "the product"
+
+
 async def test_a_device_may_remove_every_device_but_not_let_others_in(
     computer: Computer,
 ) -> None:

@@ -75,8 +75,11 @@ class DeviceRegistry:
         now = self._clock.now()
         return tuple(device for device in self._devices.values() if now < device.expires_at)
 
-    def forget_everything(self) -> None:
+    def forget_links(self) -> None:
         self._links.clear()
+
+    def forget_everything(self) -> None:
+        self.forget_links()
         self.remove_all()
 
     def remove(self, device_id: UUID) -> None:
