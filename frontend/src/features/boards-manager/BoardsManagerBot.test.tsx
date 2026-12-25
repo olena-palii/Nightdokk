@@ -36,7 +36,7 @@ describe('BoardsManagerBot', () => {
   it('creates a task on the current board when instructed via text', () => {
     render(
       <PrototypeStoreProvider>
-        <BoardsManagerBot activeBoardId="brd-1" defaultOpen />
+        <BoardsManagerBot activeBoardId="brd-2" defaultOpen />
         <AddedTasks />
       </PrototypeStoreProvider>,
     );
@@ -46,7 +46,7 @@ describe('BoardsManagerBot', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
 
     expect(screen.getByText(/Added "Audit contrast tokens" to story/)).toBeInTheDocument();
-    expect(screen.getByRole('status', { name: 'Added tasks' })).toHaveTextContent(/^st-1$/);
+    expect(screen.getByRole('status', { name: 'Added tasks' })).toHaveTextContent(/^st-2$/);
   });
 
   it('keeps separate persisted chat threads per board', () => {
