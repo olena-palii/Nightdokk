@@ -12,7 +12,7 @@ import {
   type Run,
   type SkillInvocations,
 } from '@/domain/types';
-import { DEFAULT_FOCUS_METRICS, focusMetricLabel } from '@/features/experiment-form/experimentStatus';
+import { DEFAULT_FOCUS_METRICS, focusMetricLabel } from '@/features/experiment-options/experimentStatus';
 import { daysBefore } from '@/features/week-bars/WeekBars';
 
 export interface MetricDelta {

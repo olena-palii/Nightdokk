@@ -4,7 +4,7 @@ import type { ExperimentCategory, ExperimentStatus } from '@/domain/types';
 import { Button, Chip, EmptyState, PageHeader, Panel, Tabs, type TabItem } from '@/ui';
 import { ExperimentDialog } from '@/features/experiment-form/ExperimentDialog';
 import { experimentDraft, newExperimentDraft, type ExperimentDraft } from '@/features/experiment-form/experimentDraft';
-import { EXPERIMENT_CATEGORIES, EXPERIMENT_STATUSES } from '@/features/experiment-form/experimentStatus';
+import { EXPERIMENT_CATEGORIES, EXPERIMENT_STATUSES } from '@/features/experiment-options/experimentStatus';
 import { ExperimentCard } from './ExperimentCard';
 import { ExperimentManagerBot } from './ExperimentManagerBot';
 import { ExperimentReportView } from './ExperimentReportView';

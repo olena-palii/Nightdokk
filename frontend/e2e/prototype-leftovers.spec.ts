@@ -190,15 +190,18 @@ function overlapProblems() {
     })
     .map((control) => {
       const box = control.getBoundingClientRect();
-      const seen = { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
-      for (let node = control.parentElement; node; node = node.parentElement) {
-        if (getComputedStyle(node).overflowX === 'visible') continue;
-        const clip = node.getBoundingClientRect();
-        seen.left = Math.max(seen.left, clip.left);
-        seen.right = Math.min(seen.right, clip.right);
-        seen.top = Math.max(seen.top, clip.top);
-        seen.bottom = Math.min(seen.bottom, clip.bottom);
-      }
+      const clipped = (rect: { left: number; right: number; top: number; bottom: number }) => {
+        const seen = { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
+        for (let node = control.parentElement; node; node = node.parentElement) {
+          if (getComputedStyle(node).overflowX === 'visible') continue;
+          const clip = node.getBoundingClientRect();
+          seen.left = Math.max(seen.left, clip.left);
+          seen.right = Math.min(seen.right, clip.right);
+          seen.top = Math.max(seen.top, clip.top);
+          seen.bottom = Math.min(seen.bottom, clip.bottom);
+        }
+        return seen;
+      };
       const areas = ['::before', '::after'].map((part) => getComputedStyle(control, part)).filter((style) => style.content === '""');
       const width = Math.max(box.width, ...areas.map((style) => parseFloat(style.width) || 0));
       const height = Math.max(box.height, ...areas.map((style) => parseFloat(style.height) || 0));
@@ -206,13 +209,13 @@ function overlapProblems() {
         name: control.getAttribute('aria-label') ?? control.textContent,
         layer: control.closest('[role="dialog"]'),
         enlarged: areas.length > 0,
-        box: seen,
-        area: {
+        box: clipped(box),
+        area: clipped({
           left: box.x + (box.width - width) / 2,
           right: box.x + (box.width + width) / 2,
           top: box.y + (box.height - height) / 2,
           bottom: box.y + (box.height + height) / 2,
-        },
+        }),
       };
     });
   if (boxes.length === 0) return ['no controls to compare'];
@@ -220,7 +223,7 @@ function overlapProblems() {
     boxes
       .slice(index + 1)
       .filter((other) => {
-        const [first, second] = one.enlarged && other.enlarged ? [one.area, other.area] : [one.box, other.box];
+        const [first, second] = [one.enlarged ? one.area : one.box, other.enlarged ? other.area : other.box];
         return (
           one.layer === other.layer &&
           Math.min(first.right, second.right) - Math.max(first.left, second.left) > 0.5 &&

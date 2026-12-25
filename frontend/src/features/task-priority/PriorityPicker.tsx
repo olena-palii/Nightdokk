@@ -33,7 +33,10 @@ export function PriorityPicker({ priority, taskTitle, onChange }: PriorityPicker
         return { value, label: value === NONE ? priorityLabel(null) : value, icon: <Icon size={14} aria-hidden /> };
       })}
       onChange={(value) => onChange(priorities.find((item) => item === value) ?? null)}
-      className={cx('shrink-0', choice === 'P0' ? 'font-medium text-danger-text' : choice === NONE ? 'text-text-faint' : 'text-text-muted')}
+      className={cx(
+        'shrink-0',
+        choice === 'P0' ? 'text-danger-text [&>button]:font-medium' : choice === NONE ? 'text-text-faint' : 'text-text-muted',
+      )}
     />
   );
 }

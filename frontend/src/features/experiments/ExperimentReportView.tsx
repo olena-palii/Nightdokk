@@ -24,7 +24,7 @@ import {
 import { experimentRecurrences, WeekBars } from '@/features/week-bars/WeekBars';
 import { sinceText } from '@/features/experiment-verdict/experimentVerdict';
 import { ProjectFilterBar } from '@/features/project-filter/ProjectFilterBar';
-import { categoryLabel } from '@/features/experiment-form/experimentStatus';
+import { categoryLabel } from '@/features/experiment-options/experimentStatus';
 import { useExperimentJudge } from '@/features/experiment-verdict/useExperimentVerdict';
 import { VerdictPanel } from '@/features/experiment-verdict/VerdictPanel';
 import { LoopLink } from '@/features/loop-links/LoopLink';
