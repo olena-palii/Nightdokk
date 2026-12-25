@@ -25,6 +25,7 @@ model {
   nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.recovery 'recovery'
   nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.workspaces 'CloneSource, SharedWorkspace, prepare_workspace, worktree_path'
   nightdokk.control.services.runner -[importsModule]-> nightdokk.control.services.sessions 'SessionService'
+  nightdokk.control.services.runner -[importsModule]-> nightdokk.control.services.stopping 'StoppingError'
   nightdokk.control.services.runner -[importsModule]-> nightdokk.control.services.nodeWatch 'require_node'
   nightdokk.control.services.runner -[importsModule]-> nightdokk.control.services.workspaces 'CloneSource, SharedWorkspace'
   nightdokk.control.services.limits -[importsModule]-> nightdokk.control.services.sessions 'SessionService'

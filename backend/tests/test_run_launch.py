@@ -88,8 +88,7 @@ def test_a_later_step_that_cannot_launch_fails_the_run_at_that_step(
     direct.finish_first(execution)
     execution.disk_full = True
 
-    with pytest.raises(OSError, match="disk full"):
-        direct.runner.tick()
+    direct.runner.tick()
 
     run = _workflow(stored_session[0])
     assert run.state == SessionState.FAILED

@@ -189,7 +189,7 @@ class SessionService:
                 folders = (self._storage.workspace(session), self.artifact_directory(session.id))
                 prepare_workspace(self._vcs, source, session, folders)
                 return self._launch(session, command)
-            except (OSError, RuntimeError) as exc:
+            except Exception as exc:
                 if (current := self._fail_start(session, str(exc))).state != SessionState.FAILED:
                     return current
                 raise

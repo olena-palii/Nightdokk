@@ -1,4 +1,5 @@
 import hashlib
+import logging
 import os
 import shutil
 import stat
@@ -11,6 +12,7 @@ from uuid import UUID, uuid4
 
 from nightdokk.app.node_watch import require_node
 from nightdokk.app.sessions import SessionService
+from nightdokk.app.stopping import StoppingError
 from nightdokk.app.workspaces import CloneSource, SharedWorkspace
 from nightdokk.core.models import (
     BranchFetch,
@@ -48,6 +50,7 @@ from nightdokk.core.run_stages import (
 )
 from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
 
+_logger = logging.getLogger(__name__)
 _START_ERRORS = (LookupError, ValueError, OSError, RuntimeError)
 _STREAM_FILES = {"stream.jsonl", "stream.jsonl.gz", "stream.pending"}
 
@@ -206,7 +209,7 @@ class OrchestratorRunner:
         )
 
     def _fail_unstarted(self, run: OrchestratorRun, exc: Exception) -> None:
-        if self._runs.get_run(run.id).state != OrchestratorRunState.QUEUED:
+        if self._runs.get_run(run.id).state != run.state:
             return
         step_id = run.current_step_id or "unknown"
         self._state(
@@ -236,6 +239,15 @@ class OrchestratorRunner:
     def _launch_first(self, run: OrchestratorRun) -> OrchestratorRun:
         spec = self._spec(run)
         return self._launch(run, spec, self._first_start(run, spec))
+
+    def _start_lost_step(self, run: OrchestratorRun) -> OrchestratorRun:
+        if not self._execution.is_available():
+            return run
+        try:
+            return self._launch_first(run)
+        except _START_ERRORS as exc:
+            self._fail_unstarted(run, exc)
+            return self._runs.get_run(run.id)
 
     def _spec(self, run: OrchestratorRun) -> OrchestratorSpec:
         snapshot = self._snapshots.get_snapshot(run.snapshot_id)
@@ -308,7 +320,12 @@ class OrchestratorRunner:
         with self._lock:
             self._reconcile_started()
             for run in self._runs.list_running_runs():
-                self._advance(run)
+                try:
+                    self._advance(run)
+                except StoppingError:
+                    raise
+                except Exception:
+                    _logger.exception("Workflow run %s could not move on", run.id)
             self._start_queued()
 
     def approve(self, run_id: UUID) -> OrchestratorRun:
@@ -388,7 +405,7 @@ class OrchestratorRunner:
     def _advance(self, run: OrchestratorRun, *, approved: bool = False) -> OrchestratorRun:
         attempts = self._runs.step_sessions(run.id)
         if not attempts:
-            return self._launch_first(run) if self._execution.is_available() else run
+            return self._start_lost_step(run)
         previous = attempts[-1]
         link = previous.orchestrator
         if link is None:
