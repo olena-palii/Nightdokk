@@ -60,6 +60,7 @@ export const PALETTE_TOKEN_GROUPS: PaletteTokenGroup[] = [
       { name: 'primary-press', cssVar: '--color-primary-press', description: 'Primary action pressed' },
       { name: 'hover', cssVar: '--color-hover', description: 'Hovered rows, buttons & options' },
       { name: 'on-primary', cssVar: '--color-on-primary', description: 'Text & icons on primary fill' },
+      { name: 'danger-action', cssVar: '--color-danger-action', description: 'Text & edge of a button that removes something' },
       { name: 'highlight', cssVar: '--color-highlight', description: 'Selected nav, rows, chips & list items' },
       { name: 'on-highlight', cssVar: '--color-on-highlight', description: 'Text on highlighted/selected surface' },
       { name: 'highlight-border', cssVar: '--color-highlight-border', description: 'Selected chip, tab & picker border' },

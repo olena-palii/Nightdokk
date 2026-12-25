@@ -61,7 +61,7 @@ export function RunOverview({ run, onTabChange, onOpenPlan }: RunOverviewProps) 
         </Fact>
         <Fact label="Branch">
           <span className="text-style-code">
-            {run.branch} <CopyButton key={run.branch} label="Copy branch name" getText={() => run.branch} iconOnly />{' '}
+            {run.branch} <CopyButton key={run.branch} label="Copy branch name" getText={() => run.branch} iconOnly="inline" />{' '}
             <span className="text-text-muted">← {run.base}</span>
           </span>
         </Fact>
@@ -78,7 +78,7 @@ export function RunOverview({ run, onTabChange, onOpenPlan }: RunOverviewProps) 
         </Fact>
         <Fact label="Worktree" className="sm:col-span-2">
           <span className="text-style-code break-all text-text-secondary">{run.worktree}</span>{' '}
-          <CopyButton key={run.worktree} label="Copy worktree path" getText={() => run.worktree} iconOnly />
+          <CopyButton key={run.worktree} label="Copy worktree path" getText={() => run.worktree} iconOnly="inline" />
           {run.worktreeRemoved ? <span className="text-style-caption"> Removed after the merge</span> : null}
         </Fact>
         <Fact label="Board task" className="sm:col-span-2">

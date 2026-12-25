@@ -21,6 +21,7 @@
   --color-primary-hover: var(--token-primary-hover);
   --color-primary-press: var(--token-primary-press);
   --color-on-primary: var(--token-on-primary);
+  --color-danger-action: var(--token-danger-action);
   --color-hover: var(--token-hover);
   --color-highlight: var(--token-highlight);
   --color-on-highlight: var(--token-on-highlight);

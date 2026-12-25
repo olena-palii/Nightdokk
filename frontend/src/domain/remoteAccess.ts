@@ -1,3 +1,4 @@
+const SECOND_MS = 1000;
 const MINUTE_MS = 60_000;
 
 export function devicesNoun(count: number): string {
@@ -6,4 +7,13 @@ export function devicesNoun(count: number): string {
 
 export function minutesSince(moment: string, now: number): number {
   return Math.max(0, Math.floor((now - Date.parse(moment)) / MINUTE_MS));
+}
+
+export function secondsUntil(moment: string, now: number): number {
+  return Math.max(0, Math.ceil((Date.parse(moment) - now) / SECOND_MS));
+}
+
+export function formatCountdown(seconds: number): string {
+  const twoDigits = (value: number) => String(value).padStart(2, '0');
+  return `${twoDigits(Math.floor(seconds / 60))}:${twoDigits(seconds % 60)}`;
 }

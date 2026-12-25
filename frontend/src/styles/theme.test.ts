@@ -174,6 +174,7 @@ const STATES = ['--token-hover', '--token-highlight'];
 const SOFTS = [...STATUSES, 'limit'].map((status) => `--token-${status}-soft`);
 const AAA = 7;
 const MARK = 3;
+const AA = 4.5;
 const SERIES = [1, 2, 3, 4, 5, 6, 7, 8].map((place) => `--token-viz-${String(place)}`);
 const FILLS = ['work', 'success', 'attention', 'danger', 'review', 'info', 'neutral'];
 
@@ -184,6 +185,7 @@ const CONTRAST_PAIRS: readonly ContrastPair[] = [
   ...FILLS.map((fill): ContrastPair => ['--token-on-fill', `--token-fill-${fill}`, AAA]),
   ...[...SURFACES, ...STATES].flatMap((bg) => ['--token-work', '--token-border-strong'].map((edge): ContrastPair => [edge, bg, MARK])),
   ...SERIES.map((series): ContrastPair => [series, '--token-surface', MARK]),
+  ...[...SURFACES, '--token-hover'].map((bg): ContrastPair => ['--token-danger-action', bg, AA]),
   ['--token-on-primary', '--token-primary-hover', AAA],
   ['--token-on-primary', '--token-primary-press', AAA],
   ['--token-on-primary', '--token-primary', AAA],

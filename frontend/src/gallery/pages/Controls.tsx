@@ -51,6 +51,9 @@ export function ButtonsPage() {
         <Example title="Ghost">
           <Button variant="ghost">Dismiss</Button>
         </Example>
+        <Example title="Danger">
+          <Button variant="danger">Remove all devices</Button>
+        </Example>
       </Section>
 
       <Section title="Back">
