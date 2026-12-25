@@ -4,6 +4,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { BoardsView } from './BoardsView';
 
+function dragWithMouse(from: Element, to: Element) {
+  const mouse = { pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0, buttons: 1 };
+  document.elementFromPoint = () => to;
+  HTMLElement.prototype.setPointerCapture = () => undefined;
+  fireEvent.pointerDown(from, { ...mouse, clientX: 10, clientY: 10 });
+  fireEvent.pointerMove(from, { ...mouse, clientX: 60, clientY: 10 });
+  fireEvent.pointerUp(from, { ...mouse, buttons: 0, clientX: 60, clientY: 10 });
+}
+
 describe('BoardsView', () => {
   it('renders Jira-style story swimlanes by default and switches to flat All tasks view', () => {
     const onSelectBoard = vi.fn();
@@ -102,24 +111,12 @@ describe('BoardsView', () => {
 
     expect(screen.queryByLabelText('Column for Add Playwright visual smoke test')).not.toBeInTheDocument();
 
-    const taskText = screen.getByText('Add Playwright visual smoke test');
-    const taskCard = taskText.closest("[draggable='true']");
-    if (!taskCard) throw new Error('Expected draggable task card');
-
     const doneColumn = screen.getByRole('region', {
       name: 'Modular Feature Architecture Done',
     });
-    const dataTransfer = {
-      effectAllowed: 'move',
-      dropEffect: 'move',
-      setData: vi.fn(),
-      getData: vi.fn().mockReturnValue(''),
-    };
-
-    fireEvent.dragStart(taskCard, { dataTransfer });
-    fireEvent.dragOver(doneColumn, { dataTransfer });
-    fireEvent.drop(doneColumn, { dataTransfer });
-    fireEvent.dragEnd(taskCard);
+    dragWithMouse(screen.getByText('Add Playwright visual smoke test'), doneColumn);
+    fireEvent.click(within(doneColumn).getByText('Add Playwright visual smoke test'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     expect(within(doneColumn).getByText('Add Playwright visual smoke test')).toBeInTheDocument();
 
@@ -140,26 +137,21 @@ describe('BoardsView', () => {
     const backlogColumn = screen.getByRole('region', {
       name: 'Modular Feature Architecture Backlog',
     });
-    const backlogHumanCard = within(backlogColumn).getByText('Add Playwright visual smoke test').closest('[draggable]');
-    expect(backlogHumanCard).toHaveAttribute('draggable', 'true');
-
     fireEvent.click(within(backlogColumn).getByRole('button', { name: 'Delegate' }));
     expect(within(backlogColumn).queryByText('Add Playwright visual smoke test')).not.toBeInTheDocument();
     const delegatedColumn = screen.getByRole('region', {
       name: 'Modular Feature Architecture Ready',
     });
-    expect(within(delegatedColumn).getByText('Add Playwright visual smoke test').closest('[draggable]')).toHaveAttribute(
-      'draggable',
-      'false',
-    );
+    dragWithMouse(within(delegatedColumn).getByText('Add Playwright visual smoke test'), backlogColumn);
+    expect(within(delegatedColumn).getByText('Add Playwright visual smoke test')).toBeInTheDocument();
     expect(within(delegatedColumn).getByRole('button', { name: "Let's start?" })).toBeInTheDocument();
 
     const doingColumn = screen.getByRole('region', {
       name: 'Modular Feature Architecture Doing',
     });
     expect(within(doingColumn).queryByText('Review ready')).not.toBeInTheDocument();
-    const doingAiCard = within(doingColumn).getByText('Extract AI Limits header widget').closest('[draggable]');
-    expect(doingAiCard).toHaveAttribute('draggable', 'false');
+    dragWithMouse(within(doingColumn).getByText('Extract AI Limits header widget'), backlogColumn);
+    expect(within(doingColumn).getByText('Extract AI Limits header widget')).toBeInTheDocument();
     fireEvent.click(within(doingColumn).getByRole('button', { name: 'Needs you' }));
     expect(onOpenRun).toHaveBeenCalledWith('run-104');
 

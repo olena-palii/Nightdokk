@@ -246,8 +246,7 @@ export function TaskCardsGalleryPage() {
                 <TaskCard
                   {...card}
                   isDragging={false}
-                  onDragStart={() => {}}
-                  onDragEnd={() => {}}
+                  onDragPress={() => {}}
                   onDelegate={() => {}}
                   onOpenPlan={() => {}}
                   onOpenRun={() => {}}

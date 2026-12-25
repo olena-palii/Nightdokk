@@ -124,14 +124,14 @@ function StoryColumns({
     <div className="grid grid-cols-1 divide-y divide-divider @min-[56rem]:grid-cols-5 @min-[56rem]:divide-x @min-[56rem]:divide-y-0">
       {boardColumns.map((column) => {
         const columnTasks = tasksInColumn(visibleStoryTasks, column);
-        const { isDropTarget, handlers } = columnDropProps(column, story.id);
+        const { isDropTarget, attributes } = columnDropProps(column, story.id);
 
         return (
           <div
             key={column}
             role="region"
             aria-label={`${story.title} ${COLUMN_LABELS[column]}`}
-            {...handlers}
+            {...attributes}
             className={cx(
               'flex min-h-10 @min-[56rem]:min-h-24 flex-col gap-2 bg-surface/60 p-1.5 xl:p-2.5 transition-colors',
               isDropTarget && 'bg-highlight/50 ring-1 ring-inset ring-highlight-border',
