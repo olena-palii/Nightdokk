@@ -11,6 +11,8 @@ Prioritize correctness, data integrity, security, and user-visible regressions.
 
 Write down the 3 to 5 guarantees the change makes, and try to disprove each one. Read the code that calls the changed code and the code that uses its result, not only the diff.
 
+Review by reading. Do not run the test suite, CI does. Run one small script only when reading cannot settle whether a problem loses data or opens a security hole.
+
 - **Concurrency:** what can change between a read and a write?
 - **State machine:** is every transition still correct?
 - **Partial failure:** what is left if the operation stops halfway?
@@ -19,7 +21,7 @@ Write down the 3 to 5 guarantees the change makes, and try to disprove each one.
 - **Idempotency:** what if the operation runs twice?
 - **Persistence:** what happens after a restart?
 - **Shutdown:** what is still running when the app stops, and what does it use?
-- **Lost side effect:** what did the old code also do, and who relies on it? Run the code to prove that nobody does.
+- **Lost side effect:** what did the old code also do, and who relies on it?
 - **Growth:** which frequent query reads a whole table, and how long does it take when the table is large?
 - **Integration:** do the producer and the consumer read the contract the same way?
 - **Migration:** what happens to existing data?
