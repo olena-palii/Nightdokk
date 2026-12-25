@@ -229,7 +229,9 @@ const PAGES: { [P in Page]: (props: PageProps<P>) => ReactNode } = {
   experiments: ExperimentsPage,
   issues: IssuesPage,
   'blind-tests': BlindTestsPage,
-  settings: () => <SettingsView />,
+  settings: ({ route, nav }) => (
+    <SettingsView section={route.section} onSection={(section) => nav.replace({ page: 'settings', section })} />
+  ),
 };
 
 function PageOf<P extends Page>({ page, route, nav }: PageProps<P> & { page: P }) {

@@ -60,7 +60,7 @@ function ChangedFilesHeader({
             type="checkbox"
             checked={filter.checked}
             onChange={(event) => filter.onChange(event.target.checked)}
-            className={cx('accent-work', focusRing)}
+            className={focusRing}
           />
           Uncommitted changes
         </label>

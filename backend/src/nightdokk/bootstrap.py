@@ -42,6 +42,7 @@ from nightdokk.adapters.sqlite.sessions import (
 )
 from nightdokk.adapters.sqlite.usage import SqliteLimitRepository, SqliteTokenUsageRepository
 from nightdokk.adapters.vcs import GitVcsAdapter
+from nightdokk.adapters.web_build import build_product_pages
 from nightdokk.adapters.yaml_loader import load_orchestrator_yaml
 from nightdokk.api.limits import build_limits_router
 from nightdokk.api.nodes import build_nodes_router
@@ -88,6 +89,7 @@ from nightdokk.features.doctor import feature as doctor
 from nightdokk.features.issues import feature as issues
 from nightdokk.features.local_checks import feature as local_checks
 from nightdokk.features.prototype_link import feature as prototype_link
+from nightdokk.features.remote_access import feature as remote_access
 from nightdokk.features.settings import feature as settings
 
 
@@ -329,6 +331,10 @@ def _compose(
     analytics.install(app, db)
     issues.install(app, db, clock)
     settings.install(app, retention)
+    remote_access.install(
+        app,
+        remote_access.RemoteAccessWiring(clock, home_address, build_product_pages),
+    )
     return app, service
 
 

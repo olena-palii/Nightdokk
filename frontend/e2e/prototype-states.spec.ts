@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { designs, showDesign } from './designs';
 import { layoutProblems } from './layout-problems';
 import { pageStates } from './page-states';
 import { laptop, phone, screens } from './screens';
@@ -10,7 +11,10 @@ for (const { width, height } of screens) {
       await page.goto(`/prototype.html#/${route}`);
       await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
       await open?.(page);
-      expect(await layoutProblems(page)).toEqual([]);
+      for (const design of designs) {
+        await showDesign(page, design);
+        expect(await layoutProblems(page), design).toEqual([]);
+      }
     });
   }
 }
@@ -50,6 +54,20 @@ for (const { fault, route, screen, css, found } of [
     screen: laptop,
     css: '.page-head { position: relative } .focus-toggle { position: absolute; left: 0; top: 0 }',
     found: /overlaps/,
+  },
+  {
+    fault: 'text over an icon',
+    route: 'settings',
+    screen: laptop,
+    css: '.side-nav button { gap: 0 } .side-nav button > span { margin-left: -14px }',
+    found: /overlaps an icon/,
+  },
+  {
+    fault: 'table lines inside a card',
+    route: 'agents/requests',
+    screen: phone,
+    css: '.table-rows td { border-bottom: 1px solid }',
+    found: /has a table line inside a card/,
   },
   { fault: 'text over other text', route: 'settings', screen: laptop, css: 'main p { margin-top: -14px }', found: /overlaps/ },
   {

@@ -126,6 +126,10 @@ ignore_names = [
     "reason",
     "session_ids",
     "should_exit",
+    "access_log",
+    "capture_signals",
+    "this_device",
+    "on_this_computer",
 ]
 
 [tool.pyright]
