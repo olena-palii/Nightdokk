@@ -1,17 +1,17 @@
 ---
 name: code-review
-description: How to review code. Use for changes to application code, scripts, and configuration. Do not use for tests, documentation, or skills.
+description: How to review code in a pull request, branch, or uncommitted diff. Use for every change to code, including new tests. Do not use for a diff that only changes existing tests or text.
 ---
 
 # Code review
 
 Prioritize correctness, data integrity, security, and user-visible regressions.
 
-Review by reading. Do not run the test suite or wait for CI. Run one small script only when reading cannot settle whether a problem loses data or opens a security hole.
+Review by reading. Do not run the test suite, CI does. Run one small script only when reading cannot settle whether a problem loses data or opens a security hole.
 
 ## Where to look
 
-Write down the guarantees the change makes, at most 5, and try to disprove each one. Read the code that calls the changed code and the code that uses its result, not only the diff. Skip the points below that the change cannot affect.
+Write down the 3 to 5 guarantees the change makes, and try to disprove each one. Read the code that calls the changed code and the code that uses its result, not only the diff.
 
 - **Concurrency:** what can change between a read and a write?
 - **State machine:** is every transition still correct?
@@ -26,6 +26,7 @@ Write down the guarantees the change makes, at most 5, and try to disprove each 
 - **Integration:** do the producer and the consumer read the contract the same way?
 - **Migration:** what happens to existing data?
 - **User experience:** can the user see false information?
+- **Tests:** which break in the code would make each new or changed test fail? Work it out by reading.
 
 ## Before reporting a finding
 
@@ -47,6 +48,7 @@ Report a rare scenario when its consequence is severe, cannot be undone, or dama
 - Abstractions or optimizations that nothing needs yet.
 - Problems that the automatic checks catch.
 - Problems that existed before the change.
+- Missing tests, unless you can name the risk.
 
 ## For every finding, describe
 
@@ -55,9 +57,5 @@ Report a rare scenario when its consequence is severe, cannot be undone, or dama
 - The consequence.
 - The smallest fix.
 - Your assumptions.
-
-## When to stop
-
-One reviewer is enough. Use a second one only when the user asks, or when a mistake could lose data or open a security hole. After a fix, check only the fix and the code it affects.
 
 A review without findings is better than one with findings you are not sure of.

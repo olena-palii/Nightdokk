@@ -1,11 +1,11 @@
 ---
 name: test-review
-description: How to review tests. Use for new, changed, moved, or deleted tests, test helpers, and test data. Do not use for application code, documentation, or skills.
+description: How to review changes to existing tests. Use when a diff changes, refactors, moves, or deletes tests, test helpers, or test data. Do not use for new tests, application code, or text.
 ---
 
 # Test review
 
-Find tests that pass on broken code, and checks that the change removed.
+Find checks that the change removed, and changed tests that now pass on broken code.
 
 Review by reading. Do not run the tests or wait for CI.
 
@@ -15,7 +15,7 @@ Read the diff and the code that the changed tests cover. Open another file only 
 
 ## What to check
 
-- **New or changed test:** which break in the code would make it fail? Name one. If you find none, report the test. Common causes are a loop over an empty list, an expected value taken from the code under test, and a check of the message instead of the result.
+- **Changed test:** which break in the code would make it fail? Name one. If you find none, report the test. Common causes are a loop over an empty list, an expected value taken from the code under test, and a check of the message instead of the result.
 - **Refactored test:** does it still check everything the old one checked? Compare the old and new checks one by one.
 - **Deleted test:** which remaining test catches the same problem?
 - **Changed expected value:** did the behavior change on purpose, or does the test now accept a bug?
