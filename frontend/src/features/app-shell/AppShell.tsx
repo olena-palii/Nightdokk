@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode, type Ref } from 'react';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import { Glyph, ManagerDockContext, PageHeadContext, type ManagerDock, type WorkspaceNavGroup } from '@/ui';
+import { DefaultDesign } from '@/features/appearance/DefaultDesign';
 import { ThemeButton } from '@/features/appearance/ThemeButton';
 import { Compass } from './Compass';
 import { SideNav } from './SideNav';
@@ -65,6 +66,7 @@ export function AppShell({
           data-room={settingsActive ? 'Settings' : active?.label}
           data-reading={readingMode.reading ? (pageKey === 'knowledge' ? 'book' : 'focus') : undefined}
           data-reading-moved={readingMode.moved ? 'true' : undefined}>
+          <DefaultDesign />
           <header className="shift-mast" aria-label="Nightdokk">
             <div className="shift-brand">
               <div className="shift-title">

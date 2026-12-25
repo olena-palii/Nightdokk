@@ -1,9 +1,8 @@
 import { createSlice } from './createSlice';
-
-export type AutoBackup = { status: 'loading' } | { status: 'ready'; enabled: boolean } | { status: 'unavailable'; reason: string };
+import type { SavedSetting } from './savedSetting';
 
 export interface BackupsStore {
-  autoBackup: AutoBackup;
+  autoBackup: SavedSetting<boolean>;
   setAutoBackup: (enabled: boolean) => Promise<void>;
 }
 

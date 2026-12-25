@@ -159,7 +159,8 @@ CREATE TABLE sessions (
 
 CREATE TABLE settings (
     id INTEGER PRIMARY KEY CHECK (id = 1),
-    auto_backup INTEGER NOT NULL CHECK (auto_backup IN (0, 1))
+    auto_backup INTEGER NOT NULL CHECK (auto_backup IN (0, 1)),
+    default_theme TEXT
 );
 
 CREATE TABLE "token_usage" (

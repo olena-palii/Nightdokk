@@ -96,3 +96,25 @@ def test_turning_backups_on_again_the_same_day_copies_what_changed_meanwhile(
     assert SqliteProjectRepository(Database(daily)).get_project(project.id) == project
     with pytest.raises(ProjectNotFoundError):
         SqliteProjectRepository(Database(weekly)).get_project(project.id)
+
+
+def test_no_default_theme_until_one_is_saved_and_it_stays_after_a_restart(tmp_path: Path) -> None:
+    client = TestClient(_app(tmp_path))
+    assert client.get("/api/settings/theme").json() == {"default_theme": None}
+
+    response = client.put("/api/settings/theme", json={"default_theme": "signal"})
+
+    assert response.json() == {"default_theme": "signal"}
+    restarted = TestClient(_app(tmp_path))
+    assert restarted.get("/api/settings/theme").json() == {"default_theme": "signal"}
+    assert restarted.get("/api/settings/backup").json() == {"auto_backup": False}
+
+
+@pytest.mark.parametrize("name", ["", "Shift log", "a" * 65, 3])
+def test_a_default_theme_that_is_not_a_theme_name_is_rejected(tmp_path: Path, name: object) -> None:
+    client = TestClient(_app(tmp_path))
+
+    response = client.put("/api/settings/theme", json={"default_theme": name})
+
+    assert response.status_code == 422
+    assert client.get("/api/settings/theme").json() == {"default_theme": None}
