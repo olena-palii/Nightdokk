@@ -12,6 +12,8 @@ export type ListedState =
 
 export type ListedReason =
   | { kind: 'usage_limit'; resume_at: string }
+  | { kind: 'node_unavailable' }
+  | { kind: 'retrying'; resume_at: string; error: string }
   | { kind: 'session_failed'; error: string | null }
   | { kind: 'step_failed' | 'retries_exhausted'; step_id: string }
   | { kind: 'rounds_exhausted'; step_id: string; rounds: number; cause?: 'checks' | 'forbidden_mention' }
@@ -48,7 +50,7 @@ const FINISHED: readonly ListedState[] = ['completed', 'failed', 'cancelled'];
 const ACTIVE: readonly ListedState[] = ['queued', 'provisioning', 'running', 'waiting_input', 'paused_limit', 'paused_user'];
 
 export function needsYou(run: ListedRun): boolean {
-  return run.state === 'waiting_input' || run.state === 'failed';
+  return run.state === 'waiting_input' || run.state === 'failed' || run.reason?.kind === 'node_unavailable';
 }
 
 export function isFinished(run: ListedRun): boolean {
@@ -142,7 +144,7 @@ function failure(reason: ListedReason | null): string {
       return `Step ${reason.step_id} could not start: ${reason.error}`;
     case 'branch_fetch_failed':
       return `Step ${reason.step_id} finished, but its branch could not be fetched: ${reason.error}`;
-    case 'usage_limit':
+    default:
       return 'Failed';
   }
 }
@@ -153,7 +155,7 @@ const WHY: Record<ListedState, (run: ListedRun) => string> = {
   waiting_input: (run) =>
     run.current_step_id === null ? 'Waiting for your approval' : `Waiting for your approval of step ${run.current_step_id}`,
   failed: (run) => failure(run.reason),
-  paused_limit: () => 'Waiting for a usage limit to reset',
+  paused_limit: (run) => (run.reason?.kind === 'retrying' ? `Will try again: ${run.reason.error}` : 'Waiting for a usage limit to reset'),
   running: (run) => inStep(run, 'Running'),
   queued: () => 'Waiting for a free slot',
   provisioning: (run) => inStep(run, 'Preparing'),
@@ -164,6 +166,7 @@ const WHY: Record<ListedState, (run: ListedRun) => string> = {
 
 export function whyLine(run: ListedRun, connection: Connection): string {
   if (connection === 'offline' && !isFinished(run)) return 'No live connection: its state is not known';
+  if (run.reason?.kind === 'node_unavailable') return 'Podman is not responding';
   return WHY[run.state](run);
 }
 

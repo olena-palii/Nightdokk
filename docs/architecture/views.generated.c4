@@ -17,19 +17,31 @@ model {
   nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.streamFiles 'LogReader, ReplyFile, UploadStore, append_pending_line, archive_stream, new_warnings, recover_pending_line'
   nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.stops 'STOP_MESSAGES, Stopped, acknowledged, can_cancel, stop_changes, track_tool_calls, while_running'
   nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.replyQuestion 'require_open_question'
-  nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.recovery 'Fail, Hold, hold_for_limit, hold_for_retry, progressed'
-  nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.egress 'manifest_names'
-  nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.workspaces 'CloneSource, SharedWorkspace, UnsafeWorkspaceError, prepare_workspace, worktree_path'
+  nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.launching 'LaunchPlace, container_spec'
+  nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.recovery 'recovery'
+  nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.workspaces 'CloneSource, SharedWorkspace, prepare_workspace, worktree_path'
   nightdokk.control.services.runner -[importsModule]-> nightdokk.control.services.sessions 'SessionService'
+  nightdokk.control.services.runner -[importsModule]-> nightdokk.control.services.nodeWatch 'require_node'
   nightdokk.control.services.runner -[importsModule]-> nightdokk.control.services.workspaces 'CloneSource, SharedWorkspace'
   nightdokk.control.services.limits -[importsModule]-> nightdokk.control.services.sessions 'SessionService'
+  nightdokk.control.services.limits -[importsModule]-> nightdokk.control.services.stopping 'StoppingError'
   nightdokk.control.services.limits -[importsModule]-> nightdokk.control.services.stops 'is_stalled'
+  nightdokk.control.services.limits -[importsModule]-> nightdokk.control.services.nodeWatch 'require_node'
   nightdokk.control.services.reconciler -[importsModule]-> nightdokk.control.services.sessions 'SessionService'
   nightdokk.control.services.branches -[importsModule]-> nightdokk.control.services.sessions 'SessionHost'
+  nightdokk.control.services.branches -[importsModule]-> nightdokk.control.services.nodeWatch 'require_node'
+  nightdokk.control.services.background -[importsModule]-> nightdokk.control.services.limits 'LimitScheduler'
+  nightdokk.control.services.background -[importsModule]-> nightdokk.control.services.stopping 'StoppingError'
+  nightdokk.control.services.background -[importsModule]-> nightdokk.control.services.nodeWatch 'NodeWatch'
+  nightdokk.control.services.logReaders -[importsModule]-> nightdokk.control.services.sessions 'SessionService'
+  nightdokk.control.services.launching -[importsModule]-> nightdokk.control.services.egress 'manifest_names'
+  nightdokk.control.services.launching -[importsModule]-> nightdokk.control.services.workspaces 'UnsafeWorkspaceError'
   nightdokk.control.services.retention -[importsModule]-> nightdokk.control.services.sessions 'SessionHost'
   nightdokk.control.services.retention -[importsModule]-> nightdokk.control.services.branches 'BranchFetcher'
+  nightdokk.control.services.runs -[importsModule]-> nightdokk.control.services.nodeWatch 'NodeWatch'
   nightdokk.control.services.requests -[importsModule]-> nightdokk.control.services.sessions 'SessionService'
   nightdokk.control.services.requests -[importsModule]-> nightdokk.control.services.streamFiles 'ReplyFile'
+  nightdokk.control.services.requests -[importsModule]-> nightdokk.control.services.nodeWatch 'require_node'
   nightdokk.control.services.requests -[importsModule]-> nightdokk.control.services.workspaces 'UnknownSourceRefError'
   nightdokk.control.services.workflows -[importsModule]-> nightdokk.control.services.runner 'OrchestratorRunner'
   nightdokk.control.services.runStarts -[importsModule]-> nightdokk.control.services.runner 'OrchestratorRunner'
@@ -783,7 +795,7 @@ views {
     description 'Turns domain errors into HTTP errors, for the feature endpoints too'
     include nightdokk.control.api.errors
     include nightdokk.control.api.errors -> nightdokk.control.core with {
-      line dashed
+      line solid
     }
     exclude * -> * where kind is uses
     exclude * -> * where kind is implements

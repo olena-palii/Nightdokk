@@ -8,9 +8,11 @@ from nightdokk.core.models import (
     BranchFetchFailedReason,
     DomainModel,
     LaunchFailedReason,
+    NodeUnavailableReason,
     OrchestratorRun,
     OrchestratorRunState,
     RetriesExhaustedReason,
+    RetryingReason,
     RoundsExhaustedReason,
     Session,
     SessionFailedReason,
@@ -22,14 +24,15 @@ from nightdokk.core.ports import RunRecords, TokenCounts
 from nightdokk.core.run_stages import RunStage, stage
 from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
 
-SessionReason = Annotated[SessionFailedReason | UsageLimitReason, Field(discriminator="kind")]
+PauseReason = UsageLimitReason | NodeUnavailableReason | RetryingReason
+SessionReason = Annotated[SessionFailedReason | PauseReason, Field(discriminator="kind")]
 WorkflowReason = Annotated[
     LaunchFailedReason
     | StepFailedReason
     | BranchFetchFailedReason
     | RetriesExhaustedReason
     | RoundsExhaustedReason
-    | UsageLimitReason,
+    | PauseReason,
     Field(discriminator="kind"),
 ]
 
@@ -92,9 +95,20 @@ def add_counts(counts: Iterable[TokenCounts]) -> TokenCounts:
     )
 
 
-def _session_reason(session: Session) -> SessionFailedReason | UsageLimitReason | None:
+def _pause_reason(session: Session) -> PauseReason | None:
+    if session.paused_limit is None:
+        return None
+    resume_at, problem = session.paused_limit.resume_at, session.recovery.problem
+    if problem is None:
+        return UsageLimitReason(resume_at=resume_at)
+    if problem.kind == "node_unavailable":
+        return NodeUnavailableReason()
+    return RetryingReason(resume_at=resume_at, error=problem.error)
+
+
+def _session_reason(session: Session) -> SessionFailedReason | PauseReason | None:
     if session.paused_limit is not None:
-        return UsageLimitReason(resume_at=session.paused_limit.resume_at)
+        return _pause_reason(session)
     if session.state == SessionState.FAILED:
         return SessionFailedReason(error=session.error_message)
     return None
@@ -133,10 +147,10 @@ def _session_run(session: Session, records: RunRecords) -> SessionRun:
 
 def _workflow_reason(
     run: OrchestratorRun, steps: Sequence[Session]
-) -> WorkflowFailure | UsageLimitReason | None:
-    latest = steps[-1].paused_limit if steps else None
+) -> WorkflowFailure | PauseReason | None:
+    latest = _pause_reason(steps[-1]) if steps else None
     if run.state == OrchestratorRunState.PAUSED_LIMIT and latest is not None:
-        return UsageLimitReason(resume_at=latest.resume_at)
+        return latest
     return run.failure
 
 
@@ -190,3 +204,12 @@ def build_runs(records: RunRecords) -> list[SessionRun | WorkflowRun]:
             raise ValueError(f"Session {session.id} belongs to a run that was not read")
     workflows = [_workflow_run(run, steps[run.id], records) for run in records.workflows]
     return sorted([*singles, *workflows], key=lambda run: (run.created_at, run.id), reverse=True)
+
+
+_STUCK_WITHOUT_NODE = (SessionState.QUEUED, SessionState.PROVISIONING, SessionState.RUNNING)
+
+
+def without_node(run: SessionRun | WorkflowRun) -> SessionRun | WorkflowRun:
+    if run.state not in _STUCK_WITHOUT_NODE:
+        return run
+    return run.validated_copy(reason=NodeUnavailableReason())

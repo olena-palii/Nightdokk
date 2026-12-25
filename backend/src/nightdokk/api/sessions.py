@@ -8,11 +8,10 @@ from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import Field
 
-from nightdokk.api.errors import http_errors
+from nightdokk.api.errors import UNAVAILABLE, http_errors
 from nightdokk.app.runs import RunService, SessionUsage
 from nightdokk.app.session_requests import REQUEST_ERRORS, CreateSessionRequest, SessionRequests
 from nightdokk.app.sessions import SessionService
-from nightdokk.app.stopping import StoppingError
 from nightdokk.app.stream_files import ReplyFile
 from nightdokk.core.models import Artifact, DomainEvent, DomainModel, Session
 from nightdokk.core.ports import ProjectNotFoundError
@@ -98,7 +97,7 @@ def build_sessions_router(api: SessionApi) -> APIRouter:
 
     @router.post("", status_code=201)
     def create_session(body: CreateSessionRequest) -> Session:
-        with http_errors((REQUEST_ERRORS, 422), (ProjectNotFoundError, 404), (StoppingError, 503)):
+        with http_errors((REQUEST_ERRORS, 422), (ProjectNotFoundError, 404), (UNAVAILABLE, 503)):
             return api.requests.create(body)
 
     @router.get("")
@@ -126,7 +125,7 @@ def build_sessions_router(api: SessionApi) -> APIRouter:
     ) -> Session:
         get_session(session_id)
         uploads = _read_uploads(files or [])
-        with http_errors((ValueError, 409), (StoppingError, 503)):
+        with http_errors((ValueError, 409), (UNAVAILABLE, 503)):
             return api.requests.reply(session_id, question, text, uploads)
 
     @router.post("/{session_id}/cancel")

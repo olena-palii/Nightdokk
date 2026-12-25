@@ -6,9 +6,15 @@ from yaml import safe_load
 
 from demo.fakes import FakeExecutionNode
 from nightdokk.adapters.sqlite.database import Database
-from nightdokk.core.models import OrchestratorRunState, Session
+from nightdokk.adapters.sqlite.runs import SqliteRunRepository
+from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
+from nightdokk.adapters.sqlite.usage import SqliteTokenUsageRepository
+from nightdokk.app.node_watch import NodeWatch
+from nightdokk.app.runs import RunService
+from nightdokk.core.models import NodeUnavailableReason, OrchestratorRunState, Session
 from nightdokk.core.orchestrator import OrchestratorSpec, parse_orchestrator_data
 from nightdokk.core.run_capacity import MAX_WORKING_RUNS
+from nightdokk.core.runs import build_runs
 from nightdokk.core.state_machine import TERMINAL_STATES
 from support import Lifecycle
 from test_orchestrator_runner import DirectRun, LoggingNode, git, start_direct_run
@@ -243,6 +249,32 @@ def test_a_queued_run_that_cannot_be_started_fails_with_its_reason_and_the_line_
     assert _state(direct, healthy) == State.RUNNING
 
 
+def test_podman_going_down_pauses_the_runs_and_holds_the_queue(
+    started: tuple[DirectRun, LoggingNode, Database],
+) -> None:
+    direct, execution, database = started
+    working = _fill(direct)
+    (waiting,) = _queue(direct)
+    session = _sessions(direct, working[0])[-1]
+    execution.lines = ["id"]
+    execution.interrupt = True
+    with pytest.raises(ConnectionError):
+        direct.service.consume_logs(session.id)
+    execution.available = False
+    direct.service.hold_for_problem(session.id, session.state, RuntimeError("connection lost"))
+
+    direct.runner.tick()
+
+    assert _state(direct, working[0]) == State.PAUSED_LIMIT
+    assert _state(direct, waiting) == State.QUEUED
+    (run,) = build_runs(SqliteRunRepository(database).get_run_records(working[0]))
+    assert run.reason == NodeUnavailableReason()
+
+    execution.available = True
+    direct.runner.tick()
+    assert _state(direct, waiting) == State.RUNNING
+
+
 def test_a_run_resumed_from_a_usage_limit_above_the_limit_holds_the_queue_until_the_count_drops(
     started: tuple[DirectRun, LoggingNode, Database],
 ) -> None:
@@ -271,3 +303,31 @@ def test_a_run_resumed_from_a_usage_limit_above_the_limit_holds_the_queue_until_
     _finish(direct, execution, working[2])
     direct.runner.tick()
     assert _state(direct, waiting) == State.RUNNING
+
+
+def test_every_unfinished_run_says_that_podman_is_down_until_it_answers(
+    started: tuple[DirectRun, LoggingNode, Database],
+) -> None:
+    direct, execution, database = started
+    _fill(direct)
+    _queue(direct)
+    _finish(direct, execution, direct.run.id)
+    direct.runner.tick()
+    watch = NodeWatch(execution)
+    service = RunService(
+        SqliteRunRepository(database),
+        SqliteSessionRepository(database),
+        SqliteTokenUsageRepository(database),
+        watch,
+    )
+    before = service.list_runs(50, kind="workflow")
+
+    execution.available = False
+    watch.check()
+
+    for run in service.list_runs(50, kind="workflow"):
+        finished = run.state in TERMINAL_STATES
+        assert (run.reason == NodeUnavailableReason()) is not finished
+    execution.available = True
+    watch.check()
+    assert service.list_runs(50, kind="workflow") == before

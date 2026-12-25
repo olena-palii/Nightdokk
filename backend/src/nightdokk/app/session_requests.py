@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from nightdokk.app.node_watch import require_node
 from nightdokk.app.sessions import SessionService
 from nightdokk.app.stream_files import ReplyFile
 from nightdokk.app.workspaces import UnknownSourceRefError
@@ -95,6 +96,7 @@ class SessionRequests:
         self._attach = attach
 
     def create(self, request: CreateSessionRequest) -> Session:
+        require_node(self._service.host.execution)
         if request.node_id is not None and request.node_id != self._node_id:
             raise NodeMismatchError
         project = self._projects.get_project(request.project_id)
@@ -133,6 +135,7 @@ class SessionRequests:
     def reply(
         self, session_id: UUID, question: int, text: str, files: tuple[ReplyFile, ...]
     ) -> Session:
+        require_node(self._service.host.execution)
         resumed = self._service.reply(session_id, question, text, files)
         self._attach(session_id)
         return resumed

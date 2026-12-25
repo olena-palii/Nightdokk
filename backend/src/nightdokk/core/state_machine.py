@@ -58,6 +58,7 @@ ALLOWED_TRANSITIONS: dict[SessionState, frozenset[SessionState]] = {
         {
             SessionState.RUNNING,
             SessionState.PAUSED_USER,
+            SessionState.FAILED,
             SessionState.CANCELLED,
         }
     ),

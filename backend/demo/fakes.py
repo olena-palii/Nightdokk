@@ -58,10 +58,19 @@ class FakeExecutionNode:
         self.released: list[str] = []
         self.blocked: NetworkBlockedPayload | None = None
         self.disk_full = False
+        self.available = True
         self.running = False
         self.interrupt = False
 
+    def is_available(self) -> bool:
+        return self.available
+
+    def _require_podman(self) -> None:
+        if not self.available:
+            raise RuntimeError("Cannot connect to Podman")
+
     def start_container(self, spec: ContainerSpec) -> str:
+        self._require_podman()
         if spec.provider is None:
             self.checks.append(spec)
             return f"{_CHECK}{len(self.checks)}"
@@ -69,6 +78,7 @@ class FakeExecutionNode:
         return str(len(self.launched))
 
     def stop_container(self, container_id: str) -> None:
+        self._require_podman()
         if not container_id.startswith(_CHECK):
             self.stopped.append(container_id)
 
@@ -83,6 +93,7 @@ class FakeExecutionNode:
         return self.blocked
 
     def inspect_container(self, container_id: str) -> ContainerInfo:
+        self._require_podman()
         if container_id.startswith(_CHECK):
             check = self.checks[int(container_id.removeprefix(_CHECK)) - 1]
             code = self.check_exit_code
@@ -97,6 +108,7 @@ class FakeExecutionNode:
         return [self.inspect_container(i) for i in ids if i not in self.removed]
 
     def stream_logs(self, container_id: str) -> Iterator[str]:
+        self._require_podman()
         yield from self.check_lines if container_id.startswith(_CHECK) else self.lines
         if self.interrupt:
             raise ConnectionError("log connection interrupted")

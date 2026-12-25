@@ -9,6 +9,7 @@ from nightdokk.adapters.sqlite.database import Database, migration_directories, 
 from nightdokk.adapters.sqlite.runs import SqliteRunRepository
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
 from nightdokk.adapters.sqlite.usage import SqliteTokenUsageRepository
+from nightdokk.app.node_watch import NodeWatch
 from nightdokk.app.runs import RunService
 from nightdokk.core.models import LaunchFailedReason, Session
 from nightdokk.core.ports import ContainerSpec, UnknownProviderError
@@ -25,7 +26,10 @@ class BrokenStartNode(FakeExecutionNode):
 
 def _workflow(db: Database) -> WorkflowRun:
     service = RunService(
-        SqliteRunRepository(db), SqliteSessionRepository(db), SqliteTokenUsageRepository(db)
+        SqliteRunRepository(db),
+        SqliteSessionRepository(db),
+        SqliteTokenUsageRepository(db),
+        NodeWatch(FakeExecutionNode()),
     )
     (run,) = [run for run in service.list_runs(50) if isinstance(run, WorkflowRun)]
     return run

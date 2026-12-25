@@ -4,9 +4,8 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from nightdokk.api.errors import http_errors
+from nightdokk.api.errors import UNAVAILABLE, http_errors
 from nightdokk.app.orchestrator_requests import WorkflowRequests
-from nightdokk.app.stopping import StoppingError
 from nightdokk.core.flags import FeatureFlags
 from nightdokk.core.models import OrchestratorRun
 
@@ -36,7 +35,7 @@ def build_orchestrators_router(api: OrchestratorApi) -> APIRouter:
     @router.post("", status_code=201)
     def create_run(body: CreateOrchestratorRun) -> OrchestratorRun:
         require_enabled()
-        with http_errors(((ValueError, KeyError), 422), (LookupError, 404), (StoppingError, 503)):
+        with http_errors(((ValueError, KeyError), 422), (LookupError, 404), (UNAVAILABLE, 503)):
             return workflows.start(body.yaml, body.project_id, body.source_ref)
 
     @router.get("/{run_id}")
@@ -48,7 +47,7 @@ def build_orchestrators_router(api: OrchestratorApi) -> APIRouter:
     @router.post("/{run_id}/approve")
     def approve(run_id: UUID) -> OrchestratorRun:
         require_enabled()
-        with http_errors((LookupError, 404), (ValueError, 409), (StoppingError, 503)):
+        with http_errors((LookupError, 404), (ValueError, 409), (UNAVAILABLE, 503)):
             return workflows.approve(run_id)
 
     return router

@@ -1,14 +1,29 @@
-from collections.abc import Callable, Mapping
+import logging
+from collections.abc import Callable, Generator, Mapping
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 from uuid import UUID
 
+from nightdokk.app.node_watch import require_node
 from nightdokk.app.sessions import SessionService
+from nightdokk.app.stopping import StoppingError
 from nightdokk.app.stops import is_stalled
 from nightdokk.core.models import StopKind
 from nightdokk.core.ports import ClockPort, LimitRepositoryPort, ProviderPort
 from nightdokk.core.state_machine import SessionState
 
+_logger = logging.getLogger(__name__)
 _TICK_GAP = timedelta(minutes=1)
+
+
+@contextmanager
+def _one_session(session_id: UUID) -> Generator[None]:
+    try:
+        yield
+    except StoppingError:
+        raise
+    except Exception:
+        _logger.exception("The limit scheduler skipped session %s", session_id)
 
 
 class QuotaRefresher:
@@ -27,6 +42,7 @@ class LimitScheduler:
         self, sessions: SessionService, clock: ClockPort, attach: Callable[[UUID], None]
     ) -> None:
         self._sessions = sessions
+        self._execution = sessions.host.execution
         self._clock = clock
         self._attach = attach
         self._last_tick: datetime | None = None
@@ -37,15 +53,41 @@ class LimitScheduler:
         if self._last_tick is None or now - self._last_tick > _TICK_GAP:
             self._quiet_from = now
         self._last_tick = now
+        self._resume_due(now)
+        self._stop_stalled(now)
+
+    def restart_silence(self) -> None:
+        self._quiet_from = self._clock.now()
+
+    def _resume_due(self, now: datetime) -> None:
         for session in self._sessions.list_sessions(state=SessionState.PAUSED_LIMIT):
             if session.paused_limit is not None and session.paused_limit.resume_at <= now:
-                self._sessions.resume_limit(session.id)
-                self._attach(session.id)
+                with _one_session(session.id):
+                    self._resume(session.id)
+
+    def _stop_stalled(self, now: datetime) -> None:
         quiet_from = self._quiet_from
-        for session in self._sessions.list_sessions(state=SessionState.RUNNING):
-            if is_stalled(session, now, quiet_from):
+        running = self._sessions.list_sessions(state=SessionState.RUNNING)
+        stalled = [session.id for session in running if is_stalled(session, now, quiet_from)]
+        if stalled and not self._execution.is_available():
+            self._quiet_from = now
+            return
+        for session_id in stalled:
+            with _one_session(session_id):
                 self._sessions.stop(
-                    session.id,
+                    session_id,
                     StopKind.STALLED,
                     lambda current: is_stalled(current, now, quiet_from),
                 )
+
+    def _resume(self, session_id: UUID) -> None:
+        try:
+            require_node(self._execution)
+            self._sessions.resume_limit(session_id)
+        except StoppingError:
+            raise
+        except Exception as exc:
+            _logger.exception("Session %s could not resume", session_id)
+            self._sessions.hold_for_problem(session_id, SessionState.PAUSED_LIMIT, exc)
+        else:
+            self._attach(session_id)

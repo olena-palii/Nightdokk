@@ -213,8 +213,32 @@ model {
             file 'backend/src/nightdokk/app/reply_question.py'
           }
         }
+        nodeWatch = module 'NodeWatch' {
+          description 'Knows whether Podman answers, for the reason a run shows and before new work is accepted'
+          metadata {
+            file 'backend/src/nightdokk/app/node_watch.py'
+          }
+        }
+        background = module 'BackgroundLoop' {
+          description 'Runs the periodic jobs, and holds back those that need Podman while it does not answer'
+          metadata {
+            file 'backend/src/nightdokk/app/background.py'
+          }
+        }
+        logReaders = module 'LogReaders' {
+          description 'Reads each running container\'s log and reads it again when it is cut off'
+          metadata {
+            file 'backend/src/nightdokk/app/log_readers.py'
+          }
+        }
+        launching = module 'Launching' {
+          description 'Describes the container a session starts in'
+          metadata {
+            file 'backend/src/nightdokk/app/launching.py'
+          }
+        }
         recovery = module 'Recovery' {
-          description 'Decides how long a failed turn waits and whether it is retried, continued, or failed'
+          description 'Decides how long a failed turn or resume waits and whether it is retried, continued, or failed'
           metadata {
             file 'backend/src/nightdokk/app/recovery.py'
           }

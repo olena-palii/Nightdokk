@@ -642,6 +642,9 @@ export interface components {
       status: 'online' | 'offline' | 'degraded';
       transport: components['schemas']['LocalTransport'] | components['schemas']['RemoteAgentTransport'];
     };
+    NodeUnavailableReason: {
+      kind: 'node_unavailable';
+    };
     OpenQuestion: {
       id: number;
       prompt: string;
@@ -697,7 +700,10 @@ export interface components {
     };
     Recovery: {
       continued: boolean;
+      failed_resumes: number;
       limit_reset: string | null;
+      outside_stops: number;
+      problem: components['schemas']['ResumeProblem'] | null;
       retries: number;
     };
     RemoteAccess: {
@@ -712,9 +718,18 @@ export interface components {
       endpoint: string;
       kind: 'remote_agent';
     };
+    ResumeProblem: {
+      error: string;
+      kind: 'node_unavailable' | 'retrying';
+    };
     RetriesExhaustedReason: {
       kind: 'retries_exhausted';
       step_id: string;
+    };
+    RetryingReason: {
+      error: string;
+      kind: 'retrying';
+      resume_at: string;
     };
     RoundsExhaustedReason: {
       cause: 'checks' | 'forbidden_mention';
@@ -776,7 +791,14 @@ export interface components {
       project_id: string;
       provider: string;
       question: components['schemas']['OpenQuestion'] | null;
-      reason: (components['schemas']['SessionFailedReason'] | components['schemas']['UsageLimitReason']) | null;
+      reason:
+        | (
+            | components['schemas']['SessionFailedReason']
+            | components['schemas']['UsageLimitReason']
+            | components['schemas']['NodeUnavailableReason']
+            | components['schemas']['RetryingReason']
+          )
+        | null;
       session_ids: string[];
       started_at: string | null;
       state: components['schemas']['SessionState'];
@@ -876,6 +898,8 @@ export interface components {
             | components['schemas']['RetriesExhaustedReason']
             | components['schemas']['RoundsExhaustedReason']
             | components['schemas']['UsageLimitReason']
+            | components['schemas']['NodeUnavailableReason']
+            | components['schemas']['RetryingReason']
           )
         | null;
       session_ids: string[];

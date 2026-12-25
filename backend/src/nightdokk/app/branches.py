@@ -4,6 +4,7 @@ from pathlib import Path
 from threading import RLock
 from uuid import UUID
 
+from nightdokk.app.node_watch import require_node
 from nightdokk.app.sessions import SessionHost
 from nightdokk.core.forbidden import (
     Finding,
@@ -19,11 +20,15 @@ from nightdokk.core.models import (
     BranchFetchRefused,
     Session,
 )
-from nightdokk.core.ports import ProjectRepositoryPort, SessionRepositoryPort
+from nightdokk.core.ports import NodeUnavailableError, ProjectRepositoryPort, SessionRepositoryPort
 
 _logger = logging.getLogger(__name__)
 
 SHOWN_FINDINGS = 20
+
+
+class _StopAgainError(RuntimeError):
+    pass
 
 
 class BranchFetcher:
@@ -43,40 +48,63 @@ class BranchFetcher:
         self._clock = host.clock
         self._storage = host.storage
         self._lock = RLock()
+        self._waits_for_node = False
+        self._stop_failed: set[UUID] = set()
 
     def tick(self) -> None:
         for session in self._sessions.list_unfetched_sessions():
             self.fetch_once(session.id)
 
-    def fetch_once(self, session_id: UUID) -> BranchFetch:
+    def fetch_once(self, session_id: UUID) -> BranchFetch | None:
         with self._lock:
             session = self._sessions.get_session(session_id)
             return session.branch_fetch or self.fetch(session)
 
-    def fetch(self, session: Session) -> BranchFetch:
+    def fetch(self, session: Session) -> BranchFetch | None:
         with self._lock:
             return self._record_fetch(session)
 
-    def _record_fetch(self, session: Session) -> BranchFetch:
+    def _record_fetch(self, session: Session) -> BranchFetch | None:
         try:
             result = self._attempt(session)
+        except (NodeUnavailableError, _StopAgainError) as exc:
+            self._report_wait(session, exc)
+            return None
         except (OSError, RuntimeError, ValueError) as exc:
+            if not self._execution.is_available():
+                self._report_wait(session, exc)
+                return None
             _logger.warning("Branch fetch failed for session %s: %s", session.id, exc)
             result = BranchFetchFailed(at=self._clock.now(), error=str(exc))
+        self._waits_for_node = False
+        self._stop_failed.discard(session.id)
         with self._sessions.stream_transaction():
             current = self._sessions.get_session(session.id)
             self._sessions.update_session(current.validated_copy(branch_fetch=result))
         return result
 
-    def _stop_so_no_commit_follows_the_fetch(self, container_id: str) -> None:
-        self._execution.stop_container(container_id)
+    def _report_wait(self, session: Session, exc: Exception) -> None:
+        if not self._waits_for_node:
+            _logger.warning("A branch fetch waits for Podman, first for %s: %s", session.id, exc)
+        self._waits_for_node = True
+
+    def _stop_so_no_commit_follows_the_fetch(self, session: Session) -> None:
+        if session.container_id is None:
+            return
+        require_node(self._execution)
+        try:
+            self._execution.stop_container(session.container_id)
+        except (OSError, RuntimeError) as exc:
+            if session.id in self._stop_failed:
+                raise
+            self._stop_failed.add(session.id)
+            raise _StopAgainError(str(exc)) from exc
 
     def _attempt(self, session: Session) -> BranchFetch:
         workspace = self._storage.workspace(session)
         if not workspace.exists():
             return BranchFetchDone(kind="no_workspace", at=self._clock.now())
-        if session.container_id is not None:
-            self._stop_so_no_commit_follows_the_fetch(session.container_id)
+        self._stop_so_no_commit_follows_the_fetch(session)
         project = self._projects.get_project(session.project_id)
         refusal = self._refusal(project.repo_path, workspace, session.branch_name)
         if refusal is not None:

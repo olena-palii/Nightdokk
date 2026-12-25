@@ -162,6 +162,16 @@ class StepFailedReason(DomainModel):
     step_id: str = Field(min_length=1)
 
 
+class NodeUnavailableReason(DomainModel):
+    kind: Literal["node_unavailable"] = "node_unavailable"
+
+
+class RetryingReason(DomainModel):
+    kind: Literal["retrying"] = "retrying"
+    resume_at: AwareDatetime
+    error: str
+
+
 class LaunchFailedReason(DomainModel):
     kind: Literal["launch_failed"] = "launch_failed"
     step_id: str = Field(min_length=1)
@@ -231,10 +241,18 @@ class StopKind(StrEnum):
     STALLED = "stalled"
 
 
+class ResumeProblem(DomainModel):
+    kind: Literal["node_unavailable", "retrying"]
+    error: str
+
+
 class Recovery(DomainModel):
     retries: int = Field(default=0, ge=0)
     continued: bool = False
     limit_reset: AwareDatetime | None = None
+    failed_resumes: int = Field(default=0, ge=0)
+    outside_stops: int = Field(default=0, ge=0)
+    problem: ResumeProblem | None = None
 
 
 class SessionStop(DomainModel):
