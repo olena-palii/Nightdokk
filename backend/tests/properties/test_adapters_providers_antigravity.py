@@ -41,10 +41,8 @@ def test_prompt_is_never_read_as_an_option(prompt: str, resume: str | None) -> N
 
 def _may_be_quiet(line: dict[str, object]) -> bool:
     match line:
-        case {"event": "step_update", "step_update": {"step_type": str(step)}} if (
-            step in QUIET_STEPS
-        ):
-            return True
+        case {"event": "step_update", "step_update": {"step_type": str(step), "state": str()}}:
+            return step in QUIET_STEPS
         case _:
             return False
 
@@ -54,6 +52,22 @@ def test_any_shape_of_a_known_line_is_read_or_reported(line: dict[str, object]) 
     text = json.dumps(line)
     events = PROVIDER.parse_stream_line(text)
     assert events or _may_be_quiet(line)
+
+
+@given(st.sampled_from(QUIET_STEPS), st.sampled_from(("missing", None, 1, "FUTURE")))
+def test_a_quiet_step_with_a_broken_state_is_reported(step_type: str, state: object) -> None:
+    step = (
+        {"step_type": step_type} if state == "missing" else {"step_type": step_type, "state": state}
+    )
+    line = json.dumps({"event": "step_update", "step_update": step})
+    assert reported(PROVIDER.parse_stream_line(line))
+
+
+@given(st.sampled_from(QUIET_STEPS), st.sampled_from(FIELDS), st.integers())
+def test_a_broken_field_is_reported_on_a_quiet_line(step_type: str, field: str, value: int) -> None:
+    step = {"step_type": step_type, "state": "DONE"}
+    line = json.dumps({"event": "step_update", "step_update": step, field: value})
+    assert reported(PROVIDER.parse_stream_line(line))
 
 
 @given(

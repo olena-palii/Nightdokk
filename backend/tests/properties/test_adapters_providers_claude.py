@@ -20,6 +20,12 @@ FIELDS = (
     "result",
     "rate_limit_info",
 )
+QUIET_LINES: tuple[dict[str, object], ...] = (
+    {"type": "user"},
+    {"type": "system", "subtype": "status"},
+    {"type": "assistant", "message": {"content": [{"type": "text"}]}},
+    {"type": "rate_limit_event", "rate_limit_info": {"status": "allowed"}},
+)
 
 
 @given(st.text().filter(lambda text: text.strip() != "" and not is_json_object(text)))
@@ -44,13 +50,16 @@ def test_prompt_is_never_read_as_an_option(prompt: str, resume: str | None) -> N
 
 def _may_be_quiet(line: dict[str, object]) -> bool:
     match line:
-        case (
-            {"type": "user"}
-            | {"type": "system", "subtype": str()}
-            | {"type": "assistant", "message": {"content": list()}}
-            | {"type": "rate_limit_event", "rate_limit_info": {"status": str()}}
-        ):
+        case {"type": "user", "message": None | str() | {"content": str() | []}}:
             return True
+        case {"type": "user"}:
+            return "message" not in line
+        case {"type": "system", "subtype": str(notice)}:
+            return notice not in ("init", "permission_denied", "model_refusal_no_fallback")
+        case {"type": "assistant", "message": {"content": []}}:
+            return True
+        case {"type": "rate_limit_event", "rate_limit_info": {"status": str(status)}}:
+            return status in ("allowed", "allowed_warning")
         case _:
             return False
 
@@ -60,6 +69,22 @@ def test_any_shape_of_a_known_line_is_read_or_reported(line: dict[str, object]) 
     text = json.dumps(line)
     events = PROVIDER.parse_stream_line(text)
     assert events or _may_be_quiet(line)
+
+
+@given(st.sampled_from(QUIET_LINES))
+def test_a_line_that_says_nothing_new_gives_no_event(line: dict[str, object]) -> None:
+    assert PROVIDER.parse_stream_line(json.dumps(line)) == ()
+
+
+@given(
+    st.sampled_from(QUIET_LINES),
+    st.sampled_from(("session_id", "message", "result", "errors", "modelUsage")),
+    st.integers(),
+)
+def test_a_broken_field_is_reported_on_a_quiet_line(
+    line: dict[str, object], field: str, value: int
+) -> None:
+    assert reported(PROVIDER.parse_stream_line(json.dumps({**line, field: value})))
 
 
 @given(st.text())

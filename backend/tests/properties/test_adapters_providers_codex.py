@@ -18,6 +18,10 @@ TYPES = (
 )
 FIELDS = ("thread_id", "item", "usage", "error", "message")
 TOKENS = st.integers(min_value=0)
+QUIET_LINES: tuple[dict[str, object], ...] = (
+    {"type": "turn.started"},
+    {"type": "item.completed", "item": {"type": "agent_message"}},
+)
 
 
 @given(st.text().filter(lambda text: text.strip() != "" and not is_json_object(text)))
@@ -51,8 +55,10 @@ def test_prompt_is_never_read_as_an_option(prompt: str, resume: str | None) -> N
 
 def _may_be_quiet(line: dict[str, object]) -> bool:
     match line:
-        case {"type": "turn.started"} | {"type": "item.completed", "item": {"type": str()}}:
-            return True
+        case {"type": "turn.started"}:
+            return all(value is None or isinstance(value, str | dict) for value in line.values())
+        case {"type": "item.completed", "item": {"type": str(item)}}:
+            return item in ("agent_message", "reasoning", "collab_tool_call", "todo_list")
         case _:
             return False
 
@@ -62,6 +68,22 @@ def test_any_shape_of_a_known_line_is_read_or_reported(line: dict[str, object]) 
     text = json.dumps(line)
     events = PROVIDER.parse_stream_line(text)
     assert events or _may_be_quiet(line)
+
+
+@given(st.sampled_from(QUIET_LINES))
+def test_a_line_that_says_nothing_new_gives_no_event(line: dict[str, object]) -> None:
+    assert PROVIDER.parse_stream_line(json.dumps(line)) == ()
+
+
+@given(
+    st.sampled_from(QUIET_LINES),
+    st.sampled_from(("thread_id", "item", "usage", "error", "message")),
+    st.integers(),
+)
+def test_a_broken_field_is_reported_on_a_quiet_line(
+    line: dict[str, object], field: str, value: int
+) -> None:
+    assert reported(PROVIDER.parse_stream_line(json.dumps({**line, field: value})))
 
 
 @given(st.sampled_from(("item.started", "item.updated", "item.completed")), st.text())

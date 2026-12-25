@@ -68,7 +68,10 @@ def test_a_line_of_the_expected_shape_is_read(name: str) -> None:
     assert parse_line(json.dumps({"type": name}), _Line, _read) == (ToolCallEvent(name),)
 
 
-@given(st.text().filter(lambda text: not text.lstrip().startswith("{")))
+BROKEN_OBJECTS = st.sampled_from(("{", "{}", '{"type": 1}', '{"type": null}', '{"type": "a"'))
+
+
+@given(st.text().filter(lambda text: not text.lstrip().startswith("{")) | BROKEN_OBJECTS)
 def test_any_other_line_is_reported_unless_it_is_blank(text: str) -> None:
     events = parse_line(text, _Line, _read)
     assert events == ((warning_for(text),) if text.strip() else ())
