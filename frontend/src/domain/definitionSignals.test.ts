@@ -5,6 +5,7 @@ import type { Usage } from './usage';
 import { summarizeUsage } from './usageMetrics';
 
 const NAME = 'tidy-imports';
+const percent = new Intl.NumberFormat(undefined, { style: 'percent' });
 
 function rows(version: number, runs: number, each: Partial<Usage>): Usage[] {
   return Array.from({ length: runs }, (_, index) => ({
@@ -55,7 +56,7 @@ it('follows the issue tag that its runs hit more often than the others', () => {
   expect(signalsOf(usage)).toContainEqual({
     tone: 'bad',
     title: 'Runs with tidy-imports hit flaky issues more often',
-    detail: '50% of its runs (3 of 6) against 0% of the others.',
+    detail: `${percent.format(0.5)} of its runs (3 of 6) against ${percent.format(0)} of the others.`,
     issueTag: 'flaky',
   });
 });
