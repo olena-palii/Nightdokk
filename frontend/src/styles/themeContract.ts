@@ -403,6 +403,8 @@ export const PALETTE_SECTIONS: readonly ThemeSection[] = [
   {
     section: 'drawings',
     tokens: {
+      'code-paper': 'color',
+      'code-ink': 'color',
       screen: 'color',
       glass: 'color',
     },

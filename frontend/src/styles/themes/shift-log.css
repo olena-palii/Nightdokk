@@ -293,6 +293,8 @@
   --token-project-iris: oklch(0.61 0.2 285);
   --token-project-rose: oklch(0.61 0.2 5);
 
+  --token-code-paper: oklch(1 0 0);
+  --token-code-ink: oklch(0 0 0);
   --token-screen: oklch(0.27 0 0);
   --token-glass: oklch(0.95 0 0);
 
@@ -399,6 +401,8 @@
   --token-project-iris: oklch(0.735 0.1408 285);
   --token-project-rose: oklch(0.735 0.1692 5);
 
+  --token-code-paper: oklch(1 0 0);
+  --token-code-ink: oklch(0 0 0);
   --token-screen: oklch(0.27 0 0);
   --token-glass: oklch(0.95 0 0);
 

@@ -22,6 +22,7 @@ import {
   STAGE_BOX_LABELS,
   StageBar,
   StageTrack,
+  QrCode,
   Switch,
   Tabs,
   TagList,
@@ -85,6 +86,9 @@ export function BadgesChipsPage() {
   const [switchOff, setSwitchOff] = useState(false);
   return (
     <div className="flex flex-col gap-6">
+      <Section title="QR code">
+        <QrCode text="https://example.com" label="Example QR code" className="w-40" />
+      </Section>
       <Section title="Switches">
         <Example title="Enabled">
           <Switch aria-label="Enabled switch" checked={switchOn} onCheckedChange={setSwitchOn} />

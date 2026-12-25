@@ -3,7 +3,7 @@ import { formatAgo } from '@/domain/format';
 import { minutesSince } from '@/domain/remoteAccess';
 import { CopyButton } from '@/features/agents/CopyButton';
 import { useRemoteAccessStore, type ConnectedDevice, type DeviceLink } from '@/store/remoteAccess';
-import { Badge, Button, Input, Panel, Switch } from '@/ui';
+import { Badge, Button, Input, Panel, QrCode, Switch } from '@/ui';
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -36,12 +36,15 @@ function useAction() {
 function LinkToOpen({ link }: { link: DeviceLink }) {
   const minutesLeft = Math.max(1, Math.ceil((Date.parse(link.expires_at) - useNow(1000)) / 60_000));
   return (
-    <div className="w-full space-y-1">
+    <div className="w-full space-y-2">
+      <QrCode text={link.url} label="QR code of the one-time link" className="w-48" />
       <div className="flex items-center gap-2">
         <Input readOnly value={link.url} aria-label="One-time link" className="w-full" onFocus={(event) => event.currentTarget.select()} />
         <CopyButton label="Copy link" getText={() => link.url} />
       </div>
-      <p className="text-style-caption">Open it on the other device and press Connect. It works once and expires in {minutesLeft} min.</p>
+      <p className="text-style-caption">
+        Scan the code with the other device or open the link there, then press Connect. It works once and expires in {minutesLeft} min.
+      </p>
     </div>
   );
 }

@@ -101,6 +101,7 @@ describe('the product Settings page', () => {
     fireEvent.click(await screen.findByRole('switch', { name: 'Devices on your home network', checked: false }));
     fireEvent.click(await screen.findByRole('button', { name: 'Connect device' }));
     expect(await screen.findByRole('textbox', { name: 'One-time link' })).toHaveValue(LINK);
+    expect(screen.getByRole('img', { name: 'QR code of the one-time link' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /connected device/ })).not.toBeInTheDocument();
 
     remoteAccess = { ...remoteAccess, devices: [{ ...tablet, id: 'phone', name: 'iPhone, Safari' }] };
@@ -111,6 +112,7 @@ describe('the product Settings page', () => {
     await act(() => vi.advanceTimersByTimeAsync(5000));
 
     expect(screen.queryByRole('textbox', { name: 'One-time link' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'QR code of the one-time link' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: '1 connected device' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Remove all devices' }));
     expect(await screen.findByText('No device is connected.')).toBeInTheDocument();
