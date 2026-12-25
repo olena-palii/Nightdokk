@@ -305,6 +305,9 @@ model {
         prototype_link = module 'prototype_link/' {
           description 'Serves the built prototype, and nothing else, to devices of the home network'
         }
+        remote_access = module 'remote_access/' {
+          description 'Opens the product to devices of the home network, makes one-time links and removes devices'
+        }
         settings = module 'settings/' {
           description 'Reads and changes the saved settings, such as daily backups'
         }
@@ -392,6 +395,9 @@ model {
         }
         lan = module 'Home network' {
           description 'Finds this computer\'s home network address and answers requests for another link on a local socket'
+        }
+        web_build = module 'Web build' {
+          description 'Builds the product pages for devices of the home network'
         }
         env = module 'Environment' {
           description 'Reads the feature flags from environment variables'
@@ -498,6 +504,8 @@ model {
   control.features.analytics -[uses]-> control.core.models 'uses'
   control.features.doctor -[uses]-> control.features.doctor_database 'adds its checks from'
   control.features.prototype_link -[uses]-> control.features.device_gate 'lets devices in through'
+  control.features.remote_access -[uses]-> control.features.device_gate 'lets devices in through'
+  control.features.remote_access -[uses]-> control.core.ports 'reads the time through'
   control.features.doctor_database -[uses]-> control.services.retention 'reads the daily backups through'
   control.features.doctor_database -[uses]-> control.adapters.sqlite 'reads the database through'
   control.features.doctor_database -[uses]-> control.core.ports 'uses'

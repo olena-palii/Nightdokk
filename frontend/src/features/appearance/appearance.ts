@@ -1,3 +1,5 @@
+import { startDesign } from './design';
+
 export const APPEARANCES = ['system', 'light', 'dark'] as const;
 export type Appearance = (typeof APPEARANCES)[number];
 
@@ -35,6 +37,7 @@ export function chooseAppearance(appearance: Appearance): void {
 }
 
 export function startAppearance(): void {
+  startDesign();
   paint(readAppearance());
   window.matchMedia(DARK).addEventListener('change', () => paint(readAppearance()));
 }

@@ -8,7 +8,8 @@ import { PROJECT_COLORS } from '@/styles/theme';
 import { useDemoControls } from '@/store/demo';
 import { useProjectsStore } from '@/store/projects';
 import { GeneralSettings } from './GeneralSettings';
-import { SettingsPage } from './SettingsPage';
+import { RemoteAccessPanel } from '@/features/remote-access/RemoteAccessPanel';
+import { SettingsPage, type SettingsAddress } from './SettingsPage';
 
 function ProjectColorsPanel() {
   const { projects, setProjectPalette } = useProjectsStore();
@@ -55,17 +56,19 @@ function ProjectColorsPanel() {
   );
 }
 
-export function SettingsView() {
+export function SettingsView(address: SettingsAddress) {
   const { projects } = useProjectsStore();
   const demo = useDemoControls();
 
   return (
     <SettingsPage
+      {...address}
       sections={[
         { id: 'limits', label: 'Run Limits', content: <RunLimitsPanel /> },
         { id: 'colors', label: 'Project Colors', count: projects.length, content: <ProjectColorsPanel /> },
         { id: 'sounds', label: 'Sounds', content: <SoundSettingsPanel /> },
         { id: 'general', label: 'General', content: <GeneralSettings /> },
+        { id: 'remote-access', label: 'Remote access', content: <RemoteAccessPanel /> },
         ...(demo ? [{ id: 'demo', label: 'Demo Events', content: <DemoEventsPanel /> }] : []),
       ]}
     />
