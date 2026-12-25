@@ -8,6 +8,8 @@ CREATE TABLE artifacts (
     created_at TEXT NOT NULL
 );
 
+CREATE INDEX artifacts_by_session ON artifacts (session_id);
+
 CREATE TABLE config_snapshots (
     id TEXT PRIMARY KEY,
     kind TEXT NOT NULL CHECK (kind IN ('session', 'orchestrator')),
@@ -23,6 +25,8 @@ CREATE TABLE events (
     payload_json TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
+
+CREATE INDEX events_by_session ON events (session_id);
 
 CREATE TABLE issue_tags (
     issue_id TEXT NOT NULL REFERENCES issues(id),
@@ -157,6 +161,8 @@ CREATE TABLE sessions (
     question_id INTEGER
 );
 
+CREATE INDEX sessions_by_run ON sessions (orchestrator_run_id);
+
 CREATE TABLE settings (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     auto_backup INTEGER NOT NULL CHECK (auto_backup IN (0, 1)),
@@ -175,3 +181,5 @@ CREATE TABLE "token_usage" (
     cache_write_tokens INTEGER NOT NULL DEFAULT 0,
     recorded_at TEXT NOT NULL
 );
+
+CREATE INDEX token_usage_by_session ON token_usage (session_id);
