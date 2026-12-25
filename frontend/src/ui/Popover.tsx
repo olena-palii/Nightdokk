@@ -10,7 +10,8 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { cx } from './cx';
-import { layoutHeight, visibleArea } from './visibleArea';
+import { layoutHeight } from './keyboardRoom';
+import { visibleArea } from './visibleArea';
 
 export interface PopoverProps extends Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
   open: boolean;

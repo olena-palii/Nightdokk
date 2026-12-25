@@ -11,7 +11,8 @@ import {
 import { createPortal } from 'react-dom';
 import { cx, focusRing } from './cx';
 import { useMediaQuery } from './useMediaQuery';
-import { layoutHeight, visibleArea } from './visibleArea';
+import { layoutHeight } from './keyboardRoom';
+import { visibleArea } from './visibleArea';
 
 interface Size {
   width: number;
@@ -55,13 +56,13 @@ function remember(size: Size): void {
   }
 }
 
-function limits(anchor: DOMRect | undefined, touch: boolean) {
+function limits(anchor: DOMRect | undefined, touch: boolean, lastRight = EDGE_PX) {
   const area = visibleArea();
   const topLimit = document.querySelector('.page-head-slot')?.getBoundingClientRect().bottom ?? 0;
   const anchorTop = anchor && anchor.width > 0 ? Math.min(anchor.top - GAP_PX, area.bottom - EDGE_PX) : area.bottom - EDGE_PX;
   const belowHead = anchorTop - Math.max(topLimit, area.top) - GAP_PX;
   const maxHeight = anchorTop - area.top - EDGE_PX;
-  const right = anchor && anchor.width > 0 ? Math.max(EDGE_PX, window.innerWidth - anchor.right) : EDGE_PX;
+  const right = anchor && anchor.width > 0 ? Math.max(EDGE_PX, window.innerWidth - anchor.right) : lastRight;
   return {
     initialHeight: Math.min(DEFAULT_SIZE.height, touch && belowHead < ROOMY_PX ? maxHeight : belowHead),
     max: {
@@ -83,8 +84,10 @@ function useAnchorBox(anchor: RefObject<HTMLElement | null>, touch: boolean) {
   useEffect(() => {
     let frame = 0;
     let last = '';
+    let right: number | undefined;
     const follow = () => {
-      const next = limits(anchor.current?.getBoundingClientRect(), touch);
+      const next = limits(anchor.current?.getBoundingClientRect(), touch, right);
+      right = next.right;
       const key = JSON.stringify(next);
       if (key !== last) {
         last = key;

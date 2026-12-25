@@ -24,7 +24,8 @@
   .page-head-slot:not(:empty) + .workspace-scroll > main {
     padding-block-start: var(--space-2);
   }
-  [data-short]:has(:is(.workspace-body, .manager-window) :is(input, textarea):focus) .workspace-tools {
+  [data-short]:has(:is(.workspace-body, .manager-window) :is(input, textarea):focus) .workspace-tools,
+  [data-keyboard]:has(:is(input, textarea):focus) .workspace-tools {
     display: none;
   }
 }
