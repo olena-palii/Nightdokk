@@ -266,12 +266,15 @@ class SessionService:
                 return session
             self._ending.add(session.id)
         with self._ending.finishing(session.id):
-            if session.container_id is not None:
-                stop_or_try_again(self._execution, session.container_id)
-            with self._networks.released(session), self._sessions.stream_transaction():
-                current = self._sessions.get_session(session_id)
-                state, error = self._ending.outcome(session_id, state, error)
-                ended = self._move(current, state, error=error)
+            ended = None
+            while ended is None:
+                stopped = session.container_id
+                stop_or_try_again(self._execution, stopped)
+                with self._networks.released(session), self._sessions.stream_transaction():
+                    session = self._sessions.get_session(session_id)
+                    if session.container_id == stopped:
+                        state, error = self._ending.outcome(session_id, state, error)
+                        ended = self._move(session, state, error=error)
             self._archive(session.id)
         return ended
 
@@ -336,8 +339,7 @@ class SessionService:
         command = self._providers[session.provider].build_command(
             prompt, session.provider_session_id, session.mode
         )
-        if session.container_id is not None:
-            stop_or_try_again(self._execution, session.container_id)
+        stop_or_try_again(self._execution, session.container_id)
         return self._launch(session, command)
 
     def _handle(self, session: Session, event: ProviderEvent) -> Session:
@@ -424,11 +426,7 @@ class SessionService:
         return self._finish_stream(reader)
 
     def _reading(self, session: Session, reader: LogReader) -> bool:
-        return (
-            session.state == SessionState.RUNNING
-            and session.container_id == reader.container_id
-            and session.id not in self._ending
-        )
+        return session.container_id == reader.container_id and self._ending.allows_reading(session)
 
     def _consume_line(self, reader: LogReader, index: int, line: str) -> tuple[Session, bool]:
         with self._sessions.stream_transaction():

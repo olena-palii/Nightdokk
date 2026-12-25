@@ -39,7 +39,9 @@ class ContainerCleanup:
             self._execution.remove_container(container.id)
 
 
-def stop_or_try_again(execution: ExecutionNodePort, container_id: str) -> None:
+def stop_or_try_again(execution: ExecutionNodePort, container_id: str | None) -> None:
+    if container_id is None:
+        return
     try:
         execution.stop_container(container_id)
     except (RuntimeError, OSError):

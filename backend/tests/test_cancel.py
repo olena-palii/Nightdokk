@@ -10,7 +10,7 @@ from uuid import UUID
 import pytest
 
 from nightdokk.app.containers import NetworkReleases
-from nightdokk.app.endings import Endings
+from nightdokk.app.endings import End, Endings, Reason
 from nightdokk.app.limits import LimitScheduler
 from nightdokk.app.stops import can_cancel
 from nightdokk.core.models import BlockedHost, NetworkBlockedPayload, Session, StopKind
@@ -577,3 +577,71 @@ def test_a_cancel_waits_until_an_outage_is_recorded(
 
     assert service.get_session(session.id).state is ended
     assert execution.stopped == (["1"] if stops else [])
+
+
+def test_a_cancel_is_refused_while_a_container_that_started_meanwhile_does_not_stop(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    _prepare(lifecycle, _reply)
+    stopping, launched = Event(), Event()
+    refused: list[NodeUnavailableError] = []
+    stop = execution.stop_container
+
+    def cancel() -> None:
+        try:
+            service.cancel(session.id)
+        except NodeUnavailableError as exc:
+            refused.append(exc)
+
+    canceller = Thread(target=cancel)
+
+    def stop_only_the_first(container_id: str) -> None:
+        if container_id == "2":
+            raise NodeTimeoutError
+        if current_thread() is canceller:
+            stopping.set()
+            assert launched.wait(5)
+        stop(container_id)
+
+    def cancel_meanwhile() -> None:
+        canceller.start()
+        assert stopping.wait(5)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(execution, "stop_container", stop_only_the_first)
+        _during_launch(lifecycle, patch, cancel_meanwhile)
+        _reply(lifecycle)
+        launched.set()
+        canceller.join(5)
+
+    waiting = service.get_session(session.id)
+    assert (waiting.state, waiting.container_id) == (SessionState.WAITING_INPUT, "2")
+    assert len(refused) == 1
+    assert service.cancel(session.id).state is SessionState.CANCELLED
+    assert execution.stopped[-1] == "2"
+
+
+def test_a_cancel_already_sent_wins_over_a_clean_exit(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    execution.lines = ["id\n", "done\n"]
+    cancel = Endings.cancel
+
+    def exit_before_the_stop(
+        endings: Endings, session_id: UUID, end: End, read: Callable[[UUID], Session]
+    ) -> Session:
+        def exit_first(
+            ended: UUID, state: SessionState, error: Reason, still: Callable[[Session], bool]
+        ) -> Session:
+            service.consume_logs(ended)
+            return end(ended, state, error, still)
+
+        return cancel(endings, session_id, exit_first, read)
+
+    monkeypatch.setattr(Endings, "cancel", exit_before_the_stop)
+
+    assert service.cancel(session.id).state is SessionState.CANCELLED
+    assert execution.stopped == ["1"]

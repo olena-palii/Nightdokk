@@ -38,6 +38,10 @@ class Endings:
         with self._changed:
             return session_id in self._cancels
 
+    def allows_reading(self, session: Session) -> bool:
+        ending = session.id in self or self.is_cancelled(session.id)
+        return session.state == SessionState.RUNNING and not ending
+
     def outcome(self, session_id: UUID, state: SessionState, error: Reason) -> Outcome:
         return (SessionState.CANCELLED, None) if self.is_cancelled(session_id) else (state, error)
 
