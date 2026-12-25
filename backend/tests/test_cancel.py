@@ -11,7 +11,12 @@ import pytest
 from nightdokk.app.containers import NetworkReleases
 from nightdokk.app.limits import LimitScheduler
 from nightdokk.core.models import BlockedHost, NetworkBlockedPayload, Session
-from nightdokk.core.ports import ContainerInfo, ContainerSpec, NodeUnavailableError
+from nightdokk.core.ports import (
+    ContainerInfo,
+    ContainerSpec,
+    NodeTimeoutError,
+    NodeUnavailableError,
+)
 from nightdokk.core.state_machine import SessionState
 from support import Lifecycle
 
@@ -370,3 +375,51 @@ def test_a_network_release_that_failed_is_tried_again_and_never_replaces_a_resul
     monkeypatch.setattr(execution, "release_network", fail)
     networks.release_early(running)
     assert networks.release(running) == blocked
+
+
+@pytest.mark.parametrize("launch", [_reply, _limit_resume])
+def test_no_container_starts_once_a_cancel_has_finished(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, launch: Launch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    _prepare(lifecycle, launch)
+    stop = execution.stop_container
+
+    def cancel_first(container_id: str) -> None:
+        monkeypatch.setattr(execution, "stop_container", stop)
+        service.cancel(session.id)
+        stop(container_id)
+
+    monkeypatch.setattr(execution, "stop_container", cancel_first)
+
+    assert launch(lifecycle).state is SessionState.CANCELLED
+    assert len(execution.launched) == 1
+
+
+def test_an_empty_network_result_is_kept_for_a_cancel_under_way(lifecycle: Lifecycle) -> None:
+    service, session, execution, _, _ = lifecycle
+    running = service.start(session, "hello")
+    networks = NetworkReleases(execution)
+
+    networks.release_early(running)
+    networks.forget(running)
+
+    assert networks.release(running) is None
+    assert execution.released == ["1"]
+
+
+def test_a_cancel_whose_stops_time_out_can_be_sent_again(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+
+    def hang(_: str) -> None:
+        raise NodeTimeoutError
+
+    with monkeypatch.context() as patch:
+        patch.setattr(execution, "stop_container", hang)
+        with pytest.raises(NodeUnavailableError):
+            service.cancel(session.id)
+
+    assert service.cancel(session.id).state is SessionState.CANCELLED

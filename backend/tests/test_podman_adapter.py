@@ -28,7 +28,7 @@ from nightdokk.core.ports import (
     ContainerInfo,
     ContainerSpec,
     EmptyFolder,
-    NodeUnavailableError,
+    NodeTimeoutError,
     ReadOnlyFile,
 )
 
@@ -246,13 +246,13 @@ def test_podman_is_available_only_while_it_answers_in_time(
     assert node.is_available() is available
 
 
-def test_a_stop_that_hangs_counts_as_podman_not_responding(tmp_path: Path) -> None:
+def test_a_stop_that_hangs_times_out(tmp_path: Path) -> None:
     podman = tmp_path / "podman"
     podman.write_text("#!/bin/sh\nexec sleep 60\n")
     podman.chmod(0o755)
     commands = PodmanCommands(partial(run_within, 0.2))
     node = LocalPodmanNode(podman, INSTANCE, limits=NO_DISK_GUARD, commands=commands)
-    with pytest.raises(NodeUnavailableError):
+    with pytest.raises(NodeTimeoutError):
         node.stop_container("container")
 
 

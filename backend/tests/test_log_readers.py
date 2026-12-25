@@ -5,6 +5,7 @@ import pytest
 
 from nightdokk.app.log_readers import READ_AGAIN_SECONDS, LogReaders
 from nightdokk.core.models import Session
+from nightdokk.core.ports import NodeTimeoutError
 from nightdokk.core.state_machine import SessionState
 from support import Lifecycle
 
@@ -158,3 +159,23 @@ def test_waiting_for_a_cancel_costs_no_attempt_to_read(
 
     assert waits == [1] * 10
     assert service.get_session(session.id).state is SessionState.COMPLETED
+
+
+def test_a_question_is_kept_when_stopping_its_container_times_out_once(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    execution.lines = ["id\n", "wait\n"]
+    stop = execution.stop_container
+
+    def hang_once(_: str) -> None:
+        monkeypatch.setattr(execution, "stop_container", stop)
+        raise NodeTimeoutError
+
+    monkeypatch.setattr(execution, "stop_container", hang_once)
+
+    LogReaders(service, lambda _: None).follow(session.id)
+
+    assert service.get_session(session.id).state is SessionState.WAITING_INPUT
+    assert len(execution.launched) == 1

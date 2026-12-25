@@ -291,6 +291,11 @@ class ContainerInfo:
     exit_code: int | None
 
 
+class NodeTimeoutError(RuntimeError):
+    def __init__(self) -> None:
+        super().__init__("Podman did not finish in time")
+
+
 class NodeUnavailableError(RuntimeError):
     def __init__(self) -> None:
         super().__init__("Podman is not responding")

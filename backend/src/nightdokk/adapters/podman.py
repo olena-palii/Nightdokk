@@ -13,7 +13,7 @@ from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from nightdokk.adapters import egress_proxy
 from nightdokk.core.models import BlockedHost, NetworkBlockedPayload
-from nightdokk.core.ports import ContainerInfo, ContainerSpec, EmptyFolder, NodeUnavailableError
+from nightdokk.core.ports import ContainerInfo, ContainerSpec, EmptyFolder, NodeTimeoutError
 
 SESSION_LABEL = "nightdokk.session_id"
 NODE_LABEL = "nightdokk.node_id"
@@ -83,7 +83,7 @@ def run_within(seconds: float | None, arguments: tuple[str, ...]) -> str:
             arguments, check=False, capture_output=True, text=True, timeout=seconds
         )
     except subprocess.TimeoutExpired as exc:
-        raise NodeUnavailableError from exc
+        raise NodeTimeoutError from exc
     if result.returncode != 0:
         detail = (
             result.stderr.strip() or result.stdout.strip() or f"exit status {result.returncode}"

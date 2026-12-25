@@ -3,7 +3,12 @@ from uuid import UUID
 
 from nightdokk.app.node_watch import require_node
 from nightdokk.core.models import NetworkBlockedPayload, Session
-from nightdokk.core.ports import ExecutionNodePort, NodeUnavailableError, SessionRepositoryPort
+from nightdokk.core.ports import (
+    ExecutionNodePort,
+    NodeTimeoutError,
+    NodeUnavailableError,
+    SessionRepositoryPort,
+)
 from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
 
 _logger = logging.getLogger(__name__)
@@ -43,7 +48,7 @@ def _stop_or_report_node(execution: ExecutionNodePort, container_id: str) -> Non
     try:
         execution.stop_container(container_id)
     except (RuntimeError, OSError) as exc:
-        if execution.is_available():
+        if not isinstance(exc, NodeTimeoutError) and execution.is_available():
             raise
         raise NodeUnavailableError from exc
 
@@ -74,21 +79,31 @@ class NetworkReleases:
     def __init__(self, execution: ExecutionNodePort) -> None:
         self._execution = execution
         self._early: dict[UUID, NetworkBlockedPayload | None] = {}
+        self._failed: set[UUID] = set()
 
     def release_early(self, session: Session) -> None:
-        if session.state != SessionState.RUNNING:
+        if session.state != SessionState.RUNNING or session.container_id is None:
             return
-        blocked = released_network(self._execution, session)
-        if blocked is not None or session.id not in self._early:
-            self._early[session.id] = blocked
+        try:
+            blocked = self._execution.release_network(session.container_id)
+        except (RuntimeError, OSError):
+            _logger.exception("The refused hosts of session %s could not be read", session.id)
+            if session.id not in self._early:
+                self._early[session.id] = None
+                self._failed.add(session.id)
+            return
+        self._early[session.id] = blocked or self._early.get(session.id)
+        self._failed.discard(session.id)
 
     def forget(self, session: Session) -> None:
-        if session.state in TERMINAL_STATES or self._early.get(session.id) is None:
+        if session.state in TERMINAL_STATES or session.id in self._failed:
             self._early.pop(session.id, None)
+            self._failed.discard(session.id)
 
     def release(self, session: Session) -> NetworkBlockedPayload | None:
         if session.state != SessionState.RUNNING:
             return None
+        self._failed.discard(session.id)
         try:
             return self._early.pop(session.id)
         except KeyError:

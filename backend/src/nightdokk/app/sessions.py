@@ -228,6 +228,8 @@ class SessionService:
             self._image,
         )
         spec = container_spec(session, self._providers[session.provider], command, place)
+        if self._superseded(session, current := self._sessions.get_session(session.id)):
+            return current
         container_id = self._execution.start_container(spec)
         clean = session.recovery.validated_copy(failed_resumes=0, problem=None)
         launched = session.validated_copy(
@@ -387,9 +389,8 @@ class SessionService:
         return session
 
     def fail_missing_container(self, session: Session) -> Session:
-        updated = self._move(session, SessionState.FAILED, error="Managed container is missing")
         self._archive(session.id)
-        return updated
+        return self._move(session, SessionState.FAILED, error="Managed container is missing")
 
     def _pending_path(self, session_id: UUID) -> Path:
         return self._session_directory(session_id) / "stream.pending"
