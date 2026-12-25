@@ -16,3 +16,7 @@ Do steps 1 to 6 before the code.
 7. **Code and tests.** Name the code behind each step of the model. Test each guarantee on the real code. Keep the model next to the tests and update both together.
 
 When two fixes have failed to protect the same guarantee, even in different scenarios, stop. Find the assumption they share, and change the design and the model before the next fix.
+
+After every change to the design, also one that answers a review, open this skill again and repeat steps 2 to 6. Add each reported gap to the model, also one called theoretical.
+
+Put the guarantees and the list from step 2 in a comment on the pull request. For each action and failure, say which step of the model covers it, or why none does.
