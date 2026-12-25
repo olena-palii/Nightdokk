@@ -7,8 +7,8 @@ import { useRunsStore } from '@/store/runs';
 
 function useSkillRecords(): SkillRecords {
   const { skillInvocations } = useInsightsStore();
-  const { agentSkills } = useLibraryStore();
-  return useMemo(() => ({ invocations: skillInvocations, agentSkills }), [skillInvocations, agentSkills]);
+  const { agentSkills, areasOf } = useLibraryStore();
+  return useMemo(() => ({ invocations: skillInvocations, agentSkills, areasOf }), [skillInvocations, agentSkills, areasOf]);
 }
 
 export function useSkillChecks(name: string): SkillCheck[] {

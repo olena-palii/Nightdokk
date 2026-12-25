@@ -66,7 +66,7 @@ export const pageStates: PageState[] = [
   { name: 'Agents & Skills', route: 'library' },
   { name: 'Skill', route: 'library/design-review' },
   { name: 'Skill, expected agents', route: 'library/code-review', open: press('Change agents') },
-  { name: 'Skill, expected files', route: 'library/design-review', open: press('Change files') },
+  { name: 'Skill, expected areas', route: 'library/design-review', open: press('Change areas') },
   { name: 'Skill without an expectation', route: 'library/repo-search' },
   { name: 'Boards, grouped by story', route: 'boards', open: press('Grouped by story') },
   { name: 'Boards, all tasks', route: 'boards', open: press('All tasks') },

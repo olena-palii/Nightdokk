@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { SkillExpectations } from '@/domain/skillExpectation';
 import { AGENT_SKILLS, DEFINITION_SCOPES, SKILL_EXPECTATIONS } from '@/mocks/definitionWiring';
+import { areasOfRun, PROJECT_AREAS } from '@/mocks/projectAreas';
 import type { LibraryStore } from '@/store/library';
 
 export function useMockLibrary() {
@@ -9,6 +10,8 @@ export function useMockLibrary() {
     () => ({
       definitionScopes: DEFINITION_SCOPES,
       agentSkills: AGENT_SKILLS,
+      projectAreas: PROJECT_AREAS,
+      areasOf: areasOfRun,
       skillExpectations,
       setSkillExpectation: (skill, expectation) =>
         setSkillExpectations((current) => {

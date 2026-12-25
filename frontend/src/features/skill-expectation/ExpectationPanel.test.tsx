@@ -48,20 +48,21 @@ it('marks use by an agent as wrong after a second click, also when use elsewhere
   expect(wrong.getByRole('button', { name: 'run-108' })).toBeVisible();
 });
 
-it('compares again when the files or the switch change', () => {
+it('compares again when the areas or the switch change', () => {
   open('design-review');
   expect(panel().getByRole('list', { name: 'To check' })).toHaveTextContent(/run-112.*run-110|run-110.*run-112/);
   fireEvent.click(panel().getByRole('switch', { name: 'Use anywhere else is suspicious' }));
   expect(panel().getByRole('list', { name: 'To check' })).not.toHaveTextContent('run-110');
-  fireEvent.click(panel().getByRole('button', { name: 'Change files' }));
-  fireEvent.change(popover('Files').getByLabelText('Nightdokk'), { target: { value: 'backend' } });
+  fireEvent.click(panel().getByRole('button', { name: 'Change areas' }));
+  fireEvent.click(popover('Areas').getByRole('button', { name: 'Clear' }));
+  fireEvent.click(popover('Areas').getByRole('button', { name: /infra/ }));
   expect(panel().queryByRole('list', { name: 'To check' })).toBeNull();
 });
 
 it('starts an expectation with everything and can remove it', () => {
   open('repo-search');
   fireEvent.click(panel().getByRole('button', { name: 'Set expectation' }));
-  for (const all of ['All agents', 'All tags', 'All files']) expect(panel().getByText(all)).toBeVisible();
+  for (const all of ['All agents', 'All tags', 'All areas']) expect(panel().getByText(all)).toBeVisible();
   fireEvent.click(panel().getByRole('button', { name: 'Remove expectation' }));
   expect(panel().getByRole('button', { name: 'Set expectation' })).toBeVisible();
   expect(screen.getByRole('region', { name: 'Expected and actual use' })).toHaveFocus();
@@ -69,8 +70,9 @@ it('starts an expectation with everything and can remove it', () => {
 
 it('says that no step was expected while it lists suspicious ones', () => {
   open('design-review');
-  fireEvent.click(panel().getByRole('button', { name: 'Change files' }));
-  fireEvent.change(popover('Files').getByLabelText('Nightdokk'), { target: { value: 'docs' } });
+  fireEvent.click(panel().getByRole('button', { name: 'Change areas' }));
+  fireEvent.click(popover('Areas').getByRole('button', { name: 'Clear' }));
+  fireEvent.click(popover('Areas').getByRole('button', { name: /infra/ }));
   expect(panel().getByText('No finished step where it was expected yet.')).toBeVisible();
   expect(panel().getAllByText('Used, suspicious').length).toBeGreaterThan(0);
 });
@@ -81,4 +83,12 @@ it('says that the expected steps cannot be compared when no agent could have use
   fireEvent.click(popover('Agents').getByRole('button', { name: 'Clear' }));
   fireEvent.click(popover('Agents').getByRole('button', { name: /tester/ }));
   expect(panel().getByText('Finished steps where it was expected: 4. None of them can be compared.')).toBeVisible();
+});
+
+it('names the projects with no areas only while the expectation uses areas', () => {
+  open('design-review');
+  expect(panel().getByText('No areas set, so only agents and tags count: OrbitAudio')).toBeVisible();
+  fireEvent.click(panel().getByRole('button', { name: 'Change areas' }));
+  fireEvent.click(popover('Areas').getByRole('button', { name: 'Clear' }));
+  expect(panel().queryByText(/No areas set/)).toBeNull();
 });

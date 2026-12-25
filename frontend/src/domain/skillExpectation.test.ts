@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ANY, checkStep, nextChoice, parsePaths, type SkillExpectation, type SkillRecords } from './skillExpectation';
+import { ANY, checkStep, nextChoice, type ProjectArea, type SkillExpectation, type SkillRecords } from './skillExpectation';
 import type { Run, RunStep, SkillInvocation } from './types';
 
 const SKILL = 'paint';
@@ -7,18 +7,33 @@ const used: SkillInvocation = { version: 1, name: SKILL, minutes: 1, tokens: 1, 
 const rule: SkillExpectation = {
   agents: { expected: ['coder'], notExpected: ['reviewer'] },
   tags: { expected: ['ui'], notExpected: ['draft'] },
-  paths: { shop: ['web'] },
+  areas: { expected: ['ui'], notExpected: ['infra'] },
   elsewhere: 'suspicious',
 };
 
 const step = (given: Partial<RunStep> = {}) =>
   ({ id: 's1', agent: 'coder', state: 'done', model: 'claude-sonnet-5-5', ...given }) as RunStep;
 const run = (given: Partial<Run> = {}) => ({ id: 'r1', projectId: 'blog', tags: ['ui'], files: [], ...given }) as unknown as Run;
-const changed = (path: string) => [{ path, added: 1, removed: 0, uncommitted: false }];
 
-const records = (names: SkillInvocation[]): SkillRecords => ({ invocations: { r1: { s1: names } }, agentSkills: { coder: [SKILL] } });
-const check = (names: SkillInvocation[], given: { run?: Run; step?: RunStep; rule?: SkillExpectation } = {}) =>
-  checkStep(SKILL, given.rule ?? rule, { run: given.run ?? run(), step: given.step ?? step() }, records(names));
+interface Given {
+  run?: Run;
+  step?: RunStep;
+  rule?: SkillExpectation;
+  areas?: ProjectArea[] | null;
+}
+
+const records = (names: SkillInvocation[], areas: ProjectArea[] | null): SkillRecords => ({
+  invocations: { r1: { s1: names } },
+  agentSkills: { coder: [SKILL] },
+  areasOf: () => areas,
+});
+const check = (names: SkillInvocation[], given: Given = {}) =>
+  checkStep(
+    SKILL,
+    given.rule ?? rule,
+    { run: given.run ?? run(), step: given.step ?? step() },
+    records(names, given.areas === undefined ? ['ui'] : given.areas),
+  );
 
 describe('a skill against its expectation', () => {
   it('tells use as expected from a miss', () => {
@@ -32,16 +47,21 @@ describe('a skill against its expectation', () => {
   });
 
   it('takes an empty list as all', () => {
-    const everywhere = { ...rule, agents: ANY, tags: ANY };
-    expect(check([used], { rule: everywhere, run: run({ tags: [] }), step: step({ agent: null }) })).toBe('as_expected');
+    const everywhere = { ...rule, agents: ANY, tags: ANY, areas: ANY };
+    expect(check([used], { rule: everywhere, run: run({ tags: [] }), step: step({ agent: null }), areas: [] })).toBe('as_expected');
   });
 
-  it('also needs a changed file, but only in the project that names some', () => {
-    const shop = (path: string, tags: string[]) => run({ projectId: 'shop', files: changed(path), tags });
-    expect(check([], { run: shop('web/page.tsx', ['ui']) })).toBe('missed');
-    expect(check([], { run: shop('web/page.tsx', []) })).toBeNull();
-    expect(check([used], { run: shop('website/page.tsx', ['ui']) })).toBe('suspicious');
-    expect(check([], { run: run({ files: changed('server/a.py') }) })).toBe('missed');
+  it('also needs a changed file in an expected area', () => {
+    expect(check([], { areas: ['docs', 'ui'] })).toBe('missed');
+    expect(check([], { areas: ['docs'] })).toBeNull();
+    expect(check([used], { areas: ['docs'] })).toBe('suspicious');
+    expect(check([used], { areas: ['ui', 'infra'] })).toBe('forbidden');
+  });
+
+  it('expects nothing in an area the project does not have, and skips areas when it has none at all', () => {
+    expect(check([], { areas: [] })).toBeNull();
+    expect(check([], { areas: null })).toBe('missed');
+    expect(check([used], { areas: null, rule: { ...rule, areas: { expected: [], notExpected: ['ui'] } } })).toBe('as_expected');
   });
 
   it('calls use by an agent or in a run marked as not expected wrong, even when other use is fine', () => {
@@ -65,10 +85,6 @@ describe('a skill against its expectation', () => {
     expect(check([], { run: run({ id: 'r2' }) })).toBe('unknown');
     expect(check([], { step: step({ model: 'gpt-6.2-sol' }) })).toBe('unknown');
   });
-});
-
-it('reads folders and files from a comma-separated list', () => {
-  expect(parsePaths(' ./frontend/, /src/ui/**, , src/ui,README.md, ., ./')).toEqual(['frontend', 'src/ui', 'README.md']);
 });
 
 it('turns a value from expected to not expected and back to unset', () => {

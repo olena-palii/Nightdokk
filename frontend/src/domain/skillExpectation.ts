@@ -1,5 +1,8 @@
 import { runModels, type Run, type RunStep, type SkillInvocations } from './types';
 
+export const PROJECT_AREA_NAMES = ['ui', 'backend', 'data', 'infra', 'docs'] as const;
+export type ProjectArea = (typeof PROJECT_AREA_NAMES)[number];
+
 export interface Choice {
   expected: readonly string[];
   notExpected: readonly string[];
@@ -8,7 +11,7 @@ export interface Choice {
 export interface SkillExpectation {
   agents: Choice;
   tags: Choice;
-  paths: Readonly<Record<string, readonly string[]>>;
+  areas: Choice;
   elsewhere: 'fine' | 'suspicious';
 }
 
@@ -28,11 +31,12 @@ export interface SkillCheck extends StepOfRun {
 export interface SkillRecords {
   invocations: SkillInvocations;
   agentSkills: Readonly<Record<string, readonly string[]>>;
+  areasOf: (run: Run) => readonly ProjectArea[] | null;
 }
 
 export const ANY: Choice = { expected: [], notExpected: [] };
 
-export const EVERYWHERE: SkillExpectation = { agents: ANY, tags: ANY, paths: {}, elsewhere: 'fine' };
+export const EVERYWHERE: SkillExpectation = { agents: ANY, tags: ANY, areas: ANY, elsewhere: 'fine' };
 
 export function nextChoice({ expected, notExpected }: Choice, value: string): Choice {
   const without = (list: readonly string[]) => list.filter((item) => item !== value);
@@ -46,34 +50,11 @@ const allows = ({ expected }: Choice, values: readonly string[]) =>
 
 const forbids = ({ notExpected }: Choice, values: readonly string[]) => values.some((value) => notExpected.includes(value));
 
-const agentOf = (step: RunStep) => (step.agent === null ? [] : [step.agent]);
+type Condition = readonly [Choice, readonly string[]];
 
-function isInside(file: string, path: string): boolean {
-  return file === path || file.startsWith(`${path}/`);
-}
-
-export function parsePaths(text: string): string[] {
-  const paths = text.split(',').map((part) =>
-    part
-      .trim()
-      .replace(/^\.?\/+/, '')
-      .replace(/\/(\*\*?)?$/, ''),
-  );
-  return [...new Set(paths.filter((path) => path !== '' && path !== '.'))];
-}
-
-function changesNamedFiles(rule: SkillExpectation, run: Run): boolean {
-  const paths = rule.paths[run.projectId] ?? [];
-  return paths.length === 0 || run.files.some((file) => paths.some((path) => isInside(file.path, path)));
-}
-
-export function isForbidden(rule: SkillExpectation, run: Run, step: RunStep): boolean {
-  return forbids(rule.agents, agentOf(step)) || forbids(rule.tags, run.tags);
-}
-
-export function isExpected(rule: SkillExpectation, run: Run, step: RunStep): boolean {
-  if (isForbidden(rule, run, step)) return false;
-  return allows(rule.agents, agentOf(step)) && allows(rule.tags, run.tags) && changesNamedFiles(rule, run);
+function conditionsOf(rule: SkillExpectation, { run, step }: StepOfRun, { areasOf }: SkillRecords): Condition[] {
+  const areas = areasOf(run);
+  return [[rule.agents, step.agent === null ? [] : [step.agent]], [rule.tags, run.tags], ...(areas ? [[rule.areas, areas] as const] : [])];
 }
 
 function outcomeWithoutUse(skill: string, run: Run, step: RunStep, records: SkillRecords): SkillOutcome {
@@ -82,17 +63,20 @@ function outcomeWithoutUse(skill: string, run: Run, step: RunStep, records: Skil
   return step.agent !== null && records.agentSkills[step.agent]?.includes(skill) ? 'missed' : 'unavailable';
 }
 
-function outcomeOfUse(rule: SkillExpectation, run: Run, step: RunStep): SkillOutcome | null {
-  if (isExpected(rule, run, step)) return 'as_expected';
-  if (isForbidden(rule, run, step)) return 'forbidden';
+function outcomeOfUse(rule: SkillExpectation, { expected, forbidden }: Record<'expected' | 'forbidden', boolean>): SkillOutcome | null {
+  if (expected) return 'as_expected';
+  if (forbidden) return 'forbidden';
   return rule.elsewhere === 'suspicious' ? 'suspicious' : null;
 }
 
 export function checkStep(skill: string, rule: SkillExpectation, { run, step }: StepOfRun, records: SkillRecords): SkillOutcome | null {
+  const conditions = conditionsOf(rule, { run, step }, records);
+  const forbidden = conditions.some(([choice, values]) => forbids(choice, values));
+  const expected = !forbidden && conditions.every(([choice, values]) => allows(choice, values));
   const used = records.invocations[run.id]?.[step.id]?.some((item) => item.name === skill) ?? false;
-  if (used) return outcomeOfUse(rule, run, step);
+  if (used) return outcomeOfUse(rule, { expected, forbidden });
   const finished = step.state === 'done' || step.state === 'failed';
-  return finished && isExpected(rule, run, step) ? outcomeWithoutUse(skill, run, step, records) : null;
+  return finished && expected ? outcomeWithoutUse(skill, run, step, records) : null;
 }
 
 export function checkSkill(skill: string, rule: SkillExpectation, runs: readonly Run[], records: SkillRecords): SkillCheck[] {

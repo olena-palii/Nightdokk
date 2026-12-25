@@ -33,9 +33,9 @@ export const SKILL_EXPECTATIONS: SkillExpectations = {
   "design-review": {
     agents: { expected: ["coder"], notExpected: [] },
     tags: { expected: ["ui"], notExpected: [] },
-    paths: { nightdokk: ["frontend", "src/ui"] },
+    areas: { expected: ["ui"], notExpected: [] },
     elsewhere: "suspicious",
   },
-  "test-suite": { agents: { expected: ["tester", "verifier"], notExpected: [] }, tags: ANY, paths: {}, elsewhere: "fine" },
-  "code-review": { agents: { expected: ["reviewer"], notExpected: ["coder"] }, tags: ANY, paths: {}, elsewhere: "fine" },
+  "test-suite": { agents: { expected: ["tester", "verifier"], notExpected: [] }, tags: ANY, areas: ANY, elsewhere: "fine" },
+  "code-review": { agents: { expected: ["reviewer"], notExpected: ["coder"] }, tags: ANY, areas: ANY, elsewhere: "fine" },
 };

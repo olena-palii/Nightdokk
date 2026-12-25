@@ -1,15 +1,30 @@
 import { useRef } from 'react';
-import { EVERYWHERE, needsLook, type SkillCheck, type SkillExpectation, type SkillOutcome } from '@/domain/skillExpectation';
+import {
+  EVERYWHERE,
+  PROJECT_AREA_NAMES,
+  needsLook,
+  type SkillCheck,
+  type SkillExpectation,
+  type SkillOutcome,
+} from '@/domain/skillExpectation';
 import { agents } from '@/features/definition-link/definitions';
 import { useLibraryStore } from '@/store/library';
+import { useProjectsStore } from '@/store/projects';
 import { useRunsStore } from '@/store/runs';
 import { Badge, Button, Panel, Switch } from '@/ui';
 import { ChoiceRow } from './ChoiceRow';
-import { FilesRow } from './FilesRow';
 import { OUTCOMES } from './outcomes';
 import { useSkillChecks } from './useSkillChecks';
 
 type OpenRun = (id: string) => void;
+
+function ProjectsWithoutAreas() {
+  const { projects } = useProjectsStore();
+  const { projectAreas } = useLibraryStore();
+  const names = projects.filter(({ id }) => !projectAreas[id]).map(({ name }) => name);
+  if (names.length === 0) return null;
+  return <p className="pb-2 pl-17 text-style-caption">No areas set, so only agents and tags count: {names.join(', ')}</p>;
+}
 
 function RuleRows({ rule, onChange }: { rule: SkillExpectation; onChange: (rule: SkillExpectation) => void }) {
   const { runs } = useRunsStore();
@@ -24,7 +39,8 @@ function RuleRows({ rule, onChange }: { rule: SkillExpectation; onChange: (rule:
         onChange={(next) => onChange({ ...rule, agents: next })}
       />
       <ChoiceRow label="Tags" options={tags} choice={rule.tags} onChange={(next) => onChange({ ...rule, tags: next })} />
-      <FilesRow paths={rule.paths} onChange={(paths) => onChange({ ...rule, paths })} />
+      <ChoiceRow label="Areas" options={PROJECT_AREA_NAMES} choice={rule.areas} onChange={(next) => onChange({ ...rule, areas: next })} />
+      {(rule.areas.expected.length > 0 || rule.areas.notExpected.length > 0) && <ProjectsWithoutAreas />}
       <label className="flex items-center gap-3 border-t border-divider py-3 text-style-caption">
         <Switch
           aria-label="Use anywhere else is suspicious"
@@ -38,6 +54,7 @@ function RuleRows({ rule, onChange }: { rule: SkillExpectation; onChange: (rule:
 }
 
 function CheckList({ label, checks, onOpenRun }: { label: string; checks: SkillCheck[]; onOpenRun: OpenRun }) {
+  const { areasOf } = useLibraryStore();
   return (
     <ul aria-label={label} className="max-h-72 divide-y divide-divider overflow-y-auto text-style-caption">
       {checks.map(({ run, step, outcome }) => (
@@ -47,7 +64,7 @@ function CheckList({ label, checks, onOpenRun }: { label: string; checks: SkillC
             {run.id}
           </Button>
           <span className="min-w-40 flex-1 text-text">{step.label}</span>
-          <span>{[step.agent, ...run.tags].filter(Boolean).join(' · ')}</span>
+          <span>{[step.agent, ...run.tags, ...(areasOf(run) ?? []).map((area) => `area/${area}`)].filter(Boolean).join(' · ')}</span>
         </li>
       ))}
     </ul>
