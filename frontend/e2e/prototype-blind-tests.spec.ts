@@ -35,9 +35,11 @@ test('a tall screen shows the whole task while judging and has nothing to unfold
     await page.setViewportSize(screen);
     await page.goto('/prototype.html#/blind-tests/bt-1');
     const round = page.getByRole('heading', { level: 2, name: /^Round 1 .*mixed-currency rows/ });
-    await expect(page.getByText('Handle malformed UTF-8 quotes', { exact: false })).toBeVisible();
-    await expect(round).toBeVisible();
-    expect(await round.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
+    const task = page.getByText('Handle malformed UTF-8 quotes', { exact: false });
+    for (const text of [round, task]) {
+      await expect(text).toBeVisible();
+      expect(await text.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
+    }
     await expect(unfold).toBeHidden();
   }
   const short = keyboardScreens.find((item) => item.screen === tabletLandscape);

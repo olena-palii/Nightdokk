@@ -16,8 +16,8 @@ for (const { width, height } of [laptop, phone]) {
     const win = page.getByRole('dialog', { name: 'Quill · Knowledge Manager' });
     await expect(win).toBeVisible();
     expect(await pageBox(page), 'the page keeps its width and height').toEqual(before);
-    const heading = await page.getByRole('heading', { level: 1 }).boundingBox();
-    if (!heading) throw new Error('Missing page heading');
+    const head = await page.locator('.page-head-slot').boundingBox();
+    if (!head) throw new Error('Missing page head');
     const covered = await win.evaluate((el, headBottom) => {
       const box = el.getBoundingClientRect();
       const out: string[] = [];
@@ -33,7 +33,7 @@ for (const { width, height } of [laptop, phone]) {
         }
       }
       return out;
-    }, heading.y + heading.height);
+    }, head.y + head.height);
     expect(covered).toEqual([]);
     await expect(win.getByRole('button', { name: 'Close Quill · Knowledge Manager' })).toBeVisible();
     await page.keyboard.press('Escape');
