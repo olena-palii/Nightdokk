@@ -58,8 +58,9 @@ describe('a skill against its expectation', () => {
     expect(check([used], { run: elsewhere, rule: { ...rule, elsewhere: 'fine' } })).toBeNull();
   });
 
-  it('does not call it a miss when the step has not finished, the agent lacks the skill or nothing was recorded', () => {
+  it('calls it a miss only on a finished step of an agent that has the skill, in a run with a record', () => {
     expect(check([], { step: step({ state: 'running' }) })).toBeNull();
+    expect(check([], { step: step({ state: 'failed' }) })).toBe('missed');
     expect(check([], { step: step({ agent: 'tester' }), rule: { ...rule, agents: ANY } })).toBe('unavailable');
     expect(check([], { run: run({ id: 'r2' }) })).toBe('unknown');
     expect(check([], { step: step({ model: 'gpt-6.2-sol' }) })).toBe('unknown');
@@ -67,7 +68,7 @@ describe('a skill against its expectation', () => {
 });
 
 it('reads folders and files from a comma-separated list', () => {
-  expect(parsePaths(' ./frontend/, /src/ui/**, , src/ui,README.md')).toEqual(['frontend', 'src/ui', 'README.md']);
+  expect(parsePaths(' ./frontend/, /src/ui/**, , src/ui,README.md, ., ./')).toEqual(['frontend', 'src/ui', 'README.md']);
 });
 
 it('turns a value from expected to not expected and back to unset', () => {

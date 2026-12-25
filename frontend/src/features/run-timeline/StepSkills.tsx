@@ -26,7 +26,9 @@ export function StepSkills({ run, step }: { run: Run; step: RunStep }) {
   const toCheck = [...outcomes.values()].filter((outcome) => needsLook({ outcome })).length;
   return (
     <details className="text-style-caption">
-      <summary className="cursor-pointer hover:text-heading" aria-label={`Skills for ${step.label}`}>
+      <summary
+        className="cursor-pointer hover:text-heading"
+        aria-label={`Skills for ${step.label}${toCheck > 0 ? `, ${String(toCheck)} to check` : ''}`}>
         Skills · {items.length}
         {toCheck > 0 && (
           <Badge tone="attention" className="ml-2">

@@ -59,7 +59,7 @@ export function parsePaths(text: string): string[] {
       .replace(/^\.?\/+/, '')
       .replace(/\/(\*\*?)?$/, ''),
   );
-  return [...new Set(paths.filter(Boolean))];
+  return [...new Set(paths.filter((path) => path !== '' && path !== '.'))];
 }
 
 function changesNamedFiles(rule: SkillExpectation, run: Run): boolean {

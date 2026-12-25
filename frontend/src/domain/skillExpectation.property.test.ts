@@ -26,7 +26,7 @@ const runs = fc.array(
     tags: some(TAGS),
     files: some(PATHS).map((paths) => paths.map((path) => ({ path: `${path}/a.ts`, added: 1, removed: 0, uncommitted: false }))),
     agent: fc.constantFrom(...AGENTS),
-    state: fc.constantFrom('done', 'running'),
+    state: fc.constantFrom('done', 'failed', 'running'),
     used: fc.boolean(),
   }),
   { maxLength: 6 },
@@ -44,7 +44,7 @@ function outcomeByHand(rule: SkillExpectation, { agent, tags, files, projectId, 
     { wanted: folders, found: files.map((file) => file.path.replace('/a.ts', '')) },
   ];
   const due = !wrong && conditions.every(({ wanted, found }) => wanted.length === 0 || wanted.some((value) => found.includes(value)));
-  if (!used) return due && state === 'done' ? 'missed' : null;
+  if (!used) return due && state !== 'running' ? 'missed' : null;
   if (due) return 'as_expected';
   if (wrong) return 'forbidden';
   return rule.elsewhere === 'suspicious' ? 'suspicious' : null;

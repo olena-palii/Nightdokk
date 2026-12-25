@@ -23,7 +23,7 @@ it('leads from the skill in the list to the step that missed it', async () => {
   const missed = panel().getByText('Expected, not used').closest('li');
   if (!missed) throw new Error('Missing the missed step');
   fireEvent.click(within(missed).getByRole('button', { name: 'run-112' }));
-  const step = (await screen.findByLabelText('Skills for Render acceptance criteria checklist')).closest('details');
+  const step = (await screen.findByLabelText('Skills for Render acceptance criteria checklist, 2 to check')).closest('details');
   expect(step).toHaveTextContent(/design-review.*Expected, not used/);
   expect(step).toHaveTextContent(/code-review v2.*Used, not expected/);
 });
@@ -73,4 +73,12 @@ it('says that no step was expected while it lists suspicious ones', () => {
   fireEvent.change(popover('Files').getByLabelText('Nightdokk'), { target: { value: 'docs' } });
   expect(panel().getByText('No finished step where it was expected yet.')).toBeVisible();
   expect(panel().getAllByText('Used, suspicious').length).toBeGreaterThan(0);
+});
+
+it('says that the expected steps cannot be compared when no agent could have used the skill', () => {
+  open('code-review');
+  fireEvent.click(panel().getByRole('button', { name: 'Change agents' }));
+  fireEvent.click(popover('Agents').getByRole('button', { name: 'Clear' }));
+  fireEvent.click(popover('Agents').getByRole('button', { name: /tester/ }));
+  expect(panel().getByText('Finished steps where it was expected: 4. None of them can be compared.')).toBeVisible();
 });

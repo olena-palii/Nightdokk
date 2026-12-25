@@ -58,6 +58,9 @@ function summaryOf(checks: SkillCheck[]): string {
   const count = (outcome: SkillOutcome) => checks.filter((check) => check.outcome === outcome).length;
   const used = count('as_expected');
   const due = used + count('missed');
+  const notComparable = count('unavailable') + count('unknown');
+  if (due === 0 && notComparable > 0)
+    return `Finished steps where it was expected: ${String(notComparable)}. None of them can be compared.`;
   if (due === 0) return 'No finished step where it was expected yet.';
   return `Used in ${String(used)} of ${String(due)} steps where it was expected.`;
 }
