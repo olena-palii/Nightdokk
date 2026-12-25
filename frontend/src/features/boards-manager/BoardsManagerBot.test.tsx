@@ -1,7 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { PrototypeStoreProvider } from '@/prototype/store';
+import { useBoardsStore } from '@/store/boards';
 import { BoardsManagerBot } from './BoardsManagerBot';
+
+function AddedTasks() {
+  const added = useBoardsStore().tasks.filter((task) => task.title === 'Audit contrast tokens');
+  return <output aria-label="Added tasks">{added.map((task) => task.storyId).join()}</output>;
+}
 
 describe('BoardsManagerBot', () => {
   it('opens from the floating launcher, summarizes the active board, and closes', () => {
@@ -30,7 +36,8 @@ describe('BoardsManagerBot', () => {
   it('creates a task on the current board when instructed via text', () => {
     render(
       <PrototypeStoreProvider>
-        <BoardsManagerBot activeBoardId="brd-1" defaultOpen />
+        <BoardsManagerBot activeBoardId="brd-2" defaultOpen />
+        <AddedTasks />
       </PrototypeStoreProvider>,
     );
 
@@ -39,6 +46,7 @@ describe('BoardsManagerBot', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
 
     expect(screen.getByText(/Added "Audit contrast tokens" to story/)).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Added tasks' })).toHaveTextContent(/^st-2$/);
   });
 
   it('keeps separate persisted chat threads per board', () => {

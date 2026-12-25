@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { INITIAL_NOTES } from '@/mocks/mockData';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { ReadingModeProvider, useReadingModeState } from '@/features/app-shell/readingMode';
 import { KnowledgeView } from './KnowledgeView';
@@ -9,12 +10,16 @@ function Frame({ children }: { children: ReactNode }) {
   return <ReadingModeProvider value={useReadingModeState('knowledge')}>{children}</ReadingModeProvider>;
 }
 
-function Harness({ initialNoteId = null }: { initialNoteId?: string | null }) {
+function Harness({ initialNoteId = null, onSelect }: { initialNoteId?: string | null; onSelect?: (id: string) => void }) {
   const [noteId, setNoteId] = useState<string | null>(initialNoteId);
+  const select = (id: string) => {
+    onSelect?.(id);
+    setNoteId(id);
+  };
   return (
     <PrototypeStoreProvider>
       <Frame>
-        <KnowledgeView noteId={noteId} onSelectNote={setNoteId} onOpenRun={() => {}} />
+        <KnowledgeView noteId={noteId} onSelectNote={select} onOpenRun={() => {}} />
       </Frame>
     </PrototypeStoreProvider>
   );
@@ -49,6 +54,8 @@ describe('KnowledgeView', () => {
   });
 
   it('opens the latest note when none is chosen', () => {
+    INITIAL_NOTES.reverse();
+    onTestFinished(() => void INITIAL_NOTES.reverse());
     render(<Harness />);
     expect(screen.getByRole('article', { name: 'Give your agent a goal, and let it be creative' })).toBeInTheDocument();
     expect(vault()).toBeInTheDocument();
@@ -92,8 +99,10 @@ describe('KnowledgeView', () => {
   });
 
   it('opens another note from a [[link]] in the text, as Obsidian does', () => {
-    render(<Harness initialNoteId="note-5" />);
+    const onSelect = vi.fn();
+    render(<Harness initialNoteId="note-5" onSelect={onSelect} />);
     fireEvent.click(screen.getByRole('link', { name: 'Give your agent a goal, and let it be creative' }));
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith('note-3');
     expect(screen.getByRole('article', { name: 'Give your agent a goal, and let it be creative' })).toBeInTheDocument();
   });
 

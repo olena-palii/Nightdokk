@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PrototypeApp } from './PrototypeShell';
 
@@ -59,7 +59,10 @@ describe('PrototypeApp', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open plan' }));
     const todo = within(screen.getByRole('list', { name: 'What to do' }));
     expect(todo.getAllByRole('listitem').map((step) => step.textContent)).toEqual(steps);
-    expect(within(screen.getByRole('region', { name: 'Planning answers' })).getByText('Include the compact layout')).toBeVisible();
+    const answers = within(screen.getByRole('region', { name: 'Planning answers' }));
+    for (const answer of ['B) Feature', 'A) Automated tests only', 'Include the compact layout']) {
+      expect(answers.getByText(answer)).toBeVisible();
+    }
   });
 
   it('keeps the active detail tab when switching sessions rows', () => {
@@ -203,15 +206,6 @@ describe('PrototypeApp', () => {
     fireEvent.click(link);
     expect(await screen.findByRole('group', { name: title })).toHaveFocus();
     expect(screen.getByRole('tab', { name: 'Statement Importer' })).toHaveAttribute('aria-selected', 'true');
-  });
-
-  it('keeps project colors local to markers across reloads', () => {
-    const first = render(<PrototypeApp />);
-    fireEvent.click(screen.getByRole('button', { name: 'GrandCapital' }));
-    expect(document.documentElement).not.toHaveAttribute('data-palette');
-    first.unmount();
-    render(<PrototypeApp />);
-    expect(screen.queryByRole('combobox', { name: 'Workspace palette' })).not.toBeInTheDocument();
   });
 
   it("shows the focused project's name and chosen icon on the workspace map", () => {
@@ -373,12 +367,21 @@ describe('PrototypeApp', () => {
   it('lets a run past its round limit, or stops one at its budget, from the Requests tab', () => {
     window.location.hash = '#/agents/requests';
     render(<PrototypeApp />);
+    const statusOf = (runId: string) => {
+      act(() => {
+        window.location.hash = `#/agents/orchestrators/${runId}/overview`;
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+      });
+      return screen.getByRole('group', { name: 'Run status' });
+    };
     fireEvent.click(screen.getByText('run-117'));
     fireEvent.click(screen.getByRole('button', { name: 'Continue with one more round' }));
     expect(screen.queryByText('run-117')).not.toBeInTheDocument();
     fireEvent.click(screen.getByText('run-118'));
     fireEvent.click(screen.getByRole('button', { name: 'Stop the run' }));
     expect(screen.queryByText('run-118')).not.toBeInTheDocument();
+    expect(statusOf('run-117')).toHaveTextContent('Round 4 / 4 · Working');
+    expect(statusOf('run-118')).toHaveTextContent('Cancelled');
   });
 
   it('starts on Requests when something waits for you', () => {

@@ -65,7 +65,7 @@ describe('FloatingChat input', () =>
     );
     const input = screen.getByRole('textbox', { name: 'Message Boards Manager' });
     fireEvent.change(input, { target: { value: 'Archive the old board' } });
-    fireEvent.keyDown(input, { key: 'Enter', shiftKey: true });
+    expect(fireEvent.keyDown(input, { key: 'Enter', shiftKey: true })).toBe(true);
     expect(onSend).not.toHaveBeenCalled();
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(onSend).toHaveBeenCalledWith('Archive the old board', []);

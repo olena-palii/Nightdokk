@@ -32,6 +32,8 @@ describe('Tabs', () => {
     fireEvent.keyDown(tablist, { key: 'ArrowRight' });
     expect(second).toHaveAttribute('aria-selected', 'true');
     expect(second).toHaveFocus();
+    expect(second).toHaveAttribute('tabindex', '0');
+    expect(first).toHaveAttribute('tabindex', '-1');
 
     fireEvent.keyDown(tablist, { key: 'End' });
     expect(third).toHaveAttribute('aria-selected', 'true');

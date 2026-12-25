@@ -36,8 +36,11 @@ describe('ExperimentsView', () =>
     expect(screen.getByText('Started 2026-12-14 09:15')).toBeInTheDocument();
     expect(screen.getByText('Too early · 1 came back')).toBeInTheDocument();
 
+    const workflowTitle = 'Cap retry loops at 2 attempts before escalating to waiting_input';
+    expect(screen.getByText(workflowTitle)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'CI / Tooling' }));
     expect(screen.getByText('Single-pass SQLite backup check')).toBeInTheDocument();
+    expect(screen.queryByText(workflowTitle)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'All types' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit Single-pass SQLite backup check' }));

@@ -24,13 +24,13 @@ it('gives each profile that launched runs one card under its own name', () => {
 
 it('names the leading profile and puts two picked profiles on one radar', () => {
   show(workingRuns(INITIAL_RUNS));
-  expect(screen.getByText(/leads with/)).toBeVisible();
+  expect(screen.getByText(/leads with/)).toHaveTextContent(/^low-cost leads with 82\.$/);
   const [first, second] = screen.getAllByRole('button', { name: 'Compare' });
   if (!first || !second) throw new Error('Expected two scored cards');
   fireEvent.click(first);
   expect(screen.getByText(/Pick one more card/)).toBeVisible();
   fireEvent.click(second);
-  const pair = screen.getByRole('region', { name: / against / });
+  const pair = screen.getByRole('region', { name: 'low-cost against default' });
   expect(within(pair).getByRole('img', { name: /on one radar/ })).toBeVisible();
   expect(within(pair).getByText(/is ahead on|Even:/)).toBeVisible();
 });
