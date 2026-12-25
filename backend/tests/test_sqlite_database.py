@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 from uuid import uuid4
 
@@ -52,6 +53,36 @@ def test_pragmas_on_new_connection(tmp_path: Path) -> None:
     assert str(journal_mode).lower() == "wal"
     assert foreign_keys == 1
     assert auto_vacuum == 2
+
+
+def test_the_next_query_reuses_an_idle_connection(tmp_path: Path) -> None:
+    db = Database(tmp_path / "test.db")
+    with db.connect() as first, db.connect() as nested:
+        assert nested is not first
+    with db.connect() as later:
+        assert later in (first, nested)
+
+
+def test_uncommitted_changes_do_not_reach_the_next_query(tmp_path: Path) -> None:
+    db = Database(tmp_path / "test.db")
+    with db.connect() as conn:
+        conn.execute("CREATE TABLE notes (id INTEGER)")
+        conn.execute("INSERT INTO notes VALUES (1)")
+    with db.connect() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM notes").fetchone()[0] == 0
+
+
+def test_closing_leaves_the_whole_database_in_one_file(tmp_path: Path) -> None:
+    db = Database(tmp_path / "test.db")
+    with db.connect() as conn:
+        conn.execute("CREATE TABLE notes (id INTEGER)")
+
+    db.close()
+
+    alone = tmp_path / "alone.db"
+    alone.write_bytes((tmp_path / "test.db").read_bytes())
+    with closing(sqlite3.connect(alone)) as copy:
+        assert copy.execute("SELECT COUNT(*) FROM notes").fetchone()[0] == 0
 
 
 def test_a_released_migration_keeps_its_name(tmp_path: Path) -> None:

@@ -16,6 +16,7 @@ _ENGINE_MIGRATIONS = Path(__file__).parent / "migrations"
 _FEATURES_DIR = Path(__file__).parents[2] / "features"
 _UPDATE_COPY_RE = re.compile(r"schema-(\d{3}|\d{12})-[0-9a-f]{8}\.db")
 _UPDATE_COPIES_KEPT = 3
+_IDLE_CONNECTIONS = 4
 _logger = logging.getLogger(__name__)
 
 
@@ -123,6 +124,8 @@ class Database:
         self._writer: ContextVar[sqlite3.Connection | None] = ContextVar(
             "sqlite_writer", default=None
         )
+        self._idle: list[sqlite3.Connection] = []
+        self._idle_limit = _IDLE_CONNECTIONS
 
     @contextmanager
     def connect(self) -> Generator[sqlite3.Connection]:
@@ -130,10 +133,29 @@ class Database:
         if writer is not None:
             yield writer
             return
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        conn = sqlite3.connect(self._path)
-        conn.row_factory = sqlite3.Row
+        conn = self._take()
         try:
+            yield conn
+        finally:
+            self._give_back(conn)
+
+    def _take(self) -> sqlite3.Connection:
+        try:
+            return self._idle.pop()
+        except IndexError:
+            return self._open()
+
+    def _give_back(self, conn: sqlite3.Connection) -> None:
+        if conn.in_transaction or len(self._idle) >= self._idle_limit:
+            conn.close()
+        else:
+            self._idle.append(conn)
+
+    def _open(self) -> sqlite3.Connection:
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(self._path, check_same_thread=False)
+        try:
+            conn.row_factory = sqlite3.Row
             conn.execute("PRAGMA auto_vacuum = INCREMENTAL;")
             journal_row = conn.execute("PRAGMA journal_mode = WAL;").fetchone()
             journal_mode = str(journal_row[0]).lower() if journal_row is not None else ""
@@ -142,9 +164,15 @@ class Database:
             conn.execute("PRAGMA synchronous = NORMAL;")
             conn.execute("PRAGMA busy_timeout = 5000;")
             conn.execute("PRAGMA foreign_keys = ON;")
-            yield conn
-        finally:
+        except BaseException:
             conn.close()
+            raise
+        return conn
+
+    def close(self) -> None:
+        self._idle_limit = 0
+        while self._idle:
+            self._idle.pop().close()
 
     @contextmanager
     def write(self) -> Generator[sqlite3.Connection]:
