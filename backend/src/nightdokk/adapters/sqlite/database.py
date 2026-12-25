@@ -161,7 +161,7 @@ class Database:
             journal_mode = str(journal_row[0]).lower() if journal_row is not None else ""
             if journal_mode != "wal":
                 raise RuntimeError(f"Expected SQLite WAL mode, got {journal_mode!r}")
-            conn.execute("PRAGMA synchronous = NORMAL;")
+            conn.execute("PRAGMA synchronous = FULL;")
             conn.execute("PRAGMA busy_timeout = 5000;")
             conn.execute("PRAGMA foreign_keys = ON;")
         except BaseException:
