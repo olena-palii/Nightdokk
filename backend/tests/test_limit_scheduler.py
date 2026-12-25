@@ -215,7 +215,7 @@ def test_a_running_session_continues_after_podman_was_down(lifecycle: Lifecycle)
     with pytest.raises(ConnectionError):
         service.consume_logs(session.id)
     execution.available = False
-    service.reading_failed(session.id, "log connection interrupted")
+    service.hold_for_problem(session.id, SessionState.RUNNING, "log connection interrupted")
     assert service.get_session(session.id).state is SessionState.PAUSED_LIMIT
 
     execution.available = True
@@ -232,7 +232,7 @@ def test_a_reader_error_while_podman_answers_leaves_the_session_running(
 ) -> None:
     service, session, *_ = lifecycle
     service.start(session, "hello")
-    service.reading_failed(session.id, "bad line")
+    service.hold_for_problem(session.id, SessionState.RUNNING, "bad line")
     assert service.get_session(session.id).state is SessionState.RUNNING
 
 
@@ -240,7 +240,7 @@ def test_a_session_podman_stopped_before_it_could_be_resumed_fails(lifecycle: Li
     service, session, execution, *_ = lifecycle
     service.start(session, "hello")
     execution.available = False
-    service.reading_failed(session.id, "connection lost")
+    service.hold_for_problem(session.id, SessionState.RUNNING, "connection lost")
     failed = service.get_session(session.id)
     assert failed.state is SessionState.FAILED
     assert failed.error_message is not None and "Podman stopped" in failed.error_message
@@ -290,9 +290,27 @@ def test_an_error_after_the_last_attempt_does_not_hold_back_other_sessions(
     assert service.get_session(healthy.id).state is SessionState.RUNNING
 
 
+def test_silence_while_podman_does_not_answer_is_not_a_stall(lifecycle: Lifecycle) -> None:
+    service, session, execution, clock, _ = lifecycle
+    service.start(session, "hello")
+    scheduler = LimitScheduler(service, clock, lambda _: None)
+
+    def pass_minutes(count: int) -> SessionState:
+        for _ in range(count):
+            clock.offset += timedelta(minutes=1)
+            scheduler.tick()
+        return service.get_session(session.id).state
+
+    execution.available = False
+    assert pass_minutes(30) is SessionState.RUNNING
+    execution.available = True
+    assert pass_minutes(5) is SessionState.RUNNING
+    assert pass_minutes(20) is SessionState.FAILED
+
+
 def _end_with(lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, code: int) -> Session:
     service, session, execution, _, _ = lifecycle
-    execution.lines = ["id\n"]
+    execution.lines = ["id\n", "progress\n"]
     inspect = execution.inspect_container
 
     def stopped(container_id: str) -> ContainerInfo:
@@ -340,6 +358,24 @@ def test_a_container_that_keeps_being_stopped_fails_the_session(
 
     assert failed.state is SessionState.FAILED
     assert failed.error_message == "Container exit code: 137"
+
+
+def test_a_stop_explained_by_podman_going_away_is_not_counted(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    scheduler = LimitScheduler(service, lifecycle[3], lambda _: None)
+    for _ in range(4):
+        assert _end_with(lifecycle, monkeypatch, 143).state is SessionState.PAUSED_LIMIT
+        _wait_for_resume(lifecycle)
+        execution.available = False
+        scheduler.tick()
+        _wait_for_resume(lifecycle)
+        execution.available = True
+        scheduler.tick()
+
+    assert service.get_session(session.id).state is SessionState.RUNNING
 
 
 def test_an_agent_that_exits_with_its_own_error_fails_at_once(

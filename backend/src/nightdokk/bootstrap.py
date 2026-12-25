@@ -56,6 +56,7 @@ from nightdokk.app.catalog import CatalogService
 from nightdokk.app.containers import ContainerCleanup
 from nightdokk.app.health import HealthService
 from nightdokk.app.limits import LimitScheduler, QuotaRefresher
+from nightdokk.app.log_readers import LogReaders
 from nightdokk.app.node_watch import NodeWatch
 from nightdokk.app.orchestrator_requests import WorkflowRequests
 from nightdokk.app.orchestrator_runner import (
@@ -170,6 +171,8 @@ class _BackgroundJobs:
             if self.clock.now() >= next_quotas:
                 self.refresh_quotas()
                 next_quotas = self.clock.now() + _QUOTA_REFRESH
+            if self.node.down:
+                continue
             _guarded(self.branches.tick, "Branch fetch scheduler tick failed")
             _guarded(self.runner.tick, "Orchestrator scheduler tick failed")
             _guarded(self.checks, "Local checks tick failed")
@@ -224,20 +227,6 @@ def _register_home(projects: ProjectService, home: Path) -> None:
         _logger.exception("Nightdokk could not register its own repository as a project")
 
 
-def _log_readers(service: SessionService) -> Callable[[UUID], None]:
-    def consume(session_id: UUID) -> None:
-        try:
-            service.consume_logs(session_id)
-        except Exception as exc:
-            _logger.exception("Session log reader failed for %s", session_id)
-            service.reading_failed(session_id, str(exc))
-
-    def attach(session_id: UUID) -> None:
-        Thread(target=consume, args=(session_id,), daemon=True).start()
-
-    return attach
-
-
 def _compose(
     *,
     flags: FeatureFlags,
@@ -270,7 +259,7 @@ def _compose(
         providers=runtime.providers,
         image=runtime.image,
     )
-    attach = _log_readers(service)
+    attach = LogReaders(service).attach
     snapshots = SqliteSnapshotRepository(db)
     nodes = SqliteNodeRepository(db)
     branches = BranchFetcher(

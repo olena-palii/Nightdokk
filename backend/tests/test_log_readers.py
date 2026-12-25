@@ -1,0 +1,101 @@
+from uuid import UUID
+
+import pytest
+
+from nightdokk.app.log_readers import READ_AGAIN_SECONDS, LogReaders
+from nightdokk.core.state_machine import SessionState
+from support import Lifecycle
+
+
+def test_a_log_that_was_cut_off_is_read_on_from_where_it_stopped(lifecycle: Lifecycle) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    execution.lines = ["id\n", "tool\n"]
+    execution.interrupt = True
+    waits: list[float] = []
+
+    def reconnect(seconds: float) -> None:
+        waits.append(seconds)
+        execution.lines = ["id\n", "tool\n", "tool done\n", "done\n"]
+        execution.interrupt = False
+
+    LogReaders(service, reconnect).follow(session.id)
+
+    assert waits == [1]
+    assert service.get_session(session.id).state is SessionState.COMPLETED
+    kinds = [event.kind for event in service.events_after(session.id, 0)]
+    assert kinds.count("tool_call") == 1
+
+
+def test_a_log_that_never_opens_fails_the_session_and_stops_its_container(
+    lifecycle: Lifecycle,
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    execution.interrupt = True
+    waits: list[float] = []
+
+    LogReaders(service, waits.append).follow(session.id)
+
+    failed = service.get_session(session.id)
+    assert waits == list(READ_AGAIN_SECONDS)
+    assert failed.state is SessionState.FAILED
+    assert failed.error_message == ("The session log cannot be read: log connection interrupted")
+    assert execution.stopped == ["1"]
+
+
+def test_new_output_starts_the_count_of_failed_reads_again(lifecycle: Lifecycle) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    execution.interrupt = True
+    waits: list[float] = []
+
+    def add_a_line(seconds: float) -> None:
+        waits.append(seconds)
+        execution.lines.append("tool\n")
+        execution.interrupt = len(waits) < 10
+
+    LogReaders(service, add_a_line).follow(session.id)
+
+    assert waits == [1] * 10
+
+
+def test_reading_ends_when_podman_goes_away(lifecycle: Lifecycle) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    execution.lines = ["id\n"]
+    execution.interrupt = True
+    waits: list[float] = []
+
+    def shut_down(seconds: float) -> None:
+        waits.append(seconds)
+        execution.available = False
+
+    LogReaders(service, shut_down).follow(session.id)
+
+    assert waits == [1]
+    assert service.get_session(session.id).state is SessionState.PAUSED_LIMIT
+
+
+def test_a_session_that_cannot_be_ended_is_tried_again(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    execution.interrupt = True
+    waits: list[float] = []
+    fail_reading = service.fail_reading
+    attempts: list[UUID] = []
+
+    def fail_second_time(session_id: UUID, error: str) -> None:
+        attempts.append(session_id)
+        if len(attempts) == 1:
+            raise RuntimeError("podman stop failed")
+        fail_reading(session_id, error)
+
+    monkeypatch.setattr(service, "fail_reading", fail_second_time)
+
+    LogReaders(service, waits.append).follow(session.id)
+
+    assert waits == [*READ_AGAIN_SECONDS, READ_AGAIN_SECONDS[-1]]
+    assert service.get_session(session.id).state is SessionState.FAILED

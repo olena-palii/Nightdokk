@@ -450,6 +450,27 @@ def test_a_run_moves_on_after_podman_was_down_when_its_step_finished(
     assert len(execution.launched) == 2
 
 
+def test_a_next_step_waits_when_podman_goes_away_after_the_commits_were_fetched(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session]
+) -> None:
+    execution = FakeExecutionNode()
+    direct = start_direct_run(lifecycle[0], stored_session, execution, TWO_STEP_PIPELINE)
+    direct.finish_first(execution)
+    direct.branches.tick()
+    assert direct.first().branch_fetch is not None
+    execution.available = False
+    direct.runner.tick()
+    direct.runner.tick()
+    assert direct.runner.get_run(direct.run.id).state == OrchestratorRunState.RUNNING
+    assert len(direct.runs.step_sessions(direct.run.id)) == 1
+
+    execution.available = True
+    direct.runner.tick()
+
+    assert direct.runner.get_run(direct.run.id).state == OrchestratorRunState.RUNNING
+    assert len(execution.launched) == 2
+
+
 def run_stage(database: Database, run_id: UUID) -> str:
     (run,) = build_runs(SqliteRunRepository(database).get_run_records(run_id))
     assert isinstance(run, WorkflowRun)

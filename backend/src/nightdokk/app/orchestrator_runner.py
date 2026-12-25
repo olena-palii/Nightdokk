@@ -448,6 +448,8 @@ class OrchestratorRunner:
         step: OrchestratorStep,
         previous: Session,
     ) -> OrchestratorRun:
+        if not self._execution.is_available():
+            return run
         workspace = self._sessions.host.storage.workspace(previous)
         stage = partial(_copy_artifacts, self._sessions.artifact_directory(previous.id))
         return self._launch(

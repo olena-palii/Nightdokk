@@ -316,13 +316,11 @@ class SessionService:
                 self._execution.stop_container(session.container_id)
             return self._resume(session, "Continue the previous task.")
 
-    def postpone_resume(self, session_id: UUID, error: str) -> None:
-        self._hold_for_problem(session_id, SessionState.PAUSED_LIMIT, error)
+    def fail_reading(self, session_id: UUID, error: str) -> None:
+        message = f"The session log cannot be read: {error}"
+        self._end(session_id, SessionState.FAILED, message, while_running(lambda _: True))
 
-    def reading_failed(self, session_id: UUID, error: str) -> None:
-        self._hold_for_problem(session_id, SessionState.RUNNING, error)
-
-    def _hold_for_problem(self, session_id: UUID, expected: SessionState, error: str) -> None:
+    def hold_for_problem(self, session_id: UUID, expected: SessionState, error: str) -> None:
         available = self._execution.is_available()
         if available and expected == SessionState.RUNNING:
             return

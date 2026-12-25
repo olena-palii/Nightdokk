@@ -61,7 +61,8 @@ def _hold_for_node(session: Session, error: str, now: datetime) -> Hold | Fail:
     if session.provider_session_id is None:
         return Fail(f"Podman stopped before the provider reported a session to resume: {error}")
     problem = ResumeProblem(kind="node_unavailable", error=error)
-    return Hold(now + NODE_CHECK_DELAY, session.recovery.validated_copy(problem=problem))
+    waiting = session.recovery.validated_copy(outside_stops=0, problem=problem)
+    return Hold(now + NODE_CHECK_DELAY, waiting)
 
 
 def hold_for_problem(session: Session, error: str, now: datetime, available: bool) -> Hold | Fail:
@@ -78,8 +79,12 @@ def hold_for_exit(
         return _hold_for_node(session, error, now)
     if code not in STOPPED_FROM_OUTSIDE or session.provider_session_id is None:
         return Fail(error)
-    outcome = hold_for_retry(session.recovery, RetryEvent("transient", error), now)
-    return Fail(error) if isinstance(outcome, Fail) else outcome
+    stops = session.recovery.outside_stops
+    if stops >= MAX_RETRIES:
+        return Fail(error)
+    problem = ResumeProblem(kind="retrying", error=error)
+    stopped = session.recovery.validated_copy(outside_stops=stops + 1, problem=problem)
+    return Hold(now + RETRY_DELAY * RETRY_GROWTH**stops, stopped)
 
 
 def _known_reset(

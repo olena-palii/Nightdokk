@@ -261,7 +261,7 @@ def test_podman_going_down_pauses_the_runs_and_holds_the_queue(
     with pytest.raises(ConnectionError):
         direct.service.consume_logs(session.id)
     execution.available = False
-    direct.service.reading_failed(session.id, "connection lost")
+    direct.service.hold_for_problem(session.id, session.state, "connection lost")
 
     direct.runner.tick()
 

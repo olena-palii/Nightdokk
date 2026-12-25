@@ -5,6 +5,7 @@ import subprocess
 import threading
 from collections.abc import Callable, Generator, Iterator, Mapping
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -22,6 +23,7 @@ EGRESS_NETWORK = "podman"
 PROXY_PORT = 3128
 PROXY_START_SECONDS = 30
 PROXY_STOP_SECONDS = 5
+ANSWER_SECONDS = 5
 MIN_SESSION_MEMORY_MB = 512
 _PROVIDER_STATE_MOUNTS: dict[str, tuple[str, str]] = {
     "claude": ("nightdokk-claude-state", "/home/agent/.claude"),
@@ -82,6 +84,23 @@ def _run(arguments: tuple[str, ...]) -> str:
         )
         raise RuntimeError(f"Podman command failed ({' '.join(arguments)}): {detail}")
     return result.stdout
+
+
+def answers_within(seconds: float, arguments: tuple[str, ...]) -> bool:
+    try:
+        result = subprocess.run(
+            arguments,
+            check=False,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=seconds,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return result.returncode == 0
+
+
+_answers = partial(answers_within, ANSWER_SECONDS)
 
 
 def _follow(arguments: tuple[str, ...]) -> Iterator[str]:
@@ -151,6 +170,7 @@ def _locked_paths(spec: ContainerSpec, directory: Path) -> tuple[str, ...]:
 class PodmanCommands:
     run: PodmanRunner = _run
     follow: PodmanFollower = _follow
+    answers: Callable[[tuple[str, ...]], bool] = _answers
 
 
 @dataclass(frozen=True)
@@ -381,11 +401,7 @@ class LocalPodmanNode:
         )
 
     def is_available(self) -> bool:
-        try:
-            self._invoke("ps", "--quiet", "--last", "1")
-        except (RuntimeError, OSError):
-            return False
-        return True
+        return self._commands.answers((self._binary, "ps", "--quiet", "--last", "1"))
 
     def list_managed_containers(self) -> list[ContainerInfo]:
         ids = self._invoke(

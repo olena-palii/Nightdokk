@@ -251,6 +251,7 @@ class Recovery(DomainModel):
     continued: bool = False
     limit_reset: AwareDatetime | None = None
     failed_resumes: int = Field(default=0, ge=0)
+    outside_stops: int = Field(default=0, ge=0)
     problem: ResumeProblem | None = None
 
 

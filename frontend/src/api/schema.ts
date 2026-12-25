@@ -702,6 +702,7 @@ export interface components {
       continued: boolean;
       failed_resumes: number;
       limit_reset: string | null;
+      outside_stops: number;
       problem: components['schemas']['ResumeProblem'] | null;
       retries: number;
     };

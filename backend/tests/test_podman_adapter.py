@@ -5,6 +5,7 @@ import re
 import shlex
 from collections.abc import Iterator
 from dataclasses import replace
+from functools import partial
 from pathlib import Path, PurePosixPath
 from uuid import UUID, uuid4
 
@@ -17,6 +18,7 @@ from nightdokk.adapters.podman import (
     LocalPodmanNode,
     PodmanCommands,
     PodmanLimits,
+    answers_within,
     container_environment,
 )
 from nightdokk.core.egress import EgressPolicy
@@ -222,20 +224,19 @@ def test_start_mounts_only_session_directories(tmp_path: Path) -> None:
     ]
 
 
-@pytest.mark.parametrize("answers", [True, False])
-def test_podman_is_available_only_while_it_answers(answers: bool) -> None:
-    def podman(_: tuple[str, ...]) -> str:
-        if not answers:
-            raise RuntimeError("Cannot connect to Podman")
-        return ""
-
-    node = LocalPodmanNode(
-        Path("/configured/podman"),
-        INSTANCE,
-        limits=NO_DISK_GUARD,
-        commands=PodmanCommands(podman),
-    )
-    assert node.is_available() is answers
+@pytest.mark.parametrize(
+    ("script", "available"), [("exit 0", True), ("exit 125", False), ("exec sleep 60", False)]
+)
+def test_podman_is_available_only_while_it_answers_in_time(
+    tmp_path: Path, script: str, available: bool
+) -> None:
+    podman = tmp_path / "podman"
+    podman.write_text(f"#!/bin/sh\n{script}\n")
+    podman.chmod(0o755)
+    seconds = 10 if script.startswith("exit") else 0.2
+    commands = PodmanCommands(answers=partial(answers_within, seconds))
+    node = LocalPodmanNode(podman, INSTANCE, limits=NO_DISK_GUARD, commands=commands)
+    assert node.is_available() is available
 
 
 def test_list_parses_labels_and_exit_code() -> None:

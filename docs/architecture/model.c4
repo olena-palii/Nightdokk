@@ -219,6 +219,12 @@ model {
             file 'backend/src/nightdokk/app/node_watch.py'
           }
         }
+        logReaders = module 'LogReaders' {
+          description 'Reads each running container\'s log and reads it again when it is cut off'
+          metadata {
+            file 'backend/src/nightdokk/app/log_readers.py'
+          }
+        }
         launching = module 'Launching' {
           description 'Describes the container a session starts in'
           metadata {
