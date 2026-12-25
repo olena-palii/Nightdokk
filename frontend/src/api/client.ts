@@ -1,10 +1,19 @@
 import type { paths } from './schema';
-import type { BackupSettings, CreateSessionRequest, IssueDecision, NewIssue, SessionState, TagComparison } from './types';
+import type {
+  BackupSettings,
+  CreateSessionRequest,
+  IssueDecision,
+  NewIssue,
+  RemoteAccessChange,
+  SessionState,
+  TagComparison,
+} from './types';
 
 type JsonBody<Response> = Response extends { content: { 'application/json': infer Body } } ? Body : never;
 type Reply<Operation> = Operation extends { responses: infer Responses } ? JsonBody<Responses[keyof Responses & (200 | 201)]> : never;
 type Get<Path extends keyof paths> = Reply<paths[Path]['get']>;
 type Post<Path extends keyof paths> = Reply<paths[Path]['post']>;
+type Delete<Path extends keyof paths> = Reply<paths[Path]['delete']>;
 type Put<Path extends keyof paths> = Reply<paths[Path]['put']>;
 
 export class ApiError extends Error {
@@ -62,6 +71,15 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     }),
+  remoteAccess: () => request<Get<'/api/remote-access'>>('/api/remote-access'),
+  changeRemoteAccess: (body: RemoteAccessChange) =>
+    request<Put<'/api/remote-access'>>('/api/remote-access', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+  connectDevice: () => request<Post<'/api/remote-access/links'>>('/api/remote-access/links', { method: 'POST' }),
+  removeAllDevices: () => request<Delete<'/api/remote-access/devices'>>('/api/remote-access/devices', { method: 'DELETE' }),
   runs: () => request<Get<'/api/runs'>>('/api/runs?kind=workflow&limit=500'),
   run: (id: string) => request<Get<'/api/runs/{run_id}'>>(`/api/runs/${encodeURIComponent(id)}`),
   startRun: (task: string, tags: readonly string[]) =>

@@ -19,10 +19,10 @@ it('switches the theme both ways, saves the choice and keeps Settings in step', 
   fireEvent.click(screen.getByRole('button', { name: 'Switch to the dark theme' }));
   expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
   expect(readAppearance()).toBe('dark');
-  expect(screen.getByRole('combobox', { name: 'Theme' })).toHaveTextContent('Dark');
+  expect(screen.getByRole('combobox', { name: 'Light or dark' })).toHaveTextContent('Dark');
   fireEvent.click(await screen.findByRole('button', { name: 'Switch to the light theme' }));
   expect(document.documentElement).toHaveAttribute('data-theme', 'light');
-  expect(screen.getByRole('combobox', { name: 'Theme' })).toHaveTextContent('Light');
+  expect(screen.getByRole('combobox', { name: 'Light or dark' })).toHaveTextContent('Light');
 });
 
 it('follows a theme chosen elsewhere', async () => {

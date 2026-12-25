@@ -97,6 +97,15 @@ The gallery, `npm run gallery` at `/gallery.html`, shows every shared component 
 
 The rules for links and devices are in `backend/src/nightdokk/features/device_gate/`.
 
+## Nightdokk on another device
+
+`npm start`, then open **Settings → Remote access** on the computer, turn it on and press **Connect device**. Open the link on a tablet or phone on the same network and press **Connect**. How it is protected is in the [specification](../SPEC.md#26-remote-access).
+
+- Turning it on builds the product, which takes several seconds. The build does not follow later changes in the code: turn it off and on again.
+- It is off after every restart of Nightdokk, and every device needs a new link then.
+- The macOS firewall may ask whether Python may accept incoming connections: allow it.
+- The limits of plain HTTP are the same as for [the prototype](#the-prototype-on-another-device).
+
 ## Mock demo mode (no Podman or provider credentials)
 
 To try the backend API without Podman or real CLI credentials:
