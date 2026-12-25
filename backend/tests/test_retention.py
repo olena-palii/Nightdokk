@@ -27,7 +27,7 @@ from nightdokk.core.models import (
 from nightdokk.core.ports import TokenCounts, UsageRecord
 from nightdokk.core.state_machine import SessionState, transition
 from nightdokk.features.analytics.sqlite import SqliteAnalyticsRepository
-from support import GIT, session_like
+from support import GIT, session_like, session_repositories
 
 
 def _host(clock: FakeClock, workspaces: Path, artifacts: Path) -> SessionHost:
@@ -41,8 +41,7 @@ def _host(clock: FakeClock, workspaces: Path, artifacts: Path) -> SessionHost:
 
 def _branches(db: Database, host: SessionHost) -> BranchFetcher:
     return BranchFetcher(
-        sessions=SqliteSessionRepository(db),
-        projects=SqliteProjectRepository(db),
+        repositories=session_repositories(db),
         host=host,
         environment={},
     )

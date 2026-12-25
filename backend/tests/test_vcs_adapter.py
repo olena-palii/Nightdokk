@@ -238,7 +238,7 @@ def test_added_by_branch_lists_only_what_the_target_does_not_have(
     _git(clone_dir, "add", ".")
     _git(clone_dir, "commit", "-m", "subject\n\nbody line")
 
-    added = adapter.added_by_branch(host_repo, clone_dir, branch)
+    added = adapter.added_by_branch(host_repo, clone_dir, branch).texts
 
     places = [(item.where.split(" (commit")[0], item.text) for item in added]
     assert any(text == "subject\n\nbody line" for _, text in places)
@@ -249,4 +249,22 @@ def test_added_by_branch_lists_only_what_the_target_does_not_have(
     assert _git(host_repo, "branch", "--list", branch) == ""
     assert _git(host_repo, "for-each-ref", "--format=%(refname)") == "refs/heads/main"
     adapter.fetch_branch(host_repo, clone_dir, branch)
-    assert adapter.added_by_branch(host_repo, clone_dir, branch) == ()
+    assert adapter.added_by_branch(host_repo, clone_dir, branch).texts == ()
+
+
+def test_a_commit_made_during_the_fetch_stays_out_of_the_project(
+    tmp_path: Path, isolated_git_env: None
+) -> None:
+    repo, clone, branch = _clone_with_commit(tmp_path, GitVcsAdapter(Path(GIT)))
+    checked = _git(clone, "rev-parse", branch)
+
+    class CommitsDuringFetch(GitVcsAdapter):
+        def _run(self, args: list[str], cwd: Path) -> str:
+            if args[0] == "fetch":
+                _git(clone, "commit", "--allow-empty", "-m", "late work")
+            return super()._run(args, cwd)
+
+    fetched = CommitsDuringFetch(Path(GIT)).fetch_branch(repo, clone, branch)
+
+    assert fetched == FetchedBranch(True, checked)
+    assert _git(repo, "rev-parse", branch) == checked

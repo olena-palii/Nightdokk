@@ -1,20 +1,15 @@
 from uuid import uuid4
 
-from nightdokk.adapters.sqlite.database import Database
-from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
-from nightdokk.app.containers import ContainerCleanup
+from nightdokk.app.container_cleanup import ContainerCleanup
 from nightdokk.core.egress import EgressPolicy
-from nightdokk.core.models import Session
 from nightdokk.core.ports import ContainerSpec
 from nightdokk.core.state_machine import SessionState
 from support import Lifecycle
 
 
-def test_a_container_stays_until_its_session_has_read_it(
-    lifecycle: Lifecycle, stored_session: tuple[Database, Session]
-) -> None:
+def test_a_container_stays_until_its_session_has_read_it(lifecycle: Lifecycle) -> None:
     service, session, execution, _, _ = lifecycle
-    cleanup = ContainerCleanup(SqliteSessionRepository(stored_session[0]), execution)
+    cleanup = ContainerCleanup(service)
     service.start(session, "hello")
     execution.lines = ["id\n", "progress\n", "done\n"]
 
@@ -28,11 +23,10 @@ def test_a_container_stays_until_its_session_has_read_it(
     assert execution.list_managed_containers() == []
 
 
-def test_running_containers_are_kept_and_orphans_removed(
-    lifecycle: Lifecycle, stored_session: tuple[Database, Session]
+def test_a_container_without_a_session_is_removed_when_it_is_seen_ended_twice(
+    lifecycle: Lifecycle,
 ) -> None:
     service, session, execution, _, _ = lifecycle
-    sessions = SqliteSessionRepository(stored_session[0])
     orphan = execution.start_container(
         ContainerSpec(
             uuid4(),
@@ -46,10 +40,13 @@ def test_running_containers_are_kept_and_orphans_removed(
         )
     )
 
+    cleanup = ContainerCleanup(service)
+
     execution.running = True
-    ContainerCleanup(sessions, execution).remove_finished()
+    cleanup.remove_finished()
+    execution.running = False
+    cleanup.remove_finished()
     assert execution.removed == []
 
-    execution.running = False
-    ContainerCleanup(sessions, execution).remove_finished()
+    cleanup.remove_finished()
     assert execution.removed == [orphan]

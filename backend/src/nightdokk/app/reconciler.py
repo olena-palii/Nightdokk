@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from uuid import UUID
 
+from nightdokk.app.container_cleanup import ContainerCleanup
 from nightdokk.app.sessions import SessionService
 from nightdokk.core.ports import ExecutionNodePort
 from nightdokk.core.state_machine import SessionState
@@ -16,6 +17,7 @@ class StartupReconciler:
         self._sessions = sessions
         self._execution = execution
         self._attach = attach
+        self.cleanup = ContainerCleanup(sessions)
 
     def reconcile(self) -> None:
         active = {
@@ -31,8 +33,6 @@ class StartupReconciler:
                 or session.node_id != container.node_id
                 or (session.container_id is not None and session.container_id != container.id)
             ):
-                if container.running:
-                    self._execution.stop_container(container.id)
                 continue
             active.pop(container.session_id)
             self._sessions.reattach(session, container.id)
@@ -42,3 +42,4 @@ class StartupReconciler:
                 self._sessions.consume_logs(session.id)
         for missing in active.values():
             self._sessions.fail_missing_container(missing)
+        self.cleanup.stop_left_over()

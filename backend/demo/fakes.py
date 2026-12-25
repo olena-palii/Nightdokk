@@ -59,7 +59,8 @@ class FakeExecutionNode:
         self.blocked: NetworkBlockedPayload | None = None
         self.disk_full = False
         self.available = True
-        self.running = False
+        self.running: bool | None = None
+        self.exited: set[str] = set()
         self.interrupt = False
 
     def is_available(self) -> bool:
@@ -100,16 +101,40 @@ class FakeExecutionNode:
             return ContainerInfo(container_id, check.session_id, check.node_id, code is None, code)
         spec = self.launched[int(container_id) - 1]
         return ContainerInfo(
-            container_id, spec.session_id, spec.node_id, self.running, None if self.running else 0
+            container_id,
+            spec.session_id,
+            spec.node_id,
+            bool(self.running),
+            None if self.running else 0,
         )
 
     def list_managed_containers(self) -> list[ContainerInfo]:
-        ids = (str(i + 1) for i in range(len(self.launched)))
-        return [self.inspect_container(i) for i in ids if i not in self.removed]
+        self._require_podman()
+        return [
+            self._listed(str(number), spec)
+            for number, spec in enumerate(self.launched, 1)
+            if str(number) not in self.removed
+        ]
+
+    def _listed(self, container_id: str, spec: ContainerSpec) -> ContainerInfo:
+        exited = container_id in self.exited if self.running is None else not self.running
+        running = not exited and container_id not in self.stopped
+        return ContainerInfo(
+            container_id,
+            spec.session_id,
+            spec.node_id,
+            running,
+            None if running else 0,
+            network_open=container_id not in self.released,
+        )
 
     def stream_logs(self, container_id: str) -> Iterator[str]:
         self._require_podman()
-        yield from self.check_lines if container_id.startswith(_CHECK) else self.lines
+        lines = self.check_lines if container_id.startswith(_CHECK) else self.lines
+        yield from lines[:-1]
+        if not self.interrupt:
+            self.exited.add(container_id)
+        yield from lines[-1:]
         if self.interrupt:
             raise ConnectionError("log connection interrupted")
 

@@ -13,7 +13,7 @@ def podman_calls(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     calls = tmp_path / "podman-calls"
     binary = tmp_path / "bin" / "podman"
     binary.parent.mkdir()
-    binary.write_text(f'#!/bin/sh\necho "$@" >> "{calls}"\n', encoding="utf-8")
+    binary.write_text(f'#!/bin/sh\necho "$@" >> "{calls}"\necho "[]"\n', encoding="utf-8")
     binary.chmod(0o755)
     monkeypatch.setenv("PATH", f"{binary.parent}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setenv("NIGHTDOKK_SESSION_IMAGE", "image")
@@ -37,9 +37,12 @@ def start_copy(database: Path) -> None:
 
 
 def test_each_copy_only_looks_for_its_own_containers(tmp_path: Path, podman_calls: Path) -> None:
+    asked: list[set[str]] = []
     for name in ("first", "second", "first"):
         start_copy(tmp_path / name / "dock.db")
-    first, second, first_again = podman_calls.read_text(encoding="utf-8").splitlines()
+        asked.append(set(podman_calls.read_text(encoding="utf-8").splitlines()))
+        podman_calls.unlink()
+    (first,), (second,), (first_again,) = asked
     assert "label=nightdokk.instance_id=" in first
     assert first != second
     assert first == first_again

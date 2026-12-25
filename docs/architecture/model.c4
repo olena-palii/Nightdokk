@@ -183,10 +183,16 @@ model {
             file 'backend/src/nightdokk/app/stopping.py'
           }
         }
-        containers = module 'ContainerCleanup' {
-          description 'Removes the containers of finished turns'
+        containers = module 'SessionContainers' {
+          description 'Finds a session\'s containers in Podman, stops them and reports their refused hosts once'
           metadata {
             file 'backend/src/nightdokk/app/containers.py'
+          }
+        }
+        containerCleanup = module 'ContainerCleanup' {
+          description 'Stops containers that no session needs until they stop, and removes those of finished turns'
+          metadata {
+            file 'backend/src/nightdokk/app/container_cleanup.py'
           }
         }
         branches = module 'BranchFetcher' {
@@ -201,10 +207,22 @@ model {
             file 'backend/src/nightdokk/app/stream_files.py'
           }
         }
+        sessionRepositories = module 'SessionRepositories' {
+          description 'Names the stores a session is saved in'
+          metadata {
+            file 'backend/src/nightdokk/app/session_repositories.py'
+          }
+        }
         stops = module 'Stops' {
           description 'Decides when a turn has stalled and which stop a person has acknowledged'
           metadata {
             file 'backend/src/nightdokk/app/stops.py'
+          }
+        }
+        endings = module 'Endings' {
+          description 'Lets one action at a time change a session\'s containers, and lets a cancel win over the others'
+          metadata {
+            file 'backend/src/nightdokk/app/endings.py'
           }
         }
         replyQuestion = module 'ReplyQuestion' {

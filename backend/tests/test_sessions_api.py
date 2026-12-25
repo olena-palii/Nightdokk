@@ -12,7 +12,7 @@ from nightdokk.app.sessions import SessionStorage
 from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
 from nightdokk.core.flags import FeatureFlags
 from nightdokk.core.models import LimitWindow
-from nightdokk.core.ports import ProviderEvent, TokenCounts, TokenUsageEvent
+from nightdokk.core.ports import NodeTimeoutError, ProviderEvent, TokenCounts, TokenUsageEvent
 from support import GIT
 
 
@@ -244,6 +244,84 @@ def test_cancel_missing_and_provider_limits(
     (quota,) = client.get("/api/limits").json()
     assert quota["remaining_pct"] == 42
     assert quota["source"] == "provider_telemetry"
+
+
+def _still_run(execution: FakeExecutionNode) -> None:
+    execution.stopped.clear()
+    execution.exited.clear()
+
+
+def test_a_cancel_answers_503_when_podman_drops_out_on_the_second_stop(
+    api: tuple[TestClient, FakeExecutionNode, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, execution, project_id = api
+    execution.lines = ["id\n", "wait\n"]
+    session_id = _start(client, project_id)
+    _wait_for(client, session_id, "waiting_input")
+    attempts: list[str] = []
+
+    def drop_out(container_id: str) -> None:
+        attempts.append(container_id)
+        execution.available = len(attempts) < 2
+        raise RuntimeError("Cannot connect to Podman")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(execution, "stop_container", drop_out)
+        _still_run(execution)
+        refused = client.post(f"/api/sessions/{session_id}/cancel")
+    assert refused.status_code == 503
+    assert refused.json()["detail"] == "Podman is not responding"
+
+    execution.available = True
+    again = client.post(f"/api/sessions/{session_id}/cancel")
+    assert again.status_code == 200 and again.json()["state"] == "cancelled"
+
+
+def test_a_cancel_answers_503_when_the_container_does_not_stop_but_podman_answers(
+    api: tuple[TestClient, FakeExecutionNode, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, execution, project_id = api
+    execution.lines = ["id\n", "wait\n"]
+    session_id = _start(client, project_id)
+    _wait_for(client, session_id, "waiting_input")
+
+    def refuse(_: str) -> None:
+        raise RuntimeError("podman stop failed")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(execution, "stop_container", refuse)
+        _still_run(execution)
+        refused = client.post(f"/api/sessions/{session_id}/cancel")
+    assert refused.status_code == 503
+    assert refused.json()["detail"] == "The container did not stop: podman stop failed"
+
+    again = client.post(f"/api/sessions/{session_id}/cancel")
+    assert again.status_code == 200 and again.json()["state"] == "cancelled"
+
+
+def test_a_reply_answers_503_when_stopping_the_old_container_times_out(
+    api: tuple[TestClient, FakeExecutionNode, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, execution, project_id = api
+    execution.lines = ["id\n", "wait\n"]
+    session_id = _start(client, project_id)
+    _wait_for(client, session_id, "waiting_input")
+    question = str(client.get(f"/api/sessions/{session_id}").json()["question_id"])
+    answer = {"question": question, "text": "one"}
+
+    def hang(_: str) -> None:
+        raise NodeTimeoutError
+
+    with monkeypatch.context() as patch:
+        patch.setattr(execution, "stop_container", hang)
+        _still_run(execution)
+        refused = client.post(f"/api/sessions/{session_id}/reply", data=answer)
+    assert refused.status_code == 503
+    assert client.get(f"/api/sessions/{session_id}").json()["state"] == "waiting_input"
+    assert len(execution.launched) == 1
+
+    assert client.post(f"/api/sessions/{session_id}/reply", data=answer).status_code == 200
+    assert len(execution.launched) == 2
 
 
 def test_rate_limit_event_replaces_quota_window(

@@ -26,6 +26,9 @@ case "$1 $3 $4" in
   "logs -- nightdokk-egress-"*)
     echo '{{"listening": 3128}}'
     ;;
+  "ps "*)
+    echo '[]'
+    ;;
   "container "*)
     echo 10.89.0.2
     ;;

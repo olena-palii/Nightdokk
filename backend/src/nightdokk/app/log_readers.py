@@ -13,6 +13,10 @@ READ_AGAIN_SECONDS = (1, 5, 15, 30, 60)
 _READ_WELL = timedelta(minutes=1)
 
 
+class _CancelPendingError(RuntimeError):
+    pass
+
+
 class LogReaders:
     def __init__(self, sessions: SessionService, wait: Callable[[float], None] = sleep) -> None:
         self._sessions = sessions
@@ -29,6 +33,9 @@ class LogReaders:
             error = self._read(session_id)
             if error is None:
                 return
+            if isinstance(error, _CancelPendingError):
+                self._wait(READ_AGAIN_SECONDS[0])
+                continue
             offset = self._offset_to_continue(session_id, error, reached)
             if offset is None:
                 return
@@ -42,11 +49,16 @@ class LogReaders:
 
     def _read(self, session_id: UUID) -> Exception | None:
         try:
-            self._sessions.consume_logs(session_id)
+            before = self._sessions.get_session(session_id)
+            if before.state != SessionState.RUNNING:
+                return None
+            after = self._sessions.consume_logs(session_id)
         except Exception as exc:
             _logger.exception("Session log reader failed for %s", session_id)
             return exc
-        return None
+        if after.state != SessionState.RUNNING or after.container_id != before.container_id:
+            return None
+        return _CancelPendingError()
 
     def _offset_to_continue(self, session_id: UUID, error: Exception, reached: int) -> int | None:
         try:
@@ -59,8 +71,8 @@ class LogReaders:
 
     def _gave_up(self, session_id: UUID, error: Exception) -> bool:
         try:
-            self._sessions.fail_reading(session_id, str(error))
+            self._sessions.fail_reading(session_id, f"The session log cannot be read: {error}")
+            return self._sessions.get_session(session_id).state != SessionState.RUNNING
         except Exception:
             _logger.exception("Session %s could not be stopped", session_id)
             return False
-        return True

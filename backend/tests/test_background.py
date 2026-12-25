@@ -9,7 +9,7 @@ from nightdokk.app.node_watch import NodeWatch
 from nightdokk.core.state_machine import SessionState
 from support import Lifecycle
 
-EVERY_JOB = {"quotas", "database", "branches", "workflows", "checks", "containers"}
+EVERY_JOB = {"quotas", "database", "branches", "workflows", "checks", "containers", "unneeded"}
 
 
 def _loop(lifecycle: Lifecycle, ran: list[str], broken: frozenset[str]) -> BackgroundLoop:
@@ -34,6 +34,7 @@ def _loop(lifecycle: Lifecycle, ran: list[str], broken: frozenset[str]) -> Backg
             advance_workflows=job("workflows"),
             run_checks=job("checks"),
             remove_containers=job("containers"),
+            stop_containers=job("unneeded"),
         ),
     )
 

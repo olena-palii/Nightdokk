@@ -1,8 +1,11 @@
+from threading import Event, Thread
 from uuid import UUID
 
 import pytest
 
 from nightdokk.app.log_readers import READ_AGAIN_SECONDS, LogReaders
+from nightdokk.core.models import Session
+from nightdokk.core.ports import NodeTimeoutError
 from nightdokk.core.state_machine import SessionState
 from support import Lifecycle
 
@@ -99,3 +102,113 @@ def test_a_session_that_cannot_be_ended_is_tried_again(
 
     assert waits == [*READ_AGAIN_SECONDS, READ_AGAIN_SECONDS[-1]]
     assert service.get_session(session.id).state is SessionState.FAILED
+
+
+def test_a_session_whose_cancel_failed_is_read_on(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    execution.lines = ["id\n", "done\n"]
+    cancelling, waiting, failed = Event(), Event(), Event()
+    stop = execution.stop_container
+
+    def refuse(_: str) -> None:
+        cancelling.set()
+        assert waiting.wait(5)
+        raise RuntimeError("podman stop failed")
+
+    def wait(_: float) -> None:
+        waiting.set()
+        assert failed.wait(5)
+
+    def cancel() -> None:
+        with pytest.raises(RuntimeError, match="podman stop failed"):
+            service.cancel(session.id)
+        monkeypatch.setattr(execution, "stop_container", stop)
+        failed.set()
+
+    monkeypatch.setattr(execution, "stop_container", refuse)
+    cancelled = Thread(target=cancel)
+    cancelled.start()
+    assert cancelling.wait(5)
+
+    LogReaders(service, wait).follow(session.id)
+    cancelled.join(5)
+
+    assert service.get_session(session.id).state is SessionState.COMPLETED
+
+
+def test_waiting_for_a_cancel_costs_no_attempt_to_read(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    started = service.start(session, "hello")
+    consume = service.consume_logs
+    waits: list[float] = []
+    reads: list[UUID] = []
+
+    def cut_off_by_a_cancel(session_id: UUID) -> Session:
+        reads.append(session_id)
+        return started if len(reads) <= 10 else consume(session_id)
+
+    monkeypatch.setattr(service, "consume_logs", cut_off_by_a_cancel)
+    execution.lines = ["id\n", "done\n"]
+
+    LogReaders(service, waits.append).follow(session.id)
+
+    assert waits == [1] * 10
+    assert service.get_session(session.id).state is SessionState.COMPLETED
+
+
+def test_a_question_is_kept_when_stopping_its_container_times_out_once(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    execution.lines = ["id\n", "wait\n"]
+    stop = execution.stop_container
+
+    def hang_once(_: str) -> None:
+        monkeypatch.setattr(execution, "stop_container", stop)
+        raise NodeTimeoutError
+
+    monkeypatch.setattr(execution, "stop_container", hang_once)
+
+    LogReaders(service, lambda _: None).follow(session.id)
+
+    assert service.get_session(session.id).state is SessionState.WAITING_INPUT
+    assert len(execution.launched) == 1
+
+
+def test_a_reader_that_would_give_up_goes_on_when_a_cancel_under_way_fails(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    execution.interrupt = True
+    waits: list[float] = []
+    fail_reading = service.fail_reading
+
+    def cancel_that_fails(session_id: UUID, error: str) -> None:
+        def refuse(_: str) -> None:
+            fail_reading(session_id, error)
+            raise RuntimeError("podman stop failed")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(execution, "stop_container", refuse)
+            with pytest.raises(RuntimeError, match="podman stop failed"):
+                service.cancel(session_id)
+
+    def answer_again(seconds: float) -> None:
+        waits.append(seconds)
+        if len(waits) > len(READ_AGAIN_SECONDS):
+            execution.interrupt = False
+            execution.lines = ["id\n", "done\n"]
+
+    monkeypatch.setattr(service, "fail_reading", cancel_that_fails)
+
+    LogReaders(service, answer_again).follow(session.id)
+
+    assert waits == [*READ_AGAIN_SECONDS, READ_AGAIN_SECONDS[-1]]
+    assert service.get_session(session.id).state is SessionState.COMPLETED

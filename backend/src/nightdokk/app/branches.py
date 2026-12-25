@@ -4,7 +4,9 @@ from pathlib import Path
 from threading import RLock
 from uuid import UUID
 
+from nightdokk.app.containers import SessionContainers
 from nightdokk.app.node_watch import require_node
+from nightdokk.app.session_repositories import SessionRepositories
 from nightdokk.app.sessions import SessionHost
 from nightdokk.core.forbidden import (
     Finding,
@@ -20,7 +22,11 @@ from nightdokk.core.models import (
     BranchFetchRefused,
     Session,
 )
-from nightdokk.core.ports import NodeUnavailableError, ProjectRepositoryPort, SessionRepositoryPort
+from nightdokk.core.ports import (
+    BranchMovedError,
+    ContainerNotStoppedError,
+    NodeUnavailableError,
+)
 
 _logger = logging.getLogger(__name__)
 
@@ -35,14 +41,14 @@ class BranchFetcher:
     def __init__(
         self,
         *,
-        sessions: SessionRepositoryPort,
-        projects: ProjectRepositoryPort,
+        repositories: SessionRepositories,
         host: SessionHost,
         environment: Mapping[str, str],
     ) -> None:
+        self._containers = SessionContainers(repositories, host.execution, host.clock)
         self._environment = environment
-        self._sessions = sessions
-        self._projects = projects
+        self._sessions = repositories.sessions
+        self._projects = repositories.projects
         self._execution = host.execution
         self._vcs = host.vcs
         self._clock = host.clock
@@ -70,6 +76,9 @@ class BranchFetcher:
         except (NodeUnavailableError, _StopAgainError) as exc:
             self._report_wait(session, exc)
             return None
+        except BranchMovedError as exc:
+            _logger.warning("The branch fetch of session %s starts again: %s", session.id, exc)
+            return None
         except (OSError, RuntimeError, ValueError) as exc:
             if not self._execution.is_available():
                 self._report_wait(session, exc)
@@ -89,14 +98,13 @@ class BranchFetcher:
         self._waits_for_node = True
 
     def _stop_so_no_commit_follows_the_fetch(self, session: Session) -> None:
-        if session.container_id is None:
-            return
         require_node(self._execution)
         try:
-            self._execution.stop_container(session.container_id)
+            self._containers.stop_all(session.id)
         except (OSError, RuntimeError) as exc:
+            require_node(self._execution)
             if session.id in self._stop_failed:
-                raise
+                raise ContainerNotStoppedError(exc) from exc
             self._stop_failed.add(session.id)
             raise _StopAgainError(str(exc)) from exc
 
@@ -106,22 +114,23 @@ class BranchFetcher:
             return BranchFetchDone(kind="no_workspace", at=self._clock.now())
         self._stop_so_no_commit_follows_the_fetch(session)
         project = self._projects.get_project(session.project_id)
-        refusal = self._refusal(project.repo_path, workspace, session.branch_name)
-        if refusal is not None:
-            return refusal
-        fetched = self._vcs.fetch_branch(project.repo_path, workspace, session.branch_name)
+        checked = self._check(project.repo_path, workspace, session.branch_name)
+        if isinstance(checked, BranchFetchRefused):
+            return checked
+        fetched = self._vcs.fetch_branch(project.repo_path, workspace, session.branch_name, checked)
         kind = "fetched" if fetched.changed else "up_to_date"
         return BranchFetchDone(kind=kind, at=self._clock.now(), head=fetched.head)
 
-    def _refusal(self, repo: Path, workspace: Path, branch: str) -> BranchFetchRefused | None:
+    def _check(self, repo: Path, workspace: Path, branch: str) -> BranchFetchRefused | str | None:
         phrases = ForbiddenPhrases.load(self._environment)
         if not phrases.rules:
             return None
         found: list[Finding] = []
-        for added in self._vcs.added_by_branch(repo, workspace, branch):
+        additions = self._vcs.added_by_branch(repo, workspace, branch)
+        for added in additions.texts:
             found.extend(findings_in_text(phrases, added.where, added.text))
         shown = list(dict.fromkeys(found))[:SHOWN_FINDINGS]
         if not shown:
-            return None
+            return additions.head
         report = render(shown, load_message(self._environment))
         return BranchFetchRefused(at=self._clock.now(), report=report)

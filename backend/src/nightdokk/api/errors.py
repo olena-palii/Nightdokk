@@ -4,9 +4,9 @@ from contextlib import contextmanager
 from fastapi import HTTPException
 
 from nightdokk.app.stopping import StoppingError
-from nightdokk.core.ports import NodeUnavailableError
+from nightdokk.core.ports import ContainerNotStoppedError, NodeUnavailableError
 
-UNAVAILABLE = (StoppingError, NodeUnavailableError)
+UNAVAILABLE = (StoppingError, NodeUnavailableError, ContainerNotStoppedError)
 
 type ErrorKinds = type[Exception] | tuple[type[Exception], ...]
 

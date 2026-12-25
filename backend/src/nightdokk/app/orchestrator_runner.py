@@ -331,19 +331,16 @@ class OrchestratorRunner:
             if run.state == OrchestratorRunState.PAUSED_LIMIT:
                 return self._state(run, OrchestratorRunState.RUNNING, step_id)
             return run
-        if (
-            previous.branch_fetch is None
-            and previous.container_id
-            and self._may_still_run(previous.container_id)
-        ):
+        if previous.branch_fetch is None and self._may_still_run(previous.id):
             return run
         if previous.state == SessionState.CANCELLED:
             return self._state(run, OrchestratorRunState.CANCELLED, None)
         return self._after_fetch(run, previous, step_id)
 
-    def _may_still_run(self, container_id: str) -> bool:
+    def _may_still_run(self, session_id: UUID) -> bool:
         try:
-            return self._execution.inspect_container(container_id).running
+            containers = self._sessions.containers.of_session(session_id)
+            return any(container.running for container in containers)
         except (OSError, RuntimeError):
             if self._execution.is_available():
                 raise
