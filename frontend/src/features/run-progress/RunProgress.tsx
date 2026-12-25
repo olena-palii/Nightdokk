@@ -4,7 +4,7 @@ import { roundSummary, flowStage, pipelineTrack, returnReason } from '@/domain/s
 import { RUN_STAGE_LABELS } from '@/domain/orchestratorRuns';
 import { byPriority, isBlocking } from '@/domain/priority';
 import type { Run } from '@/domain/types';
-import { Badge, ReturnMark, StageBar, StateMark, TableCell, TroubleNote } from '@/ui';
+import { Badge, ReturnMark, StageBar, StateMark, TableCell } from '@/ui';
 
 function statusLine(run: Run): string {
   const named = run.status.state === 'paused_limit' || (run.status.state === 'completed' && run.pr?.review === 'awaiting_you');
@@ -14,9 +14,9 @@ function statusLine(run: Run): string {
 export function FailureNote({ run }: { run: Run }) {
   if (runTrouble(run)?.tone !== 'danger') return null;
   return (
-    <TroubleNote tone="danger" size="sm" label="Run failure">
+    <p role="note" aria-label="Run failure" className="run-failure">
       {statusLine(run)}
-    </TroubleNote>
+    </p>
   );
 }
 

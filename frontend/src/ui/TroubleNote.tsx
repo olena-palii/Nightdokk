@@ -14,20 +14,17 @@ export interface TroubleNoteProps {
   tone: TroubleNoteTone;
   children: ReactNode;
   label?: string;
-  size?: 'sm' | 'md';
 }
 
-export function TroubleNote({ tone, children, label, size = 'md' }: TroubleNoteProps) {
+export function TroubleNote({ tone, children, label }: TroubleNoteProps) {
   const { box, state } = TONES[tone];
   return (
     <p
       role="note"
       aria-label={label}
-      data-trouble={tone}
       data-note={tone}
       className={cx(
-        'side-note flex min-w-0 items-start gap-2 rounded-r-control px-2 font-semibold text-heading',
-        size === 'sm' ? 'py-0.5 text-fine leading-4.5' : 'py-1 text-body leading-5',
+        'side-note flex min-w-0 items-start gap-2 rounded-r-control px-2 py-1 text-body leading-5 font-semibold text-heading',
         box,
       )}>
       <span className="state-color flex h-[1lh] shrink-0 items-center" data-phase={state}>
