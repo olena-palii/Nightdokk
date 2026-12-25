@@ -8,6 +8,7 @@ function findProblems(scrollsSideways: string): string[] {
     .at(-1);
   const root = popup ?? document.body;
   const problems = new Set<string>();
+  const ICON = 32;
   const label = (element: Element) => (element.getAttribute('aria-label') ?? element.textContent).trim().replace(/\s+/g, ' ').slice(0, 40);
   const clips = (value: string) => value !== 'visible';
   const scrolls = (value: string) => value === 'auto' || value === 'scroll';
@@ -75,7 +76,7 @@ function findProblems(scrollsSideways: string): string[] {
     if (hidden > 1) problems.add(`"${label(element)}" scrolls sideways by ${String(hidden)}px`);
   }
 
-  const placed = (element: HTMLElement, control: boolean, box: DOMRect) => {
+  const placed = (element: HTMLElement | SVGElement, control: boolean, box: DOMRect) => {
     let { left, right, top, bottom } = box;
     let layer: Element = root;
     let sideways = false;
@@ -136,6 +137,10 @@ function findProblems(scrollsSideways: string): string[] {
     ].flat();
   });
 
+  const icons = [...root.querySelectorAll('svg')]
+    .filter((icon) => shown(icon) && !hiddenFromSight(icon) && icon.getBoundingClientRect().width <= ICON)
+    .flatMap((icon) => placed(icon, false, icon.getBoundingClientRect()));
+
   const overlay = (one: (typeof visibleParts)[number], other: (typeof visibleParts)[number]) =>
     one.floating &&
     one.control &&
@@ -150,6 +155,18 @@ function findProblems(scrollsSideways: string): string[] {
       if (wide > 2 && tall > 3) problems.add(`"${label(one.element)}" overlaps "${label(other.element)}"`);
     }
   });
+  for (const text of visibleParts.filter(({ control, floating }) => !control && !floating)) {
+    for (const icon of icons.filter(({ floating, layer }) => !floating && layer === text.layer)) {
+      const wide = Math.min(text.right, icon.right) - Math.max(text.left, icon.left);
+      const tall = Math.min(text.bottom, icon.bottom) - Math.max(text.top, icon.top);
+      if (wide > 2 && tall > 3) problems.add(`"${label(text.element)}" overlaps an icon`);
+    }
+  }
+  for (const cell of [...root.querySelectorAll('td')].filter(shown)) {
+    const { display, borderBottomWidth, borderRightWidth } = getComputedStyle(cell);
+    if (display !== 'table-cell' && parseFloat(borderBottomWidth) + parseFloat(borderRightWidth) > 0)
+      problems.add(`"${label(cell)}" has a table line inside a card`);
+  }
   return [...problems];
 }
 
