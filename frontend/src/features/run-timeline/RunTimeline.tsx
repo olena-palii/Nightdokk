@@ -173,7 +173,7 @@ function RunSteps({ run }: { run: Run }) {
               <StepHeading step={step} look={look} />
               <StepDetails runId={run.id} step={step} start={start} look={look} />
               <StepBar step={step} start={start} look={look} pct={pct} />
-              <StepSkills runId={run.id} step={step} />
+              <StepSkills run={run} step={step} />
             </li>
           );
         })}

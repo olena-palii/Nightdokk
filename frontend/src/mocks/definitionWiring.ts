@@ -1,3 +1,5 @@
+import { ANY, type SkillExpectations } from "@/domain/skillExpectation";
+
 export const DEFINITION_SCOPES: Record<string, readonly string[]> = {
   planner: ["manager:boards"],
   triage: ["manager:inbox"],
@@ -25,4 +27,15 @@ export const AGENT_SKILLS: Record<string, readonly string[]> = {
   architect: ["repo-search"],
   "security-audit": ["code-review", "repo-search"],
   planner: ["repo-search"],
+};
+
+export const SKILL_EXPECTATIONS: SkillExpectations = {
+  "design-review": {
+    agents: { expected: ["coder"], notExpected: [] },
+    tags: { expected: ["ui"], notExpected: [] },
+    paths: { nightdokk: ["frontend", "src/ui"] },
+    elsewhere: "suspicious",
+  },
+  "test-suite": { agents: { expected: ["tester", "verifier"], notExpected: [] }, tags: ANY, paths: {}, elsewhere: "fine" },
+  "code-review": { agents: { expected: ["reviewer"], notExpected: ["coder"] }, tags: ANY, paths: {}, elsewhere: "fine" },
 };

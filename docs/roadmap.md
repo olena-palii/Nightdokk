@@ -132,7 +132,7 @@ A wave is the earliest moment a feature can start, not a deadline. Each mileston
 | next | 5 | `manager-boards`, `plan-in-run` | – |
 | next | 6 | `manager-agents`, `manager-inbox` | – |
 | later | 1 | `vault-design`, `experiments`, `skill-usage`, `pr-labels`, `remote-access`, `node-protocol`, `storage-usage`, `dictation-settings`, `parallel-helpers`, `change-size`, `report-comparison`, `report-choices`, `report-charts`, `read-gateway`, `request-page`, `sounds`, `inbox-image-text`, `friction-issues`, `library-editing`, `pr-insights` | **lab-ui:** `experiments`, `friction-issues`<br>**shell:** `storage-usage`, `dictation-settings`, `sounds`<br>**git:** `parallel-helpers`, `change-size`<br>**report-ui:** `report-comparison`, `report-choices`, `report-charts`, `request-page` |
-| later | 2 | `vault-notes`, `experiment-reports`, `prevention`, `library-stats`, `label-stats`, `share-to-inbox` | **lab-ui:** `experiment-reports`, `prevention` |
+| later | 2 | `vault-notes`, `experiment-reports`, `prevention`, `library-stats`, `label-stats`, `share-to-inbox`, `skill-expectations` | **lab-ui:** `experiment-reports`, `prevention`<br>**library-ui:** `library-stats`, `skill-expectations` |
 | later | 3 | `prevention-reports`, `inbox-to-note`, `issue-discovery`, `project-docs`, `note-editing`, `note-runs`, `manager-experiments`, `manager-knowledge` | **lab-ui:** `prevention-reports`, `manager-experiments` |
 | later | 4 | `manager-prevention` | – |
 <!-- /generated -->
@@ -304,7 +304,7 @@ flowchart LR
 |---|---|---|---|---|
 | `runs-list` | All orchestrator runs and their state on the Orchestrators tab of the Agents page. The Sessions tab follows in `sessions-tab` | mvp | – | `runs-ui` |
 | `sessions-tab` | The Worktrees tab becomes the Sessions tab. It lists the sessions that are not orchestrator runs: those of managers and, with `session-mirror`, those started outside Nightdokk, each with its tags. It starts no single agent job | next | `runs-list` | `runs-ui` |
-| `run-activity` | Live activity in the chat: each tool call with its state (running, done, failed), what it printed, commands shown as a terminal; how long the agent thought; its own task list; replies as Markdown with copyable, coloured code. Tool calls keep the provider's call id, so a result always finds its call | next | – | `runs-ui`, `sessions`, `providers` |
+| `run-activity` | Live activity in the chat: each tool call with its state (running, done, failed), what it printed, commands shown as a terminal; how long the agent thought; its own task list; replies as Markdown with copyable, coloured code. Tool calls keep the provider's call id, so a result always finds its call, and a call that loads a skill keeps the skill's name, which outlives the 90 days events are kept | next | – | `runs-ui`, `sessions`, `providers` |
 | `run-message` | Write to a run's coordinator at any time: it answers, and passes what you wrote on to the working helper after its turn, or interrupts it if you say so. Files can be dropped, pasted or picked, up to 10 of 20 MB each and 50 MB in total, which raises today's limit of 25 MB in total, and a message that fails to send stays in the box | next | `run-activity`, `coordinator` | `sessions` |
 | `run-cancel` | Cancel a run from its details or the list; its container stops and its commits are still fetched | mvp | – | `runs-ui`, `sessions` |
 | `run-retry` | Run a failed run or step again, such as after a provider error or a crashed container, on the same branch | next | `stage-loops` | `sessions` |
@@ -724,6 +724,7 @@ flowchart LR
 | `library-editing` | Edit instructions, which creates a new version | later | `library-versions` | `library-ui` |
 | `skill-usage` | Which skills each step used, with their time and tokens | later | `library-versions`, `run-activity` | `runs-ui` |
 | `library-stats` | Compare usage, errors, and issues between versions | later | `skill-usage` | `library-ui` |
+| `skill-expectations` | Say when a skill should be used: which agents and which run tags are expected or not expected, all of them by default, and, project by project, which files a run has to change. Every condition has to match. Nightdokk compares this with what agents did, for each version of the skill, and shows the steps where the skill was expected and not used, where it was used although marked as not expected, and, if you switch it on, any other use as suspicious. It starts with Claude; a step of another provider says "cannot tell" until its log is shown to name the skills it used. The expectation is kept in Nightdokk and never given to the agent | later | `skill-usage` | `library-ui`, `runs-ui` |
 | `issue-discovery` | Compare what agents found with what your review found | later | `library-stats`, `independent-review` | `library-ui` |
 | `agent-rules` | Agents get Nightdokk's rules and skills read-only, as they were at one commit, so a rule changed later does not change a run that already started; a run shows that commit and the Nightdokk version. The skills work in Claude, Codex, and Antigravity, which keep skills in different formats and places, so one source is turned into each provider's own form. When a run starts, Nightdokk also sets up RTK's hook for the CLI in the container (`rtk hook claude`, `rtk hook codex` and `rtk hook antigravity` exist), passed with the run rather than stored in the provider's login volume; how to set a hook for Codex and Antigravity is still to be found out | mvp | – | `sessions` |
 | `local-agent-setup` | One command gives the agents you run on your laptop, outside Nightdokk, the same rules and skills | next | `agent-rules` | – |
@@ -738,6 +739,7 @@ flowchart LR
   library-editing["library-editing"]
   skill-usage["skill-usage"]
   library-stats["library-stats"]
+  skill-expectations["skill-expectations"]
   issue-discovery["issue-discovery"]
   agent-rules["agent-rules"]
   local-agent-setup["local-agent-setup"]
@@ -746,11 +748,12 @@ flowchart LR
   library-versions --> skill-usage
   run-activity --> skill-usage
   skill-usage --> library-stats
+  skill-usage --> skill-expectations
   library-stats --> issue-discovery
   independent-review --> issue-discovery
   agent-rules --> local-agent-setup
   class agent-rules mvp
-  class library-editing,skill-usage,library-stats,issue-discovery later
+  class library-editing,skill-usage,library-stats,skill-expectations,issue-discovery later
   classDef outside stroke-dasharray: 4 4
   classDef mvp stroke-width:3px
   classDef later color:#888
@@ -967,6 +970,7 @@ Only the features that come up first. Add the others when their turn comes.
 | `read-gateway` | A real agent reads a pull request's checks with no GitHub token in its container |
 | `friction-issues` | The same failure 3 times in 14 days offers one issue, and not a second one for the same failure |
 | `agent-rules` | The same skill is found and usable in a real session of each of Claude, Codex, and Antigravity, and a skill that cannot be written in one provider's format is reported instead of being left out. A blind test of the same task with and without RTK compares the tokens each run used |
+| `skill-expectations` | A recorded Claude session that loads a skill and one that does not give "used as expected" and "expected, not used". A skill the agent did not have, an unfinished step and a run with no skill record are never counted as a miss, and changing the expectation compares the earlier runs again |
 | `run-activity` | After the laptop sleeps or the Control Plane restarts, the chat catches up through `Last-Event-ID` with no gap and no event twice |
 
 ### Later

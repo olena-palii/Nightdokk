@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { X, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cx, focusRing } from './cx';
 
@@ -48,11 +48,27 @@ const COUNT_SURFACES: Record<StatusTone, string> = { ...BADGE_SURFACES, quiet: '
 
 export interface BadgeProps {
   tone?: StatusTone;
+  icon?: LucideIcon;
   children: ReactNode;
   className?: string;
 }
 
-export function Badge({ tone = 'quiet', children, className }: BadgeProps) {
+const BADGE_ICONS: Record<StatusTone, string> = {
+  attention: 'text-attention',
+  review: 'text-review',
+  danger: 'text-danger',
+  limit: 'text-limit',
+  run: 'text-info',
+  done: 'text-success',
+  quiet: 'text-text-muted',
+};
+
+function BadgeMark({ tone, icon: Icon }: { tone: StatusTone; icon: LucideIcon | undefined }) {
+  if (Icon) return <Icon size={12} strokeWidth={2.5} aria-hidden className={cx('shrink-0', BADGE_ICONS[tone])} />;
+  return BADGE_MARKS[tone] && <span aria-hidden className={cx('size-1.5 shrink-0 rounded-dot', BADGE_MARKS[tone])} />;
+}
+
+export function Badge({ tone = 'quiet', icon, children, className }: BadgeProps) {
   return (
     <span
       data-tone={tone}
@@ -62,7 +78,7 @@ export function Badge({ tone = 'quiet', children, className }: BadgeProps) {
         BADGE_EDGES[tone],
         className,
       )}>
-      {BADGE_MARKS[tone] && <span aria-hidden className={cx('size-1.5 shrink-0 rounded-dot', BADGE_MARKS[tone])} />}
+      <BadgeMark tone={tone} icon={icon} />
       {children}
     </span>
   );

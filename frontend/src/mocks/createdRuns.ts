@@ -197,6 +197,7 @@ export const CREATED_RUNS: Run[] = [
     commits: [
       { sha: "2ad4c18", message: "feat: centralize palette tokens" },
     ],
+    tags: ["ui"],
     files: [
       { path: "src/styles/palette.css", added: 214, removed: 0, uncommitted: false },
       { path: "src/ui/Badge.tsx", added: 12, removed: 31, uncommitted: false },
@@ -260,6 +261,8 @@ export const CREATED_RUNS: Run[] = [
     commits: [
       { sha: "90fe6b3", message: "feat: render acceptance criteria" },
     ],
+    tags: ["ui"],
+    files: [{ path: "src/ui/CriteriaList.tsx", added: 64, removed: 9, uncommitted: false }],
     review: {
       summary: "The acceptance checklist now shows the result and supporting evidence for each requirement.",
       criteria: [
@@ -315,6 +318,8 @@ export const CREATED_RUNS: Run[] = [
     commits: [
       { sha: "c3307ae", message: "feat: inline reply box" },
     ],
+    tags: ["ui"],
+    files: [{ path: "src/ui/ReplyBox.tsx", added: 64, removed: 9, uncommitted: false }],
     review: {
       summary: "Agents can now receive an answer directly from the pending question.",
       criteria: [{ text: "Reply without leaving the run", met: true, evidence: "c3307ae" }],

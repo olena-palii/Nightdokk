@@ -7,6 +7,8 @@ import { ScopedPerformance } from '@/features/scoped-performance/ScopedPerforman
 import { scopeOptionFor } from '@/features/library-meta/scopeData';
 
 import { Statistics } from '@/features/statistics/Statistics';
+import { ExpectationPanel } from '@/features/skill-expectation/ExpectationPanel';
+import { SkillAlert } from '@/features/skill-expectation/SkillAlert';
 import { VersionRuns } from './VersionRuns';
 import { agents, skills } from '@/features/definition-link/definitions';
 import { useLibraryStore } from '@/store/library';
@@ -117,6 +119,7 @@ export function Library({
                                 {scopeOptionFor(s).label}
                               </Badge>
                             ))}
+                            {title === 'Skills' && <SkillAlert name={item.name} />}
                           </div>
                           <p className="mt-1 line-clamp-2 text-style-caption wrap-anywhere">{item.versions[item.main - 1]?.text}</p>
                         </div>
@@ -227,6 +230,7 @@ function DefinitionDetail({
         <VersionDiff key={`diff-${current.value}`} versions={versions} shown={shown} />
         <VersionRuns key={`runs-${current.value}`} name={item.name} version={current.number} onOpenRun={onOpenRun} />
       </Panel>
+      {Object.hasOwn(skills, item.name) && <ExpectationPanel name={item.name} onOpenRun={onOpenRun} />}
     </div>
   );
 }
