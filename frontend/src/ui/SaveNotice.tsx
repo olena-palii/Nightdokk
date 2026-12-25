@@ -46,7 +46,9 @@ export function SaveNoticeProvider({ children }: { children: ReactNode }) {
     <SaveNoticeContext.Provider value={value}>
       {children}
       {createPortal(
-        <div role="status" className="pointer-events-none fixed inset-x-0 bottom-5 z-(--layer-dialog) flex justify-center px-4">
+        <div
+          role="status"
+          className="pointer-events-none fixed inset-x-0 bottom-[calc(1.25rem+var(--covered-bottom,0px))] z-(--layer-dialog) flex justify-center px-4">
           {notice ? (
             <div
               onMouseEnter={hold}

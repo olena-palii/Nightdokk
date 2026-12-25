@@ -47,7 +47,7 @@ function TaskPicker({ run, onClose }: { run: Run; onClose: () => void }) {
       />
       <p className="my-2 text-style-caption text-text-muted">Showing tasks in this project without a linked agent.</p>
       {options.length ? (
-        <ul className="max-h-[45vh] divide-y divide-divider overflow-y-auto">
+        <ul className="max-h-[calc(var(--visible-height,100vh)*0.45)] divide-y divide-divider overflow-y-auto">
           {options.map(({ task, board, story }) => (
             <li key={task.id}>
               <button

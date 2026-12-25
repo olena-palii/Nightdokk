@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type Ref } from 'react';
 import { TextArea, type TextAreaProps } from './Input';
+import { rowsThatFit } from './visibleArea';
 
 export interface AutoGrowTextAreaProps extends TextAreaProps {
   maxRows?: number;
@@ -14,7 +15,7 @@ function fitHeight(element: HTMLTextAreaElement, maxRows: number) {
   const lineHeight = px(style.lineHeight) || px(style.fontSize) * 1.5;
   const borders = px(style.borderTopWidth) + px(style.borderBottomWidth);
   const padding = px(style.paddingTop) + px(style.paddingBottom);
-  const maxHeight = lineHeight * maxRows + padding + borders;
+  const maxHeight = lineHeight * rowsThatFit(maxRows, lineHeight) + padding + borders;
   element.style.height = 'auto';
   const needed = element.scrollHeight + borders;
   element.style.height = `${String(Math.min(needed, maxHeight))}px`;
@@ -40,8 +41,13 @@ export function AutoGrowTextArea({ maxRows = 10, rows = 1, className, ref, value
     const refit = () => {
       if (element.current) fitHeight(element.current, maxRows);
     };
+    const seen = window.visualViewport;
     window.addEventListener('resize', refit);
-    return () => window.removeEventListener('resize', refit);
+    seen?.addEventListener('resize', refit);
+    return () => {
+      window.removeEventListener('resize', refit);
+      seen?.removeEventListener('resize', refit);
+    };
   }, [maxRows]);
 
   return <TextArea ref={setRef} rows={rows} value={value} className={className} style={{ ...style, resize: 'none' }} {...rest} />;

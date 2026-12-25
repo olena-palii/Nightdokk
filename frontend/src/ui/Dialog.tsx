@@ -30,7 +30,7 @@ export function Dialog({ open, title, onClose, children, footer, className }: Di
     <div
       data-popover-root
       data-dialog-backdrop
-      className="fixed inset-0 z-(--layer-dialog) flex items-center justify-center bg-overlay p-4"
+      className="fixed inset-0 z-(--layer-dialog) flex items-center justify-center bg-overlay px-4 pt-[calc(1rem+var(--visible-top,0px))] pb-[calc(1rem+var(--covered-bottom,0px))]"
       role="presentation"
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -40,7 +40,7 @@ export function Dialog({ open, title, onClose, children, footer, className }: Di
         aria-modal="true"
         aria-labelledby={titleId}
         className={cx(
-          'flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden border rounded-overlay border-border-strong bg-surface-elevated shadow-overlay',
+          'flex max-h-[calc(var(--visible-height,100dvh)-2rem)] w-full max-w-lg flex-col overflow-hidden border rounded-overlay border-border-strong bg-surface-elevated shadow-overlay',
           className,
         )}>
         <div className="flex shrink-0 items-center justify-between border-b border-divider px-4 py-3">
@@ -51,7 +51,7 @@ export function Dialog({ open, title, onClose, children, footer, className }: Di
             ✕
           </Button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto p-4">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 has-[[data-dialog-actions]]:scroll-pb-16">{children}</div>
         {footer ? <div className="flex shrink-0 items-center justify-end gap-2 border-t border-divider px-4 py-3">{footer}</div> : null}
       </div>
     </div>,
@@ -61,7 +61,9 @@ export function Dialog({ open, title, onClose, children, footer, className }: Di
 
 export function DialogActions({ children }: { children: ReactNode }) {
   return (
-    <div className="sticky -bottom-4 -mx-4 -mb-4 mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-divider bg-surface-elevated px-4 py-3">
+    <div
+      data-dialog-actions
+      className="sticky -bottom-4 -mx-4 -mb-4 mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-divider bg-surface-elevated px-4 py-3">
       {children}
     </div>
   );

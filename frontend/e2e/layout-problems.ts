@@ -13,10 +13,14 @@ function findProblems(scrollsSideways: string): string[] {
   const clips = (value: string) => value !== 'visible';
   const scrolls = (value: string) => value === 'auto' || value === 'scroll';
 
+  const seen = window.visualViewport;
+  const screenTop = seen?.offsetTop ?? 0;
+  const screenBottom = screenTop + (seen?.height ?? window.innerHeight);
+
   if (document.documentElement.scrollWidth > window.innerWidth) problems.add('the page scrolls sideways');
   if (popup) {
     const box = popup.getBoundingClientRect();
-    if (box.left < -1 || box.top < -1 || box.right > window.innerWidth + 1 || box.bottom > window.innerHeight + 1)
+    if (box.left < -1 || box.top < screenTop - 1 || box.right > window.innerWidth + 1 || box.bottom > screenBottom + 1)
       problems.add(`"${label(popup)}" leaves the screen`);
   }
 
@@ -119,9 +123,9 @@ function findProblems(scrollsSideways: string): string[] {
       if (frame === root) break;
     }
     if (!sideways && (left < -1 || right > window.innerWidth + 1)) problems.add(`"${label(element)}" leaves the screen`);
-    if (!downwards && box.bottom > window.innerHeight + 1 && bottom > window.innerHeight + 1)
+    if (!downwards && box.bottom > screenBottom + 1 && bottom > screenBottom + 1)
       problems.add(`"${label(element)}" leaves the screen at the bottom`);
-    if (!downwards && box.top < -1 && top < -1) problems.add(`"${label(element)}" leaves the screen at the top`);
+    if (!downwards && box.top < screenTop - 1 && top < screenTop - 1) problems.add(`"${label(element)}" leaves the screen at the top`);
     if (right - left <= 1 || bottom - top <= 1) return [];
     return [{ element, control, floating, layer, left, right, top, bottom }];
   };

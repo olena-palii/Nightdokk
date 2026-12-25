@@ -10,6 +10,8 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { cx, focusRing } from './cx';
+import { useMediaQuery } from './useMediaQuery';
+import { layoutHeight, visibleArea } from './visibleArea';
 
 interface Size {
   width: number;
@@ -24,6 +26,7 @@ const GAP_PX = 8;
 const KEY_STEP = 32;
 const PHONE_PX = 700;
 const SHORT_PX = 500;
+const ROOMY_PX = 400;
 
 function stored(): Size | null {
   try {
@@ -52,18 +55,21 @@ function remember(size: Size): void {
   }
 }
 
-function limits(anchor: DOMRect | undefined) {
+function limits(anchor: DOMRect | undefined, touch: boolean) {
+  const area = visibleArea();
   const topLimit = document.querySelector('.page-head-slot')?.getBoundingClientRect().bottom ?? 0;
-  const bottom = anchor ? window.innerHeight - anchor.top + GAP_PX : EDGE_PX;
+  const anchorTop = anchor && anchor.width > 0 ? Math.min(anchor.top - GAP_PX, area.bottom - EDGE_PX) : area.bottom - EDGE_PX;
+  const belowHead = anchorTop - Math.max(topLimit, area.top) - GAP_PX;
+  const maxHeight = anchorTop - area.top - EDGE_PX;
   const right = anchor && anchor.width > 0 ? Math.max(EDGE_PX, window.innerWidth - anchor.right) : EDGE_PX;
   return {
-    initialHeight: Math.min(DEFAULT_SIZE.height, window.innerHeight - bottom - Math.max(topLimit, 0) - GAP_PX),
+    initialHeight: Math.min(DEFAULT_SIZE.height, touch && belowHead < ROOMY_PX ? maxHeight : belowHead),
     max: {
       width: window.innerWidth - right - EDGE_PX,
-      height: window.innerHeight - bottom - EDGE_PX,
+      height: maxHeight,
     },
     right,
-    bottom,
+    bottom: layoutHeight() - anchorTop,
   };
 }
 
@@ -72,13 +78,13 @@ const clamp = (size: Size, max: Size): Size => ({
   height: Math.round(Math.min(Math.max(size.height, MIN_SIZE.height), max.height)),
 });
 
-function useAnchorBox(anchor: RefObject<HTMLElement | null>) {
-  const [box, setBox] = useState(() => limits(anchor.current?.getBoundingClientRect()));
+function useAnchorBox(anchor: RefObject<HTMLElement | null>, touch: boolean) {
+  const [box, setBox] = useState(() => limits(anchor.current?.getBoundingClientRect(), touch));
   useEffect(() => {
     let frame = 0;
     let last = '';
     const follow = () => {
-      const next = limits(anchor.current?.getBoundingClientRect());
+      const next = limits(anchor.current?.getBoundingClientRect(), touch);
       const key = JSON.stringify(next);
       if (key !== last) {
         last = key;
@@ -88,7 +94,7 @@ function useAnchorBox(anchor: RefObject<HTMLElement | null>) {
     };
     follow();
     return () => window.cancelAnimationFrame(frame);
-  }, [anchor]);
+  }, [anchor, touch]);
   return box;
 }
 
@@ -101,9 +107,10 @@ export interface ManagerWindowProps {
 export function ManagerWindow({ anchor, label, children }: ManagerWindowProps) {
   const [preferred, setSize] = useState(stored);
   const dragged = useRef(false);
-  const box = useAnchorBox(anchor);
+  const touch = useMediaQuery('(pointer: coarse)');
+  const box = useAnchorBox(anchor, touch);
   const phone = window.innerWidth < PHONE_PX;
-  const width = window.innerHeight < SHORT_PX ? MIN_SIZE.width : DEFAULT_SIZE.width;
+  const width = window.innerHeight < SHORT_PX && !touch ? MIN_SIZE.width : DEFAULT_SIZE.width;
   const size = preferred ?? { width, height: box.initialHeight };
   const shown = clamp(phone ? { ...size, width: box.max.width } : size, box.max);
   const update = (next: Size) => {

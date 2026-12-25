@@ -54,7 +54,7 @@ export function JudgingFooter({
   return (
     <Panel
       padding="sm"
-      className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 max-sm:sticky max-sm:bottom-2 max-sm:z-10 max-sm:shadow-overlay [@media(max-height:30rem)]:py-1">
+      className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 max-sm:sticky max-sm:bottom-2 max-sm:z-10 max-sm:shadow-overlay in-data-short:py-1">
       <div role="group" aria-label={`Pick for round ${String(round.roundNumber)}`} className="flex items-center gap-1">
         {round.options.map(({ optionKey }) => (
           <Button
@@ -70,7 +70,7 @@ export function JudgingFooter({
         ))}
       </div>
       <Input
-        className="order-last min-w-40 flex-1 basis-full sm:order-none sm:basis-0 [@media(max-height:30rem)]:h-8!"
+        className="order-last min-w-40 flex-1 basis-full sm:order-none sm:basis-0 in-data-short:h-8!"
         aria-label={`Note for round ${String(round.roundNumber)}`}
         placeholder="Why this one? Optional"
         value={round.note ?? ''}

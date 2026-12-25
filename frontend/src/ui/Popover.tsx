@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { cx } from './cx';
+import { layoutHeight, visibleArea } from './visibleArea';
 
 export interface PopoverProps extends Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
   open: boolean;
@@ -27,7 +28,8 @@ const MAX_HEIGHT_PX = 288;
 const MIN_ROOM_PX = 176;
 
 function clippedBy(anchor: HTMLElement): DOMRect {
-  let box = new DOMRect(0, 0, window.innerWidth, window.innerHeight);
+  const area = visibleArea();
+  let box = new DOMRect(0, area.top, window.innerWidth, area.height);
   for (let node = anchor.parentElement; node; node = node.parentElement) {
     const { overflowX, overflowY } = getComputedStyle(node);
     if (overflowX === 'visible' && overflowY === 'visible') continue;
@@ -47,8 +49,9 @@ function outOfView(anchor: HTMLElement): boolean {
 
 function place(anchor: HTMLElement, popover: HTMLElement | null, align: 'start' | 'end', matchWidth: boolean): CSSProperties {
   const rect = anchor.getBoundingClientRect();
-  const below = window.innerHeight - rect.bottom - EDGE_PX - GAP_PX;
-  const above = rect.top - EDGE_PX - GAP_PX;
+  const area = visibleArea();
+  const below = area.bottom - rect.bottom - EDGE_PX - GAP_PX;
+  const above = rect.top - area.top - EDGE_PX - GAP_PX;
   const wanted = popover?.scrollHeight ?? MAX_HEIGHT_PX;
   const up = below < Math.min(wanted, MIN_ROOM_PX) && above > below;
   const width = Math.min(popover?.offsetWidth ?? rect.width, window.innerWidth - 2 * EDGE_PX);
@@ -58,7 +61,7 @@ function place(anchor: HTMLElement, popover: HTMLElement | null, align: 'start' 
     maxWidth: window.innerWidth - 2 * EDGE_PX,
     maxHeight: Math.min(MAX_HEIGHT_PX * 2, up ? above : below),
     ...(matchWidth ? { minWidth: rect.width } : {}),
-    ...(up ? { bottom: window.innerHeight - rect.top + GAP_PX } : { top: rect.bottom + GAP_PX }),
+    ...(up ? { bottom: layoutHeight() - rect.top + GAP_PX } : { top: rect.bottom + GAP_PX }),
   };
 }
 

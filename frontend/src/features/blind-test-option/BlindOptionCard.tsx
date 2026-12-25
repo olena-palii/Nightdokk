@@ -77,12 +77,12 @@ export function BlindOptionCard({
     <Panel
       padding="md"
       className={cx(
-        'flex min-w-0 flex-col justify-between gap-3 transition-colors [@media(max-height:30rem)]:gap-1.5 [@media(max-height:30rem)]:px-3! [@media(max-height:30rem)]:py-1.5!',
+        'flex min-w-0 flex-col justify-between gap-3 transition-colors in-data-short:gap-1.5 in-data-short:px-3! in-data-short:py-1.5!',
         picked && 'border-accent ring-1 ring-accent',
       )}>
-      <div className="space-y-3 [@media(max-height:30rem)]:space-y-1">
+      <div className="space-y-3 in-data-short:space-y-1">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-style-heading [@media(max-height:30rem)]:text-body!">Option {option.optionKey}</h3>
+          <h3 className="text-style-heading in-data-short:text-body!">Option {option.optionKey}</h3>
           {picked ? (
             <Badge tone="done">
               <Check size={12} aria-hidden />
