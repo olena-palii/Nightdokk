@@ -1,5 +1,5 @@
 import { Glyph, isGlyphName } from './Glyph';
-import { ReturnMark, StateMark } from './StateMark';
+import { StateMark } from './StateMark';
 import { describeStage, stageTone, type StageTrackItem } from './StageTrack';
 import type { StageBoxState } from './stageStates';
 
@@ -46,13 +46,6 @@ export function StageBar({ items, commit }: StageBarProps) {
           return (
             <span key={item.id} title={title} data-phase={state}>
               <i />
-              {state === 'not_started' ? null : <StateMark state={state} size={10} />}
-              {item.returns ? (
-                <b className="rail-returns">
-                  <ReturnMark />
-                  {item.returns}
-                </b>
-              ) : null}
             </span>
           );
         })}

@@ -281,9 +281,6 @@
 .run-head-bar .rail-names .glyph {
   display: none;
 }
-.rail-marks > [data-phase='done'] > .state-mark {
-  display: var(--token-stage-done-mark);
-}
 .rail-marks > span {
   display: flex;
   align-items: center;
@@ -306,13 +303,6 @@
 .return-mark {
   flex: none;
 }
-.rail-returns {
-  display: inline-flex;
-  align-items: center;
-  gap: calc(var(--space-1) / 2);
-  font: var(--font-weight-semibold) var(--token-size-tiny) / 1 var(--font-sans);
-  color: var(--color-heading);
-}
 .return-mark {
   color: var(--color-attention);
 }
@@ -323,10 +313,6 @@
 [data-phase='done'] {
   --phase: var(--color-success);
   --phase-fill: var(--color-fill-success);
-}
-.rail-marks > [data-phase='done'] {
-  --phase: var(--token-stage-done-edge);
-  --phase-fill: var(--token-stage-done);
 }
 [data-phase='failed'] {
   --phase: var(--color-danger);

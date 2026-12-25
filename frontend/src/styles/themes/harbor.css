@@ -143,9 +143,6 @@
   --token-stage-surface: 0%;
   --token-stage-edge: 0px;
   --token-stage-radius: 3px;
-  --token-stage-done: color-mix(in oklab, var(--token-work) 50%, transparent);
-  --token-stage-done-edge: transparent;
-  --token-stage-done-mark: none;
   --token-stage-motion: work-sweep 2.4s ease-in-out infinite;
 
   --token-icon-stroke: 1.5px;
