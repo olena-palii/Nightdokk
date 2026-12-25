@@ -19,6 +19,7 @@ MAX_RESUME_RETRIES = 6
 RESUME_DELAY = timedelta(minutes=1)
 RESUME_GROWTH = 2
 NODE_CHECK_DELAY = timedelta(seconds=30)
+STOPPED_FROM_OUTSIDE = (130, 137, 143)
 UNKNOWN_RESET = timedelta(hours=5, minutes=1)
 RESET_MARGIN = timedelta(minutes=1)
 
@@ -35,21 +36,23 @@ class Fail:
 
 
 def hold_for_retry(recovery: Recovery, event: RetryEvent, now: datetime) -> Hold | Fail:
+    problem = ResumeProblem(kind="retrying", error=event.message)
     if event.reason == "turn_limit":
         if recovery.continued:
             return Fail(f"The turn limit was reached again: {event.message}")
-        return Hold(now, recovery.validated_copy(continued=True))
+        return Hold(now, recovery.validated_copy(continued=True, problem=problem))
     if recovery.retries >= MAX_RETRIES:
         return Fail(f"The provider failed {MAX_RETRIES + 1} times: {event.message}")
     delay = RETRY_DELAY * RETRY_GROWTH**recovery.retries
-    return Hold(now + delay, recovery.validated_copy(retries=recovery.retries + 1))
+    retries = recovery.retries + 1
+    return Hold(now + delay, recovery.validated_copy(retries=retries, problem=problem))
 
 
 def _hold_for_resume(recovery: Recovery, error: str, now: datetime) -> Hold | Fail:
     if recovery.failed_resumes >= MAX_RESUME_RETRIES:
         return Fail(f"The session could not resume {MAX_RESUME_RETRIES + 1} times: {error}")
     delay = RESUME_DELAY * RESUME_GROWTH**recovery.failed_resumes
-    problem = ResumeProblem(kind="resume_failed", error=error)
+    problem = ResumeProblem(kind="retrying", error=error)
     failed = recovery.failed_resumes + 1
     return Hold(now + delay, recovery.validated_copy(failed_resumes=failed, problem=problem))
 
@@ -61,12 +64,22 @@ def _hold_for_node(session: Session, error: str, now: datetime) -> Hold | Fail:
     return Hold(now + NODE_CHECK_DELAY, session.recovery.validated_copy(problem=problem))
 
 
-def hold_for_problem(
-    session: Session, error: str, now: datetime, *, available: bool
-) -> Hold | Fail:
+def hold_for_problem(session: Session, error: str, now: datetime, available: bool) -> Hold | Fail:
     if available:
         return _hold_for_resume(session.recovery, error, now)
     return _hold_for_node(session, error, now)
+
+
+def hold_for_exit(
+    session: Session, code: int | None, now: datetime, available: bool
+) -> Hold | Fail:
+    error = f"Container exit code: {code}"
+    if not available:
+        return _hold_for_node(session, error, now)
+    if code not in STOPPED_FROM_OUTSIDE or session.provider_session_id is None:
+        return Fail(error)
+    outcome = hold_for_retry(session.recovery, RetryEvent("transient", error), now)
+    return Fail(error) if isinstance(outcome, Fail) else outcome
 
 
 def _known_reset(

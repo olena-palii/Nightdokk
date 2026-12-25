@@ -291,6 +291,11 @@ class ContainerInfo:
     exit_code: int | None
 
 
+class NodeUnavailableError(RuntimeError):
+    def __init__(self) -> None:
+        super().__init__("Podman is not responding")
+
+
 class ExecutionNodePort(Protocol):
     def start_container(self, spec: ContainerSpec) -> str: ...
 

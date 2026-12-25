@@ -4,10 +4,9 @@ from uuid import UUID
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, ConfigDict, Field
 
-from nightdokk.api.errors import http_errors
+from nightdokk.api.errors import UNAVAILABLE, http_errors
 from nightdokk.app.run_starts import RunStarter
 from nightdokk.app.runs import RunService
-from nightdokk.app.stopping import StoppingError
 from nightdokk.core.run_start import MAX_TASK
 from nightdokk.core.runs import Run
 
@@ -37,7 +36,7 @@ def build_runs_router(service: RunService, starter: RunStarter) -> APIRouter:
 
     @router.post("", status_code=201)
     def start_run(body: StartRun) -> Run:
-        with http_errors((ValueError, 422), (LookupError, 409), (StoppingError, 503)):
+        with http_errors((ValueError, 422), (LookupError, 409), (UNAVAILABLE, 503)):
             return service.get_run(starter.start(body.task, body.tags).id)
 
     @router.get("/{run_id}")

@@ -643,7 +643,6 @@ export interface components {
       transport: components['schemas']['LocalTransport'] | components['schemas']['RemoteAgentTransport'];
     };
     NodeUnavailableReason: {
-      error: string;
       kind: 'node_unavailable';
     };
     OpenQuestion: {
@@ -718,18 +717,18 @@ export interface components {
       endpoint: string;
       kind: 'remote_agent';
     };
-    ResumeFailedReason: {
-      error: string;
-      kind: 'resume_failed';
-      resume_at: string;
-    };
     ResumeProblem: {
       error: string;
-      kind: 'node_unavailable' | 'resume_failed';
+      kind: 'node_unavailable' | 'retrying';
     };
     RetriesExhaustedReason: {
       kind: 'retries_exhausted';
       step_id: string;
+    };
+    RetryingReason: {
+      error: string;
+      kind: 'retrying';
+      resume_at: string;
     };
     RoundsExhaustedReason: {
       cause: 'checks' | 'forbidden_mention';
@@ -796,7 +795,7 @@ export interface components {
             | components['schemas']['SessionFailedReason']
             | components['schemas']['UsageLimitReason']
             | components['schemas']['NodeUnavailableReason']
-            | components['schemas']['ResumeFailedReason']
+            | components['schemas']['RetryingReason']
           )
         | null;
       session_ids: string[];
@@ -899,7 +898,7 @@ export interface components {
             | components['schemas']['RoundsExhaustedReason']
             | components['schemas']['UsageLimitReason']
             | components['schemas']['NodeUnavailableReason']
-            | components['schemas']['ResumeFailedReason']
+            | components['schemas']['RetryingReason']
           )
         | null;
       session_ids: string[];

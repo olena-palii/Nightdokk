@@ -12,7 +12,8 @@ function stepReason(session: Pick<ApiSession, 'state' | 'error_message' | 'pause
   if (session.paused_limit !== null) {
     const { resume_at } = session.paused_limit;
     const { problem } = session.recovery;
-    return problem === null ? { kind: 'usage_limit', resume_at } : { ...problem, resume_at };
+    if (problem === null) return { kind: 'usage_limit', resume_at };
+    return problem.kind === 'node_unavailable' ? { kind: problem.kind } : { kind: problem.kind, resume_at, error: problem.error };
   }
   return session.state === 'failed' ? { kind: 'session_failed', error: session.error_message } : null;
 }

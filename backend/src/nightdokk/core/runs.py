@@ -11,8 +11,8 @@ from nightdokk.core.models import (
     NodeUnavailableReason,
     OrchestratorRun,
     OrchestratorRunState,
-    ResumeFailedReason,
     RetriesExhaustedReason,
+    RetryingReason,
     RoundsExhaustedReason,
     Session,
     SessionFailedReason,
@@ -24,7 +24,7 @@ from nightdokk.core.ports import RunRecords, TokenCounts
 from nightdokk.core.run_stages import RunStage, stage
 from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
 
-PauseReason = UsageLimitReason | NodeUnavailableReason | ResumeFailedReason
+PauseReason = UsageLimitReason | NodeUnavailableReason | RetryingReason
 SessionReason = Annotated[SessionFailedReason | PauseReason, Field(discriminator="kind")]
 WorkflowReason = Annotated[
     LaunchFailedReason
@@ -102,8 +102,8 @@ def _pause_reason(session: Session) -> PauseReason | None:
     if problem is None:
         return UsageLimitReason(resume_at=resume_at)
     if problem.kind == "node_unavailable":
-        return NodeUnavailableReason(error=problem.error)
-    return ResumeFailedReason(resume_at=resume_at, error=problem.error)
+        return NodeUnavailableReason()
+    return RetryingReason(resume_at=resume_at, error=problem.error)
 
 
 def _session_reason(session: Session) -> SessionFailedReason | PauseReason | None:
@@ -204,3 +204,12 @@ def build_runs(records: RunRecords) -> list[SessionRun | WorkflowRun]:
             raise ValueError(f"Session {session.id} belongs to a run that was not read")
     workflows = [_workflow_run(run, steps[run.id], records) for run in records.workflows]
     return sorted([*singles, *workflows], key=lambda run: (run.created_at, run.id), reverse=True)
+
+
+_STUCK_WITHOUT_NODE = (SessionState.QUEUED, SessionState.PROVISIONING, SessionState.RUNNING)
+
+
+def without_node(run: SessionRun | WorkflowRun) -> SessionRun | WorkflowRun:
+    if run.state not in _STUCK_WITHOUT_NODE:
+        return run
+    return run.validated_copy(reason=NodeUnavailableReason())

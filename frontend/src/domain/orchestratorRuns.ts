@@ -12,8 +12,8 @@ export type ListedState =
 
 export type ListedReason =
   | { kind: 'usage_limit'; resume_at: string }
-  | { kind: 'node_unavailable'; error: string }
-  | { kind: 'resume_failed'; resume_at: string; error: string }
+  | { kind: 'node_unavailable' }
+  | { kind: 'retrying'; resume_at: string; error: string }
   | { kind: 'session_failed'; error: string | null }
   | { kind: 'step_failed' | 'retries_exhausted'; step_id: string }
   | { kind: 'rounds_exhausted'; step_id: string; rounds: number; cause?: 'checks' | 'forbidden_mention' }
@@ -149,19 +149,13 @@ function failure(reason: ListedReason | null): string {
   }
 }
 
-function pause(reason: ListedReason | null): string {
-  if (reason?.kind === 'node_unavailable') return 'Podman is not responding. Start it, and the work continues by itself';
-  if (reason?.kind === 'resume_failed') return `Could not continue, will try again: ${reason.error}`;
-  return 'Waiting for a usage limit to reset';
-}
-
 const inStep = (run: ListedRun, text: string) => (run.current_step_id === null ? text : `${text} in step ${run.current_step_id}`);
 
 const WHY: Record<ListedState, (run: ListedRun) => string> = {
   waiting_input: (run) =>
     run.current_step_id === null ? 'Waiting for your approval' : `Waiting for your approval of step ${run.current_step_id}`,
   failed: (run) => failure(run.reason),
-  paused_limit: (run) => pause(run.reason),
+  paused_limit: (run) => (run.reason?.kind === 'retrying' ? `Will try again: ${run.reason.error}` : 'Waiting for a usage limit to reset'),
   running: (run) => inStep(run, 'Running'),
   queued: () => 'Waiting for a free slot',
   provisioning: (run) => inStep(run, 'Preparing'),
@@ -172,6 +166,7 @@ const WHY: Record<ListedState, (run: ListedRun) => string> = {
 
 export function whyLine(run: ListedRun, connection: Connection): string {
   if (connection === 'offline' && !isFinished(run)) return 'No live connection: its state is not known';
+  if (run.reason?.kind === 'node_unavailable') return 'Podman is not responding';
   return WHY[run.state](run);
 }
 

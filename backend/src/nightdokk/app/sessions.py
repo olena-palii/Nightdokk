@@ -4,9 +4,9 @@ from pathlib import Path
 from threading import Lock
 from uuid import UUID
 
+from nightdokk.app import recovery
 from nightdokk.app.containers import released_network
 from nightdokk.app.launching import LaunchPlace, container_spec
-from nightdokk.app.recovery import Fail, Hold, hold_for_event, hold_for_problem, progressed
 from nightdokk.app.reply_question import require_open_question
 from nightdokk.app.stopping import StartGate
 from nightdokk.app.stops import (
@@ -244,10 +244,10 @@ class SessionService:
         )
         spec = container_spec(session, self._providers[session.provider], command, place)
         container_id = self._execution.start_container(spec)
-        recovery = session.recovery.validated_copy(failed_resumes=0, problem=None)
+        clean = session.recovery.validated_copy(failed_resumes=0, problem=None)
         try:
             launched = session.validated_copy(
-                container_id=container_id, stream_line_offset=0, recovery=recovery
+                container_id=container_id, stream_line_offset=0, recovery=clean
             )
             return self._move(launched, SessionState.RUNNING)
         except Exception:
@@ -317,23 +317,22 @@ class SessionService:
             return self._resume(session, "Continue the previous task.")
 
     def postpone_resume(self, session_id: UUID, error: str) -> None:
-        available = self._execution.is_available()
-        self._hold_for_problem(session_id, SessionState.PAUSED_LIMIT, error, available)
+        self._hold_for_problem(session_id, SessionState.PAUSED_LIMIT, error)
 
     def reading_failed(self, session_id: UUID, error: str) -> None:
-        if not self._execution.is_available():
-            self._hold_for_problem(session_id, SessionState.RUNNING, error, False)
+        self._hold_for_problem(session_id, SessionState.RUNNING, error)
 
-    def _hold_for_problem(
-        self, session_id: UUID, expected: SessionState, error: str, available: bool
-    ) -> None:
+    def _hold_for_problem(self, session_id: UUID, expected: SessionState, error: str) -> None:
+        available = self._execution.is_available()
+        if available and expected == SessionState.RUNNING:
+            return
         with self._sessions.stream_transaction():
             session = self._sessions.get_session(session_id)
             if session.state != expected or session.id in self._ending:
                 return
-            outcome = hold_for_problem(session, error, self._clock.now(), available=available)
+            outcome = recovery.hold_for_problem(session, error, self._clock.now(), available)
             self._hold(session, outcome)
-        if isinstance(outcome, Fail):
+        if isinstance(outcome, recovery.Fail):
             self._archive(session_id)
 
     def _resume(self, session: Session, prompt: str) -> Session:
@@ -363,7 +362,8 @@ class SessionService:
                 self._event(session, InputRequestedPayload(prompt=prompt))
                 return self._move(session, SessionState.WAITING_INPUT)
             case RateLimitEvent() | RetryEvent():
-                return self._recover(session, event)
+                outcome = recovery.hold_for_event(self._limits, session, event, self._clock.now())
+                return self._hold(session, outcome)
             case CompletedEvent():
                 return self._move(session, SessionState.COMPLETED)
             case ErrorEvent(message=message):
@@ -372,11 +372,8 @@ class SessionService:
                 pass
         return session
 
-    def _recover(self, session: Session, event: RateLimitEvent | RetryEvent) -> Session:
-        return self._hold(session, hold_for_event(self._limits, session, event, self._clock.now()))
-
-    def _hold(self, session: Session, outcome: Hold | Fail) -> Session:
-        if isinstance(outcome, Fail):
+    def _hold(self, session: Session, outcome: recovery.Hold | recovery.Fail) -> Session:
+        if isinstance(outcome, recovery.Fail):
             return self._move(session, SessionState.FAILED, error=outcome.message)
         paused = PausedLimitInfo(resume_at=outcome.resume_at)
         held = session.validated_copy(recovery=outcome.recovery)
@@ -480,7 +477,8 @@ class SessionService:
         for event in events:
             if isinstance(event, (WaitingInputEvent, RateLimitEvent, RetryEvent)):
                 self._execution.stop_container(reader.container_id)
-            session = self._handle(progressed(track_tool_calls(session, event), event), event)
+            tracked = track_tool_calls(session, event)
+            session = self._handle(recovery.progressed(tracked, event), event)
             if session.state != SessionState.RUNNING:
                 break
         if session.state == SessionState.RUNNING and session != written:
@@ -492,8 +490,11 @@ class SessionService:
         if not self._reading(session, reader):
             return session
         code = self._execution.inspect_container(reader.container_id).exit_code
-        state = SessionState.COMPLETED if code == 0 else SessionState.FAILED
-        error = None if code == 0 else f"Container exit code: {code}"
-        session = self._move(session, state, error=error)
-        self._archive(reader.session_id)
+        if code == 0:
+            session = self._move(session, SessionState.COMPLETED)
+        else:
+            available, now = self._execution.is_available(), self._clock.now()
+            session = self._hold(session, recovery.hold_for_exit(session, code, now, available))
+        if session.state in TERMINAL_STATES:
+            self._archive(reader.session_id)
         return session

@@ -171,3 +171,15 @@ def test_a_run_is_refused_while_stopping(
         pass
     assert started.post("/api/runs", json={"task": "Do it"}).status_code == 503
     assert execution.launched == []
+
+
+def test_a_run_is_refused_and_not_stored_while_podman_does_not_answer(
+    client: TestClient, execution: FakeExecutionNode
+) -> None:
+    execution.available = False
+
+    response = client.post("/api/runs", json={"task": "Fix the bug", "tags": []})
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Podman is not responding"}
+    assert client.get("/api/runs").json() == []

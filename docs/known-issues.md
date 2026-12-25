@@ -43,8 +43,6 @@ Last checked against the code: 2026-12-22.
 | Problem | Where | Roadmap |
 |---|---|---|
 | Logging is minimal. Orphaned containers are stopped without a log entry, and an event over 8 KB is replaced by a marker. | `app/reconciler.py`, `adapters/sqlite/sessions.py` | `observability` |
-| If Podman shuts down in order, a container can end, and its exit code be read, before Podman stops answering. That session fails with the exit code instead of waiting for Podman. Not measured on a real shutdown. | `app/sessions.py` | – |
-| While Podman does not answer, a queued run still says "Waiting for a free slot", and a run whose step has just finished still says "Running". | `domain/orchestratorRuns.ts`, `core/runs.py` | – |
 | A node's heartbeat is never updated. | `core/models.py` | `limits-header` |
 | A session's network proxy and network are removed with its container. If Nightdokk stops between creating them and starting the container, or the container is removed outside Nightdokk, they stay until you remove them (`podman ps --filter label=nightdokk.egress`). | `adapters/podman.py`, `app/reconciler.py` | – |
 | The network proxy listens on every interface, so other containers on Podman's `podman` network can use it with that session's allowlist. Binding to the session network alone needs its address before the proxy starts. | `adapters/egress_proxy.py` | – |
@@ -80,4 +78,4 @@ Last checked against the code: 2026-12-22.
 | `scripts/run.mjs` is not linted. | `scripts/` | – |
 | Git helpers are repeated across the backend tests. | `backend/tests/` | – |
 | There is no fixed set of tasks for checking whether a change to prompts, rules, or models helps. | – | `agent-evals` |
-| A transient retry waits in `paused_limit`, so a run shows the reason `usage_limit` for those seconds. A second usage-limit hold in one round does not fail the run yet, because only the fixed cap on work rounds exists, not the round limit of the profile (`turn-recovery` is only built for sessions). The result fields `api_error_status` and `stop_reason: refusal` are taken from the CLI's documented shape and not yet seen in a real refusal or 503; fixtures are recorded when a real one is seen. | `app/recovery.py` | `round-limit` |
+| A second usage-limit hold in one round does not fail the run yet, because only the fixed cap on work rounds exists, not the round limit of the profile (`turn-recovery` is only built for sessions). The result fields `api_error_status` and `stop_reason: refusal` are taken from the CLI's documented shape and not yet seen in a real refusal or 503; fixtures are recorded when a real one is seen. | `app/recovery.py` | `round-limit` |

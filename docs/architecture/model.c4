@@ -213,6 +213,12 @@ model {
             file 'backend/src/nightdokk/app/reply_question.py'
           }
         }
+        nodeWatch = module 'NodeWatch' {
+          description 'Knows whether Podman answers, for the reason a run shows and before new work is accepted'
+          metadata {
+            file 'backend/src/nightdokk/app/node_watch.py'
+          }
+        }
         launching = module 'Launching' {
           description 'Describes the container a session starts in'
           metadata {

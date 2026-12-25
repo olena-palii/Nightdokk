@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -7,7 +8,7 @@ import pytest
 from nightdokk.app.limits import LimitScheduler
 from nightdokk.app.stopping import StoppingError
 from nightdokk.core.models import ResumeProblem, Session
-from nightdokk.core.ports import ContainerSpec
+from nightdokk.core.ports import ContainerInfo, ContainerSpec
 from nightdokk.core.state_machine import SessionState
 from support import Lifecycle
 
@@ -112,7 +113,7 @@ def test_a_successful_resume_starts_the_count_again(
     scheduler.tick()
     failing = service.get_session(session.id).recovery
     assert failing.failed_resumes == 1
-    assert failing.problem == ResumeProblem(kind="resume_failed", error="no such image")
+    assert failing.problem == ResumeProblem(kind="retrying", error="no such image")
     _wait_for_resume(lifecycle)
     broken.clear()
 
@@ -287,3 +288,63 @@ def test_an_error_after_the_last_attempt_does_not_hold_back_other_sessions(
 
     assert service.get_session(broken.id).state is SessionState.FAILED
     assert service.get_session(healthy.id).state is SessionState.RUNNING
+
+
+def _end_with(lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, code: int) -> Session:
+    service, session, execution, _, _ = lifecycle
+    execution.lines = ["id\n"]
+    inspect = execution.inspect_container
+
+    def stopped(container_id: str) -> ContainerInfo:
+        return replace(inspect(container_id), exit_code=code)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(execution, "inspect_container", stopped)
+        return service.consume_logs(session.id)
+
+
+@pytest.mark.parametrize("code", [130, 137, 143])
+def test_a_container_stopped_just_before_podman_waits_for_podman(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, code: int
+) -> None:
+    service, session, execution, clock, _ = lifecycle
+    service.start(session, "hello")
+    ended = _end_with(lifecycle, monkeypatch, code)
+    assert ended.state is SessionState.PAUSED_LIMIT
+    execution.available = False
+    scheduler = LimitScheduler(service, clock, lambda _: None)
+    clock.offset = timedelta(seconds=10)
+    scheduler.tick()
+    problem = service.get_session(session.id).recovery.problem
+    assert problem is not None and problem.kind == "node_unavailable"
+
+    execution.available = True
+    clock.offset += timedelta(seconds=30)
+    scheduler.tick()
+
+    assert service.get_session(session.id).state is SessionState.RUNNING
+
+
+def test_a_container_that_keeps_being_stopped_fails_the_session(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, _, clock, _ = lifecycle
+    service.start(session, "hello")
+    scheduler = LimitScheduler(service, clock, lambda _: None)
+    for _ in range(3):
+        assert _end_with(lifecycle, monkeypatch, 137).state is SessionState.PAUSED_LIMIT
+        _wait_for_resume(lifecycle)
+        scheduler.tick()
+
+    failed = _end_with(lifecycle, monkeypatch, 137)
+
+    assert failed.state is SessionState.FAILED
+    assert failed.error_message == "Container exit code: 137"
+
+
+def test_an_agent_that_exits_with_its_own_error_fails_at_once(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, *_ = lifecycle
+    service.start(session, "hello")
+    assert _end_with(lifecycle, monkeypatch, 1).state is SessionState.FAILED

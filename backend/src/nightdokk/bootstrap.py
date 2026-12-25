@@ -56,6 +56,7 @@ from nightdokk.app.catalog import CatalogService
 from nightdokk.app.containers import ContainerCleanup
 from nightdokk.app.health import HealthService
 from nightdokk.app.limits import LimitScheduler, QuotaRefresher
+from nightdokk.app.node_watch import NodeWatch
 from nightdokk.app.orchestrator_requests import WorkflowRequests
 from nightdokk.app.orchestrator_runner import (
     OrchestratorRepositories,
@@ -137,6 +138,7 @@ def _guarded(job: Callable[[], None], failure: str) -> bool:
 
 _QUOTA_REFRESH = timedelta(minutes=1)
 _CONTAINER_CLEANUP = timedelta(hours=1)
+_NODE_CHECK = timedelta(seconds=10)
 _STOP_WAIT = timedelta(seconds=60)
 
 
@@ -150,6 +152,7 @@ class _BackgroundJobs:
     retention: RetentionService
     containers: ContainerCleanup
     checks: Callable[[], None]
+    node: NodeWatch
 
     def refresh_quotas(self) -> None:
         _guarded(self.quotas.refresh, "Provider quota refresh failed")
@@ -158,7 +161,11 @@ class _BackgroundJobs:
         next_retention = self.clock.now()
         next_quotas = self.clock.now() + _QUOTA_REFRESH
         next_cleanup = self.clock.now()
+        next_node_check = self.clock.now()
         while not stopped.wait(1):
+            if self.clock.now() >= next_node_check:
+                _guarded(self.node.check, "Podman check failed")
+                next_node_check = self.clock.now() + _NODE_CHECK
             _guarded(self.scheduler.tick, "Limit scheduler tick failed")
             if self.clock.now() >= next_quotas:
                 self.refresh_quotas()
@@ -291,7 +298,9 @@ def _compose(
         host=host,
         policy=RetentionPolicy(backups=database.backups),
     )
+    node = NodeWatch(runtime.execution)
     jobs = _BackgroundJobs(
+        node=node,
         clock=clock,
         scheduler=LimitScheduler(service, clock, attach),
         quotas=QuotaRefresher(limits, runtime.providers),
@@ -309,7 +318,7 @@ def _compose(
     project_service = ProjectService(projects=projects, vcs=host.vcs, clock=clock)
     home = runtime.home.resolve()
     _register_home(project_service, home)
-    runs = RunService(SqliteRunRepository(db), sessions, usage)
+    runs = RunService(SqliteRunRepository(db), sessions, usage, node)
     starter = RunStarter(runner, projects, home)
     requests = SessionRequests(service, RequestRepositories(projects, snapshots), node_id, attach)
     catalog = CatalogService(nodes, limits)

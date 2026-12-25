@@ -164,11 +164,10 @@ class StepFailedReason(DomainModel):
 
 class NodeUnavailableReason(DomainModel):
     kind: Literal["node_unavailable"] = "node_unavailable"
-    error: str
 
 
-class ResumeFailedReason(DomainModel):
-    kind: Literal["resume_failed"] = "resume_failed"
+class RetryingReason(DomainModel):
+    kind: Literal["retrying"] = "retrying"
     resume_at: AwareDatetime
     error: str
 
@@ -243,7 +242,7 @@ class StopKind(StrEnum):
 
 
 class ResumeProblem(DomainModel):
-    kind: Literal["node_unavailable", "resume_failed"]
+    kind: Literal["node_unavailable", "retrying"]
     error: str
 
 

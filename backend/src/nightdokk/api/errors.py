@@ -3,6 +3,11 @@ from contextlib import contextmanager
 
 from fastapi import HTTPException
 
+from nightdokk.app.stopping import StoppingError
+from nightdokk.core.ports import NodeUnavailableError
+
+UNAVAILABLE = (StoppingError, NodeUnavailableError)
+
 type ErrorKinds = type[Exception] | tuple[type[Exception], ...]
 
 

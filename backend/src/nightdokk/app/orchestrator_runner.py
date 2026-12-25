@@ -9,6 +9,7 @@ from pathlib import Path
 from threading import RLock
 from uuid import UUID, uuid4
 
+from nightdokk.app.node_watch import require_node
 from nightdokk.app.sessions import SessionService
 from nightdokk.app.workspaces import CloneSource, SharedWorkspace
 from nightdokk.core.models import (
@@ -150,6 +151,7 @@ class OrchestratorRunner:
         tags: tuple[str, ...] = (),
     ) -> OrchestratorRun:
         self._projects.get_project(project_id)
+        require_node(self._execution)
         node = next(node for node in self._nodes.list_nodes() if node.id == self._node_id)
         self._require_capabilities(spec, node)
         payload = spec.model_dump_json()
@@ -315,6 +317,7 @@ class OrchestratorRunner:
             run = self._runs.get_run(run_id)
             if run.state != OrchestratorRunState.WAITING_INPUT:
                 raise ValueError("Orchestrator run is not waiting for approval")
+            require_node(self._execution)
             return self._advance(run, approved=True)
 
     def _held(
