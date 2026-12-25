@@ -11,9 +11,10 @@ from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.usage import SqliteTokenUsageRepository
 from nightdokk.adapters.vcs import GitVcsAdapter
-from nightdokk.app.sessions import SessionHost, SessionService, SessionStorage
+from nightdokk.app.session_host import SessionHost, SessionStorage
+from nightdokk.app.sessions import SessionService
 from nightdokk.core.models import Session
-from support import GIT, Lifecycle, create_session, session_repositories
+from support import GIT, Jobs, Lifecycle, create_session, session_repositories
 
 PROPERTY_PROFILES = {"quick": (10, 10), "normal": (100, 50), "deep": (5000, 100)}
 
@@ -67,6 +68,7 @@ def lifecycle(
             vcs=GitVcsAdapter(Path(GIT)),
             clock=clock,
             storage=SessionStorage(workspaces, artifacts, 30, 64),
+            spawn=Jobs(),
         ),
         providers={"codex": FakeProvider()},
         image="test-image",

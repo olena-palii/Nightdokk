@@ -14,7 +14,7 @@ from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.orchestrators import SqliteOrchestratorRepository
 from nightdokk.adapters.sqlite.runs import SqliteRunRepository
-from nightdokk.app.sessions import SessionHost
+from nightdokk.app.session_host import SessionHost
 from nightdokk.app.stopping import StartGate
 from nightdokk.core.models import OrchestratorRun, OrchestratorRunState, Session
 from nightdokk.core.ports import ContainerSpec

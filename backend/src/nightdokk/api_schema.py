@@ -7,7 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, create_model
 
 from nightdokk.adapters.podman import LocalPodmanNode
-from nightdokk.app.sessions import SessionStorage
+from nightdokk.app.session_host import SessionStorage
 from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, SystemClock, build_app
 from nightdokk.core.flags import FeatureFlags
 from nightdokk.core.models import EventPayload, TruncatedPayload

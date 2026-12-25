@@ -5,6 +5,8 @@ from container_model import DONE, Model, Protection, State, explore
 TWO_CANCELS = State(stop=DONE, stop_failures=1, proxy_failures=1, report_failures=1)
 FAILURES = State(second=DONE, outages=1, stop_failures=2, save_failures=1)
 RESTART = State(second=DONE, stop=DONE, stop_failures=1, report_failures=1, restarts=1)
+NO_READER = State(second=DONE, stop=DONE, thread_failures=1, checks=1)
+NO_FAILURE = State(first=DONE, second=DONE, stop=DONE)
 
 EVERY_FAILURE = State(
     second=DONE,
@@ -13,11 +15,15 @@ EVERY_FAILURE = State(
     proxy_failures=2,
     save_failures=1,
     report_failures=1,
+    thread_failures=1,
+    checks=1,
 )
 
 
 @pytest.mark.parametrize(
-    "start", [TWO_CANCELS, FAILURES, RESTART], ids=["cancels", "failures", "restart"]
+    "start",
+    [TWO_CANCELS, FAILURES, RESTART, NO_READER],
+    ids=["cancels", "failures", "restart", "no reader"],
 )
 def test_every_order_of_steps_keeps_every_guarantee(start: State) -> None:
     explored = explore(Model(), start)
@@ -28,4 +34,5 @@ def test_every_order_of_steps_keeps_every_guarantee(start: State) -> None:
 
 @pytest.mark.parametrize("protection", list(Protection))
 def test_the_model_notices_a_missing_protection(protection: Protection) -> None:
-    assert explore(Model(without=protection), EVERY_FAILURE).broken
+    model = Model(without=protection)
+    assert any(explore(model, start).broken for start in (NO_FAILURE, EVERY_FAILURE))

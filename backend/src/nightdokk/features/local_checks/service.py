@@ -1,7 +1,6 @@
 import logging
 import shutil
 from collections import deque
-from collections.abc import Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -12,7 +11,7 @@ from typing import Protocol
 from uuid import UUID, uuid4
 
 from nightdokk.app.egress import manifest_names
-from nightdokk.app.sessions import SessionStorage
+from nightdokk.app.session_host import SessionStorage, Spawn
 from nightdokk.core.egress import egress_policy
 from nightdokk.core.ports import ClockPort, ContainerSpec, ExecutionNodePort, VcsPort
 from nightdokk.features.local_checks.models import NIGHTDOKK_CHECKS, CheckSet, PendingCheck, verdict
@@ -22,8 +21,6 @@ _logger = logging.getLogger(__name__)
 
 LOG_LINES = 5000
 RETRY_AFTER = timedelta(minutes=10)
-
-type Spawn = Callable[[Callable[[], None]], None]
 
 
 class CheckHost(Protocol):
@@ -38,6 +35,9 @@ class CheckHost(Protocol):
 
     @property
     def storage(self) -> SessionStorage: ...
+
+    @property
+    def spawn(self) -> Spawn: ...
 
 
 class StartGatePort(Protocol):

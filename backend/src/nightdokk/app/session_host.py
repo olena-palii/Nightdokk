@@ -1,0 +1,33 @@
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from threading import Thread
+
+from nightdokk.core.models import Session
+from nightdokk.core.ports import ClockPort, ExecutionNodePort, VcsPort
+
+type Spawn = Callable[[Callable[[], None]], None]
+
+
+def in_thread(job: Callable[[], None]) -> None:
+    Thread(target=job, daemon=True).start()
+
+
+@dataclass(frozen=True)
+class SessionStorage:
+    workspaces: Path
+    artifacts: Path
+    max_events: int
+    max_stream_bytes: int
+
+    def workspace(self, session: Session) -> Path:
+        return self.workspaces / str(session.workspace_id) / "workspace"
+
+
+@dataclass(frozen=True)
+class SessionHost:
+    execution: ExecutionNodePort
+    vcs: VcsPort
+    clock: ClockPort
+    storage: SessionStorage
+    spawn: Spawn

@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from nightdokk.app.branches import BranchFetcher
-from nightdokk.app.sessions import SessionHost
+from nightdokk.app.session_host import SessionHost
 from nightdokk.core.models import Session
 from nightdokk.core.ports import BackupFailedError, RetentionRepositoryPort
 

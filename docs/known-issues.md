@@ -34,7 +34,6 @@ Last checked against the code: 2026-12-22.
 | Check logs under `artifacts/checks/` are never removed. | `features/local_checks/service.py` | – |
 | A check set that keeps ending without a verdict, such as code in the commit that kills the check shell, runs again every 10 minutes with no limit, and its run stays `running` with no session and nothing to cancel, and the hourly container cleanup can remove a check container before its exit code is read, which also costs a rerun. | `features/local_checks/service.py`, `app/containers.py` | – |
 | A run that returns from `waiting_input` (approval or an answer) or `paused_limit` continues at once, so the number of working runs can be above `MAX_WORKING_RUNS` until others finish; the limit holds back only new starts. The limit counts runs, not what a run's container uses. | `app/orchestrator_runner.py`, `core/run_capacity.py` | `limit-settings`, `resource-usage` |
-| When an agent's own output ends or pauses a turn, its container and the network proxy are stopped while the database write lock is held. If that takes 5 seconds or more, another write, such as a cancel, fails with `database is locked` and has to be sent again. | `app/sessions.py` | – |
 | A `queued` run cannot be cancelled: the only cancel goes through a session, and a queued run has none, so it starts when a place is free. | `core/run_stages.py` | `run-cancel` |
 | The run page cannot approve a human gate of a workflow run; only `POST /api/orchestrators/{id}/approve` does. | `features/run-details/` | `run-decisions` |
 
@@ -43,6 +42,8 @@ Last checked against the code: 2026-12-22.
 | Problem | Where | Roadmap |
 |---|---|---|
 | Logging is minimal. Orphaned containers are stopped without a log entry, and an event over 8 KB is replaced by a marker. | `app/reconciler.py`, `adapters/sqlite/sessions.py` | `observability` |
+| If a first start fails and the database also refuses to save that failure, the session stays in `provisioning` until you cancel it or Nightdokk restarts. | `_fail_start` in `app/sessions.py` | – |
+| A workflow run whose stored profile can no longer be read after its first step stays `running`, keeps its place, and logs an error every second. The other runs go on, but as many such runs as there are places block the queue. | `tick` in `app/orchestrator_runner.py` | – |
 | A node's heartbeat is never updated. | `core/models.py` | `limits-header` |
 | A session's network proxy and network are removed with its container. If Nightdokk stops between creating them and starting the container, or the container is removed outside Nightdokk, they stay until you remove them (`podman ps --filter label=nightdokk.egress`). | `adapters/podman.py`, `app/reconciler.py` | – |
 | The network proxy listens on every interface, so other containers on Podman's `podman` network can use it with that session's allowlist. Binding to the session network alone needs its address before the proxy starts. | `adapters/egress_proxy.py` | – |

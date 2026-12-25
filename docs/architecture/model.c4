@@ -243,6 +243,12 @@ model {
             file 'backend/src/nightdokk/app/background.py'
           }
         }
+        sessionHost = module 'SessionHost' {
+          description 'What a session needs from the computer: Podman, Git, the clock, the folders and background threads'
+          metadata {
+            file 'backend/src/nightdokk/app/session_host.py'
+          }
+        }
         logReaders = module 'LogReaders' {
           description 'Reads each running container\'s log and reads it again when it is cut off'
           metadata {

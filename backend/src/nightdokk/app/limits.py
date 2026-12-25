@@ -1,7 +1,8 @@
 import logging
-from collections.abc import Callable, Generator, Mapping
+from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from datetime import datetime, timedelta
+from functools import partial
 from uuid import UUID
 
 from nightdokk.app.node_watch import require_node
@@ -38,17 +39,15 @@ class QuotaRefresher:
 
 
 class LimitScheduler:
-    def __init__(
-        self, sessions: SessionService, clock: ClockPort, attach: Callable[[UUID], None]
-    ) -> None:
+    def __init__(self, sessions: SessionService, clock: ClockPort) -> None:
         self._sessions = sessions
         self._execution = sessions.host.execution
         self._clock = clock
-        self._attach = attach
         self._last_tick: datetime | None = None
         self._quiet_from = clock.now()
 
     def tick(self) -> None:
+        self._sessions.readers.start_missing()
         now = self._clock.now()
         if self._last_tick is None or now - self._last_tick > _TICK_GAP:
             self._quiet_from = now
@@ -66,19 +65,18 @@ class LimitScheduler:
                     self._resume(session.id)
 
     def _stop_stalled(self, now: datetime) -> None:
-        quiet_from = self._quiet_from
-        running = self._sessions.list_sessions(state=SessionState.RUNNING)
-        stalled = [session.id for session in running if is_stalled(session, now, quiet_from)]
+        stalled: dict[UUID, datetime] = {}
+        for session in self._sessions.list_sessions(state=SessionState.RUNNING):
+            quiet_from = self._sessions.readers.quiet_from(session, self._quiet_from)
+            if is_stalled(session, now, quiet_from):
+                stalled[session.id] = quiet_from
         if stalled and not self._execution.is_available():
             self._quiet_from = now
             return
-        for session_id in stalled:
+        for session_id, quiet_from in stalled.items():
             with _one_session(session_id):
-                self._sessions.stop(
-                    session_id,
-                    StopKind.STALLED,
-                    lambda current: is_stalled(current, now, quiet_from),
-                )
+                still = partial(is_stalled, now=now, quiet_from=quiet_from)
+                self._sessions.stop(session_id, StopKind.STALLED, still)
 
     def _resume(self, session_id: UUID) -> None:
         try:
@@ -89,5 +87,3 @@ class LimitScheduler:
         except Exception as exc:
             _logger.exception("Session %s could not resume", session_id)
             self._sessions.hold_for_problem(session_id, SessionState.PAUSED_LIMIT, exc)
-        else:
-            self._attach(session_id)

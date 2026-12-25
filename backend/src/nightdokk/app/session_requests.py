@@ -1,7 +1,6 @@
 import hashlib
 import os
 import stat
-from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO, Literal
@@ -83,17 +82,12 @@ def _open_artifact(directory: Path, relative_path: str) -> BinaryIO:
 
 class SessionRequests:
     def __init__(
-        self,
-        service: SessionService,
-        repositories: RequestRepositories,
-        node_id: UUID,
-        attach: Callable[[UUID], None],
+        self, service: SessionService, repositories: RequestRepositories, node_id: UUID
     ) -> None:
         self._service = service
         self._projects = repositories.projects
         self._snapshots = repositories.snapshots
         self._node_id = node_id
-        self._attach = attach
 
     def create(self, request: CreateSessionRequest) -> Session:
         require_node(self._service.host.execution)
@@ -128,17 +122,13 @@ class SessionRequests:
             created_at=now,
             updated_at=now,
         )
-        started = self._service.start(session, request.prompt, tags=request.tags)
-        self._attach(identifier)
-        return started
+        return self._service.start(session, request.prompt, tags=request.tags)
 
     def reply(
         self, session_id: UUID, question: int, text: str, files: tuple[ReplyFile, ...]
     ) -> Session:
         require_node(self._service.host.execution)
-        resumed = self._service.reply(session_id, question, text, files)
-        self._attach(session_id)
-        return resumed
+        return self._service.reply(session_id, question, text, files)
 
     def open_artifact(self, session_id: UUID, artifact_id: UUID) -> ArtifactFile:
         artifacts = self._service.list_artifacts(session_id)

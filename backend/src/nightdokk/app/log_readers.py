@@ -1,11 +1,14 @@
 import logging
 from collections.abc import Callable
-from datetime import timedelta
-from threading import Thread
+from datetime import datetime, timedelta
+from functools import partial
+from threading import Lock
 from time import sleep
+from typing import Protocol
 from uuid import UUID
 
-from nightdokk.app.sessions import SessionService
+from nightdokk.app.session_host import SessionHost, Spawn
+from nightdokk.core.models import Session
 from nightdokk.core.state_machine import SessionState
 
 _logger = logging.getLogger(__name__)
@@ -17,26 +20,85 @@ class _CancelPendingError(RuntimeError):
     pass
 
 
+def _reads(session: Session, container_id: str) -> bool:
+    return session.state == SessionState.RUNNING and session.container_id == container_id
+
+
+class ReadSessions(Protocol):
+    host: SessionHost
+
+    def get_session(self, session_id: UUID) -> Session: ...
+
+    def list_sessions(self, *, state: SessionState) -> list[Session]: ...
+
+    def consume_logs(self, session_id: UUID) -> Session: ...
+
+    def hold_for_problem(
+        self, session_id: UUID, expected: SessionState, error: Exception
+    ) -> None: ...
+
+    def fail_reading(self, session_id: UUID, error: str) -> None: ...
+
+
 class LogReaders:
-    def __init__(self, sessions: SessionService, wait: Callable[[float], None] = sleep) -> None:
+    def __init__(
+        self, sessions: ReadSessions, spawn: Spawn, wait: Callable[[float], None] = sleep
+    ) -> None:
         self._sessions = sessions
+        self._spawn = spawn
+        self._started: dict[str, datetime | None] = {}
+        self._claim = Lock()
         self._clock = sessions.host.clock
         self._wait = wait
 
-    def attach(self, session_id: UUID) -> None:
-        Thread(target=self.follow, args=(session_id,), daemon=True).start()
+    def start(self, session_id: UUID, container_id: str) -> None:
+        with self._claim:
+            if self._started.get(container_id) is not None:
+                return
+            refused_before = container_id in self._started
+            self._started[container_id] = self._clock.now()
+        try:
+            self._spawn(partial(self._run, session_id, container_id))
+        except Exception:
+            self._started[container_id] = None
+            if not refused_before:
+                _logger.exception("The log reader of session %s could not start", session_id)
 
-    def follow(self, session_id: UUID) -> None:
+    def _run(self, session_id: UUID, container_id: str) -> None:
+        try:
+            self.follow(session_id, container_id)
+        except Exception:
+            self._started[container_id] = None
+            _logger.exception("The log reader of session %s ended unexpectedly", session_id)
+
+    def start_missing(self) -> None:
+        noted = tuple(self._started)
+        running = {
+            session.container_id: session.id
+            for session in self._sessions.list_sessions(state=SessionState.RUNNING)
+        }
+        for container_id in noted:
+            if container_id not in running:
+                self._started.pop(container_id, None)
+        for container_id, session_id in running.items():
+            if container_id is not None:
+                self.start(session_id, container_id)
+
+    def quiet_from(self, session: Session, checked_from: datetime) -> datetime:
+        started = self._started.get(session.container_id or "")
+        return max(checked_from, started or self._clock.now())
+
+    def follow(self, session_id: UUID, container_id: str) -> None:
         failures, reached = 0, 0
         while True:
             started = self._clock.now()
-            error = self._read(session_id)
+            error = self._read(session_id, container_id)
             if error is None:
                 return
             if isinstance(error, _CancelPendingError):
                 self._wait(READ_AGAIN_SECONDS[0])
                 continue
-            offset = self._offset_to_continue(session_id, error, reached)
+            offset = self._offset_to_continue(session_id, error, (container_id, reached))
             if offset is None:
                 return
             if offset > reached or self._clock.now() - started >= _READ_WELL:
@@ -47,27 +109,29 @@ class LogReaders:
             failures = min(failures + 1, len(READ_AGAIN_SECONDS))
             self._wait(READ_AGAIN_SECONDS[failures - 1])
 
-    def _read(self, session_id: UUID) -> Exception | None:
+    def _read(self, session_id: UUID, container_id: str) -> Exception | None:
         try:
-            before = self._sessions.get_session(session_id)
-            if before.state != SessionState.RUNNING:
+            if not _reads(self._sessions.get_session(session_id), container_id):
                 return None
             after = self._sessions.consume_logs(session_id)
         except Exception as exc:
             _logger.exception("Session log reader failed for %s", session_id)
             return exc
-        if after.state != SessionState.RUNNING or after.container_id != before.container_id:
-            return None
-        return _CancelPendingError()
+        return _CancelPendingError() if _reads(after, container_id) else None
 
-    def _offset_to_continue(self, session_id: UUID, error: Exception, reached: int) -> int | None:
+    def _offset_to_continue(
+        self, session_id: UUID, error: Exception, place: tuple[str, int]
+    ) -> int | None:
+        container_id, reached = place
         try:
+            if not _reads(self._sessions.get_session(session_id), container_id):
+                return None
             self._sessions.hold_for_problem(session_id, SessionState.RUNNING, error)
             session = self._sessions.get_session(session_id)
         except Exception:
             _logger.exception("The failed log reader of %s could not be recorded", session_id)
             return reached
-        return session.stream_line_offset if session.state == SessionState.RUNNING else None
+        return session.stream_line_offset if _reads(session, container_id) else None
 
     def _gave_up(self, session_id: UUID, error: Exception) -> bool:
         try:

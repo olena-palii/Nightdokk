@@ -51,7 +51,7 @@ def _wait(stalls: LimitScheduler, clock: FakeClock, length: timedelta) -> None:
 
 def test_a_turn_silent_for_20_minutes_is_stalled(lifecycle: Lifecycle) -> None:
     service, session, _, clock, _ = lifecycle
-    stalls = LimitScheduler(service, clock, lambda _: None)
+    stalls = LimitScheduler(service, clock)
     service.start(session, "hello")
     stalls.tick()
     _wait(stalls, clock, QUIET - timedelta(seconds=30))
@@ -65,7 +65,7 @@ def test_a_turn_silent_for_20_minutes_is_stalled(lifecycle: Lifecycle) -> None:
 
 def test_a_running_tool_call_is_never_stalled(lifecycle: Lifecycle) -> None:
     service, session, execution, clock, _ = lifecycle
-    stalls = LimitScheduler(service, clock, lambda _: None)
+    stalls = LimitScheduler(service, clock)
     service.start(session, "hello")
     execution.interrupt = True
     execution.lines = ["id\n", "tool\n"]
@@ -82,7 +82,7 @@ def test_a_running_tool_call_is_never_stalled(lifecycle: Lifecycle) -> None:
 
 def test_a_sleeping_laptop_does_not_stall_a_session(lifecycle: Lifecycle) -> None:
     service, session, _, clock, _ = lifecycle
-    stalls = LimitScheduler(service, clock, lambda _: None)
+    stalls = LimitScheduler(service, clock)
     service.start(session, "hello")
     stalls.tick()
     clock.offset = timedelta(hours=1)
@@ -96,7 +96,7 @@ def test_output_between_the_scan_and_the_stop_keeps_the_session_running(
     lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     service, session, execution, clock, _ = lifecycle
-    stalls = LimitScheduler(service, clock, lambda _: None)
+    stalls = LimitScheduler(service, clock)
     service.start(session, "hello")
     stalls.tick()
     _wait(stalls, clock, QUIET - timedelta(seconds=30))

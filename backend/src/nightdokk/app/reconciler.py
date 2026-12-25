@@ -1,6 +1,3 @@
-from collections.abc import Callable
-from uuid import UUID
-
 from nightdokk.app.container_cleanup import ContainerCleanup
 from nightdokk.app.sessions import SessionService
 from nightdokk.core.ports import ExecutionNodePort
@@ -8,15 +5,9 @@ from nightdokk.core.state_machine import SessionState
 
 
 class StartupReconciler:
-    def __init__(
-        self,
-        sessions: SessionService,
-        execution: ExecutionNodePort,
-        attach: Callable[[UUID], None],
-    ) -> None:
+    def __init__(self, sessions: SessionService, execution: ExecutionNodePort) -> None:
         self._sessions = sessions
         self._execution = execution
-        self._attach = attach
         self.cleanup = ContainerCleanup(sessions)
 
     def reconcile(self) -> None:
@@ -35,11 +26,7 @@ class StartupReconciler:
             ):
                 continue
             active.pop(container.session_id)
-            self._sessions.reattach(session, container.id)
-            if container.running:
-                self._attach(session.id)
-            else:
-                self._sessions.consume_logs(session.id)
+            self._sessions.reattach(session, container)
         for missing in active.values():
             self._sessions.fail_missing_container(missing)
         self.cleanup.stop_left_over()
