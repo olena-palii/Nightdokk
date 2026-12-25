@@ -1,3 +1,4 @@
+import { Ban, Check } from 'lucide-react';
 import { useState } from 'react';
 import {
   AutoGrowTextArea,
@@ -107,6 +108,12 @@ export function BadgesChipsPage() {
             {tone}
           </Badge>
         ))}
+        <Badge tone="done" icon={Check}>
+          Expected
+        </Badge>
+        <Badge tone="danger" icon={Ban}>
+          Not expected
+        </Badge>
       </Section>
 
       <Section title="Project chips">

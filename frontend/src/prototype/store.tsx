@@ -38,7 +38,7 @@ import { useMockExperiments } from './slices/experiments';
 import { useMockInbox } from './slices/inbox';
 import { MOCK_INSIGHTS } from './slices/insights';
 import { useMockIssues } from './slices/issues';
-import { MOCK_LIBRARY } from './slices/library';
+import { useMockLibrary } from './slices/library';
 import { useMockLimits } from './slices/limits';
 import { useMockNotes } from './slices/notes';
 import { useMockProfiles } from './slices/profiles';
@@ -91,6 +91,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
   const defaultTheme = useMockDefaultTheme();
   const remoteAccess = useMockRemoteAccess();
   const blindTests = useMockBlindTests(setRuns);
+  const library = useMockLibrary();
   const demo = useMockDemo(blindTests.completeBlindRounds);
 
   return [
@@ -111,7 +112,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
     provideBlindTests(blindTests.store),
     provideInsights(MOCK_INSIGHTS),
     provideRunLoad(MOCK_RUN_LOAD),
-    provideLibrary(MOCK_LIBRARY),
+    provideLibrary(library.store),
     provideRunPlans(MOCK_RUN_PLANS),
     provideDemoControls(demo.store),
     provideRunDecisions(RUN_DECISIONS),
