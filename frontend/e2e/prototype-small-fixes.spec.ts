@@ -1,4 +1,5 @@
 import { expect, test, type Page, type ViewportSize } from '@playwright/test';
+import { designs, showDesign } from './designs';
 import { laptop, monitor, phone, screens, tabletLandscape, tabletPortrait } from './screens';
 
 const painted = (page: Page) =>
@@ -139,19 +140,22 @@ test('the agents filter shows every option without its own scroller', async ({ p
   expect(hidden).toBeLessThanOrEqual(0);
 });
 
-test('the start of a measure is marked at full height on a day with no issues', async ({ page }) => {
-  await open(page, 'issues/tags', laptop);
-  const bar = page.locator('.spark > [data-applied][data-empty]').first();
-  await expect(bar).toBeAttached();
-  const mark = await bar.evaluate((day) => {
-    const drawn = getComputedStyle(day, '::before');
-    return {
-      height: Number.parseFloat(drawn.height),
-      width: Number.parseFloat(drawn.width),
-      chart: day.parentElement?.getBoundingClientRect().height ?? 0,
-    };
+for (const design of designs) {
+  test(`the start of a measure is marked at full height on a day with no issues in ${design}`, async ({ page }) => {
+    await open(page, 'issues/tags', laptop);
+    await showDesign(page, design);
+    const bar = page.locator('.spark > [data-applied][data-empty]').first();
+    await expect(bar).toBeAttached();
+    const mark = await bar.evaluate((day) => {
+      const drawn = getComputedStyle(day, '::before');
+      return {
+        height: Number.parseFloat(drawn.height),
+        width: Number.parseFloat(drawn.width),
+        chart: day.parentElement?.getBoundingClientRect().height ?? 0,
+      };
+    });
+    expect(mark.width).toBeGreaterThanOrEqual(2);
+    expect(mark.chart).toBeGreaterThan(0);
+    expect(mark.height).toBeGreaterThanOrEqual(mark.chart);
   });
-  expect(mark.width).toBeGreaterThanOrEqual(2);
-  expect(mark.chart).toBeGreaterThan(0);
-  expect(mark.height).toBeGreaterThanOrEqual(mark.chart);
-});
+}
