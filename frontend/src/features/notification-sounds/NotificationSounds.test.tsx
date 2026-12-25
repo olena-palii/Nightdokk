@@ -1,10 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { StrictMode } from 'react';
+import { StrictMode, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PrototypeStoreProvider } from '@/prototype/store';
-import { useDemoControls } from '@/store/demo';
+import type { Run } from '@/domain/types';
+import { StoreProviders } from '@/store/createSlice';
+import { provideLimits, useLimitsStore } from '@/store/limits';
 import { useProjectsStore } from '@/store/projects';
-import { useRunsStore } from '@/store/runs';
+import { provideRuns, useRunsStore } from '@/store/runs';
 import { useSoundsStore } from '@/store/sounds';
 import { NotificationSounds } from './NotificationSounds';
 import { playSound } from './playSound';
@@ -13,22 +15,52 @@ vi.mock('./playSound', () => ({ playSound: vi.fn(() => Promise.resolve(true)) })
 
 const played = () => vi.mocked(playSound).mock.calls.map(([event]) => event);
 
-function Controls() {
-  const demo = useDemoControls();
-  if (!demo) throw new Error('The demo controls are not provided');
-  const store = { ...demo, ...useProjectsStore(), ...useRunsStore(), ...useSoundsStore() };
+function SoundsWithChanges() {
+  const runsStore = useRunsStore();
+  const limitsStore = useLimitsStore();
+  const [changes, setChanges] = useState<Record<string, Partial<Run>>>({});
+  const [lowLimit, setLowLimit] = useState(false);
+  const store = { ...useProjectsStore(), ...useSoundsStore(), ...runsStore };
+  const runs = runsStore.runs.map((run) => ({ ...run, ...changes[run.id] }));
+  const limits = limitsStore.limits.map((limit) =>
+    lowLimit && limit.provider === 'claude' && limit.windows
+      ? { ...limit, windows: limit.windows.map((window) => (window.kind === '5h' ? { ...window, remainingPct: 9 } : window)) }
+      : limit,
+  );
+  const changeRunning = (count: number, change: (run: Run) => Partial<Run>) => {
+    const running = runs.filter((run) => run.status.state === 'running');
+    const visibleFirst = [
+      ...running.filter((run) => store.isProjectVisible(run.projectId)),
+      ...running.filter((run) => !store.isProjectVisible(run.projectId)),
+    ];
+    const targets = visibleFirst.slice(0, count);
+    if (targets.length !== count) throw new Error('Not enough running runs');
+    setChanges((previous) => ({ ...previous, ...Object.fromEntries(targets.map((run) => [run.id, change(run)])) }));
+  };
+  const ask = (count: number) => changeRunning(count, () => ({ status: { state: 'waiting_input', reason: 'question' } }));
+  const finish = () =>
+    changeRunning(1, (run) => ({
+      status: { state: 'completed' },
+      pr: {
+        number: 230,
+        title: run.title,
+        state: 'open',
+        checks: { passed: 9, failed: 0, pending: 0 },
+        review: 'awaiting_you',
+        conflict: false,
+        unresolvedComments: 0,
+        unavailableReason: null,
+      },
+    }));
   const waiting = store.runs.find((run) => run.status.state === 'waiting_input');
   const idleProject = store.projects.find(
     (project) => !store.runs.some((run) => run.projectId === project.id && run.status.state === 'running'),
   );
   const actions: Record<string, () => void> = {
-    'Ask a question': () => store.simulateEvent('request'),
-    'Ask two questions': () => {
-      store.simulateEvent('request');
-      store.simulateEvent('request');
-    },
-    'Finish a run': () => store.simulateEvent('ready'),
-    'Lower the limit': () => store.simulateEvent('limit'),
+    'Ask a question': () => ask(1),
+    'Ask two questions': () => ask(2),
+    'Finish a run': finish,
+    'Lower the limit': () => setLowLimit(true),
     'Hide the running projects': () => {
       if (idleProject) store.selectOnlyProject(idleProject.id);
     },
@@ -39,11 +71,18 @@ function Controls() {
     'Turn sounds off': () => store.setSoundSettings({ enabled: false, volume: 0.4 }),
     'Turn sounds on': () => store.setSoundSettings({ enabled: true, volume: 0.4 }),
   };
-  return Object.entries(actions).map(([name, onClick]) => (
-    <button key={name} type="button" onClick={onClick}>
-      {name}
-    </button>
-  ));
+  return (
+    <>
+      <StoreProviders slices={[provideRuns({ ...runsStore, runs }), provideLimits({ ...limitsStore, limits })]}>
+        <NotificationSounds />
+      </StoreProviders>
+      {Object.entries(actions).map(([name, onClick]) => (
+        <button key={name} type="button" onClick={onClick}>
+          {name}
+        </button>
+      ))}
+    </>
+  );
 }
 
 function click(...names: string[]) {
@@ -56,8 +95,7 @@ describe('NotificationSounds', () => {
     render(
       <StrictMode>
         <PrototypeStoreProvider>
-          <NotificationSounds />
-          <Controls />
+          <SoundsWithChanges />
         </PrototypeStoreProvider>
       </StrictMode>,
     );

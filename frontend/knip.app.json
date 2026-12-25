@@ -5,12 +5,7 @@
   "include": ["files", "exports", "types"],
   // The live event stream, which nothing imports until sessions move from the prototype into the product.
   // themeContract.ts lists what every theme must give; its test reads it, the app does not.
-  "ignoreFiles": [
-    "src/api/events.ts",
-    "src/features/demo-events/DemoEventsPanel.tsx",
-    "src/hooks/useEventStream.ts",
-    "src/styles/themeContract.ts"
-  ],
+  "ignoreFiles": ["src/api/events.ts", "src/hooks/useEventStream.ts", "src/styles/themeContract.ts"],
   "ignoreExportsUsedInFile": true,
   "tags": ["-galleryOnly"],
   "vite": false,

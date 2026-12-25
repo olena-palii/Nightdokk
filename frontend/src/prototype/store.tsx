@@ -56,7 +56,7 @@ export interface PrototypeStoreProviderProps {
 function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[]): Provide[] {
   const projects = useMockProjects(initialProjectClones);
   const { nextKey } = projects;
-  const { projects: projectList, selectedProjectIds, isProjectVisible } = projects.store;
+  const { projects: projectList, selectedProjectIds } = projects.store;
   const runs = useMockRuns(initialRuns);
   const { setRuns } = runs;
   const limits = useMockLimits();
@@ -88,12 +88,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
   const backups = useMockBackups();
   const remoteAccess = useMockRemoteAccess();
   const blindTests = useMockBlindTests(setRuns);
-  const demo = useMockDemo({
-    setLimits: limits.setLimits,
-    setRuns,
-    isProjectVisible,
-    completeBlindRounds: blindTests.completeBlindRounds,
-  });
+  const demo = useMockDemo(blindTests.completeBlindRounds);
 
   return [
     provideProjects(projects.store),

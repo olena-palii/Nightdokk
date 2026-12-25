@@ -19,7 +19,6 @@ import {
   TaskPlanningGalleryPage,
 } from './pages/Features';
 import { NotificationSoundsGalleryPage } from './pages/NotificationSounds';
-import { DemoEventsGalleryPage } from './pages/DemoEvents';
 import { ProjectHistoryGalleryPage } from './pages/ProjectHistory';
 import { NewProjectGalleryPage } from './pages/NewProject';
 import { ObsidianNotesGalleryPage } from './pages/ObsidianNotes';
@@ -80,7 +79,6 @@ export const galleryGroups: GalleryGroup[] = [
       { id: 'features/knowledge', label: 'Knowledge', component: KnowledgeGalleryPage, hasOwnHeader: true },
       { id: 'features/issues', label: 'Issues', component: IssuesGalleryPage, hasOwnHeader: true },
       { id: 'features/notification-sounds', label: 'Notification Sounds', component: NotificationSoundsGalleryPage },
-      { id: 'features/demo-events', label: 'Demo Events', component: DemoEventsGalleryPage },
       { id: 'features/new-project', label: 'New Project', component: NewProjectGalleryPage },
       { id: 'features/project-history', label: 'Project History', component: ProjectHistoryGalleryPage },
       { id: 'features/obsidian-notes', label: 'Obsidian Notes', component: ObsidianNotesGalleryPage },
