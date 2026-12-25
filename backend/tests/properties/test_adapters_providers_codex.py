@@ -3,9 +3,15 @@ import json
 from hypothesis import given
 from hypothesis import strategies as st
 
-from json_lines import is_json_object, reported, shaped_objects
+from json_lines import has_types, is_json_object, reported, shaped_objects
 from nightdokk.adapters.providers.codex import CodexProvider
-from nightdokk.core.ports import CompletedEvent, TokenCounts, TokenUsageEvent
+from nightdokk.core.ports import (
+    CompletedEvent,
+    TokenCounts,
+    TokenUsageEvent,
+    ToolCallEvent,
+    ToolResultEvent,
+)
 
 PROVIDER = CodexProvider("/opt/bin/codex")
 TYPES = (
@@ -18,6 +24,15 @@ TYPES = (
 )
 FIELDS = ("thread_id", "item", "usage", "error", "message")
 TOKENS = st.integers(min_value=0)
+ITEM_EVENTS = ("item.started", "item.updated", "item.completed")
+TOOL_ITEMS = ("command_execution", "mcp_tool_call", "file_change", "web_search")
+QUIET_ITEMS = ("agent_message", "reasoning", "collab_tool_call", "todo_list")
+QUIET_LINES: tuple[dict[str, object], ...] = (
+    {"type": "turn.started"},
+    *({"type": kind, "item": {"type": item}} for kind in ITEM_EVENTS for item in QUIET_ITEMS),
+    *({"type": "item.updated", "item": {"type": item}} for item in TOOL_ITEMS),
+)
+FIELD_TYPES = {"thread_id": str, "item": dict, "usage": dict, "error": dict, "message": str}
 
 
 @given(st.text().filter(lambda text: text.strip() != "" and not is_json_object(text)))
@@ -49,12 +64,55 @@ def test_prompt_is_never_read_as_an_option(prompt: str, resume: str | None) -> N
         assert resume in command[:-1]
 
 
+def _may_be_quiet(line: dict[str, object]) -> bool:
+    if not has_types(line, FIELD_TYPES) or {} in line.values():
+        return False
+    match line:
+        case {"type": "turn.started"}:
+            return True
+        case {"type": "item.completed", "item": {"type": str(item)}}:
+            return item in QUIET_ITEMS
+        case _:
+            return False
+
+
 @given(shaped_objects(TYPES, FIELDS))
 def test_any_shape_of_a_known_line_is_read_or_reported(line: dict[str, object]) -> None:
     text = json.dumps(line)
     events = PROVIDER.parse_stream_line(text)
-    silent = line["type"] in ("item.completed", "turn.started")
-    assert reported(events) or events or silent
+    assert events or _may_be_quiet(line)
+
+
+@given(st.sampled_from(QUIET_LINES))
+def test_a_line_that_says_nothing_new_gives_no_event(line: dict[str, object]) -> None:
+    assert PROVIDER.parse_stream_line(json.dumps(line)) == ()
+
+
+@given(
+    st.sampled_from(QUIET_LINES),
+    st.sampled_from(("thread_id", "item", "usage", "error", "message")),
+    st.integers(),
+)
+def test_a_broken_field_is_reported_on_a_quiet_line(
+    line: dict[str, object], field: str, value: int
+) -> None:
+    assert reported(PROVIDER.parse_stream_line(json.dumps({**line, field: value})))
+
+
+@given(st.sampled_from(TOOL_ITEMS))
+def test_every_tool_item_is_a_call_and_then_a_result(item: str) -> None:
+    started, completed = (
+        PROVIDER.parse_stream_line(json.dumps({"type": kind, "item": {"type": item}}))
+        for kind in ("item.started", "item.completed")
+    )
+    assert started == (ToolCallEvent(item, running=True),)
+    assert completed == (ToolResultEvent(1),)
+
+
+@given(st.sampled_from(ITEM_EVENTS), st.text())
+def test_a_new_item_type_is_reported(kind: str, name: str) -> None:
+    line = json.dumps({"type": kind, "item": {"type": "future:" + name}})
+    assert reported(PROVIDER.parse_stream_line(line))
 
 
 @given(TOKENS, TOKENS, TOKENS, TOKENS)
