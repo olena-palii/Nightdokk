@@ -203,8 +203,8 @@
   --token-chart-checks-edge: oklch(0.616 0.095 205);
   --token-chart-review: var(--token-fill-review);
   --token-chart-review-edge: var(--token-review);
-  --token-chart-manual: oklch(0.664 0.102 205);
-  --token-chart-manual-edge: oklch(0.616 0.095 205);
+  --token-chart-manual: var(--token-fill-attention);
+  --token-chart-manual-edge: var(--token-attention);
   --token-chart-waiting: var(--token-fill-neutral);
   --token-chart-waiting-edge: var(--token-border-strong);
   --token-chart-good: var(--token-fill-success);

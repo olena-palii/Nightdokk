@@ -203,8 +203,8 @@
   --token-chart-checks-edge: var(--token-info);
   --token-chart-review: var(--token-fill-review);
   --token-chart-review-edge: var(--token-review);
-  --token-chart-manual: var(--token-fill-info);
-  --token-chart-manual-edge: var(--token-info);
+  --token-chart-manual: var(--token-fill-attention);
+  --token-chart-manual-edge: var(--token-attention);
   --token-chart-waiting: var(--token-fill-neutral);
   --token-chart-waiting-edge: var(--token-border-strong);
   --token-chart-good: var(--token-fill-success);
