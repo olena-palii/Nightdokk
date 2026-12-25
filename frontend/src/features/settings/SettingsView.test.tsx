@@ -14,22 +14,15 @@ function renderSettingsView() {
 describe('SettingsView', () => {
   beforeEach(() => window.localStorage.clear());
 
-  it('updates a project marker', () => {
+  it('opens on General, the first of its tabs', () => {
     renderSettingsView();
-    fireEvent.click(screen.getByRole('tab', { name: /Project Colors/ }));
-
-    expect(screen.getByRole('heading', { name: 'Project Colors' })).toBeInTheDocument();
-
-    const selector = screen.getByRole('combobox', { name: 'Nightdokk color' });
-    expect(selector).toHaveTextContent('Automatic');
-
-    fireEvent.click(selector);
-    fireEvent.click(screen.getByRole('option', { name: 'Mint' }));
-    expect(selector).toHaveTextContent('Mint');
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['General', 'Run Limits', 'Sounds']);
+    expect(screen.getByRole('tab', { name: 'General' })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('opens on run limits and saves a typed limit when you leave the field, with Undo', () => {
+  it('saves a typed run limit when you leave the field, with Undo', () => {
     renderSettingsView();
+    fireEvent.click(screen.getByRole('tab', { name: 'Run Limits' }));
     expect(screen.getByRole('heading', { name: 'Run limits' })).toBeInTheDocument();
     const rounds = screen.getByRole('spinbutton', { name: /Rounds per run/ });
     expect(rounds).toHaveAttribute('aria-valuenow', '7');
@@ -49,6 +42,7 @@ describe('SettingsView', () => {
 
   it("resets the limits to their defaults from the panel's last row", () => {
     renderSettingsView();
+    fireEvent.click(screen.getByRole('tab', { name: 'Run Limits' }));
     fireEvent.click(screen.getByRole('button', { name: 'Increase Budget per run' }));
     expect(screen.getByRole('status')).toHaveTextContent('Budget per run saved: $5.5');
     fireEvent.click(screen.getByRole('button', { name: 'Reset to defaults' }));
@@ -57,13 +51,8 @@ describe('SettingsView', () => {
     expect(screen.getByText('Defaults: 7 rounds, $5, 2 000 000 tokens')).toBeInTheDocument();
   });
 
-  it("tells you a project's colors and the sounds were saved", () => {
+  it('tells you the sounds were saved', () => {
     renderSettingsView();
-    fireEvent.click(screen.getByRole('tab', { name: /Project Colors/ }));
-    fireEvent.click(screen.getByRole('combobox', { name: 'Nightdokk color' }));
-    fireEvent.click(screen.getByRole('option', { name: 'Mint' }));
-    expect(screen.getByRole('status')).toHaveTextContent('Nightdokk colors saved: Mint');
-
     fireEvent.click(screen.getByRole('tab', { name: /Sounds/ }));
     fireEvent.click(screen.getByRole('switch', { name: 'Notification sounds' }));
     expect(screen.getByText('Notification sounds turned off')).toBeInTheDocument();

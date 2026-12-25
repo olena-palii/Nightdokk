@@ -268,7 +268,7 @@ Capture to inbox takes text, and a picture pasted or dropped on the field.
 
 The sidebar lists every page at once, with its icon, name and count, and marks the open one (`frontend/src/features/app-shell/SideNav.tsx`). Below 1100px it narrows to icons with the names as tooltips, and at 700px and below it is hidden, so the Map is the way between pages. **Map** in the masthead lists the same pages by family: Knowledge; Inbox; Agents with Stages and Agents & Skills; Boards with Projects; Statistics with Blind test; Issues with Prevention and Experiments. The masthead counts open their views. In the prototype, Statistics compares orchestrators and jobs within the project filter. The four stage names appear above aligned status markers and repeat inside each card on narrow screens. The live list reports tokens and time. The prototype shows dollar costs when all reached steps report them.
 
-**Settings** has a General section with the theme and daily backups (`auto_backup`), kept by the Control Plane. The prototype shows the same section beside its run limits, project colors and sounds.
+**Settings** has a General section with the theme and daily backups (`auto_backup`), kept by the Control Plane. The prototype shows the same section beside its run limits and sounds.
 
 The [prototype](./frontend/src/prototype/README.md) (`npm run prototype`) shows the planned UI with mocked data and does not call the Control Plane. A one-time link [opens it on another device](./docs/development.md#the-prototype-on-another-device) of the home network, from a server that has no Control Plane behind it. Features move from it into the product one at a time, and it stays beside the product for the next ones.
 

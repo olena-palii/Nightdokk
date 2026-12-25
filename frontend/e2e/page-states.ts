@@ -94,8 +94,6 @@ export const pageStates: PageState[] = [
   { name: 'Experiments, create', route: 'experiments', open: press('Create experiment') },
   { name: 'Experiment report', route: 'experiments', open: press(/^Report for /) },
   { name: 'Settings', route: 'settings' },
-  { name: 'Settings, general', route: 'settings', open: tab('General') },
-  { name: 'Settings, project colors', route: 'settings', open: tab(/Project Colors/) },
-  { name: 'Settings, demo events', route: 'settings', open: tab('Demo Events') },
+  { name: 'Settings, run limits', route: 'settings', open: tab('Run Limits') },
   { name: 'Settings, sounds', route: 'settings', open: tab('Sounds') },
 ];
