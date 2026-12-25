@@ -3,13 +3,9 @@ name: writing-layout-tests
 description: How to write layout tests for the frontend. Use before adding or changing a layout test, and before adding a page, menu, dialog or details that a layout test must open.
 ---
 
-# Writing layout tests
-
-A change that users can't see must not make the test fail.
-
 ## What a layout test checks
 
-One test opens every page state in a shared list on every screen and finds what is cut off, overlaps or leaves the screen. For a new page, or a menu, dialog or details that open on it, add a line to that list. Write a separate layout test only for something that test cannot see.
+One test opens every page state in a shared list on every screen and finds what is cut off, overlaps or leaves the screen. For a new page, or a menu, dialog or details that open on it, add a line to that list. Write a separate layout test only for something that test cannot see. A change that users can't see must not make the test fail.
 
 ## Screen sizes for layout tests
 
