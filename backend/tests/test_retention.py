@@ -27,13 +27,13 @@ from nightdokk.core.models import (
 from nightdokk.core.ports import TokenCounts, UsageRecord
 from nightdokk.core.state_machine import SessionState, transition
 from nightdokk.features.analytics.sqlite import SqliteAnalyticsRepository
-from support import session_like
+from support import GIT, session_like
 
 
 def _host(clock: FakeClock, workspaces: Path, artifacts: Path) -> SessionHost:
     return SessionHost(
         execution=FakeExecutionNode(),
-        vcs=GitVcsAdapter(Path("/usr/bin/git")),
+        vcs=GitVcsAdapter(Path(GIT)),
         clock=clock,
         storage=SessionStorage(workspaces, artifacts, 100, 4096),
     )
@@ -55,14 +55,12 @@ def test_prunes_expired_storage_and_preserves_analytics(
     sessions = SqliteSessionRepository(db)
     events = SqliteEventRepository(db)
     usage = SqliteTokenUsageRepository(db)
-    vcs = GitVcsAdapter(Path("/usr/bin/git"))
+    vcs = GitVcsAdapter(Path(GIT))
     repo = SqliteProjectRepository(db).get_project(initial.project_id).repo_path
-    subprocess.run(
-        ["/usr/bin/git", "init", "-b", "main"], cwd=repo, check=True, capture_output=True
-    )
+    subprocess.run([GIT, "init", "-b", "main"], cwd=repo, check=True, capture_output=True)
     subprocess.run(
         [
-            "/usr/bin/git",
+            GIT,
             "-c",
             "user.name=Test",
             "-c",
@@ -134,7 +132,7 @@ def test_keeps_a_run_workspace_until_its_last_session_expires(
     db, initial = stored_session
     sessions = SqliteSessionRepository(db)
     repo = SqliteProjectRepository(db).get_project(initial.project_id).repo_path
-    git = ["/usr/bin/git", "-c", "user.name=Test", "-c", "user.email=t@example.com"]
+    git = [GIT, "-c", "user.name=Test", "-c", "user.email=t@example.com"]
     for arguments in (["init", "-b", "main"], ["commit", "--allow-empty", "-m", "initial"]):
         subprocess.run([*git, *arguments], cwd=repo, check=True, capture_output=True)
     run = OrchestratorRun(
@@ -164,9 +162,7 @@ def test_keeps_a_run_workspace_until_its_last_session_expires(
     clock = FakeClock()
     host = _host(clock, tmp_path / "sessions", tmp_path / "artifacts")
     workspace = host.storage.workspaces / str(run.id) / "workspace"
-    GitVcsAdapter(Path("/usr/bin/git")).create_isolated_clone(
-        repo, f"nightdokk/{run.id}", workspace
-    )
+    GitVcsAdapter(Path(GIT)).create_isolated_clone(repo, f"nightdokk/{run.id}", workspace)
     retention = RetentionService(
         repository=SqliteRetentionRepository(db),
         branches=_branches(db, host),
@@ -238,7 +234,7 @@ def test_a_refused_fetch_is_tried_again_so_a_clone_with_fixed_commits_is_pruned(
 ) -> None:
     db, initial = stored_session
     repo = SqliteProjectRepository(db).get_project(initial.project_id).repo_path
-    git = ["/usr/bin/git", "-c", "user.name=Test", "-c", "user.email=t@example.com"]
+    git = [GIT, "-c", "user.name=Test", "-c", "user.email=t@example.com"]
     for arguments in (["init", "-b", "main"], ["commit", "--allow-empty", "-m", "initial"]):
         subprocess.run([*git, *arguments], cwd=repo, check=True, capture_output=True)
     identifier = uuid4()
@@ -256,7 +252,7 @@ def test_a_refused_fetch_is_tried_again_so_a_clone_with_fixed_commits_is_pruned(
     clock = FakeClock()
     host = _host(clock, tmp_path / "sessions", tmp_path / "artifacts")
     workspace = host.storage.workspace(session)
-    GitVcsAdapter(Path("/usr/bin/git")).create_isolated_clone(repo, branch, workspace)
+    GitVcsAdapter(Path(GIT)).create_isolated_clone(repo, branch, workspace)
     subprocess.run(
         [*git, "commit", "--allow-empty", "-m", "fixed"],
         cwd=workspace,

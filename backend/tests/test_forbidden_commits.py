@@ -5,7 +5,7 @@ from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.core.forbidden import ENV_VAR, MESSAGE_ENV
 from nightdokk.core.models import OrchestratorRunState, RoundsExhaustedReason, Session
-from support import Lifecycle
+from support import GIT, Lifecycle
 from test_orchestrator_runner import (
     RETRY_PIPELINE,
     DirectRun,
@@ -36,7 +36,7 @@ class Setup:
     def branch_exists(self) -> bool:
         name = self.direct.first().branch_name
         out = subprocess.run(
-            ["/usr/bin/git", "branch", "--list", name],
+            [GIT, "branch", "--list", name],
             cwd=self.repo,
             check=True,
             capture_output=True,

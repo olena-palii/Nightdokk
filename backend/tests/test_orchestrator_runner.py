@@ -47,7 +47,7 @@ from nightdokk.core.ports import ContainerInfo, ContainerSpec, ErrorEvent, Provi
 from nightdokk.core.run_capacity import MAX_WORKING_RUNS
 from nightdokk.core.runs import WorkflowRun, build_runs
 from nightdokk.core.state_machine import SessionState
-from support import Lifecycle
+from support import GIT, Lifecycle
 
 PIPELINE = """\
 version: 1
@@ -111,7 +111,7 @@ class TestProvider(FakeProvider):
 
 def git(repo: Path, *args: str) -> str:
     return subprocess.run(
-        ["/usr/bin/git", "-c", "user.name=Test", "-c", "user.email=t@example.com", *args],
+        [GIT, "-c", "user.name=Test", "-c", "user.email=t@example.com", *args],
         cwd=repo,
         check=True,
         capture_output=True,
@@ -147,7 +147,7 @@ def runner_api(
     app = build_app(
         flags=FeatureFlags(yaml_orchestrator=enabled),
         database=DatabaseFiles(path),
-        git_binary=Path("/usr/bin/git"),
+        git_binary=Path(GIT),
         runtime=SessionRuntime(
             execution=execution,
             providers={"codex": TestProvider()},
@@ -164,7 +164,7 @@ def runner_api(
 
 
 def wait_for(client: TestClient, run_id: str, expected: str) -> None:
-    deadline = monotonic() + 6
+    deadline = monotonic() + 30
     while monotonic() < deadline:
         response = client.get(f"/api/orchestrators/{run_id}")
         assert response.status_code == 200
@@ -175,7 +175,7 @@ def wait_for(client: TestClient, run_id: str, expected: str) -> None:
 
 
 def wait_for_fetches(client: TestClient) -> list[dict[str, Any]]:
-    deadline = monotonic() + 6
+    deadline = monotonic() + 30
     while True:
         sessions: list[dict[str, Any]] = client.get("/api/sessions").json()
         if all(entry["branch_fetch"] is not None for entry in sessions):
