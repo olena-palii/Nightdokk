@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { definitionSignals, signalVerdict } from './definitionSignals';
+import { INITIAL_ISSUES } from '@/mocks/mockData';
 import type { Usage } from './usage';
 import { summarizeUsage } from './usageMetrics';
 
@@ -42,6 +43,21 @@ it('calls it a trade when the latest version is sent back less but costs more to
 
 it('ignores a token change under ten percent', () => {
   expect(signalsOf([...rows(1, 6, {}), ...rows(2, 6, { tokens: 1_050 })])).toEqual([]);
+});
+
+it('follows the issue tag that its runs hit more often than the others', () => {
+  const issues = INITIAL_ISSUES.slice(0, 1).map((issue) => ({ ...issue, tags: ['flaky'] }));
+  const usage = [
+    ...rows(1, 3, { issues }),
+    ...rows(2, 3, {}),
+    ...rows(1, 5, {}).map((row, index) => ({ ...row, name: 'reviewer', runId: `other-${String(index)}` })),
+  ];
+  expect(signalsOf(usage)).toContainEqual({
+    tone: 'bad',
+    title: 'Runs with tidy-imports hit flaky issues more often',
+    detail: '50% of its runs (3 of 6) against 0% of the others.',
+    issueTag: 'flaky',
+  });
 });
 
 it('warns that the latest version has too few runs to trust', () => {
