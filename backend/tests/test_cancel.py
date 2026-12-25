@@ -9,6 +9,7 @@ from uuid import UUID
 
 import pytest
 
+from nightdokk.app import endings
 from nightdokk.app.containers import NetworkReleases
 from nightdokk.app.endings import End, Endings, Reason
 from nightdokk.app.limits import LimitScheduler
@@ -21,7 +22,7 @@ from nightdokk.core.ports import (
     NodeUnavailableError,
 )
 from nightdokk.core.state_machine import InvalidTransitionError, SessionState
-from support import Lifecycle
+from support import CancelDuringLaunch, Lifecycle
 
 type Launch = Callable[[Lifecycle], Session]
 
@@ -57,70 +58,70 @@ def _prepare(lifecycle: Lifecycle, launch: Launch) -> None:
         _stop_at(lifecycle, "wait" if launch is _reply else "quota")
 
 
-def _during_launch(
-    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, action: Callable[[], object]
-) -> None:
-    execution = lifecycle[2]
-    start = execution.start_container
-
-    def launch(spec: ContainerSpec) -> str:
-        container = start(spec)
-        action()
-        return container
-
-    monkeypatch.setattr(execution, "start_container", launch)
-
-
 @pytest.mark.parametrize("launch", [_first_start, _reply, _limit_resume])
-def test_a_cancel_while_a_container_starts_stops_it_and_stays(
+def test_a_cancel_while_a_container_starts_waits_for_it_and_stops_it(
     lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, launch: Launch
 ) -> None:
     service, session, execution, _, _ = lifecycle
     _prepare(lifecycle, launch)
-    _during_launch(lifecycle, monkeypatch, lambda: service.cancel(session.id))
-
+    cancel = CancelDuringLaunch(service, execution, monkeypatch)
     refused = BlockedHost(host="example.com", count=1)
     execution.blocked = NetworkBlockedPayload(hosts=(refused,), more_hosts=0)
 
-    assert launch(lifecycle).state is SessionState.CANCELLED
+    launch(lifecycle)
+    cancel.thread.join(5)
 
-    assert service.get_session(session.id).state is SessionState.CANCELLED
     launched = str(len(execution.launched))
+    ended = service.get_session(session.id)
+    assert (ended.state, ended.container_id) == (SessionState.CANCELLED, launched)
     assert execution.stopped[-1] == launched
     assert execution.released[-1] == launched
     assert "network_blocked" in [event.kind for event in service.events_after(session.id, 0)]
 
 
-@pytest.mark.parametrize("launch", [_reply, _limit_resume])
-def test_a_container_that_started_while_a_cancel_was_under_way_is_stopped(
+@pytest.mark.parametrize("launch", [_first_start, _reply, _limit_resume])
+def test_a_cancel_is_refused_when_the_container_it_waited_for_does_not_stop(
     lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, launch: Launch
 ) -> None:
     service, session, execution, _, _ = lifecycle
     _prepare(lifecycle, launch)
-    stopping, launched = Event(), Event()
     stop = execution.stop_container
-    cancel = Thread(target=service.cancel, args=(session.id,))
 
-    def slow_stop(container_id: str) -> None:
-        if container_id == "1" and cancel.is_alive() and not stopping.is_set():
-            stopping.set()
-            assert launched.wait(5)
+    def stop_only_from_the_launch(container_id: str) -> None:
+        if current_thread() is cancel.thread:
+            raise NodeTimeoutError
         stop(container_id)
 
-    def cancel_meanwhile() -> None:
-        cancel.start()
-        assert stopping.wait(5)
+    with monkeypatch.context() as patch:
+        cancel = CancelDuringLaunch(service, execution, patch)
+        patch.setattr(execution, "stop_container", stop_only_from_the_launch)
+        launch(lifecycle)
+        cancel.thread.join(5)
 
-    monkeypatch.setattr(execution, "stop_container", slow_stop)
-    _during_launch(lifecycle, monkeypatch, cancel_meanwhile)
+    launched = str(len(execution.launched))
+    running = service.get_session(session.id)
+    assert [type(error) for error in cancel.refused] == [NodeUnavailableError]
+    assert (running.state, running.container_id) == (SessionState.RUNNING, launched)
+    assert service.cancel(session.id).state is SessionState.CANCELLED
+    assert execution.stopped[-1] == launched
 
-    launch(lifecycle)
-    launched.set()
-    cancel.join(5)
 
-    ended = service.get_session(session.id)
-    assert (ended.state, ended.container_id) == (SessionState.CANCELLED, "2")
-    assert set(execution.stopped) == {"1", "2"}
+def test_a_cancel_is_refused_when_the_container_takes_too_long_to_start(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    monkeypatch.setattr(endings, "LAUNCH_WAIT_SECONDS", 0)
+    start = execution.start_container
+
+    def cancel_too_early(spec: ContainerSpec) -> str:
+        with pytest.raises(NodeUnavailableError):
+            service.cancel(session.id)
+        return start(spec)
+
+    monkeypatch.setattr(execution, "start_container", cancel_too_early)
+
+    assert service.start(session, "hello").state is SessionState.RUNNING
+    assert service.cancel(session.id).state is SessionState.CANCELLED
 
 
 def test_a_failed_start_does_not_replace_a_cancel(
@@ -128,14 +129,35 @@ def test_a_failed_start_does_not_replace_a_cancel(
 ) -> None:
     service, session, execution, _, _ = lifecycle
 
-    def fail(spec: ContainerSpec) -> str:
-        service.cancel(spec.session_id)
+    def fail(_: ContainerSpec) -> str:
         raise RuntimeError("no such image")
 
     monkeypatch.setattr(execution, "start_container", fail)
+    cancel = CancelDuringLaunch(service, execution, monkeypatch)
 
-    assert service.start(session, "hello").state is SessionState.CANCELLED
+    service.start(session, "hello")
+    cancel.thread.join(5)
+
     assert service.get_session(session.id).state is SessionState.CANCELLED
+
+
+@pytest.mark.parametrize("launch", [_reply, _limit_resume])
+def test_no_container_starts_while_a_cancel_is_under_way(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, launch: Launch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    _prepare(lifecycle, launch)
+    stop = execution.stop_container
+
+    def launch_meanwhile(container_id: str) -> None:
+        monkeypatch.setattr(execution, "stop_container", stop)
+        launch(lifecycle)
+        stop(container_id)
+
+    monkeypatch.setattr(execution, "stop_container", launch_meanwhile)
+
+    assert service.cancel(session.id).state is SessionState.CANCELLED
+    assert len(execution.launched) == 1
 
 
 @pytest.mark.parametrize("code", [0, 1, 137])
@@ -193,24 +215,6 @@ def test_a_cancel_says_so_when_podman_does_not_answer(lifecycle: Lifecycle) -> N
 
     execution.available = True
     assert service.cancel(session.id).state is SessionState.CANCELLED
-
-
-def test_a_container_that_survives_a_cancelled_launch_is_kept_for_the_next_stop(
-    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
-    service, session, execution, _, _ = lifecycle
-    _during_launch(lifecycle, monkeypatch, lambda: service.cancel(session.id))
-
-    def refuse(_: str) -> None:
-        raise RuntimeError("podman stop failed")
-
-    monkeypatch.setattr(execution, "stop_container", refuse)
-
-    assert service.start(session, "hello").state is SessionState.CANCELLED
-
-    stored = service.get_session(session.id)
-    assert (stored.state, stored.container_id) == (SessionState.CANCELLED, "1")
-    assert "Container 1 is still running" in caplog.text
 
 
 def _is_locked(folder: Path) -> bool:
@@ -313,49 +317,6 @@ def test_a_repeated_cancel_releases_the_network_that_could_not_be_released_befor
 
     kinds = [event.kind for event in service.events_after(session.id, 0)]
     assert "network_blocked" in kinds
-
-
-@pytest.mark.parametrize("launch", [_reply, _limit_resume])
-def test_a_container_left_by_a_cancel_that_failed_is_stopped_before_the_next_resume(
-    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, launch: Launch
-) -> None:
-    service, session, execution, _, _ = lifecycle
-    _prepare(lifecycle, launch)
-    stopping, resumed = Event(), Event()
-
-    def refuse_cancel() -> None:
-        with pytest.raises(RuntimeError, match="podman stop failed"):
-            service.cancel(session.id)
-
-    cancel = Thread(target=refuse_cancel)
-    stop = execution.stop_container
-
-    def fail_during_cancel(container_id: str) -> None:
-        if not cancel.is_alive():
-            return stop(container_id)
-        if container_id == "1":
-            stopping.set()
-            assert resumed.wait(5)
-        raise RuntimeError("podman stop failed")
-
-    def cancel_meanwhile() -> None:
-        if len(execution.launched) == 2:
-            cancel.start()
-            assert stopping.wait(5)
-
-    monkeypatch.setattr(execution, "stop_container", fail_during_cancel)
-    _during_launch(lifecycle, monkeypatch, cancel_meanwhile)
-    launch(lifecycle)
-    resumed.set()
-    cancel.join(5)
-    waiting = service.get_session(session.id)
-    assert waiting.state in (SessionState.PAUSED_LIMIT, SessionState.WAITING_INPUT)
-    execution.stopped.clear()
-
-    launch(lifecycle)
-
-    assert service.get_session(session.id).container_id == "3"
-    assert execution.stopped == ["2"]
 
 
 def test_a_network_release_that_failed_is_tried_again_and_never_replaces_a_result(
@@ -577,49 +538,6 @@ def test_a_cancel_waits_until_an_outage_is_recorded(
 
     assert service.get_session(session.id).state is ended
     assert execution.stopped == (["1"] if stops else [])
-
-
-def test_a_cancel_is_refused_while_a_container_that_started_meanwhile_does_not_stop(
-    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    service, session, execution, _, _ = lifecycle
-    _prepare(lifecycle, _reply)
-    stopping, launched = Event(), Event()
-    refused: list[NodeUnavailableError] = []
-    stop = execution.stop_container
-
-    def cancel() -> None:
-        try:
-            service.cancel(session.id)
-        except NodeUnavailableError as exc:
-            refused.append(exc)
-
-    canceller = Thread(target=cancel)
-
-    def stop_only_the_first(container_id: str) -> None:
-        if container_id == "2":
-            raise NodeTimeoutError
-        if current_thread() is canceller:
-            stopping.set()
-            assert launched.wait(5)
-        stop(container_id)
-
-    def cancel_meanwhile() -> None:
-        canceller.start()
-        assert stopping.wait(5)
-
-    with monkeypatch.context() as patch:
-        patch.setattr(execution, "stop_container", stop_only_the_first)
-        _during_launch(lifecycle, patch, cancel_meanwhile)
-        _reply(lifecycle)
-        launched.set()
-        canceller.join(5)
-
-    waiting = service.get_session(session.id)
-    assert (waiting.state, waiting.container_id) == (SessionState.WAITING_INPUT, "2")
-    assert len(refused) == 1
-    assert service.cancel(session.id).state is SessionState.CANCELLED
-    assert execution.stopped[-1] == "2"
 
 
 def test_a_cancel_already_sent_wins_over_a_clean_exit(

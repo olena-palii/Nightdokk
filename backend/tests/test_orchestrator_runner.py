@@ -48,7 +48,7 @@ from nightdokk.core.ports import ContainerInfo, ContainerSpec, ErrorEvent, Provi
 from nightdokk.core.run_capacity import MAX_WORKING_RUNS
 from nightdokk.core.runs import WorkflowRun, build_runs
 from nightdokk.core.state_machine import SessionState
-from support import Lifecycle
+from support import CancelDuringLaunch, Lifecycle
 
 PIPELINE = """\
 version: 1
@@ -473,16 +473,17 @@ def test_a_next_step_waits_when_podman_goes_away_after_the_commits_were_fetched(
 
 
 def test_a_step_cancelled_while_its_container_starts_cancels_the_run(
-    lifecycle: Lifecycle, stored_session: tuple[Database, Session]
+    lifecycle: Lifecycle,
+    stored_session: tuple[Database, Session],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    def cancel(_: Path) -> None:
-        direct.service.cancel(direct.runs.step_sessions(direct.run.id)[-1].id)
-
-    execution = AmendingSuccessorNode(cancel)
+    execution = FakeExecutionNode()
     direct = start_direct_run(lifecycle[0], stored_session, execution, TWO_STEP_PIPELINE)
     direct.finish_first(execution)
+    cancel = CancelDuringLaunch(direct.service, execution, monkeypatch)
 
     direct.runner.tick()
+    cancel.thread.join(5)
     direct.runner.tick()
 
     assert direct.runner.get_run(direct.run.id).state == OrchestratorRunState.CANCELLED

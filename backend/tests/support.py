@@ -1,15 +1,20 @@
 import hashlib
 import shutil
 from pathlib import Path
+from threading import Event, Thread, current_thread
 from uuid import UUID, uuid4
+
+import pytest
 
 from demo.fakes import NOW, FakeClock, FakeExecutionNode
 from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository, SqliteSnapshotRepository
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
 from nightdokk.adapters.sqlite.usage import SqliteTokenUsageRepository
+from nightdokk.app.endings import Endings
 from nightdokk.app.sessions import SessionService
 from nightdokk.core.models import ConfigSnapshot, Project, Session
+from nightdokk.core.ports import ContainerSpec
 from nightdokk.core.state_machine import SessionState
 
 _GIT_BIN = shutil.which("git")
@@ -69,3 +74,36 @@ def open_question(service: SessionService, session_id: UUID) -> int:
     question = service.get_session(session_id).question_id
     assert question is not None
     return question
+
+
+class CancelDuringLaunch:
+    def __init__(
+        self, service: SessionService, execution: FakeExecutionNode, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._service = service
+        self._waiting = Event()
+        self._start = execution.start_container
+        self.refused: list[RuntimeError] = []
+        self.thread = Thread()
+        wait = Endings.wait_for_launch
+
+        def signal_and_wait(endings: Endings, session_id: UUID) -> None:
+            if current_thread() is self.thread:
+                self._waiting.set()
+            wait(endings, session_id)
+
+        monkeypatch.setattr(Endings, "wait_for_launch", signal_and_wait)
+        monkeypatch.setattr(execution, "start_container", self._cancel_and_start)
+
+    def _cancel(self, session_id: UUID) -> None:
+        try:
+            self._service.cancel(session_id)
+        except RuntimeError as exc:
+            self.refused.append(exc)
+
+    def _cancel_and_start(self, spec: ContainerSpec) -> str:
+        self.thread = Thread(target=self._cancel, args=(spec.session_id,))
+        self.thread.start()
+        assert self._waiting.wait(5)
+        assert self._service.get_session(spec.session_id).state is not SessionState.CANCELLED
+        return self._start(spec)

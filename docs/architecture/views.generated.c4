@@ -13,7 +13,7 @@ model {
   nightdokk.control.features.wiring -[importsShared]-> nightdokk.control.core 'imports (shared)'
   nightdokk.control.adapters.sqlite -[importsShared]-> nightdokk.control.core 'imports (shared)'
   nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.stopping 'StartGate'
-  nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.containers 'NetworkReleases, stop_or_try_again, stop_unwanted'
+  nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.containers 'NetworkReleases, stop_or_try_again'
   nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.streamFiles 'LogReader, ReplyFile, UploadStore, append_pending_line, archive_stream, new_warnings, recover_pending_line'
   nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.sessionRepositories 'SessionRepositories'
   nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.stops 'Stopped, acknowledged, progress_changes, stop_changes, track_tool_calls, while_running'

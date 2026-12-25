@@ -71,16 +71,6 @@ def released_network(
         return None
 
 
-def stop_unwanted(
-    execution: ExecutionNodePort, session: Session, container_id: str
-) -> NetworkBlockedPayload | None:
-    try:
-        stop_or_try_again(execution, container_id)
-    except (RuntimeError, OSError):
-        _logger.exception("Container %s is still running", container_id)
-    return released_network(execution, session.validated_copy(container_id=container_id))
-
-
 class NetworkReleases:
     def __init__(self, execution: ExecutionNodePort) -> None:
         self._execution = execution

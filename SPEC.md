@@ -188,14 +188,33 @@ Backups use SQLite's online backup API. Never copy the database file while the a
 
 ## 5. Session states
 
-```text
-queued        → provisioning | cancelled
-provisioning  → running | failed | cancelled
-running       → waiting_input | paused_limit | paused_user | completed | failed | cancelled
-waiting_input → running | paused_user | cancelled | failed
-paused_limit  → running | paused_user | cancelled | failed
-paused_user   → running | cancelled
-completed, failed, cancelled: final
+```mermaid
+stateDiagram-v2
+    [*] --> queued
+    queued --> provisioning
+    queued --> cancelled
+    provisioning --> running
+    provisioning --> failed
+    provisioning --> cancelled
+    running --> waiting_input: the agent asks
+    running --> paused_limit: a limit, a failed turn, or Podman is gone
+    running --> paused_user
+    running --> completed
+    running --> failed
+    running --> cancelled
+    waiting_input --> running: your reply
+    waiting_input --> paused_user
+    waiting_input --> failed
+    waiting_input --> cancelled
+    paused_limit --> running: a resume
+    paused_limit --> paused_user
+    paused_limit --> failed
+    paused_limit --> cancelled
+    paused_user --> running
+    paused_user --> cancelled
+    completed --> [*]
+    failed --> [*]
+    cancelled --> [*]
 ```
 
 Every change goes through `transition()` in `core/state_machine.py`; any other change raises an error. Nothing sets `paused_user` yet.
@@ -208,9 +227,23 @@ Every change goes through `transition()` in `core/state_machine.py`; any other c
 - **A container stopped from outside:** an exit code of 130, 137 or 143 that Nightdokk did not cause, such as when Podman shuts down or the container runs out of memory, is retried like a failed turn: after 10, 30, then 90 seconds. If Podman is gone by then, the session waits for it. The fourth one fails the session, even if the agent worked in between, so a session that keeps running out of memory does not start again without end. The count starts again after a wait for Podman or a reply. Any other exit code but 0 fails it at once.
 - **A log that is cut off while Podman answers:** Nightdokk reads it again from where it stopped, after 1, 5, 15, 30, then 60 seconds. New output or a minute of reading starts the count again. The sixth failure in a row stops the container and fails the session.
 - **A failed turn:** Claude's result line decides. A 5xx status (a 503 included, never a 429) is transient: the session waits in `paused_limit` for 10, 30, then 90 seconds and continues, and fails with the provider's message at the fourth failure in a row; progress or a reply starts the count again. `error_max_turns` continues once until you reply, then fails. A `refusal` stop reason on a result that is not an error is a question: the session waits in `waiting_input` with Claude's reason. Any other error fails the session, as does a retry before the provider reported a session to resume. The counters are `Session.recovery`. Codex and Antigravity report none of these yet.
-- **Cancelling:** a cancel always wins. If it lands while a container is starting or its exit is being recorded, the new container is stopped and the session stays `cancelled`. If the session is already being stopped for another reason, the cancel waits for that stop and the session still ends `cancelled`. A container that does not stop is asked once more. If Podman does not answer, the cancel is refused with `503` and can be sent again.
+- **Cancelling:** a cancel always wins over what happens at the same moment. The [table below](#a-cancel-at-the-same-moment) says how. A container that does not stop is asked once more. If Podman does not answer, the cancel is refused with `503` and can be sent again.
 - **Stops:** a session that ends because of the provider or a limit fails with a reason and a number. The reason is `sign_in` (Claude: the result starts with "Failed to authenticate"), `cost_limit` (Claude: `error_max_budget_usd`), `time_limit`, or `stalled`. A turn with no output for 20 minutes stops as `stalled`, checked every second, but never while a tool call runs; all three providers report when a tool call starts and ends. The check counts quiet time from the later of the last output and the scheduler's last start or pause (a gap of more than a minute between checks, such as a sleeping laptop), so a restart or sleep stops no one. A stop rechecks the session under the write lock and marks it as ending; then, with no lock held, the container is stopped and the state written, and the log reader ignores a session that is ending, so the stop reason is not lost. `stop` in the session holds `number` (1, 2, … for each stop of the session), `kind`, and `acknowledged`. `POST /api/sessions/{id}/stop/acknowledge` with the `number` marks it announced; a number that is not the current stop is refused with `409`. Nothing sets `time_limit` yet; the run budget will.
 - **After a question:** the session waits in `waiting_input`. Your reply, with any attachments, starts a new container that resumes the same conversation. A reply names the question it answers, the id of the session's `input_requested` event. Replies are handled one at a time. The server accepts one only while the session waits and that question is the latest, and otherwise answers `409` and stores nothing, so an answer from a stale tab is refused. If the resume fails, the session keeps waiting on the same question and the same answer can be sent again; each send records another `user_reply` event and another copy of each attachment. `Session.question_id` is the id of the open question, set while the session waits.
+
+### A cancel at the same moment
+
+`tests/test_cancel_orders.py` tries a cancel at every step of each row, and each row at every step of a cancel.
+
+| What is happening | What the cancel does |
+|---|---|
+| A first start, a reply, or a resume, before its container starts | The session is `cancelled` and no container starts. |
+| The same, while its container starts | It waits up to 60 seconds for the start, then stops that container. If the container does not stop or the start takes longer, the answer is `503`. |
+| The agent exits, finishes, asks a question, or reaches a limit | The result is not recorded and the session is `cancelled`. A question or a limit recorded just before is cancelled too. |
+| Another stop, such as a stalled turn or a log that cannot be read | It waits for that stop, and the session is `cancelled`. |
+| An outage of Podman is being recorded | It waits for the record, then stops the container. |
+| Another cancel | Both succeed. |
+| The session has already ended | The answer is `409`. |
 
 ## 6. Workflows
 

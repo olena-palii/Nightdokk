@@ -10,7 +10,7 @@ from nightdokk.app.stopping import StoppingError
 from nightdokk.core.models import ResumeProblem, Session
 from nightdokk.core.ports import ContainerInfo, ContainerSpec
 from nightdokk.core.state_machine import SessionState
-from support import Lifecycle
+from support import CancelDuringLaunch, Lifecycle
 
 RESET = timedelta(minutes=6)
 
@@ -130,14 +130,15 @@ def test_a_session_cancelled_during_a_failing_resume_stays_cancelled(
     service, session, execution, clock, _ = lifecycle
     _pause(lifecycle, session)
 
-    def cancel(spec: ContainerSpec) -> str:
-        service.cancel(spec.session_id)
+    def fail(_: ContainerSpec) -> str:
         raise RuntimeError("no such image")
 
-    monkeypatch.setattr(execution, "start_container", cancel)
+    monkeypatch.setattr(execution, "start_container", fail)
+    cancel = CancelDuringLaunch(service, execution, monkeypatch)
     clock.offset = RESET
 
     LimitScheduler(service, clock, lambda _: None).tick()
+    cancel.thread.join(5)
 
     assert service.get_session(session.id).state is SessionState.CANCELLED
 
