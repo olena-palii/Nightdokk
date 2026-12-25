@@ -1,6 +1,6 @@
 import { TODAY } from '@/domain/today';
 import type { ExperimentCategory, ExperimentRecord, ExperimentStatus, FocusMetric } from '@/domain/types';
-import { DEFAULT_FOCUS_METRICS, hasExperimentEndDate } from './experimentStatus';
+import { DEFAULT_FOCUS_METRICS, hasExperimentEndDate } from '@/features/experiment-options/experimentStatus';
 
 export interface ExperimentDraft {
   id: string | null;
@@ -17,6 +17,24 @@ export interface ExperimentDraft {
 }
 
 export type ExperimentInput = Omit<ExperimentRecord, 'id'>;
+
+export type DateField = 'startAt' | 'endAt';
+
+const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+const DATE_PROBLEM = 'Enter a real date and time as YYYY-MM-DD HH:MM';
+
+function isRealDateTime(value: string): boolean {
+  if (!DATE_TIME.test(value)) return false;
+  const time = Date.parse(`${value}Z`);
+  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value);
+}
+
+export function draftDateProblems(draft: ExperimentDraft): Partial<Record<DateField, string>> {
+  return {
+    startAt: isRealDateTime(draft.startAt) ? undefined : DATE_PROBLEM,
+    endAt: !hasExperimentEndDate(draft.status) || isRealDateTime(draft.endAt) ? undefined : DATE_PROBLEM,
+  };
+}
 
 export function newExperimentDraft(status: ExperimentStatus, projectIds: readonly string[]): ExperimentDraft {
   return {

@@ -99,3 +99,73 @@ describe('ExperimentsView', () =>
     expect(screen.getByText('Updated SQLite backup check')).toBeInTheDocument();
     expect(screen.getByText(/Ended 2026-12-15 16:45/)).toBeInTheDocument();
   }));
+
+describe('ExperimentsView dates', () => {
+  const problem = 'Enter a real date and time as YYYY-MM-DD HH:MM';
+
+  it.each([
+    ['Start date & time', 'next monday', 'active'],
+    ['Start date & time', '2026-02-31 10:00', 'active'],
+    ['Start date & time', '2026-12-14 25:00', 'active'],
+    ['Start date & time', '2026-12-14', 'active'],
+    ['Start date & time', '', 'active'],
+    ['End date & time', 'soon', 'success'],
+    ['End date & time', '2026-02-31 10:00', 'failed'],
+    ['End date & time', '', 'canceled'],
+  ])('does not save %s "%s" and says why at the field', (label, typed, status) => {
+    render(
+      <PrototypeStoreProvider>
+        <ExperimentsView />
+      </PrototypeStoreProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Create experiment' }));
+    fireEvent.change(screen.getByLabelText('Experiment title'), { target: { value: 'Dated check' } });
+    chooseValue(screen.getByLabelText('Status'), status);
+    const field = screen.getByLabelText(label);
+
+    fireEvent.change(field, { target: { value: typed } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save experiment' }));
+
+    expect(screen.getByRole('dialog', { name: 'Create Experiment' })).toBeInTheDocument();
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+    expect(field).toHaveAccessibleDescription(problem);
+    expect(screen.getAllByText(problem)).toHaveLength(1);
+    expect(screen.queryByRole('heading', { name: 'Dated check' })).not.toBeInTheDocument();
+
+    fireEvent.change(field, { target: { value: '2028-02-29 10:00' } });
+    expect(field).not.toHaveAttribute('aria-invalid');
+    expect(screen.queryByText(problem)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save experiment' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it.each(['next monday', ''])('keeps the page when an existing experiment gets the start date "%s"', (typed) => {
+    render(
+      <PrototypeStoreProvider>
+        <ExperimentsView />
+      </PrototypeStoreProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Strict ESLint + palette token lint before reviewer handoff' }));
+
+    fireEvent.change(screen.getByLabelText('Start date & time'), { target: { value: typed } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(screen.getByLabelText('Start date & time')).toHaveAccessibleDescription(problem);
+    expect(screen.getByRole('heading', { name: 'Experiments' })).toBeInTheDocument();
+  });
+
+  it('shows the reason when the user leaves the field, not while they type', () => {
+    render(
+      <PrototypeStoreProvider>
+        <ExperimentsView />
+      </PrototypeStoreProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Create experiment' }));
+    const field = screen.getByLabelText('Start date & time');
+
+    fireEvent.change(field, { target: { value: '2026-12' } });
+    expect(screen.queryByText(problem)).not.toBeInTheDocument();
+    fireEvent.blur(field);
+    expect(screen.getByText(problem)).toBeInTheDocument();
+  });
+});

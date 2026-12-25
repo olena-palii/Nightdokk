@@ -2,7 +2,7 @@ import { ProjectLabel } from '@/features/projects/ProjectLabel';
 
 import type { ExperimentRecord } from '@/domain/types';
 import { Badge, Button, CodeTag, cx, focusRing, Panel } from '@/ui';
-import { categoryLabel, hasExperimentEndDate } from '@/features/experiment-form/experimentStatus';
+import { categoryLabel, hasExperimentEndDate } from '@/features/experiment-options/experimentStatus';
 import { BeforeAfterBars } from '@/features/experiment-verdict/BeforeAfterBars';
 import { useExperimentJudge } from '@/features/experiment-verdict/useExperimentVerdict';
 import { VerdictStamp } from '@/features/experiment-verdict/VerdictStamp';

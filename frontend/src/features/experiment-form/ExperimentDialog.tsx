@@ -1,8 +1,16 @@
+import { useState } from 'react';
+
 import { TODAY } from '@/domain/today';
 import { coreFocusMetrics, type ExperimentCategory, type ExperimentStatus, type FocusMetric } from '@/domain/types';
 import { Button, Chip, Dialog, DialogActions, Input, Select, type SelectOption } from '@/ui';
-import { draftInput, parseTagList, type ExperimentDraft, type ExperimentInput } from './experimentDraft';
-import { EXPERIMENT_CATEGORIES, EXPERIMENT_STATUSES, focusMetricLabel, hasExperimentEndDate, MAX_FOCUS_METRICS } from './experimentStatus';
+import { draftDateProblems, draftInput, parseTagList, type DateField, type ExperimentDraft, type ExperimentInput } from './experimentDraft';
+import {
+  EXPERIMENT_CATEGORIES,
+  EXPERIMENT_STATUSES,
+  focusMetricLabel,
+  hasExperimentEndDate,
+  MAX_FOCUS_METRICS,
+} from '@/features/experiment-options/experimentStatus';
 
 const EXPERIMENT_STATUS_OPTIONS: readonly SelectOption<ExperimentStatus>[] = EXPERIMENT_STATUSES.map(({ id, label }) => ({
   value: id,
@@ -18,20 +26,29 @@ interface DraftProps {
   onChange: (draft: ExperimentDraft) => void;
 }
 
+interface DateProps {
+  problem: (field: DateField) => string | undefined;
+  onLeave: (field: DateField) => void;
+}
+
 function TextField({
   id,
   label,
   value,
   placeholder,
   dateTime,
+  problem,
   onChange,
+  onBlur,
 }: {
   id: string;
   label: string;
   value: string;
   placeholder?: string;
   dateTime?: boolean;
+  problem?: string;
   onChange: (value: string) => void;
+  onBlur?: () => void;
 }) {
   return (
     <div className="space-y-1">
@@ -45,13 +62,21 @@ function TextField({
         placeholder={dateTime ? 'YYYY-MM-DD HH:MM' : placeholder}
         value={dateTime ? value.replace('T', ' ') : value}
         onChange={(event) => onChange(dateTime ? event.target.value.replace(' ', 'T') : event.target.value)}
+        onBlur={onBlur}
+        aria-invalid={problem ? true : undefined}
+        aria-describedby={problem ? `${id}-problem` : undefined}
         className="w-full"
       />
+      {problem && (
+        <p id={`${id}-problem`} className="text-style-caption text-danger-text">
+          {problem}
+        </p>
+      )}
     </div>
   );
 }
 
-function StatusFields({ draft, onChange }: DraftProps) {
+function StatusFields({ draft, onChange, problem, onLeave }: DraftProps & DateProps) {
   return (
     <div className="grid gap-3 sm:grid-cols-3">
       <div className="space-y-1">
@@ -90,6 +115,8 @@ function StatusFields({ draft, onChange }: DraftProps) {
           label="End date & time"
           dateTime
           value={draft.endAt}
+          problem={problem('endAt')}
+          onBlur={() => onLeave('endAt')}
           onChange={(endAt) => onChange({ ...draft, endAt })}
         />
       ) : null}
@@ -172,6 +199,11 @@ function ExperimentForm({
   onCancel: () => void;
   onSave: (id: string | null, input: ExperimentInput) => void;
 }) {
+  const [shown, setShown] = useState<ReadonlySet<DateField>>(new Set());
+  const problems = draftDateProblems(draft);
+  const problem = (field: DateField) => (shown.has(field) ? problems[field] : undefined);
+  const show = (field: DateField) => setShown((previous) => new Set(previous).add(field));
+
   return (
     <form
       className="space-y-3"
@@ -179,6 +211,10 @@ function ExperimentForm({
         event.preventDefault();
         const input = draftInput(draft);
         if (!input.title) return;
+        if (problems.startAt || problems.endAt) {
+          setShown(new Set<DateField>(['startAt', 'endAt']));
+          return;
+        }
         onSave(draft.id, input);
       }}>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -194,11 +230,13 @@ function ExperimentForm({
           label="Start date & time"
           dateTime
           value={draft.startAt}
+          problem={problem('startAt')}
+          onBlur={() => show('startAt')}
           onChange={(startAt) => onChange({ ...draft, startAt })}
         />
       </div>
 
-      <StatusFields draft={draft} onChange={onChange} />
+      <StatusFields draft={draft} onChange={onChange} problem={problem} onLeave={show} />
       <ProjectChips draft={draft} onChange={onChange} projects={projects} />
 
       <div className="grid gap-3 sm:grid-cols-2">
