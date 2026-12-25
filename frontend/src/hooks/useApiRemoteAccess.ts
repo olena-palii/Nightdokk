@@ -55,5 +55,16 @@ export function useApiRemoteAccess(): RemoteAccessStore {
     }
   }, [show, state.onThisComputer]);
 
-  return useMemo(() => ({ ...state, setEnabled, createLink: api.connectDevice, removeAllDevices }), [state, setEnabled, removeAllDevices]);
+  const disconnectThisDevice = useCallback(async () => {
+    try {
+      await api.disconnectThisDevice();
+    } finally {
+      window.location.reload();
+    }
+  }, []);
+
+  return useMemo(
+    () => ({ ...state, setEnabled, createLink: api.connectDevice, removeAllDevices, disconnectThisDevice }),
+    [state, setEnabled, removeAllDevices, disconnectThisDevice],
+  );
 }

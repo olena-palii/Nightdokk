@@ -79,6 +79,12 @@ class DeviceRegistry:
         self._links.clear()
         self.remove_all()
 
+    def remove(self, device_id: UUID) -> None:
+        for key, device in tuple(self._devices.items()):
+            if device.id == device_id:
+                del self._devices[key]
+                device.removed.set()
+
     def remove_all(self) -> None:
         for device in self._devices.values():
             device.removed.set()

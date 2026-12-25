@@ -1,5 +1,6 @@
 import re
 from ipaddress import ip_address
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -51,6 +52,13 @@ def _known_visitor(request: Request) -> None:
         _only_on_this_computer(request)
 
 
+def _connected_device(request: Request) -> UUID:
+    device_id = _current_device(request)
+    if device_id is None:
+        raise HTTPException(403, "Do this on a connected device")
+    return device_id
+
+
 def build_remote_access_router(service: RemoteAccessService) -> APIRouter:
     router = APIRouter(prefix="/api/remote-access", tags=["remote access"])
 
@@ -79,6 +87,13 @@ def build_remote_access_router(service: RemoteAccessService) -> APIRouter:
     @router.delete("/devices", dependencies=[Depends(_known_visitor)])
     async def remove_all_devices(request: Request) -> RemoteAccess:
         service.remove_all()
+        return state(request)
+
+    @router.delete("/devices/current")
+    async def disconnect_this_device(
+        request: Request, device_id: Annotated[UUID, Depends(_connected_device)]
+    ) -> RemoteAccess:
+        service.remove(device_id)
         return state(request)
 
     return router

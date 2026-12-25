@@ -148,6 +148,28 @@ async def test_a_device_may_remove_every_device_but_not_let_others_in(
     assert (await (await computer.device(local)).get("/")).status_code == 200
 
 
+async def test_a_device_disconnects_only_itself(computer: Computer) -> None:
+    local = await computer.turn_on()
+    device = await computer.device(local)
+    other = await computer.device(local)
+    kept = (await local.get(API)).json()["devices"][1]["id"]
+
+    with suppress(RemoteProtocolError):
+        await device.delete(f"{API}/devices/current")
+
+    assert (await device.get("/")).status_code == 403
+    assert (await other.get("/")).text == "the product"
+    assert [item["id"] for item in (await local.get(API)).json()["devices"]] == [kept]
+
+
+async def test_the_computer_itself_has_no_device_to_disconnect(computer: Computer) -> None:
+    local = await computer.turn_on()
+    await computer.device(local)
+
+    assert (await local.delete(f"{API}/devices/current")).status_code == 403
+    assert len((await local.get(API)).json()["devices"]) == 1
+
+
 def _is_refused(response: Response) -> bool:
     return response.status_code == 403
 

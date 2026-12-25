@@ -207,6 +207,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/remote-access/devices/current': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete: operations['disconnect_this_device_api_remote_access_devices_current_delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/remote-access/links': {
     parameters: {
       query?: never;
@@ -1281,6 +1297,25 @@ export interface operations {
     };
   };
   remove_all_devices_api_remote_access_devices_delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RemoteAccess'];
+        };
+      };
+    };
+  };
+  disconnect_this_device_api_remote_access_devices_current_delete: {
     parameters: {
       query?: never;
       header?: never;

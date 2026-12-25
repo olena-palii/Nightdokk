@@ -88,6 +88,8 @@ export const api = {
     }),
   connectDevice: () => request<Post<'/api/remote-access/links'>>('/api/remote-access/links', { method: 'POST' }),
   removeAllDevices: () => request<Delete<'/api/remote-access/devices'>>('/api/remote-access/devices', { method: 'DELETE' }),
+  disconnectThisDevice: () =>
+    request<Delete<'/api/remote-access/devices/current'>>('/api/remote-access/devices/current', { method: 'DELETE' }),
   runs: () => request<Get<'/api/runs'>>('/api/runs?kind=workflow&limit=500'),
   run: (id: string) => request<Get<'/api/runs/{run_id}'>>(`/api/runs/${encodeURIComponent(id)}`),
   startRun: (task: string, tags: readonly string[]) =>

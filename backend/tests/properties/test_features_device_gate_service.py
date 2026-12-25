@@ -59,6 +59,18 @@ class LinksAndDevices(RuleBasedStateMachine):
         self.unused.clear()
         self.devices.clear()
 
+    @rule(first=st.booleans())
+    def remove_one_device(self, first: bool) -> None:
+        if not self.devices:
+            return
+        token = tuple(self.devices)[0 if first else -1]
+        device = self.registry.recognise(token)
+        if device is None:
+            return
+        self.registry.remove(device.id)
+        assert device.removed.is_set()
+        del self.devices[token]
+
     @rule()
     def remove_all_devices(self) -> None:
         gone = [device for token in self.devices if (device := self.registry.recognise(token))]

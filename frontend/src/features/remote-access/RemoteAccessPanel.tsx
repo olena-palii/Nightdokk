@@ -79,15 +79,27 @@ function Failure({ children }: { children: React.ReactNode }) {
 }
 
 function DeviceRow({ device, now }: { device: ConnectedDevice; now: number }) {
+  const { disconnectThisDevice } = useRemoteAccessStore();
+  const { busy, failure, run } = useAction();
   return (
-    <li className="px-4 py-3">
-      <p className="text-style-subheading flex flex-wrap items-center gap-2">
-        {device.name}
-        {device.this_device ? <Badge>This device</Badge> : null}
-      </p>
-      <p className="text-style-caption">
-        Connected {formatAgo(minutesSince(device.connected_at, now))}, last used {formatAgo(minutesSince(device.last_seen_at, now))}
-      </p>
+    <li className="space-y-1 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-style-subheading flex flex-wrap items-center gap-2">
+            {device.name}
+            {device.this_device ? <Badge>This device</Badge> : null}
+          </p>
+          <p className="text-style-caption">
+            Connected {formatAgo(minutesSince(device.connected_at, now))}, last used {formatAgo(minutesSince(device.last_seen_at, now))}
+          </p>
+        </div>
+        {device.this_device ? (
+          <Button size="sm" disabled={busy} onClick={() => void run(disconnectThisDevice)}>
+            Disconnect
+          </Button>
+        ) : null}
+      </div>
+      {failure ? <Failure>This device was not disconnected: {failure}</Failure> : null}
     </li>
   );
 }
