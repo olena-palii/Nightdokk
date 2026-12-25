@@ -294,3 +294,46 @@ def test_a_repeated_cancel_releases_the_network_that_could_not_be_released_befor
 
     kinds = [event.kind for event in service.events_after(session.id, 0)]
     assert "network_blocked" in kinds
+
+
+def test_a_container_left_by_a_cancel_that_failed_is_stopped_before_the_next_resume(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, clock, _ = lifecycle
+    _stop_at(lifecycle, "quota")
+    stopping, resumed = Event(), Event()
+    scheduler = LimitScheduler(service, clock, lambda _: None)
+    clock.offset = timedelta(minutes=6)
+
+    def refuse_cancel() -> None:
+        with pytest.raises(RuntimeError, match="podman stop failed"):
+            service.cancel(session.id)
+
+    cancel = Thread(target=refuse_cancel)
+    stop = execution.stop_container
+
+    def fail_during_cancel(container_id: str) -> None:
+        if not cancel.is_alive():
+            return stop(container_id)
+        if container_id == "1":
+            stopping.set()
+            assert resumed.wait(5)
+        raise RuntimeError("podman stop failed")
+
+    def cancel_meanwhile() -> None:
+        if len(execution.launched) == 2:
+            cancel.start()
+            assert stopping.wait(5)
+
+    monkeypatch.setattr(execution, "stop_container", fail_during_cancel)
+    _during_launch(lifecycle, monkeypatch, cancel_meanwhile)
+    scheduler.tick()
+    resumed.set()
+    cancel.join(5)
+    assert service.get_session(session.id).state is SessionState.PAUSED_LIMIT
+    execution.stopped.clear()
+
+    scheduler.tick()
+
+    assert service.get_session(session.id).container_id == "3"
+    assert execution.stopped == ["2"]

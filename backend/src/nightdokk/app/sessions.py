@@ -116,7 +116,7 @@ class SessionService:
         self._storage = host.storage
         self._image = image
         self.starts = StartGate()
-        self._ending: dict[UUID, str | None] = {}
+        self._ending: set[UUID] = set()
         self._networks = NetworkReleases(host.execution)
         self._replying = Lock()
 
@@ -238,11 +238,9 @@ class SessionService:
                 current = self._sessions.get_session(session.id)
                 if not self._superseded(session, current):
                     return self._move(launched, SessionState.RUNNING)
-                if current.state in TERMINAL_STATES:
+                if current.state in TERMINAL_STATES or session.id in self._ending:
                     current = current.validated_copy(container_id=container_id, branch_fetch=None)
                     self._sessions.update_session(current)
-                elif session.id in self._ending:
-                    self._ending[session.id] = container_id
         except Exception:
             self._execution.stop_container(container_id)
             raise
@@ -264,17 +262,17 @@ class SessionService:
             session = self._sessions.get_session(session_id)
             if session.id in self._ending or not still(session):
                 return session
-            self._ending[session.id] = session.container_id
+            self._ending.add(session.id)
         try:
             if session.container_id is not None:
                 stop_or_try_again(self._execution, session.container_id)
             self._networks.release_early(session)
             with self._sessions.stream_transaction():
-                session = session.validated_copy(container_id=self._ending[session.id])
-                ended = self._move(session, state, error=error)
+                current = self._sessions.get_session(session_id)
+                ended = self._move(current, state, error=error)
             self._archive(session.id)
         finally:
-            self._ending.pop(session.id, None)
+            self._ending.discard(session.id)
         return ended
 
     def cancel(self, session_id: UUID) -> Session:
