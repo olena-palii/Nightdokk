@@ -39,6 +39,7 @@ RELEASED_MIGRATIONS = {
     "202612221336_issues.sql",
     "202612221400_run_source_ref.sql",
     "202612250300_default_theme.sql",
+    "202612250330_session_indexes.sql",
 }
 
 
