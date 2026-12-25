@@ -45,3 +45,43 @@ test('a code block in a chat still scrolls sideways on a phone', async ({ page }
   );
   expect(scrolled).toBe(true);
 });
+
+async function swipe(page: Page, from: { x: number; y: number }, by: { x: number; y: number }) {
+  const session = await page.context().newCDPSession(page);
+  await session.send('Input.synthesizeScrollGesture', {
+    ...from,
+    xDistance: by.x,
+    yDistance: by.y,
+    gestureSourceType: 'touch',
+    preventFling: true,
+  });
+}
+
+function sidewaysParents(log: Locator) {
+  return log.evaluate(async (element) => {
+    await new Promise((painted) => requestAnimationFrame(() => requestAnimationFrame(painted)));
+    const moved: string[] = [];
+    for (let box: Element | null = element; box; box = box.parentElement) {
+      const scrolls = getComputedStyle(box).overflowX !== 'visible';
+      if (scrolls && (box.scrollLeft !== 0 || box.scrollWidth > box.clientWidth)) moved.push(box.className);
+    }
+    if (window.scrollX !== 0 || (window.visualViewport?.offsetLeft ?? 0) !== 0) moved.push('window');
+    return moved;
+  });
+}
+
+for (const screen of [tabletLandscape, tabletPortrait]) {
+  test(`a slanted swipe in the agent details moves nothing sideways at ${String(screen.width)}px`, async ({ page }) => {
+    await page.setViewportSize(screen);
+    await page.goto('/prototype.html#/agents/orchestrators/run-105/chat');
+    const log = page.getByRole('log');
+    await expect(log).toBeVisible();
+    const { x, y, width, height } = await log.evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect);
+    const top = await log.evaluate((element) => element.scrollTop);
+    await swipe(page, { x: x + width / 2, y: y + 10 }, { x: -40, y: 200 });
+    expect(await sidewaysParents(log)).toEqual([]);
+    expect(await log.evaluate((element) => element.scrollTop)).toBeLessThan(top);
+    await swipe(page, { x: x + width / 2, y: y + height - 10 }, { x: 40, y: -200 });
+    expect(await sidewaysParents(log)).toEqual([]);
+  });
+}
