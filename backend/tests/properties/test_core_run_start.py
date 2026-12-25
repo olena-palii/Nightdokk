@@ -17,9 +17,7 @@ def test_tags_are_clean_and_without_duplicates(tags: list[str]) -> None:
     assert len(set(result)) == len(result)
     assert all(tag and tag == " ".join(tag.split()) for tag in result)
     assert normalize_tags(list(result)) == result
-    assert {word for tag in tags for word in tag.split()} == {
-        word for tag in result for word in tag.split()
-    }
+    assert set(result) == {" ".join(tag.split()) for tag in tags} - {""}
 
 
 @given(TASKS | st.text(alphabet="ab ", min_size=81, max_size=200).map(lambda text: "a" + text))
@@ -27,6 +25,11 @@ def test_the_title_is_one_short_line(task: str) -> None:
     title = run_title(task)
     assert title and "\n" not in title
     assert len(title) <= 80
+
+
+def test_only_a_title_over_80_characters_is_cut() -> None:
+    assert run_title("a" * 80) == "a" * 80
+    assert run_title("a" * 81) == "a" * 79 + "…"
 
 
 @given(TASKS)
