@@ -71,8 +71,8 @@ class LogReaders:
 
     def _gave_up(self, session_id: UUID, error: Exception) -> bool:
         try:
-            self._sessions.fail_reading(session_id, str(error))
+            self._sessions.fail_reading(session_id, f"The session log cannot be read: {error}")
+            return self._sessions.get_session(session_id).state != SessionState.RUNNING
         except Exception:
             _logger.exception("Session %s could not be stopped", session_id)
             return False
-        return True

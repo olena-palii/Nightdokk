@@ -179,3 +179,36 @@ def test_a_question_is_kept_when_stopping_its_container_times_out_once(
 
     assert service.get_session(session.id).state is SessionState.WAITING_INPUT
     assert len(execution.launched) == 1
+
+
+def test_a_reader_that_would_give_up_goes_on_when_a_cancel_under_way_fails(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    execution.interrupt = True
+    waits: list[float] = []
+    fail_reading = service.fail_reading
+
+    def cancel_that_fails(session_id: UUID, error: str) -> None:
+        def refuse(_: str) -> None:
+            fail_reading(session_id, error)
+            raise RuntimeError("podman stop failed")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(execution, "stop_container", refuse)
+            with pytest.raises(RuntimeError, match="podman stop failed"):
+                service.cancel(session_id)
+
+    def answer_again(seconds: float) -> None:
+        waits.append(seconds)
+        if len(waits) > len(READ_AGAIN_SECONDS):
+            execution.interrupt = False
+            execution.lines = ["id\n", "done\n"]
+
+    monkeypatch.setattr(service, "fail_reading", cancel_that_fails)
+
+    LogReaders(service, answer_again).follow(session.id)
+
+    assert waits == [*READ_AGAIN_SECONDS, READ_AGAIN_SECONDS[-1]]
+    assert service.get_session(session.id).state is SessionState.COMPLETED

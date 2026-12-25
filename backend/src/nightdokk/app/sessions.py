@@ -6,15 +6,14 @@ from uuid import UUID
 
 from nightdokk.app import recovery
 from nightdokk.app.containers import NetworkReleases, stop_or_try_again, stop_unwanted
+from nightdokk.app.endings import Endings
 from nightdokk.app.launching import LaunchPlace, container_spec
 from nightdokk.app.reply_question import require_open_question
 from nightdokk.app.session_repositories import SessionRepositories
 from nightdokk.app.stopping import StartGate
 from nightdokk.app.stops import (
-    STOP_MESSAGES,
     Stopped,
     acknowledged,
-    can_cancel,
     progress_changes,
     stop_changes,
     track_tool_calls,
@@ -116,7 +115,7 @@ class SessionService:
         self._storage = host.storage
         self._image = image
         self.starts = StartGate()
-        self._ending: set[UUID] = set()
+        self._ending = Endings()
         self._networks = NetworkReleases(host.execution)
         self._replying = Lock()
 
@@ -271,6 +270,7 @@ class SessionService:
                 stop_or_try_again(self._execution, session.container_id)
             with self._networks.released(session), self._sessions.stream_transaction():
                 current = self._sessions.get_session(session_id)
+                state, error = self._ending.outcome(session_id, state, error)
                 ended = self._move(current, state, error=error)
             self._archive(session.id)
         finally:
@@ -278,13 +278,12 @@ class SessionService:
         return ended
 
     def cancel(self, session_id: UUID) -> Session:
-        return self._end(session_id, SessionState.CANCELLED, None, can_cancel)
+        return self._ending.cancel(session_id, self._end, self.get_session)
 
     def stop(
         self, session_id: UUID, kind: StopKind, still: Callable[[Session], bool] = lambda _: True
     ) -> Session:
-        stopped = Stopped(kind, STOP_MESSAGES[kind])
-        return self._end(session_id, SessionState.FAILED, stopped, while_running(still))
+        return self._end(session_id, SessionState.FAILED, Stopped.of(kind), while_running(still))
 
     def acknowledge_stop(self, session_id: UUID, number: int) -> Session:
         with self._sessions.stream_transaction():
@@ -313,16 +312,19 @@ class SessionService:
             return self._resume(session, "Continue the previous task.")
 
     def fail_reading(self, session_id: UUID, error: str) -> None:
-        message = f"The session log cannot be read: {error}"
-        self._end(session_id, SessionState.FAILED, message, while_running(lambda _: True))
+        self._end(session_id, SessionState.FAILED, error, while_running(lambda _: True))
 
     def hold_for_problem(self, session_id: UUID, expected: SessionState, error: Exception) -> None:
         down = isinstance(error, NodeUnavailableError) or not self._execution.is_available()
         if not down and expected == SessionState.RUNNING:
             return
-        with self._sessions.stream_transaction():
+        session = self._sessions.get_session(session_id)
+        if self._ending.prevents_hold(session, expected):
+            return
+        with self._networks.released(session), self._sessions.stream_transaction():
             session = self._sessions.get_session(session_id)
-            if session.state != expected or session.id in self._ending:
+            if self._ending.prevents_hold(session, expected):
+                self._networks.forget(session)
                 return
             outcome = recovery.hold_for_problem(session, str(error), self._clock.now(), not down)
             self._hold(session, outcome)

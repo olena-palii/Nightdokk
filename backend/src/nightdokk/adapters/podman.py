@@ -25,6 +25,7 @@ PROXY_START_SECONDS = 30
 PROXY_STOP_SECONDS = 5
 ANSWER_SECONDS = 5
 STOP_SECONDS = 30
+_LIMITS = {"stop": STOP_SECONDS, "ps": STOP_SECONDS, "logs": STOP_SECONDS}
 MIN_SESSION_MEMORY_MB = 512
 _PROVIDER_STATE_MOUNTS: dict[str, tuple[str, str]] = {
     "claude": ("nightdokk-claude-state", "/home/agent/.claude"),
@@ -93,7 +94,7 @@ def run_within(seconds: float | None, arguments: tuple[str, ...]) -> str:
 
 
 def _run(arguments: tuple[str, ...]) -> str:
-    return run_within(STOP_SECONDS if arguments[1] == "stop" else None, arguments)
+    return run_within(_LIMITS.get(arguments[1]), arguments)
 
 
 def answers_within(seconds: float, arguments: tuple[str, ...]) -> bool:

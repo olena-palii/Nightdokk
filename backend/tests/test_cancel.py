@@ -1,16 +1,18 @@
 import sqlite3
 from collections.abc import Callable
-from contextlib import closing
+from contextlib import closing, suppress
 from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
-from threading import Event, Thread
+from threading import Event, Thread, current_thread
+from uuid import UUID
 
 import pytest
 
 from nightdokk.app.containers import NetworkReleases
+from nightdokk.app.endings import Endings
 from nightdokk.app.limits import LimitScheduler
-from nightdokk.core.models import BlockedHost, NetworkBlockedPayload, Session
+from nightdokk.core.models import BlockedHost, NetworkBlockedPayload, Session, StopKind
 from nightdokk.core.ports import (
     ContainerInfo,
     ContainerSpec,
@@ -210,6 +212,15 @@ def test_a_container_that_survives_a_cancelled_launch_is_kept_for_the_next_stop(
     assert "Container 1 is still running" in caplog.text
 
 
+def _is_locked(folder: Path) -> bool:
+    with closing(sqlite3.connect(folder / "test.db", timeout=0)) as other:
+        try:
+            other.execute("BEGIN IMMEDIATE")
+        except sqlite3.OperationalError:
+            return True
+    return False
+
+
 @pytest.mark.parametrize("code", [0, 1, 137])
 def test_the_database_is_free_while_the_network_of_an_ended_container_is_released(
     lifecycle: Lifecycle,
@@ -224,13 +235,7 @@ def test_the_database_is_free_while_the_network_of_an_ended_container_is_release
     locked: list[bool] = []
 
     def release(_: str) -> None:
-        with closing(sqlite3.connect(tmp_path / "test.db", timeout=0)) as other:
-            try:
-                other.execute("BEGIN IMMEDIATE")
-            except sqlite3.OperationalError:
-                locked.append(True)
-            else:
-                locked.append(False)
+        locked.append(_is_locked(tmp_path))
 
     def exited(container_id: str) -> ContainerInfo:
         return replace(inspect(container_id), exit_code=code)
@@ -441,3 +446,62 @@ def test_a_cancel_whose_stops_time_out_can_be_sent_again(
             service.cancel(session.id)
 
     assert service.cancel(session.id).state is SessionState.CANCELLED
+
+
+@pytest.mark.parametrize("stop_fails", [False, True])
+def test_a_cancel_sent_while_the_session_is_being_stopped_still_wins(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, *, stop_fails: bool
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    stopping, release = Event(), Event()
+    stop = execution.stop_container
+    wait = Endings.wait
+    ended: list[Session] = []
+
+    def slow_stop(container_id: str) -> None:
+        stopping.set()
+        assert release.wait(5)
+        if stop_fails and current_thread() is stalled:
+            raise RuntimeError("podman stop failed")
+        stop(container_id)
+
+    def stop_stalled() -> None:
+        with suppress(RuntimeError):
+            service.stop(session.id, StopKind.STALLED)
+
+    def wait_for_the_other_stop(endings: Endings, session_id: UUID) -> None:
+        release.set()
+        wait(endings, session_id)
+
+    stalled = Thread(target=stop_stalled)
+    cancel = Thread(target=lambda: ended.append(service.cancel(session.id)))
+    monkeypatch.setattr(execution, "stop_container", slow_stop)
+    monkeypatch.setattr(Endings, "wait", wait_for_the_other_stop)
+    stalled.start()
+    assert stopping.wait(5)
+    cancel.start()
+    stalled.join(5)
+    cancel.join(5)
+
+    assert [result.state for result in ended] == [SessionState.CANCELLED]
+    stored = service.get_session(session.id)
+    assert (stored.state, stored.stop) == (SessionState.CANCELLED, None)
+
+
+def test_the_database_is_free_while_an_outage_is_recorded(
+    lifecycle: Lifecycle, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    locked: list[bool] = []
+
+    def release(_: str) -> None:
+        locked.append(_is_locked(tmp_path))
+
+    monkeypatch.setattr(execution, "release_network", release)
+
+    service.hold_for_problem(session.id, SessionState.RUNNING, NodeUnavailableError())
+
+    assert locked == [False]
+    assert service.get_session(session.id).state is not SessionState.RUNNING

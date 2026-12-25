@@ -213,6 +213,12 @@ model {
             file 'backend/src/nightdokk/app/stops.py'
           }
         }
+        endings = module 'Endings' {
+          description 'Tracks the sessions that are being stopped and lets a cancel win over another stop'
+          metadata {
+            file 'backend/src/nightdokk/app/endings.py'
+          }
+        }
         replyQuestion = module 'ReplyQuestion' {
           description 'Refuses an answer to a question that is no longer the session\'s current one'
           metadata {

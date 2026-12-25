@@ -20,6 +20,10 @@ class Stopped:
     kind: StopKind
     message: str
 
+    @classmethod
+    def of(cls, kind: StopKind) -> "Stopped":
+        return cls(kind, STOP_MESSAGES[kind])
+
 
 class StopOutdatedError(ValueError):
     def __init__(self, number: int) -> None:
