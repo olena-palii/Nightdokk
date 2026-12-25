@@ -2,12 +2,20 @@ import { expect, test } from '@playwright/test';
 import { designs, showDesign } from './designs';
 import { layoutProblems } from './layout-problems';
 import { pageStates } from './page-states';
-import { laptop, phone, screens } from './screens';
+import { laptop, phone, screens, wideScreens } from './screens';
+import { collapseMenu } from './menu';
 
-for (const { width, height } of screens) {
+const LAYOUTS = [
+  ...screens.map((screen) => ({ ...screen, collapsed: false })),
+  ...wideScreens.map((screen) => ({ ...screen, collapsed: true })),
+];
+
+for (const { width, height, collapsed } of LAYOUTS) {
+  const size = `${String(width)}x${String(height)}${collapsed ? ' with the menu collapsed' : ''}`;
   for (const { name, route, open } of pageStates) {
-    test(`${name}: everything fits at ${String(width)}x${String(height)}`, async ({ page }) => {
+    test(`${name}: everything fits at ${size}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
+      if (collapsed) await collapseMenu(page);
       await page.goto(`/prototype.html#/${route}`);
       await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
       await open?.(page);

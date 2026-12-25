@@ -70,7 +70,7 @@ for (const { width, height, full } of [
   { ...laptop, full: false },
   { ...monitor, full: true },
 ]) {
-  test(`the last return reason stays on one line and uses its cell at ${String(width)}px`, async ({ page }) => {
+  test(`the last return reason takes up to three lines and uses its cell at ${String(width)}px`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     const problems: string[] = [];
     for (const hash of ['#/agents/requests', '#/agents/ready', '#/agents/orchestrators']) {
@@ -82,7 +82,7 @@ for (const { width, height, full } of [
             const out: string[] = [];
             const style = getComputedStyle(reason);
             const text = reason.textContent;
-            if (reason.clientHeight > parseFloat(style.lineHeight) + 1) out.push(`${text} is on more than one line`);
+            if (reason.clientHeight > 3 * parseFloat(style.lineHeight) + 1) out.push(`${text} is on more than three lines`);
             const cell = reason.closest('td');
             if (!cell) return ['no cell'];
             const padding = parseFloat(getComputedStyle(cell).paddingLeft) + parseFloat(getComputedStyle(cell).paddingRight);

@@ -20,7 +20,7 @@
   container: product-runs / inline-size;
 }
 @custom-variant table-cards {
-  @container run-matrix (width < 1000px) {
+  @container run-matrix (width < 1150px) {
     @slot;
   }
   @container run-sessions (width < 600px) {
@@ -29,7 +29,7 @@
   @container run-narrow (width < 520px) {
     @slot;
   }
-  @container issue-table (width < 1010px) {
+  @container issue-table (width < 1150px) {
     @slot;
   }
   @container prevention-table (width < 720px) {
@@ -43,7 +43,7 @@
   }
 }
 @custom-variant table-full {
-  @container run-matrix (width >= 1000px) {
+  @container run-matrix (width >= 1150px) {
     @slot;
   }
   @container run-sessions (width >= 600px) {
@@ -52,7 +52,7 @@
   @container run-narrow (width >= 520px) {
     @slot;
   }
-  @container issue-table (width >= 1010px) {
+  @container issue-table (width >= 1150px) {
     @slot;
   }
   @container product-runs (width >= 900px) {
@@ -194,7 +194,7 @@
   }
 }
 
-@container run-matrix (640px <= width < 1000px) {
+@container run-matrix (640px <= width < 1150px) {
   .run-matrix td:nth-child(2) {
     grid-column: 1/2;
   }
@@ -202,7 +202,7 @@
     grid-column: 2/3;
   }
 }
-@container issue-table (600px <= width < 1010px) {
+@container issue-table (600px <= width < 1150px) {
   .issue-grid tbody tr {
     grid-template-columns: 8rem 5.5rem repeat(2, minmax(0, 1fr)) 6.5rem;
   }
@@ -573,14 +573,20 @@
     text-align: left;
   }
   .last-return {
-    -webkit-line-clamp: 1;
-    line-clamp: 1;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    min-width: 11rem;
   }
   .rail-cell .rail-names {
     display: none;
   }
   .run-matrix td:nth-child(2) {
+    width: 32%;
     min-width: 17rem;
+  }
+  .run-matrix .rail-cell {
+    width: 28%;
+    min-width: 23rem;
   }
   .run-grid tbody tr.run-day {
     display: table-row;
@@ -642,19 +648,5 @@
 @container run-sessions (600px <= width < 660px) {
   .run-grid :is(th, td):not(:first-child, :last-child) {
     padding-inline: var(--space-2);
-  }
-}
-@container run-matrix (1000px <= width < 1090px) {
-  .run-matrix :is(th, td):not(:first-child, :last-child) {
-    padding-inline: var(--space-2);
-  }
-  .run-matrix td:nth-child(2) {
-    min-width: 15rem;
-  }
-  .run-matrix .rail-cell {
-    min-width: 22rem;
-  }
-  .run-matrix .last-return {
-    min-width: 6rem;
   }
 }
