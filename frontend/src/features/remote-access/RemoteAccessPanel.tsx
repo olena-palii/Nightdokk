@@ -123,7 +123,7 @@ function AccessSwitch() {
 }
 
 function DeviceList() {
-  const { devices, onThisComputer, removeAllDevices } = useRemoteAccessStore();
+  const { devices, removeAllDevices } = useRemoteAccessStore();
   const { busy, failure, run } = useAction();
   const now = useNow(10_000);
   const headingId = useId();
@@ -141,11 +141,6 @@ function DeviceList() {
               </Button>
             ) : null}
           </div>
-          {devices.length > 0 ? (
-            <p className="text-style-caption">
-              {onThisComputer ? 'Removing all' : 'Removing all, this one too,'} ends their access at once. Agents keep working.
-            </p>
-          ) : null}
           {failure ? <Failure>The devices were not removed: {failure}</Failure> : null}
         </div>
         {devices.length === 0 ? (
