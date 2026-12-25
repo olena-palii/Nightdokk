@@ -56,15 +56,21 @@ function renderStream(frames: string[]) {
 test('accumulates events once and closes on a final state', () => {
   const first = frame(1, 'tool_call', { name: 'read' });
   const long = frame(2, 'input_requested', { truncated: true });
-  const running = frame(3, 'state_changed', { state: 'running' });
-  const last = frame(4, 'state_changed', { state: 'completed' });
+  const last = frame(3, 'state_changed', { state: 'completed' });
 
-  const stream = renderStream([first, first, long, running, last]);
+  const stream = renderStream([first, first, long, last]);
 
   expect(stream.connect).toHaveBeenCalledWith('/api/sessions/session/events/stream');
-  expect(stream.events).toEqual(['tool_call', 'input_requested', 'state_changed', 'state_changed']);
+  expect(stream.events).toEqual(['tool_call', 'input_requested', 'state_changed']);
   expect(stream.rejected).toEqual([]);
   expect(stream.close).toHaveBeenCalledOnce();
+});
+
+test('keeps the stream open when a session starts running', () => {
+  const stream = renderStream([frame(1, 'state_changed', { state: 'running' })]);
+
+  expect(stream.events).toEqual(['state_changed']);
+  expect(stream.close).not.toHaveBeenCalled();
 });
 
 test('passes a warning about an unread line of output into the events', () => {

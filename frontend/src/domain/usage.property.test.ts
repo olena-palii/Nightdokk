@@ -60,9 +60,10 @@ describe('usage', () => {
     const loops: Run['loops'] = [
       { ...back, from: 'verify' },
       { ...back, from: 'review' },
+      { ...back, from: 'review', atMin: 2 },
       { ...back, from: 'review', byOwner: true },
     ];
-    expect(reviewRejections({ ...seed, loops })).toBe(1);
+    expect(reviewRejections({ ...seed, loops })).toBe(2);
     fc.assert(
       fc.property(run, (item) => {
         const count = reviewRejections(item);
