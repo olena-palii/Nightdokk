@@ -243,6 +243,7 @@
   --token-primary-hover: oklch(0.79 0.108 259);
   --token-primary-press: oklch(0.84 0.08 259);
   --token-on-primary: oklch(0.1 0 0);
+  --token-danger-action: oklch(0.52 0.205 22);
   --token-hover: oklch(0.955 0.021 265);
   --token-highlight: oklch(0.93 0.032 265);
   --token-on-highlight: oklch(0.215 0.005 75);
@@ -353,6 +354,7 @@
   --token-primary-hover: oklch(0.8505 0.0724 265);
   --token-primary-press: oklch(0.9077 0.0437 265);
   --token-on-primary: oklch(0.285 0 75);
+  --token-danger-action: oklch(0.75 0.15 26);
   --token-hover: oklch(0.335 0.028 265);
   --token-highlight: oklch(0.3923 0.048 265);
   --token-on-highlight: oklch(0.985 0 75);

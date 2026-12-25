@@ -150,6 +150,50 @@ describe('the product Settings page', () => {
     vi.useRealTimers();
   });
 
+  it('counts down the time of a link, says when it expired, and starts again with a new link', async () => {
+    window.location.hash = '#/settings/remote-access';
+    remoteAccess = { enabled: true, on_this_computer: true, devices: [] };
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect device' }));
+    expect(await screen.findByRole('timer')).toHaveTextContent(/^(10:00|09:5\d)$/);
+    expect(screen.queryByRole('button', { name: 'Connect device' })).not.toBeInTheDocument();
+
+    await act(() => vi.advanceTimersByTimeAsync(300_000));
+    expect(screen.getByRole('timer')).toHaveTextContent(/^(05:00|04:5\d)$/);
+
+    await act(() => vi.advanceTimersByTimeAsync(300_000));
+    expect(screen.getByRole('alert')).toHaveTextContent('Link expired');
+    expect(screen.queryByRole('timer')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copy link' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'New link' }));
+    expect(await screen.findByRole('timer')).toHaveTextContent(/^(10:00|09:5\d)$/);
+    expect(screen.queryByText('Link expired')).not.toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it('disconnects this device only after a confirmation', async () => {
+    window.location.hash = '#/settings/remote-access';
+    remoteAccess = { enabled: true, on_this_computer: false, devices: [{ ...tablet, this_device: true }] };
+    const removals = vi.fn();
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      if (init?.method !== 'DELETE')
+        return reply(url.startsWith('/api/remote-access') ? remoteAccess : url.startsWith('/api/runs') ? runs : settings[url]);
+      removals(url);
+      return new Promise(() => {});
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Disconnect this device?' })).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(removals).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Disconnect' }));
+    expect(removals).toHaveBeenCalledTimes(1);
+  });
+
   it('removes every device from the computer', async () => {
     window.location.hash = '#/settings/remote-access';
     remoteAccess = { enabled: true, on_this_computer: true, devices: [tablet, { ...tablet, id: 'phone', name: 'iPhone, Safari' }] };

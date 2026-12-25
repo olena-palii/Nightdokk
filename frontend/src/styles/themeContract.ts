@@ -347,6 +347,7 @@ export const PALETTE_SECTIONS: readonly ThemeSection[] = [
       'primary-hover': 'color',
       'primary-press': 'color',
       'on-primary': 'color',
+      'danger-action': 'color',
       hover: 'color',
       highlight: 'color',
       'on-highlight': 'color',

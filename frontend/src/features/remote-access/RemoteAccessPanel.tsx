@@ -1,9 +1,9 @@
 import { useEffect, useId, useState } from 'react';
 import { formatAgo } from '@/domain/format';
-import { minutesSince } from '@/domain/remoteAccess';
+import { formatCountdown, minutesSince, secondsUntil } from '@/domain/remoteAccess';
 import { CopyButton } from '@/features/agents/CopyButton';
 import { useRemoteAccessStore, type ConnectedDevice, type DeviceLink } from '@/store/remoteAccess';
-import { Badge, Button, Input, Panel, QrCode, Switch } from '@/ui';
+import { Badge, Button, cx, Dialog, Input, Panel, QrCode, Switch } from '@/ui';
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -33,18 +33,46 @@ function useAction() {
   return { busy, failure, run };
 }
 
+function useSecondsLeft(moment: string): number {
+  const [left, setLeft] = useState(() => secondsUntil(moment, Date.now()));
+  useEffect(() => {
+    const timer = window.setInterval(() => setLeft(secondsUntil(moment, Date.now())), 250);
+    return () => window.clearInterval(timer);
+  }, [moment]);
+  return left;
+}
+
 function LinkToOpen({ link }: { link: DeviceLink }) {
-  const minutesLeft = Math.max(1, Math.ceil((Date.parse(link.expires_at) - useNow(1000)) / 60_000));
+  const secondsLeft = useSecondsLeft(link.expires_at);
+  const expired = secondsLeft === 0;
   return (
-    <div className="w-full space-y-2">
-      <QrCode text={link.url} label="QR code of the one-time link" className="w-48" />
-      <div className="flex items-center gap-2">
-        <Input readOnly value={link.url} aria-label="One-time link" className="w-full" onFocus={(event) => event.currentTarget.select()} />
-        <CopyButton label="Copy link" getText={() => link.url} />
+    <div className="flex flex-wrap items-center gap-4">
+      <QrCode text={link.url} label="QR code of the one-time link" className={cx('w-48 shrink-0', expired && 'opacity-25')} />
+      <div className="min-w-0 flex-1 basis-56 space-y-2">
+        <p className="text-style-body">Scan the code with the camera of the device or open this link on it:</p>
+        <div className="flex items-center gap-2">
+          <Input
+            readOnly
+            value={link.url}
+            aria-label="One-time link"
+            className="w-full text-ellipsis"
+            onFocus={(event) => event.currentTarget.select()}
+          />
+          <CopyButton label="Copy link" getText={() => link.url} disabled={expired} iconOnly="field" />
+        </div>
+        {expired ? (
+          <p role="alert" className="text-style-body font-semibold text-danger-action">
+            Link expired
+          </p>
+        ) : (
+          <p className="text-style-body">
+            Works once for{' '}
+            <strong role="timer" className="font-bold tabular-nums">
+              {formatCountdown(secondsLeft)}
+            </strong>
+          </p>
+        )}
       </div>
-      <p className="text-style-caption">
-        Scan the code with the other device or open the link there, then press Connect. It works once and expires in {minutesLeft} min.
-      </p>
     </div>
   );
 }
@@ -52,19 +80,30 @@ function LinkToOpen({ link }: { link: DeviceLink }) {
 function ConnectDevice() {
   const { devices, createLink } = useRemoteAccessStore();
   const { busy, failure, run } = useAction();
-  const now = useNow(1000);
   const [link, setLink] = useState<DeviceLink | null>(null);
   if (link && devices.some((device) => device.id === link.device_id)) setLink(null);
-  const open = link && Date.parse(link.expires_at) > now ? link : null;
+  const makeLink = () => void run(async () => setLink(await createLink()));
   return (
     <li className="space-y-3 px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-style-caption min-w-0">A link lets one device in, for 30 days at most or until Nightdokk stops.</p>
-        <Button variant="primary" disabled={busy} onClick={() => void run(async () => setLink(await createLink()))}>
-          Connect device
-        </Button>
+        {link ? null : (
+          <Button variant="primary" disabled={busy} onClick={makeLink}>
+            Connect device
+          </Button>
+        )}
       </div>
-      {open ? <LinkToOpen link={open} /> : null}
+      {link ? (
+        <>
+          <LinkToOpen key={link.url} link={link} />
+          <Button autoFocus disabled={busy} onClick={makeLink}>
+            New link
+          </Button>
+          <p className="text-style-caption">
+            The connection is not encrypted. Someone who can read the traffic of your network could take it over, so use it only at home.
+          </p>
+        </>
+      ) : null}
       {failure ? <Failure>No link was made: {failure}</Failure> : null}
     </li>
   );
@@ -81,6 +120,12 @@ function Failure({ children }: { children: React.ReactNode }) {
 function DeviceRow({ device, now }: { device: ConnectedDevice; now: number }) {
   const { disconnectThisDevice } = useRemoteAccessStore();
   const { busy, failure, run } = useAction();
+  const [confirming, setConfirming] = useState(false);
+  const close = () => setConfirming(false);
+  const disconnect = () => {
+    close();
+    void run(disconnectThisDevice);
+  };
   return (
     <li className="space-y-1 px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -94,12 +139,28 @@ function DeviceRow({ device, now }: { device: ConnectedDevice; now: number }) {
           </p>
         </div>
         {device.this_device ? (
-          <Button size="sm" disabled={busy} onClick={() => void run(disconnectThisDevice)}>
+          <Button variant="danger" disabled={busy} onClick={() => setConfirming(true)}>
             Disconnect
           </Button>
         ) : null}
       </div>
       {failure ? <Failure>This device was not disconnected: {failure}</Failure> : null}
+      <Dialog
+        open={confirming}
+        title="Disconnect this device?"
+        onClose={close}
+        footer={
+          <>
+            <Button variant="ghost" onClick={close}>
+              Cancel
+            </Button>
+            <Button variant="danger" onClick={disconnect}>
+              Disconnect
+            </Button>
+          </>
+        }>
+        <p className="text-style-body">Nightdokk will stop opening on this device. To connect it again, you will need a new link.</p>
+      </Dialog>
     </li>
   );
 }
@@ -114,8 +175,8 @@ function AccessSwitch() {
         <div className="min-w-0 flex-1">
           <p className="text-style-subheading">Devices on your home network</p>
           <p id={hintId} className="text-style-caption">
-            Opens Nightdokk to the devices you connect. The connection is not encrypted, so turn it on only in a home network you trust.
-            Turning it off disconnects every device.
+            Opens Nightdokk to the devices you connect. Turn it on only in a home network you trust. Turning it off disconnects every
+            device.
           </p>
         </div>
         <Switch
@@ -151,7 +212,7 @@ function DeviceList() {
               Connected devices
             </h2>
             {devices.length > 0 ? (
-              <Button size="sm" disabled={busy} onClick={() => void run(removeAllDevices)}>
+              <Button variant="danger" disabled={busy} onClick={() => void run(removeAllDevices)}>
                 Remove all devices
               </Button>
             ) : null}
@@ -180,7 +241,7 @@ export function RemoteAccessPanel() {
       <section aria-labelledby={headingId}>
         <Panel>
           <h2 id={headingId} className="text-style-heading border-b border-border px-4 py-3">
-            Remote access
+            Connect device
           </h2>
           <ul className="divide-y divide-border">
             <AccessSwitch />

@@ -104,6 +104,7 @@ export const pageStates: PageState[] = [
   { name: 'Settings, run limits', route: 'settings', open: tab('Run Limits') },
   { name: 'Settings, remote access', route: 'settings/remote-access' },
   { name: 'Settings, remote access with a link', route: 'settings/remote-access', open: press('Connect device') },
+  { name: 'Settings, disconnect this device', route: 'settings/remote-access', open: press('Disconnect') },
   {
     name: 'Settings, remote access off',
     route: 'settings/remote-access',

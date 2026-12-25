@@ -1,7 +1,7 @@
 import type { ComponentPropsWithRef } from 'react';
 import { cx, focusRing } from './cx';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'success';
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'success' | 'danger';
 export type ButtonSize = 'sm' | 'md';
 
 export interface ButtonProps extends ComponentPropsWithRef<'button'> {
@@ -18,6 +18,7 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
     'bg-transparent text-text-secondary border-transparent enabled:hover:bg-hover enabled:hover:text-heading enabled:active:bg-highlight',
   success:
     'shadow-control bg-primary text-on-primary font-semibold border-work enabled:hover:bg-primary-hover enabled:active:bg-primary-press',
+  danger: 'shadow-control bg-surface-elevated text-danger-action border-danger-action enabled:hover:bg-hover enabled:active:bg-highlight',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
