@@ -314,6 +314,8 @@ test('Issue association opens Issues pre-filtered to the selected tag', async ({
   await page.getByRole('link', { name: 'View ui-tokens issues' }).click();
   await expect(page.getByRole('heading', { name: 'Issues', level: 1 })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Clear filter' })).toBeVisible();
+  await expect(page.getByText('Prototype3 header badge used literal #fff instead of on-primary token')).toBeVisible();
+  await expect(page.getByText('Agent looped 3× on WebAudio gain ramp without failing fast')).toHaveCount(0);
 });
 
 test('Agent version -> Run -> reload -> Back returns to version, and history-only runs open dialog', async ({ page }) => {

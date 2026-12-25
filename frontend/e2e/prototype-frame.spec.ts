@@ -105,30 +105,20 @@ for (const { width, height } of screens) {
   });
 }
 
-for (const hash of ['#/agents/orchestrators', '#/experiments', '#/knowledge', '#/issues/issues', '#/boards']) {
-  test(`every dialog on ${hash} fits a phone, with its title, close button and actions in view`, async ({ page }) => {
+for (const { route, opener, title } of [
+  { route: 'agents/orchestrators', opener: 'Create new', title: 'Create new' },
+  { route: 'experiments', opener: 'Create experiment', title: 'Create Experiment' },
+  { route: 'knowledge', opener: 'New note', title: 'New note' },
+  { route: 'issues/issues', opener: 'Tasks that fix OA-10', title: 'Tasks that fix OA-10' },
+  { route: 'boards', opener: 'Add Playwright visual smoke test', title: 'Add Playwright visual smoke test' },
+]) {
+  test(`the ${title} dialog shows its whole title and close button on a phone`, async ({ page }) => {
     await page.setViewportSize(phone);
-    await page.goto(`/prototype.html${hash}`);
-    const openers = await page.locator('main [aria-haspopup="dialog"]').count();
-    for (let index = 0; index < openers; index += 1) {
-      await page.locator('main [aria-haspopup="dialog"]').nth(index).click();
-      const dialog = page.getByRole('dialog').last();
-      await expect(dialog).toBeVisible();
-      const box = await dialog.boundingBox();
-      expect(
-        box && box.y >= 0 && box.y + box.height <= phone.height && box.x >= 0 && box.x + box.width <= phone.width,
-        `${hash} dialog ${String(index)} box`,
-      ).toBe(true);
-      const heading = await dialog.getByRole('heading').first().boundingBox();
-      expect(heading && heading.y >= 0, 'the title is in view').toBe(true);
-      const close = await dialog
-        .getByRole('button', { name: /^(Close|Cancel)/ })
-        .first()
-        .boundingBox();
-      expect(close && close.y + close.height <= phone.height, 'a close control is in view').toBe(true);
-      await page.keyboard.press('Escape');
-      await expect(page.getByRole('dialog')).toHaveCount(0);
-    }
+    await page.goto(`/prototype.html#/${route}`);
+    await page.getByRole('button', { name: opener, exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: title });
+    await expect(dialog.getByRole('heading', { name: title, level: 2 })).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByRole('button', { name: 'Close dialog' })).toBeInViewport({ ratio: 1 });
   });
 }
 

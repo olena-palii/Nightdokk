@@ -167,8 +167,10 @@ test('Add version mixes an agent and orchestrator without revealing either befor
   await button('Decrease Rounds').click({ clickCount: 2 });
   await pick(main.getByLabel('Effort for Version 1'), 'max');
   await pick(main.getByLabel('Version 1 provider'), 'codex');
-  await expect(main.getByLabel('Effort for Version 1')).toHaveAttribute('data-value', 'medium');
-  await expect(main.getByLabel('Effort for Version 1').getByRole('option', { name: 'Max' })).toHaveCount(0);
+  await expect(main.getByLabel('Effort for Version 1')).toHaveText('Medium');
+  await main.getByLabel('Effort for Version 1').click();
+  await expect(page.getByRole('listbox').getByRole('option')).toHaveText(['Low', 'Medium', 'High', 'Extra high']);
+  await page.keyboard.press('Escape');
   await button('Remove version 2').click();
   await expect(button('Start blind test')).toBeDisabled();
   await button('Add version').click();
