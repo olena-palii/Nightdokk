@@ -106,6 +106,32 @@ def test_only_the_git_wrapper_and_podman_start_processes() -> None:
     assert offenders == [], f"Run git through nightdokk.adapters.git: {offenders}"
 
 
+def _git_paths(source: str) -> list[int]:
+    return [
+        node.lineno
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and Path(node.value).is_absolute()
+        and Path(node.value).name == "git"
+    ]
+
+
+@pytest.mark.parametrize("path", ["/usr/bin/git", "/opt/homebrew/bin/git"])
+def test_a_fixed_path_to_git_is_noticed(path: str) -> None:
+    assert _git_paths(f"import subprocess\n\nsubprocess.run([{path!r}, 'status'])") == [3]
+
+
+def test_tests_use_the_git_on_path() -> None:
+    offenders = [
+        f"{path.relative_to(BACKEND)}:{line}"
+        for path in sorted((BACKEND / "tests").rglob("*.py"))
+        if path != Path(__file__).resolve()
+        for line in _git_paths(path.read_text(encoding="utf-8"))
+    ]
+    assert offenders == [], f"Use GIT from support.py, /usr/bin/git is slow on macOS: {offenders}"
+
+
 def test_the_podman_adapter_never_starts_git() -> None:
     source = (BACKEND / "src" / "nightdokk" / "adapters" / "podman.py").read_text(encoding="utf-8")
     assert not _names_git(source), "Run git through nightdokk.adapters.git"
