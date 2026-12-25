@@ -117,7 +117,13 @@ for (const { route, opener, title } of [
     await page.goto(`/prototype.html#/${route}`);
     await page.getByRole('button', { name: opener, exact: true }).click();
     const dialog = page.getByRole('dialog', { name: title });
-    await expect(dialog.getByRole('heading', { name: title, level: 2 })).toBeInViewport({ ratio: 1 });
+    const heading = dialog.getByRole('heading', { name: title, level: 2 });
+    await expect(heading).toBeInViewport({ ratio: 1 });
+    const cut = await heading.evaluate(async (element) => {
+      await document.fonts.ready;
+      return { width: element.scrollWidth - element.clientWidth, height: element.scrollHeight - element.clientHeight };
+    });
+    expect(cut).toEqual({ width: 0, height: 0 });
     await expect(dialog.getByRole('button', { name: 'Close dialog' })).toBeInViewport({ ratio: 1 });
   });
 }
