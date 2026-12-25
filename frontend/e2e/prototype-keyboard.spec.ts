@@ -97,7 +97,8 @@ for (const { screen, keyboard } of keyboardScreens) {
       await openKeyboard(page, way, keyboard);
       const room = await chat.getByRole('log').evaluate((log) => log.clientHeight);
       expect(room, 'the height of the messages').toBeGreaterThanOrEqual(110);
-      expect((await chat.boundingBox())?.width).toBe(before?.width);
+      const typing = await chat.boundingBox();
+      expect([typing?.x, typing?.width]).toEqual([before?.x, before?.width]);
       await closeKeyboard(page, way, keyboard);
       expect(await chat.boundingBox()).toEqual(before);
     });

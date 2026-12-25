@@ -1,4 +1,5 @@
-const KEYBOARD_PX = 40;
+import { expectedKeyboard, isTouch, KEYBOARD_PX, layoutHeight, seenHeight, startKeyboardRoom } from './keyboardRoom';
+
 const SHORT_PX = 480;
 const ZOOMED = 1.01;
 const TOUCH_SHORT_PX = 560;
@@ -10,21 +11,21 @@ export interface VisibleArea {
   height: number;
 }
 
-export const layoutHeight = () => Math.max(window.innerHeight, document.documentElement.clientHeight);
-
 export function visibleArea(): VisibleArea {
   const layout = layoutHeight();
   const seen = window.visualViewport;
-  const height = seen ? Math.round(seen.height * seen.scale) : layout;
-  if (!seen || layout - height < KEYBOARD_PX) return { top: 0, bottom: layout, height: layout };
+  const height = seenHeight();
+  if (!seen || layout - height < KEYBOARD_PX) {
+    const room = layout - expectedKeyboard();
+    return { top: 0, bottom: room, height: room };
+  }
   const top = seen.scale > ZOOMED ? 0 : Math.round(Math.min(Math.max(seen.offsetTop, 0), layout - height));
   return { top, bottom: top + height, height };
 }
 
 export function rowsThatFit(maxRows: number, lineHeight: number): number {
   const { height } = visibleArea();
-  const touch = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
-  if (height === layoutHeight() && !(touch && height <= TOUCH_SHORT_PX)) return maxRows;
+  if (height === layoutHeight() && !(isTouch() && height <= TOUCH_SHORT_PX)) return maxRows;
   return Math.min(maxRows, Math.max(2, Math.floor((height * DRAFT_SHARE) / lineHeight)));
 }
 
@@ -56,6 +57,7 @@ export function startVisibleArea(): void {
     if (lower) requestAnimationFrame(showFocusedField);
   };
   update();
+  startKeyboardRoom(update, showFocusedField);
   window.addEventListener('resize', update);
   window.visualViewport?.addEventListener('resize', update);
   window.visualViewport?.addEventListener('scroll', update);
