@@ -67,6 +67,14 @@ async def test_a_link_connects_one_device_and_only_when_it_is_confirmed(site: Si
     assert _is_refused(await site.client.get(link))
 
 
+async def test_a_browser_gets_a_page_that_says_a_used_link_needs_a_new_one(site: Site) -> None:
+    refused = await site.client.get("/connect/used", headers={"Accept": "text/html,*/*"})
+
+    assert _is_refused(refused)
+    assert refused.headers["content-type"].startswith("text/html")
+    assert "Ask for a new one" in refused.text
+
+
 async def test_a_connected_device_does_not_use_up_another_link(site: Site) -> None:
     await site.connect()
     link = site.gate.new_link()
