@@ -152,6 +152,8 @@
     box-shadow: inset 0 0 0 var(--token-line-width) var(--token-chart-track-edge);
   }
   .spark {
+    --spark-height: 1.5rem;
+    height: var(--spark-height);
     gap: var(--token-chart-spark-gap);
   }
   .spark > span {
@@ -162,9 +164,17 @@
     background: var(--token-chart-axis);
   }
   .spark > [data-applied] {
-    box-shadow:
-      inset 0 0 0 var(--token-bar-edge) var(--token-chart-lead-edge),
-      calc(-1 * var(--token-chart-spark-gap)) 0 0 -1px var(--color-primary) !important;
+    position: relative;
+    box-shadow: inset 0 0 0 var(--token-bar-edge) var(--token-chart-lead-edge) !important;
+  }
+  .spark > [data-applied]::before {
+    content: '';
+    position: absolute;
+    right: 100%;
+    bottom: 0;
+    width: calc(var(--token-chart-spark-gap) - 1px);
+    height: max(100%, var(--spark-height));
+    background: var(--color-accent-text);
   }
   .signal-strip {
     background-image: repeating-linear-gradient(
