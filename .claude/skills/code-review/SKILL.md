@@ -18,6 +18,9 @@ Write down the 3 to 5 guarantees the change makes, and try to disprove each one.
 - **Ordering:** what if responses arrive in another order?
 - **Idempotency:** what if the operation runs twice?
 - **Persistence:** what happens after a restart?
+- **Shutdown:** what is still running when the app stops, and what does it use?
+- **Lost side effect:** what did the old code also do, and who relies on it? Run the code to prove that nobody does.
+- **Growth:** which frequent query reads a whole table, and how long does it take when the table is large?
 - **Integration:** do the producer and the consumer read the contract the same way?
 - **Migration:** what happens to existing data?
 - **User experience:** can the user see false information?
