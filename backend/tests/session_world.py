@@ -21,7 +21,7 @@ from nightdokk.app.node_watch import NodeWatch
 from nightdokk.app.reconciler import StartupReconciler
 from nightdokk.app.session_host import SessionHost, SessionStorage
 from nightdokk.app.sessions import SessionService
-from nightdokk.core.models import NetworkBlockedPayload, Session, WorktreeInfo
+from nightdokk.core.models import NetworkBlockedPayload, Session, StateChangedPayload, WorktreeInfo
 from nightdokk.core.ports import BranchAdditions, ContainerInfo, ContainerSpec, FetchedBranch
 from support import session_repositories
 from turns import TurnCondition, TurnLock, Turns
@@ -278,6 +278,16 @@ class World:
     def questions(self) -> int:
         events = self.service.events_after(self.session.id, 0)
         return sum(event.kind == "input_requested" for event in events)
+
+    def paused_for_a_limit(self) -> bool:
+        events = self.service.events_after(self.session.id, 0)
+        paused = any(
+            StateChangedPayload.model_validate_json(event.payload_json).state == "paused_limit"
+            for event in events
+            if event.kind == "state_changed"
+        )
+        limits = session_repositories(self._database).limits.list_limits()
+        return paused and any(limit.source == "rate_limit_signal" for limit in limits)
 
     def close(self) -> None:
         self._watching.close()

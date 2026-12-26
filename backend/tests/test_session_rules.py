@@ -12,6 +12,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from demo.fakes import FakeProvider
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.app import sessions
 from nightdokk.app.container_cleanup import ContainerCleanup
@@ -23,7 +24,12 @@ from nightdokk.app.log_readers import LogReaders
 from nightdokk.app.reconciler import StartupReconciler
 from nightdokk.app.sessions import SessionService
 from nightdokk.core.models import Recovery, Session
-from nightdokk.core.ports import ContainerNotStoppedError, NodeUnavailableError
+from nightdokk.core.ports import (
+    ContainerNotStoppedError,
+    NodeUnavailableError,
+    ProviderEvent,
+    RateLimitEvent,
+)
 from nightdokk.core.state_machine import InvalidTransitionError, SessionState, transition
 from session_world import FINISHED, Output, World
 from support import create_session
@@ -234,6 +240,13 @@ class Trial:
         case = self._case
         return case.output == FINISHED and not case.failures and case.crash is None
 
+    def _check_the_limit_is_kept(self) -> None:
+        if "quota\n" not in self.world.podman.printed():
+            return
+        assert self.world.paused_for_a_limit(), "a limit of the agent was lost"
+        if self._case.situation in ("new", "running"):
+            assert self._state == "completed", f"after a limit the session is {self._state}"
+
     def _check_nothing_waits_for_ever(self) -> None:
         for _ in range(5):
             self.world.pass_time(timedelta(hours=1))
@@ -247,6 +260,7 @@ class Trial:
         if "cancel" not in self._case.actions and not self._case.failures:
             asked = self.world.podman.printed().count("wait\n")
             assert self.world.questions() == asked, "a question of the agent was lost"
+            self._check_the_limit_is_kept()
         if self._is_undisturbed():
             self._check_the_work_is_done()
         if self._state == "waiting_input":
@@ -369,6 +383,14 @@ def _stop_every_container(containers: SessionContainers, session: Session) -> No
     containers.stop_all(session.id)
 
 
+_parse = FakeProvider.parse_stream_line
+
+
+def _miss_the_limit(provider: FakeProvider, line: str) -> tuple[ProviderEvent, ...]:
+    events = _parse(provider, line)
+    return tuple(event for event in events if not isinstance(event, RateLimitEvent))
+
+
 def _refuse(*_: object, **__: object) -> None:
     raise RuntimeError("refused")
 
@@ -466,6 +488,14 @@ BREAKS = {
         _try_failures,
         Case("paused", ("background work",)),
         "stays paused_limit for ever",
+    ),
+    "a limit is missed": Break(
+        FakeProvider,
+        "parse_stream_line",
+        _miss_the_limit,
+        _try_every_crash,
+        Case("new", ("start",), output=REACHES_A_LIMIT),
+        "a limit of the agent was lost",
     ),
     "a restart does not look for sessions": Break(
         StartupReconciler,
