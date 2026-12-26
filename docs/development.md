@@ -123,6 +123,20 @@ Useful simulated prompts with **Codex**:
 - `Capture a screenshot` — writes a sample PNG artifact.
 - `Read the worktree` — verifies that the selected worktree was cloned.
 
+## Session rules test
+
+`backend/tests/test_session_rules.py` runs the real session code in many situations and checks that a few rules always hold, such as "a cancel wins" and "no session waits for ever". It works like the layout tests: the lists say what to try, and one shared test tries it.
+
+| To cover | Add a line to |
+|---|---|
+| a new state of a session | `SITUATIONS` and `MOVES` |
+| something new that a person or Nightdokk does | `ACTIONS`, and the situations where it can happen |
+| something new that an agent prints | `OUTPUTS`, and `FakeProvider` in `backend/demo/fakes.py` when it does not know the line |
+| a new call that can fail | the fake in `session_world.py`, and `CALLS` |
+| proof that the test notices a mistake | `BREAKS` |
+
+It tries every order of two actions with one switch between them, every two failures during one action, and a stop of Nightdokk before every external call, transaction, lock and wait. Hypothesis generates longer stories. Podman, Git, the agent and the clock are fake. A stop is an exception in every thread, so a real kill of the process, or one inside a transaction, is not covered.
+
 ## Property tests
 
 A property test states what holds for every input, and the library looks for an input that breaks it: [Hypothesis](https://hypothesis.readthedocs.io) in the backend, [fast-check](https://fast-check.dev) in the frontend. They are for the pure logic of the product: parsers, validation, state changes, ordering. They use no database, process or rendering, so they stay fast. The domain logic of the prototype gets them too, because the product will take it over as it is. Mocks get none.
