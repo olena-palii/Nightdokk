@@ -66,22 +66,62 @@ def test_list_worktrees_discovers_main_feature_detached_and_root_clones(
     by_path = {wt.path: wt for wt in listed}
     assert by_path[repo.resolve()].branch == "main"
     assert by_path[repo.resolve()].head_sha == head_sha
-    assert by_path[repo.resolve()].is_dirty is False
     assert by_path[feature_wt.resolve()].branch == "feature"
-    assert by_path[feature_wt.resolve()].is_dirty is False
     assert by_path[detached_wt.resolve()].branch is None
 
-    (feature_wt / "untracked.txt").write_text("dirty\n", encoding="utf-8")
-    dirty_listed = {wt.path: wt for wt in adapter.list_worktrees(repo, None)}
-    assert dirty_listed[feature_wt.resolve()].is_dirty is True
-
-    extra_clone = wts_root / "extra-clone"
-    _git(tmp_path, "clone", "--local", str(repo), str(extra_clone))
+    extra_clone, detached_clone = wts_root / "extra-clone", wts_root / "z-detached-clone"
+    for clone in (extra_clone, detached_clone):
+        _git(tmp_path, "clone", "--local", str(repo), str(clone))
+    _git(extra_clone, "checkout", "-b", "extra")
+    _git(extra_clone, "commit", "--allow-empty", "-m", "extra commit")
+    extra_sha = _git(extra_clone, "rev-parse", "HEAD")
+    _git(detached_clone, "checkout", "--detach")
 
     with_root = adapter.list_worktrees(repo, wts_root)
-    paths = [wt.path for wt in with_root]
-    assert extra_clone.resolve() in paths
-    assert paths.count(feature_wt.resolve()) == 1
+    assert with_root[: len(listed)] == listed
+    assert [(wt.path, wt.branch, wt.head_sha) for wt in with_root[len(listed) :]] == [
+        (extra_clone.resolve(), "extra", extra_sha),
+        (detached_clone.resolve(), None, head_sha),
+    ]
+
+
+@pytest.mark.parametrize("space", ["\u00a0", "\u3000"])
+def test_list_worktrees_reads_a_clone_whose_branch_name_has_a_unicode_space(
+    tmp_path: Path, isolated_git_env: None, space: str
+) -> None:
+    repo, clone = tmp_path / "repo", tmp_path / "root" / "clone"
+    head_sha = _init_repo_with_commit(repo)
+    _git(tmp_path, "clone", "--local", str(repo), str(clone))
+    _git(clone, "checkout", "-b", f"new{space}idea")
+
+    listed = GitVcsAdapter(Path(GIT)).list_worktrees(repo, clone.parent)
+
+    assert (listed[-1].path, listed[-1].branch, listed[-1].head_sha) == (
+        clone.resolve(),
+        f"new{space}idea",
+        head_sha,
+    )
+
+
+def test_worktree_statuses_add_uncommitted_changes_to_the_list(
+    tmp_path: Path, isolated_git_env: None
+) -> None:
+    repo, root = tmp_path / "repo", tmp_path / "root"
+    _init_repo_with_commit(repo)
+    _git(repo, "worktree", "add", str(root / "clean"), "-b", "clean")
+    _git(repo, "worktree", "add", str(root / "dirty"), "-b", "dirty")
+    _git(tmp_path, "clone", "--local", str(repo), str(root / "dirty-clone"))
+    for folder in ("dirty", "dirty-clone"):
+        (root / folder / "untracked.txt").write_text("dirty\n", encoding="utf-8")
+
+    statuses = GitVcsAdapter(Path(GIT)).worktree_statuses(repo, root)
+
+    assert [(status.path, status.branch, status.is_dirty) for status in statuses] == [
+        (repo.resolve(), "main", False),
+        ((root / "clean").resolve(), "clean", False),
+        ((root / "dirty").resolve(), "dirty", True),
+        ((root / "dirty-clone").resolve(), "main", True),
+    ]
 
 
 @pytest.mark.parametrize("locked", [False, True])
@@ -105,21 +145,30 @@ def test_list_worktrees_leaves_out_a_worktree_whose_folder_was_deleted(
     ]
 
 
-def test_list_worktrees_reports_a_worktree_it_cannot_access(
-    tmp_path: Path, isolated_git_env: None
+@pytest.mark.parametrize("closed", ["root/tree", "root"])
+def test_only_worktree_statuses_need_access_to_every_worktree(
+    tmp_path: Path, isolated_git_env: None, closed: str
 ) -> None:
-    repo, parent = tmp_path / "repo", tmp_path / "closed"
+    repo, tree = tmp_path / "repo", tmp_path / "root" / "tree"
     _init_repo_with_commit(repo)
-    _git(repo, "worktree", "add", str(parent / "tree"), "-b", "tree")
-    parent.chmod(0)
+    _git(repo, "worktree", "add", str(tree), "-b", "tree")
+    worktrees_root = tree.parent if closed == "root/tree" else None
+    adapter = GitVcsAdapter(Path(GIT))
+    (tmp_path / closed).chmod(0)
 
     try:
-        if os.access(parent / "tree", os.F_OK):
+        if os.access(tree, os.R_OK):
             pytest.skip("this process can enter a folder without permissions")
+        listed = adapter.list_worktrees(repo, worktrees_root)
         with pytest.raises(VcsError, match="Permission denied"):
-            GitVcsAdapter(Path(GIT)).list_worktrees(repo, None)
+            adapter.worktree_statuses(repo, worktrees_root)
     finally:
-        parent.chmod(0o700)
+        (tmp_path / closed).chmod(0o700)
+
+    assert [(worktree.path, worktree.branch) for worktree in listed] == [
+        (repo.resolve(), "main"),
+        (tree.resolve(), "tree"),
+    ]
 
 
 def test_list_worktrees_rejects_non_repo_and_missing_root(
