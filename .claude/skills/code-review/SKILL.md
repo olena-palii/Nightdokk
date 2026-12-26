@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: How to review a pull request, branch, or uncommitted diff. Use for every code review.
+description: How to review code in a pull request, branch, or uncommitted diff. Use for every change to code, including new tests. Do not use for a diff that only changes existing tests or text.
 ---
 
 # Code review
