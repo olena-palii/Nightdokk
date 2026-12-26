@@ -2,6 +2,7 @@ import { costsBySize, RECENT_DAYS, type PullRequestReview } from '@/domain/revie
 import { SIZES } from '@/features/review-cost-parts/groups';
 import { CostPanel } from '@/features/review-cost-parts/CostPanel';
 import { ReviewerCosts, TokenLegend } from '@/features/review-cost-parts/ReviewerCosts';
+import { Panel } from '@/ui';
 import { reviewerName } from '@/features/review-cost-parts/reviewers';
 
 function headline(groups: ReturnType<typeof costsBySize>, perLine: boolean): string {
@@ -13,7 +14,7 @@ function headline(groups: ReturnType<typeof costsBySize>, perLine: boolean): str
   const more = last.tokens >= first.tokens;
   const times = (more ? last.tokens / first.tokens : first.tokens / last.tokens).toFixed(1);
   const [subject, other] = [SIZES[last.size].name.toLowerCase(), SIZES[first.size].name.toLowerCase()];
-  return `In the last ${String(RECENT_DAYS)} days with ${reviewerName(busiest)}, a ${subject} change took ${times} times ${more ? 'more' : 'fewer'} tokens per ${perLine ? 'line' : 'review'} than a ${other} one.`;
+  return `In the last ${String(RECENT_DAYS)} days with ${reviewerName(busiest)}, a ${subject} PR took ×${times} ${more ? 'more' : 'fewer'} tokens per ${perLine ? 'line' : 'review'} than a ${other} one.`;
 }
 
 function SizeGroups({ reviews, perLine }: { reviews: readonly PullRequestReview[]; perLine: boolean }) {
@@ -22,18 +23,19 @@ function SizeGroups({ reviews, perLine }: { reviews: readonly PullRequestReview[
   return (
     <>
       <p className="text-style-caption">{headline(groups, perLine)}</p>
-      <div className="grid grid-cols-1 gap-x-8 gap-y-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         {groups.map(({ size, costs }) => (
-          <section key={size} aria-label={`${SIZES[size].name} changes`} className="min-w-0 space-y-2">
-            <h3 className="text-style-subheading">
-              {SIZES[size].name} <span className="text-style-caption">{SIZES[size].lines}</span>
-            </h3>
+          <Panel as="section" padding="md" key={size} aria-label={`${SIZES[size].name} PRs`} className="min-w-0 space-y-3">
+            <div>
+              <h3 className="text-style-title">{SIZES[size].name} PRs</h3>
+              <p className="text-style-caption">{SIZES[size].lines}</p>
+            </div>
             {costs.length === 0 ? (
               <p className="text-style-caption">No reviews yet.</p>
             ) : (
-              <ReviewerCosts label={`Cost of ${size} changes by model`} costs={costs} peak={peak} perLine={perLine} />
+              <ReviewerCosts label={`Cost of ${size} PRs by model`} costs={costs} peak={peak} perLine={perLine} />
             )}
-          </section>
+          </Panel>
         ))}
       </div>
       <TokenLegend />
@@ -43,7 +45,7 @@ function SizeGroups({ reviews, perLine }: { reviews: readonly PullRequestReview[
 
 export function CostBySize({ reviews }: { reviews: readonly PullRequestReview[] }) {
   return (
-    <CostPanel title="Do bigger changes cost more to review?" otherCount="Per review">
+    <CostPanel title="Do bigger PRs cost more to review?" otherCount="Per review">
       {(perLine) => <SizeGroups reviews={reviews} perLine={perLine} />}
     </CostPanel>
   );

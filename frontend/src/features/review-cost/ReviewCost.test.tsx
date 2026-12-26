@@ -16,14 +16,14 @@ it('counts per changed line first and switches only the chart whose switch is us
   const switchTo = (title: string, name: string) =>
     fireEvent.click(within(screen.getByRole('group', { name: `Count in ${title}` })).getByRole('button', { name }));
   expect(
-    screen.getByText(/Gemini Helium used 10\.5 times as many tokens per changed line as Codex Astra\. Too few reviews by Codex/),
+    screen.getByText(/Gemini Helium used ×10\.5 more tokens per changed line than Codex Astra\. Too few reviews by Codex/),
   ).toBeVisible();
   switchTo('Steps', 'Total');
   expect(screen.getByRole('list', { name: 'Steps in steps, oldest first' })).toBeVisible();
   expect(screen.getByRole('list', { name: 'First reviews in tokens per changed line, oldest first' })).toBeVisible();
-  expect(screen.getByText(/used 10\.5 times as many tokens per changed line/)).toBeVisible();
+  expect(screen.getByText(/used ×10\.5 more tokens per changed line/)).toBeVisible();
   switchTo('Which model reviews cheaper?', 'Per review');
-  expect(screen.getByText(/used 11\.9 times as many tokens per review/)).toBeVisible();
+  expect(screen.getByText(/used ×11\.9 more tokens per review/)).toBeVisible();
   expect(screen.getByRole('list', { name: 'First reviews in tokens per changed line, oldest first' })).toBeVisible();
   switchTo('Steps', 'Per changed line');
   expect(screen.getByRole('list', { name: 'Steps in steps per changed line, oldest first' })).toBeVisible();
@@ -52,8 +52,8 @@ it('compares small, medium and large changes for each model that reviewed them',
     within(screen.getByRole('region', { name: size }))
       .getAllByRole('button')
       .map((bar) => bar.getAttribute('aria-label')?.split(':')[0]);
-  expect(modelsOf('Small changes')).toEqual(['Gemini Helium', 'Codex Astra']);
-  expect(modelsOf('Large changes')).toEqual(['Gemini Helium']);
+  expect(modelsOf('Small PRs')).toEqual(['Gemini Helium', 'Codex Astra']);
+  expect(modelsOf('Large PRs')).toEqual(['Gemini Helium']);
 });
 
 it('explains a bar while the pointer is on it', () => {
@@ -83,10 +83,10 @@ it('starts with the findings and names the groups that have few reviews', () => 
   renderPage();
   const cards = within(screen.getByRole('region', { name: 'What the reviews show' }));
   const card = (name: string) => cards.getByRole('listitem', { name });
-  expect(card('Costliest model per review')).toHaveTextContent('Gemini Helium1.28M tokens, 11.9 times Codex Astra');
-  expect(card('Costliest size per line')).toHaveTextContent('Small changes22k tokens, 11.1 times Large');
-  expect(card('Costliest size per review')).toHaveTextContent('Large changes2.18M tokens, 2.8 times Small');
-  expect(card('Reviewed most often')).toHaveTextContent('Large changes3.0 reviews each');
-  expect(card('Reviewed most often')).toHaveTextContent('Few reviews yet: Large.');
-  expect(card('Costliest area per pull request')).toHaveTextContent('Backend2.98M tokens, 1.8 times Data');
+  expect(card('Costliest model per review')).toHaveTextContent('Gemini Helium1.28M tokens, ×11.9 vs Codex Astra');
+  expect(card('Costliest PR size per line')).toHaveTextContent('Small PRs22k tokens, ×11.1 vs Large');
+  expect(card('Costliest PR size per review')).toHaveTextContent('Large PRs2.18M tokens, ×2.8 vs Small');
+  expect(card('PR size reviewed most often')).toHaveTextContent('Large PRs3.0 reviews per PR on average, ×1.9 vs Small');
+  expect(card('Costliest area per PR')).toHaveTextContent('Backend2.98M tokens, ×1.8 vs Data');
+  expect(cards.getByText(/Fewer than 5 reviews so far: Codex Astra, large PRs, Data area\.$/)).toBeVisible();
 });

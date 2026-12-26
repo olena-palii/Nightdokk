@@ -12,7 +12,7 @@ function headline(costs: readonly ReviewerCost[], perLine: boolean): string {
   if (!most) return `Only ${name} reviewed pull requests in the last ${String(RECENT_DAYS)} days.`;
   const few = costs.filter((cost) => cost.reviews < FEW_REVIEWS).map((cost) => reviewerName(cost.reviewer));
   const caution = few.length > 0 ? ` Too few reviews by ${few.join(' and ')} to be sure.` : '';
-  return `In the last ${String(RECENT_DAYS)} days, ${reviewerName(most.reviewer)} used ${(most.tokens / least.tokens).toFixed(1)} times as many tokens per ${perLine ? 'changed line' : 'review'} as ${name}.${caution}`;
+  return `In the last ${String(RECENT_DAYS)} days, ${reviewerName(most.reviewer)} used ×${(most.tokens / least.tokens).toFixed(1)} more tokens per ${perLine ? 'changed line' : 'review'} than ${name}.${caution}`;
 }
 
 const COUNTING = (

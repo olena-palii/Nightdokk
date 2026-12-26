@@ -26,26 +26,36 @@ const NAMES: Record<FindingGroup, string> = {
 
 const WORDS: Record<FindingTopic, { question: string; same: string; unit: string; noun: string }> = {
   model: { question: 'Costliest model per review', same: 'Models cost about the same', unit: 'tokens', noun: '' },
-  'size-line': { question: 'Costliest size per line', same: 'Sizes cost about the same', unit: 'tokens', noun: ' changes' },
-  'size-review': { question: 'Costliest size per review', same: 'Sizes cost about the same', unit: 'tokens', noun: ' changes' },
-  'size-reviews': { question: 'Reviewed most often', same: 'Sizes are reviewed equally often', unit: 'reviews each', noun: ' changes' },
-  area: { question: 'Costliest area per pull request', same: 'Areas cost about the same', unit: 'tokens', noun: '' },
+  'size-line': { question: 'Costliest PR size per line', same: 'Sizes cost about the same', unit: 'tokens', noun: ' PRs' },
+  'size-review': { question: 'Costliest PR size per review', same: 'Sizes cost about the same', unit: 'tokens', noun: ' PRs' },
+  'size-reviews': {
+    question: 'PR size reviewed most often',
+    same: 'Sizes are reviewed equally often',
+    unit: 'reviews per PR on average',
+    noun: ' PRs',
+  },
+  area: { question: 'Costliest area per PR', same: 'Areas cost about the same', unit: 'tokens', noun: '' },
 };
+
+function fullName(group: FindingGroup): string {
+  if (group in SIZES) return `${group} PRs`;
+  return group === 'helium' || group === 'astra' ? NAMES[group] : `${NAMES[group]} area`;
+}
 
 const amount = (topic: FindingTopic, value: number) => (topic === 'size-reviews' ? value.toFixed(1) : formatAmount(value));
 
-function FindingCard({ finding: { topic, ranked, times, clear, few } }: { finding: ReviewFinding }) {
+function FindingCard({ finding: { topic, ranked, times, clear } }: { finding: ReviewFinding }) {
   const { question, same, unit, noun } = WORDS[topic];
   const [most, least] = [ranked[0], ranked.at(-1)];
   if (!most || !least) return null;
   return (
-    <Panel as="li" padding="sm" aria-label={question} className="flex min-w-0 flex-col gap-2">
+    <Panel as="li" padding="sm" aria-label={question} className="min-w-0 space-y-2">
       <h3 className="text-style-overline">{question}</h3>
       <div>
         <p className="text-style-title">{clear ? `${NAMES[most.group]}${noun}` : same}</p>
         <p className="text-style-caption tabular-nums">
           <b className="text-heading">{amount(topic, most.value)}</b> {unit}
-          {clear && `, ${times.toFixed(1)} times ${NAMES[least.group]}`}
+          {clear && `, ×${times.toFixed(1)} vs ${NAMES[least.group]}`}
         </p>
       </div>
       <ol className="space-y-1">
@@ -64,7 +74,6 @@ function FindingCard({ finding: { topic, ranked, times, clear, few } }: { findin
           </li>
         ))}
       </ol>
-      {few.length > 0 && <p className="mt-auto text-style-caption">Few reviews yet: {few.map((group) => NAMES[group]).join(', ')}.</p>}
     </Panel>
   );
 }
@@ -72,6 +81,7 @@ function FindingCard({ finding: { topic, ranked, times, clear, few } }: { findin
 export function ReviewSummary({ reviews }: { reviews: readonly PullRequestReview[] }) {
   const findings = reviewFindings(reviews);
   if (findings.length === 0) return null;
+  const few = [...new Set(findings.flatMap((finding) => finding.few))];
   const model = reviewerName(busiestReviewer(reviews));
   return (
     <Panel as="section" aria-label="What the reviews show" padding="md" className="min-w-0 space-y-3">
@@ -80,10 +90,13 @@ export function ReviewSummary({ reviews }: { reviews: readonly PullRequestReview
         <InfoHint label="How these findings are counted">
           <p>The cost of a size is that of {model}, the model with the most reviews. The other findings count all models.</p>
           <p>A pull request with several areas counts in each of them, with all its reviews.</p>
-          <p>A group with fewer than {FEW_REVIEWS} reviews is named under the card, because one more review can change the finding.</p>
+          <p>Groups with fewer than {FEW_REVIEWS} reviews are named above the cards, because one more review can change their place.</p>
         </InfoHint>
       </div>
-      <p className="text-style-caption">The last {RECENT_DAYS} days, by tokens.</p>
+      <p className="text-style-caption">
+        The last {RECENT_DAYS} days, by tokens.
+        {few.length > 0 && ` Fewer than ${String(FEW_REVIEWS)} reviews so far: ${few.map(fullName).join(', ')}.`}
+      </p>
       <ul className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,12.5rem),1fr))]">
         {findings.map((finding) => (
           <FindingCard key={finding.topic} finding={finding} />
