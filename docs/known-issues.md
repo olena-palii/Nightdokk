@@ -35,7 +35,6 @@ Last checked against the code: 2026-12-22.
 | A check set that keeps ending without a verdict, such as code in the commit that kills the check shell, runs again every 10 minutes with no limit, and its run stays `running` with no session and nothing to cancel, and the hourly container cleanup can remove a check container before its exit code is read, which also costs a rerun. | `features/local_checks/service.py`, `app/containers.py` | – |
 | A run that returns from `waiting_input` (approval or an answer) or `paused_limit` continues at once, so the number of working runs can be above `MAX_WORKING_RUNS` until others finish; the limit holds back only new starts. The limit counts runs, not what a run's container uses. | `app/orchestrator_runner.py`, `core/run_capacity.py` | `limit-settings`, `resource-usage` |
 | A `queued` run cannot be cancelled: the only cancel goes through a session, and a queued run has none, so it starts when a place is free. | `core/run_stages.py` | `run-cancel` |
-| The run page cannot approve a human gate of a workflow run; only `POST /api/orchestrators/{id}/approve` does. The page has to send the `approval.session_id` of the run it showed. | `features/run-details/` | `run-decisions` |
 
 ## Backend
 

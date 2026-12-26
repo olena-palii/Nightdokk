@@ -113,7 +113,7 @@ RUN_ID="your-run-uuid"
 curl -fsS "http://127.0.0.1:8000/api/runs/$RUN_ID"
 ```
 
-Look at what that step made, then approve it with the same `session_id`:
+Look at what that step made, then approve it. Open the run on the **Agents** page and press **Approve step**, or send the same `session_id` yourself:
 
 ```sh
 SESSION_ID="session-id-from-approval"
