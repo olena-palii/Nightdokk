@@ -2,7 +2,7 @@ import gzip
 import json
 import logging
 import os
-import shutil
+import stat
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -25,6 +25,14 @@ OUTPUT_FULL = "Session output limit exceeded"
 
 def open_without_symlinks(path: str, flags: int) -> int:
     return os.open(path, flags | os.O_NOFOLLOW, 0o600)
+
+
+def open_regular_file(path: str, flags: int) -> int:
+    descriptor = open_without_symlinks(path, flags | os.O_NONBLOCK)
+    if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+        os.close(descriptor)
+        raise OSError(f"{path} is not a regular file")
+    return descriptor
 
 
 def recover_pending_line(pending: Path, stream: Path, session: Session) -> None:
@@ -51,27 +59,28 @@ def append_pending_line(pending: Path, stream: Path, raw: bytes, checkpoint: str
         os.fsync(output.fileno())
 
 
-def archive_stream(stream: Path) -> None:
+def archive_stream(stream: Path, max_bytes: int) -> None:
     if not stream.exists():
         return
-    if stream.is_fifo():
-        raise OSError(f"{stream} is a pipe, and reading it would never end")
+    with open(stream, "rb", opener=open_regular_file) as source:
+        content = source.read(max_bytes + 1)
+    if len(content) > max_bytes:
+        raise OSError(f"{stream} is larger than the {max_bytes} bytes a log can reach")
     temporary = stream.with_suffix(".jsonl.gz.tmp")
     temporary.unlink(missing_ok=True)
     with (
-        open(stream, "rb", opener=open_without_symlinks) as source,
         open(temporary, "xb", opener=open_without_symlinks) as output,
         gzip.GzipFile(fileobj=output, mode="wb") as target,
     ):
-        shutil.copyfileobj(source, target)
+        target.write(content)
     temporary.replace(stream.with_suffix(".jsonl.gz"))
     stream.unlink()
 
 
-def archive_session_log(pending: Path, stream: Path) -> None:
+def archive_session_log(pending: Path, stream: Path, max_bytes: int) -> None:
     try:
         pending.unlink(missing_ok=True)
-        archive_stream(stream)
+        archive_stream(stream, max_bytes)
     except OSError:
         _logger.exception("The log %s could not be compressed", stream)
 

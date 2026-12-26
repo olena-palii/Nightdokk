@@ -1,5 +1,6 @@
 import gzip
-import shutil
+import os
+import tracemalloc
 from pathlib import Path
 
 import pytest
@@ -28,7 +29,7 @@ def assert_archived(stream: Path) -> None:
 def test_a_leftover_temporary_file_is_replaced(stream: Path) -> None:
     stream.with_name("stream.jsonl.gz.tmp").write_bytes(b"half of an archive")
 
-    archive_stream(stream)
+    archive_stream(stream, len(LOG))
 
     assert_archived(stream)
 
@@ -40,14 +41,14 @@ def test_a_link_at_the_temporary_path_is_not_followed(stream: Path, before: byte
         target.write_bytes(before)
     stream.with_name("stream.jsonl.gz.tmp").symlink_to(target)
 
-    archive_stream(stream)
+    archive_stream(stream, len(LOG))
 
     assert_archived(stream)
     assert (target.read_bytes() if target.exists() else None) == before
 
 
 @pytest.mark.parametrize(
-    ("owner", "step"), [(shutil, "copyfileobj"), (Path, "replace"), (Path, "unlink")]
+    ("owner", "step"), [(gzip.GzipFile, "write"), (Path, "replace"), (Path, "unlink")]
 )
 def test_an_interrupted_archive_can_be_repeated(
     stream: Path, monkeypatch: pytest.MonkeyPatch, owner: object, step: str
@@ -63,8 +64,47 @@ def test_an_interrupted_archive_can_be_repeated(
     with monkeypatch.context() as patch:
         patch.setattr(owner, step, die)
         with pytest.raises(OSError, match="died"):
-            archive_stream(stream)
+            archive_stream(stream, len(LOG))
 
-    archive_stream(stream)
+    archive_stream(stream, len(LOG))
 
     assert_archived(stream)
+
+
+def test_a_log_larger_than_a_log_can_reach_is_refused(stream: Path) -> None:
+    with pytest.raises(OSError, match="larger than"):
+        archive_stream(stream, len(LOG) - 1)
+
+    assert stream.read_bytes() == LOG
+    assert not stream.with_name("stream.jsonl.gz").exists()
+
+
+def test_a_log_that_grows_while_it_is_read_is_refused(
+    stream: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = os.fstat
+
+    def grow(descriptor: int) -> os.stat_result:
+        result = real(descriptor)
+        with stream.open("ab") as log:
+            log.write(b"more")
+        return result
+
+    monkeypatch.setattr(os, "fstat", grow)
+
+    with pytest.raises(OSError, match="larger than"):
+        archive_stream(stream, len(LOG))
+
+
+def test_a_huge_log_is_refused_without_being_read_into_memory(stream: Path) -> None:
+    os.truncate(stream, 64 * 1024 * 1024)
+
+    tracemalloc.start()
+    try:
+        with pytest.raises(OSError, match="larger than"):
+            archive_stream(stream, len(LOG))
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+
+    assert peak < 8 * 1024 * 1024

@@ -255,7 +255,8 @@ class SessionService:
 
     def archive_log(self, session_id: UUID) -> None:
         stream = self.artifact_directory(session_id) / "stream.jsonl"
-        archive_session_log(self._pending_path(session_id), stream)
+        limit = self._storage.max_stream_bytes
+        archive_session_log(self._pending_path(session_id), stream, limit)
 
     def _end(
         self,

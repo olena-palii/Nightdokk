@@ -1,6 +1,5 @@
 import gzip
 import os
-import shutil
 from pathlib import Path
 from threading import Thread
 from uuid import UUID, uuid4
@@ -85,7 +84,7 @@ def test_a_start_leaves_the_log_of_a_session_that_has_not_ended(
     [
         (Path, "unlink", "stream.pending"),
         (Path, "unlink", "stream.jsonl.gz.tmp"),
-        (shutil, "copyfileobj", None),
+        (gzip.GzipFile, "write", None),
         (Path, "replace", "stream.jsonl.gz.tmp"),
         (Path, "unlink", "stream.jsonl"),
     ],
