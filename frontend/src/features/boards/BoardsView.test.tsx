@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { useBoardsStore } from '@/store/boards';
 import { BoardsView } from './BoardsView';
@@ -13,6 +13,11 @@ function dragWithMouse(from: Element, to: Element) {
   fireEvent.pointerMove(from, { ...mouse, clientX: 60, clientY: 10 });
   fireEvent.pointerUp(from, { ...mouse, buttons: 0, clientX: 60, clientY: 10 });
 }
+
+afterEach(() => {
+  Reflect.deleteProperty(document, 'elementFromPoint');
+  Reflect.deleteProperty(HTMLElement.prototype, 'setPointerCapture');
+});
 
 describe('BoardsView', () => {
   it('renders Jira-style story swimlanes by default and switches to flat All tasks view', () => {

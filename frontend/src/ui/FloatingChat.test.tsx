@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { stubObjectUrls } from '@/test/objectUrls';
 import { FloatingChat, type FloatingChatMessage } from './FloatingChat';
 import { ManagerDockContext } from './ManagerDock';
 
@@ -78,7 +79,7 @@ describe('FloatingChat', () => {
   });
 
   it("sends pasted files with the message, as an agent's chat does", () => {
-    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:test', revokeObjectURL: () => undefined }));
+    stubObjectUrls();
     const onSend = renderChat();
     const input = screen.getByRole('textbox', { name: 'Ask Agents Manager' });
     const file = new File(['x'], 'notes.png', { type: 'image/png' });

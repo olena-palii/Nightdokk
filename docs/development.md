@@ -348,6 +348,15 @@ The flags `--retry`, `--retries`, `--reruns` and `--allowOnly` are rejected in t
 
 Today's violations are in [`scripts/test-hygiene/allowed.txt`](../scripts/test-hygiene/allowed.txt), one line each: `file | function or test | rule | reason`. The list only shrinks: a line that nothing needs any more fails the check, and the review of a pull request accepts no new one. The check follows names, not behavior, so a wait hidden in a helper of another package is not seen.
 
+## Test speed
+
+Vitest runs many frontend test files in one worker, and those files share the loaded modules and the page. Loading them once per worker instead of once per file is what makes the tests fast.
+
+- A file that calls `vi.mock` or `vi.doMock` is named `*.mocked.test.tsx` and gets its own modules and page. ESLint rejects these calls in any other test file.
+- Each file undoes what it changes. After a component test file, [`setup.ts`](../frontend/src/test/setup.ts) resets the timers, stubbed globals, browser storage and URL, empties `<body>`, and removes the attributes of `<html>`. It does not reset a value that a module of the app keeps, and it does not run for `*.test.ts` files.
+- When a test fails only together with other files, run `npx vitest run --isolate` in `frontend/`. If the test passes there, another file left state behind.
+- A test that passes with other files but fails alone relies on state another file left. Make it set up that state itself.
+
 ## Versions
 
 The version is `0.1.0` in `backend/pyproject.toml` and `backend/src/nightdokk/__init__.py`. Nothing raises it automatically and there is no changelog: the history of `main` holds one commit per pull request, with its title and description. Change the version by hand, in both files, and run `uv lock` in `backend/`, when a release is worth naming.
