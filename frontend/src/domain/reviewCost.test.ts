@@ -40,7 +40,9 @@ describe('costBars', () => {
   });
 
   it('adds up all reviews of a pull request by token type and names every model that reviewed it', () => {
-    const [bar] = costBars(REVIEWS, { ...TOTAL, scope: 'pull-request' });
+    const bars = costBars(REVIEWS, { ...TOTAL, scope: 'pull-request' });
+    expect(bars.map((each) => each.pullRequest)).toEqual([8, 7]);
+    const bar = bars.at(-1);
     expect(bar).toMatchObject({
       pullRequest: 7,
       reviews: 2,

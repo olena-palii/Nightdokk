@@ -37,6 +37,13 @@ it('puts every review in the first or the repeat chart and every pull request in
   expect(barsOf('Steps')).toHaveLength(26);
 });
 
+it('counts the reviews of each pull request by model', () => {
+  renderPage();
+  const bars = barsOf('Number of reviews');
+  expect(bars).toHaveLength(14);
+  expect(bars.at(-1)).toHaveAccessibleName(/^Pull request #67: Gemini Helium 2, Codex Astra 2, Together 4 reviews/);
+});
+
 it('compares small, medium and large changes for each model that reviewed them', () => {
   renderPage();
   const modelsOf = (size: string) =>

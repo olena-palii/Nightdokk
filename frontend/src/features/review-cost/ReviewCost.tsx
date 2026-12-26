@@ -3,6 +3,7 @@ import { useProjectsStore } from '@/store/projects';
 import { EmptyState, Panel } from '@/ui';
 import { CostBySize } from './CostBySize';
 import { CostHistory } from '@/features/review-cost-history/CostHistory';
+import { ReviewCounts } from '@/features/review-cost-history/ReviewCounts';
 import { ReviewerComparison } from './ReviewerComparison';
 
 export function ReviewCost() {
@@ -35,6 +36,7 @@ export function ReviewCost() {
           scope="pull-request"
         />
         <CostHistory title="Steps" note="Steps the model took in each review." reviews={reviews} scope="all" measure="steps" />
+        <ReviewCounts reviews={reviews} />
       </div>
       <CostBySize reviews={reviews} />
     </div>

@@ -18,7 +18,7 @@ const PAGES = [
     route: 'statistics/review-cost',
     title: 'Statistics',
     ready: 'Which model reviews cheaper?',
-    shapes: ['.chart-checks', '.chart-lead', '.chart-review', '.chart-work', '.level > *'],
+    shapes: ['.chart-checks', '.chart-lead', '.chart-manual', '.chart-review', '.chart-work', '.level > *'],
   },
   {
     route: 'agents/requests',

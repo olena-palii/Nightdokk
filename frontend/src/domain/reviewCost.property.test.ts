@@ -1,6 +1,15 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { axisTicks, costBars, costsBySize, reviewerCosts, reviewTokens, usualPeak, type PullRequestReview } from './reviewCost';
+import {
+  axisTicks,
+  costBars,
+  costsBySize,
+  reviewCountBars,
+  reviewerCosts,
+  reviewTokens,
+  usualPeak,
+  type PullRequestReview,
+} from './reviewCost';
 
 const count = fc.nat({ max: 3_000_000 });
 const reviews: fc.Arbitrary<PullRequestReview[]> = fc
@@ -41,11 +50,29 @@ describe('review cost', () => {
     );
   });
 
-  it('shows the bars of single reviews oldest first', () => {
+  it('shows the bars oldest first by the time they show', () => {
     fc.assert(
-      fc.property(reviews, fc.constantFrom('all' as const, 'first' as const, 'repeat' as const), fc.boolean(), (all, scope, perLine) => {
-        const times = costBars(all, { scope, measure: 'steps', perLine }).map((bar) => bar.finishedAt);
-        expect(times).toEqual([...times].sort());
+      fc.property(
+        reviews,
+        fc.constantFrom('all' as const, 'first' as const, 'repeat' as const, 'pull-request' as const),
+        fc.boolean(),
+        (all, scope, perLine) => {
+          const times = costBars(all, { scope, measure: 'steps', perLine }).map((bar) => bar.finishedAt);
+          expect(times).toEqual([...times].sort());
+        },
+      ),
+    );
+  });
+
+  it('counts every review once, under its own model', () => {
+    fc.assert(
+      fc.property(reviews, (all) => {
+        const bars = reviewCountBars(all);
+        expect(sum(bars.map((bar) => bar.value))).toBe(all.length);
+        for (const reviewer of ['helium', 'astra'] as const) {
+          const counted = bars.flatMap(({ parts }) => parts.filter(({ part }) => part === reviewer).map(({ value }) => value));
+          expect(sum(counted)).toBe(all.filter((review) => review.reviewer === reviewer).length);
+        }
       }),
     );
   });
@@ -73,6 +100,17 @@ describe('the scale', () => {
         const peak = usualPeak(all);
         expect(all).toContain(peak);
         expect(all.filter((value) => value > peak).length).toBeLessThanOrEqual(Math.ceil(all.length / 4));
+      }),
+    );
+  });
+
+  it('counts whole things in whole steps', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: 500 }), (peak) => {
+        const ticks = axisTicks(peak, { whole: true });
+        expect(ticks.length).toBeGreaterThanOrEqual(2);
+        expect(ticks.every(Number.isInteger)).toBe(true);
+        expect(ticks.at(-1)).toBeGreaterThanOrEqual(peak);
       }),
     );
   });

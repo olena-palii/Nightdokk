@@ -1,4 +1,4 @@
-import type { ReviewerCost } from '@/domain/reviewCost';
+import type { CostPart, ReviewerCost } from '@/domain/reviewCost';
 import { ChartMark } from '@/ui';
 import { formatAmount, formatSeconds, PART_LOOK, ReviewerIcon, reviewerName, TOKEN_PARTS } from './reviewers';
 
@@ -45,10 +45,10 @@ export function ReviewerCosts({ label, costs, peak }: { label: string; costs: re
   );
 }
 
-export function TokenLegend() {
+export function PartLegend({ label, parts }: { label: string; parts: readonly CostPart[] }) {
   return (
-    <ul aria-label="Token types" className="flex flex-wrap gap-3 text-style-caption">
-      {TOKEN_PARTS.map((part) => (
+    <ul aria-label={label} className="flex flex-wrap gap-3 text-style-caption">
+      {parts.map((part) => (
         <li key={part} className="flex items-center gap-1.5">
           <span className={`chart-swatch ${PART_LOOK[part].className}`} />
           {PART_LOOK[part].label}
@@ -57,3 +57,5 @@ export function TokenLegend() {
     </ul>
   );
 }
+
+export const TokenLegend = () => <PartLegend label="Token types" parts={TOKEN_PARTS} />;

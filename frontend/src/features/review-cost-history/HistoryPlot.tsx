@@ -1,22 +1,13 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { formatMoment } from '@/domain/format';
 import type { CostBar } from '@/domain/reviewCost';
 import { LineCounts } from '@/features/pull-request-link/LineChanges';
-import { Button, ChartMark, cx, focusRing } from '@/ui';
-import { formatAmount, PART_LOOK, ReviewerIcon, reviewerName } from '@/features/review-cost-parts/reviewers';
+import { Button, ChartMark, type ChartMarkProps, cx, focusRing } from '@/ui';
+import { formatAmount, PART_LOOK, ReviewerIcon } from '@/features/review-cost-parts/reviewers';
 import { useHistoryScroll } from './useHistoryScroll';
 
 const percent = (share: number) => `${String(100 * share)}%`;
 
-function factsOf(bar: CostBar, unit: string) {
-  return [
-    ['Model', bar.reviewers.map(reviewerName).join(', ')] as const,
-    ...(bar.parts.length > 1 ? bar.parts.map(({ part, value }) => [PART_LOOK[part].label, formatAmount(value)] as const) : []),
-    ['Together', `${formatAmount(bar.value)} ${unit}`] as const,
-    ...(bar.reviews > 1 ? [['Reviews', String(bar.reviews)] as const] : []),
-    ['Finished', formatMoment(new Date(bar.finishedAt))] as const,
-  ];
-}
+export type BarFacts = (bar: CostBar) => ChartMarkProps['facts'];
 
 function sizeOf({ added, removed, files }: CostBar) {
   const changed = `${String(files)} ${files === 1 ? 'file' : 'files'}`;
@@ -33,12 +24,12 @@ function sizeOf({ added, removed, files }: CostBar) {
   };
 }
 
-function Column({ bar, top, unit }: { bar: CostBar; top: number; unit: string }) {
+function Column({ bar, top, factsOf }: { bar: CostBar; top: number; factsOf: BarFacts }) {
   const height = percent(Math.min(1, bar.value / top));
   return (
     <ChartMark
       title={`Pull request #${String(bar.pullRequest)}`}
-      facts={factsOf(bar, unit)}
+      facts={factsOf(bar)}
       footer={sizeOf(bar)}
       className="group block w-full hover:bg-hover">
       <span className="relative mt-6 block h-48">
@@ -69,11 +60,13 @@ export function HistoryPlot({
   bars,
   ticks,
   unit,
+  factsOf,
 }: {
   title: string;
   bars: readonly CostBar[];
   ticks: readonly number[];
   unit: string;
+  factsOf: BarFacts;
 }) {
   const top = ticks.at(-1) ?? 1;
   const { setRegion, readPlace, turn, shown, start, scrolls } = useHistoryScroll(bars.length);
@@ -108,7 +101,7 @@ export function HistoryPlot({
               <ol aria-label={`${title} in ${unit}, oldest first`} className="relative flex">
                 {bars.map((bar) => (
                   <li key={bar.key} className="max-w-24 shrink-0 snap-start" style={{ width: percent(1 / bars.length) }}>
-                    <Column bar={bar} top={top} unit={unit} />
+                    <Column bar={bar} top={top} factsOf={factsOf} />
                   </li>
                 ))}
               </ol>

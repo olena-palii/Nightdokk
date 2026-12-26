@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { phone } from './screens';
+import { phone, tabletPortrait } from './screens';
 
 test('statistics comparison fits a phone without overlapping or sideways scrolling', async ({ page }) => {
   await page.setViewportSize(phone);
@@ -34,6 +34,25 @@ test('review history on a phone shows whole readable bars, opens on the newest a
   await chart.getByRole('button', { name: 'Older' }).click();
   await expect(bars.last()).not.toBeInViewport();
   await expect(chart.getByRole('button', { name: 'Newer' })).toBeEnabled();
+});
+
+test('review history keeps its place when the screen turns', async ({ page }) => {
+  await page.setViewportSize(phone);
+  await page.goto('/prototype.html#/statistics/review-cost');
+  const chart = page.getByRole('region', { name: 'Steps', exact: true });
+  const bars = chart.getByRole('list', { name: /oldest first$/ }).getByRole('button');
+  await chart.scrollIntoViewIfNeeded();
+  await expect(bars.last()).toBeInViewport({ ratio: 0.99 });
+  await page.setViewportSize(tabletPortrait);
+  await chart.scrollIntoViewIfNeeded();
+  await expect(bars.last()).toBeInViewport({ ratio: 0.99 });
+
+  await chart.getByRole('region').evaluate((region) => region.scrollTo({ left: 0, behavior: 'instant' }));
+  await expect(chart.getByRole('button', { name: 'Older' })).toBeDisabled();
+  await page.setViewportSize(phone);
+  await expect(chart.getByText(/^1–\d of 26$/)).toBeVisible();
+  await chart.scrollIntoViewIfNeeded();
+  await expect(bars.first()).toBeInViewport({ ratio: 0.99 });
 });
 
 test('every review bar reaches its number, also for values below one', async ({ page }) => {

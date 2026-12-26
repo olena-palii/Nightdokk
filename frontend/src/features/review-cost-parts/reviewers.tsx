@@ -19,6 +19,8 @@ export const PART_LOOK: Record<CostPart, { label: string; className: string }> =
   cached: { label: 'Cache reads', className: 'chart-review' },
   output: { label: 'Output', className: 'chart-checks' },
   steps: { label: 'Steps', className: 'chart-lead' },
+  helium: { label: REVIEWER_LOOK.helium.name, className: 'chart-lead' },
+  astra: { label: REVIEWER_LOOK.astra.name, className: 'chart-manual' },
 };
 
 export const TOKEN_PARTS = ['input', 'cached', 'output'] as const;

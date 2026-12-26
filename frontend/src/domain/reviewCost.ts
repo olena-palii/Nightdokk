@@ -52,7 +52,7 @@ export function reviewerCosts(reviews: readonly PullRequestReview[], { perLine }
 }
 
 export type ReviewScope = 'all' | 'first' | 'repeat' | 'pull-request';
-export type CostPart = 'input' | 'cached' | 'output' | 'steps';
+export type CostPart = 'input' | 'cached' | 'output' | 'steps' | Reviewer;
 
 const MEASURES = { tokens: ['input', 'cached', 'output'], steps: ['steps'] } as const;
 export type ReviewMeasure = keyof typeof MEASURES;
@@ -77,9 +77,42 @@ function groupReviews(reviews: readonly PullRequestReview[], scope: ReviewScope)
     const key = `${review.projectId}#${String(review.pullRequest)}`;
     byPullRequest.set(key, [...(byPullRequest.get(key) ?? []), review]);
   }
-  if (scope === 'pull-request') return [...byPullRequest.values()];
+  if (scope === 'pull-request') {
+    const finished = (group: PullRequestReview[]) => group.at(-1)?.finishedAt ?? '';
+    return [...byPullRequest.values()].sort((a, b) => finished(a).localeCompare(finished(b)));
+  }
   const first = new Set([...byPullRequest.values()].map(([review]) => review));
   return ordered.filter((review) => scope === 'all' || first.has(review) === (scope === 'first')).map((review) => [review]);
+}
+
+function barOf(group: readonly PullRequestReview[], latest: PullRequestReview, parts: CostBar['parts']): CostBar {
+  return {
+    key: `${latest.projectId}-${String(latest.pullRequest)}-${latest.finishedAt}-${latest.reviewer}`,
+    pullRequest: latest.pullRequest,
+    finishedAt: latest.finishedAt,
+    added: latest.added,
+    removed: latest.removed,
+    files: latest.files,
+    reviews: group.length,
+    reviewers: REVIEWERS.filter((reviewer) => group.some((review) => review.reviewer === reviewer)),
+    parts,
+    value: parts.reduce((sum, part) => sum + part.value, 0),
+  };
+}
+
+export function reviewCountBars(reviews: readonly PullRequestReview[]): CostBar[] {
+  return groupReviews(reviews, 'pull-request').flatMap((group) => {
+    const latest = group.at(-1);
+    if (!latest) return [];
+    const counts = REVIEWERS.map((part) => ({ part, value: group.filter((review) => review.reviewer === part).length }));
+    return [
+      barOf(
+        group,
+        latest,
+        counts.filter(({ value }) => value > 0),
+      ),
+    ];
+  });
 }
 
 export function costBars(
@@ -95,20 +128,7 @@ export function costBars(
       part,
       value: group.reduce((sum, review) => sum + review[part], 0) / (perLine ? lines : 1),
     }));
-    return [
-      {
-        key: `${latest.projectId}-${String(latest.pullRequest)}-${latest.finishedAt}-${latest.reviewer}`,
-        pullRequest: latest.pullRequest,
-        finishedAt: latest.finishedAt,
-        added: latest.added,
-        removed: latest.removed,
-        files: latest.files,
-        reviews: group.length,
-        reviewers: REVIEWERS.filter((reviewer) => group.some((review) => review.reviewer === reviewer)),
-        parts,
-        value: parts.reduce((sum, part) => sum + part.value, 0),
-      },
-    ];
+    return [barOf(group, latest, parts)];
   });
 }
 
@@ -142,9 +162,9 @@ export function usualPeak(values: readonly number[]): number {
 
 const ROUND_STEPS = [1, 2, 2.5, 5, 10];
 
-export function axisTicks(peak: number): number[] {
-  const rough = peak / 4;
+export function axisTicks(peak: number, { whole = false } = {}): number[] {
+  const rough = whole ? Math.max(1, peak / 4) : peak / 4;
   const power = 10 ** Math.floor(Math.log10(rough));
-  const step = (ROUND_STEPS.find((round) => round * power >= rough) ?? 10) * power;
+  const step = (ROUND_STEPS.find((round) => round * power >= rough && (!whole || Number.isInteger(round * power))) ?? 10) * power;
   return Array.from({ length: Math.ceil(peak / step - 1e-9) + 1 }, (_, index) => index * step);
 }
