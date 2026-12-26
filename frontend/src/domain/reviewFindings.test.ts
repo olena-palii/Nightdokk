@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { PullRequestReview } from './reviewCost';
-import { busiestReviewer, reviewFindings } from './reviewFindings';
+import { reviewFindings } from './reviewFindings';
 
 const review = (pullRequest: number, changes: Partial<PullRequestReview>): PullRequestReview => ({
   projectId: 'nightdokk',
@@ -34,10 +34,14 @@ it('ranks models, sizes and areas from the costliest and names those with few re
   ]);
   expect(found.model?.few).toEqual(['astra']);
   expect(found['size-line']?.ranked.map(({ group, value }) => [group, value])).toEqual([
-    ['small', 10],
+    ['small', 520 / 60],
     ['large', 0.2],
   ]);
-  expect(found['size-review']).toMatchObject({ times: 4, clear: true, few: ['large'] });
+  expect(found['size-review']).toMatchObject({ clear: true, few: ['large'] });
+  expect(found['size-review']?.ranked.map(({ group, value }) => [group, value])).toEqual([
+    ['large', 400],
+    ['small', 520 / 6],
+  ]);
   expect(found['size-reviews']?.ranked.map(({ group, value }) => [group, value])).toEqual([
     ['large', 2],
     ['small', 1.2],
@@ -62,9 +66,4 @@ it('compares nothing when there is one group, and calls a small difference uncle
   expect(reviewFindings([review(1, {})])).toEqual([]);
   const near = [review(1, { input: 105 }), review(2, { reviewer: 'astra' })];
   expect(reviewFindings(near)).toMatchObject([{ topic: 'model', clear: false }]);
-});
-
-it('takes the sizes from the model with the most reviews', () => {
-  expect(busiestReviewer(REVIEWS)).toBe('helium');
-  expect(busiestReviewer([review(1, {}), review(2, { reviewer: 'astra' }), review(3, { reviewer: 'astra' })])).toBe('astra');
 });

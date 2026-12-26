@@ -55,21 +55,14 @@ function finding<G extends FindingGroup>(
   return [{ topic, ranked, times, clear: times >= CLEAR_RATIO, few }];
 }
 
-export function busiestReviewer(reviews: Reviews): Reviewer {
-  const count = (reviewer: Reviewer) => reviews.filter((review) => review.reviewer === reviewer).length;
-  return REVIEWERS.reduce((busiest, reviewer) => (count(reviewer) > count(busiest) ? reviewer : busiest));
-}
-
 export function reviewFindings(reviews: Reviews): ReviewFinding[] {
-  const busiest = busiestReviewer(reviews);
-  const own = reviews.filter((review) => review.reviewer === busiest);
-  const ofSize = (from: Reviews) => (size: ChangeSizeGroup) => from.filter((review) => sizeGroup(changedLines(review)) === size);
+  const ofSize = (size: ChangeSizeGroup) => reviews.filter((review) => sizeGroup(changedLines(review)) === size);
   const perReview = (group: Reviews) => tokensOf(group) / group.length;
   return [
     ...finding('model', REVIEWERS, (reviewer) => reviews.filter((review) => review.reviewer === reviewer), perReview),
-    ...finding('size-line', SIZES, ofSize(own), (group) => tokensOf(group) / Math.max(1, linesOf(group))),
-    ...finding('size-review', SIZES, ofSize(own), perReview),
-    ...finding('size-reviews', SIZES, ofSize(reviews), (group) => group.length / pullRequestsOf(group)),
+    ...finding('size-line', SIZES, ofSize, (group) => tokensOf(group) / Math.max(1, linesOf(group))),
+    ...finding('size-review', SIZES, ofSize, perReview),
+    ...finding('size-reviews', SIZES, ofSize, (group) => group.length / pullRequestsOf(group)),
     ...finding(
       'area',
       PROJECT_AREA_NAMES,
