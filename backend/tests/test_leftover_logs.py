@@ -1,4 +1,6 @@
+import errno
 import gzip
+import os
 from collections.abc import Callable
 from pathlib import Path
 
@@ -115,8 +117,32 @@ def test_a_new_log_does_not_replace_the_archive(
     _archive(stream).write_bytes(gzip.compress(LOG))
     stream.write_bytes(b"from the agent\n")
 
-    assert _start_again(lifecycle, stored_session) == []
+    [compress] = _start_again(lifecycle, stored_session)
+    compress()
 
+    assert gzip.decompress(_archive(stream).read_bytes()) == LOG
+    assert stream.read_bytes() == b"from the agent\n"
+
+
+def test_an_archive_that_cannot_be_looked_up_is_not_replaced(
+    lifecycle: Lifecycle, stored_session: StoredSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stream = _end_uncompressed(lifecycle, lifecycle[1])
+    _archive(stream).write_bytes(gzip.compress(LOG))
+    stream.write_bytes(b"from the agent\n")
+    [compress] = _start_again(lifecycle, stored_session)
+    refused: list[object] = []
+
+    def refuse(path: object) -> None:
+        refused.append(path)
+        raise OSError(errno.EIO, "the disk did not answer")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "listdir", refuse)
+        patch.setattr(os, "lstat", refuse)
+        compress()
+
+    assert len(refused) == 1
     assert gzip.decompress(_archive(stream).read_bytes()) == LOG
     assert stream.read_bytes() == b"from the agent\n"
 
@@ -135,7 +161,8 @@ def test_an_archive_made_before_the_container_stopped_is_not_replaced(
 
     monkeypatch.setattr(execution, "stop_container", write_and_stop)
 
-    assert _start_again(lifecycle, stored_session) == []
+    [compress] = _start_again(lifecycle, stored_session)
+    compress()
 
     assert _archive(stream).read_bytes() == b"from the agent"
     assert stream.read_bytes() == LOG
@@ -199,7 +226,7 @@ def test_a_bad_log_does_not_hold_back_the_next_one(lifecycle: Lifecycle) -> None
     outside = bad.rename(bad.parents[2] / "outside")
     bad.symlink_to(outside)
 
-    service.logs.archive_in_background([session.id, second.id])
+    service.logs.archive_left_over([session.id, second.id])
     [compress] = log_readers(service)
     compress()
 

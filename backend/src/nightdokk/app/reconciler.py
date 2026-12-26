@@ -35,9 +35,8 @@ class StartupReconciler:
         self.cleanup.stop_left_over()
         containers = self._execution.list_managed_containers()
         ended -= {container.session_id for container in containers if container.running}
-        logs = self._sessions.logs
-        if uncompressed := [ended_id for ended_id in ended if not logs.has_archive(ended_id)]:
-            logs.archive_in_background(uncompressed)
+        if ended:
+            self._sessions.logs.archive_left_over(ended)
 
     def _ended_with_log(self) -> set[UUID]:
         folders = self._sessions.logs.folders_with_log()

@@ -1,6 +1,7 @@
 import logging
 import os
-from collections.abc import Iterable
+from collections.abc import Generator, Iterable
+from contextlib import contextmanager
 from pathlib import Path
 from uuid import UUID
 
@@ -8,6 +9,14 @@ from nightdokk.app.session_host import SessionHost
 from nightdokk.app.stream_files import archive_stream
 
 _logger = logging.getLogger(__name__)
+
+
+@contextmanager
+def _logged(session_id: UUID) -> Generator[None]:
+    try:
+        yield
+    except Exception:
+        _logger.exception("The log of session %s stays uncompressed", session_id)
 
 
 class LogArchive:
@@ -20,21 +29,21 @@ class LogArchive:
 
     def archive(self, session_id: UUID) -> None:
         stream = self._storage.artifacts / str(session_id) / "stream.jsonl"
-        try:
+        with _logged(session_id):
             self.pending_path(session_id).unlink(missing_ok=True)
             archive_stream(stream, self._storage.max_stream_bytes)
-        except Exception:
-            _logger.exception("The log of session %s stays uncompressed", session_id)
 
-    def archive_in_background(self, session_ids: Iterable[UUID]) -> None:
+    def archive_left_over(self, session_ids: Iterable[UUID]) -> None:
         def archive_each() -> None:
             for session_id in session_ids:
-                self.archive(session_id)
+                with _logged(session_id):
+                    if not self._has_archive(session_id):
+                        self.archive(session_id)
 
         self._spawn(archive_each)
 
+    def _has_archive(self, session_id: UUID) -> bool:
+        return "stream.jsonl.gz" in os.listdir(self._storage.artifacts / str(session_id))
+
     def folders_with_log(self) -> list[str]:
         return [log.parent.name for log in self._storage.artifacts.glob("*/stream.jsonl")]
-
-    def has_archive(self, session_id: UUID) -> bool:
-        return os.path.lexists(self._storage.artifacts / str(session_id) / "stream.jsonl.gz")

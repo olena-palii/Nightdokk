@@ -31,6 +31,7 @@ class Protection(Enum):
     ONLY_ENDED = auto()
     KEEP_ARCHIVE = auto()
     CHECK_ARCHIVE_AFTER_STOP = auto()
+    FAILED_CHECK_SKIPS = auto()
     SCAN_BEFORE_READERS = auto()
     SKIP_LIVE_CONTAINER = auto()
     ARCHIVE_BEFORE_UNLINK = auto()
@@ -124,10 +125,18 @@ class Model:
                     failures = state.failures - 1
                     yield replace(state, start=Start.CHECK, failures=failures, clean=False)
             case Start.CHECK:
-                step = Step.CREATE if state.found and not self._skips(state) else Step.IDLE
-                yield replace(state, start=Start.SERVING, background=step)
+                yield from self._check(state)
             case Start.SERVING:
                 pass
+
+    def _check(self, state: State) -> Iterator[State]:
+        serving = replace(state, start=Start.SERVING)
+        compresses = state.found and not self._skips(state)
+        yield replace(serving, background=Step.CREATE if compresses else Step.IDLE)
+        if state.found and state.failures:
+            skips = self._has(Protection.FAILED_CHECK_SKIPS) or state.container
+            step = Step.IDLE if skips else Step.CREATE
+            yield replace(serving, background=step, failures=state.failures - 1, clean=False)
 
     def _archive(self, state: State, step: Step) -> tuple[State, Step]:
         unlink_first = not self._has(Protection.ARCHIVE_BEFORE_UNLINK)
