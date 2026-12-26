@@ -19,7 +19,7 @@ import { CompareDiscoverView } from '@/features/ab-discovery/CompareDiscoverView
 import { StatisticsView } from '@/features/statistics/StatisticsView';
 import { ProjectsView } from '@/features/projects/ProjectsView';
 import { SettingsView } from '@/features/settings/SettingsView';
-import { routeLabel, type PrototypeRoute } from '@/domain/route';
+import { routeLabel, sessionsRoute, type PrototypeRoute } from '@/domain/route';
 import type { InboxConversion } from '@/domain/types';
 
 import { useExperimentsStore } from '@/store/experiments';
@@ -78,7 +78,7 @@ function AgentsPage({ route, nav }: PageProps<'agents'>) {
 }
 
 function SessionsPage({ route, nav }: PageProps<'sessions'>) {
-  return <SessionsView {...runListProps(route, nav)} tab={route.tab} />;
+  return <SessionsView {...runListProps(route, nav)} tab={route.tab} onCreated={(runId) => nav.navigate(sessionsRoute('active', runId))} />;
 }
 
 function RunPage({ route, nav: { replace, backRoute, goBack, defaultTab } }: PageProps<'run'>) {

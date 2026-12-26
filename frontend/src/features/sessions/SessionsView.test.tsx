@@ -28,6 +28,10 @@ function SessionsViewHarness({
       }}
       onDetailTabChange={setDetailTab}
       onOpenFullPage={() => {}}
+      onCreated={(runId) => {
+        setTab('active');
+        setSelectedRunId(runId);
+      }}
     />
   );
 }
@@ -99,6 +103,25 @@ describe('SessionsView', () => {
     fireEvent.change(dialog.getByRole('textbox', { name: 'Task' }), { target: { value: 'Check the backup script' } });
     fireEvent.click(dialog.getByRole('button', { name: 'Start agent' }));
     expect(screen.getByRole('row', { name: /Check the backup script/ })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('shows a new agent even when its kind was off and a search was typed', () => {
+    show();
+    fireEvent.click(chip(/^Started in Nightdokk/));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Filter sessions' }), { target: { value: 'nothing like this' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create new' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Create new' }));
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Task' }), { target: { value: 'Check the backup script' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Start agent' }));
+    expect(chip(/^Started in Nightdokk/)).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('row', { name: /Check the backup script/ })).toBeVisible();
+  });
+
+  it('counts no merge and no gates for a day of sessions that had none', () => {
+    show();
+    fireEvent.click(chip(/^Started in Nightdokk/));
+    openTab(/^Archived/);
+    expect(screen.getByRole('rowheader', { name: /^Yesterday/ })).toHaveTextContent(/^Yesterday5m 0s$/);
   });
 
   it('shows worktree entries with their changes and pull request', () => {

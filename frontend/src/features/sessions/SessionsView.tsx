@@ -22,6 +22,7 @@ export interface SessionsViewProps {
   onSelectRun: (runId: string | null, tab?: DetailTab) => void;
   onDetailTabChange: (tab: DetailTab) => void;
   onOpenFullPage: (runId: string) => void;
+  onCreated: (runId: string) => void;
 }
 
 const KINDS: readonly { id: SessionKind; label: string }[] = [
@@ -65,6 +66,7 @@ export function SessionsView({
   onSelectRun,
   onDetailTabChange,
   onOpenFullPage,
+  onCreated,
 }: SessionsViewProps) {
   const { runs, startRun } = useRunsStore();
   const { isProjectVisible } = useProjectsStore();
@@ -152,7 +154,9 @@ export function SessionsView({
         onClose={() => setCreating(false)}
         onCreate={(input) => {
           setCreating(false);
-          onSelectRun(startRun(input));
+          setQuery('');
+          setShown((previous) => ({ ...previous, working: true }));
+          onCreated(startRun(input));
         }}
       />
     </section>

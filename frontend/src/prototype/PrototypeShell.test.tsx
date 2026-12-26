@@ -154,6 +154,18 @@ describe('PrototypeApp', () => {
     expect(window.location.hash).toBe('#/sessions/archived/desk-2c18/chat');
   });
 
+  it('moves to Active to show an agent created from Archived', () => {
+    window.location.hash = '#/sessions/archived';
+    render(<PrototypeApp />);
+    fireEvent.click(screen.getByRole('button', { name: 'Create new' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Create new' }));
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Task' }), { target: { value: 'Check the backup script' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Start agent' }));
+    expect(screen.getByRole('tab', { name: /^Active/, selected: true })).toBeVisible();
+    expect(screen.getByRole('row', { name: /Check the backup script/ })).toHaveAttribute('aria-selected', 'true');
+    expect(window.location.hash).toMatch(/^#\/sessions\/active\/run-\d+\/chat$/);
+  });
+
   it('opens an old Sessions address on the Sessions page', () => {
     window.location.hash = '#/agents/sessions/run-102/chat';
     render(<PrototypeApp />);

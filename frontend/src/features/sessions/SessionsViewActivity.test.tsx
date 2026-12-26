@@ -14,6 +14,7 @@ function renderView(selectedRunId: string | null) {
         onSelectRun={() => {}}
         onDetailTabChange={() => {}}
         onOpenFullPage={() => {}}
+        onCreated={() => {}}
       />
     </PrototypeStoreProvider>,
   );
