@@ -189,8 +189,10 @@ def test_a_run_whose_profile_cannot_be_read_does_not_stop_the_others(
         direct.runner.tick()
 
     assert direct.runs.get_run(later.id).state == OrchestratorRunState.WAITING_INPUT
-    expected = OrchestratorRunState.FAILED if cut_off else OrchestratorRunState.RUNNING
-    assert direct.runs.get_run(broken.id).state == expected
+    failed = direct.runs.get_run(broken.id)
+    assert failed.state == OrchestratorRunState.FAILED
+    assert failed.failure is not None
+    assert failed.failure.kind == ("launch_failed" if cut_off else "profile_unreadable")
 
 
 def test_a_step_that_the_database_does_not_save_as_running_fails_its_run(

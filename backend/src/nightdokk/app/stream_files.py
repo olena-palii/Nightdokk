@@ -52,6 +52,7 @@ def archive_stream(stream: Path) -> None:
     if not stream.exists():
         return
     temporary = stream.with_suffix(".jsonl.gz.tmp")
+    temporary.unlink(missing_ok=True)
     with (
         open(stream, "rb", opener=open_without_symlinks) as source,
         open(temporary, "xb", opener=open_without_symlinks) as output,

@@ -12,6 +12,7 @@ from nightdokk.core.models import (
     NodeUnavailableReason,
     OrchestratorRun,
     OrchestratorRunState,
+    ProfileUnreadableReason,
     RetriesExhaustedReason,
     RetryingReason,
     RoundsExhaustedReason,
@@ -33,6 +34,7 @@ WorkflowReason = Annotated[
     | BranchFetchFailedReason
     | RetriesExhaustedReason
     | RoundsExhaustedReason
+    | ProfileUnreadableReason
     | PauseReason,
     Field(discriminator="kind"),
 ]

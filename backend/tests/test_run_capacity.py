@@ -249,6 +249,26 @@ def test_a_queued_run_that_cannot_be_started_fails_with_its_reason_and_the_line_
     assert _state(direct, healthy) == State.RUNNING
 
 
+def test_runs_whose_profile_cannot_be_read_give_their_places_to_the_queue(
+    started: tuple[DirectRun, LoggingNode, Database],
+) -> None:
+    direct, execution, database = started
+    working = _fill(direct)
+    (healthy,) = _queue(direct, pipeline=GATED)
+    for run_id in working:
+        _finish(direct, execution, run_id)
+    with database.write() as conn:
+        conn.execute(
+            "UPDATE config_snapshots SET payload_json = '{}' WHERE id = ?",
+            (str(direct.run.snapshot_id),),
+        )
+
+    direct.runner.tick()
+
+    assert [_state(direct, run_id) for run_id in working] == [State.FAILED] * MAX_WORKING_RUNS
+    assert _state(direct, healthy) == State.RUNNING
+
+
 def test_podman_going_down_pauses_the_runs_and_holds_the_queue(
     started: tuple[DirectRun, LoggingNode, Database],
 ) -> None:

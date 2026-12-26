@@ -189,6 +189,11 @@ class RetriesExhaustedReason(DomainModel):
     step_id: str = Field(min_length=1)
 
 
+class ProfileUnreadableReason(DomainModel):
+    kind: Literal["profile_unreadable"] = "profile_unreadable"
+    error: str
+
+
 RoundsCause = Literal["checks", "forbidden_mention"]
 
 
@@ -204,7 +209,8 @@ WorkflowFailure = Annotated[
     | StepFailedReason
     | BranchFetchFailedReason
     | RetriesExhaustedReason
-    | RoundsExhaustedReason,
+    | RoundsExhaustedReason
+    | ProfileUnreadableReason,
     Field(discriminator="kind"),
 ]
 

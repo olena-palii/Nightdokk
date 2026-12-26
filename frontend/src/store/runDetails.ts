@@ -9,6 +9,7 @@ export type RunDetailsLoad =
 
 export interface RunDetailsStore {
   load: RunDetailsLoad;
+  approve: (runId: string, sessionId: string) => Promise<void>;
   answer: (sessionId: string, question: number, text: string) => Promise<void>;
 }
 

@@ -15,6 +15,7 @@ export type ListedReason =
   | { kind: 'node_unavailable' }
   | { kind: 'retrying'; resume_at: string; error: string }
   | { kind: 'session_failed'; error: string | null }
+  | { kind: 'profile_unreadable'; error: string }
   | { kind: 'step_failed' | 'retries_exhausted'; step_id: string }
   | { kind: 'rounds_exhausted'; step_id: string; rounds: number; cause?: 'checks' | 'forbidden_mention' }
   | { kind: 'launch_failed' | 'branch_fetch_failed'; step_id: string; error: string };
@@ -144,6 +145,8 @@ function failure(reason: ListedReason | null): string {
       return `Step ${reason.step_id} could not start: ${reason.error}`;
     case 'branch_fetch_failed':
       return `Step ${reason.step_id} finished, but its branch could not be fetched: ${reason.error}`;
+    case 'profile_unreadable':
+      return `The run could not go on, because its stored profile could not be read: ${reason.error}`;
     default:
       return 'Failed';
   }

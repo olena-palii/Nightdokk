@@ -165,6 +165,12 @@ model {
             file 'backend/src/nightdokk/app/orchestrator_runner.py'
           }
         }
+        runProfiles = module 'Run profiles' {
+          description 'Reads the stored profile of a workflow run'
+          metadata {
+            file 'backend/src/nightdokk/app/run_profiles.py'
+          }
+        }
         limits = module 'LimitScheduler' {
           description 'Resumes sessions when a provider limit resets'
           metadata {
