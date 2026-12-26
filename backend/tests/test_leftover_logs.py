@@ -1,0 +1,157 @@
+import gzip
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+
+from nightdokk.adapters.sqlite.database import Database
+from nightdokk.app.reconciler import StartupReconciler
+from nightdokk.core.models import Session
+from nightdokk.core.state_machine import SessionState
+from support import Lifecycle, after_a_restart, log_readers, younger
+
+type StoredSession = tuple[Database, Session]
+
+LOG = b"id\ndone\n"
+
+
+def _run(lifecycle: Lifecycle, session: Session, *lines: str) -> Path:
+    service, _, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    stream = service.artifact_directory(session.id) / "stream.jsonl"
+    blocker = stream.with_name("stream.jsonl.gz.tmp")
+    blocker.mkdir()
+    execution.lines = list(lines)
+    service.consume_logs(session.id)
+    blocker.rmdir()
+    log_readers(service).clear()
+    return stream
+
+
+def _end_uncompressed(lifecycle: Lifecycle, session: Session) -> Path:
+    stream = _run(lifecycle, session, "id\n", "done\n")
+    assert lifecycle[0].get_session(session.id).state is SessionState.COMPLETED
+    assert stream.read_bytes() == LOG
+    assert not _archive(stream).exists()
+    return stream
+
+
+def _archive(stream: Path) -> Path:
+    return stream.with_name("stream.jsonl.gz")
+
+
+def _start_again(lifecycle: Lifecycle, stored: StoredSession) -> list[Callable[[], None]]:
+    service = after_a_restart(lifecycle[0], stored[0])
+    StartupReconciler(service, lifecycle[2]).reconcile()
+    jobs = log_readers(service)
+    started = jobs.copy()
+    jobs.clear()
+    return started
+
+
+def test_the_next_start_compresses_a_leftover_log_in_the_background(
+    lifecycle: Lifecycle, stored_session: StoredSession
+) -> None:
+    stream = _end_uncompressed(lifecycle, lifecycle[1])
+
+    [compress] = _start_again(lifecycle, stored_session)
+
+    assert stream.read_bytes() == LOG
+    compress()
+    assert gzip.decompress(_archive(stream).read_bytes()) == LOG
+    assert not stream.exists()
+    assert _start_again(lifecycle, stored_session) == []
+
+
+def test_a_new_log_does_not_replace_the_archive(
+    lifecycle: Lifecycle, stored_session: StoredSession
+) -> None:
+    stream = _end_uncompressed(lifecycle, lifecycle[1])
+    _archive(stream).write_bytes(gzip.compress(LOG))
+    stream.write_bytes(b"from the agent\n")
+
+    assert _start_again(lifecycle, stored_session) == []
+
+    assert gzip.decompress(_archive(stream).read_bytes()) == LOG
+    assert stream.read_bytes() == b"from the agent\n"
+
+
+def test_a_log_waits_while_its_container_still_runs(
+    lifecycle: Lifecycle, stored_session: StoredSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    execution = lifecycle[2]
+    stream = _end_uncompressed(lifecycle, lifecycle[1])
+    execution.running = True
+
+    def refuse(_: str) -> None:
+        raise RuntimeError("the container did not stop")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(execution, "stop_container", refuse)
+        assert _start_again(lifecycle, stored_session) == []
+    assert stream.read_bytes() == LOG
+
+    assert len(_start_again(lifecycle, stored_session)) == 1
+
+
+def test_the_log_of_a_session_that_has_not_ended_is_left_alone(
+    lifecycle: Lifecycle, stored_session: StoredSession
+) -> None:
+    service, session, _, _, _ = lifecycle
+    stream = _run(lifecycle, session, "id\n", "quota\n")
+    assert service.get_session(session.id).state is SessionState.PAUSED_LIMIT
+
+    assert _start_again(lifecycle, stored_session) == []
+
+    assert stream.read_bytes() == b"id\nquota\n"
+
+
+def test_a_session_that_ends_during_the_start_is_left_to_the_next_start(
+    lifecycle: Lifecycle, stored_session: StoredSession
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    log_readers(service).clear()
+    stream = service.artifact_directory(session.id) / "stream.jsonl"
+    stream.write_bytes(b"")
+    blocker = stream.with_name("stream.jsonl.gz.tmp")
+    blocker.mkdir()
+    execution.lines = ["id\n", "done\n"]
+    execution.running = False
+
+    assert _start_again(lifecycle, stored_session) == []
+    assert service.get_session(session.id).state is SessionState.COMPLETED
+
+    blocker.rmdir()
+    assert len(_start_again(lifecycle, stored_session)) == 1
+
+
+def test_a_bad_log_does_not_hold_back_the_next_one(lifecycle: Lifecycle) -> None:
+    service, session, _, _, _ = lifecycle
+    second = younger(session)
+    bad = _end_uncompressed(lifecycle, session)
+    good = _end_uncompressed(lifecycle, second)
+    outside = bad.rename(bad.parents[2] / "outside")
+    bad.symlink_to(outside)
+
+    service.logs.archive_in_background([session.id, second.id])
+    [compress] = log_readers(service)
+    compress()
+
+    assert gzip.decompress(_archive(good).read_bytes()) == LOG
+    assert bad.is_symlink()
+    assert not _archive(bad).exists()
+    assert outside.read_bytes() == LOG
+
+
+@pytest.mark.parametrize("name", ["notes", "00000000-0000-4000-8000-000000000000"])
+def test_a_folder_of_no_session_does_not_stop_the_start(
+    lifecycle: Lifecycle, stored_session: StoredSession, name: str
+) -> None:
+    stream = lifecycle[0].host.storage.artifacts / name / "stream.jsonl"
+    stream.parent.mkdir()
+    stream.write_bytes(LOG)
+
+    assert _start_again(lifecycle, stored_session) == []
+
+    assert stream.read_bytes() == LOG

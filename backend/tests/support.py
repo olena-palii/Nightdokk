@@ -3,6 +3,7 @@ import shutil
 import sqlite3
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
+from datetime import timedelta
 from pathlib import Path
 from threading import Event, Thread, current_thread
 from uuid import UUID, uuid4
@@ -87,6 +88,17 @@ def session_repositories(db: Database) -> SessionRepositories:
 
 def session_like(session: Session, **fields: object) -> Session:
     return Session.model_validate({**dict(session), **fields})
+
+
+def younger(session: Session) -> Session:
+    identifier = uuid4()
+    created = session.created_at + timedelta(seconds=1)
+    return session.validated_copy(
+        id=identifier,
+        branch_name=f"nightdokk/{identifier}",
+        created_at=created,
+        updated_at=created,
+    )
 
 
 def open_question(service: SessionService, session_id: UUID) -> int:

@@ -2,6 +2,7 @@ import gzip
 import json
 import os
 import shutil
+import stat
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -48,17 +49,26 @@ def append_pending_line(pending: Path, stream: Path, raw: bytes, checkpoint: str
         os.fsync(output.fileno())
 
 
-def archive_stream(stream: Path) -> None:
+def _open_log(path: str, flags: int) -> int:
+    return open_without_symlinks(path, flags | os.O_NONBLOCK)
+
+
+def archive_stream(stream: Path, max_bytes: int) -> None:
     if not stream.exists():
         return
     temporary = stream.with_suffix(".jsonl.gz.tmp")
     temporary.unlink(missing_ok=True)
     with (
-        open(stream, "rb", opener=open_without_symlinks) as source,
+        open(stream, "rb", opener=_open_log) as source,
         open(temporary, "xb", opener=open_without_symlinks) as output,
-        gzip.GzipFile(fileobj=output, mode="wb") as target,
     ):
-        shutil.copyfileobj(source, target)
+        found = os.fstat(source.fileno())
+        if not stat.S_ISREG(found.st_mode) or found.st_size > max_bytes:
+            raise ValueError(f"Not a session log of at most {max_bytes} bytes: {stream}")
+        with gzip.GzipFile(fileobj=output, mode="wb") as target:
+            shutil.copyfileobj(source, target)
+        output.flush()
+        os.fsync(output.fileno())
     temporary.replace(stream.with_suffix(".jsonl.gz"))
     stream.unlink()
 

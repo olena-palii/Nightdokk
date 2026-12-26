@@ -1,7 +1,9 @@
+from uuid import UUID
+
 from nightdokk.app.container_cleanup import ContainerCleanup
 from nightdokk.app.sessions import SessionService
 from nightdokk.core.ports import ExecutionNodePort
-from nightdokk.core.state_machine import SessionState
+from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
 
 
 class StartupReconciler:
@@ -11,6 +13,7 @@ class StartupReconciler:
         self.cleanup = ContainerCleanup(sessions)
 
     def reconcile(self) -> None:
+        uncompressed = self._ended_with_uncompressed_log()
         active = {
             session.id: session
             for state in (SessionState.PROVISIONING, SessionState.RUNNING)
@@ -30,3 +33,18 @@ class StartupReconciler:
         for missing in active.values():
             self._sessions.fail_missing_container(missing)
         self.cleanup.stop_left_over()
+        containers = self._execution.list_managed_containers()
+        uncompressed -= {container.session_id for container in containers if container.running}
+        if uncompressed:
+            self._sessions.logs.archive_in_background(uncompressed)
+
+    def _ended_with_uncompressed_log(self) -> set[UUID]:
+        folders = self._sessions.logs.uncompressed_folders()
+        return {ended for name in folders if (ended := self._ended_session(name))}
+
+    def _ended_session(self, folder: str) -> UUID | None:
+        try:
+            session = self._sessions.get_session(UUID(folder))
+        except (LookupError, ValueError):
+            return None
+        return session.id if session.state in TERMINAL_STATES else None
