@@ -104,6 +104,21 @@ def test_list_worktrees_leaves_out_a_worktree_whose_folder_was_deleted(
     ]
 
 
+def test_list_worktrees_reports_a_worktree_it_cannot_access(
+    tmp_path: Path, isolated_git_env: None
+) -> None:
+    repo, parent = tmp_path / "repo", tmp_path / "closed"
+    _init_repo_with_commit(repo)
+    _git(repo, "worktree", "add", str(parent / "tree"), "-b", "tree")
+    parent.chmod(0)
+
+    try:
+        with pytest.raises(VcsError, match="Permission denied"):
+            GitVcsAdapter(Path(GIT)).list_worktrees(repo, None)
+    finally:
+        parent.chmod(0o700)
+
+
 def test_list_worktrees_rejects_non_repo_and_missing_root(
     tmp_path: Path, isolated_git_env: None
 ) -> None:
