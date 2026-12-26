@@ -1,3 +1,4 @@
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -113,6 +114,8 @@ def test_list_worktrees_reports_a_worktree_it_cannot_access(
     parent.chmod(0)
 
     try:
+        if os.access(parent / "tree", os.F_OK):
+            pytest.skip("this process can enter a folder without permissions")
         with pytest.raises(VcsError, match="Permission denied"):
             GitVcsAdapter(Path(GIT)).list_worktrees(repo, None)
     finally:
