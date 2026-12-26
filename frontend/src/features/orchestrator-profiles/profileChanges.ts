@@ -8,6 +8,7 @@ const stepSettings = (step: StageStepConfig) => [
   step.agent,
   [...step.skills].sort().join(' + ') || 'no skills',
   formatStageLimits(step.limits) ?? 'no limit',
+  step.areas?.join(' + ') ?? 'any area',
 ];
 
 function settingChanges(before: StageStepConfig, step: StageStepConfig): string {

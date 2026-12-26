@@ -41,61 +41,61 @@ beforeEach(() => window.localStorage.clear());
 
 it('lists every profile that the seed runs were launched with and opens the default one', () => {
   show();
-  expect(list()).toHaveTextContent('standardDefault');
-  expect(options()).toEqual(['standardDefault', 'low-cost', 'double-review']);
+  expect(list()).toHaveTextContent('StandardDefault');
+  expect(options()).toEqual(['StandardDefault', 'Low cost', 'Double review']);
 });
 
 it('keeps your own profiles, adds the seed ones and makes the profile that was active the default', () => {
   const saved = ['Default', 'Mine'].map((name) => ({ name, stages: INITIAL_STAGE_DEFINITIONS }));
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ saved, active: 'Mine', draft: null }));
   show();
-  expect(options()).toEqual(['MineDefault', 'standard', 'low-cost', 'double-review']);
+  expect(options()).toEqual(['MineDefault', 'Standard', 'Low cost', 'Double review']);
 });
 
 it('moves the default to the profile you choose, and only then lets you deprecate the old one', () => {
   show();
   expect(button('Set as default')).not.toBeInTheDocument();
   expect(button('Deprecate')).not.toBeInTheDocument();
-  choose('low-cost');
+  choose('Low cost');
   press('Set as default');
-  expect(list()).toHaveTextContent('low-costDefault');
+  expect(list()).toHaveTextContent('Low costDefault');
   expect(button('Deprecate')).not.toBeInTheDocument();
-  choose('standard');
+  choose('Standard');
   press('Deprecate');
-  expect(options()).toEqual(['low-costDefault', 'double-review', 'standardDeprecated']);
+  expect(options()).toEqual(['Low costDefault', 'Double review', 'StandardDeprecated']);
 });
 
 it('offers only to restore a deprecated profile', () => {
   show();
-  choose('low-cost');
+  choose('Low cost');
   press('Deprecate');
-  expect(list()).toHaveTextContent('low-costDeprecated');
+  expect(list()).toHaveTextContent('Low costDeprecated');
   expect(button('Set as default')).not.toBeInTheDocument();
   press('Restore');
   expect(button('Set as default')).toBeEnabled();
-  expect(options()).toEqual(['standardDefault', 'low-cost', 'double-review']);
+  expect(options()).toEqual(['StandardDefault', 'Low cost', 'Double review']);
 });
 
 it('keeps the marks after a reload', () => {
   show();
-  choose('low-cost');
+  choose('Low cost');
   press('Deprecate');
-  expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '')).toMatchObject({ default: 'standard', deprecated: ['low-cost'] });
+  expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '')).toMatchObject({ default: 'Standard', deprecated: ['Low cost'] });
 });
 
 it('lists an unsaved edit against the profile it started from, and drops it when the edit is undone', () => {
   show();
-  choose('low-cost');
+  choose('Low cost');
   expect(screen.queryByRole('region', { name: 'Unsaved edits' })).not.toBeInTheDocument();
   press('Toggle the first stage');
   const edits = within(screen.getByRole('region', { name: 'Unsaved edits' }));
-  expect(edits.getByRole('heading', { name: 'Unsaved edits to low-cost' })).toBeVisible();
+  expect(edits.getByRole('heading', { name: 'Unsaved edits to Low cost' })).toBeVisible();
   expect(within(edits.getByRole('list', { name: 'Changes' })).getAllByRole('listitem')).toHaveLength(1);
-  expect(list()).toHaveTextContent('low-costUnsaved edits');
+  expect(list()).toHaveTextContent('Low costUnsaved edits');
   expect(button('Deprecate')).not.toBeInTheDocument();
   press('Toggle the first stage');
   expect(screen.queryByRole('region', { name: 'Unsaved edits' })).not.toBeInTheDocument();
-  expect(list()).toHaveTextContent(/^low-cost$/);
+  expect(list()).toHaveTextContent(/^Low cost$/);
 });
 
 it('drops saved edits that no longer differ from their profile', () => {
@@ -103,14 +103,14 @@ it('drops saved edits that no longer differ from their profile', () => {
   const draft = { base: 'Mine', stages: INITIAL_STAGE_DEFINITIONS };
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ saved, default: 'Mine', deprecated: [], draft }));
   show();
-  expect(options()).toEqual(['MineDefault', 'standard', 'low-cost', 'double-review']);
+  expect(options()).toEqual(['MineDefault', 'Standard', 'Low cost', 'Double review']);
 });
 
 it('warns on another profile that a change there replaces the unsaved edits', () => {
   show();
   press('Toggle the first stage');
-  choose('low-cost');
-  expect(screen.getByText('A change to low-cost replaces your unsaved edits to standard.')).toBeVisible();
+  choose('Low cost');
+  expect(screen.getByText('A change to Low cost replaces your unsaved edits to Standard.')).toBeVisible();
 });
 
 it('saves the unsaved edits as a new profile, opens it and clears them', () => {
@@ -119,6 +119,6 @@ it('saves the unsaved edits as a new profile, opens it and clears them', () => {
   fireEvent.change(screen.getByLabelText('Profile name'), { target: { value: 'Mine' } });
   press('Save as profile');
   expect(list()).toHaveTextContent(/^Mine$/);
-  expect(options()).toEqual(['standardDefault', 'low-cost', 'double-review', 'Mine']);
+  expect(options()).toEqual(['StandardDefault', 'Low cost', 'Double review', 'Mine']);
   expect(screen.queryByRole('region', { name: 'Unsaved edits' })).not.toBeInTheDocument();
 });

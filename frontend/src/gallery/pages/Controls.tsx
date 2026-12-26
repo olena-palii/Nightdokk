@@ -110,6 +110,9 @@ export function BadgesChipsPage() {
             {tone}
           </Badge>
         ))}
+        <Badge tone="review" mark={false}>
+          Without a mark
+        </Badge>
         <Badge tone="done" icon={Check}>
           Expected
         </Badge>

@@ -1,4 +1,4 @@
-import type { ProjectArea } from "@/domain/skillExpectation";
+import type { ProjectArea } from "@/domain/projectAreas";
 import type { Run } from "@/domain/types";
 
 const AREA_FILES: Readonly<Record<string, readonly (readonly [ProjectArea, RegExp])[]>> = {

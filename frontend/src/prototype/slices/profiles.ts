@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ProfilesStore } from '@/store/profiles';
 import { deprecate, offeredProfiles, restore, setDefault, validMarks, type ProfileMarks } from '@/domain/profileMarks';
+import { isProjectArea } from '@/domain/projectAreas';
 import { runModels } from '@/domain/types';
 import type { OrchestratorProfile } from '@/features/orchestrator-profiles/profiles';
 import { hasOneAgent, type StageDefinition } from '@/features/stage-config/stageData';
@@ -35,6 +36,10 @@ function validSkills(value: unknown) {
   return Array.isArray(value) && value.every((skill: unknown) => typeof skill === 'string');
 }
 
+function validAreas(value: unknown) {
+  return value === undefined || (Array.isArray(value) && value.length > 0 && value.every(isProjectArea));
+}
+
 function validModel(step: Record<string, unknown>) {
   if (typeof step.model !== 'string' || !Object.hasOwn(runModels, step.model)) return false;
   const { efforts } = runModels[step.model as keyof typeof runModels];
@@ -51,7 +56,8 @@ function validStep(step: unknown) {
     validModel(step) &&
     typeof step.agent === 'string' &&
     validSkills(step.skills) &&
-    limits(step.limits)
+    limits(step.limits) &&
+    validAreas(step.areas)
   );
 }
 

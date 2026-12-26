@@ -10,7 +10,7 @@ import { cx, Panel } from '@/ui';
 const STAGE_NOTE: Record<RunStageId, string> = {
   work: 'The coordinator decides which of these agents work, and when. One that is off never works.',
   checks: 'Gate 1. The pull request must meet all three. If it does not, the run goes back to Work by itself.',
-  agent_review: 'Gate 2. The steps that are on run one at a time, in this order.',
+  agent_review: 'Gate 2. The steps that are on run one at a time, in this order. One with areas runs only when the change touches them.',
   review: 'You approve the commit or request changes. There is nothing to set.',
 };
 

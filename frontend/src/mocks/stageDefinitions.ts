@@ -1,4 +1,5 @@
 import type { EffortLevel } from "@/domain/effort";
+import type { ProjectArea } from "@/domain/projectAreas";
 import type {
   StageDefinition,
   StageLimits,
@@ -11,7 +12,7 @@ function step(
   id: string,
   name: string,
   description: string,
-  config: { model: StageModelId; effort: EffortLevel; agent: string; skills: string[]; enabled?: boolean; limits?: StageLimits },
+  config: { model: StageModelId; effort: EffortLevel; agent: string; skills: string[]; enabled?: boolean; limits?: StageLimits; areas?: ProjectArea[] },
 ): StageStepConfig {
   return {
     id,
@@ -23,6 +24,7 @@ function step(
     agent: config.agent,
     skills: config.skills,
     limits: config.limits,
+    areas: config.areas,
   };
 }
 
@@ -145,7 +147,7 @@ export const INITIAL_STAGE_DEFINITIONS: StageDefinition[] = [
         ],
         v2: [
           step("rev-diff", "Diff & risk summary", "Read the diff and name the risky layers.", { model: "claude-opus-5-5", effort: "high", agent: "reviewer", skills: ["code-review"], limits: { maxStarts: 3, maxMinutes: 15, maxTokens: 60_000 } }),
-          step("rev-design", "Visual & UX review pass", "Check the look and the theme of changed screens.", { model: "claude-sonnet-5-5", effort: "medium", agent: "reviewer", skills: ["design-review"], limits: { maxStarts: 2, maxMinutes: 10, maxTokens: 30_000 } }),
+          step("rev-design", "Visual & UX review pass", "Check the look and the theme of changed screens.", { model: "claude-sonnet-5-5", effort: "medium", agent: "reviewer", skills: ["design-review"], limits: { maxStarts: 2, maxMinutes: 10, maxTokens: 30_000 }, areas: ["ui"] }),
           step("rev-criteria", "Acceptance criteria check", "Compare the result with the plan and name what is missing.", { model: "gpt-6.2-sol", effort: "medium", agent: "verifier", skills: ["test-suite"], limits: { maxStarts: 1, maxMinutes: 10, maxTokens: 30_000 } }),
         ],
       },

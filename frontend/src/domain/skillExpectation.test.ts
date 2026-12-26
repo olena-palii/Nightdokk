@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ANY, checkStep, nextChoice, type ProjectArea, type SkillExpectation, type SkillRecords } from './skillExpectation';
+import type { ProjectArea } from './projectAreas';
+import { ANY, checkStep, nextChoice, type SkillExpectation, type SkillRecords } from './skillExpectation';
 import type { Run, RunStep, SkillInvocation } from './types';
 
 const SKILL = 'paint';

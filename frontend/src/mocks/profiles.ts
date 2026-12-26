@@ -3,9 +3,9 @@ import type { OrchestratorProfile } from "@/features/orchestrator-profiles/profi
 import type { StageDefinition, StageStepConfig } from "@/features/stage-config/stageData";
 import { INITIAL_STAGE_DEFINITIONS } from "./stageDefinitions";
 
-export const DEFAULT_PROFILE = "standard";
-export const LOW_COST = "low-cost";
-export const DOUBLE_REVIEW = "double-review";
+export const DEFAULT_PROFILE = "Standard";
+export const LOW_COST = "Low cost";
+export const DOUBLE_REVIEW = "Double review";
 
 function changeSteps(change: (stage: StageDefinition, steps: StageStepConfig[]) => StageStepConfig[]): StageDefinition[] {
   return INITIAL_STAGE_DEFINITIONS.map((stage) => ({

@@ -43,20 +43,20 @@ describe('StagesView', () => {
 
   it('opens a stage from a visible button', () => {
     const { onSelectStage } = renderStages(null);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit and statistics: Refactor' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Refactor' }));
     expect(onSelectStage).toHaveBeenLastCalledWith('refactor');
   });
 
   it('shows the settings under the name of the open profile, and says when they are unsaved edits', () => {
     renderStages(null);
-    chooseValue(screen.getByRole('combobox', { name: 'Orchestrator profile' }), 'low-cost');
-    const block = within(screen.getByRole('region', { name: 'Profile: low-cost' }));
+    chooseValue(screen.getByRole('combobox', { name: 'Orchestrator profile' }), 'Low cost');
+    const block = within(screen.getByRole('region', { name: 'Profile: Low cost' }));
     expect(block.getByRole('switch', { name: 'Enable Refactor' })).toHaveAttribute('aria-checked', 'false');
     fireEvent.click(block.getByRole('switch', { name: 'Enable Refactor' }));
-    expect(screen.getByRole('region', { name: 'Profile: low-cost, unsaved edits' })).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Profile: Low cost, unsaved edits' })).toBeVisible();
     cleanup();
     renderStages('implement');
-    expect(screen.getByText('Profile: low-cost, unsaved edits')).toBeVisible();
+    expect(screen.getByText('Profile: Low cost, unsaved edits')).toBeVisible();
   });
 
   it('keeps run limits on the profile and off the coordinator', () => {
@@ -112,6 +112,29 @@ describe('StagesView', () => {
     cleanup();
     renderStages('implement');
     expect(screen.queryByRole('button', { name: /starts per run$/ })).not.toBeInTheDocument();
+  });
+
+  it('limits a review step to areas, keeps them after a reload and lists them as a change', () => {
+    renderStages('review');
+    const area = (step: string, name: string) =>
+      within(screen.getByRole('group', { name: `Areas for ${step}` })).getByRole('button', { name });
+    expect(area('Visual & UX review pass', 'ui')).toHaveAttribute('aria-pressed', 'true');
+    expect(area('Diff & risk summary', 'ui')).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(area('Visual & UX review pass', 'backend'));
+    fireEvent.click(area('Diff & risk summary', 'data'));
+    cleanup();
+    renderStages(null);
+    expect(screen.getByRole('group', { name: 'Areas of Visual & UX review pass' })).toHaveTextContent(/^Areas:uibackend$/);
+    expect(screen.getByRole('group', { name: 'Areas of Diff & risk summary' })).toHaveTextContent(/^Areas:data$/);
+    const edits = screen.getByRole('region', { name: 'Unsaved edits' });
+    expect(edits).toHaveTextContent('Agent review › Visual & UX review pass: ui → ui + backend');
+    expect(edits).toHaveTextContent('Agent review › Diff & risk summary: any area → data');
+  });
+
+  it('offers no areas for a work role', () => {
+    renderStages('implement');
+    expect(screen.getByRole('group', { name: 'Implement skills' })).toBeVisible();
+    expect(screen.queryByRole('group', { name: /^Areas/ })).not.toBeInTheDocument();
   });
 
   it('links the agent field to the agent it has chosen', () => {

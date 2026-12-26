@@ -62,12 +62,22 @@ function migrateDraft(draft: unknown, active: unknown, rename: Rename): unknown 
   return record(draft) ? { ...draft, base: rename(draft.base), stages: migrateStages(draft.stages) } : draft;
 }
 
-const SEED_NAME = 'standard';
-const OLD_SEED_NAMES: readonly unknown[] = ['Default', 'default'];
+const RENAMED_PROFILES: Readonly<Record<string, string>> = {
+  Default: 'Standard',
+  default: 'Standard',
+  standard: 'Standard',
+  'low-cost': 'Low cost',
+  'double-review': 'Double review',
+};
 
 function seedRename(saved: readonly unknown[]): Rename {
-  const taken = saved.some((profile) => record(profile) && String(profile.name).toLowerCase() === SEED_NAME);
-  return (name) => (!taken && OLD_SEED_NAMES.includes(name) ? SEED_NAME : name);
+  const names = saved.map((profile) => (record(profile) ? String(profile.name) : ''));
+  return (name) => {
+    if (typeof name !== 'string' || !Object.hasOwn(RENAMED_PROFILES, name)) return name;
+    const next = RENAMED_PROFILES[name];
+    const taken = names.some((other) => other !== name && other.toLowerCase() === next?.toLowerCase());
+    return taken ? name : next;
+  };
 }
 
 function migrateMarks(data: Record<string, unknown>, names: readonly unknown[], rename: Rename) {

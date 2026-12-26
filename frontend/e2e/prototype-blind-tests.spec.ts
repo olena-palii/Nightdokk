@@ -108,7 +108,7 @@ test('saved profiles restore the manager and stages and remain blind through jud
   await page.reload();
   await expect(profile(page)).toHaveText('CompactDefault');
   await expect(step).toHaveAttribute('aria-checked', 'false');
-  await pick(profile(page), 'standard');
+  await pick(profile(page), 'Standard');
   await expect(step).toHaveAttribute('aria-checked', 'true');
   await pick(profile(page), 'Compact');
   await page.getByRole('button', { name: 'Coordinator', exact: true }).click();
@@ -130,7 +130,7 @@ test('saved profiles restore the manager and stages and remain blind through jud
   await button('Add orchestrator').click();
   await expect(main.getByLabel('Version 4 orchestrator profile')).toHaveAttribute('data-value', 'Compact');
   await expect(button('Add version')).toBeDisabled();
-  await pick(third, 'standard');
+  await pick(third, 'Standard');
   await expect(main.getByLabel('Version 4 orchestrator profile')).toHaveAttribute('data-value', 'Compact');
   const manager = main.getByText(/Coordinator · GPT-6.2 Sol · autonomous/);
   await expect(manager).toBeHidden();
@@ -191,7 +191,7 @@ test('Add version mixes an agent and orchestrator without revealing either befor
   await expect(button('Add agent')).not.toBeVisible();
   await button('Add version').click();
   await button('Add orchestrator').click();
-  await expect(main.getByLabel('Version 2 orchestrator profile')).toHaveAttribute('data-value', 'standard');
+  await expect(main.getByLabel('Version 2 orchestrator profile')).toHaveAttribute('data-value', 'Standard');
   await expect(button('Add orchestrator')).not.toBeVisible();
   await expect(main.getByLabel('Version 1 provider')).toHaveAttribute('data-value', 'codex');
   await button('Add version').click();
@@ -201,7 +201,7 @@ test('Add version mixes an agent and orchestrator without revealing either befor
   await button('Start blind test').click();
   await button('Complete all rounds').click();
   await expect(main.getByRole('article', { name: 'Agent report' })).toHaveCount(2);
-  await expect(main).not.toContainText('standard');
+  await expect(main).not.toContainText('Standard');
   await expect(main).not.toContainText('Sol');
   await button('Pick Option A').click();
   await button('Finish and see the result').click();
@@ -211,7 +211,7 @@ test('Add version mixes an agent and orchestrator without revealing either befor
   await expect(standings).toContainText('Orchestrator');
   await main.getByRole('tab', { name: /Round 1/ }).click();
   await expect(main).toContainText('Orchestrator · Version 2');
-  await expect(main).toContainText('standard · Opus 5.5');
+  await expect(main).toContainText('Standard · Opus 5.5');
   await expect(main).toContainText('Version 1');
 });
 
@@ -234,20 +234,20 @@ test('two copies of the same orchestrator are judged as separate versions', asyn
   await button('Reveal the versions').click();
   const rows = main.getByRole('list', { name: 'Standings' }).getByRole('listitem');
   await expect(rows).toHaveCount(2);
-  await expect(rows.filter({ hasText: 'standard · Version 1' })).toHaveCount(1);
-  await expect(rows.filter({ hasText: 'standard · Version 2' })).toHaveCount(1);
+  await expect(rows.filter({ hasText: 'Standard · Version 1' })).toHaveCount(1);
+  await expect(rows.filter({ hasText: 'Standard · Version 2' })).toHaveCount(1);
 });
 
 test('new board orchestrators use the default profile even while another is edited', async ({ page }) => {
   await page.goto('/prototype.html#/stages');
-  await page.getByText('Copy standard under a new name').click();
+  await page.getByText('Copy Standard under a new name').click();
   await page.getByLabel('Profile name').fill('Board pipeline');
   await page.getByRole('button', { name: 'Save as profile' }).click();
   await page.getByRole('button', { name: 'Set as default' }).click();
-  await pick(profile(page), 'standard');
+  await pick(profile(page), 'Standard');
   await page.getByRole('switch', { name: 'Enable Implement' }).click();
-  await expect(page.getByRole('region', { name: 'Unsaved edits', exact: true })).toContainText('Unsaved edits to standard');
-  await expect(profile(page)).toHaveText('standardUnsaved edits');
+  await expect(page.getByRole('region', { name: 'Unsaved edits', exact: true })).toContainText('Unsaved edits to Standard');
+  await expect(profile(page)).toHaveText('StandardUnsaved edits');
   await page.goto('/prototype.html#/boards/brd-1');
   const ready = page.getByRole('region', { name: 'Visual Gallery & Theme Tokens Ready' });
   await ready.getByRole('button', { name: "Let's start?" }).click();

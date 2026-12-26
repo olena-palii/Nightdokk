@@ -51,13 +51,13 @@ describe('NewRunForm', () => {
     const onCreate = setup();
     expect(screen.getByRole('button', { name: 'Start orchestrator' })).toBeDisabled();
     fireEvent.change(task(), { target: { value: 'Fix the export' } });
-    expect(screen.getByLabelText('Profile')).toHaveAttribute('data-value', 'standard');
+    expect(screen.getByLabelText('Profile')).toHaveAttribute('data-value', 'Standard');
     expect(screen.getByLabelText('Base branch')).toHaveValue('main');
     fireEvent.click(screen.getByRole('button', { name: 'Start orchestrator' }));
     const input = onCreate.mock.calls[0]?.[0];
     expect(input).toMatchObject({
       kind: 'orchestrator',
-      profile: { name: 'standard' },
+      profile: { name: 'Standard' },
       prompt: 'Fix the export',
       base: 'main',
       limits: { maxRounds: 7, maxBudgetUsd: 5 },
@@ -80,7 +80,7 @@ describe('NewRunForm', () => {
       kind: 'job',
       model: 'gpt-6.2-sol',
       effort: 'medium',
-      profile: { name: 'standard' },
+      profile: { name: 'Standard' },
     });
   });
 });

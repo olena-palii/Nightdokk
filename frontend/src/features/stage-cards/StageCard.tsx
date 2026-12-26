@@ -58,8 +58,8 @@ export function StageCard({
 
   return (
     <Panel padding="md" className="space-y-1">
-      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-        <div className="flex min-w-0 flex-1 basis-32 flex-wrap items-center gap-2 text-style-heading">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-style-heading">
           <button
             type="button"
             onClick={() => onSelect(item.id)}
@@ -76,10 +76,10 @@ export function StageCard({
             </Badge>
           ) : null}
         </div>
-        <div className="ml-auto flex shrink-0 items-center gap-3">
-          <Button size="sm" variant="secondary" aria-label={`Edit and statistics: ${item.name}`} onClick={() => onSelect(item.id)}>
+        <div className="flex shrink-0 items-center gap-3">
+          <Button size="sm" variant="secondary" aria-label={`Edit ${item.name}`} onClick={() => onSelect(item.id)}>
             <Pencil size={14} aria-hidden />
-            Edit and statistics
+            Edit
           </Button>
           {item.kind === 'work' ? <RoleSwitch item={item} entry={entry} onToggle={toggle} /> : null}
         </div>

@@ -31,9 +31,9 @@ it('maps the old Codex model to the current one', () => {
 it('renames the old Default profile and turns the old active selection into the default', () => {
   const old = { saved: [{ name: 'Default', stages: INITIAL_STAGE_DEFINITIONS }], draft: null, active: 'Default' };
   expect(migrateLibrary(old)).toEqual({
-    saved: [{ name: 'standard', stages: INITIAL_STAGE_DEFINITIONS }],
+    saved: [{ name: 'Standard', stages: INITIAL_STAGE_DEFINITIONS }],
     draft: null,
-    default: 'standard',
+    default: 'Standard',
     deprecated: [],
   });
 });
@@ -83,15 +83,34 @@ it('makes the preferred profile the default, or the first one that is not deprec
   const draft = { base: 'default', stages: INITIAL_STAGE_DEFINITIONS };
   expect(migrateLibrary({ saved, draft, preferred: 'Mine', deprecated: ['default'] })).toMatchObject({
     default: 'Mine',
-    deprecated: ['standard'],
-    draft: { base: 'standard' },
+    deprecated: ['Standard'],
+    draft: { base: 'Standard' },
   });
   expect(migrateLibrary({ saved, draft: null, preferred: null, deprecated: ['default'] })).toMatchObject({ default: 'Mine' });
 });
 
 it('keeps a profile of your own called default once the first profile has its new name', () => {
   const saved = ['standard', 'default'].map((name) => ({ name, stages: INITIAL_STAGE_DEFINITIONS }));
-  const stored = { saved, draft: null, default: 'default', deprecated: [] };
+  expect(migrateLibrary({ saved, draft: null, default: 'default', deprecated: [] })).toMatchObject({
+    saved: [{ name: 'Standard' }, { name: 'default' }],
+    default: 'default',
+  });
+});
+
+it('gives the starting profiles their names in words, with their marks and unsaved edits', () => {
+  const saved = ['standard', 'low-cost', 'double-review', 'Mine'].map((name) => ({ name, stages: INITIAL_STAGE_DEFINITIONS }));
+  const draft = { base: 'double-review', stages: INITIAL_STAGE_DEFINITIONS };
+  expect(migrateLibrary({ saved, draft, default: 'low-cost', deprecated: ['standard'] })).toMatchObject({
+    saved: [{ name: 'Standard' }, { name: 'Low cost' }, { name: 'Double review' }, { name: 'Mine' }],
+    draft: { base: 'Double review' },
+    default: 'Low cost',
+    deprecated: ['Standard'],
+  });
+});
+
+it('keeps an old name when a profile of your own already has the new one', () => {
+  const saved = ['low-cost', 'Low Cost'].map((name) => ({ name, stages: INITIAL_STAGE_DEFINITIONS }));
+  const stored = { saved, draft: null, default: 'Low Cost', deprecated: ['low-cost'] };
   expect(migrateLibrary(stored)).toEqual(stored);
 });
 

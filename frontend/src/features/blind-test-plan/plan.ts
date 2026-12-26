@@ -30,7 +30,7 @@ const FIELDS: readonly { name: string; value: (variant: AgentVariant) => string 
 ];
 
 function stepKey(step: StageStepConfig): string {
-  return [step.model, step.effort, step.agent, [...step.skills].sort().join(','), limitsKey(step.limits)].join('|');
+  return [step.model, step.effort, step.agent, [...step.skills].sort().join(','), limitsKey(step.limits), step.areas?.join(',')].join('|');
 }
 
 function activeSteps(stage: StageDefinition): StageStepConfig[] {

@@ -1,9 +1,11 @@
 import { ArrowDown, ArrowUp, Plus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { effortLabel, type EffortLevel } from '@/domain/effort';
+import { PROJECT_AREA_NAMES, withAreaToggled } from '@/domain/projectAreas';
 import { withMember } from '@/domain/lists';
 import { runModelIds, runModels } from '@/domain/types';
 import { ProviderIcon, ProviderLabel } from '@/features/ai-limits/ProviderLabel';
+import { AreaLabels } from '@/features/area-labels/AreaLabels';
 import { DefinitionLink } from '@/features/definition-link/DefinitionLink';
 import { SkillLinks } from '@/features/definition-link/SkillLinks';
 import { agents, skills } from '@/features/definition-link/definitions';
@@ -65,6 +67,12 @@ function OverviewStepRow({ step, index, onToggle }: { step: StageStepConfig; ind
           </div>
 
           <SkillLinks skills={step.skills} empty="No skills set" className="pl-6" />
+          {step.areas ? (
+            <div role="group" aria-label={`Areas of ${step.name}`} className="flex flex-wrap items-center gap-1.5 pl-6">
+              <span className="text-text-muted">Areas:</span>
+              <AreaLabels areas={step.areas} />
+            </div>
+          ) : null}
         </div>
         <Switch aria-label={`Enable ${step.name}`} checked={step.enabled} onCheckedChange={onToggle} />
       </div>
@@ -99,13 +107,25 @@ function AgentField({ label, agent, onChange }: { label: string; agent: string; 
   );
 }
 
-function SkillsField({ label, skills: chosen, onToggle }: { label: string; skills: readonly string[]; onToggle: (skill: string) => void }) {
+function ChipsField<T extends string>({
+  title,
+  label,
+  options,
+  chosen,
+  onToggle,
+}: {
+  title: string;
+  label: string;
+  options: readonly T[];
+  chosen: readonly T[];
+  onToggle: (value: T) => void;
+}) {
   return (
     <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={label}>
-      <span className="text-style-caption text-text-muted">Skills:</span>
-      {SKILL_NAMES.map((skillName) => (
-        <Chip key={skillName} selected={chosen.includes(skillName)} onClick={() => onToggle(skillName)}>
-          {skillName}
+      <span className="text-style-caption text-text-muted">{title}:</span>
+      {options.map((value) => (
+        <Chip key={value} selected={chosen.includes(value)} onClick={() => onToggle(value)}>
+          {value}
         </Chip>
       ))}
     </div>
@@ -144,7 +164,7 @@ export function AgentEditor({
         <EffortSelect label={`${name} effort`} step={step} onChange={(effort) => onChange({ ...step, effort })} />
         <AgentField label={`${name} agent`} agent={step.agent} onChange={(agent) => onChange({ ...step, agent })} />
       </div>
-      <SkillsField label={`${name} skills`} skills={step.skills} onToggle={toggleSkill} />
+      <ChipsField title="Skills" label={`${name} skills`} options={SKILL_NAMES} chosen={step.skills} onToggle={toggleSkill} />
     </div>
   );
 }
@@ -178,7 +198,7 @@ export function StepEditorRow<T extends StepSettings>({
   name: string;
   action: ReactNode;
   onChange: (next: T) => void;
-} & ({ mode: 'stage'; description: string } | { mode: 'version'; providerField: ReactNode })) {
+} & ({ mode: 'stage'; description: string; areasField: ReactNode } | { mode: 'version'; providerField: ReactNode })) {
   const models =
     editor.mode === 'version'
       ? MODEL_OPTIONS.filter(({ value }) => runModels[value].provider === runModels[step.model].provider)
@@ -221,8 +241,9 @@ export function StepEditorRow<T extends StepSettings>({
         />
       </div>
 
-      <div className="pl-6">
-        <SkillsField label={`Skills for ${name}`} skills={step.skills} onToggle={toggleSkill} />
+      <div className="space-y-2.5 pl-6">
+        <ChipsField title="Skills" label={`Skills for ${name}`} options={SKILL_NAMES} chosen={step.skills} onToggle={toggleSkill} />
+        {editor.mode === 'stage' ? editor.areasField : null}
       </div>
     </Panel>
   );
@@ -293,6 +314,7 @@ function AddStepForm({ onAdd, onClose }: { onAdd: (step: StageStepConfig) => voi
 
 export function StageStepList({ steps, onChange }: { steps: readonly StageStepConfig[]; onChange: (next: StageStepConfig[]) => void }) {
   const [adding, setAdding] = useState(false);
+  const replace = (next: StageStepConfig) => onChange(steps.map((item) => (item.id === next.id ? next : item)));
   const activeCount = steps.filter((item) => item.enabled).length;
 
   return (
@@ -300,7 +322,9 @@ export function StageStepList({ steps, onChange }: { steps: readonly StageStepCo
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h2 className="text-style-heading">Review steps</h2>
-          <InfoHint label="About the order">Steps run one at a time, in this order.</InfoHint>
+          <InfoHint label="About the order">
+            Steps run one at a time, in this order. A step with areas runs only when the change touches one of them.
+          </InfoHint>
           <span className="text-style-caption tabular-nums">
             {activeCount} / {steps.length} enabled
           </span>
@@ -326,13 +350,22 @@ export function StageStepList({ steps, onChange }: { steps: readonly StageStepCo
                 <Switch
                   aria-label={`Enable ${step.name}`}
                   checked={step.enabled}
-                  onCheckedChange={(enabled) => onChange(steps.map((item) => (item.id === step.id ? { ...item, enabled } : item)))}
+                  onCheckedChange={(enabled) => replace({ ...step, enabled })}
                 />
               </span>
             }
+            areasField={
+              <ChipsField
+                title="Areas"
+                label={`Areas for ${step.name}`}
+                options={PROJECT_AREA_NAMES}
+                chosen={step.areas ?? []}
+                onToggle={(area) => replace({ ...step, areas: withAreaToggled(step.areas, area) })}
+              />
+            }
             step={step}
             index={index}
-            onChange={(next) => onChange(steps.map((item) => (item.id === step.id ? next : item)))}
+            onChange={replace}
           />
         ))}
       </ol>

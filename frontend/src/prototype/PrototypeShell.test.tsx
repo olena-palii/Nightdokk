@@ -408,7 +408,7 @@ describe('PrototypeApp', () => {
     render(<PrototypeApp />);
     const head = within(screen.getByRole('group', { name: 'Run agent' }));
     fireEvent.click(head.getByRole('button', { name: 'Nori' }));
-    const dialog = within(screen.getByRole('dialog', { name: 'Nori · standard' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Nori · Standard' }));
     expect(dialog.getByText('My mouse is unplugged until every dialog works with a keyboard.')).toBeVisible();
     expect(dialog.getByRole('link', { name: /run-104/ })).toBeVisible();
   });
