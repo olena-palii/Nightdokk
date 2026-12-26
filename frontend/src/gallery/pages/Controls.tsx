@@ -110,6 +110,9 @@ export function BadgesChipsPage() {
             {tone}
           </Badge>
         ))}
+        <Badge tone="review" mark={false}>
+          Without a mark
+        </Badge>
         <Badge tone="done" icon={Check}>
           Expected
         </Badge>
@@ -266,7 +269,7 @@ export function FieldsPage() {
             value={provider}
             onChange={setProvider}
             options={[
-              { value: 'claude', label: 'Claude' },
+              { value: 'claude', label: 'Claude', tag: 'Default' },
               { value: 'codex', label: 'Codex' },
               { value: 'antigravity', label: 'Antigravity' },
             ]}

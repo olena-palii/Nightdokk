@@ -61,12 +61,11 @@ export const RUN_SCENARIOS: Run[] = [
     now: 'Ran for the full 2h',
     question: 'The 2h time limit was reached. Give it more time?',
   }),
-  scenario('blocked', 'Blocked by a merge conflict', {
+  scenario('blocked', 'Blocked by a missing test account', {
     status: { state: 'waiting_input', reason: 'blocked' },
-    stage: 'ci',
-    now: 'Merge conflict in store.tsx needs a decision',
-    question: 'main changed the same lines. Which version should win?',
-    pr: pullRequest({}),
+    stage: 'implement',
+    now: 'The import needs a bank test account',
+    question: 'Which test account may the import use?',
   }),
   scenario('failed', 'Agent failed', {
     status: { state: 'failed' },
@@ -79,17 +78,19 @@ export const RUN_SCENARIOS: Run[] = [
     now: 'Checks passed, report ready',
     pr: pullRequest({ review: 'awaiting_you' }),
   }),
-  scenario('conflict', 'Merge conflict in review', {
-    status: { state: 'completed' },
-    stage: 'review',
-    now: 'main changed the same lines after the checks passed',
-    pr: pullRequest({ review: 'awaiting_you', conflict: true }),
+  scenario('conflict', 'Sent back by a merge conflict', {
+    status: { state: 'running' },
+    stage: 'implement',
+    now: 'Merging main and resolving the conflict',
+    loops: [{ from: 'ci', to: 'implement', reason: 'Merge conflict with main', atMin: 8 }],
+    pr: pullRequest({ conflict: true }),
   }),
-  scenario('comments', 'Unresolved review comments', {
-    status: { state: 'completed' },
-    stage: 'review',
-    now: '2 comments still need an answer',
-    pr: pullRequest({ review: 'awaiting_you', unresolvedComments: 2 }),
+  scenario('comments', 'Sent back by review comments', {
+    status: { state: 'running' },
+    stage: 'implement',
+    now: 'Answering 2 review comments',
+    loops: [{ from: 'ci', to: 'implement', reason: '2 unresolved comments', atMin: 8 }],
+    pr: pullRequest({ unresolvedComments: 2 }),
   }),
   scenario('unavailable', 'PR state unavailable', {
     status: { state: 'completed' },

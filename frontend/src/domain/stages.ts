@@ -12,8 +12,6 @@ export const STAGE_LABELS: Record<StageId, { label: string; shortLabel: string }
 
 export function reviewStatus(pr: PullRequestSummary): { label: string; tone: 'danger' | 'attention' | 'review' } {
   if (pr.unavailableReason) return { label: 'PR state unavailable', tone: 'attention' };
-  if (pr.conflict) return { label: 'Merge conflict', tone: 'danger' };
-  if (pr.unresolvedComments > 0) return { label: 'Unresolved comments', tone: 'attention' };
   if (pr.checks.failed > 0) return { label: 'Checks failed', tone: 'danger' };
   if (pr.checks.pending > 0) return { label: 'Checks pending', tone: 'attention' };
   return { label: 'Review ready', tone: 'review' };
@@ -151,15 +149,4 @@ export function runSignal(run: Run): { state: StageBoxState; label: string } {
     if (reviewStatus(run.pr).tone === 'danger') return { state: 'failed', label: 'Blocked' };
   }
   return activitySignal(run);
-}
-
-export function stageActivity(runs: readonly Run[], stage: RunStageId) {
-  const groups = new Map<StageBoxState, { label: string; count: number }>();
-  for (const run of runs) {
-    if (flowStage(run) !== stage) continue;
-    const { state, label } = activitySignal(run);
-    if (state === 'done' || state === 'cancelled' || state === 'failed') continue;
-    groups.set(state, { label, count: (groups.get(state)?.count ?? 0) + 1 });
-  }
-  return Array.from(groups, ([state, group]) => ({ state, ...group }));
 }

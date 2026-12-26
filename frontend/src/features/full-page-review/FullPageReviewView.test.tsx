@@ -58,20 +58,22 @@ describe('FullPageReviewView', () => {
     expect(screen.queryByRole('heading', { name: 'Review gate' })).toBeNull();
   });
 
-  it('gives a working run with a pull request the whole width, and shows the box when its pull request has a problem', () => {
+  it('gives a working run the whole width, also while it resolves a conflict, and shows the box for your review', () => {
     const { unmount } = render(<ReportHarness runId="run-110" />);
     expect(screen.queryByRole('complementary', { name: 'Review decision' })).toBeNull();
     unmount();
+    const working = render(<ReportHarness runId="run-114" />);
+    expect(screen.queryByRole('complementary', { name: 'Review decision' })).toBeNull();
+    working.unmount();
     render(<ReportHarness runId="run-115" />);
     openDecision();
-    const decision = screen.getByRole('complementary', { name: 'Review decision' });
-    expect(decision).toHaveTextContent(/conflict/i);
+    expect(screen.getByRole('complementary', { name: 'Review decision' })).toBeVisible();
   });
 
   it.each([
     ['run-104', 'Work: needs you'],
     ['run-114', 'Work: working, attempt 3'],
-    ['run-115', 'You: Merge conflict'],
+    ['run-115', 'You: ready for review'],
     ['run-103', 'You: ready for review'],
     ['run-108', 'Work: failed'],
   ])('identifies the current stage for %s', (runId, stage) => {
@@ -156,21 +158,5 @@ describe('FullPageReviewView', () => {
     } finally {
       vi.unstubAllGlobals();
     }
-  });
-
-  it('blocks merging on a conflict and lets the agent fix it', () => {
-    render(<ReportHarness runId="run-115" />);
-    openDecision();
-
-    const problems = screen.getByRole('list', { name: 'Pull request problems' });
-    expect(problems).toHaveTextContent('Merge conflict with the base branch');
-    expect(problems).toHaveTextContent('2 unresolved review comments');
-    expect(screen.getByRole('button', { name: 'Approve & merge' })).toBeDisabled();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Ask agent to fix' }));
-    expect(screen.queryByRole('list', { name: 'Pull request problems' })).not.toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Run story' })).toHaveTextContent(
-      'Merge main and resolve the conflict. Answer the unresolved review comments',
-    );
   });
 });

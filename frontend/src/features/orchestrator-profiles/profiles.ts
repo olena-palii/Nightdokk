@@ -21,18 +21,13 @@ export function managerSettings(profile: OrchestratorProfile) {
   return { model: step.model, effort: step.effort, agent: step.agent, skills: step.skills, limits: entry.limits };
 }
 
-function hasWork(stage: StageDefinition): boolean {
-  const { steps, scripts = [] } = mainVersion(stage);
-  return (stage.kind === 'checks' ? scripts : steps).some((part) => part.enabled);
-}
-
 export function profilePlan(profile: OrchestratorProfile, skipped: readonly StageId[]) {
   const steps: RunStep[] = [];
   const skippedStages: StageId[] = [];
   for (const stage of profile.stages) {
     if (stage.id === 'orchestrator') continue;
     const enabled = mainVersion(stage).steps.filter((step) => step.enabled);
-    if (!stage.enabled || skipped.includes(stage.id) || !hasWork(stage)) {
+    if (!stage.enabled || skipped.includes(stage.id) || enabled.length === 0) {
       skippedStages.push(stage.id);
       continue;
     }

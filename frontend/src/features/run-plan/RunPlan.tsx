@@ -39,7 +39,7 @@ function PlanBody({ shown, others, latest }: { shown: PlanVersion; others: reado
         {shown.number === latest ? <Badge tone="done">Current</Badge> : null}
         <InfoHint label="Who changes the plan">
           <p>Only the coordinator changes the plan, each time as a new version with a reason.</p>
-          <p>Helpers read the current version.</p>
+          <p>Agents read the current version.</p>
         </InfoHint>
         {comparable ? (
           <Button size="sm" className="ml-auto" onClick={() => setComparing(!comparing)}>

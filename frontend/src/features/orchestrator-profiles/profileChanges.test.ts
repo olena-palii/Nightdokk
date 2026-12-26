@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { INITIAL_STAGE_DEFINITIONS } from '@/mocks/stageDefinitions';
 import type { StageStepConfig } from '@/features/stage-config/stageData';
-import { profileChanges, profileFacts } from './profileChanges';
+import { profileChanges } from './profileChanges';
 import type { OrchestratorProfile } from './profiles';
 
 const base: OrchestratorProfile = { name: 'steady', stages: INITIAL_STAGE_DEFINITIONS };
@@ -24,36 +24,27 @@ if (!implement) throw new Error('Missing implement step');
 
 it('lists nothing for a profile compared with itself', () => expect(profileChanges(base, base)).toEqual([]));
 
-it('names the stage and the step that was turned off', () => {
+it('names a work role once when it is turned off', () => {
   expect(
     profileChanges(
       base,
       withStep(implement.id, (step) => ({ ...step, enabled: false })),
     ),
-  ).toEqual([`Implement › ${implement.name}: turned off`]);
+  ).toEqual(['Implement: turned off']);
 });
 
 it('shows only the setting of a step that changed', () => {
   const next = withStep(implement.id, (step) => ({ ...step, effort: step.effort === 'low' ? 'high' : 'low' }));
   expect(profileChanges(base, next)).toEqual([
-    `Implement › ${implement.name}: ${implement.effort} effort → ${implement.effort === 'low' ? 'high' : 'low'} effort`,
+    `Implement: ${implement.effort} effort → ${implement.effort === 'low' ? 'high' : 'low'} effort`,
   ]);
 });
 
-it('counts one step fewer as on after it is turned off', () => {
-  expect(profileFacts(base).steps).toBe('9 of 10 steps on');
-  expect(profileFacts(withStep(implement.id, (step) => ({ ...step, enabled: false }))).steps).toBe('8 of 10 steps on');
-});
-
-it('names the check script that was turned off', () => {
-  const stages = base.stages.map((stage) => ({
-    ...stage,
-    versions: stage.versions.map((version) => ({
-      ...version,
-      scripts: version.scripts?.map((script) => (script.id === 'local-lint' ? { ...script, enabled: false } : script)),
-    })),
-  }));
-  expect(profileChanges(base, { name: 'edits', stages })).toEqual(['Local checks › Linters: turned off']);
+it('names the review step that was turned off', () => {
+  const step = base.stages.find((stage) => stage.id === 'review')?.versions.at(-1)?.steps[1];
+  if (!step) throw new Error('Missing review step');
+  const next = withStep(step.id, (item) => ({ ...item, enabled: false }));
+  expect(profileChanges(base, next)).toEqual(['Agent review › Visual & UX review pass: turned off']);
 });
 
 it('reports a changed run limit as the run limits of the profile', () => {
@@ -64,6 +55,3 @@ it('reports a changed run limit as the run limits of the profile', () => {
   );
   expect(profileChanges(base, { name: 'edits', stages })).toEqual(['Run limits: 7 rounds · 90m · 500k tok → 5 rounds']);
 });
-
-it('shows the coordinator and the run limits of a profile', () =>
-  expect(profileFacts(base)).toMatchObject({ coordinator: 'Opus 5.5 · high', limits: '7 rounds · 90m · 500k tok' }));

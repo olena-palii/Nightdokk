@@ -1,7 +1,5 @@
+import type { ProjectArea } from './projectAreas';
 import { runModels, type Run, type RunStep, type SkillInvocations } from './types';
-
-export const PROJECT_AREA_NAMES = ['ui', 'backend', 'data', 'infra', 'docs'] as const;
-export type ProjectArea = (typeof PROJECT_AREA_NAMES)[number];
 
 export interface Choice {
   expected: readonly string[];

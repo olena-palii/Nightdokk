@@ -49,6 +49,7 @@ const COUNT_SURFACES: Record<StatusTone, string> = { ...BADGE_SURFACES, quiet: '
 export interface BadgeProps {
   tone?: StatusTone;
   icon?: LucideIcon;
+  mark?: boolean;
   children: ReactNode;
   className?: string;
 }
@@ -68,7 +69,7 @@ function BadgeMark({ tone, icon: Icon }: { tone: StatusTone; icon: LucideIcon | 
   return BADGE_MARKS[tone] && <span aria-hidden className={cx('size-1.5 shrink-0 rounded-dot', BADGE_MARKS[tone])} />;
 }
 
-export function Badge({ tone = 'quiet', icon, children, className }: BadgeProps) {
+export function Badge({ tone = 'quiet', icon, mark = true, children, className }: BadgeProps) {
   return (
     <span
       data-tone={tone}
@@ -78,7 +79,7 @@ export function Badge({ tone = 'quiet', icon, children, className }: BadgeProps)
         BADGE_EDGES[tone],
         className,
       )}>
-      <BadgeMark tone={tone} icon={icon} />
+      {mark && <BadgeMark tone={tone} icon={icon} />}
       {children}
     </span>
   );

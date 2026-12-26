@@ -41,15 +41,16 @@ function useScrollReset(route: PrototypeRoute) {
   const scrollArea = useRef<HTMLDivElement>(null);
   const libraryPath = route.page === 'library' ? formatRoute(route) : null;
   const selectedRunId = route.page === 'agents' ? route.runId : null;
+  const stage = route.page === 'stages' ? (route.stageKey ?? 'list') : null;
   const tab = 'tab' in route ? route.tab : null;
   const planRunId = (route.page === 'agents' || route.page === 'run') && route.target === 'plan' ? route.runId : null;
   useLayoutEffect(() => {
     const area = scrollArea.current;
     if (!area) return;
-    if (selectedRunId || libraryPath || tab) area.scrollTop = 0;
+    if (selectedRunId || libraryPath || stage || tab) area.scrollTop = 0;
     if (!planRunId) return;
     area.querySelector<HTMLElement>('#run-plan')?.focus({ preventScroll: true });
-  }, [selectedRunId, planRunId, libraryPath, tab]);
+  }, [selectedRunId, planRunId, libraryPath, stage, tab]);
   return scrollArea;
 }
 

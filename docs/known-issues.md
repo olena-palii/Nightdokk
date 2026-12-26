@@ -58,7 +58,7 @@ Last checked against the code: 2026-12-22.
 | HTTP responses are cast to the generated types without a check at run time; only live events are checked. | `api/client.ts` | – |
 | Four feature folders are larger than the 400 lines a new one may have: `agents/`, `experiments/`, `library/`, and `run-report/`. | `scripts/features.mjs` | – |
 | A syntax highlighting failure silently leaves plain text. | `ui/CodeBlock.tsx` | – |
-| A backward-compatibility shim upgrades profile libraries saved by an older prototype, renaming its `Default` profile to `default`. Delete it once no browser holds that data. | `prototype/profileMigration.ts` | – |
+| A backward-compatibility shim upgrades profile libraries saved by an older prototype, renaming its starting profiles: `Default`, `default` and `standard` to `Standard`, `low-cost` to `Low cost`, and `double-review` to `Double review`. A profile keeps its old name when another one already has the new name. Delete it once no browser holds that data. | `prototype/profileMigration.ts` | – |
 | A step's `effort` is optional only so that settings without one, such as blind-test variants, can share the editor. | `features/stage-steps/StageStepList.tsx` | – |
 | The change diagram falls back to system colours when a theme token has no value, so a missing token goes unnoticed. | `features/change-insights/ChangeDiagramCard.tsx` | – |
 | The chat input measures its text in JavaScript to grow. CSS `field-sizing: content` replaces it once Safari and Firefox support it. | `ui/AutoGrowTextArea.tsx` | – |

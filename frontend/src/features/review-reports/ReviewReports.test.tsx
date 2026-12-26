@@ -15,7 +15,7 @@ it('answers whose reviews log useful issues, what each profile catches, and whet
     within(heat)
       .getAllByRole('rowheader')
       .map((row) => row.textContent),
-  ).toEqual(expect.arrayContaining(['default', 'low-cost', 'double-review', 'Total']));
+  ).toEqual(expect.arrayContaining(['Standard', 'Low cost', 'Double review', 'Total']));
   expect(within(heat).getAllByRole('columnheader')).toHaveLength(12);
   expect(screen.getByText(/Only the 10 most frequent of 12 tags are shown/)).toBeVisible();
   const cells = within(heat).getAllByRole('cell');

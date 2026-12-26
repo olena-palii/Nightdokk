@@ -98,7 +98,6 @@ export function RunDetailPanel({
           key={run.id}
           mode="details"
           pr={run.pr}
-          base={run.base}
           blocks={run.review.blocks}
           onDecide={(decision) => decidePr(run.id, decision)}
         />

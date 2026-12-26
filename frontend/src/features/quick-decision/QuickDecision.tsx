@@ -1,7 +1,6 @@
 import { limitPrompt } from '@/domain/limits';
 import type { DetailTab } from '@/domain/detailTabs';
 import type { Run } from '@/domain/types';
-import { agentFix } from '@/features/pr-problems/PrReviewActions';
 import { useRunsStore } from '@/store/runs';
 import { Button } from '@/ui';
 
@@ -23,17 +22,7 @@ function ReviewButton({ run }: { run: Run }) {
   const { decidePr } = useRunsStore();
   const { pr } = run;
   if (!pr) return null;
-  if (pr.conflict) {
-    const fix = agentFix(pr, run.base, run.review.blocks);
-    return (
-      fix && (
-        <Button size="sm" variant="primary" onClick={() => decidePr(run.id, fix)}>
-          Ask agent to fix
-        </Button>
-      )
-    );
-  }
-  if (pr.state !== 'open' || pr.unavailableReason !== null) return null;
+  if (pr.state !== 'open' || pr.conflict || pr.unavailableReason !== null) return null;
   return (
     <Button size="sm" variant="success" onClick={() => decidePr(run.id, { kind: 'approved' })}>
       Approve &amp; merge

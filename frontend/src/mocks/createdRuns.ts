@@ -361,8 +361,8 @@ export const CREATED_RUNS: Run[] = [
     model: "gpt-6.2-sol", effort: "medium",
     status: { state: "running" },
     stage: "implement",
-    now: "Fixing two failing import tests",
-    events: [],
+    now: "Merging main and answering 2 review comments",
+    events: [{ atMin: 38, kind: "pr", label: "PR #222 opened" }],
     maxRounds: 7,
     budget: { unit: "tokens", max: 200_000 },
     proof: {
@@ -390,7 +390,7 @@ export const CREATED_RUNS: Run[] = [
     branch: "fix/duplicate-import",
     loops: [
       { from: "verify", to: "implement", reason: "Three import tests failed", atMin: 26 },
-      { from: "verify", to: "implement", reason: "Two tests still fail on statements with refunds", atMin: 43 },
+      { from: "ci", to: "implement", reason: "Merge conflict with main, 2 unresolved comments", atMin: 43 },
     ],
     steps: [
       { id: "s1", stage: "reproduce", label: "Reproduce duplicate rows", model: "gpt-6.2-sol", effort: "medium", agent: "tester", state: "done", attempts: 1, minutes: 11, tokens: 22_000, costUsd: null },
@@ -399,6 +399,16 @@ export const CREATED_RUNS: Run[] = [
     updatedMinAgo: 0,
     elapsedSec: 3480,
     contextPercent: 51,
+    pr: {
+      number: 222,
+      title: "Fix duplicate rows after re-importing a statement",
+      state: "open",
+      checks: { passed: 14, failed: 0, pending: 0 },
+      review: "none",
+      conflict: true,
+      unresolvedComments: 2,
+      unavailableReason: null,
+    },
   }),
   createRun({
     id: "run-115",
@@ -408,7 +418,7 @@ export const CREATED_RUNS: Run[] = [
     status: { state: "completed" },
     stage: "review",
     skippedStages: ["reproduce"],
-    now: "main changed the same lines after the checks passed",
+    now: "Checks passed, report ready",
     branch: "feat/transfer-account-names",
     events: [{ atMin: 22, kind: "pr", label: "PR #221 opened" }],
     budget: { unit: "usd", max: 2 },
@@ -442,8 +452,8 @@ export const CREATED_RUNS: Run[] = [
       state: "open",
       checks: { passed: 14, failed: 0, pending: 0 },
       review: "awaiting_you",
-      conflict: true,
-      unresolvedComments: 2,
+      conflict: false,
+      unresolvedComments: 0,
       unavailableReason: null,
     },
     review: {
