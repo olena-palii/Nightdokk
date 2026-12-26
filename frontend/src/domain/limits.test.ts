@@ -61,7 +61,7 @@ describe('run limits', () => {
     expect(continuePastLimit(asking)).toBe(asking);
   });
 
-  it('asks whether local checks are enough when hosted checks cannot start, and opens the review when they are', () => {
+  it('asks whether to go on without CI when it cannot start, and starts the agent review if so', () => {
     const pr = {
       number: 7,
       title: 'Example',
@@ -74,14 +74,14 @@ describe('run limits', () => {
     } as const;
     const stopped = run({ status: { state: 'waiting_input', reason: 'checks_minutes' }, stage: 'ci', pr });
     expect(limitPrompt(stopped)).toEqual({
-      summary: 'Hosted checks cannot start: the GitHub Actions minutes ran out. Local checks passed. Accept them for this run?',
-      continueLabel: 'Accept local checks',
+      summary: 'CI cannot start: the GitHub Actions minutes ran out. Continue this run without it?',
+      continueLabel: 'Continue without CI',
     });
     const accepted = continuePastLimit(stopped);
-    expect(accepted.status).toEqual({ state: 'completed' });
+    expect(accepted.status).toEqual({ state: 'running' });
     expect(accepted.stage).toBe('review');
-    expect(accepted.pr?.review).toBe('awaiting_you');
-    expect(accepted.now).toBe('Local checks accepted. PR #7 ready for your review');
+    expect(accepted.pr?.review).toBe('none');
+    expect(accepted.now).toBe('Continuing without CI. Agent review started');
     expect(accepted.loops).toEqual(stopped.loops);
     expect(limitPrompt(accepted)).toBeNull();
   });

@@ -58,6 +58,6 @@ export const AGENT_TELEMETRY: AgentTelemetry = {
   "run-115": { coder: [2, 22, 0] },
   "run-117": { tester: [2, 14, 0], coder: [2, 61, 1], verifier: [2, 12, 0] },
   "run-118": { coder: [1, 38, 0], verifier: [1, 15, 0] },
-  "run-119": { coder: [2, 21, 0], verifier: [2, 6, 0], reviewer: [2, 7, 0] },
+  "run-119": { coder: [2, 21, 0] },
   ...PAST_TELEMETRY,
 };

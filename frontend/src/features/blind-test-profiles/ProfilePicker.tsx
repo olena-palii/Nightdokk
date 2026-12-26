@@ -19,15 +19,13 @@ export function ProfileSummary({ profile, showManager = false }: { profile: Orch
         {profile.stages.map((stage) => {
           const entry = mainVersion(stage);
           const steps = entry.steps.filter((step) => stage.enabled && step.enabled);
-          const scripts = (entry.scripts ?? []).filter((script) => stage.enabled && script.enabled);
           return (
             <li key={stage.id} className="space-y-1 py-2">
               <span className="font-medium text-heading">
                 {stage.name} v{stage.main}
               </span>
               <span> · {formatStageLimits(entry.limits) ?? 'No limits'}</span>
-              {steps.length + scripts.length === 0 ? <p>Skipped</p> : null}
-              {scripts.length > 0 ? <p>{scripts.map((script) => script.name).join(' · ')}</p> : null}
+              {steps.length === 0 ? <p>Skipped</p> : null}
               {steps.map((step) => (
                 <p key={step.id}>
                   {[step.name, runModels[step.model].name, step.agent, ...step.skills, formatStageLimits(step.limits)]

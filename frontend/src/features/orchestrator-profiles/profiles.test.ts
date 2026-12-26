@@ -4,13 +4,12 @@ import { managerSettings, profilePlan, type OrchestratorProfile } from './profil
 
 const profile: OrchestratorProfile = { name: 'feature-slice.yaml', stages: INITIAL_STAGE_DEFINITIONS };
 
-const without = (id: string, empty: 'steps' | 'scripts') =>
-  INITIAL_STAGE_DEFINITIONS.map((stage) =>
-    stage.id === id ? { ...stage, versions: stage.versions.map((version) => ({ ...version, [empty]: [] })) } : stage,
-  );
+const withoutRefactor = INITIAL_STAGE_DEFINITIONS.map((stage) =>
+  stage.id === 'refactor' ? { ...stage, versions: stage.versions.map((version) => ({ ...version, steps: [] })) } : stage,
+);
 
 it('skips a stage whose profile has no steps', () => {
-  const plan = profilePlan({ ...profile, stages: without('refactor', 'steps') }, []);
+  const plan = profilePlan({ ...profile, stages: withoutRefactor }, []);
   expect(plan.skippedStages).toContain('refactor');
   expect(plan.steps.some((step) => step.stage === 'refactor')).toBe(false);
 });
@@ -20,8 +19,5 @@ it('plans no agent step for the checks and does not skip them', () => {
   expect(plan.steps.some((step) => step.stage === 'verify' || step.stage === 'ci')).toBe(false);
   expect(plan.skippedStages).toEqual([]);
 });
-
-it('skips checks that have no script', () =>
-  expect(profilePlan({ ...profile, stages: without('ci', 'scripts') }, []).skippedStages).toEqual(['ci']));
 
 it("carries the manager's effort into the plan", () => expect(profilePlan(profile, []).effort).toBe(managerSettings(profile).effort));

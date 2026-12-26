@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import type { ProfilesStore } from '@/store/profiles';
-import { deprecate, offeredProfiles, prefer, restore, unprefer, validMarks, type ProfileMarks } from '@/domain/profileMarks';
+import { deprecate, offeredProfiles, restore, setDefault, validMarks, type ProfileMarks } from '@/domain/profileMarks';
+import { isProjectArea } from '@/domain/projectAreas';
 import { runModels } from '@/domain/types';
 import type { OrchestratorProfile } from '@/features/orchestrator-profiles/profiles';
-import type { StageDefinition } from '@/features/stage-config/stageData';
+import { hasOneAgent, type StageDefinition } from '@/features/stage-config/stageData';
 import { INITIAL_MARKS, INITIAL_PROFILES } from '@/mocks/profiles';
 import { INITIAL_STAGE_DEFINITIONS } from '@/mocks/stageDefinitions';
 import { migrateLibrary } from '@/prototype/profileMigration';
@@ -35,6 +36,10 @@ function validSkills(value: unknown) {
   return Array.isArray(value) && value.every((skill: unknown) => typeof skill === 'string');
 }
 
+function validAreas(value: unknown) {
+  return value === undefined || (Array.isArray(value) && value.length > 0 && value.every(isProjectArea));
+}
+
 function validModel(step: Record<string, unknown>) {
   if (typeof step.model !== 'string' || !Object.hasOwn(runModels, step.model)) return false;
   const { efforts } = runModels[step.model as keyof typeof runModels];
@@ -51,29 +56,30 @@ function validStep(step: unknown) {
     validModel(step) &&
     typeof step.agent === 'string' &&
     validSkills(step.skills) &&
-    limits(step.limits)
+    limits(step.limits) &&
+    validAreas(step.areas)
   );
 }
 
-function validVersion(value: unknown, manager: boolean) {
+function validVersion(value: unknown, oneAgent: boolean) {
   return (
     record(value) &&
     typeof value.instructions === 'string' &&
     limits(value.limits) &&
     Array.isArray(value.steps) &&
-    (!manager || value.steps.length === 1) &&
+    (!oneAgent || value.steps.length === 1) &&
     value.steps.every(validStep)
   );
 }
 
-function validVersions(value: Record<string, unknown>, manager: boolean) {
+function validVersions(value: Record<string, unknown>, oneAgent: boolean) {
   return (
     Array.isArray(value.versions) &&
     typeof value.main === 'number' &&
     Number.isInteger(value.main) &&
     value.main > 0 &&
     value.main <= value.versions.length &&
-    value.versions.every((v: unknown) => validVersion(v, manager))
+    value.versions.every((v: unknown) => validVersion(v, oneAgent))
   );
 }
 
@@ -87,7 +93,7 @@ function validStage(value: unknown, index: number) {
     typeof value.name === 'string' &&
     typeof value.summary === 'string' &&
     typeof value.enabled === 'boolean' &&
-    validVersions(value, expected.kind === 'orchestrator')
+    validVersions(value, hasOneAgent(expected.kind))
   );
 }
 
@@ -108,7 +114,7 @@ function validLibrary(data: unknown): data is Library {
     record(data) &&
     Array.isArray(data.saved) &&
     data.saved.every(validProfile) &&
-    (data.preferred === null || typeof data.preferred === 'string') &&
+    typeof data.default === 'string' &&
     Array.isArray(data.deprecated) &&
     data.deprecated.every((name: unknown) => typeof name === 'string') &&
     (data.draft === null || validDraft(data.draft, data.saved))
@@ -123,12 +129,17 @@ function withInitialProfiles(saved: readonly OrchestratorProfile[]): Orchestrato
 
 const names = (profiles: readonly OrchestratorProfile[]) => profiles.map((item) => item.name);
 
+function changedDraft({ draft, saved }: Library): Library['draft'] {
+  const base = saved.find((item) => item.name === draft?.base);
+  return JSON.stringify(base?.stages) === JSON.stringify(draft?.stages) ? null : draft;
+}
+
 function loadLibrary(): Library {
   const raw = localStorage.getItem(STORAGE_KEY);
   if (raw === null) return { saved: INITIAL_PROFILES, ...INITIAL_MARKS, draft: null };
   const data = migrateLibrary(JSON.parse(raw));
   if (!validLibrary(data) || !validMarks(names(data.saved), data)) throw new Error('Invalid saved orchestrator profiles');
-  return { saved: withInitialProfiles(data.saved), draft: data.draft, preferred: data.preferred, deprecated: data.deprecated };
+  return { saved: withInitialProfiles(data.saved), draft: changedDraft(data), default: data.default, deprecated: data.deprecated };
 }
 
 function openDraft({ draft, saved }: Library): ProfilesStore['draft'] {
@@ -142,7 +153,7 @@ export function useMockProfiles(): ProfilesStore {
   const [library, setLibrary] = useState(loadLibrary);
   const choices = library.saved;
   const savedNames = names(choices);
-  const marks: ProfileMarks = { preferred: library.preferred, deprecated: library.deprecated };
+  const marks: ProfileMarks = { default: library.default, deprecated: library.deprecated };
   const offered = offeredProfiles(savedNames, marks).flatMap((name) => choices.filter((item) => item.name === name));
   const [preselected] = offered;
   if (!preselected) throw new Error('No orchestrator profile is offered for new runs');
@@ -183,8 +194,7 @@ export function useMockProfiles(): ProfilesStore {
     update,
     save,
     canSave,
-    prefer: (name) => mark(prefer(savedNames, marks, name)),
-    unprefer: () => mark(unprefer(marks)),
+    setDefault: (name) => mark(setDefault(savedNames, marks, name)),
     deprecate: (name) => mark(deprecate(savedNames, marks, name)),
     restore: (name) => mark(restore(marks, name)),
   };

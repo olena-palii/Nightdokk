@@ -1,4 +1,4 @@
-import type { ProjectArea } from './skillExpectation';
+import type { ProjectArea } from './projectAreas';
 import { dayBefore } from './today';
 
 export type Reviewer = 'helium' | 'astra';

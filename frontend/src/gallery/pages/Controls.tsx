@@ -270,7 +270,7 @@ export function FieldsPage() {
             value={provider}
             onChange={setProvider}
             options={[
-              { value: 'claude', label: 'Claude' },
+              { value: 'claude', label: 'Claude', tag: 'Default' },
               { value: 'codex', label: 'Codex' },
               { value: 'antigravity', label: 'Antigravity' },
             ]}

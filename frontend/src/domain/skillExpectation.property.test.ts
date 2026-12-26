@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
-import { checkSkill, nextChoice, type ProjectArea, type SkillExpectation, type SkillOutcome } from './skillExpectation';
+import type { ProjectArea } from './projectAreas';
+import { checkSkill, nextChoice, type SkillExpectation, type SkillOutcome } from './skillExpectation';
 import type { Run } from './types';
 
 const SKILL = 'paint';

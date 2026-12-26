@@ -1,5 +1,5 @@
 import type { PullRequestReview, Reviewer } from '@/domain/reviewCost';
-import type { ProjectArea } from '@/domain/skillExpectation';
+import type { ProjectArea } from '@/domain/projectAreas';
 
 type Row = readonly [
   finishedAt: string, reviewer: Reviewer, pullRequest: number, added: number, removed: number, files: number,

@@ -47,7 +47,7 @@ const PAGES = [
   {
     route: 'stages',
     title: 'Stages',
-    ready: 'Orchestrator profiles',
+    ready: 'Orchestrator profile',
     shapes: ['.level > *', '[role="switch"]'],
   },
   {

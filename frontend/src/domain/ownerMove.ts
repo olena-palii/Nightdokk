@@ -13,9 +13,8 @@ export const OWNER_MOVE_LABELS = {
   checks_minutes: 'Checks',
   blocked: 'Unblock',
   failed: 'Read why',
-  conflict: 'Fix conflict',
   review: 'Decide',
-} as const satisfies Record<WaitingReason | 'failed' | 'conflict' | 'review', string>;
+} as const satisfies Record<WaitingReason | 'failed' | 'review', string>;
 
 export interface OwnerMove {
   label: string;
@@ -39,6 +38,5 @@ export function ownerMove(run: Run): OwnerMove | null {
   if (status.state === 'waiting_input') return { label: OWNER_MOVE_LABELS[status.reason], ask: WAITING_ASKS[status.reason](run) };
   if (status.state === 'failed') return { label: OWNER_MOVE_LABELS.failed, ask: `Failed: ${run.now}` };
   if (pr?.review !== 'awaiting_you') return null;
-  if (pr.conflict) return { label: OWNER_MOVE_LABELS.conflict, ask: `Pull request #${String(pr.number)} has a merge conflict` };
   return { label: OWNER_MOVE_LABELS.review, ask: `Pull request #${String(pr.number)} waits for your review` };
 }

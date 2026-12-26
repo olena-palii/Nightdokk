@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { CostBar } from '@/domain/reviewCost';
-import type { ProjectArea } from '@/domain/skillExpectation';
+import type { ProjectArea } from '@/domain/projectAreas';
 import { LineCounts } from '@/features/pull-request-link/LineChanges';
 import { Badge, Button, ChartMark, type ChartMarkProps, cx, focusRing, type StatusTone } from '@/ui';
 import { formatAmount, PART_LOOK, ReviewerIcon } from '@/features/review-cost-parts/reviewers';

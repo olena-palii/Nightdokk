@@ -60,8 +60,6 @@ export const pageStates: PageState[] = [
   { name: 'Stages', route: 'stages' },
   { name: 'Stage, coordinator', route: 'stages/orchestrator' },
   { name: 'Stage, implement', route: 'stages/implement' },
-  { name: 'Stage, verify', route: 'stages/verify' },
-  { name: 'Stage, ci', route: 'stages/ci' },
   { name: 'Stage, review', route: 'stages/review' },
   { name: 'Agents & Skills', route: 'library' },
   { name: 'Skill', route: 'library/design-review' },

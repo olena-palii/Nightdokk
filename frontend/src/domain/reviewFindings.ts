@@ -7,7 +7,7 @@ import {
   type PullRequestReview,
   type Reviewer,
 } from './reviewCost';
-import { PROJECT_AREA_NAMES, type ProjectArea } from './skillExpectation';
+import { PROJECT_AREA_NAMES, type ProjectArea } from './projectAreas';
 
 export const FEW_REVIEWS = 5;
 const CLEAR_RATIO = 1.1;

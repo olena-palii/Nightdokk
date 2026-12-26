@@ -54,28 +54,28 @@ describe('setup weaknesses of a blind test', () => {
   });
 
   it('treats two profiles with the same settings as the same setup', () => {
-    const copy = { ...profile('default'), name: 'copy' };
-    expect(setupWeaknesses([orchestrator(profile('default')), orchestrator(copy)], 6)).toEqual([
+    const copy = { ...profile('Standard'), name: 'copy' };
+    expect(setupWeaknesses([orchestrator(profile('Standard')), orchestrator(copy)], 6)).toEqual([
       'Version 1 and Version 2 are the same setup, so picking between them is only luck. Change one of them.',
     ]);
   });
 
   it('counts the stages in which two profiles differ when there is more than one', () => {
-    expect(setupWeaknesses([orchestrator(profile('default')), orchestrator(profile('low-cost'))], 6)).toEqual([
-      'Profiles default and low-cost differ in 5 stages, so a win will not say which one caused it.',
+    expect(setupWeaknesses([orchestrator(profile('Standard')), orchestrator(profile('Low cost'))], 6)).toEqual([
+      'Profiles Standard and Low cost differ in 5 stages, so a win will not say which one caused it.',
     ]);
   });
 
   it('finds none when two profiles differ in one stage', () => {
-    const base = profile('default');
-    const review = profile('double-review').stages.find((stage) => stage.id === 'review');
+    const base = profile('Standard');
+    const review = profile('Double review').stages.find((stage) => stage.id === 'review');
     const stricter = { name: 'stricter', stages: base.stages.map((stage) => (review && stage.id === review.id ? review : stage)) };
     expect(setupWeaknesses([orchestrator(base), orchestrator(stricter)], 6)).toEqual([]);
   });
 
   it('warns when a single agent runs a model that the profile does not use', () => {
-    expect(setupWeaknesses([agent({ model: 'claude-haiku-5-5' }), orchestrator(profile('default'))], 6)).toEqual([
-      'Version 1 runs Haiku 5.5, which profile default does not use, so a win will not say whether the stages or the model caused it.',
+    expect(setupWeaknesses([agent({ model: 'claude-haiku-5-5' }), orchestrator(profile('Standard'))], 6)).toEqual([
+      'Version 1 runs Haiku 5.5, which profile Standard does not use, so a win will not say whether the stages or the model caused it.',
     ]);
   });
 });
@@ -92,13 +92,13 @@ describe('token ceiling of a blind test', () => {
   });
 
   it('leaves orchestrator runs out of the ceiling and says so', () => {
-    expect(tokenCeilingText([agent(), orchestrator(profile('default'))], 3)).toBe(
+    expect(tokenCeilingText([agent(), orchestrator(profile('Standard'))], 3)).toBe(
       'Agent runs can use at most 300k tokens. The 3 orchestrator runs come on top, within their profile limits.',
     );
   });
 
   it('gives no number when every version is an orchestrator', () => {
-    expect(tokenCeilingText([orchestrator(profile('default')), orchestrator(profile('low-cost'))], 3)).toBe(
+    expect(tokenCeilingText([orchestrator(profile('Standard')), orchestrator(profile('Low cost'))], 3)).toBe(
       'No token ceiling for the whole test: orchestrator runs follow their profile limits.',
     );
   });

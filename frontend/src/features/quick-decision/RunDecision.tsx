@@ -30,7 +30,7 @@ function summarise(run: Run): DecisionSummary | null {
   const pinned = move !== null;
   const limit = limitPrompt(run);
   if (limit) return { text: limit.summary, actionable: true, pinned };
-  const problems = pr ? prProblems(pr) : [];
+  const problems = pr && run.status.state !== 'running' ? prProblems(pr) : [];
   if (pr?.review === 'awaiting_you') {
     const text = [...problems, `Pull request #${String(pr.number)} waits for your review`].join(' · ');
     return { text, actionable: true, pinned };

@@ -119,7 +119,7 @@ for (const { width, height } of [laptop, tabletLandscape, tabletPortrait, phone]
   });
 }
 
-const MODEL = 'Model for Write implementation';
+const MODEL = 'Implement model';
 
 for (const { hash, name } of [
   { hash: '#/agents/sessions', name: /^Sources/ },

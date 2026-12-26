@@ -18,10 +18,19 @@ it("gives each seed profile enough finished runs for a score, and no two the sam
   expect(cards.reduce((sum, card) => sum + card.finished, 0)).toBe(workingRuns(INITIAL_RUNS).filter(isFinishedRun).length);
 });
 
-it("has a second Agent review step only in the double-review profile, and cheaper models only in low-cost", () => {
+it("has a second Agent review step only in the Double review profile, and cheaper models only in Low cost", () => {
   const reviewers = INITIAL_PROFILES.map(({ stages }) => stages.find(({ id }) => id === "review")?.versions.at(-1)?.steps.length);
   expect(reviewers).toEqual([3, 3, 4]);
   const expensive = INITIAL_PROFILES.map(({ stages }) =>
     stages.some(({ versions }) => versions.some(({ steps }) => steps.some(({ model }) => model === "claude-opus-5-5"))));
   expect(expensive).toEqual([true, false, true]);
+});
+
+it("gives each work role one agent, which differs between the profiles", () => {
+  const roles = (id: string) => INITIAL_PROFILES.map(({ stages }) => {
+    const steps = stages.find((stage) => stage.id === id)?.versions.at(-1)?.steps ?? [];
+    return steps.map(({ model, enabled }) => `${model} ${enabled ? "on" : "off"}`);
+  });
+  expect(roles("implement")).toEqual([["claude-sonnet-5-5 on"], ["claude-haiku-5-5 on"], ["claude-opus-5-5 on"]]);
+  expect(roles("refactor")).toEqual([["gpt-6.2-sol on"], ["claude-haiku-5-5 off"], ["gpt-6.2-sol on"]]);
 });

@@ -38,29 +38,30 @@ export function limitPrompt(run: Run): LimitPrompt | null {
   }
   if (run.status.reason === 'checks_minutes' && run.pr) {
     return {
-      summary: 'Hosted checks cannot start: the GitHub Actions minutes ran out. Local checks passed. Accept them for this run?',
-      continueLabel: 'Accept local checks',
+      summary: 'CI cannot start: the GitHub Actions minutes ran out. Continue this run without it?',
+      continueLabel: 'Continue without CI',
     };
   }
   return null;
 }
 
-function withLocalChecksAccepted(run: Run): Run {
-  if (!run.pr) return run;
+function withoutChecks(run: Run): Run {
   return {
     ...run,
-    status: { state: 'completed' },
+    status: { state: 'running' },
     stage: 'review',
-    pr: { ...run.pr, review: 'awaiting_you' },
-    now: `Local checks accepted. PR #${String(run.pr.number)} ready for your review`,
+    now: 'Continuing without CI. Agent review started',
     updatedMinAgo: 0,
-    steps: run.steps.map((step) => (step.state === 'waiting' ? { ...step, state: 'done' } : step)),
+    steps: run.steps.map((step) => {
+      if (step.state === 'waiting') return { ...step, state: 'done' };
+      return step.stage === 'review' && step.state === 'pending' ? { ...step, state: 'running' } : step;
+    }),
   };
 }
 
 export function continuePastLimit(run: Run): Run {
   if (!limitPrompt(run)) return run;
-  if (run.status.state === 'waiting_input' && run.status.reason === 'checks_minutes') return withLocalChecksAccepted(run);
+  if (run.status.state === 'waiting_input' && run.status.reason === 'checks_minutes') return withoutChecks(run);
   const rounds = run.status.state === 'waiting_input' && run.status.reason === 'round_limit';
   return {
     ...run,

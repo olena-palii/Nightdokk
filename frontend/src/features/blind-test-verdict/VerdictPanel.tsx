@@ -1,7 +1,7 @@
 import { EyeOff, RotateCw, Trophy } from 'lucide-react';
 import { CONFIDENCE_LABELS, oddsText, roundsForClearSweep, type Confidence } from '@/domain/blindConfidence';
 import { formatElapsed, formatTokens } from '@/domain/format';
-import { canPrefer } from '@/domain/profileMarks';
+import { hasNoMark } from '@/domain/profileMarks';
 import { runModels } from '@/domain/types';
 import { ProviderLabel } from '@/features/ai-limits/ProviderLabel';
 import type { BlindTest } from '@/features/blind-test-data/blindTestTypes';
@@ -135,7 +135,7 @@ function Headline({ verdict, rounds }: { verdict: Verdict; rounds: number }) {
 }
 
 function UseWinner({ winner, sure, onOpenStages }: { winner: Standing['variant']; sure: boolean; onOpenStages: () => void }) {
-  const { marks, savedNames, prefer } = useProfilesStore();
+  const { marks, savedNames, setDefault } = useProfilesStore();
   if (winner.kind === 'job') {
     return (
       <Button size="sm" variant={sure ? 'primary' : 'secondary'} onClick={onOpenStages}>
@@ -144,10 +144,10 @@ function UseWinner({ winner, sure, onOpenStages }: { winner: Standing['variant']
     );
   }
   const name = winner.profile.name;
-  const allowed = canPrefer(savedNames, marks, name);
+  const allowed = hasNoMark(savedNames, marks, name);
   return (
-    <Button size="sm" variant={sure ? 'primary' : 'secondary'} disabled={!allowed} onClick={() => prefer(name)}>
-      {marks.preferred === name ? `${name} is the preferred profile` : allowed ? `Prefer ${name} for new runs` : `${name} is deprecated`}
+    <Button size="sm" variant={sure ? 'primary' : 'secondary'} disabled={!allowed} onClick={() => setDefault(name)}>
+      {marks.default === name ? `${name} is the default profile` : allowed ? `Set ${name} as default` : `${name} is deprecated`}
     </Button>
   );
 }

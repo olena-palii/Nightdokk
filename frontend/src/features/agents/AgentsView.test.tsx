@@ -157,7 +157,7 @@ describe('AgentsView', () => {
     expect(within(screen.getByRole('table')).getByText(error)).toBeVisible();
   });
 
-  it('sends conflict instructions from run details without opening full review', () => {
+  it('keeps your review comment across tabs and sends it back to Work without opening full review', () => {
     render(
       <PrototypeStoreProvider>
         <AgentsViewHarness initialSelectedRunId="run-115" />
@@ -165,17 +165,15 @@ describe('AgentsView', () => {
     );
     const openDecision = () => fireEvent.click(screen.getByRole('button', { name: 'Request changes' }));
     openDecision();
-    expect(screen.getByRole('list', { name: 'Pull request problems' })).toHaveTextContent('Merge conflict');
     const note = 'Preserve the account name formatting';
     fireEvent.change(screen.getByRole('textbox', { name: 'Review comment' }), { target: { value: note } });
     fireEvent.click(screen.getByRole('tab', { name: 'Report' }));
     openDecision();
     expect(screen.getByRole('textbox', { name: 'Review comment' })).toHaveValue(note);
-    fireEvent.click(screen.getByRole('button', { name: 'Ask agent to fix' }));
-    expect(screen.queryByRole('button', { name: 'Ask agent to fix' })).not.toBeInTheDocument();
+    openDecision();
+    expect(screen.queryByRole('textbox', { name: 'Review comment' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Effort' }));
     const events = screen.getByRole('region', { name: 'Timeline events' });
-    expect(events).toHaveTextContent('Merge main and resolve the conflict. Answer the unresolved review comments');
     expect(events).toHaveTextContent(note);
   });
 
@@ -249,12 +247,9 @@ describe('AgentsView', () => {
     fireEvent.click(viewTabs.getByRole('tab', { name: /^Ready/ }));
     expect(screen.getByRole('button', { name: 'PR #218' })).toBeInTheDocument();
     expect(screen.getByText('43m 8s')).toBeInTheDocument();
-    const conflict = within(screen.getByRole('row', { name: /run-115/ }));
-    expect(conflict.getByRole('cell', { name: 'BlockedFix conflict' })).toBeVisible();
     const ready = within(screen.getByRole('row', { name: /run-103/ }));
     expect(ready.getByRole('button', { name: 'ReviewDecide' })).toBeVisible();
     expect(ready.getByRole('img', { name: /You: ready for review/ })).toBeVisible();
-    expect(conflict.getByText(/^Merge conflict ·/)).toBeVisible();
     fireEvent.click(viewTabs.getByRole('tab', { name: /^Running/ }));
     const sentBackRow = within(screen.getByRole('row', { name: /run-114/ }));
     expect(sentBackRow.getByRole('cell', { name: 'Working' })).toBeVisible();

@@ -1,4 +1,5 @@
-import type { ProjectArea, SkillExpectation, SkillExpectations } from '@/domain/skillExpectation';
+import type { ProjectArea } from '@/domain/projectAreas';
+import type { SkillExpectation, SkillExpectations } from '@/domain/skillExpectation';
 import type { Run } from '@/domain/types';
 import { createSlice } from './createSlice';
 
