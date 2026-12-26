@@ -28,12 +28,15 @@ export type RunStatus =
 export const stageIds = ['reproduce', 'implement', 'refactor', 'verify', 'ci', 'review'] as const;
 export type StageId = (typeof stageIds)[number];
 
+export type PullRequestCondition = 'ci' | 'conflict' | 'comments';
+
 export interface StageLoop {
   from: StageId;
   to: StageId;
   reason: string;
   atMin: number;
   byOwner?: true;
+  unmet?: PullRequestCondition;
 }
 
 export type ProjectIcon = string;

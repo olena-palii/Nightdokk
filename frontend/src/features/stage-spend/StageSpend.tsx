@@ -2,7 +2,7 @@ import { formatMinutes, formatTokens } from '@/domain/format';
 import { SPEND_STAGES, stageSpend, TIME_PARTS, type ProfileSpend, type TimePart } from '@/domain/stageSpend';
 import type { Run } from '@/domain/types';
 import { ProfileName } from '@/features/review-reports/ProfileName';
-import { InfoHint, Panel } from '@/ui';
+import { Panel } from '@/ui';
 
 const PARTS: Record<TimePart, { label: string; className: string }> = {
   work: { label: 'Work', className: 'chart-work' },
@@ -17,8 +17,6 @@ interface Measure {
   byPart: (row: ProfileSpend) => Partial<Record<TimePart, number>>;
   perAccepted: (row: ProfileSpend) => number | null;
   format: (value: number) => string;
-  best: string;
-  verb: string;
 }
 
 const TOKENS: Measure = {
@@ -27,8 +25,6 @@ const TOKENS: Measure = {
   byPart: (row) => row.tokensByStage,
   perAccepted: (row) => row.tokensPerAccepted,
   format: formatTokens,
-  best: 'the cheapest',
-  verb: 'costs',
 };
 
 const TIME: Measure = {
@@ -37,25 +33,9 @@ const TIME: Measure = {
   byPart: (row) => row.minutesByPart,
   perAccepted: (row) => row.minutesPerAccepted,
   format: formatMinutes,
-  best: 'the fastest',
-  verb: 'takes',
 };
 
 const share = (part: number, whole: number) => (whole > 0 ? Math.round((100 * part) / whole) : 0);
-
-function headline(rows: readonly ProfileSpend[], measure: Measure): string {
-  const known = rows
-    .flatMap((row) => {
-      const value = measure.perAccepted(row);
-      return value === null ? [] : [{ profile: row.profile, value }];
-    })
-    .sort((a, b) => a.value - b.value);
-  const least = known[0];
-  const most = known.at(-1);
-  if (!least || !most) return 'No profile has an accepted change yet.';
-  if (least === most) return `Only ${least.profile} has an accepted change.`;
-  return `${least.profile} is ${measure.best}. ${most.profile} ${measure.verb} ${(most.value / Math.max(1, least.value)).toFixed(1)} times as much.`;
-}
 
 function SpendRow({ row, peak, measure }: { row: ProfileSpend; peak: number; measure: Measure }) {
   const byPart = measure.byPart(row);
@@ -104,7 +84,6 @@ function Chart({ rows, measure }: { rows: readonly ProfileSpend[]; measure: Meas
   return (
     <section aria-label={`${measure.name} per accepted change`} className="space-y-3">
       <h3 className="text-style-subheading">{measure.name}</h3>
-      <p className="text-style-body">{headline(rows, measure)}</p>
       <ul aria-label={`${measure.name} per accepted change by profile`} className="space-y-3">
         {rows.map((row) => (
           <SpendRow key={row.profile} row={row} peak={peak} measure={measure} />
@@ -126,15 +105,7 @@ export function StageSpend({ runs }: { runs: readonly Run[] }) {
   const rows = stageSpend(runs);
   return (
     <Panel padding="md" className="min-w-0 space-y-4">
-      <div className="flex items-center gap-1">
-        <h2 className="text-style-heading">Cost of one accepted change, by profile</h2>
-        <InfoHint label="How the cost is counted">
-          <p>An accepted change is a run you approved and merged.</p>
-          <p>Failed runs of the same profile are added to its bill.</p>
-          <p>Waiting for you is the time between an agent’s question and your answer.</p>
-          <p>Shorter is better.</p>
-        </InfoHint>
-      </div>
+      <h2 className="text-style-heading">Cost of one accepted change, by profile</h2>
       <div className="grid grid-cols-1 gap-x-8 gap-y-4 xl:grid-cols-2">
         <Chart rows={rows} measure={TOKENS} />
         <Chart rows={rows} measure={TIME} />

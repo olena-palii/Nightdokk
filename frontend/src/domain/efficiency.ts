@@ -1,11 +1,11 @@
-import { isFinishedRun, passedGate } from './groupComparison';
+import { isFinishedRun } from './groupComparison';
 import { runEnds, type RunEnds } from './scoreCards';
 import { lastDays, runDay } from './runDays';
 import { dayBefore } from './today';
 import { runTotals } from './format';
-import { flowStage, loopGate } from './stages';
+import { loopGate } from './stages';
 import type { RunStageId } from './orchestratorRuns';
-import type { Run } from './types';
+import type { PullRequestCondition, Run } from './types';
 
 export const RETURN_GATES = ['checks', 'agent_review', 'review'] as const satisfies readonly RunStageId[];
 export type ReturnGate = (typeof RETURN_GATES)[number];
@@ -86,47 +86,31 @@ export function dailyEnds(runs: readonly Run[], days: number): ({ day: string } 
 
 export interface GateStop {
   gate: ReturnGate;
-  reached: number;
-  sentBack: number;
   times: number;
   share: number | null;
-  reason: { text: string; count: number } | null;
 }
 
-function reachedGate(run: Run, gate: ReturnGate): boolean {
-  if (run.loops.some((loop) => loopGate(loop) === gate) || flowStage(run) === gate) return true;
-  return gate !== 'review' && passedGate(run, gate);
+export interface GateRoad {
+  gates: GateStop[];
+  returns: number;
+  beforeYou: number;
+  checks: Record<PullRequestCondition, number>;
 }
 
-export function reasonLabel(reason: string): string {
-  const [head, ...rest] = reason.split(':');
-  return rest.length > 0 && head !== undefined && head.length <= 24 ? head : reason;
-}
-
-function commonestReason(reasons: readonly string[]): GateStop['reason'] {
-  const counts = new Map<string, number>();
-  for (const reason of reasons) counts.set(reasonLabel(reason), (counts.get(reasonLabel(reason)) ?? 0) + 1);
-  const [top] = [...counts].sort((a, b) => b[1] - a[1]);
-  const latest = reasons.at(-1);
-  if (top?.[1] === 1 && latest !== undefined) return { text: reasonLabel(latest), count: 1 };
-  return top ? { text: top[0], count: top[1] } : null;
-}
-
-export function gateRoad(runs: readonly Run[]): { gates: GateStop[]; weakest: ReturnGate | null } {
+export function gateRoad(runs: readonly Run[]): GateRoad {
+  const byGate = returnsByGate(runs);
+  const returns = RETURN_GATES.reduce((total, gate) => total + byGate[gate].times, 0);
   const gates = RETURN_GATES.map((gate): GateStop => {
-    const reached = runs.filter((run) => reachedGate(run, gate));
-    const loops = runs.flatMap((run) => run.loops.filter((loop) => loopGate(loop) === gate));
-    const sentBack = runs.filter((run) => run.loops.some((loop) => loopGate(loop) === gate)).length;
+    const { times } = byGate[gate];
     return {
       gate,
-      reached: reached.length,
-      sentBack,
-      times: loops.length,
-      share: reached.length > 0 ? sentBack / reached.length : null,
-      reason: commonestReason(loops.map((loop) => loop.reason)),
+      times,
+      share: returns > 0 ? times / returns : null,
     };
   });
-  const worst = Math.max(...gates.map((stop) => stop.share ?? -1));
-  const atWorst = gates.filter((stop) => stop.share === worst && worst > 0);
-  return { gates, weakest: atWorst.length === 1 ? (atWorst[0]?.gate ?? null) : null };
+  const checks: GateRoad['checks'] = { ci: 0, conflict: 0, comments: 0 };
+  for (const loop of runs.flatMap((run) => run.loops)) {
+    if (loopGate(loop) === 'checks') checks[loop.unmet ?? 'ci'] += 1;
+  }
+  return { gates, returns, beforeYou: returns - byGate.review.times, checks };
 }

@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { dailyEnds, efficiencyMetrics, gateRoad, reasonLabel, RETURN_GATES, waitMinutes, weekTrend } from './efficiency';
+import { dailyEnds, efficiencyMetrics, gateRoad, RETURN_GATES, waitMinutes, weekTrend } from './efficiency';
 import { stageIds, type Run } from './types';
 import { INITIAL_RUNS } from '@/mocks/mockData';
 
@@ -19,6 +19,7 @@ const loop = fc.record(
     reason: fc.constantFrom('lint: unused import', 'tests: total is wrong', 'Please rename the field'),
     atMin: fc.nat(500),
     byOwner: fc.constant(true as const),
+    unmet: fc.constantFrom('ci' as const, 'conflict' as const, 'comments' as const),
   },
   { requiredKeys: ['from', 'to', 'reason', 'atMin'] },
 );
@@ -77,24 +78,18 @@ describe('efficiency', () => {
     );
   });
 
-  it('never sends back more runs than reached a gate, and marks only the worst gate as weakest', () => {
+  it('splits all returns between the gates, and those from Checks between its conditions', () => {
     fc.assert(
       fc.property(runs, (given) => {
-        const { gates, weakest } = gateRoad(given);
+        const { gates, returns, beforeYou, checks: parts } = gateRoad(given);
         expect(gates.map((stop) => stop.gate)).toEqual([...RETURN_GATES]);
         for (const stop of gates) {
-          expect(stop.sentBack).toBeLessThanOrEqual(stop.reached);
-          expect(stop.reached).toBeLessThanOrEqual(given.length);
-          expect(stop.times).toBeGreaterThanOrEqual(stop.sentBack);
-          expect(stop.share).toBe(stop.reached === 0 ? null : stop.sentBack / stop.reached);
-          expect(stop.reason === null).toBe(stop.times === 0);
-          expect(stop.reason?.count ?? 0).toBeLessThanOrEqual(stop.times);
+          expect(stop.share).toBe(returns === 0 ? null : stop.times / returns);
         }
-        const worst = gates.find((stop) => stop.gate === weakest);
-        if (worst) {
-          expect(worst.share).toBeGreaterThan(0);
-          expect(gates.every((stop) => stop === worst || (stop.share ?? -1) < (worst.share ?? 0))).toBe(true);
-        }
+        const [checks = 0, agentReview = 0, yours = 0] = gates.map((stop) => stop.times);
+        expect(returns).toBe(checks + agentReview + yours);
+        expect(beforeYou).toBe(checks + agentReview);
+        expect(parts.ci + parts.conflict + parts.comments).toBe(checks);
       }),
     );
   });
@@ -109,16 +104,6 @@ describe('efficiency', () => {
         expect(daily.map((entry) => entry.day)).toEqual([...new Set(daily.map((entry) => entry.day))].sort());
         const ended = daily.reduce((total, entry) => total + entry.firstRound + entry.sentBack + entry.failed, 0);
         expect(ended).toBeLessThanOrEqual(efficiencyMetrics(given).finished);
-      }),
-    );
-  });
-
-  it('shortens a reason once and leaves the short form as it is', () => {
-    fc.assert(
-      fc.property(fc.string(), (reason) => {
-        const label = reasonLabel(reason);
-        expect(reason.startsWith(label)).toBe(true);
-        expect(reasonLabel(label)).toBe(label);
       }),
     );
   });
