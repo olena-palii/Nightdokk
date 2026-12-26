@@ -2,6 +2,7 @@ import os
 import subprocess
 from collections.abc import Iterator
 from pathlib import Path
+from threading import Event
 from time import monotonic, sleep
 from uuid import uuid4
 
@@ -9,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from demo.fakes import NOW, FakeClock, FakeExecutionNode, FakeProvider
+from nightdokk.app.background import BackgroundLoop
 from nightdokk.app.session_host import SessionStorage
 from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
 from nightdokk.core.flags import FeatureFlags
@@ -34,6 +36,14 @@ class QuotaProvider(FakeProvider):
                 updated_at=NOW,
             )
         ]
+
+
+@pytest.fixture
+def no_background_work(monkeypatch: pytest.MonkeyPatch) -> None:
+    def rest(_: BackgroundLoop, __: Event) -> None:
+        return None
+
+    monkeypatch.setattr(BackgroundLoop, "run", rest)
 
 
 @pytest.fixture
@@ -253,7 +263,9 @@ def _still_run(execution: FakeExecutionNode) -> None:
 
 
 def test_a_cancel_answers_503_when_podman_drops_out_on_the_second_stop(
-    api: tuple[TestClient, FakeExecutionNode, str], monkeypatch: pytest.MonkeyPatch
+    no_background_work: None,
+    api: tuple[TestClient, FakeExecutionNode, str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     client, execution, project_id = api
     execution.lines = ["id\n", "wait\n"]
@@ -279,7 +291,9 @@ def test_a_cancel_answers_503_when_podman_drops_out_on_the_second_stop(
 
 
 def test_a_cancel_answers_503_when_the_container_does_not_stop_but_podman_answers(
-    api: tuple[TestClient, FakeExecutionNode, str], monkeypatch: pytest.MonkeyPatch
+    no_background_work: None,
+    api: tuple[TestClient, FakeExecutionNode, str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     client, execution, project_id = api
     execution.lines = ["id\n", "wait\n"]
@@ -301,7 +315,9 @@ def test_a_cancel_answers_503_when_the_container_does_not_stop_but_podman_answer
 
 
 def test_a_reply_answers_503_when_stopping_the_old_container_times_out(
-    api: tuple[TestClient, FakeExecutionNode, str], monkeypatch: pytest.MonkeyPatch
+    no_background_work: None,
+    api: tuple[TestClient, FakeExecutionNode, str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     client, execution, project_id = api
     execution.lines = ["id\n", "wait\n"]
