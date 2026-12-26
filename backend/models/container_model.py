@@ -191,6 +191,8 @@ class Model:
                 save = Place("save", container=number)
                 yield Step(f"{number} starts", s._replace(containers=started, launch=save))
                 yield Step("no start", free._replace(launch=after_failure))
+                unknown = free._replace(containers=started, launch=after_failure)
+                yield Step(f"{number} starts, but Podman reports a failure", unknown)
             case "save":
                 saved = _runs(free._replace(saved=place.container))
                 yield Step(
@@ -313,6 +315,10 @@ class Model:
                 if reading:
                     ended = s._replace(reader=IDLE, session=place.then)
                 yield Step(f"the reader writes {place.then}", ended)
+                if reading and s.save_failures:
+                    again = Place("follow", container=number)
+                    left = s._replace(reader=again, save_failures=s.save_failures - 1)
+                    yield Step(f"the reader cannot save {place.then}", left)
 
     def _ends_turn(self, s: State, number: int, *, reading: bool) -> Iterator[Step]:
         if not s.needs(number):
