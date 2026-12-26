@@ -3,6 +3,7 @@ from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from datetime import timedelta
 from itertools import count
+from sqlite3 import OperationalError
 from threading import Event, Thread, current_thread
 from uuid import UUID, uuid4
 
@@ -19,7 +20,7 @@ from nightdokk.core.ports import (
     NodeUnavailableError,
 )
 from nightdokk.core.state_machine import TERMINAL_STATES, InvalidTransitionError, SessionState
-from support import Lifecycle
+from support import Lifecycle, database_refuses
 
 LET_THE_OTHER_BLOCK_SECONDS = 0.02
 
@@ -171,6 +172,10 @@ def record_outage(lifecycle: Lifecycle, session: Session) -> object:
     return lifecycle[0].hold_for_problem(session.id, SessionState.RUNNING, NodeUnavailableError())
 
 
+def save_failed_start(lifecycle: Lifecycle, _: Session) -> object:
+    return lifecycle[0].failed_starts.save_again()
+
+
 def cancel(lifecycle: Lifecycle, session: Session) -> object:
     return lifecycle[0].cancel(session.id)
 
@@ -181,6 +186,7 @@ class Situation:
     lines: tuple[str, ...]
     action: Action
     exited: bool = False
+    lost_start: bool = False
 
 
 RUNNING = ("id\n",)
@@ -196,6 +202,7 @@ SITUATIONS = {
     "a log that cannot be read": Situation((), (), fail_reading),
     "an outage": Situation((), (), record_outage),
     "another cancel": Situation((), (), cancel),
+    "a failed start that is saved again": Situation(None, (), save_failed_start, lost_start=True),
 }
 
 
@@ -225,6 +232,11 @@ def _prepare(lifecycle: Lifecycle, situation: Situation, order: Order) -> Sessio
     clock.offset = timedelta()
     identifier = uuid4()
     session = template.validated_copy(id=identifier, branch_name=f"nightdokk/{identifier}")
+    if situation.lost_start:
+        refused = SessionState.RUNNING, SessionState.FAILED
+        with database_refuses(*refused), suppress(OperationalError):
+            service.start(session, "hello")
+        assert service.get_session(session.id).state is SessionState.PROVISIONING
     if situation.before is not None:
         service.start(session, "hello")
         if situation.before:

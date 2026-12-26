@@ -47,6 +47,7 @@ class LimitScheduler:
         self._quiet_from = clock.now()
 
     def tick(self) -> None:
+        self._sessions.failed_starts.save_again()
         self._sessions.readers.start_missing()
         now = self._clock.now()
         if self._last_tick is None or now - self._last_tick > _TICK_GAP:
