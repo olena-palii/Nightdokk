@@ -28,7 +28,7 @@ Internal commands for running the mock UI server, individual services, linters, 
 | `npm run check:containerfile` | Check that the [session image](#session-image) has nothing floating, and that a download with a wrong checksum fails |
 | `npm run check:files` | Check every tracked file for whitespace errors, conflict markers, a newline at the end, and YAML and TOML syntax, and for comments in CSS, as the commit hook does for the staged ones |
 | `npm run check:projects` | Check the project configs in `projects-configs/`; see the [projects guide](./projects.md) |
-| `npm run check:backend` | Run Ruff, Pyright, import-linter, the Python comment check, complexipy (cognitive complexity), vulture (unused Python code), and Pytest |
+| `npm run check:backend` | Run Ruff, Pyright, import-linter, the Python comment check, complexipy (cognitive complexity), vulture (unused Python code), and Pytest. Pytest runs in parallel here, while `uv run pytest` runs serially, for debugging |
 | `npm run check:comments` | Fail on a comment in `scripts/*.mjs`; see [comments](#comments) |
 | `npm run format` / `npm run format:check` | Format `frontend/`, `scripts/` and the root JS and JSON files with Prettier, or only check them. The settings are in `.prettierrc`; Markdown and `docs/` are not formatted |
 | `npm run check:hook` | Test the formatting of staged files and the forbidden phrase jobs with the real Lefthook and Prettier |
