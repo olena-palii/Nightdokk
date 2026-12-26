@@ -78,7 +78,7 @@ export function Tabs<T extends string>({ label, tabs, value, onChange, className
       aria-label={label}
       onKeyDown={onKeyDown}
       className={cx(
-        'tab-strip scroll-shadow-page flex items-center gap-tab-gap @max-[42rem]:gap-tab-gap-narrow overflow-x-auto overflow-y-hidden',
+        'tab-strip scroll-surface flex items-center gap-tab-gap @max-[42rem]:gap-tab-gap-narrow overflow-x-auto overflow-y-hidden',
         className,
       )}>
       {tabs.map((tab) => {

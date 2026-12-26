@@ -99,7 +99,7 @@ export function IssueTable({
     );
   }
   return (
-    <Panel className="issue-box scroll-shadow overflow-x-auto">
+    <Panel className="issue-box scroll-surface overflow-x-auto">
       <Table className="issue-grid">
         <TableHead>
           <TableHeaderCell>State</TableHeaderCell>

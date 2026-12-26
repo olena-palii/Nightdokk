@@ -140,7 +140,7 @@ export function PreventionTable({
           <EmptyState>Every recurring issue tag has at least one experiment linked.</EmptyState>
         </Panel>
       ) : (
-        <Panel className="prevention-box scroll-shadow overflow-x-auto">
+        <Panel className="prevention-box scroll-surface overflow-x-auto">
           <Table className="prevention-grid">
             <TableHead>
               <TableHeaderCell>Tag</TableHeaderCell>

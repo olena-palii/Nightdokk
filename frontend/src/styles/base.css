@@ -64,20 +64,8 @@
   .text-action:hover {
     color: var(--token-accent-text);
   }
-  .scroll-shadow,
-  .scroll-shadow-page {
+  .scroll-surface {
     background: var(--color-surface);
-  }
-  .scroll-shadow-page,
-  [data-table-scroll] {
-    --cover: 2rem 100% no-repeat;
-    --edge: 0.75rem 100% no-repeat;
-    background:
-      linear-gradient(to right, var(--color-surface) 50%, transparent) left / var(--cover) local,
-      linear-gradient(to left, var(--color-surface) 50%, transparent) right / var(--cover) local,
-      linear-gradient(to right, var(--color-border), transparent) left / var(--edge) scroll,
-      linear-gradient(to left, var(--color-border), transparent) right / var(--edge) scroll,
-      var(--color-surface);
   }
   .page-head {
     min-width: 0;
