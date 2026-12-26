@@ -13,6 +13,7 @@ export const STAGE_LABELS: Record<StageId, { label: string; shortLabel: string }
 export function reviewStatus(pr: PullRequestSummary): { label: string; tone: 'danger' | 'attention' | 'review' } {
   if (pr.unavailableReason) return { label: 'PR state unavailable', tone: 'attention' };
   if (pr.checks.failed > 0) return { label: 'Checks failed', tone: 'danger' };
+  if (pr.conflict) return { label: 'Merge conflict', tone: 'attention' };
   if (pr.checks.pending > 0) return { label: 'Checks pending', tone: 'attention' };
   return { label: 'Review ready', tone: 'review' };
 }
@@ -146,7 +147,9 @@ function activitySignal(run: Run) {
 
 export function runSignal(run: Run): { state: StageBoxState; label: string } {
   if (run.status.state === 'completed' && run.pr?.review === 'awaiting_you') {
-    if (reviewStatus(run.pr).tone === 'danger') return { state: 'failed', label: 'Blocked' };
+    const { tone } = reviewStatus(run.pr);
+    if (tone === 'danger') return { state: 'failed', label: 'Blocked' };
+    if (tone === 'attention') return { state: 'needs_you', label: STATE_LABEL.waiting_input };
   }
   return activitySignal(run);
 }

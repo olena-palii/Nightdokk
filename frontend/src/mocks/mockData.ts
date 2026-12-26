@@ -13,6 +13,7 @@ import type {
 import { DECIDED_ISSUES } from "./decidedIssues";
 import { NIGHTDOKK_FOLDER, projectPath } from "@/domain/newProject";
 import { CREATED_RUNS } from "./createdRuns";
+import { CONFLICT_RUNS } from "./conflictRuns";
 import { LIMIT_RUNS } from "./limitRuns";
 import { EXTERNAL_SESSIONS } from "./externalSessions";
 import { JOB_RUNS } from "./jobRuns";
@@ -76,7 +77,7 @@ export const INITIAL_LIMITS: ProviderLimit[] = [
   },
 ];
 
-export const INITIAL_RUNS: Run[] = [...ORCHESTRATOR_RUNS, ...JOB_RUNS, ...CREATED_RUNS, ...LIMIT_RUNS, ...EXTERNAL_SESSIONS, ...PAST_RUNS];
+export const INITIAL_RUNS: Run[] = [...ORCHESTRATOR_RUNS, ...JOB_RUNS, ...CREATED_RUNS, ...CONFLICT_RUNS, ...LIMIT_RUNS, ...EXTERNAL_SESSIONS, ...PAST_RUNS];
 
 export const INITIAL_INBOX: InboxItem[] = [
   { id: "inb-1", text: "Add keyboard shortcut (Cmd+K) for quick feature-flag toggle in dev mode", projectId: "nightdokk", createdMinAgo: 25 },

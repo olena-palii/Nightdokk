@@ -37,7 +37,7 @@ it("splits runs at the experiment's start, not in half", () => {
   expect([beforeAnyRun.sampleBefore, beforeAnyRun.sampleAfter]).toEqual([0, runs.length]);
 
   const betweenRuns = impactFrom('2026-12-09T00:00');
-  expect([betweenRuns.sampleBefore, betweenRuns.sampleAfter]).toEqual([18, 63]);
+  expect([betweenRuns.sampleBefore, betweenRuns.sampleAfter]).toEqual([18, 64]);
 
   const afterEveryRun = impactFrom('2030-01-01T00:00');
   expect([afterEveryRun.sampleBefore, afterEveryRun.sampleAfter]).toEqual([runs.length, 0]);

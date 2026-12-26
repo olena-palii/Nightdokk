@@ -79,7 +79,7 @@ test('no run has its change count or worktree state alone on a line on a laptop'
   const problems: string[] = [];
   for (const { hash, runs } of [
     { hash: '#/agents/requests', runs: 10 },
-    { hash: '#/agents/ready', runs: 2 },
+    { hash: '#/agents/ready', runs: 3 },
     { hash: '#/agents/orchestrators', runs: 5 },
     { hash: '#/agents/done', runs: 31 },
   ]) {

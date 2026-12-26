@@ -19,8 +19,8 @@ function ask(text: string) {
 describe('AgentsManagerBot', () => {
   it('answers about all agents and replies to a named run', () => {
     renderBot(null);
-    expect(screen.getByText('12 need you')).toBeInTheDocument();
-    expect(screen.getByText('3 running · 12 need you')).toBeInTheDocument();
+    expect(screen.getByText('13 need you')).toBeInTheDocument();
+    expect(screen.getByText('3 running · 13 need you')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Costs' }));
     expect(screen.getByText(/Close to its limit: run-102/)).toBeInTheDocument();
@@ -30,7 +30,7 @@ describe('AgentsManagerBot', () => {
 
     ask('reply run-105: B, the same as run-104');
     expect(screen.getByText('Sent your reply to run-105. It is working again.')).toBeInTheDocument();
-    expect(screen.getByText('11 need you')).toBeInTheDocument();
+    expect(screen.getByText('12 need you')).toBeInTheDocument();
   });
 
   it('focuses on the open run and leaves merging to you', () => {
