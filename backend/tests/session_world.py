@@ -21,7 +21,13 @@ from nightdokk.app.node_watch import NodeWatch
 from nightdokk.app.reconciler import StartupReconciler
 from nightdokk.app.session_host import SessionHost, SessionStorage
 from nightdokk.app.sessions import SessionService
-from nightdokk.core.models import NetworkBlockedPayload, Session, StateChangedPayload, WorktreeInfo
+from nightdokk.core.models import (
+    NetworkBlockedPayload,
+    Session,
+    StateChangedPayload,
+    WorktreeInfo,
+    WorktreeStatus,
+)
 from nightdokk.core.ports import BranchAdditions, ContainerInfo, ContainerSpec, FetchedBranch
 from support import session_repositories
 from turns import TurnCondition, TurnLock, Turns
@@ -140,7 +146,12 @@ class TurnVcs:
             raise RuntimeError(f"git {name} failed")
 
     def list_worktrees(self, repo_path: Path, worktrees_root: Path | None) -> list[WorktreeInfo]:
-        return [WorktreeInfo(path=repo_path, branch="main", head_sha="1" * 40, is_dirty=False)]
+        return [WorktreeInfo(path=repo_path, branch="main", head_sha="1" * 40)]
+
+    def worktree_statuses(
+        self, repo_path: Path, worktrees_root: Path | None
+    ) -> list[WorktreeStatus]:
+        raise NotImplementedError
 
     def create_isolated_clone(self, source_path: Path, branch_name: str, target_dir: Path) -> None:
         self._call("clone")
