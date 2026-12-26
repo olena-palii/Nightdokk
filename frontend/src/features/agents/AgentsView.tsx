@@ -12,7 +12,6 @@ import { Button, Input, PageHeader, Tabs, type TabItem } from '@/ui';
 import { RunSplit } from './RunSplit';
 import { listLayout } from './RunTable';
 import type { DetailTab } from '@/domain/detailTabs';
-import { runAgent } from '@/domain/runAgents';
 import { byFinish } from '@/domain/runDays';
 import { useRunsStore } from '@/store/runs';
 import { useProjectsStore } from '@/store/projects';
@@ -50,16 +49,14 @@ function listRuns(runs: readonly Run[], attention: AttentionLists, { tab, term, 
   const matches = (...values: string[]) => values.some((value) => value.toLowerCase().includes(term));
   const visibleRuns = runs.filter((run) => sources[runSource(run)]).sort(byAttention);
   const filteredRuns = visibleRuns.filter(
-    (run) => isListedRun(run) && runTab(run) === tab && matches(runAgent(run).name, run.id, run.title, run.branch, runStatus(run).label),
+    (run) => isListedRun(run) && runTab(run) === tab && matches(run.id, run.title, run.branch, runStatus(run).label),
   );
   const sessionRuns = visibleRuns.filter(hasWorktree);
-  const filteredSessions = sessionRuns.filter((run) =>
-    matches(runAgent(run).name, run.id, run.title, run.branch, run.worktree, runStatus(run).label),
-  );
+  const filteredSessions = sessionRuns.filter((run) => matches(run.id, run.title, run.branch, run.worktree, runStatus(run).label));
   if (tab === 'requests' || tab === 'ready') {
     const waiting = [...attention[tab]].sort(byAttention);
     return {
-      displayedRuns: waiting.filter((run) => matches(runAgent(run).name, run.id, run.title, run.branch, runStatus(run).label)),
+      displayedRuns: waiting.filter((run) => matches(run.id, run.title, run.branch, runStatus(run).label)),
       selectedRun: waiting.find((run) => run.id === selectedRunId) ?? null,
     };
   }
@@ -111,7 +108,7 @@ function AgentsHeader({
             type="search"
             className="w-60 max-w-full min-w-0 shrink"
             aria-label="Filter runs and sessions"
-            placeholder="Search runs, agents or paths…"
+            placeholder="Search runs, branches or paths…"
             value={query}
             onChange={(event) => onQuery(event.target.value)}
           />

@@ -12,7 +12,6 @@ import { NotificationSounds } from '@/features/notification-sounds/NotificationS
 import { ProjectFilterBar } from '@/features/project-filter/ProjectFilterBar';
 import { iconLabel, projectIcon } from '@/features/projects/ProjectIconPicker';
 import { QuickCaptureForm, useInboxTransfer } from '@/features/quick-capture/QuickCaptureForm';
-import { AgentCharacterProvider } from '@/features/run-agent/AgentCharacter';
 import { AppShell } from '@/features/app-shell/AppShell';
 import { DockMark, cx, focusRing } from '@/ui';
 import { agentsRoute, formatRoute, type PrototypeRoute } from '@/domain/route';
@@ -29,9 +28,7 @@ export function PrototypeApp() {
   return (
     <PrototypeStoreProvider>
       <LibraryProvider>
-        <AgentCharacterProvider>
-          <PrototypeShell />
-        </AgentCharacterProvider>
+        <PrototypeShell />
       </LibraryProvider>
     </PrototypeStoreProvider>
   );

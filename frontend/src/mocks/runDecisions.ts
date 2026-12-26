@@ -25,7 +25,7 @@ export const RUN_JOURNALS: Record<string, readonly JournalEntry[]> = {
       why: "The task is a refactor, not a bug, so there is nothing to reproduce.",
       result: "Implement comes first.", link: PLAN,
     },
-    { atMin: 1, who: NORI, kind: "action", what: "Handed palette and typography to Implement", result: "Sunny started.", link: null },
+    { atMin: 1, who: NORI, kind: "action", what: "Handed palette and typography to Implement", result: "Implement started.", link: null },
     { atMin: 12, who: NORI, kind: "blocker", what: "Asked whether palettes should be per project", result: "You replied: per project.", link: CHAT },
     {
       atMin: 16, who: NORI, kind: "decision", what: "Did not install a visual comparison tool",
@@ -95,7 +95,7 @@ export const RUN_JOURNALS: Record<string, readonly JournalEntry[]> = {
     { atMin: 27, who: RUNE, kind: "action", what: "Reported findings on the error messages", result: "Two findings, GC-9 and GC-10.", link: ISSUES },
     {
       atMin: 29, who: FERN, kind: "decision", what: "Sent the work back from Review to Implement",
-      why: "Rune is right: a generic error hides which currency code is malformed. P1, fix now.",
+      why: "The reviewer is right: a generic error hides which currency code is malformed. P1, fix now.",
       result: "Round 3 started. The finding is fixed.", link: ISSUES,
     },
     {

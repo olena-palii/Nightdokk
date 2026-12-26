@@ -35,7 +35,7 @@ describe('the Decisions tab of a run', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'Show actions' }));
     expect(entries()).toHaveLength(11);
     const step = screen.getByText('Finished palette and typography').closest('li');
-    expect(step).toHaveTextContent('Sunny · Implement');
+    expect(step).toHaveTextContent(/^Implement\d/);
     expect(step).not.toHaveTextContent('Why');
   });
 

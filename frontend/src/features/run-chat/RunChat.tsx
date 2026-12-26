@@ -76,7 +76,9 @@ export function RunChat({ run, session, onChanges }: { run: Run; session: boolea
   const chat = useChatDraft(run.id);
   const { draft, files, answer, correction, update } = chat;
   const follow = useFollowLatest(run.stream.length);
-  const author = run.kind === 'job' ? 'Session agent' : 'Orchestrator manager';
+  const author = run.kind === 'job' ? 'Session agent' : 'Coordinator';
+  const agent = runAgent(run);
+  const speaker = agent.role ?? author;
   const running = run.status.state === 'running';
   const input = useRef<HTMLTextAreaElement>(null);
   const promptId = useId();
@@ -100,7 +102,7 @@ export function RunChat({ run, session, onChanges }: { run: Run; session: boolea
   }
 
   const question = pending && (
-    <Message author={runAgent(run).name} member={runAgent(run).name} meta="Needs your answer">
+    <Message author={speaker} member={agent.name} meta="Needs your answer">
       <QuestionPrompt
         question={pending}
         targetId={run.id}
@@ -117,8 +119,8 @@ export function RunChat({ run, session, onChanges }: { run: Run; session: boolea
     <section aria-label="Session chat" className="run-chat @container flex min-h-0 flex-1 flex-col gap-3">
       <ChatLog
         run={run}
-        author={runAgent(run).name}
-        member={runAgent(run).name}
+        author={speaker}
+        member={agent.name}
         header={<ChatHeader run={run} session={session} author={author} />}
         follow={follow}
         question={question}
