@@ -14,9 +14,9 @@ import { cx, InfoHint, Panel } from '@/ui';
 const NAMES: Record<FindingGroup, string> = {
   helium: reviewerName('helium'),
   astra: reviewerName('astra'),
-  small: SIZES.small.name,
-  medium: SIZES.medium.name,
-  large: SIZES.large.name,
+  small: `${SIZES.small.name} PRs`,
+  medium: `${SIZES.medium.name} PRs`,
+  large: `${SIZES.large.name} PRs`,
   docs: 'Docs',
   backend: 'Backend',
   ui: 'UI',
@@ -24,27 +24,24 @@ const NAMES: Record<FindingGroup, string> = {
   infra: 'Infra',
 };
 
-const WORDS: Record<FindingTopic, { question: string; same: string; unit: string; noun: string }> = {
-  model: { question: 'Most expensive model per review', same: 'Models cost about the same', unit: 'tokens per review', noun: '' },
+const WORDS: Record<FindingTopic, { question: string; same: string; unit: string }> = {
+  model: { question: 'Most expensive model per review', same: 'Models cost about the same', unit: 'tokens per review' },
   'size-line': {
     question: 'Most expensive size per line',
     same: 'Sizes cost about the same',
     unit: 'tokens per line',
-    noun: ' PRs',
   },
   'size-review': {
     question: 'Most expensive size per review',
     same: 'Sizes cost about the same',
     unit: 'tokens per review',
-    noun: ' PRs',
   },
   'size-reviews': {
     question: 'Number of reviews per PR size',
     same: 'Sizes are reviewed equally often',
     unit: 'reviews per PR on average',
-    noun: ' PRs',
   },
-  area: { question: 'Most expensive area per PR', same: 'Areas cost about the same', unit: 'tokens per PR', noun: '' },
+  area: { question: 'Most expensive area per PR', same: 'Areas cost about the same', unit: 'tokens per PR' },
 };
 
 function fullName(group: FindingGroup): string {
@@ -55,14 +52,14 @@ function fullName(group: FindingGroup): string {
 const amount = (topic: FindingTopic, value: number) => (topic === 'size-reviews' ? value.toFixed(1) : formatAmount(value));
 
 function FindingCard({ finding: { topic, ranked, times, clear } }: { finding: ReviewFinding }) {
-  const { question, same, unit, noun } = WORDS[topic];
+  const { question, same, unit } = WORDS[topic];
   const [most, least] = [ranked[0], ranked.at(-1)];
   if (!most || !least) return null;
   return (
     <Panel as="li" padding="sm" aria-label={question} className="row-span-3 grid min-w-0 grid-rows-subgrid gap-y-2">
       <h3 className="text-style-overline">{question}</h3>
       <div>
-        <p className="text-style-title">{clear ? `${NAMES[most.group]}${noun}` : same}</p>
+        <p className="text-style-title">{clear ? NAMES[most.group] : same}</p>
         <p className="text-style-caption tabular-nums">
           <b className="text-heading">{amount(topic, most.value)}</b> {unit}
         </p>
