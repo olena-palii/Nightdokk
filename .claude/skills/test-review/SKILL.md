@@ -11,7 +11,7 @@ Review by reading. Do not run the tests or wait for CI.
 
 ## What to read
 
-Read the diff and the code that the changed tests cover. Open another file only to settle a specific doubt about a changed test.
+Read the diff and the code that the changed tests cover. Open another file only to settle a specific doubt about the change.
 
 ## What to check
 
