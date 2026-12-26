@@ -63,7 +63,10 @@ def append_pending_line(pending: Path, stream: Path, raw: bytes, checkpoint: str
 
 def archive_holds(archive: Path, content: bytes) -> bool:
     with open(archive, "rb", opener=open_regular_file) as source:
-        packed = source.read(2 * len(content) + 1024)
+        limit = 2 * len(content) + 1024
+        packed = source.read(limit + 1)
+    if len(packed) > limit:
+        return False
     try:
         with gzip.GzipFile(fileobj=io.BytesIO(packed)) as unpacked:
             return unpacked.read(len(content) + 1) == content

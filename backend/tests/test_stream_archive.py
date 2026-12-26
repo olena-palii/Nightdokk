@@ -118,6 +118,7 @@ def test_a_huge_log_is_refused_without_being_read_into_memory(stream: Path) -> N
         gzip.compress(LOG)[:-4],
         b"\x1f\x8b\x08\x00" + bytes(6) + b"\xff" * 8,
         b"not an archive",
+        gzip.compress(LOG) + bytes(2000) + gzip.compress(b"more"),
     ],
 )
 def test_an_archive_of_another_log_is_not_replaced(stream: Path, kept: bytes) -> None:
