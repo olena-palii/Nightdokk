@@ -29,7 +29,7 @@ from nightdokk.app.stream_files import (
     ReplyFile,
     UploadStore,
     append_pending_line,
-    archive_stream,
+    archive_session_log,
     new_warnings,
     recover_pending_line,
 )
@@ -253,9 +253,9 @@ class SessionService:
             if free:
                 change(self._sessions.get_session(session_id))
 
-    def _archive(self, session_id: UUID) -> None:
-        self._pending_path(session_id).unlink(missing_ok=True)
-        archive_stream(self.artifact_directory(session_id) / "stream.jsonl")
+    def archive_log(self, session_id: UUID) -> None:
+        stream = self.artifact_directory(session_id) / "stream.jsonl"
+        archive_session_log(self._pending_path(session_id), stream)
 
     def _end(
         self,
@@ -277,7 +277,7 @@ class SessionService:
             with self._sessions.stream_transaction():
                 state, error = self._ending.outcome(session_id, state, error)
                 ended = self._move(self._sessions.get_session(session_id), state, error=error)
-            self._archive(session_id)
+            self.archive_log(session_id)
         return ended
 
     def cancel(self, session_id: UUID) -> Session:
@@ -332,7 +332,7 @@ class SessionService:
                 return
             self._hold(session, outcome)
         if isinstance(outcome, recovery.Fail):
-            self._archive(session_id)
+            self.archive_log(session_id)
 
     def _resume(self, session: Session, prompt: str) -> Session:
         if session.provider_session_id is None:
@@ -395,7 +395,7 @@ class SessionService:
 
     def fail_missing_container(self, session: Session) -> Session:
         updated = self._move(session, SessionState.FAILED, error="Managed container is missing")
-        self._archive(session.id)
+        self.archive_log(session.id)
         return updated
 
     def _pending_path(self, session_id: UUID) -> Path:
@@ -449,7 +449,7 @@ class SessionService:
             else:
                 session = self._record_line(reader, session, line)
         if session.state in TERMINAL_STATES:
-            self._archive(reader.session_id)
+            self.archive_log(reader.session_id)
         return session, session.state != SessionState.RUNNING
 
     def _record_line(self, reader: LogReader, session: Session, line: OutputLine) -> Session:
@@ -494,5 +494,5 @@ class SessionService:
                 now = self._clock.now()
                 session = self._hold(session, recovery.hold_for_exit(session, code, now, available))
         if session.state in TERMINAL_STATES:
-            self._archive(reader.session_id)
+            self.archive_log(reader.session_id)
         return session

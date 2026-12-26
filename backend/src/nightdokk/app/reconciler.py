@@ -1,7 +1,12 @@
+import logging
+from uuid import UUID
+
 from nightdokk.app.container_cleanup import ContainerCleanup
 from nightdokk.app.sessions import SessionService
 from nightdokk.core.ports import ExecutionNodePort
-from nightdokk.core.state_machine import SessionState
+from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
+
+_logger = logging.getLogger(__name__)
 
 
 class StartupReconciler:
@@ -11,6 +16,7 @@ class StartupReconciler:
         self.cleanup = ContainerCleanup(sessions)
 
     def reconcile(self) -> None:
+        self._archive_left_logs()
         active = {
             session.id: session
             for state in (SessionState.PROVISIONING, SessionState.RUNNING)
@@ -30,3 +36,14 @@ class StartupReconciler:
         for missing in active.values():
             self._sessions.fail_missing_container(missing)
         self.cleanup.stop_left_over()
+
+    def _archive_left_logs(self) -> None:
+        for directory in self._sessions.host.storage.artifacts.iterdir():
+            try:
+                if not (directory / "stream.jsonl").exists():
+                    continue
+                session = self._sessions.get_session(UUID(directory.name))
+                if session.state in TERMINAL_STATES:
+                    self._sessions.archive_log(session.id)
+            except (OSError, LookupError, ValueError):
+                _logger.exception("The log in %s was not checked", directory)

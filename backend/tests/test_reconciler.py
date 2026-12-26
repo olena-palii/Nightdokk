@@ -99,18 +99,18 @@ def test_scheduler_resumes_expired_pause_with_fresh_offset(lifecycle: Lifecycle)
     assert len(readers) == 1
 
 
-def test_a_log_that_cannot_be_archived_stops_only_one_start(lifecycle: Lifecycle) -> None:
+def test_a_log_that_cannot_be_archived_does_not_stop_the_start(
+    lifecycle: Lifecycle, caplog: pytest.LogCaptureFixture
+) -> None:
     service, session, execution, _, _ = lifecycle
     service.start(session, "hello")
     execution.launched.clear()
     artifacts = service.artifact_directory(session.id)
-    artifacts.mkdir(parents=True, exist_ok=True)
     (artifacts / "stream.jsonl").write_text("line\n", encoding="utf-8")
     (artifacts / "stream.jsonl.gz").mkdir()
-    reconciler = StartupReconciler(service, execution)
 
-    with pytest.raises(IsADirectoryError):
-        reconciler.reconcile()
+    StartupReconciler(service, execution).reconcile()
 
-    reconciler.reconcile()
     assert service.get_session(session.id).state is SessionState.FAILED
+    assert (artifacts / "stream.jsonl").exists()
+    assert "could not be compressed" in caplog.text

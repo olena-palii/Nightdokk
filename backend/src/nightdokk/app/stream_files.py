@@ -1,5 +1,6 @@
 import gzip
 import json
+import logging
 import os
 import shutil
 from collections.abc import Iterable
@@ -16,6 +17,8 @@ from nightdokk.core.ports import (
     ProviderPort,
     WarningEvent,
 )
+
+_logger = logging.getLogger(__name__)
 
 OUTPUT_FULL = "Session output limit exceeded"
 
@@ -51,6 +54,8 @@ def append_pending_line(pending: Path, stream: Path, raw: bytes, checkpoint: str
 def archive_stream(stream: Path) -> None:
     if not stream.exists():
         return
+    if stream.is_fifo():
+        raise OSError(f"{stream} is a pipe, and reading it would never end")
     temporary = stream.with_suffix(".jsonl.gz.tmp")
     temporary.unlink(missing_ok=True)
     with (
@@ -61,6 +66,14 @@ def archive_stream(stream: Path) -> None:
         shutil.copyfileobj(source, target)
     temporary.replace(stream.with_suffix(".jsonl.gz"))
     stream.unlink()
+
+
+def archive_session_log(pending: Path, stream: Path) -> None:
+    try:
+        pending.unlink(missing_ok=True)
+        archive_stream(stream)
+    except OSError:
+        _logger.exception("The log %s could not be compressed", stream)
 
 
 _MAX_WARNINGS = 20
