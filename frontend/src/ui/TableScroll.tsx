@@ -20,7 +20,7 @@ export function TableScroll({ label, className, startAt = 'start', children }: T
       aria-label={label}
       tabIndex={0}
       data-table-scroll=""
-      className={cx('scroll-shadow overflow-x-auto', focusRing, className)}>
+      className={cx('scroll-surface overflow-x-auto', focusRing, className)}>
       {children}
     </div>
   );

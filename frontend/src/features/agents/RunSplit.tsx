@@ -81,7 +81,7 @@ export function RunSplit({
         <Panel
           key={listKey}
           ref={listRef}
-          className="scroll-shadow min-h-0 scroll-pt-10 overflow-auto pb-2"
+          className="scroll-surface min-h-0 scroll-pt-10 overflow-auto pb-2"
           aria-label="Run list"
           role="tabpanel">
           {runs.length === 0 ? (
