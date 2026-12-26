@@ -98,6 +98,12 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ task, tags }),
     }),
+  approve: (runId: string, sessionId: string) =>
+    request<Post<'/api/orchestrators/{run_id}/approve'>>(`/api/orchestrators/${encodeURIComponent(runId)}/approve`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session_id: sessionId }),
+    }),
   runIssues: (runId: string) => request<Get<'/api/runs/{run_id}/issues'>>(runIssuesPath(runId)),
   addIssue: (runId: string, body: NewIssue) =>
     request<Post<'/api/runs/{run_id}/issues'>>(runIssuesPath(runId), {
