@@ -1,11 +1,12 @@
 import { Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import { RUN_STAGE_LABELS } from '@/domain/orchestratorRuns';
-import { runModels, type ProviderId } from '@/domain/types';
+import { runModels, type ProviderId, type Run } from '@/domain/types';
 import { ProviderLabel } from '@/features/ai-limits/ProviderLabel';
 import { agents, skills } from '@/features/definition-link/definitions';
 import { Badge, Button, Select, Panel } from '@/ui';
 import { cohortEffortOptions, withValidEffort } from './cohortEfforts';
+import { cohortModelOptions, modelChoice, modelValue } from './cohortModels';
 import { COHORT_GATES, type CohortFilter } from './cohortTypes';
 
 const OPTIONAL_KEYS = ['workflow', 'definition', 'passedGate', 'tag'] as const;
@@ -32,13 +33,6 @@ const OPTIONAL_LABELS: Record<OptionalFilterKey, string> = {
 };
 
 const ALL_DEFINITIONS = [...Object.keys(agents), ...Object.keys(skills)].sort();
-
-function modelOptionsFor(provider: ProviderId | 'all') {
-  const entries = (Object.entries(runModels) as [keyof typeof runModels, (typeof runModels)[keyof typeof runModels]][]).filter(
-    ([, meta]) => provider === 'all' || meta.provider === provider,
-  );
-  return [{ value: 'all' as const, label: 'All models' }, ...entries.map(([id, meta]) => ({ value: id, label: meta.name }))];
-}
 
 function OptionalFilterRow({
   filterKey,
@@ -125,6 +119,7 @@ export function CohortSelector({
   label,
   count,
   filter,
+  runs,
   workflows,
   tags,
   onChange,
@@ -132,6 +127,7 @@ export function CohortSelector({
   label: string;
   count: number;
   filter: CohortFilter;
+  runs: readonly Run[];
   workflows: string[];
   tags: string[];
   onChange: (next: CohortFilter) => void;
@@ -169,14 +165,15 @@ export function CohortSelector({
           options={PROVIDER_OPTIONS}
           onChange={(provider) => {
             const keepModel = filter.model !== 'all' && (provider === 'all' || runModels[filter.model].provider === provider);
-            onChange(withValidEffort({ ...filter, provider, model: keepModel ? filter.model : 'all' }));
+            const kept = keepModel ? filter : { model: 'all' as const, modelVersion: 'all' };
+            onChange(withValidEffort({ ...filter, provider, model: kept.model, modelVersion: kept.modelVersion }));
           }}
         />
         <Select
           aria-label={`${label} model`}
-          value={filter.model}
-          options={modelOptionsFor(filter.provider)}
-          onChange={(model) => onChange(withValidEffort({ ...filter, model }))}
+          value={modelValue(filter)}
+          options={cohortModelOptions(filter.provider, runs)}
+          onChange={(value) => onChange(withValidEffort({ ...filter, ...modelChoice(value) }))}
         />
         <Select
           aria-label={`${label} effort`}

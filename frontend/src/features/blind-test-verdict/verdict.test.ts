@@ -11,7 +11,7 @@ function fixture(id: string) {
 it('calls two wins of three among three versions unsure', () => {
   const test = fixture('bt-2');
   const verdict = verdictOf(standings(test), test.rounds.length);
-  expect(verdict).toMatchObject({ kind: 'winner', confidence: 'unsure', winner: { name: 'Opus 5.5 · High effort', wins: 2 } });
+  expect(verdict).toMatchObject({ kind: 'winner', confidence: 'unsure', winner: { name: 'Opus 5.6 · High effort', wins: 2 } });
 });
 
 it('reports a tie when no round is judged', () => {
@@ -23,9 +23,18 @@ it('adds the agent to the name when two versions share a model and effort', () =
   const [first, second] = fixture('bt-1').variants;
   if (first?.kind !== 'job' || !second) throw new Error('bt-1 starts with two agent versions');
   const names = versionNames([first, { ...first, id: 'copy', agent: 'planner' }, second]);
-  expect([...names.values()]).toEqual([
-    'Opus 5.5 · High effort · coder',
-    'Opus 5.5 · High effort · planner',
-    'GPT-6.2 Sol · Medium effort',
-  ]);
+  expect([...names.values()]).toEqual(['Opus · High effort · coder', 'Opus · High effort · planner', 'GPT Sol · Medium effort']);
+});
+
+it('names every version that ran a variant when a release landed between rounds', () => {
+  const test = fixture('bt-2');
+  const rounds = test.rounds.map((round, index) => ({
+    ...round,
+    options: round.options.map((option) => ({
+      ...option,
+      modelVersions: { ...option.modelVersions, 'claude-opus': index === 0 ? '5.5' : '5.6' },
+    })),
+  }));
+  const names = standings({ ...test, rounds }).map((row) => row.name);
+  expect(names).toContain('Opus 5.5 and Opus 5.6 · High effort');
 });

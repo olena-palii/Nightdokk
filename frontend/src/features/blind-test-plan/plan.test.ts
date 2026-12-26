@@ -9,7 +9,7 @@ function agent(changes: Partial<AgentVariant> = {}): AgentVariant {
     kind: 'job',
     id: 'agent',
     label: 'Version',
-    model: 'claude-opus-5-5',
+    model: 'claude-opus',
     effort: 'medium',
     agent: 'coder',
     skills: ['test-suite'],
@@ -28,7 +28,7 @@ function orchestrator(of: OrchestratorProfile): BlindVariantConfig {
   return { kind: 'orchestrator', id: of.name, label: of.name, profile: of };
 }
 
-const sol = agent({ model: 'gpt-6.2-sol' });
+const sol = agent({ model: 'gpt-sol' });
 
 describe('setup weaknesses of a blind test', () => {
   it('finds none when two agents differ only in model and the rounds are enough', () => {
@@ -42,7 +42,7 @@ describe('setup weaknesses of a blind test', () => {
   });
 
   it('names what else differs when agents differ in more than one thing', () => {
-    expect(setupWeaknesses([agent(), agent({ model: 'gpt-6.2-sol', effort: 'high' })], 6)).toEqual([
+    expect(setupWeaknesses([agent(), agent({ model: 'gpt-sol', effort: 'high' })], 6)).toEqual([
       'The agent versions differ in model and effort, so a win will not say which change caused it. Change only one of them.',
     ]);
   });
@@ -74,8 +74,8 @@ describe('setup weaknesses of a blind test', () => {
   });
 
   it('warns when a single agent runs a model that the profile does not use', () => {
-    expect(setupWeaknesses([agent({ model: 'claude-haiku-5-5' }), orchestrator(profile('Standard'))], 6)).toEqual([
-      'Version 1 runs Haiku 5.5, which profile Standard does not use, so a win will not say whether the stages or the model caused it.',
+    expect(setupWeaknesses([agent({ model: 'claude-haiku' }), orchestrator(profile('Standard'))], 6)).toEqual([
+      'Version 1 runs Haiku, which profile Standard does not use, so a win will not say whether the stages or the model caused it.',
     ]);
   });
 });

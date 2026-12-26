@@ -131,8 +131,8 @@ export function NewRunForm({ onCreate, onCancel }: { onCreate: (input: NewRunInp
   const [projectId, setProjectId] = useState(selectedProjectIds[0] ?? projects[0]?.id ?? '');
   const [base, setBase] = useState('main');
   const [limits, setLimits] = useState<RunLimits>(runLimits);
-  const [model, setModel] = useState<RunModelId>('claude-sonnet-5-5');
-  const [effort, setEffort] = useState<EffortLevel>(runModels['claude-sonnet-5-5'].defaultEffort);
+  const [model, setModel] = useState<RunModelId>('claude-sonnet');
+  const [effort, setEffort] = useState<EffortLevel>(runModels['claude-sonnet'].defaultEffort);
   const [profileName, setProfileName] = useState(profiles.preselected.name);
   const profile = profiles.offered.find((item) => item.name === profileName) ?? profiles.preselected;
 

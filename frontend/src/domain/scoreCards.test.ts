@@ -10,7 +10,7 @@ function run(group: string, overrides: Partial<Run> = {}): Run {
     id: `${group}-${String(next)}`,
     projectId: 'acme-rocket',
     title: 'Launch',
-    model: 'claude-sonnet-5-5',
+    model: 'claude-sonnet',
     effort: 'medium',
     status: { state: 'completed' },
     stage: 'review',

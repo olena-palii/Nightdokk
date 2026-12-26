@@ -288,8 +288,8 @@ describe('AgentsView', () => {
     fireEvent.click(within(detailTabs).getByRole('tab', { name: 'Effort' }));
     const steps = within(screen.getByRole('region', { name: 'Step times' })).getAllByRole('listitem');
     expect(steps).toHaveLength(4);
-    expect(steps[0]).toHaveTextContent(/claude.*Sonnet 5.5.*coder/);
-    expect(steps[3]).toHaveTextContent(/codex.*GPT-6.2 Sol.*verifier/);
+    expect(steps[0]).toHaveTextContent(/claude.*Sonnet 5.6.*coder/);
+    expect(steps[3]).toHaveTextContent(/codex.*GPT Sol.*verifier/);
     expect(screen.queryByText('Context')).not.toBeInTheDocument();
     expect(screen.queryByRole('meter', { name: 'Context usage' })).not.toBeInTheDocument();
 

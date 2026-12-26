@@ -10,6 +10,6 @@ describe('cohortColours', () => {
     const [claudeColour, codexColour] = cohortColours(claude, codex);
     expect(claudeColour).not.toBe(codexColour);
     expect(cohortColours(codex, claude)).toEqual([codexColour, claudeColour]);
-    expect(cohortColours({ ...EMPTY_COHORT_FILTER, model: 'gpt-6.2-sol' }, claude)).toEqual([codexColour, claudeColour]);
+    expect(cohortColours({ ...EMPTY_COHORT_FILTER, model: 'gpt-sol' }, claude)).toEqual([codexColour, claudeColour]);
   });
 });
