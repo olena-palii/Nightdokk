@@ -27,13 +27,13 @@ const NAMES: Record<FindingGroup, string> = {
 const WORDS: Record<FindingTopic, { question: string; same: string; unit: string; noun: string }> = {
   model: { question: 'Most expensive review per model', same: 'Models cost about the same', unit: 'tokens per review', noun: '' },
   'size-line': {
-    question: 'Most expensive review per PR size (per line)',
+    question: 'Most expensive size per line',
     same: 'Sizes cost about the same',
     unit: 'tokens per line',
     noun: ' PRs',
   },
   'size-review': {
-    question: 'Most expensive review per PR size (total)',
+    question: 'Most expensive size per review',
     same: 'Sizes cost about the same',
     unit: 'tokens per review',
     noun: ' PRs',
@@ -65,8 +65,8 @@ function FindingCard({ finding: { topic, ranked, times, clear } }: { finding: Re
         <p className="text-style-title">{clear ? `${NAMES[most.group]}${noun}` : same}</p>
         <p className="text-style-caption tabular-nums">
           <b className="text-heading">{amount(topic, most.value)}</b> {unit}
-          {clear && `, ×${times.toFixed(1)} vs ${NAMES[least.group]}`}
         </p>
+        {clear && <p className="text-style-caption tabular-nums">{`×${times.toFixed(1)} vs ${NAMES[least.group]}`}</p>}
       </div>
       <ol className="space-y-1 border-t border-divider pt-2">
         {ranked.map(({ group, value }) => (
@@ -107,7 +107,7 @@ export function ReviewSummary({ reviews }: { reviews: readonly PullRequestReview
         The last {RECENT_DAYS} days, by tokens.
         {few.length > 0 && ` Fewer than ${String(FEW_REVIEWS)} reviews so far: ${few.map(fullName).join(', ')}.`}
       </p>
-      <ul className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,12.5rem),1fr))]">
+      <ul className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,13.75rem),1fr))]">
         {findings.map((finding) => (
           <FindingCard key={finding.topic} finding={finding} />
         ))}
