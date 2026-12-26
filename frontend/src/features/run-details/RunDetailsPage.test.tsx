@@ -176,8 +176,18 @@ const gated = {
 
 const gatedStep = { ...step, id: 'step-2', state: 'completed', orchestrator: { run_id: RUN, step_id: 'build' } };
 
+const nextGatedStep = { ...gatedStep, id: 'step-3', orchestrator: { run_id: RUN, step_id: 'review' } };
+
+const gatedAgain = {
+  ...gated,
+  current_step_id: 'review',
+  approval: { session_id: 'step-3' },
+  session_ids: ['step-1', 'step-2', 'step-3'],
+  steps: [...gated.steps, { session_id: 'step-3', models: [], usage: USAGE }],
+};
+
 describe('approving a step on the run page', () => {
-  let current: typeof gated | typeof asking;
+  let current: typeof gated | typeof asking | typeof gatedAgain;
   let approvals: { url: string; body: unknown }[];
   let answer: () => Promise<Response>;
 
@@ -195,6 +205,7 @@ describe('approving a step on the run page', () => {
       if (url === `/api/runs/${RUN}/issues`) return reply([]);
       if (url === '/api/sessions/step-1') return reply(step);
       if (url === '/api/sessions/step-2') return reply(gatedStep);
+      if (url === '/api/sessions/step-3') return reply(nextGatedStep);
       return reply({ detail: 'down' }, 503);
     });
   });
@@ -252,5 +263,28 @@ describe('approving a step on the run page', () => {
     fireEvent.click(button());
     expect(await screen.findByRole('alert')).toHaveTextContent('approve the step again');
     expect(button()).toBeEnabled();
+  });
+
+  it('ignores the late refusal of an older approval while a newer one is under way', async () => {
+    const finish: ((response: Response) => void)[] = [];
+    answer = () => new Promise((resolve) => finish.push(resolve));
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      await openRun();
+      fireEvent.click(button());
+      current = gatedAgain;
+      await act(() => vi.advanceTimersByTimeAsync(5000));
+      expect(await screen.findByRole('heading', { name: 'Step review waits for your approval' })).toBeInTheDocument();
+      fireEvent.click(button());
+      expect(approvals).toHaveLength(2);
+      await act(() => {
+        finish[0]?.(new Response(JSON.stringify({ detail: 'The run is waiting for the approval of another step' }), { status: 409 }));
+        return Promise.resolve();
+      });
+      expect(button()).toBeDisabled();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
