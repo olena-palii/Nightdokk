@@ -44,7 +44,11 @@ export const RUN_AGENT_SEEDS: Record<string, AgentSeed> = {
   'run-114': { agent: 'Fern', profile: DEFAULT_PROFILE, report: "Re-importing a statement no longer doubles rows. The main branch changed the same lines, so I'm merging it and answering two review comments." },
   'run-115': {
     agent: 'Nori', profile: DEFAULT_PROFILE,
-    report: 'Account names show in the transfer list. Pick a layout before you merge.',
+    report: 'Account names show in the transfer list. The main branch changed the same lines after my checks passed, so I can fix the conflict when you say so.',
+  },
+  'run-116': {
+    agent: 'Nori', profile: DEFAULT_PROFILE,
+    report: 'The account list shows the last used account first. I resolved the conflict you sent me back for, and every check passed again.',
   },
   'run-117': {
     agent: 'Fern', profile: DOUBLE_REVIEW,

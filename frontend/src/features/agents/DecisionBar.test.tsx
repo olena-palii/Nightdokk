@@ -61,4 +61,13 @@ describe('the decision bar of the run panel', () => {
     expect(document.body).toHaveTextContent('Merging main and answering 2 review comments');
     expect(screen.queryByRole('region', { name: /^(Decision|Run note)$/ })).not.toBeInTheDocument();
   });
+
+  it('sends a conflict back to work with one button and offers no merge until it is fixed', () => {
+    open('run-115');
+    expect(screen.queryByRole('button', { name: 'Approve & merge' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Fix conflict' }));
+    expect(screen.getAllByText('Merging main and resolving the conflict').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('tab', { name: 'Effort' }));
+    expect(screen.getByRole('region', { name: 'Timeline events' })).toHaveTextContent('Merge main and resolve the conflict');
+  });
 });

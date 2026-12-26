@@ -85,6 +85,12 @@ export const RUN_SCENARIOS: Run[] = [
     loops: [{ from: 'ci', to: 'implement', reason: 'Merge conflict with main', atMin: 8 }],
     pr: pullRequest({ conflict: true }),
   }),
+  scenario('conflict-review', 'Merge conflict in review', {
+    status: { state: 'completed' },
+    stage: 'review',
+    now: 'main changed the same lines after the checks passed',
+    pr: pullRequest({ review: 'awaiting_you', conflict: true }),
+  }),
   scenario('comments', 'Sent back by review comments', {
     status: { state: 'running' },
     stage: 'implement',

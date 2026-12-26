@@ -57,7 +57,7 @@ export function withPrDecision(run: Run, decision: PrDecision): Run {
     ...run,
     status: { state: 'running' },
     stage: 'implement',
-    now: 'Working on your requested changes',
+    now: pr.conflict ? `Merging ${run.base} and resolving the conflict` : 'Working on your requested changes',
     updatedMinAgo: 0,
     loops: [...run.loops, { from: 'review', to: 'implement', reason: decision.comment, atMin: elapsedMinutes(run), byOwner: true }],
     pr: { ...pr, review: 'none', conflict: false, unresolvedComments: 0 },

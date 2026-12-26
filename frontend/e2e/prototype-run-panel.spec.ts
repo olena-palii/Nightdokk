@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { laptop, monitor, phone, screens, tabletLandscape, tabletPortrait } from './screens';
 
-const RUNS = ['run-103', 'run-104', 'run-105', 'run-110', 'run-111', 'run-115', 'run-117', 'run-118', 'desk-7f3a'] as const;
+const RUNS = ['run-103', 'run-104', 'run-105', 'run-110', 'run-111', 'run-115', 'run-116', 'run-117', 'run-118', 'desk-7f3a'] as const;
 const SIZES = [laptop, tabletLandscape, tabletPortrait, phone];
 const DECISION = /^(Approve|Request changes|Allow|Deny|Continue|Raise|Stop the run|Ask agent|Answer in chat)/;
 
@@ -283,7 +283,7 @@ for (const { width, height } of [monitor, laptop, phone]) {
       for (const [id, action] of [
         ['run-117', /^(Continue with|Raise)/],
         ['run-118', /^(Continue with|Raise)/],
-        ['run-115', /^Approve/],
+        ['run-115', /^Fix conflict/],
         ['run-103', /^Approve/],
       ] as const) {
         await page.goto(`/prototype.html#/${path}/${id}/chat`);

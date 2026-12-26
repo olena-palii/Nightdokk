@@ -11,7 +11,7 @@ describe('library statistics', () => {
         <Statistics name={null} />
       </PrototypeStoreProvider>,
     );
-    expect(screen.getByText('49 runs · 11 linked issues')).toBeVisible();
+    expect(screen.getByText('50 runs · 11 linked issues')).toBeVisible();
     const usage = screen.getByRole('table', { name: 'Usage by definition' });
     expect(within(usage).getByRole('columnheader', { name: 'Tokens' })).toBeVisible();
     expect(within(usage).getByRole('rowheader', { name: /^design-review\s?Skill$/ })).toBeVisible();
