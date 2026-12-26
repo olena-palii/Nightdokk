@@ -2,7 +2,7 @@ import { detailTabs, type DetailTab } from './detailTabs';
 
 const agentTabs = ['requests', 'ready', 'orchestrators', 'done', 'sessions'] as const;
 const issueTabs = ['issues', 'tags'] as const;
-const statisticsTabs = ['efficiency', 'reviews', 'history', 'definitions', 'discover'] as const;
+const statisticsTabs = ['efficiency', 'reviews', 'review-cost', 'history', 'definitions', 'discover'] as const;
 
 export type AgentTab = (typeof agentTabs)[number];
 export type IssueTab = (typeof issueTabs)[number];

@@ -14,3 +14,39 @@ test('statistics comparison fits a phone without overlapping or sideways scrolli
   const beyond = await statistics.evaluate((table) => table.scrollWidth - (table.parentElement?.clientWidth ?? 0));
   expect(beyond).toBeLessThanOrEqual(1);
 });
+
+test('review history on a phone shows whole readable bars, opens on the newest and turns back to older ones', async ({ page }) => {
+  await page.setViewportSize(phone);
+  await page.goto('/prototype.html#/statistics/review-cost');
+  const history = page.getByRole('region', { name: 'First reviews, scrollable' });
+  const bars = history.getByRole('button');
+  await history.scrollIntoViewIfNeeded();
+  const total = await bars.count();
+  expect(total).toBeGreaterThan(6);
+  await expect(bars.last()).toBeInViewport({ ratio: 0.99 });
+  await expect(bars.first()).not.toBeInViewport();
+  const width = await history.evaluate((region) => region.clientWidth);
+  const column = (await bars.last().boundingBox())?.width ?? 0;
+  expect(column).toBeGreaterThanOrEqual(44);
+  expect(Math.abs(width / column - Math.round(width / column))).toBeLessThan(0.05);
+
+  const chart = page.getByRole('region', { name: 'First reviews', exact: true });
+  await chart.getByRole('button', { name: 'Older' }).click();
+  await expect(bars.last()).not.toBeInViewport();
+  await expect(chart.getByRole('button', { name: 'Newer' })).toBeEnabled();
+});
+
+test('every review bar reaches its number, also for values below one', async ({ page }) => {
+  await page.goto('/prototype.html#/statistics/review-cost');
+  const steps = page.getByRole('list', { name: 'Steps in steps per changed line, oldest first' });
+  await expect(steps).toBeVisible();
+  const gaps = await steps.getByRole('button').evaluateAll((bars) =>
+    bars.map((bar) => {
+      const drawn = bar.querySelector('.chart-lead')?.getBoundingClientRect();
+      const label = [...bar.querySelectorAll('span')].find((span) => !span.children.length && /^[\d.]+k?$/.test(span.textContent));
+      return Math.abs((drawn?.top ?? Infinity) - (label?.getBoundingClientRect().bottom ?? 0));
+    }),
+  );
+  expect(gaps.length).toBeGreaterThan(10);
+  expect(Math.max(...gaps)).toBeLessThan(4);
+});

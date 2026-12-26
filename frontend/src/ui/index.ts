@@ -12,6 +12,7 @@ export {
   type StatusTone,
 } from './Badge';
 export { BackButton, Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './Button';
+export { ChartMark, type ChartMarkProps } from './ChartMark';
 export { Chip, type ChipProps } from './Chip';
 export { ComparisonBars } from './ComparisonBars';
 export { cx, focusRing } from './cx';

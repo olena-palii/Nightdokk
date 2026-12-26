@@ -1,0 +1,42 @@
+import { useInsightsStore } from '@/store/insights';
+import { useProjectsStore } from '@/store/projects';
+import { EmptyState, Panel } from '@/ui';
+import { CostBySize } from './CostBySize';
+import { CostHistory } from '@/features/review-cost-history/CostHistory';
+import { ReviewerComparison } from './ReviewerComparison';
+
+export function ReviewCost() {
+  const { pullRequestReviews } = useInsightsStore();
+  const { isProjectVisible } = useProjectsStore();
+  const reviews = pullRequestReviews.filter((review) => isProjectVisible(review.projectId));
+  if (reviews.length === 0) {
+    return (
+      <Panel>
+        <EmptyState>No pull request reviews in the selected projects yet.</EmptyState>
+      </Panel>
+    );
+  }
+  return (
+    <div className="grid min-w-0 grid-cols-1 gap-4">
+      <ReviewerComparison reviews={reviews} />
+      <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2">
+        <CostHistory
+          title="First reviews"
+          note="Tokens of the first review of each pull request."
+          reviews={reviews}
+          scope="first"
+          scaleScope="all"
+        />
+        <CostHistory title="Repeat reviews" note="Tokens of every later review." reviews={reviews} scope="repeat" scaleScope="all" />
+        <CostHistory
+          title="Whole pull request"
+          note="Tokens of all reviews of a pull request together."
+          reviews={reviews}
+          scope="pull-request"
+        />
+        <CostHistory title="Steps" note="Steps the model took in each review." reviews={reviews} scope="all" measure="steps" />
+      </div>
+      <CostBySize reviews={reviews} />
+    </div>
+  );
+}

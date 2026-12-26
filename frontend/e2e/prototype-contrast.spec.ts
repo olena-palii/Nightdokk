@@ -15,6 +15,12 @@ const PAGES = [
     shapes: ['.chart-bad', '.chart-good', '.chart-open', '.chart-point', '.level > *'],
   },
   {
+    route: 'statistics/review-cost',
+    title: 'Statistics',
+    ready: 'Which model reviews cheaper?',
+    shapes: ['.chart-checks', '.chart-lead', '.chart-review', '.chart-work', '.level > *'],
+  },
+  {
     route: 'agents/requests',
     title: 'Agents',
     ready: 'Needs you',

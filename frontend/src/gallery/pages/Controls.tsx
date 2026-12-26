@@ -1,6 +1,7 @@
 import { Ban, Check } from 'lucide-react';
 import { useState } from 'react';
 import {
+  ChartMark,
   AutoGrowTextArea,
   BackButton,
   Badge,
@@ -339,6 +340,18 @@ export function TabsMetersPage() {
             ]}
           />
         </Panel>
+      </Section>
+
+      <Section title="Chart mark" className="items-end">
+        <ChartMark
+          title="Pull request #12"
+          facts={[
+            ['Tokens', '84k'],
+            ['Changed lines', '120'],
+          ]}
+          className="flex h-24 w-9 items-end">
+          <span className="chart-lead h-full w-full" />
+        </ChartMark>
       </Section>
 
       <Section title="Meters" className="grid grid-cols-1 gap-4 @lg:grid-cols-2">
