@@ -4,22 +4,25 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { StagesView } from './StagesView';
 
-function renderStages(stageKey: string | null = null) {
+function renderStages(initial: string | null = null, profile?: string) {
   const onSelectStage = vi.fn();
   const onTrackExperiment = vi.fn();
-  render(
+  const onBack = vi.fn();
+  const view = (stageKey: string | null, opened?: string) => (
     <PrototypeStoreProvider>
       <StagesView
         stageKey={stageKey}
-        backLabel="Stages"
-        onBack={vi.fn()}
+        profile={opened}
+        backLabel="Statistics"
+        onBack={onBack}
         onSelectStage={onSelectStage}
         onPreview={vi.fn()}
         onTrackExperiment={onTrackExperiment}
       />
-    </PrototypeStoreProvider>,
+    </PrototypeStoreProvider>
   );
-  return { onSelectStage, onTrackExperiment };
+  const { rerender } = render(view(initial, profile));
+  return { onSelectStage, onTrackExperiment, onBack, show: (stageKey: string | null, opened?: string) => rerender(view(stageKey, opened)) };
 }
 
 describe('StagesView', () => {
@@ -39,6 +42,26 @@ describe('StagesView', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Implement' }));
     expect(onSelectStage).toHaveBeenCalledWith('implement');
+  });
+
+  it('opens the profile of a link with a way back, and keeps edits made to it after a visit to a stage', () => {
+    const { onBack, show } = renderStages(null, 'Low cost');
+    expect(screen.getByRole('region', { name: 'Profile: Low cost' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: /Back to Statistics/ }));
+    expect(onBack).toHaveBeenCalledOnce();
+
+    show('implement');
+    fireEvent.click(screen.getByRole('switch', { name: 'Enable Implement' }));
+    show(null, 'Low cost');
+    expect(screen.getByRole('region', { name: 'Profile: Low cost, unsaved edits' })).toBeVisible();
+  });
+
+  it('says when a link names a profile that does not exist, and shows no way back without a link', () => {
+    const { show } = renderStages(null, 'Gone');
+    expect(screen.getByText('Unknown profile.')).toBeVisible();
+    show(null);
+    expect(screen.getByRole('region', { name: 'Profile: Standard' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Back to/ })).not.toBeInTheDocument();
   });
 
   it('opens a stage from a visible button', () => {

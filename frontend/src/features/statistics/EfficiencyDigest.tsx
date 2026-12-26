@@ -1,3 +1,4 @@
+import { RoleStarts } from '@/features/role-starts/RoleStarts';
 import { ProfileCards } from '@/features/profile-cards/ProfileCards';
 import { GateRoad } from '@/features/gate-road/GateRoad';
 import { StageSpend } from '@/features/stage-spend/StageSpend';
@@ -30,6 +31,7 @@ export function EfficiencyDigest() {
       </p>
       <WeekTrend runs={visibleRuns} />
       <ProfileCards runs={visibleRuns} />
+      <RoleStarts runs={visibleRuns} />
       <StageSpend runs={visibleRuns} />
       <RunPath runs={visibleRuns} />
       <GateRoad runs={visibleRuns} />

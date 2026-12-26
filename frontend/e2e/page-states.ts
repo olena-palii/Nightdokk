@@ -58,6 +58,7 @@ export const pageStates: PageState[] = [
   },
   { name: 'Run, request changes', route: 'agents/ready/run-103/overview', open: press('Request changes') },
   { name: 'Stages', route: 'stages' },
+  { name: 'Stages, opened from a profile link', route: 'stages/profile/Low%20cost' },
   { name: 'Stage, coordinator', route: 'stages/orchestrator' },
   { name: 'Stage, implement', route: 'stages/implement' },
   { name: 'Stage, review', route: 'stages/review' },

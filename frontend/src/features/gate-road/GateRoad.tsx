@@ -1,74 +1,69 @@
-import { gateRoad, type GateStop, type ReturnGate } from '@/domain/efficiency';
-import type { Run } from '@/domain/types';
-import { InfoHint, Panel, cx } from '@/ui';
+import { gateRoad, type GateRoad as Road, type GateStop, type ReturnGate } from '@/domain/efficiency';
+import type { PullRequestCondition, Run } from '@/domain/types';
+import { count } from '@/domain/usageMetrics';
+import { Panel, SegmentedMeter, type MeterSegment } from '@/ui';
 
 const GATE_NAMES: Record<ReturnGate, string> = { checks: 'Checks', agent_review: 'Agent review', review: 'Your review' };
-const pct = (share: number | null) => (share === null ? '—' : `${String(Math.round(share * 100))}%`);
+const CONDITIONS: readonly { id: PullRequestCondition; label: string; tone: MeterSegment['tone']; swatch: string }[] = [
+  { id: 'ci', label: 'CI', tone: 'accent', swatch: 'bar-work' },
+  { id: 'conflict', label: 'Merge conflicts', tone: 'review', swatch: 'bar-review' },
+  { id: 'comments', label: 'Comments', tone: 'warn', swatch: 'bar-attention' },
+];
 
-function Station({ stop, weakest }: { stop: GateStop; weakest: boolean }) {
+function Station({ stop, road: { returns, checks } }: { stop: GateStop; road: Road }) {
+  const name = GATE_NAMES[stop.gate];
+  const share = Math.round(100 * (stop.share ?? 0));
+  const segments: MeterSegment[] =
+    stop.gate === 'checks'
+      ? CONDITIONS.map(({ id, label, tone }) => ({ id, label, tone, count: checks[id] }))
+      : [{ id: stop.gate, label: name, tone: 'accent', count: stop.times }];
   return (
-    <Panel
-      as="li"
-      padding="sm"
-      aria-label={`${GATE_NAMES[stop.gate]}${weakest ? ', the weakest gate' : ''}`}
-      className={cx('relative min-w-0 flex-1 space-y-2', weakest && 'border-danger')}>
-      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        <h3 className="text-style-subheading">{GATE_NAMES[stop.gate]}</h3>
-        {weakest && (
-          <span className="bg-danger-soft px-2 rounded-badge py-0.5 text-style-caption font-bold whitespace-nowrap text-danger-text">
-            Weakest gate
-          </span>
-        )}
-      </div>
+    <Panel as="li" padding="sm" aria-label={name} className="min-w-0 flex-1 space-y-2">
+      <h3 className="text-style-subheading">{name}</h3>
       <p className="tabular-nums text-heading">
-        <b className="text-style-title">{pct(stop.share)}</b> <span className="text-style-caption">sent back</span>
+        <b className="text-style-title">{stop.share === null ? '—' : `${String(share)}%`}</b>{' '}
+        <span className="text-style-caption">of all returns</span>
       </p>
-      <div aria-hidden className="chart-stack flex bar-height-2 overflow-hidden">
-        <div className="chart-bad" style={{ width: pct(stop.share ?? 0) }} />
-        <div className="flex-1 chart-good" />
-      </div>
-      <p className="text-style-caption">
-        Stopped {stop.sentBack} of {stop.reached} runs that reached it, {stop.times} {stop.times === 1 ? 'time' : 'times'} in all.
+      <SegmentedMeter
+        segments={segments}
+        total={returns}
+        valueNow={share}
+        label={`${name}, share of all returns`}
+        remainderLabel="Other gates"
+      />
+      <p className="text-style-caption tabular-nums">
+        {stop.times} of {count(returns, 'return')}
       </p>
-      <p className="text-style-caption">
-        {stop.reason && stop.reason.count > 1 ? (
-          <>
-            Most often: <b className="text-text">{stop.reason.text}</b> ({stop.reason.count})
-          </>
-        ) : stop.reason ? (
-          <>
-            No reason came up twice. Latest: <b className="text-text">{stop.reason.text}</b>
-          </>
-        ) : (
-          'Nothing sent back yet.'
-        )}
-      </p>
+      {stop.gate === 'checks' && (
+        <ul aria-label="Checks parts" className="flex flex-wrap gap-x-3 gap-y-1 text-style-caption">
+          {CONDITIONS.map(({ id, label, swatch }) => (
+            <li key={id} className="flex items-center gap-1.5">
+              <span aria-hidden className={`chart-swatch ${swatch}`} />
+              {label}
+            </li>
+          ))}
+        </ul>
+      )}
     </Panel>
   );
 }
 
 export function GateRoad({ runs }: { runs: readonly Run[] }) {
-  const { gates, weakest } = gateRoad(runs);
+  const road = gateRoad(runs);
   return (
     <Panel padding="md" className="space-y-3">
-      <div className="flex items-center gap-1">
-        <h2 className="text-style-heading">Which gate sends work back most?</h2>
-        <InfoHint label="How to read the gates">
-          <p>Each run starts in Work and passes the gates from left to right.</p>
-          <p>A gate that stops a run sends it back to Work.</p>
-        </InfoHint>
-      </div>
+      <h2 className="text-style-heading">Are problems caught before they reach you?</h2>
       <p className="text-style-caption">
-        {weakest
-          ? `${GATE_NAMES[weakest]} stops the largest share of the runs that reach it.`
-          : 'No gate stands out: none sent more back than the others.'}
+        {road.returns === 0
+          ? 'No returns to Work yet'
+          : `${String(road.beforeYou)} of ${count(road.returns, 'return')} happened before your review`}
       </p>
       <ol className="flex flex-col gap-2 md:flex-row md:items-stretch">
         <Panel as="li" className="grid place-items-center border-dashed px-4 py-2 text-style-label bg-transparent">
           Work
         </Panel>
-        {gates.map((stop) => (
-          <Station key={stop.gate} stop={stop} weakest={stop.gate === weakest} />
+        {road.gates.map((stop) => (
+          <Station key={stop.gate} stop={stop} road={road} />
         ))}
         <Panel as="li" className="grid place-items-center border-dashed px-4 py-2 text-style-label bg-transparent">
           Merged

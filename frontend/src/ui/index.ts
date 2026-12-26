@@ -13,6 +13,7 @@ export {
 } from './Badge';
 export { BackButton, Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './Button';
 export { ChartMark, type ChartFact, type ChartMarkProps } from './ChartMark';
+export { Carousel, type CarouselProps } from './Carousel';
 export { Chip, type ChipProps } from './Chip';
 export { ComparisonBars } from './ComparisonBars';
 export { cx, focusRing } from './cx';

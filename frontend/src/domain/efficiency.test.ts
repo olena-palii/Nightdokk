@@ -41,27 +41,27 @@ it('averages rounds and first-round successes over finished runs only', () => {
   expect(metrics).toMatchObject({ runs: 3, finished: 2, firstRound: 1, avgRounds: 1.5 });
 });
 
-it('finds the gate that stops the largest share of the runs that reached it, with its commonest reason', () => {
-  const lint = (reason: string): StageLoop => ({ from: 'verify', to: 'implement', reason, atMin: 1 });
-  const { gates, weakest } = gateRoad([
-    run('a', { loops: [lint('Lint: unused import'), lint('Lint: missing semicolon')] }),
-    run('b', { loops: [lint('Unit test: off by one')] }),
-    run('c', { loops: [loop('review')] }),
-    run('d', {}),
+it('gives each gate its share of all returns, splits Checks by condition and counts the returns before your review', () => {
+  const { gates, returns, beforeYou, checks } = gateRoad([
+    run('a', { loops: [loop('verify'), loop('verify'), { ...loop('ci'), unmet: 'conflict' }] }),
+    run('b', { loops: [{ ...loop('ci'), unmet: 'comments' }, loop('review')] }),
+    run('c', { loops: [loop('review', true)] }),
+    run('d', { loops: [loop('review'), { ...loop('ci'), unmet: 'comments' }, { ...loop('ci'), unmet: 'comments' }] }),
+    run('e', { loops: [loop('review')] }),
   ]);
-  expect(gates.find((stop) => stop.gate === 'checks')).toMatchObject({
-    reached: 4,
-    sentBack: 2,
-    times: 3,
-    reason: { text: 'Lint', count: 2 },
-  });
-  expect(gates.find((stop) => stop.gate === 'agent_review')).toMatchObject({ reached: 4, sentBack: 1 });
-  expect(weakest).toBe('checks');
+  expect(gates).toEqual([
+    { gate: 'checks', times: 6, share: 0.6 },
+    { gate: 'agent_review', times: 3, share: 0.3 },
+    { gate: 'review', times: 1, share: 0.1 },
+  ]);
+  expect(checks).toEqual({ ci: 2, conflict: 1, comments: 3 });
+  expect([returns, beforeYou]).toEqual([10, 9]);
 });
 
-it('names no weakest gate when no gate sent anything back', () => {
-  expect(gateRoad([run('a', {})]).weakest).toBeNull();
-  expect(gateRoad([]).gates.every((stop) => stop.share === null)).toBe(true);
+it('gives no shares when no gate sent anything back', () => {
+  const { gates, returns } = gateRoad([run('a', {})]);
+  expect(returns).toBe(0);
+  expect(gates.map((stop) => stop.share)).toEqual([null, null, null]);
 });
 
 it('splits this week from the week before by the day each run last moved', () => {

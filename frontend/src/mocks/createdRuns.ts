@@ -390,7 +390,7 @@ export const CREATED_RUNS: Run[] = [
     branch: "fix/duplicate-import",
     loops: [
       { from: "verify", to: "implement", reason: "Three import tests failed", atMin: 26 },
-      { from: "ci", to: "implement", reason: "Merge conflict with main, 2 unresolved comments", atMin: 43 },
+      { from: "ci", to: "implement", reason: "Merge conflict with main, 2 unresolved comments", atMin: 43, unmet: "conflict" },
     ],
     steps: [
       { id: "s1", stage: "reproduce", label: "Reproduce duplicate rows", model: "gpt-6.2-sol", effort: "medium", agent: "tester", state: "done", attempts: 1, minutes: 11, tokens: 22_000, costUsd: null },

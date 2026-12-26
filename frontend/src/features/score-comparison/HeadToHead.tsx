@@ -1,12 +1,12 @@
 import { inkOf } from '@/styles/theme';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import type { ScoredCard } from '@/domain/scoreCards';
 import { COMPARISON_AXES, COMPARISON_AXIS_IDS } from '@/domain/groupComparison';
 import { Button, Panel } from '@/ui';
 import { ScoreRules } from './ScoreRules';
 import { ScoreRadar } from './ScoreRadar';
 
-type Side = Pick<ScoredCard<string>, 'group' | 'comparison' | 'score'> & { colour: string };
+type Side = Pick<ScoredCard<string>, 'group' | 'comparison' | 'score'> & { colour: string; name?: ReactNode };
 
 function tally(a: Side, b: Side): string {
   const wins = (x: Side, y: Side) =>
@@ -40,11 +40,11 @@ export function HeadToHead({ a, b, onClose }: { a: Side; b: Side; onClose?: () =
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-style-heading">
             <span style={{ color: inkOf(a.colour) }}>
-              {a.group} {a.score}
+              {a.name ?? a.group} {a.score}
             </span>{' '}
             against{' '}
             <span style={{ color: inkOf(b.colour) }}>
-              {b.group} {b.score}
+              {b.name ?? b.group} {b.score}
             </span>{' '}
             <span className="text-style-caption">(dashed)</span>
           </h3>

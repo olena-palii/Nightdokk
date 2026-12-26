@@ -15,6 +15,7 @@ import {
 import { useStageUsage } from '@/features/stage-config/stageUsage';
 import { BackButton, Badge, Button, EmptyState, PageHeader, Panel, Select, Switch } from '@/ui';
 import { AgentEditor, StageStepList } from '@/features/stage-steps/StageStepList';
+import { useLinkedProfile } from '@/features/orchestrator-profiles/useLinkedProfile';
 import { useProfilesStore } from '@/store/profiles';
 import { ProfileStages, profileTitle } from './ProfileStages';
 
@@ -224,6 +225,7 @@ function StageDetail({
 export interface StagesViewProps {
   stageKey: string | null;
   version?: string;
+  profile?: string;
   backLabel: string;
   onBack: () => void;
   onSelectStage: (id: StageConfigId) => void;
@@ -231,19 +233,29 @@ export interface StagesViewProps {
   onTrackExperiment: (id: StageConfigId, name: string, version: string) => void;
 }
 
-export function StagesView({ stageKey, version, backLabel, onBack, onSelectStage, onPreview, onTrackExperiment }: StagesViewProps) {
+export function StagesView({
+  stageKey,
+  version,
+  profile,
+  backLabel,
+  onBack,
+  onSelectStage,
+  onPreview,
+  onTrackExperiment,
+}: StagesViewProps) {
   const {
     current: { stages },
     update,
   } = useProfilesStore();
+  const { known } = useLinkedProfile(profile);
   const selected = stages.find((item) => item.id === stageKey) ?? null;
   const stageUsage = useStageUsage(selected?.id ?? null);
 
-  if (stageKey && !selected) {
+  if (!known || (stageKey && !selected)) {
     return (
       <div className="space-y-4">
         <BackButton destination={backLabel} onBack={onBack} />
-        <EmptyState>Unknown stage.</EmptyState>
+        <EmptyState>{known ? 'Unknown stage.' : 'Unknown profile.'}</EmptyState>
       </div>
     );
   }
@@ -270,6 +282,7 @@ export function StagesView({ stageKey, version, backLabel, onBack, onSelectStage
 
   return (
     <div className="space-y-4">
+      {profile === undefined ? null : <BackButton destination={backLabel} onBack={onBack} />}
       <PageHeader title="Stages" subtitle="When Work is done, Nightdokk opens the pull request. Both gates must pass before your review." />
 
       <ProfileStages onSelectStage={onSelectStage} />

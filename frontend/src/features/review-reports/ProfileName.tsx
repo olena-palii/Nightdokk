@@ -1,3 +1,4 @@
+import { ProfileLink } from '@/features/orchestrator-profiles/ProfileLink';
 import { useProfileColour } from '@/features/orchestrator-profiles/useProfileColour';
 
 export function ProfileName({ profile }: { profile: string }) {
@@ -5,9 +6,7 @@ export function ProfileName({ profile }: { profile: string }) {
   return (
     <span className="inline-flex min-w-0 items-center gap-2 text-style-label text-heading">
       <span aria-hidden className="size-2.5 shrink-0 rounded-dot" style={{ background: colour }} />
-      <span className="truncate" title={profile}>
-        {profile}
-      </span>
+      <ProfileLink profile={profile} className="truncate" />
     </span>
   );
 }

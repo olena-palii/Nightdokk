@@ -157,7 +157,6 @@
   --token-bar-radius: 3px;
   --token-bar-track: var(--token-border);
   --token-bar-track-height: var(--token-bar-height);
-  --token-meter-height: 0.375rem;
 
   --token-chart-bar-scale: 1;
   --token-chart-column: 60%;
