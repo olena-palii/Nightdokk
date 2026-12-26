@@ -10,7 +10,7 @@ async function open(page: Page, hash: string, width: number, height: number) {
 }
 
 test('session rows use the width of their box on a portrait tablet', async ({ page }) => {
-  await open(page, 'agents/sessions', tabletPortrait.width, tabletPortrait.height);
+  await open(page, 'sessions/active', tabletPortrait.width, tabletPortrait.height);
   const list = page.getByRole('tabpanel', { name: 'Run list' });
   await expect(list.getByRole('row').nth(1)).toBeVisible();
   const fill = await list.evaluate((panel) => {
@@ -29,7 +29,7 @@ test('session rows use the width of their box on a portrait tablet', async ({ pa
 });
 
 for (const [hash, width, height] of [
-  ['agents/sessions', phone.width, phone.height],
+  ['agents/done', phone.width, phone.height],
   ['agents/requests', phone.width, phone.height],
   ['agents/orchestrators/run-110/overview', tabletLandscape.width, tabletLandscape.height],
 ] as const) {

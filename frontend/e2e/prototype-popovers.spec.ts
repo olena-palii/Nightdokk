@@ -122,11 +122,10 @@ for (const { width, height } of [laptop, tabletLandscape, tabletPortrait, phone]
 const MODEL = 'Implement model';
 
 for (const { hash, name } of [
-  { hash: '#/agents/sessions', name: /^Sources/ },
   { hash: '#/stages/implement', name: MODEL },
   { hash: '#/blind-tests/new', name: 'Add version' },
 ]) {
-  test(`the keyboard opens, enters and leaves the ${String(name)} popup on ${hash}`, async ({ page }) => {
+  test(`the keyboard opens, enters and leaves the ${name} popup on ${hash}`, async ({ page }) => {
     await page.setViewportSize(laptop);
     await page.goto(`/prototype.html${hash}`);
     const opener = page.getByRole(name === MODEL ? 'combobox' : 'button', { name }).first();

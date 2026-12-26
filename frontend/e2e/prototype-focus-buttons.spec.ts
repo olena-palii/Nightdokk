@@ -15,7 +15,7 @@ async function box(locator: Locator) {
 const headedRoutes = [
   'inbox',
   'agents/orchestrators',
-  'agents/sessions',
+  'sessions/active',
   'stages',
   'library',
   'boards',

@@ -5,6 +5,7 @@ import { BlindTestsView } from '@/features/blind-tests/BlindTestsView';
 import { initialFullTab } from '@/features/agents/RunSections';
 import type { DetailTab } from '@/domain/detailTabs';
 import { AgentsView } from '@/features/agents/AgentsView';
+import { SessionsView } from '@/features/sessions/SessionsView';
 import { InboxView } from '@/features/attention/InboxView';
 import { BoardsView } from '@/features/boards/BoardsView';
 import { ExperimentsView } from '@/features/experiments/ExperimentsView';
@@ -58,21 +59,26 @@ function AttentionPage({ nav: { navigate } }: PageProps<'attention'>) {
   return <InboxView onOpenConversion={(conversion) => openConversion(conversion, navigate)} />;
 }
 
-function AgentsPage({ route, nav: { navigate, backRoute, defaultTab } }: PageProps<'agents'>) {
-  return (
-    <AgentsView
-      tab={route.tab}
-      selectedRunId={route.runId}
-      detailTab={route.detailTab}
-      onTabChange={(tab) => navigate({ ...route, tab, runId: null, target: undefined })}
-      onSelectRun={(runId, tab) => {
-        const previousTab = !route.runId && backRoute.page === 'agents' ? backRoute.detailTab : route.detailTab;
-        navigate({ ...route, runId, detailTab: tab ?? previousTab, target: undefined });
-      }}
-      onDetailTabChange={(detailTab) => navigate({ ...route, detailTab, target: undefined })}
-      onOpenFullPage={(runId) => navigate({ page: 'run', runId, tab: defaultTab(runId) })}
-    />
-  );
+function runListProps<R extends RouteOfPage['agents' | 'sessions']>(route: R, { navigate, backRoute, defaultTab }: PageNavigation) {
+  return {
+    selectedRunId: route.runId,
+    detailTab: route.detailTab,
+    onTabChange: (tab: R['tab']) => navigate({ ...route, tab, runId: null, target: undefined } as PrototypeRoute),
+    onSelectRun: (runId: string | null, tab?: DetailTab) => {
+      const previousTab = !route.runId && backRoute.page === route.page ? backRoute.detailTab : route.detailTab;
+      navigate({ ...route, runId, detailTab: tab ?? previousTab, target: undefined });
+    },
+    onDetailTabChange: (detailTab: DetailTab) => navigate({ ...route, detailTab, target: undefined }),
+    onOpenFullPage: (runId: string) => navigate({ page: 'run', runId, tab: defaultTab(runId) }),
+  };
+}
+
+function AgentsPage({ route, nav }: PageProps<'agents'>) {
+  return <AgentsView {...runListProps(route, nav)} tab={route.tab} />;
+}
+
+function SessionsPage({ route, nav }: PageProps<'sessions'>) {
+  return <SessionsView {...runListProps(route, nav)} tab={route.tab} />;
 }
 
 function RunPage({ route, nav: { replace, backRoute, goBack, defaultTab } }: PageProps<'run'>) {
@@ -220,6 +226,7 @@ function ExperimentsPage({ route, nav: { navigate } }: PageProps<'experiments'>)
 const PAGES: { [P in Page]: (props: PageProps<P>) => ReactNode } = {
   attention: AttentionPage,
   agents: AgentsPage,
+  sessions: SessionsPage,
   run: RunPage,
   stages: StagesPage,
   library: LibraryPage,

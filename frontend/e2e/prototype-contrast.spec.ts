@@ -42,8 +42,13 @@ const PAGES = [
       '.rail-marks > [data-phase="done"] > i',
       '.rail-marks > [data-phase="failed"] > i',
       '.rail-marks > [data-phase="needs_you"] > i',
-      'input[type="checkbox"]',
     ],
+  },
+  {
+    route: 'statistics/definitions',
+    title: 'Statistics',
+    ready: 'Filter definitions',
+    shapes: ['.chart-manual', '.chart-review', '.level > *', 'input[type="checkbox"]'],
   },
   {
     route: 'boards',
@@ -140,12 +145,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.goto(`/prototype.html#/${route}`);
       await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
       await expect(page.locator('main').getByText(ready).first()).toBeVisible();
-      if (route === 'agents/requests') {
-        await page.getByRole('button', { name: /^Sources/ }).click();
-        const boxes = page.getByRole('group', { name: 'Visible run sources' }).getByRole('checkbox');
+      if (route === 'statistics/definitions') {
+        const boxes = page.getByRole('group', { name: 'Filter definitions' }).getByRole('checkbox');
         await boxes.first().press('Space');
-        await expect(boxes.first()).not.toBeChecked();
-        await expect(boxes.nth(1)).toBeChecked();
+        await expect(boxes.first()).toBeChecked();
+        await expect(boxes.nth(1)).not.toBeChecked();
         await expect(boxes.first()).toHaveCSS('appearance', 'none');
       }
       if (title === 'Settings') await page.getByRole('tab', { name: 'Sounds' }).click();

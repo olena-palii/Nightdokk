@@ -54,6 +54,7 @@ export const RUN_AGENT_SEEDS: Record<string, AgentSeed> = {
   'run-119': { agent: 'Cove', profile: DEFAULT_PROFILE, report: 'The backup time shows in Settings and the pull request is open. CI cannot start until the minutes reset.' },
   'desk-7f3a': { agent: 'Cove', profile: DEFAULT_PROFILE, report: "I'm waiting for a permission in Claude Desktop before I touch the release notes script." },
   'term-91c2': { agent: 'Orbit', profile: DEFAULT_PROFILE, report: 'The statement parser re-reads the file once per row. I explained it in the terminal.' },
+  'desk-2c18': { agent: 'Fern', profile: DEFAULT_PROFILE, report: 'The settings export command has its new name. I updated its help text in Claude Desktop.' },
   'mgr-inbox': { agent: 'Pip', profile: DEFAULT_PROFILE, report: "I'm triaging your inbox." },
   'mgr-boards': { agent: 'Ember', profile: DEFAULT_PROFILE, report: "I'm watching the boards." },
 };

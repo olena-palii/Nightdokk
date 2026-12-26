@@ -6,7 +6,7 @@ export const isRequest = (run: Run) => isWorkingRun(run) && (run.status.state ==
 
 export const isReadyForYou = (run: Run) => isWorkingRun(run) && run.pr?.review === 'awaiting_you';
 
-export function runTab(run: Run): Exclude<AgentTab, 'sessions'> {
+export function runTab(run: Run): AgentTab {
   if (isRequest(run)) return 'requests';
   if (isReadyForYou(run)) return 'ready';
   return run.status.state === 'completed' || run.status.state === 'cancelled' ? 'done' : 'orchestrators';
