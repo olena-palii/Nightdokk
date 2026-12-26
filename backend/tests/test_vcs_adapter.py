@@ -83,6 +83,27 @@ def test_list_worktrees_discovers_main_feature_detached_and_root_clones(
     assert paths.count(feature_wt.resolve()) == 1
 
 
+@pytest.mark.parametrize("locked", [False, True])
+def test_list_worktrees_leaves_out_a_worktree_whose_folder_was_deleted(
+    tmp_path: Path, isolated_git_env: None, locked: bool
+) -> None:
+    repo = tmp_path / "repo"
+    _init_repo_with_commit(repo)
+    deleted, kept = tmp_path / "a-deleted", tmp_path / "b-kept"
+    _git(repo, "worktree", "add", str(deleted), "-b", "deleted")
+    _git(repo, "worktree", "add", str(kept), "-b", "kept")
+    if locked:
+        _git(repo, "worktree", "lock", str(deleted))
+    shutil.rmtree(deleted)
+
+    listed = GitVcsAdapter(Path(GIT)).list_worktrees(repo, None)
+
+    assert [(tree.path, tree.branch) for tree in listed] == [
+        (repo.resolve(), "main"),
+        (kept.resolve(), "kept"),
+    ]
+
+
 def test_list_worktrees_rejects_non_repo_and_missing_root(
     tmp_path: Path, isolated_git_env: None
 ) -> None:

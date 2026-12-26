@@ -142,9 +142,9 @@ class GitVcsAdapter:
 
         porcelain = self._run(["worktree", "list", "--porcelain"], repo_path)
         blocks = [block for block in porcelain.strip().split("\n\n") if block.strip()]
-        worktrees = _read_checkouts(
-            lambda block: self._worktree(*_parse_worktree_block(block)), blocks
-        )
+        listed = map(_parse_worktree_block, blocks)
+        present = [checkout for checkout in listed if checkout[0].is_dir()]
+        worktrees = _read_checkouts(lambda checkout: self._worktree(*checkout), present)
 
         if worktrees_root is not None:
             seen_paths = {worktree.path for worktree in worktrees}
