@@ -15,6 +15,7 @@ class Protection(StrEnum):
     ONE_AT_A_TIME = "approvals and the tick take turns"
     RUN_SAVED_FIRST = "the run is saved before its next step starts"
     REPORTS_NO_MOVE = "an approval that moved nothing is not a success"
+    FAILS_UNREADABLE = "a run whose profile cannot be read fails"
 
 
 class Attempt(NamedTuple):
@@ -39,11 +40,13 @@ class State(NamedTuple):
     second: Place = IDLE
     tick: Place = IDLE
     false_success: bool = False
+    readable: bool = True
     bad_results: int = 0
     outages: int = 0
     save_failures: int = 0
     start_failures: int = 0
     restarts: int = 0
+    damages: int = 0
 
 
 class Step(NamedTuple):
@@ -66,6 +69,9 @@ class Model:
         yield from self._ticks(s)
         for actor in ACTORS:
             yield from self._moves(s, actor)
+        if s.damages:
+            damaged = s._replace(readable=False, damages=s.damages - 1)
+            yield Step("the stored profile is damaged", damaged)
         if s.restarts:
             calm = s._replace(first=IDLE, second=IDLE, tick=IDLE, restarts=s.restarts - 1)
             yield Step("Nightdokk restarts", calm)
@@ -117,6 +123,9 @@ class Model:
         match place.at:
             case "idle":
                 return
+            case "ask" | "move" if not s.readable:
+                failed = self.has(Protection.FAILS_UNREADABLE)
+                yield from _saves(s, actor, done._replace(run="failed") if failed else done)
             case "ask":
                 yield from _saves(s, actor, done._replace(run="waiting"))
             case "cancel":

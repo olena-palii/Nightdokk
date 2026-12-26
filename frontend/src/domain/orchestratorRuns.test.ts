@@ -74,6 +74,13 @@ describe('orchestrator runs list', () => {
     expect(whyLine(exhausted(), 'live')).toBe('Step build still failed its checks after 5 rounds');
   });
 
+  it('says that the stored profile could not be read', () => {
+    const reason = { kind: 'profile_unreadable', error: 'steps: too short' } as const;
+    expect(whyLine(run('a', { state: 'failed', reason }), 'live')).toBe(
+      'The run could not go on, because its stored profile could not be read: steps: too short',
+    );
+  });
+
   it('shows nothing as running without a connection, but keeps finished runs', () => {
     expect(stateLabel(run('a'), 'offline')).toBe('Unknown');
     expect(whyLine(run('a'), 'offline')).toContain('No live connection');
