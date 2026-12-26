@@ -1,8 +1,10 @@
 import gzip
+import io
 import json
 import logging
 import os
 import stat
+import zlib
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -59,6 +61,16 @@ def append_pending_line(pending: Path, stream: Path, raw: bytes, checkpoint: str
         os.fsync(output.fileno())
 
 
+def archive_holds(archive: Path, content: bytes) -> bool:
+    with open(archive, "rb", opener=open_regular_file) as source:
+        packed = source.read(2 * len(content) + 1024)
+    try:
+        with gzip.GzipFile(fileobj=io.BytesIO(packed)) as unpacked:
+            return unpacked.read(len(content) + 1) == content
+    except (EOFError, zlib.error):
+        return False
+
+
 def archive_stream(stream: Path, max_bytes: int) -> None:
     if not stream.exists():
         return
@@ -66,14 +78,18 @@ def archive_stream(stream: Path, max_bytes: int) -> None:
         content = source.read(max_bytes + 1)
     if len(content) > max_bytes:
         raise OSError(f"{stream} is larger than the {max_bytes} bytes a log can reach")
-    temporary = stream.with_suffix(".jsonl.gz.tmp")
-    temporary.unlink(missing_ok=True)
-    with (
-        open(temporary, "xb", opener=open_without_symlinks) as output,
-        gzip.GzipFile(fileobj=output, mode="wb") as target,
-    ):
-        target.write(content)
-    temporary.replace(stream.with_suffix(".jsonl.gz"))
+    archive = stream.with_suffix(".jsonl.gz")
+    if not archive.exists():
+        temporary = stream.with_suffix(".jsonl.gz.tmp")
+        temporary.unlink(missing_ok=True)
+        with (
+            open(temporary, "xb", opener=open_without_symlinks) as output,
+            gzip.GzipFile(fileobj=output, mode="wb") as target,
+        ):
+            target.write(content)
+        temporary.replace(archive)
+    elif not archive_holds(archive, content):
+        raise OSError(f"{archive} already holds a different log, so both files stay")
     stream.unlink()
 
 

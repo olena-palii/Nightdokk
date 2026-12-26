@@ -108,3 +108,32 @@ def test_a_huge_log_is_refused_without_being_read_into_memory(stream: Path) -> N
         tracemalloc.stop()
 
     assert peak < 8 * 1024 * 1024
+
+
+@pytest.mark.parametrize(
+    "kept",
+    [
+        gzip.compress(LOG + b"more"),
+        gzip.compress(b"other"),
+        gzip.compress(LOG)[:-4],
+        b"\x1f\x8b\x08\x00" + bytes(6) + b"\xff" * 8,
+        b"not an archive",
+    ],
+)
+def test_an_archive_of_another_log_is_not_replaced(stream: Path, kept: bytes) -> None:
+    archive = stream.with_name("stream.jsonl.gz")
+    archive.write_bytes(kept)
+
+    with pytest.raises(OSError):
+        archive_stream(stream, len(LOG))
+
+    assert archive.read_bytes() == kept
+    assert stream.read_bytes() == LOG
+
+
+def test_an_archive_of_the_same_log_lets_the_log_go(stream: Path) -> None:
+    stream.with_name("stream.jsonl.gz").write_bytes(gzip.compress(LOG))
+
+    archive_stream(stream, len(LOG))
+
+    assert_archived(stream)

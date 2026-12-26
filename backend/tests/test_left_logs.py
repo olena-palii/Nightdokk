@@ -24,6 +24,7 @@ def a_session(lifecycle: Lifecycle) -> Session:
 
 def leave_log(service: SessionService, session_id: UUID) -> Path:
     stream = service.artifact_directory(session_id) / "stream.jsonl"
+    stream.with_name("stream.jsonl.gz").unlink(missing_ok=True)
     stream.write_bytes(LOG)
     return stream
 

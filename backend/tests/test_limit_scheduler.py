@@ -1,6 +1,5 @@
 from dataclasses import replace
 from datetime import timedelta
-from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
@@ -284,8 +283,14 @@ def test_an_error_after_the_last_attempt_does_not_hold_back_other_sessions(
         _wait_for_resume(lifecycle)
     _pause(lifecycle, healthy)
     clock.offset += RESET
-    archive: Path = service.artifact_directory(broken.id) / "stream.jsonl.gz"
-    archive.mkdir()
+    hold = service.hold_for_problem
+
+    def hold_and_fail(session_id: UUID, expected: SessionState, error: Exception) -> None:
+        hold(session_id, expected, error)
+        if session_id == broken.id:
+            raise RuntimeError("the hold failed")
+
+    monkeypatch.setattr(service, "hold_for_problem", hold_and_fail)
 
     scheduler.tick()
 
