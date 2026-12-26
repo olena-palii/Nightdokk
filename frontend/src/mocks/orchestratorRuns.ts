@@ -63,7 +63,7 @@ export const ORCHESTRATOR_RUNS: Run[] = [
     steps: [
       { id: "s1", stage: "reproduce", label: "Reproduce $0.01 delta in fixture", model: "claude-sonnet", modelVersion: "5.6", effort: "medium", agent: "tester", state: "done", attempts: 1, minutes: 11, tokens: 31_200, costUsd: 0.13 },
       { id: "s2", stage: "implement", label: "Confirm rounding policy with owner", model: "claude-sonnet", modelVersion: "5.6", effort: "medium", agent: "coder", state: "waiting", attempts: 1, minutes: 7, tokens: 18_400, costUsd: 0.08 },
-      { id: "s3", stage: "implement", label: "Update exporter & golden tests", model: "gpt-sol", modelVersion: null, effort: "medium", agent: "verifier", state: "pending", attempts: 0, minutes: 0, tokens: 0, costUsd: null },
+      { id: "s3", stage: "implement", label: "Update exporter & golden tests", model: "gpt-sol", modelVersion: "6.2", effort: "medium", agent: "verifier", state: "pending", attempts: 0, minutes: 0, tokens: 0, costUsd: null },
     ],
     stream: [
       { stage: "reproduce", minutesAgo: 18, at: "09:03:18", kind: "text", text: "I’ll have the tester compare the exported rows with the bank statement, starting with the accounts that mix EUR and USD." },
@@ -235,7 +235,7 @@ export const ORCHESTRATOR_RUNS: Run[] = [
       { id: "s1", stage: "implement", label: "Define palette & typography", model: "claude-sonnet", modelVersion: "5.6", effort: "medium", agent: "coder", state: "done", attempts: 1, minutes: 21, tokens: 42_000, costUsd: 0.18 },
       { id: "s2", stage: "implement", label: "Build shared UI primitives", model: "claude-sonnet", modelVersion: "5.6", effort: "medium", agent: "coder", state: "done", attempts: 1, minutes: 30, tokens: 61_500, costUsd: 0.24 },
       { id: "s3", stage: "refactor", label: "Wire feature flags & gallery", model: "claude-sonnet", modelVersion: "5.6", effort: "medium", agent: "coder", state: "waiting", attempts: 1, minutes: 14, tokens: 28_100, costUsd: 0.11 },
-      { id: "s4", stage: "verify", label: "Run UI tests & typecheck", model: "gpt-sol", modelVersion: null, effort: "medium", agent: "verifier", state: "pending", attempts: 0, minutes: 0, tokens: 0, costUsd: null },
+      { id: "s4", stage: "verify", label: "Run UI tests & typecheck", model: "gpt-sol", modelVersion: "6.2", effort: "medium", agent: "verifier", state: "pending", attempts: 0, minutes: 0, tokens: 0, costUsd: null },
     ],
     stream: [
       { stage: "implement", minutesAgo: 8, at: "02:31:23", kind: "read", text: "frontend/src/styles/palette.css", call: { id: "call-ui-1", status: "done", output: "1602 lines", seconds: 1 } },

@@ -59,7 +59,7 @@ export const LIMIT_RUNS: Run[] = [
     elapsedSec: 1320,
     steps: [
       { id: "s1", stage: "implement", label: "Show the last backup time", model: "claude-sonnet", modelVersion: "5.6", effort: "medium", agent: "coder", state: "done", attempts: 1, minutes: 19, tokens: 142_000, costUsd: 0.8 },
-      { id: "s2", stage: "review", label: "Review the change", model: "claude-opus", modelVersion: null, effort: "high", agent: "reviewer", state: "pending", attempts: 0, minutes: 0, tokens: 0, costUsd: null },
+      { id: "s2", stage: "review", label: "Review the change", model: "claude-opus", modelVersion: "5.6", effort: "high", agent: "reviewer", state: "pending", attempts: 0, minutes: 0, tokens: 0, costUsd: null },
     ],
     pr: {
       number: 224,
