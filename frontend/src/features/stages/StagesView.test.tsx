@@ -56,6 +56,15 @@ describe('StagesView', () => {
     expect(screen.getByRole('region', { name: 'Profile: Low cost, unsaved edits' })).toBeVisible();
   });
 
+  it('opens the profile of a link again after another one was chosen on the plain Stages page', () => {
+    const { show } = renderStages(null, 'Low cost');
+    show(null);
+    chooseValue(screen.getByRole('combobox', { name: 'Orchestrator profile' }), 'Double review');
+    expect(screen.getByRole('region', { name: 'Profile: Double review' })).toBeVisible();
+    show(null, 'Low cost');
+    expect(screen.getByRole('region', { name: 'Profile: Low cost' })).toBeVisible();
+  });
+
   it('says when a link names a profile that does not exist, and shows no way back without a link', () => {
     const { show } = renderStages(null, 'Gone');
     expect(screen.getByText('Unknown profile.')).toBeVisible();

@@ -247,7 +247,7 @@ export function StagesView({
     current: { stages },
     update,
   } = useProfilesStore();
-  const { known } = useLinkedProfile(profile);
+  const { known } = useLinkedProfile(profile, stageKey !== null);
   const selected = stages.find((item) => item.id === stageKey) ?? null;
   const stageUsage = useStageUsage(selected?.id ?? null);
 
