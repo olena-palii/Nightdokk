@@ -9,7 +9,7 @@ import { findTsViolations } from './typescript.mjs';
 export const ALLOW_LIST = 'scripts/test-hygiene/allowed.txt';
 const DOCS = 'docs/development.md#test-hygiene';
 const PYTHON_READER = 'scripts/test-hygiene/read_python.py';
-const SEARCHED = ['backend/src', 'backend/tests', 'frontend/src', 'frontend/e2e', 'scripts'];
+const SEARCHED = ['backend/src', 'backend/tests', 'backend/models', 'frontend/src', 'frontend/e2e', 'scripts'];
 const CONFIG = /^frontend\/(vite|vitest|playwright)[^/]*\.[cm]?[jt]s$/;
 const CONFIG_FILES = [
   'package.json',
