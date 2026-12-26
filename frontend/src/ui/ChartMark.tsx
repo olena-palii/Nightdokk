@@ -5,22 +5,24 @@ import { Popover } from './Popover';
 export interface ChartMarkProps {
   title: string;
   facts: readonly (readonly [name: string, value: string])[];
+  footer?: { text: string; content: ReactNode };
   className?: string;
   style?: CSSProperties;
   children?: ReactNode;
 }
 
-export function ChartMark({ title, facts, className, style, children }: ChartMarkProps) {
+export function ChartMark({ title, facts, footer, className, style, children }: ChartMarkProps) {
   const mark = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const show = () => setOpen(true);
   const hide = () => setOpen(false);
+  const spoken = [...facts.map(([name, value]) => `${name} ${value}`), ...(footer ? [footer.text] : [])].join(', ');
   return (
     <>
       <button
         ref={mark}
         type="button"
-        aria-label={`${title}: ${facts.map(([name, value]) => `${name} ${value}`).join(', ')}`}
+        aria-label={`${title}: ${spoken}`}
         className={cx('cursor-pointer', focusRing, className)}
         style={style}
         onClick={show}
@@ -48,6 +50,7 @@ export function ChartMark({ title, facts, className, style, children }: ChartMar
             </div>
           ))}
         </dl>
+        {footer && <div className="mt-2 border-t border-divider pt-2">{footer.content}</div>}
       </Popover>
     </>
   );

@@ -61,7 +61,9 @@ export interface CostBar {
   key: string;
   pullRequest: number;
   finishedAt: string;
-  lines: number;
+  added: number;
+  removed: number;
+  files: number;
   reviews: number;
   reviewers: readonly Reviewer[];
   parts: readonly { part: CostPart; value: number }[];
@@ -98,7 +100,9 @@ export function costBars(
         key: `${latest.projectId}-${String(latest.pullRequest)}-${latest.finishedAt}-${latest.reviewer}`,
         pullRequest: latest.pullRequest,
         finishedAt: latest.finishedAt,
-        lines,
+        added: latest.added,
+        removed: latest.removed,
+        files: latest.files,
         reviews: group.length,
         reviewers: REVIEWERS.filter((reviewer) => group.some((review) => review.reviewer === reviewer)),
         parts,

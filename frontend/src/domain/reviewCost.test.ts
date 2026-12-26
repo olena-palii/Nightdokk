@@ -58,6 +58,7 @@ describe('costBars', () => {
     const empty = review(9, 4, { added: 0, removed: 0 });
     const bars = costBars([...REVIEWS, empty], { scope: 'all', measure: 'steps', perLine: true });
     expect(bars.map((bar) => bar.value)).toEqual([2, 2, 0.5]);
+    expect(bars[0]).toMatchObject({ added: 8, removed: 2, files: 1 });
   });
 });
 

@@ -347,8 +347,9 @@ export function TabsMetersPage() {
           title="Pull request #12"
           facts={[
             ['Tokens', '84k'],
-            ['Changed lines', '120'],
+            ['Reviews', '2'],
           ]}
+          footer={{ text: '120 lines changed', content: '120 lines changed' }}
           className="flex h-24 w-9 items-end">
           <span className="chart-lead h-full w-full" />
         </ChartMark>

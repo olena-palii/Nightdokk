@@ -53,6 +53,8 @@ it('explains a bar while the pointer is on it', () => {
   expect(screen.queryByRole('tooltip', { hidden: true })).not.toBeInTheDocument();
   fireEvent.mouseEnter(bar);
   expect(screen.getByRole('tooltip', { hidden: true })).toHaveTextContent('Together397k tokens per changed line');
+  expect(screen.getByRole('tooltip', { hidden: true })).toHaveTextContent('Pull request size+1 −1 · 1 file');
+  expect(screen.getByRole('tooltip', { hidden: true })).toHaveTextContent(/Finished\d+ Dec, \d\d:\d\d/);
   fireEvent.mouseLeave(bar);
   expect(screen.queryByRole('tooltip', { hidden: true })).not.toBeInTheDocument();
 });

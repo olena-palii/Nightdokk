@@ -1,5 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { formatMoment } from '@/domain/format';
 import type { CostBar } from '@/domain/reviewCost';
+import { LineCounts } from '@/features/pull-request-link/LineChanges';
 import { Button, ChartMark, cx, focusRing } from '@/ui';
 import { formatAmount, PART_LOOK, ReviewerIcon, reviewerName } from '@/features/review-cost-parts/reviewers';
 import { useHistoryScroll } from './useHistoryScroll';
@@ -11,16 +13,34 @@ function factsOf(bar: CostBar, unit: string) {
     ['Model', bar.reviewers.map(reviewerName).join(', ')] as const,
     ...(bar.parts.length > 1 ? bar.parts.map(({ part, value }) => [PART_LOOK[part].label, formatAmount(value)] as const) : []),
     ['Together', `${formatAmount(bar.value)} ${unit}`] as const,
-    ['Changed lines', String(bar.lines)] as const,
     ...(bar.reviews > 1 ? [['Reviews', String(bar.reviews)] as const] : []),
-    ['Finished (UTC)', bar.finishedAt.slice(0, 16).replace('T', ' ')] as const,
+    ['Finished', formatMoment(new Date(bar.finishedAt))] as const,
   ];
+}
+
+function sizeOf({ added, removed, files }: CostBar) {
+  const changed = `${String(files)} ${files === 1 ? 'file' : 'files'}`;
+  return {
+    text: `Pull request size ${String(added)} lines added, ${String(removed)} removed in ${changed}`,
+    content: (
+      <p className="flex items-baseline justify-between gap-4 whitespace-nowrap">
+        Pull request size
+        <span>
+          <LineCounts added={added} removed={removed} /> · {changed}
+        </span>
+      </p>
+    ),
+  };
 }
 
 function Column({ bar, top, unit }: { bar: CostBar; top: number; unit: string }) {
   const height = percent(Math.min(1, bar.value / top));
   return (
-    <ChartMark title={`Pull request #${String(bar.pullRequest)}`} facts={factsOf(bar, unit)} className="group block w-full hover:bg-hover">
+    <ChartMark
+      title={`Pull request #${String(bar.pullRequest)}`}
+      facts={factsOf(bar, unit)}
+      footer={sizeOf(bar)}
+      className="group block w-full hover:bg-hover">
       <span className="relative mt-6 block h-48">
         <span className="absolute inset-x-0 text-center text-style-caption text-text tabular-nums" style={{ bottom: height }}>
           {formatAmount(bar.value)}
