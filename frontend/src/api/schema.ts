@@ -670,6 +670,7 @@ export interface components {
             | components['schemas']['BranchFetchFailedReason']
             | components['schemas']['RetriesExhaustedReason']
             | components['schemas']['RoundsExhaustedReason']
+            | components['schemas']['ProfileUnreadableReason']
           )
         | null;
       id: string;
@@ -684,6 +685,10 @@ export interface components {
     OrchestratorRunState: 'queued' | 'running' | 'waiting_input' | 'paused_limit' | 'completed' | 'failed' | 'cancelled';
     PausedLimitInfo: {
       resume_at: string;
+    };
+    ProfileUnreadableReason: {
+      error: string;
+      kind: 'profile_unreadable';
     };
     ProjectResponse: {
       created_at: string;
@@ -904,6 +909,7 @@ export interface components {
             | components['schemas']['BranchFetchFailedReason']
             | components['schemas']['RetriesExhaustedReason']
             | components['schemas']['RoundsExhaustedReason']
+            | components['schemas']['ProfileUnreadableReason']
             | components['schemas']['UsageLimitReason']
             | components['schemas']['NodeUnavailableReason']
             | components['schemas']['RetryingReason']

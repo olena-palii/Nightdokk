@@ -205,6 +205,8 @@ flowchart LR
 
 `agent-artifacts` fixes the problem listed first in [known issues](./known-issues.md#fix-first).
 
+Build `agent-artifacts` on one new module that owns a session's `/artifacts` folder. Today `app/sessions.py`, `app/stream_files.py`, `app/orchestrator_runner.py`, and `app/session_requests.py` each know part of its rules. The module knows which files in the folder are Nightdokk's own, opens a file without following symbolic links, copies the agent's files to the next step, and archives the log. The list of agent files then leaves out Nightdokk's own files without a second copy of their names. `app/retention.py` and `features/local_checks/` stay as they are.
+
 | Feature | What you get | Milestone | Needs | Touches |
 |---|---|---|---|---|
 | `agent-artifacts` | Files an agent writes are listed, and browser tests run in CI | next | – | `sessions` |
@@ -315,7 +317,7 @@ flowchart LR
 | `chat-export` | Download a run's conversation as Markdown, with the commands it ran and its task lists | next | `run-activity` | `runs-ui` |
 | `multi-answer` | An agent's question can accept several answers, shown as checkboxes | next | `run-message` | `runs-ui`, `providers` |
 | `tool-approvals` | A session Nightdokk started can wait for your permission before a tool call: the chat shows the exact command with Allow and Deny, and a denial can carry a reason | next | `run-activity` | `runs-ui`, `sessions`, `providers` |
-| `session-mirror` | The Sessions tab also shows the Claude Code sessions started outside Nightdokk, such as in Claude Desktop, read-only, with their activity and a note when one waits for a permission there | next | `run-activity`, `sessions-tab` | `runs-ui`, `providers` |
+| `session-mirror` | The Sessions tab also shows the Claude Code sessions started outside Nightdokk, such as in Claude Desktop, read-only, with their activity and a note when one waits for a permission there. Managers can read these sessions, but Nightdokk refuses any action on them: a message, a reply, a pause, or a cancel | next | `run-activity`, `sessions-tab` | `runs-ui`, `providers` |
 | `resource-usage` | A run shows how much CPU and memory its working container uses now, and afterwards the peak, with the stage and the agent that caused it | mvp | – | `sandbox` |
 | `run-timeline` | The main events of a run in order | next | – | – |
 | `worktree-cleanup` | Archived runs leave nothing behind: their worktrees and branches are listed and removed on your OK, and a branch with work that is not merged or pushed is kept | next | `runs-list` | `git` |
@@ -938,7 +940,7 @@ Only the features that come up first. Add the others when their turn comes.
 
 | Feature | Done when |
 |---|---|
-| `agent-artifacts` | A screenshot made by a real agent is listed |
+| `agent-artifacts` | A screenshot made by a real agent is listed, Nightdokk's own log files are not, and their names are kept in one module |
 | `item-keys` | A moved or deleted item keeps its key, a new one never reuses it, and two projects cannot share a prefix |
 | `codex-signals` | A recorded question and a recorded limit put the session in `waiting_input` and `paused_limit` |
 | `antigravity-signals` | The same as for Codex |

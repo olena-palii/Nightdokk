@@ -116,6 +116,8 @@ def git(repo: Path, *args: str) -> str:
 
 
 class HandoffNode(FakeExecutionNode):
+    handed_over: frozenset[str] = frozenset()
+
     def stream_logs(self, container_id: str) -> Iterator[str]:
         if container_id == "1" and self.lines == ["done"]:
             first = self.launched[0]
@@ -124,6 +126,8 @@ class HandoffNode(FakeExecutionNode):
             git(first.workspace, "commit", "-m", "step output")
             (first.artifacts / "PLAN.md").write_text("the approved plan")
             (first.artifacts / "skipped").symlink_to(first.artifacts / "PLAN.md")
+        if container_id != "1" and len(self.launched) == 2:
+            self.handed_over = frozenset(path.name for path in self.launched[1].artifacts.iterdir())
         yield from super().stream_logs(container_id)
 
 
@@ -196,6 +200,7 @@ def test_approval_and_handoff_in_one_workspace(
     run_id = str(created.json()["id"])
     wait_for(client, run_id, "waiting_input")
     assert len(execution.launched) == 1
+    (execution.launched[0].artifacts / "stream.jsonl.gz.tmp").write_bytes(b"leftover")
     approved = approve_shown_step(client, run_id)
     assert approved.status_code == 200, approved.text
     wait_for(client, run_id, "completed")
@@ -205,7 +210,9 @@ def test_approval_and_handoff_in_one_workspace(
     assert first.artifacts != second.artifacts
     assert (second.workspace / "predecessor.txt").read_text() == "committed"
     assert (second.artifacts / "PLAN.md").read_text() == "the approved plan"
-    assert "skipped" not in {path.name for path in second.artifacts.iterdir()}
+    assert isinstance(execution, HandoffNode)
+    assert "PLAN.md" in execution.handed_over
+    assert not execution.handed_over & {"skipped", "stream.jsonl.gz.tmp"}
     assert git(second.workspace, "config", "--get", "remote.origin.pushurl") == "DISABLED"
 
     repo = first.workspace.parents[2] / "repo"

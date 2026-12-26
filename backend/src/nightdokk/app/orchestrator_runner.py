@@ -11,6 +11,7 @@ from threading import RLock
 from uuid import UUID, uuid4
 
 from nightdokk.app.node_watch import require_node
+from nightdokk.app.run_profiles import ProfileUnreadableError, read_profile
 from nightdokk.app.sessions import SessionService
 from nightdokk.app.stopping import StoppingError
 from nightdokk.app.workspaces import CloneSource, SharedWorkspace
@@ -26,6 +27,7 @@ from nightdokk.core.models import (
     OrchestratorLink,
     OrchestratorRun,
     OrchestratorRunState,
+    ProfileUnreadableReason,
     RetriesExhaustedReason,
     RoundsCause,
     RoundsExhaustedReason,
@@ -53,7 +55,7 @@ from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
 
 _logger = logging.getLogger(__name__)
 _START_ERRORS = (LookupError, ValueError, OSError, RuntimeError)
-_STREAM_FILES = {"stream.jsonl", "stream.jsonl.gz", "stream.pending"}
+_STREAM_FILES = {"stream.jsonl", "stream.jsonl.gz", "stream.jsonl.gz.tmp", "stream.pending"}
 
 
 def _copy_artifacts(source: Path, destination: Path) -> None:
@@ -238,7 +240,7 @@ class OrchestratorRunner:
             free -= 1
 
     def _launch_first(self, run: OrchestratorRun) -> OrchestratorRun:
-        spec = self._spec(run)
+        spec = read_profile(self._snapshots, run.snapshot_id)
         return self._launch(run, spec, self._first_start(run, spec))
 
     def _start_lost_step(self, run: OrchestratorRun) -> OrchestratorRun:
@@ -249,10 +251,6 @@ class OrchestratorRunner:
         except _START_ERRORS as exc:
             self._fail_unstarted(run, exc)
             return self._runs.get_run(run.id)
-
-    def _spec(self, run: OrchestratorRun) -> OrchestratorSpec:
-        snapshot = self._snapshots.get_snapshot(run.snapshot_id)
-        return OrchestratorSpec.model_validate_json(snapshot.payload_json)
 
     @staticmethod
     def _require_capabilities(spec: OrchestratorSpec, node: Node) -> None:
@@ -322,7 +320,7 @@ class OrchestratorRunner:
             self._reconcile_started()
             for run in self._runs.list_running_runs():
                 try:
-                    self._advance(run)
+                    self._move_on(run)
                 except StoppingError:
                     raise
                 except Exception:
@@ -334,9 +332,16 @@ class OrchestratorRunner:
             run = self._runs.get_run(run_id)
             require_open_approval(run, self._runs.step_sessions(run_id), session_id)
             require_node(self._execution)
-            moved = self._advance(run, approved=True)
+            moved = self._move_on(run, approved=True)
             require_moved(moved)
             return moved
+
+    def _move_on(self, run: OrchestratorRun, *, approved: bool = False) -> OrchestratorRun:
+        try:
+            return self._advance(run, approved=approved)
+        except ProfileUnreadableError as exc:
+            failure = ProfileUnreadableReason(error=exc.error)
+            return self._state(run, OrchestratorRunState.FAILED, run.current_step_id, failure)
 
     def _held(
         self, run: OrchestratorRun, previous: Session, step_id: str
@@ -385,7 +390,7 @@ class OrchestratorRunner:
         exhausted = self._exhausted(run, attempts, step_id, "forbidden_mention")
         if exhausted is not None:
             return exhausted
-        spec = self._spec(run)
+        spec = read_profile(self._snapshots, run.snapshot_id)
         step = next(step for step in spec.steps if step.id == step_id)
         prompt = refused_prompt(step.prompt, report)
         return self._hand_on(run, spec, step.validated_copy(prompt=prompt), attempts[-1])
@@ -415,7 +420,7 @@ class OrchestratorRunner:
         held = self._held(run, previous, link.step_id)
         if held is not None:
             return held
-        spec = self._spec(run)
+        spec = read_profile(self._snapshots, run.snapshot_id)
         steps = {step.id: step for step in spec.steps}
         step = steps[link.step_id]
         succeeded = previous.state == SessionState.COMPLETED

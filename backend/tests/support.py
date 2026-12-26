@@ -1,6 +1,9 @@
 import hashlib
 import shutil
-from collections.abc import Callable
+import sqlite3
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
+from datetime import timedelta
 from pathlib import Path
 from threading import Event, Thread, current_thread
 from uuid import UUID, uuid4
@@ -87,10 +90,35 @@ def session_like(session: Session, **fields: object) -> Session:
     return Session.model_validate({**dict(session), **fields})
 
 
+def younger(session: Session) -> Session:
+    identifier = uuid4()
+    created = session.created_at + timedelta(seconds=1)
+    return session.validated_copy(
+        id=identifier,
+        branch_name=f"nightdokk/{identifier}",
+        created_at=created,
+        updated_at=created,
+    )
+
+
 def open_question(service: SessionService, session_id: UUID) -> int:
     question = service.get_session(session_id).question_id
     assert question is not None
     return question
+
+
+@contextmanager
+def database_refuses(*states: SessionState) -> Generator[None]:
+    update = SqliteSessionRepository.update_session
+
+    def refuse(repository: SqliteSessionRepository, session: Session) -> None:
+        if session.state in states:
+            raise sqlite3.OperationalError("database is locked")
+        update(repository, session)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(SqliteSessionRepository, "update_session", refuse)
+        yield
 
 
 class Jobs:

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { Button, Dialog } from '@/ui';
+import { Button, Dialog, Panel } from '@/ui';
 import { HistoryEntryItem } from '@/features/project-history/HistoryEntryItem';
 import { useUsage } from '@/features/usage-comparison/usage';
 import { useRunsStore } from '@/store/runs';
@@ -14,7 +14,7 @@ export function VersionRuns({ name, version, onOpenRun }: { name: string; versio
   const records = usage.filter((row) => row.name === name && row.version === version);
   if (!records.length) return <p className="text-style-caption">No runs yet.</p>;
   return (
-    <details className="border-t border-divider pt-3 text-style-caption">
+    <Panel as="details" padding="sm" className="text-style-caption">
       <summary className="cursor-pointer">
         Runs using v{version} · {records.length}
       </summary>
@@ -49,6 +49,6 @@ export function VersionRuns({ name, version, onOpenRun }: { name: string; versio
             ))}
         </ul>
       </Dialog>
-    </details>
+    </Panel>
   );
 }

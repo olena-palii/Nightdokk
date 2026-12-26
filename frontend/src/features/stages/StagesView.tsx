@@ -1,7 +1,7 @@
 import { STEP_STAGE } from '@/domain/stages';
 import { RUN_STAGE_LABELS } from '@/domain/orchestratorRuns';
 
-import { InstructionsEditor, VersionDiff } from '@/features/library-meta/DefinitionMeta';
+import { InstructionsEditor } from '@/features/library-meta/DefinitionMeta';
 import { Statistics } from '@/features/statistics/Statistics';
 import { LimitsEditor } from '@/features/stage-config/LimitsEditor';
 import {
@@ -115,12 +115,12 @@ function OrchestratorInstructions({
       <h2 className="text-style-heading">Instructions</h2>
       <InstructionsEditor
         key={`${item.id}-v${String(shown)}`}
+        fileName={`${item.id}.md`}
         versions={versions}
         shown={current}
         onSaveNew={onSaveNew}
         onSaveCurrent={onSaveCurrent}
       />
-      <VersionDiff key={`diff-${item.id}-v${String(shown)}`} versions={versions} shown={current} />
     </div>
   );
 }

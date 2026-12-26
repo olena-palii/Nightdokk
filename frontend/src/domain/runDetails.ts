@@ -6,7 +6,12 @@ export interface OpenQuestion {
   prompt: string;
 }
 
+export interface OpenApproval {
+  session_id: string;
+}
+
 export interface RunDetail extends ListedRun {
+  approval: OpenApproval | null;
   question: OpenQuestion | null;
   session_ids: readonly string[];
   tags: readonly string[];
