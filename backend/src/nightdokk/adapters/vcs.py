@@ -177,7 +177,8 @@ class GitVcsAdapter:
         ]
 
     def _checkout(self, path: Path) -> WorktreeInfo:
-        head_sha, branch = self._run(["rev-parse", "HEAD", "--abbrev-ref", "HEAD"], path).split()
+        output = self._run(["rev-parse", "HEAD", "--abbrev-ref", "HEAD"], path)
+        head_sha, _, branch = output.strip().partition("\n")
         return WorktreeInfo(
             path=path, branch=None if branch == "HEAD" else branch, head_sha=head_sha
         )

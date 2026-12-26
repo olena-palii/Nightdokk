@@ -85,6 +85,24 @@ def test_list_worktrees_discovers_main_feature_detached_and_root_clones(
     ]
 
 
+@pytest.mark.parametrize("space", ["\u00a0", "\u3000"])
+def test_list_worktrees_reads_a_clone_whose_branch_name_has_a_unicode_space(
+    tmp_path: Path, isolated_git_env: None, space: str
+) -> None:
+    repo, clone = tmp_path / "repo", tmp_path / "root" / "clone"
+    head_sha = _init_repo_with_commit(repo)
+    _git(tmp_path, "clone", "--local", str(repo), str(clone))
+    _git(clone, "checkout", "-b", f"new{space}idea")
+
+    listed = GitVcsAdapter(Path(GIT)).list_worktrees(repo, clone.parent)
+
+    assert (listed[-1].path, listed[-1].branch, listed[-1].head_sha) == (
+        clone.resolve(),
+        f"new{space}idea",
+        head_sha,
+    )
+
+
 def test_worktree_statuses_add_uncommitted_changes_to_the_list(
     tmp_path: Path, isolated_git_env: None
 ) -> None:
