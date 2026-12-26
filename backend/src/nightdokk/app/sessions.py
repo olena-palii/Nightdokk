@@ -6,6 +6,7 @@ from uuid import UUID
 from nightdokk.app import recovery
 from nightdokk.app.containers import SessionContainers
 from nightdokk.app.endings import Endings
+from nightdokk.app.failed_starts import FailedStarts, UnsavedFailedStartError
 from nightdokk.app.launching import LaunchPlace, container_spec
 from nightdokk.app.log_readers import LogReaders
 from nightdokk.app.reply_question import require_open_question
@@ -104,6 +105,7 @@ class SessionService:
         self.containers = SessionContainers(repositories, host.execution, host.clock)
         self._replying = Lock()
         self.readers = LogReaders(self, host.spawn)
+        self.failed_starts = FailedStarts(self._save_failed_start)
 
     def _session_directory(self, session_id: UUID) -> Path:
         return self._storage.workspaces / str(session_id)
@@ -190,19 +192,29 @@ class SessionService:
                 prepare_workspace(self._vcs, source, session, folders)
                 return self._launch(session, command)
             except Exception as exc:
-                if (current := self._fail_start(session, str(exc))).state != SessionState.FAILED:
+                if (current := self._fail_start(session.id, str(exc))).state != SessionState.FAILED:
                     return current
                 raise
 
-    def _fail_start(self, session: Session, error: str) -> Session:
-        while True:
-            self._ending.wait_until_settled(session.id)
-            with self._sessions.stream_transaction():
-                current = self._sessions.get_session(session.id)
-                if current.state != session.state:
-                    return current
-                if not self._ending.ends(session.id):
-                    return self._move(current, SessionState.FAILED, error=error)
+    def _fail_start(self, session_id: UUID, error: str) -> Session:
+        try:
+            while True:
+                self._ending.wait_until_settled(session_id)
+                settled = self._save_failed_start(session_id, error)
+                if settled is not None:
+                    return settled
+        except Exception as exc:
+            self.failed_starts.note_unsaved(session_id, error)
+            raise UnsavedFailedStartError(error) from exc
+
+    def _save_failed_start(self, session_id: UUID, error: str) -> Session | None:
+        with self._sessions.stream_transaction():
+            current = self._sessions.get_session(session_id)
+            if current.state != SessionState.PROVISIONING:
+                return current
+            if self._ending.ends(session_id):
+                return None
+            return self._move(current, SessionState.FAILED, error=error)
 
     def _launch(self, session: Session, command: tuple[str, ...]) -> Session:
         repository = self._projects.get_project(session.project_id).repo_path

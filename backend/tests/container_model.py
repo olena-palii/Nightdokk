@@ -26,6 +26,10 @@ class Protection(StrEnum):
     UNREAD_IS_NOT_SILENT = "a session without a log reader does not count as silent"
     MISSING_READERS_START = "a running container without a log reader gets one"
     FAILED_START_WAITS = "a failed start waits for the cancel"
+    FAILED_START_SAVED_AGAIN = "a failed start that was not saved is saved again"
+    SAVING_AGAIN_YIELDS = "saving a failed start again yields to a cancel"
+    RUN_WAITS_FOR_THE_SAVE = "a workflow run does not fail before its step is saved as failed"
+    ONLY_ENDED_STARTS_FAIL = "only a start that is over is saved again as failed"
 
 
 class Container(NamedTuple):
@@ -73,6 +77,9 @@ class State(NamedTuple):
     report_failures: int = 0
     thread_failures: int = 0
     stopped_unread: bool = False
+    unsaved_start: bool = False
+    failed_under_way: bool = False
+    run_failed: bool = False
     restarts: int = 0
     answers: frozenset[str] = frozenset()
 
@@ -214,9 +221,29 @@ class Model:
         if s.session != "provisioning":
             yield Step("the session has ended already", free)
         elif not s.cancels and s.turn != "ending":
-            yield Step("the start fails", free._replace(session="failed"))
+            yield Step("the start fails", free._replace(session="failed", run_failed=True))
+            if s.save_failures:
+                left = free._replace(save_failures=s.save_failures - 1, unsaved_start=True)
+                too_early = not self.has(Protection.RUN_WAITS_FOR_THE_SAVE)
+                yield Step("the failed start is not saved", left._replace(run_failed=too_early))
         elif not self.has(Protection.FAILED_START_WAITS):
             yield Step("the failed start leaves the session to the cancel", free)
+
+    def saves_failed_start(self, s: State) -> Iterator[Step]:
+        only_ended = self.has(Protection.ONLY_ENDED_STARTS_FAIL)
+        known = s.unsaved_start or (not only_ended and s.session == "provisioning")
+        if not known or not self.has(Protection.FAILED_START_SAVED_AGAIN):
+            return
+        yields = self.has(Protection.SAVING_AGAIN_YIELDS)
+        if s.session != "provisioning":
+            yield Step("the unsaved start is forgotten", s._replace(unsaved_start=False))
+        elif not yields or (not s.cancels and s.turn != "ending"):
+            under_way = s.launch != IDLE
+            saved = s._replace(session="failed", unsaved_start=False, failed_under_way=under_way)
+            yield Step("the failed start is saved again", saved)
+            if s.save_failures:
+                fewer = s._replace(save_failures=s.save_failures - 1)
+                yield Step("the failed start is still not saved", fewer)
 
     def attaches(self, s: State) -> Iterator[Step]:
         if s.attach != IDLE:
@@ -316,6 +343,10 @@ class Model:
                 state = "cancelled" if s.cancels else "failed"
                 ended = _answered(s, actor, "cancelled")._replace(turn="", session=state)
                 yield Step(f"{actor} writes {state}", ended)
+                if s.save_failures:
+                    refused = _answered(s, actor, "refused")
+                    left = refused._replace(turn="", save_failures=s.save_failures - 1)
+                    yield Step(f"{actor} cannot save", left)
             case _:
                 return
 
@@ -413,6 +444,7 @@ class Model:
 
     def steps(self, s: State) -> Iterator[Step]:
         yield from self.launches(s)
+        yield from self.saves_failed_start(s)
         yield from self.attaches(s)
         yield from self.checks_readers(s)
         yield from self.reads(s)
@@ -453,6 +485,7 @@ def _restarted(s: State) -> State:
     calm = dict.fromkeys(("launch", "attach", "check", "reader", "cleanup", "removal"), IDLE)
     fetch = IDLE if s.fetch.todo else s.fetch
     lost = s._replace(session=session, saved=saved, turn="", cancels=0, fetch=fetch)
+    lost = lost._replace(unsaved_start=False)
     forgotten = lost._replace(**gone, **calm, started=frozenset(), noted=frozenset())
     return forgotten._replace(restarts=s.restarts - 1)
 
@@ -471,10 +504,18 @@ def broken_guarantees(s: State, *, settled: bool) -> Iterator[str]:
         yield "a container never has two log readers"
     if s.stopped_unread:
         yield "a session that nobody reads is not stopped as silent"
+    yield from _broken_by_a_failed_start(s)
     if any(container.reports > 1 for container in s.containers):
         yield "refused hosts are reported once"
     if settled:
         yield from _broken_in_the_end(s)
+
+
+def _broken_by_a_failed_start(s: State) -> Iterator[str]:
+    if s.run_failed and s.session not in FINAL:
+        yield "a failed workflow run has no step that can still run"
+    if s.failed_under_way:
+        yield "a start that is under way is never failed"
 
 
 def _broken_in_the_end(s: State) -> Iterator[str]:

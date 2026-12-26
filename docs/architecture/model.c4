@@ -261,6 +261,12 @@ model {
             file 'backend/src/nightdokk/app/log_readers.py'
           }
         }
+        failedStarts = module 'FailedStarts' {
+          description 'Keeps the error of a first start that the database refused to save, and saves it again'
+          metadata {
+            file 'backend/src/nightdokk/app/failed_starts.py'
+          }
+        }
         launching = module 'Launching' {
           description 'Describes the container a session starts in'
           metadata {

@@ -6,6 +6,7 @@ TWO_CANCELS = State(stop=DONE, stop_failures=1, proxy_failures=1, report_failure
 FAILURES = State(second=DONE, outages=1, stop_failures=2, save_failures=1)
 RESTART = State(second=DONE, stop=DONE, stop_failures=1, report_failures=1, restarts=1)
 NO_READER = State(second=DONE, stop=DONE, thread_failures=1, checks=1)
+UNSAVED_START = State(second=DONE, stop=DONE, stop_failures=2, save_failures=3, restarts=1)
 NO_FAILURE = State(first=DONE, second=DONE, stop=DONE)
 
 EVERY_FAILURE = State(
@@ -22,8 +23,8 @@ EVERY_FAILURE = State(
 
 @pytest.mark.parametrize(
     "start",
-    [TWO_CANCELS, FAILURES, RESTART, NO_READER],
-    ids=["cancels", "failures", "restart", "no reader"],
+    [TWO_CANCELS, FAILURES, RESTART, NO_READER, UNSAVED_START],
+    ids=["cancels", "failures", "restart", "no reader", "unsaved start"],
 )
 def test_every_order_of_steps_keeps_every_guarantee(start: State) -> None:
     explored = explore(Model(), start)
