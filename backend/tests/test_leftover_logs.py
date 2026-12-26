@@ -63,6 +63,51 @@ def test_the_next_start_compresses_a_leftover_log_in_the_background(
     assert _start_again(lifecycle, stored_session) == []
 
 
+@pytest.mark.parametrize(
+    "death",
+    [
+        (Path, "unlink", "stream.pending"),
+        (Path, "unlink", "stream.jsonl.gz.tmp"),
+        (gzip.GzipFile, "write", None),
+        (Path, "replace", "stream.jsonl.gz.tmp"),
+    ],
+)
+def test_a_later_start_finishes_a_compression_that_died(
+    lifecycle: Lifecycle,
+    stored_session: StoredSession,
+    monkeypatch: pytest.MonkeyPatch,
+    death: tuple[object, str, str | None],
+) -> None:
+    owner, step, name = death
+    service, session, _, _, _ = lifecycle
+    stream = _end_uncompressed(lifecycle, session)
+    pending = service.logs.pending_path(session.id)
+    pending.write_text("1\n2\n0\n", encoding="utf-8")
+    real = getattr(owner, step)
+    died: list[str] = []
+
+    def die(*args: object, **kwargs: object) -> None:
+        if name is None or (isinstance(args[0], Path) and args[0].name == name):
+            died.append(step)
+            raise KeyboardInterrupt
+        real(*args, **kwargs)
+
+    for _ in range(2):
+        [compress] = _start_again(lifecycle, stored_session)
+        with monkeypatch.context() as patch:
+            patch.setattr(owner, step, die)
+            with pytest.raises(KeyboardInterrupt):
+                compress()
+        assert stream.read_bytes() == LOG
+    [compress] = _start_again(lifecycle, stored_session)
+    compress()
+
+    assert died == [step, step]
+    assert gzip.decompress(_archive(stream).read_bytes()) == LOG
+    assert not stream.exists()
+    assert not pending.exists()
+
+
 def test_a_new_log_does_not_replace_the_archive(
     lifecycle: Lifecycle, stored_session: StoredSession
 ) -> None:

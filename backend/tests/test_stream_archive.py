@@ -1,6 +1,5 @@
 import gzip
 import os
-import shutil
 from pathlib import Path
 from threading import Thread
 
@@ -51,7 +50,7 @@ def test_a_link_at_the_temporary_path_is_not_followed(stream: Path, before: byte
 
 @pytest.mark.parametrize(
     ("owner", "step"),
-    [(shutil, "copyfileobj"), (os, "fsync"), (Path, "replace"), (Path, "unlink")],
+    [(gzip.GzipFile, "write"), (os, "fsync"), (Path, "replace"), (Path, "unlink")],
 )
 def test_an_interrupted_archive_can_be_repeated(
     stream: Path, monkeypatch: pytest.MonkeyPatch, owner: object, step: str
@@ -102,8 +101,33 @@ def test_a_log_over_the_limit_is_refused_and_kept(stream: Path, size: int, archi
     if archived:
         archive_stream(stream, LIMIT)
     else:
-        with pytest.raises(ValueError, match="at most 100 bytes"):
+        with pytest.raises(ValueError, match="over 100 bytes"):
             archive_stream(stream, LIMIT)
 
     assert stream.exists() is not archived
     assert stream.with_name("stream.jsonl.gz").exists() is archived
+
+
+def test_a_log_that_grows_past_the_limit_while_it_is_read_is_kept_whole(
+    stream: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("nightdokk.app.stream_files._CHUNK_BYTES", 10)
+    write = gzip.GzipFile.write
+    growths: list[int] = []
+
+    def grow_and_write(target: gzip.GzipFile, data: bytes) -> int:
+        growths.append(len(data))
+        if len(growths) > 50:
+            raise AssertionError("the log is read without an end")
+        with stream.open("ab") as log:
+            log.write(b"more lines\n")
+        return write(target, data)
+
+    monkeypatch.setattr(gzip.GzipFile, "write", grow_and_write)
+
+    with pytest.raises(ValueError, match="over 100 bytes"):
+        archive_stream(stream, LIMIT)
+
+    assert sum(growths) == LIMIT
+    assert stream.read_bytes() == LOG + b"more lines\n" * len(growths)
+    assert not stream.with_name("stream.jsonl.gz").exists()

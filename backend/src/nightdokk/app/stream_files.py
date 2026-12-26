@@ -1,7 +1,6 @@
 import gzip
 import json
 import os
-import shutil
 import stat
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -19,6 +18,7 @@ from nightdokk.core.ports import (
 )
 
 OUTPUT_FULL = "Session output limit exceeded"
+_CHUNK_BYTES = 1024 * 1024
 
 
 def open_without_symlinks(path: str, flags: int) -> int:
@@ -62,11 +62,13 @@ def archive_stream(stream: Path, max_bytes: int) -> None:
         open(stream, "rb", opener=_open_log) as source,
         open(temporary, "xb", opener=open_without_symlinks) as output,
     ):
-        found = os.fstat(source.fileno())
-        if not stat.S_ISREG(found.st_mode) or found.st_size > max_bytes:
-            raise ValueError(f"Not a session log of at most {max_bytes} bytes: {stream}")
+        if not stat.S_ISREG(os.fstat(source.fileno()).st_mode):
+            raise ValueError(f"Not a regular file: {stream}")
         with gzip.GzipFile(fileobj=output, mode="wb") as target:
-            shutil.copyfileobj(source, target)
+            while chunk := source.read(_CHUNK_BYTES):
+                if source.tell() > max_bytes:
+                    raise ValueError(f"The log is over {max_bytes} bytes: {stream}")
+                target.write(chunk)
         output.flush()
         os.fsync(output.fileno())
     temporary.replace(stream.with_suffix(".jsonl.gz"))
