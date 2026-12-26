@@ -3,6 +3,8 @@ import { useState } from 'react';
 import {
   ChartMark,
   AutoGrowTextArea,
+  DocumentSheet,
+  DocumentText,
   BackButton,
   Badge,
   Button,
@@ -289,6 +291,22 @@ export function FieldsPage() {
             onChange={(event) => setChat(event.target.value)}
             placeholder="Write several lines…"
           />
+        </Example>
+      </Section>
+
+      <Section title="Document" className="flex-col items-stretch">
+        <Example title="A file the user reads and edits">
+          <DocumentSheet
+            fileName="reviewer.md"
+            actions={
+              <Button size="sm" variant="secondary">
+                Edit
+              </Button>
+            }>
+            <DocumentText>
+              {'Review changed behavior.\n\n## Report\n\n- Put the most severe finding first.\n- Leave out style.'}
+            </DocumentText>
+          </DocumentSheet>
         </Example>
       </Section>
 

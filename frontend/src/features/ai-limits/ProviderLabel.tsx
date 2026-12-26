@@ -6,7 +6,7 @@ import codex from './icons/codex.svg';
 const providerIcons: Record<ProviderId, string> = { claude, codex, antigravity };
 
 export function ProviderIcon({ provider }: { provider: ProviderId }) {
-  return <img src={providerIcons[provider]} width={14} height={14} alt="" />;
+  return <img src={providerIcons[provider]} width={14} height={14} alt="" className="shrink-0" />;
 }
 
 export function ProviderLabel({ provider }: { provider: ProviderId }) {

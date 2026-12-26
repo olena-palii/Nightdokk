@@ -1,7 +1,6 @@
 from dataclasses import replace
 from datetime import timedelta
-from pathlib import Path
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import pytest
 
@@ -10,7 +9,7 @@ from nightdokk.app.stopping import StoppingError
 from nightdokk.core.models import ResumeProblem, Session
 from nightdokk.core.ports import ContainerInfo, ContainerSpec
 from nightdokk.core.state_machine import SessionState
-from support import CancelDuringLaunch, Lifecycle, log_readers
+from support import CancelDuringLaunch, Lifecycle, log_readers, younger
 
 RESET = timedelta(minutes=6)
 
@@ -20,17 +19,6 @@ def _pause(lifecycle: Lifecycle, session: Session) -> None:
     service.start(session, "hello")
     execution.lines = ["id\n", "quota\n"]
     assert service.consume_logs(session.id).state is SessionState.PAUSED_LIMIT
-
-
-def _younger(session: Session) -> Session:
-    identifier = uuid4()
-    created = session.created_at + timedelta(seconds=1)
-    return session.validated_copy(
-        id=identifier,
-        branch_name=f"nightdokk/{identifier}",
-        created_at=created,
-        updated_at=created,
-    )
 
 
 def _break_launches(
@@ -63,7 +51,7 @@ def test_a_failed_resume_does_not_hold_back_other_sessions(
     lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     service, broken, _, clock, _ = lifecycle
-    healthy = _younger(broken)
+    healthy = younger(broken)
     _pause(lifecycle, broken)
     _pause(lifecycle, healthy)
     refused = _break_launches(lifecycle, monkeypatch, {broken.id})
@@ -161,7 +149,7 @@ def test_a_stalled_session_that_cannot_be_stopped_does_not_hold_back_the_next(
     lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     service, stuck, execution, clock, _ = lifecycle
-    healthy = _younger(stuck)
+    healthy = younger(stuck)
     service.start(stuck, "hello")
     service.start(healthy, "hello")
     container = service.get_session(stuck.id).container_id
@@ -274,7 +262,7 @@ def test_an_error_after_the_last_attempt_does_not_hold_back_other_sessions(
     lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     service, broken, _, clock, _ = lifecycle
-    healthy = _younger(broken)
+    healthy = younger(broken)
     _pause(lifecycle, broken)
     _break_launches(lifecycle, monkeypatch, {broken.id})
     scheduler = LimitScheduler(service, clock)
@@ -284,8 +272,13 @@ def test_an_error_after_the_last_attempt_does_not_hold_back_other_sessions(
         _wait_for_resume(lifecycle)
     _pause(lifecycle, healthy)
     clock.offset += RESET
-    archive: Path = service.artifact_directory(broken.id) / "stream.jsonl.gz"
-    archive.mkdir()
+    hold = service.hold_for_problem
+
+    def hold_and_fail(session_id: UUID, expected: SessionState, error: Exception) -> None:
+        hold(session_id, expected, error)
+        raise OSError("disk is full")
+
+    monkeypatch.setattr(service, "hold_for_problem", hold_and_fail)
 
     scheduler.tick()
 

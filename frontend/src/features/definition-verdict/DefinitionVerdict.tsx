@@ -6,10 +6,10 @@ import type { Usage } from '@/domain/usage';
 import type { DefinitionUsage } from '@/domain/usageMetrics';
 import { cx, focusRing, Panel } from '@/ui';
 
-const TONE: Record<SignalTone, { icon: typeof Info; text: string; note: string }> = {
-  good: { icon: CircleCheck, text: 'text-success-text', note: 'success' },
-  bad: { icon: CircleAlert, text: 'text-attention-text', note: 'attention' },
-  note: { icon: Info, text: 'text-text-secondary', note: 'quiet' },
+const TONE: Record<SignalTone, { icon: typeof Info; text: string }> = {
+  good: { icon: CircleCheck, text: 'text-success-text' },
+  bad: { icon: CircleAlert, text: 'text-attention-text' },
+  note: { icon: Info, text: 'text-text-secondary' },
 };
 
 export function DefinitionVerdict({ definition, usage }: { definition: DefinitionUsage; usage: readonly Usage[] }) {
@@ -18,9 +18,9 @@ export function DefinitionVerdict({ definition, usage }: { definition: Definitio
   const Verdict = TONE[verdict.tone].icon;
   return (
     <Panel padding="md" className="space-y-3">
-      <h3 className="text-style-overline">What to pay attention to</h3>
-      <p className={cx('flex items-start gap-2 text-style-heading', TONE[verdict.tone].text)}>
-        <Verdict size={18} aria-hidden className="mt-0.5 shrink-0" />
+      <h3 className="text-style-heading">What to pay attention to</h3>
+      <p className={cx('flex items-start gap-2 text-style-body', TONE[verdict.tone].text)}>
+        <Verdict size={16} aria-hidden className="mt-0.5 shrink-0" />
         {verdict.text}
       </p>
       {signals.length > 0 ? (
@@ -28,7 +28,7 @@ export function DefinitionVerdict({ definition, usage }: { definition: Definitio
           {signals.map(({ tone, title, detail, issueTag }) => {
             const Icon = TONE[tone].icon;
             return (
-              <Panel as="li" key={title} data-note={TONE[tone].note} className="side-edge space-y-1 bg-surface px-3 py-2">
+              <Panel as="li" key={title} padding="sm" className="space-y-1">
                 <p className={cx('flex items-start gap-1.5 text-style-label', TONE[tone].text)}>
                   <Icon size={14} aria-hidden className="mt-0.5 shrink-0" />
                   {title}

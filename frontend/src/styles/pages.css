@@ -40,14 +40,23 @@
   max-width: 760px;
   margin: auto;
 }
+.document-text {
+  max-width: 760px;
+  margin-inline: auto;
+}
 .book-leaf article .max-w-prose {
   max-width: none;
+}
+:is(.book-leaf article .max-w-prose, .document-text) {
   font-size: var(--token-size-reading);
   line-height: 26px;
 }
-.book-leaf .max-w-prose :is(h3, h4) {
+:is(.book-leaf .max-w-prose, .document-text) :is(h3, h4) {
   font: var(--token-weight-title) 1.1em / 26px var(--token-font-heading);
   margin-block: 1.5rem 0.25rem;
+}
+.document-text > div > :is(h3, h4):first-child {
+  margin-top: 0;
 }
 .book-title {
   padding-bottom: var(--space-3);

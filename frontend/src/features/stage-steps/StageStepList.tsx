@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { effortLabel, type EffortLevel } from '@/domain/effort';
 import { withMember } from '@/domain/lists';
 import { runModelIds, runModels } from '@/domain/types';
-import { ProviderLabel } from '@/features/ai-limits/ProviderLabel';
+import { ProviderIcon, ProviderLabel } from '@/features/ai-limits/ProviderLabel';
 import { DefinitionLink } from '@/features/definition-link/DefinitionLink';
 import { SkillLinks } from '@/features/definition-link/SkillLinks';
 import { agents, skills } from '@/features/definition-link/definitions';
@@ -18,6 +18,7 @@ const AGENT_OPTIONS: readonly SelectOption<string>[] = Object.keys(agents)
 const MODEL_OPTIONS: readonly SelectOption<StageModelId>[] = runModelIds.map((id) => ({
   value: id,
   label: runModels[id].name,
+  icon: <ProviderIcon provider={runModels[id].provider} />,
 }));
 const SKILL_NAMES = Object.keys(skills).sort();
 
@@ -92,6 +93,18 @@ function withSkillToggled<T extends { skills: readonly string[] }>(step: T, skil
   return { ...step, skills: withMember(step.skills, skillName, !step.skills.includes(skillName)) };
 }
 
+function AgentField({ label, agent, onChange }: { label: string; agent: string; onChange: (agent: string) => void }) {
+  return (
+    <span className="inline-flex items-center gap-2 text-style-caption">
+      <label className="inline-flex items-center gap-1.5">
+        <span className="text-text-muted">Agent</span>
+        <Select aria-label={label} value={agent} options={AGENT_OPTIONS} onChange={onChange} />
+      </label>
+      <DefinitionLink name={agent} label="View agent" aria-label={`View agent: ${agent}`} />
+    </span>
+  );
+}
+
 export function OrchestratorStepEditor({ step, onChange }: { step: StageStepConfig; onChange: (next: StageStepConfig) => void }) {
   const toggleSkill = (skillName: string) => onChange(withSkillToggled(step, skillName));
 
@@ -101,7 +114,6 @@ export function OrchestratorStepEditor({ step, onChange }: { step: StageStepConf
       <Panel className="space-y-2.5 bg-surface-muted px-3.5 py-3">
         <div className="space-y-1">
           <div className="text-style-label text-heading">{step.name}</div>
-          <StepIdentity step={step} />
           {step.description ? <p className="text-style-caption text-text-secondary">{step.description}</p> : null}
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -115,15 +127,7 @@ export function OrchestratorStepEditor({ step, onChange }: { step: StageStepConf
             />
           </label>
           <EffortSelect label="Coordinator effort" step={step} onChange={(effort) => onChange({ ...step, effort })} />
-          <label className="inline-flex items-center gap-1.5 text-style-caption">
-            <span className="text-text-muted">Agent</span>
-            <Select
-              aria-label="Coordinator agent"
-              value={step.agent}
-              options={AGENT_OPTIONS}
-              onChange={(agent) => onChange({ ...step, agent })}
-            />
-          </label>
+          <AgentField label="Coordinator agent" agent={step.agent} onChange={(agent) => onChange({ ...step, agent })} />
         </div>
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Coordinator skills">
           <span className="text-style-caption text-text-muted">Skills:</span>
@@ -182,9 +186,6 @@ export function StepEditorRow<T extends StepSettings>({
             <span className="w-4 shrink-0 tabular-nums text-style-caption text-text-faint">{index + 1}.</span>
             <span className="text-style-label text-heading">{name}</span>
           </div>
-          <div className="pl-6">
-            <StepIdentity step={step} />
-          </div>
           {editor.mode === 'stage' && editor.description ? (
             <p className="pl-6 text-style-caption text-text-secondary">{editor.description}</p>
           ) : null}
@@ -204,15 +205,7 @@ export function StepEditorRow<T extends StepSettings>({
           />
         </label>
         <EffortSelect label={`Effort for ${name}`} step={step} onChange={(effort) => onChange({ ...step, effort })} />
-        <label className="inline-flex items-center gap-1.5 text-style-caption">
-          <span className="text-text-muted">Agent</span>
-          <Select
-            aria-label={`Agent for ${name}`}
-            value={step.agent}
-            options={AGENT_OPTIONS}
-            onChange={(agent) => onChange({ ...step, agent })}
-          />
-        </label>
+        <AgentField label={`Agent for ${name}`} agent={step.agent} onChange={(agent) => onChange({ ...step, agent })} />
         <LimitsEditor
           labelPrefix={name}
           fields={LIMIT_FIELDS[editor.mode === 'version' ? 'version' : editor.starts ? 'review' : 'helpers']}

@@ -22,6 +22,7 @@ export { ChatInput, type ChatInputFiles, type ChatInputProps } from './ChatInput
 export { ChatScroll, scrollerOf, useFollowLatest, type FollowLatest } from './ChatScroll';
 export { AutoGrowTextArea, type AutoGrowTextAreaProps } from './AutoGrowTextArea';
 export { Dialog, type DialogProps } from './Dialog';
+export { DocumentSheet, DocumentText } from './DocumentSheet';
 export { Markdown, type RenderLink } from './Markdown';
 export { DictationButton, appendDictation } from './Dictation';
 export { FloatingChat, type FloatingChatMessage, type FloatingChatProps, type FloatingChatQuickAction } from './FloatingChat';

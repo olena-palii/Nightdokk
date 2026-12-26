@@ -1,7 +1,7 @@
 import gzip
 import json
 import os
-import shutil
+import stat
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -18,6 +18,7 @@ from nightdokk.core.ports import (
 )
 
 OUTPUT_FULL = "Session output limit exceeded"
+_CHUNK_BYTES = 1024 * 1024
 
 
 def open_without_symlinks(path: str, flags: int) -> int:
@@ -48,18 +49,40 @@ def append_pending_line(pending: Path, stream: Path, raw: bytes, checkpoint: str
         os.fsync(output.fileno())
 
 
-def archive_stream(stream: Path) -> None:
+def _open_log(path: str, flags: int) -> int:
+    return open_without_symlinks(path, flags | os.O_NONBLOCK)
+
+
+def _compress(stream: Path, temporary: Path, max_bytes: int) -> None:
+    with (
+        open(stream, "rb", opener=_open_log) as source,
+        open(temporary, "xb", opener=open_without_symlinks) as output,
+    ):
+        if not stat.S_ISREG(os.fstat(source.fileno()).st_mode):
+            raise ValueError(f"Not a regular file: {stream}")
+        with gzip.GzipFile(fileobj=output, mode="wb") as target:
+            while chunk := source.read(_CHUNK_BYTES):
+                if source.tell() > max_bytes:
+                    raise ValueError(f"The log is over {max_bytes} bytes: {stream}")
+                target.write(chunk)
+        output.flush()
+        os.fsync(output.fileno())
+
+
+def archive_stream(stream: Path, max_bytes: int, *, keep_existing: bool = False) -> None:
     if not stream.exists():
         return
     temporary = stream.with_suffix(".jsonl.gz.tmp")
     temporary.unlink(missing_ok=True)
-    with (
-        open(stream, "rb", opener=open_without_symlinks) as source,
-        open(temporary, "xb", opener=open_without_symlinks) as output,
-        gzip.GzipFile(fileobj=output, mode="wb") as target,
-    ):
-        shutil.copyfileobj(source, target)
-    temporary.replace(stream.with_suffix(".jsonl.gz"))
+    try:
+        _compress(stream, temporary, max_bytes)
+        archive = stream.with_suffix(".jsonl.gz")
+        if keep_existing:
+            os.link(temporary, archive)
+        else:
+            temporary.replace(archive)
+    finally:
+        temporary.unlink(missing_ok=True)
     stream.unlink()
 
 

@@ -41,6 +41,9 @@ class ContainerCleanup:
         self._left_over = {found.id for found in self._execution.list_managed_containers()}
         self.stop_unneeded()
 
+    def sessions_not_stopped(self) -> frozenset[UUID]:
+        return frozenset(self._failures)
+
     def stop_unneeded(self) -> None:
         live = [
             container
