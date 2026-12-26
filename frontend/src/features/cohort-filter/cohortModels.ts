@@ -12,18 +12,19 @@ export function modelChoice(value: string): ModelChoice {
   return { model: model as RunModelId | 'all', modelVersion };
 }
 
-function versionsOf(model: RunModelId, runs: readonly Run[]): string[] {
+function versionsOf(model: RunModelId, runs: readonly Run[], chosen: ModelChoice): string[] {
   const versions = runs.flatMap((run) => (run.model === model && run.modelVersion ? [run.modelVersion] : []));
+  if (chosen.model === model && chosen.modelVersion !== 'all') versions.push(chosen.modelVersion);
   return [...new Set(versions)].sort((a, b) => b.localeCompare(a, 'en', { numeric: true }));
 }
 
-export function cohortModelOptions(provider: ProviderId | 'all', runs: readonly Run[]) {
+export function cohortModelOptions(provider: ProviderId | 'all', runs: readonly Run[], chosen: ModelChoice) {
   const models = runModelIds.filter((id) => provider === 'all' || runModels[id].provider === provider);
   return [
     { value: 'all', label: 'All models' },
     ...models.flatMap((model) => [
       { value: model, label: runModels[model].name },
-      ...versionsOf(model, runs).map((version) => ({ value: `${model}@${version}`, label: modelName(model, version) })),
+      ...versionsOf(model, runs, chosen).map((version) => ({ value: `${model}@${version}`, label: modelName(model, version) })),
     ]),
   ];
 }

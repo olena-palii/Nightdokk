@@ -172,7 +172,7 @@ export function CohortSelector({
         <Select
           aria-label={`${label} model`}
           value={modelValue(filter)}
-          options={cohortModelOptions(filter.provider, runs)}
+          options={cohortModelOptions(filter.provider, runs, filter)}
           onChange={(value) => onChange(withValidEffort({ ...filter, ...modelChoice(value) }))}
         />
         <Select
