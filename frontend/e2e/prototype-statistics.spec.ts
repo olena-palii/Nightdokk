@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { phone } from './screens';
+import { phone, tabletPortrait } from './screens';
 
 test('statistics comparison fits a phone without overlapping or sideways scrolling', async ({ page }) => {
   await page.setViewportSize(phone);
@@ -13,4 +13,82 @@ test('statistics comparison fits a phone without overlapping or sideways scrolli
   const statistics = page.getByRole('table', { name: 'Claude against Codex, absolute numbers' });
   const beyond = await statistics.evaluate((table) => table.scrollWidth - (table.parentElement?.clientWidth ?? 0));
   expect(beyond).toBeLessThanOrEqual(1);
+});
+
+test('review history on a phone shows whole readable bars, opens on the newest and turns back to older ones', async ({ page }) => {
+  await page.setViewportSize(phone);
+  await page.goto('/prototype.html#/statistics/review-cost');
+  const history = page.getByRole('region', { name: 'First reviews, scrollable' });
+  const bars = history.getByRole('button');
+  await history.scrollIntoViewIfNeeded();
+  const total = await bars.count();
+  expect(total).toBeGreaterThan(6);
+  await expect(bars.last()).toBeInViewport({ ratio: 0.99 });
+  await expect(bars.first()).not.toBeInViewport();
+  const width = await history.evaluate((region) => region.clientWidth);
+  const column = (await bars.last().boundingBox())?.width ?? 0;
+  expect(column).toBeGreaterThanOrEqual(44);
+  expect(Math.abs(width / column - Math.round(width / column))).toBeLessThan(0.05);
+
+  const chart = page.getByRole('region', { name: 'First reviews', exact: true });
+  await chart.getByRole('button', { name: 'Older' }).click();
+  await expect(bars.last()).not.toBeInViewport();
+  await expect(chart.getByRole('button', { name: 'Newer' })).toBeEnabled();
+});
+
+test('review history keeps its place when the screen turns', async ({ page }) => {
+  await page.setViewportSize(phone);
+  await page.goto('/prototype.html#/statistics/review-cost');
+  const chart = page.getByRole('region', { name: 'Steps', exact: true });
+  const bars = chart.getByRole('list', { name: /oldest first$/ }).getByRole('button');
+  await chart.scrollIntoViewIfNeeded();
+  await expect(bars.last()).toBeInViewport({ ratio: 0.99 });
+  await page.setViewportSize(tabletPortrait);
+  await chart.scrollIntoViewIfNeeded();
+  await expect(bars.last()).toBeInViewport({ ratio: 0.99 });
+
+  await chart.getByRole('region').evaluate((region) => region.scrollTo({ left: 0, behavior: 'instant' }));
+  await expect(chart.getByRole('button', { name: 'Older' })).toBeDisabled();
+  await page.setViewportSize(phone);
+  await expect(chart.getByText(/^1–\d of 26$/)).toBeVisible();
+  await chart.scrollIntoViewIfNeeded();
+  await expect(bars.first()).toBeInViewport({ ratio: 0.99 });
+});
+
+test('the explanation of a review bar is never cut off on a phone', async ({ page }) => {
+  await page.setViewportSize(phone);
+  await page.goto('/prototype.html#/statistics/review-cost');
+  const chart = page.getByRole('region', { name: 'Whole pull request', exact: true });
+  const bar = chart.getByRole('button', { name: /^Pull request #63/ });
+  for (const room of [120, 200, 240, 400]) {
+    await bar.evaluate((element, below) => {
+      let page = element.parentElement;
+      while (page && !(page.scrollHeight > page.clientHeight + 200 && getComputedStyle(page).overflowY !== 'visible'))
+        page = page.parentElement;
+      (page ?? document.documentElement).scrollTop += element.getBoundingClientRect().bottom - (window.innerHeight - below);
+    }, room);
+    const left = await bar.evaluate((element) => window.innerHeight - element.getBoundingClientRect().bottom);
+    expect(Math.abs(left - room)).toBeLessThan(2);
+    await bar.click();
+    const tooltip = page.getByRole('tooltip');
+    await expect(tooltip.getByText('Together')).toBeInViewport({ ratio: 1 });
+    expect(await tooltip.evaluate((box) => box.scrollHeight - box.clientHeight)).toBe(0);
+    await page.keyboard.press('Escape');
+    await expect(tooltip).toBeHidden();
+  }
+});
+
+test('every review bar reaches its number, also for values below one', async ({ page }) => {
+  await page.goto('/prototype.html#/statistics/review-cost');
+  const steps = page.getByRole('list', { name: 'Steps in steps per changed line, oldest first' });
+  await expect(steps).toBeVisible();
+  const gaps = await steps.getByRole('button').evaluateAll((bars) =>
+    bars.map((bar) => {
+      const drawn = bar.querySelector('.chart-lead')?.getBoundingClientRect();
+      const label = [...bar.querySelectorAll('span')].find((span) => !span.children.length && /^[\d.]+k?$/.test(span.textContent));
+      return Math.abs((drawn?.top ?? Infinity) - (label?.getBoundingClientRect().bottom ?? 0));
+    }),
+  );
+  expect(gaps.length).toBeGreaterThan(10);
+  expect(Math.max(...gaps)).toBeLessThan(4);
 });

@@ -1,6 +1,7 @@
 import { Ban, Check } from 'lucide-react';
 import { useState } from 'react';
 import {
+  ChartMark,
   AutoGrowTextArea,
   DocumentSheet,
   DocumentText,
@@ -360,6 +361,16 @@ export function TabsMetersPage() {
             ]}
           />
         </Panel>
+      </Section>
+
+      <Section title="Chart mark" className="items-end">
+        <ChartMark
+          title="Pull request #12"
+          facts={[[['Reviews', '2']], [['Tokens', '84k']]]}
+          header={{ text: '120 lines changed', content: '120 lines changed' }}
+          className="flex h-24 w-9 items-end">
+          <span className="chart-lead h-full w-full" />
+        </ChartMark>
       </Section>
 
       <Section title="Meters" className="grid grid-cols-1 gap-4 @lg:grid-cols-2">

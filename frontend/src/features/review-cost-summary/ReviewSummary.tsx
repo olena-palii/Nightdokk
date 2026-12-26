@@ -1,0 +1,101 @@
+import { RECENT_DAYS, type PullRequestReview } from '@/domain/reviewCost';
+import { FEW_REVIEWS, reviewFindings, type FindingGroup, type FindingTopic, type ReviewFinding } from '@/domain/reviewFindings';
+import { SIZES } from '@/features/review-cost-parts/groups';
+import { formatAmount, reviewerName } from '@/features/review-cost-parts/reviewers';
+import { cx, Panel } from '@/ui';
+
+const NAMES: Record<FindingGroup, string> = {
+  helium: reviewerName('helium'),
+  astra: reviewerName('astra'),
+  small: `${SIZES.small.name} PRs`,
+  medium: `${SIZES.medium.name} PRs`,
+  large: `${SIZES.large.name} PRs`,
+  docs: 'Docs',
+  backend: 'Backend',
+  ui: 'UI',
+  data: 'Data',
+  infra: 'Infra',
+};
+
+const WORDS: Record<FindingTopic, { question: string; same: string; unit: string }> = {
+  model: { question: 'Most expensive model per review', same: 'Models cost about the same', unit: 'tokens per review' },
+  'size-line': {
+    question: 'Most expensive size per line',
+    same: 'Sizes cost about the same',
+    unit: 'tokens per line',
+  },
+  'size-review': {
+    question: 'Most expensive size per review',
+    same: 'Sizes cost about the same',
+    unit: 'tokens per review',
+  },
+  'size-reviews': {
+    question: 'Most reviews per PR',
+    same: 'Sizes are reviewed equally often',
+    unit: 'reviews per PR on average',
+  },
+  area: { question: 'Most expensive area per PR', same: 'Areas cost about the same', unit: 'tokens per PR' },
+};
+
+function fullName(group: FindingGroup): string {
+  if (group in SIZES) return `${group} PRs`;
+  return group === 'helium' || group === 'astra' ? NAMES[group] : `${NAMES[group]} area`;
+}
+
+const amount = (topic: FindingTopic, value: number) => (topic === 'size-reviews' ? value.toFixed(1) : formatAmount(value));
+
+function FindingCard({ finding: { topic, ranked, times, clear } }: { finding: ReviewFinding }) {
+  const { question, same, unit } = WORDS[topic];
+  const [most, least] = [ranked[0], ranked.at(-1)];
+  if (!most || !least) return null;
+  return (
+    <Panel as="li" padding="sm" aria-label={question} className="row-span-3 grid min-w-0 grid-rows-subgrid gap-y-2">
+      <h3 className="text-style-overline">{question}</h3>
+      <div>
+        <p className="text-style-title">{clear ? NAMES[most.group] : same}</p>
+        <p className="text-style-caption tabular-nums">
+          <b className="text-heading">{amount(topic, most.value)}</b> {unit}
+        </p>
+        {clear && (
+          <p className="text-style-caption font-bold text-heading tabular-nums">{`×${times.toFixed(1)} vs ${NAMES[least.group]}`}</p>
+        )}
+      </div>
+      <ol className="space-y-1 border-t border-divider pt-2">
+        {ranked.map(({ group, value }) => (
+          <li key={group} className="grid grid-cols-[minmax(0,5.5rem)_minmax(0,1fr)_3rem] items-center gap-2 text-style-caption">
+            <span className="truncate" title={NAMES[group]}>
+              {NAMES[group]}
+            </span>
+            <span aria-hidden className="chart-stack bar-height-2 overflow-hidden">
+              <span
+                className={cx('block h-full', clear && group === most.group ? 'chart-warn' : 'chart-rest')}
+                style={{ width: `${String((100 * value) / most.value)}%` }}
+              />
+            </span>
+            <span className="text-right tabular-nums">{amount(topic, value)}</span>
+          </li>
+        ))}
+      </ol>
+    </Panel>
+  );
+}
+
+export function ReviewSummary({ reviews }: { reviews: readonly PullRequestReview[] }) {
+  const findings = reviewFindings(reviews);
+  if (findings.length === 0) return null;
+  const few = [...new Set(findings.flatMap((finding) => finding.few))];
+  return (
+    <Panel as="section" aria-label="What the reviews show" padding="md" className="min-w-0 space-y-3">
+      <h2 className="text-style-heading">What the reviews show</h2>
+      <p className="text-style-caption">
+        The last {RECENT_DAYS} days, by tokens.
+        {few.length > 0 && ` Fewer than ${String(FEW_REVIEWS)} reviews so far: ${few.map(fullName).join(', ')}.`}
+      </p>
+      <ul className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,13.75rem),1fr))]">
+        {findings.map((finding) => (
+          <FindingCard key={finding.topic} finding={finding} />
+        ))}
+      </ul>
+    </Panel>
+  );
+}

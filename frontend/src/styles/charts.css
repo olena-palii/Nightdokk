@@ -213,6 +213,16 @@
   .chart-column {
     rx: var(--token-bar-radius);
   }
+  .chart-cut {
+    height: 0.375rem;
+    background: var(--color-surface-elevated);
+    transform: skewY(-12deg);
+  }
+  .chart-tick {
+    font-size: var(--token-chart-label-size);
+    line-height: 1;
+    color: var(--token-chart-label-text);
+  }
   .chart-dot {
     r: var(--token-chart-point-size);
   }

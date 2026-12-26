@@ -82,6 +82,17 @@ export const pageStates: PageState[] = [
   { name: 'Statistics, history', route: 'statistics/history' },
   { name: 'Statistics, insights', route: 'statistics/history', open: tab('Insights') },
   { name: 'Statistics, reviews', route: 'statistics/reviews' },
+  { name: 'Statistics, review cost', route: 'statistics/review-cost' },
+  {
+    name: 'Statistics, review cost of one bar',
+    route: 'statistics/review-cost',
+    open: (page) =>
+      page
+        .getByRole('list', { name: /^First reviews in/ })
+        .getByRole('button')
+        .last()
+        .click(),
+  },
   { name: 'Statistics, definitions', route: 'statistics/definitions' },
   { name: 'Statistics, compare', route: 'statistics/discover' },
   { name: 'Blind tests', route: 'blind-tests' },

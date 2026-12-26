@@ -21,6 +21,7 @@ export interface PopoverProps extends Omit<HTMLAttributes<HTMLDivElement>, 'chil
   align?: 'start' | 'end';
   matchWidth?: boolean;
   takeFocus?: boolean;
+  showWhole?: boolean;
 }
 
 const EDGE_PX = 8;
@@ -66,11 +67,22 @@ function place(anchor: HTMLElement, popover: HTMLElement | null, align: 'start' 
   };
 }
 
+function placeWhole(anchor: HTMLElement, popover: HTMLElement): CSSProperties {
+  const rect = anchor.getBoundingClientRect();
+  const area = visibleArea();
+  const height = popover.scrollHeight + popover.offsetHeight - popover.clientHeight;
+  const under = rect.bottom + GAP_PX;
+  const over = rect.top - GAP_PX - height;
+  const lowest = area.bottom - EDGE_PX - height;
+  const top = under <= lowest || over < area.top + EDGE_PX ? Math.min(under, lowest) : over;
+  return { top: Math.max(area.top + EDGE_PX, top), bottom: undefined, maxHeight: area.height - 2 * EDGE_PX };
+}
+
 function useFollowAnchor(
-  props: Pick<PopoverProps, 'open' | 'anchor' | 'onClose' | 'align' | 'matchWidth'>,
+  props: Pick<PopoverProps, 'open' | 'anchor' | 'onClose' | 'align' | 'matchWidth' | 'showWhole'>,
   ref: RefObject<HTMLDivElement | null>,
 ) {
-  const { open, anchor, onClose, align = 'start', matchWidth = false } = props;
+  const { open, anchor, onClose, align = 'start', matchWidth = false, showWhole = false } = props;
   const [box, setBox] = useState<CSSProperties>({ visibility: 'hidden' });
   useLayoutEffect(() => {
     if (!open) return undefined;
@@ -83,7 +95,8 @@ function useFollowAnchor(
         return;
       }
       if (target) {
-        const next = place(target, ref.current, align, matchWidth);
+        const beside = place(target, ref.current, align, matchWidth);
+        const next = showWhole && ref.current ? { ...beside, ...placeWhole(target, ref.current) } : beside;
         const key = JSON.stringify(next);
         if (key !== last) {
           last = key;
@@ -94,7 +107,7 @@ function useFollowAnchor(
     };
     follow();
     return () => window.cancelAnimationFrame(frame);
-  }, [open, anchor, onClose, ref, align, matchWidth]);
+  }, [open, anchor, onClose, ref, align, matchWidth, showWhole]);
   return box;
 }
 
@@ -162,9 +175,21 @@ function onTabOut(event: React.KeyboardEvent<HTMLDivElement>, close: () => void,
   anchor.current?.focus();
 }
 
-export function Popover({ open, anchor, onClose, children, align, matchWidth, takeFocus = true, className, style, ...rest }: PopoverProps) {
+export function Popover({
+  open,
+  anchor,
+  onClose,
+  children,
+  align,
+  matchWidth,
+  showWhole,
+  takeFocus = true,
+  className,
+  style,
+  ...rest
+}: PopoverProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const box = useFollowAnchor({ open, anchor, onClose, align, matchWidth }, ref);
+  const box = useFollowAnchor({ open, anchor, onClose, align, matchWidth, showWhole }, ref);
   useClosers({ open, anchor, onClose, takeFocus }, ref);
   if (!open) return null;
   const root = anchor.current?.closest('[data-popover-root]') ?? document.body;
