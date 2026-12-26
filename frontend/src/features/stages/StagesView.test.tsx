@@ -125,7 +125,7 @@ describe('StagesView', () => {
   it('links the agent field to the agent it has chosen', () => {
     renderStages('orchestrator');
     chooseValue(screen.getByRole('combobox', { name: 'Coordinator agent' }), 'tester');
-    expect(screen.getByRole('link', { name: 'View agent' })).toHaveAttribute('href', expect.stringMatching(/\/tester$/));
+    expect(screen.getByRole('link', { name: 'View agent: tester' })).toHaveAttribute('href', expect.stringMatching(/\/tester$/));
   });
 
   it('moves a review step earlier in the order', () => {

@@ -100,7 +100,7 @@ function AgentField({ label, agent, onChange }: { label: string; agent: string; 
         <span className="text-text-muted">Agent</span>
         <Select aria-label={label} value={agent} options={AGENT_OPTIONS} onChange={onChange} />
       </label>
-      <DefinitionLink name={agent} label="View agent" />
+      <DefinitionLink name={agent} label="View agent" aria-label={`View agent: ${agent}`} />
     </span>
   );
 }
