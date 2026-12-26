@@ -35,18 +35,18 @@ const renderCharts = (count: number) => {
   });
 };
 
-it('shows the latest 100 bars and says how many there are', () => {
+it('shows only the latest 100 bars and names the limit', () => {
   for (const { chart, bars } of renderCharts(1234)) {
     expect(bars).toHaveLength(100);
     expect(bars[0]).toHaveAccessibleName(/^Pull request #1135:/);
     expect(bars.at(-1)).toHaveAccessibleName(/^Pull request #1234:/);
-    expect(chart).toHaveTextContent('Latest 100 of 1,234.');
+    expect(chart).toHaveTextContent('Up to the latest 100.');
   }
 });
 
-it('shows all of 100 bars without a note', () => {
+it('shows all bars when there are no more than 100, and still names the limit', () => {
   for (const { chart, bars } of renderCharts(100)) {
     expect(bars).toHaveLength(100);
-    expect(chart).not.toHaveTextContent('Latest');
+    expect(chart).toHaveTextContent('Up to the latest 100.');
   }
 });

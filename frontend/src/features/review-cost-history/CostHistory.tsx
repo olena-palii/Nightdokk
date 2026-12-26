@@ -43,18 +43,15 @@ export function CostHistory({ title, note, reviews, scope, scaleWith = scope, me
   return (
     <CostPanel title={title}>
       {(perLine) => {
-        const all = costBars(reviews, { scope, measure, perLine });
-        const bars = latestBars(all);
+        const bars = latestBars(costBars(reviews, { scope, measure, perLine }));
         const scaled = [...bars, ...(scaleWith === scope ? [] : latestBars(costBars(reviews, { scope: scaleWith, measure, perLine })))];
         const ticks = axisTicks(usualPeak(scaled.map((bar) => bar.value)));
         const unit = `${measure}${perLine ? ' per changed line' : ''}`;
-        const cut = bars.some((bar) => bar.value > (ticks.at(-1) ?? 0));
         return (
           <>
             <p className="text-style-caption">
               {note}
-              <LatestNote shown={bars.length} total={all.length} />
-              {cut && ' A bar with a gap is cut to fit; its number is the full one.'}
+              <LatestNote />
             </p>
             {bars.length === 0 ? (
               <EmptyState>No reviews yet.</EmptyState>

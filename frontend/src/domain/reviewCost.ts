@@ -152,7 +152,7 @@ export function costBars(
   });
 }
 
-const LATEST_BARS = 100;
+export const LATEST_BARS = 100;
 
 export const latestBars = (bars: readonly CostBar[]): readonly CostBar[] => bars.slice(-LATEST_BARS);
 

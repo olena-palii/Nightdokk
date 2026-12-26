@@ -1,15 +1,8 @@
 import { RECENT_DAYS, type PullRequestReview } from '@/domain/reviewCost';
-import {
-  busiestReviewer,
-  FEW_REVIEWS,
-  reviewFindings,
-  type FindingGroup,
-  type FindingTopic,
-  type ReviewFinding,
-} from '@/domain/reviewFindings';
+import { FEW_REVIEWS, reviewFindings, type FindingGroup, type FindingTopic, type ReviewFinding } from '@/domain/reviewFindings';
 import { SIZES } from '@/features/review-cost-parts/groups';
 import { formatAmount, reviewerName } from '@/features/review-cost-parts/reviewers';
-import { cx, InfoHint, Panel } from '@/ui';
+import { cx, Panel } from '@/ui';
 
 const NAMES: Record<FindingGroup, string> = {
   helium: reviewerName('helium'),
@@ -63,7 +56,9 @@ function FindingCard({ finding: { topic, ranked, times, clear } }: { finding: Re
         <p className="text-style-caption tabular-nums">
           <b className="text-heading">{amount(topic, most.value)}</b> {unit}
         </p>
-        {clear && <p className="text-style-caption tabular-nums">{`×${times.toFixed(1)} vs ${NAMES[least.group]}`}</p>}
+        {clear && (
+          <p className="text-style-caption font-bold text-heading tabular-nums">{`×${times.toFixed(1)} vs ${NAMES[least.group]}`}</p>
+        )}
       </div>
       <ol className="space-y-1 border-t border-divider pt-2">
         {ranked.map(({ group, value }) => (
@@ -73,7 +68,7 @@ function FindingCard({ finding: { topic, ranked, times, clear } }: { finding: Re
             </span>
             <span aria-hidden className="chart-stack bar-height-2 overflow-hidden">
               <span
-                className={cx('block h-full', clear && group === most.group ? 'chart-lead' : 'chart-rest')}
+                className={cx('block h-full', clear && group === most.group ? 'chart-warn' : 'chart-rest')}
                 style={{ width: `${String((100 * value) / most.value)}%` }}
               />
             </span>
@@ -89,17 +84,9 @@ export function ReviewSummary({ reviews }: { reviews: readonly PullRequestReview
   const findings = reviewFindings(reviews);
   if (findings.length === 0) return null;
   const few = [...new Set(findings.flatMap((finding) => finding.few))];
-  const model = reviewerName(busiestReviewer(reviews));
   return (
     <Panel as="section" aria-label="What the reviews show" padding="md" className="min-w-0 space-y-3">
-      <div className="flex items-center gap-1">
-        <h2 className="text-style-heading">What the reviews show</h2>
-        <InfoHint label="How these findings are counted">
-          <p>The cost of a size is that of {model}, the model with the most reviews. The other findings count all models.</p>
-          <p>A pull request with several areas counts in each of them, with all its reviews.</p>
-          <p>Groups with fewer than {FEW_REVIEWS} reviews are named above the cards, because one more review can change their place.</p>
-        </InfoHint>
-      </div>
+      <h2 className="text-style-heading">What the reviews show</h2>
       <p className="text-style-caption">
         The last {RECENT_DAYS} days, by tokens.
         {few.length > 0 && ` Fewer than ${String(FEW_REVIEWS)} reviews so far: ${few.map(fullName).join(', ')}.`}

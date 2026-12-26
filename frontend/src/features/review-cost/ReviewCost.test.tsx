@@ -15,15 +15,14 @@ it('counts per changed line first and switches only the chart whose switch is us
   renderPage();
   const switchTo = (title: string, name: string) =>
     fireEvent.click(within(screen.getByRole('group', { name: `Count in ${title}` })).getByRole('button', { name }));
-  expect(
-    screen.getByText(/Gemini Helium used ×10\.5 more tokens per changed line than Codex Astra\. Too few reviews by Codex/),
-  ).toBeVisible();
+  const models = () => screen.getByRole('list', { name: 'Cost by model' }).textContent;
+  expect(models()).toBe('Gemini Helium · 22 reviews4kCodex Astra · 4 reviews385');
   switchTo('Steps', 'Total');
   expect(screen.getByRole('list', { name: 'Steps in steps, oldest first' })).toBeVisible();
   expect(screen.getByRole('list', { name: 'First reviews in tokens per changed line, oldest first' })).toBeVisible();
-  expect(screen.getByText(/used ×10\.5 more tokens per changed line/)).toBeVisible();
+  expect(models()).toBe('Gemini Helium · 22 reviews4kCodex Astra · 4 reviews385');
   switchTo('Which model reviews cheaper?', 'Per review');
-  expect(screen.getByText(/used ×11\.9 more tokens per review/)).toBeVisible();
+  expect(models()).toBe('Gemini Helium · 22 reviews1.28MCodex Astra · 4 reviews107k');
   expect(screen.getByRole('list', { name: 'First reviews in tokens per changed line, oldest first' })).toBeVisible();
   switchTo('Steps', 'Per changed line');
   expect(screen.getByRole('list', { name: 'Steps in steps per changed line, oldest first' })).toBeVisible();

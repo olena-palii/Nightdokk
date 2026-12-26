@@ -1,4 +1,3 @@
-export function LatestNote({ shown, total }: { shown: number; total: number }) {
-  if (shown === total) return null;
-  return ` Latest ${String(shown)} of ${total.toLocaleString('en-US')}.`;
-}
+import { LATEST_BARS } from '@/domain/reviewCost';
+
+export const LatestNote = () => ` Up to the latest ${String(LATEST_BARS)}.`;
