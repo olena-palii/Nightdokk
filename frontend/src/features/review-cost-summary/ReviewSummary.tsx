@@ -44,7 +44,7 @@ const WORDS: Record<FindingTopic, { question: string; same: string; unit: string
     unit: 'reviews per PR on average',
     noun: ' PRs',
   },
-  area: { question: 'Most expensive PR per area', same: 'Areas cost about the same', unit: 'tokens per PR', noun: '' },
+  area: { question: 'Most expensive area per PR', same: 'Areas cost about the same', unit: 'tokens per PR', noun: '' },
 };
 
 function fullName(group: FindingGroup): string {

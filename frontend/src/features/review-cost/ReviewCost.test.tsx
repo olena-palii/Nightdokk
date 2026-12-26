@@ -87,6 +87,6 @@ it('starts with the findings and names the groups that have few reviews', () => 
   expect(card('Most expensive size per line')).toHaveTextContent('Small PRs22k tokens per line×11.1 vs Large');
   expect(card('Most expensive size per review')).toHaveTextContent('Large PRs2.18M tokens per review×2.8 vs Small');
   expect(card('Number of reviews per PR size')).toHaveTextContent('Large PRs3.0 reviews per PR on average×1.9 vs Small');
-  expect(card('Most expensive PR per area')).toHaveTextContent('Backend2.98M tokens per PR×1.8 vs Data');
+  expect(card('Most expensive area per PR')).toHaveTextContent('Backend2.98M tokens per PR×1.8 vs Data');
   expect(cards.getByText(/Fewer than 5 reviews so far: Codex Astra, large PRs, Data area\.$/)).toBeVisible();
 });
