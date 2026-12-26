@@ -1,3 +1,4 @@
+import { Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { DefinitionLink } from '@/features/definition-link/DefinitionLink';
 import { agents } from '@/features/definition-link/definitions';
@@ -87,8 +88,8 @@ function EditPane({ fileName, versions, shown, onSaveCurrent, onSaveNew, onClose
   const versionLabel = `v${String(shown.number)}`;
   return (
     <DocumentSheet fileName={fileName} note={`Editing ${versionLabel}`}>
-      <div className="space-y-3 p-panel">
-        <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 p-panel lg:grid-cols-2">
+        <div className="min-w-0 space-y-3">
           <AutoGrowTextArea
             rows={5}
             maxRows={30}
@@ -97,34 +98,34 @@ function EditPane({ fileName, versions, shown, onSaveCurrent, onSaveNew, onClose
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
           />
-          <TextComparison versions={versions} initial={shown.number} text={draft.trim()} shown="edit" />
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="primary"
+              disabled={unchanged}
+              onClick={() => {
+                onSaveNew(draft.trim());
+                onClose();
+              }}>
+              Save as new main version
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={unchanged}
+              onClick={() => {
+                onSaveCurrent(draft.trim());
+                onClose();
+              }}>
+              Save to {versionLabel}
+            </Button>
+            <Button variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+          </div>
+          <p className="text-style-caption">
+            Next runs use a new main version. Saving to {versionLabel} rewrites the text its past runs used.
+          </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="primary"
-            disabled={unchanged}
-            onClick={() => {
-              onSaveNew(draft.trim());
-              onClose();
-            }}>
-            Save as new main version
-          </Button>
-          <Button
-            variant="secondary"
-            disabled={unchanged}
-            onClick={() => {
-              onSaveCurrent(draft.trim());
-              onClose();
-            }}>
-            Save to {versionLabel}
-          </Button>
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-        </div>
-        <p className="text-style-caption">
-          Next runs use a new main version. Saving to {versionLabel} rewrites the text its past runs used.
-        </p>
+        <TextComparison versions={versions} initial={shown.number} text={draft.trim()} shown="edit" />
       </div>
     </DocumentSheet>
   );
@@ -138,6 +139,7 @@ export function InstructionsEditor(props: InstructionsEditorProps) {
       fileName={props.fileName}
       actions={
         <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
+          <Pencil size={14} aria-hidden />
           Edit instructions
         </Button>
       }>
