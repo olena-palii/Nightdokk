@@ -23,6 +23,7 @@ from nightdokk.core.models import (
     StopKind,
     TokenUsage,
     WorktreeInfo,
+    WorktreeStatus,
 )
 from nightdokk.core.run_stages import RunFacts
 from nightdokk.core.state_machine import SessionState
@@ -145,6 +146,10 @@ class VcsPort(Protocol):
     def list_worktrees(
         self, repo_path: Path, worktrees_root: Path | None
     ) -> list[WorktreeInfo]: ...
+
+    def worktree_statuses(
+        self, repo_path: Path, worktrees_root: Path | None
+    ) -> list[WorktreeStatus]: ...
 
     def create_isolated_clone(
         self, source_path: Path, branch_name: str, target_dir: Path

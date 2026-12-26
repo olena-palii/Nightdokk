@@ -1,13 +1,13 @@
 import re
 import shutil
-from collections.abc import Callable, Iterable
-from concurrent.futures import ThreadPoolExecutor
+import stat
+from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 
 from nightdokk.adapters.git import CloneGit, Git
 from nightdokk.core.forbidden import added_lines
-from nightdokk.core.models import WorktreeInfo
+from nightdokk.core.models import WorktreeInfo, WorktreeStatus
 from nightdokk.core.ports import (
     AddedText,
     BranchAdditions,
@@ -17,14 +17,6 @@ from nightdokk.core.ports import (
 )
 
 _IGNORED_WORKTREE_MARKERS = ("locked", "prunable")
-_CHECKOUTS_READ_AT_ONCE = 8
-
-
-def _read_checkouts[Checkout](
-    read: Callable[[Checkout], WorktreeInfo], checkouts: Iterable[Checkout]
-) -> list[WorktreeInfo]:
-    with ThreadPoolExecutor(_CHECKOUTS_READ_AT_ONCE) as pool:
-        return list(pool.map(read, checkouts))
 
 
 def _is_ignored_marker(line: str) -> bool:
@@ -33,7 +25,7 @@ def _is_ignored_marker(line: str) -> bool:
     )
 
 
-def _parse_worktree_block(block: str) -> tuple[Path, str | None, str]:
+def _parse_worktree_block(block: str) -> WorktreeInfo:
     wt_path: Path | None = None
     head_sha: str | None = None
     branch: str | None = None
@@ -58,7 +50,16 @@ def _parse_worktree_block(block: str) -> tuple[Path, str | None, str]:
         raise VcsError(f"Incomplete git worktree porcelain block: {block!r}")
     if not is_detached and branch is None:
         raise VcsError(f"Missing branch or detached marker in worktree block: {block!r}")
-    return wt_path, branch, head_sha
+    return WorktreeInfo(path=wt_path, branch=branch, head_sha=head_sha)
+
+
+def _is_missing_folder(path: Path) -> bool:
+    try:
+        return not stat.S_ISDIR(path.stat().st_mode)
+    except (FileNotFoundError, NotADirectoryError):
+        return True
+    except OSError:
+        return False
 
 
 def _branch_tips(clone: CloneGit) -> dict[str, str]:
@@ -142,34 +143,45 @@ class GitVcsAdapter:
 
         porcelain = self._run(["worktree", "list", "--porcelain"], repo_path)
         blocks = [block for block in porcelain.strip().split("\n\n") if block.strip()]
-        worktrees = _read_checkouts(
-            lambda block: self._worktree(*_parse_worktree_block(block)), blocks
-        )
+        listed = map(_parse_worktree_block, blocks)
+        worktrees = [worktree for worktree in listed if not _is_missing_folder(worktree.path)]
 
         if worktrees_root is not None:
             seen_paths = {worktree.path for worktree in worktrees}
             worktrees.extend(self._checkouts_in(worktrees_root, seen_paths))
         return worktrees
 
-    def _worktree(self, path: Path, branch: str | None, head_sha: str) -> WorktreeInfo:
-        is_dirty = bool(self._run(["status", "--porcelain"], path).strip())
-        return WorktreeInfo(path=path, branch=branch, head_sha=head_sha, is_dirty=is_dirty)
+    def worktree_statuses(
+        self, repo_path: Path, worktrees_root: Path | None
+    ) -> list[WorktreeStatus]:
+        return [
+            WorktreeStatus(
+                path=worktree.path,
+                branch=worktree.branch,
+                head_sha=worktree.head_sha,
+                is_dirty=bool(self._run(["status", "--porcelain"], worktree.path).strip()),
+            )
+            for worktree in self.list_worktrees(repo_path, worktrees_root)
+        ]
 
     def _checkouts_in(self, worktrees_root: Path, seen_paths: set[Path]) -> list[WorktreeInfo]:
         if not worktrees_root.is_dir():
             raise VcsError(f"worktrees_root does not exist or is not a directory: {worktrees_root}")
-        folders = (
-            child.resolve()
-            for child in sorted(worktrees_root.iterdir())
-            if child.is_dir() and (child / ".git").exists()
+        folders = dict.fromkeys(
+            child.resolve() for child in sorted(worktrees_root.iterdir()) if child.is_dir()
         )
-        unseen = dict.fromkeys(folder for folder in folders if folder not in seen_paths)
-        return _read_checkouts(self._checkout, unseen)
+        return [
+            self._checkout(folder)
+            for folder in folders
+            if folder not in seen_paths and (folder / ".git").exists()
+        ]
 
     def _checkout(self, path: Path) -> WorktreeInfo:
-        head_sha = self._run(["rev-parse", "HEAD"], path).strip()
-        branch = self._run(["rev-parse", "--abbrev-ref", "HEAD"], path).strip()
-        return self._worktree(path, None if branch == "HEAD" else branch, head_sha)
+        output = self._run(["rev-parse", "HEAD", "--abbrev-ref", "HEAD"], path)
+        head_sha, _, branch = output.strip().partition("\n")
+        return WorktreeInfo(
+            path=path, branch=None if branch == "HEAD" else branch, head_sha=head_sha
+        )
 
     def _clone(self, source_path: Path, target_dir: Path, *options: str) -> None:
         if target_dir.exists():
