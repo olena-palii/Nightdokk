@@ -3,7 +3,6 @@ from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from datetime import timedelta
 from itertools import count
-from sqlite3 import OperationalError
 from threading import Event, Thread, current_thread
 from uuid import UUID, uuid4
 
@@ -11,6 +10,7 @@ import pytest
 
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
 from nightdokk.app.endings import Endings
+from nightdokk.app.failed_starts import UnsavedFailedStartError
 from nightdokk.app.sessions import SessionService
 from nightdokk.core.models import NetworkBlockedPayload, Session, StopKind
 from nightdokk.core.ports import (
@@ -234,7 +234,7 @@ def _prepare(lifecycle: Lifecycle, situation: Situation, order: Order) -> Sessio
     session = template.validated_copy(id=identifier, branch_name=f"nightdokk/{identifier}")
     if situation.lost_start:
         refused = SessionState.RUNNING, SessionState.FAILED
-        with database_refuses(*refused), suppress(OperationalError):
+        with database_refuses(*refused), suppress(UnsavedFailedStartError):
             service.start(session, "hello")
         assert service.get_session(session.id).state is SessionState.PROVISIONING
     if situation.before is not None:

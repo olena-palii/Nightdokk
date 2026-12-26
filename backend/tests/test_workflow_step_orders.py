@@ -134,7 +134,7 @@ def test_a_step_starts_once_and_only_after_the_step_you_saw_was_approved(
     assert len(set(sent)) == 2
 
 
-def _cut_off_before_the_first_step(direct: DirectRun, database: Database) -> UUID:
+def cut_off_before_the_first_step(direct: DirectRun, database: Database) -> UUID:
     spec = parse_orchestrator_data(safe_load(GATED_PIPELINE))
     with pytest.MonkeyPatch.context() as patch:
         _BrokenOnce(1, "after").replace_on(patch)
@@ -149,7 +149,7 @@ def test_a_first_step_that_was_cut_off_waits_for_podman(
     execution = LoggingNode()
     execution.checked = False
     direct = start_direct_run(lifecycle[0], stored_session, execution, GATED_PIPELINE)
-    run_id = _cut_off_before_the_first_step(direct, stored_session[0])
+    run_id = cut_off_before_the_first_step(direct, stored_session[0])
 
     execution.available = False
     direct.runner.tick()
@@ -227,7 +227,7 @@ def test_a_first_step_that_was_cut_off_waits_for_the_next_start_of_nightdokk(
     execution = LoggingNode()
     execution.checked = False
     direct = start_direct_run(lifecycle[0], stored_session, execution, GATED_PIPELINE)
-    run_id = _cut_off_before_the_first_step(direct, stored_session[0])
+    run_id = cut_off_before_the_first_step(direct, stored_session[0])
     direct.service.starts.stop(60)
 
     with pytest.raises(StoppingError):

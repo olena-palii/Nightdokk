@@ -7,6 +7,11 @@ from nightdokk.core.models import Session
 _logger = logging.getLogger(__name__)
 
 
+class UnsavedFailedStartError(Exception):
+    def __init__(self, error: str) -> None:
+        super().__init__(f"The start failed, and that is not saved yet: {error}")
+
+
 class FailedStarts:
     def __init__(self, save: Callable[[UUID, str], Session | None]) -> None:
         self._save = save

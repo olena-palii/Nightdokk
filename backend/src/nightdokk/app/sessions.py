@@ -6,7 +6,7 @@ from uuid import UUID
 from nightdokk.app import recovery
 from nightdokk.app.containers import SessionContainers
 from nightdokk.app.endings import Endings
-from nightdokk.app.failed_starts import FailedStarts
+from nightdokk.app.failed_starts import FailedStarts, UnsavedFailedStartError
 from nightdokk.app.launching import LaunchPlace, container_spec
 from nightdokk.app.log_readers import LogReaders
 from nightdokk.app.reply_question import require_open_question
@@ -192,21 +192,20 @@ class SessionService:
                 prepare_workspace(self._vcs, source, session, folders)
                 return self._launch(session, command)
             except Exception as exc:
-                current = self._fail_start(session.id, str(exc))
-                if current is not None and current.state != SessionState.FAILED:
+                if (current := self._fail_start(session.id, str(exc))).state != SessionState.FAILED:
                     return current
                 raise
 
-    def _fail_start(self, session_id: UUID, error: str) -> Session | None:
+    def _fail_start(self, session_id: UUID, error: str) -> Session:
         try:
             while True:
                 self._ending.wait_until_settled(session_id)
                 settled = self._save_failed_start(session_id, error)
                 if settled is not None:
                     return settled
-        except Exception:
+        except Exception as exc:
             self.failed_starts.note_unsaved(session_id, error)
-            return None
+            raise UnsavedFailedStartError(error) from exc
 
     def _save_failed_start(self, session_id: UUID, error: str) -> Session | None:
         with self._sessions.stream_transaction():

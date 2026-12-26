@@ -28,6 +28,7 @@ class Protection(StrEnum):
     FAILED_START_WAITS = "a failed start waits for the cancel"
     FAILED_START_SAVED_AGAIN = "a failed start that was not saved is saved again"
     SAVING_AGAIN_YIELDS = "saving a failed start again yields to a cancel"
+    RUN_WAITS_FOR_THE_SAVE = "a workflow run does not fail before its step is saved as failed"
     ONLY_ENDED_STARTS_FAIL = "only a start that is over is saved again as failed"
 
 
@@ -78,6 +79,7 @@ class State(NamedTuple):
     stopped_unread: bool = False
     unsaved_start: bool = False
     failed_under_way: bool = False
+    run_failed: bool = False
     restarts: int = 0
     answers: frozenset[str] = frozenset()
 
@@ -219,10 +221,11 @@ class Model:
         if s.session != "provisioning":
             yield Step("the session has ended already", free)
         elif not s.cancels and s.turn != "ending":
-            yield Step("the start fails", free._replace(session="failed"))
+            yield Step("the start fails", free._replace(session="failed", run_failed=True))
             if s.save_failures:
                 left = free._replace(save_failures=s.save_failures - 1, unsaved_start=True)
-                yield Step("the failed start is not saved", left)
+                too_early = not self.has(Protection.RUN_WAITS_FOR_THE_SAVE)
+                yield Step("the failed start is not saved", left._replace(run_failed=too_early))
         elif not self.has(Protection.FAILED_START_WAITS):
             yield Step("the failed start leaves the session to the cancel", free)
 
@@ -501,12 +504,18 @@ def broken_guarantees(s: State, *, settled: bool) -> Iterator[str]:
         yield "a container never has two log readers"
     if s.stopped_unread:
         yield "a session that nobody reads is not stopped as silent"
-    if s.failed_under_way:
-        yield "a start that is under way is never failed"
+    yield from _broken_by_a_failed_start(s)
     if any(container.reports > 1 for container in s.containers):
         yield "refused hosts are reported once"
     if settled:
         yield from _broken_in_the_end(s)
+
+
+def _broken_by_a_failed_start(s: State) -> Iterator[str]:
+    if s.run_failed and s.session not in FINAL:
+        yield "a failed workflow run has no step that can still run"
+    if s.failed_under_way:
+        yield "a start that is under way is never failed"
 
 
 def _broken_in_the_end(s: State) -> Iterator[str]:

@@ -21,7 +21,7 @@ model {
   nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.replyQuestion 'require_open_question'
   nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.sessionHost 'SessionHost'
   nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.logReaders 'LogReaders'
-  nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.failedStarts 'FailedStarts'
+  nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.failedStarts 'FailedStarts, UnsavedFailedStartError'
   nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.launching 'LaunchPlace, container_spec'
   nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.recovery 'recovery'
   nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.workspaces 'CloneSource, SharedWorkspace, prepare_workspace, worktree_path'

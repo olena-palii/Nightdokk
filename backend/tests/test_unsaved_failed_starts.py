@@ -7,16 +7,17 @@ import pytest
 from yaml import safe_load
 
 from nightdokk.adapters.sqlite.database import Database
-from nightdokk.adapters.sqlite.orchestrators import SqliteOrchestratorRepository
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
 from nightdokk.app.container_cleanup import ContainerCleanup
+from nightdokk.app.failed_starts import UnsavedFailedStartError
 from nightdokk.app.limits import LimitScheduler
-from nightdokk.core.models import OrchestratorRun, OrchestratorRunState, Session
+from nightdokk.core.models import OrchestratorRunState, Session
 from nightdokk.core.orchestrator import parse_orchestrator_data
 from nightdokk.core.ports import ContainerNotStoppedError, ContainerSpec
 from nightdokk.core.state_machine import SessionState
 from support import Lifecycle, database_refuses
 from test_orchestrator_runner import TWO_STEP_PIPELINE, LoggingNode, start_direct_run
+from test_workflow_step_orders import cut_off_before_the_first_step
 
 
 def _refuse_image(_: ContainerSpec) -> str:
@@ -35,7 +36,7 @@ def _lose_a_failed_start(lifecycle: Lifecycle) -> None:
     with (
         _starts_fail(lifecycle),
         database_refuses(SessionState.FAILED),
-        pytest.raises(RuntimeError, match="no such image"),
+        pytest.raises(UnsavedFailedStartError, match="no such image"),
     ):
         service.start(session, "hello")
     assert service.get_session(session.id).state is SessionState.PROVISIONING
@@ -139,7 +140,7 @@ def _lose_a_start_with_its_container(lifecycle: Lifecycle) -> str:
     with (
         pytest.MonkeyPatch.context() as patch,
         database_refuses(SessionState.RUNNING, SessionState.FAILED),
-        pytest.raises(ContainerNotStoppedError),
+        pytest.raises(UnsavedFailedStartError, match="cannot stop"),
     ):
         patch.setattr(execution, "stop_container", refuse_stop)
         service.start(session, "hello")
@@ -186,32 +187,33 @@ def test_a_failed_start_is_saved_after_a_cancel_that_was_refused(
     assert failed.error_message == "The container did not stop: cannot stop"
 
 
-def test_a_workflow_goes_on_after_a_step_whose_failure_was_not_saved(
-    lifecycle: Lifecycle, stored_session: tuple[Database, Session]
+@pytest.mark.parametrize("cut_off_before", [False, True])
+def test_a_run_waits_for_a_step_that_is_not_saved_as_failed(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session], *, cut_off_before: bool
 ) -> None:
     execution = LoggingNode()
     direct = start_direct_run(lifecycle[0], stored_session, execution, TWO_STEP_PIPELINE)
     spec = parse_orchestrator_data(safe_load(TWO_STEP_PIPELINE))
-    update = SqliteOrchestratorRepository.update_run
-
-    def refuse_failed_run(runs: SqliteOrchestratorRepository, run: OrchestratorRun) -> None:
-        if run.state is OrchestratorRunState.FAILED:
-            raise sqlite3.OperationalError("database is locked")
-        update(runs, run)
+    if cut_off_before:
+        cut_off_before_the_first_step(direct, stored_session[0])
 
     with (
         pytest.MonkeyPatch.context() as patch,
         database_refuses(SessionState.FAILED),
-        pytest.raises(sqlite3.OperationalError),
     ):
-        patch.setattr(SqliteOrchestratorRepository, "update_run", refuse_failed_run)
         patch.setattr(execution, "start_container", _refuse_image)
-        direct.runner.start(spec, direct.run.project_id, None)
-    (stuck,) = [run for run in direct.runs.list_running_runs() if run.id != direct.run.id]
-    direct.runner.tick()
-    assert direct.runs.get_run(stuck.id).state is OrchestratorRunState.RUNNING
+        if cut_off_before:
+            direct.runner.tick()
+        else:
+            with pytest.raises(UnsavedFailedStartError, match="no such image"):
+                direct.runner.start(spec, direct.run.project_id, None)
+        direct.runner.tick()
+    (waiting,) = [run for run in direct.runs.list_running_runs() if run.id != direct.run.id]
+    (step,) = direct.runs.step_sessions(waiting.id)
+    assert step.state is SessionState.PROVISIONING
 
     LimitScheduler(direct.service, lifecycle[3]).tick()
     direct.runner.tick()
 
-    assert direct.runs.get_run(stuck.id).state is OrchestratorRunState.FAILED
+    assert direct.service.get_session(step.id).state is SessionState.FAILED
+    assert direct.runs.get_run(waiting.id).state is OrchestratorRunState.FAILED
