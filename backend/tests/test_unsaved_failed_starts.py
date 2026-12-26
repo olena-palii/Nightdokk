@@ -1,7 +1,7 @@
 import sqlite3
 from collections.abc import Generator
 from contextlib import contextmanager
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from yaml import safe_load
@@ -41,7 +41,9 @@ def _lose_a_failed_start(lifecycle: Lifecycle) -> None:
     assert service.get_session(session.id).state is SessionState.PROVISIONING
 
 
-def test_a_failed_start_is_saved_once_the_database_accepts_it(lifecycle: Lifecycle) -> None:
+def test_a_failed_start_is_saved_once_the_database_accepts_it(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
     service, session, _, clock, _ = lifecycle
     _lose_a_failed_start(lifecycle)
     scheduler = LimitScheduler(service, clock)
@@ -52,12 +54,22 @@ def test_a_failed_start_is_saved_once_the_database_accepts_it(lifecycle: Lifecyc
     assert service.get_session(session.id).state is SessionState.PROVISIONING
 
     scheduler.tick()
-    scheduler.tick()
 
     failed = service.get_session(session.id)
     assert (failed.state, failed.error_message) == (SessionState.FAILED, "no such image")
     states = [event.payload_json for event in service.events_after(session.id, 0)]
     assert sum("failed" in state for state in states) == 1
+
+    read: list[UUID] = []
+    get_session = SqliteSessionRepository.get_session
+
+    def note_read(repository: SqliteSessionRepository, session_id: UUID) -> Session:
+        read.append(session_id)
+        return get_session(repository, session_id)
+
+    monkeypatch.setattr(SqliteSessionRepository, "get_session", note_read)
+    scheduler.tick()
+    assert read == []
 
 
 def test_one_failure_that_cannot_be_saved_does_not_hold_back_another(
