@@ -53,27 +53,6 @@ export function ScopeList({ scopes }: { scopes: readonly string[] }) {
   );
 }
 
-export function VersionDiff({ versions, shown }: { versions: readonly TextVersion[]; shown: TextVersion }) {
-  const [open, setOpen] = useState(false);
-  const others = versions.filter((entry) => entry.number !== shown.number);
-  if (others.length === 0) return null;
-  return (
-    <div className="space-y-2">
-      <Button size="sm" variant="secondary" aria-expanded={open} onClick={() => setOpen(!open)}>
-        Compare with another version
-      </Button>
-      {open ? (
-        <TextComparison
-          versions={others}
-          initial={shown.number > 1 ? shown.number - 1 : shown.number + 1}
-          text={shown.text}
-          shown={shown.number}
-        />
-      ) : null}
-    </div>
-  );
-}
-
 interface InstructionsEditorProps {
   fileName: string;
   versions: readonly TextVersion[];
@@ -87,9 +66,9 @@ function EditPane({ fileName, versions, shown, onSaveCurrent, onSaveNew, onClose
   const unchanged = !draft.trim() || draft.trim() === shown.text;
   const versionLabel = `v${String(shown.number)}`;
   return (
-    <DocumentSheet fileName={fileName} note={`Editing ${versionLabel}`}>
-      <div className="grid gap-4 p-panel lg:grid-cols-2">
-        <div className="min-w-0 space-y-3">
+    <>
+      <DocumentSheet fileName={fileName} note={`Editing ${versionLabel}`}>
+        <div className="space-y-3 p-panel">
           <AutoGrowTextArea
             rows={5}
             maxRows={30}
@@ -125,25 +104,32 @@ function EditPane({ fileName, versions, shown, onSaveCurrent, onSaveNew, onClose
             Next runs use a new main version. Saving to {versionLabel} rewrites the text its past runs used.
           </p>
         </div>
-        <TextComparison versions={versions} initial={shown.number} text={draft.trim()} shown="edit" />
-      </div>
-    </DocumentSheet>
+      </DocumentSheet>
+      <TextComparison versions={versions} initial={shown.number} text={draft.trim()} shown="edit" />
+    </>
   );
 }
 
 export function InstructionsEditor(props: InstructionsEditorProps) {
   const [editing, setEditing] = useState(false);
   if (editing) return <EditPane {...props} onClose={() => setEditing(false)} />;
+  const { fileName, versions, shown } = props;
+  const main = versions.find((entry) => entry.main) ?? shown;
   return (
-    <DocumentSheet
-      fileName={props.fileName}
-      actions={
-        <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
-          <Pencil size={14} aria-hidden />
-          Edit instructions
-        </Button>
-      }>
-      <DocumentText>{props.shown.text}</DocumentText>
-    </DocumentSheet>
+    <>
+      <DocumentSheet
+        fileName={fileName}
+        actions={
+          <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
+            <Pencil size={14} aria-hidden />
+            Edit instructions
+          </Button>
+        }>
+        <DocumentText>{shown.text}</DocumentText>
+      </DocumentSheet>
+      {versions.length > 1 ? (
+        <TextComparison key={main.number} versions={versions} initial={main.number} text={shown.text} shown={shown.number} />
+      ) : null}
+    </>
   );
 }

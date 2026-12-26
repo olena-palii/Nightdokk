@@ -2,7 +2,7 @@ import { Bot, Puzzle } from 'lucide-react';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { BackButton, Badge, Button, EmptyState, PageHeader, Panel, Select, Switch } from '@/ui';
 import { DefinitionLink, PreventionOrigin } from '@/features/definition-link/DefinitionLink';
-import { DefinitionConnections, InstructionsEditor, ScopeList, VersionDiff } from '@/features/library-meta/DefinitionMeta';
+import { DefinitionConnections, InstructionsEditor, ScopeList } from '@/features/library-meta/DefinitionMeta';
 import { ScopedPerformance } from '@/features/scoped-performance/ScopedPerformance';
 import { scopeOptionFor } from '@/features/library-meta/scopeData';
 
@@ -239,7 +239,6 @@ function DefinitionDetail({
             onPreview(item.name, `v${String(versions.length)}`);
           }}
         />
-        <VersionDiff key={`diff-${current.value}`} versions={versions} shown={shown} />
         <VersionRuns key={`runs-${current.value}`} name={item.name} version={current.number} onOpenRun={onOpenRun} />
       </section>
       {Object.hasOwn(skills, item.name) && <ExpectationPanel name={item.name} onOpenRun={onOpenRun} />}

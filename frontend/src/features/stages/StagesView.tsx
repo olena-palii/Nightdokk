@@ -5,7 +5,7 @@ import { STEP_STAGE, stageActivity } from '@/domain/stages';
 import { RUN_STAGE_LABELS, RUN_STAGES, type RunStageId } from '@/domain/orchestratorRuns';
 import { ProfilePanel } from '@/features/orchestrator-profiles/ProfilePanel';
 
-import { InstructionsEditor, VersionDiff } from '@/features/library-meta/DefinitionMeta';
+import { InstructionsEditor } from '@/features/library-meta/DefinitionMeta';
 import { Statistics } from '@/features/statistics/Statistics';
 import { RunLimits, StageCard } from '@/features/stage-cards/StageCard';
 import { CheckScriptList } from '@/features/stage-checks/CheckScripts';
@@ -118,7 +118,6 @@ function OrchestratorInstructions({
         onSaveNew={onSaveNew}
         onSaveCurrent={onSaveCurrent}
       />
-      <VersionDiff key={`diff-${item.id}-v${String(shown)}`} versions={versions} shown={current} />
     </div>
   );
 }
