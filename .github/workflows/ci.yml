@@ -109,7 +109,7 @@ jobs:
           has() { grep -qE "$1" <<<"$files" && echo true || echo false; }
           if [ "$(has "$all")" = true ]; then backend=true; models=true; frontend=true; else
             backend=$(has '^(backend/|scripts/.*\.py$)')
-            models=$(has '^backend/models/')
+            models=$(has '^backend/(models/|pyproject\.toml$|uv\.lock$|\.python-version$)')
             frontend=$(has '^(frontend/|\.prettierrc$|scripts/ports\.mjs$)')
           fi
           echo "backend=$backend" >> "$GITHUB_OUTPUT"
