@@ -1,7 +1,7 @@
 import { chanceOfLuck, confidenceOf, type Confidence } from '@/domain/blindConfidence';
 import { effortLabel } from '@/domain/effort';
-import { runModels } from '@/domain/types';
-import type { BlindOptionKey, BlindTest, BlindVariantConfig } from '@/features/blind-test-data/blindTestTypes';
+import { modelName, type RunModelId } from '@/domain/types';
+import type { BlindOptionKey, BlindOptionResult, BlindTest, BlindVariantConfig } from '@/features/blind-test-data/blindTestTypes';
 import { managerSettings } from '@/features/orchestrator-profiles/profiles';
 
 export interface RoundMark {
@@ -22,19 +22,27 @@ export interface Standing {
 export type Verdict =
   { kind: 'winner'; winner: Standing; runnerUp: Standing; luck: number; confidence: Confidence } | { kind: 'tie'; leaders: Standing[] };
 
-function baseName(variant: BlindVariantConfig): string {
+type Versions = BlindOptionResult['modelVersions'];
+
+function ranName(model: RunModelId, ran: readonly Versions[]): string {
+  const names = [...new Set(ran.map((versions) => modelName(model, versions[model])))].sort();
+  return names.length > 0 ? names.join(' and ') : modelName(model, null);
+}
+
+function baseName(variant: BlindVariantConfig, ran: readonly Versions[]): string {
   if (variant.kind === 'orchestrator') return variant.profile.name;
-  return `${runModels[variant.model].name} · ${effortLabel(variant.effort)} effort`;
+  return `${ranName(variant.model, ran)} · ${effortLabel(variant.effort)} effort`;
 }
 
-function detail(variant: BlindVariantConfig): string {
-  return variant.kind === 'orchestrator' ? runModels[managerSettings(variant.profile).model].name : variant.agent;
+function detail(variant: BlindVariantConfig, ran: readonly Versions[]): string {
+  return variant.kind === 'orchestrator' ? ranName(managerSettings(variant.profile).model, ran) : variant.agent;
 }
 
-export function versionNames(variants: readonly BlindVariantConfig[]): Map<string, string> {
+export function versionNames(variants: readonly BlindVariantConfig[], options: readonly BlindOptionResult[] = []): Map<string, string> {
   const unique = (names: readonly string[], index: number) => names.filter((name) => name === names[index]).length === 1;
-  const base = variants.map(baseName);
-  const detailed = variants.map((variant, index) => `${base[index] ?? ''} · ${detail(variant)}`);
+  const ran = variants.map((variant) => options.filter((option) => option.variantId === variant.id).map((option) => option.modelVersions));
+  const base = variants.map((variant, index) => baseName(variant, ran[index] ?? []));
+  const detailed = variants.map((variant, index) => `${base[index] ?? ''} · ${detail(variant, ran[index] ?? [])}`);
   return new Map(
     variants.map((variant, index) => {
       if (unique(base, index)) return [variant.id, base[index] ?? ''];
@@ -44,7 +52,10 @@ export function versionNames(variants: readonly BlindVariantConfig[]): Map<strin
 }
 
 export function standings(test: BlindTest): Standing[] {
-  const names = versionNames(test.variants);
+  const names = versionNames(
+    test.variants,
+    test.rounds.flatMap((round) => round.options),
+  );
   const rows = test.variants.map((variant): Standing => {
     const results = test.rounds.flatMap((round) =>
       round.options.filter((option) => option.variantId === variant.id).map((option) => ({ round, option })),

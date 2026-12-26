@@ -47,6 +47,7 @@ const run: fc.Arbitrary<Run> = fc
         id: 'step',
         label: 'Work',
         model: seed.model,
+        modelVersion: seed.modelVersion,
         effort: seed.effort,
         agent: null,
         state: 'done' as const,

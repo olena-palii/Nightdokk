@@ -1,6 +1,6 @@
 import { effortLabel } from '@/domain/effort';
 import { RUN_STAGE_LABELS } from '@/domain/orchestratorRuns';
-import { runModels } from '@/domain/types';
+import { modelName, runModels } from '@/domain/types';
 import type { CohortFilter } from './cohortTypes';
 
 const PROVIDERS = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' } as const;
@@ -8,7 +8,11 @@ const KINDS = { orchestrator: 'Orchestrators', job: 'Jobs' } as const;
 
 function cohortName(filter: CohortFilter): string {
   const parts = [
-    filter.model !== 'all' ? runModels[filter.model].name : filter.provider !== 'all' ? PROVIDERS[filter.provider] : null,
+    filter.model !== 'all'
+      ? modelName(filter.model, filter.modelVersion === 'all' ? null : filter.modelVersion)
+      : filter.provider !== 'all'
+        ? PROVIDERS[filter.provider]
+        : null,
     filter.effort !== 'all' ? effortLabel(filter.effort) : null,
     filter.kind !== 'all' ? KINDS[filter.kind] : null,
     filter.workflow !== 'all' ? filter.workflow : null,

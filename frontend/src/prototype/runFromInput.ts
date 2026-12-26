@@ -21,6 +21,7 @@ export function runFromInput(input: NewRunInput, id: string): Run {
           profile: input.profile.name,
           workflow: null,
           model: input.model,
+          modelVersion: null,
           effort: input.effort,
           steps: [],
           skippedStages: [],

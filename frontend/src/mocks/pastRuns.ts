@@ -2,6 +2,7 @@ import type { HistoryEntry } from "@/domain/history";
 import { TODAY } from "@/domain/today";
 import { runModels, type AgentTelemetry, type ReviewFinding, type Run, type RunModelId, type RunStep, type StageId, type StageLoop } from "@/domain/types";
 import { createRun } from "./createRun";
+import { CURRENT_VERSIONS } from "./modelVersions";
 import { PAST_SEEDS, type Gate, type PastSeed } from "./pastRunSeeds";
 
 const STEP_STAGE_OF: Record<string, StageId> = {
@@ -23,6 +24,7 @@ const LOOP_FROM: Record<Gate, Pick<StageLoop, "from"> & Partial<StageLoop>> = {
 
 const priced = (model: RunModelId) => runModels[model].provider === "claude";
 const SEEDS = PAST_SEEDS;
+const VERSIONS: Readonly<Record<RunModelId, string>> = { ...CURRENT_VERSIONS, "claude-opus": "5.5", "claude-sonnet": "5.5" };
 
 function findings(seed: PastSeed): ReviewFinding[] {
   return (seed.issues ?? []).map(([foundBy, priority, title, tags, status], index) => ({
@@ -62,6 +64,7 @@ function steps(seed: PastSeed): RunStep[] {
     stage: STEP_STAGE_OF[agent] ?? "implement",
     label: `${agent[0]?.toUpperCase() ?? ""}${agent.slice(1)} step`,
     model,
+    modelVersion: VERSIONS[model],
     effort: seed.effort,
     agent,
     state: seed.failed && index === seed.steps.length - 1 ? "failed" : "done",
@@ -95,6 +98,7 @@ function pastRun(seed: PastSeed): Run {
     projectId,
     title,
     model,
+    modelVersion: VERSIONS[model],
     effort,
     status: failed ? { state: "failed" } : { state: "completed" },
     stage: failed ? failed[0] : "review",
