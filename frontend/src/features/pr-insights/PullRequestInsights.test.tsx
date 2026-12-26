@@ -10,14 +10,15 @@ const PRS: MergedPullRequest[] = [
 ];
 
 describe('PullRequestInsights', () => {
-  it('shows weeks first and compares the last two', () => {
+  it('shows weeks first, one card per chart with its median', () => {
     render(<PullRequestInsights pullRequests={PRS} />);
-    expect(screen.getByText(/3 merged · median time to merge 6h/)).toBeInTheDocument();
     const throughput = within(screen.getByRole('region', { name: 'Pull request throughput' }));
     expect(throughput.getAllByRole('listitem')).toHaveLength(12);
-    expect(throughput.getByText('This week 2 · +2 vs previous week')).toBeInTheDocument();
+    expect(throughput.getByLabelText('2026-12-07 – 2026-12-13 · 2')).toBeInTheDocument();
+    expect(throughput.getByText('Median 0')).toBeInTheDocument();
     const time = within(screen.getByRole('region', { name: 'Median time to merge' }));
-    expect(time.getByText('This week 4h')).toBeInTheDocument();
+    expect(time.getByLabelText('2026-12-07 – 2026-12-13 · 4h')).toBeInTheDocument();
+    expect(time.getByText('Median 6h')).toBeInTheDocument();
   });
 
   it('switches to days and months, and marks days without merges', () => {
@@ -25,12 +26,13 @@ describe('PullRequestInsights', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Day' }));
     const time = within(screen.getByRole('region', { name: 'Median time to merge' }));
     expect(time.getAllByRole('listitem')).toHaveLength(14);
-    expect(time.getByText('Today 2h · yesterday 6h')).toBeInTheDocument();
+    expect(time.getByLabelText('2026-12-13 · 2h')).toBeInTheDocument();
+    expect(time.getByText('Median 4h')).toBeInTheDocument();
     expect(time.getByLabelText('2026-12-11 · No merges')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Month' }));
     const throughput = within(screen.getByRole('region', { name: 'Pull request throughput' }));
-    expect(throughput.getByText('This month so far 2 · +1 vs previous month')).toBeInTheDocument();
+    expect(throughput.getByLabelText('2026-12-01 – 2026-12-13 · 2')).toBeInTheDocument();
   });
 
   it('explains an empty project', () => {
