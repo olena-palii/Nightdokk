@@ -353,8 +353,9 @@ Today's violations are in [`scripts/test-hygiene/allowed.txt`](../scripts/test-h
 Vitest runs many frontend test files in one worker, and those files share the loaded modules and the page. Loading them once per worker instead of once per file is what makes the tests fast.
 
 - A file that calls `vi.mock` or `vi.doMock` is named `*.mocked.test.tsx` and gets its own modules and page. ESLint rejects these calls in any other test file.
-- Each file undoes what it changes. After a component test file, [`setup.ts`](../frontend/src/test/setup.ts) resets the timers, stubbed globals, browser storage, URL and document. It does not reset a value that a module of the app keeps, and it does not run for `*.test.ts` files.
+- Each file undoes what it changes. After a component test file, [`setup.ts`](../frontend/src/test/setup.ts) resets the timers, stubbed globals, browser storage and URL, empties `<body>`, and removes the attributes of `<html>`. It does not reset a value that a module of the app keeps, and it does not run for `*.test.ts` files.
 - When a test fails only together with other files, run `npx vitest run --isolate` in `frontend/`. If the test passes there, another file left state behind.
+- A test that passes with other files but fails alone relies on state another file left. Make it set up that state itself.
 
 ## Versions
 

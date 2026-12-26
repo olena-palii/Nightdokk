@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { INITIAL_RUNS } from '@/mocks/mockData';
 import { PrototypeStoreProvider } from '@/prototype/store';
+import { stubObjectUrls } from '@/test/objectUrls';
 import { RunChat } from './RunChat';
 
 const found = INITIAL_RUNS.find(({ id }) => id === 'run-102');
@@ -23,7 +24,7 @@ afterEach(() => {
 });
 
 it('takes dropped files, refuses ones over the limit, and gives back the last with Backspace', () => {
-  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:test', revokeObjectURL: () => undefined }));
+  stubObjectUrls();
   const input = renderChat();
   const big = new File(['x'], 'huge.mov');
   Object.defineProperty(big, 'size', { value: 25 * 1024 * 1024 });
