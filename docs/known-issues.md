@@ -41,8 +41,7 @@ Last checked against the code: 2026-12-22.
 | Problem | Where | Roadmap |
 |---|---|---|
 | Logging is minimal. Orphaned containers are stopped without a log entry, and an event over 8 KB is replaced by a marker. | `app/reconciler.py`, `adapters/sqlite/sessions.py` | `observability` |
-| If Nightdokk stops while it compresses the log of an ended session, that log stays uncompressed, because only the change to an ended state starts the compression. | `_archive` in `app/sessions.py` | – |
-| An agent that creates a folder named `stream.jsonl.gz` or `stream.jsonl.gz.tmp` in `/artifacts` makes the compression of its log fail. The log stays uncompressed, and if this happens while Nightdokk starts, that start fails and the next one works. | `archive_stream` in `app/stream_files.py` | `agent-artifacts` |
+| An agent that creates a folder named `stream.jsonl.gz` or `stream.jsonl.gz.tmp` in `/artifacts` makes the compression of its log fail. The log stays uncompressed until retention deletes it. | `archive_stream` in `app/stream_files.py` | `agent-artifacts` |
 | A node's heartbeat is never updated. | `core/models.py` | `limits-header` |
 | A session's network proxy and network are removed with its container. If Nightdokk stops between creating them and starting the container, or the container is removed outside Nightdokk, they stay until you remove them (`podman ps --filter label=nightdokk.egress`). | `adapters/podman.py`, `app/reconciler.py` | – |
 | The network proxy listens on every interface, so other containers on Podman's `podman` network can use it with that session's allowlist. Binding to the session network alone needs its address before the proxy starts. | `adapters/egress_proxy.py` | – |
