@@ -83,7 +83,6 @@ export const SHARED_SECTIONS: readonly ThemeSection[] = [
     section: 'shadows',
     tokens: {
       'shadow-control': 'shadow',
-      'shadow-panel': 'shadow',
     },
   },
   {
@@ -460,9 +459,10 @@ export const PALETTE_SECTIONS: readonly ThemeSection[] = [
     },
   },
   {
-    section: 'overlay',
+    section: 'overlay and shadows',
     tokens: {
       overlay: 'color',
+      'shadow-panel': 'shadow',
       'shadow-overlay': 'shadow',
     },
   },

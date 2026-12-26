@@ -46,7 +46,6 @@
   --token-radius-switch: 0px;
 
   --token-shadow-control: 0 0 #0000;
-  --token-shadow-panel: 0 0 #0000;
 
   --token-card-line: solid;
   --token-card-line-width: var(--token-line-width);
@@ -331,6 +330,7 @@
   --token-meter-edge: var(--token-work);
 
   --token-overlay: oklch(0.215 0.005 75 / 45%);
+  --token-shadow-panel: 0 0 #0000;
   --token-shadow-overlay: 0 12px 32px oklch(0.215 0.005 75 / 22%);
 }
 
@@ -442,5 +442,6 @@
   --token-meter-edge: var(--token-work);
 
   --token-overlay: oklch(0.15 0 0 / 60%);
+  --token-shadow-panel: 0 0 #0000;
   --token-shadow-overlay: 0 12px 32px oklch(0.15 0 0 / 50%);
 }
