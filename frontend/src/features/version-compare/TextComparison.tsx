@@ -69,7 +69,7 @@ export function TextComparison({ versions, initial, text, shown }: TextCompariso
           />
         </label>
         <span className="tabular-nums">
-          {(backwards ? ends.reverse() : ends).join(' to ')}:{' '}
+          {base.number === shown ? null : `${(backwards ? ends.reverse() : ends).join(' to ')}: `}
           {added + removed === 0 ? (
             'no difference'
           ) : (

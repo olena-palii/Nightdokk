@@ -65,6 +65,7 @@ export const pageStates: PageState[] = [
   { name: 'Stage, review', route: 'stages/review' },
   { name: 'Agents & Skills', route: 'library' },
   { name: 'Skill', route: 'library/design-review' },
+  { name: 'Skill, editing instructions', route: 'library/code-review', open: press('Edit instructions') },
   { name: 'Skill, expected agents', route: 'library/code-review', open: press('Change agents') },
   { name: 'Skill, expected areas', route: 'library/design-review', open: press('Change areas') },
   { name: 'Skill without an expectation', route: 'library/repo-search' },

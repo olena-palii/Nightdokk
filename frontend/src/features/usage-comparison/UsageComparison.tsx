@@ -9,15 +9,15 @@ export function UsageSummary({ totals, sinceDate }: { totals: UsageTotals; since
   return (
     <Panel padding="md">
       <h3 className="text-style-heading">Usage</h3>
-      <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+      <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {(['runs', ...usageMetrics] as const).map((metric) => (
-          <div key={metric} className="flex flex-col justify-between rounded-panel bg-surface-muted px-3 py-2.5">
+          <Panel key={metric} padding="sm" className="flex flex-col justify-between">
             <dt className="text-style-caption font-medium">{metric === 'runs' ? 'Runs' : metricLabels[metric]}</dt>
             <dd className="mt-0.5 text-style-title tabular-nums">{totals[metric].toLocaleString()}</dd>
             <dd className="text-style-caption tabular-nums">
               {metric === 'runs' ? (sinceDate ? `since ${sinceDate}` : 'recorded total') : formatPerRun(metric, totals)}
             </dd>
-          </div>
+          </Panel>
         ))}
       </dl>
     </Panel>
