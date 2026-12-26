@@ -25,16 +25,26 @@ const NAMES: Record<FindingGroup, string> = {
 };
 
 const WORDS: Record<FindingTopic, { question: string; same: string; unit: string; noun: string }> = {
-  model: { question: 'Costliest model per review', same: 'Models cost about the same', unit: 'tokens', noun: '' },
-  'size-line': { question: 'Costliest PR size per line', same: 'Sizes cost about the same', unit: 'tokens', noun: ' PRs' },
-  'size-review': { question: 'Costliest PR size per review', same: 'Sizes cost about the same', unit: 'tokens', noun: ' PRs' },
+  model: { question: 'Most expensive review per model', same: 'Models cost about the same', unit: 'tokens per review', noun: '' },
+  'size-line': {
+    question: 'Most expensive review per PR size (per line)',
+    same: 'Sizes cost about the same',
+    unit: 'tokens per line',
+    noun: ' PRs',
+  },
+  'size-review': {
+    question: 'Most expensive review per PR size (total)',
+    same: 'Sizes cost about the same',
+    unit: 'tokens per review',
+    noun: ' PRs',
+  },
   'size-reviews': {
-    question: 'PR size reviewed most often',
+    question: 'Number of reviews per PR size',
     same: 'Sizes are reviewed equally often',
     unit: 'reviews per PR on average',
     noun: ' PRs',
   },
-  area: { question: 'Costliest area per PR', same: 'Areas cost about the same', unit: 'tokens', noun: '' },
+  area: { question: 'Most expensive PR per area', same: 'Areas cost about the same', unit: 'tokens per PR', noun: '' },
 };
 
 function fullName(group: FindingGroup): string {
@@ -49,7 +59,7 @@ function FindingCard({ finding: { topic, ranked, times, clear } }: { finding: Re
   const [most, least] = [ranked[0], ranked.at(-1)];
   if (!most || !least) return null;
   return (
-    <Panel as="li" padding="sm" aria-label={question} className="min-w-0 space-y-2">
+    <Panel as="li" padding="sm" aria-label={question} className="row-span-3 grid min-w-0 grid-rows-subgrid gap-y-2">
       <h3 className="text-style-overline">{question}</h3>
       <div>
         <p className="text-style-title">{clear ? `${NAMES[most.group]}${noun}` : same}</p>
@@ -58,7 +68,7 @@ function FindingCard({ finding: { topic, ranked, times, clear } }: { finding: Re
           {clear && `, ×${times.toFixed(1)} vs ${NAMES[least.group]}`}
         </p>
       </div>
-      <ol className="space-y-1">
+      <ol className="space-y-1 border-t border-divider pt-2">
         {ranked.map(({ group, value }) => (
           <li key={group} className="grid grid-cols-[minmax(0,5.5rem)_minmax(0,1fr)_3rem] items-center gap-2 text-style-caption">
             <span className="truncate" title={NAMES[group]}>
