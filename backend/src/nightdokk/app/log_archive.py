@@ -33,10 +33,8 @@ class LogArchive:
 
         self._spawn(archive_each)
 
-    def uncompressed_folders(self) -> list[str]:
-        streams = self._storage.artifacts.glob("*/stream.jsonl")
-        return [
-            stream.parent.name
-            for stream in streams
-            if not os.path.lexists(stream.with_suffix(".jsonl.gz"))
-        ]
+    def folders_with_log(self) -> list[str]:
+        return [log.parent.name for log in self._storage.artifacts.glob("*/stream.jsonl")]
+
+    def has_archive(self, session_id: UUID) -> bool:
+        return os.path.lexists(self._storage.artifacts / str(session_id) / "stream.jsonl.gz")

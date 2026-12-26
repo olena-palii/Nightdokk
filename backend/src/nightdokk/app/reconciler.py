@@ -13,7 +13,7 @@ class StartupReconciler:
         self.cleanup = ContainerCleanup(sessions)
 
     def reconcile(self) -> None:
-        uncompressed = self._ended_with_uncompressed_log()
+        ended = self._ended_with_log()
         active = {
             session.id: session
             for state in (SessionState.PROVISIONING, SessionState.RUNNING)
@@ -34,12 +34,13 @@ class StartupReconciler:
             self._sessions.fail_missing_container(missing)
         self.cleanup.stop_left_over()
         containers = self._execution.list_managed_containers()
-        uncompressed -= {container.session_id for container in containers if container.running}
-        if uncompressed:
-            self._sessions.logs.archive_in_background(uncompressed)
+        ended -= {container.session_id for container in containers if container.running}
+        logs = self._sessions.logs
+        if uncompressed := [ended_id for ended_id in ended if not logs.has_archive(ended_id)]:
+            logs.archive_in_background(uncompressed)
 
-    def _ended_with_uncompressed_log(self) -> set[UUID]:
-        folders = self._sessions.logs.uncompressed_folders()
+    def _ended_with_log(self) -> set[UUID]:
+        folders = self._sessions.logs.folders_with_log()
         return {ended for name in folders if (ended := self._ended_session(name))}
 
     def _ended_session(self, folder: str) -> UUID | None:

@@ -106,6 +106,7 @@ def test_a_log_over_the_limit_is_refused_and_kept(stream: Path, size: int, archi
 
     assert stream.exists() is not archived
     assert stream.with_name("stream.jsonl.gz").exists() is archived
+    assert not stream.with_name("stream.jsonl.gz.tmp").exists()
 
 
 def test_a_log_that_grows_past_the_limit_while_it_is_read_is_kept_whole(
@@ -131,3 +132,4 @@ def test_a_log_that_grows_past_the_limit_while_it_is_read_is_kept_whole(
     assert sum(growths) == LIMIT
     assert stream.read_bytes() == LOG + b"more lines\n" * len(growths)
     assert not stream.with_name("stream.jsonl.gz").exists()
+    assert not stream.with_name("stream.jsonl.gz.tmp").exists()

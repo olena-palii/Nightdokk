@@ -121,6 +121,26 @@ def test_a_new_log_does_not_replace_the_archive(
     assert stream.read_bytes() == b"from the agent\n"
 
 
+def test_an_archive_made_before_the_container_stopped_is_not_replaced(
+    lifecycle: Lifecycle, stored_session: StoredSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    execution = lifecycle[2]
+    stream = _end_uncompressed(lifecycle, lifecycle[1])
+    execution.running = True
+    stop = execution.stop_container
+
+    def write_and_stop(container_id: str) -> None:
+        _archive(stream).write_bytes(b"from the agent")
+        stop(container_id)
+
+    monkeypatch.setattr(execution, "stop_container", write_and_stop)
+
+    assert _start_again(lifecycle, stored_session) == []
+
+    assert _archive(stream).read_bytes() == b"from the agent"
+    assert stream.read_bytes() == LOG
+
+
 def test_a_log_waits_while_its_container_still_runs(
     lifecycle: Lifecycle, stored_session: StoredSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:

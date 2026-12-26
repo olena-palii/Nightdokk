@@ -30,6 +30,7 @@ class Protection(Enum):
     RETRY_AT_START = auto()
     ONLY_ENDED = auto()
     KEEP_ARCHIVE = auto()
+    CHECK_ARCHIVE_AFTER_STOP = auto()
     SCAN_BEFORE_READERS = auto()
     SKIP_LIVE_CONTAINER = auto()
     ARCHIVE_BEFORE_UNLINK = auto()
@@ -95,8 +96,15 @@ class Model:
             self._has(Protection.RETRY_AT_START)
             and (state.ended or not self._has(Protection.ONLY_ENDED))
             and state.log is not File.NONE
-            and (state.archive is File.NONE or not self._has(Protection.KEEP_ARCHIVE))
+            and (state.archive is File.NONE or self._has(Protection.CHECK_ARCHIVE_AFTER_STOP))
         )
+
+    def _skips(self, state: State) -> bool:
+        checks = self._has(Protection.KEEP_ARCHIVE) and self._has(
+            Protection.CHECK_ARCHIVE_AFTER_STOP
+        )
+        live = state.container and self._has(Protection.SKIP_LIVE_CONTAINER)
+        return live or (checks and state.archive is not File.NONE)
 
     def _start(self, state: State) -> Iterator[State]:
         match state.start:
@@ -116,8 +124,7 @@ class Model:
                     failures = state.failures - 1
                     yield replace(state, start=Start.CHECK, failures=failures, clean=False)
             case Start.CHECK:
-                skip = state.container and self._has(Protection.SKIP_LIVE_CONTAINER)
-                step = Step.CREATE if state.found and not skip else Step.IDLE
+                step = Step.CREATE if state.found and not self._skips(state) else Step.IDLE
                 yield replace(state, start=Start.SERVING, background=step)
             case Start.SERVING:
                 pass
@@ -145,6 +152,8 @@ def broken(state: State) -> set[str]:
         "the log is lost": File.LOG not in (state.log, state.archive),
         "a session that has not ended is touched": background and not state.ended,
         "a file is read while its container runs": background and state.container,
+        "a start replaces an archive": state.background is Step.CREATE
+        and state.archive is not File.NONE,
         "a clean start leaves the log uncompressed": done
         and state.clean
         and state.archive is not File.LOG,

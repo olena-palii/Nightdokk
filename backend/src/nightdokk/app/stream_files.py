@@ -53,11 +53,7 @@ def _open_log(path: str, flags: int) -> int:
     return open_without_symlinks(path, flags | os.O_NONBLOCK)
 
 
-def archive_stream(stream: Path, max_bytes: int) -> None:
-    if not stream.exists():
-        return
-    temporary = stream.with_suffix(".jsonl.gz.tmp")
-    temporary.unlink(missing_ok=True)
+def _compress(stream: Path, temporary: Path, max_bytes: int) -> None:
     with (
         open(stream, "rb", opener=_open_log) as source,
         open(temporary, "xb", opener=open_without_symlinks) as output,
@@ -71,7 +67,18 @@ def archive_stream(stream: Path, max_bytes: int) -> None:
                 target.write(chunk)
         output.flush()
         os.fsync(output.fileno())
-    temporary.replace(stream.with_suffix(".jsonl.gz"))
+
+
+def archive_stream(stream: Path, max_bytes: int) -> None:
+    if not stream.exists():
+        return
+    temporary = stream.with_suffix(".jsonl.gz.tmp")
+    temporary.unlink(missing_ok=True)
+    try:
+        _compress(stream, temporary, max_bytes)
+        temporary.replace(stream.with_suffix(".jsonl.gz"))
+    finally:
+        temporary.unlink(missing_ok=True)
     stream.unlink()
 
 
