@@ -1,3 +1,4 @@
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -81,6 +82,44 @@ def test_list_worktrees_discovers_main_feature_detached_and_root_clones(
     paths = [wt.path for wt in with_root]
     assert extra_clone.resolve() in paths
     assert paths.count(feature_wt.resolve()) == 1
+
+
+@pytest.mark.parametrize("locked", [False, True])
+def test_list_worktrees_leaves_out_a_worktree_whose_folder_was_deleted(
+    tmp_path: Path, isolated_git_env: None, locked: bool
+) -> None:
+    repo = tmp_path / "repo"
+    _init_repo_with_commit(repo)
+    deleted, kept = tmp_path / "a-deleted", tmp_path / "b-kept"
+    _git(repo, "worktree", "add", str(deleted), "-b", "deleted")
+    _git(repo, "worktree", "add", str(kept), "-b", "kept")
+    if locked:
+        _git(repo, "worktree", "lock", str(deleted))
+    shutil.rmtree(deleted)
+
+    listed = GitVcsAdapter(Path(GIT)).list_worktrees(repo, None)
+
+    assert [(tree.path, tree.branch) for tree in listed] == [
+        (repo.resolve(), "main"),
+        (kept.resolve(), "kept"),
+    ]
+
+
+def test_list_worktrees_reports_a_worktree_it_cannot_access(
+    tmp_path: Path, isolated_git_env: None
+) -> None:
+    repo, parent = tmp_path / "repo", tmp_path / "closed"
+    _init_repo_with_commit(repo)
+    _git(repo, "worktree", "add", str(parent / "tree"), "-b", "tree")
+    parent.chmod(0)
+
+    try:
+        if os.access(parent / "tree", os.F_OK):
+            pytest.skip("this process can enter a folder without permissions")
+        with pytest.raises(VcsError, match="Permission denied"):
+            GitVcsAdapter(Path(GIT)).list_worktrees(repo, None)
+    finally:
+        parent.chmod(0o700)
 
 
 def test_list_worktrees_rejects_non_repo_and_missing_root(

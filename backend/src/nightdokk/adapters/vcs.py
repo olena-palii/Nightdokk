@@ -1,5 +1,6 @@
 import re
 import shutil
+import stat
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path, PurePosixPath
@@ -59,6 +60,15 @@ def _parse_worktree_block(block: str) -> tuple[Path, str | None, str]:
     if not is_detached and branch is None:
         raise VcsError(f"Missing branch or detached marker in worktree block: {block!r}")
     return wt_path, branch, head_sha
+
+
+def _is_missing_folder(path: Path) -> bool:
+    try:
+        return not stat.S_ISDIR(path.stat().st_mode)
+    except (FileNotFoundError, NotADirectoryError):
+        return True
+    except OSError:
+        return False
 
 
 def _branch_tips(clone: CloneGit) -> dict[str, str]:
@@ -142,9 +152,9 @@ class GitVcsAdapter:
 
         porcelain = self._run(["worktree", "list", "--porcelain"], repo_path)
         blocks = [block for block in porcelain.strip().split("\n\n") if block.strip()]
-        worktrees = _read_checkouts(
-            lambda block: self._worktree(*_parse_worktree_block(block)), blocks
-        )
+        listed = map(_parse_worktree_block, blocks)
+        present = [checkout for checkout in listed if not _is_missing_folder(checkout[0])]
+        worktrees = _read_checkouts(lambda checkout: self._worktree(*checkout), present)
 
         if worktrees_root is not None:
             seen_paths = {worktree.path for worktree in worktrees}
