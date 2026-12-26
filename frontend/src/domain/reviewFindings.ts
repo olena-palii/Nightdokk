@@ -51,7 +51,7 @@ function finding<G extends FindingGroup>(
   const [most, least] = [ranked[0], ranked.at(-1)];
   if (!most || !least || most === least) return [];
   const times = most.value / least.value;
-  const few = [most, least].filter(({ reviews }) => reviews < FEW_REVIEWS).map(({ group }) => group);
+  const few = ranked.filter(({ reviews }) => reviews < FEW_REVIEWS).map(({ group }) => group);
   return [{ topic, ranked, times, clear: times >= CLEAR_RATIO, few }];
 }
 

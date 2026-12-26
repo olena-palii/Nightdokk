@@ -22,7 +22,7 @@ const reviews: fc.Arbitrary<PullRequestReview[]> = fc.array(
   { maxLength: 30 },
 );
 
-it('ranks at least two different groups from the largest value and says how far apart the ends are', () => {
+it('ranks at least two different groups from the largest value and names each one with few reviews', () => {
   fc.assert(
     fc.property(reviews, (all) => {
       for (const { ranked, times, few } of reviewFindings(all)) {
@@ -32,7 +32,7 @@ it('ranks at least two different groups from the largest value and says how far 
         expect(values).toEqual([...values].sort((a, b) => b - a));
         expect(values.every((value) => Number.isFinite(value) && value > 0)).toBe(true);
         expect(times).toBeGreaterThanOrEqual(1);
-        expect([ranked[0]?.group, ranked.at(-1)?.group]).toEqual(expect.arrayContaining([...few]));
+        expect(few).toEqual(ranked.filter((entry) => entry.reviews < 5).map((entry) => entry.group));
       }
     }),
   );

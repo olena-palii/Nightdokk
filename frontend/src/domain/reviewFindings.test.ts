@@ -48,6 +48,15 @@ it('ranks models, sizes and areas from the costliest and names those with few re
   ]);
 });
 
+it('names a group with few reviews also when it ranks in the middle', () => {
+  const sized = (from: number, count: number, added: number) =>
+    Array.from({ length: count }, (_, place) => review(from + place, { added }));
+  const found = reviewFindings([...sized(1, 5, 10), ...sized(11, 2, 500), ...sized(21, 5, 2000)]);
+  const perLine = found.find(({ topic }) => topic === 'size-line');
+  expect(perLine?.ranked.map(({ group }) => group)).toEqual(['small', 'medium', 'large']);
+  expect(perLine?.few).toEqual(['medium']);
+});
+
 it('compares nothing when there is one group, and calls a small difference unclear', () => {
   expect(reviewFindings([])).toEqual([]);
   expect(reviewFindings([review(1, {})])).toEqual([]);
