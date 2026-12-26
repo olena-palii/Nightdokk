@@ -83,7 +83,7 @@ it('starts with the findings and names the groups that have few reviews', () => 
   renderPage();
   const cards = within(screen.getByRole('region', { name: 'What the reviews show' }));
   const card = (name: string) => cards.getByRole('listitem', { name });
-  expect(card('Most expensive review per model')).toHaveTextContent('Gemini Helium1.28M tokens per review×11.9 vs Codex Astra');
+  expect(card('Most expensive model per review')).toHaveTextContent('Gemini Helium1.28M tokens per review×11.9 vs Codex Astra');
   expect(card('Most expensive size per line')).toHaveTextContent('Small PRs22k tokens per line×11.1 vs Large');
   expect(card('Most expensive size per review')).toHaveTextContent('Large PRs2.18M tokens per review×2.8 vs Small');
   expect(card('Number of reviews per PR size')).toHaveTextContent('Large PRs3.0 reviews per PR on average×1.9 vs Small');

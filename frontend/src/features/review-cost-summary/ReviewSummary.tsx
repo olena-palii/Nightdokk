@@ -25,7 +25,7 @@ const NAMES: Record<FindingGroup, string> = {
 };
 
 const WORDS: Record<FindingTopic, { question: string; same: string; unit: string; noun: string }> = {
-  model: { question: 'Most expensive review per model', same: 'Models cost about the same', unit: 'tokens per review', noun: '' },
+  model: { question: 'Most expensive model per review', same: 'Models cost about the same', unit: 'tokens per review', noun: '' },
   'size-line': {
     question: 'Most expensive size per line',
     same: 'Sizes cost about the same',
