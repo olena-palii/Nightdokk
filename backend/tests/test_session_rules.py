@@ -1,0 +1,570 @@
+import logging
+import shutil
+import sqlite3
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, replace
+from datetime import timedelta
+from itertools import accumulate, count
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
+from demo.fakes import FakeProvider
+from nightdokk.adapters.sqlite.database import Database
+from nightdokk.app import sessions
+from nightdokk.app.container_cleanup import ContainerCleanup
+from nightdokk.app.containers import SessionContainers
+from nightdokk.app.endings import Endings
+from nightdokk.app.failed_starts import FailedStarts, UnsavedFailedStartError
+from nightdokk.app.limits import LimitScheduler
+from nightdokk.app.log_readers import LogReaders
+from nightdokk.app.reconciler import StartupReconciler
+from nightdokk.app.sessions import SessionService
+from nightdokk.core.models import Recovery, Session
+from nightdokk.core.ports import (
+    ContainerNotStoppedError,
+    NodeUnavailableError,
+    ProviderEvent,
+    RateLimitEvent,
+)
+from nightdokk.core.state_machine import InvalidTransitionError, SessionState, transition
+from session_world import FINISHED, Output, World
+from support import create_session
+from turns import Failure, StuckError, TurnLock, Turns, Worker
+
+type Act = Callable[[World], object]
+
+REFUSED = (NodeUnavailableError, ContainerNotStoppedError, sqlite3.OperationalError)
+EXPECTED = (*REFUSED, RuntimeError, OSError, ValueError, UnsavedFailedStartError)
+ENDED = ("completed", "failed", "cancelled")
+
+MOVES: dict[str | None, tuple[str, ...]] = {
+    None: ("provisioning",),
+    "provisioning": ("running", "failed", "cancelled"),
+    "running": ("waiting_input", "paused_limit", *ENDED),
+    "waiting_input": ("running", "failed", "cancelled"),
+    "paused_limit": ("running", "failed", "cancelled"),
+    "completed": (),
+    "failed": (),
+    "cancelled": (),
+}
+
+
+def _start(world: World) -> None:
+    world.service.start(world.session, "hello")
+
+
+def _reply(world: World) -> None:
+    question = world.service.get_session(world.session.id).question_id or 1
+    world.service.reply(world.session.id, question, "this file")
+
+
+def _cancel(world: World) -> None:
+    cancelled = world.service.cancel(world.session.id)
+    assert cancelled.state == "cancelled", "a cancel answered before the session was cancelled"
+
+
+ACTIONS: dict[str, Act] = {
+    "start": _start,
+    "reply": _reply,
+    "cancel": _cancel,
+    "read log": World.read_logs,
+    "background work": World.work_in_background,
+}
+
+
+def _new(_: World) -> None:
+    return None
+
+
+def _stalled(world: World) -> None:
+    _start(world)
+    for _ in range(20):
+        world.scheduler.tick()
+        world.pass_time(timedelta(minutes=1))
+
+
+def _waiting(world: World) -> None:
+    world.podman.next_outputs.insert(0, Output(("id\n", "wait\n")))
+    _start(world)
+    world.read_logs()
+
+
+def _paused(world: World) -> None:
+    world.podman.next_outputs.insert(0, Output(("id\n", "quota\n")))
+    _start(world)
+    world.read_logs()
+    world.pass_time(timedelta(minutes=10))
+
+
+def _on_the_last_try(world: World) -> None:
+    _paused(world)
+    paused = world.service.get_session(world.session.id)
+    world.sessions.update_session(paused.validated_copy(recovery=Recovery(failed_resumes=6)))
+
+
+@dataclass(frozen=True)
+class Situation:
+    prepare: Act
+    state: str | None
+    actions: tuple[str, ...]
+
+
+SITUATIONS = {
+    "new": Situation(_new, None, ("start", "background work", "cancel")),
+    "running": Situation(_start, "running", ("read log", "background work", "reply", "cancel")),
+    "stalled": Situation(_stalled, "running", ("background work", "read log", "cancel")),
+    "waiting": Situation(_waiting, "waiting_input", ("reply", "background work", "cancel")),
+    "paused": Situation(_paused, "paused_limit", ("background work", "cancel")),
+    "on the last try": Situation(_on_the_last_try, "paused_limit", ("background work", "cancel")),
+}
+OUTAGE = range(1, 11)
+REPEATED = ("reply", "cancel")
+
+ASKS = Output(("id\n", "wait\n"))
+REACHES_A_LIMIT = Output(("id\n", "quota\n"))
+OUTPUTS = (
+    FINISHED,
+    Output(("id\n", "progress\n")),
+    Output(("id\n",), exit_code=1),
+    Output(("id\n",), exit_code=137),
+    Output((), exit_code=1),
+    ASKS,
+    REACHES_A_LIMIT,
+    Output(("id\n", "flaky\n")),
+    Output(("signed out\n",)),
+    Output(("x" * 70,)),
+)
+
+
+@dataclass(frozen=True)
+class Case:
+    situation: str
+    actions: tuple[str, ...]
+    output: Output = FINISHED
+    switches: tuple[int, ...] = ()
+    failures: tuple[Failure, ...] = ()
+    crash: int | None = None
+
+
+class Trial:
+    def __init__(self, case: Case, folder: Path, patch: pytest.MonkeyPatch) -> None:
+        self.turns = Turns(
+            self._after_step, switches=case.switches, failures=case.failures, crash=case.crash
+        )
+        self.world = World(folder, self.turns, patch)
+        self._case = case
+        self._state: str | None = None
+        self._before: dict[int, str | None] = {}
+        self._workers: list[Worker] = []
+
+    def _after_step(self, worker: Worker) -> None:
+        if worker.at_step not in ("begin", "not created", "read"):
+            self._before.setdefault(id(worker), self._state)
+        self._check_now()
+
+    def _check_now(self) -> None:
+        before, self._state = self._state, self.world.state()
+        running = self.world.podman.running()
+        assert self._state in (before, *MOVES[before]), f"moved from {before} to {self._state}"
+        assert len(running) <= 1, "two containers of one session run at once"
+        assert self._state != "cancelled" or not running, "a cancelled session still runs"
+
+    def _wait_until_created(self) -> bool:
+        others = [one for one in self._workers if one.name == "start"]
+        self.turns.pause(
+            "not created", lambda: self._state is not None or all(one.done for one in others)
+        )
+        return self._state is not None
+
+    def _act(self, name: str) -> None:
+        if name == "start" or self._wait_until_created():
+            ACTIONS[name](self.world)
+
+    def run(self) -> None:
+        situation = SITUATIONS[self._case.situation]
+        self.world.podman.next_outputs = [self._case.output]
+        situation.prepare(self.world)
+        self._state = self.world.state()
+        assert self._state == situation.state
+        self._race()
+        for worker in self._workers:
+            self._check_answer(worker)
+        if self.turns.crashed:
+            self.world.restart_nightdokk()
+            self._check_now()
+        self._check_nothing_waits_for_ever()
+
+    def _race(self) -> None:
+        self._workers.extend(
+            self.turns.add(name, lambda name=name: self._act(name)) for name in self._case.actions
+        )
+        self.world.racing = True
+        self.turns.run()
+        self.world.racing = False
+
+    def _check_answer(self, worker: Worker) -> None:
+        error = worker.error
+        assert error is None or isinstance(error, EXPECTED), repr(error)
+        if worker.name != "cancel" or worker.abandoned or self._state is None:
+            return
+        if error is None:
+            assert self._state == "cancelled", f"a cancelled session is {self._state}"
+        elif isinstance(error, InvalidTransitionError):
+            before = self._before.get(id(worker), self._state)
+            assert before in ENDED, f"a cancel sent while {before} lost to {self._state}"
+        else:
+            assert isinstance(error, REFUSED), repr(error)
+            assert worker.failures, f"a cancel was refused although nothing failed: {error!r}"
+
+    def _succeeded(self, worker: Worker) -> bool:
+        return worker.error is None and not worker.abandoned
+
+    def _check_the_work_is_done(self) -> None:
+        name, actions = self._case.situation, self._case.actions
+        launches = 1 if name in ("new", "running") else 2
+        assert self.world.podman.launched() <= launches, "a task was started again"
+        for worker in self._workers:
+            alone = name == "waiting" and actions.count("reply") == 1 and "cancel" not in actions
+            if worker.name == "start" or (worker.name == "reply" and alone):
+                assert worker.error is None, f"{worker.name} was refused: {worker.error!r}"
+        if "cancel" not in actions and name != "stalled":
+            unanswered = name == "waiting" and "reply" not in actions
+            expected = "waiting_input" if unanswered else "completed"
+            assert self._state == expected, f"a healthy session ended as {self._state}"
+
+    def _is_undisturbed(self) -> bool:
+        case = self._case
+        return case.output == FINISHED and not case.failures and case.crash is None
+
+    def _check_the_limit_is_kept(self) -> None:
+        if "quota\n" not in self.world.podman.printed():
+            return
+        assert self.world.paused_for_a_limit(), "a limit of the agent was lost"
+        if self._case.situation in ("new", "running"):
+            assert self._state == "completed", f"after a limit the session is {self._state}"
+
+    def _check_nothing_waits_for_ever(self) -> None:
+        for _ in range(5):
+            self.world.pass_time(timedelta(hours=1))
+            for work in (World.work_in_background, World.read_logs):
+                work(self.world)
+                self._check_now()
+        assert self._state in (None, "waiting_input", *ENDED), f"stays {self._state} for ever"
+        assert not self.world.podman.kept(), f"a container is left while {self._state}"
+        accepted = [one for one in self._workers if one.name == "reply" and self._succeeded(one)]
+        assert len(accepted) <= self.world.questions(), "one question accepted two answers"
+        if "cancel" not in self._case.actions and not self._case.failures:
+            asked = self.world.podman.printed().count("wait\n")
+            assert self.world.questions() == asked, "a question of the agent was lost"
+            self._check_the_limit_is_kept()
+        if self._is_undisturbed():
+            self._check_the_work_is_done()
+        if self._state == "waiting_input":
+            _cancel(self.world)
+            self._check_now()
+
+
+@pytest.fixture(scope="module")
+def empty_database(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    folder = tmp_path_factory.mktemp("empty")
+    database = Database(folder / "empty.db")
+    database.migrate()
+    create_session(database, folder)
+    database.compact()
+    database.close()
+    return folder / "empty.db"
+
+
+@pytest.fixture(autouse=True)
+def _no_logs() -> Iterator[None]:
+    logging.disable()
+    yield
+    logging.disable(logging.NOTSET)
+
+
+def _try(case: Case, empty_database: Path) -> Turns:
+    with TemporaryDirectory() as folder, pytest.MonkeyPatch.context() as patch:
+        shutil.copy(empty_database, Path(folder) / "world.db")
+        trial = Trial(case, Path(folder), patch)
+        try:
+            trial.run()
+        except (AssertionError, StuckError) as exc:
+            exc.add_note("\n".join([str(case), *trial.turns.trace]))
+            raise
+        finally:
+            trial.world.close()
+    return trial.turns
+
+
+PAIRS = [
+    (name, (first, second))
+    for name, situation in SITUATIONS.items()
+    for first in situation.actions
+    for second in situation.actions
+    if first != second or first in REPEATED
+]
+ALONE = [
+    (name, (action,))
+    for name, situation in SITUATIONS.items()
+    for action in situation.actions
+    if situation.state is not None or action == "start"
+]
+
+
+def _try_every_order(case: Case, empty_database: Path) -> None:
+    for point in count(1):
+        if _try(replace(case, switches=(point,)), empty_database).steps <= point:
+            return
+
+
+def _try_failures(case: Case, empty_database: Path) -> None:
+    calls = _try(case, empty_database).calls
+    for name in {name for name, _ in calls}:
+        _try(replace(case, failures=tuple((name, n) for n in OUTAGE)), empty_database)
+    for first in calls:
+        after = _try(replace(case, failures=(first,)), empty_database).calls
+        for second in after[after.index(first) + 1 :]:
+            _try(replace(case, failures=(first, second)), empty_database)
+
+
+def _try_every_crash(case: Case, empty_database: Path) -> None:
+    for point in count(1):
+        if not _try(replace(case, crash=point), empty_database).crashed:
+            return
+
+
+@pytest.mark.parametrize(("situation", "actions"), PAIRS)
+def test_the_rules_hold_in_every_order_of_two_actions(
+    situation: str, actions: tuple[str, ...], empty_database: Path
+) -> None:
+    _try_every_order(Case(situation, actions), empty_database)
+
+
+@pytest.mark.parametrize(("situation", "actions"), ALONE)
+def test_the_rules_hold_when_any_two_calls_fail(
+    situation: str, actions: tuple[str, ...], empty_database: Path
+) -> None:
+    _try_failures(Case(situation, actions), empty_database)
+
+
+@pytest.mark.parametrize(("situation", "actions"), [*ALONE, *PAIRS])
+def test_the_rules_hold_when_nightdokk_stops_at_any_moment(
+    situation: str, actions: tuple[str, ...], empty_database: Path
+) -> None:
+    _try_every_crash(Case(situation, actions), empty_database)
+
+
+@pytest.mark.parametrize("output", [ASKS, REACHES_A_LIMIT])
+def test_a_stop_of_nightdokk_loses_no_question_or_pause(
+    output: Output, empty_database: Path
+) -> None:
+    _try_every_crash(Case("new", ("start",), output=output), empty_database)
+
+
+@dataclass(frozen=True)
+class Break:
+    owner: object
+    name: str
+    instead: Callable[..., object]
+    sweep: Callable[[Case, Path], None]
+    case: Case
+    found: str
+
+
+def _nothing(*_: object) -> None:
+    return None
+
+
+def _stop_every_container(containers: SessionContainers, session: Session) -> None:
+    containers.stop_all(session.id)
+
+
+_parse = FakeProvider.parse_stream_line
+
+
+def _miss_the_limit(provider: FakeProvider, line: str) -> tuple[ProviderEvent, ...]:
+    events = _parse(provider, line)
+    return tuple(event for event in events if not isinstance(event, RateLimitEvent))
+
+
+def _refuse(*_: object, **__: object) -> None:
+    raise RuntimeError("refused")
+
+
+def _fail_instead_of_completing(current: SessionState, target: SessionState) -> SessionState:
+    transition(current, target)
+    return SessionState.FAILED if target is SessionState.COMPLETED else target
+
+
+BREAKS = {
+    "every reply is refused": Break(
+        SessionService,
+        "reply",
+        _refuse,
+        _try_every_order,
+        Case("waiting", ("reply",)),
+        "reply was refused",
+    ),
+    "a finished task is not completed": Break(
+        sessions,
+        "transition",
+        _fail_instead_of_completing,
+        _try_every_order,
+        Case("running", ("reply", "read log")),
+        "a healthy session ended as failed",
+    ),
+    "an ending forgets the cancel": Break(
+        Endings,
+        "is_cancelled",
+        lambda *_: False,
+        _try_every_order,
+        Case("running", ("cancel", "read log")),
+        "a cancel sent while running lost to completed",
+    ),
+    "a start does not wait for a cancel": Break(
+        Endings,
+        "_is_free",
+        lambda *_: True,
+        _try_every_order,
+        Case("new", ("cancel", "start")),
+        "a cancelled session still runs",
+    ),
+    "an ending is never over": Break(
+        Endings,
+        "discard",
+        _nothing,
+        _try_every_order,
+        Case("new", ("start", "cancel")),
+        "All wait",
+    ),
+    "a cancel leaves the container": Break(
+        SessionContainers,
+        "stop_all",
+        _nothing,
+        _try_every_order,
+        Case("running", ("cancel",)),
+        "a cancelled session still runs",
+    ),
+    "a second reply does not wait": Break(
+        TurnLock,
+        "__enter__",
+        _nothing,
+        _try_every_order,
+        Case("waiting", ("reply", "reply")),
+        "one question accepted two answers",
+    ),
+    "the background stops a needed container": Break(
+        SessionContainers,
+        "stop_unneeded",
+        _stop_every_container,
+        _try_every_order,
+        Case("running", ("read log", "background work")),
+        "a healthy session ended as failed",
+    ),
+    "a failed start is not saved again": Break(
+        FailedStarts,
+        "save_again",
+        _nothing,
+        _try_failures,
+        Case("new", ("start",)),
+        "stays provisioning for ever",
+    ),
+    "a missing reader is not started again": Break(
+        LogReaders,
+        "start_missing",
+        _nothing,
+        _try_failures,
+        Case("new", ("start",)),
+        "stays running for ever",
+    ),
+    "a pause has no end": Break(
+        LimitScheduler,
+        "_resume_due",
+        _nothing,
+        _try_failures,
+        Case("paused", ("background work",)),
+        "stays paused_limit for ever",
+    ),
+    "a limit is missed": Break(
+        FakeProvider,
+        "parse_stream_line",
+        _miss_the_limit,
+        _try_every_crash,
+        Case("new", ("start",), output=REACHES_A_LIMIT),
+        "a limit of the agent was lost",
+    ),
+    "a restart does not look for sessions": Break(
+        StartupReconciler,
+        "reconcile",
+        _nothing,
+        _try_every_crash,
+        Case("new", ("start",)),
+        "stays provisioning for ever",
+    ),
+    "a leftover container is not stopped": Break(
+        ContainerCleanup,
+        "stop_unneeded",
+        _nothing,
+        _try_every_crash,
+        Case("waiting", ("reply",)),
+        "a container is left while waiting_input",
+    ),
+}
+
+
+@pytest.mark.parametrize("broken", BREAKS.values(), ids=BREAKS)
+def test_broken_code_breaks_a_rule(
+    broken: Break, empty_database: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(broken.owner, broken.name, broken.instead)
+    with pytest.raises((AssertionError, StuckError), match=broken.found):
+        broken.sweep(broken.case, empty_database)
+
+
+CALLS = (
+    "start",
+    "report the start",
+    "start a reader",
+    "stop",
+    "remove",
+    "list",
+    "ask podman",
+    "release",
+    "read log",
+    "inspect",
+    "clone",
+    "fetch",
+    "write",
+    "save",
+    "commit",
+    "wait",
+)
+FAILURES = st.tuples(st.sampled_from(CALLS), st.integers(1, 3))
+
+
+@st.composite
+def cases(draw: st.DrawFn) -> Case:
+    name = draw(st.sampled_from(sorted(SITUATIONS)))
+    actions = SITUATIONS[name].actions
+    chosen = draw(st.lists(st.sampled_from(actions), min_size=2, max_size=3))
+    once = [act for n, act in enumerate(chosen) if act in REPEATED or act not in chosen[:n]]
+    if name == "new" and "start" not in once:
+        once.append("start")
+    return Case(
+        situation=name,
+        actions=tuple(once),
+        output=draw(st.sampled_from(OUTPUTS)),
+        switches=tuple(accumulate(draw(st.lists(st.integers(1, 12), max_size=6)))),
+        failures=tuple(sorted(draw(st.sets(FAILURES, max_size=3)))),
+        crash=draw(st.none() | st.integers(1, 60)),
+    )
+
+
+@settings(max_examples=5 * settings().max_examples)
+@given(case=cases())
+def test_the_rules_hold_in_longer_stories(case: Case, empty_database: Path) -> None:
+    _try(case, empty_database)
