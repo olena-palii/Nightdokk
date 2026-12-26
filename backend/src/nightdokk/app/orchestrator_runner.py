@@ -53,7 +53,7 @@ from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
 
 _logger = logging.getLogger(__name__)
 _START_ERRORS = (LookupError, ValueError, OSError, RuntimeError)
-_STREAM_FILES = {"stream.jsonl", "stream.jsonl.gz", "stream.pending"}
+_STREAM_FILES = {"stream.jsonl", "stream.jsonl.gz", "stream.jsonl.gz.tmp", "stream.pending"}
 
 
 def _copy_artifacts(source: Path, destination: Path) -> None:
