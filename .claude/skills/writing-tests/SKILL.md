@@ -7,8 +7,8 @@ description: How to write tests. Use before adding or changing a test.
 
 ## Real or fake
 
-- **Database:** real, not mocked. A test that needs one creates an empty database in a temporary folder with the application's own migrations, not with tables written in the test.
-- **Git:** real, not mocked. A test of code that runs Git commands creates a small repository in a temporary folder.
+- **Database:** real, in a temporary folder, created with the application's own migrations, not with tables written in the test.
+- **Git:** real when the test is about Git, in a small repository in a temporary folder. Fake when Git does not matter to the test, such as in a property test with many scenarios.
 - **Containers, AI agents, external services, and clocks:** fake.
 
 ## A test must be able to fail
@@ -33,6 +33,7 @@ Pick the fastest check that can catch the problem:
 
 - **A rule for all code:** a static check.
 - **Logic:** a unit test.
+- **Actions that overlap or fail halfway:** a property test that tries many combinations. If the project already has one for this logic, add to it.
 - **A shared component:** one test next to the component.
 - **Layout:** a browser test. Follow the `writing-layout-tests` skill.
 - **Appearance:** no test. Look at it in the gallery.

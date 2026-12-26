@@ -41,6 +41,7 @@ Internal commands for running the mock UI server, individual services, linters, 
 | `npm run check:duplicates` | Fail on code written twice in `frontend/src` or `backend/src`, tests left out, unless the pair of files is in `scripts/duplicates/allowed.txt` with a reason; see [duplicate code](#duplicate-code) |
 | `npm run check:property-tests` | Fail on pure logic of the product without a property test; see [property tests](#property-tests) |
 | `npm run test:properties` | Run only the [property tests](#property-tests); `test:properties:quick` and `test:properties:deep` run fewer or many more examples |
+| `npm run test:models` | Run the [design models](#design-models), which `npm run check` leaves out |
 | `npm run check:test-hygiene` | Fail on a test that sleeps, polls, retries, is focused, or is skipped without a reason; see [test hygiene](#test-hygiene) |
 | `npm run check:security` | Prove that each security check rejects a planted finding, audit every lock file, and scan the changes and every commit for secrets; see [security checks](#security-checks) |
 | `npm run architecture:images` | Draw the layer tables, views and the generated part of `docs/architecture/README.md` again |
@@ -145,6 +146,12 @@ A module has logic when it has a function: declarations, stubs and constructors 
 | `deep` | 5,000 | `npm run test:properties:deep`, on demand; it takes over a minute |
 
 Hypothesis keeps the inputs that failed in `backend/.hypothesis/`, which Git ignores, and tries them first the next time.
+
+## Design models
+
+A design model in `backend/models/` is a small program that tries every order of the steps of a design, with failures, and checks that its guarantees hold. It imports none of the application's code, so it shows that the design is right, not that the code follows it. The tests in `backend/tests/` check the code.
+
+`npm run test:models` runs the models. It takes over a minute, and a change to the application's code cannot change its result, so `npm run check` leaves the models out. CI runs them when `backend/models/`, `backend/pyproject.toml`, `backend/uv.lock` or `backend/.python-version` changes, or a file that [starts every job](#ci). The `modeling-a-design` skill says how to write one.
 
 ## API types
 
@@ -392,7 +399,7 @@ Review notes, checks and screenshots go in a comment.
 - A draft pull request runs nothing until it is marked ready for review.
 - A new push cancels the run of the previous one.
 - There are five jobs. `Repository checks` runs first: it checks the title and description, runs `npm run check:repo` and `npm run check:architecture`, labels the pull request, and decides which of the others the changed files need. Those then run at the same time.
-- `Backend Quality & Tests` runs only when `backend/` changed.
+- `Backend Quality & Tests` runs only when `backend/` changed. It also runs the [design models](#design-models) when they, the backend's dependencies, its settings or its Python version changed.
 - `Frontend Quality`, `Layout tests (1 of 2)` and `Layout tests (2 of 2)` run only when `frontend/`, `.prettierrc` or `scripts/ports.mjs` changed. The first runs `npm run check:frontend`. The other two each build the prototype and run half of the Playwright layout suite, so one push reports failures of the checks and of both halves. They need no backend; full-stack browser tests come back with the first feature moved from the prototype. To run one half locally: `npm --prefix frontend run test:layout -- --shard=1/2`.
 - `Repository checks` also runs `npm run check:architecture`, `npm run check:duplicates`, `npm run check:format`, `npm run check:hook` and `npm run check:property-tests`. It installs `docs/architecture` with npm's download cache and unpacks the frontend jobs' `node_modules`, whose TypeScript compiler the check uses, so every pull request is checked against the import rules and for copied code, also one whose commits skipped the hooks. Last, it runs `npm run check:security`, with the whole history checked out for gitleaks.
 - The frontend jobs unpack `frontend/node_modules` (about 50 MB packed), and the layout jobs also the Playwright browsers, from the Actions cache, keyed by the hash of `frontend/package-lock.json`, and install only what no cache holds. A pull request can read the caches of `main`, not of other pull requests, so [`.github/workflows/cache-frontend-dependencies.yml`](../.github/workflows/cache-frontend-dependencies.yml) makes them on `main`. Nobody starts it by hand, on a schedule, or after a merge: when a pull request keeps `main`'s lock file and `main` has no cache for it, such as after a lock change or 7 days unused, `Repository checks` starts it, or waits for the run already going, and the frontend jobs then unpack. A pull request that changes the lock file saves its own caches once, for its later pushes.

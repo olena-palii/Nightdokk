@@ -19,6 +19,7 @@
     "prototype:link": "node scripts/run.mjs prototype:link",
     "gallery": "npm --prefix frontend run gallery",
     "open": "node scripts/run.mjs open",
+    "test:models": "cd backend && uv run --frozen pytest models -q",
     "test:properties": "cd backend && uv run --frozen pytest tests/properties -q && npm --prefix ../frontend run test:properties",
     "test:properties:quick": "PROPERTY_PROFILE=quick npm run test:properties",
     "test:properties:deep": "PROPERTY_PROFILE=deep npm run test:properties",
