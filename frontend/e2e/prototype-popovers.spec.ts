@@ -140,3 +140,17 @@ for (const { hash, name } of [
     await expect(opener).toBeFocused();
   });
 }
+
+test('Tab past the last control closes a popup and gives focus back to its opener', async ({ page }) => {
+  await page.setViewportSize(laptop);
+  await page.goto('/prototype.html#/blind-tests/new');
+  const opener = page.getByRole('button', { name: 'Add version' }).first();
+  await opener.focus();
+  await page.keyboard.press('Enter');
+  const popup = page.locator('[data-popover]');
+  await expect(popup.locator(':focus')).toHaveCount(1);
+  await popup.locator('button:not([disabled]), input:not([disabled])').last().focus();
+  await page.keyboard.press('Tab');
+  await expect(popup).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});
