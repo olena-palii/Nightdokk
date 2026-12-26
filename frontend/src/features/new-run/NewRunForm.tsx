@@ -27,6 +27,25 @@ function Field({ label, children, className }: { label: string; children: ReactN
   );
 }
 
+function ModeChips({ only, mode, onChange }: { only: 'job' | undefined; mode: Mode; onChange: (mode: Mode) => void }) {
+  if (only) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-style-caption text-text-muted">Start</span>
+      <Chip selected={mode === 'orchestrator'} onClick={() => onChange('orchestrator')}>
+        Orchestrator
+      </Chip>
+      <Chip selected={mode === 'job'} onClick={() => onChange('job')}>
+        Agent
+      </Chip>
+    </div>
+  );
+}
+
+function useMode(only: 'job' | undefined) {
+  return useState<Mode>(only ?? 'orchestrator');
+}
+
 function AgentChoice({
   model,
   effort,
@@ -123,9 +142,9 @@ function useFormSources() {
   return { profiles: useProfilesStore(), projects, selectedProjectIds, runLimits };
 }
 
-export function NewRunForm({ onCreate, onCancel }: { onCreate: (input: NewRunInput) => void; onCancel: () => void }) {
+export function NewRunForm({ only, onCreate, onCancel }: { only?: 'job'; onCreate: (input: NewRunInput) => void; onCancel: () => void }) {
   const { profiles, projects, selectedProjectIds, runLimits } = useFormSources();
-  const [mode, setMode] = useState<Mode>('orchestrator');
+  const [mode, setMode] = useMode(only);
   const [prompt, setPrompt] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [projectId, setProjectId] = useState(selectedProjectIds[0] ?? projects[0]?.id ?? '');
@@ -151,15 +170,7 @@ export function NewRunForm({ onCreate, onCancel }: { onCreate: (input: NewRunInp
         event.preventDefault();
         submit();
       }}>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-style-caption text-text-muted">Start</span>
-        <Chip selected={mode === 'orchestrator'} onClick={() => setMode('orchestrator')}>
-          Orchestrator
-        </Chip>
-        <Chip selected={mode === 'job'} onClick={() => setMode('job')}>
-          Agent
-        </Chip>
-      </div>
+      <ModeChips only={only} mode={mode} onChange={setMode} />
 
       <div className="flex min-w-0 flex-col gap-1.5 text-style-caption">
         <span className="text-text-muted">Task</span>

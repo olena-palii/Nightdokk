@@ -5,7 +5,7 @@ const PAGES = [
   '#/inbox',
   '#/agents/requests',
   '#/agents/orchestrators',
-  '#/agents/sessions',
+  '#/sessions/active',
   '#/run/run-104/effort',
   '#/projects',
   '#/stages',
@@ -79,7 +79,7 @@ for (const { width, height } of [tabletLandscape, laptop, monitor]) {
     };
     const reference = await boxes();
     expect(reference.rows, 'the toolbar is one row').toBe(1);
-    for (const name of ['Ready for review', 'Running', 'Done', 'Sessions', 'Requests']) {
+    for (const name of ['Ready for review', 'Running', 'Done', 'Requests']) {
       await page.getByRole('tab', { name, exact: false }).first().click();
       expect(await boxes(), name).toEqual(reference);
     }

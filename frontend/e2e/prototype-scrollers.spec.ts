@@ -11,7 +11,7 @@ const PAGES = [
   '#/agents/orchestrators/run-105/changes',
   '#/agents/orchestrators/run-105/effort',
   '#/agents/orchestrators/run-105/issues',
-  '#/agents/sessions',
+  '#/sessions/active',
   '#/run/run-104/chat',
   '#/projects',
   '#/stages',

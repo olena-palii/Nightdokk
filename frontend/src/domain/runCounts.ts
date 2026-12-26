@@ -1,4 +1,4 @@
-import { hasWorktree, isOwnRun, isWorkingRun, needsAttention } from './format';
+import { isOwnRun, isWorkingRun, needsAttention } from './format';
 import { isFinishedRun } from './groupComparison';
 import type { Run } from './types';
 
@@ -15,7 +15,6 @@ export interface RunCounts {
   working: number;
   running: number;
   finished: number;
-  sessions: number;
   needYou: number;
 }
 
@@ -26,7 +25,6 @@ export function runCounts(runs: readonly Run[]): RunCounts {
     working: working.length,
     running: working.filter((run) => run.status.state === 'running').length,
     finished: working.filter(isFinishedRun).length,
-    sessions: runs.filter(hasWorktree).length,
     needYou: working.filter(needsAttention).length,
   };
 }

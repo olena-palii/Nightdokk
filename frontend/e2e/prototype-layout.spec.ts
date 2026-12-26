@@ -3,11 +3,11 @@ import { laptop, phone, tabletLandscape, tabletPortrait } from './screens';
 import { pick } from './select';
 
 for (const { width, height } of [tabletLandscape, laptop]) {
-  test(`Agents tabs stay above separately scrolling panels at ${String(width)}px`, async ({ page }) => {
+  test(`Sessions tabs stay above separately scrolling panels at ${String(width)}px`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await page.goto('/prototype.html#/agents/sessions/run-104/effort');
+    await page.goto('/prototype.html#/sessions/active/run-104/effort');
     for (const [tabs, body] of [
-      ['Agents view sections', 'Run list'],
+      ['Sessions view sections', 'Run list'],
       ['Run detail sections', 'Run details'],
     ] as const) {
       const strip = page.getByRole('tablist', { name: tabs });
@@ -40,13 +40,14 @@ test('jumping to statistics and scrolling to the bottom keeps the workspace in t
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 
-for (const tab of ['done', 'sessions']) {
-  test(`keeps ${tab} column headings at the top of the run list`, async ({ page }) => {
+for (const list of ['agents/done', 'sessions/active']) {
+  test(`keeps ${list} column headings at the top of the run list`, async ({ page }) => {
     await page.setViewportSize(laptop);
-    await page.goto(`/prototype.html#/agents/${tab}`);
+    await page.goto(`/prototype.html#/${list}`);
     const panel = page.getByRole('tabpanel', { name: 'Run list' });
-    const run = panel.getByRole('columnheader', { name: tab === 'sessions' ? 'Run' : 'Agent & run', exact: true });
-    const elapsed = panel.getByRole('columnheader', { name: tab === 'sessions' ? 'Cost / Time' : 'Cost · Time' });
+    const sessions = list === 'sessions/active';
+    const run = panel.getByRole('columnheader', { name: sessions ? 'Run' : 'Agent & run', exact: true });
+    const elapsed = panel.getByRole('columnheader', { name: sessions ? 'Cost / Time' : 'Cost · Time' });
     await expect(run).toBeVisible();
     await page.evaluate(async () => {
       await document.fonts.ready;
@@ -70,7 +71,7 @@ for (const tab of ['done', 'sessions']) {
 const TOP_LEVEL_ROUTES = [
   '#/agents/requests',
   '#/agents/orchestrators',
-  '#/agents/sessions',
+  '#/sessions/active',
   '#/boards',
   '#/library',
   '#/issues/issues',
@@ -118,7 +119,7 @@ for (const { width, height } of [phone, tabletPortrait, laptop]) {
   }
 }
 
-for (const hash of ['#/agents/sessions', '#/boards', '#/statistics/history']) {
+for (const hash of ['#/sessions/active', '#/boards', '#/statistics/history']) {
   test(`the open Map is the top element at every point of its box on ${hash}`, async ({ page }) => {
     await page.setViewportSize(laptop);
     await page.goto(`/prototype.html${hash}`);
@@ -313,7 +314,7 @@ test('Back on a skill opened directly goes to its parent page', async ({ page })
 });
 
 test('Effort opens exact historical skill version without changing main', async ({ page }) => {
-  await page.goto('/prototype.html#/agents/sessions/run-104/effort');
+  await page.goto('/prototype.html#/sessions/active/run-104/effort');
   const skillsToggle = page.getByText('Skills · 1').first();
   await skillsToggle.click();
   await page.getByRole('link', { name: 'design-review v1' }).click();
@@ -357,7 +358,7 @@ test('renders Activity column and Chat stage according to P4 view context matrix
   await page.getByRole('tab', { name: /Chat/ }).click();
   await expect(page.getByLabel('Current agent')).toContainText('Implement');
 
-  await page.goto('/prototype.html#/agents/sessions');
+  await page.goto('/prototype.html#/sessions/active');
   await expect(page.getByRole('columnheader', { name: 'Activity' })).toHaveCount(1);
   await page
     .getByRole('button', { name: /Tune notification chime/i })

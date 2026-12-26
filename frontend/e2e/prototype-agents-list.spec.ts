@@ -6,20 +6,22 @@ const SIZES = [laptop, phone] as const;
 const days = (page: Page) => page.getByRole('rowheader');
 
 for (const { width, height } of SIZES) {
-  test(`only the Done tab is grouped by day at ${String(width)}x${String(height)}`, async ({ page }) => {
+  test(`only Done and Archived sessions are grouped by day at ${String(width)}x${String(height)}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    for (const tab of ['requests', 'ready', 'orchestrators', 'sessions']) {
-      await page.goto(`/prototype.html#/agents/${tab}`);
+    for (const list of ['agents/requests', 'agents/ready', 'agents/orchestrators', 'sessions/active']) {
+      await page.goto(`/prototype.html#/${list}`);
       await expect(page.getByRole('table')).toBeVisible();
       await expect(days(page)).toHaveCount(0);
     }
-    await page.goto('/prototype.html#/agents/done');
-    await expect(days(page).first()).toContainText('Today');
-    await expect(days(page).nth(1)).toContainText('Yesterday');
-    const overflow = await days(page)
-      .first()
-      .evaluate((header) => header.getBoundingClientRect().right - (header.closest('table')?.getBoundingClientRect().right ?? 0));
-    expect(overflow).toBeLessThanOrEqual(1);
+    for (const list of ['agents/done', 'sessions/archived']) {
+      await page.goto(`/prototype.html#/${list}`);
+      await expect(days(page).first()).toContainText('Today');
+      await expect(days(page).nth(1)).toContainText('Yesterday');
+      const overflow = await days(page)
+        .first()
+        .evaluate((header) => header.getBoundingClientRect().right - (header.closest('table')?.getBoundingClientRect().right ?? 0));
+      expect(overflow).toBeLessThanOrEqual(1);
+    }
   });
 }
 
@@ -84,10 +86,10 @@ test('the day rows take no width from the run titles beside an open run', async 
   expect(await columnWidths(page)).toEqual(withDays);
 });
 
-for (const tab of ['requests', 'sessions'] as const) {
-  test(`no row of ${tab} changes height when another run is opened`, async ({ page }) => {
+for (const list of ['agents/requests', 'sessions/active'] as const) {
+  test(`no row of ${list} changes height when another run is opened`, async ({ page }) => {
     await page.setViewportSize(laptop);
-    await page.goto(`/prototype.html#/agents/${tab}`);
+    await page.goto(`/prototype.html#/${list}`);
     const rows = page.getByRole('table').locator('tbody tr');
     const heights = () => rows.evaluateAll((all) => all.map((row) => Math.round(row.getBoundingClientRect().height)));
     await rows.first().click();

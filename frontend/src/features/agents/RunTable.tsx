@@ -99,7 +99,6 @@ function OriginBadge({ run }: { run: Run }) {
   if (run.origin && run.origin !== 'nightdokk') {
     return <Badge tone="quiet">{run.origin === 'claude-desktop' ? 'Claude Desktop' : 'Terminal'} · read-only</Badge>;
   }
-  if (run.category === 'manager') return <Badge tone="quiet">Manager bot</Badge>;
   if (run.category === 'blind_test') return <Badge tone="quiet">Blind test</Badge>;
   return null;
 }
@@ -170,6 +169,11 @@ function RunRow({ run, layout, selected, actions }: { run: Run; layout: ListLayo
       <CostTimeCell run={run} showCost={!detailOpen} className={numberCell} />
     </TableRow>
   );
+}
+
+function columnCount({ matrix, sessions, detailOpen }: ListLayout): number {
+  if (matrix) return 6;
+  return sessions && !detailOpen ? 4 : 3;
 }
 
 function tableBox({ matrix, sessions, detailOpen }: ListLayout): string {
@@ -272,7 +276,7 @@ export function RunTable({
         <TableBody>
           {runs.map((run, index) => (
             <Fragment key={run.id}>
-              {layout.days && <DoneDayRow runs={runs} index={index} columns={matrix ? 6 : 3} />}
+              {layout.days && <DoneDayRow runs={runs} index={index} columns={columnCount(layout)} />}
               <RunRow run={run} layout={layout} selected={selectedRunId === run.id} actions={actions} />
             </Fragment>
           ))}

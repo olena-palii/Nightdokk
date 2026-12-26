@@ -6,6 +6,7 @@ const PAGES = [
   'Knowledge',
   'Inbox',
   'Agents',
+  'Sessions',
   'Stages',
   'Agents & Skills',
   'Boards',
