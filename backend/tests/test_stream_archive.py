@@ -133,3 +133,21 @@ def test_a_log_that_grows_past_the_limit_while_it_is_read_is_kept_whole(
     assert stream.read_bytes() == LOG + b"more lines\n" * len(growths)
     assert not stream.with_name("stream.jsonl.gz").exists()
     assert not stream.with_name("stream.jsonl.gz.tmp").exists()
+
+
+@pytest.mark.parametrize("keep_existing", [False, True])
+def test_only_a_caller_that_keeps_archives_leaves_an_existing_one(
+    stream: Path, keep_existing: bool
+) -> None:
+    archive = stream.with_name("stream.jsonl.gz")
+    archive.write_bytes(b"already here")
+
+    if keep_existing:
+        with pytest.raises(FileExistsError):
+            archive_stream(stream, LIMIT, keep_existing=True)
+        assert archive.read_bytes() == b"already here"
+        assert stream.read_bytes() == LOG
+    else:
+        archive_stream(stream, LIMIT)
+        assert_archived(stream)
+    assert not stream.with_name("stream.jsonl.gz.tmp").exists()

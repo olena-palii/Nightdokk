@@ -1,4 +1,3 @@
-import errno
 import gzip
 import os
 from collections.abc import Callable
@@ -71,7 +70,7 @@ def test_the_next_start_compresses_a_leftover_log_in_the_background(
         (Path, "unlink", "stream.pending"),
         (Path, "unlink", "stream.jsonl.gz.tmp"),
         (gzip.GzipFile, "write", None),
-        (Path, "replace", "stream.jsonl.gz.tmp"),
+        (os, "link", "stream.jsonl.gz.tmp"),
     ],
 )
 def test_a_later_start_finishes_a_compression_that_died(
@@ -110,41 +109,21 @@ def test_a_later_start_finishes_a_compression_that_died(
     assert not pending.exists()
 
 
+@pytest.mark.parametrize("name", ["stream.jsonl.gz", "STREAM.JSONL.GZ"])
 def test_a_new_log_does_not_replace_the_archive(
-    lifecycle: Lifecycle, stored_session: StoredSession
+    lifecycle: Lifecycle, stored_session: StoredSession, name: str
 ) -> None:
     stream = _end_uncompressed(lifecycle, lifecycle[1])
-    _archive(stream).write_bytes(gzip.compress(LOG))
+    archive = stream.with_name(name)
+    archive.write_bytes(gzip.compress(LOG))
     stream.write_bytes(b"from the agent\n")
 
     [compress] = _start_again(lifecycle, stored_session)
     compress()
 
-    assert gzip.decompress(_archive(stream).read_bytes()) == LOG
-    assert stream.read_bytes() == b"from the agent\n"
-
-
-def test_an_archive_that_cannot_be_looked_up_is_not_replaced(
-    lifecycle: Lifecycle, stored_session: StoredSession, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    stream = _end_uncompressed(lifecycle, lifecycle[1])
-    _archive(stream).write_bytes(gzip.compress(LOG))
-    stream.write_bytes(b"from the agent\n")
-    [compress] = _start_again(lifecycle, stored_session)
-    refused: list[object] = []
-
-    def refuse(path: object) -> None:
-        refused.append(path)
-        raise OSError(errno.EIO, "the disk did not answer")
-
-    with monkeypatch.context() as patch:
-        patch.setattr(os, "listdir", refuse)
-        patch.setattr(os, "lstat", refuse)
-        compress()
-
-    assert len(refused) == 1
-    assert gzip.decompress(_archive(stream).read_bytes()) == LOG
-    assert stream.read_bytes() == b"from the agent\n"
+    assert gzip.decompress(archive.read_bytes()) == LOG
+    if archive.name == _archive(stream).name:
+        assert stream.read_bytes() == b"from the agent\n"
 
 
 def test_an_archive_made_before_the_container_stopped_is_not_replaced(

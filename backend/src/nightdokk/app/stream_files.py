@@ -69,14 +69,18 @@ def _compress(stream: Path, temporary: Path, max_bytes: int) -> None:
         os.fsync(output.fileno())
 
 
-def archive_stream(stream: Path, max_bytes: int) -> None:
+def archive_stream(stream: Path, max_bytes: int, *, keep_existing: bool = False) -> None:
     if not stream.exists():
         return
     temporary = stream.with_suffix(".jsonl.gz.tmp")
     temporary.unlink(missing_ok=True)
     try:
         _compress(stream, temporary, max_bytes)
-        temporary.replace(stream.with_suffix(".jsonl.gz"))
+        archive = stream.with_suffix(".jsonl.gz")
+        if keep_existing:
+            os.link(temporary, archive)
+        else:
+            temporary.replace(archive)
     finally:
         temporary.unlink(missing_ok=True)
     stream.unlink()
