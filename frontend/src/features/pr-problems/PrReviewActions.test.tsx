@@ -34,9 +34,9 @@ it('offers no merge in the decision bar while the pull request has a conflict', 
   expect(approve()).not.toBeInTheDocument();
 });
 
-const show = (conflict: boolean) => {
+const show = (conflict: boolean, state: Partial<PullRequestSummary> = {}) => {
   const onDecide = vi.fn();
-  render(<PrReviewActions pr={{ ...ready, conflict }} base="develop" blocks={[]} mode="details" onDecide={onDecide} />);
+  render(<PrReviewActions pr={{ ...ready, conflict, ...state }} base="develop" blocks={[]} mode="details" onDecide={onDecide} />);
   return onDecide;
 };
 
@@ -54,4 +54,29 @@ it.each([
   fireEvent.change(screen.getByRole('textbox', { name: 'Review comment' }), { target: { value: 'Rename the column' } });
   fireEvent.click(screen.getByRole('button', { name: 'Request changes' }));
   expect(onDecide).toHaveBeenCalledExactlyOnceWith({ kind: 'changes_requested', comment });
+});
+
+it('asks for no conflict fix while the state of the pull request is unknown', () => {
+  const onDecide = show(true, { unavailableReason: 'GitHub did not answer' });
+  expect(screen.queryByRole('button', { name: 'Fix conflict' })).not.toBeInTheDocument();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Review comment' }), { target: { value: 'Rename the column' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Request changes' }));
+  expect(onDecide).toHaveBeenCalledExactlyOnceWith({ kind: 'changes_requested', comment: 'Rename the column' });
+});
+
+it.each([
+  [null, 'Fix conflict'],
+  ['D' as const, 'Fix conflict with option D'],
+])('names the option that the one-click fix sends along (selected: %s)', (selected, name) => {
+  const blocks = run.review.blocks.map((block) => (block.kind === 'choices' ? { ...block, selected } : block));
+  render(
+    <PrototypeStoreProvider>
+      <QuickDecision
+        run={{ ...run, pr: { ...ready, conflict: true }, review: { ...run.review, blocks } }}
+        tab="overview"
+        onTabChange={vi.fn()}
+      />
+    </PrototypeStoreProvider>,
+  );
+  expect(screen.getByRole('button')).toHaveAccessibleName(name);
 });

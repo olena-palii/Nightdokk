@@ -14,14 +14,24 @@ interface PrReviewActionsProps {
   onDecide: (decision: PrDecision) => void;
 }
 
+function canFixConflict(pr: PullRequestSummary): boolean {
+  return pr.conflict && pr.state === 'open' && pr.unavailableReason === null;
+}
+
 function changesRequested(pr: PullRequestSummary, base: string, message: string): PrDecision {
-  const request = pr.conflict ? `Merge ${base} and resolve the conflict` : '';
+  const request = canFixConflict(pr) ? `Merge ${base} and resolve the conflict` : '';
   return { kind: 'changes_requested', comment: [request, message].filter(Boolean).join('.\n') };
 }
 
 export function conflictFix(pr: PullRequestSummary, base: string, blocks: readonly ReportBlock[], comment = ''): PrDecision | null {
-  if (!pr.conflict || pr.state !== 'open' || pr.unavailableReason !== null) return null;
+  if (!canFixConflict(pr)) return null;
   return changesRequested(pr, base, [...choiceSelections(blocks), comment.trim()].filter(Boolean).join('\n'));
+}
+
+export function conflictFixLabel(blocks: readonly ReportBlock[]): string {
+  const chosen = blocks.flatMap((block) => (block.kind === 'choices' && block.selected ? [block.selected] : []));
+  if (chosen.length === 0) return 'Fix conflict';
+  return `Fix conflict with ${chosen.length === 1 ? 'option' : 'options'} ${chosen.join(', ')}`;
 }
 
 function choiceSelections(blocks: readonly ReportBlock[]): string[] {

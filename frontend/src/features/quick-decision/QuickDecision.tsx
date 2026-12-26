@@ -1,7 +1,7 @@
 import { limitPrompt } from '@/domain/limits';
 import type { DetailTab } from '@/domain/detailTabs';
 import type { Run } from '@/domain/types';
-import { conflictFix } from '@/features/pr-problems/PrReviewActions';
+import { conflictFix, conflictFixLabel } from '@/features/pr-problems/PrReviewActions';
 import { useRunsStore } from '@/store/runs';
 import { Button } from '@/ui';
 
@@ -27,7 +27,7 @@ function ReviewButton({ run }: { run: Run }) {
   if (fix) {
     return (
       <Button size="sm" variant="primary" onClick={() => decidePr(run.id, fix)}>
-        Fix conflict
+        {conflictFixLabel(run.review.blocks)}
       </Button>
     );
   }
