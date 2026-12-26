@@ -7,6 +7,7 @@ import { RunStateBadge } from '@/features/runs-list/RunStateBadge';
 import { useRunDetailsStore } from '@/store/runDetails';
 import { BackButton, EmptyState, Panel, StageTrack, TagList } from '@/ui';
 import { stageItems } from '@/domain/stages';
+import { StepApproval } from './StepApproval';
 import { useNow } from './useNow';
 import { formatTokens } from '@/domain/format';
 
@@ -123,6 +124,7 @@ export function RunDetailsPage({ onBack, notFound }: { onBack: () => void; notFo
         </Panel>
       ) : null}
       <Overview run={run} offline={offline} />
+      <StepApproval run={run} steps={steps} />
       {run.question === null ? null : <Question run={run} question={run.question} />}
       <Steps steps={steps} run={run} connection={offline ? 'offline' : 'live'} />
       <RunIssueList key={run.id} />

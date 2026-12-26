@@ -12,6 +12,7 @@ const asking = {
   kind: 'workflow',
   id: RUN,
   title: 'Fix the build',
+  approval: null,
   state: 'waiting_input',
   reason: null,
   current_step_id: 'plan',
@@ -161,5 +162,129 @@ describe('the run details page', () => {
     vi.stubGlobal('fetch', () => reply({ detail: 'down' }, 503));
     render(<App />);
     expect(await screen.findByRole('alert')).toHaveTextContent('The run could not be loaded: down');
+  });
+});
+
+const gated = {
+  ...asking,
+  current_step_id: 'build',
+  question: null,
+  approval: { session_id: 'step-2' },
+  session_ids: ['step-1', 'step-2'],
+  steps: [...asking.steps, { session_id: 'step-2', models: [], usage: USAGE }],
+};
+
+const gatedStep = { ...step, id: 'step-2', state: 'completed', orchestrator: { run_id: RUN, step_id: 'build' } };
+
+const nextGatedStep = { ...gatedStep, id: 'step-3', orchestrator: { run_id: RUN, step_id: 'review' } };
+
+const gatedAgain = {
+  ...gated,
+  current_step_id: 'review',
+  approval: { session_id: 'step-3' },
+  session_ids: ['step-1', 'step-2', 'step-3'],
+  steps: [...gated.steps, { session_id: 'step-3', models: [], usage: USAGE }],
+};
+
+describe('approving a step on the run page', () => {
+  let current: typeof gated | typeof asking | typeof gatedAgain;
+  let approvals: { url: string; body: unknown }[];
+  let answer: () => Promise<Response>;
+
+  beforeEach(() => {
+    current = gated;
+    approvals = [];
+    answer = () => reply({});
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        approvals.push({ url, body: JSON.parse(init.body as string) });
+        return answer();
+      }
+      if (url === `/api/runs/${RUN}`) return reply(current);
+      if (url.startsWith('/api/runs?')) return reply([current]);
+      if (url === `/api/runs/${RUN}/issues`) return reply([]);
+      if (url === '/api/sessions/step-1') return reply(step);
+      if (url === '/api/sessions/step-2') return reply(gatedStep);
+      if (url === '/api/sessions/step-3') return reply(nextGatedStep);
+      return reply({ detail: 'down' }, 503);
+    });
+  });
+
+  const button = () => screen.getByRole('button', { name: 'Approve step' });
+
+  it('names the step that waits and sends the approval that was on the screen', async () => {
+    await openRun();
+    expect(screen.getByRole('heading', { name: 'Step build waits for your approval' })).toBeInTheDocument();
+    current = { ...gated, approval: { session_id: 'step-3' } };
+    fireEvent.click(button());
+    await act(async () => {});
+    expect(approvals).toEqual([{ url: `/api/orchestrators/${RUN}/approve`, body: { session_id: 'step-2' } }]);
+  });
+
+  it('offers no button without an open approval', async () => {
+    current = asking;
+    await openRun();
+    expect(screen.getByText('Which branch should I use?')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve step' })).not.toBeInTheDocument();
+  });
+
+  it('cannot be sent twice while the request is under way', async () => {
+    let finish: (response: Response) => void = () => {};
+    answer = () => new Promise((resolve) => (finish = resolve));
+    await openRun();
+    fireEvent.click(button());
+    expect(button()).toBeDisabled();
+    fireEvent.click(button());
+    expect(approvals).toHaveLength(1);
+    current = asking;
+    await act(() => {
+      finish(new Response('{}'));
+      return Promise.resolve();
+    });
+    expect(screen.queryByRole('button', { name: 'Approve step' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('says why an approval was refused and shows the run as it is now', async () => {
+    answer = () => {
+      current = asking;
+      return reply({ detail: 'Orchestrator run is not waiting for approval' }, 409);
+    };
+    await openRun();
+    fireEvent.click(button());
+    expect(await screen.findByText('Which branch should I use?')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Approving failed: Orchestrator run is not waiting for approval');
+    expect(screen.queryByRole('button', { name: 'Approve step' })).not.toBeInTheDocument();
+  });
+
+  it('lets you approve again when the run still waits after a refusal', async () => {
+    answer = () => reply({ detail: 'The run could not move on yet, so approve the step again' }, 409);
+    await openRun();
+    fireEvent.click(button());
+    expect(await screen.findByRole('alert')).toHaveTextContent('approve the step again');
+    expect(button()).toBeEnabled();
+  });
+
+  it('ignores the late refusal of an older approval while a newer one is under way', async () => {
+    const finish: ((response: Response) => void)[] = [];
+    answer = () => new Promise((resolve) => finish.push(resolve));
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      await openRun();
+      fireEvent.click(button());
+      current = gatedAgain;
+      await act(() => vi.advanceTimersByTimeAsync(5000));
+      expect(await screen.findByRole('heading', { name: 'Step review waits for your approval' })).toBeInTheDocument();
+      fireEvent.click(button());
+      expect(approvals).toHaveLength(2);
+      await act(() => {
+        finish[0]?.(new Response(JSON.stringify({ detail: 'The run is waiting for the approval of another step' }), { status: 409 }));
+        return Promise.resolve();
+      });
+      expect(button()).toBeDisabled();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

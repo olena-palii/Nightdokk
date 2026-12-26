@@ -317,7 +317,7 @@ flowchart LR
 | `chat-export` | Download a run's conversation as Markdown, with the commands it ran and its task lists | next | `run-activity` | `runs-ui` |
 | `multi-answer` | An agent's question can accept several answers, shown as checkboxes | next | `run-message` | `runs-ui`, `providers` |
 | `tool-approvals` | A session Nightdokk started can wait for your permission before a tool call: the chat shows the exact command with Allow and Deny, and a denial can carry a reason | next | `run-activity` | `runs-ui`, `sessions`, `providers` |
-| `session-mirror` | The Sessions tab also shows the Claude Code sessions started outside Nightdokk, such as in Claude Desktop, read-only, with their activity and a note when one waits for a permission there | next | `run-activity`, `sessions-tab` | `runs-ui`, `providers` |
+| `session-mirror` | The Sessions tab also shows the Claude Code sessions started outside Nightdokk, such as in Claude Desktop, read-only, with their activity and a note when one waits for a permission there. Managers can read these sessions, but Nightdokk refuses any action on them: a message, a reply, a pause, or a cancel | next | `run-activity`, `sessions-tab` | `runs-ui`, `providers` |
 | `resource-usage` | A run shows how much CPU and memory its working container uses now, and afterwards the peak, with the stage and the agent that caused it | mvp | – | `sandbox` |
 | `run-timeline` | The main events of a run in order | next | – | – |
 | `worktree-cleanup` | Archived runs leave nothing behind: their worktrees and branches are listed and removed on your OK, and a branch with work that is not merged or pushed is kept | next | `runs-list` | `git` |

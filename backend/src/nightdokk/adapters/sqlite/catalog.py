@@ -40,7 +40,7 @@ def _row_to_snapshot(row: sqlite3.Row) -> ConfigSnapshot:
         id=UUID(str(row["id"])),
         kind=_parse_snapshot_kind(str(row["kind"])),
         sha256=str(row["sha256"]),
-        payload_json=str(row["payload_json"]),
+        payload_json=bytes(row["payload"]).decode(),
         created_at=datetime.fromisoformat(str(row["created_at"])),
     )
 
@@ -161,7 +161,7 @@ class SqliteSnapshotRepository:
             )
             row = conn.execute(
                 """
-                SELECT id, kind, sha256, payload_json, created_at
+                SELECT id, kind, sha256, CAST(payload_json AS BLOB) AS payload, created_at
                 FROM config_snapshots
                 WHERE sha256 = ?;
                 """,
@@ -175,7 +175,7 @@ class SqliteSnapshotRepository:
         with self._database.connect() as conn:
             row = conn.execute(
                 """
-                SELECT id, kind, sha256, payload_json, created_at
+                SELECT id, kind, sha256, CAST(payload_json AS BLOB) AS payload, created_at
                 FROM config_snapshots
                 WHERE id = ?;
                 """,

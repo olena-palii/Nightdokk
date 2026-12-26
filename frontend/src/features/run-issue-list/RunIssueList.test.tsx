@@ -10,6 +10,7 @@ const run = {
   kind: 'workflow',
   id: RUN,
   title: 'Fix the build',
+  approval: null,
   state: 'running',
   reason: null,
   current_step_id: 'plan',

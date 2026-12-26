@@ -83,6 +83,7 @@ class Gated:
     direct: DirectRun
     node: GateNode
     client: TestClient
+    database: Database
 
     def finish_step(self, line: str = "done") -> None:
         self.node.lines = [line]
@@ -119,7 +120,7 @@ def gated(lifecycle: Lifecycle, stored_session: tuple[Database, Session]) -> Gat
     flags = FeatureFlags(yaml_orchestrator=True)
     app.include_router(build_orchestrators_router(OrchestratorApi(workflows, flags)))
     app.include_router(build_runs_router(runs, starter))
-    return Gated(direct, node, TestClient(app, raise_server_exceptions=False))
+    return Gated(direct, node, TestClient(app, raise_server_exceptions=False), database)
 
 
 def _refused(response: Response) -> tuple[int, str]:
@@ -280,3 +281,20 @@ def test_a_cut_off_approval_is_asked_again_for_the_same_attempt(gated: Gated) ->
     assert gated.shown() == plan
     assert gated.approve(plan).status_code == 200
     assert gated.steps() == ["plan", "implement"]
+
+
+def test_an_approval_of_a_run_whose_profile_cannot_be_read_fails_the_run(gated: Gated) -> None:
+    gated.finish_step()
+    with gated.database.write() as conn:
+        conn.execute("UPDATE config_snapshots SET payload_json = '{}'")
+
+    approved = gated.approve(gated.shown())
+
+    assert (approved.status_code, approved.json()["state"]) == (200, "failed")
+    failed = gated.run()
+    assert (failed["state"], failed["approval"]) == ("failed", None)
+    assert failed["reason"] == {
+        "kind": "profile_unreadable",
+        "error": "sha256 does not match payload_json digest",
+    }
+    assert gated.steps() == ["plan"]

@@ -88,5 +88,13 @@ export function useApiRunDetails(runId: string | null): RunDetailsStore {
     setTick((count) => count + 1);
   }, []);
 
-  return { load: loaded?.runId === runId ? loaded.load : { phase: 'loading' }, answer };
+  const approve = useCallback(async (id: string, sessionId: string) => {
+    try {
+      await api.approve(id, sessionId);
+    } finally {
+      setTick((count) => count + 1);
+    }
+  }, []);
+
+  return { load: loaded?.runId === runId ? loaded.load : { phase: 'loading' }, approve, answer };
 }
