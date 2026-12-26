@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from nightdokk.adapters.sqlite.database import Database
+from nightdokk.app.container_cleanup import ContainerCleanup
 from nightdokk.app.reconciler import StartupReconciler
 from nightdokk.core.models import Session
 from nightdokk.core.state_machine import SessionState
@@ -163,6 +164,26 @@ def test_a_log_waits_while_its_container_still_runs(
     assert stream.read_bytes() == LOG
 
     assert len(_start_again(lifecycle, stored_session)) == 1
+
+
+def test_podman_that_goes_away_after_the_cleanup_does_not_stop_the_start(
+    lifecycle: Lifecycle, stored_session: StoredSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    execution = lifecycle[2]
+    stream = _end_uncompressed(lifecycle, lifecycle[1])
+    clean_up = ContainerCleanup.stop_left_over
+
+    def clean_up_and_go_away(cleanup: ContainerCleanup) -> None:
+        clean_up(cleanup)
+        execution.available = False
+
+    monkeypatch.setattr(ContainerCleanup, "stop_left_over", clean_up_and_go_away)
+
+    [compress] = _start_again(lifecycle, stored_session)
+    compress()
+
+    assert not execution.available
+    assert gzip.decompress(_archive(stream).read_bytes()) == LOG
 
 
 def test_the_log_of_a_session_that_has_not_ended_is_left_alone(

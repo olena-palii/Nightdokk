@@ -33,10 +33,8 @@ class StartupReconciler:
         for missing in active.values():
             self._sessions.fail_missing_container(missing)
         self.cleanup.stop_left_over()
-        containers = self._execution.list_managed_containers()
-        ended -= {container.session_id for container in containers if container.running}
-        if ended:
-            self._sessions.logs.archive_left_over(ended)
+        if stopped := ended - self.cleanup.sessions_not_stopped():
+            self._sessions.logs.archive_left_over(stopped)
 
     def _ended_with_log(self) -> set[UUID]:
         folders = self._sessions.logs.folders_with_log()
