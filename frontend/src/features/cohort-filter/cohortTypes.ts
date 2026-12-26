@@ -1,12 +1,13 @@
 import type { EffortLevel } from '@/domain/effort';
-import type { ProviderId, runModels } from '@/domain/types';
+import type { ProviderId, RunModelId } from '@/domain/types';
 
 export const COHORT_GATES = ['checks', 'agent_review'] as const;
 export type CohortGate = (typeof COHORT_GATES)[number];
 
 export interface CohortFilter {
   provider: ProviderId | 'all';
-  model: keyof typeof runModels | 'all';
+  model: RunModelId | 'all';
+  modelVersion: string;
   effort: EffortLevel | 'all';
   kind: 'all' | 'orchestrator' | 'job';
   workflow: string;
@@ -18,6 +19,7 @@ export interface CohortFilter {
 export const EMPTY_COHORT_FILTER: CohortFilter = {
   provider: 'all',
   model: 'all',
+  modelVersion: 'all',
   effort: 'all',
   kind: 'all',
   workflow: 'all',

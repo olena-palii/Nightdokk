@@ -6,12 +6,13 @@ import { createRun } from '@/mocks/createRun';
 import { filterCohort } from '@/features/cohort-filter/filterCohort';
 import { runDiscoveryAnalysis } from './cohortMetrics';
 
-const sonnet = (id: string, effort: EffortLevel, model: Run['model'] = 'claude-sonnet-5-5'): Run =>
+const sonnet = (id: string, effort: EffortLevel, model: Run['model'] = 'claude-sonnet', modelVersion = '5.6'): Run =>
   createRun({
     id,
     projectId: 'nightdokk',
     title: id,
     model,
+    modelVersion,
     effort,
     status: { state: 'completed' },
     stage: 'review',
@@ -22,6 +23,7 @@ const sonnet = (id: string, effort: EffortLevel, model: Run['model'] = 'claude-s
         id: `${id}-s`,
         label: 'Implement',
         model,
+        modelVersion,
         effort,
         agent: 'coder',
         state: 'done',
@@ -38,21 +40,29 @@ const runs = [
   sonnet('b', 'medium'),
   sonnet('c', 'high'),
   sonnet('d', 'high'),
-  sonnet('e', 'medium', 'claude-opus-5-5'),
+  sonnet('e', 'medium', 'claude-opus'),
+  sonnet('f', 'medium', 'claude-sonnet', '5.5'),
 ];
 
 describe('effort in cohorts', () => {
   it('compares the same model at different efforts separately', () => {
     const at = (effort: EffortLevel) =>
-      filterCohort(runs, { ...EMPTY_COHORT_FILTER, model: 'claude-sonnet-5-5', effort }).map((run) => run.id);
+      filterCohort(runs, { ...EMPTY_COHORT_FILTER, model: 'claude-sonnet', modelVersion: '5.6', effort }).map((run) => run.id);
     expect(at('medium')).toEqual(['a', 'b']);
     expect(at('high')).toEqual(['c', 'd']);
-    expect(filterCohort(runs, { ...EMPTY_COHORT_FILTER, effort: 'medium' })).toHaveLength(3);
+    expect(filterCohort(runs, { ...EMPTY_COHORT_FILTER, effort: 'medium' })).toHaveLength(4);
   });
 
   it("offers a comparison of one model's lightest and heaviest efforts", () => {
-    const finding = runDiscoveryAnalysis(runs, []).find((item) => item.id === 'cluster-effort-claude-sonnet-5-5');
-    expect(finding?.compare?.a).toMatchObject({ model: 'claude-sonnet-5-5', effort: 'medium' });
-    expect(finding?.compare?.b).toMatchObject({ model: 'claude-sonnet-5-5', effort: 'high' });
+    const finding = runDiscoveryAnalysis(runs, []).find((item) => item.id === 'cluster-effort-claude-sonnet@5.6');
+    expect(finding?.compare?.a).toMatchObject({ model: 'claude-sonnet', modelVersion: '5.6', effort: 'medium' });
+    expect(finding?.compare?.b).toMatchObject({ model: 'claude-sonnet', modelVersion: '5.6', effort: 'high' });
   });
+});
+
+it('filters a family as a whole or one of its versions', () => {
+  const ids = (modelVersion: string) =>
+    filterCohort(runs, { ...EMPTY_COHORT_FILTER, model: 'claude-sonnet', modelVersion }).map((run) => run.id);
+  expect(ids('all')).toEqual(['a', 'b', 'c', 'd', 'f']);
+  expect(ids('5.5')).toEqual(['f']);
 });

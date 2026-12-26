@@ -56,16 +56,54 @@ export interface PrototypeProject {
 
 export type StepState = 'done' | 'running' | 'waiting' | 'failed' | 'cancelled' | 'pending';
 
+const claudeModel = (name: string) => ({
+  provider: 'claude' as const,
+  name,
+  versionName: (version: string) => `${name} ${version}`,
+  efforts: claudeEfforts,
+  defaultEffort: 'medium' as const,
+});
+
 export const runModels = {
-  'claude-opus-5-5': { provider: 'claude', name: 'Opus 5.5', efforts: claudeEfforts, defaultEffort: 'medium' },
-  'claude-sonnet-5-5': { provider: 'claude', name: 'Sonnet 5.5', efforts: claudeEfforts, defaultEffort: 'medium' },
-  'claude-haiku-5-5': { provider: 'claude', name: 'Haiku 5.5', efforts: claudeEfforts, defaultEffort: 'medium' },
-  'gpt-6.2-sol': { provider: 'codex', name: 'GPT-6.2 Sol', efforts: standardEfforts, defaultEffort: 'medium' },
-  'gemini-4-neon': { provider: 'antigravity', name: 'Gemini Neon', efforts: standardEfforts, defaultEffort: 'medium' },
-} as const satisfies Record<string, { provider: ProviderId; name: string; efforts: readonly EffortLevel[]; defaultEffort: EffortLevel }>;
+  'claude-opus': claudeModel('Opus'),
+  'claude-sonnet': claudeModel('Sonnet'),
+  'claude-haiku': claudeModel('Haiku'),
+  'gpt-sol': {
+    provider: 'codex',
+    name: 'GPT Sol',
+    versionName: (version: string) => `GPT-${version} Sol`,
+    efforts: standardEfforts,
+    defaultEffort: 'medium',
+  },
+  'gemini-neon': {
+    provider: 'antigravity',
+    name: 'Gemini Neon',
+    versionName: (version: string) => `Gemini ${version} Neon`,
+    efforts: standardEfforts,
+    defaultEffort: 'medium',
+  },
+} as const satisfies Record<
+  string,
+  {
+    provider: ProviderId;
+    name: string;
+    versionName: (version: string) => string;
+    efforts: readonly EffortLevel[];
+    defaultEffort: EffortLevel;
+  }
+>;
 
 export type RunModelId = keyof typeof runModels;
 export const runModelIds = Object.keys(runModels) as RunModelId[];
+
+export interface ModelRecord {
+  model: RunModelId;
+  modelVersion: string | null;
+}
+
+export function modelName(model: RunModelId, version: string | null | undefined): string {
+  return version ? runModels[model].versionName(version) : runModels[model].name;
+}
 
 export const runProvider = (run: Pick<Run, 'model'>): ProviderId => runModels[run.model].provider;
 
@@ -73,7 +111,8 @@ export interface RunStep {
   id: string;
   stage?: StageId;
   label: string;
-  model: keyof typeof runModels;
+  model: RunModelId;
+  modelVersion: string | null;
   effort: EffortLevel;
   agent: string | null;
   state: StepState;
@@ -244,7 +283,8 @@ export interface Run {
   projectId: string;
   title: string;
   workflow: string | null;
-  model: keyof typeof runModels;
+  model: RunModelId;
+  modelVersion: string | null;
   effort: EffortLevel;
   status: RunStatus;
   origin?: SessionOrigin;

@@ -19,10 +19,10 @@ const PROVIDER_OPTIONS: readonly SelectOption<ProviderId>[] = [
 ];
 
 const PRESETS: readonly { model: StageModelId; effort: EffortLevel; agent: keyof typeof agents; skills: (keyof typeof skills)[] }[] = [
-  { model: 'claude-opus-5-5', effort: 'medium', agent: 'coder', skills: ['test-suite'] },
-  { model: 'gpt-6.2-sol', effort: 'medium', agent: 'coder', skills: ['test-suite'] },
-  { model: 'claude-sonnet-5-5', effort: 'medium', agent: 'coder', skills: ['code-review'] },
-  { model: 'claude-sonnet-5-5', effort: 'high', agent: 'planner', skills: ['design-review'] },
+  { model: 'claude-opus', effort: 'medium', agent: 'coder', skills: ['test-suite'] },
+  { model: 'gpt-sol', effort: 'medium', agent: 'coder', skills: ['test-suite'] },
+  { model: 'claude-sonnet', effort: 'medium', agent: 'coder', skills: ['code-review'] },
+  { model: 'claude-sonnet', effort: 'high', agent: 'planner', skills: ['design-review'] },
 ];
 
 function defaultVariant(index: number): AgentVariant {

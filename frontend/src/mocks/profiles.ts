@@ -17,8 +17,8 @@ function changeSteps(change: (stage: StageDefinition, steps: StageStepConfig[]) 
 const lowCostStages = changeSteps((stage, steps) =>
   steps.map((step): StageStepConfig =>
     stage.id === "review"
-      ? { ...step, model: "claude-sonnet-5-5", effort: "medium" }
-      : { ...step, model: "claude-haiku-5-5", effort: "low", enabled: stage.id !== "refactor" },
+      ? { ...step, model: "claude-sonnet", effort: "medium" }
+      : { ...step, model: "claude-haiku", effort: "low", enabled: stage.id !== "refactor" },
   ),
 );
 
@@ -27,7 +27,7 @@ const SECURITY_REVIEW: StageStepConfig = {
   name: "Security review",
   description: "Read the diff a second time for leaked secrets, missing checks and races.",
   enabled: true,
-  model: "claude-sonnet-5-5",
+  model: "claude-sonnet",
   effort: "medium",
   agent: "security-audit",
   skills: ["code-review"],
@@ -35,8 +35,8 @@ const SECURITY_REVIEW: StageStepConfig = {
 };
 
 const doubleReviewStages = changeSteps((stage, steps) => {
-  if (stage.id === "orchestrator") return steps.map((step) => ({ ...step, model: "gpt-6.2-sol", effort: "medium" }));
-  if (stage.id === "implement") return steps.map((step) => ({ ...step, model: "claude-opus-5-5", effort: "high" }));
+  if (stage.id === "orchestrator") return steps.map((step) => ({ ...step, model: "gpt-sol", effort: "medium" }));
+  if (stage.id === "implement") return steps.map((step) => ({ ...step, model: "claude-opus", effort: "high" }));
   return stage.id === "review" ? [...steps, SECURITY_REVIEW] : steps;
 });
 

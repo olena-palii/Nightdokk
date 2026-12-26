@@ -66,8 +66,24 @@ export function CohortComparison({ runs, skillInvocations, filterA, filterB, onC
       </div>
 
       <div className="grid gap-3 lg:grid-cols-2">
-        <CohortSelector label="Cohort A" count={summaryA.count} filter={filterA} workflows={workflows} tags={tags} onChange={onChangeA} />
-        <CohortSelector label="Cohort B" count={summaryB.count} filter={filterB} workflows={workflows} tags={tags} onChange={onChangeB} />
+        <CohortSelector
+          label="Cohort A"
+          count={summaryA.count}
+          filter={filterA}
+          runs={runs}
+          workflows={workflows}
+          tags={tags}
+          onChange={onChangeA}
+        />
+        <CohortSelector
+          label="Cohort B"
+          count={summaryB.count}
+          filter={filterB}
+          runs={runs}
+          workflows={workflows}
+          tags={tags}
+          onChange={onChangeB}
+        />
       </div>
 
       {cardA?.kind === 'scored' && cardB?.kind === 'scored' ? (

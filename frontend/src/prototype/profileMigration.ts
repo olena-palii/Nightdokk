@@ -3,9 +3,14 @@ import type { StageDefinition } from '@/features/stage-config/stageData';
 import { INITIAL_STAGE_DEFINITIONS } from '@/mocks/stageDefinitions';
 
 const RENAMED_MODELS: Readonly<Record<string, keyof typeof runModels>> = {
-  'claude-sonnet-4': 'claude-sonnet-5-5',
-  'claude-opus-4': 'claude-opus-5-5',
-  'gpt-5-codex': 'gpt-6.2-sol',
+  'claude-sonnet-4': 'claude-sonnet',
+  'claude-opus-4': 'claude-opus',
+  'gpt-5-codex': 'gpt-sol',
+  'claude-opus-5-5': 'claude-opus',
+  'claude-sonnet-5-5': 'claude-sonnet',
+  'claude-haiku-5-5': 'claude-haiku',
+  'gpt-6.2-sol': 'gpt-sol',
+  'gemini-4-neon': 'gemini-neon',
 };
 
 function record(value: unknown): value is Record<string, unknown> {

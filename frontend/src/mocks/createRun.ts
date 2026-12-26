@@ -11,6 +11,7 @@ export function createRun(seed: RunSeed): Run {
   return {
     kind: "orchestrator",
     workflow: "feature-slice.yaml",
+    modelVersion: null,
     skippedStages: [],
     question: null,
     base: "main",

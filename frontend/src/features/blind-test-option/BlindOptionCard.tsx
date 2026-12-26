@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react';
 import { effortLabel } from '@/domain/effort';
 import { formatElapsed, formatTokens } from '@/domain/format';
-import { runModels } from '@/domain/types';
+import { modelName, runModels } from '@/domain/types';
 import { ProviderLabel } from '@/features/ai-limits/ProviderLabel';
 import type { BlindOptionResult, BlindVariantConfig } from '@/features/blind-test-data/blindTestTypes';
 import { DefinitionLink } from '@/features/definition-link/DefinitionLink';
@@ -18,7 +18,7 @@ function VariantConfigReveal({ variant, option }: { variant: BlindVariantConfig;
     return (
       <Panel padding="sm" className="space-y-2 bg-surface-muted">
         <span className="text-style-overline">Orchestrator · {variant.label}</span>
-        <ProfileSummary profile={variant.profile} showManager />
+        <ProfileSummary profile={variant.profile} showManager versions={option.modelVersions} />
         <p className="text-style-caption">
           {formatTokens(option.tokens)} tokens · {formatElapsed(option.elapsedSec)}
         </p>
@@ -34,7 +34,7 @@ function VariantConfigReveal({ variant, option }: { variant: BlindVariantConfig;
         <span className="font-medium text-heading">{variant.label}</span>
         <span aria-hidden>·</span>
         <ProviderLabel provider={model.provider} />
-        <span>{model.name}</span>
+        <span>{modelName(variant.model, option.modelVersions[variant.model])}</span>
         <span aria-hidden>·</span>
         <span>{effortLabel(variant.effort)} effort</span>
         <span aria-hidden>·</span>

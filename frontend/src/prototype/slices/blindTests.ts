@@ -1,4 +1,5 @@
 import { patchById } from '@/domain/lists';
+import { CURRENT_VERSIONS } from '@/mocks/modelVersions';
 import { useCallback, useMemo, useState } from 'react';
 import { newId } from '@/domain/newId';
 import { TODAY } from '@/domain/today';
@@ -52,6 +53,7 @@ function synthOption(
     checksPassed: 'tests passed · typecheck ok',
     tokens: 42_000 + ((roundNumber * 7_100 + optIdx * 9_300) % 45_000),
     elapsedSec: 185 + ((roundNumber * 35 + optIdx * 48) % 210),
+    modelVersions: CURRENT_VERSIONS,
   };
 }
 

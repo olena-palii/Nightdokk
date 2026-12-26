@@ -70,7 +70,7 @@ describe('NewRunForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Agent' }));
     chooseValue(screen.getByLabelText('Effort'), 'max');
     chooseValue(screen.getByLabelText('Provider'), 'codex');
-    expect(screen.getByLabelText('Model')).toHaveAttribute('data-value', 'gpt-6.2-sol');
+    expect(screen.getByLabelText('Model')).toHaveAttribute('data-value', 'gpt-sol');
     expect(screen.getByLabelText('Effort')).toHaveAttribute('data-value', 'medium');
     expect(openList(screen.getByLabelText('Effort')).queryByRole('option', { name: 'Max' })).toBeNull();
     expect(screen.getByLabelText('Tokens')).toBeVisible();
@@ -78,7 +78,7 @@ describe('NewRunForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Start agent' }));
     expect(onCreate.mock.calls[0]?.[0]).toMatchObject({
       kind: 'job',
-      model: 'gpt-6.2-sol',
+      model: 'gpt-sol',
       effort: 'medium',
       profile: { name: 'Standard' },
     });

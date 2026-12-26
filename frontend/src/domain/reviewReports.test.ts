@@ -27,7 +27,7 @@ const run = (id: string, overrides: Partial<Run> = {}) =>
     id,
     projectId: 'acme-rocket',
     title: `Rocket ${id}`,
-    model: 'claude-sonnet-5-5',
+    model: 'claude-sonnet',
     effort: 'medium',
     status: { state: 'completed' },
     stage: 'review',
