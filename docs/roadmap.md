@@ -205,6 +205,8 @@ flowchart LR
 
 `agent-artifacts` fixes the problem listed first in [known issues](./known-issues.md#fix-first).
 
+Build `agent-artifacts` on one new module that owns a session's `/artifacts` folder. Today `app/sessions.py`, `app/stream_files.py`, `app/orchestrator_runner.py`, and `app/session_requests.py` each know part of its rules. The module knows which files in the folder are Nightdokk's own, opens a file without following symbolic links, copies the agent's files to the next step, and archives the log. The list of agent files then leaves out Nightdokk's own files without a second copy of their names. `app/retention.py` and `features/local_checks/` stay as they are.
+
 | Feature | What you get | Milestone | Needs | Touches |
 |---|---|---|---|---|
 | `agent-artifacts` | Files an agent writes are listed, and browser tests run in CI | next | – | `sessions` |
@@ -938,7 +940,7 @@ Only the features that come up first. Add the others when their turn comes.
 
 | Feature | Done when |
 |---|---|
-| `agent-artifacts` | A screenshot made by a real agent is listed |
+| `agent-artifacts` | A screenshot made by a real agent is listed, Nightdokk's own log files are not, and their names are kept in one module |
 | `item-keys` | A moved or deleted item keeps its key, a new one never reuses it, and two projects cannot share a prefix |
 | `codex-signals` | A recorded question and a recorded limit put the session in `waiting_input` and `paused_limit` |
 | `antigravity-signals` | The same as for Codex |
