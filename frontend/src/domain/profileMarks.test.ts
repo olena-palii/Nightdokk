@@ -1,54 +1,38 @@
 import { describe, expect, it } from 'vitest';
-import { canDeprecate, canPrefer, deprecate, offeredProfiles, prefer, restore, unprefer, validMarks } from './profileMarks';
+import { deprecate, hasNoMark, offeredProfiles, restore, setDefault, validMarks } from './profileMarks';
 
 const NAMES = ['steady', 'thrifty', 'twice-checked'];
-const NONE = { preferred: null, deprecated: [] };
+const MARKS = { default: 'thrifty', deprecated: [] };
 
 describe('profile marks', () => {
-  it('offers every profile in saved order when none is marked, with no profile called default', () => {
-    expect(offeredProfiles(NAMES, NONE)).toEqual(NAMES);
+  it('offers the default profile first and the rest in saved order', () => {
+    expect(offeredProfiles(NAMES, MARKS)).toEqual(['thrifty', 'steady', 'twice-checked']);
   });
 
-  it('offers the preferred profile first', () => {
-    const marks = prefer(NAMES, NONE, 'twice-checked');
-    expect(offeredProfiles(NAMES, marks)).toEqual(['twice-checked', 'steady', 'thrifty']);
+  it('moves the default, so exactly one profile is the default', () => {
+    expect(setDefault(NAMES, MARKS, 'steady')).toEqual({ default: 'steady', deprecated: [] });
   });
 
-  it('moves the preferred mark, so only one profile holds it', () => {
-    expect(prefer(NAMES, prefer(NAMES, NONE, 'steady'), 'thrifty').preferred).toBe('thrifty');
+  it('does not offer a deprecated profile until it is restored', () => {
+    const marks = deprecate(NAMES, MARKS, 'steady');
+    expect(offeredProfiles(NAMES, marks)).toEqual(['thrifty', 'twice-checked']);
+    expect(offeredProfiles(NAMES, restore(marks, 'steady'))).toEqual(['thrifty', 'steady', 'twice-checked']);
   });
 
-  it('does not offer a deprecated profile', () => {
-    expect(offeredProfiles(NAMES, deprecate(NAMES, NONE, 'thrifty'))).toEqual(['steady', 'twice-checked']);
+  it('deprecates the old default only after another profile became the default', () => {
+    expect(hasNoMark(NAMES, MARKS, 'thrifty')).toBe(false);
+    expect(() => deprecate(NAMES, MARKS, 'thrifty')).toThrow('cannot be deprecated');
+    expect(deprecate(NAMES, setDefault(NAMES, MARKS, 'steady'), 'thrifty')).toEqual({ default: 'steady', deprecated: ['thrifty'] });
   });
 
-  it('takes the preferred mark off a profile that is deprecated', () => {
-    const marks = deprecate(NAMES, prefer(NAMES, NONE, 'steady'), 'steady');
-    expect(marks).toEqual({ preferred: null, deprecated: ['steady'] });
-    expect(offeredProfiles(NAMES, marks)[0]).toBe('thrifty');
+  it('refuses to make a deprecated profile the default', () => {
+    expect(() => setDefault(NAMES, deprecate(NAMES, MARKS, 'steady'), 'steady')).toThrow('cannot become the default');
   });
 
-  it('refuses to prefer a deprecated profile until it is restored', () => {
-    const marks = deprecate(NAMES, NONE, 'thrifty');
-    expect(canPrefer(NAMES, marks, 'thrifty')).toBe(false);
-    expect(() => prefer(NAMES, marks, 'thrifty')).toThrow('cannot be preferred');
-    expect(prefer(NAMES, restore(marks, 'thrifty'), 'thrifty').preferred).toBe('thrifty');
-  });
-
-  it('refuses to deprecate the last profile that is still offered', () => {
-    const marks = deprecate(NAMES, deprecate(NAMES, NONE, 'steady'), 'thrifty');
-    expect(canDeprecate(NAMES, marks, 'twice-checked')).toBe(false);
-    expect(() => deprecate(NAMES, marks, 'twice-checked')).toThrow('cannot be deprecated');
-  });
-
-  it('lets the preferred mark be taken off', () => {
-    expect(unprefer(prefer(NAMES, NONE, 'steady'))).toEqual(NONE);
-  });
-
-  it('rejects stored marks that prefer a deprecated or unknown profile, or deprecate every profile', () => {
-    expect(validMarks(NAMES, { preferred: 'steady', deprecated: ['steady'] })).toBe(false);
-    expect(validMarks(NAMES, { preferred: 'gone', deprecated: [] })).toBe(false);
-    expect(validMarks(NAMES, { preferred: null, deprecated: NAMES })).toBe(false);
-    expect(validMarks(NAMES, { preferred: 'steady', deprecated: ['thrifty'] })).toBe(true);
+  it('rejects stored marks with an unknown or deprecated default', () => {
+    expect(validMarks(NAMES, { default: 'steady', deprecated: ['steady'] })).toBe(false);
+    expect(validMarks(NAMES, { default: 'gone', deprecated: [] })).toBe(false);
+    expect(validMarks(NAMES, { default: 'steady', deprecated: ['gone'] })).toBe(false);
+    expect(validMarks(NAMES, { default: 'steady', deprecated: ['thrifty'] })).toBe(true);
   });
 });

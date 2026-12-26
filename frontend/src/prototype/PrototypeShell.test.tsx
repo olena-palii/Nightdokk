@@ -316,7 +316,8 @@ describe('PrototypeApp', () => {
     fireEvent.click(statementTab);
     expect(statementTab).toHaveAttribute('aria-selected', 'true');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Review ready' }));
+    const card = screen.getByLabelText('Reject mixed-currency CSV rows');
+    fireEvent.click(within(card).getByRole('button', { name: 'Review ready' }));
     expect(
       screen.getByRole('heading', {
         name: 'Add CSV import validation for multi-currency statements',
@@ -407,7 +408,7 @@ describe('PrototypeApp', () => {
     render(<PrototypeApp />);
     const head = within(screen.getByRole('group', { name: 'Run agent' }));
     fireEvent.click(head.getByRole('button', { name: 'Nori' }));
-    const dialog = within(screen.getByRole('dialog', { name: 'Nori · default' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Nori · standard' }));
     expect(dialog.getByText('My mouse is unplugged until every dialog works with a keyboard.')).toBeVisible();
     expect(dialog.getByRole('link', { name: /run-104/ })).toBeVisible();
   });

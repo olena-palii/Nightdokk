@@ -1,6 +1,5 @@
 import type { DetailTab } from '@/domain/detailTabs';
 import { PullRequestLink } from '@/features/pull-request-link/PullRequestLink';
-import { prProblems } from '@/domain/format';
 
 import type { Run } from '@/domain/types';
 import { Badge, BackButton, EmptyState, PageHeadTrailing, Panel } from '@/ui';
@@ -75,7 +74,7 @@ function finishedNote({ pr, status }: Run): DecisionSummary | null {
 
 function needsDecision(run: Run): boolean {
   if (!run.pr) return false;
-  return run.status.state === 'completed' || run.pr.review === 'awaiting_you' || prProblems(run.pr).length > 0;
+  return run.status.state === 'completed' || run.pr.review === 'awaiting_you';
 }
 
 function ReviewDecision({ run, onDecide }: { run: Run; onDecide: (runId: string, decision: PrDecision) => void }) {
@@ -98,7 +97,6 @@ function ReviewDecision({ run, onDecide }: { run: Run; onDecide: (runId: string,
               key={run.id}
               mode="details"
               pr={run.pr}
-              base={run.base}
               blocks={run.review.blocks}
               onDecide={(decision) => onDecide(run.id, decision)}
             />

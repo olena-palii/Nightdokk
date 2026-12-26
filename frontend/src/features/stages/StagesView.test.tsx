@@ -24,15 +24,15 @@ function renderStages(stageKey: string | null = null) {
 
 describe('StagesView', () => {
   beforeEach(() => localStorage.clear());
-  it('names the coordinator and groups helpers, check scripts and review steps under the four stages', () => {
+  it('names the coordinator, the three work roles and the review, and turns a role off', () => {
     const { onSelectStage } = renderStages(null);
-    for (const label of ['Coordinator', 'Reproduce', 'Implement', 'Refactor', 'Local checks', 'Hosted checks', 'Agent review']) {
+    for (const label of ['Coordinator', 'Reproduce', 'Implement', 'Refactor', 'Agent review']) {
       expect(screen.getByRole('button', { name: label })).toBeVisible();
     }
     for (const label of ['Orchestrator Manager', 'Verify', 'CI', 'Review']) {
       expect(screen.queryByRole('button', { name: label })).not.toBeInTheDocument();
     }
-    const stepToggle = screen.getByRole('switch', { name: 'Enable Write implementation' });
+    const stepToggle = screen.getByRole('switch', { name: 'Enable Implement' });
     expect(stepToggle).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(stepToggle);
     expect(stepToggle).toHaveAttribute('aria-checked', 'false');
@@ -41,12 +41,22 @@ describe('StagesView', () => {
     expect(onSelectStage).toHaveBeenCalledWith('implement');
   });
 
-  it('opens a stage from a visible button, which promises statistics only where there are some', () => {
+  it('opens a stage from a visible button', () => {
     const { onSelectStage } = renderStages(null);
     fireEvent.click(screen.getByRole('button', { name: 'Edit and statistics: Refactor' }));
     expect(onSelectStage).toHaveBeenLastCalledWith('refactor');
-    fireEvent.click(screen.getByRole('button', { name: 'Edit: Hosted checks' }));
-    expect(onSelectStage).toHaveBeenLastCalledWith('ci');
+  });
+
+  it('shows the settings under the name of the open profile, and says when they are unsaved edits', () => {
+    renderStages(null);
+    chooseValue(screen.getByRole('combobox', { name: 'Orchestrator profile' }), 'low-cost');
+    const block = within(screen.getByRole('region', { name: 'Profile: low-cost' }));
+    expect(block.getByRole('switch', { name: 'Enable Refactor' })).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(block.getByRole('switch', { name: 'Enable Refactor' }));
+    expect(screen.getByRole('region', { name: 'Profile: low-cost, unsaved edits' })).toBeVisible();
+    cleanup();
+    renderStages('implement');
+    expect(screen.getByText('Profile: low-cost, unsaved edits')).toBeVisible();
   });
 
   it('keeps run limits on the profile and off the coordinator', () => {
@@ -62,36 +72,16 @@ describe('StagesView', () => {
     expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
   });
 
-  it('lists checks as scripts with a command and no agent, model or effort', () => {
-    renderStages('verify');
-    expect(screen.getByRole('heading', { name: 'Local checks' })).toBeVisible();
-    expect(screen.getByText('npm run lint')).toBeVisible();
-    expect(screen.queryByRole('combobox', { name: /^(Model|Effort|Agent) for/ })).not.toBeInTheDocument();
-    const toggle = screen.getByRole('switch', { name: 'Enable Linters' });
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-checked', 'false');
-  });
-
-  it('adds a check script by name and command', () => {
-    renderStages('ci');
-    fireEvent.click(screen.getByRole('button', { name: 'Add script' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Script name' }), { target: { value: 'Bundle size' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Script command' }), { target: { value: 'npm run size' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
-    expect(screen.getByRole('switch', { name: 'Enable Bundle size' })).toHaveAttribute('aria-checked', 'true');
-  });
-
-  it('changes the name and command of a check script, and removes one', () => {
-    renderStages('verify');
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Linters' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Script name' }), { target: { value: 'Lint' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Script command' }), { target: { value: 'npm run lint:all' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(screen.getByRole('switch', { name: 'Enable Lint' })).toBeVisible();
-    expect(screen.getByText('npm run lint:all')).toBeVisible();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Remove Types' }));
-    expect(screen.queryByRole('switch', { name: 'Enable Types' })).not.toBeInTheDocument();
+  it('waits in Checks for three conditions of the pull request, with nothing to set', () => {
+    renderStages(null);
+    const conditions = within(screen.getByRole('list', { name: 'Pull request conditions' }));
+    expect(conditions.getAllByRole('listitem').map((item) => item.firstElementChild?.textContent)).toEqual([
+      'CI is green',
+      'No merge conflicts',
+      'No unresolved comments',
+    ]);
+    expect(conditions.queryByRole('switch')).not.toBeInTheDocument();
+    expect(conditions.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('names the versions of a stage by number, with no link to another page', () => {
@@ -101,20 +91,22 @@ describe('StagesView', () => {
     expect(table.queryByRole('link', { name: /review v/ })).not.toBeInTheDocument();
   });
 
-  it('shows no token statistics for a stage of scripts', () => {
-    renderStages('verify');
-    expect(screen.queryByRole('heading', { name: 'Performance for Local checks' })).not.toBeInTheDocument();
-    cleanup();
-    renderStages('implement');
-    expect(screen.getByRole('heading', { name: 'Performance for Implement' })).toBeVisible();
-  });
-
   it('shows on the overview how many times each review step may start in a run', () => {
     renderStages(null);
     expect(screen.getByText('· 3 starts · 15m · 60k tok')).toBeVisible();
   });
 
-  it('sets the starts per run of a review step, and of no helper', () => {
+  it('sets one agent and one set of limits for a work role, with no list of steps', () => {
+    renderStages('implement');
+    expect(screen.getAllByRole('combobox', { name: /(model|agent)$/ })).toHaveLength(2);
+    expect(screen.getAllByRole('spinbutton')).toHaveLength(3);
+    expect(screen.queryByRole('button', { name: /^Add / })).not.toBeInTheDocument();
+    cleanup();
+    renderStages('review');
+    expect(screen.getByRole('button', { name: 'Add review step' })).toBeVisible();
+  });
+
+  it('sets the starts per run of a review step, and of no work role', () => {
     renderStages('review');
     expect(screen.getByRole('button', { name: 'Increase Diff & risk summary starts per run' })).toBeEnabled();
     cleanup();
@@ -136,9 +128,9 @@ describe('StagesView', () => {
     expect(screen.getByRole('button', { name: 'Move Diff & risk summary up' })).toBeEnabled();
   });
 
-  it('toggles steps, starts an experiment, and shows stage performance stats', () => {
+  it('turns a role off, starts an experiment, and shows stage performance stats', () => {
     const { onTrackExperiment } = renderStages('implement');
-    const toggle = screen.getByRole('switch', { name: 'Enable Write implementation' });
+    const toggle = screen.getByRole('switch', { name: 'Enable Implement' });
     expect(toggle).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-checked', 'false');
@@ -148,14 +140,14 @@ describe('StagesView', () => {
     expect(screen.getByRole('heading', { name: 'Performance for Implement' })).toBeVisible();
   });
 
-  it("sets a step's effort from the levels its model supports and resets it when the model drops it", () => {
+  it('sets the effort of a role from the levels its model supports and resets it when the model drops it', () => {
     renderStages('implement');
-    const effort = screen.getByRole('combobox', { name: 'Effort for Write implementation' });
+    const effort = screen.getByRole('combobox', { name: 'Implement effort' });
     chooseValue(effort, 'max');
     expect(effort).toHaveAttribute('data-value', 'max');
 
-    chooseValue(screen.getByRole('combobox', { name: 'Model for Write implementation' }), 'gpt-6.2-sol');
-    const reset = screen.getByRole('combobox', { name: 'Effort for Write implementation' });
+    chooseValue(screen.getByRole('combobox', { name: 'Implement model' }), 'gpt-6.2-sol');
+    const reset = screen.getByRole('combobox', { name: 'Implement effort' });
     expect(reset).toHaveAttribute('data-value', 'medium');
     expect(openList(reset).queryByRole('option', { name: 'Max' })).not.toBeInTheDocument();
   });

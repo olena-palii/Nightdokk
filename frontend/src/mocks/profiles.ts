@@ -3,7 +3,7 @@ import type { OrchestratorProfile } from "@/features/orchestrator-profiles/profi
 import type { StageDefinition, StageStepConfig } from "@/features/stage-config/stageData";
 import { INITIAL_STAGE_DEFINITIONS } from "./stageDefinitions";
 
-export const DEFAULT_PROFILE = "default";
+export const DEFAULT_PROFILE = "standard";
 export const LOW_COST = "low-cost";
 export const DOUBLE_REVIEW = "double-review";
 
@@ -18,7 +18,7 @@ const lowCostStages = changeSteps((stage, steps) =>
   steps.map((step): StageStepConfig =>
     stage.id === "review"
       ? { ...step, model: "claude-sonnet-5-5", effort: "medium" }
-      : { ...step, model: "claude-haiku-5-5", effort: "low" },
+      : { ...step, model: "claude-haiku-5-5", effort: "low", enabled: stage.id !== "refactor" },
   ),
 );
 
@@ -36,6 +36,7 @@ const SECURITY_REVIEW: StageStepConfig = {
 
 const doubleReviewStages = changeSteps((stage, steps) => {
   if (stage.id === "orchestrator") return steps.map((step) => ({ ...step, model: "gpt-6.2-sol", effort: "medium" }));
+  if (stage.id === "implement") return steps.map((step) => ({ ...step, model: "claude-opus-5-5", effort: "high" }));
   return stage.id === "review" ? [...steps, SECURITY_REVIEW] : steps;
 });
 
@@ -45,4 +46,4 @@ export const INITIAL_PROFILES: OrchestratorProfile[] = [
   { name: DOUBLE_REVIEW, stages: doubleReviewStages },
 ];
 
-export const INITIAL_MARKS: ProfileMarks = { preferred: DEFAULT_PROFILE, deprecated: [] };
+export const INITIAL_MARKS: ProfileMarks = { default: DEFAULT_PROFILE, deprecated: [] };

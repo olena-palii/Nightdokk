@@ -4,15 +4,15 @@ import { PrototypeApp } from '@/prototype/PrototypeShell';
 
 const HEADS = [
   { id: 'run-109', state: 'queued', agent: 'Nori · low-cost', line: /waiting for a free worker/, status: /Queued/ },
-  { id: 'run-108', state: 'failed', agent: 'Fern · default', line: /ran out of memory/, status: /Round \d+ \/ \d+ · Failed/ },
+  { id: 'run-108', state: 'failed', agent: 'Fern · standard', line: /ran out of memory/, status: /Round \d+ \/ \d+ · Failed/ },
   {
     id: 'run-101',
     state: 'paused at a limit',
-    agent: 'Nori · default',
+    agent: 'Nori · standard',
     line: /paused on the Codex quota/,
     status: /Round \d+ \/ \d+ · /,
   },
-  { id: 'run-111', state: 'done', agent: 'Nori · default', line: /Merged\./, status: /Round \d+ \/ \d+ · / },
+  { id: 'run-111', state: 'done', agent: 'Nori · standard', line: /Merged\./, status: /Round \d+ \/ \d+ · / },
   { id: 'run-107', state: 'in Agent review', agent: 'Dusk · Reviewer', line: /before I file my review/, status: /Round \d+ \/ \d+ · / },
   { id: 'run-117', state: 'at the round cap', agent: 'Fern · double-review', line: /out of rounds/, status: /Round 3 \/ 3 · / },
 ];

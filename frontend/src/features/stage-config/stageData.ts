@@ -23,28 +23,24 @@ export interface StageStepConfig {
   limits?: StageLimits;
 }
 
-export interface CheckScript {
-  id: string;
-  name: string;
-  command: string;
-  enabled: boolean;
-}
-
 export interface StageVersionEntry {
   instructions: string;
   limits?: StageLimits;
   steps: StageStepConfig[];
-  scripts?: CheckScript[];
 }
 
 export interface StageDefinition {
   id: StageConfigId;
   name: string;
-  kind: 'orchestrator' | 'stage' | 'checks';
+  kind: 'orchestrator' | 'work' | 'stage';
   summary: string;
   enabled: boolean;
   main: number;
   versions: StageVersionEntry[];
+}
+
+export function hasOneAgent(kind: StageDefinition['kind']): boolean {
+  return kind === 'orchestrator' || kind === 'work';
 }
 
 export function formatStageLimits(limits?: StageLimits): string | null {

@@ -12,8 +12,7 @@ export interface ProfilesStore {
   editable: OrchestratorProfile[];
   current: OrchestratorProfile;
   draft: { base: OrchestratorProfile; profile: OrchestratorProfile } | null;
-  prefer: (name: string) => void;
-  unprefer: () => void;
+  setDefault: (name: string) => void;
   deprecate: (name: string) => void;
   restore: (name: string) => void;
   setEditing: (name: string) => void;

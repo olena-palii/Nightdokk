@@ -55,12 +55,10 @@ describe('the decision bar of the run panel', () => {
     expect(screen.queryByRole('region', { name: 'Run note' })).not.toBeInTheDocument();
   });
 
-  it('asks the agent to fix a conflict together with the unresolved comments', () => {
-    open('run-115');
-    fireEvent.click(screen.getByRole('button', { name: 'Ask agent to fix' }));
-    fireEvent.click(screen.getByRole('tab', { name: 'Effort' }));
-    expect(screen.getByRole('region', { name: 'Timeline events' })).toHaveTextContent(
-      'Merge main and resolve the conflict. Answer the unresolved review comments',
-    );
+  it('asks nothing of you while an agent resolves a conflict and answers comments', () => {
+    open('run-114');
+    expect(screen.getByRole('group', { name: 'Run status' })).toHaveTextContent('Working');
+    expect(document.body).toHaveTextContent('Merging main and answering 2 review comments');
+    expect(screen.queryByRole('region', { name: /^(Decision|Run note)$/ })).not.toBeInTheDocument();
   });
 });

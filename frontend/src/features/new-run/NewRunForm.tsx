@@ -7,6 +7,7 @@ import { managerSettings } from '@/features/orchestrator-profiles/profiles';
 import { Button, Chip, ChatInput, DialogActions, Input, NumberField, Select, type SelectOption } from '@/ui';
 import { providerNames } from './providerNames';
 import type { NewRunInput } from './newRunTypes';
+import { offeredOptions } from '@/features/orchestrator-profiles/profileOptions';
 import { useProfilesStore } from '@/store/profiles';
 import { useProjectsStore } from '@/store/projects';
 import { useLimitsStore } from '@/store/limits';
@@ -199,15 +200,7 @@ export function NewRunForm({ onCreate, onCancel }: { onCreate: (input: NewRunInp
       ) : (
         <div className="space-y-2">
           <Field label="Profile">
-            <Select
-              aria-label="Profile"
-              value={profile.name}
-              onChange={setProfileName}
-              options={profiles.offered.map((item) => ({
-                value: item.name,
-                label: item.name === profiles.marks.preferred ? `${item.name} (preferred)` : item.name,
-              }))}
-            />
+            <Select aria-label="Profile" value={profile.name} onChange={setProfileName} options={offeredOptions(profiles)} />
           </Field>
           <ProfileSummary profile={profile} showManager />
         </div>

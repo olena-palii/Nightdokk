@@ -25,7 +25,7 @@ export function RunDecisions({ run, onOpen }: { run: Run; onOpen: (tab: JournalT
         <InfoHint label="About the journal">
           <p>A decision is a choice the coordinator made for you, with its reason.</p>
           <p>A blocker is something it could not settle alone: a question to you or an error.</p>
-          <p>An action is an ordinary step, such as handing work to a helper.</p>
+          <p>An action is an ordinary step, such as handing work to another agent.</p>
         </InfoHint>
         <label className="ml-auto inline-flex items-center gap-2 text-style-caption">
           Show actions

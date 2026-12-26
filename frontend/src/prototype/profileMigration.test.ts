@@ -28,14 +28,43 @@ it('maps the old Codex model to the current one', () => {
   expect(migrated.saved[0]?.stages[0]?.versions[0]?.steps[0]?.model).toBe('gpt-6.2-sol');
 });
 
-it('renames the old Default profile and turns the old active selection into the preferred mark', () => {
+it('renames the old Default profile and turns the old active selection into the default', () => {
   const old = { saved: [{ name: 'Default', stages: INITIAL_STAGE_DEFINITIONS }], draft: null, active: 'Default' };
   expect(migrateLibrary(old)).toEqual({
-    saved: [{ name: 'default', stages: INITIAL_STAGE_DEFINITIONS }],
+    saved: [{ name: 'standard', stages: INITIAL_STAGE_DEFINITIONS }],
     draft: null,
-    preferred: 'default',
+    default: 'standard',
     deprecated: [],
   });
+});
+
+it('keeps one agent of a work role that had several steps, with the limits of the role', () => {
+  const [review] = INITIAL_STAGE_DEFINITIONS.find((stage) => stage.id === 'review')?.versions.at(-1)?.steps ?? [];
+  if (!review) throw new Error('Missing review step');
+  const plan = { ...review, id: 'imp-plan', name: 'Architecture check', agent: 'architect', enabled: true };
+  const code = { ...review, id: 'imp-code', name: 'Write implementation', agent: 'coder', effort: 'low', enabled: true };
+  const off = { ...review, id: 'step-1', name: 'My own step', agent: 'planner', enabled: false };
+  const on = { ...off, id: 'step-2', agent: 'tester', enabled: true };
+  const limits = { maxRounds: 4 };
+  const version = (steps: object[]) => ({ instructions: 'Mine', limits, steps });
+  const stage = { id: 'implement', name: 'Implement', kind: 'stage', summary: 'Mine', enabled: true, main: 1 };
+  const old = { ...stage, versions: [version([plan, code]), version([off, on]), version([off]), version([])] };
+  const stored = { saved: [{ name: 'Mine', stages: [old] }], draft: null, default: 'Mine', deprecated: [] };
+
+  const agent = (name: string, enabled: boolean) => ({
+    instructions: 'Mine',
+    limits,
+    steps: [{ name: 'Implement', agent: name, enabled }],
+  });
+  const migrated = migrateLibrary(stored) as { saved: { stages: Stages }[] };
+  expect(migrated).toMatchObject({
+    saved: [
+      {
+        stages: [{ kind: 'work', versions: [agent('coder', true), agent('tester', true), agent('planner', false), agent('coder', false)] }],
+      },
+    ],
+  });
+  expect(migrated.saved[0]?.stages[0]?.versions[0]?.steps[0]).toMatchObject({ effort: 'low', limits: undefined });
 });
 
 it('leaves broken data alone, so the caller can reject it', () => {
@@ -45,7 +74,24 @@ it('leaves broken data alone, so the caller can reject it', () => {
 });
 
 it('keeps the marks of a library that already has them', () => {
-  const stored = { saved: [{ name: 'Mine', stages: INITIAL_STAGE_DEFINITIONS }], draft: null, preferred: null, deprecated: [] };
+  const stored = { saved: [{ name: 'Mine', stages: INITIAL_STAGE_DEFINITIONS }], draft: null, default: 'Mine', deprecated: [] };
+  expect(migrateLibrary(stored)).toEqual(stored);
+});
+
+it('makes the preferred profile the default, or the first one that is not deprecated', () => {
+  const saved = ['default', 'Mine', 'Other'].map((name) => ({ name, stages: INITIAL_STAGE_DEFINITIONS }));
+  const draft = { base: 'default', stages: INITIAL_STAGE_DEFINITIONS };
+  expect(migrateLibrary({ saved, draft, preferred: 'Mine', deprecated: ['default'] })).toMatchObject({
+    default: 'Mine',
+    deprecated: ['standard'],
+    draft: { base: 'standard' },
+  });
+  expect(migrateLibrary({ saved, draft: null, preferred: null, deprecated: ['default'] })).toMatchObject({ default: 'Mine' });
+});
+
+it('keeps a profile of your own called default once the first profile has its new name', () => {
+  const saved = ['standard', 'default'].map((name) => ({ name, stages: INITIAL_STAGE_DEFINITIONS }));
+  const stored = { saved, draft: null, default: 'default', deprecated: [] };
   expect(migrateLibrary(stored)).toEqual(stored);
 });
 
@@ -54,13 +100,16 @@ it('says that old unsaved edits started from the profile that was active', () =>
   expect(migrateLibrary(old)).toMatchObject({ draft: { base: 'Mine', stages: INITIAL_STAGE_DEFINITIONS } });
 });
 
-it('renames the old manager and gives old checks their scripts in place of agent steps', () => {
-  const old = INITIAL_STAGE_DEFINITIONS.map((stage) => ({
-    ...stage,
-    name: stage.id === 'orchestrator' ? 'Orchestrator Manager' : stage.name,
-    kind: stage.kind === 'checks' ? 'stage' : stage.kind,
-    versions: stage.versions.map(({ instructions, limits, steps }) => ({ instructions, limits, steps })),
-  }));
-  const stored = { saved: [{ name: 'Mine', stages: old }], draft: null, preferred: null, deprecated: [] };
-  expect(migrateLibrary(stored)).toEqual({ ...stored, saved: [{ name: 'Mine', stages: INITIAL_STAGE_DEFINITIONS }] });
+it('renames the old manager and drops the checks that a profile used to set', () => {
+  const checks = ['verify', 'ci'].map((id) => ({ id, name: id, kind: 'checks', versions: [{ instructions: '', steps: [], scripts: [] }] }));
+  const renamed = INITIAL_STAGE_DEFINITIONS.map((stage) =>
+    stage.id === 'orchestrator' ? { ...stage, name: 'Orchestrator Manager' } : stage,
+  );
+  const old = [...renamed.slice(0, 4), ...checks, ...renamed.slice(4)];
+  const stored = { saved: [{ name: 'Mine', stages: old }], draft: { base: 'Mine', stages: old }, default: 'Mine', deprecated: [] };
+  expect(migrateLibrary(stored)).toEqual({
+    ...stored,
+    saved: [{ name: 'Mine', stages: INITIAL_STAGE_DEFINITIONS }],
+    draft: { base: 'Mine', stages: INITIAL_STAGE_DEFINITIONS },
+  });
 });

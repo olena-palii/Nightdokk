@@ -283,7 +283,7 @@ for (const { width, height } of [monitor, laptop, phone]) {
       for (const [id, action] of [
         ['run-117', /^(Continue with|Raise)/],
         ['run-118', /^(Continue with|Raise)/],
-        ['run-115', /^Ask agent to fix/],
+        ['run-115', /^Approve/],
         ['run-103', /^Approve/],
       ] as const) {
         await page.goto(`/prototype.html#/${path}/${id}/chat`);

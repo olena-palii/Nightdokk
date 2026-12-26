@@ -1,22 +1,15 @@
-import { Cpu, Pencil } from 'lucide-react';
-import { CheckScriptRows } from '@/features/stage-checks/CheckScripts';
+import { Pencil } from 'lucide-react';
 import { LimitsEditor } from '@/features/stage-config/LimitsEditor';
 import {
   formatStageLimits,
+  hasOneAgent,
   type StageConfigId,
   type StageDefinition,
   type StageLimits,
   type StageVersionEntry,
 } from '@/features/stage-config/stageData';
-import { OrchestratorStepSummary, OverviewStepList } from '@/features/stage-steps/StageStepList';
-import { Badge, Button, cx, focusRing, InfoHint, Panel } from '@/ui';
-
-const COUNTED: Record<StageDefinition['kind'], string | null> = { orchestrator: null, stage: 'steps', checks: 'scripts' };
-const OPEN_LABEL: Record<StageDefinition['kind'], string> = {
-  orchestrator: 'Edit and statistics',
-  stage: 'Edit and statistics',
-  checks: 'Edit',
-};
+import { AgentSummary, OverviewStepList } from '@/features/stage-steps/StageStepList';
+import { Badge, Button, cx, focusRing, Panel, Switch } from '@/ui';
 
 function CardBody({
   item,
@@ -27,48 +20,46 @@ function CardBody({
   entry: StageVersionEntry;
   onToggle: (id: string, on: boolean) => void;
 }) {
-  const [coordinator] = entry.steps;
-  if (item.kind === 'checks') return <CheckScriptRows scripts={entry.scripts ?? []} onToggle={onToggle} />;
-  if (item.kind === 'orchestrator') return coordinator ? <OrchestratorStepSummary step={coordinator} /> : null;
+  const [agent] = entry.steps;
+  if (hasOneAgent(item.kind)) return agent ? <AgentSummary step={agent} /> : null;
   return <OverviewStepList steps={entry.steps} onToggleStep={onToggle} />;
+}
+
+function RoleSwitch({
+  item,
+  entry,
+  onToggle,
+}: {
+  item: StageDefinition;
+  entry: StageVersionEntry;
+  onToggle: (id: string, on: boolean) => void;
+}) {
+  const [agent] = entry.steps;
+  if (!agent) return null;
+  return <Switch aria-label={`Enable ${item.name}`} checked={agent.enabled} onCheckedChange={(on) => onToggle(agent.id, on)} />;
 }
 
 export function StageCard({
   item,
-  index,
-  counted = COUNTED[item.kind],
   onSelect,
   update,
 }: {
   item: StageDefinition;
-  index?: number;
-  counted?: string | null;
   onSelect: (id: StageConfigId) => void;
   update: (next: StageDefinition) => void;
 }) {
   const entry = item.versions[item.main - 1];
   if (!entry) return null;
-  const parts = item.kind === 'checks' ? (entry.scripts ?? []) : entry.steps;
   const limitsText = item.kind === 'orchestrator' ? null : formatStageLimits(entry.limits);
-  const openLabel = OPEN_LABEL[item.kind];
   const toggle = (id: string, enabled: boolean) => {
-    const on = <T extends { id: string; enabled: boolean }>(list: readonly T[]) =>
-      list.map((part) => (part.id === id ? { ...part, enabled } : part));
-    const patch = item.kind === 'checks' ? { scripts: on(entry.scripts ?? []) } : { steps: on(entry.steps) };
-    update({ ...item, versions: item.versions.map((version) => (version === entry ? { ...version, ...patch } : version)) });
+    const steps = entry.steps.map((step) => (step.id === id ? { ...step, enabled } : step));
+    update({ ...item, versions: item.versions.map((version) => (version === entry ? { ...version, steps } : version)) });
   };
 
   return (
     <Panel padding="md" className="space-y-1">
-      {item.kind === 'orchestrator' ? (
-        <div className="mb-1 flex items-center gap-1.5 text-style-overline">
-          <Cpu size={14} aria-hidden />
-          One per run
-        </div>
-      ) : null}
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-style-heading">
-          {index === undefined ? null : <span className="tabular-nums text-style-caption text-text-faint">{index + 1}.</span>}
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+        <div className="flex min-w-0 flex-1 basis-32 flex-wrap items-center gap-2 text-style-heading">
           <button
             type="button"
             onClick={() => onSelect(item.id)}
@@ -79,21 +70,19 @@ export function StageCard({
             {item.name}
           </button>
           <span className="text-style-caption">v{item.main}</span>
-          {counted ? (
+          {item.kind === 'stage' ? (
             <Badge tone="quiet">
-              {parts.filter((part) => part.enabled).length}/{parts.length} {counted}
+              {entry.steps.filter((step) => step.enabled).length}/{entry.steps.length} steps
             </Badge>
           ) : null}
         </div>
-        <Button
-          size="sm"
-          variant="secondary"
-          className="shrink-0"
-          aria-label={`${openLabel}: ${item.name}`}
-          onClick={() => onSelect(item.id)}>
-          <Pencil size={14} aria-hidden />
-          {openLabel}
-        </Button>
+        <div className="ml-auto flex shrink-0 items-center gap-3">
+          <Button size="sm" variant="secondary" aria-label={`Edit and statistics: ${item.name}`} onClick={() => onSelect(item.id)}>
+            <Pencil size={14} aria-hidden />
+            Edit and statistics
+          </Button>
+          {item.kind === 'work' ? <RoleSwitch item={item} entry={entry} onToggle={toggle} /> : null}
+        </div>
       </div>
       <p className="text-style-caption text-text-secondary">{item.summary}</p>
       {limitsText ? <p className="text-style-caption tabular-nums text-text-muted">Limits: {limitsText}</p> : null}
@@ -102,30 +91,15 @@ export function StageCard({
   );
 }
 
-export function RunLimits({
-  profile,
-  coordinator,
-  update,
-}: {
-  profile: string;
-  coordinator: StageDefinition;
-  update: (next: StageDefinition) => void;
-}) {
+export function RunLimits({ coordinator, update }: { coordinator: StageDefinition; update: (next: StageDefinition) => void }) {
   const setLimits = (limits: StageLimits) =>
     update({ ...coordinator, versions: coordinator.versions.map((version) => ({ ...version, limits })) });
   return (
-    <Panel padding="md" className="space-y-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-style-heading">Run limits</h2>
-        <span className="text-style-caption [overflow-wrap:anywhere]">{profile}</span>
-        <InfoHint label="About run limits">They belong to the profile, not to the coordinator. Code stops a run that reaches one.</InfoHint>
-      </div>
-      <LimitsEditor
-        labelPrefix="Run"
-        fields={['maxRounds', 'maxMinutes', 'maxTokens']}
-        limits={coordinator.versions[coordinator.main - 1]?.limits}
-        onChange={setLimits}
-      />
-    </Panel>
+    <LimitsEditor
+      labelPrefix="Run"
+      fields={['maxRounds', 'maxMinutes', 'maxTokens']}
+      limits={coordinator.versions[coordinator.main - 1]?.limits}
+      onChange={setLimits}
+    />
   );
 }

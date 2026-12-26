@@ -12,10 +12,6 @@ function failureText(run: Run): string {
   return run.stream.filter((event) => event.kind === 'error').at(-1)?.text ?? run.now;
 }
 
-function hasConflict({ pr }: Run): boolean {
-  return pr !== null && pr.conflict && pr.state !== 'merged';
-}
-
 export function runTrouble(run: Run): RunTrouble | null {
   switch (run.status.state) {
     case 'failed':
@@ -25,7 +21,7 @@ export function runTrouble(run: Run): RunTrouble | null {
     case 'paused_limit':
       return { tone: 'quiet', text: run.now };
     default:
-      return hasConflict(run) ? { tone: 'danger', text: run.now } : null;
+      return null;
   }
 }
 

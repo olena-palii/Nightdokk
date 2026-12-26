@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { laptop, phone, tabletLandscape } from './screens';
 
-const PROFILES = ['default', 'low-cost', 'double-review'];
+const PROFILES = ['standard', 'low-cost', 'double-review'];
 
 async function open(page: Page, hash: string, width: number, height: number) {
   await page.setViewportSize({ width, height });
@@ -15,9 +15,9 @@ async function open(page: Page, hash: string, width: number, height: number) {
 for (const { width, height } of [laptop, tabletLandscape, phone]) {
   test(`every run in the list shows its profile at ${String(width)}x${String(height)}`, async ({ page }) => {
     for (const { hash, expected } of [
-      { hash: 'agents/orchestrators', expected: { 'run-102': 'default', 'run-107': 'double-review', 'run-109': 'low-cost' } },
-      { hash: 'agents/requests/run-104/chat', expected: { 'run-104': 'default', 'run-106': 'double-review' } },
-      { hash: 'agents/done', expected: { 'run-061': 'default', 'run-076': 'double-review', 'run-086': 'low-cost' } },
+      { hash: 'agents/orchestrators', expected: { 'run-102': 'standard', 'run-107': 'double-review', 'run-109': 'low-cost' } },
+      { hash: 'agents/requests/run-104/chat', expected: { 'run-104': 'standard', 'run-106': 'double-review' } },
+      { hash: 'agents/done', expected: { 'run-061': 'standard', 'run-076': 'double-review', 'run-086': 'low-cost' } },
     ]) {
       if (hash.includes('/run-') && width < 1024) continue;
       await open(page, hash, width, height);

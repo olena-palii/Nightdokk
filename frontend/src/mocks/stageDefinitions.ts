@@ -1,6 +1,5 @@
 import type { EffortLevel } from "@/domain/effort";
 import type {
-  CheckScript,
   StageDefinition,
   StageLimits,
   StageModelId,
@@ -39,23 +38,23 @@ function versioned(
   ];
 }
 
-function script(id: string, name: string, command: string, enabled = true): CheckScript {
-  return { id, name, command, enabled };
-}
+type AgentConfig = Pick<StageStepConfig, "model" | "effort" | "agent" | "skills">;
 
-function checks(id: "verify" | "ci", name: string, summary: string, pair: { v1: CheckScript[]; v2: CheckScript[] }): StageDefinition {
-  const limits: StageLimits = { maxMinutes: 15 };
+function workRole(
+  role: { id: "reproduce" | "implement" | "refactor"; name: string; summary: string; limits: StageLimits },
+  text: { base: string; extra: string },
+  pair: { v1: AgentConfig; v2: AgentConfig },
+): StageDefinition {
+  const { id, name, summary, limits } = role;
+  const agent = (config: AgentConfig) => [step(id, name, summary, config)];
   return {
     id,
     name,
-    kind: "checks",
+    kind: "work",
     summary,
     enabled: true,
     main: 2,
-    versions: [
-      { instructions: "", limits, steps: [], scripts: pair.v1 },
-      { instructions: "", limits, steps: [], scripts: pair.v2 },
-    ],
+    versions: versioned(text.base, text.extra, limits, { v1: agent(pair.v1), v2: agent(pair.v2) }),
   };
 }
 
@@ -68,7 +67,7 @@ export const INITIAL_STAGE_DEFINITIONS: StageDefinition[] = [
     enabled: true,
     main: 2,
     versions: versioned(
-      "Check that the task has enough input and ask the owner when it does not. Choose which helpers work and in what order. Decide what to do with everything the checks and the reviewers return.",
+      "Check that the task has enough input and ask the owner when it does not. Choose which agents work and in what order. Decide what to do with everything the checks and the reviewers return.",
       "Record every decision with its reason, and ask the owner only when you cannot decide.",
       { maxRounds: 7, maxMinutes: 90, maxTokens: 500_000 },
       {
@@ -81,88 +80,54 @@ export const INITIAL_STAGE_DEFINITIONS: StageDefinition[] = [
       },
     ),
   },
-  {
-    id: "reproduce",
-    name: "Reproduce",
-    kind: "stage",
-    summary: "Confirm the reported bug or baseline behavior with a focused failing test before editing code.",
-    enabled: true,
-    main: 2,
-    versions: versioned(
-      "Create a minimal failing test or command that reproduces the issue before touching production code.",
-      "Attach command output and expected vs actual diff to RunProof.",
-      { maxRounds: 2, maxMinutes: 20, maxTokens: 80_000 },
-      {
-        v1: [
-          step("rep-trace", "Trace failing path", "Locate root cause and affected modules.", { model: "gpt-6.2-sol", effort: "medium", agent: "researcher", skills: ["repo-search"], limits: { maxMinutes: 10, maxTokens: 40_000 } }),
-          step("rep-test", "Write failing regression test", "Capture reproducible failure in the test suite.", { model: "claude-sonnet-5-5", effort: "medium", agent: "tester", skills: ["test-suite"], limits: { maxMinutes: 10, maxTokens: 40_000 } }),
-        ],
-        v2: [
-          step("rep-trace", "Trace failing path", "Locate root cause and affected modules.", { model: "gpt-6.2-sol", effort: "medium", agent: "researcher", skills: ["repo-search"], limits: { maxMinutes: 10, maxTokens: 40_000 } }),
-          step("rep-test", "Write failing regression test", "Capture reproducible failure in the test suite.", { model: "claude-sonnet-5-5", effort: "medium", agent: "tester", skills: ["test-suite"], limits: { maxMinutes: 10, maxTokens: 40_000 } }),
-        ],
-      },
-    ),
-  },
-  {
-    id: "implement",
-    name: "Implement",
-    kind: "stage",
-    summary: "Write the agreed change within architectural boundaries and project conventions.",
-    enabled: true,
-    main: 2,
-    versions: versioned(
-      "Implement the approved plan cleanly without speculative fallbacks or out-of-scope edits.",
-      "Keep feature folders under 400 lines and run targeted tests before handoff.",
-      { maxRounds: 3, maxMinutes: 45, maxTokens: 250_000 },
-      {
-        v1: [
-          step("imp-plan", "Architecture & boundary check", "Verify target layers and feature boundaries before editing.", { model: "claude-opus-5-5", effort: "high", agent: "architect", skills: ["repo-search"], limits: { maxMinutes: 10, maxTokens: 50_000 } }),
-          step("imp-code", "Write implementation", "Apply scoped code changes and unit tests.", { model: "claude-sonnet-5-5", effort: "medium", agent: "coder", skills: ["repo-search", "test-suite"], limits: { maxMinutes: 30, maxTokens: 160_000 } }),
-        ],
-        v2: [
-          step("imp-plan", "Architecture & boundary check", "Verify target layers and feature boundaries before editing.", { model: "claude-opus-5-5", effort: "high", agent: "architect", skills: ["repo-search"], limits: { maxMinutes: 10, maxTokens: 50_000 } }),
-          step("imp-code", "Write implementation", "Apply scoped code changes and unit tests.", { model: "claude-sonnet-5-5", effort: "medium", agent: "coder", skills: ["repo-search", "test-suite"], limits: { maxMinutes: 30, maxTokens: 160_000 } }),
-          step("imp-ui", "UI & token self-check", "Verify semantic tokens and responsive layout for UI changes.", { model: "claude-sonnet-5-5", effort: "medium", agent: "coder", skills: ["design-review"], enabled: false, limits: { maxMinutes: 10, maxTokens: 40_000 } }),
-        ],
-      },
-    ),
-  },
-  {
-    id: "refactor",
-    name: "Refactor",
-    kind: "stage",
-    summary: "Tighten structure, remove duplication, and verify complexity/file limits after green tests.",
-    enabled: true,
-    main: 2,
-    versions: versioned(
-      "Simplify helpers, remove dead code, and verify complexity limits without altering behavior.",
-      "Ensure no circular imports or unused exports remain.",
-      { maxRounds: 2, maxMinutes: 20, maxTokens: 90_000 },
-      {
-        v1: [
-          step("ref-clean", "Clean up structure & complexity", "Split oversized functions and remove duplication.", { model: "gpt-6.2-sol", effort: "medium", agent: "coder", skills: ["code-review"], limits: { maxMinutes: 15, maxTokens: 60_000 } }),
-        ],
-        v2: [
-          step("ref-clean", "Clean up structure & complexity", "Split oversized functions and remove duplication.", { model: "gpt-6.2-sol", effort: "medium", agent: "coder", skills: ["code-review"], limits: { maxMinutes: 15, maxTokens: 60_000 } }),
-          step("ref-sync", "Worktree & hygiene check", "Confirm clean git diff and zero stray files.", { model: "gpt-6.2-sol", effort: "medium", agent: "worktree-sync", skills: ["repo-search"], limits: { maxMinutes: 5, maxTokens: 20_000 } }),
-        ],
-      },
-    ),
-  },
-  checks("verify", "Local checks", "Run in the run's container before the pull request.", {
-    v1: [script("local-tests", "Unit tests", "npm test"), script("local-lint", "Linters", "npm run lint")],
-    v2: [
-      script("local-tests", "Unit tests", "npm test"),
-      script("local-lint", "Linters", "npm run lint"),
-      script("local-types", "Types", "npm run typecheck"),
-      script("local-layout", "Layout tests", "npm run test:layout", false),
-    ],
-  }),
-  checks("ci", "Hosted checks", "Run on the hosting service after the pull request.", {
-    v1: [script("hosted-check", "Full check", "npm run check")],
-    v2: [script("hosted-check", "Full check", "npm run check"), script("hosted-build", "Build", "npm run build")],
-  }),
+  workRole(
+    {
+      id: "reproduce",
+      name: "Reproduce",
+      summary: "Confirm the reported bug or baseline behavior with a focused failing test before editing code.",
+      limits: { maxRounds: 2, maxMinutes: 20, maxTokens: 80_000 },
+    },
+    {
+      base: "Create a minimal failing test or command that reproduces the issue before touching production code.",
+      extra: "Attach command output and expected vs actual diff to RunProof.",
+    },
+    {
+      v1: { model: "claude-sonnet-5-5", effort: "medium", agent: "tester", skills: ["test-suite"] },
+      v2: { model: "claude-sonnet-5-5", effort: "medium", agent: "tester", skills: ["repo-search", "test-suite"] },
+    },
+  ),
+  workRole(
+    {
+      id: "implement",
+      name: "Implement",
+      summary: "Write the agreed change within architectural boundaries and project conventions.",
+      limits: { maxRounds: 3, maxMinutes: 45, maxTokens: 250_000 },
+    },
+    {
+      base: "Implement the approved plan cleanly without speculative fallbacks or out-of-scope edits.",
+      extra: "Keep feature folders under 400 lines and run targeted tests before handoff.",
+    },
+    {
+      v1: { model: "claude-sonnet-5-5", effort: "medium", agent: "coder", skills: ["repo-search"] },
+      v2: { model: "claude-sonnet-5-5", effort: "medium", agent: "coder", skills: ["repo-search", "test-suite"] },
+    },
+  ),
+  workRole(
+    {
+      id: "refactor",
+      name: "Refactor",
+      summary: "Tighten structure, remove duplication, and verify complexity/file limits after green tests.",
+      limits: { maxRounds: 2, maxMinutes: 20, maxTokens: 90_000 },
+    },
+    {
+      base: "Simplify helpers, remove dead code, and verify complexity limits without altering behavior.",
+      extra: "Ensure no circular imports or unused exports remain.",
+    },
+    {
+      v1: { model: "gpt-6.2-sol", effort: "medium", agent: "coder", skills: ["code-review"] },
+      v2: { model: "gpt-6.2-sol", effort: "medium", agent: "coder", skills: ["code-review", "repo-search"] },
+    },
+  ),
   {
     id: "review",
     name: "Agent review",

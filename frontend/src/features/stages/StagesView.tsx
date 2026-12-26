@@ -1,20 +1,22 @@
-import { workingRuns } from '@/domain/runCounts';
-import { useRunsStore } from '@/store/runs';
-import { useProjectsStore } from '@/store/projects';
-import { STEP_STAGE, stageActivity } from '@/domain/stages';
-import { RUN_STAGE_LABELS, RUN_STAGES, type RunStageId } from '@/domain/orchestratorRuns';
-import { ProfilePanel } from '@/features/orchestrator-profiles/ProfilePanel';
+import { STEP_STAGE } from '@/domain/stages';
+import { RUN_STAGE_LABELS } from '@/domain/orchestratorRuns';
 
 import { InstructionsEditor, VersionDiff } from '@/features/library-meta/DefinitionMeta';
 import { Statistics } from '@/features/statistics/Statistics';
-import { RunLimits, StageCard } from '@/features/stage-cards/StageCard';
-import { CheckScriptList } from '@/features/stage-checks/CheckScripts';
 import { LimitsEditor } from '@/features/stage-config/LimitsEditor';
-import type { StageConfigId, StageDefinition, StageLimits, StageStepConfig, StageVersionEntry } from '@/features/stage-config/stageData';
+import {
+  hasOneAgent,
+  type StageConfigId,
+  type StageDefinition,
+  type StageLimits,
+  type StageStepConfig,
+  type StageVersionEntry,
+} from '@/features/stage-config/stageData';
 import { useStageUsage } from '@/features/stage-config/stageUsage';
-import { BackButton, Badge, Button, RunSignal, EmptyState, PageHeader, Panel, Select } from '@/ui';
-import { OrchestratorStepEditor, StageStepList } from '@/features/stage-steps/StageStepList';
+import { BackButton, Badge, Button, EmptyState, PageHeader, Panel, Select, Switch } from '@/ui';
+import { AgentEditor, StageStepList } from '@/features/stage-steps/StageStepList';
 import { useProfilesStore } from '@/store/profiles';
+import { ProfileStages, profileTitle } from './ProfileStages';
 
 function resolveShownVersion(version: string | undefined, main: number, total: number): number {
   const parsed = Number(/^v(\d+)$/.exec(version ?? '')?.[1] ?? main);
@@ -35,7 +37,6 @@ function cloneVersion(entry: StageDefinition['versions'][number] | undefined, in
     instructions,
     limits: entry?.limits ? { ...entry.limits } : undefined,
     steps: (entry?.steps ?? []).map((s) => ({ ...s, skills: [...s.skills], limits: s.limits ? { ...s.limits } : undefined })),
-    scripts: entry?.scripts?.map((script) => ({ ...script })),
   };
 }
 
@@ -55,11 +56,13 @@ function StageDetailHeader({
   onTrackExperiment: (id: StageConfigId, name: string, version: string) => void;
 }) {
   const isMain = shown === item.main;
+  const profile = profileTitle(useProfilesStore());
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-style-title">{item.name}</h1>
+          <Badge tone="quiet">Profile: {profile}</Badge>
           {item.id === 'orchestrator' ? null : <Badge tone="quiet">{RUN_STAGE_LABELS[STEP_STAGE[item.id]].label}</Badge>}
           <Badge tone={isMain ? 'done' : 'attention'}>
             {isMain ? `v${String(item.main)} (main)` : `Viewing v${String(shown)} · main is v${String(item.main)}`}
@@ -131,18 +134,28 @@ function StageParts({
   entry: StageVersionEntry;
   patchVersion: (patch: Partial<StageVersionEntry>) => void;
 }) {
-  const [coordinator] = entry.steps;
-  if (item.kind === 'checks') return <CheckScriptList scripts={entry.scripts ?? []} onChange={(scripts) => patchVersion({ scripts })} />;
-  if (item.kind === 'orchestrator') {
-    return coordinator ? <OrchestratorStepEditor step={coordinator} onChange={(nextStep) => patchVersion({ steps: [nextStep] })} /> : null;
+  const [agent] = entry.steps;
+  if (hasOneAgent(item.kind)) {
+    if (!agent) return null;
+    const change = (next: StageStepConfig) => patchVersion({ steps: [next] });
+    return (
+      <AgentEditor
+        name={item.name}
+        step={agent}
+        onChange={change}
+        action={
+          item.kind === 'work' ? (
+            <Switch
+              aria-label={`Enable ${item.name}`}
+              checked={agent.enabled}
+              onCheckedChange={(enabled) => change({ ...agent, enabled })}
+            />
+          ) : null
+        }
+      />
+    );
   }
-  return (
-    <StageStepList
-      kind={item.id === 'review' ? 'review' : 'helpers'}
-      steps={entry.steps}
-      onChange={(steps: StageStepConfig[]) => patchVersion({ steps })}
-    />
-  );
+  return <StageStepList steps={entry.steps} onChange={(steps: StageStepConfig[]) => patchVersion({ steps })} />;
 }
 
 function StageDetail({
@@ -198,7 +211,7 @@ function StageDetail({
           <LimitsEditor
             labelPrefix={item.name}
             limits={entry.limits}
-            fields={item.kind === 'checks' ? ['maxMinutes'] : ['maxRounds', 'maxMinutes', 'maxTokens']}
+            fields={['maxRounds', 'maxMinutes', 'maxTokens']}
             onChange={(limits: StageLimits) => patchVersion({ limits })}
           />
         </div>
@@ -207,38 +220,6 @@ function StageDetail({
     </Panel>
   );
 }
-
-function ActivitySummary() {
-  const { runs } = useRunsStore();
-  const { isProjectVisible } = useProjectsStore();
-  const visible = workingRuns(runs).filter((run) => isProjectVisible(run.projectId));
-  return (
-    <section aria-label="Current stage activity" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-      {RUN_STAGES.map((id) => {
-        const groups = stageActivity(visible, id);
-        return (
-          <Panel key={id} padding="sm">
-            <h2 className="text-style-overline">{RUN_STAGE_LABELS[id].label}</h2>
-            <div className="mt-1 flex min-h-7 flex-wrap items-center gap-2">
-              {groups.length === 0 ? (
-                <span className="text-style-caption text-text-muted">Idle</span>
-              ) : (
-                groups.map(({ state, label, count }) => <RunSignal key={state} state={state} label={label + ' · ' + String(count)} />)
-              )}
-            </div>
-          </Panel>
-        );
-      })}
-    </section>
-  );
-}
-
-const STAGE_INTRO: Record<RunStageId, string | null> = {
-  work: 'The coordinator chooses which helpers work, and when.',
-  checks: 'Scripts run by code, with no agent.',
-  agent_review: null,
-  review: 'Approve the commit or request changes.',
-};
 
 export interface StagesViewProps {
   stageKey: string | null;
@@ -252,7 +233,7 @@ export interface StagesViewProps {
 
 export function StagesView({ stageKey, version, backLabel, onBack, onSelectStage, onPreview, onTrackExperiment }: StagesViewProps) {
   const {
-    current: { name, stages },
+    current: { stages },
     update,
   } = useProfilesStore();
   const selected = stages.find((item) => item.id === stageKey) ?? null;
@@ -279,59 +260,19 @@ export function StagesView({ stageKey, version, backLabel, onBack, onSelectStage
           onPreview={onPreview}
           onTrackExperiment={onTrackExperiment}
         />
-        {selected.kind === 'checks' ? null : (
-          <section aria-label="Statistics" className="space-y-3">
-            <h2 className="text-style-heading">Performance for {selected.name}</h2>
-            <Statistics key={selected.id} name={selected.id} overrideUsage={stageUsage} />
-          </section>
-        )}
+        <section aria-label="Statistics" className="space-y-3">
+          <h2 className="text-style-heading">Performance for {selected.name}</h2>
+          <Statistics key={selected.id} name={selected.id} overrideUsage={stageUsage} />
+        </section>
       </div>
     );
   }
 
-  const orchestrator = stages.find((item) => item.kind === 'orchestrator');
-
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Stages"
-        subtitle="Agents hand over a commit. Both gates must pass before your review. A failed gate returns the task to Work until the round limit."
-      />
+      <PageHeader title="Stages" subtitle="When Work is done, Nightdokk opens the pull request. Both gates must pass before your review." />
 
-      <ActivitySummary />
-      <ProfilePanel />
-      {orchestrator ? (
-        <>
-          <RunLimits profile={name} coordinator={orchestrator} update={update} />
-          <StageCard item={orchestrator} onSelect={onSelectStage} update={update} />
-        </>
-      ) : null}
-
-      {RUN_STAGES.map((id) => (
-        <section key={id} className="grid gap-3 border-t border-divider pt-4 lg:grid-cols-[10rem_1fr]">
-          <h2 className="text-style-heading">
-            <span className="block text-style-overline text-accent">
-              {{ work: 'Crew', checks: 'Gate 1', agent_review: 'Gate 2', review: 'Sign-off' }[id]}
-            </span>
-            {RUN_STAGE_LABELS[id].label}
-          </h2>
-          <div className="grid items-start gap-3 xl:grid-cols-2">
-            {STAGE_INTRO[id] ? <p className="text-text-secondary xl:col-span-2">{STAGE_INTRO[id]}</p> : null}
-            {stages
-              .filter((item) => item.id !== 'orchestrator' && STEP_STAGE[item.id] === id)
-              .map((stage, index, group) => (
-                <StageCard
-                  key={stage.id}
-                  item={stage}
-                  index={group.length > 1 ? index : undefined}
-                  counted={id === 'work' ? 'helpers' : undefined}
-                  onSelect={onSelectStage}
-                  update={update}
-                />
-              ))}
-          </div>
-        </section>
-      ))}
+      <ProfileStages onSelectStage={onSelectStage} />
     </div>
   );
 }

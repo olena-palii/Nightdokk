@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRun } from '@/mocks/createRun';
 import { INITIAL_RUNS } from '@/mocks/mockData';
 import { RUN_STAGES } from './orchestratorRuns';
-import { flowStage, roundSummary, pipelineTrack, runSignal, stageTrack, stageActivity } from './stages';
+import { flowStage, roundSummary, pipelineTrack, runSignal, stageTrack } from './stages';
 import type { Run } from './types';
 
 function run(seed: Pick<Run, 'status' | 'stage'> & Partial<Run>): Run {
@@ -85,20 +85,6 @@ describe('roundSummary', () => {
   });
 });
 
-it('separates active work from waiting runs and excludes history and other gates', () => {
-  const runs = [
-    run({ stage: 'implement', status: { state: 'running' } }),
-    run({ stage: 'refactor', status: { state: 'running' } }),
-    run({ stage: 'implement', status: { state: 'waiting_input', reason: 'blocked' } }),
-    run({ stage: 'verify', status: { state: 'running' } }),
-    run({ stage: 'implement', status: { state: 'completed' } }),
-  ];
-  expect(stageActivity(runs, 'work')).toEqual([
-    { state: 'working', label: 'Working', count: 2 },
-    { state: 'needs_you', label: 'Needs you', count: 1 },
-  ]);
-});
-
 it('the Status column and the current stage cell show the same state for every prototype run', () => {
   for (const item of INITIAL_RUNS) {
     const track = pipelineTrack(item);
@@ -108,7 +94,9 @@ it('the Status column and the current stage cell show the same state for every p
   }
 });
 
-it('a review blocked by a merge conflict is not shown as ready for review', () => {
-  const blocked = INITIAL_RUNS.find((item) => item.status.state === 'completed' && item.pr?.review === 'awaiting_you' && item.pr.conflict);
-  expect(blocked && runSignal(blocked)).toEqual({ state: 'failed', label: 'Blocked' });
+it('a review whose checks failed is not shown as ready for review', () => {
+  const ready = INITIAL_RUNS.find((item) => item.status.state === 'completed' && item.pr?.review === 'awaiting_you');
+  if (!ready?.pr) throw new Error('Missing a run that waits for review');
+  const blocked = { ...ready, pr: { ...ready.pr, checks: { passed: 3, failed: 1, pending: 0 } } };
+  expect(runSignal(blocked)).toEqual({ state: 'failed', label: 'Blocked' });
 });

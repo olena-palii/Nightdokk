@@ -31,13 +31,13 @@ One calm browser workspace for everything that happens around CLI agents:
 - **Project** — a repo plus marker color and worktrees root.
 - **Run** — the work on one task, from your words to the merge, on one branch. Every run is an orchestrator run with its own coordinator. Nightdokk starts no single agent: for that you use the provider's own app.
 - **Stage** — where a run is: **Work → Checks → Agent review → Review**. A run can go back to Work from any later stage.
-  - **Work** — the coordinator's helpers change the code, one at a time: Reproduce, Implement, and Refactor, or others the profile adds. The coordinator chooses which of them run and in what order.
-  - **Checks** — scripts that Nightdokk runs, never an agent: tests, linters, and types. They run on your machine first and, once `pr-create` has pushed the branch, as the pull request's checks on GitHub. **CI** is that second half, not a stage.
+  - **Work** — the coordinator's helpers change the code, one at a time. There are three fixed roles: Reproduce, Implement, and Refactor. The profile sets one agent for each, and the coordinator chooses which of them run and in what order.
+  - **Checks** — Nightdokk waits, with no agent, until the run's pull request has green CI, no merge conflict, and no unresolved comment. **CI** is the checks each project already has on GitHub, not a stage. Nightdokk runs no tests on your machine, because it could not carry them for many agents at once.
   - **Agent review** — the review steps of the profile, each an agent with its own skills and limits: a review of the diff, a security audit, mutation testing. They report and never edit.
   - **Review** — your decision.
-- **Gate** — a rule in code that no agent can pass around. Checks always follow Work. Agent review starts only after green local checks. Review opens only when, for the run's current commit, the checks are green, the agent review has run, and every issue has a decision. A new commit cancels all three.
+- **Gate** — a rule in code that no agent can pass around. Checks always follow Work. Agent review starts only after Checks pass. Review opens only when, for the run's current commit, the checks are green, the agent review has run, and every issue has a decision. A new commit cancels all three.
 - **Coordinator** — the agent that answers for one run. It asks you until the task is clear, chooses the route through Work, decides what to do with each issue, writes the report, and reads your feedback. It is also the run's chat. It never changes code or commits: it writes the plan and the report, and does the rest through commands of Nightdokk.
-- **Helper** — an agent the coordinator calls to change the code, such as Reproduce, Implement, or Refactor.
+- **Helper** — an agent the coordinator calls to change the code, in the role of Reproduce, Implement, or Refactor. The interface shows the role, not this word.
 - **Decision** — something the coordinator decided, kept with its reason: a route, a change of the plan, what happens to an issue, a question to you.
 - **Orchestrator profile** — the saved settings of a run: the coordinator, the helpers, the review steps in their order, and the limits, each agent with its provider, model, effort, and skills. You pick one when you start or delegate a task.
 - **State** — what the run is doing in its stage: queued, working, needs you, resumes by itself, paused by you, failed, done, cancelled.
@@ -100,9 +100,9 @@ The order of work. A phase is finished when its features are built; the next one
 
 | Phase | What it gives you | Features | Milestone |
 |---|---|---|---|
-| 1. Runs and gates | The Orchestrators tab with its runs, starting a run with a task in your words, and a run that goes through Work, Checks, Agent review, and Review by rules in code, on a fixed route and without a coordinator yet. Issues, limits (rounds, budget, tokens, and their settings), and how much of the machine a container uses come with it | `app-shell`, `runs-list`, `run-details`, `start-run`, `stage-loops`, `local-checks`, `issues`, `independent-review`, `round-limit`, `turn-recovery`, `resource-usage`, `run-budget`, `limit-settings`, `run-cancel` | mvp |
+| 1. Runs and gates | The Orchestrators tab with its runs, starting a run with a task in your words, and a run that goes through Work, Checks, Agent review, and Review by rules in code, on a fixed route and without a coordinator yet. Issues, limits (rounds, budget, tokens, and their settings), and how much of the machine a container uses come with it | `app-shell`, `runs-list`, `run-details`, `start-run`, `stage-loops`, `pr-create`, `pr-status`, `issues`, `independent-review`, `round-limit`, `turn-recovery`, `resource-usage`, `run-budget`, `limit-settings`, `run-cancel` | mvp |
 | 2. The coordinator | Every run gets its coordinator: it makes the task clear, keeps the plan, chooses the route, and decides what happens to each issue, with every decision on record. Orchestrator profiles and the rules and skills of each agent come with it | `coordinator`, `run-plan`, `workflow-choice`, `issue-triage`, `run-decisions`, `agent-rules`, `orchestrator-profiles` | mvp |
-| 3. Results | How a run returns its work: the pull request with its checks and problems, the coordinator's report, your feedback, and the merge | `pr-create`, `pr-status`, `pr-problems`, `run-report`, `request-changes`, `merge-run` | mvp |
+| 3. Results | How a run returns its work: the pull request's problems sent back to Work, the coordinator's report, your feedback, and the merge | `pr-problems`, `run-report`, `request-changes`, `merge-run` | mvp |
 | 4. Run details | More tabs and information per run: activity, writing to the coordinator, proof per stage, the diff, files, the full report page, the ready list, taking a run over, numbers per step, and what a finished run teaches | `run-activity`, `run-message`, `stage-proof`, `run-diff`, `agent-artifacts`, `run-files`, `report-page`, `ready-list`, `run-takeover`, `step-stats`, `run-retro` | next |
 | 5. Requests and pause | Every run that needs you in one list, and pausing runs | `requests-list`, `run-pause` | next |
 | 6. Inbox | Write down a thought from any page, find it, change its project, and turn it into an issue. Turning it into a task comes with the boards, and into a note with knowledge | `inbox`, `inbox-images`, `inbox-project`, `inbox-to-issue` | next |
@@ -119,9 +119,9 @@ A wave is the earliest moment a feature can start, not a deadline. Each mileston
 <!-- generated:waves -->
 | Milestone | Wave | Can start | Same code, so one after another |
 |---|---|---|---|
-| mvp | 1 | `stage-loops`, `runs-list`, `pr-create`, `local-checks`, `agent-rules`, `resource-usage`, `run-budget`, `run-cancel`, `turn-recovery` | **runner:** `stage-loops`, `local-checks`<br>**runs-ui:** `runs-list`, `run-cancel`<br>**sessions:** `agent-rules`, `run-budget`, `run-cancel`, `turn-recovery` |
-| mvp | 2 | `coordinator`, `independent-review`, `pr-status`, `round-limit` | **runner:** `coordinator`, `independent-review`, `round-limit` |
-| mvp | 3 | `run-plan`, `workflow-choice`, `limit-settings`, `run-decisions`, `pr-problems` | **runner:** `run-plan`, `workflow-choice`, `limit-settings`, `pr-problems`<br>**runs-ui:** `run-plan`, `run-decisions` |
+| mvp | 1 | `stage-loops`, `pr-create`, `runs-list`, `agent-rules`, `resource-usage`, `run-budget`, `run-cancel`, `turn-recovery` | **runs-ui:** `runs-list`, `run-cancel`<br>**sessions:** `agent-rules`, `run-budget`, `run-cancel`, `turn-recovery` |
+| mvp | 2 | `coordinator`, `pr-status`, `round-limit` | **runner:** `coordinator`, `round-limit` |
+| mvp | 3 | `run-plan`, `independent-review`, `workflow-choice`, `limit-settings`, `run-decisions`, `pr-problems` | **runner:** `run-plan`, `independent-review`, `workflow-choice`, `limit-settings`, `pr-problems`<br>**runs-ui:** `run-plan`, `run-decisions` |
 | mvp | 4 | `issue-triage`, `orchestrator-profiles` | **runner:** `issue-triage`, `orchestrator-profiles` |
 | mvp | 5 | `run-report` | – |
 | mvp | 6 | `merge-run`, `request-changes` | **report-ui:** `merge-run`, `request-changes` |
@@ -150,7 +150,6 @@ flowchart LR
     resource-usage["resource-usage"]
   end
   subgraph s1["Stages"]
-    local-checks["local-checks"]
     stage-loops["stage-loops"]
     round-limit["round-limit"]
     independent-review["independent-review"]
@@ -179,6 +178,7 @@ flowchart LR
   end
   stage-loops --> round-limit
   stage-loops --> independent-review
+  pr-status --> independent-review
   coordinator --> workflow-choice
   workflow-choice --> orchestrator-profiles
   agent-rules --> orchestrator-profiles
@@ -371,12 +371,11 @@ A run that Agent review sends back twice shows three rounds with reasons, and al
 
 | Feature | What you get | Milestone | Needs | Touches |
 |---|---|---|---|---|
-| `local-checks` | Checks are run by Nightdokk itself, with no agent, after every change a helper makes: the project's tests, linters, and types, in a container. A red check sends the run back to Work with its log | mvp | – | `runner` |
 | `stage-columns` | Compare runs on the Agents page: a thin bar of the four stages under the current one, rounds used with how the last one ended, and cost with time in one column | next | `runs-list` | `runs-ui` |
 | `stage-loops` | Your feedback sends the run back to Work with the reason, and a helper that is called again continues its own session; a failed check already does, with its log | mvp | – | `runner` |
 | `round-limit` | After the maximum number of rounds the run stops and asks you. Each review step also has limits of its own, set in the profile: how many times it runs in one run, its time, and its tokens | mvp | `stage-loops` | `runner` |
-| `stage-proof` | What each stage left as evidence | next | `local-checks` | `runs-ui` |
-| `independent-review` | Agent review: the review steps run one after another, in the order you set, each a separate agent that reads the change and logs what it finds as issues. A step that changes files, such as mutation testing, works on its own copy of the clone | mvp | `stage-loops` | `runner` |
+| `stage-proof` | What each stage left as evidence | next | `pr-status` | `runs-ui` |
+| `independent-review` | Agent review: the review steps run one after another, in the order you set, each a separate agent that reads the change and logs what it finds as issues. A step that changes files, such as mutation testing, works on its own copy of the clone | mvp | `stage-loops`, `pr-status` | `runner` |
 | `workflow-choice` | The coordinator chooses the route through Work: whether Reproduce is needed, when to refactor, and which helper gets what. Each choice is recorded with its reason, and a profile can require or forbid a helper | mvp | `coordinator` | `runner` |
 | `orchestrator-profiles` | The settings of a run are saved under a name as an orchestrator profile, as the prototype's Stages page does: the coordinator, the helpers, the review steps in their order with their limits, and the run's limits, each agent with its provider, model, effort, and skills. One profile is the default, and you pick one when you start or delegate a task, such as one with other providers when a limit is near. The run keeps a copy of it, so editing the profile later changes no run that already started. A profile also lists the skills and MCP servers of each step, and a step gets only those and nothing from your machine: for Claude, `--mcp-config` with `--strict-mcp-config` can do this; how Codex and Antigravity do it is still to be found, so finding it comes first | mvp | `workflow-choice`, `agent-rules` | `runner`, `shell` |
 | `coordinator` | Every run has a coordinator, an agent in a container of its own. It reads your task, asks until it is clear, calls the helpers, and is the run's chat. It sees the clone read-only, and its commits are never fetched. It acts only through commands of Nightdokk: start a helper, say the work is ready, decide an issue, change the plan, ask you, and write the report | mvp | `stage-loops` | `runner`, `sessions` |
@@ -386,15 +385,15 @@ A run that Agent review sends back twice shows three rounds with reasons, and al
 | `step-stats` | Time, tokens, loops, and issues per helper and review step and per version of it, with the share of a review step's issues that were useful | next | `orchestrator-profiles`, `issue-triage` | – |
 | `review-queue` | Several review steps run at once, up to a number you set | next | `independent-review`, `resource-usage` | `runner` |
 | `parallel-helpers` | The coordinator runs several helpers at once, each on its own copy of the clone, up to a hard limit of the profile. Nightdokk joins their commits on the run's branch, and a conflict goes back to the coordinator | later | `coordinator`, `resource-usage` | `runner`, `git` |
-| `change-size` | A check counts the changes that matter, leaving out renames, formatting, generated files, and one pattern replaced in many places, and a change that is too large does not pass Checks. How to count the last kind is still to be found | later | `local-checks` | `git` |
+| `change-size` | A check counts the changes that matter, leaving out renames, formatting, generated files, and one pattern replaced in many places, and a change that is too large does not pass Checks. How to count the last kind is still to be found | later | `pr-status` | `git` |
 
 <!-- generated:diagram -->
 ```mermaid
 flowchart LR
   runs-list(["runs-list"]):::outside
+  pr-status(["pr-status"]):::outside
   agent-rules(["agent-rules"]):::outside
   resource-usage(["resource-usage"]):::outside
-  local-checks["local-checks"]
   stage-columns["stage-columns"]
   stage-loops["stage-loops"]
   round-limit["round-limit"]
@@ -412,8 +411,9 @@ flowchart LR
   change-size["change-size"]
   runs-list --> stage-columns
   stage-loops --> round-limit
-  local-checks --> stage-proof
+  pr-status --> stage-proof
   stage-loops --> independent-review
+  pr-status --> independent-review
   coordinator --> workflow-choice
   workflow-choice --> orchestrator-profiles
   agent-rules --> orchestrator-profiles
@@ -429,8 +429,8 @@ flowchart LR
   resource-usage --> review-queue
   coordinator --> parallel-helpers
   resource-usage --> parallel-helpers
-  local-checks --> change-size
-  class local-checks,stage-loops,round-limit,independent-review,workflow-choice,orchestrator-profiles,coordinator,run-plan,issue-triage,run-decisions mvp
+  pr-status --> change-size
+  class stage-loops,round-limit,independent-review,workflow-choice,orchestrator-profiles,coordinator,run-plan,issue-triage,run-decisions mvp
   class parallel-helpers,change-size later
   classDef outside stroke-dasharray: 4 4
   classDef mvp stroke-width:3px
@@ -480,13 +480,13 @@ The control plane talks to GitHub, never the container. Approving merges the pul
 
 | Feature | What you get | Milestone | Needs | Touches |
 |---|---|---|---|---|
-| `pr-create` | After the local checks and the agent review pass, the run pushes its branch and opens a pull request with a Conventional Commits title. The Control Plane checks its GitHub token and scopes first and says what is missing | mvp | – | `git` |
-| `pr-status` | Checks, conflicts, and unresolved comments next to the run, read within GitHub's rate limit | mvp | `pr-create` | – |
+| `pr-create` | After Work, the run pushes its branch and opens a pull request with a Conventional Commits title, so CI runs before the agent review. It is not a draft, because CI may skip drafts. Each later round pushes to the same pull request. The Control Plane checks its GitHub token and scopes first and says what is missing | mvp | – | `git` |
+| `pr-status` | Checks: the run waits for green CI, no conflict, and no unresolved comment on its pull request, read within GitHub's rate limit and shown next to the run. This replaces the check set that Nightdokk runs in a container today (`features/local_checks/`) | mvp | `pr-create` | – |
 | `run-report` | The coordinator writes the run's report in the form that suits the task, with pictures or structured text: what was done, the proof, what differs from the plan, and what it decided for you, the dismissed issues first | mvp | `issue-triage` | `report-ui` |
 | `report-page` | A full page with the coordinator's report, criteria, proof, issues, effort, diff, and files | next | `run-report`, `run-files`, `run-diff`, `stage-proof` | `report-ui` |
 | `merge-run` | Approve in the report, and Nightdokk merges the pull request itself, with no agent; a conflict blocks it | mvp | `pr-status`, `run-report` | `report-ui` |
 | `request-changes` | Your feedback on the report starts a new round. The coordinator asks you what is unclear, decides what to do, and logs issues that say why the run did not get it right the first time | mvp | `run-report`, `stage-loops` | `report-ui`, `runner` |
-| `pr-problems` | Checks the branch broke go back to Work by themselves; a conflict or unresolved comments go back when you send them. Before a helper resolves a conflict, the Control Plane fetches the newest base branch into its clone | mvp | `pr-status`, `stage-loops` | `runner` |
+| `pr-problems` | A failed check, a merge conflict, and unresolved comments send the run back to Work by themselves, also after Checks passed and while the run waits for your review. Your review on GitHub does the same: you leave comments, and the work starts. Each comment becomes an issue that the coordinator decides; its decision is posted as a reply and the thread is resolved. Before a helper resolves a conflict, the Control Plane fetches the newest base branch into its clone | mvp | `pr-status`, `stage-loops` | `runner` |
 | `report-comparison` | Before and after screenshots in the report | later | `report-page` | `report-ui` |
 | `report-choices` | Choose between visual proposals in the report | later | `report-page` | `report-ui` |
 | `report-charts` | Measured results before and after a change | later | `report-page` | `report-ui` |
@@ -943,7 +943,6 @@ Only the features that come up first. Add the others when their turn comes.
 | `codex-signals` | A recorded question and a recorded limit put the session in `waiting_input` and `paused_limit` |
 | `antigravity-signals` | The same as for Codex |
 | `provider-quota` | The header shows the provider's own number, or "unavailable" |
-| `local-checks` | A change by a helper is never reviewed before its checks ran. No command of the coordinator skips the checks or dismisses their result |
 | `orchestrator-profiles` | A profile saved with its coordinator, helpers, review steps, and skills is picked when a run starts, and the run keeps its copy: editing the profile afterwards changes the run's recorded settings in no way, and a restart keeps both. A step whose profile lists no MCP server starts with none, even if your own settings define some, in all three providers. A profile can turn the provider's web tools on, and without that they stay off |
 | `coordinator` | A test shows that a commit made in the coordinator's container never reaches the run's branch. Its instructions tell it to write down at once what matters, in the plan, a decision, or an issue. It continues one conversation from turn to turn; only after a crash or a lost session does it start again from the plan, the decisions, the open issues, and the last helper's result. Its tokens are shown per run |
 | `run-plan` | The first version is kept, each change is a new version with its reason, a helper gets the current version read-only, and only the coordinator's command changes it |
@@ -953,12 +952,12 @@ Only the features that come up first. Add the others when their turn comes.
 | `round-limit` | Loops from Checks, Agent review, and your feedback are counted separately. A review step that reached its own limit does not run again in that run. Continuing gives back the round that was refused. Two rounds in a row that close no issue and fix no check stop the run |
 | `run-budget` | Time counts only while the run works, not while it waits for you, CI, a provider limit, or a free slot. A soft alert offers to continue, split, or trim the task before the hard limit, which goes with every turn. A limit the provider cannot enforce, such as dollars for one that reports only tokens, is refused at start |
 | `run-pause` | Stop all uses up no round, and resume all continues only the runs it stopped |
-| `stage-proof` | An agent's claim that the tests passed is checked against the log of `local-checks` |
+| `stage-proof` | An agent's claim that the tests passed is checked against the pull request's CI |
 | `independent-review` | A review names the commit it read, and a new commit cancels it. The review rules come from the base branch, and no review step can change the run's clone. From the second round on, a step also gets the issues already decided, so it does not raise them again. Each issue names the step that found it |
 | `resource-usage` | The numbers come from Podman, per container, and a container that has exited keeps its peak |
 | `pr-create` | A secret scan (gitleaks) of exactly the commits about to be pushed stops the push on a finding. Running it again finds the existing pull request and replaces its comments in place. A run with no change ends as done with "no change needed" and opens none |
-| `pr-status` | Checks are read only for the pushed commit, and "no CI configured" and a check that never reports are shown as such, never as passed |
-| `pr-problems` | A failed check is classed as the branch's, transient, or external: the first goes back to Work, the second is rerun once, and the third asks you. Checks that cannot start because the GitHub Actions minutes ran out are external: Nightdokk asks you whether to wait or to accept the local checks for this run, and the coordinator cannot answer for you |
+| `pr-status` | Checks are read only for the pushed commit, and "no CI configured" and a check that never reports are shown as such, never as passed. No agent review starts before the three conditions hold for that commit, and no command of the coordinator skips them |
+| `pr-problems` | A failed check is classed as the branch's, transient, or external: the first goes back to Work, the second is rerun once, and the third asks you. A conflict and the comments found together make one loop, and at the round limit the run stops and asks you. Only comments by people who can write to the repository, and by review bots the project names, start work; on a public repository anyone can comment, and a comment reaches an agent as data. Checks that cannot start because the GitHub Actions minutes ran out are external: Nightdokk asks you whether to wait or to continue this run without CI, and the coordinator cannot answer for you |
 | `merge-run` | Nothing merges before you approve the commit that passed the gates. A pull request merged or closed on GitHub ends its run and leaves Ready. If the merged commit is not the reviewed one, the run says so and does not count as done |
 | `run-takeover` | Commits you add are in the branch the gates read, and no agent writes while the run is yours |
 | `task-planning` | An approval is bound to a hash of the plan and settings, so a change cancels it, and it expires. The button works only 2 seconds after it appears |
@@ -983,7 +982,7 @@ Only the features that come up first. Add the others when their turn comes.
 
 **Made**
 
-- Work is followed by two gates: Checks, which are scripts Nightdokk runs, and Agent review. Code enforces both, and the coordinator has no command that passes one.
+- Work is followed by two gates: Checks, where Nightdokk waits for the pull request, and Agent review. Code enforces both, and the coordinator has no command that passes one.
 - A run is led by its coordinator, which answers for the result. It chooses the route through Work and decides what happens to each issue, with a reason on record. It never changes code or commits: it writes the plan and the report, which are outside the repository, and does the rest through commands of Nightdokk. A change to the repository's documentation is a helper's work.
 - The coordinator, each helper, and each review step is a session of its own in a container of its own, so each can have another provider, its own limits, and its own numbers. In a run one of them works at a time, in one clone, until `review-queue` and `parallel-helpers`.
 - The coordinator continues one conversation and writes down at once what matters. Its records are there so nothing is lost, not to replace the conversation: it starts again from them only after a crash or a lost session. The provider's compaction is not triggered by a timer.
@@ -1013,7 +1012,7 @@ Only the features that come up first. Add the others when their turn comes.
 - Every color, corner, shadow, line, padding, font and chart style comes from one file per theme, such as `frontend/src/styles/themes/shift-log.css`, with colors in OKLCH and a light and a dark side. A theme changes the look, never the layout or the content. Selection, focus and hover use the one accent; needs you, running, ready, done and failed each have one color, paired with a mark of its own shape. Text keeps 7:1 and marks 3:1 on every surface, checked in `frontend/src/styles/theme.test.ts`. Status badges are neutral text on a soft tint with a colored mark.
 - Run limits (`limit-settings`) start at 7 rounds, $5 for providers that report a price and 2M tokens for the others. A run keeps the limits it started with. At a limit it stops with the reason `round_limit`, `cost_limit`, or `time_limit` and asks: continuing adds one round, doubles the budget, or adds time. The default time limit is still open (decision 9).
 - Pull requests are on GitHub only. GitLab, Bitbucket, and other hosts are not planned; a repository without GitHub still gets its branches, without a pull request.
-- CI is not a stage: the pull request's checks are the second half of Checks, and they start when the branch is pushed. A check the branch broke sends the run back to Work by itself and counts as a loop; conflicts and review comments wait for you (`pr-problems`). When the GitHub Actions minutes ran out, Nightdokk asks you whether the local checks are enough for this run.
+- Checks run in each project's own CI, not on your machine: the pull request is opened after Work, before Agent review, and Checks pass when CI is green and it has no conflict and no unresolved comment. A project's Git hooks are only an early warning, because an agent can skip them. A check the branch broke, a conflict, and an unresolved comment each send the run back to Work by itself and count as a loop, so you do not have to pass them on (`pr-problems`). When the GitHub Actions minutes ran out, Nightdokk asks you whether to continue this run without CI.
 - Mutation testing runs weekly and on demand on `core/` and the domain code, never on every pull request (`mutation-tests`). A profile may also add it as a review step with a limit of its own.
 - Inbox pictures are stored with the item, without their metadata such as location, at most 10 per item and 20 MB each. Turned into a note, they are saved beside it in the vault and the note embeds them. Text in them is read on your computer, as dictation is, not by a cloud service.
 - The vault owns notes, because Obsidian is the editor you already use: Nightdokk shows a note's properties as written and adds no status of its own. There is one vault, outside every repository, with three folders, `Dictionary`, `Discoveries`, and `Knowledge`, shown as a tree on the Knowledge page. Tags are the one thing Nightdokk changes, and only when you add or remove one; the knowledge manager may edit notes later, on request. A project's own docs are not kept in the vault: they are read from its repository.

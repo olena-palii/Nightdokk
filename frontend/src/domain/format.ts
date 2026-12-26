@@ -12,7 +12,7 @@ const WAITING_LABELS: Record<WaitingReason, string> = {
   cost_limit: `${STATE_LABEL.waiting_input} · budget limit`,
   time_limit: `${STATE_LABEL.waiting_input} · time limit`,
   round_limit: `${STATE_LABEL.waiting_input} · round limit`,
-  checks_minutes: `${STATE_LABEL.waiting_input} · hosted checks`,
+  checks_minutes: `${STATE_LABEL.waiting_input} · CI minutes`,
   blocked: `${STATE_LABEL.waiting_input} · blocked`,
 };
 

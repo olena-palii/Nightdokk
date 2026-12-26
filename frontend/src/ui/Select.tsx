@@ -1,5 +1,6 @@
 import { Check, ChevronDown } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react';
+import { Badge } from './Badge';
 import { cx, focusRing } from './cx';
 import { Popover } from './Popover';
 
@@ -7,6 +8,7 @@ export interface SelectOption<T extends string> {
   value: T;
   label: string;
   icon?: ReactNode;
+  tag?: string;
 }
 
 export interface SelectProps<T extends string> extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'value' | 'onChange' | 'type'> {
@@ -66,6 +68,10 @@ interface ListProps<T extends string> {
   onClose: () => void;
 }
 
+function OptionTag({ text }: { text: string | undefined }) {
+  return text ? <Badge className="shrink-0">{text}</Badge> : null;
+}
+
 function SelectList<T extends string>({ id, label, options, selected, active, trigger, onActive, onChoose, onClose }: ListProps<T>) {
   return (
     <Popover
@@ -101,6 +107,7 @@ function SelectList<T extends string>({ id, label, options, selected, active, tr
           )}>
           {option.icon}
           <span className="min-w-0 flex-1 truncate">{option.label}</span>
+          <OptionTag text={option.tag} />
           {index === selected ? <Check size={14} aria-hidden="true" className="shrink-0 text-accent-text" /> : null}
         </div>
       ))}
@@ -181,6 +188,7 @@ function SelectTrigger<T extends string>({ value, current, open, listId, active,
       )}>
       {current?.icon}
       <span className="min-w-0 flex-1 truncate">{current?.label ?? ''}</span>
+      <OptionTag text={current?.tag} />
       <ChevronDown
         size={quiet ? 12 : 14}
         aria-hidden="true"
