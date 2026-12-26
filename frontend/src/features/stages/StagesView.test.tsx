@@ -41,6 +41,14 @@ describe('StagesView', () => {
     expect(onSelectStage).toHaveBeenCalledWith('implement');
   });
 
+  it('opens a stage from a visible button, which promises statistics only where there are some', () => {
+    const { onSelectStage } = renderStages(null);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit and statistics: Refactor' }));
+    expect(onSelectStage).toHaveBeenLastCalledWith('refactor');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit: Hosted checks' }));
+    expect(onSelectStage).toHaveBeenLastCalledWith('ci');
+  });
+
   it('keeps run limits on the profile and off the coordinator', () => {
     renderStages(null);
     fireEvent.click(screen.getByRole('button', { name: 'Increase Run max rounds' }));
@@ -112,6 +120,12 @@ describe('StagesView', () => {
     cleanup();
     renderStages('implement');
     expect(screen.queryByRole('button', { name: /starts per run$/ })).not.toBeInTheDocument();
+  });
+
+  it('links the agent field to the agent it has chosen', () => {
+    renderStages('orchestrator');
+    chooseValue(screen.getByRole('combobox', { name: 'Coordinator agent' }), 'tester');
+    expect(screen.getByRole('link', { name: 'View agent' })).toHaveAttribute('href', expect.stringMatching(/\/tester$/));
   });
 
   it('moves a review step earlier in the order', () => {
