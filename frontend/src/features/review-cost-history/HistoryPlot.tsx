@@ -1,13 +1,36 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { CostBar } from '@/domain/reviewCost';
+import type { ProjectArea } from '@/domain/skillExpectation';
 import { LineCounts } from '@/features/pull-request-link/LineChanges';
-import { Button, ChartMark, type ChartMarkProps, cx, focusRing } from '@/ui';
+import { Badge, Button, ChartMark, type ChartMarkProps, cx, focusRing, type StatusTone } from '@/ui';
 import { formatAmount, PART_LOOK, ReviewerIcon } from '@/features/review-cost-parts/reviewers';
 import { useHistoryScroll } from './useHistoryScroll';
 
 const percent = (share: number) => `${String(100 * share)}%`;
 
 export type BarFacts = (bar: CostBar) => ChartMarkProps['facts'];
+
+const AREA_TONES: Record<ProjectArea, StatusTone> = { docs: 'done', backend: 'attention', ui: 'run', data: 'review', infra: 'quiet' };
+
+function areasOf({ areas }: CostBar) {
+  if (areas.length === 0) return undefined;
+  const labels = areas.map((area) => `area/${area}`);
+  return {
+    text: `Areas ${labels.join(' ')}`,
+    content: (
+      <div className="flex items-start justify-between gap-4">
+        Areas
+        <span className="flex flex-wrap justify-end gap-1">
+          {areas.map((area) => (
+            <Badge key={area} tone={AREA_TONES[area]}>
+              area/{area}
+            </Badge>
+          ))}
+        </span>
+      </div>
+    ),
+  };
+}
 
 function sizeOf({ added, removed, files }: CostBar) {
   const changed = `${String(files)} ${files === 1 ? 'file' : 'files'}`;
@@ -30,6 +53,7 @@ function Column({ bar, top, factsOf }: { bar: CostBar; top: number; factsOf: Bar
     <ChartMark
       title={`Pull request #${String(bar.pullRequest)}`}
       facts={factsOf(bar)}
+      header={areasOf(bar)}
       footer={sizeOf(bar)}
       className="group block w-full hover:bg-hover">
       <span className="relative mt-6 block h-48">

@@ -5,18 +5,23 @@ import { Popover } from './Popover';
 export interface ChartMarkProps {
   title: string;
   facts: readonly (readonly [name: string, value: string])[];
+  header?: { text: string; content: ReactNode };
   footer?: { text: string; content: ReactNode };
   className?: string;
   style?: CSSProperties;
   children?: ReactNode;
 }
 
-export function ChartMark({ title, facts, footer, className, style, children }: ChartMarkProps) {
+export function ChartMark({ title, facts, header, footer, className, style, children }: ChartMarkProps) {
   const mark = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const show = () => setOpen(true);
   const hide = () => setOpen(false);
-  const spoken = [...facts.map(([name, value]) => `${name} ${value}`), ...(footer ? [footer.text] : [])].join(', ');
+  const spoken = [
+    ...(header ? [header.text] : []),
+    ...facts.map(([name, value]) => `${name} ${value}`),
+    ...(footer ? [footer.text] : []),
+  ].join(', ');
   return (
     <>
       <button
@@ -39,9 +44,11 @@ export function ChartMark({ title, facts, footer, className, style, children }: 
         anchor={mark}
         onClose={hide}
         takeFocus={false}
+        showWhole
         role="tooltip"
         className="pointer-events-none max-w-72 space-y-1 p-3 text-style-caption">
         <p className="text-style-label text-heading">{title}</p>
+        {header?.content}
         <dl className="grid grid-cols-[auto_auto] gap-x-4 gap-y-0.5 tabular-nums">
           {facts.map(([name, value]) => (
             <div key={name} className="contents">

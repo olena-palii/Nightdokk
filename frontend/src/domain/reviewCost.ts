@@ -1,3 +1,5 @@
+import type { ProjectArea } from './skillExpectation';
+
 export type Reviewer = 'helium' | 'astra';
 export const REVIEWERS: readonly Reviewer[] = ['helium', 'astra'];
 
@@ -14,6 +16,7 @@ export interface PullRequestReview {
   output: number;
   steps: number;
   seconds: number;
+  areas: readonly ProjectArea[];
 }
 
 export const reviewTokens = (review: PullRequestReview) => review.input + review.cached + review.output;
@@ -64,6 +67,7 @@ export interface CostBar {
   added: number;
   removed: number;
   files: number;
+  areas: readonly ProjectArea[];
   reviews: number;
   reviewers: readonly Reviewer[];
   parts: readonly { part: CostPart; value: number }[];
@@ -93,6 +97,7 @@ function barOf(group: readonly PullRequestReview[], latest: PullRequestReview, p
     added: latest.added,
     removed: latest.removed,
     files: latest.files,
+    areas: latest.areas,
     reviews: group.length,
     reviewers: REVIEWERS.filter((reviewer) => group.some((review) => review.reviewer === reviewer)),
     parts,
@@ -131,6 +136,10 @@ export function costBars(
     return [barOf(group, latest, parts)];
   });
 }
+
+const LATEST_BARS = 100;
+
+export const latestBars = (bars: readonly CostBar[]): readonly CostBar[] => bars.slice(-LATEST_BARS);
 
 export type ChangeSizeGroup = 'small' | 'medium' | 'large';
 

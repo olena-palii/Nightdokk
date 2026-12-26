@@ -55,6 +55,29 @@ test('review history keeps its place when the screen turns', async ({ page }) =>
   await expect(bars.first()).toBeInViewport({ ratio: 0.99 });
 });
 
+test('the explanation of a review bar is never cut off on a phone', async ({ page }) => {
+  await page.setViewportSize(phone);
+  await page.goto('/prototype.html#/statistics/review-cost');
+  const chart = page.getByRole('region', { name: 'Whole pull request', exact: true });
+  const bar = chart.getByRole('button', { name: /^Pull request #63/ });
+  for (const room of [120, 200, 240, 400]) {
+    await bar.evaluate((element, below) => {
+      let page = element.parentElement;
+      while (page && !(page.scrollHeight > page.clientHeight + 200 && getComputedStyle(page).overflowY !== 'visible'))
+        page = page.parentElement;
+      (page ?? document.documentElement).scrollTop += element.getBoundingClientRect().bottom - (window.innerHeight - below);
+    }, room);
+    const left = await bar.evaluate((element) => window.innerHeight - element.getBoundingClientRect().bottom);
+    expect(Math.abs(left - room)).toBeLessThan(2);
+    await bar.click();
+    const tooltip = page.getByRole('tooltip');
+    await expect(tooltip.getByText('Pull request size')).toBeInViewport({ ratio: 1 });
+    expect(await tooltip.evaluate((box) => box.scrollHeight - box.clientHeight)).toBe(0);
+    await page.keyboard.press('Escape');
+    await expect(tooltip).toBeHidden();
+  }
+});
+
 test('every review bar reaches its number, also for values below one', async ({ page }) => {
   await page.goto('/prototype.html#/statistics/review-cost');
   const steps = page.getByRole('list', { name: 'Steps in steps per changed line, oldest first' });

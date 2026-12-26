@@ -26,9 +26,9 @@ export function ReviewCost() {
           note="Tokens of the first review of each pull request."
           reviews={reviews}
           scope="first"
-          scaleScope="all"
+          scaleWith="repeat"
         />
-        <CostHistory title="Repeat reviews" note="Tokens of every later review." reviews={reviews} scope="repeat" scaleScope="all" />
+        <CostHistory title="Repeat reviews" note="Tokens of every later review." reviews={reviews} scope="repeat" scaleWith="first" />
         <CostHistory
           title="Whole pull request"
           note="Tokens of all reviews of a pull request together."

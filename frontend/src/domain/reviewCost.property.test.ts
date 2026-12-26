@@ -26,6 +26,7 @@ const reviews: fc.Arbitrary<PullRequestReview[]> = fc
       output: count,
       steps: fc.integer({ min: 1, max: 100 }),
       seconds: fc.nat({ max: 600 }),
+      areas: fc.subarray(['docs' as const, 'backend' as const, 'ui' as const]),
       minute: fc.nat({ max: 59 }),
     }),
     { maxLength: 30 },

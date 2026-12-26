@@ -14,6 +14,7 @@ const review = (pullRequest: number, hour: number, changes: Partial<PullRequestR
   output: 100,
   steps: 20,
   seconds: 60,
+  areas: [],
   ...changes,
 });
 

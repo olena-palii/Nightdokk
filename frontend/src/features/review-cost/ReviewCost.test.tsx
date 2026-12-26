@@ -41,7 +41,9 @@ it('counts the reviews of each pull request by model', () => {
   renderPage();
   const bars = barsOf('Number of reviews');
   expect(bars).toHaveLength(14);
-  expect(bars.at(-1)).toHaveAccessibleName(/^Pull request #67: Gemini Helium 2, Codex Astra 2, Together 4 reviews/);
+  expect(bars.at(-1)).toHaveAccessibleName(
+    /^Pull request #67: Areas area\/docs area\/backend, Gemini Helium 2, Codex Astra 2, Together 4 reviews/,
+  );
 });
 
 it('compares small, medium and large changes for each model that reviewed them', () => {

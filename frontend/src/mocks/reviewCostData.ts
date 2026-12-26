@@ -1,4 +1,5 @@
 import type { PullRequestReview, Reviewer } from '@/domain/reviewCost';
+import type { ProjectArea } from '@/domain/skillExpectation';
 
 type Row = readonly [
   finishedAt: string, reviewer: Reviewer, pullRequest: number, added: number, removed: number, files: number,
@@ -34,8 +35,24 @@ const ROWS: readonly Row[] = [
   ['2026-12-26T10:26:23Z', 'astra', 67, 360, 19, 13, 39_626, 11_136, 47, 1, 8],
 ];
 
+const AREAS: Partial<Record<number, readonly ProjectArea[]>> = {
+  54: ['docs', 'ui'],
+  55: ['docs', 'backend'],
+  57: ['ui'],
+  59: ['docs', 'backend', 'ui'],
+  61: ['backend'],
+  62: ['docs'],
+  63: ['docs', 'backend', 'ui', 'data'],
+  64: ['docs', 'ui'],
+  65: ['ui'],
+  66: ['ui'],
+  67: ['docs', 'backend'],
+  68: ['docs'],
+};
+
 export const PULL_REQUEST_REVIEWS: readonly PullRequestReview[] = ROWS.map(
   ([finishedAt, reviewer, pullRequest, added, removed, files, input, cached, output, steps, seconds]) => ({
     projectId: 'nightdokk', finishedAt, reviewer, pullRequest, added, removed, files, input, cached, output, steps, seconds,
+    areas: AREAS[pullRequest] ?? [],
   }),
 );
