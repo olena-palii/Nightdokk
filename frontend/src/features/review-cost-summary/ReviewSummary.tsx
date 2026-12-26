@@ -37,7 +37,7 @@ const WORDS: Record<FindingTopic, { question: string; same: string; unit: string
     unit: 'tokens per review',
   },
   'size-reviews': {
-    question: 'Number of reviews per PR size',
+    question: 'Most reviews per PR size',
     same: 'Sizes are reviewed equally often',
     unit: 'reviews per PR on average',
   },
