@@ -1,10 +1,9 @@
 import { RECENT_DAYS, reviewerCosts, type PullRequestReview, type ReviewerCost } from '@/domain/reviewCost';
+import { FEW_REVIEWS } from '@/domain/reviewFindings';
 import { InfoHint } from '@/ui';
 import { CostPanel } from '@/features/review-cost-parts/CostPanel';
 import { ReviewerCosts, TokenLegend } from '@/features/review-cost-parts/ReviewerCosts';
 import { reviewerName } from '@/features/review-cost-parts/reviewers';
-
-const FEW_REVIEWS = 5;
 
 function headline(costs: readonly ReviewerCost[], perLine: boolean): string {
   const [least, most] = [...costs].sort((a, b) => a.tokens - b.tokens);

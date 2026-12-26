@@ -6,6 +6,7 @@ import { EmptyState, Panel } from '@/ui';
 import { CostBySize } from './CostBySize';
 import { CostHistory } from '@/features/review-cost-history/CostHistory';
 import { ReviewCounts } from '@/features/review-cost-history/ReviewCounts';
+import { ReviewSummary } from '@/features/review-cost-summary/ReviewSummary';
 import { ReviewerComparison } from './ReviewerComparison';
 
 export function ReviewCost() {
@@ -22,6 +23,7 @@ export function ReviewCost() {
   }
   return (
     <div className="grid min-w-0 grid-cols-1 gap-4">
+      <ReviewSummary reviews={recent} />
       <ReviewerComparison reviews={recent} />
       <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2">
         <CostHistory

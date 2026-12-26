@@ -1,13 +1,8 @@
-import { costsBySize, RECENT_DAYS, type ChangeSizeGroup, type PullRequestReview } from '@/domain/reviewCost';
+import { costsBySize, RECENT_DAYS, type PullRequestReview } from '@/domain/reviewCost';
+import { SIZES } from '@/features/review-cost-parts/groups';
 import { CostPanel } from '@/features/review-cost-parts/CostPanel';
 import { ReviewerCosts, TokenLegend } from '@/features/review-cost-parts/ReviewerCosts';
 import { reviewerName } from '@/features/review-cost-parts/reviewers';
-
-const SIZES: Record<ChangeSizeGroup, { name: string; lines: string }> = {
-  small: { name: 'Small', lines: 'under 100 lines' },
-  medium: { name: 'Medium', lines: '100 to 1000 lines' },
-  large: { name: 'Large', lines: 'over 1000 lines' },
-};
 
 function headline(groups: ReturnType<typeof costsBySize>, perLine: boolean): string {
   const all = groups.flatMap(({ size, costs }) => costs.map((cost) => ({ size, ...cost })));

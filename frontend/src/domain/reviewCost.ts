@@ -158,7 +158,7 @@ export const latestBars = (bars: readonly CostBar[]): readonly CostBar[] => bars
 
 export type ChangeSizeGroup = 'small' | 'medium' | 'large';
 
-function sizeGroup(lines: number): ChangeSizeGroup {
+export function sizeGroup(lines: number): ChangeSizeGroup {
   if (lines < 100) return 'small';
   return lines <= 1000 ? 'medium' : 'large';
 }

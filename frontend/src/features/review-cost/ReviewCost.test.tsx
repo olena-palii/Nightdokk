@@ -78,3 +78,15 @@ it('gives the steps, the time and the tokens of a model in the unit of the switc
     /Changed lines 1,113 in 4 reviews, Steps per review 4\.5, Time per review 20s, .*tokens per review$/,
   );
 });
+
+it('starts with the findings and names the groups that have few reviews', () => {
+  renderPage();
+  const cards = within(screen.getByRole('region', { name: 'What the reviews show' }));
+  const card = (name: string) => cards.getByRole('listitem', { name });
+  expect(card('Costliest model per review')).toHaveTextContent('Gemini Helium1.28M tokens, 11.9 times Codex Astra');
+  expect(card('Costliest size per line')).toHaveTextContent('Small changes22k tokens, 11.1 times Large');
+  expect(card('Costliest size per review')).toHaveTextContent('Large changes2.18M tokens, 2.8 times Small');
+  expect(card('Reviewed most often')).toHaveTextContent('Large changes3.0 reviews each');
+  expect(card('Reviewed most often')).toHaveTextContent('Few reviews yet: Large.');
+  expect(card('Costliest area per pull request')).toHaveTextContent('Backend2.98M tokens, 1.8 times Data');
+});
