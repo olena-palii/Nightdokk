@@ -1,3 +1,5 @@
+import { recentReviews } from '@/domain/reviewCost';
+import { TODAY } from '@/domain/today';
 import { useInsightsStore } from '@/store/insights';
 import { useProjectsStore } from '@/store/projects';
 import { EmptyState, Panel } from '@/ui';
@@ -10,6 +12,7 @@ export function ReviewCost() {
   const { pullRequestReviews } = useInsightsStore();
   const { isProjectVisible } = useProjectsStore();
   const reviews = pullRequestReviews.filter((review) => isProjectVisible(review.projectId));
+  const recent = recentReviews(reviews, TODAY);
   if (reviews.length === 0) {
     return (
       <Panel>
@@ -19,7 +22,7 @@ export function ReviewCost() {
   }
   return (
     <div className="grid min-w-0 grid-cols-1 gap-4">
-      <ReviewerComparison reviews={reviews} />
+      <ReviewerComparison reviews={recent} />
       <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2">
         <CostHistory
           title="First reviews"
@@ -38,7 +41,7 @@ export function ReviewCost() {
         <CostHistory title="Steps" note="Steps the model took in each review." reviews={reviews} scope="all" measure="steps" />
         <ReviewCounts reviews={reviews} />
       </div>
-      <CostBySize reviews={reviews} />
+      <CostBySize reviews={recent} />
     </div>
   );
 }

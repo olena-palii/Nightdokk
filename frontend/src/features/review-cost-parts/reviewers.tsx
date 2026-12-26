@@ -1,6 +1,7 @@
 import type { CostPart, Reviewer } from '@/domain/reviewCost';
 import { formatTokens } from '@/domain/format';
 import type { ProviderId } from '@/domain/types';
+import type { ChartFact } from '@/ui';
 import { ProviderIcon } from '@/features/ai-limits/ProviderLabel';
 
 const REVIEWER_LOOK: Record<Reviewer, { name: string; provider: ProviderId }> = {
@@ -29,11 +30,28 @@ export function formatAmount(value: number): string {
   if (value >= 1000 && value < 10_000) return `${(value / 1000).toFixed(1).replace('.0', '')}k`;
   if (value >= 100 || value === 0) return formatTokens(value);
   if (value >= 10 || Number.isInteger(value)) return value.toFixed(0);
+  if (value < 0.0001) return '<0.0001';
   if (value < 0.01) return value.toPrecision(1);
   return value.toFixed(value >= 1 ? 1 : 2);
 }
 
+export function tokenFacts(used: Record<(typeof TOKEN_PARTS)[number], number>, unit: string): ChartFact[] {
+  const together = TOKEN_PARTS.reduce((sum, part) => sum + used[part], 0);
+  return [
+    ...TOKEN_PARTS.map((part) => [PART_LOOK[part].label, formatAmount(used[part])] as const),
+    ['Together', `${formatAmount(together)} tokens${unit}`],
+  ];
+}
+
+export function effortFacts({ steps, seconds }: { steps: number; seconds: number }, unit: string): ChartFact[] {
+  return [
+    [`Steps${unit}`, formatAmount(steps)],
+    [`Time${unit}`, formatSeconds(seconds)],
+  ];
+}
+
 export function formatSeconds(seconds: number): string {
+  if (seconds > 0 && seconds < 10) return `${formatAmount(seconds)}s`;
   const whole = Math.round(seconds);
   return whole < 60 ? `${String(whole)}s` : `${String(Math.floor(whole / 60))}m ${String(whole % 60)}s`;
 }

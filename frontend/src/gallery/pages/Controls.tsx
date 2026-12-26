@@ -109,6 +109,9 @@ export function BadgesChipsPage() {
             {tone}
           </Badge>
         ))}
+        <Badge tone="review" mark={false}>
+          Without a mark
+        </Badge>
         <Badge tone="done" icon={Check}>
           Expected
         </Badge>
@@ -345,11 +348,8 @@ export function TabsMetersPage() {
       <Section title="Chart mark" className="items-end">
         <ChartMark
           title="Pull request #12"
-          facts={[
-            ['Tokens', '84k'],
-            ['Reviews', '2'],
-          ]}
-          footer={{ text: '120 lines changed', content: '120 lines changed' }}
+          facts={[[['Reviews', '2']], [['Tokens', '84k']]]}
+          header={{ text: '120 lines changed', content: '120 lines changed' }}
           className="flex h-24 w-9 items-end">
           <span className="chart-lead h-full w-full" />
         </ChartMark>

@@ -71,7 +71,7 @@ test('the explanation of a review bar is never cut off on a phone', async ({ pag
     expect(Math.abs(left - room)).toBeLessThan(2);
     await bar.click();
     const tooltip = page.getByRole('tooltip');
-    await expect(tooltip.getByText('Pull request size')).toBeInViewport({ ratio: 1 });
+    await expect(tooltip.getByText('Together')).toBeInViewport({ ratio: 1 });
     expect(await tooltip.evaluate((box) => box.scrollHeight - box.clientHeight)).toBe(0);
     await page.keyboard.press('Escape');
     await expect(tooltip).toBeHidden();

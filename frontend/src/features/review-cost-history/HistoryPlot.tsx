@@ -12,37 +12,32 @@ export type BarFacts = (bar: CostBar) => ChartMarkProps['facts'];
 
 const AREA_TONES: Record<ProjectArea, StatusTone> = { docs: 'done', backend: 'attention', ui: 'run', data: 'review', infra: 'quiet' };
 
-function areasOf({ areas }: CostBar) {
-  if (areas.length === 0) return undefined;
-  const labels = areas.map((area) => `area/${area}`);
-  return {
-    text: `Areas ${labels.join(' ')}`,
-    content: (
-      <div className="flex items-start justify-between gap-4">
-        Areas
-        <span className="flex flex-wrap justify-end gap-1">
-          {areas.map((area) => (
-            <Badge key={area} tone={AREA_TONES[area]}>
-              area/{area}
-            </Badge>
-          ))}
-        </span>
-      </div>
-    ),
-  };
-}
-
-function sizeOf({ added, removed, files }: CostBar) {
+function changeOf({ areas, added, removed, files }: CostBar) {
   const changed = `${String(files)} ${files === 1 ? 'file' : 'files'}`;
+  const size = `Pull request size ${String(added)} lines added, ${String(removed)} removed in ${changed}`;
   return {
-    text: `Pull request size ${String(added)} lines added, ${String(removed)} removed in ${changed}`,
+    text: areas.length > 0 ? `Areas ${areas.join(' ')}, ${size}` : size,
     content: (
-      <p className="flex items-baseline justify-between gap-4 whitespace-nowrap">
-        Pull request size
-        <span>
-          <LineCounts added={added} removed={removed} /> · {changed}
-        </span>
-      </p>
+      <div className="space-y-1">
+        {areas.length > 0 && (
+          <div className="flex items-start justify-between gap-4">
+            Areas
+            <span className="flex flex-wrap justify-end gap-1">
+              {areas.map((area) => (
+                <Badge key={area} tone={AREA_TONES[area]} mark={false}>
+                  {area}
+                </Badge>
+              ))}
+            </span>
+          </div>
+        )}
+        <p className="flex items-baseline justify-between gap-4 whitespace-nowrap">
+          Pull request size
+          <span>
+            <LineCounts added={added} removed={removed} /> · {changed}
+          </span>
+        </p>
+      </div>
     ),
   };
 }
@@ -53,11 +48,10 @@ function Column({ bar, top, factsOf }: { bar: CostBar; top: number; factsOf: Bar
     <ChartMark
       title={`Pull request #${String(bar.pullRequest)}`}
       facts={factsOf(bar)}
-      header={areasOf(bar)}
-      footer={sizeOf(bar)}
+      header={changeOf(bar)}
       className="group block w-full hover:bg-hover">
       <span className="relative mt-6 block h-48">
-        <span className="absolute inset-x-0 text-center text-style-caption text-text tabular-nums" style={{ bottom: height }}>
+        <span className="absolute inset-x-0 text-center text-style-caption column-figure tabular-nums" style={{ bottom: height }}>
           {formatAmount(bar.value)}
         </span>
         <span

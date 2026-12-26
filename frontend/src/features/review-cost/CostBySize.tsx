@@ -1,4 +1,4 @@
-import { costsBySize, type ChangeSizeGroup, type PullRequestReview } from '@/domain/reviewCost';
+import { costsBySize, RECENT_DAYS, type ChangeSizeGroup, type PullRequestReview } from '@/domain/reviewCost';
 import { CostPanel } from '@/features/review-cost-parts/CostPanel';
 import { ReviewerCosts, TokenLegend } from '@/features/review-cost-parts/ReviewerCosts';
 import { reviewerName } from '@/features/review-cost-parts/reviewers';
@@ -14,11 +14,11 @@ function headline(groups: ReturnType<typeof costsBySize>, perLine: boolean): str
   const busiest = [...all].sort((a, b) => b.reviews - a.reviews).at(0)?.reviewer;
   const own = all.filter((cost) => cost.reviewer === busiest);
   const [first, last] = [own.at(0), own.at(-1)];
-  if (!busiest || !first || !last || first === last) return 'Too few sizes to compare yet.';
+  if (!busiest || !first || !last || first === last) return `Too few sizes to compare in the last ${String(RECENT_DAYS)} days.`;
   const more = last.tokens >= first.tokens;
   const times = (more ? last.tokens / first.tokens : first.tokens / last.tokens).toFixed(1);
   const [subject, other] = [SIZES[last.size].name.toLowerCase(), SIZES[first.size].name.toLowerCase()];
-  return `With ${reviewerName(busiest)}, a ${subject} change takes ${times} times ${more ? 'more' : 'fewer'} tokens per ${perLine ? 'line' : 'review'} than a ${other} one.`;
+  return `In the last ${String(RECENT_DAYS)} days with ${reviewerName(busiest)}, a ${subject} change took ${times} times ${more ? 'more' : 'fewer'} tokens per ${perLine ? 'line' : 'review'} than a ${other} one.`;
 }
 
 function SizeGroups({ reviews, perLine }: { reviews: readonly PullRequestReview[]; perLine: boolean }) {
@@ -36,7 +36,7 @@ function SizeGroups({ reviews, perLine }: { reviews: readonly PullRequestReview[
             {costs.length === 0 ? (
               <p className="text-style-caption">No reviews yet.</p>
             ) : (
-              <ReviewerCosts label={`Cost of ${size} changes by model`} costs={costs} peak={peak} />
+              <ReviewerCosts label={`Cost of ${size} changes by model`} costs={costs} peak={peak} perLine={perLine} />
             )}
           </section>
         ))}
@@ -48,6 +48,8 @@ function SizeGroups({ reviews, perLine }: { reviews: readonly PullRequestReview[
 
 export function CostBySize({ reviews }: { reviews: readonly PullRequestReview[] }) {
   return (
-    <CostPanel title="Do bigger changes cost more to review?">{(perLine) => <SizeGroups reviews={reviews} perLine={perLine} />}</CostPanel>
+    <CostPanel title="Do bigger changes cost more to review?" otherCount="Per review">
+      {(perLine) => <SizeGroups reviews={reviews} perLine={perLine} />}
+    </CostPanel>
   );
 }

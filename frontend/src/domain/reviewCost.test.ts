@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { axisTicks, costBars, costsBySize, reviewerCosts, usualPeak, type PullRequestReview } from './reviewCost';
+import { axisTicks, costBars, costsBySize, recentReviews, reviewerCosts, usualPeak, type PullRequestReview } from './reviewCost';
 
 const review = (pullRequest: number, hour: number, changes: Partial<PullRequestReview> = {}): PullRequestReview => ({
   projectId: 'nightdokk',
@@ -61,6 +61,7 @@ describe('costBars', () => {
     const empty = review(9, 4, { added: 0, removed: 0 });
     const bars = costBars([...REVIEWS, empty], { scope: 'all', measure: 'steps', perLine: true });
     expect(bars.map((bar) => bar.value)).toEqual([2, 2, 0.5]);
+    expect(bars[0]?.used).toEqual({ input: 10, cached: 80, output: 10, steps: 2, seconds: 6 });
     expect(bars[0]).toMatchObject({ added: 8, removed: 2, files: 1 });
   });
 });
@@ -72,9 +73,18 @@ it('counts the cost of a reviewer per review or per line of all the changes it r
     { reviewer: 'astra', reviews: 1, tokens: 100 },
   ]);
   expect(reviewerCosts(uneven, { perLine: true })).toMatchObject([
-    { reviewer: 'helium', tokens: 60, steps: 20 },
-    { reviewer: 'astra', tokens: 10, steps: 5 },
+    { reviewer: 'helium', tokens: 60, steps: 0.6, seconds: 1.8, lines: 100 },
+    { reviewer: 'astra', tokens: 10, steps: 0.5, seconds: 6, lines: 10 },
   ]);
+});
+
+it('keeps the reviews of the last 30 days', () => {
+  const days = ['2026-11-25T23:59:59Z', '2026-11-26T00:00:00Z', '2026-12-26T10:00:00Z'];
+  const kept = recentReviews(
+    days.map((finishedAt, index) => review(index, 0, { finishedAt })),
+    '2026-12-26',
+  );
+  expect(kept.map((each) => each.finishedAt)).toEqual(days.slice(1));
 });
 
 it('fits the scale to the usual values and leaves out those several times larger', () => {

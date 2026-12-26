@@ -10,20 +10,25 @@ import {
 } from '@/domain/reviewCost';
 import { EmptyState } from '@/ui';
 import { CostPanel } from '@/features/review-cost-parts/CostPanel';
-import { formatAmount, PART_LOOK, reviewerName } from '@/features/review-cost-parts/reviewers';
+import { effortFacts, reviewerName, tokenFacts } from '@/features/review-cost-parts/reviewers';
 import { HistoryPlot, type BarFacts } from './HistoryPlot';
 import { LatestNote } from './LatestNote';
 import { TokenLegend } from '@/features/review-cost-parts/ReviewerCosts';
 
 const costFacts =
-  (unit: string): BarFacts =>
-  (bar) => [
-    ['Model', bar.reviewers.map(reviewerName).join(', ')],
-    ...(bar.parts.length > 1 ? bar.parts.map(({ part, value }) => [PART_LOOK[part].label, formatAmount(value)] as const) : []),
-    ['Together', `${formatAmount(bar.value)} ${unit}`],
-    ...(bar.reviews > 1 ? [['Reviews', String(bar.reviews)] as const] : []),
-    ['Finished', formatMoment(new Date(bar.finishedAt))],
-  ];
+  (perLine: boolean): BarFacts =>
+  (bar) => {
+    const unit = perLine ? ' per line' : '';
+    return [
+      [
+        ['Model', bar.reviewers.map(reviewerName).join(', ')],
+        ...(bar.reviews > 1 ? [['Reviews', String(bar.reviews)] as const] : []),
+        ...effortFacts(bar.used, unit),
+        ['Finished', formatMoment(new Date(bar.finishedAt))],
+      ],
+      tokenFacts(bar.used, unit),
+    ];
+  };
 
 export interface CostHistoryProps {
   title: string;
@@ -54,7 +59,7 @@ export function CostHistory({ title, note, reviews, scope, scaleWith = scope, me
             {bars.length === 0 ? (
               <EmptyState>No reviews yet.</EmptyState>
             ) : (
-              <HistoryPlot title={title} bars={bars} ticks={ticks} unit={unit} factsOf={costFacts(unit)} />
+              <HistoryPlot title={title} bars={bars} ticks={ticks} unit={unit} factsOf={costFacts(perLine)} />
             )}
             {measure === 'tokens' && <TokenLegend />}
           </>

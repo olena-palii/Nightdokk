@@ -9,9 +9,11 @@ import { LatestNote } from './LatestNote';
 const TITLE = 'Number of reviews';
 
 const countFacts: BarFacts = (bar) => [
-  ...bar.parts.map(({ part, value }) => [PART_LOOK[part].label, String(value)] as const),
-  ['Together', `${String(bar.value)} ${bar.value === 1 ? 'review' : 'reviews'}`],
-  ['Last finished', formatMoment(new Date(bar.finishedAt))],
+  [
+    ...bar.parts.map(({ part, value }) => [PART_LOOK[part].label, String(value)] as const),
+    ['Together', `${String(bar.value)} ${bar.value === 1 ? 'review' : 'reviews'}`],
+    ['Last finished', formatMoment(new Date(bar.finishedAt))],
+  ],
 ];
 
 export function ReviewCounts({ reviews }: { reviews: readonly PullRequestReview[] }) {

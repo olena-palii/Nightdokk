@@ -16,14 +16,14 @@ it('counts per changed line first and switches only the chart whose switch is us
   const switchTo = (title: string, name: string) =>
     fireEvent.click(within(screen.getByRole('group', { name: `Count in ${title}` })).getByRole('button', { name }));
   expect(
-    screen.getByText(/Gemini Helium uses 10\.5 times as many tokens per changed line as Codex Astra\. Too few reviews by Codex/),
+    screen.getByText(/Gemini Helium used 10\.5 times as many tokens per changed line as Codex Astra\. Too few reviews by Codex/),
   ).toBeVisible();
   switchTo('Steps', 'Total');
   expect(screen.getByRole('list', { name: 'Steps in steps, oldest first' })).toBeVisible();
   expect(screen.getByRole('list', { name: 'First reviews in tokens per changed line, oldest first' })).toBeVisible();
-  expect(screen.getByText(/uses 10\.5 times as many tokens per changed line/)).toBeVisible();
-  switchTo('Which model reviews cheaper?', 'Total');
-  expect(screen.getByText(/uses 11\.9 times as many tokens per review/)).toBeVisible();
+  expect(screen.getByText(/used 10\.5 times as many tokens per changed line/)).toBeVisible();
+  switchTo('Which model reviews cheaper?', 'Per review');
+  expect(screen.getByText(/used 11\.9 times as many tokens per review/)).toBeVisible();
   expect(screen.getByRole('list', { name: 'First reviews in tokens per changed line, oldest first' })).toBeVisible();
   switchTo('Steps', 'Per changed line');
   expect(screen.getByRole('list', { name: 'Steps in steps per changed line, oldest first' })).toBeVisible();
@@ -42,7 +42,7 @@ it('counts the reviews of each pull request by model', () => {
   const bars = barsOf('Number of reviews');
   expect(bars).toHaveLength(14);
   expect(bars.at(-1)).toHaveAccessibleName(
-    /^Pull request #67: Areas area\/docs area\/backend, Gemini Helium 2, Codex Astra 2, Together 4 reviews/,
+    /^Pull request #67: Areas docs backend, Pull request size 360 lines added, 19 removed in 13 files, Gemini Helium 2, Codex Astra 2, Together 4 reviews/,
   );
 });
 
@@ -61,9 +61,20 @@ it('explains a bar while the pointer is on it', () => {
   const bar = within(screen.getByRole('region', { name: 'First reviews' })).getByRole('button', { name: /^Pull request #62/ });
   expect(screen.queryByRole('tooltip', { hidden: true })).not.toBeInTheDocument();
   fireEvent.mouseEnter(bar);
-  expect(screen.getByRole('tooltip', { hidden: true })).toHaveTextContent('Together397k tokens per changed line');
+  expect(screen.getByRole('tooltip', { hidden: true })).toHaveTextContent('Together397k tokens per line');
   expect(screen.getByRole('tooltip', { hidden: true })).toHaveTextContent('Pull request size+1 −1 · 1 file');
   expect(screen.getByRole('tooltip', { hidden: true })).toHaveTextContent(/Finished\d+ Dec, \d\d:\d\d/);
   fireEvent.mouseLeave(bar);
   expect(screen.queryByRole('tooltip', { hidden: true })).not.toBeInTheDocument();
+});
+
+it('gives the steps, the time and the tokens of a model in the unit of the switch', () => {
+  renderPage();
+  const comparison = screen.getByRole('region', { name: 'Which model reviews cheaper?' });
+  const model = () => within(comparison).getByRole('button', { name: /^Codex Astra/ });
+  expect(model()).toHaveAccessibleName(/Changed lines 1,113 in 4 reviews, Steps per line 0\.02, Time per line 0\.07s, .*tokens per line$/);
+  fireEvent.click(within(comparison).getByRole('button', { name: 'Per review' }));
+  expect(model()).toHaveAccessibleName(
+    /Changed lines 1,113 in 4 reviews, Steps per review 4\.5, Time per review 20s, .*tokens per review$/,
+  );
 });

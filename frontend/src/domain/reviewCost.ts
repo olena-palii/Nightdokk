@@ -1,4 +1,5 @@
 import type { ProjectArea } from './skillExpectation';
+import { dayBefore } from './today';
 
 export type Reviewer = 'helium' | 'astra';
 export const REVIEWERS: readonly Reviewer[] = ['helium', 'astra'];
@@ -25,6 +26,7 @@ export const changedLines = (review: PullRequestReview) => review.added + review
 export interface ReviewerCost {
   reviewer: Reviewer;
   reviews: number;
+  lines: number;
   input: number;
   cached: number;
   output: number;
@@ -43,15 +45,23 @@ export function reviewerCosts(reviews: readonly PullRequestReview[], { perLine }
       {
         reviewer,
         reviews: own.length,
+        lines: sum(changedLines),
         input: sum((review) => review.input) / units,
         cached: sum((review) => review.cached) / units,
         output: sum((review) => review.output) / units,
         tokens: sum(reviewTokens) / units,
-        steps: sum((review) => review.steps) / own.length,
-        seconds: sum((review) => review.seconds) / own.length,
+        steps: sum((review) => review.steps) / units,
+        seconds: sum((review) => review.seconds) / units,
       },
     ];
   });
+}
+
+export const RECENT_DAYS = 30;
+
+export function recentReviews(reviews: readonly PullRequestReview[], today: string): PullRequestReview[] {
+  const since = dayBefore(RECENT_DAYS, today);
+  return reviews.filter((review) => review.finishedAt >= since);
 }
 
 export type ReviewScope = 'all' | 'first' | 'repeat' | 'pull-request';
@@ -59,6 +69,8 @@ export type CostPart = 'input' | 'cached' | 'output' | 'steps' | Reviewer;
 
 const MEASURES = { tokens: ['input', 'cached', 'output'], steps: ['steps'] } as const;
 export type ReviewMeasure = keyof typeof MEASURES;
+
+export type ReviewUse = Pick<PullRequestReview, 'input' | 'cached' | 'output' | 'steps' | 'seconds'>;
 
 export interface CostBar {
   key: string;
@@ -72,6 +84,7 @@ export interface CostBar {
   reviewers: readonly Reviewer[];
   parts: readonly { part: CostPart; value: number }[];
   value: number;
+  used: ReviewUse;
 }
 
 function groupReviews(reviews: readonly PullRequestReview[], scope: ReviewScope): PullRequestReview[][] {
@@ -89,7 +102,8 @@ function groupReviews(reviews: readonly PullRequestReview[], scope: ReviewScope)
   return ordered.filter((review) => scope === 'all' || first.has(review) === (scope === 'first')).map((review) => [review]);
 }
 
-function barOf(group: readonly PullRequestReview[], latest: PullRequestReview, parts: CostBar['parts']): CostBar {
+function barOf(group: readonly PullRequestReview[], latest: PullRequestReview, parts: CostBar['parts'], units = 1): CostBar {
+  const used = (name: keyof ReviewUse) => group.reduce((sum, review) => sum + review[name], 0) / units;
   return {
     key: `${latest.projectId}-${String(latest.pullRequest)}-${latest.finishedAt}-${latest.reviewer}`,
     pullRequest: latest.pullRequest,
@@ -102,6 +116,7 @@ function barOf(group: readonly PullRequestReview[], latest: PullRequestReview, p
     reviewers: REVIEWERS.filter((reviewer) => group.some((review) => review.reviewer === reviewer)),
     parts,
     value: parts.reduce((sum, part) => sum + part.value, 0),
+    used: { input: used('input'), cached: used('cached'), output: used('output'), steps: used('steps'), seconds: used('seconds') },
   };
 }
 
@@ -133,7 +148,7 @@ export function costBars(
       part,
       value: group.reduce((sum, review) => sum + review[part], 0) / (perLine ? lines : 1),
     }));
-    return [barOf(group, latest, parts)];
+    return [barOf(group, latest, parts, perLine ? lines : 1)];
   });
 }
 
