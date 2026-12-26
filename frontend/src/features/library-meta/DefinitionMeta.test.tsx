@@ -8,7 +8,7 @@ const second = { number: 2, text: 'Read the task.\nRun the tests.', main: true }
 const versions = [first, second, { number: 3, text: 'Read the task.\nRun the tests.\nReport what failed.', main: false }];
 
 function edit(onSaveNew = vi.fn(), onSaveCurrent = vi.fn()) {
-  render(<InstructionsEditor versions={versions} shown={second} onSaveNew={onSaveNew} onSaveCurrent={onSaveCurrent} />);
+  render(<InstructionsEditor fileName="coder.md" versions={versions} shown={second} onSaveNew={onSaveNew} onSaveCurrent={onSaveCurrent} />);
   fireEvent.click(screen.getByRole('button', { name: 'Edit instructions' }));
   return within(screen.getByRole('region', { name: 'Comparison' }));
 }

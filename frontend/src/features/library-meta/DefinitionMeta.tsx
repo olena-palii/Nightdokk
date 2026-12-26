@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { DefinitionLink } from '@/features/definition-link/DefinitionLink';
 import { agents } from '@/features/definition-link/definitions';
 
-import { AutoGrowTextArea, Badge, Button, CodeTag, Panel } from '@/ui';
+import { AutoGrowTextArea, Badge, Button, CodeTag, DocumentSheet, DocumentText } from '@/ui';
 import { scopeOptionFor, sortScopesInOrder } from './scopeData';
 import { useLibraryStore } from '@/store/library';
 import { TextComparison, type TextVersion } from '@/features/version-compare/TextComparison';
@@ -74,53 +74,59 @@ export function VersionDiff({ versions, shown }: { versions: readonly TextVersio
 }
 
 interface InstructionsEditorProps {
+  fileName: string;
   versions: readonly TextVersion[];
   shown: TextVersion;
   onSaveCurrent: (value: string) => void;
   onSaveNew: (value: string) => void;
 }
 
-function EditPane({ versions, shown, onSaveCurrent, onSaveNew, onClose }: InstructionsEditorProps & { onClose: () => void }) {
+function EditPane({ fileName, versions, shown, onSaveCurrent, onSaveNew, onClose }: InstructionsEditorProps & { onClose: () => void }) {
   const [draft, setDraft] = useState(shown.text);
   const unchanged = !draft.trim() || draft.trim() === shown.text;
   const versionLabel = `v${String(shown.number)}`;
   return (
-    <Panel padding="md" className="space-y-3 border-focus/50 bg-surface">
-      <div className="grid gap-4 lg:grid-cols-2">
-        <AutoGrowTextArea
-          rows={5}
-          maxRows={30}
-          aria-label="Instructions"
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-        />
-        <TextComparison versions={versions} initial={shown.number} text={draft.trim()} shown="edit" />
+    <DocumentSheet fileName={fileName} note={`Editing ${versionLabel}`}>
+      <div className="space-y-3 p-panel">
+        <div className="grid gap-4 lg:grid-cols-2">
+          <AutoGrowTextArea
+            rows={5}
+            maxRows={30}
+            className="font-mono text-style-code"
+            aria-label="Instructions"
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+          />
+          <TextComparison versions={versions} initial={shown.number} text={draft.trim()} shown="edit" />
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="primary"
+            disabled={unchanged}
+            onClick={() => {
+              onSaveNew(draft.trim());
+              onClose();
+            }}>
+            Save as new main version
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={unchanged}
+            onClick={() => {
+              onSaveCurrent(draft.trim());
+              onClose();
+            }}>
+            Save to {versionLabel}
+          </Button>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+        </div>
+        <p className="text-style-caption">
+          Next runs use a new main version. Saving to {versionLabel} rewrites the text its past runs used.
+        </p>
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant="primary"
-          disabled={unchanged}
-          onClick={() => {
-            onSaveNew(draft.trim());
-            onClose();
-          }}>
-          Save as new main version
-        </Button>
-        <Button
-          variant="secondary"
-          disabled={unchanged}
-          onClick={() => {
-            onSaveCurrent(draft.trim());
-            onClose();
-          }}>
-          Save to {versionLabel}
-        </Button>
-        <Button variant="ghost" onClick={onClose}>
-          Cancel
-        </Button>
-      </div>
-      <p className="text-style-caption">Next runs use a new main version. Saving to {versionLabel} rewrites the text its past runs used.</p>
-    </Panel>
+    </DocumentSheet>
   );
 }
 
@@ -128,13 +134,14 @@ export function InstructionsEditor(props: InstructionsEditorProps) {
   const [editing, setEditing] = useState(false);
   if (editing) return <EditPane {...props} onClose={() => setEditing(false)} />;
   return (
-    <Panel padding="md" className="space-y-3 bg-surface">
-      <p className="whitespace-pre-wrap wrap-anywhere text-style-body text-heading">{props.shown.text}</p>
-      <div>
+    <DocumentSheet
+      fileName={props.fileName}
+      actions={
         <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
           Edit instructions
         </Button>
-      </div>
-    </Panel>
+      }>
+      <DocumentText>{props.shown.text}</DocumentText>
+    </DocumentSheet>
   );
 }

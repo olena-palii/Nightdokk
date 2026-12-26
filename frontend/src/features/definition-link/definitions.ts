@@ -1,21 +1,200 @@
 export const agents = {
-  planner: 'Break work into independently verifiable steps.',
-  triage: 'Group incoming issues by impact and ownership.',
-  'security-audit': 'Review changes against the project security boundaries.',
-  'worktree-sync': 'Check the worktree against the target branch.',
-  'local-runner': 'Run the project checks in the local workspace.',
-  architect: 'Map dependencies and propose boundaries before implementation.',
-  autonomous: 'Work through the plan independently and stop at approval gates.',
-  coder: 'Implement the agreed change within the project conventions.',
-  researcher: 'Trace the relevant code and document evidence for each finding.',
-  reviewer: 'Review changed behavior and rank regressions by impact.',
-  tester: 'Reproduce the reported behavior with a focused regression test.',
-  verifier: 'Verify acceptance criteria and record results for each check.',
+  planner: `Break work into independently verifiable steps.
+
+## How to plan
+
+1. Read the task and the files it names.
+2. Write each step so that one check can prove it is done.
+3. Put the riskiest step first.
+
+## Rules
+
+- Keep a step small enough for one commit.
+- Name the check for every step.`,
+  triage: `Group incoming issues by impact and ownership.
+
+## Order of work
+
+1. Merge duplicates into the oldest issue.
+2. Set the priority from the impact on users.
+3. Assign the area that owns the code.
+
+## Rules
+
+- Never close an issue without a reason.
+- Ask one question when the report is unclear.`,
+  'security-audit': `Review changes against the project security boundaries.
+
+## What to check
+
+- Input that reaches a shell, a query or a file path.
+- Secrets in code, logs and error messages.
+- Permissions that grew with the change.
+
+## Report
+
+Give the file, the steps of the attack and the smallest fix.`,
+  'worktree-sync': `Check the worktree against the target branch.
+
+## Steps
+
+1. Fetch the target branch.
+2. List the commits and files that differ.
+3. Report conflicts before changing anything.
+
+## Rules
+
+- Never discard uncommitted work.
+- Never force-push.`,
+  'local-runner': `Run the project checks in the local workspace.
+
+## Steps
+
+1. Run \`format:check\`, \`lint\` and \`typecheck\`.
+2. Run the tests of the changed files.
+3. Run the full suite.
+
+## Rules
+
+- Stop at the first failure and show its output.
+- Never edit code to make a check pass.`,
+  architect: `Map dependencies and propose boundaries before implementation.
+
+## What to deliver
+
+- The modules the change touches and what they depend on.
+- Two options with their costs.
+- The option you recommend and why.
+
+## Rules
+
+- Prefer a boundary that already exists.
+- Do not write the implementation.`,
+  autonomous: `Work through the plan independently and stop at approval gates.
+
+## Steps
+
+1. Take the next open step of the plan.
+2. Finish it and run its check.
+3. Record the result and continue.
+
+## When to stop
+
+- A gate needs approval.
+- The same check failed three times.`,
+  coder: `Implement the agreed change within the project conventions.
+
+## Before you start
+
+1. Read the plan and the code around the change.
+2. Find an existing component or function to reuse.
+
+## While you work
+
+- Change only what the task needs.
+- Add a test that fails without the change.
+- Run \`lint\` and \`typecheck\` before you finish.`,
+  researcher: `Trace the relevant code and document evidence for each finding.
+
+## Steps
+
+1. Start from the entry point the task names.
+2. Follow the calls to where the data changes.
+3. Write down the file and line of each finding.
+
+## Rules
+
+- Separate what you saw from what you assume.
+- Do not change code.`,
+  reviewer: `Review changed behavior and rank regressions by impact.
+
+## What to check
+
+1. Read the diff and the code that calls it.
+2. Look for behavior that changed without a test.
+3. Trace each problem to a real case.
+
+## Report
+
+- Put the most severe finding first.
+- Leave out style preferences.`,
+  tester: `Reproduce the reported behavior with a focused regression test.
+
+## Steps
+
+1. Write the smallest test that shows the problem.
+2. Run it and confirm that it fails.
+3. Hand the failing test to the coder.
+
+## Rules
+
+- Test behavior, not the implementation.
+- Use one test for one problem.`,
+  verifier: `Verify acceptance criteria and record results for each check.
+
+## Steps
+
+1. List the acceptance criteria of the task.
+2. Check each one in the running app.
+3. Record passed, failed or not checked.
+
+## Rules
+
+- Never mark a criterion as passed without evidence.
+- Do not fix what you find.`,
 };
 
 export const skills = {
-  'design-review': 'Check contrast, focus order and palette tokens across themes.',
-  'test-suite': 'Run the relevant suites and summarize reproducible failures.',
-  'code-review': 'Inspect the diff for regressions and missing coverage.',
-  'repo-search': 'Trace callers and identify affected files before editing.',
+  'design-review': `Check contrast, focus order and palette tokens across themes.
+
+## What to check
+
+1. Text contrast in the light and dark themes.
+2. Focus order with the keyboard only.
+3. Colors that do not come from a token.
+
+## Report
+
+- Add a screenshot for every problem.
+- Name the token that should be used.`,
+  'test-suite': `Run the relevant suites and summarize reproducible failures.
+
+## Steps
+
+1. Pick the suites that cover the changed files.
+2. Run a failed test again before you report it.
+3. Group failures with the same cause.
+
+## Report
+
+Give the command, the first error and the likely cause.`,
+  'code-review': `Inspect the diff for regressions and missing coverage.
+
+## Where to look
+
+- **Concurrency:** what can change between a read and a write?
+- **Partial failure:** what is left if the work stops halfway?
+- **Tests:** which break in the code would make a test fail?
+
+## Before reporting
+
+1. Trace the exact steps that lead to the problem.
+2. Confirm that the diff introduced it.
+3. Suggest the smallest fix.`,
+  'repo-search': `Trace callers and identify affected files before editing.
+
+## Steps
+
+1. Search for the name with \`rg\`.
+2. Open every caller, including tests.
+3. List the files that the change affects.
+
+## Rules
+
+- Search for strings and routes too, not only imports.
+- Say when the list may be incomplete.`,
 };
+
+export function definitionFile(name: string): string {
+  return Object.hasOwn(agents, name) ? `${name}.md` : `${name}/SKILL.md`;
+}

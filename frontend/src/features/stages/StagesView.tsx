@@ -112,6 +112,7 @@ function OrchestratorInstructions({
       <h2 className="text-style-heading">Instructions</h2>
       <InstructionsEditor
         key={`${item.id}-v${String(shown)}`}
+        fileName={`${item.id}.md`}
         versions={versions}
         shown={current}
         onSaveNew={onSaveNew}

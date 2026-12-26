@@ -10,7 +10,7 @@ import { Statistics } from '@/features/statistics/Statistics';
 import { ExpectationPanel } from '@/features/skill-expectation/ExpectationPanel';
 import { SkillAlert } from '@/features/skill-expectation/SkillAlert';
 import { VersionRuns } from './VersionRuns';
-import { agents, skills } from '@/features/definition-link/definitions';
+import { agents, definitionFile, skills } from '@/features/definition-link/definitions';
 import { useLibraryStore } from '@/store/library';
 
 interface VersionEntry {
@@ -19,9 +19,18 @@ interface VersionEntry {
 
 function definition(name: string, instructions: string, scopes: readonly string[] | undefined) {
   if (!scopes) throw new Error(`${name} has no scopes`);
-  const versions: VersionEntry[] = [{ text: instructions }, { text: `${instructions}\nInclude evidence and list unresolved questions.` }];
+  const versions: VersionEntry[] = [
+    { text: instructions },
+    { text: `${instructions}\n\n## Before you finish\n\nInclude evidence and list unresolved questions.` },
+  ];
   return { name, enabled: true, scopes: [...scopes], main: 2, versions };
 }
+
+function summaryOf(text = ''): string {
+  const lines = text.split('\n').filter((line) => line.trim());
+  return lines.find((line) => !line.startsWith('#')) ?? lines[0] ?? '';
+}
+
 type Definition = ReturnType<typeof definition>;
 const LibraryContext = createContext<{
   definitions: Definition[];
@@ -121,7 +130,9 @@ export function Library({
                             ))}
                             {title === 'Skills' && <SkillAlert name={item.name} />}
                           </div>
-                          <p className="mt-1 line-clamp-2 text-style-caption wrap-anywhere">{item.versions[item.main - 1]?.text}</p>
+                          <p className="mt-1 line-clamp-2 text-style-caption wrap-anywhere">
+                            {summaryOf(item.versions[item.main - 1]?.text)}
+                          </p>
                         </div>
                         <DefinitionSwitch item={item} update={update} />
                       </div>
@@ -199,7 +210,11 @@ function DefinitionDetail({
           </>
         }
       />
-      <Panel padding="md" className="space-y-4">
+      <div className="space-y-2">
+        <ScopeList scopes={item.scopes} />
+        <DefinitionConnections name={item.name} />
+      </div>
+      <section aria-label="Instructions and versions" className="space-y-3">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="text-style-heading">Instructions</h2>
           <Select aria-label="Preview version" value={current.value} options={options} onChange={(value) => onPreview(item.name, value)} />
@@ -209,12 +224,9 @@ function DefinitionDetail({
             </Button>
           )}
         </div>
-        <div className="space-y-2">
-          <ScopeList scopes={item.scopes} />
-          <DefinitionConnections name={item.name} />
-        </div>
         <InstructionsEditor
           key={current.value}
+          fileName={definitionFile(item.name)}
           versions={versions}
           shown={shown}
           onSaveCurrent={(text) => {
@@ -229,7 +241,7 @@ function DefinitionDetail({
         />
         <VersionDiff key={`diff-${current.value}`} versions={versions} shown={shown} />
         <VersionRuns key={`runs-${current.value}`} name={item.name} version={current.number} onOpenRun={onOpenRun} />
-      </Panel>
+      </section>
       {Object.hasOwn(skills, item.name) && <ExpectationPanel name={item.name} onOpenRun={onOpenRun} />}
     </div>
   );
