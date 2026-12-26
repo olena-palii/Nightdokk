@@ -1,3 +1,4 @@
+import os
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -30,7 +31,10 @@ def worktree_path(vcs: VcsPort, project: Project, source_ref: str) -> Path:
         raise UnknownSourceRefError(
             f"Expected one discovered worktree for source ref {source_ref!r}"
         )
-    return selected[0].path
+    path = selected[0].path
+    if not os.access(path, os.R_OK | os.X_OK):
+        raise UnknownSourceRefError(f"Cannot read the worktree folder {path}")
+    return path
 
 
 def prepare_workspace(

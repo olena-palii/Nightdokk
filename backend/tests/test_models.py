@@ -165,7 +165,6 @@ def test_valid_construction_of_all_domain_models() -> None:
         path=Path("/tmp/repo"),
         branch="main",
         head_sha="a" * 40,
-        is_dirty=False,
     )
     assert worktree.branch == "main"
 
@@ -309,7 +308,6 @@ def test_relative_paths_rejected() -> None:
             path=Path("relative/wt"),
             branch="main",
             head_sha="a" * 40,
-            is_dirty=False,
         )
 
 
