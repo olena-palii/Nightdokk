@@ -106,10 +106,10 @@ def test_a_log_that_cannot_be_archived_stops_only_one_start(lifecycle: Lifecycle
     artifacts = service.artifact_directory(session.id)
     artifacts.mkdir(parents=True, exist_ok=True)
     (artifacts / "stream.jsonl").write_text("line\n", encoding="utf-8")
-    (artifacts / "stream.jsonl.gz.tmp").touch()
+    (artifacts / "stream.jsonl.gz").mkdir()
     reconciler = StartupReconciler(service, execution)
 
-    with pytest.raises(FileExistsError):
+    with pytest.raises(IsADirectoryError):
         reconciler.reconcile()
 
     reconciler.reconcile()

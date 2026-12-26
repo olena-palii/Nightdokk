@@ -284,8 +284,8 @@ def test_an_error_after_the_last_attempt_does_not_hold_back_other_sessions(
         _wait_for_resume(lifecycle)
     _pause(lifecycle, healthy)
     clock.offset += RESET
-    leftover: Path = service.artifact_directory(broken.id) / "stream.jsonl.gz.tmp"
-    leftover.touch()
+    archive: Path = service.artifact_directory(broken.id) / "stream.jsonl.gz"
+    archive.mkdir()
 
     scheduler.tick()
 
