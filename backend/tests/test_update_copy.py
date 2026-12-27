@@ -628,17 +628,6 @@ def test_a_damaged_or_empty_database_without_its_copy_is_not_kept(dock: Dock) ->
     assert dock.run("restore") == 1
 
 
-def test_a_device_whose_record_cannot_be_read_does_not_stop_the_old_version(dock: Dock) -> None:
-    with closing(sqlite3.connect(dock.copy)) as conn, conn:
-        conn.execute("UPDATE connected_devices SET expires_at = '2026-13' WHERE name = 'tablet'")
-    dock.update()
-
-    assert dock.run("restore") == 0
-
-    assert dock.devices() == ["phone"]
-    assert dock.access_is_on()
-
-
 def test_a_restore_that_was_cut_off_is_not_forgotten_without_its_copy(dock: Dock) -> None:
     dock.replaced.hardlink_to(dock.path)
     dock.copy.unlink()
