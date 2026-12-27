@@ -1,58 +1,31 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback } from 'react';
 import { api } from '@/api/client';
 import type { OrchestratorRunsStore } from '@/store/orchestratorRuns';
+import { useLiveData } from './useLiveData';
 
-const POLL_MS = 5000;
-
-type Loaded = Pick<OrchestratorRunsStore, 'connection' | 'runs'>;
-type Listed = Loaded['runs'][number];
-
+type Listed = OrchestratorRunsStore['runs'][number];
 type ApiRun = Awaited<ReturnType<typeof api.runs>>[number];
 
+const NO_RUNS: readonly Listed[] = [];
+
 const workflows = (runs: readonly ApiRun[]) => runs.flatMap((run): Listed[] => (run.kind === 'workflow' ? [run] : []));
+const loadRuns = async (signal: AbortSignal) => workflows(await api.runs(signal));
+
+function connectionOf(data: unknown, problem: unknown): OrchestratorRunsStore['connection'] {
+  if (problem !== null) return 'offline';
+  return data === null ? 'loading' : 'live';
+}
 
 export function useApiRuns(): OrchestratorRunsStore {
-  const [loaded, setLoaded] = useState<Loaded>({ connection: 'loading', runs: [] });
+  const { data, problem, change } = useLiveData(loadRuns);
 
-  useEffect(() => {
-    let left = false;
-    let pending = false;
-    const load = () => {
-      if (pending) return;
-      pending = true;
-      api
-        .runs()
-        .then(
-          (runs) => {
-            if (!left)
-              setLoaded({
-                connection: 'live',
-                runs: workflows(runs),
-              });
-          },
-          () => {
-            if (!left) setLoaded((previous) => ({ ...previous, connection: 'offline' }));
-          },
-        )
-        .finally(() => {
-          pending = false;
-        });
-    };
-    load();
-    const timer = window.setInterval(load, POLL_MS);
-    return () => {
-      left = true;
-      window.clearInterval(timer);
-    };
-  }, []);
+  const start = useCallback(
+    async (task: string, tags: readonly string[]) => {
+      const started = workflows([await api.startRun(task, tags)]);
+      change((runs) => [...started, ...runs.filter((run) => !started.some((added) => added.id === run.id))]);
+    },
+    [change],
+  );
 
-  const start = useCallback(async (task: string, tags: readonly string[]) => {
-    const started = workflows([await api.startRun(task, tags)]);
-    setLoaded((previous) => ({
-      ...previous,
-      runs: [...started, ...previous.runs.filter((run) => !started.some((added) => added.id === run.id))],
-    }));
-  }, []);
-
-  return { ...loaded, start };
+  return { connection: connectionOf(data, problem), runs: data ?? NO_RUNS, start };
 }
