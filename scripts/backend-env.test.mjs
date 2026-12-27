@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
 import { backendEnv } from './backend-env.mjs';
 
@@ -18,4 +21,22 @@ test('with a project folder every code folder uses the database of that project'
 test('an explicit database wins over the project folder', () => {
   const env = { NIGHTDOKK_PROJECT_DIR: '/project', NIGHTDOKK_DB_PATH: '/elsewhere/dock.db' };
   assert.equal(backendEnv(env, '/code').NIGHTDOKK_DB_PATH, '/elsewhere/dock.db');
+});
+
+test('another spelling of the project folder gives the same paths', () => {
+  const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'nightdokk-env-')));
+  try {
+    const project = path.join(root, 'project');
+    mkdirSync(project);
+    symlinkSync(project, path.join(root, 'link'));
+    const spellings = ['link', 'PROJECT'].map((name) => path.join(root, name)).filter((folder) => existsSync(folder));
+    assert.ok(spellings.length > 0);
+    for (const spelling of spellings) {
+      const env = backendEnv({ NIGHTDOKK_PROJECT_DIR: spelling }, '/code');
+      assert.equal(env.NIGHTDOKK_PROJECT_DIR, project);
+      assert.equal(env.NIGHTDOKK_DB_PATH, path.join(project, 'data/nightdokk.db'));
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
