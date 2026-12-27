@@ -1,6 +1,7 @@
 import copy
 import fcntl
 import os
+import resource
 import shutil
 import sqlite3
 from collections.abc import Callable, Generator
@@ -8,6 +9,7 @@ from contextlib import closing, contextmanager, redirect_stderr
 from datetime import UTC, datetime, timedelta
 from io import StringIO
 from pathlib import Path
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -61,6 +63,7 @@ class Dock:
     def change(self, sql: str) -> None:
         with closing(sqlite3.connect(self.path)) as conn, conn:
             conn.execute("PRAGMA foreign_keys = ON")
+            conn.execute("PRAGMA wal_autocheckpoint = 0")
             conn.execute(sql)
 
     def devices(self) -> list[str]:
@@ -186,6 +189,29 @@ class Cut(BaseException):
 
 
 @contextmanager
+def _files_no_larger_than(size: int) -> Generator[None]:
+    before = resource.getrlimit(resource.RLIMIT_FSIZE)
+    resource.setrlimit(resource.RLIMIT_FSIZE, (size, before[1]))
+    try:
+        yield
+    finally:
+        resource.setrlimit(resource.RLIMIT_FSIZE, before)
+
+
+def _cut_off_before_the_copy_is_in_place(dock: Dock, monkeypatch: pytest.MonkeyPatch) -> None:
+    replace = Path.replace
+
+    def cut_off(source: Path, target: Path) -> None:
+        if target == dock.path:
+            raise Cut
+        replace(source, target)
+
+    with monkeypatch.context() as patched, pytest.raises(Cut):
+        patched.setattr(Path, "replace", cut_off)
+        dock.run("restore")
+
+
+@contextmanager
 def _cut_off(monkeypatch: pytest.MonkeyPatch, at: int, *, done: bool) -> Generator[None]:
     steps = 0
 
@@ -217,7 +243,23 @@ def _cut_off(monkeypatch: pytest.MonkeyPatch, at: int, *, done: bool) -> Generat
         yield
 
 
-_STATES = ("migrated", "half written", "damaged", "unreadable")
+_FULL_DISK = ("log does not fit", "half written")
+_STATES = ("migrated", "damaged", "unreadable", *_FULL_DISK)
+
+
+def _leave_the_log(monkeypatch: pytest.MonkeyPatch) -> None:
+    def almost_full(_: Path) -> SimpleNamespace:
+        return SimpleNamespace(free=3_000_000)
+
+    monkeypatch.setattr(copy_files, "disk_usage", almost_full)
+
+
+def _kept(dock: Dock, state: str) -> object:
+    if state == "unreadable":
+        return dock.replaced.read_bytes()
+    with closing(sqlite3.connect(dock.replaced)) as conn:
+        names = conn.execute("SELECT name FROM connected_devices").fetchall()
+        return names, conn.execute("SELECT id FROM newer").fetchall()
 
 
 def _write_half_of_the_log(dock: Dock) -> None:
@@ -254,6 +296,13 @@ def _fail(dock: Dock, state: str) -> list[str]:
     return [] if state == "unreadable" else ["phone"]
 
 
+def _check_what_a_cut_left(dock: Dock, state: str) -> None:
+    assert dock.copy.exists()
+    assert dock.path.exists()
+    if state in ("migrated", "damaged"):
+        assert dock.devices() == ["phone"]
+
+
 def _is_refused(dock: Dock) -> bool:
     if not dock.replaced.exists() or not dock.replaced.samefile(dock.path):
         feature.refuse_unfinished_restore(dock.path)
@@ -274,8 +323,9 @@ def test_a_restore_cut_off_at_any_step_can_be_repeated(
     first = Dock(tmp_path / "first")
     assert first.run("make") == 0
     devices = _fail(first, state)
-    failed = first.path.read_bytes()
-    log = first.path.with_name("dock.db-wal").read_bytes()
+    if state in _FULL_DISK:
+        _leave_the_log(monkeypatch)
+    expected = b"broken" * 1000 if state == "unreadable" else ([("phone",)], [("late",)])
     cuts = refused = 0
     while True:
         folder = tmp_path / str(cuts)
@@ -289,12 +339,10 @@ def test_a_restore_cut_off_at_any_step_can_be_repeated(
                     finished = dock.run("restore") == 0
                 except Cut:
                     refused += _is_refused(dock)
-                    assert dock.copy.exists()
-                    assert dock.path.exists()
+                    _check_what_a_cut_left(dock, state)
         assert UpdateCopy(dock.path).restore() is True
         assert not _is_refused(dock)
-        assert dock.replaced.read_bytes() == failed
-        assert dock.replaced.with_name("replaced.db-wal").read_bytes() == log
+        assert _kept(dock, state) == expected
         assert dock.is_old()
         assert dock.devices() == devices
         if finished:
@@ -346,17 +394,52 @@ def test_a_database_damaged_without_a_new_migration_gives_way_to_the_copy(
     database.close()
 
 
-def test_the_log_of_a_failed_version_is_kept_without_writing_it_into_the_database(
+def test_a_log_that_does_not_fit_on_the_disk_is_kept_beside_the_replaced_database(
     dock: Dock,
 ) -> None:
-    left = _leave_a_log(dock, "INSERT INTO newer VALUES ('late')")
+    left = _leave_a_log(dock, "INSERT INTO newer VALUES (zeroblob(5000000))")
+    database, log = left.values()
+
+    with _files_no_larger_than(len(database) + 100_000):
+        assert dock.run("restore") == 0
+
+    assert dock.is_old()
+    assert dock.devices() == ["tablet", "phone"]
+    assert dock.replaced.with_name("replaced.db-wal").read_bytes() == log
+    with closing(sqlite3.connect(dock.replaced)) as conn:
+        assert conn.execute("SELECT length(id) FROM newer").fetchall() == [(5_000_000,)]
+
+
+def test_a_log_that_was_put_aside_is_not_replaced_by_a_later_one(
+    dock: Dock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    log = _leave_a_log(dock, "INSERT INTO newer VALUES ('late')")[
+        dock.path.with_name("dock.db-wal")
+    ]
+    _leave_the_log(monkeypatch)
+    _cut_off_before_the_copy_is_in_place(dock, monkeypatch)
+    dock.path.with_name("dock.db-wal").write_bytes(b"later")
 
     assert dock.run("restore") == 0
 
-    kept = (dock.replaced, dock.replaced.with_name("replaced.db-wal"))
-    assert [path.read_bytes() for path in kept] == list(left.values())
-    with closing(sqlite3.connect(dock.replaced)) as conn:
-        assert conn.execute("SELECT id FROM newer").fetchall() == [("late",)]
+    assert dock.is_old()
+    assert dock.replaced.with_name("replaced.db-wal").read_bytes() == log
+
+
+def test_a_database_that_is_put_aside_is_whole_without_its_log(
+    dock: Dock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _leave_a_log(dock, "DELETE FROM connected_devices WHERE name = 'tablet'")
+    _cut_off_before_the_copy_is_in_place(dock, monkeypatch)
+
+    assert dock.replaced.samefile(dock.path)
+    assert dock.devices() == ["phone"]
+    assert not dock.is_old()
+
+    dock.change("DELETE FROM connected_devices WHERE name = 'phone'")
+    assert dock.run("restore") == 0
+    assert dock.is_old()
+    assert dock.devices() == []
 
 
 def test_a_finished_restore_that_is_repeated_says_so_and_keeps_new_work(
@@ -380,6 +463,7 @@ def test_the_copy_and_the_kept_log_are_on_the_disk_before_the_database_is_replac
     dock: Dock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _leave_a_log(dock)
+    _leave_the_log(monkeypatch)
     steps: list[Path] = []
     replace = Path.replace
 

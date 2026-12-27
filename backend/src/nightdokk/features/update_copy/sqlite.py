@@ -3,8 +3,9 @@ import os
 import sqlite3
 import sys
 from collections.abc import Generator
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, suppress
 from pathlib import Path
+from shutil import disk_usage
 
 from nightdokk.adapters.sqlite.database import (
     Database,
@@ -16,6 +17,7 @@ from nightdokk.features.connected_devices.sqlite import keep_only_current_access
 
 _BROKEN = (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB)
 _LOGS = ("-wal", "-journal")
+_SPACE_LEFT_FREE = 16 * 1024 * 1024
 
 
 def _is_broken(error: sqlite3.Error) -> bool:
@@ -29,7 +31,10 @@ class MissingCopyError(RuntimeError):
 
 class UnfinishedRestoreError(RuntimeError):
     def __init__(self, database: Path) -> None:
-        super().__init__(f"Putting back {database} was cut off. Run npm start to finish it")
+        super().__init__(
+            f"Putting back {database} was cut off. Run npm start to finish it. "
+            "If you started that by hand, run python -m nightdokk update-copy restore again"
+        )
 
 
 @contextmanager
@@ -63,6 +68,10 @@ def _exists(path: Path) -> bool:
     return True
 
 
+def _has_content(path: Path) -> bool:
+    return _exists(path) and path.stat().st_size > 0
+
+
 def _is_same_file(one: Path, other: Path) -> bool:
     return _exists(one) and _exists(other) and one.samefile(other)
 
@@ -89,6 +98,15 @@ def _damage(conn: sqlite3.Connection) -> str | None:
             return str(error)
         raise
     return None if found == "ok" else found
+
+
+def _write_the_log_if_there_is_space(database: Path, conn: sqlite3.Connection) -> None:
+    log = _beside(database, "-wal")
+    if _has_content(log) and disk_usage(log).free < log.stat().st_size + _SPACE_LEFT_FREE:
+        return
+    with suppress(sqlite3.Error):
+        conn.execute("PRAGMA fullfsync = ON")
+        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
 
 
 @contextmanager
@@ -170,9 +188,11 @@ class UpdateCopy:
         if not _exists(self._copy):
             raise MissingCopyError(self._copy)
         self._prepare(self._copy)
-        if not self._is_put_aside():
+        if not self._is_log_put_aside():
             keep_only_current_access(self._copy, current)
             _sync(self._copy)
+            if current is not None:
+                _write_the_log_if_there_is_space(self._database, current)
         if current is not None:
             self._put_the_database_aside()
         self._pending.unlink(missing_ok=True)
@@ -197,9 +217,13 @@ class UpdateCopy:
             _sync(self._folder)
         for suffix in _LOGS:
             log, kept = (_beside(path, suffix) for path in (self._database, self._replaced))
-            if _exists(log) and not _exists(kept):
+            if _has_content(log) and not _exists(kept):
                 log.replace(kept)
         _remove_logs(self._database)
+
+    def _is_log_put_aside(self) -> bool:
+        logs = (_beside(self._replaced, suffix) for suffix in _LOGS)
+        return self._is_put_aside() and any(_has_content(log) for log in logs)
 
     def _is_put_aside(self) -> bool:
         return _is_same_file(self._replaced, self._database)

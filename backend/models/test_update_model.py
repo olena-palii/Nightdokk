@@ -13,7 +13,8 @@ ALONE = [
     (Protection.RESTORE_A_MIGRATED_DATABASE, "old code runs on the new schema"),
     (Protection.KEEP_WHAT_IS_NOT_MIGRATED, "saved work is lost"),
     (Protection.KEEP_THE_COPY_UNTIL_SAVED, "the user is not told that the database was replaced"),
-    (Protection.REFUSE_A_HALF_RESTORED_DATABASE, "a half restored database is opened"),
+    (Protection.REFUSE_A_HALF_RESTORED_DATABASE, "a database is opened without its log"),
+    (Protection.WRITE_THE_LOG_FIRST, "a database is opened without its log"),
     (Protection.LOCK_THE_DATABASE, "the database is replaced under a backend"),
     (Protection.ASK_AGAIN_WHILE_CLAIMED, "a claimed version is forgotten"),
 ]

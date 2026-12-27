@@ -49,6 +49,7 @@ class Protection(Enum):
     RESTORE_A_DAMAGED_DATABASE = auto()
     KEEP_THE_COPY_UNTIL_SAVED = auto()
     REFUSE_A_HALF_RESTORED_DATABASE = auto()
+    WRITE_THE_LOG_FIRST = auto()
     KEEP_WHAT_IS_NOT_MIGRATED = auto()
     LOCK_THE_DATABASE = auto()
     ASK_AGAIN_WHILE_CLAIMED = auto()
@@ -72,8 +73,9 @@ class State:
     damaged: bool = False
     replaced: bool = False
     told: bool = False
-    half_restored: bool = False
-    opened_half_restored: bool = False
+    without_its_log: bool = False
+    full_disk: bool = False
+    opened_without_its_log: bool = False
 
 
 @dataclass(frozen=True)
@@ -122,10 +124,11 @@ class Model:
         yield replace(state, step=Step.CHOOSE)
         ended = replace(state, backend=None, opened=False)
         yield replace(ended, step=Step.CHOOSE)
-        if state.half_restored:
-            if not self._has(Protection.REFUSE_A_HALF_RESTORED_DATABASE):
+        if state.without_its_log:
+            by_an_older_checkout = not state.full_disk
+            if by_an_older_checkout or not self._has(Protection.REFUSE_A_HALF_RESTORED_DATABASE):
                 unaware = replace(ended, step=Step.SERVE_UNAWARE, backend=Version.OLD, opened=True)
-                yield replace(unaware, opened_half_restored=True)
+                yield replace(unaware, opened_without_its_log=True)
         elif state.phase is Phase.TRYING and state.schema is Version.OLD and not state.damaged:
             yield replace(ended, step=Step.SERVE_UNAWARE, backend=Version.OLD, opened=True)
 
@@ -212,7 +215,10 @@ class Model:
         yield replace(after, step=Step.MARK_FAILED)
         yield from self._fails(after, Step.DOWN)
         if after.replaced and not state.replaced:
-            yield from self._fails(replace(state, half_restored=True), Step.DOWN)
+            if not self._has(Protection.WRITE_THE_LOG_FIRST):
+                yield from self._fails(replace(state, without_its_log=True), Step.DOWN)
+            full = replace(state, failures=state.failures + 1, full_disk=True)
+            yield from self._fails(replace(full, without_its_log=True), Step.DOWN)
 
     def _after_restore(self, state: State) -> State:
         if state.copy is Copy.IN_PLACE:
@@ -231,7 +237,7 @@ class Model:
             copy=Copy.IN_PLACE,
             damaged=False,
             replaced=True,
-            half_restored=False,
+            without_its_log=False,
             told=True,
         )
 
@@ -271,7 +277,7 @@ def broken(state: State, *, last: bool) -> set[str]:
         "the old version runs on a damaged database": serves
         and state.damaged
         and state.phase is Phase.FAILED,
-        "a half restored database is opened": state.opened_half_restored,
+        "a database is opened without its log": state.opened_without_its_log,
         "a claimed version is forgotten": last and state.phase is Phase.CLAIMED and serves,
     }
     return {name for name, failed in checks.items() if failed}
