@@ -61,7 +61,7 @@ export function useApiRemoteAccess(): RemoteAccessStore {
   const createLink = useCallback(async () => {
     const link = await api.connectDevice();
     version.current += 1;
-    setState((previous) => ({ ...previous, unusedLink: link.device_id }));
+    setState((previous) => ({ ...previous, available: true, problem: null, unusedLink: link.device_id }));
     return link;
   }, []);
   const removeAllDevices = useCallback(async () => {

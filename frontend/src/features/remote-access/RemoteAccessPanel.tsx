@@ -71,24 +71,25 @@ function LinkToOpen({ link }: { link: DeviceLink }) {
 }
 
 function ConnectDevice() {
-  const { unusedLink, createLink } = useRemoteAccessStore();
+  const { available, unusedLink, createLink } = useRemoteAccessStore();
   const { busy, failure, run } = useAction();
   const [link, setLink] = useState<DeviceLink | null>(null);
   if (link && link.device_id !== unusedLink) setLink(null);
+  const shown = available ? link : null;
   const makeLink = () => void run(async () => setLink(await createLink()));
   return (
     <li className="space-y-3 px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-style-caption min-w-0">A link lets one device in for 30 days at most, or until you remove it.</p>
-        {link ? null : (
+        {shown ? null : (
           <Button variant="primary" disabled={busy} onClick={makeLink}>
             Connect device
           </Button>
         )}
       </div>
-      {link ? (
+      {shown ? (
         <>
-          <LinkToOpen key={link.url} link={link} />
+          <LinkToOpen key={shown.url} link={shown} />
           <Button autoFocus disabled={busy} onClick={makeLink}>
             New link
           </Button>

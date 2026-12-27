@@ -298,6 +298,29 @@ describe('the product Settings page', () => {
     vi.useRealTimers();
   });
 
+  it('hides the link while devices cannot open it, and for good once it no longer works', async () => {
+    window.location.hash = '#/settings/remote-access';
+    remoteAccess = { enabled: true, available: true, problem: null, unused_link: null, on_this_computer: true, devices: [] };
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect device' }));
+    expect(await screen.findByRole('textbox', { name: 'One-time link' })).toHaveValue(LINK);
+
+    remoteAccess = { ...remoteAccess, available: false, problem: 'no network' };
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(screen.queryByRole('textbox', { name: 'One-time link' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'QR code of the one-time link' })).not.toBeInTheDocument();
+
+    remoteAccess = { ...remoteAccess, available: true, problem: null };
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(screen.getByRole('textbox', { name: 'One-time link' })).toHaveValue(LINK);
+
+    remoteAccess = { ...remoteAccess, unused_link: null };
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(screen.queryByRole('textbox', { name: 'One-time link' })).not.toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
   it('leads back to the start page from Settings', async () => {
     await openSettings();
     fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));

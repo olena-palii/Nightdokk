@@ -432,8 +432,9 @@ async def test_an_expired_device_is_deleted_when_nobody_looks(nightdokk: Restart
     assert _rows(nightdokk.database, "connected_devices") == 0
 
 
+@pytest.mark.parametrize("worked_meanwhile", [True, False])
 async def test_a_lost_network_does_not_wait_for_an_earlier_build_problem(
-    nightdokk: Restarts,
+    nightdokk: Restarts, worked_meanwhile: bool
 ) -> None:
     first = await nightdokk.start()
     await first.turn_on()
@@ -442,12 +443,15 @@ async def test_a_lost_network_does_not_wait_for_an_earlier_build_problem(
     await _until_it_fails(second, 300)
     second.build_problem = None
     local = await second.client()
-    assert (await local.post(f"{API}/links")).status_code == 201
+    if worked_meanwhile:
+        assert (await local.post(f"{API}/links")).status_code == 201
     second.network = None
 
     assert (await local.post(f"{API}/links")).status_code == 503
 
     assert (await _until_it_fails(second, 10))["problem"] == "no network"
+    second.network = "127.0.0.1"
+    await _until_open(second)
 
 
 async def test_the_state_names_the_link_that_still_works(nightdokk: Restarts) -> None:

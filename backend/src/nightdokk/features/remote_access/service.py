@@ -29,6 +29,10 @@ class RemoteAccessOffError(RuntimeError):
         super().__init__("Remote access is off")
 
 
+def _retry_seconds(problem: Exception) -> float:
+    return _BUILD_RETRY_SECONDS if isinstance(problem, SiteNotBuiltError) else _RETRY_SECONDS
+
+
 class RemoteAccessService:
     def __init__(
         self,
@@ -65,7 +69,7 @@ class RemoteAccessService:
         self._address = self._store.address()
         if self._address is not None:
             self._registry.restore()
-            self._keep_trying()
+            self._try_again_after(0)
         self._cleaning = asyncio.create_task(self._clean_up())
 
     async def _clean_up(self) -> None:
@@ -73,13 +77,20 @@ class RemoteAccessService:
             await self._pause(_CLEANUP_SECONDS)
             self._registry.drop_expired()
 
-    def _keep_trying(self) -> None:
-        if self._reopening is None or self._reopening.done():
-            self._reopening = asyncio.create_task(self._reopen(), name=REOPENING)
+    def _try_again_after(self, seconds: float) -> None:
+        self._stop_trying()
+        self._reopening = asyncio.create_task(self._reopen(seconds), name=REOPENING)
 
-    async def _reopen(self) -> None:
-        while (seconds := await self._try_to_reopen()) is not None:
+    def _stop_trying(self) -> None:
+        if self._reopening is not None:
+            self._reopening.cancel()
+            self._reopening = None
+
+    async def _reopen(self, seconds: float) -> None:
+        if seconds > 0:
             await self._pause(seconds)
+        while (retry := await self._try_to_reopen()) is not None:
+            await self._pause(retry)
 
     async def _try_to_reopen(self) -> float | None:
         async with self._changing:
@@ -87,14 +98,20 @@ class RemoteAccessService:
                 return None
             try:
                 await self._open()
-            except SiteNotBuiltError:
-                return _BUILD_RETRY_SECONDS
-            except SiteUnavailableError:
-                return _RETRY_SECONDS
-            except Exception:
-                _logger.exception("Remote access could not be opened")
-                return _RETRY_SECONDS
+            except Exception as exc:
+                if not isinstance(exc, SiteUnavailableError):
+                    _logger.exception("Remote access could not be opened")
+                return _retry_seconds(exc)
             return None
+
+    async def _open_now(self) -> None:
+        try:
+            await self._open()
+        except Exception as exc:
+            if self.enabled:
+                self._try_again_after(_retry_seconds(exc))
+            raise
+        self._stop_trying()
 
     async def stop(self) -> None:
         async with self._changing:
@@ -106,7 +123,7 @@ class RemoteAccessService:
 
     async def turn_on(self) -> None:
         async with self._changing:
-            await self._open()
+            await self._open_now()
 
     async def _open(self) -> None:
         try:
@@ -114,16 +131,8 @@ class RemoteAccessService:
         except Exception as exc:
             known = isinstance(exc, SiteUnavailableError)
             self._problem = str(exc) if known else _UNKNOWN_PROBLEM
-            if self.enabled:
-                self._keep_trying()
             raise
         self._problem = None
-        self._stop_trying()
-
-    def _stop_trying(self) -> None:
-        if self._reopening is not None and self._reopening is not asyncio.current_task():
-            self._reopening.cancel()
-            self._reopening = None
 
     def _save(self, address: NetworkAddress) -> None:
         if address == self._address:
@@ -143,7 +152,7 @@ class RemoteAccessService:
         async with self._changing:
             if not self.enabled:
                 raise RemoteAccessOffError
-            await self._open()
+            await self._open_now()
             self._registry.forget_links()
             device_id = uuid4()
             return DeviceLink(
