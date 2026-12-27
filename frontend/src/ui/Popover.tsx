@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { cx } from './cx';
+import { FOCUSABLE } from './focusable';
 import { layoutHeight } from './keyboardRoom';
 import { visibleArea } from './visibleArea';
 
@@ -110,8 +111,6 @@ function useFollowAnchor(
   }, [open, anchor, onClose, ref, align, matchWidth, showWhole]);
   return box;
 }
-
-const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
 
 function swallowNextClick(target: EventTarget | null) {
   const swallow = (event: MouseEvent) => {
