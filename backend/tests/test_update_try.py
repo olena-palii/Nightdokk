@@ -3,6 +3,7 @@ import subprocess
 import sys
 from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from pathlib import Path
 from uuid import uuid4
 
@@ -126,6 +127,28 @@ def test_a_row_that_the_new_version_cannot_read_fails_the_try(tmp_path: Path) ->
     assert "The new version failed on /api/sessions with" in said
     assert "row_to_session" in said
     assert "yesterday" not in said
+
+
+_SAVED = "secret"
+
+
+def _fails_with_data() -> FastAPI:
+    raise ValueError(_SAVED)
+
+
+def test_a_failed_migration_or_start_does_not_show_what_is_saved(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    works = _trial(FastAPI(), tmp_path)
+    for trial, step in (
+        (replace(works, migrate=_fails_with_data), "the migration"),
+        (replace(works, build=_fails_with_data), "the start"),
+    ):
+        assert feature.run(trial, lambda _: None) == 1
+        said = capsys.readouterr().err
+        assert f"The new version failed on {step} with ValueError" in said
+        assert "_fails_with_data" in said
+        assert _SAVED not in said
 
 
 def _saved_run(database: Database, session: Session) -> None:

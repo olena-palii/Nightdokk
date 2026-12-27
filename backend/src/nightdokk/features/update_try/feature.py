@@ -3,7 +3,8 @@ import json
 import os
 import sys
 import traceback
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from http import HTTPStatus
 from pathlib import Path
@@ -78,14 +79,22 @@ async def _answer(app: FastAPI, address: str) -> tuple[int, bytes]:
     return statuses[0], bytes(body)
 
 
-def _ask(app: FastAPI, page: str, of: str = "") -> bytes:
+@contextmanager
+def _without_the_data(step: str) -> Generator[None]:
     try:
-        status, body = asyncio.run(_answer(app, page.format(of)))
+        yield
+    except TryFailedError:
+        raise
     except Exception as error:
         lines = "".join(traceback.format_tb(error.__traceback__))
         raise TryFailedError(
-            f"{lines}The new version failed on {page} with {type(error).__name__}"
+            f"{lines}The new version failed on {step} with {type(error).__name__}"
         ) from None
+
+
+def _ask(app: FastAPI, page: str, of: str = "") -> bytes:
+    with _without_the_data(page):
+        status, body = asyncio.run(_answer(app, page.format(of)))
     if status != HTTPStatus.OK:
         raise TryFailedError(f"The new version answered {page} with {status}")
     return body
@@ -126,8 +135,11 @@ def _migrate(trial: Trial) -> None:
 def run(trial: Trial, when_left: Callable[[Callable[[], None]], None]) -> int:
     when_left(lambda: os._exit(1))
     try:
-        _migrate(trial)
-        _ask_everything(trial.build())
+        with _without_the_data("the migration"):
+            _migrate(trial)
+        with _without_the_data("the start"):
+            app = trial.build()
+        _ask_everything(app)
     except TryFailedError as error:
         print(error, file=sys.stderr)
         return 1
