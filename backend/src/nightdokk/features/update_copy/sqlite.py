@@ -106,7 +106,13 @@ def _lock_of_readers(path: Path) -> Generator[None]:
 
 
 def _fold_the_log(conn: sqlite3.Connection) -> None:
-    if conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]:
+    try:
+        busy = conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]
+    except sqlite3.Error as error:
+        if _is_broken(error):
+            return
+        raise
+    if busy:
         raise RuntimeError("The log of the database is in use")
 
 
@@ -137,6 +143,8 @@ class UpdateCopy:
         self._prepare_folder()
         if self._folder.stat().st_dev != self._database.stat().st_dev:
             raise RuntimeError(f"{self._folder} must be on the same disk as {self._database}")
+        if self._is_put_aside():
+            self._replaced.unlink()
         pending = self._pending
         pending.unlink(missing_ok=True)
         _remove_logs(pending)
@@ -169,15 +177,16 @@ class UpdateCopy:
             if current is None or current - known:
                 raise MissingCopyError(self._copy)
             return False
-        if current == self._migrations_of(self._copy):
+        was_cut_off = self._is_put_aside()
+        if current == self._migrations_of(self._copy) and not was_cut_off:
             return False
         self._refuse_damage(self._copy)
         trusted = None if conn is None or current is None or _damage(conn) else conn
         keep_only_current_access(self._copy, trusted)
         self._fold_the_log_of_the_copy()
         _sync(self._copy)
-        if trusted is not None:
-            _fold_the_log(trusted)
+        if conn is not None:
+            _fold_the_log(conn)
         if _exists(self._database):
             self._put_the_database_aside()
         self._put_the_copy_in_place()
@@ -210,10 +219,11 @@ class UpdateCopy:
             raise RuntimeError(f"The copy {copy} is damaged: {damage}")
 
     def _put_the_database_aside(self) -> None:
-        if not self._is_kept():
+        if not self._is_put_aside():
             self._replaced.unlink(missing_ok=True)
             _remove_logs(self._replaced)
             os.link(self._database, self._replaced)
+            _sync(self._folder)
         log = _beside(self._database, "-wal")
         if _exists(log):
             log.replace(_beside(self._replaced, "-wal"))
@@ -225,5 +235,9 @@ class UpdateCopy:
         _sync(self._database.parent)
         _sync(self._folder)
 
-    def _is_kept(self) -> bool:
-        return _exists(self._replaced) and self._replaced.samefile(self._database)
+    def _is_put_aside(self) -> bool:
+        return (
+            _exists(self._database)
+            and _exists(self._replaced)
+            and self._replaced.samefile(self._database)
+        )
