@@ -12,8 +12,8 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from uvicorn.protocols.http.h11_impl import H11Protocol
 from uvicorn.server import ServerState
 
-from nightdokk.features.device_gate.models import device_name
-from nightdokk.features.device_gate.service import (
+from nightdokk.features.connected_devices.models import device_name
+from nightdokk.features.connected_devices.service import (
     CONNECT_PATH,
     DEVICE_LIFETIME,
     Device,
@@ -121,14 +121,17 @@ def _page(title: str, content: str) -> str:
 """
 
 
-_CONNECT_PAGE = _page(
-    "Connect this device",
-    """<p class="brand">Nightdokk</p>
+def _connect_page(ends: str) -> str:
+    return _page(
+        "Connect this device",
+        f"""<p class="brand">Nightdokk</p>
 <h1>Connect this device</h1>
 <p>This link works once. This browser then stays connected
-until the site stops, for 30 days at most.</p>
+until {ends}, for 30 days at most.</p>
 <form method="post"><button>Connect</button></form>""",
-)
+    )
+
+
 _REFUSED_PAGE = _page(
     "Nothing to see here",
     """<h1>Nothing to see here</h1>
@@ -171,10 +174,11 @@ def _with_shared_headers(send: Send) -> Send:
 
 
 class DeviceGate:
-    def __init__(self, site: ASGIApp, registry: DeviceRegistry, cookie: str) -> None:
+    def __init__(self, site: ASGIApp, registry: DeviceRegistry, cookie: str, ends: str) -> None:
         self._site = site
         self._registry = registry
         self._cookie = cookie
+        self._connect_page = _connect_page(ends)
 
     def new_link(self) -> str:
         return f"{CONNECT_PATH}{self._registry.new_link()}"
@@ -215,7 +219,7 @@ class DeviceGate:
 
     def _connect(self, request: Request, code: str) -> Response:
         if request.method in _READING and self._registry.link_works(code):
-            return HTMLResponse(_CONNECT_PAGE, headers=_OWN_HEADERS)
+            return HTMLResponse(self._connect_page, headers=_OWN_HEADERS)
         name = device_name(request.headers.get("user-agent", ""))
         token = self._registry.redeem(code, name) if request.method == "POST" else None
         if token is None:

@@ -353,6 +353,9 @@ model {
         analytics = module 'analytics/' {
           description 'Compares token usage by tag'
         }
+        connected_devices = module 'connected_devices/' {
+          description 'Knows the connected devices and one-time links, and saves devices and the address they use'
+        }
         device_gate = module 'device_gate/' {
           description 'Lets in only devices of the home network that used a one-time link'
         }
@@ -367,6 +370,9 @@ model {
         }
         local_checks = module 'local_checks/' {
           description 'Runs a run\'s checks on its handed-over commit in a container, with no agent, and records the verdict'
+        }
+        network_site = module 'network_site/' {
+          description 'Builds the product and serves it on the computer\'s home network address'
         }
         prototype_link = module 'prototype_link/' {
           description 'Serves the built prototype, and nothing else, to devices of the home network'
@@ -573,7 +579,15 @@ model {
   control.features.analytics -[uses]-> control.core.models 'uses'
   control.features.doctor -[uses]-> control.features.doctor_database 'adds its checks from'
   control.features.prototype_link -[uses]-> control.features.device_gate 'lets devices in through'
-  control.features.remote_access -[uses]-> control.features.device_gate 'lets devices in through'
+  control.features.prototype_link -[uses]-> control.features.connected_devices 'keeps its devices in memory with'
+  control.features.device_gate -[uses]-> control.features.connected_devices 'recognises devices through'
+  control.features.network_site -[uses]-> control.features.device_gate 'lets devices in through'
+  control.features.network_site -[uses]-> control.features.connected_devices 'uses the address and the devices of'
+  control.features.remote_access -[uses]-> control.features.network_site 'opens and closes'
+  control.features.remote_access -[uses]-> control.features.device_gate 'tells devices from this computer through'
+  control.features.remote_access -[uses]-> control.features.connected_devices 'makes links and removes devices through'
+  control.features.connected_devices -[uses]-> control.adapters.sqlite 'stores devices through'
+  control.features.connected_devices -[uses]-> control.core.ports 'reads the time through'
   control.features.remote_access -[uses]-> control.core.ports 'reads the time through'
   control.features.doctor_database -[uses]-> control.services.retention 'reads the daily backups through'
   control.features.doctor_database -[uses]-> control.adapters.sqlite 'reads the database through'

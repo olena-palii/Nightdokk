@@ -739,9 +739,12 @@ export interface components {
       retries: number;
     };
     RemoteAccess: {
+      available: boolean;
       devices: components['schemas']['ConnectedDevice'][];
       enabled: boolean;
       on_this_computer: boolean;
+      problem: string | null;
+      unused_link: string | null;
     };
     RemoteAccessChange: {
       enabled: boolean;

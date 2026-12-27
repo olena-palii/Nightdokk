@@ -1,0 +1,138 @@
+import asyncio
+import errno
+import socket
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import uvicorn
+from starlette.applications import Starlette
+from starlette.routing import Mount
+from starlette.staticfiles import StaticFiles
+from starlette.types import ASGIApp, Receive, Scope, Send
+
+from nightdokk.features.connected_devices.models import NetworkAddress
+from nightdokk.features.connected_devices.service import DeviceRegistry
+from nightdokk.features.device_gate.api import DeviceGate, embedded_network_server
+from nightdokk.features.network_site.ports import SiteNotBuiltError, SiteUnavailableError
+
+_ENDS = "you disconnect it or turn remote access off"
+
+
+@dataclass(frozen=True)
+class HomeNetwork:
+    address: Callable[[], str]
+    build_site: Callable[[Path], str | None]
+    usual_port: int
+
+
+def _listen_anew(host: str, port: int) -> socket.socket:
+    try:
+        return socket.create_server((host, port))
+    except OSError:
+        return socket.create_server((host, 0))
+
+
+def _listen_again(address: NetworkAddress) -> socket.socket:
+    try:
+        return socket.create_server((address.host, address.port))
+    except OSError as exc:
+        if exc.errno != errno.EADDRINUSE:
+            raise
+        raise SiteUnavailableError(
+            f"Another program uses port {address.port}, which your devices know. "
+            "Close it, or turn remote access off and on to get another port"
+        ) from exc
+
+
+def _product(app: ASGIApp, pages: Path) -> ASGIApp:
+    files = Starlette(routes=[Mount("/", StaticFiles(directory=pages, html=True))])
+
+    async def product(scope: Scope, receive: Receive, send: Send) -> None:
+        part = app if scope["path"].startswith("/api/") else files
+        await part(scope, receive, send)
+
+    return product
+
+
+@dataclass(frozen=True)
+class _Listening:
+    address: NetworkAddress
+    server: uvicorn.Server
+    task: asyncio.Task[None]
+
+
+class HomeNetworkSite:
+    def __init__(self, app: ASGIApp, registry: DeviceRegistry, network: HomeNetwork) -> None:
+        self._app = app
+        self._registry = registry
+        self._network = network
+        self._pages: TemporaryDirectory[str] | None = None
+        self._listening: _Listening | None = None
+
+    @property
+    def is_open(self) -> bool:
+        return self._listening is not None and not self._listening.task.done()
+
+    async def open(
+        self, kept: NetworkAddress | None, save: Callable[[NetworkAddress], None]
+    ) -> None:
+        await self._home_address()
+        self._pages = self._pages or TemporaryDirectory(prefix="nightdokk-site-")
+        await asyncio.to_thread(self._build_missing, self._pages)
+        host = await self._home_address()
+        previous = self._listening
+        if previous is not None and self.is_open and previous.address.host == host:
+            return
+        listener = self._listen(host, kept)
+        address = NetworkAddress(host, listener.getsockname()[1])
+        try:
+            save(address)
+        except BaseException:
+            listener.close()
+            raise
+        self._listening = self._serve(listener, address, Path(self._pages.name))
+        await self._stop(previous)
+
+    async def _home_address(self) -> str:
+        try:
+            return await asyncio.to_thread(self._network.address)
+        except RuntimeError as exc:
+            raise SiteUnavailableError(str(exc)) from exc
+
+    def _build_missing(self, pages: TemporaryDirectory[str]) -> None:
+        folder = Path(pages.name)
+        if (folder / "index.html").is_file():
+            return
+        folder.mkdir(mode=0o700, exist_ok=True)
+        problem = self._network.build_site(folder)
+        if problem is not None:
+            pages.cleanup()
+            raise SiteNotBuiltError(problem)
+
+    def _listen(self, host: str, kept: NetworkAddress | None) -> socket.socket:
+        try:
+            if kept is not None and kept.host == host:
+                return _listen_again(kept)
+            return _listen_anew(host, self._network.usual_port)
+        except OSError as exc:
+            raise SiteUnavailableError(f"Cannot listen on {host}: {exc}") from exc
+
+    def _serve(self, listener: socket.socket, address: NetworkAddress, pages: Path) -> _Listening:
+        cookie = f"nightdokk-{address.port}"
+        gate = DeviceGate(_product(self._app, pages), self._registry, cookie, _ENDS)
+        server = embedded_network_server(gate)
+        return _Listening(address, server, asyncio.create_task(server.serve([listener])))
+
+    async def _stop(self, listening: _Listening | None) -> None:
+        if listening is not None:
+            listening.server.should_exit = True
+            await asyncio.wait({listening.task})
+
+    async def close(self) -> None:
+        listening, self._listening = self._listening, None
+        await self._stop(listening)
+        pages, self._pages = self._pages, None
+        if pages is not None:
+            pages.cleanup()
