@@ -142,6 +142,25 @@ class BranchAdditions:
     texts: tuple[AddedText, ...]
 
 
+@dataclass(frozen=True)
+class RunningCode:
+    commit: str
+    changed: bool
+
+
+@dataclass(frozen=True)
+class CommitTitle:
+    commit: str
+    title: str
+
+
+@dataclass(frozen=True)
+class MainComparison:
+    ahead: int
+    behind: int
+    missing: tuple[CommitTitle, ...]
+
+
 class VcsPort(Protocol):
     def list_worktrees(
         self, repo_path: Path, worktrees_root: Path | None

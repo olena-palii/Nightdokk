@@ -1,15 +1,39 @@
 import os
 import shutil
+import signal
 import subprocess
 from collections.abc import Callable, Generator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, TemporaryFile
+from threading import Event
+from time import monotonic
 from typing import NamedTuple
 
 from nightdokk.core.ports import VcsError
 
 _NEVER_PROMPT = {"GIT_TERMINAL_PROMPT": "0"}
+
+_NEVER_ASK = _NEVER_PROMPT | {
+    "GCM_INTERACTIVE": "never",
+    "GIT_ASKPASS": "",
+    "SSH_ASKPASS_REQUIRE": "never",
+}
+
+_CHOOSES_REPOSITORY = {
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_COMMON_DIR",
+    "GIT_DIR",
+    "GIT_INDEX_FILE",
+    "GIT_NAMESPACE",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_REPLACE_REF_BASE",
+    "GIT_SHALLOW_FILE",
+    "GIT_WORK_TREE",
+}
+
+_NETWORK_SECONDS = 60.0
+_STOP_CHECK_SECONDS = 0.2
 
 _CLONE_ENVIRONMENT = _NEVER_PROMPT | {
     "GIT_ATTR_NOSYSTEM": "1",
@@ -66,6 +90,24 @@ def _run(command: list[str], cwd: Path, environment: Mapping[str, str], args: Se
     if result.returncode != 0:
         raise VcsError(f"{shown} failed: {result.stderr.decode(errors='replace').strip()}")
     return result.stdout.decode(errors="replace")
+
+
+def _kill_group(process: subprocess.Popen[bytes]) -> None:
+    with suppress(ProcessLookupError, PermissionError):
+        os.killpg(process.pid, signal.SIGKILL)
+    process.wait()
+
+
+def _wait_for(process: subprocess.Popen[bytes], shown: str, stopped: Event) -> int:
+    deadline = monotonic() + _NETWORK_SECONDS
+    while True:
+        try:
+            return process.wait(timeout=_STOP_CHECK_SECONDS)
+        except subprocess.TimeoutExpired:
+            if stopped.is_set():
+                raise VcsError(f"{shown} was stopped") from None
+            if monotonic() >= deadline:
+                raise VcsError(f"{shown} did not finish in {_NETWORK_SECONDS:g} seconds") from None
 
 
 def _clone_environment(home: Path) -> dict[str, str]:
@@ -207,3 +249,50 @@ class Git:
             source = _required_entry(work_tree, ".git", Path.is_dir)
             _mirror(source, repository, _read_clone_config(self._git, source, repository))
             yield CloneGit(self._git, work_tree, repository)
+
+
+class OwnCheckoutGit:
+    def __init__(self, git_binary: Path, folder: Path) -> None:
+        self._command = [
+            str(git_binary),
+            "--no-replace-objects",
+            "--git-dir=.git",
+            "--work-tree=.",
+        ]
+        self._folder = folder
+        inherited = {
+            name: value for name, value in os.environ.items() if name not in _CHOOSES_REPOSITORY
+        }
+        self._environment = inherited | _NEVER_PROMPT | {"GIT_GRAFT_FILE": os.devnull}
+
+    def run(self, args: Sequence[str], index: Path | None = None) -> str:
+        chosen = {} if index is None else {"GIT_INDEX_FILE": str(index)}
+        environment = self._environment | {"GIT_ALLOW_PROTOCOL": ""} | chosen
+        return _run([*self._command, *args], self._folder, environment, args)
+
+    def run_over_network(self, args: Sequence[str], stopped: Event) -> None:
+        shown = f"git {' '.join(args)}"
+        if stopped.is_set():
+            raise VcsError(f"{shown} was stopped")
+        with TemporaryFile() as errors:
+            try:
+                process = subprocess.Popen(
+                    [*self._command, *args],
+                    cwd=self._folder,
+                    env=self._environment | _NEVER_ASK,
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=errors,
+                    start_new_session=True,
+                )
+            except OSError as exc:
+                raise VcsError(f"{shown} failed to execute: {exc}") from exc
+            try:
+                exit_code = _wait_for(process, shown, stopped)
+            except BaseException:
+                _kill_group(process)
+                raise
+            if exit_code != 0:
+                errors.seek(0)
+                problem = errors.read().decode(errors="replace").strip()
+                raise VcsError(f"{shown} failed: {problem}")

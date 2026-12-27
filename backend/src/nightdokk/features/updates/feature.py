@@ -1,0 +1,28 @@
+import asyncio
+from collections.abc import AsyncGenerator, Mapping
+from contextlib import asynccontextmanager
+from threading import Thread
+from typing import Any
+
+from fastapi import FastAPI
+
+from nightdokk.core.ports import ClockPort
+from nightdokk.features.updates.api import build_updates_router
+from nightdokk.features.updates.service import CodeRepository, UpdateService
+
+
+def install(app: FastAPI, code: CodeRepository | None, clock: ClockPort) -> None:
+    service = UpdateService(code, clock)
+    app.include_router(build_updates_router(service))
+    started = app.router.lifespan_context
+
+    @asynccontextmanager
+    async def lifespan(running: FastAPI) -> AsyncGenerator[Mapping[str, Any]]:
+        try:
+            async with started(running) as state:
+                Thread(target=service.keep_checking, daemon=True).start()
+                yield state or {}
+        finally:
+            await asyncio.to_thread(service.stop)
+
+    app.router.lifespan_context = lifespan
