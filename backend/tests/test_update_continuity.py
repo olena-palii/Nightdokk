@@ -1,7 +1,7 @@
 import asyncio
 import sqlite3
 import subprocess
-from collections.abc import AsyncGenerator, Iterator
+from collections.abc import AsyncGenerator, Iterable, Iterator
 from contextlib import asynccontextmanager, closing
 from pathlib import Path
 from threading import Event, Semaphore
@@ -15,6 +15,7 @@ from nightdokk.adapters.sqlite import database
 from nightdokk.app.session_host import SessionStorage
 from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
 from nightdokk.core.flags import FeatureFlags
+from nightdokk.core.ports import ContainerSpec
 from nightdokk.features.remote_access.service import REOPENING
 from nightdokk.features.update_try import feature as update_try
 from support import GIT
@@ -23,20 +24,18 @@ ACCESS = "/api/remote-access"
 
 
 class WorkingAgent(FakeExecutionNode):
-    def __init__(self) -> None:
+    def __init__(self, launched: Iterable[ContainerSpec] = ()) -> None:
         super().__init__()
+        self.launched.extend(launched)
         self.running = True
         self.lines = ["id\n", "progress\n", "progress\n", "done\n"]
         self.followed = Semaphore(0)
-        self.goes_on = Event()
-        self.finishes = False
+        self.finishes = Event()
 
     def stream_logs(self, container_id: str) -> Iterator[str]:
         yield from self.lines[:2]
         self.followed.release()
-        self.goes_on.wait(20)
-        if not self.finishes:
-            raise ConnectionError("Nightdokk stops")
+        assert self.finishes.wait(60)
         yield from self.lines[2:]
         self.running = False
 
@@ -58,12 +57,11 @@ def _version(folder: Path, path: Path, node: FakeExecutionNode) -> FastAPI:
 
 
 @asynccontextmanager
-async def _running(app: FastAPI, node: WorkingAgent) -> AsyncGenerator[AsyncClient]:
+async def _running(app: FastAPI) -> AsyncGenerator[AsyncClient]:
     async with app.router.lifespan_context(app):
         transport = ASGITransport(app, client=("127.0.0.1", 50000))
         async with AsyncClient(transport=transport, base_url="http://localhost") as local:
             yield local
-        node.goes_on.set()
 
 
 async def _follows(node: WorkingAgent) -> bool:
@@ -119,11 +117,11 @@ async def test_a_working_agent_and_a_device_are_kept_by_a_version_with_a_new_mig
 
     monkeypatch.setattr("nightdokk.bootstrap.home_address", lambda: "127.0.0.1")
     monkeypatch.setattr("nightdokk.bootstrap.build_product_pages", build_pages)
-    project, path, node = tmp_path / "project", tmp_path / "dock.db", WorkingAgent()
+    project, path, before = tmp_path / "project", tmp_path / "dock.db", WorkingAgent()
     project.mkdir()
-    async with _running(_version(tmp_path, path, node), node) as local:
+    async with _running(_version(tmp_path, path, before)) as local:
         session = await _start_the_agent(local, project)
-        assert await _follows(node)
+        assert await _follows(before)
         site, cookies = await _connect(local)
 
         known = database.migration_directories()
@@ -134,22 +132,22 @@ async def test_a_working_agent_and_a_device_are_kept_by_a_version_with_a_new_mig
             "ALTER TABLE connected_devices ADD COLUMN newer TEXT;"
         )
         monkeypatch.setattr(database, "migration_directories", lambda: (*known, newer))
-        assert await asyncio.to_thread(_try_on_a_copy, tmp_path, path, node) == 0
-    node.goes_on.clear()
+        assert await asyncio.to_thread(_try_on_a_copy, tmp_path, path, before) == 0
+    node = WorkingAgent(before.launched)
 
-    async with _running(_version(tmp_path, path, node), node) as local:
+    async with _running(_version(tmp_path, path, node)) as local:
         assert await _access_is_open(local)
         async with AsyncClient(base_url=site, cookies=cookies) as device:
             assert (await device.get("/")).text == "the product"
             assert await _follows(node)
             assert (len(node.launched), node.stopped) == (1, [])
-            node.finishes = True
-            node.goes_on.set()
+            node.finishes.set()
             events = (await device.get(f"{session}/events/stream", timeout=20)).text
             finished = (await device.get(session)).json()
 
     assert (finished["state"], finished["stream_line_offset"]) == ("completed", 4)
     assert events.count("tool_call") == 2
-    assert len(node.launched) == 1
+    assert (len(node.launched), before.stopped) == (1, [])
+    before.finishes.set()
     with closing(sqlite3.connect(path)) as conn:
         assert conn.execute("SELECT newer FROM connected_devices").fetchall() == [(None,)]
