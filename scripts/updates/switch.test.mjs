@@ -176,6 +176,30 @@ test('a corrected version takes the place of one that does not start', async (co
   assert.deepEqual([update().phase, store.read().current], ['done', corrected]);
 });
 
+for (const why of ['its start cannot be saved', 'it is not complete']) {
+  test(`the version before stays guarded when a corrected version cannot be tried because ${why}`, async (context) => {
+    const { project, installed, store, disk, pauses, start } = world(context);
+    const { next, failed, versions } = start();
+    await next();
+    failed('It did not become healthy');
+    await next();
+    failed('It does not know the database');
+    const corrected = { commit: 'd'.repeat(40), folder: `${installed}-corrected` };
+    if (why === 'its start cannot be saved') {
+      write(corrected.folder, { 'containers/Containerfile': 'one', 'frontend/dist/index.html': 'corrected pages' });
+      disk.full = true;
+    }
+    store.change((state) => ({ ...state, update: { id: 'two', project, phase: 'ready', to: corrected } }));
+    assert.equal(await next(), project);
+    assert.equal(versions.guards(project), true);
+    assert.equal(failed('It does not know the database'), true);
+    disk.full = false;
+    assert.equal(await next(), why === 'it is not complete' ? project : corrected.folder);
+    assert.equal(versions.guards(project), true);
+    assert.deepEqual(pauses, [15_000, 15_000]);
+  });
+}
+
 test('a version that starts after all is kept when a later one is ready, which is switched to next', async (context) => {
   const { project, installed, to, store, update, seconds, restarts, start } = world(context);
   const { next, accept } = start();

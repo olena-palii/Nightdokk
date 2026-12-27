@@ -58,6 +58,7 @@ export class VersionSwitch {
   #serving = false;
   #sources;
   #store;
+  #switching = false;
   #trial = null;
   #unsaved = [];
   #versions;
@@ -87,7 +88,7 @@ export class VersionSwitch {
   }
 
   guards(folder) {
-    return Boolean(this.#trial || this.#failure) || isInstalled(this.#versions, folder);
+    return this.#switching || isInstalled(this.#versions, folder);
   }
 
   warnAboutOlderCode(folder) {
@@ -205,16 +206,20 @@ export class VersionSwitch {
     }
     this.#failure = null;
     this.#trial = update;
+    this.#switching = true;
     return update.to.folder;
   }
 
   async #waitToTryAgain(tools) {
-    const { id } = this.#failure;
-    const problem = `${this.#failure.problem}, and the version before it does not start either`;
+    const failure = this.#failure;
     this.#failure = null;
     this.#neitherStarts = false;
-    this.#finish(id, { problem });
-    console.error(`${problem}. The new version is tried again in ${PAUSE_MS / 1000} seconds`);
+    if (failure) {
+      const problem = `${failure.problem}, and the version before it does not start either`;
+      this.#finish(failure.id, { problem });
+      console.error(problem);
+    }
+    console.error(`No version starts, so this is tried again in ${PAUSE_MS / 1000} seconds`);
     await tools.pause(PAUSE_MS);
   }
 
@@ -233,6 +238,7 @@ export class VersionSwitch {
     this.#before = folder;
     this.#trial = null;
     this.#failure = null;
+    this.#switching = false;
     this.#serving = true;
   }
 
@@ -247,8 +253,7 @@ export class VersionSwitch {
 
   #failed(problem) {
     if (this.#trial) this.#failure = { id: this.#trial.id, problem };
-    else if (this.#failure) this.#neitherStarts = true;
-    else return false;
-    return true;
+    else this.#neitherStarts = this.#switching;
+    return this.#switching;
   }
 }

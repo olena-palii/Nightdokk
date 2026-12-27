@@ -19,8 +19,12 @@ function isHeld(versions, name) {
 }
 
 function keptFolders({ current, previous, running, update }) {
-  const switching = isUnfinished(update) ? [update.from, update.to] : [];
+  const switching = isUnfinished(update) ? [update.from, update.to, update.insteadOf] : [];
   return [running, ...[current, previous, ...switching].filter(Boolean).map(({ folder }) => folder)];
+}
+
+function triedUntilNow(update) {
+  return update?.phase === 'trying' ? update.to : isUnfinished(update) && update.insteadOf;
 }
 
 function shownUpdate(state, commandRuns) {
@@ -120,8 +124,9 @@ export class UpdateCommand {
         throw new Error(`${folder} has other code now, so a failed update could not go back. Run npm start again and then update`);
       const result = { ...started, ...(installed ? { phase: 'ready', to: installed } : { phase: 'already_running', to: running }) };
       store.change((state) => {
-        const goesOn = !installed && state.update?.phase === 'trying';
-        return { ...state, preparing: null, update: goesOn ? state.update : result };
+        const tried = triedUntilNow(state.update);
+        if (!installed && state.update?.phase === 'trying') return { ...state, preparing: null };
+        return { ...state, preparing: null, update: { ...result, ...(tried && { insteadOf: tried }) } };
       });
       return result;
     } catch (error) {
