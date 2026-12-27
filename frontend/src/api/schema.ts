@@ -622,7 +622,7 @@ export interface components {
     };
     Installation: {
       blocked: string | null;
-      phase: 'none' | 'preparing' | 'switching' | 'stuck' | 'done' | 'newest' | 'failed';
+      phase: 'none' | 'preparing' | 'switching' | 'stuck' | 'done' | 'already_running' | 'failed';
       problem: string | null;
       run: string | null;
       running_commit: string | null;

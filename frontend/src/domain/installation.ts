@@ -1,5 +1,5 @@
 export interface Installation {
-  phase: 'none' | 'preparing' | 'switching' | 'stuck' | 'done' | 'newest' | 'failed';
+  phase: 'none' | 'preparing' | 'switching' | 'stuck' | 'done' | 'already_running' | 'failed';
   step: string | null;
   short_commit: string | null;
   problem: string | null;
@@ -12,6 +12,7 @@ export interface Installation {
 export interface Press {
   runBefore: string | null;
   problem: string | null;
+  proven: boolean;
 }
 
 export interface Reading {
@@ -33,12 +34,17 @@ const LONG_SILENCE_MS = 5 * 60_000;
 
 export const isUnderWay = ({ phase }: Installation) => phase === 'preparing' || phase === 'switching';
 
-const provesRun = ({ last, press }: Reading) => last !== null && (isUnderWay(last) || ![null, press?.runBefore].includes(last.run));
-
-export function afterAnswer(reading: Reading, last: Installation): Reading {
-  const next = { ...reading, last, problem: null, silentSince: null };
-  return next.press?.problem != null && provesRun(next) ? { ...next, press: null } : next;
+function afterProof(press: Press | null, last: Installation): Press | null {
+  if (press === null || !(isUnderWay(last) || ![null, press.runBefore].includes(last.run))) return press;
+  return press.problem === null ? { ...press, proven: true } : null;
 }
+
+export const afterAnswer = ({ press }: Reading, last: Installation): Reading => ({
+  last,
+  problem: null,
+  silentSince: null,
+  press: afterProof(press, last),
+});
 
 export const afterRefusal = (reading: Reading, problem: string): Reading => ({ ...reading, problem, silentSince: null });
 
@@ -54,10 +60,13 @@ export const afterLeaving = ({ last, press }: Reading): Reading => ({
   press,
 });
 
-export const afterPress = (reading: Reading): Reading => ({ ...reading, press: { runBefore: reading.last?.run ?? null, problem: null } });
+export const afterPress = (reading: Reading): Reading => ({
+  ...reading,
+  press: { runBefore: reading.last?.run ?? null, problem: null, proven: false },
+});
 
 export function afterPressAnswer(reading: Reading, problem: string | null): Reading {
-  if (reading.press === null || provesRun(reading)) return { ...reading, press: null };
+  if (reading.press === null || reading.press.proven) return { ...reading, press: null };
   return { ...NOTHING_READ, press: problem === null ? null : { ...reading.press, problem } };
 }
 

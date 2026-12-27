@@ -19,7 +19,7 @@ import {
 const UNDER_WAY = ['preparing', 'switching'];
 const commit = fc.constantFrom('aaaaaaa', 'bbbbbbb');
 const installation = fc.record({
-  phase: fc.constantFrom('none', 'preparing', 'switching', 'stuck', 'done', 'newest', 'failed'),
+  phase: fc.constantFrom('none', 'preparing', 'switching', 'stuck', 'done', 'already_running', 'failed'),
   step: fc.option(fc.string()),
   short_commit: fc.option(commit),
   problem: fc.option(fc.string()),
@@ -29,6 +29,7 @@ const installation = fc.record({
   run: fc.option(fc.constantFrom('one', 'two')),
 }) satisfies fc.Arbitrary<Installation>;
 
+const idle = installation.filter(({ phase }) => !UNDER_WAY.includes(phase));
 const read = (last: Installation) => afterAnswer(NOTHING_READ, last);
 const isNewRun = (before: Installation, { phase, run }: Installation) => UNDER_WAY.includes(phase) || (run !== null && run !== before.run);
 
@@ -76,12 +77,15 @@ it('starts nothing while an update is under way, blocked or unknown', () => {
 
 it('keeps what was read after a press when it shows a new run, and otherwise waits for the next read', () => {
   fc.assert(
-    fc.property(installation, installation, fc.option(fc.constant('lost')), (before, during, problem) => {
-      const pressed = afterAnswer(afterPress(read(before)), during);
+    fc.property(idle, installation, fc.option(fc.constant('lost')), fc.boolean(), (before, during, problem, leaves) => {
+      const seen = afterAnswer(afterPress(read(before)), during);
+      const pressed = leaves ? afterLeaving(seen) : seen;
       expect(isStarting(pressed)).toBe(true);
       const answered = afterPressAnswer(pressed, problem);
       expect(isStarting(answered)).toBe(false);
-      expect(viewOf(answered)).toEqual(isNewRun(before, during) ? viewOf(read(during)) : { status: 'loading' });
+      expect(viewOf(answered)).toEqual(
+        isNewRun(before, during) ? viewOf(leaves ? afterLeaving(read(during)) : read(during)) : { status: 'loading' },
+      );
       expect(answered.press?.problem ?? null).toBe(isNewRun(before, during) ? null : problem);
     }),
   );
@@ -89,10 +93,10 @@ it('keeps what was read after a press when it shows a new run, and otherwise wai
 
 it('says that a start is not known until a new run is read, also after the page was left', () => {
   fc.assert(
-    fc.property(installation, fc.array(installation), fc.boolean(), (before, reads, leaves) => {
+    fc.property(idle, fc.array(installation), fc.boolean(), (before, reads, leaves) => {
       const lost = afterPressAnswer(afterPress(read(before)), 'lost');
       const kept = reads.reduce(afterAnswer, leaves ? afterLeaving(lost) : lost);
-      const known = UNDER_WAY.includes(before.phase) || reads.some((next) => isNewRun(before, next));
+      const known = reads.some((next) => isNewRun(before, next));
       expect(kept.press?.problem ?? null).toBe(known ? null : 'lost');
     }),
   );

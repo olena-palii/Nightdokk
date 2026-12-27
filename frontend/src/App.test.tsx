@@ -200,7 +200,7 @@ describe('the product Settings page', () => {
     it('shows the steps, waits through the restart and reloads for the new version', async () => {
       settings['/api/updates/installation'] = { ...notStarted, phase: 'preparing', step: 'downloading' };
       await press();
-      expect(await screen.findByText(/Installing the newest version: downloading/)).toHaveAttribute('role', 'status');
+      expect(await screen.findByText(/Installing another version: downloading/)).toHaveAttribute('role', 'status');
       expect(screen.getByRole('button', { name: 'Update and reload' })).toBeDisabled();
       await answers({ phase: 'switching', short_commit: 'c41e7a9' });
       expect(screen.getByText(/Switching to version c41e7a9/)).toHaveAttribute('role', 'status');
@@ -366,9 +366,9 @@ describe('the product Settings page', () => {
       expect(screen.queryByText(/no network/)).not.toBeInTheDocument();
     });
 
-    it('says that nothing was installed when the version was already the newest', async () => {
-      await answers({ phase: 'newest', short_commit: 'aaaaaaa' });
-      expect(screen.getByText('Nothing was installed. Version aaaaaaa was already the newest.')).toBeInTheDocument();
+    it('says that nothing was installed when the version already runs', async () => {
+      await answers({ phase: 'already_running', short_commit: 'aaaaaaa' });
+      expect(screen.getByText('Nothing was installed, because version aaaaaaa already runs.')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Update and reload' })).toBeEnabled();
     });
 

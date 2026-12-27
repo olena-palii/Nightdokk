@@ -48,7 +48,7 @@ function Phase({ value }: { value: Installation }) {
   const problem = value.problem ?? 'the reason is unknown';
   switch (phase) {
     case 'preparing':
-      return <Progress>{`Installing the newest version: ${String(value.step)}. This takes a few minutes.`}</Progress>;
+      return <Progress>{`Installing another version: ${String(value.step)}. This takes a few minutes.`}</Progress>;
     case 'switching':
       return <Progress>{`Switching to version${nameOf(commit)}. Nightdokk will not answer for a moment.`}</Progress>;
     case 'stuck':
@@ -57,8 +57,8 @@ function Phase({ value }: { value: Installation }) {
       return <Problem>{`The last update failed, and the previous version keeps running. ${problem}`}</Problem>;
     case 'done':
       return <Updated value={value} />;
-    case 'newest':
-      return <p className="text-style-body">Nothing was installed. Version{nameOf(commit)} was already the newest.</p>;
+    case 'already_running':
+      return <p className="text-style-body">Nothing was installed, because version{nameOf(commit)} already runs.</p>;
     case 'none':
       return blocked === null ? <p className="text-style-caption">{ABOUT}</p> : null;
   }

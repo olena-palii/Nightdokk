@@ -164,7 +164,7 @@ def test_an_update_with_nothing_to_install_says_so_only_for_the_running_version(
     command.now("already_running", to={"commit": NEW})
 
     shown = _shown(_page(command, commit=NEW))
-    assert (shown["phase"], shown["short_commit"]) == ("newest", NEW[:7])
+    assert (shown["phase"], shown["short_commit"]) == ("already_running", NEW[:7])
     assert _shown(_page(command, commit=OLD))["phase"] == "none"
 
 

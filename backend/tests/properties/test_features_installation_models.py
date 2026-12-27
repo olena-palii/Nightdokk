@@ -32,7 +32,7 @@ def test_success_and_failure_are_never_mixed_up(status: CommandStatus, running: 
     update = status.update
     shown = installation_of(status, running)
 
-    if shown.phase in {"done", "newest"}:
+    if shown.phase in {"done", "already_running"}:
         assert update is not None
         assert update.to is not None
         assert update.to.commit == running
