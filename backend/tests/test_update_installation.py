@@ -181,7 +181,7 @@ def test_a_failed_update_shows_its_reason_and_can_be_tried_again(result: dict[st
     command.now(**result)
     page = _page(command)
     shown = _shown(page)
-    assert (shown["phase"], shown["problem"]) == ("failed", "no network")
+    assert (shown["phase"], shown["problem"], shown["run"]) == ("failed", "no network", "one")
 
     assert page.post(INSTALL).json()["phase"] == "preparing"
 

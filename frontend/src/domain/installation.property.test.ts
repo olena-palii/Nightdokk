@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { expect, it } from 'vitest';
 import {
   afterAnswer,
-  afterLeaving,
+  untilNextRead,
   afterRefusal,
   afterSilence,
   canStart,
@@ -23,6 +23,7 @@ const installation = fc.record({
   blocked: fc.option(fc.string()),
   running_commit: fc.option(commit),
   start_again: fc.boolean(),
+  run: fc.option(fc.constantFrom('one', 'two')),
 }) satisfies fc.Arbitrary<Installation>;
 
 it('calls silence a restart only during an update, counted from its beginning', () => {
@@ -39,7 +40,7 @@ it('calls silence a restart only during an update, counted from its beginning', 
 it('counts a silence again after the page was left, and still knows about the update', () => {
   fc.assert(
     fc.property(installation, (last) => {
-      const back = afterLeaving(afterSilence(afterAnswer(last), 'no answer', 1));
+      const back = untilNextRead(afterSilence(afterAnswer(last), 'no answer', 1));
       expect(viewOf(back)).toEqual(UNDER_WAY.includes(last.phase) ? { status: 'ready', value: last } : { status: 'loading' });
       expect(canStart(viewOf(back))).toBe(false);
       expect(viewOf(afterSilence(back, 'no answer', 900_000))).toEqual(viewOf(afterSilence(afterAnswer(last), 'no answer', 900_000)));

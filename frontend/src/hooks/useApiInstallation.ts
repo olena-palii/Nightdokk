@@ -2,11 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError } from '@/api/client';
 import {
   afterAnswer,
-  afterLeaving,
   afterRefusal,
   afterSilence,
   needsReload,
   NOTHING_READ,
+  untilNextRead,
   viewOf,
   type Installation,
 } from '@/domain/installation';
@@ -48,25 +48,24 @@ export function useApiInstallation(shown: boolean, version: UpdatesStore['versio
     return () => {
       fresh.stop();
       source.current = null;
-      setReading(afterLeaving);
+      setReading(untilNextRead);
     };
   }, [shown, show]);
 
   const startUpdate = useCallback(async () => {
-    const asked = source.current;
     try {
-      const installation = await api.startUpdate(AbortSignal.timeout(START_MS));
-      if (asked === null || asked !== source.current) return;
-      show(installation);
-      asked.readAgain();
+      await api.startUpdate(AbortSignal.timeout(START_MS));
     } catch (error) {
       const refused = error instanceof ApiError && error.status === REFUSED;
       const reason = error instanceof Error ? error.message : String(error);
       throw new Error(`${refused ? 'The update was not started' : 'It is not known whether the update started'}: ${reason}`, {
         cause: error,
       });
+    } finally {
+      setReading(untilNextRead);
+      source.current?.readAgain();
     }
-  }, [show]);
+  }, []);
 
   return useMemo(() => ({ installation: viewOf(reading), startUpdate }), [reading, startUpdate]);
 }

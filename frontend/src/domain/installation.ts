@@ -6,6 +6,7 @@ export interface Installation {
   blocked: string | null;
   running_commit: string | null;
   start_again: boolean;
+  run: string | null;
 }
 
 export interface Reading {
@@ -36,7 +37,7 @@ export const afterSilence = ({ last, silentSince }: Reading, problem: string, no
   silentSince: silentSince ?? now,
 });
 
-export const afterLeaving = ({ last }: Reading): Reading => (last && isUnderWay(last) ? afterAnswer(last) : NOTHING_READ);
+export const untilNextRead = ({ last }: Reading): Reading => (last && isUnderWay(last) ? afterAnswer(last) : NOTHING_READ);
 
 export function viewOf({ last, problem, silentSince }: Reading): InstallationView {
   if (problem === null) return last ? { status: 'ready', value: last } : { status: 'loading' };
@@ -45,6 +46,10 @@ export function viewOf({ last, problem, silentSince }: Reading): InstallationVie
 }
 
 export const goesOn = (view: InstallationView) => view.status === 'restarting' || (view.status === 'ready' && isUnderWay(view.value));
+
+export const runOf = (view: InstallationView) => (view.status === 'ready' ? view.value.run : null);
+
+export const provesRun = (view: InstallationView, runBefore: string | null) => goesOn(view) || ![null, runBefore].includes(runOf(view));
 
 export function canStart(view: InstallationView): boolean {
   return view.status === 'ready' && view.value.blocked === null && !goesOn(view);

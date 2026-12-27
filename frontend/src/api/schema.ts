@@ -624,6 +624,7 @@ export interface components {
       blocked: string | null;
       phase: 'none' | 'preparing' | 'switching' | 'stuck' | 'done' | 'newest' | 'failed';
       problem: string | null;
+      run: string | null;
       running_commit: string | null;
       short_commit: string | null;
       start_again: boolean;

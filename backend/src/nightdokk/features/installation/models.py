@@ -25,6 +25,7 @@ class Installation(BaseModel):
     blocked: str | None = None
     running_commit: str | None = None
     start_again: bool = False
+    run: str | None = None
 
     @property
     def is_under_way(self) -> bool:
@@ -36,6 +37,7 @@ class InstalledVersion(BaseModel):
 
 
 class UpdateRecord(BaseModel):
+    id: str | None = None
     phase: str
     step: str | None = None
     to: InstalledVersion | None = None

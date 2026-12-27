@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { canStart, goesOn, isSilentForLong, type Installation, type InstallationView } from '@/domain/installation';
+import { canStart, isSilentForLong, provesRun, runOf, type Installation, type InstallationView } from '@/domain/installation';
 import { useInstallationStore } from '@/store/installation';
 import { Button, TitledPanel, useNow } from '@/ui';
 
@@ -81,26 +81,27 @@ function State({ installation }: { installation: InstallationView }) {
 export function InstallPanel() {
   const { installation, startUpdate } = useInstallationStore();
   const [starting, setStarting] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ reason: string; runBefore: string | null } | null>(null);
   const start = async () => {
+    const runBefore = runOf(installation);
     setStarting(true);
     setFailure(null);
     try {
       await startUpdate();
     } catch (error) {
-      setFailure(error instanceof Error ? error.message : String(error));
+      setFailure({ reason: error instanceof Error ? error.message : String(error), runBefore });
     } finally {
       setStarting(false);
     }
   };
   const blocked = installation.status === 'ready' ? installation.value.blocked : null;
-  if (goesOn(installation) && failure !== null) setFailure(null);
+  if (failure !== null && provesRun(installation, failure.runBefore)) setFailure(null);
   return (
     <TitledPanel title="Update">
       <div className="space-y-3 px-4 py-3">
         <State installation={installation} />
         {blocked === null ? null : <p className="text-style-caption">{blocked}</p>}
-        {failure === null ? null : <Problem>{failure}</Problem>}
+        {failure === null ? null : <Problem>{failure.reason}</Problem>}
         <Button variant="primary" disabled={starting || !canStart(installation)} onClick={() => void start()}>
           Update and reload
         </Button>

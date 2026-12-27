@@ -44,6 +44,7 @@ const notStarted = {
   blocked: null,
   running_commit: currentVersion.commit,
   start_again: false,
+  run: null,
 };
 
 const waitingRun = {
@@ -262,6 +263,39 @@ describe('the product Settings page', () => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       await answers({ phase: 'failed', problem: 'no network' });
       expect(screen.getByRole('alert')).toHaveTextContent('The last update failed, and the previous version keeps running. no network');
+    });
+
+    it('says that a start is not known only until another run of the update is read', async () => {
+      const failed = { phase: 'failed', problem: 'no network' };
+      await answers({ ...failed, run: 'one' });
+      const answering = globalThis.fetch;
+      vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+        init?.method === 'POST' ? Promise.reject(new TypeError('Failed to fetch')) : answering(url, init),
+      );
+      await press();
+      await answers({ ...failed, run: 'one' });
+      expect(screen.getByText(/^It is not known whether the update started/)).toBeInTheDocument();
+
+      await answers({ ...failed, run: 'two' });
+      expect(screen.queryByText(/^It is not known whether the update started/)).not.toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent('no network');
+    });
+
+    it('shows what it read last, not a late answer to the press', async () => {
+      const answering = globalThis.fetch;
+      let answerPress: (response: Response) => void = () => undefined;
+      vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+        init?.method === 'POST' ? new Promise<Response>((resolve) => (answerPress = resolve)) : answering(url, init),
+      );
+      await press();
+      await answers({ phase: 'failed', problem: 'no network', run: 'one' });
+      vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+      await act(async () => {
+        answerPress(await reply({ ...notStarted, phase: 'preparing', step: 'downloading', run: 'one' }, 202));
+        await vi.advanceTimersByTimeAsync(100);
+      });
+      expect(screen.queryByText(/^Nightdokk is restarting|downloading/)).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Update and reload' })).toBeDisabled();
     });
 
     it('asks nothing while another section is open', async () => {

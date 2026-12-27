@@ -10,6 +10,7 @@ const NOT_STARTED: Installation = {
   blocked: null,
   running_commit: null,
   start_again: false,
+  run: null,
 };
 
 export function useMockInstallation() {
