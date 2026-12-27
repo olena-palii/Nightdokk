@@ -1,15 +1,27 @@
 import os
 import shutil
+import signal
 import subprocess
 from collections.abc import Callable, Generator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Event
+from time import monotonic
 from typing import NamedTuple
 
 from nightdokk.core.ports import VcsError
 
 _NEVER_PROMPT = {"GIT_TERMINAL_PROMPT": "0"}
+
+_NEVER_ASK = _NEVER_PROMPT | {
+    "GCM_INTERACTIVE": "never",
+    "GIT_ASKPASS": "",
+    "SSH_ASKPASS_REQUIRE": "never",
+}
+
+_NETWORK_SECONDS = 60.0
+_STOP_CHECK_SECONDS = 0.2
 
 _CLONE_ENVIRONMENT = _NEVER_PROMPT | {
     "GIT_ATTR_NOSYSTEM": "1",
@@ -66,6 +78,24 @@ def _run(command: list[str], cwd: Path, environment: Mapping[str, str], args: Se
     if result.returncode != 0:
         raise VcsError(f"{shown} failed: {result.stderr.decode(errors='replace').strip()}")
     return result.stdout.decode(errors="replace")
+
+
+def _kill_group(process: subprocess.Popen[bytes]) -> None:
+    with suppress(ProcessLookupError, PermissionError):
+        os.killpg(process.pid, signal.SIGKILL)
+    process.communicate()
+
+
+def _wait_for(process: subprocess.Popen[bytes], shown: str, stopped: Event) -> bytes:
+    deadline = monotonic() + _NETWORK_SECONDS
+    while True:
+        try:
+            return process.communicate(timeout=_STOP_CHECK_SECONDS)[1]
+        except subprocess.TimeoutExpired:
+            if stopped.is_set():
+                raise VcsError(f"{shown} was stopped") from None
+            if monotonic() >= deadline:
+                raise VcsError(f"{shown} did not finish in {_NETWORK_SECONDS:g} seconds") from None
 
 
 def _clone_environment(home: Path) -> dict[str, str]:
@@ -189,6 +219,28 @@ class Git:
 
     def run(self, args: Sequence[str], cwd: Path) -> str:
         return _run([str(self._git), *args], cwd, os.environ | _NEVER_PROMPT, args)
+
+    def run_over_network(self, args: Sequence[str], cwd: Path, stopped: Event) -> None:
+        shown = f"git {' '.join(args)}"
+        try:
+            process = subprocess.Popen(
+                [str(self._git), *args],
+                cwd=cwd,
+                env=os.environ | _NEVER_ASK,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                start_new_session=True,
+            )
+        except OSError as exc:
+            raise VcsError(f"{shown} failed to execute: {exc}") from exc
+        try:
+            errors = _wait_for(process, shown, stopped)
+        except BaseException:
+            _kill_group(process)
+            raise
+        if process.returncode != 0:
+            raise VcsError(f"{shown} failed: {errors.decode(errors='replace').strip()}")
 
     def run_in_scratch(self, git_dir: Path, args: Sequence[str]) -> str:
         home = git_dir.parent

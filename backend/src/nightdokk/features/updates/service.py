@@ -1,0 +1,110 @@
+import logging
+from datetime import datetime, timedelta
+from threading import Event
+from typing import Protocol
+
+from nightdokk.core.ports import ClockPort, MainComparison, RunningCode, VcsError
+from nightdokk.features.updates.models import MissingCommit, UpdateState, UpdateStatus
+
+_logger = logging.getLogger(__name__)
+_CHECK_INTERVAL = timedelta(minutes=30)
+_RETRY_INTERVAL = timedelta(minutes=5)
+_LISTED_COMMITS = 100
+_SHORT_COMMIT = 7
+
+
+class CodeRepository(Protocol):
+    def running_code(self) -> RunningCode: ...
+
+    def has_remote(self) -> bool: ...
+
+    def fetch_main(self, stopped: Event) -> None: ...
+
+    def compare_with_main(self, commit: str, limit: int) -> MainComparison: ...
+
+
+def _state(comparison: MainComparison, *, changed: bool) -> UpdateState:
+    if comparison.ahead > 0:
+        return "diverged"
+    if comparison.behind > 0:
+        return "behind"
+    return "local_changes" if changed else "up_to_date"
+
+
+def _changed(status: UpdateStatus, **changes: object) -> UpdateStatus:
+    return UpdateStatus.model_validate(status.model_dump() | changes)
+
+
+class UpdateService:
+    def __init__(self, code: CodeRepository | None, clock: ClockPort) -> None:
+        self._code = code
+        self._clock = clock
+        self._next_check: datetime | None = None
+        self._startup = self._at_startup(code)
+        self._status = self._startup
+
+    def status(self) -> UpdateStatus:
+        return self._status
+
+    def check_if_due(self, stopped: Event) -> None:
+        commit = self._startup.commit
+        if self._code is None or commit is None:
+            return
+        if self._next_check is not None and self._clock.now() < self._next_check:
+            return
+        succeeded = self._check(self._code, commit, stopped)
+        interval = _CHECK_INTERVAL if succeeded else _RETRY_INTERVAL
+        self._next_check = self._clock.now() + interval
+
+    def _at_startup(self, code: CodeRepository | None) -> UpdateStatus:
+        running = None if code is None else self._running_code(code)
+        if running is None:
+            return UpdateStatus(state="unknown_version")
+        return UpdateStatus(
+            state="checking",
+            commit=running.commit,
+            short_commit=running.commit[:_SHORT_COMMIT],
+            has_local_changes=running.changed,
+        )
+
+    def _running_code(self, code: CodeRepository) -> RunningCode | None:
+        try:
+            return code.running_code()
+        except VcsError as exc:
+            _logger.warning("The running version of Nightdokk is unknown: %s", exc)
+            return None
+
+    def _check(self, code: CodeRepository, commit: str, stopped: Event) -> bool:
+        try:
+            if not code.has_remote():
+                self._status = _changed(self._startup, state="no_remote")
+                return True
+            code.fetch_main(stopped)
+            comparison = code.compare_with_main(commit, _LISTED_COMMITS)
+        except Exception as exc:
+            self._fail(exc, stopping=stopped.is_set())
+            return False
+        self._status = self._compared(comparison)
+        return True
+
+    def _fail(self, error: Exception, *, stopping: bool) -> None:
+        if not stopping and self._status.state != "check_failed":
+            _logger.warning("Nightdokk could not check for updates: %s", error)
+        self._status = _changed(self._status, state="check_failed")
+
+    def _compared(self, comparison: MainComparison) -> UpdateStatus:
+        return _changed(
+            self._startup,
+            state=_state(comparison, changed=self._startup.has_local_changes),
+            ahead=comparison.ahead,
+            behind=comparison.behind,
+            missing=[
+                MissingCommit(
+                    commit=commit.commit,
+                    short_commit=commit.commit[:_SHORT_COMMIT],
+                    title=commit.title,
+                )
+                for commit in comparison.missing
+            ],
+            checked_at=self._clock.now(),
+        )

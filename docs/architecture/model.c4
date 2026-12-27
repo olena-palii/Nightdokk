@@ -377,6 +377,9 @@ model {
         settings = module 'settings/' {
           description 'Reads and changes the saved settings, such as daily backups'
         }
+        updates = module 'updates/' {
+          description 'Says which commit is running and how far it is behind main'
+        }
 
         // The same five parts in every feature folder: `*` stands for the feature's name.
         domain = module 'features/*/models.py, ports.py' {
@@ -576,6 +579,7 @@ model {
   control.features.doctor_database -[uses]-> control.adapters.sqlite 'reads the database through'
   control.features.doctor_database -[uses]-> control.core.ports 'uses'
   control.features.settings -[uses]-> control.services.retention 'turns backups on and off through'
+  control.features.updates -[uses]-> control.core.ports 'reads the time and compares commits through'
   control.features.issues -[uses]-> control.adapters.sqlite 'stores issues and reads runs through'
   control.features.issues -[uses]-> control.core.ports 'uses'
   control.features.local_checks -[uses]-> control.services.sessions 'starts check containers through the session host of'

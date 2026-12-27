@@ -132,6 +132,8 @@ ignore_names = [
     "capture_signals",
     "this_device",
     "on_this_computer",
+    "short_commit",
+    "checked_at",
 ]
 
 [tool.pyright]

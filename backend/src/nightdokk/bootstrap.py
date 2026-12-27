@@ -19,6 +19,7 @@ from fastapi import FastAPI
 from starlette.types import Lifespan
 
 from nightdokk import __version__
+from nightdokk.adapters.code_repository import GitCodeRepository
 from nightdokk.adapters.env import load_feature_flags_from_env, load_podman_limits_from_env
 from nightdokk.adapters.host import LocalHost
 from nightdokk.adapters.lan import LinkSocket, NoHomeNetworkError, home_address, when_stdin_closes
@@ -88,6 +89,7 @@ from nightdokk.features.local_checks import feature as local_checks
 from nightdokk.features.prototype_link import feature as prototype_link
 from nightdokk.features.remote_access import feature as remote_access
 from nightdokk.features.settings import feature as settings
+from nightdokk.features.updates import feature as updates
 
 
 class SystemClock:
@@ -103,6 +105,7 @@ class SessionRuntime:
     image: str
     clock: ClockPort
     home: Path
+    code: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -281,6 +284,8 @@ def _compose(
         app,
         remote_access.RemoteAccessWiring(clock, home_address, build_product_pages),
     )
+    code = None if runtime.code is None else GitCodeRepository(git_binary, runtime.code)
+    updates.install(app, code, clock)
     return app, service
 
 
@@ -354,6 +359,7 @@ def _compose_from_env() -> tuple[FastAPI, SessionService]:
             image=image,
             clock=SystemClock(),
             home=Path(__file__).resolve().parents[3],
+            code=Path(__file__).resolve().parents[3],
         ),
     )
 

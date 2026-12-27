@@ -138,6 +138,16 @@ Nightdokk is the home repository: it keeps the skills, agent settings, and rules
 - **`npm run check:projects`** validates them with `repo_checks/project_config.py`. The [projects guide](./docs/projects.md) has the format and what is checked.
 - **Pull request labels:** `repo_checks/labels.py` computes `area/`, `feature/`, `lang/`, and `size/` labels from a pull request's changed files and its project's config. On GitHub, the `Repository checks` job of the `ci.yml` workflow applies them to Nightdokk's own pull requests; see the [projects guide](./docs/projects.md#labels).
 
+### 2.8 The running version
+
+Nightdokk has no version numbers, so the commit is the version. `GET /api/updates` (`features/updates/`) says which commit runs and how it compares with `main` of the `origin` remote.
+
+- **The running commit** is read once, at startup, from the folder the code runs from, together with whether tracked files there were changed. That folder can move to another commit later without changing the answer. A folder that is not the top of its own Git checkout has the state `unknown_version`.
+- **Checking:** a background thread fetches `main` at startup and then every 30 minutes, or 5 minutes after a failed check. A request only reads the last result. A fetch that takes longer than 60 seconds is ended, and so is one under way when Nightdokk stops. Git never asks for a password there.
+- **What the fetch changes:** only new objects and the ref `refs/nightdokk/latest-main` of that repository. Your branches, `origin/main`, tags, `FETCH_HEAD`, index, and files stay as they are.
+- **States:** `up_to_date` and `behind` mean that `main` has the running commit. `diverged` means the running commit has commits that `main` does not. `local_changes` is the newest commit with changed files. A detached checkout is compared by its commit like any other. `checking`, `no_remote`, `check_failed`, and `unknown_version` mean that it is not known. After a failed check, the numbers, the commits, and `checked_at` are those of the last check that worked.
+- **Missing commits:** `behind` counts all of them, and `missing` lists the newest 100.
+
 ## 3. Backend layers
 
 Dependencies point inward: `api/` → `app/` → `core/`, and `adapters/` → `core/`. `bootstrap.py` connects them. An endpoint only calls a service in `app/`: it imports nothing from `adapters/`, only errors from `core/ports.py`, and no name ending in `Port`, `Repository` or `Repositories`, which `npm run check:architecture` checks by the imported module and name, and the services keep their repositories private. The [architecture model](./docs/architecture/README.md) holds the exact rules as a table, and `npm run check:architecture` enforces them.
