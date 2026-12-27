@@ -46,19 +46,25 @@ case "$1 $3 $4" in
 esac
 """
 
+_NPM = """#!/bin/sh
+while [ "$1" != "--outDir" ]; do shift; done
+echo "the product" > "$2/index.html"
+if [ -p "{fifos}/building" ]; then
+  (exec 9> "{fifos}/building"; echo "$2" >&9; cat "{fifos}/release") &
+  wait
+fi
+"""
+
 _START = """
+import os
 import runpy
 from pathlib import Path
 
 from nightdokk import bootstrap
-
-
-def build_pages(folder: Path) -> None:
-    (folder / "index.html").write_text("the product", encoding="utf-8")
-
+from nightdokk.adapters import web_build
 
 bootstrap.home_address = lambda: "127.0.0.1"
-bootstrap.build_product_pages = build_pages
+web_build._FRONTEND = Path(os.environ["TEST_FRONTEND"])
 runpy.run_module("nightdokk", run_name="__main__")
 """
 
@@ -186,8 +192,10 @@ def start(tmp_path: Path) -> Iterator[Start]:
         os.mkfifo(fifos / name)
     binary = tmp_path / "bin" / "podman"
     binary.parent.mkdir()
-    binary.write_text(_PODMAN.format(fifos=fifos), encoding="utf-8")
-    binary.chmod(0o755)
+    for program, script in ((binary, _PODMAN), (binary.with_name("npm"), _NPM)):
+        program.write_text(script.format(fifos=fifos), encoding="utf-8")
+        program.chmod(0o755)
+    (tmp_path / "frontend" / "node_modules").mkdir(parents=True)
     repo = tmp_path / "repo"
     subprocess.run([GIT, "init", "-b", "main", repo], check=True, capture_output=True)
     subprocess.run(
@@ -226,6 +234,7 @@ def start(tmp_path: Path) -> Iterator[Start]:
                 "PATH": f"{binary.parent}{os.pathsep}{os.environ['PATH']}",
                 "NIGHTDOKK_DB_PATH": str(tmp_path / "dock.db"),
                 "NIGHTDOKK_SESSION_IMAGE": "image",
+                "TEST_FRONTEND": str(tmp_path / "frontend"),
             },
             stderr=subprocess.PIPE,
             text=True,
@@ -325,3 +334,49 @@ def test_live_streams_end_at_the_stop_and_continue_after_a_restart(
         assert missed > 0
         rest = _event_ids(restarted.open_stream(session_id, listener, ids[-1]))
         assert ids + [next(rest) for _ in range(missed)] == stored
+
+
+@pytest.mark.parametrize("asked_by", ["start", "user"])
+def test_a_stop_ends_the_site_build_and_its_children(
+    start: Start, tmp_path: Path, asked_by: str
+) -> None:
+    building = tmp_path / "fifos" / "building"
+    server = start(60)
+    device = server.connect_device() if asked_by == "start" else None
+    os.mkfifo(building)
+    if asked_by == "start":
+        server.process.send_signal(signal.SIGTERM)
+        assert server.process.wait(_SAFETY) == -signal.SIGTERM
+        server = start(60)
+    answers: list[tuple[int, bytes]] = []
+
+    def turn_on() -> None:
+        body = {"enabled": True}
+        answers.append(server.send("PUT", "/api/remote-access", body, server.main))
+
+    request = Thread(target=turn_on)
+    if asked_by == "user":
+        request.start()
+    said_by_the_build: Queue[str] = Queue()
+
+    def listen() -> None:
+        with building.open(encoding="utf-8") as held_by_the_build:
+            said_by_the_build.put(held_by_the_build.readline())
+            said_by_the_build.put(held_by_the_build.read())
+
+    Thread(target=listen, daemon=True).start()
+    folder = Path(said_by_the_build.get(timeout=_SAFETY).strip())
+    assert (folder / "index.html").is_file()
+
+    server.process.send_signal(signal.SIGTERM)
+
+    assert server.process.wait(_SAFETY) == -signal.SIGTERM
+    assert said_by_the_build.get(timeout=_SAFETY) == ""
+    assert not folder.exists()
+    if device is None:
+        request.join(_SAFETY)
+        assert [status for status, _ in answers] == [503]
+        return
+    building.unlink()
+    restarted = start(60, listeners=2)
+    assert restarted.send("GET", "/", {}, device) == (200, b"the product\n")
