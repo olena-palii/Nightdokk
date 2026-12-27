@@ -71,16 +71,6 @@ def _fold_log_into(path: Path, busy_seconds: float) -> None:
         raise RuntimeError(f"{path} is in use")
 
 
-def _refuse_shared_files(*databases: Path) -> None:
-    seen: set[Path] = set()
-    for database in databases:
-        pending = _beside(database, ".pending")
-        files = {_beside(path, end) for path in (database, pending) for end in ("", "-wal", "-shm")}
-        if seen & files:
-            raise RuntimeError(f"{database} is already used for another copy of the database")
-        seen |= files
-
-
 def _check_every_page(copy: Path, busy_seconds: float) -> None:
     with closing(sqlite3.connect(copy, timeout=busy_seconds)) as conn:
         found = conn.execute("PRAGMA integrity_check(1)").fetchone()[0]
@@ -89,19 +79,21 @@ def _check_every_page(copy: Path, busy_seconds: float) -> None:
 
 
 class UpdateCopy:
-    def __init__(self, database: Path, copy: Path, *, busy_seconds: float = 5) -> None:
+    def __init__(self, database: Path, folder: Path, *, busy_seconds: float = 5) -> None:
         self._busy_seconds = busy_seconds
-        self._database = database
-        self._copy = copy
+        self._database = database.resolve()
+        self._reserved = (database.parent, self._database.parent)
+        self._folder = folder
+        self._copy = folder / "before-update.db"
+        self._replaced = folder / "replaced.db"
 
     @_database_errors()
     def make(self) -> None:
-        _refuse_shared_files(self._database, self._copy)
         if not self._database.is_file():
             raise FileNotFoundError(f"There is no database at {self._database}")
-        self._copy.parent.mkdir(parents=True, exist_ok=True)
-        if self._copy.parent.stat().st_dev != self._database.stat().st_dev:
-            raise RuntimeError(f"{self._copy} must be on the same disk as {self._database}")
+        self._prepare_folder()
+        if self._folder.stat().st_dev != self._database.stat().st_dev:
+            raise RuntimeError(f"{self._folder} must be on the same disk as {self._database}")
         pending = _beside(self._copy, ".pending")
         for old in (pending, self._copy):
             old.unlink(missing_ok=True)
@@ -113,11 +105,11 @@ class UpdateCopy:
             source.close()
         _sync(pending)
         pending.replace(self._copy)
-        _sync(self._copy.parent)
+        _sync(self._folder)
 
     @_database_errors()
-    def restore(self, replaced: Path) -> bool:
-        _refuse_shared_files(self._database, self._copy, replaced)
+    def restore(self) -> bool:
+        self._prepare_folder()
         current = _applied(self._database, self._busy_seconds)
         if not self._copy.exists():
             known = {path.name for path in migration_files(migration_directories())}
@@ -135,22 +127,27 @@ class UpdateCopy:
         _sync(self._copy)
         if current is not None:
             _fold_log_into(self._database, self._busy_seconds)
-        self._replace_database(replaced)
+        self._replace_database()
         return True
 
-    def _replace_database(self, replaced: Path) -> None:
-        if self._database.exists() and not self._is_kept_as(replaced):
-            replaced.unlink(missing_ok=True)
-            _remove_logs(replaced)
-            os.link(self._database, replaced)
+    def _prepare_folder(self) -> None:
+        self._folder.mkdir(parents=True, exist_ok=True)
+        if any(self._folder.samefile(folder) for folder in self._reserved):
+            raise RuntimeError(f"{self._folder} holds the database, so it cannot hold copies")
+
+    def _replace_database(self) -> None:
+        if self._database.exists() and not self._is_kept():
+            self._replaced.unlink(missing_ok=True)
+            _remove_logs(self._replaced)
+            os.link(self._database, self._replaced)
         log = _beside(self._database, "-wal")
         if log.exists():
-            log.replace(_beside(replaced, "-wal"))
+            log.replace(_beside(self._replaced, "-wal"))
         _remove_logs(self._database)
-        _sync(replaced.parent)
+        _sync(self._folder)
         self._copy.replace(self._database)
         _sync(self._database.parent)
-        _sync(self._copy.parent)
+        _sync(self._folder)
 
-    def _is_kept_as(self, replaced: Path) -> bool:
-        return replaced.exists() and replaced.samefile(self._database)
+    def _is_kept(self) -> bool:
+        return self._replaced.exists() and self._replaced.samefile(self._database)
