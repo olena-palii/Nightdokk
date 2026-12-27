@@ -502,6 +502,24 @@ def test_the_copy_and_the_kept_log_are_on_the_disk_before_the_database_is_replac
     assert steps == [dock.copy, dock.versions, log, *folders, dock.path, *folders]
 
 
+@pytest.mark.parametrize("change", ["migrated", "damaged"])
+def test_a_finished_restore_is_not_reported_for_a_database_that_was_changed_since(
+    dock: Dock, capsys: pytest.CaptureFixture[str], change: str
+) -> None:
+    dock.path.write_bytes(b"broken" * 1000)
+    assert dock.run("restore") == 0
+    if change == "migrated":
+        dock.update()
+    else:
+        _damage_table(dock.path, "sessions")
+    left = dock.path.read_bytes()
+
+    assert dock.run("restore") == 1
+
+    assert "has no copy to put back" in capsys.readouterr().err
+    assert dock.path.read_bytes() == left
+
+
 def test_a_new_copy_after_a_restore_does_not_change_the_database(dock: Dock) -> None:
     dock.update()
     assert dock.run("restore") == 0
@@ -651,7 +669,7 @@ def test_a_missing_or_broken_copy_never_replaces_the_database(
     assert "is damaged" in capsys.readouterr().err
     dock.copy.unlink()
     assert dock.run("restore") == 1
-    assert "is missing" in capsys.readouterr().err
+    assert "has no copy to put back" in capsys.readouterr().err
     assert not dock.is_old()
 
 

@@ -228,7 +228,7 @@ class Model:
         if state.damaged or not self._has(Protection.KEEP_WHAT_IS_NOT_MIGRATED):
             restores = True
         if not restores or state.copy is Copy.NONE:
-            return state
+            return replace(state, copy=Copy.NONE)
         return replace(
             state,
             schema=Version.NEW if state.copy is Copy.OF_NEW_SCHEMA else Version.OLD,

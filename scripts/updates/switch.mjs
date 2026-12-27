@@ -245,6 +245,7 @@ export class VersionSwitch {
       return null;
     }
     const replaced = result === 'restored' ? this.#replaced : null;
+    if (!replaced) this.#removeCopy();
     try {
       const failed = { phase: 'failed', problem: this.#problem, finishedAt: new Date().toISOString(), replaced };
       this.#record(update, 'trying', failed);

@@ -26,7 +26,9 @@ def _is_broken(error: sqlite3.Error) -> bool:
 
 class MissingCopyError(RuntimeError):
     def __init__(self, copy: Path) -> None:
-        super().__init__(f"The database was updated or is damaged, and its copy {copy} is missing")
+        super().__init__(
+            f"The database was updated or is damaged, and {copy} has no copy to put back"
+        )
 
 
 class UnfinishedRestoreError(RuntimeError):
@@ -164,18 +166,24 @@ class UpdateCopy:
         if self._is_put_aside():
             raise UnfinishedRestoreError(self._database)
 
+    def _has_copy(self) -> bool:
+        return _exists(self._copy) and not _is_same_file(self._copy, self._database)
+
     @_database_errors()
     def restore(self) -> bool:
-        if not _is_same_file(self._copy, self._database):
-            if _exists(self._database):
-                with _only_user_of(self._database, self._busy_seconds) as conn:
-                    if self._can_stay(conn):
-                        return False
+        is_finished = _is_same_file(self._copy, self._database)
+        if _exists(self._database):
+            with _only_user_of(self._database, self._busy_seconds) as conn:
+                can_stay = self._can_stay(conn)
+                if not can_stay:
                     self._put_back(conn)
-            elif _exists(_beside(self._database, "-wal")):
-                raise RuntimeError(f"{self._database} is missing, but its log is still there")
-            else:
-                self._put_back(None)
+        elif _exists(_beside(self._database, "-wal")):
+            raise RuntimeError(f"{self._database} is missing, but its log is still there")
+        else:
+            can_stay = False
+            self._put_back(None)
+        if can_stay and not is_finished:
+            return False
         self._sync_folders()
         return True
 
@@ -183,7 +191,7 @@ class UpdateCopy:
         current = _applied(conn)
         if not current or self._is_put_aside():
             return False
-        if _exists(self._copy):
+        if self._has_copy():
             with closing(sqlite3.connect(self._copy, timeout=self._busy_seconds)) as copy:
                 is_old = current == _applied(copy)
         else:
@@ -191,7 +199,7 @@ class UpdateCopy:
         return is_old and _damage(conn) is None
 
     def _put_back(self, current: sqlite3.Connection | None) -> None:
-        if not _exists(self._copy):
+        if not self._has_copy():
             raise MissingCopyError(self._copy)
         self._prepare(self._copy)
         if not self._is_log_put_aside():
