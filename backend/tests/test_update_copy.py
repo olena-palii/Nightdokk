@@ -27,7 +27,7 @@ class Dock:
     def __init__(self, folder: Path) -> None:
         self.folder = folder
         self.path = folder / "data" / "dock.db"
-        self.versions = folder / "versions"
+        self.versions = self.path.with_name("versions")
         self.copy = self.versions / "before-update.db"
         self.replaced = self.versions / "replaced.db"
         database = Database(self.path)
@@ -40,7 +40,7 @@ class Dock:
         database.close()
 
     def run(self, action: str) -> int:
-        return feature.run([action, "--folder", str(self.versions)], self.path, lambda _: None)
+        return feature.run([action], self.path, lambda _: None)
 
     def update(self, sql: str = "CREATE TABLE newer (id TEXT);") -> None:
         folder = self.folder / "update"
@@ -71,6 +71,16 @@ class Dock:
         with closing(sqlite3.connect(self.path)) as conn:
             newer = conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'newer'").fetchone()
         return newer is None
+
+
+def _damage_table(path: Path, table: str) -> None:
+    with closing(sqlite3.connect(path)) as conn:
+        size = conn.execute("PRAGMA page_size").fetchone()[0]
+        query = "SELECT rootpage FROM sqlite_master WHERE name = ?"
+        page = conn.execute(query, (table,)).fetchone()[0]
+    with path.open("r+b") as file:
+        file.seek((page - 1) * size)
+        file.write(b"broken" * 100)
 
 
 @pytest.fixture
@@ -140,6 +150,17 @@ def test_a_database_that_cannot_be_read_gives_way_to_the_copy_without_access(doc
 
     assert dock.is_old()
     assert dock.devices() == []
+
+
+def test_damage_outside_the_list_of_devices_turns_access_off_too(dock: Dock) -> None:
+    dock.update()
+    _damage_table(dock.path, "schema_migrations")
+
+    assert dock.run("restore") == 0
+
+    assert dock.is_old()
+    assert dock.devices() == []
+    assert not dock.access_is_on()
 
 
 def test_a_repeated_restore_keeps_the_log_that_was_already_put_aside(
@@ -224,7 +245,7 @@ def test_what_a_killed_version_left_in_its_log_is_kept_aside(dock: Dock) -> None
 
 def test_a_failed_read_or_a_busy_log_is_no_reason_to_replace_the_database(dock: Dock) -> None:
     dock.update()
-    copy = UpdateCopy(dock.path, dock.versions, busy_seconds=0)
+    copy = UpdateCopy(dock.path, busy_seconds=0)
     with closing(sqlite3.connect(dock.path)) as reader:
         reader.execute("BEGIN")
         reader.execute("SELECT count(*) FROM newer").fetchone()
@@ -255,13 +276,7 @@ def test_a_missing_or_broken_copy_never_replaces_the_database(
 def test_a_copy_with_a_damaged_page_never_replaces_the_database(
     dock: Dock, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    with closing(sqlite3.connect(dock.copy)) as conn:
-        size = conn.execute("PRAGMA page_size").fetchone()[0]
-        query = "SELECT rootpage FROM sqlite_master WHERE name = 'sessions'"
-        page = conn.execute(query).fetchone()[0]
-    with dock.copy.open("r+b") as file:
-        file.seek((page - 1) * size)
-        file.write(b"broken" * 100)
+    _damage_table(dock.copy, "sessions")
     dock.update()
     assert dock.run("restore") == 1
     assert "damaged" in capsys.readouterr().err
@@ -281,31 +296,12 @@ def test_a_busy_list_of_devices_is_no_reason_to_turn_access_off(dock: Dock) -> N
     assert dock.devices() == ["tablet", "phone"]
 
 
-@pytest.mark.parametrize("through_a_link", [False, True])
-def test_the_folder_of_the_database_is_never_used_for_copies(
-    dock: Dock, tmp_path: Path, capsys: pytest.CaptureFixture[str], through_a_link: bool
-) -> None:
-    dock.update()
-    dock.versions = dock.path.parent
-    if through_a_link:
-        link = tmp_path / "linked.db"
-        link.symlink_to(dock.path)
-        dock.path = link
-    files = sorted(dock.versions.iterdir())
-
-    assert [dock.run("make"), dock.run("restore")] == [1, 1]
-
-    assert "holds the database" in capsys.readouterr().err
-    assert sorted(dock.versions.iterdir()) == files
-    assert not dock.is_old()
-
-
 def test_a_linked_database_is_replaced_where_it_is(dock: Dock, tmp_path: Path) -> None:
     dock.update()
-    real = dock.path
-    dock.path = tmp_path / "linked" / "dock.db"
+    real, dock.path = dock.path, tmp_path / "linked" / "dock.db"
     dock.path.parent.mkdir()
     dock.path.symlink_to(real)
+    (dock.path.parent / "versions").symlink_to(dock.versions)
 
     assert dock.run("restore") == 0
 
@@ -314,9 +310,21 @@ def test_a_linked_database_is_replaced_where_it_is(dock: Dock, tmp_path: Path) -
     assert dock.is_old()
 
 
+def test_a_database_among_the_copies_is_left_alone(
+    dock: Dock, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    kept = dock.copy.read_bytes()
+    dock.path = tmp_path / "data" / "linked.db"
+    dock.path.symlink_to(dock.copy)
+
+    assert [dock.run("make"), dock.run("restore")] == [1, 1]
+
+    assert "holds the database" in capsys.readouterr().err
+    assert dock.copy.read_bytes() == kept
+
+
 def test_no_copy_is_made_without_a_database(tmp_path: Path) -> None:
-    options = ["make", "--folder", str(tmp_path / "versions")]
-    assert feature.run(options, tmp_path / "none.db", lambda _: None) == 1
+    assert feature.run(["make"], tmp_path / "none.db", lambda _: None) == 1
     assert list(tmp_path.iterdir()) == []
 
 
@@ -326,8 +334,7 @@ def test_a_database_in_use_is_left_alone(
 ) -> None:
     dock.update()
     before = dock.copy.read_bytes()
-    options = ["nightdokk", "update-copy", action, "--folder", str(dock.versions)]
-    monkeypatch.setattr("sys.argv", options)
+    monkeypatch.setattr("sys.argv", ["nightdokk", "update-copy", action])
     monkeypatch.setenv("NIGHTDOKK_DB_PATH", str(dock.path))
     with lock_file(dock.path).open("w") as held:
         fcntl.flock(held, fcntl.LOCK_EX)

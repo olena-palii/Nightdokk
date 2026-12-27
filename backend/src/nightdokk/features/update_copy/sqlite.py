@@ -71,21 +71,24 @@ def _fold_log_into(path: Path, busy_seconds: float) -> None:
         raise RuntimeError(f"{path} is in use")
 
 
-def _check_every_page(copy: Path, busy_seconds: float) -> None:
-    with closing(sqlite3.connect(copy, timeout=busy_seconds)) as conn:
-        found = conn.execute("PRAGMA integrity_check(1)").fetchone()[0]
-    if found != "ok":
-        raise RuntimeError(f"The copy {copy} is damaged: {found}")
+def _damage(path: Path, busy_seconds: float) -> str | None:
+    try:
+        with closing(sqlite3.connect(path, timeout=busy_seconds)) as conn:
+            found = conn.execute("PRAGMA integrity_check(1)").fetchone()[0]
+    except sqlite3.Error as error:
+        if (error.sqlite_errorcode or 0) & 0xFF in _BROKEN:
+            return str(error)
+        raise
+    return None if found == "ok" else found
 
 
 class UpdateCopy:
-    def __init__(self, database: Path, folder: Path, *, busy_seconds: float = 5) -> None:
+    def __init__(self, database: Path, *, busy_seconds: float = 5) -> None:
         self._busy_seconds = busy_seconds
         self._database = database.resolve()
-        self._reserved = (database.parent, self._database.parent)
-        self._folder = folder
-        self._copy = folder / "before-update.db"
-        self._replaced = folder / "replaced.db"
+        self._folder = database.absolute().with_name("versions")
+        self._copy = self._folder / "before-update.db"
+        self._replaced = self._folder / "replaced.db"
 
     @_database_errors()
     def make(self) -> None:
@@ -121,8 +124,10 @@ class UpdateCopy:
             raise RuntimeError(f"The copy {self._copy} cannot be read")
         if current == before:
             return False
-        _check_every_page(self._copy, self._busy_seconds)
-        keep_only_current_access(self._copy, self._database)
+        if damage := _damage(self._copy, self._busy_seconds):
+            raise RuntimeError(f"The copy {self._copy} is damaged: {damage}")
+        trusted = current is not None and not _damage(self._database, self._busy_seconds)
+        keep_only_current_access(self._copy, self._database if trusted else None)
         _fold_log_into(self._copy, self._busy_seconds)
         _sync(self._copy)
         if current is not None:
@@ -132,7 +137,7 @@ class UpdateCopy:
 
     def _prepare_folder(self) -> None:
         self._folder.mkdir(parents=True, exist_ok=True)
-        if any(self._folder.samefile(folder) for folder in self._reserved):
+        if self._folder.samefile(self._database.parent):
             raise RuntimeError(f"{self._folder} holds the database, so it cannot hold copies")
 
     def _replace_database(self) -> None:
