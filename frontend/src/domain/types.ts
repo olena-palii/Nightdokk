@@ -421,6 +421,7 @@ export interface IssueRecord {
   severity: Priority;
   tags: string[];
   date: string;
+  time: string;
   state: 'open' | 'resolved';
   taskIds: readonly string[];
   foundBy?: string;

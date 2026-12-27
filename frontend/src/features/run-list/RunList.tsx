@@ -1,11 +1,12 @@
 import { useRef, type ReactNode } from 'react';
 import { runAgent } from '@/domain/runAgents';
+import { groupByDay, runDay } from '@/domain/runDays';
 import type { Run } from '@/domain/types';
 import { CrewPortrait, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, cx, focusRing } from '@/ui';
+import { DayHead } from '@/features/row-parts/DayHead';
 import { LIST_HEAD } from '@/features/row-parts/listHead';
 import { RepositoryLink, useShowsSeveralProjects } from '@/features/row-parts/RepositoryLink';
 import { useArrowNavigation, type RowActions } from './rowActions';
-import { dayHeading, groupByDay } from './runDayGroups';
 import {
   DirtyLabel,
   EndReason,
@@ -116,29 +117,12 @@ function ListHead({ columns }: { columns: readonly Column[] }) {
   );
 }
 
-function DayHead({ day, columns, first }: { day: string; columns: readonly Column[]; first: boolean }) {
-  const { name, date } = dayHeading(day);
-  const hiddenLater = columns.filter(({ id }) => HIDDEN_WITHOUT_ROOM.includes(id));
-  return (
-    <tr className="run-day">
-      <th
-        scope="rowgroup"
-        colSpan={columns.length - hiddenLater.length}
-        className={cx('px-cell-edge pb-2 text-left', first ? 'pt-3' : 'pt-5')}>
-        <span className="text-style-subheading">{name}</span> <span className="ml-1 text-style-caption">{date}</span>
-      </th>
-      {hiddenLater.map((column) => (
-        <td key={column.id} className={cellClass(column)} />
-      ))}
-    </tr>
-  );
-}
-
 export function RunList({ runs, selectedRunId, ...shape }: RunListProps) {
   const { days, actions } = shape;
   const containerRef = useRef<HTMLDivElement>(null);
   useArrowNavigation(containerRef, runs, selectedRunId, actions.onSelect);
   const columns = listColumns(shape, useShowsSeveralProjects());
+  const hiddenLater = columns.filter(({ id }) => HIDDEN_WITHOUT_ROOM.includes(id)).map(cellClass);
   const row = (run: Run) => (
     <TableRow key={run.id} selected={run.id === selectedRunId} onClick={() => actions.onSelect(run.id)}>
       {columns.map((column) => (
@@ -154,10 +138,10 @@ export function RunList({ runs, selectedRunId, ...shape }: RunListProps) {
       <Table className="run-list table-fixed">
         <ListHead columns={columns} />
         {days ? (
-          groupByDay(runs).map(({ day, runs: finished }, index) => (
+          groupByDay(runs, runDay).map(({ day, items }, index) => (
             <TableBody key={day} className="[&>tr:last-child]:border-b [&>tr:last-child]:border-border">
-              <DayHead day={day} columns={columns} first={index === 0} />
-              {finished.map(row)}
+              <DayHead day={day} first={index === 0} columnCount={columns.length} hiddenLater={hiddenLater} />
+              {items.map(row)}
             </TableBody>
           ))
         ) : (

@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { INITIAL_INBOX } from '@/mocks/mockData';
 import type { InboxStore } from '@/store/inbox';
 import { inboxTitle } from '@/domain/inbox';
-import { TODAY } from '@/domain/today';
+import { NOW, TODAY } from '@/domain/today';
 import type {
   InboxImage,
   Board,
@@ -143,6 +143,7 @@ function inboxIssue({
     severity: 'P2',
     tags: [],
     date: TODAY,
+    time: NOW,
     state: 'open',
     taskIds: [],
     ...withImages(images),

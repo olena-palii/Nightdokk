@@ -47,15 +47,12 @@ describe('IssuesView', () => {
     expect(screen.getByText('Hardcoded hex colors leaked into prototype4 CSS')).toBeInTheDocument();
     expect(screen.getByText('Agent looped 3× on WebAudio gain ramp without failing fast')).toBeInTheDocument();
 
-    const rows = screen.getAllByRole('row');
-    expect(rows[1]).toHaveTextContent('Open');
-    expect(rows[1]).toHaveTextContent('P1');
-    expect(rows[2]).toHaveTextContent('Open');
-    expect(rows[3]).toHaveTextContent('Resolved');
-
-    expect(within(rows[1] as HTMLElement).getByText('P1')).toHaveAttribute('data-tone', 'danger');
-    expect(within(rows[2] as HTMLElement).getByText('P2')).toHaveAttribute('data-tone', 'quiet');
-    expect(within(rows[3] as HTMLElement).getByText('P1')).toHaveAttribute('data-tone', 'danger');
+    const row = (title: RegExp) => within(screen.getByRole('row', { name: title }));
+    expect(row(/Agent looped/).getByRole('img', { name: 'Open' })).toBeInTheDocument();
+    expect(row(/Agent looped/).getByText('P1')).toHaveAttribute('data-tone', 'danger');
+    expect(row(/Secondary button/).getByRole('img', { name: 'Open' })).toBeInTheDocument();
+    expect(row(/Secondary button/).getByText('P2')).toHaveAttribute('data-tone', 'quiet');
+    expect(row(/Hardcoded hex/).getByRole('img', { name: 'Resolved' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'run-101' }));
     expect(onOpenRun).toHaveBeenCalledWith('run-101');
@@ -108,5 +105,33 @@ describe('IssuesView', () => {
     expect(screen.getByRole('heading', { name: 'Prevention report: audio' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'run-101' }));
     expect(onOpenRun).toHaveBeenCalledWith('run-101');
+  });
+
+  it('groups the issues by day, newest first, with the time of each', () => {
+    render(
+      <PrototypeStoreProvider>
+        <IssuesHarness />
+      </PrototypeStoreProvider>,
+    );
+
+    const days = screen.getAllByRole('rowheader').map((heading) => heading.textContent);
+    expect(days.slice(0, 3)).toEqual(['Today 13 Dec', 'Yesterday 12 Dec', 'Friday 11 Dec']);
+    const [today] = screen.getAllByRole('rowgroup').slice(1);
+    const times = within(today as HTMLElement)
+      .getAllByText(/^\d\d:\d\d$/)
+      .map((time) => time.textContent);
+    expect(times).toEqual(['18:07', '15:42']);
+  });
+
+  it('opens the form of an issue from its Edit button', () => {
+    render(
+      <PrototypeStoreProvider>
+        <IssuesHarness />
+      </PrototypeStoreProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit ND-36' }));
+
+    expect(within(screen.getByRole('dialog', { name: 'Edit ND-36' })).getByRole('region', { name: 'Fixed by tasks' })).toBeInTheDocument();
   });
 });

@@ -2,7 +2,8 @@ import { expect, it } from "vitest";
 import { TODAY } from "@/domain/today";
 import { PROJECT_HISTORY } from "./historyData";
 import { BLIND_TEST_FIXTURES } from "./blindTests";
-import { INITIAL_EXPERIMENTS, INITIAL_ISSUES, INITIAL_NOTES } from "./mockData";
+import { INITIAL_ISSUES } from "./issues";
+import { INITIAL_EXPERIMENTS, INITIAL_NOTES } from "./mockData";
 
 it("dates nothing after the prototype's today", () => {
   const text = JSON.stringify([INITIAL_NOTES, INITIAL_ISSUES, INITIAL_EXPERIMENTS, BLIND_TEST_FIXTURES, PROJECT_HISTORY]);

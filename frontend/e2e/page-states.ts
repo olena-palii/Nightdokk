@@ -124,7 +124,7 @@ export const pageStates: PageState[] = [
   { name: 'Blind test, result', route: 'blind-tests/bt-2' },
   { name: 'Blind test, running', route: 'blind-tests/bt-3' },
   { name: 'Issues', route: 'issues/issues' },
-  { name: 'Issues, tasks that fix one', route: 'issues/issues', open: press(/^Tasks that fix/) },
+  { name: 'Issues, editing one', route: 'issues/issues', open: press(/^Edit [A-Z]+-/) },
   { name: 'Issue, create', route: 'issue/new' },
   { name: 'Issue, edit', route: 'issue/iss-2' },
   { name: 'Prevention', route: 'issues/tags' },

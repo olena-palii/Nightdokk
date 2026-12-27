@@ -14,6 +14,7 @@ const issue = fc.array(fc.constantFrom('concurrency', 'performance', 'security')
   severity: 'P2',
   tags,
   date: '2026-12-01',
+  time: '12:00',
   state: 'open',
   taskIds: [],
 }));

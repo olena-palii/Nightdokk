@@ -8,7 +8,7 @@ import { ProviderIcon } from '@/features/ai-limits/ProviderLabel';
 import { useBoardsStore } from '@/store/boards';
 import { Badge, StageBar, cx } from '@/ui';
 import { PullRequestMark, pullRequestLabel } from '@/features/row-parts/PullRequestState';
-import { finishClock } from './runDayGroups';
+import { finishClock } from '@/domain/runDays';
 import { RowLink, TaskKeyLink } from '@/features/row-parts/rowLinks';
 import { StateIcon } from '@/features/row-parts/StateIcon';
 

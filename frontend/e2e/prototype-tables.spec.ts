@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { collapseMenu } from './menu';
-import { laptop, phone, screens, tabletLandscape, tabletPortrait, wideScreens } from './screens';
+import { laptop, phone, screens, tabletPortrait, wideScreens } from './screens';
 
 const ROUTES = [
   '#/agents/orchestrators',
@@ -41,7 +41,7 @@ function tableProblems(table: Locator) {
       const rect = cell.getBoundingClientRect();
       if (rect.left < box.left - 0.5 || rect.right > box.right + 0.5) out.push(`column ${String(index + 1)} is outside the box`);
     });
-    const title = cells[1]?.getBoundingClientRect().width ?? 0;
+    const title = element.querySelector('td.issue-cell-title')?.getBoundingClientRect().width ?? 0;
     const shownAsTable = getComputedStyle(element).display === 'table';
     if (element.classList.contains('issue-grid') && shownAsTable && title < 180) out.push(`Issue column is ${String(title)}px`);
     return out;
@@ -77,50 +77,54 @@ for (const { width, height } of screens) {
   });
 }
 
-test('an issue keeps its tags on one line and its task link beside its key on a laptop', async ({ page }) => {
+test('every issue takes one line of the same height on a laptop, with all its tags and task links', async ({ page }) => {
   await page.setViewportSize(laptop);
   await open(page, '#/issues/issues');
-  const table = page.getByRole('table');
+  const table = page.locator('table.issue-grid');
   await expect(table).toBeVisible();
-  const headers = await table.getByRole('columnheader').allTextContents();
-  const column = (name: string) => table.getByRole('row').locator(`td:nth-child(${String(headers.indexOf(name) + 1)})`);
-  const tags = column('Tags').getByRole('button');
-  const links = column('Fixed by').getByRole('button', { name: /^Tasks that fix/ });
-  await expect(tags).toHaveCount(14);
-  await expect(links).toHaveCount(18);
-  await expect(column('Fixed by').getByText(/^[A-Z]+-\d+$/)).toHaveCount(4);
-  const wrapped: string[] = [];
-  for (const cell of [...(await column('Tags').all()), ...(await column('Fixed by').all())]) {
-    wrapped.push(
-      ...(await cell.evaluate((element) => {
-        const items = [...element.querySelectorAll('*')].filter((item) => item.childElementCount === 0 && item.textContent);
-        const tops = items.map((item) => item.getBoundingClientRect()).map((rect) => rect.top + rect.height / 2);
-        return Math.max(...tops) - Math.min(...tops) > 8 ? [element.textContent] : [];
-      })),
-    );
-  }
-  expect(wrapped).toEqual([]);
+  await expect(table.locator('.issue-tags').getByRole('button')).toHaveCount(14);
+  await expect(table.getByRole('button', { name: /^Edit [A-Z]+-/ })).toHaveCount(18);
+  await expect(table.locator('td.issue-cell-task').getByRole('link')).toHaveCount(4);
+  const heights = await table
+    .locator('tbody tr:not(.run-day)')
+    .evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().height)));
+  expect(Math.max(...heights)).toBeLessThanOrEqual(50);
+  expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
 });
 
-for (const { width, height } of [tabletLandscape, tabletPortrait]) {
-  test(`an issue card uses the width of a ${String(width)}px tablet`, async ({ page }) => {
+for (const { width, height } of [tabletPortrait, phone]) {
+  test(`an issue card keeps each group of facts on one line at ${String(width)}px`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await open(page, '#/issues/issues');
     const table = page.locator('table.issue-grid');
-    await expect(table).toBeVisible();
+    await expect(table).toHaveCSS('display', 'block');
     const spread = await table.evaluate((element) =>
-      [...element.querySelectorAll('tbody tr')].flatMap((row, index) => {
-        const centers = [...row.querySelectorAll('td:nth-child(n + 4)')]
-          .map((cell) => cell.getBoundingClientRect())
-          .map((rect) => rect.top + rect.height / 2);
-        const apart = Math.max(...centers) - Math.min(...centers) > 8;
-        const tall = row.getBoundingClientRect().height > 120;
-        return apart || tall ? [`row ${String(index + 1)}: ${String(row.getBoundingClientRect().height)}px`] : [];
-      }),
+      [...element.querySelectorAll('tbody tr:not(.run-day)')].flatMap((row, index) =>
+        [
+          ['state', 'key', 'severity', 'time'],
+          ['tags', 'run', 'task', 'edit'],
+        ].flatMap((names) => {
+          const centers = names
+            .map((name) => row.querySelector(`.issue-cell-${name}`)?.getBoundingClientRect())
+            .filter((rect) => rect !== undefined && rect.height > 0)
+            .map((rect) => (rect ? rect.top + rect.height / 2 : 0));
+          return Math.max(...centers) - Math.min(...centers) > 8 ? [`row ${String(index + 1)}: ${names.join(', ')}`] : [];
+        }),
+      ),
     );
     expect(spread).toEqual([]);
   });
 }
+
+test('every issue shows the same facts at every width', async ({ page }) => {
+  for (const { width, height } of screens) {
+    await page.setViewportSize({ width, height });
+    await open(page, '#/issues/issues');
+    const row = page.getByRole('main').locator('tr', { hasText: 'OA-10' });
+    for (const name of ['state', 'key', 'title', 'tags', 'severity', 'run', 'task', 'time', 'edit'])
+      await expect(row.locator(`.issue-cell-${name}`), `${name} at ${String(width)}px`).toBeVisible();
+  }
+});
 
 test('the run list keeps its first visible row when it turns into cards', async ({ page }) => {
   await page.setViewportSize(laptop);
@@ -148,7 +152,7 @@ test('a dialog opened from an issue covers the viewport', async ({ page }) => {
   await page.setViewportSize(laptop);
   await open(page, '#/issues/issues');
   await page
-    .getByRole('button', { name: /^Tasks that fix/ })
+    .getByRole('button', { name: /^Edit [A-Z]+-/ })
     .first()
     .click();
   const dialog = page.getByRole('dialog');
@@ -174,7 +178,7 @@ for (const { width, height } of wideScreens) {
     };
     for (const [hash, parts] of [
       ['#/agents/requests', '.run-row-title'],
-      ['#/issues/issues', '.issue-grid td:nth-child(2) button'],
+      ['#/issues/issues', '.issue-title'],
     ] as const) {
       const before = await lines(page, hash, parts);
       const after = await lines(wide, hash, parts);

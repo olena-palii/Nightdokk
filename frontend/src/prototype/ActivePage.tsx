@@ -21,7 +21,6 @@ import { SettingsView } from '@/features/settings/SettingsView';
 import { routeLabel, sessionsRoute, statisticsRoute, type PrototypeRoute } from '@/domain/route';
 import type { InboxConversion } from '@/domain/types';
 
-import { ListDesignFrame } from './ListDesignFrame';
 import { useExperimentsStore } from '@/store/experiments';
 import { useProjectsStore } from '@/store/projects';
 import { useRunsStore } from '@/store/runs';
@@ -185,7 +184,7 @@ function KnowledgePage({ route, nav: { navigate, openRunById } }: PageProps<'kno
 }
 
 function IssuesPage({ route, nav: { navigate, replace, openRunById } }: PageProps<'issues'>) {
-  const view = (
+  return (
     <IssuesView
       dialog={route.dialog ?? null}
       onDialogChange={(dialog) => {
@@ -199,7 +198,6 @@ function IssuesPage({ route, nav: { navigate, replace, openRunById } }: PageProp
       onOpenRun={openRunById}
     />
   );
-  return route.tab === 'tags' && route.tag ? view : <ListDesignFrame>{view}</ListDesignFrame>;
 }
 
 function BlindTestsPage({ route, nav: { navigate, backRoute, goBack } }: PageProps<'blind-tests'>) {

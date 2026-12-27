@@ -8,6 +8,7 @@ const issue = (id: string, date: string, source: IssueRecord['source']): IssueRe
   id,
   key: `P-${String(id.charCodeAt(0))}`,
   date,
+  time: '12:00',
   source,
   projectId: 'project',
   runId: 'run',
