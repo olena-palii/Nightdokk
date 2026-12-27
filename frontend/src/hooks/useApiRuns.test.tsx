@@ -49,6 +49,18 @@ describe('useApiRuns', () => {
     expect(result.current.runs.map(({ id }) => id)).toEqual(['new', 'old']);
   });
 
+  it('shows the run it started before the list was ever read, without calling the list live', async () => {
+    vi.spyOn(api, 'runs').mockImplementationOnce(noAnswer).mockRejectedValue(new Error('offline'));
+    vi.spyOn(api, 'startRun').mockResolvedValueOnce(run('first')).mockResolvedValueOnce(run('second'));
+    const { result } = renderHook(() => useApiRuns());
+    const starting = result.current.start('Fix it', []);
+    vi.mocked(api.runs).mockImplementationOnce(noAnswer);
+    await act(() => starting);
+    expect(result.current).toMatchObject({ connection: 'loading', runs: [{ id: 'first' }] });
+    await act(() => result.current.start('Fix it', []));
+    expect(result.current).toMatchObject({ connection: 'offline', runs: [{ id: 'second' }, { id: 'first' }] });
+  });
+
   it('keeps the runs while there is no connection and goes live again', async () => {
     vi.spyOn(api, 'runs')
       .mockResolvedValueOnce([run('old')])
