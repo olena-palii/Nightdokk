@@ -12,7 +12,7 @@ const card = (question: string) => {
 
 it('shows last week, this week and the change in words, and marks the card by that change', () => {
   render(<PeriodTrend runs={workingRuns(INITIAL_RUNS)} period="week" onPeriodChange={() => {}} />);
-  expect(screen.getByText('22 finished runs in the last 7 days, 8 in the 7 days before')).toBeInTheDocument();
+  expect(screen.getByText('22 finished runs in the last 7 days, 8 finished runs in the 7 days before')).toBeInTheDocument();
   expect(card('Done first try')).toHaveTextContent(/50% →to 55%5 points better$/);
   expect(card('Done first try')).toHaveAttribute('data-trend', 'better');
   expect(card('Rounds per run')).toHaveTextContent(/1\.5 →to 1\.5 roundsabout the same$/);

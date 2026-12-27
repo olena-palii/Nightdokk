@@ -96,7 +96,8 @@ export function PeriodTrend({ runs, period, onPeriodChange }: PeriodProps & { ru
     <Panel padding="md" className="space-y-3">
       <PeriodHeading title={PERIOD_NOTES[period].question} period={period} onPeriodChange={onPeriodChange} />
       <p className="text-style-caption">
-        {count(now.finished, 'finished run')} {PERIOD_WORDS[period].now}, {before.finished} {PERIOD_NOTES[period].earlier}
+        {count(now.finished, 'finished run')} {PERIOD_WORDS[period].now}, {count(before.finished, 'finished run')}{' '}
+        {PERIOD_NOTES[period].earlier}
       </p>
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {MEASURES.map((measure) => {
