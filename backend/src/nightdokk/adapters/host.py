@@ -65,6 +65,8 @@ def _completed(process: subprocess.Popen[str], stopped: Callable[[], bool]) -> C
     while not stopped():
         with suppress(subprocess.TimeoutExpired):
             stdout, stderr = process.communicate(timeout=_LOOK_SECONDS)
+            if stopped():
+                break
             return Completed(process.returncode, stdout, stderr)
         if monotonic() >= deadline:
             return Completed(124, "", f"no answer in {_TIMEOUT_SECONDS} seconds")

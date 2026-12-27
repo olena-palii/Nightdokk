@@ -526,6 +526,15 @@ def test_the_host_reports_a_listening_port_and_a_missing_program() -> None:
     assert host.run(("nightdokk-no-such-program",)).exit_code == 127
 
 
+def test_a_program_that_ends_during_the_stop_counts_as_stopped() -> None:
+    answers = iter([False])
+
+    done = LocalHost().run_until(lambda: next(answers, True), ("true",))
+
+    assert (done.exit_code, done.stderr) == (130, "Nightdokk is stopping")
+    assert LocalHost().run_until(lambda: False, ("true",)).exit_code == 0
+
+
 def test_the_host_refuses_to_run_git() -> None:
     with pytest.raises(ValueError, match="git adapter"):
         LocalHost().run(("git", "status"))

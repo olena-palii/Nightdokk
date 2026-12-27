@@ -357,15 +357,21 @@ def test_a_stop_ends_the_site_build_and_its_children(
     request = Thread(target=turn_on)
     if asked_by == "user":
         request.start()
-    with building.open(encoding="utf-8") as held_by_the_build:
-        folder = Path(held_by_the_build.readline().strip())
-        assert (folder / "index.html").is_file()
+    said_by_the_build: Queue[str] = Queue()
 
-        server.process.send_signal(signal.SIGTERM)
+    def listen() -> None:
+        with building.open(encoding="utf-8") as held_by_the_build:
+            said_by_the_build.put(held_by_the_build.readline())
+            said_by_the_build.put(held_by_the_build.read())
 
-        assert server.process.wait(_SAFETY) == -signal.SIGTERM
-        os.set_blocking(held_by_the_build.fileno(), False)
-        assert held_by_the_build.read() == ""
+    Thread(target=listen, daemon=True).start()
+    folder = Path(said_by_the_build.get(timeout=_SAFETY).strip())
+    assert (folder / "index.html").is_file()
+
+    server.process.send_signal(signal.SIGTERM)
+
+    assert server.process.wait(_SAFETY) == -signal.SIGTERM
+    assert said_by_the_build.get(timeout=_SAFETY) == ""
     assert not folder.exists()
     if device is None:
         request.join(_SAFETY)
