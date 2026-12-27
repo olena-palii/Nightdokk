@@ -82,6 +82,8 @@ class Model:
         if state.backend is not Backend.HUNG:
             yield replace(state, backend=Backend.HUNG)
             yield self._exited(state)
+            if state.child:
+                yield replace(state, phase=Phase.DONE, backend=Backend.NONE)
             if self._may_restart(state):
                 yield self._restarting(state)
         elif state.signalled and self._has(Protection.KILL_AT_THE_DEADLINE):
@@ -125,7 +127,7 @@ def broken(state: State, *, last: bool) -> set[str]:
     checks = {
         "two backends run": state.second,
         "a backend is left behind": done and state.backend is not Backend.NONE,
-        "a child of an old backend runs": state.child and state.backend is Backend.NONE,
+        "a child of an old backend runs": state.child and state.phase is Phase.LAUNCH,
         "it restarts without a limit": state.restarts > RESTARTS,
         "only the user can end it": last and not done,
         "a stop is ignored": state.stop_requested

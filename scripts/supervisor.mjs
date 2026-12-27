@@ -33,13 +33,14 @@ function signalGroup(leader, signal) {
 
 async function endGroup(leader) {
   for (const signal of ['SIGTERM', 'SIGKILL']) {
-    if (!signalGroup(leader, signal)) return;
+    if (!signalGroup(leader, signal)) return true;
     const deadline = Date.now() + GROUP_MS;
     while (Date.now() < deadline) {
       await delay(GROUP_PAUSE_MS);
-      if (!signalGroup(leader, 0)) return;
+      if (!signalGroup(leader, 0)) return true;
     }
   }
+  return false;
 }
 
 export class Supervisor {
@@ -134,15 +135,16 @@ export class Supervisor {
     const running = { child };
     this.#running.add(running);
     running.exited = new Promise((resolve) => {
-      let othersEnded = null;
+      let othersEnded = true;
       child.once('error', (error) => {
         if (child.pid === undefined) console.error(`Failed to run ${file}: ${error.message}`);
       });
       child.once('exit', () => (othersEnded = endGroup(child.pid)));
       child.once('close', async (code) => {
-        await othersEnded;
+        const allEnded = await othersEnded;
+        if (!allEnded) console.error(`A program that ${file} started does not end, so Nightdokk stops`);
         this.#running.delete(running);
-        resolve(code === null || code < 0 ? 1 : code);
+        resolve(!allEnded || code === null || code < 0 ? 1 : code);
       });
     });
     return running;

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -46,8 +47,10 @@ async function world(context, { orders = {}, limits = {}, command = null } = {})
     if (!waiting.has(event)) waiting.set(event, Promise.withResolvers());
     return waiting.get(event);
   };
+  const secret = randomUUID();
   const boss = createServer(async (request, response) => {
-    const [, event, pid] = request.url.split('/');
+    const [, sender, event, pid] = request.url.split('/');
+    if (sender !== secret) return void response.writeHead(403).end();
     if (event === 'child') seen.children.push(Number(pid));
     if (event === 'booted') {
       seen.aliveAtBoot.push([...seen.pids, ...seen.children].filter(isRunning).length);
@@ -62,7 +65,7 @@ async function world(context, { orders = {}, limits = {}, command = null } = {})
   await once(boss, 'listening');
 
   const port = await freePort();
-  const bossUrl = `http://127.0.0.1:${boss.address().port}`;
+  const bossUrl = `http://127.0.0.1:${boss.address().port}/${secret}`;
   const fake = [process.execPath, [script, bossUrl, String(port)], { stdio: 'inherit' }];
   const supervisor = new Supervisor({
     backendCommand: (folder, output) => {
