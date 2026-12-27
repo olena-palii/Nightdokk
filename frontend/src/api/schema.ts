@@ -479,6 +479,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/updates/installation': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['installation_status_api_updates_installation_get'];
+    put?: never;
+    post: operations['install_newest_version_api_updates_installation_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -603,6 +619,13 @@ export interface components {
     };
     InputRequestedPayload: {
       prompt: string;
+    };
+    Installation: {
+      blocked: string | null;
+      phase: 'none' | 'preparing' | 'switching' | 'done' | 'failed';
+      problem: string | null;
+      short_commit: string | null;
+      step: string | null;
     };
     Issue: {
       created_at: string;
@@ -2000,6 +2023,44 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['UpdateStatus'];
+        };
+      };
+    };
+  };
+  installation_status_api_updates_installation_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Installation'];
+        };
+      };
+    };
+  };
+  install_newest_version_api_updates_installation_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Installation'];
         };
       };
     };

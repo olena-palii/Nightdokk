@@ -43,6 +43,7 @@ from nightdokk.adapters.sqlite.sessions import (
     SqliteSessionRepository,
 )
 from nightdokk.adapters.sqlite.usage import SqliteLimitRepository, SqliteTokenUsageRepository
+from nightdokk.adapters.update_command import NodeUpdateCommand
 from nightdokk.adapters.vcs import GitVcsAdapter
 from nightdokk.adapters.web_build import build_product_pages
 from nightdokk.adapters.yaml_loader import load_orchestrator_yaml
@@ -110,6 +111,7 @@ class SessionRuntime:
     clock: ClockPort
     home: Path
     code: Path | None = None
+    update_command: updates.UpdateCommand | None = None
 
 
 @dataclass(frozen=True)
@@ -296,7 +298,7 @@ def _compose(
         ),
     )
     code = None if runtime.code is None else GitCodeRepository(git_binary, runtime.code)
-    updates.install(app, code, clock)
+    updates.install(app, code, clock, runtime.update_command)
     return app, service
 
 
@@ -382,6 +384,9 @@ def _compose_from_env() -> tuple[FastAPI, SessionService]:
             clock=SystemClock(),
             home=home,
             code=_CODE_FOLDER,
+            update_command=NodeUpdateCommand(_CODE_FOLDER)
+            if os.environ.get("NIGHTDOKK_UPDATES") == "on"
+            else None,
         ),
     )
 

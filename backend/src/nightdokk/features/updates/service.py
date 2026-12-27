@@ -1,10 +1,22 @@
 import logging
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from threading import Event, Lock
 from typing import Protocol
 
-from nightdokk.core.ports import ClockPort, MainComparison, RunningCode
-from nightdokk.features.updates.models import MissingCommit, UpdateState, UpdateStatus
+from pydantic import ValidationError
+
+from nightdokk.core.ports import ClockPort, MainComparison, RunningCode, UpdateCommandError
+from nightdokk.features.updates.models import (
+    CommandStatus,
+    Installation,
+    MissingCommit,
+    UpdateRecord,
+    UpdateState,
+    UpdateStatus,
+    installation_of,
+    reason_not_to_update,
+)
 
 _logger = logging.getLogger(__name__)
 _CHECK_INTERVAL = timedelta(minutes=30)
@@ -12,6 +24,11 @@ _RETRY_INTERVAL = timedelta(minutes=5)
 _TICK_SECONDS = 10
 _LISTED_COMMITS = 100
 _SHORT_COMMIT = 7
+
+_NOT_BY_NPM_START = (
+    "Nightdokk cannot update itself the way it was started. "
+    "Stop it on the computer and run npm start."
+)
 
 
 class CodeRepository(Protocol):
@@ -127,3 +144,47 @@ class UpdateService:
             ],
             checked_at=self._clock.now(),
         )
+
+
+class UpdateRefusedError(RuntimeError):
+    pass
+
+
+class UpdateCommand(Protocol):
+    def status(self) -> str: ...
+
+    def start(self) -> str | None: ...
+
+
+class InstallationService:
+    def __init__(self, command: UpdateCommand | None, version: Callable[[], UpdateStatus]) -> None:
+        self._command = command
+        self._version = version
+
+    def status(self) -> Installation:
+        if self._command is None:
+            return Installation(blocked=_NOT_BY_NPM_START)
+        version = self._version()
+        shown = installation_of(_read(self._command), version.commit)
+        return Installation.model_validate(
+            {**dict(shown), "blocked": reason_not_to_update(version)}
+        )
+
+    def start(self) -> Installation:
+        before = self.status()
+        if before.is_under_way:
+            return before
+        if self._command is None or before.blocked is not None:
+            raise UpdateRefusedError(before.blocked)
+        problem = self._command.start()
+        after = self.status()
+        if problem is not None and not after.is_under_way:
+            raise UpdateRefusedError(problem)
+        return after
+
+
+def _read(command: UpdateCommand) -> UpdateRecord | None:
+    try:
+        return CommandStatus.model_validate_json(command.status()).update
+    except ValidationError as exc:
+        raise UpdateCommandError("npm run update -- --status printed something else") from exc

@@ -165,7 +165,18 @@ Nightdokk has no version numbers, so the commit is the version. `GET /api/update
 - **Which version starts:** the choice is kept with the data and names the project folder, so other checkouts are not affected. `npm start` there starts the chosen version and says so. `npm start -- --here` runs the checkout's own code once and drops a version that was waiting. `npm run doctor`, `npm run image:build` and `npm run update` also use the chosen version, `npm run backend` never does.
 - **Which versions are kept:** the running one, the one before it and one that is waiting.
 - **What an update does not replace:** the scripts that a running `npm start` has loaded, such as the supervisor and the site's server, until Nightdokk is stopped and started, and the session image. The command names both when they changed.
-- **Progress and result:** `npm run update -- --status` prints them as JSON, also after the restart. No API endpoint or button uses it yet. `models/update_model.py` describes the steps, and its test tries every order and cut of them.
+- **Progress and result:** `npm run update -- --status` prints them as JSON, also after the restart. `models/update_model.py` describes the steps of the switch, and its test tries every order and cut of them.
+
+#### Starting an update from a page
+
+`POST /api/updates/installation` runs the same `npm run update` and `GET /api/updates/installation` says how far it is (`features/updates/`). The command and its `state.db` own the state. The backend keeps none: it reads the state again for every request.
+
+- **Start:** the command runs as a process in a session of its own, so it survives the restart of the backend that started it. The backend answers after the first line of the command or after its end. If an update already runs, the lock of the command refuses the second one, and the answer is the state of the first.
+- **Phases:** `none`, `preparing` with the step, `switching`, `done`, and `failed` with the reason. `done` is shown only when the running commit is the installed one.
+- **`blocked`** is the reason why an update cannot start, and `POST` then answers `409`: Nightdokk was not started by `npm start`, the running commit is unknown, there is no comparison with `main` yet, the running version has commits that `main` does not, or nothing is missing.
+- **Who:** the computer itself or a connected device. Pages of other sites are refused. The request has no parameters, so it can only install the newest `main` of the project's `origin`.
+- **Left out on purpose:** Nightdokk has one user, who starts updates from one device. Two presses in the same second, a press right after a failure that no page has shown yet (it tries again), and a change of the address of `origin` between updates have no handling of their own. The lock still keeps it to one update at a time.
+- `models/update_start_model.py` tries the orders of a press, a terminal, a restart of the backend and a cut.
 
 ## 3. Backend layers
 
