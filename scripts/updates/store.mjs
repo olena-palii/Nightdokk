@@ -21,17 +21,21 @@ export function afterACut(update) {
   return waiting ? { ...cut, phase: 'ready', to: waiting, problem } : { ...cut, phase: 'failed', problem };
 }
 
-export function holdLock(folder, name, waitMs = 0) {
+export function holdLock(folder, name, waitMs = 0, begin = 'BEGIN EXCLUSIVE') {
   mkdirSync(folder, { recursive: true });
   const lock = new DatabaseSync(path.join(folder, `${name}.lock`));
   try {
-    lock.exec(`PRAGMA busy_timeout = ${waitMs}; BEGIN EXCLUSIVE`);
+    lock.exec(`PRAGMA busy_timeout = ${waitMs}; ${begin}`);
   } catch (error) {
     lock.close();
     if (error.errcode === SQLITE_BUSY) return null;
     throw error;
   }
   return { release: () => lock.close() };
+}
+
+export function shareLock(folder, name) {
+  return holdLock(folder, name, 0, 'BEGIN; SELECT * FROM sqlite_master');
 }
 
 export class UpdateStore {

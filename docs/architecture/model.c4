@@ -386,6 +386,9 @@ model {
         update_copy = module 'update_copy/' {
           description 'Copies the database before an update and puts the copy back when the update fails'
         }
+        installation = module 'installation/' {
+          description 'Starts an update and shows its state'
+        }
         update_try = module 'update_try/' {
           description 'Starts a new version on a copy of the database, without its background jobs, and asks it'
         }
@@ -476,6 +479,9 @@ model {
         }
         lan = module 'Home network' {
           description 'Finds this computer\'s home network address and answers requests for another link on a local socket'
+        }
+        update_command = module 'Update command' {
+          description 'Starts npm run update as a process of its own and reads its state'
         }
         web_build = module 'Web build' {
           description 'Builds the product pages for devices of the home network'
@@ -602,6 +608,9 @@ model {
   control.features.update_copy -[uses]-> control.features.connected_devices 'keeps removed devices out through'
   control.features.update_copy -[uses]-> control.adapters.sqlite 'copies the database through'
   control.features.updates -[uses]-> control.core.ports 'reads the time and compares commits through'
+  control.features.installation -[uses]-> control.features.updates 'reads the running version from'
+  control.features.installation -[uses]-> control.features.remote_access 'refuses other sites through'
+  control.features.installation -[uses]-> control.core.ports 'starts an update through'
   control.features.issues -[uses]-> control.adapters.sqlite 'stores issues and reads runs through'
   control.features.issues -[uses]-> control.core.ports 'uses'
   control.features.local_checks -[uses]-> control.services.sessions 'starts check containers through the session host of'

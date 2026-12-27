@@ -27,8 +27,11 @@ class GitCodeRepository:
     def _run(self, *args: str) -> str:
         return self._git.run(args)
 
+    def commit(self) -> str:
+        return self._run("rev-parse", "--verify", "HEAD^{commit}").strip()
+
     def running_code(self) -> RunningCode:
-        commit = self._run("rev-parse", "--verify", "HEAD^{commit}").strip()
+        commit = self.commit()
         changes = self._run(*_CHANGES) or self._changes_hidden_by_the_index(commit)
         return RunningCode(commit, changed=bool(changes.strip()))
 

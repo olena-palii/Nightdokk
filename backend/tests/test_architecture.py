@@ -17,7 +17,12 @@ def test_models_are_never_copied_without_validation() -> None:
     assert offenders == [], f"Use validated_copy(), which re-validates: {offenders}"
 
 
-_MAY_START_PROCESSES = {"adapters/git.py", "adapters/host.py", "adapters/podman.py"}
+_MAY_START_PROCESSES = {
+    "adapters/git.py",
+    "adapters/host.py",
+    "adapters/podman.py",
+    "adapters/update_command.py",
+}
 _PROCESS_MODULES = {"multiprocessing", "pty", "subprocess"}
 _OS_STARTERS = ("exec", "spawn", "posix_spawn", "popen", "system", "fork")
 

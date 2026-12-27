@@ -43,6 +43,7 @@ from nightdokk.adapters.sqlite.sessions import (
     SqliteSessionRepository,
 )
 from nightdokk.adapters.sqlite.usage import SqliteLimitRepository, SqliteTokenUsageRepository
+from nightdokk.adapters.update_command import NodeUpdateCommand
 from nightdokk.adapters.vcs import GitVcsAdapter
 from nightdokk.adapters.web_build import build_product_pages
 from nightdokk.adapters.yaml_loader import load_orchestrator_yaml
@@ -85,6 +86,7 @@ from nightdokk.core.ports import (
 from nightdokk.core.run_capacity import MAX_WORKING_RUNS
 from nightdokk.features.analytics import feature as analytics
 from nightdokk.features.doctor import feature as doctor
+from nightdokk.features.installation import feature as installation
 from nightdokk.features.issues import feature as issues
 from nightdokk.features.local_checks import feature as local_checks
 from nightdokk.features.prototype_link import feature as prototype_link
@@ -111,6 +113,7 @@ class SessionRuntime:
     clock: ClockPort
     home: Path
     code: Path | None = None
+    update_command: installation.UpdateCommand | None = None
 
 
 @dataclass(frozen=True)
@@ -297,7 +300,9 @@ def _compose(
         ),
     )
     code = None if runtime.code is None else GitCodeRepository(git_binary, runtime.code)
-    updates.install(app, code, clock)
+    version = updates.install(app, code, clock)
+    commit_of_folder = None if code is None else code.commit
+    installation.install(app, runtime.update_command, commit_of_folder, version.status)
     return app, service
 
 
@@ -383,6 +388,9 @@ def _compose_from_env() -> tuple[FastAPI, SessionService]:
             clock=SystemClock(),
             home=home,
             code=_CODE_FOLDER,
+            update_command=NodeUpdateCommand(_CODE_FOLDER)
+            if os.environ.get("NIGHTDOKK_UPDATES") == "on"
+            else None,
         ),
     )
 

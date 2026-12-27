@@ -8,7 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { describe, UpdateCommand } from './command.mjs';
 import { Programs } from './programs.mjs';
-import { holdLock, UpdateStore } from './store.mjs';
+import { holdLock, shareLock, UpdateStore } from './store.mjs';
 import { commit, git, projectWithRemote, saveMigrations, versionText, write } from './testing.mjs';
 
 class FakePrograms extends Programs {
@@ -250,6 +250,33 @@ test('an update that begins while Nightdokk claims the waiting version leaves th
   assert.ok(existsSync(to.folder));
 });
 
+test('a folder that no longer has the running version is not left for an update', async (context) => {
+  const { command, project, remote, first, folders, programs } = updater(context);
+  commit(remote, { 'version.txt': 'second' });
+  git(project, 'pull', '--quiet');
+  const pulledBefore = await command().run({ running: first });
+  git(project, 'reset', '--quiet', '--hard', first);
+  programs.before['npm ci'] = () => git(project, 'pull', '--quiet');
+  const pulledMeanwhile = await command().run({ running: first });
+  for (const update of [pulledBefore, pulledMeanwhile]) {
+    assert.equal(update.phase, 'failed');
+    assert.match(update.problem, /has other code now/);
+  }
+  assert.deepEqual(folders(), []);
+
+  git(project, 'reset', '--quiet', '--hard', first);
+  programs.before = {};
+  assert.equal((await command().run({ running: first })).phase, 'ready');
+});
+
+test('a version is not called the newest when its folder got other code meanwhile', async (context) => {
+  const { command, project, first, programs } = updater(context);
+  programs.before['ls-remote'] = () => commit(project, { 'version.txt': 'pulled' });
+  const update = await command().run({ running: first });
+  assert.equal(update.phase, 'failed');
+  assert.match(update.problem, /has other code now/);
+});
+
 test('commits that main does not have are left only when asked', async (context) => {
   const { command, project, remote } = updater(context);
   const newest = commit(remote, { 'version.txt': 'second' });
@@ -363,7 +390,7 @@ test('an update that nobody picks up waits for the next start', async (context) 
 });
 
 test('what is newest is compared with the version that runs', async (context) => {
-  const { project, remote, root, versions, command, first } = updater(context);
+  const { project, remote, root, versions, command, first, programs } = updater(context);
   const other = path.join(root, 'other');
   git(root, 'clone', '--quiet', remote, other);
   commit(project, { 'own.txt': 'mine' });
@@ -374,7 +401,9 @@ test('what is newest is compared with the version that runs', async (context) =>
   const supervisor = holdLock(versions, 'supervisor');
   const update = await command().run();
   assert.deepEqual([update.phase, update.to], ['already_running', { commit: first, folder: other }]);
-  supervisor.release();
+
+  programs.before['ls-remote'] = () => supervisor.release();
+  assert.equal((await command().run()).phase, 'already_running');
 });
 
 test('the status tells a killed update from one under way', (context) => {
@@ -385,25 +414,40 @@ test('the status tells a killed update from one under way', (context) => {
   const lock = holdLock(versions, 'update');
   assert.equal(command().status().update.phase, 'preparing');
   lock.release();
+  const reader = shareLock(versions, 'supervisor');
   assert.deepEqual([command().status().update.phase, command().status().supervised], ['failed', false]);
+  reader.release();
 });
 
-test('the status does not call an update cut off that ends at that moment', (context) => {
+test('the status is read while no update can begin or end', (context) => {
   const { command, versions } = updater(context);
-  const store = new UpdateStore(versions);
-  context.after(() => store.close());
-  store.change((state) => ({ ...state, update: { phase: 'preparing' } }));
   const read = UpdateStore.prototype.read;
-  let ends = true;
+  let reads = 0;
   context.mock.method(UpdateStore.prototype, 'read', function run() {
-    const found = read.call(this);
-    if (ends) {
-      ends = false;
-      store.change((state) => ({ ...state, update: { phase: 'ready' } }));
-    }
-    return found;
+    reads += 1;
+    assert.equal(holdLock(versions, 'update'), null);
+    if (reads === 1) assert.equal(command().status().commandRuns, false);
+    return read.call(this);
   });
-  assert.equal(command().status().update.phase, 'ready');
+  assert.equal(command().status().commandRuns, false);
+  assert.equal(reads, 2);
+  const lock = holdLock(versions, 'update');
+  assert.equal(command().status().commandRuns, true);
+  lock.release();
+});
+
+test('an update waits for a status that is being read', async (context) => {
+  const { command, versions } = updater(context);
+  const reader = `
+    import { holdLock } from ${JSON.stringify(path.join(import.meta.dirname, 'store.mjs'))};
+    const lock = holdLock(process.argv[1], 'update');
+    process.stdout.write('held');
+    setTimeout(() => lock.release(), 200);
+  `;
+  const other = spawn(process.execPath, ['--input-type=module', '-e', reader, versions], { stdio: ['ignore', 'pipe', 'inherit'] });
+  context.after(() => other.kill('SIGKILL'));
+  await once(other.stdout, 'data');
+  assert.equal((await command().run()).phase, 'already_running');
 });
 
 test('a failed write of the state gives its own error, also when SQLite has already rolled back', (context) => {
