@@ -163,10 +163,25 @@ describe('StagesView', () => {
     expect(edits).toHaveTextContent('Agent review › Diff & risk summary: any area → data');
   });
 
-  it('offers no areas for a work role', () => {
+  it('limits a review step to PR sizes, keeps them after a reload and lists them as a change', () => {
+    renderStages('review');
+    const sizes = within(screen.getByRole('group', { name: 'PR sizes for Diff & risk summary' }));
+    expect(sizes.getByRole('button', { name: 'xs' })).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(sizes.getByRole('button', { name: 'xl' }));
+    fireEvent.click(sizes.getByRole('button', { name: 'm' }));
+    cleanup();
+    renderStages(null);
+    expect(screen.getByRole('group', { name: 'PR sizes of Diff & risk summary' })).toHaveTextContent(/^PR size:mxl$/);
+    expect(screen.queryByRole('group', { name: 'PR sizes of Acceptance criteria check' })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Unsaved edits' })).toHaveTextContent(
+      'Agent review › Diff & risk summary: any size → m + xl',
+    );
+  });
+
+  it('offers no areas or PR sizes for a work role', () => {
     renderStages('implement');
     expect(screen.getByRole('group', { name: 'Implement skills' })).toBeVisible();
-    expect(screen.queryByRole('group', { name: /^Areas/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: /^(Areas|PR sizes)/ })).not.toBeInTheDocument();
   });
 
   it('links the agent field to the agent it has chosen', () => {
