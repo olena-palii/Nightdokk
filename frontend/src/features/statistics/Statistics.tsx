@@ -7,7 +7,8 @@ import { DefinitionFilter } from '@/features/definition-filter/DefinitionFilter'
 import { IssueTrend } from '@/features/issue-statistics/IssueTrend';
 import { summarizeUsage, uniqueRuns } from '@/domain/usageMetrics';
 import { DefinitionVerdict } from '@/features/definition-verdict/DefinitionVerdict';
-import { StatisticsInsights } from './StatisticsInsights';
+import { VersionInsight } from '@/features/usage-comparison/VersionInsight';
+import { IssueAssociations } from '@/features/issue-statistics/IssueAssociations';
 import { UsageByDefinition, UsageSummary, VersionComparison } from '@/features/usage-comparison/UsageComparison';
 
 function useSelectedUsage(name: string | null, overrideUsage?: Usage[]) {
@@ -32,11 +33,12 @@ function useSelectedUsage(name: string | null, overrideUsage?: Usage[]) {
     )
     .sort((a, b) => b.totals.runs - a.totals.runs || a.name.localeCompare(b.name));
   const runs = uniqueRuns(rows);
-  return { usage, names, chosen, setChosen, together, setTogether, requireAll, rows, definitions, runs };
+  const only = definitions.length === 1 ? definitions[0] : undefined;
+  return { usage, only, names, chosen, setChosen, together, setTogether, requireAll, rows, definitions, runs };
 }
 
 export function Statistics({ name, overrideUsage }: { name: string | null; overrideUsage?: Usage[] }) {
-  const { usage, names, chosen, setChosen, together, setTogether, requireAll, rows, definitions, runs } = useSelectedUsage(
+  const { usage, only, names, chosen, setChosen, together, setTogether, requireAll, rows, definitions, runs } = useSelectedUsage(
     name,
     overrideUsage,
   );
@@ -60,8 +62,9 @@ export function Statistics({ name, overrideUsage }: { name: string | null; overr
             </>
           )}
           {name && definition ? <DefinitionVerdict definition={definition} usage={usage} /> : null}
-          <StatisticsInsights usage={usage} rows={rows} definitions={definitions} together={requireAll} />
-          {definitions.length === 1 && definition && <VersionComparison definition={definition} ownPage={Boolean(overrideUsage)} />}
+          {only && <VersionInsight definition={only} rows={rows} />}
+          <IssueAssociations usage={usage} rows={rows} definitions={definitions} together={requireAll} />
+          {only && <VersionComparison definition={only} ownPage={Boolean(overrideUsage)} />}
           <IssueTrend runs={runs} />
         </>
       ) : (

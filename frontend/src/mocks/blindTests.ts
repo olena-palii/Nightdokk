@@ -1,5 +1,6 @@
 import { TODAY } from "@/domain/today";
 import type { BlindOptionKey, BlindOptionResult, BlindTest } from "@/features/blind-test-data/blindTestTypes";
+import { CURRENT_VERSIONS } from "./modelVersions";
 
 type OptionTuple = [
   optionKey: BlindOptionKey,
@@ -13,7 +14,7 @@ type OptionTuple = [
 ];
 
 function opt(prefix: string, [optionKey, variantId, summary, output, diffStats, checksPassed, tokens, elapsedSec]: OptionTuple): BlindOptionResult {
-  return { optionKey, variantId, runId: `${prefix}-${variantId}`, summary, output, diffStats, checksPassed, tokens, elapsedSec };
+  return { optionKey, variantId, runId: `${prefix}-${variantId}`, summary, output, diffStats, checksPassed, tokens, elapsedSec, modelVersions: CURRENT_VERSIONS };
 }
 
 export const BLIND_TEST_FIXTURES: BlindTest[] = [
@@ -26,10 +27,10 @@ export const BLIND_TEST_FIXTURES: BlindTest[] = [
     totalRounds: 3,
     status: "ready",
     variants: [
-      { kind: "job", id: "v1", label: "Variant 1", model: "claude-opus-5-5", effort: "high", agent: "coder", skills: ["test-suite", "code-review"], limits: { maxMinutes: 25, maxTokens: 120_000 } },
-      { kind: "job", id: "v2", label: "Variant 2", model: "gpt-6.2-sol", effort: "medium", agent: "coder", skills: ["test-suite"], limits: { maxMinutes: 20, maxTokens: 100_000 } },
-      { kind: "job", id: "v3", label: "Variant 3", model: "claude-sonnet-5-5", effort: "medium", agent: "coder", skills: ["test-suite", "repo-search"], limits: { maxMinutes: 25, maxTokens: 90_000 } },
-      { kind: "job", id: "v4", label: "Variant 4", model: "claude-sonnet-5-5", effort: "high", agent: "planner", skills: ["design-review"], limits: { maxMinutes: 15, maxTokens: 80_000 } },
+      { kind: "job", id: "v1", label: "Variant 1", model: "claude-opus", effort: "high", agent: "coder", skills: ["test-suite", "code-review"], limits: { maxMinutes: 25, maxTokens: 120_000 } },
+      { kind: "job", id: "v2", label: "Variant 2", model: "gpt-sol", effort: "medium", agent: "coder", skills: ["test-suite"], limits: { maxMinutes: 20, maxTokens: 100_000 } },
+      { kind: "job", id: "v3", label: "Variant 3", model: "claude-sonnet", effort: "medium", agent: "coder", skills: ["test-suite", "repo-search"], limits: { maxMinutes: 25, maxTokens: 90_000 } },
+      { kind: "job", id: "v4", label: "Variant 4", model: "claude-sonnet", effort: "high", agent: "planner", skills: ["design-review"], limits: { maxMinutes: 15, maxTokens: 80_000 } },
     ],
     rounds: [
       {
@@ -79,9 +80,9 @@ export const BLIND_TEST_FIXTURES: BlindTest[] = [
     totalRounds: 3,
     status: "completed",
     variants: [
-      { kind: "job", id: "v1", label: "Variant 1", model: "claude-opus-5-5", effort: "high", agent: "coder", skills: ["test-suite", "code-review"], limits: { maxMinutes: 20, maxTokens: 100_000 } },
-      { kind: "job", id: "v2", label: "Variant 2", model: "gpt-6.2-sol", effort: "medium", agent: "coder", skills: ["test-suite"], limits: { maxMinutes: 20, maxTokens: 100_000 } },
-      { kind: "job", id: "v3", label: "Variant 3", model: "claude-sonnet-5-5", effort: "low", agent: "coder", skills: ["code-review"], limits: { maxMinutes: 15, maxTokens: 80_000 } },
+      { kind: "job", id: "v1", label: "Variant 1", model: "claude-opus", effort: "high", agent: "coder", skills: ["test-suite", "code-review"], limits: { maxMinutes: 20, maxTokens: 100_000 } },
+      { kind: "job", id: "v2", label: "Variant 2", model: "gpt-sol", effort: "medium", agent: "coder", skills: ["test-suite"], limits: { maxMinutes: 20, maxTokens: 100_000 } },
+      { kind: "job", id: "v3", label: "Variant 3", model: "claude-sonnet", effort: "low", agent: "coder", skills: ["code-review"], limits: { maxMinutes: 15, maxTokens: 80_000 } },
     ],
     rounds: [
       {
@@ -131,8 +132,8 @@ export const BLIND_TEST_FIXTURES: BlindTest[] = [
     totalRounds: 4,
     status: "running",
     variants: [
-      { kind: "job", id: "v1", label: "Variant 1", model: "claude-sonnet-5-5", effort: "medium", agent: "verifier", skills: ["test-suite"], limits: { maxMinutes: 15, maxTokens: 70_000 } },
-      { kind: "job", id: "v2", label: "Variant 2", model: "claude-sonnet-5-5", effort: "high", agent: "verifier", skills: ["test-suite"], limits: { maxMinutes: 15, maxTokens: 70_000 } },
+      { kind: "job", id: "v1", label: "Variant 1", model: "claude-sonnet", effort: "medium", agent: "verifier", skills: ["test-suite"], limits: { maxMinutes: 15, maxTokens: 70_000 } },
+      { kind: "job", id: "v2", label: "Variant 2", model: "claude-sonnet", effort: "high", agent: "verifier", skills: ["test-suite"], limits: { maxMinutes: 15, maxTokens: 70_000 } },
     ],
     rounds: [
       {

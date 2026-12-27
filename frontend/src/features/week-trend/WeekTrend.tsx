@@ -85,12 +85,10 @@ export function WeekTrend({ runs }: { runs: readonly Run[] }) {
   const { now, before } = weekTrend(runs);
   return (
     <Panel padding="md" className="space-y-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-style-heading">Is this week better than the last?</h2>
-        <span className="text-style-caption">
-          Last 7 days: {count(now.finished, 'finished run')} · the 7 before: {count(before.finished, 'finished run')}
-        </span>
-      </div>
+      <h2 className="text-style-heading">Is this week better than the last?</h2>
+      <p className="text-style-caption">
+        Last 7 days: {count(now.finished, 'finished run')} · the 7 before: {count(before.finished, 'finished run')}
+      </p>
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {MEASURES.map((measure) => {
           const values = [measure.value(now), measure.value(before)] as const;

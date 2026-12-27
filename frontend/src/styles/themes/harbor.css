@@ -253,7 +253,7 @@
   --token-focus: var(--token-highlight-border);
 
   --token-attention: oklch(0.64 0.156 56);
-  --token-attention-soft: oklch(0.9748 0.0199 84.6);
+  --token-attention-soft: oklch(0.952 0.05 78);
   --token-attention-text: oklch(0.4323 0.0926 71.8);
   --token-info: oklch(0.632 0.16 266);
   --token-info-soft: oklch(0.9613 0.0153 270);
@@ -365,7 +365,7 @@
   --token-focus: var(--token-highlight-border);
 
   --token-attention: oklch(0.7 0.148 72.6);
-  --token-attention-soft: oklch(0.29 0.035 71.8);
+  --token-attention-soft: oklch(0.345 0.066 62);
   --token-attention-text: oklch(0.84 0.09 71.8);
   --token-info: oklch(0.7 0.156 266.4);
   --token-info-soft: oklch(0.29 0.035 265.9);

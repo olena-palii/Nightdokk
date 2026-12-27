@@ -19,13 +19,35 @@ it("renames old models and gives a step without effort its model's default", () 
   const migrated = migrateLibrary(old) as { saved: { stages: Stages }[] };
   const steps = migrated.saved.flatMap((profile) => profile.stages.flatMap((stage) => stage.versions.flatMap((v) => v.steps)));
   expect(steps.length).toBeGreaterThan(0);
-  expect(steps.every((step) => step.model === 'claude-opus-5-5' && step.effort === 'medium')).toBe(true);
+  expect(steps.every((step) => step.model === 'claude-opus' && step.effort === 'medium')).toBe(true);
 });
 
 it('maps the old Codex model to the current one', () => {
   const old = { saved: [{ name: 'Mine', stages: oldShape(INITIAL_STAGE_DEFINITIONS, 'gpt-5-codex') }], draft: null, active: 'Mine' };
   const migrated = migrateLibrary(old) as { saved: { stages: Stages }[] };
-  expect(migrated.saved[0]?.stages[0]?.versions[0]?.steps[0]?.model).toBe('gpt-6.2-sol');
+  expect(migrated.saved[0]?.stages[0]?.versions[0]?.steps[0]?.model).toBe('gpt-sol');
+});
+
+it.each([
+  ['claude-opus-5-5', 'claude-opus'],
+  ['claude-sonnet-5-5', 'claude-sonnet'],
+  ['claude-haiku-5-5', 'claude-haiku'],
+  ['gpt-6.2-sol', 'gpt-sol'],
+  ['gemini-4-neon', 'gemini-neon'],
+])('moves a saved exact version %s to its family and keeps the effort', (saved, family) => {
+  const stages = INITIAL_STAGE_DEFINITIONS.map((stage) => ({
+    ...stage,
+    versions: stage.versions.map((version) => ({
+      ...version,
+      steps: version.steps.map((step) => ({ ...step, model: saved, effort: 'high' })),
+    })),
+  }));
+  const migrated = migrateLibrary({ saved: [{ name: 'Mine', stages }], draft: null, default: 'Mine', deprecated: [] }) as {
+    saved: { stages: Stages }[];
+  };
+  const steps = migrated.saved.flatMap((profile) => profile.stages.flatMap((stage) => stage.versions.flatMap((v) => v.steps)));
+  expect(steps.length).toBeGreaterThan(0);
+  expect(steps.every((step) => step.model === family && step.effort === 'high')).toBe(true);
 });
 
 it('renames the old Default profile and turns the old active selection into the default', () => {

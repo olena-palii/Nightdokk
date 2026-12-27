@@ -96,7 +96,7 @@ for (const { width, height } of [tabletPortrait, laptop]) {
 test('saved profiles restore the manager and stages and remain blind through judging', async ({ page }) => {
   await page.goto('/prototype.html#/stages');
   await page.getByRole('button', { name: 'Coordinator', exact: true }).click();
-  await pick(page.getByLabel('Coordinator model'), 'gpt-6.2-sol');
+  await pick(page.getByLabel('Coordinator model'), 'gpt-sol');
   await page.getByRole('button', { name: /Back to Stages/ }).click();
   const step = page.getByRole('switch', { name: 'Enable Implement' });
   await step.click();
@@ -112,7 +112,7 @@ test('saved profiles restore the manager and stages and remain blind through jud
   await expect(step).toHaveAttribute('aria-checked', 'true');
   await pick(profile(page), 'Compact');
   await page.getByRole('button', { name: 'Coordinator', exact: true }).click();
-  await expect(page.getByLabel('Coordinator model')).toHaveAttribute('data-value', 'gpt-6.2-sol');
+  await expect(page.getByLabel('Coordinator model')).toHaveAttribute('data-value', 'gpt-sol');
 
   await page.goto('/prototype.html#/blind-tests/new');
   const main = page.getByRole('main');
@@ -132,7 +132,7 @@ test('saved profiles restore the manager and stages and remain blind through jud
   await expect(button('Add version')).toBeDisabled();
   await pick(third, 'Standard');
   await expect(main.getByLabel('Version 4 orchestrator profile')).toHaveAttribute('data-value', 'Compact');
-  const manager = main.getByText(/Coordinator · GPT-6.2 Sol · autonomous/);
+  const manager = main.getByText(/Coordinator · GPT Sol · autonomous/);
   await expect(manager).toBeHidden();
   await main.getByText('Profile details').last().click();
   await expect(manager).toBeVisible();
@@ -211,7 +211,7 @@ test('Add version mixes an agent and orchestrator without revealing either befor
   await expect(standings).toContainText('Orchestrator');
   await main.getByRole('tab', { name: /Round 1/ }).click();
   await expect(main).toContainText('Orchestrator · Version 2');
-  await expect(main).toContainText('Standard · Opus 5.5');
+  await expect(main).toContainText('Standard · Opus 5.6');
   await expect(main).toContainText('Version 1');
 });
 

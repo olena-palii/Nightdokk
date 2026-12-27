@@ -14,11 +14,10 @@ import { LoopLinksProvider, type LoopLinks } from '@/features/loop-links/loopLin
 import { experimentStartingToday } from '@/domain/experiment';
 import { agents } from '@/features/definition-link/definitions';
 import { KnowledgeView } from '@/features/knowledge/KnowledgeView';
-import { CompareDiscoverView } from '@/features/ab-discovery/CompareDiscoverView';
 import { StatisticsView } from '@/features/statistics/StatisticsView';
 import { ProjectsView } from '@/features/projects/ProjectsView';
 import { SettingsView } from '@/features/settings/SettingsView';
-import { routeLabel, type PrototypeRoute } from '@/domain/route';
+import { routeLabel, statisticsRoute, type PrototypeRoute } from '@/domain/route';
 import type { InboxConversion } from '@/domain/types';
 
 import { useExperimentsStore } from '@/store/experiments';
@@ -153,9 +152,9 @@ function StatisticsRoutePage({ route, nav: { navigate, openRunById } }: PageProp
   return (
     <StatisticsView
       tab={route.tab}
-      onTabChange={(tab) => navigate({ page: 'statistics', tab })}
+      reviewsPart={route.tab === 'reviews' ? route.part : 'findings'}
+      onTabChange={(tab, part) => navigate(statisticsRoute(tab, part))}
       onOpenRun={openRunById}
-      discoverPanel={<CompareDiscoverView />}
     />
   );
 }

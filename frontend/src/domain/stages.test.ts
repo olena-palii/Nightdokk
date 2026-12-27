@@ -10,7 +10,7 @@ function run(seed: Pick<Run, 'status' | 'stage'> & Partial<Run>): Run {
     id: 'run-1',
     projectId: 'nightdokk',
     title: 'Example',
-    model: 'claude-sonnet-5-5',
+    model: 'claude-sonnet',
     effort: 'medium',
     branch: 'fix/example',
     now: '',

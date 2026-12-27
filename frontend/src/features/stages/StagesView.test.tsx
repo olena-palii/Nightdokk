@@ -201,7 +201,7 @@ describe('StagesView', () => {
     chooseValue(effort, 'max');
     expect(effort).toHaveAttribute('data-value', 'max');
 
-    chooseValue(screen.getByRole('combobox', { name: 'Implement model' }), 'gpt-6.2-sol');
+    chooseValue(screen.getByRole('combobox', { name: 'Implement model' }), 'gpt-sol');
     const reset = screen.getByRole('combobox', { name: 'Implement effort' });
     expect(reset).toHaveAttribute('data-value', 'medium');
     expect(openList(reset).queryByRole('option', { name: 'Max' })).not.toBeInTheDocument();

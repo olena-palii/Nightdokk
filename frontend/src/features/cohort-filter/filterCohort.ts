@@ -9,9 +9,13 @@ function runUsedDefinition(run: Run, definition: string, skillInvocations: Skill
   return Object.values(byStep).some((list) => list.some((inv) => inv.name === definition));
 }
 
+function matchesModel(run: Run, { model, modelVersion }: CohortFilter): boolean {
+  return (model === 'all' || run.model === model) && (modelVersion === 'all' || run.modelVersion === modelVersion);
+}
+
 function matchesCore(run: Run, filter: CohortFilter): boolean {
   if (filter.provider !== 'all' && runProvider(run) !== filter.provider) return false;
-  if (filter.model !== 'all' && run.model !== filter.model) return false;
+  if (!matchesModel(run, filter)) return false;
   if (filter.effort !== 'all' && run.effort !== filter.effort) return false;
   if (filter.kind !== 'all' && run.kind !== filter.kind) return false;
   return true;

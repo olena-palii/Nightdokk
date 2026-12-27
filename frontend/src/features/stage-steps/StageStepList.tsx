@@ -270,8 +270,8 @@ function moved<T>(items: readonly T[], from: number, to: number): T[] {
 
 function AddStepForm({ onAdd, onClose }: { onAdd: (step: StageStepConfig) => void; onClose: () => void }) {
   const [name, setName] = useState('');
-  const [model, setModel] = useState<StageModelId>('claude-sonnet-5-5');
-  const [effort, setEffort] = useState<EffortLevel>(runModels['claude-sonnet-5-5'].defaultEffort);
+  const [model, setModel] = useState<StageModelId>('claude-sonnet');
+  const [effort, setEffort] = useState<EffortLevel>(runModels['claude-sonnet'].defaultEffort);
   const [agent, setAgent] = useState('reviewer');
   const trimmed = name.trim();
 
