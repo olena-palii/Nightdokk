@@ -70,11 +70,17 @@ test('a version that fails on the copy gives its reason, and the copy is removed
   assert.equal(existsSync(place), false);
 });
 
-test('a version that does not answer in time is ended', async (context) => {
-  const { databasePath, place, run, answer } = world(context, 'say(process.pid); setInterval(() => {}, 1e6);');
+test('a version that does not answer in time is ended with every program it started', async (context) => {
+  const stubborn = `process.on('SIGTERM', () => {}); setInterval(() => {}, 1e6); process.send('ready');`;
+  const python = `
+    const child = require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(stubborn)}], { stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
+    child.once('message', () => say([process.pid, child.pid]));
+    setInterval(() => {}, 1e6);`;
+  const { databasePath, place, run, answer } = world(context, python);
   saveMigrations(databasePath, ['001_first.sql']);
-  await assert.rejects(run({ limitMs: 1_500 }), /did not end within 1.5 seconds/);
-  assert.throws(() => process.kill(answer(), 0), { code: 'ESRCH' });
+  await assert.rejects(run({ limitMs: 3_000 }), /did not end within 3 seconds/);
+  assert.equal(answer().length, 2);
+  for (const pid of answer()) assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
   assert.equal(existsSync(place), false);
 });
 

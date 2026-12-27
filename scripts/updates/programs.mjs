@@ -24,12 +24,11 @@ export class Programs {
     const said = { stdout: '', stderr: '' };
     for (const stream of ['stdout', 'stderr']) child[stream].setEncoding('utf8').on('data', (part) => (said[stream] += part));
     this.#running.add(child);
-    let late = false;
+    let ended = null;
     const endLate = () => {
-      late = true;
-      endGroup(child.pid, this.#endMs);
+      ended = endGroup(child.pid, this.#endMs);
     };
-    const tooLong = limitMs && setTimeout(endLate, limitMs);
+    const tooLong = limitMs && child.pid && setTimeout(endLate, limitMs);
     const code = await new Promise((resolve, reject) => {
       child.once('error', reject);
       child.once('close', resolve);
@@ -37,9 +36,9 @@ export class Programs {
       clearTimeout(tooLong);
       this.#running.delete(child);
     });
-    await this.#stopped;
+    await Promise.all([this.#stopped, ended]);
     if (this.#stopReason) throw new Error(this.#stopReason);
-    if (late) throw new Error(`it did not end within ${limitMs / 1000} seconds`);
+    if (ended) throw new Error(`it did not end within ${limitMs / 1000} seconds`);
     if (code === 0) return said.stdout.trim();
     const lines = `${said.stderr.trim() || said.stdout.trim()}`.split('\n').slice(-SHOWN_LINES);
     throw new Error(`${file} ${args[0]} failed: ${lines.join('\n')}`);
