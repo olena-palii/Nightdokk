@@ -6,6 +6,7 @@ ALONE = [
     (Protection.COPY_AGAIN_AFTER_A_CUT, "saved work is lost"),
     (Protection.MARK_BEFORE_THE_START, "old code runs on the new schema"),
     (Protection.WATCH_BEFORE_THE_CHOICE, "a version that was never healthy is chosen"),
+    (Protection.WATCH_BEFORE_THE_CHOICE, "the new version is chosen on the old schema"),
     (Protection.MARK_BEFORE_OPENING, "saved work is lost"),
     (Protection.RESTORE_A_MIGRATED_DATABASE, "old code runs on the new schema"),
     (Protection.KEEP_WHAT_IS_NOT_MIGRATED, "saved work is lost"),
