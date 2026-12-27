@@ -348,9 +348,9 @@ test('Agent version -> Run -> reload -> Back returns to version, and history-onl
   await expect(page.getByRole('combobox', { name: 'Preview version' })).toHaveAttribute('data-value', 'v1');
 });
 
-test('renders Activity column and Chat stage according to P4 view context matrix', async ({ page }) => {
+test('Agents and Sessions both name the Status column and open the chat of the current agent', async ({ page }) => {
   await page.goto('/prototype.html#/agents/requests');
-  await expect(page.getByRole('columnheader', { name: 'Activity' })).toHaveCount(0);
+  await expect(page.getByRole('columnheader', { name: 'Status' })).toHaveCount(1);
   await page
     .getByRole('button', { name: /Resolve multi-currency rounding/i })
     .first()
@@ -359,7 +359,7 @@ test('renders Activity column and Chat stage according to P4 view context matrix
   await expect(page.getByLabel('Current agent')).toContainText('Implement');
 
   await page.goto('/prototype.html#/sessions/active');
-  await expect(page.getByRole('columnheader', { name: 'Activity' })).toHaveCount(1);
+  await expect(page.getByRole('columnheader', { name: 'Status' })).toHaveCount(1);
   await page
     .getByRole('button', { name: /Tune notification chime/i })
     .first()

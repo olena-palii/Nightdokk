@@ -23,7 +23,7 @@ function renderView(selectedRunId: string | null) {
 describe('SessionsView activity', () => {
   it('shows the current agent and action in the session table', () => {
     renderView(null);
-    expect(screen.getByRole('columnheader', { name: 'Activity' })).toBeVisible();
+    expect(screen.getByRole('columnheader', { name: 'Status' })).toBeVisible();
     const row = screen.getByText('SQLite WAL backup verification under concurrent writes').closest('tr');
     if (!row) throw new Error('Session row missing');
     const activity = within(row);

@@ -9,13 +9,13 @@ beforeEach(() => {
 
 const columns = () => screen.getAllByRole('columnheader').map((header) => header.textContent);
 
-it('hides Repository when only one project is chosen', () => {
+it('hides Project when only one project is chosen', () => {
   window.location.hash = '#/agents/requests';
   render(<PrototypeApp />);
-  expect(columns()).toContain('Repository');
+  expect(columns()).toContain('Project');
   fireEvent.click(within(screen.getByRole('group', { name: 'Project filter' })).getByRole('button', { name: 'GrandCapital' }));
   expect(columns()).toContain('Stage');
-  expect(columns()).not.toContain('Repository');
+  expect(columns()).not.toContain('Project');
 });
 
 it('tells in the open run what its row leaves out: the blocked tasks and where a session came from', () => {

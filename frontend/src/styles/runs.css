@@ -453,7 +453,7 @@
   }
 }
 @container run-list (width < 960px) {
-  .run-row-cell-repository {
+  .run-row-cell-project {
     display: none;
   }
 }
@@ -492,7 +492,7 @@
   .run-list .run-row-name {
     display: contents;
   }
-  .run-row-cell-repository,
+  .run-row-cell-project,
   .run-row-task,
   .run-row-pr {
     order: 1;
@@ -505,15 +505,15 @@
     flex: 1 1 calc(100% - 2rem);
     white-space: normal;
   }
-  .run-row-cell-why {
+  .run-row-cell-status {
     order: 5;
     flex: 1 1 100%;
     min-width: 0;
   }
-  .run-list:has(.run-day) .run-row-cell-why {
+  .run-list:has(.run-day) .run-row-cell-status {
     flex-basis: calc(100% - 4rem);
   }
-  .run-row-cell-why > span {
+  .run-row-cell-status > span {
     white-space: normal;
   }
   .run-row-cell-merged {

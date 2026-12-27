@@ -68,13 +68,13 @@ test('a run on a phone starts with its number, then the title, the reason, and t
     if (!box) throw new Error('Not shown');
     return { x: box.x, y: box.y + box.height / 2, width: box.width };
   };
-  const [number, task, pull, repository] = [
+  const [number, task, pull, project] = [
     await middle(row.getByText('run-110')),
     await middle(row.getByRole('link', { name: 'ND-33' })),
     await middle(row.getByRole('button', { name: '#220' })),
-    await middle(row.getByRole('link', { name: 'Nightdokk' })),
+    await middle(row.getByText('Nightdokk', { exact: true })),
   ];
-  for (const link of [task, pull, repository]) expect(Math.abs(link.y - number.y)).toBeLessThanOrEqual(3);
+  for (const fact of [task, pull, project]) expect(Math.abs(fact.y - number.y)).toBeLessThanOrEqual(3);
   const title = await middle(row.getByRole('button', { name: 'Unify hover colors on secondary buttons' }));
   const reason = await middle(row.getByText('Waiting for your permission to push the review fix'));
   const round = await middle(row.getByText('1/7'));

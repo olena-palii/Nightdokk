@@ -116,7 +116,7 @@ describe('AgentsView', () => {
       </PrototypeStoreProvider>,
     );
     const table = within(screen.getByRole('table'));
-    const labels = ['State', 'ID', 'Run', 'Why', 'Stage', 'Repository', 'AI', 'Time · Cost'];
+    const labels = ['State', 'ID', 'Run', 'Status', 'Stage', 'Project', 'AI', 'Time · Cost'];
     const columns = () => table.getAllByRole('columnheader').map((header) => header.textContent);
     expect(columns()).toEqual(labels);
     const row = screen.getByRole('row', { name: /run-108/ });
@@ -195,7 +195,7 @@ describe('AgentsView', () => {
     expect(screen.getByText('run-104')).toBeInTheDocument();
   });
 
-  it('shows the reason, stage, round, repository, time and cost of a run in its row', () => {
+  it('shows the reason, stage, round, project, time and cost of a run in its row', () => {
     render(
       <PrototypeStoreProvider>
         <AgentsViewHarness initialTab="requests" />
@@ -212,7 +212,7 @@ describe('AgentsView', () => {
       /Work: needs you; Checks: not started; Agent review: not started; You: not started/,
     );
     expect(waiting.getByText('1/7')).toBeVisible();
-    expect(waiting.getByRole('link', { name: 'Nightdokk' })).toHaveAttribute('href', 'https://github.com/nightdokk-demo/nightdokk');
+    expect(waiting.getByRole('cell', { name: 'Nightdokk' })).toBeVisible();
     expect(waiting.getByRole('cell', { name: '1h 5m · $0.53' })).toBeVisible();
 
     goTo(/^Ready/);

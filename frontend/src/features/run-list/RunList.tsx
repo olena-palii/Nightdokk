@@ -5,7 +5,8 @@ import type { Run } from '@/domain/types';
 import { CrewPortrait, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, cx, focusRing } from '@/ui';
 import { DayHead } from '@/features/row-parts/DayHead';
 import { LIST_HEAD } from '@/features/row-parts/listHead';
-import { RepositoryLink, useShowsSeveralProjects } from '@/features/row-parts/RepositoryLink';
+import { ProjectLabel } from '@/features/projects/ProjectLabel';
+import { useShowsSeveralProjects } from '@/features/projects/useShowsSeveralProjects';
 import { useArrowNavigation, type RowActions } from './rowActions';
 import {
   DirtyLabel,
@@ -36,7 +37,7 @@ interface Column {
   cell: (run: Run) => ReactNode;
 }
 
-const HIDDEN_WITHOUT_ROOM = ['id', 'repository', 'ai'];
+const HIDDEN_WITHOUT_ROOM = ['id', 'project', 'ai'];
 
 function RunName({ run, actions }: { run: Run; actions: RowActions }) {
   return (
@@ -67,7 +68,7 @@ function RunName({ run, actions }: { run: Run; actions: RowActions }) {
   );
 }
 
-function listColumns({ sessions, days, actions }: Pick<RunListProps, 'sessions' | 'days' | 'actions'>, repository: boolean): Column[] {
+function listColumns({ sessions, days, actions }: Pick<RunListProps, 'sessions' | 'days' | 'actions'>, project: boolean): Column[] {
   const columns: (Column | false)[] = [
     { id: 'state', label: 'State', width: 'w-12', cell: (run) => <RunMark run={run} /> },
     {
@@ -79,16 +80,25 @@ function listColumns({ sessions, days, actions }: Pick<RunListProps, 'sessions' 
     {
       id: 'name',
       label: sessions ? 'Session' : 'Run',
-      width: repository ? 'w-[33%]' : 'w-[42%]',
+      width: project ? 'w-[33%]' : 'w-[42%]',
       cell: (run) => <RunName run={run} actions={actions} />,
     },
     {
-      id: 'why',
-      label: sessions && !days ? 'Activity' : 'Why',
+      id: 'status',
+      label: 'Status',
       cell: (run) => (days ? <EndReason run={run} /> : <RunReason run={run} />),
     },
     { id: 'stage', label: 'Stage', width: 'w-34', cell: (run) => <RunStages run={run} /> },
-    repository && { id: 'repository', label: 'Repository', width: 'w-30', cell: (run) => <RepositoryLink projectId={run.projectId} /> },
+    project && {
+      id: 'project',
+      label: 'Project',
+      width: 'w-32',
+      cell: (run) => (
+        <span className="flex">
+          <ProjectLabel projectId={run.projectId} />
+        </span>
+      ),
+    },
     { id: 'ai', label: 'AI', width: 'w-12', cell: (run) => <RunModelIcon run={run} /> },
     { id: 'time', label: 'Time · Cost', width: 'w-36', align: 'right', cell: (run) => <RunTimeCost run={run} /> },
     days && { id: 'merged', label: 'Merged', width: 'w-22', align: 'right', cell: (run) => <MergedTime run={run} /> },
