@@ -29,7 +29,8 @@ export function TableHeaderCell({ children, align = 'left', className }: TableHe
     <th
       scope="col"
       className={cx(
-        'px-cell-x py-head-cell-y text-style-overline first:pl-cell-edge last:pr-cell-edge',
+        'relative px-cell-x py-head-cell-y text-style-overline first:pl-cell-edge last:pr-cell-edge',
+        'after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-divider',
         align === 'right' && 'text-right',
         className,
       )}>
