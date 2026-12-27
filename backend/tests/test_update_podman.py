@@ -3,12 +3,12 @@ import os
 import shutil
 import signal
 import subprocess
-from collections import deque
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
+from queue import Queue
 from threading import Thread
-from typing import Any
+from typing import IO, Any
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
 import pytest
@@ -61,6 +61,7 @@ class Dock:
         _run("git", "clone", "--quiet", "--no-hardlinks", REPOSITORY, self.remote)
         _run("git", "checkout", "--quiet", "-B", "main", cwd=self.remote)
         _run("git", "clone", "--quiet", self.remote, self.project)
+        self._lines = Queue[str]()
         tools = folder / "tools"
         tools.mkdir()
         podman = tools / "podman"
@@ -85,12 +86,21 @@ class Dock:
         ) as process:
             assert process.stdout is not None
             try:
-                address = next(line.split()[-1] for line in process.stdout if "is open at" in line)
-                Thread(target=deque, args=(process.stdout, 0), daemon=True).start()
+                Thread(target=self._read, args=(process.stdout,), daemon=True).start()
+                address = self.says("is open at").split()[-1]
                 with Client(base_url=address, timeout=30) as self.api:
                     yield
             finally:
                 process.send_signal(signal.SIGINT)
+
+    def _read(self, output: IO[str]) -> None:
+        for line in output:
+            self._lines.put(line)
+
+    def says(self, words: str) -> str:
+        while words not in (line := self._lines.get(timeout=60)):
+            pass
+        return line
 
     def status(self) -> Any:
         return json.loads(self.update("--status").stdout)
@@ -184,6 +194,7 @@ def test_an_agent_works_through_an_update_and_a_failed_one(dock: Dock) -> None:
     good = _commit(dock.remote, "docs: a later version")
     updated = dock.update()
     assert updated.returncode == 0, updated.stderr
+    dock.says(f"Version {good[:7]} is running")
     assert dock.status()["current"]["commit"] == good
     agent.follow(more_steps=5)
     assert agent.container() == container
@@ -201,6 +212,7 @@ def test_an_agent_works_through_an_update_and_a_failed_one(dock: Dock) -> None:
     failed = dock.update()
     assert failed.returncode == 1
     assert "The database of the failed version is kept" in failed.stderr
+    dock.says("The version before the update is running again")
     assert dock.status()["current"]["commit"] == good
     agent.follow(more_steps=5)
     assert agent.container() == container
