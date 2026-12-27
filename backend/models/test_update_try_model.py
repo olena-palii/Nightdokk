@@ -1,6 +1,6 @@
 import pytest
 
-from update_try_model import Model, Phase, Protection, Quality, explore
+from update_try_model import Backend, Model, Phase, Protection, Quality, Step, explore
 
 NEVER_READY = {Phase.FAILED}
 BOTH = {Phase.DONE, Phase.FAILED}
@@ -19,6 +19,8 @@ MISSING = [
     (Protection.READ_THE_UNSAVED, Quality.GOOD, "the result names the wrong version"),
     (Protection.SAVE_AFTER_THE_START, Quality.GOOD, UNKNOWN),
 ]
+
+SECOND_LOOKS = [Protection.SAVE_AGAIN, Protection.GO_ON_WHEN_SAVED, Protection.SEE_A_CUT]
 
 
 @pytest.mark.parametrize("migrations", [0, 2])
@@ -41,6 +43,19 @@ def test_every_update_ends_except_the_one_that_is_accepted(
     accepted = quality is Quality.ONLY_REAL_AFTER_MIGRATING and migrations > 0
     assert bool(stuck) == accepted
     assert all(state.tried for state in stuck)
+    assert all(state.migrations > 0 for state in stuck if state.step is Step.JUDGE)
+
+
+@pytest.mark.parametrize("migrations", [0, 2])
+def test_a_left_backend_that_never_ends_is_the_only_other_thing_that_holds_up_an_update(
+    migrations: int,
+) -> None:
+    explored = explore(Model(migrations=migrations, left_backend_ends=False))
+
+    assert explored.broken == {}
+    assert explored.stuck
+    assert {state.step for state in explored.stuck} <= {Step.OFF, Step.CHOOSE, Step.JUDGE}
+    assert all(state.backend is not Backend.NONE for state in explored.stuck)
 
 
 @pytest.mark.parametrize(("protection", "quality", "problem"), MISSING)
@@ -50,7 +65,7 @@ def test_the_model_notices_a_missing_protection(
     assert problem in explore(Model(quality, without=protection)).broken
 
 
-@pytest.mark.parametrize("protection", [Protection.SAVE_AGAIN, Protection.GO_ON_WHEN_SAVED])
+@pytest.mark.parametrize("protection", SECOND_LOOKS)
 def test_without_a_second_look_at_what_is_saved_an_update_can_stay_open(
     protection: Protection,
 ) -> None:

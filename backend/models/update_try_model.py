@@ -16,6 +16,7 @@ class Protection(Enum):
     SAVE_AGAIN = "a result that could not be saved is saved again until it works"
     GO_ON_WHEN_SAVED = "a saved switch goes on, also when saving it reported a failure"
     READ_THE_UNSAVED = "a result that is not saved yet counts already"
+    SEE_A_CUT = "an update that nobody prepares any more counts as failed"
     SAVE_AFTER_THE_START = "a failure is saved only when the old version holds the database"
 
 
@@ -45,6 +46,9 @@ class Tool(Enum):
     COPY = auto()
     TRY = auto()
     LEFT_BEHIND = auto()
+
+
+PREPARES = {Tool.COPY, Tool.TRY}
 
 
 class Backend(Enum):
@@ -90,8 +94,9 @@ class Model:
     migrations: int = MIGRATIONS
     without: Protection | None = None
     failures: int = 3
+    left_backend_ends: bool = True
 
-    def _has(self, protection: Protection) -> bool:
+    def has(self, protection: Protection) -> bool:
         return protection is not self.without
 
     def actions(self, state: State) -> Iterator[Action]:
@@ -100,32 +105,34 @@ class Model:
         yield from self._trouble(state)
 
     def _update_command(self, state: State) -> Iterator[Action]:
-        failed = replace(state, tool=Tool.NONE, phase=Phase.FAILED)
         if state.phase is Phase.NONE and not state.full:
             yield Action("npm run update", replace(state, phase=Phase.PREPARING, tool=Tool.COPY))
         elif state.tool is Tool.COPY:
-            yield Action("the copy fails", failed)
+            yield from self._prepared(state, Phase.FAILED)
             if not state.full:
                 yield Action("the copy is made", replace(state, tool=Tool.TRY))
         elif state.tool in {Tool.TRY, Tool.LEFT_BEHIND}:
-            yield from self._try(state, failed)
+            yield from self._try(state)
 
-    def _try(self, state: State, failed: State) -> Iterator[Action]:
-        if not self._has(Protection.OWN_FILE):
+    def _prepared(self, state: State, phase: Phase) -> Iterator[Action]:
+        ended = replace(state, tool=Tool.NONE)
+        yield from self._saves(state, phase.name, replace(ended, phase=phase), ended)
+
+    def _try(self, state: State) -> Iterator[Action]:
+        if not self.has(Protection.OWN_FILE):
             yield Action(
                 "the try migrates the database", replace(state, migrations=self.migrations)
             )
-        if not self._has(Protection.NO_JOBS):
+        if not self.has(Protection.NO_JOBS):
             yield Action("the try stops containers", replace(state, touched=True))
         if state.tool is Tool.LEFT_BEHIND:
             yield Action("the try that was left ends", replace(state, tool=Tool.NONE))
             return
-        yield Action("the try fails", failed)
-        ready = replace(state, tool=Tool.NONE, phase=Phase.READY)
-        if not self._has(Protection.TRY_ON_A_COPY):
-            yield Action("the version is installed", ready)
+        yield from self._prepared(state, Phase.FAILED)
+        if not self.has(Protection.TRY_ON_A_COPY):
+            yield from self._prepared(state, Phase.READY)
         elif self.quality not in FAILS_ON_THE_COPY and not state.full:
-            yield Action("the try answers", replace(ready, tried=True))
+            yield from self._prepared(replace(state, tried=True), Phase.READY)
 
     def _supervisor(self, state: State) -> Iterator[Action]:
         steps = {
@@ -141,7 +148,8 @@ class Model:
         yield from steps[state.step](state)
 
     def _left_backend(self, state: State) -> Iterator[Action]:
-        yield Action("the backend that was left ends", replace(state, backend=Backend.NONE))
+        if self.left_backend_ends:
+            yield Action("the backend that was left ends", replace(state, backend=Backend.NONE))
         migrates = state.backend is Backend.NEW and state.migrations < self.migrations
         if migrates and self.quality not in FAILS_AT_ONCE and not state.full:
             later = replace(state, migrations=state.migrations + 1)
@@ -158,7 +166,7 @@ class Model:
             yield Action(f"save {name} works but reports a failure", unsure, helps=False)
 
     def _save_again(self, state: State) -> Iterator[Action]:
-        if state.unsaved and self._has(Protection.SAVE_AGAIN):
+        if state.unsaved and self.has(Protection.SAVE_AGAIN):
             saved = replace(state, phase=state.unsaved, unsaved=None)
             yield from self._saves(state, state.unsaved.name, saved, state)
 
@@ -167,7 +175,7 @@ class Model:
 
     def _choose(self, state: State) -> Iterator[Action]:
         phase = state.phase
-        if state.unsaved and self._has(Protection.READ_THE_UNSAVED):
+        if state.unsaved and self.has(Protection.READ_THE_UNSAVED):
             phase = state.unsaved
         if phase is Phase.READY:
             old = self._started(state, Backend.OLD)
@@ -178,12 +186,15 @@ class Model:
                 works = started.step is Step.SERVE
                 started = replace(started, step=Step.WATCH if works else Step.JUDGE)
             yield Action("start the new version", started)
+        elif phase is Phase.PREPARING and _is_cut(state):
+            old = self._started(state, Backend.OLD)
+            yield from self._saves(state, "FAILED", replace(old, phase=Phase.FAILED), old)
         else:
             yield Action("start the old version", self._started(state, Backend.OLD))
 
     def _started(self, state: State, backend: Backend) -> State:
         if state.backend is not Backend.NONE:
-            if self._has(Protection.LOCK):
+            if self.has(Protection.LOCK):
                 return replace(state, step=Step.OFF, unsaved=None)
             state = replace(state, two_backends=True)
         return replace(state, step=Step.SERVE, backend=backend)
@@ -201,11 +212,11 @@ class Model:
             yield Action("the new version does not answer", failed)
 
     def _judge(self, state: State) -> Iterator[Action]:
-        if state.migrations > 0 and self._has(Protection.KNOWS_FIRST):
+        if state.migrations > 0 and self.has(Protection.KNOWS_FIRST):
             yield Action("wait and try the new version again", replace(state, step=Step.CHOOSE))
             return
         started = self._started(state, Backend.OLD)
-        if started.step is Step.SERVE or not self._has(Protection.SAVE_AFTER_THE_START):
+        if started.step is Step.SERVE or not self.has(Protection.SAVE_AFTER_THE_START):
             yield from self._ends(started, Phase.FAILED)
         else:
             yield Action("the old version cannot start either", started)
@@ -220,10 +231,10 @@ class Model:
         yield Action("the backend is restarted", stopped, helps=False)
         yield Action("stop", replace(stopped, step=Step.OFF, unsaved=None), helps=False)
         if state.phase is Phase.TRYING and state.unsaved is None:
-            if self._has(Protection.GO_ON_WHEN_SAVED):
+            if self.has(Protection.GO_ON_WHEN_SAVED):
                 yield Action("go on with the saved switch", stopped)
         elif state.phase is Phase.READY:
-            waits = self._has(Protection.SAVE_BEFORE_THE_STOP)
+            waits = self.has(Protection.SAVE_BEFORE_THE_STOP)
             lost = state if waits else self._started(stopped, Backend.OLD)
             lost = replace(lost, stopped_in_vain=lost is not state)
             yield from self._saves(state, "TRYING", replace(stopped, phase=Phase.TRYING), lost)
@@ -239,12 +250,15 @@ class Model:
         cut = replace(later, step=Step.OFF, unsaved=None)
         if state.step is not Step.OFF:
             yield Action("the supervisor is killed", cut, helps=False)
-        phase = Phase.FAILED if state.phase is Phase.PREPARING else state.phase
-        gone = replace(cut, backend=Backend.NONE, tool=Tool.NONE, phase=phase)
+        gone = replace(cut, backend=Backend.NONE, tool=Tool.NONE)
         yield Action("the power fails", gone, helps=False)
-        if state.phase is Phase.PREPARING:
-            left = replace(later, tool=Tool.LEFT_BEHIND, phase=phase)
+        if state.tool in PREPARES:
+            left = replace(later, tool=Tool.LEFT_BEHIND)
             yield Action("the update command is killed", left, helps=False)
+
+
+def _is_cut(state: State) -> bool:
+    return state.phase is Phase.PREPARING and state.tool not in PREPARES
 
 
 def broken(state: State) -> set[str]:
@@ -272,9 +286,12 @@ class Explored:
     stuck: set[State]
 
 
-def _is_end(state: State) -> bool:
-    ended = state.phase in {Phase.DONE, Phase.FAILED}
-    return ended and state.step is Step.SERVE and state.unsaved is None
+def _result(state: State, model: Model) -> Phase | None:
+    if state.step is not Step.SERVE or state.unsaved is not None:
+        return None
+    if _is_cut(state) and model.has(Protection.SEE_A_CUT):
+        return Phase.FAILED
+    return state.phase if state.phase in {Phase.DONE, Phase.FAILED} else None
 
 
 def _path_to(state: State, came_from: dict[State, tuple[State, str] | None]) -> list[str]:
@@ -310,6 +327,6 @@ def explore(model: Model) -> Explored:
                 waiting.append(action.after)
             if action.helps:
                 helped_by[action.after].add(state)
-    ends = {state for state in helped_by if _is_end(state)}
-    stuck = set(helped_by) - _that_reach(ends, helped_by)
-    return Explored(len(helped_by), found, {state.phase for state in ends}, stuck)
+    ends = {state: result for state in helped_by if (result := _result(state, model))}
+    stuck = set(helped_by) - _that_reach(set(ends), helped_by)
+    return Explored(len(helped_by), found, set(ends.values()), stuck)
