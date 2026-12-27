@@ -6,7 +6,7 @@ const NOTHING_YET = { project: null, current: null, previous: null, update: null
 const SQLITE_BUSY = 5;
 
 export function versionsFolder(databasePath) {
-  return path.join(path.dirname(databasePath), 'versions');
+  return `${databasePath}.versions`;
 }
 
 export function holdLock(folder, name) {

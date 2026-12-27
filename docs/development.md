@@ -221,7 +221,7 @@ The new process runs the code that is in the checkout now, and `npm start` serve
 
 ## Installing a new version
 
-`npm run update` downloads the newest commit of `main` from the `origin` remote of the project folder and prepares it in a folder of its own, in `data/versions/` next to the database. The running Nightdokk and your checkout stay as they are, so it does not matter that the checkout is behind or has changes. Nightdokk does not switch to the new version yet.
+`npm run update` downloads the newest commit of `main` from the `origin` remote of the project folder and prepares it in a folder of its own, in `data/nightdokk.db.versions/` next to the database. The running Nightdokk and your checkout stay as they are, so it does not matter that the checkout is behind or has changes. Nightdokk does not switch to the new version yet.
 
 - A version takes about 800 MB, and the command needs 2 GB of free disk space. A later update removes the versions that nothing uses.
 - If a step fails or you press Ctrl+C, the new folder is removed and nothing else changes.
