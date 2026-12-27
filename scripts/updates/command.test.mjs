@@ -14,6 +14,10 @@ class FakePrograms extends Programs {
   asked = [];
   before = {};
 
+  constructor() {
+    super({ endMs: 300 });
+  }
+
   async run(file, args, options) {
     const name = [path.basename(file), ...args].join(' ');
     this.asked.push(name);
@@ -82,7 +86,7 @@ test('the newest main is installed beside, and the checkout stays as it was', as
 test('a running version that is the newest is not installed again', async (context) => {
   const { command, folders, first } = updater(context);
   const update = await command().run();
-  assert.equal(update.phase, 'up_to_date');
+  assert.equal(update.phase, 'already_running');
   assert.equal(update.to.commit, first);
   assert.deepEqual(folders(), []);
 });
@@ -186,6 +190,32 @@ test('the current, the previous and the waiting version are kept', async (contex
   assert.deepEqual(folders().sort(), [...names.slice(0, 2), path.basename(update.to.folder)].sort());
 });
 
+test('a failed update keeps the version that already waits, also after a killed one', async (context) => {
+  const { command, remote, programs, folders, state, versions } = updater(context);
+  commit(remote, { 'version.txt': 'second' });
+  const { to: waiting } = await command().run();
+  const third = commit(remote, { 'version.txt': 'third' });
+  programs.before['npm ci'] = () => {
+    throw new Error('no space left on device');
+  };
+  for (const killedBefore of [false, true]) {
+    if (killedBefore) {
+      const store = new UpdateStore(versions);
+      store.change((found) => ({ ...found, update: { phase: 'preparing', waiting } }));
+      store.close();
+    }
+    const failed = await command().run();
+    assert.match(failed.problem, /no space left/);
+    assert.deepEqual([failed.phase, failed.to], ['ready', waiting]);
+    assert.deepEqual(folders(), [path.basename(waiting.folder)]);
+    assert.equal(state().update.phase, 'ready');
+  }
+  programs.before = {};
+  const update = await command().run();
+  assert.equal(update.to.commit, third);
+  assert.deepEqual(folders(), [path.basename(update.to.folder)]);
+});
+
 test('commits that main does not have are left only when asked', async (context) => {
   const { command, project, remote } = updater(context);
   const newest = commit(remote, { 'version.txt': 'second' });
@@ -201,7 +231,7 @@ test('an older commit is installed only when asked, and only from main', async (
   const second = commit(remote, { 'version.txt': 'second' });
   commit(remote, { 'version.txt': 'third' });
   git(project, 'pull', '--quiet');
-  assert.equal((await command().run()).phase, 'up_to_date');
+  assert.equal((await command().run()).phase, 'already_running');
   const update = await command().run({ to: second });
   assert.equal(versionText(update.to.folder), 'second');
   const own = commit(project, { 'own.txt': 'mine' });
@@ -226,8 +256,8 @@ test('a stop ends the program under way with everything it started', async (cont
   commit(remote, { 'version.txt': 'second' });
   const parent = `
     const { spawn } = require('node:child_process');
-    const child = spawn(process.execPath, ['-e', 'process.on("SIGTERM", () => {}); setInterval(() => {}, 1e6)'], { stdio: 'ignore' });
-    fetch(process.argv[1] + child.pid);
+    const stubborn = 'process.on("SIGTERM", () => {}); setInterval(() => {}, 1e6); fetch(process.argv[1] + process.pid)';
+    spawn(process.execPath, ['-e', stubborn, process.argv[1]], { stdio: 'ignore' });
     setInterval(() => {}, 1e6);
   `;
   const running = command();

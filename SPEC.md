@@ -156,7 +156,7 @@ Nightdokk has no version numbers, so the commit is the version. `GET /api/update
 `npm run update` (`scripts/updates/`) installs the newest commit of `main` of the project's `origin` remote beside the running version. Switching to it is [not built yet](./docs/roadmap.md).
 
 - **Where:** `versions/` next to the database, one folder with a full Git clone for each version. `versions/state.db` holds the current, the previous and the waiting version and the progress or the result of the last update.
-- **How:** the Python and npm packages come from the lock files, and the site is built in advance. Then the new backend is asked for its options, which loads all its code. Only a version that passed every step is recorded as ready.
+- **How:** the Python and npm packages come from the lock files, and the site is built in advance. Then the new backend is asked for its options, which loads all its code. Only a version that passed every step is recorded as ready. If a later update fails, that version stays ready.
 - **What stays as it is:** your checkout. The command reads its remote's address and borrows its Git objects, and writes nothing there.
 - **One at a time:** a lock that the system releases when the process ends, also after a crash. What a killed update left is removed by the next one.
 
