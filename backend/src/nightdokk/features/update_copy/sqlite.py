@@ -144,7 +144,7 @@ class UpdateCopy:
         if self._folder.stat().st_dev != self._database.stat().st_dev:
             raise RuntimeError(f"{self._folder} must be on the same disk as {self._database}")
         if self._is_put_aside():
-            self._replaced.unlink()
+            raise RuntimeError("A restore was cut off and must be repeated before a new copy")
         pending = self._pending
         pending.unlink(missing_ok=True)
         _remove_logs(pending)
@@ -172,12 +172,12 @@ class UpdateCopy:
 
     def _restore_over(self, conn: sqlite3.Connection | None) -> bool:
         current = None if conn is None else _applied(conn)
+        was_cut_off = self._is_put_aside()
         if not _exists(self._copy):
             known = {path.name for path in migration_files(migration_directories())}
-            if current is None or current - known:
+            if current is None or current - known or was_cut_off:
                 raise MissingCopyError(self._copy)
             return False
-        was_cut_off = self._is_put_aside()
         if current == self._migrations_of(self._copy) and not was_cut_off:
             return False
         self._refuse_damage(self._copy)
@@ -224,9 +224,9 @@ class UpdateCopy:
             _remove_logs(self._replaced)
             os.link(self._database, self._replaced)
             _sync(self._folder)
-        log = _beside(self._database, "-wal")
-        if _exists(log):
-            log.replace(_beside(self._replaced, "-wal"))
+        log, kept_log = (_beside(path, "-wal") for path in (self._database, self._replaced))
+        if _exists(log) and not _exists(kept_log):
+            log.replace(kept_log)
 
     def _put_the_copy_in_place(self) -> None:
         _remove_logs(self._database)
