@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, readdirSync, rmSync, statfsSync } from 'node:fs';
 import path from 'node:path';
 import { unknownMigrations } from './choice.mjs';
+import { TRY_FOLDER, tryOnACopy } from './try.mjs';
 
 const INSTALLED = /^[0-9a-f]{12}-[0-9a-f]{6}$/;
 const NEEDED_BYTES = 2 * 1024 ** 3;
@@ -18,12 +19,13 @@ function freeBytes(folder) {
 }
 
 export function removeUnused(versions, kept) {
-  const unused = readdirSync(versions).filter((name) => INSTALLED.test(name) && !kept.includes(path.join(versions, name)));
+  const isUnused = (name) => name === TRY_FOLDER || (INSTALLED.test(name) && !kept.includes(path.join(versions, name)));
+  const unused = readdirSync(versions).filter(isUnused);
   for (const name of unused) {
     try {
       rmSync(path.join(versions, name), { recursive: true, force: true, maxRetries: 3 });
     } catch (error) {
-      console.error(`The unused version ${name} could not be removed: ${error.message}`);
+      console.error(`The unused folder ${name} could not be removed: ${error.message}`);
     }
   }
 }
@@ -76,6 +78,9 @@ export class Installer {
     this.#checkFits(folder, databasePath);
 
     await this.#build(folder);
+    this.#step('trying the new version on a copy of the database');
+    await tryOnACopy({ versions: this.#versions, databasePath, project, folder, env: this.#env, run: this.#run });
+    await this.#program(this.#versions, 'sync');
     return { commit, folder };
   }
 
@@ -110,8 +115,8 @@ export class Installer {
   }
 
   #checkFits(folder, databasePath) {
-    if (!existsSync(path.join(folder, 'scripts/updates/store.mjs'))) {
-      throw new Error('That version is older than the update command, so it could not be updated again');
+    if (!existsSync(path.join(folder, 'backend/src/nightdokk/features/update_try/feature.py'))) {
+      throw new Error('That version is older than the try on a copy of the database, so it cannot be tried');
     }
     const unknown = unknownMigrations(databasePath, folder);
     if (unknown.length > 0) throw new Error(`That version does not know these changes of your database: ${unknown.join(', ')}`);
@@ -126,9 +131,6 @@ export class Installer {
     this.#step('building the site');
     const vite = path.join(frontend, 'node_modules/vite/bin/vite.js');
     await this.#program(frontend, process.execPath, vite, 'build', '--outDir', 'dist', '--emptyOutDir', '--logLevel', 'error');
-    this.#step('checking the new version');
-    await this.#program(backend, path.join(backend, '.venv/bin/python'), '-m', 'nightdokk', '--help');
-    await this.#program(this.#versions, 'sync');
   }
 
   #git(folder, ...args) {
