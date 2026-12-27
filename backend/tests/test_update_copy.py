@@ -20,6 +20,7 @@ from nightdokk.features.connected_devices.sqlite import (
     keep_only_current_access,
 )
 from nightdokk.features.update_copy import feature
+from nightdokk.features.update_copy import sqlite as copy_files
 from nightdokk.features.update_copy.sqlite import UpdateCopy
 from support import create_session
 
@@ -76,14 +77,22 @@ class Dock:
         return newer is None
 
 
+def _place_of(table: str, conn: sqlite3.Connection) -> int:
+    size = conn.execute("PRAGMA page_size").fetchone()[0]
+    query = "SELECT rootpage FROM sqlite_master WHERE name = ?"
+    return int((conn.execute(query, (table,)).fetchone()[0] - 1) * size)
+
+
+def _damage_at(path: Path, place: int) -> None:
+    with path.open("r+b") as file:
+        file.seek(place)
+        file.write(b"broken" * 100)
+
+
 def _damage_table(path: Path, table: str) -> None:
     with closing(sqlite3.connect(path)) as conn:
-        size = conn.execute("PRAGMA page_size").fetchone()[0]
-        query = "SELECT rootpage FROM sqlite_master WHERE name = ?"
-        page = conn.execute(query, (table,)).fetchone()[0]
-    with path.open("r+b") as file:
-        file.seek((page - 1) * size)
-        file.write(b"broken" * 100)
+        place = _place_of(table, conn)
+    _damage_at(path, place)
 
 
 @pytest.fixture
@@ -398,6 +407,45 @@ def test_a_folder_of_copies_that_is_a_link_is_refused(
 
     assert "is a link" in capsys.readouterr().err
     assert dock.copy.read_bytes() == kept
+
+
+@pytest.mark.parametrize("folds", [True, False])
+def test_a_cut_after_the_log_was_put_aside_brings_no_device_back(
+    dock: Dock, monkeypatch: pytest.MonkeyPatch, folds: bool
+) -> None:
+    log = dock.path.with_name("dock.db-wal")
+    with closing(sqlite3.connect(dock.path)) as reader:
+        place = _place_of("sessions", reader)
+        dock.update()
+        dock.change("DELETE FROM connected_devices WHERE name = 'tablet'")
+        left = {path: path.read_bytes() for path in (dock.path, log)}
+    for path, content in left.items():
+        path.write_bytes(content)
+    assert left[log]
+    _damage_at(dock.path, place)
+    without_the_log = dock.path.read_bytes()
+    replace = Path.replace
+
+    def cut_off_at_the_copy(source: Path, target: Path) -> None:
+        if source == dock.copy:
+            raise OSError("cut off")
+        replace(source, target)
+
+    def leave_the_log(_: sqlite3.Connection) -> None:
+        return None
+
+    with monkeypatch.context() as patched:
+        patched.setattr(Path, "replace", cut_off_at_the_copy)
+        if not folds:
+            patched.setattr(copy_files, "_fold_the_log", leave_the_log)
+        assert dock.run("restore") == 1
+    if not folds:
+        dock.path.write_bytes(without_the_log)
+
+    assert dock.run("restore") == 0
+    assert dock.is_old()
+    assert dock.devices() == []
+    assert not dock.access_is_on()
 
 
 def test_a_copy_that_cannot_be_published_leaves_the_one_before_with_its_log(
