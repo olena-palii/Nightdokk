@@ -17,7 +17,7 @@ class GitCodeRepository:
 
     def running_code(self) -> RunningCode:
         top = Path(self._run("rev-parse", "--show-toplevel").removesuffix("\n"))
-        if top.resolve() != self._folder.resolve():
+        if not top.samefile(self._folder):
             raise VcsError(f"{self._folder} is not the top folder of a Git checkout")
         commit = self._run("rev-parse", "--verify", "HEAD^{commit}").strip()
         changes = self._run("--no-optional-locks", "status", "--porcelain", "--untracked-files=no")

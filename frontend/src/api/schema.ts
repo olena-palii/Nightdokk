@@ -894,13 +894,13 @@ export interface components {
       truncated: true;
     };
     UpdateStatus: {
-      ahead?: number;
-      behind?: number;
-      checked_at?: string | null;
-      commit?: string | null;
-      has_local_changes?: boolean;
-      missing?: components['schemas']['MissingCommit'][];
-      short_commit?: string | null;
+      ahead: number;
+      behind: number;
+      checked_at: string | null;
+      commit: string | null;
+      has_local_changes: boolean;
+      missing: components['schemas']['MissingCommit'][];
+      short_commit: string | null;
       state: 'checking' | 'up_to_date' | 'behind' | 'diverged' | 'local_changes' | 'no_remote' | 'check_failed' | 'unknown_version';
     };
     UsageLimitReason: {

@@ -58,13 +58,16 @@ class UpdateService:
 
     def _at_startup(self, code: CodeRepository | None) -> UpdateStatus:
         running = None if code is None else self._running_code(code)
-        if running is None:
-            return UpdateStatus(state="unknown_version")
+        commit = None if running is None else running.commit
         return UpdateStatus(
-            state="checking",
-            commit=running.commit,
-            short_commit=running.commit[:_SHORT_COMMIT],
-            has_local_changes=running.changed,
+            state="unknown_version" if commit is None else "checking",
+            commit=commit,
+            short_commit=None if commit is None else commit[:_SHORT_COMMIT],
+            has_local_changes=running is not None and running.changed,
+            ahead=0,
+            behind=0,
+            missing=(),
+            checked_at=None,
         )
 
     def _running_code(self, code: CodeRepository) -> RunningCode | None:
