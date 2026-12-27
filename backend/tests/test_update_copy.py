@@ -14,6 +14,7 @@ from nightdokk.bootstrap import main
 from nightdokk.features.connected_devices.models import Device, NetworkAddress
 from nightdokk.features.connected_devices.sqlite import SqliteRemoteAccessStore
 from nightdokk.features.update_copy import feature
+from nightdokk.features.update_copy.sqlite import UpdateCopy
 from support import create_session
 
 NOW = datetime(2026, 12, 27, 12, tzinfo=UTC)
@@ -139,7 +140,7 @@ def test_a_database_that_cannot_be_read_gives_way_to_the_copy_without_access(doc
     assert dock.devices() == []
 
 
-@pytest.mark.parametrize("step", ["link", "replace", "synced"])
+@pytest.mark.parametrize("step", ["link", "replace", "replaced"])
 def test_a_restore_that_was_cut_off_can_be_repeated(
     dock: Dock, monkeypatch: pytest.MonkeyPatch, step: str
 ) -> None:
@@ -150,17 +151,14 @@ def test_a_restore_that_was_cut_off_can_be_repeated(
         raise OSError("cut off")
 
     with monkeypatch.context() as patched:
-        if step == "synced":
-            synced: list[int] = []
-            sync = os.fsync
+        if step == "replaced":
+            replace = Path.replace
 
-            def cut_off_second(descriptor: int) -> None:
-                synced.append(descriptor)
-                if len(synced) == 2:
-                    cut_off()
-                sync(descriptor)
+            def replace_and_cut_off(source: Path, target: Path) -> None:
+                replace(source, target)
+                cut_off()
 
-            patched.setattr(os, "fsync", cut_off_second)
+            patched.setattr(Path, "replace", replace_and_cut_off)
         else:
             patched.setattr(*{"link": (os, "link"), "replace": (Path, "replace")}[step], cut_off)
         assert dock.run("restore") == 1
@@ -169,6 +167,52 @@ def test_a_restore_that_was_cut_off_can_be_repeated(
     assert dock.run("restore") == 0
     assert dock.is_old()
     assert dock.devices() == ["phone"]
+
+
+def test_a_new_copy_does_not_take_over_the_log_of_an_earlier_one(dock: Dock) -> None:
+    writer = sqlite3.connect(dock.copy)
+    writer.execute("DELETE FROM connected_devices")
+    writer.commit()
+    log = dock.copy.with_name("before.db-wal")
+    left = log.read_bytes()
+    assert left
+    writer.close()
+    log.write_bytes(left)
+
+    assert dock.run("make") == 0
+    dock.update()
+    assert dock.run("restore") == 0
+    assert dock.devices() == ["tablet", "phone"]
+
+
+def test_what_a_killed_version_left_in_its_log_is_kept_aside(dock: Dock) -> None:
+    dock.update()
+    with closing(sqlite3.connect(dock.path)) as other, closing(sqlite3.connect(dock.path)) as conn:
+        other.execute("SELECT count(*) FROM newer").fetchone()
+        conn.execute("INSERT INTO newer VALUES ('late')")
+        conn.commit()
+        log = dock.path.with_name("dock.db-wal")
+        assert log.stat().st_size > 0
+        assert dock.run("restore") == 0
+    with closing(sqlite3.connect(dock.replaced)) as conn:
+        assert conn.execute("SELECT id FROM newer").fetchall() == [("late",)]
+
+
+def test_a_failed_read_or_a_busy_log_is_no_reason_to_replace_the_database(dock: Dock) -> None:
+    dock.update()
+    copy = UpdateCopy(dock.path, dock.copy, busy_seconds=0)
+    with closing(sqlite3.connect(dock.path)) as reader:
+        reader.execute("BEGIN")
+        reader.execute("SELECT count(*) FROM newer").fetchone()
+        dock.change("INSERT INTO newer VALUES ('late')")
+        with pytest.raises(RuntimeError, match="in use"):
+            copy.restore(dock.replaced)
+    with closing(sqlite3.connect(dock.path)) as holder:
+        holder.execute("PRAGMA locking_mode = EXCLUSIVE")
+        holder.execute("INSERT INTO newer VALUES ('later')")
+        with pytest.raises(RuntimeError, match="locked"):
+            copy.restore(dock.replaced)
+    assert not dock.is_old()
 
 
 def test_a_missing_or_broken_copy_never_replaces_the_database(

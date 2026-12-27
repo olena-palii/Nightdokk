@@ -49,6 +49,7 @@ def keep_only_current_access(copy: Path, current: Path) -> None:
         table = conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'connected_devices'")
         if table.fetchone() is None:
             return
+        conn.execute("PRAGMA fullfsync = ON")
         conn.execute("PRAGMA foreign_keys = ON")
         if allowed is None:
             conn.execute("DELETE FROM remote_access")
