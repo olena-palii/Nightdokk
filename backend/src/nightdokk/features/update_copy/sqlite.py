@@ -27,6 +27,11 @@ class MissingCopyError(RuntimeError):
         super().__init__(f"The database was updated or is damaged, and its copy {copy} is missing")
 
 
+class UnfinishedRestoreError(RuntimeError):
+    def __init__(self, database: Path) -> None:
+        super().__init__(f"Putting back {database} was cut off. Run npm start to finish it")
+
+
 @contextmanager
 def _database_errors() -> Generator[None]:
     try:
@@ -116,8 +121,7 @@ class UpdateCopy:
         self._folder.mkdir(exist_ok=True)
         if self._folder.stat().st_dev != self._database.stat().st_dev:
             raise RuntimeError(f"{self._folder} must be on the same disk as {self._database}")
-        if self._is_put_aside():
-            raise RuntimeError("A restore was cut off and must be repeated before a new copy")
+        self.refuse_unfinished_restore()
         self._pending.unlink(missing_ok=True)
         _remove_logs(self._pending)
         self._pending.touch(mode=0o600, exist_ok=False)
@@ -131,6 +135,10 @@ class UpdateCopy:
         _remove_logs(self._copy)
         self._pending.replace(self._copy)
         self._sync_folders()
+
+    def refuse_unfinished_restore(self) -> None:
+        if self._is_put_aside():
+            raise UnfinishedRestoreError(self._database)
 
     @_database_errors()
     def restore(self) -> bool:

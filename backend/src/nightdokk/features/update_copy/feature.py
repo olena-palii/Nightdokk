@@ -6,6 +6,10 @@ from pathlib import Path
 from nightdokk.features.update_copy.sqlite import UpdateCopy
 
 
+def refuse_unfinished_restore(database: Path) -> None:
+    UpdateCopy(database).refuse_unfinished_restore()
+
+
 def run(options: list[str], database: Path, lock: Callable[[Path], None]) -> int:
     parser = argparse.ArgumentParser(prog="nightdokk update-copy")
     parser.add_argument("action", choices=("make", "restore"))

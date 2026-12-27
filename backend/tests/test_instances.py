@@ -65,6 +65,23 @@ def test_a_database_is_used_by_one_copy_at_a_time(
     assert not podman_calls.exists()
 
 
+def test_a_database_that_is_being_put_back_is_not_opened(
+    tmp_path: Path, podman_calls: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    database = tmp_path / "data" / "dock.db"
+    replaced = tmp_path / "data" / "dock.db.versions" / "replaced.db"
+    replaced.parent.mkdir(parents=True)
+    database.write_bytes(b"")
+    replaced.hardlink_to(database)
+    monkeypatch.setenv("NIGHTDOKK_DB_PATH", str(database))
+
+    with pytest.raises(RuntimeError, match="Run npm start to finish it"):
+        build_app_from_env()
+
+    assert database.read_bytes() == b""
+    assert not podman_calls.exists()
+
+
 DESCRIBE = """
 import json
 import nightdokk

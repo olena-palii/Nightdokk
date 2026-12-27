@@ -254,6 +254,15 @@ def _fail(dock: Dock, state: str) -> list[str]:
     return [] if state == "unreadable" else ["phone"]
 
 
+def _is_refused(dock: Dock) -> bool:
+    if not dock.replaced.exists() or not dock.replaced.samefile(dock.path):
+        feature.refuse_unfinished_restore(dock.path)
+        return False
+    with pytest.raises(RuntimeError, match="Run npm start to finish it"):
+        feature.refuse_unfinished_restore(dock.path)
+    return True
+
+
 @pytest.mark.parametrize("done", [True, False])
 @pytest.mark.parametrize("state", _STATES)
 def test_a_restore_cut_off_at_any_step_can_be_repeated(
@@ -267,7 +276,7 @@ def test_a_restore_cut_off_at_any_step_can_be_repeated(
     devices = _fail(first, state)
     failed = first.path.read_bytes()
     log = first.path.with_name("dock.db-wal").read_bytes()
-    cuts = 0
+    cuts = refused = 0
     while True:
         folder = tmp_path / str(cuts)
         shutil.copytree(first.path.parent, folder / "data")
@@ -279,9 +288,11 @@ def test_a_restore_cut_off_at_any_step_can_be_repeated(
                 try:
                     finished = dock.run("restore") == 0
                 except Cut:
+                    refused += _is_refused(dock)
                     assert dock.copy.exists()
                     assert dock.path.exists()
         assert UpdateCopy(dock.path).restore() is True
+        assert not _is_refused(dock)
         assert dock.replaced.read_bytes() == failed
         assert dock.replaced.with_name("replaced.db-wal").read_bytes() == log
         assert dock.is_old()
@@ -290,6 +301,7 @@ def test_a_restore_cut_off_at_any_step_can_be_repeated(
             break
         cuts += 1
     assert cuts >= 10
+    assert refused >= 5
 
 
 @pytest.mark.parametrize("table", ["sessions", "schema_migrations"])

@@ -356,6 +356,7 @@ def _compose_from_env() -> tuple[FastAPI, SessionService]:
     image = _required_env("NIGHTDOKK_SESSION_IMAGE")
     database_path = database.path
     _lock_database(database_path)
+    update_copy.refuse_unfinished_restore(database_path)
 
     return _compose(
         flags=load_feature_flags_from_env(),

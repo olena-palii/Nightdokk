@@ -218,7 +218,7 @@ The schema is defined by the [engine migrations](./backend/src/nightdokk/adapter
 - **When `restore` changes nothing:** the database has the same migrations as the copy and no damage, so nothing saved since is lost. Otherwise it puts the copy in the place of the database.
 - **What is kept:** the replaced database and its log, as `replaced.db` in `<database file>.versions/`. The log is not written into the database first, because that can need space on a full disk.
 - **Access:** the copy never gives back access that was taken away. Devices whose token is missing from the replaced database are removed from the copy, and remote access is turned off if it was off there. Damage in another part of that database changes no access. If the list of devices itself is damaged or cannot be read, remote access is turned off. Only the token is compared, because the replaced database may store the rest of a device in a newer way.
-- **After a cut:** a restore can be run again. The copy stays under its own name until the result of the update is saved, so a repeated restore knows that it had finished and still names the replaced database.
+- **After a cut:** a restore can be run again. While the database is put aside and the copy is not in its place yet, no backend starts with it, because without its log it may give access that was taken away. The next `npm start` finishes the restore first. The copy stays under its own name until the result of the update is saved, so a repeated restore knows that it had finished and still names the replaced database.
 
 Some cases are left out on purpose, because one user on one computer uses Nightdokk:
 
