@@ -1,0 +1,211 @@
+import fcntl
+import os
+import sqlite3
+from contextlib import closing
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from uuid import uuid4
+
+import pytest
+
+from nightdokk.adapters.sqlite.database import Database, lock_file, migration_directories
+from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
+from nightdokk.bootstrap import main
+from nightdokk.features.connected_devices.models import Device, NetworkAddress
+from nightdokk.features.connected_devices.sqlite import SqliteRemoteAccessStore
+from nightdokk.features.update_copy import feature
+from support import create_session
+
+NOW = datetime(2026, 12, 27, 12, tzinfo=UTC)
+
+
+class Dock:
+    def __init__(self, folder: Path) -> None:
+        self.folder = folder
+        self.path = folder / "data" / "dock.db"
+        self.copy = folder / "versions" / "before.db"
+        self.replaced = folder / "versions" / "replaced.db"
+        database = Database(self.path)
+        database.migrate()
+        self.session = create_session(database, folder)
+        store = SqliteRemoteAccessStore(database)
+        store.turn_on(NetworkAddress("192.168.1.2", 5180))
+        for token, name in ((b"a" * 32, "tablet"), (b"b" * 32, "phone")):
+            store.add(token, Device(uuid4(), name, NOW, NOW, NOW + timedelta(days=30), NOW))
+        database.close()
+
+    def run(self, action: str) -> int:
+        replaced = ["--replaced", str(self.replaced)] if action == "restore" else []
+        options = [action, "--copy", str(self.copy), *replaced]
+        return feature.run(options, self.path, lambda _: None)
+
+    def update(self, sql: str = "CREATE TABLE newer (id TEXT);") -> None:
+        folder = self.folder / "update"
+        folder.mkdir()
+        (folder / "299901010000_newer.sql").write_text(sql)
+        database = Database(self.path)
+        database.migrate((*migration_directories(), folder))
+        database.close()
+
+    def change(self, sql: str) -> None:
+        with closing(sqlite3.connect(self.path)) as conn, conn:
+            conn.execute("PRAGMA foreign_keys = ON")
+            conn.execute(sql)
+
+    def devices(self) -> list[str]:
+        database = Database(self.path)
+        names = [d.name for d in SqliteRemoteAccessStore(database).devices().values()]
+        database.close()
+        return names
+
+    def access_is_on(self) -> bool:
+        database = Database(self.path)
+        address = SqliteRemoteAccessStore(database).address()
+        database.close()
+        return address is not None
+
+    def is_old(self) -> bool:
+        with closing(sqlite3.connect(self.path)) as conn:
+            newer = conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'newer'").fetchone()
+        return newer is None
+
+
+@pytest.fixture
+def dock(tmp_path: Path) -> Dock:
+    dock = Dock(tmp_path)
+    assert dock.run("make") == 0
+    return dock
+
+
+def test_a_migrated_database_goes_back_to_the_copy_and_is_kept_aside(
+    dock: Dock, capsys: pytest.CaptureFixture[str]
+) -> None:
+    dock.update("CREATE TABLE newer (id TEXT); DELETE FROM sessions;")
+
+    assert dock.run("restore") == 0
+
+    assert capsys.readouterr().out == "restored\n"
+    assert dock.is_old()
+    database = Database(dock.path)
+    sessions = SqliteSessionRepository(database)
+    assert sessions.get_session(dock.session.id) == dock.session
+    database.close()
+    assert dock.devices() == ["tablet", "phone"]
+    with closing(sqlite3.connect(dock.replaced)) as conn:
+        assert conn.execute("SELECT count(*) FROM newer").fetchone() == (0,)
+    assert not dock.copy.exists()
+
+
+def test_a_database_without_a_new_migration_keeps_what_was_saved_after_the_copy(
+    dock: Dock, capsys: pytest.CaptureFixture[str]
+) -> None:
+    dock.change("UPDATE projects SET name = 'Changed later'")
+
+    assert dock.run("restore") == 0
+
+    assert capsys.readouterr().out == "kept\n"
+    with closing(sqlite3.connect(dock.path)) as conn:
+        assert conn.execute("SELECT name FROM projects").fetchall() == [("Changed later",)]
+
+
+@pytest.mark.parametrize(
+    ("change", "devices", "access"),
+    [
+        ("DELETE FROM connected_devices WHERE name = 'tablet'", ["phone"], True),
+        ("DELETE FROM connected_devices", [], True),
+        ("DELETE FROM remote_access", [], False),
+        ("ALTER TABLE connected_devices RENAME TO moved", [], False),
+    ],
+)
+def test_the_copy_gives_no_access_that_was_taken_away(
+    dock: Dock, change: str, devices: list[str], access: bool
+) -> None:
+    dock.update()
+    dock.change(change)
+
+    assert dock.run("restore") == 0
+
+    assert dock.is_old()
+    assert dock.devices() == devices
+    assert dock.access_is_on() is access
+
+
+def test_a_database_that_cannot_be_read_gives_way_to_the_copy_without_access(dock: Dock) -> None:
+    dock.path.write_bytes(b"broken" * 1000)
+
+    assert dock.run("restore") == 0
+
+    assert dock.is_old()
+    assert dock.devices() == []
+
+
+@pytest.mark.parametrize("step", ["link", "replace", "synced"])
+def test_a_restore_that_was_cut_off_can_be_repeated(
+    dock: Dock, monkeypatch: pytest.MonkeyPatch, step: str
+) -> None:
+    dock.update()
+    dock.change("DELETE FROM connected_devices WHERE name = 'tablet'")
+
+    def cut_off(*_: object) -> None:
+        raise OSError("cut off")
+
+    with monkeypatch.context() as patched:
+        if step == "synced":
+            synced: list[int] = []
+            sync = os.fsync
+
+            def cut_off_second(descriptor: int) -> None:
+                synced.append(descriptor)
+                if len(synced) == 2:
+                    cut_off()
+                sync(descriptor)
+
+            patched.setattr(os, "fsync", cut_off_second)
+        else:
+            patched.setattr(*{"link": (os, "link"), "replace": (Path, "replace")}[step], cut_off)
+        assert dock.run("restore") == 1
+
+    assert dock.path.exists()
+    assert dock.run("restore") == 0
+    assert dock.is_old()
+    assert dock.devices() == ["phone"]
+
+
+def test_a_missing_or_broken_copy_never_replaces_the_database(
+    dock: Dock, capsys: pytest.CaptureFixture[str]
+) -> None:
+    dock.update()
+    dock.copy.write_bytes(b"broken" * 1000)
+    assert dock.run("restore") == 1
+    assert "cannot be read" in capsys.readouterr().err
+    dock.copy.unlink()
+    assert dock.run("restore") == 1
+    assert "is missing" in capsys.readouterr().err
+    assert not dock.is_old()
+
+
+def test_no_copy_is_made_without_a_database(tmp_path: Path) -> None:
+    copy = tmp_path / "copy.db"
+    options = ["make", "--copy", str(copy)]
+    assert feature.run(options, tmp_path / "none.db", lambda _: None) == 1
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("action", ["make", "restore"])
+def test_a_database_in_use_is_left_alone(
+    dock: Dock, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], action: str
+) -> None:
+    dock.update()
+    before = dock.copy.read_bytes()
+    replaced = ["--replaced", str(dock.replaced)] if action == "restore" else []
+    options = ["nightdokk", "update-copy", action, "--copy", str(dock.copy), *replaced]
+    monkeypatch.setattr("sys.argv", options)
+    monkeypatch.setenv("NIGHTDOKK_DB_PATH", str(dock.path))
+    with lock_file(dock.path).open("w") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        with pytest.raises(SystemExit) as ended:
+            main()
+    assert ended.value.code == 1
+    assert "Another Nightdokk is already using" in capsys.readouterr().err
+    assert not dock.is_old()
+    assert dock.copy.read_bytes() == before

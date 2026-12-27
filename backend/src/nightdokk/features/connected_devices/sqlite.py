@@ -1,8 +1,9 @@
 import logging
 import sqlite3
 from collections.abc import Generator, Iterable
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from datetime import datetime
+from pathlib import Path
 from uuid import UUID
 
 from nightdokk.adapters.sqlite.database import Database
@@ -29,6 +30,31 @@ def _device(row: sqlite3.Row) -> Device:
         expires_at=datetime.fromisoformat(row["expires_at"]),
         seen_saved_at=seen,
     )
+
+
+def _tokens_with_access(database: Path) -> set[bytes] | None:
+    try:
+        with closing(sqlite3.connect(f"{database.as_uri()}?mode=rw", uri=True)) as conn:
+            if conn.execute("SELECT 1 FROM remote_access").fetchone() is None:
+                return None
+            return {row[0] for row in conn.execute("SELECT token_digest FROM connected_devices")}
+    except sqlite3.Error:
+        _logger.warning("Remote access is turned off: its devices cannot be read", exc_info=True)
+        return None
+
+
+def keep_only_current_access(copy: Path, current: Path) -> None:
+    allowed = _tokens_with_access(current)
+    with closing(sqlite3.connect(copy)) as conn, conn:
+        table = conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'connected_devices'")
+        if table.fetchone() is None:
+            return
+        conn.execute("PRAGMA foreign_keys = ON")
+        if allowed is None:
+            conn.execute("DELETE FROM remote_access")
+        for (token,) in conn.execute("SELECT token_digest FROM connected_devices").fetchall():
+            if token not in (allowed or ()):
+                conn.execute("DELETE FROM connected_devices WHERE token_digest = ?", (token,))
 
 
 class SqliteRemoteAccessStore:
