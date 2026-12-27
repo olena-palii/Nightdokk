@@ -32,7 +32,7 @@ class UpdateCommand(Protocol):
 
 
 class SessionImage(Protocol):
-    def is_outdated(self) -> bool: ...
+    def is_outdated(self) -> bool | None: ...
 
 
 class VersionSource(Protocol):
@@ -107,22 +107,26 @@ class InstallationService:
         return self._installation(version)
 
     def _installation(self, version: RunningVersion) -> Installation:
+        found = self._found(version)
+        if found.phase not in _UNDER_WAY:
+            self._look_at_image()
+        return Installation.model_validate({**dict(found), "build_image": self._build_image})
+
+    def _found(self, version: RunningVersion) -> Installation:
         status = self._known
         if status is None:
             return Installation(blocked=_NO_COMMAND if self._command is None else _NOT_READ)
         found = installation_of(status, version.commit, self._switch_seconds)
         blocked = reason_not_to_update(version, status, found.phase)
-        if found.phase not in _UNDER_WAY:
-            self._look_at_image()
-        shown = {"blocked": blocked, "build_image": self._build_image}
-        return Installation.model_validate({**dict(found), **shown})
+        return Installation.model_validate({**dict(found), "blocked": blocked})
 
     def _look_at_image(self) -> None:
         now = self._clock.now()
         if self._image is None:
             return
         if self._image_read_at is None or now - self._image_read_at >= _READ_AGAIN:
-            self._build_image = self._image.is_outdated()
+            outdated = self._image.is_outdated()
+            self._build_image = self._build_image if outdated is None else outdated
             self._image_read_at = now
 
     def _seconds_of_switch(self, update: UpdateRecord | None, now: datetime) -> float:

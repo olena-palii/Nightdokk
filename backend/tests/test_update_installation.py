@@ -68,7 +68,7 @@ class Page:
     ) -> None:
         self.command = command or FakeCommand()
         self.clock = FakeClock()
-        self.image_is_outdated = False
+        self.image_is_outdated: bool | None = False
         missing = (MissingCommit(commit=NEW, short_commit=NEW[:7], title="Newer"),)
         self.version = RunningVersion(
             state="behind",
@@ -88,7 +88,7 @@ class Page:
     def status(self) -> RunningVersion:
         return self.version
 
-    def is_outdated(self) -> bool:
+    def is_outdated(self) -> bool | None:
         return self.image_is_outdated
 
     def later(self, seconds: float) -> dict[str, Any]:
@@ -192,9 +192,23 @@ def test_an_outdated_image_is_wanted_until_it_is_built_whatever_the_last_update_
     assert page.later(0)["build_image"] is True
     page.command.now("failed", problem="no network")
     assert page.later(30)["build_image"] is True
+    page.image_is_outdated = None
+    assert page.later(30)["build_image"] is True
+    page.command.output = "not JSON"
+    assert page.later(30)["build_image"] is True
 
     page.image_is_outdated = False
     assert page.later(30)["build_image"] is False
+
+
+def test_an_outdated_image_is_reported_also_where_updates_are_off() -> None:
+    page = Page()
+    page.image_is_outdated = True
+    service = InstallationService(None, page, page.clock, page)
+
+    shown = service.status().installation
+
+    assert (shown.build_image, shown.blocked is None) == (True, False)
 
 
 def _podman(folder: Path, script: str) -> PodmanSessionImage:
@@ -222,8 +236,8 @@ def test_the_image_is_compared_by_the_label_of_the_tag_in_use(tmp_path: Path) ->
 
 
 @pytest.mark.parametrize("script", ["exit 125", "echo broken"])
-def test_an_image_that_cannot_be_read_asks_for_nothing(tmp_path: Path, script: str) -> None:
-    assert _podman(tmp_path, script).is_outdated() is False
+def test_an_image_that_cannot_be_read_is_not_called_old_or_new(tmp_path: Path, script: str) -> None:
+    assert _podman(tmp_path, script).is_outdated() is None
 
 
 def test_newer_code_in_the_folder_of_a_running_version_asks_for_a_new_start() -> None:
