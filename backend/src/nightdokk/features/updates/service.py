@@ -24,6 +24,10 @@ _TICK_SECONDS = 10
 _LISTED_COMMITS = 100
 _SHORT_COMMIT = 7
 
+_OTHER_CODE = (
+    "The folder of Nightdokk has other code than the version that runs, so a failed update "
+    "could not go back. Stop Nightdokk on the computer, run npm start and update again."
+)
 _NOT_BY_NPM_START = (
     "Nightdokk cannot update itself the way it was started. "
     "Stop it on the computer and run npm start."
@@ -31,6 +35,8 @@ _NOT_BY_NPM_START = (
 
 
 class CodeRepository(Protocol):
+    def commit(self) -> str: ...
+
     def running_code(self) -> RunningCode: ...
 
     def has_remote(self) -> bool: ...
@@ -156,14 +162,23 @@ class UpdateCommand(Protocol):
 
 
 class InstallationService:
-    def __init__(self, command: UpdateCommand | None, version: Callable[[], UpdateStatus]) -> None:
+    def __init__(
+        self,
+        command: UpdateCommand | None,
+        commit_of_folder: Callable[[], str] | None,
+        version: Callable[[], UpdateStatus],
+    ) -> None:
         self._command = command
+        self._commit_of_folder = commit_of_folder
         self._version = version
 
     def status(self) -> Installation:
-        if self._command is None:
-            return Installation(blocked=_NOT_BY_NPM_START, running_commit=self._version().commit)
         version = self._version()
+        if self._command is None:
+            return Installation(blocked=_NOT_BY_NPM_START, running_commit=version.commit)
+        running = version.commit
+        if running and self._commit_of_folder and self._commit_of_folder() != running:
+            return Installation(blocked=_OTHER_CODE, running_commit=running)
         shown = installation_of(_read(self._command), version.commit)
         return Installation.model_validate(
             {

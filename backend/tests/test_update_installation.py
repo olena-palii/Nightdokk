@@ -3,8 +3,10 @@ import os
 import shutil
 import signal
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 from fastapi import FastAPI
@@ -13,7 +15,7 @@ from fastapi.testclient import TestClient
 from demo.fakes import FakeClock
 from nightdokk.adapters import update_command
 from nightdokk.adapters.update_command import NodeUpdateCommand
-from nightdokk.core.ports import UpdateCommandError
+from nightdokk.core.ports import UpdateCommandError, VcsError
 from nightdokk.features.connected_devices.service import DeviceRegistry
 from nightdokk.features.device_gate.api import DeviceGate
 from nightdokk.features.updates.api import build_updates_router
@@ -62,16 +64,22 @@ class FakeCommand:
         self.update = {"id": "one", "phase": phase, **more}
 
 
-def _app(command: UpdateCommand | None, **version: object) -> FastAPI:
+def _app(
+    command: UpdateCommand | None, folder: Callable[[], str] | None = None, **version: object
+) -> FastAPI:
     running = UpdateStatus.model_validate({**dict(BEHIND), **version})
     app = FastAPI()
-    installation = InstallationService(command, lambda: running)
+    installation = InstallationService(command, folder, lambda: running)
     app.include_router(build_updates_router(UpdateService(None, FakeClock()), installation))
     return app
 
 
+def _local(app: FastAPI) -> TestClient:
+    return TestClient(app, base_url=HERE, client=("127.0.0.1", 1))
+
+
 def _page(command: UpdateCommand | None, **version: object) -> TestClient:
-    return TestClient(_app(command, **version), base_url=HERE, client=("127.0.0.1", 1))
+    return _local(_app(command, None, **version))
 
 
 def _shown(page: TestClient) -> dict[str, Any]:
@@ -204,6 +212,20 @@ def test_a_version_that_cannot_be_updated_says_why(version: dict[str, Any], reas
     assert refused.status_code == 409
     assert reason in refused.json()["detail"]
     assert command.starts == 0
+
+
+def test_a_folder_with_other_code_than_the_running_version_runs_nothing(tmp_path: Path) -> None:
+    said = tmp_path / "arguments"
+    head = Mock(return_value=NEW)
+    page = _local(_app(_command(tmp_path, f'echo "$@" >> "{said}"'), head))
+
+    refused = page.post(INSTALL)
+
+    assert (refused.status_code, _shown(page)["running_commit"]) == (409, OLD)
+    assert "run npm start" in refused.json()["detail"] == _shown(page)["blocked"]
+    head.side_effect = VcsError("no git")
+    assert (page.get(INSTALL).status_code, page.post(INSTALL).status_code) == (503, 503)
+    assert not said.exists()
 
 
 def test_only_a_nightdokk_that_npm_start_runs_updates_itself() -> None:

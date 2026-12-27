@@ -20,7 +20,8 @@ def install(
     app: FastAPI, code: CodeRepository | None, clock: ClockPort, command: UpdateCommand | None
 ) -> None:
     service = UpdateService(code, clock)
-    installation = InstallationService(command, service.status)
+    commit_of_folder = None if code is None else code.commit
+    installation = InstallationService(command, commit_of_folder, service.status)
     app.include_router(build_updates_router(service, installation))
     started = app.router.lifespan_context
 

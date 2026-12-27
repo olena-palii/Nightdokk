@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 
 from nightdokk.api.errors import http_errors
-from nightdokk.core.ports import UpdateCommandError
+from nightdokk.core.ports import UpdateCommandError, VcsError
 from nightdokk.features.remote_access.api import known_visitor
 from nightdokk.features.updates.models import Installation, UpdateStatus
 from nightdokk.features.updates.service import (
@@ -20,12 +20,12 @@ def build_updates_router(service: UpdateService, installation: InstallationServi
 
     @router.get("/installation")
     def installation_status() -> Installation:
-        with http_errors((UpdateCommandError, 503)):
+        with http_errors((UpdateCommandError, 503), (VcsError, 503)):
             return installation.status()
 
     @router.post("/installation", status_code=202, dependencies=[Depends(known_visitor)])
     def install_newest_version() -> Installation:
-        with http_errors((UpdateRefusedError, 409), (UpdateCommandError, 503)):
+        with http_errors((UpdateRefusedError, 409), (UpdateCommandError, 503), (VcsError, 503)):
             return installation.start()
 
     return router

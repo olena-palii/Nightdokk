@@ -71,8 +71,7 @@ export class UpdateCommand {
     const store = new UpdateStore(this.#versions);
     const tooLong = setTimeout(() => this.stop('The update took longer than 30 minutes'), LIMIT_MS);
     try {
-      const folder = (isHeld(this.#versions, 'supervisor') && store.read().running) || this.#code;
-      const update = await this.#prepare(store, to, await this.#versionIn(folder, running));
+      const update = await this.#prepare(store, to, running);
       return update.phase === 'ready' && !update.problem ? await this.#follow(store, update) : update;
     } finally {
       clearTimeout(tooLong);
@@ -98,21 +97,7 @@ export class UpdateCommand {
     }
   }
 
-  #installer(onStep) {
-    const run = (...program) => this.#programs.run(...program);
-    return new Installer({ ...this.#installerOptions, versions: this.#versions, run, onStep });
-  }
-
-  async #versionIn(folder, expected) {
-    const commit = await this.#installer().commitOf(folder);
-    if (expected === null || commit === expected) return { commit, folder };
-    throw new Error(
-      `Nightdokk runs version ${expected.slice(0, 7)}, but its folder ${folder} has other code now, so a failed update could not go back. ` +
-        'Stop Nightdokk on the computer, run npm start and update again',
-    );
-  }
-
-  async #prepare(store, to, running) {
+  async #prepare(store, to, runningCommit) {
     const started = { id: randomUUID(), project: this.#project, startedAt: new Date().toISOString() };
     const { waiting } = store.change((state) => {
       if (SWITCHING.includes(state.update?.phase))
@@ -124,13 +109,21 @@ export class UpdateCommand {
       record({ phase: 'preparing', step, waiting });
       console.log(`Update: ${step}`);
     };
-    const installer = this.#installer(onStep);
+    const installer = new Installer({
+      ...this.#installerOptions,
+      versions: this.#versions,
+      run: (...program) => this.#programs.run(...program),
+      onStep,
+    });
     try {
       onStep('starting');
       removeUnused(this.#versions, keptFolders(store.read()));
+      const folder = (isHeld(this.#versions, 'supervisor') && store.read().running) || this.#code;
+      const running = { commit: runningCommit ?? (await installer.commitOf(folder)), folder };
       const installed = await installer.install({ project: this.#project, running, databasePath: this.#databasePath, to });
       if (this.#programs.stopReason) throw new Error(this.#programs.stopReason);
-      await this.#versionIn(running.folder, running.commit);
+      if ((await installer.commitOf(folder)) !== running.commit)
+        throw new Error(`${folder} has other code now, so a failed update could not go back. Run npm start again and then update`);
       return record(installed ? { phase: 'ready', to: installed } : { phase: 'already_running', to: running });
     } catch (error) {
       const problem = this.#programs.stopReason ?? error.message;

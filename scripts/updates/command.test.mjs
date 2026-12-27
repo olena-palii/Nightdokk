@@ -251,17 +251,17 @@ test('an update that begins while Nightdokk claims the waiting version leaves th
 });
 
 test('a folder that no longer has the running version is not left for an update', async (context) => {
-  const { command, project, remote, first, state, folders, programs } = updater(context);
+  const { command, project, remote, first, folders, programs } = updater(context);
   commit(remote, { 'version.txt': 'second' });
   git(project, 'pull', '--quiet');
-  await assert.rejects(command().run({ running: first }), /has other code now.*run npm start/);
-  assert.equal(state().update, null);
-
+  const pulledBefore = await command().run({ running: first });
   git(project, 'reset', '--quiet', '--hard', first);
   programs.before['npm ci'] = () => git(project, 'pull', '--quiet');
-  const moved = await command().run({ running: first });
-  assert.equal(moved.phase, 'failed');
-  assert.match(moved.problem, /has other code now/);
+  const pulledMeanwhile = await command().run({ running: first });
+  for (const update of [pulledBefore, pulledMeanwhile]) {
+    assert.equal(update.phase, 'failed');
+    assert.match(update.problem, /has other code now/);
+  }
   assert.deepEqual(folders(), []);
 
   git(project, 'reset', '--quiet', '--hard', first);
