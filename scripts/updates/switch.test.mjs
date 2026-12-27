@@ -269,6 +269,18 @@ test('a link to the database leads to the same versions', (context) => {
   assert.equal(versionsFolder(link), versionsFolder(databasePath));
 });
 
+test('the versions stay in the same place once the folder of the database is made', (context) => {
+  const { project } = world(context);
+  const link = path.join(path.dirname(project), 'link');
+  symlinkSync(path.dirname(project), link);
+  const databasePath = path.join(link, 'not/yet/nightdokk.db');
+  const before = versionsFolder(databasePath);
+  mkdirSync(before, { recursive: true });
+  assert.equal(versionsFolder(databasePath), before);
+  writeFileSync(databasePath, '');
+  assert.equal(versionsFolder(databasePath), before);
+});
+
 test('only one Nightdokk at a time uses a database', (context) => {
   const { project, databasePath, start } = world(context);
   start();
