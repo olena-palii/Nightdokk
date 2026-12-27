@@ -7,8 +7,8 @@ export function runDay(run: Pick<Run, 'updatedMinAgo'>): string {
   return dayBefore(Math.floor(run.updatedMinAgo / MINUTES_PER_DAY));
 }
 
-export function lastDays(count: number): string[] {
-  return Array.from({ length: count }, (_, index) => dayBefore(count - 1 - index));
+export function recentRuns<T extends Pick<Run, 'updatedMinAgo'>>(runs: readonly T[], days: number): T[] {
+  return runs.filter((run) => runDay(run) > dayBefore(days));
 }
 
 export const byFinish = (a: Pick<Run, 'updatedMinAgo'>, b: Pick<Run, 'updatedMinAgo'>) => a.updatedMinAgo - b.updatedMinAgo;

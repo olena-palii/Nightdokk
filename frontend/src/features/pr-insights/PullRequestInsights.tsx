@@ -1,19 +1,15 @@
-import { useState } from 'react';
 import {
   formatMergeTime,
   hoursToMerge,
   insightBuckets,
   median,
   type InsightBucket,
-  type InsightPeriod,
   type MergedPullRequest,
 } from '@/domain/pullRequestInsights';
 import { AxisLabels } from '@/features/axis-labels/AxisLabels';
 import { useClearLabels } from '@/features/axis-labels/useClearLabels';
-import { Chip, EmptyState, Panel, cx } from '@/ui';
-
-const PERIOD_LABELS: Record<InsightPeriod, string> = { day: 'Day', week: 'Week', month: 'Month' };
-const PERIOD_ORDER = ['day', 'week', 'month'] as const;
+import { PeriodHeading, type PeriodProps } from '@/features/period-switch/PeriodHeading';
+import { EmptyState, Panel, cx } from '@/ui';
 
 const PLOT_SHARE = 0.75;
 
@@ -98,8 +94,11 @@ function ChartRow({
   );
 }
 
-export function PullRequestInsights({ pullRequests }: { pullRequests: readonly MergedPullRequest[] }) {
-  const [period, setPeriod] = useState<InsightPeriod>('week');
+export function PullRequestInsights({
+  pullRequests,
+  period,
+  onPeriodChange,
+}: PeriodProps & { pullRequests: readonly MergedPullRequest[] }) {
   const buckets = insightBuckets(pullRequests, period);
   const inRange = pullRequests.filter((pr) => {
     const day = pr.mergedAt.slice(0, 10);
@@ -112,16 +111,7 @@ export function PullRequestInsights({ pullRequests }: { pullRequests: readonly M
 
   return (
     <Panel padding="md" className="@container space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-style-heading">How fast do pull requests get merged?</h2>
-        <div className="flex gap-2" role="group" aria-label="Group by">
-          {PERIOD_ORDER.map((id) => (
-            <Chip key={id} selected={period === id} onClick={() => setPeriod(id)}>
-              {PERIOD_LABELS[id]}
-            </Chip>
-          ))}
-        </div>
-      </div>
+      <PeriodHeading title="How fast do pull requests get merged?" period={period} onPeriodChange={onPeriodChange} />
       <p className="text-style-caption">Time to merge runs from opening a pull request to merging it.</p>
       <div className="grid grid-cols-1 gap-3 @4xl:grid-cols-2">
         <ChartRow

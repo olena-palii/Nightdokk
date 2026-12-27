@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { createRun } from '@/mocks/createRun';
-import { dailyEnds, efficiencyMetrics, gateRoad, weekTrend } from './efficiency';
+import { efficiencyMetrics, endsByPeriod, gateRoad, periodTrend } from './efficiency';
 import type { Run, StageLoop } from './types';
 
 const loop = (from: StageLoop['from'], byOwner?: true): StageLoop => ({
@@ -64,13 +64,17 @@ it('gives no shares when no gate sent anything back', () => {
   expect(gates.map((stop) => stop.share)).toEqual([null, null, null]);
 });
 
-it('splits this week from the week before by the day each run last moved', () => {
-  const { now, before } = weekTrend([
-    run('a', { updatedMinAgo: 60 }),
-    run('b', { updatedMinAgo: 8 * 1440 }),
-    run('c', { updatedMinAgo: 20 * 1440 }),
+it('splits the latest day, 7 or 30 days from as many before by the day each run last moved', () => {
+  const runs = [0, 1, 8, 20, 40].map((day) => run(String(day), { updatedMinAgo: day * 1440 + 60 }));
+  const split = (days: number) => {
+    const { now, before } = periodTrend(runs, days);
+    return [now.runs, before.runs];
+  };
+  expect([1, 7, 30].map(split)).toEqual([
+    [1, 1],
+    [2, 1],
+    [4, 1],
   ]);
-  expect([now.runs, before.runs]).toEqual([1, 1]);
 });
 
 it('counts the minutes from each question to its reply, and up to now while a run still waits', () => {
@@ -84,19 +88,25 @@ it('counts the minutes from each question to its reply, and up to now while a ru
   expect(efficiencyMetrics([answered, waiting]).waitMinutes).toBe(70);
 });
 
-it('puts each finished run on the day it ended', () => {
-  const ends = dailyEnds(
-    [
-      run('a', { updatedMinAgo: 60 }),
-      run('b', { updatedMinAgo: 1440, loops: [loop('verify')] }),
-      run('c', { updatedMinAgo: 2 * 1440, status: { state: 'failed' } }),
-      run('d', { updatedMinAgo: 3 * 1440 }),
-    ],
-    3,
-  );
-  expect(ends).toEqual([
-    { day: '2026-12-11', firstRound: 0, sentBack: 0, failed: 1 },
-    { day: '2026-12-12', firstRound: 0, sentBack: 1, failed: 0 },
-    { day: '2026-12-13', firstRound: 1, sentBack: 0, failed: 0 },
+it('puts each finished run in the day, week or month it ended', () => {
+  const runs = [
+    run('a', { updatedMinAgo: 60 }),
+    run('b', { updatedMinAgo: 1440, loops: [loop('verify')] }),
+    run('c', { updatedMinAgo: 7 * 1440, status: { state: 'failed' } }),
+    run('d', { updatedMinAgo: 13 * 1440 }),
+  ];
+  const days = endsByPeriod(runs, 'day');
+  expect(days).toHaveLength(14);
+  expect(days.slice(-2)).toMatchObject([
+    { start: '2026-12-12', firstRound: 0, sentBack: 1, failed: 0 },
+    { start: '2026-12-13', firstRound: 1, sentBack: 0, failed: 0 },
+  ]);
+  expect(endsByPeriod(runs, 'week').slice(-2)).toMatchObject([
+    { start: '2026-11-30', end: '2026-12-06', firstRound: 1, sentBack: 0, failed: 1 },
+    { start: '2026-12-07', end: '2026-12-13', firstRound: 1, sentBack: 1, failed: 0 },
+  ]);
+  expect(endsByPeriod(runs, 'month').slice(-2)).toMatchObject([
+    { start: '2026-11-01', end: '2026-11-30', firstRound: 1, sentBack: 0, failed: 0 },
+    { start: '2026-12-01', end: '2026-12-13', firstRound: 1, sentBack: 1, failed: 1 },
   ]);
 });

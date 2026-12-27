@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { MergedPullRequest } from '@/domain/pullRequestInsights';
 import { PullRequestInsights } from './PullRequestInsights';
@@ -10,8 +10,8 @@ const PRS: MergedPullRequest[] = [
 ];
 
 describe('PullRequestInsights', () => {
-  it('shows weeks first, one card per chart with its median', () => {
-    render(<PullRequestInsights pullRequests={PRS} />);
+  it('shows weeks, one card per chart with its median', () => {
+    render(<PullRequestInsights pullRequests={PRS} period="week" onPeriodChange={() => {}} />);
     const throughput = within(screen.getByRole('region', { name: 'Pull request throughput' }));
     expect(throughput.getAllByRole('listitem')).toHaveLength(12);
     expect(throughput.getByLabelText('2026-12-07 – 2026-12-13 · 2')).toBeInTheDocument();
@@ -21,22 +21,21 @@ describe('PullRequestInsights', () => {
     expect(time.getByText('Median 6h')).toBeInTheDocument();
   });
 
-  it('switches to days and months, and marks days without merges', () => {
-    render(<PullRequestInsights pullRequests={PRS} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Day' }));
+  it('shows days and months, and marks days without merges', () => {
+    const { rerender } = render(<PullRequestInsights pullRequests={PRS} period="day" onPeriodChange={() => {}} />);
     const time = within(screen.getByRole('region', { name: 'Median time to merge' }));
     expect(time.getAllByRole('listitem')).toHaveLength(14);
     expect(time.getByLabelText('2026-12-13 · 2h')).toBeInTheDocument();
     expect(time.getByText('Median 4h')).toBeInTheDocument();
     expect(time.getByLabelText('2026-12-11 · No merges')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Month' }));
+    rerender(<PullRequestInsights pullRequests={PRS} period="month" onPeriodChange={() => {}} />);
     const throughput = within(screen.getByRole('region', { name: 'Pull request throughput' }));
     expect(throughput.getByLabelText('2026-12-01 – 2026-12-13 · 2')).toBeInTheDocument();
   });
 
   it('explains an empty project', () => {
-    render(<PullRequestInsights pullRequests={[]} />);
+    render(<PullRequestInsights pullRequests={[]} period="week" onPeriodChange={() => {}} />);
     expect(screen.getByText(/No merged pull requests yet/)).toBeInTheDocument();
   });
 });

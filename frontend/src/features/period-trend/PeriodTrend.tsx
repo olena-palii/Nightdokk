@@ -1,7 +1,10 @@
-import { weekTrend, type EfficiencyMetrics } from '@/domain/efficiency';
+import { periodTrend, type EfficiencyMetrics } from '@/domain/efficiency';
 import { formatTokens } from '@/domain/format';
+import { PERIOD_DAYS, type InsightPeriod } from '@/domain/pullRequestInsights';
 import type { Run } from '@/domain/types';
 import { count } from '@/domain/usageMetrics';
+import { PERIOD_WORDS } from '@/features/period-switch/periodWords';
+import { PeriodHeading, type PeriodProps } from '@/features/period-switch/PeriodHeading';
 import { Panel, cx } from '@/ui';
 
 interface Measure {
@@ -12,6 +15,12 @@ interface Measure {
   diffUnit?: string;
   better: 'up' | 'down';
 }
+
+const PERIOD_NOTES: Record<InsightPeriod, { question: string; earlier: string }> = {
+  day: { question: 'Is today better than yesterday?', earlier: 'yesterday' },
+  week: { question: 'Is this week better than the last?', earlier: 'in the 7 days before' },
+  month: { question: 'Is this month better than the last?', earlier: 'in the 30 days before' },
+};
 
 const SAME_WITHIN = 0.02;
 
@@ -73,21 +82,21 @@ function Values({ now, before, measure }: { now: number | null; before: number |
 
 const TREND_CLASS: Record<Trend, string> = { better: 'font-bold text-success-text', worse: 'font-bold text-danger-text', same: '' };
 
-function verdict(now: number | null, before: number | null, measure: Measure): string {
-  if (now === null) return 'no finished runs this week';
-  if (before === null) return 'no finished runs the week before';
+function verdict(now: number | null, before: number | null, measure: Measure, period: InsightPeriod): string {
+  if (now === null) return `no finished runs ${PERIOD_WORDS[period].now}`;
+  if (before === null) return 'no finished runs before that';
   const change = trend(now, before, measure);
   if (change === 'same') return 'about the same';
   return `${measure.format(Math.abs(now - before))}${measure.diffUnit ?? measure.unit ?? ''} ${change}`;
 }
 
-export function WeekTrend({ runs }: { runs: readonly Run[] }) {
-  const { now, before } = weekTrend(runs);
+export function PeriodTrend({ runs, period, onPeriodChange }: PeriodProps & { runs: readonly Run[] }) {
+  const { now, before } = periodTrend(runs, PERIOD_DAYS[period]);
   return (
     <Panel padding="md" className="space-y-3">
-      <h2 className="text-style-heading">Is this week better than the last?</h2>
+      <PeriodHeading title={PERIOD_NOTES[period].question} period={period} onPeriodChange={onPeriodChange} />
       <p className="text-style-caption">
-        Last 7 days: {count(now.finished, 'finished run')} · the 7 before: {count(before.finished, 'finished run')}
+        {count(now.finished, 'finished run')} {PERIOD_WORDS[period].now}, {before.finished} {PERIOD_NOTES[period].earlier}
       </p>
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {MEASURES.map((measure) => {
@@ -97,7 +106,7 @@ export function WeekTrend({ runs }: { runs: readonly Run[] }) {
             <Panel padding="sm" key={measure.question} data-trend={change} className="space-y-1 bg-surface-muted">
               <dt className="text-style-overline">{measure.question}</dt>
               <Values now={values[0]} before={values[1]} measure={measure} />
-              <dd className={cx('text-style-caption', TREND_CLASS[change])}>{verdict(...values, measure)}</dd>
+              <dd className={cx('text-style-caption', TREND_CLASS[change])}>{verdict(...values, measure, period)}</dd>
             </Panel>
           );
         })}

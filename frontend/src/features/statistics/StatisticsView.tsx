@@ -3,6 +3,7 @@ import type { ReviewsPart, StatisticsTab } from '@/domain/route';
 import { workingRuns } from '@/domain/runCounts';
 import { CohortComparison } from '@/features/cohort-comparison/CohortComparison';
 import { PROVIDER_PAIR, type CohortPair } from '@/features/cohort-filter/cohortTypes';
+import { samePeriod } from '@/features/period-switch/overviewPeriods';
 import { HistoryPage } from '@/features/project-history/ProjectHistory';
 import { useInsightsStore } from '@/store/insights';
 import { useProjectsStore } from '@/store/projects';
@@ -32,8 +33,9 @@ const TABS: readonly TabItem<StatisticsTab>[] = [
 export function StatisticsView({ tab, reviewsPart, onTabChange, onOpenRun }: StatisticsViewProps) {
   const { runs } = useRunsStore();
   const { isProjectVisible } = useProjectsStore();
-  const { mergedPullRequests, skillInvocations } = useInsightsStore();
+  const { checkWaits, mergedPullRequests, skillInvocations } = useInsightsStore();
   const [pair, setPair] = useState<CohortPair>(PROVIDER_PAIR);
+  const [periods, setPeriods] = useState(() => samePeriod('week'));
   const visibleRuns = workingRuns(runs.filter((run) => isProjectVisible(run.projectId)));
   const compare = (next: CohortPair) => {
     setPair(next);
@@ -46,7 +48,14 @@ export function StatisticsView({ tab, reviewsPart, onTabChange, onOpenRun }: Sta
       <Tabs placement="head" label="Statistics sections" tabs={TABS} value={tab} onChange={(next) => onTabChange(next)} />
 
       {tab === 'overview' ? (
-        <Overview runs={visibleRuns} pullRequests={mergedPullRequests.filter((pr) => isProjectVisible(pr.projectId))} onCompare={compare} />
+        <Overview
+          runs={visibleRuns}
+          checkWaits={checkWaits.filter((wait) => isProjectVisible(wait.projectId))}
+          pullRequests={mergedPullRequests.filter((pr) => isProjectVisible(pr.projectId))}
+          periods={periods}
+          onPeriodsChange={setPeriods}
+          onCompare={compare}
+        />
       ) : null}
       {tab === 'profiles' ? <Profiles runs={visibleRuns} /> : null}
       {tab === 'definitions' ? <LibraryStatistics name={null} /> : null}

@@ -154,7 +154,7 @@ export function costBars(
 
 export const LATEST_BARS = 100;
 
-export const latestBars = (bars: readonly CostBar[]): readonly CostBar[] => bars.slice(-LATEST_BARS);
+export const latestBars = <T>(bars: readonly T[]): readonly T[] => bars.slice(-LATEST_BARS);
 
 export type ChangeSizeGroup = 'small' | 'medium' | 'large';
 

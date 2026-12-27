@@ -12,6 +12,8 @@ export type InsightPeriod = 'day' | 'week' | 'month';
 
 export const PERIOD_COUNT: Record<InsightPeriod, number> = { day: 14, week: 12, month: 6 };
 
+export const PERIOD_DAYS: Record<InsightPeriod, number> = { day: 1, week: 7, month: 30 };
+
 export interface InsightBucket {
   start: string;
   end: string;
@@ -35,7 +37,9 @@ export function median(values: readonly number[]): number | null {
 
 export const hoursToMerge = (pr: MergedPullRequest) => (Date.parse(pr.mergedAt) - Date.parse(pr.openedAt)) / 3_600_000;
 
-function ranges(period: InsightPeriod, today: string): { start: string; end: string; label: string }[] {
+export type PeriodRange = Pick<InsightBucket, 'start' | 'end' | 'label'>;
+
+export function periodRanges(period: InsightPeriod, today: string = TODAY): PeriodRange[] {
   const count = PERIOD_COUNT[period];
   const end = dayMs(today);
   return Array.from({ length: count }, (_, index) => {
@@ -53,7 +57,7 @@ function ranges(period: InsightPeriod, today: string): { start: string; end: str
 }
 
 export function insightBuckets(prs: readonly MergedPullRequest[], period: InsightPeriod, today: string = TODAY): InsightBucket[] {
-  return ranges(period, today).map((range) => {
+  return periodRanges(period, today).map((range) => {
     const inRange = prs.filter((pr) => {
       const day = pr.mergedAt.slice(0, 10);
       return day >= range.start && day <= range.end;

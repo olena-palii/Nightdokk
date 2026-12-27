@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { dailyEnds, efficiencyMetrics, gateRoad, RETURN_GATES, waitMinutes, weekTrend } from './efficiency';
+import { efficiencyMetrics, endsByPeriod, gateRoad, periodTrend, RETURN_GATES, waitMinutes } from './efficiency';
 import { stageIds, type Run } from './types';
 import { INITIAL_RUNS } from '@/mocks/mockData';
 
@@ -95,15 +95,14 @@ describe('efficiency', () => {
     );
   });
 
-  it('splits runs into separate weeks and days without counting one twice', () => {
+  it('splits runs into separate weeks and periods without counting one twice', () => {
     fc.assert(
-      fc.property(runs, fc.integer({ min: 1, max: 30 }), (given, days) => {
-        const { now, before } = weekTrend(given);
+      fc.property(runs, fc.constantFrom('day' as const, 'week' as const, 'month' as const), (given, period) => {
+        const { now, before } = periodTrend(given, 7);
         expect(now.runs + before.runs).toBeLessThanOrEqual(given.length);
-        const daily = dailyEnds(given, days);
-        expect(daily).toHaveLength(days);
-        expect(daily.map((entry) => entry.day)).toEqual([...new Set(daily.map((entry) => entry.day))].sort());
-        const ended = daily.reduce((total, entry) => total + entry.firstRound + entry.sentBack + entry.failed, 0);
+        const buckets = endsByPeriod(given, period);
+        for (const [index, bucket] of buckets.slice(1).entries()) expect(bucket.start > (buckets[index]?.end ?? '')).toBe(true);
+        const ended = buckets.reduce((total, entry) => total + entry.firstRound + entry.sentBack + entry.failed, 0);
         expect(ended).toBeLessThanOrEqual(efficiencyMetrics(given).finished);
       }),
     );

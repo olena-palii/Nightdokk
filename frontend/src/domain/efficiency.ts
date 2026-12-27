@@ -1,6 +1,7 @@
 import { isFinishedRun } from './groupComparison';
 import { runEnds, type RunEnds } from './scoreCards';
-import { lastDays, runDay } from './runDays';
+import { periodRanges, type InsightPeriod, type PeriodRange } from './pullRequestInsights';
+import { runDay } from './runDays';
 import { dayBefore } from './today';
 import { runTotals } from './format';
 import { loopGate } from './stages';
@@ -66,22 +67,25 @@ export function efficiencyMetrics(runs: readonly Run[]): EfficiencyMetrics {
   };
 }
 
-const WEEK = 7;
-
-function inWeek(run: Run, weeksAgo: number): boolean {
+function inPeriod(run: Run, days: number, periodsAgo: number): boolean {
   const day = runDay(run);
-  return day > dayBefore(WEEK * (weeksAgo + 1)) && day <= dayBefore(WEEK * weeksAgo);
+  return day > dayBefore(days * (periodsAgo + 1)) && day <= dayBefore(days * periodsAgo);
 }
 
-export function weekTrend(runs: readonly Run[]): { now: EfficiencyMetrics; before: EfficiencyMetrics } {
+export function periodTrend(runs: readonly Run[], days: number): { now: EfficiencyMetrics; before: EfficiencyMetrics } {
   return {
-    now: efficiencyMetrics(runs.filter((run) => inWeek(run, 0))),
-    before: efficiencyMetrics(runs.filter((run) => inWeek(run, 1))),
+    now: efficiencyMetrics(runs.filter((run) => inPeriod(run, days, 0))),
+    before: efficiencyMetrics(runs.filter((run) => inPeriod(run, days, 1))),
   };
 }
 
-export function dailyEnds(runs: readonly Run[], days: number): ({ day: string } & RunEnds)[] {
-  return lastDays(days).map((day) => ({ day, ...runEnds(runs.filter((run) => runDay(run) === day)) }));
+export type EndsBucket = PeriodRange & RunEnds;
+
+export function endsByPeriod(runs: readonly Run[], period: InsightPeriod): EndsBucket[] {
+  return periodRanges(period).map((range) => ({
+    ...range,
+    ...runEnds(runs.filter((run) => runDay(run) >= range.start && runDay(run) <= range.end)),
+  }));
 }
 
 export interface GateStop {

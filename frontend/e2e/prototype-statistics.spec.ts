@@ -4,6 +4,7 @@ import { laptop, phone, tabletPortrait } from './screens';
 test('statistics comparison fits a phone without overlapping or sideways scrolling', async ({ page }) => {
   await page.setViewportSize(phone);
   await page.goto('/prototype.html#/statistics/overview');
+  await page.getByRole('group', { name: 'Period of all blocks' }).getByRole('button', { name: 'Month' }).click();
   const finding = page.getByRole('listitem').filter({ hasText: 'fewer tokens' });
   const text = await finding.getByText(/^Claude \(/).boundingBox();
   const action = await finding.getByRole('button', { name: 'Compare' }).boundingBox();
