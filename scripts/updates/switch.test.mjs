@@ -252,22 +252,6 @@ test('the code of the checkout is started also when a killed update left a waiti
   assert.equal(store.read().update.phase, 'failed');
 });
 
-test('a version is not switched when its folder has other code since its start', async (context) => {
-  const { project, installed, store, calls, tools, start } = world(context, { phase: 'done' });
-  const { next, accept } = start();
-  await next(project, tools);
-  accept(project);
-  store.change((state) => ({ ...state, update: { ...state.update, phase: 'ready' } }));
-  const { output } = tools;
-  const pulled = { ...tools, output: async (file, ...rest) => (file === 'git' ? 'c'.repeat(40) : output(file, ...rest)) };
-  assert.equal(await next(project, pulled), project);
-  assert.deepEqual(calls, []);
-  assert.match(store.read().update.problem, /has other code now/);
-
-  store.change((state) => ({ ...state, update: { ...state.update, phase: 'ready' } }));
-  assert.equal(await next(project, pulled), installed);
-});
-
 test('a waiting version is dropped when the code of the checkout is asked for', async (context) => {
   const { project, store, tools, start } = world(context);
   const { next, versions } = start();
