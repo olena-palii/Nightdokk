@@ -1,9 +1,8 @@
-import type { RunningVersion } from '@/domain/updates';
+import type { FollowedVersion } from '@/domain/updates';
 import { createSlice } from './createSlice';
-import type { SavedSetting } from './savedSetting';
 
-export interface UpdatesStore {
-  version: SavedSetting<RunningVersion>;
+export interface UpdatesStore extends FollowedVersion {
+  install: () => Promise<void>;
 }
 
 export const [useUpdatesStore, provideUpdates] = createSlice<UpdatesStore>('updates');

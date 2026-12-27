@@ -129,6 +129,10 @@ views {
       title 'imports'
       line solid
     }
+    include nightdokk.web.product.hooks -> nightdokk.web.shared.domain with {
+      title 'imports'
+      line solid
+    }
     include nightdokk.web.product.hooks -> nightdokk.web.shared.store with {
       title 'imports types'
       line dotted
@@ -616,6 +620,10 @@ views {
     description 'Live session event stream and the product\'s store slices'
     include nightdokk.web.product.hooks
     include nightdokk.web.product.hooks -> nightdokk.web.product.client with {
+      title 'imports'
+      line solid
+    }
+    include nightdokk.web.product.hooks -> nightdokk.web.shared.domain with {
       title 'imports'
       line solid
     }

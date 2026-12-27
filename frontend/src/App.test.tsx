@@ -34,6 +34,16 @@ const currentVersion = {
   behind: 0,
   missing: [],
   checked_at: '2026-01-01T10:00:00Z',
+  installation: {
+    phase: 'none',
+    step: null,
+    short_commit: null,
+    problem: null,
+    finished_at: null,
+    start_again: false,
+    build_image: false,
+    blocked: null as string | null,
+  },
 };
 
 const waitingRun = {

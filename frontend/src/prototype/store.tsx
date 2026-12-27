@@ -47,7 +47,7 @@ import { useMockProjects } from './slices/projects';
 import { useMockRemoteAccess } from './slices/remoteAccess';
 import { MOCK_RUN_LOAD } from './slices/runLoad';
 import { useMockRuns } from './slices/runs';
-import { MOCK_UPDATES } from './slices/updates';
+import { useMockUpdates } from './slices/updates';
 import { useMockSounds } from './slices/sounds';
 
 export interface PrototypeStoreProviderProps {
@@ -92,6 +92,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
   const backups = useMockBackups();
   const defaultTheme = useMockDefaultTheme();
   const remoteAccess = useMockRemoteAccess();
+  const updates = useMockUpdates();
   const blindTests = useMockBlindTests(setRuns);
   const library = useMockLibrary();
   const demo = useMockDemo(blindTests.completeBlindRounds);
@@ -111,7 +112,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
     provideBackups(backups.store),
     provideDefaultTheme(defaultTheme.store),
     provideRemoteAccess(remoteAccess.store),
-    provideUpdates(MOCK_UPDATES),
+    provideUpdates(updates.store),
     provideBlindTests(blindTests.store),
     provideInsights(MOCK_INSIGHTS),
     provideRunLoad(MOCK_RUN_LOAD),

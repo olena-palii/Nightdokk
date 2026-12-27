@@ -11,7 +11,7 @@ import type {
 } from './types';
 
 type JsonBody<Response> = Response extends { content: { 'application/json': infer Body } } ? Body : never;
-type Reply<Operation> = Operation extends { responses: infer Responses } ? JsonBody<Responses[keyof Responses & (200 | 201)]> : never;
+type Reply<Operation> = Operation extends { responses: infer Responses } ? JsonBody<Responses[keyof Responses & (200 | 201 | 202)]> : never;
 type Get<Path extends keyof paths> = Reply<paths[Path]['get']>;
 type Post<Path extends keyof paths> = Reply<paths[Path]['post']>;
 type Delete<Path extends keyof paths> = Reply<paths[Path]['delete']>;
@@ -118,6 +118,7 @@ export const api = {
       body: JSON.stringify(body),
     }),
   updates: (signal: AbortSignal) => request<Get<'/api/updates'>>('/api/updates', { signal }),
+  installUpdate: () => request<Post<'/api/updates/installation'>>('/api/updates/installation', { method: 'POST' }),
   nodes: () => request<Get<'/api/nodes'>>('/api/nodes'),
   limits: () => request<Get<'/api/limits'>>('/api/limits'),
   projects: () => request<Get<'/api/projects'>>('/api/projects'),

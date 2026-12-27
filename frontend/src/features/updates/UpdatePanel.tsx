@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { formatAgo } from '@/domain/format';
 import { minutesSince } from '@/domain/remoteAccess';
-import { versionLabel, versionNote, type RunningVersion } from '@/domain/updates';
+import { showsUpdate, versionLabel, versionNote, type RunningVersion } from '@/domain/updates';
+import { InstallUpdate } from './InstallUpdate';
 import { useUpdatesStore } from '@/store/updates';
 import { TitledPanel, useNow } from '@/ui';
 
@@ -68,6 +69,7 @@ export function UpdatePanel() {
   return (
     <div className="space-y-4">
       <Version version={version.value} />
+      {showsUpdate(version.value) ? <InstallUpdate version={version.value} /> : null}
       {version.value.missing.length > 0 ? <MissingCommits version={version.value} /> : null}
     </div>
   );

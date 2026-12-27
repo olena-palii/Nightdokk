@@ -633,6 +633,7 @@ model {
   web.app -[imports]-> web.product.hooks
 
   web.product.hooks -[imports]-> web.product.client
+  web.product.hooks -[imports]-> web.shared.domain
   web.product.hooks -[importsTypes]-> web.shared.store
 
   web.mockup.shell -[imports]-> web.mockup.features
