@@ -18,6 +18,7 @@ def test_every_order_of_steps_ends_with_no_backend_left() -> None:
         (Protection.END_AN_UNHEALTHY_ONE, "a backend is left behind"),
         (Protection.KILL_AT_THE_DEADLINE, "only the user can end it"),
         (Protection.PREPARE_BEFORE_THE_DEADLINE, "only the user can end it"),
+        (Protection.END_THE_CHILDREN_TOO, "a child of an old backend runs"),
         (Protection.LIMIT_RESTARTS, "it restarts without a limit"),
     ],
 )

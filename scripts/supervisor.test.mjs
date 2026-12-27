@@ -9,14 +9,17 @@ import { freePort } from './ports.mjs';
 import { Supervisor } from './supervisor.mjs';
 
 const FAKE_BACKEND = `
+import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 const [boss, port] = process.argv.slice(2);
 const tell = async (event) => (await fetch(boss + '/' + event + '/' + process.pid)).text();
+const child = "await fetch(process.argv[1] + '/child/' + process.pid); setInterval(() => {}, 1e6);";
 process.on('SIGTERM', async () => {
   const order = await tell('stopping');
   if (order !== 'ignore') act(order === 'go on' ? 'exit 0' : order);
 });
 const act = (order) => {
+  if (order === 'start a child') spawn(process.execPath, ['--input-type=module', '-e', child, boss], { stdio: 'ignore' });
   if (order.startsWith('exit ')) process.exit(Number(order.slice(5)));
 };
 act(await tell('booted'));
@@ -37,7 +40,7 @@ async function world(context, { orders = {}, limits = {}, command = null } = {})
   const script = path.join(root, 'backend.mjs');
   writeFileSync(script, FAKE_BACKEND);
   const waiting = new Map();
-  const seen = { pids: [], folders: [], events: [], aliveAtBoot: [], healthy: 0 };
+  const seen = { pids: [], children: [], folders: [], events: [], aliveAtBoot: [], healthy: 0 };
 
   const happens = (event) => {
     if (!waiting.has(event)) waiting.set(event, Promise.withResolvers());
@@ -45,8 +48,9 @@ async function world(context, { orders = {}, limits = {}, command = null } = {})
   };
   const boss = createServer(async (request, response) => {
     const [, event, pid] = request.url.split('/');
+    if (event === 'child') seen.children.push(Number(pid));
     if (event === 'booted') {
-      seen.aliveAtBoot.push(seen.pids.filter(isRunning).length);
+      seen.aliveAtBoot.push([...seen.pids, ...seen.children].filter(isRunning).length);
       seen.pids.push(Number(pid));
     }
     const name = `${event} ${seen.pids.indexOf(Number(pid)) + 1}`;
@@ -69,7 +73,7 @@ async function world(context, { orders = {}, limits = {}, command = null } = {})
     limits,
   });
   context.after(() => {
-    for (const pid of seen.pids.filter(isRunning)) process.kill(pid, 'SIGKILL');
+    for (const pid of [...seen.pids, ...seen.children].filter(isRunning)) process.kill(pid, 'SIGKILL');
     boss.closeAllConnections();
     boss.close();
     rmSync(root, { recursive: true, force: true });
@@ -212,16 +216,30 @@ test('a preparation that never ends is ended at the deadline', async (context) =
   assert.deepEqual(seen.pids, []);
 });
 
-test('a preparation whose own child hangs is ended at the deadline, and nothing starts after it', async (context) => {
+test('a child that a preparation leaves behind does not hold up the start', async (context) => {
   const parent = `
     const { spawn } = require('node:child_process');
     spawn(process.execPath, ['-e', 'setInterval(() => {}, 1e6)'], { stdio: 'inherit' });
     process.exit(0);
   `;
+  const { supervisor, run, happens } = await world(context, {
+    command: async ({ fake, output }) => {
+      assert.equal(await output(process.execPath, ['-e', parent], {}), '');
+      return fake;
+    },
+  });
+  const ended = run();
+  await happens('healthy 1');
+  supervisor.stop();
+  assert.equal(await ended, 0);
+});
+
+test('no backend starts after the deadline of the preparation', async (context) => {
+  const patient = `process.on('SIGTERM', () => process.exit(0)); setInterval(() => {}, 1e6);`;
   let launched = false;
   const { run } = await world(context, {
     command: async ({ fake, output }) => {
-      assert.equal(await output(process.execPath, ['-e', parent], {}), '');
+      await output(process.execPath, ['-e', patient], {});
       return {
         *[Symbol.iterator]() {
           launched = true;
@@ -233,6 +251,31 @@ test('a preparation whose own child hangs is ended at the deadline, and nothing 
   });
   assert.equal(await run(), 1);
   assert.equal(launched, false);
+});
+
+test('what a backend started has ended before the next backend starts', async (context) => {
+  const again = Promise.withResolvers();
+  const orders = { 'booted 1': 'start a child', 'serving 1': again.promise };
+  const { supervisor, seen, run, happens } = await world(context, { orders });
+  const ended = run();
+  await Promise.all([happens('healthy 1'), happens('child 0')]);
+  assert.equal(seen.children.filter(isRunning).length, 1);
+  again.resolve('exit 75');
+  await happens('healthy 2');
+  assert.deepEqual(seen.aliveAtBoot, [0, 0]);
+  supervisor.stop();
+  assert.equal(await ended, 0);
+});
+
+test('a backend that takes long to stop can be hurried', async (context) => {
+  const { supervisor, seen, run, happens } = await world(context, { orders: { 'stopping 1': 'ignore' } });
+  const ended = run();
+  await happens('healthy 1');
+  supervisor.stop();
+  await happens('stopping 1');
+  supervisor.hurry();
+  assert.equal(await ended, 0);
+  assert.deepEqual(seen.pids.filter(isRunning), []);
 });
 
 test('a stop right before the launch starts no backend', async (context) => {

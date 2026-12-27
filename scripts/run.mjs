@@ -14,6 +14,7 @@ const BACKEND_PORT = 8000;
 const FRONTEND_PORT = 5173;
 const FRONTEND_URL = `http://localhost:${FRONTEND_PORT}`;
 const STOP_SECONDS = 60;
+const SECOND_CTRL_C_MS = 1_000;
 const STOP_MS = STOP_SECONDS * 1000 + 10_000;
 
 function runSyncOrExit(cmd, args) {
@@ -252,7 +253,13 @@ async function runStack(mode) {
     frontend?.kill('SIGTERM');
     setTimeout(() => frontend?.kill('SIGKILL'), STOP_MS);
   };
-  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => stop(0));
+  let interruptedAt = null;
+  process.on('SIGINT', () => {
+    interruptedAt ??= Date.now();
+    if (Date.now() - interruptedAt > SECOND_CTRL_C_MS) supervisor.hurry();
+    stop(0);
+  });
+  for (const signal of ['SIGTERM', 'SIGHUP']) process.on(signal, () => stop(0));
 
   const showFrontend = () => {
     if (mode === 'backend' || frontend) return;

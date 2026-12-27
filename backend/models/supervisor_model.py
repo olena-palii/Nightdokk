@@ -23,6 +23,7 @@ class Protection(Enum):
     END_AN_UNHEALTHY_ONE = auto()
     KILL_AT_THE_DEADLINE = auto()
     LIMIT_RESTARTS = auto()
+    END_THE_CHILDREN_TOO = auto()
     PREPARE_BEFORE_THE_DEADLINE = auto()
 
 
@@ -33,6 +34,7 @@ RESTARTS = 3
 class State:
     phase: Phase = Phase.LAUNCH
     backend: Backend = Backend.NONE
+    child: bool = False
     second: bool = False
     signalled: bool = False
     stop_requested: bool = False
@@ -75,6 +77,8 @@ class Model:
     def _watch(self, state: State) -> Iterator[State]:
         if state.backend is Backend.STARTING:
             yield replace(state, backend=Backend.HEALTHY)
+        if state.backend is Backend.HEALTHY:
+            yield replace(state, child=True)
         if state.backend is not Backend.HUNG:
             yield replace(state, backend=Backend.HUNG)
             yield self._exited(state)
@@ -88,8 +92,12 @@ class Model:
             else:
                 yield replace(state, phase=Phase.DONE)
 
+    def _child_after_exit(self, state: State) -> bool:
+        return state.child and not self._has(Protection.END_THE_CHILDREN_TOO)
+
     def _exited(self, state: State) -> State:
-        return replace(state, phase=Phase.DONE, backend=Backend.NONE)
+        child = self._child_after_exit(state)
+        return replace(state, child=child, phase=Phase.DONE, backend=Backend.NONE)
 
     def _may_restart(self, state: State) -> bool:
         limited = self._has(Protection.LIMIT_RESTARTS)
@@ -103,7 +111,13 @@ class Model:
     def _restarting(self, state: State) -> State:
         waits = self._has(Protection.WAIT_FOR_THE_OLD_ONE)
         backend = Backend.NONE if waits else state.backend
-        return replace(state, phase=Phase.LAUNCH, backend=backend, restarts=state.restarts + 1)
+        return replace(
+            state,
+            phase=Phase.LAUNCH,
+            backend=backend,
+            child=self._child_after_exit(state),
+            restarts=state.restarts + 1,
+        )
 
 
 def broken(state: State, *, last: bool) -> set[str]:
@@ -111,6 +125,7 @@ def broken(state: State, *, last: bool) -> set[str]:
     checks = {
         "two backends run": state.second,
         "a backend is left behind": done and state.backend is not Backend.NONE,
+        "a child of an old backend runs": state.child and state.backend is Backend.NONE,
         "it restarts without a limit": state.restarts > RESTARTS,
         "only the user can end it": last and not done,
         "a stop is ignored": state.stop_requested

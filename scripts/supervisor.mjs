@@ -6,6 +6,8 @@ export const RESTART_EXIT_CODE = 75;
 const LIMITS = { healthMs: 30_000, stopMs: 70_000, restarts: 5, withinMs: 60_000 };
 const TRY_MS = 2_000;
 const PAUSE_MS = 250;
+const GROUP_MS = 3_000;
+const GROUP_PAUSE_MS = 20;
 
 async function answers(url, signal) {
   while (!signal.aborted) {
@@ -19,12 +21,24 @@ async function answers(url, signal) {
   return false;
 }
 
-function killGroup(child, signal) {
-  if (child.pid === undefined) return;
+function signalGroup(leader, signal) {
   try {
-    process.kill(-child.pid, signal);
+    return process.kill(-leader, signal);
   } catch (error) {
-    if (error.code !== 'ESRCH' && error.code !== 'EPERM') throw error;
+    if (error.code === 'ESRCH') return false;
+    if (error.code === 'EPERM') return true;
+    throw error;
+  }
+}
+
+async function endGroup(leader) {
+  for (const signal of ['SIGTERM', 'SIGKILL']) {
+    if (!signalGroup(leader, signal)) return;
+    const deadline = Date.now() + GROUP_MS;
+    while (Date.now() < deadline) {
+      await delay(GROUP_PAUSE_MS);
+      if (!signalGroup(leader, 0)) return;
+    }
   }
 }
 
@@ -66,6 +80,10 @@ export class Supervisor {
     this.#endAll();
   }
 
+  hurry() {
+    for (const { child } of this.#running) child.kill('SIGINT');
+  }
+
   async #start(folder, onHealthy) {
     const late = new AbortController();
     const deadline = setTimeout(() => {
@@ -103,7 +121,7 @@ export class Supervisor {
   }
 
   async #output(file, args, options) {
-    const program = this.#launch(file, args, { ...options, detached: true, stdio: ['ignore', 'pipe', 'inherit'] });
+    const program = this.#launch(file, args, { ...options, stdio: ['ignore', 'pipe', 'inherit'] });
     if (!program) return null;
     let text = '';
     program.child.stdout?.setEncoding('utf8').on('data', (part) => (text += part));
@@ -112,20 +130,20 @@ export class Supervisor {
 
   #launch(file, args, options) {
     if (this.#stopping) return null;
-    const child = spawn(file, args, options);
-    const running = { child, kill: (signal) => (options.detached ? killGroup(child, signal) : child.kill(signal)) };
+    const child = spawn(file, args, { ...options, detached: true });
+    const running = { child };
     this.#running.add(running);
     running.exited = new Promise((resolve) => {
-      const ended = (code) => {
-        this.#running.delete(running);
-        resolve(code);
-      };
+      let othersEnded = null;
       child.once('error', (error) => {
-        if (child.pid !== undefined) return;
-        console.error(`Failed to run ${file}: ${error.message}`);
-        ended(1);
+        if (child.pid === undefined) console.error(`Failed to run ${file}: ${error.message}`);
       });
-      child.once('close', (code) => ended(code ?? 1));
+      child.once('exit', () => (othersEnded = endGroup(child.pid)));
+      child.once('close', async (code) => {
+        await othersEnded;
+        this.#running.delete(running);
+        resolve(code === null || code < 0 ? 1 : code);
+      });
     });
     return running;
   }
@@ -134,9 +152,9 @@ export class Supervisor {
     for (const running of this.#running) this.#end(running);
   }
 
-  #end({ kill, exited }) {
-    kill('SIGTERM');
-    const deadline = setTimeout(() => kill('SIGKILL'), this.#limits.stopMs);
+  #end({ child, exited }) {
+    child.kill('SIGTERM');
+    const deadline = setTimeout(() => child.kill('SIGKILL'), this.#limits.stopMs);
     exited.then(() => clearTimeout(deadline));
   }
 }
