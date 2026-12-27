@@ -41,7 +41,7 @@ function LeftToDo({ version }: { version: RunningVersion }) {
       <ul className="list-disc space-y-1 pl-5 text-style-body">
         {build_image ? (
           <li>
-            The session image changed. Build it with <code className="text-style-code">npm run image:build</code>.
+            The session image is older than this version. Build it with <code className="text-style-code">npm run image:build</code>.
           </li>
         ) : null}
         {start_again ? (
