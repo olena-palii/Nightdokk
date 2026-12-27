@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from './Button';
 import { cx } from './cx';
 import { focusEdge, useDialogFocus } from './dialogFocus';
+import { useOverlay } from './overlayStack';
 
 export interface DialogProps {
   open: boolean;
@@ -21,14 +22,7 @@ function OpenDialog({ title, onClose, children, footer, className }: Omit<Dialog
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
   useDialogFocus(panel);
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  useOverlay(true, () => onClose());
 
   return createPortal(
     <div

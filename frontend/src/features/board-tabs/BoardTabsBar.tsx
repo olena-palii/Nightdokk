@@ -110,7 +110,9 @@ function NewBoardForm({ onAdd }: { onAdd: (name: string) => void }) {
         autoFocus
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === 'Escape') cancel();
+          if (event.key !== 'Escape') return;
+          event.preventDefault();
+          cancel();
         }}
         className="w-36 py-1 text-style-caption"
       />

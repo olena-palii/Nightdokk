@@ -150,9 +150,11 @@ export function startPointerDrag(card: HTMLElement, press: PointerEvent, handler
   window.addEventListener(
     'keydown',
     (event) => {
-      if (event.key === 'Escape') finish();
+      if (event.key !== 'Escape') return;
+      if (preview) event.preventDefault();
+      finish();
     },
-    { signal },
+    { signal, capture: true },
   );
   window.addEventListener(
     'contextmenu',
