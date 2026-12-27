@@ -627,7 +627,7 @@ export interface components {
       phase: 'none' | 'preparing' | 'switching' | 'stuck' | 'done' | 'failed';
       problem: string | null;
       short_commit: string | null;
-      start_again: boolean;
+      start_again: boolean | null;
       step: string | null;
     };
     Issue: {

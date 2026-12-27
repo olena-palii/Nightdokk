@@ -26,6 +26,9 @@ _READ_AGAIN_UNDER_WAY = timedelta(seconds=1)
 
 
 class UpdateCommand(Protocol):
+    @property
+    def can_install(self) -> bool: ...
+
     def status(self) -> str: ...
 
     def start(self) -> None: ...
@@ -61,7 +64,7 @@ class InstallationService:
         self._known: CommandStatus | None = None
         self._switch: tuple[str, datetime] | None = None
         self._switch_seconds = 0.0
-        self._start_again = False
+        self._start_again: bool | None = None
         self._read_at: datetime | None = None
 
     def status(self) -> UpdateStatus:
@@ -145,7 +148,9 @@ class InstallationService:
 
 def _ask(command: UpdateCommand) -> CommandStatus | None:
     try:
-        return CommandStatus.model_validate_json(command.status())
+        status = CommandStatus.model_validate_json(command.status())
+        supervised = status.supervised and command.can_install
+        return CommandStatus(supervised=supervised, update=status.update)
     except (UpdateCommandError, ValidationError) as exc:
         _logger.warning("The state of the last update cannot be read: %s", exc)
         return None

@@ -392,9 +392,7 @@ def _compose_from_env() -> tuple[FastAPI, SessionService]:
             home=home,
             code=_CODE_FOLDER,
             built_image=PodmanSessionImage(Path(podman_binary), image, _CODE_FOLDER / "containers"),
-            update_command=None
-            if os.environ.get("NIGHTDOKK_UPDATES") == "off"
-            else NodeUpdateCommand(
+            update_command=NodeUpdateCommand(
                 Path(node) if (node := shutil.which("node")) else None,
                 _CODE_FOLDER,
                 home,

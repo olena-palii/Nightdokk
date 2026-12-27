@@ -66,9 +66,12 @@ export class UpdateCommand {
   }
 
   async run({ to = null } = {}) {
-    const lock = holdLock(this.#versions, 'update', STATUS_ENDS_MS);
-    if (!lock) throw new Error('Another update is already running');
     const store = new UpdateStore(this.#versions);
+    const lock = this.#lockForUpdate(store);
+    if (!lock) {
+      store.close();
+      throw new Error('Another update is already running');
+    }
     const tooLong = setTimeout(() => this.stop('The update took longer than 30 minutes'), LIMIT_MS);
     try {
       const update = await this.#prepare(store, to);
@@ -82,6 +85,17 @@ export class UpdateCommand {
         lock.release();
       }
     }
+  }
+
+  #lockForUpdate(store) {
+    const lock = holdLock(this.#versions, 'update');
+    const { update } = store.read();
+    if (lock || update?.phase !== 'preparing') return lock;
+    const later = holdLock(this.#versions, 'update', STATUS_ENDS_MS);
+    const now = store.read().update;
+    if (now.id === update.id && now.phase === 'preparing') return later;
+    later?.release();
+    return null;
   }
 
   async #follow(store, ready) {

@@ -37,6 +37,7 @@ REPOSITORY = Path(__file__).parents[2]
 class FakeCommand:
     def __init__(self) -> None:
         self.supervised = True
+        self.can_install = True
         self.update: dict[str, Any] | None = None
         self.starts = 0
         self.reads = 0
@@ -201,11 +202,46 @@ def test_an_outdated_image_is_wanted_until_it_is_built_whatever_the_last_update_
     assert page.later(30)["build_image"] is False
 
 
-def test_an_image_that_was_never_compared_is_unknown() -> None:
+def test_what_was_never_read_is_unknown() -> None:
     page = Page()
     page.image_is_outdated = None
+    page.command.output = "not JSON"
 
-    assert page.later(0)["build_image"] is None
+    shown = page.later(0)
+
+    assert (shown["start_again"], shown["build_image"]) == (None, None)
+
+
+def test_where_updates_are_off_the_state_is_still_shown() -> None:
+    page = Page()
+    page.command.can_install = False
+    page.command.now("preparing", step="downloading", startAgain=["a"])
+    shown = page.later(0)
+    assert (shown["step"], shown["start_again"]) == ("downloading", True)
+    page.command.now("ready", to={"commit": NEW})
+    assert page.later(1)["phase"] == "stuck"
+    page.command.now("failed", problem="no network")
+    page.later(1)
+    assert "npm start" in _refusal(page)
+
+
+def test_a_failed_update_gives_its_reason_also_when_an_earlier_version_waits() -> None:
+    page = Page()
+    page.command.now("ready", to={"commit": NEW}, problem="no network")
+    shown = page.later(0)
+    assert (shown["phase"], "no network" in shown["problem"]) == ("switching", True)
+
+    stuck = page.later(91)
+    assert (stuck["phase"], "no network" in stuck["problem"]) == ("stuck", True)
+    assert "npm start" in stuck["problem"]
+
+
+def test_npm_run_backend_only_reads_the_state(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert _command(tmp_path, "true").can_install is True
+    monkeypatch.setenv("NIGHTDOKK_UPDATES", "off")
+    assert _command(tmp_path, "true").can_install is False
 
 
 def test_a_state_that_cannot_be_read_for_a_moment_loses_nothing() -> None:

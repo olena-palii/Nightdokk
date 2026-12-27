@@ -17,6 +17,7 @@ _CUT_SHORT = (
     "the terminal window of npm start shows the reason. Free some space, then stop Nightdokk "
     "and run npm start. It finishes the switch or goes back."
 )
+_NOTHING_NEWER = "Nothing newer could be installed: {problem}"
 _ALREADY_THERE = (
     "The folder of Nightdokk already has version {version}, but Nightdokk was started before "
     "that. Stop Nightdokk on the computer and run npm start."
@@ -31,7 +32,7 @@ class Installation(BaseModel):
     short_commit: str | None = None
     problem: str | None = None
     finished_at: datetime | None = None
-    start_again: bool = False
+    start_again: bool | None = None
     build_image: bool | None = None
     blocked: str | None = None
 
@@ -62,10 +63,12 @@ class CommandStatus(BaseModel):
 
 def _switch(update: UpdateRecord, *, goes_on: bool) -> Installation:
     short = _short(update)
+    before = _NOTHING_NEWER.format(problem=update.problem) if update.problem else None
     if goes_on:
-        return Installation(phase="switching", short_commit=short)
+        return Installation(phase="switching", short_commit=short, problem=before)
     text = _NOT_PICKED_UP if update.phase == "ready" else _CUT_SHORT
-    return Installation(phase="stuck", short_commit=short, problem=text.format(version=short))
+    problem = "\n".join(filter(None, (text.format(version=short), before)))
+    return Installation(phase="stuck", short_commit=short, problem=problem)
 
 
 def _result(update: UpdateRecord, running: str | None) -> Installation:
@@ -93,7 +96,7 @@ def installation_of(
 ) -> Installation:
     update = status.update
     if update is None:
-        return Installation()
+        return Installation(start_again=False)
     if update.phase == "preparing":
         shown = Installation(phase="preparing", step=update.step)
     elif update.phase in SWITCHING:

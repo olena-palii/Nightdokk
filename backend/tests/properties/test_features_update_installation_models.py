@@ -36,4 +36,8 @@ def test_what_the_page_shows_never_promises_too_much(
     if shown.phase == "switching":
         assert status.supervised
         assert seconds < 90
-    assert (shown.problem is not None) == (shown.phase in {"stuck", "failed"})
+    if shown.phase == "switching":
+        assert update is not None
+        assert (shown.problem is not None) == bool(update.problem)
+    else:
+        assert (shown.problem is not None) == (shown.phase in {"stuck", "failed"})

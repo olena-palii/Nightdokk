@@ -20,6 +20,7 @@ class NodeUpdateCommand:
         self._node = node
         self._code = code
         self._places = dict(zip(_SETTINGS, (str(project), str(database)), strict=True))
+        self.can_install = os.environ.get("NIGHTDOKK_UPDATES") != "off"
         self._under_way: subprocess.Popen[bytes] | None = None
 
     def status(self) -> str:

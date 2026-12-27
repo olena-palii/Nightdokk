@@ -389,19 +389,38 @@ test('the status tells a killed update from one under way', (context) => {
   assert.deepEqual([command().status().update.phase, command().status().supervised], ['failed', false]);
 });
 
-test('an update starts although the status looks at its lock at that moment', async (context) => {
-  const { command, versions } = updater(context);
+async function lockedForAMoment(versions, phases) {
   const holder = spawn(process.execPath, [
     '--input-type=module',
     '-e',
-    `import { holdLock } from ${JSON.stringify(new URL('./store.mjs', import.meta.url).href)};
+    `import { holdLock, UpdateStore } from ${JSON.stringify(new URL('./store.mjs', import.meta.url).href)};
      const lock = holdLock(${JSON.stringify(versions)}, 'update');
+     const store = new UpdateStore(${JSON.stringify(versions)});
+     const now = (phase) => store.change((state) => ({ ...state, update: { id: 'one', phase } }));
+     now('${phases[0]}');
      console.log('held');
-     setTimeout(() => lock.release(), 300);`,
+     setTimeout(() => { now('${phases[1]}'); lock.release(); }, 300);`,
   ]);
   await once(holder.stdout, 'data');
+}
+
+test('a killed update is followed by the next one although the status looks at its lock at that moment', async (context) => {
+  const { command, versions } = updater(context);
+  await lockedForAMoment(versions, ['preparing', 'preparing']);
   assert.equal((await command().run()).phase, 'already_running');
 });
+
+for (const phases of [
+  ['ready', 'ready'],
+  ['preparing', 'ready'],
+]) {
+  test(`an update that ends from "${phases[0]}" while another one begins is not done again`, async (context) => {
+    const { command, versions, state } = updater(context);
+    await lockedForAMoment(versions, phases);
+    await assert.rejects(command().run(), /Another update is already running/);
+    assert.equal(state().update.id, 'one');
+  });
+}
 
 test('the status does not call an update cut off that ends at that moment', (context) => {
   const { command, versions } = updater(context);
