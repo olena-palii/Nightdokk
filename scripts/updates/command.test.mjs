@@ -388,6 +388,24 @@ test('the status tells a killed update from one under way', (context) => {
   assert.deepEqual([command().status().update.phase, command().status().supervised], ['failed', false]);
 });
 
+test('the status does not call an update cut off that ends at that moment', (context) => {
+  const { command, versions } = updater(context);
+  const store = new UpdateStore(versions);
+  context.after(() => store.close());
+  store.change((state) => ({ ...state, update: { phase: 'preparing' } }));
+  const read = UpdateStore.prototype.read;
+  let ends = true;
+  context.mock.method(UpdateStore.prototype, 'read', function run() {
+    const found = read.call(this);
+    if (ends) {
+      ends = false;
+      store.change((state) => ({ ...state, update: { phase: 'ready' } }));
+    }
+    return found;
+  });
+  assert.equal(command().status().update.phase, 'ready');
+});
+
 test('a failed write of the state gives its own error, also when SQLite has already rolled back', (context) => {
   const { versions } = updater(context);
   const store = new UpdateStore(versions);
