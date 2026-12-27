@@ -7,10 +7,13 @@ import subprocess
 import sys
 from collections.abc import Iterator, Mapping
 from contextlib import suppress
-from http.client import HTTPConnection
+from dataclasses import dataclass
+from http.client import HTTPConnection, HTTPResponse
 from pathlib import Path
 from queue import Queue
 from threading import Thread
+from typing import Protocol
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -43,13 +46,45 @@ case "$1 $3 $4" in
 esac
 """
 
+_START = """
+import runpy
+from pathlib import Path
+
+from nightdokk import bootstrap
+
+
+def build_pages(folder: Path) -> None:
+    (folder / "index.html").write_text("the product", encoding="utf-8")
+
+
+bootstrap.home_address = lambda: "127.0.0.1"
+bootstrap.build_product_pages = build_pages
+runpy.run_module("nightdokk", run_name="__main__")
+"""
+
+
+def _event_ids(stream: HTTPResponse) -> Iterator[int]:
+    for line in stream:
+        if line.startswith(b"id: "):
+            yield int(line.removeprefix(b"id: "))
+
+
+@dataclass(frozen=True)
+class Listener:
+    port: int
+    cookie: str = ""
+
+    @property
+    def headers(self) -> dict[str, str]:
+        return {"Origin": f"http://127.0.0.1:{self.port}", "Cookie": self.cookie}
+
 
 class Server:
     def __init__(self, process: subprocess.Popen[str], fifos: Path) -> None:
         self.process = process
         self.fifos = fifos
         self.lines: Queue[str] = Queue()
-        self.port = 0
+        self.main = Listener(0)
         self.created: list[tuple[int, bytes]] = []
         self.log: list[str] = []
         Thread(target=self._read, daemon=True).start()
@@ -66,16 +101,49 @@ class Server:
             if text in line:
                 return line
 
-    def post(self, path: str, body: Mapping[str, object]) -> tuple[int, bytes]:
-        connection = HTTPConnection("127.0.0.1", self.port, timeout=_SAFETY)
+    def post(
+        self, path: str, body: Mapping[str, object], through: Listener | None = None
+    ) -> tuple[int, bytes]:
+        return self.send("POST", path, body, through or self.main)
+
+    def send(
+        self, method: str, path: str, body: Mapping[str, object], through: Listener
+    ) -> tuple[int, bytes]:
+        connection = HTTPConnection("127.0.0.1", through.port, timeout=_SAFETY)
+        headers = {**through.headers, "Content-Type": "application/json"}
         try:
-            connection.request("POST", path, json.dumps(body), {"Content-Type": "application/json"})
+            connection.request(method, path, json.dumps(body), headers)
             response = connection.getresponse()
             return response.status, response.read()
         finally:
             connection.close()
 
-    def create_session(self, repo: Path) -> Thread:
+    def open_stream(self, session_id: str, through: Listener, after: int = 0) -> HTTPResponse:
+        connection = HTTPConnection("127.0.0.1", through.port, timeout=_SAFETY)
+        connection.request(
+            "GET",
+            f"/api/sessions/{session_id}/events/stream",
+            headers={**through.headers, "Last-Event-ID": str(after)},
+        )
+        response = connection.getresponse()
+        assert response.status == 200
+        return response
+
+    def connect_device(self) -> Listener:
+        self.send("PUT", "/api/remote-access", {"enabled": True}, self.main)
+        _, link = self.post("/api/remote-access/links", {})
+        address: str = json.loads(link)["url"]
+        url = urlsplit(address)
+        assert url.port is not None
+        connection = HTTPConnection("127.0.0.1", url.port, timeout=_SAFETY)
+        try:
+            connection.request("POST", url.path, headers={"Origin": f"http://{url.netloc}"})
+            cookie = connection.getresponse().headers["Set-Cookie"]
+        finally:
+            connection.close()
+        return Listener(url.port, cookie.split(";")[0])
+
+    def create_session(self, repo: Path, through: Listener | None = None) -> Thread:
         _, project = self.post("/api/projects", {"name": "Test", "repo_path": str(repo)})
         body = {
             "project_id": json.loads(project)["id"],
@@ -86,20 +154,32 @@ class Server:
         }
 
         def create() -> None:
-            self.created.append(self.post("/api/sessions", body))
+            self.created.append(self.post("/api/sessions", body, through))
 
         request = Thread(target=create)
         request.start()
         assert (self.fifos / "preparing").read_text(encoding="utf-8") == "started\n"
         return request
 
+    def wait_until_open(self, listeners: int) -> None:
+        opened = 0
+        while opened < listeners or self.main.port == 0:
+            line = self.wait_for("")
+            opened += "Started server process" in line
+            if running := re.search(r"Uvicorn running on \S+:(\d+)", line):
+                self.main = Listener(int(running.group(1)))
+
     def stop(self) -> None:
         self.process.send_signal(signal.SIGTERM)
         self.wait_for("Waiting for connections to close")
 
 
+class Start(Protocol):
+    def __call__(self, stop_seconds: int, listeners: int = 1) -> Server: ...
+
+
 @pytest.fixture
-def server(tmp_path: Path, request: pytest.FixtureRequest) -> Iterator[Server]:
+def start(tmp_path: Path) -> Iterator[Start]:
     fifos = tmp_path / "fifos"
     fifos.mkdir()
     for name in ("preparing", "release", "logs"):
@@ -126,40 +206,49 @@ def server(tmp_path: Path, request: pytest.FixtureRequest) -> Iterator[Server]:
         check=True,
         capture_output=True,
     )
-    process = subprocess.Popen(
-        [
-            sys.executable,
-            "-m",
-            "nightdokk",
-            "--host",
-            "127.0.0.1",
-            "--port",
-            "0",
-            "--stop-seconds",
-            str(request.param),
-        ],
-        env={
-            **os.environ,
-            "PATH": f"{binary.parent}{os.pathsep}{os.environ['PATH']}",
-            "NIGHTDOKK_DB_PATH": str(tmp_path / "dock.db"),
-            "NIGHTDOKK_SESSION_IMAGE": "image",
-        },
-        stderr=subprocess.PIPE,
-        text=True,
-    )
-    running = Server(process, fifos)
+    processes: list[subprocess.Popen[str]] = []
+
+    def start(stop_seconds: int, listeners: int = 1) -> Server:
+        process = subprocess.Popen(
+            [
+                sys.executable,
+                "-c",
+                _START,
+                "--host",
+                "127.0.0.1",
+                "--port",
+                "0",
+                "--stop-seconds",
+                str(stop_seconds),
+            ],
+            env={
+                **os.environ,
+                "PATH": f"{binary.parent}{os.pathsep}{os.environ['PATH']}",
+                "NIGHTDOKK_DB_PATH": str(tmp_path / "dock.db"),
+                "NIGHTDOKK_SESSION_IMAGE": "image",
+            },
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        processes.append(process)
+        running = Server(process, fifos)
+        running.wait_until_open(listeners)
+        return running
+
     try:
-        started = running.wait_for("Uvicorn running on")
-        match = re.search(r":(\d+)", started)
-        assert match is not None
-        running.port = int(match.group(1))
-        yield running
+        yield start
     finally:
-        process.kill()
-        process.wait(_SAFETY)
+        for process in processes:
+            process.kill()
+            process.wait(_SAFETY)
         for name in ("release", "logs"):
             with suppress(OSError):
                 os.close(os.open(fifos / name, os.O_WRONLY | os.O_NONBLOCK))
+
+
+@pytest.fixture
+def server(start: Start, request: pytest.FixtureRequest) -> Server:
+    return start(request.param)
 
 
 def _rows(tmp_path: Path) -> list[tuple[str, str, str | None]]:
@@ -167,10 +256,16 @@ def _rows(tmp_path: Path) -> list[tuple[str, str, str | None]]:
         return conn.execute("SELECT id, state, container_id FROM sessions").fetchall()
 
 
+@pytest.mark.parametrize("on_a_device", [False, True])
 @pytest.mark.parametrize("server", [60], indirect=True)
-def test_sigterm_waits_for_a_session_being_prepared(server: Server, tmp_path: Path) -> None:
-    request = server.create_session(tmp_path / "repo")
+def test_sigterm_waits_for_a_session_being_prepared(
+    server: Server, tmp_path: Path, on_a_device: bool
+) -> None:
+    through = server.connect_device() if on_a_device else server.main
+    request = server.create_session(tmp_path / "repo", through)
     server.stop()
+    request.join(1.5)
+    assert request.is_alive()
     assert server.process.poll() is None
     (server.fifos / "release").write_text("go\n", encoding="utf-8")
 
@@ -195,3 +290,38 @@ def test_sigterm_gives_up_on_a_session_still_preparing_at_the_deadline(
     request.join(_SAFETY)
     assert [status for status, _ in server.created] == [500]
     assert [state for _, state, _ in _rows(tmp_path)] == ["provisioning"]
+
+
+def test_live_streams_end_at_the_stop_and_continue_after_a_restart(
+    start: Start, tmp_path: Path
+) -> None:
+    server = start(60)
+    device = server.connect_device()
+    request = server.create_session(tmp_path / "repo")
+    ((session_id, _, _),) = _rows(tmp_path)
+    streams = [
+        server.open_stream(session_id, server.main),
+        server.open_stream(session_id, device),
+    ]
+    received = [_event_ids(stream) for stream in streams]
+    first = [next(ids) for ids in received]
+    server.stop()
+    before = [[event, *ids] for event, ids in zip(first, received, strict=True)]
+    again = server.open_stream(session_id, device, before[1][-1])
+    assert list(_event_ids(again)) == []
+    assert request.is_alive()
+    assert server.process.poll() is None
+
+    (server.fifos / "release").write_text("go\n", encoding="utf-8")
+    request.join(_SAFETY)
+    assert [status for status, _ in server.created] == [201]
+    assert server.process.wait(_SAFETY) == -signal.SIGTERM
+
+    restarted = start(60, listeners=2)
+    with sqlite3.connect(tmp_path / "dock.db") as conn:
+        stored = [row[0] for row in conn.execute("SELECT id FROM events ORDER BY id")]
+    for ids, listener in zip(before, (restarted.main, device), strict=True):
+        missed = len(stored) - len(ids)
+        assert missed > 0
+        rest = _event_ids(restarted.open_stream(session_id, listener, ids[-1]))
+        assert ids + [next(rest) for _ in range(missed)] == stored

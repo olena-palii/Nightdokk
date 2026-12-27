@@ -113,13 +113,13 @@ class RemoteAccessService:
             raise
         self._stop_trying()
 
-    async def stop(self) -> None:
+    async def stop(self, deadline: float) -> None:
         async with self._changing:
             for task in (self._reopening, self._cleaning):
                 if task is not None:
                     task.cancel()
                     await asyncio.wait({task})
-            await self._site.close()
+            await self._site.finish(deadline)
 
     async def turn_on(self) -> None:
         async with self._changing:

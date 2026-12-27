@@ -5,6 +5,7 @@ from contextlib import AsyncExitStack, suppress
 from datetime import timedelta
 from pathlib import Path
 from shutil import rmtree
+from time import monotonic
 
 import pytest
 from fastapi import FastAPI
@@ -37,8 +38,13 @@ class Computer:
         self.app = FastAPI()
         self.app.add_api_route("/api/health", lambda: "healthy")
         self.app.add_api_route("/api/stream", self._stream)
+        self.app.add_api_route("/api/slow", self._slow)
+        self.asked = asyncio.Event()
+        self.answer = asyncio.Event()
+        self.seconds_left = 0.0
+        self.answers = True
         wiring = remote_access.RemoteAccessWiring(
-            self.clock, self._address, self._build, 0, self._pause
+            self.clock, self._address, self._build, self._stop_deadline, 0, self._pause
         )
         remote_access.install(self.app, self.database, wiring)
 
@@ -62,6 +68,16 @@ class Computer:
         self.network = self.network_after_build or self.network
         (folder / "index.html").write_text("the product", encoding="utf-8")
         return self.build_problem
+
+    def _stop_deadline(self) -> float:
+        if self.answers:
+            asyncio.get_running_loop().call_later(0.2, self.answer.set)
+        return monotonic() + self.seconds_left
+
+    async def _slow(self) -> str:
+        self.asked.set()
+        await self.answer.wait()
+        return "answered"
 
     async def _stream(self) -> StreamingResponse:
         async def frames() -> AsyncIterator[str]:
@@ -386,3 +402,27 @@ async def test_the_access_log_keeps_no_code_and_still_works_for_the_main_server(
         log.setLevel(level)
         log.removeHandler(kept)
     assert kept.lines == ["a request to the main server"]
+
+
+async def test_a_stop_gives_a_device_the_whole_time_that_is_left(tmp_path: Path) -> None:
+    async with AsyncExitStack() as clients:
+        computer = Computer(clients, tmp_path / "dock.db")
+        computer.seconds_left = 0.9
+        async with computer.app.router.lifespan_context(computer.app):
+            device = await computer.device(await computer.turn_on())
+            request = asyncio.create_task(device.get("/api/slow"))
+            await computer.asked.wait()
+        assert (await request).json() == "answered"
+
+
+async def test_a_stop_cuts_a_device_that_still_waits_at_the_deadline(tmp_path: Path) -> None:
+    async with asyncio.timeout(10), AsyncExitStack() as clients:
+        computer = Computer(clients, tmp_path / "dock.db")
+        computer.answers = False
+        computer.seconds_left = 0.3
+        async with computer.app.router.lifespan_context(computer.app):
+            device = await computer.device(await computer.turn_on())
+            request = asyncio.create_task(device.get("/api/slow"))
+            await computer.asked.wait()
+        assert not computer.answer.is_set()
+        assert (await request).status_code == 500

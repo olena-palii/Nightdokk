@@ -1,6 +1,4 @@
 import asyncio
-from collections.abc import Generator
-from contextlib import contextmanager
 from http import HTTPStatus
 from typing import Any
 
@@ -248,14 +246,10 @@ class _UnloggedProtocol(H11Protocol):
 
 
 def network_server(gate: DeviceGate) -> uvicorn.Server:
-    return uvicorn.Server(_network_config(gate))
+    return uvicorn.Server(network_config(gate))
 
 
-def embedded_network_server(gate: DeviceGate) -> uvicorn.Server:
-    return _EmbeddedServer(_network_config(gate))
-
-
-def _network_config(gate: DeviceGate) -> uvicorn.Config:
+def network_config(gate: DeviceGate) -> uvicorn.Config:
     return uvicorn.Config(
         gate,
         http=_UnloggedProtocol,
@@ -266,9 +260,3 @@ def _network_config(gate: DeviceGate) -> uvicorn.Config:
         timeout_graceful_shutdown=_CLOSE_SECONDS,
         ws="none",
     )
-
-
-class _EmbeddedServer(uvicorn.Server):
-    @contextmanager
-    def capture_signals(self) -> Generator[None]:
-        yield
