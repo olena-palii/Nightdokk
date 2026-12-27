@@ -146,7 +146,7 @@ export class Supervisor {
     const answered = await this.#becomesHealthy(backend, late);
     if (answered) onAnswer();
     const built = answered ? await pages : null;
-    const site = built !== null && !this.#stopping && accept() ? built : null;
+    const site = built !== null && !this.#stopping && accept(folder) ? built : null;
     if (site === null) this.#endAll();
     else {
       this.#backend = backend;

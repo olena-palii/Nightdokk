@@ -1,19 +1,20 @@
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-const NOTHING_YET = { project: null, current: null, previous: null, update: null };
+const NOTHING_YET = { project: null, current: null, previous: null, running: null, update: null };
 const SQLITE_BUSY = 5;
 
 export function versionsFolder(databasePath) {
-  return path.join(path.dirname(databasePath), 'versions');
+  const folder = path.dirname(databasePath);
+  return path.join(existsSync(folder) ? realpathSync.native(folder) : folder, 'versions');
 }
 
-export function holdLock(folder, name) {
+export function holdLock(folder, name, waitMs = 0) {
   mkdirSync(folder, { recursive: true });
   const lock = new DatabaseSync(path.join(folder, `${name}.lock`));
   try {
-    lock.exec('PRAGMA busy_timeout = 0; BEGIN EXCLUSIVE');
+    lock.exec(`PRAGMA busy_timeout = ${waitMs}; BEGIN EXCLUSIVE`);
   } catch (error) {
     lock.close();
     if (error.errcode === SQLITE_BUSY) return null;

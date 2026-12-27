@@ -1,21 +1,34 @@
 import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { Installer, removeUnused } from './install.mjs';
 import { Programs } from './programs.mjs';
 import { holdLock, UpdateStore, versionsFolder } from './store.mjs';
+import { SWITCHING } from './switch.mjs';
 
 const LIMIT_MS = 30 * 60_000;
 const STOPPED = 'The update was stopped';
+const CLAIM_MS = 10_000;
+const LOOK_MS = 250;
+
+function isHeld(versions, name) {
+  const lock = holdLock(versions, name);
+  lock?.release();
+  return !lock;
+}
 
 function waitingVersion(update) {
   return update?.phase === 'ready' ? update.to : (update?.waiting ?? null);
 }
 
-function keptFolders({ current, previous, update }) {
-  return [current, previous, waitingVersion(update)].filter(Boolean).map(({ folder }) => folder);
+function keptFolders({ current, previous, running, update }) {
+  const switching = SWITCHING.includes(update?.phase) ? [update.from, update.to] : [];
+  const versions = [current, previous, waitingVersion(update), ...switching].filter(Boolean);
+  return [running, ...versions.map(({ folder }) => folder)];
 }
 
 export class UpdateCommand {
+  #claimMs;
   #code;
   #databasePath;
   #installerOptions;
@@ -23,7 +36,8 @@ export class UpdateCommand {
   #project;
   #versions;
 
-  constructor({ code, project, databasePath, programs = new Programs(), ...installerOptions }) {
+  constructor({ code, project, databasePath, programs = new Programs(), claimMs = CLAIM_MS, ...installerOptions }) {
+    this.#claimMs = claimMs;
     this.#code = code;
     this.#databasePath = databasePath;
     this.#installerOptions = installerOptions;
@@ -36,13 +50,23 @@ export class UpdateCommand {
     return this.#programs.stop(reason);
   }
 
+  status() {
+    const store = new UpdateStore(this.#versions);
+    const state = store.read();
+    store.close();
+    const cutOff = state.update?.phase === 'preparing' && !isHeld(this.#versions, 'update');
+    const update = cutOff ? { ...state.update, phase: 'failed', problem: 'The update was cut off' } : state.update;
+    return { ...state, update, supervised: isHeld(this.#versions, 'supervisor') };
+  }
+
   async run({ to = null } = {}) {
     const lock = holdLock(this.#versions, 'update');
     if (!lock) throw new Error('Another update is already running');
     const store = new UpdateStore(this.#versions);
     const tooLong = setTimeout(() => this.stop('The update took longer than 30 minutes'), LIMIT_MS);
     try {
-      return await this.#prepare(store, to);
+      const update = await this.#prepare(store, to);
+      return update.phase === 'ready' && !update.problem ? await this.#follow(store, update) : update;
     } finally {
       clearTimeout(tooLong);
       try {
@@ -54,7 +78,22 @@ export class UpdateCommand {
     }
   }
 
+  async #follow(store, ready) {
+    const claimBy = Date.now() + this.#claimMs;
+    while (true) {
+      const { update } = store.read();
+      if (update.id !== ready.id || ['done', 'failed'].includes(update.phase)) return update;
+      const waits = update.phase === 'ready' && Date.now() < claimBy;
+      if (this.#programs.stopReason || (!waits && update.phase === 'ready') || !isHeld(this.#versions, 'supervisor'))
+        return store.read().update;
+      await delay(LOOK_MS);
+    }
+  }
+
   async #prepare(store, to) {
+    if (SWITCHING.includes(store.read().update?.phase)) {
+      throw new Error('Nightdokk is switching to another version. If it does not run, npm start finishes that first');
+    }
     const started = { id: randomUUID(), startedAt: new Date().toISOString() };
     const waiting = waitingVersion(store.read().update);
     const record = (update) => store.change((state) => ({ ...state, project: this.#project, update: { ...started, ...update } })).update;
@@ -71,7 +110,8 @@ export class UpdateCommand {
     try {
       onStep('starting');
       removeUnused(this.#versions, keptFolders(store.read()));
-      const running = { commit: await installer.commitOf(this.#code), folder: this.#code };
+      const folder = (isHeld(this.#versions, 'supervisor') && store.read().running) || this.#code;
+      const running = { commit: await installer.commitOf(folder), folder };
       const installed = await installer.install({ project: this.#project, running, databasePath: this.#databasePath, to });
       if (this.#programs.stopReason) throw new Error(this.#programs.stopReason);
       if (!installed) return record({ phase: 'already_running', to: running });
@@ -84,18 +124,41 @@ export class UpdateCommand {
   }
 }
 
+function describe({ phase, problem, to, from, image, startAgain = [], replaced }) {
+  const name = to?.commit?.slice(0, 7);
+  switch (phase) {
+    case 'already_running':
+      return [`Version ${name} already runs, so there is nothing to install`];
+    case 'ready':
+      return [`Version ${name} is installed. The next npm start switches to it`];
+    case 'done':
+      return [
+        `Nightdokk was updated to version ${name}`,
+        ...(image ? [`The session image changed. Build it: npm run image:build`] : []),
+        ...(startAgain.length > 0 ? [`Stop Nightdokk and run npm start when you can, to use the new ${startAgain.join(', ')}`] : []),
+      ];
+    case 'failed':
+      return [
+        from ? `Version ${name} was installed but is not used. ${problem}` : `Nothing was updated. ${problem}`,
+        ...(replaced ? [`The database of the failed version is kept in ${replaced}`] : []),
+      ];
+    default:
+      return ['Nightdokk stopped during the switch. The next npm start finishes it'];
+  }
+}
+
 export async function runUpdate(args, places) {
-  const { to } = parseArgs({ args, options: { to: { type: 'string' } } }).values;
+  const { to, status } = parseArgs({ args, options: { to: { type: 'string' }, status: { type: 'boolean' } } }).values;
   const command = new UpdateCommand(places);
+  if (status) {
+    console.log(JSON.stringify(command.status(), null, 2));
+    return 0;
+  }
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => command.stop());
   process.stdout.on('error', () => {});
-  const { phase, problem, to: version } = await command.run({ to }).catch((error) => ({ phase: 'failed', problem: error.message }));
-  if (problem) {
-    console.error(`Nothing was updated. ${problem}`);
-    return 1;
-  }
-  const name = version.commit.slice(0, 7);
-  if (phase === 'already_running') console.log(`Version ${name} already runs, so there is nothing to install`);
-  else console.log(`Version ${name} is installed in ${version.folder}. Nightdokk does not switch to it yet`);
-  return 0;
+  const update = await command.run({ to }).catch((error) => ({ phase: 'failed', problem: error.message }));
+  const failed = Boolean(update.problem) || SWITCHING.includes(update.phase);
+  const lines = update.problem && update.phase === 'ready' ? [`Nothing was updated. ${update.problem}`] : describe(update);
+  for (const line of lines) (failed ? console.error : console.log)(line);
+  return failed ? 1 : 0;
 }

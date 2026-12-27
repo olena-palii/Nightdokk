@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync, readdirSync, rmSync, statfsSync } from 'node:fs';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { unknownMigrations } from './choice.mjs';
 
 const INSTALLED = /^[0-9a-f]{12}-[0-9a-f]{6}$/;
 const NEEDED_BYTES = 2 * 1024 ** 3;
@@ -25,20 +25,6 @@ export function removeUnused(versions, kept) {
     } catch (error) {
       console.error(`The unused version ${name} could not be removed: ${error.message}`);
     }
-  }
-}
-
-function unknownMigrations(databasePath, folder) {
-  if (!existsSync(databasePath)) return [];
-  const database = new DatabaseSync(databasePath, { readOnly: true });
-  try {
-    if (!database.prepare("SELECT 1 FROM sqlite_master WHERE name = 'schema_migrations'").get()) return [];
-    const files = readdirSync(path.join(folder, 'backend/src/nightdokk'), { recursive: true });
-    const known = new Set(files.filter((file) => file.endsWith('.sql')).map((file) => path.basename(file)));
-    const applied = database.prepare('SELECT name FROM schema_migrations').all();
-    return applied.map(({ name }) => name).filter((name) => !known.has(name));
-  } finally {
-    database.close();
   }
 }
 

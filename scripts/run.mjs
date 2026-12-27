@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
@@ -14,6 +14,8 @@ import { Supervisor } from './supervisor.mjs';
 const BACKEND_PORT = 8000;
 const FRONTEND_PORT = 5173;
 const FRONTEND_URL = `http://localhost:${FRONTEND_PORT}`;
+const HERE = '--here';
+const OWN_CODE = `To run the code of this checkout instead: npm start -- ${HERE}`;
 const STOP_SECONDS = 60;
 const SECOND_CTRL_C_MS = 1_000;
 const STOP_MS = STOP_SECONDS * 1000 + 10_000;
@@ -231,7 +233,20 @@ async function openSite(site) {
   openUrl(url).on('error', (error) => console.error(`Open ${url} in a browser: ${error.message}`));
 }
 
-async function runStack(mode) {
+async function openVersions(env, code, { follow, own }) {
+  const { VersionSwitch } = await import('./updates/switch.mjs');
+  try {
+    const versions = new VersionSwitch({ env, code, follow });
+    if (own) versions.dropWaiting();
+    versions.warnAboutOlderCode(code);
+    return versions;
+  } catch (error) {
+    console.error(error.message);
+    return process.exit(1);
+  }
+}
+
+async function runStack(mode, { own = false } = {}) {
   if (mode === 'start' || mode === 'backend') {
     ensurePodman({ start: true });
   }
@@ -245,10 +260,11 @@ async function runStack(mode) {
   const folder = process.cwd();
   const settings = mode === 'demo' ? process.env : backendEnv(process.env, folder);
   const env = { ...settings, NIGHTDOKK_BACKEND_PORT: port };
+  const versions = mode === 'demo' ? null : await openVersions(env, folder, { follow: mode === 'start', own });
   const supervisor = new Supervisor({
     backendCommand: (code, output) => backendCommand(mode, port, env, code, output),
     healthUrl: `${backendUrl}/api/health`,
-    ...(mode === 'start' && { buildPages }),
+    ...(mode === 'start' && { buildPages: async (code, output) => versions.pagesOf(code) ?? buildPages(code, output) }),
     limits: { stopMs: STOP_MS },
   });
 
@@ -287,8 +303,11 @@ async function runStack(mode) {
       });
     }
   };
-  if (mode === 'start') console.log('Building the site...');
-  stop(await supervisor.run(folder, { onHealthy: show, onRestart: () => site?.closeApi() }));
+  if (mode === 'start') console.log('Preparing the site...');
+  versions?.watch(() => supervisor.restart());
+  stop(
+    await supervisor.run(folder, { onHealthy: show, onRestart: () => site?.closeApi(), ...(versions && { versions: versions.hooks() }) }),
+  );
   await frontendExited;
   process.exit(exitCode);
 }
@@ -297,10 +316,29 @@ async function update(options) {
   const { runUpdate } = await import('./updates/command.mjs');
   const code = process.cwd();
   const env = backendEnv(process.env, code);
-  process.exit(await runUpdate(options, { code, project: env.NIGHTDOKK_PROJECT_DIR || code, databasePath: env.NIGHTDOKK_DB_PATH }));
+  process.exit(await runUpdate(options, { code, project: env.NIGHTDOKK_PROJECT_DIR, databasePath: env.NIGHTDOKK_DB_PATH }));
+}
+
+async function runChosen(name, args) {
+  const code = realpathSync.native(process.cwd());
+  const env = backendEnv(process.env, code);
+  if (env.NIGHTDOKK_PROJECT_DIR !== code || !existsSync(path.join(path.dirname(env.NIGHTDOKK_DB_PATH), 'versions/state.db'))) return;
+  const { chosenVersion, runVersion } = await import('./updates/choice.mjs');
+  const chosen = chosenVersion(env.NIGHTDOKK_DB_PATH, code);
+  if (!chosen) return;
+  if (existsSync(chosen.folder)) {
+    if (name === 'start') console.log(`Starting version ${chosen.commit.slice(0, 7)}, which npm run update installed. ${OWN_CODE}`);
+    process.exit(await runVersion(chosen.folder, [name, ...args], env));
+  }
+  if (name !== 'start') return;
+  console.error(`Version ${chosen.commit.slice(0, 7)} is missing in ${chosen.folder}. Install it again: npm run update. ${OWN_CODE}`);
+  process.exit(1);
 }
 
 const command = process.argv[2];
+const options = process.argv.slice(3).filter((option) => option !== HERE);
+const own = process.argv.includes(HERE);
+if (!own && ['start', 'update', 'doctor', 'image:build'].includes(command)) await runChosen(command, options);
 if (command === 'setup') {
   runSetup();
 } else if (command === 'image:build') {
@@ -310,9 +348,9 @@ if (command === 'setup') {
 } else if (command === 'auth:status') {
   runAuthStatus();
 } else if (command === 'doctor') {
-  runDoctor(process.argv.slice(3));
+  runDoctor(options);
 } else if (command === 'update') {
-  await update(process.argv.slice(3));
+  await update(options);
 } else if (command === 'open') {
   openUrl(FRONTEND_URL).on('exit', (code) => process.exit(code ?? 0));
 } else if (command === 'prototype:share') {
@@ -320,7 +358,7 @@ if (command === 'setup') {
 } else if (command === 'prototype:link') {
   runSyncOrExit('uv', prototypeLinkArgs());
 } else if (command === 'start' || command === 'demo' || command === 'backend') {
-  await runStack(command);
+  await runStack(command, { own });
 } else {
   console.error(
     'Usage: node scripts/run.mjs <setup|image:build|auth <claude|codex|antigravity>|auth:status|doctor|update|start|demo|backend|open|prototype:share|prototype:link>',

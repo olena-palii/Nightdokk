@@ -1,0 +1,241 @@
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
+import path from 'node:path';
+import { imageSourceHash } from '../image-label.mjs';
+import { readPages } from '../site.mjs';
+import { isInstalled, unknownMigrations } from './choice.mjs';
+import { holdLock, UpdateStore, versionsFolder } from './store.mjs';
+
+const POLL_MS = 1_000;
+const LOCK_WAIT_MS = 1_000;
+const INTERRUPTED = 'The switch was cut off before the new version was healthy';
+export const SWITCHING = ['claimed', 'trying'];
+export const SUPERVISOR_FILES = [
+  'scripts/auth-status.mjs',
+  'scripts/backend-env.mjs',
+  'scripts/image-label.mjs',
+  'scripts/ports.mjs',
+  'scripts/run.mjs',
+  'scripts/site.mjs',
+  'scripts/supervisor.mjs',
+  'scripts/updates/choice.mjs',
+  'scripts/updates/store.mjs',
+  'scripts/updates/switch.mjs',
+];
+
+function sourcesOf(folder) {
+  const hashOf = (file) =>
+    createHash('sha256')
+      .update(readFileSync(path.join(folder, file)))
+      .digest('hex');
+  return Object.fromEntries(SUPERVISOR_FILES.map((file) => [file, existsSync(path.join(folder, file)) ? hashOf(file) : null]));
+}
+
+function imageOf(folder) {
+  return imageSourceHash(path.join(folder, 'containers'));
+}
+
+export class VersionSwitch {
+  #copy;
+  #databasePath;
+  #env;
+  #follow;
+  #lock;
+  #pages = new Map();
+  #problem = INTERRUPTED;
+  #replaced;
+  #sources;
+  #store;
+  #trial = null;
+  #versions;
+
+  constructor({ env, follow, code }) {
+    const databasePath = env.NIGHTDOKK_DB_PATH;
+    const versions = versionsFolder(databasePath);
+    this.#lock = holdLock(versions, 'supervisor', LOCK_WAIT_MS);
+    if (!this.#lock) throw new Error(`Nightdokk already runs with the database ${databasePath}`);
+    this.#store = new UpdateStore(versions);
+    this.#versions = versions;
+    this.#copy = path.join(versions, 'before-update.db');
+    this.#databasePath = databasePath;
+    this.#env = env;
+    this.#follow = follow;
+    this.#replaced = path.join(versions, 'replaced.db');
+    this.#sources = sourcesOf(code);
+  }
+
+  close() {
+    this.#store.close();
+    this.#lock.release();
+  }
+
+  pagesOf(folder) {
+    if (!isInstalled(this.#versions, folder)) return null;
+    return this.#pages.get(folder) ?? readPages(path.join(folder, 'frontend/dist'));
+  }
+
+  warnAboutOlderCode(folder) {
+    const unknown = unknownMigrations(this.#databasePath, folder);
+    if (unknown.length > 0) console.warn(`Warning: this code is older than your database and does not know ${unknown.join(', ')}`);
+  }
+
+  hooks() {
+    return {
+      next: (folder, tools) => this.#next(folder, tools),
+      accept: (folder) => this.#accept(folder),
+      failed: (problem) => this.#failed(problem),
+    };
+  }
+
+  dropWaiting() {
+    this.#store.change((state) => {
+      if (!['ready', 'claimed'].includes(state.update?.phase)) return null;
+      console.log('The update that was waiting is dropped');
+      return { ...state, update: { ...state.update, phase: 'failed', problem: 'The code of the checkout was started instead' } };
+    });
+  }
+
+  watch(restart) {
+    let complained = false;
+    const poll = setInterval(() => {
+      try {
+        if (this.#claim()) restart();
+      } catch (error) {
+        if (!complained) console.error(`Updates cannot be followed: ${error.message}`);
+        complained = true;
+      }
+    }, POLL_MS);
+    return () => clearInterval(poll);
+  }
+
+  #claim() {
+    const { update } = this.#store.read();
+    if (!this.#follow || update?.phase !== 'ready' || !this.#prepared(update)) return false;
+    const claimed = this.#record(update, 'ready', { phase: 'claimed' });
+    if (claimed) console.log(`Switching to version ${update.to.commit.slice(0, 7)}`);
+    return Boolean(claimed);
+  }
+
+  #prepared(update) {
+    try {
+      this.#pages = new Map([[update.to.folder, readPages(path.join(update.to.folder, 'frontend/dist'))]]);
+      return true;
+    } catch (error) {
+      this.#record(update, update.phase, { phase: 'failed', problem: `The installed version is not complete: ${error.message}` });
+      return false;
+    }
+  }
+
+  #record(update, phase, change, choice = {}) {
+    return this.#store.change((state) => {
+      if (state.update?.id !== update.id || state.update.phase !== phase) return null;
+      return { ...state, ...choice, update: { ...state.update, ...change } };
+    });
+  }
+
+  async #next(folder, tools) {
+    const { update } = this.#store.read();
+    if (update?.phase !== 'trying') this.#trial = null;
+    if (update?.phase === 'trying') return this.#goBack(update, folder, tools);
+    const waits = this.#follow && ['ready', 'claimed'].includes(update?.phase);
+    return waits && this.#prepared(update) ? this.#begin(update, folder, tools) : folder;
+  }
+
+  async #begin(update, folder, tools) {
+    const from = { commit: await tools.output('git', ['rev-parse', '--verify', 'HEAD'], { cwd: folder }), folder };
+    const copied = existsSync(this.#databasePath);
+    const made = !copied || (await this.#copyTool(folder, tools, 'make')) !== null;
+    if (tools.stopping()) return null;
+    try {
+      if (!made) {
+        this.#record(update, update.phase, { phase: 'failed', problem: 'The database could not be copied, so nothing was changed' });
+        return folder;
+      }
+      const image = imageOf(folder) !== imageOf(update.to.folder);
+      this.#trial = this.#record(update, update.phase, { phase: 'trying', from, copied, image }).update;
+    } catch (error) {
+      console.error(`The version is not changed: ${error.message}`);
+      return folder;
+    }
+    return update.to.folder;
+  }
+
+  #accept(folder) {
+    if (!this.#trial) {
+      this.#saveRunning(folder);
+      return true;
+    }
+    const { from, to } = this.#trial;
+    const ended = { phase: 'done', finishedAt: new Date().toISOString(), startAgain: this.#changedSources(to.folder) };
+    try {
+      if (!this.#record(this.#trial, 'trying', ended, { current: to, previous: from, running: to.folder }))
+        throw new Error('its state has changed');
+    } catch (error) {
+      console.error(`The new version cannot be saved: ${error.message}`);
+      return false;
+    }
+    this.#trial = null;
+    this.#removeCopy();
+    console.log(`Version ${to.commit.slice(0, 7)} is running`);
+    return true;
+  }
+
+  #saveRunning(folder) {
+    try {
+      this.#store.change((state) => (state.running === folder ? null : { ...state, running: folder }));
+    } catch (error) {
+      console.error(`The running version cannot be saved: ${error.message}`);
+    }
+  }
+
+  #changedSources(folder) {
+    const now = sourcesOf(folder);
+    return SUPERVISOR_FILES.filter((file) => now[file] !== this.#sources[file]);
+  }
+
+  #failed(problem) {
+    if (!this.#trial) return false;
+    this.#problem = problem;
+    return true;
+  }
+
+  async #goBack(update, folder, tools) {
+    const target = this.#trial ? update.from.folder : folder;
+    const result = update.copied ? await this.#copyTool(target, tools, 'restore') : 'kept';
+    if (tools.stopping()) return null;
+    if (result === null) {
+      console.error('The database could not be put back. Correct the problem above and start Nightdokk again');
+      return null;
+    }
+    const replaced = result === 'restored' ? this.#replaced : null;
+    this.#removeCopy();
+    try {
+      const failed = { phase: 'failed', problem: this.#problem, finishedAt: new Date().toISOString(), replaced };
+      this.#record(update, 'trying', failed);
+    } catch (error) {
+      console.error(`The failed update cannot be saved: ${error.message}`);
+    }
+    this.#trial = null;
+    this.#problem = INTERRUPTED;
+    console.error('The update failed, so the version before it starts again');
+    if (replaced) console.error(`The database of the failed version is kept in ${replaced}`);
+    return target;
+  }
+
+  #copyTool(folder, { output }, action) {
+    const files = ['--copy', this.#copy, ...(action === 'restore' ? ['--replaced', this.#replaced] : [])];
+    const backend = path.join(folder, 'backend');
+    const python = ['--directory', backend, 'run', '--frozen', 'python', '-m', 'nightdokk', 'update-copy', action, ...files];
+    return output('uv', python, { env: this.#env });
+  }
+
+  #removeCopy() {
+    for (const ending of ['', '-wal', '-shm']) {
+      try {
+        rmSync(this.#copy + ending, { force: true });
+      } catch (error) {
+        console.error(`The copy of the database could not be removed: ${error.message}`);
+      }
+    }
+  }
+}

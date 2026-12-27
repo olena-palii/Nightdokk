@@ -1,0 +1,197 @@
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { test } from 'node:test';
+import { chosenVersion } from './choice.mjs';
+import { UpdateStore } from './store.mjs';
+import { SUPERVISOR_FILES, VersionSwitch } from './switch.mjs';
+import { projectWithRemote, saveMigrations, write } from './testing.mjs';
+
+const REPOSITORY = path.resolve(import.meta.dirname, '../..');
+
+function world(context, { phase = 'ready', files = {} } = {}) {
+  const { project, databasePath, versions } = projectWithRemote(context);
+  saveMigrations(databasePath, ['001_first.sql']);
+  mkdirSync(versions, { recursive: true });
+  const installed = path.join(versions, '0123456789ab-abcdef');
+  const source = { 'containers/Containerfile': 'one', 'scripts/run.mjs': 'one', 'scripts/updates/store.mjs': '' };
+  write(project, source);
+  write(installed, { ...source, 'frontend/dist/index.html': 'new pages', ...files });
+  const store = new UpdateStore(versions);
+  const to = { commit: 'b'.repeat(40), folder: installed };
+  store.change((state) => ({ ...state, project, update: { id: 'one', phase, to, from: { commit: 'a', folder: project }, copied: true } }));
+  const copy = path.join(versions, 'before-update.db');
+  const calls = [];
+  const said = { make: '', restore: 'restored' };
+  const tools = {
+    stopping: () => false,
+    output: async (file, args) => {
+      if (file === 'git') return 'a'.repeat(40);
+      const action = args.find((arg) => arg in said);
+      calls.push([action, args[1], store.read().update.phase]);
+      if (action === 'make' && said.make !== null) writeFileSync(copy, 'copy');
+      return said[action];
+    },
+  };
+  const env = { NIGHTDOKK_DB_PATH: databasePath };
+  let open = null;
+  const start = (options = {}) => {
+    open?.close();
+    open = new VersionSwitch({ env, code: project, follow: true, ...options });
+    return { versions: open, ...open.hooks() };
+  };
+  context.after(() => {
+    open?.close();
+    store.close();
+  });
+  return { project, databasePath, installed, to, store, copy, calls, said, tools, start };
+}
+
+test('a healthy new version is chosen and stays chosen', async (context) => {
+  const { project, databasePath, installed, to, store, copy, calls, tools, start } = world(context);
+  const { next, accept, versions } = start();
+  assert.equal(await next(project, tools), installed);
+  assert.deepEqual(calls, [['make', path.join(project, 'backend'), 'ready']]);
+  assert.equal(store.read().update.phase, 'trying');
+  assert.equal(store.read().current, null);
+  assert.equal(versions.pagesOf(installed).get('/index.html').body.toString(), 'new pages');
+  assert.equal(versions.pagesOf(project), null);
+
+  assert.equal(accept(installed), true);
+  const state = store.read();
+  assert.deepEqual([state.update.phase, state.current, state.previous.folder, state.running], ['done', to, project, installed]);
+  assert.deepEqual([state.update.image, state.update.startAgain], [false, []]);
+  assert.equal(existsSync(copy), false);
+  assert.equal(await next(installed, tools), installed);
+  assert.deepEqual(chosenVersion(databasePath, project), to);
+  assert.equal(chosenVersion(databasePath, '/another/checkout'), null);
+});
+
+test('changes of the session image and of the supervisor are reported', async (context) => {
+  const files = { 'containers/Containerfile': 'two', 'scripts/run.mjs': 'two' };
+  const { project, installed, store, tools, start } = world(context, { files });
+  const { next, accept } = start();
+  await next(project, tools);
+  accept(installed);
+  assert.deepEqual([store.read().update.image, store.read().update.startAgain], [true, ['scripts/run.mjs']]);
+});
+
+for (const result of ['restored', 'kept']) {
+  test(`a new version that fails gives way to the one before it, with the database ${result}`, async (context) => {
+    const { project, installed, store, copy, calls, said, tools, start } = world(context);
+    said.restore = result;
+    const { next, failed, accept } = start();
+    assert.equal(await next(project, tools), installed);
+    assert.equal(failed('It did not become healthy'), true);
+    assert.equal(await next(installed, tools), project);
+    assert.deepEqual(calls.at(-1), ['restore', path.join(project, 'backend'), 'trying']);
+    const { update, current } = store.read();
+    assert.deepEqual([update.phase, update.problem, current], ['failed', 'It did not become healthy', null]);
+    assert.equal(Boolean(update.replaced), result === 'restored');
+    assert.equal(existsSync(copy), false);
+    assert.equal(failed('The old one fails too'), false);
+    accept(project);
+    assert.equal(store.read().running, project);
+  });
+}
+
+test('a switch that was cut off goes back at the next start, whatever code starts', async (context) => {
+  for (const follow of [true, false]) {
+    const { project, store, calls, tools, start } = world(context, { phase: 'trying' });
+    const { next } = start({ follow });
+    assert.equal(await next(project, tools), project);
+    assert.deepEqual(calls, [['restore', path.join(project, 'backend'), 'trying']]);
+    assert.match(store.read().update.problem, /cut off/);
+  }
+});
+
+test('a switch that was cut off before the new version started makes a new copy', async (context) => {
+  const { project, installed, copy, calls, tools, start } = world(context, { phase: 'claimed' });
+  writeFileSync(copy, 'half');
+  assert.equal(await start().next(project, tools), installed);
+  assert.equal(calls[0][0], 'make');
+  assert.equal(readFileSync(copy, 'utf8'), 'copy');
+});
+
+test('without a copy or with a missing version nothing is switched', async (context) => {
+  const first = world(context);
+  first.said.make = null;
+  assert.equal(await first.start().next(first.project, first.tools), first.project);
+  assert.match(first.store.read().update.problem, /could not be copied/);
+
+  const second = world(context);
+  rmSync(second.installed, { recursive: true });
+  assert.equal(await second.start().next(second.project, second.tools), second.project);
+  assert.match(second.store.read().update.problem, /not complete/);
+  assert.deepEqual(second.calls, []);
+});
+
+test('when the database cannot be put back nothing starts, and the next start tries again', async (context) => {
+  const { project, store, said, tools, start } = world(context, { phase: 'trying' });
+  said.restore = null;
+  assert.equal(await start().next(project, tools), null);
+  assert.equal(store.read().update.phase, 'trying');
+  said.restore = 'restored';
+  assert.equal(await start().next(project, tools), project);
+  assert.equal(store.read().update.phase, 'failed');
+});
+
+test('a stop during the copy or the restore leaves the rest to the next start', async (context) => {
+  for (const phase of ['claimed', 'trying']) {
+    const { project, store, tools, start } = world(context, { phase });
+    assert.equal(await start().next(project, { ...tools, stopping: () => true }), null);
+    assert.equal(store.read().update.phase, phase);
+  }
+});
+
+test('a new version that cannot be saved is not accepted', async (context) => {
+  const { project, installed, store, tools, start } = world(context);
+  const { next, accept, failed } = start();
+  await next(project, tools);
+  store.change((state) => ({ ...state, update: { ...state.update, id: 'other' } }));
+  assert.equal(accept(installed), false);
+  assert.equal(failed('not saved'), true);
+  assert.equal(store.read().current, null);
+});
+
+test('a waiting version is dropped when the code of the checkout is asked for', async (context) => {
+  const { project, store, tools, start } = world(context);
+  const { next, versions } = start();
+  versions.dropWaiting();
+  assert.equal(await next(project, tools), project);
+  assert.equal(store.read().update.phase, 'failed');
+});
+
+test('only one Nightdokk at a time uses a database', (context) => {
+  const { project, databasePath, start } = world(context);
+  start();
+  const env = { NIGHTDOKK_DB_PATH: databasePath };
+  assert.throws(() => new VersionSwitch({ env, code: project, follow: true }), /already runs/);
+});
+
+test('a running Nightdokk picks up a ready version once', (context) => {
+  context.mock.timers.enable({ apis: ['setInterval'] });
+  const { store, start } = world(context);
+  const { versions } = start();
+  let restarts = 0;
+  versions.watch(() => restarts++);
+  context.mock.timers.tick(3_000);
+  assert.equal(restarts, 1);
+  assert.equal(store.read().update.phase, 'claimed');
+});
+
+test('the files that are compared are all that the supervisor loads', () => {
+  const loaded = new Set();
+  const load = (file) => {
+    if (loaded.has(file)) return;
+    loaded.add(file);
+    const text = readFileSync(path.join(REPOSITORY, file), 'utf8');
+    for (const [, next] of text.matchAll(/(?:from |import\()'(\.[^']+)'/g)) {
+      if (next.endsWith('/command.mjs')) continue;
+      load(path.join(path.dirname(file), next));
+    }
+  };
+  load('scripts/run.mjs');
+  assert.ok(loaded.size > 5);
+  assert.deepEqual([...loaded].sort(), SUPERVISOR_FILES);
+});

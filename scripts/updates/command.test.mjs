@@ -67,7 +67,7 @@ test('the newest main is installed beside, and the checkout stays as it was', as
   assert.equal(git(update.to.folder, 'remote', 'get-url', 'origin'), remote);
   assert.equal(git(update.to.folder, 'rev-parse', '--show-toplevel'), update.to.folder);
   assert.deepEqual(folders(), [path.basename(update.to.folder)]);
-  assert.deepEqual(state(), { project, current: null, previous: null, update });
+  assert.deepEqual(state(), { project, current: null, previous: null, running: null, update });
   assert.deepEqual(checkoutOf(project), before);
   assert.equal(versionText(project), 'edited');
   const prepared = programs.asked.filter((name) => !name.startsWith('git '));
@@ -280,6 +280,78 @@ test('a stop ends the program under way with everything it started', async (cont
   assert.deepEqual(folders(), []);
   assert.ok(child > 0);
   assert.throws(() => process.kill(child, 0), { code: 'ESRCH' });
+});
+
+async function followed(context, act) {
+  const world = updater(context);
+  commit(world.remote, { 'version.txt': 'second' });
+  const supervisor = holdLock(world.versions, 'supervisor');
+  const store = new UpdateStore(world.versions);
+  context.after(() => store.close());
+  world.programs.before['^sync$'] = () => {
+    const poll = setInterval(() => {
+      if (store.read().update.phase !== 'ready') return;
+      clearInterval(poll);
+      act({ store, supervisor, change: (change) => store.change((state) => ({ ...state, update: { ...state.update, ...change } })) });
+    });
+  };
+  return { ...world, update: await world.command().run() };
+}
+
+for (const phase of ['done', 'failed']) {
+  test(`the command waits until the running Nightdokk says "${phase}"`, async (context) => {
+    const { update, folders } = await followed(context, ({ change }) => {
+      const { update: claimed } = change({ phase: 'claimed' });
+      setImmediate(() => change({ phase, from: { commit: 'old', folder: '/old' }, to: claimed.to }));
+    });
+    assert.equal(update.phase, phase);
+    assert.equal(folders().length, 0);
+  });
+}
+
+test('the command ends when Nightdokk stops during the switch, and no other update starts', async (context) => {
+  const { update, folders, command, state } = await followed(context, ({ change, supervisor }) => {
+    change({ phase: 'trying', from: { commit: 'old', folder: '/old' } });
+    supervisor.release();
+  });
+  assert.equal(update.phase, 'trying');
+  await assert.rejects(command().run(), /is switching to another version/);
+  assert.equal(state().update.phase, 'trying');
+  assert.deepEqual(folders(), [path.basename(update.to.folder)]);
+});
+
+test('an update that nobody picks up waits for the next start', async (context) => {
+  const { remote, versions, command } = updater(context, { claimMs: 0 });
+  commit(remote, { 'version.txt': 'second' });
+  const supervisor = holdLock(versions, 'supervisor');
+  assert.equal((await command().run()).phase, 'ready');
+  supervisor.release();
+});
+
+test('what is newest is compared with the version that runs', async (context) => {
+  const { project, remote, root, versions, command, first } = updater(context);
+  const other = path.join(root, 'other');
+  git(root, 'clone', '--quiet', remote, other);
+  commit(project, { 'own.txt': 'mine' });
+  const store = new UpdateStore(versions);
+  store.change((state) => ({ ...state, running: other }));
+  store.close();
+  assert.match((await command().run()).problem, /commits that main does not have/);
+  const supervisor = holdLock(versions, 'supervisor');
+  const update = await command().run();
+  assert.deepEqual([update.phase, update.to], ['already_running', { commit: first, folder: other }]);
+  supervisor.release();
+});
+
+test('the status tells a killed update from one under way', (context) => {
+  const { command, versions } = updater(context);
+  const store = new UpdateStore(versions);
+  store.change((state) => ({ ...state, update: { phase: 'preparing', step: 'downloading' } }));
+  store.close();
+  const lock = holdLock(versions, 'update');
+  assert.equal(command().status().update.phase, 'preparing');
+  lock.release();
+  assert.deepEqual([command().status().update.phase, command().status().supervised], ['failed', false]);
 });
 
 test('a lock is free again after its release', (context) => {
