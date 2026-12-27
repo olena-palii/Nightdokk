@@ -226,7 +226,7 @@ Some cases are left out on purpose, because one user on one computer uses Nightd
 - **Single changed values on a damaged disk:** the database and the copy are checked as SQLite checks a database. It finds broken pages, but not a value that changed without breaking a page. SQLite drops the unreadable end of a log that was cut short, so a removal of a device that was only there is lost.
 - **More than one kept database:** the next restore removes the one kept before, also when that restore is then cut off.
 - **Programs other than Nightdokk:** one that opens the copy or the kept database is not looked for, and neither is one that reads a database too damaged to be locked.
-- **An older checkout on an almost full disk:** if a restore is cut off after the log was moved, code from before this check, started by hand with `npm run backend`, opens the database without its log. A device that was removed only in that log can then connect until the restore is run again.
+- **An older checkout on an almost full disk:** if a restore is cut off after the log was moved, code from before this check, started by hand with `npm run backend`, opens the database without its log. A device that was removed only in that log can then connect until the restore is run again, and a device that is removed while that code runs is connected again after the restore.
 - **A disk without any free space:** the file system then refuses even a new name for a file. `restore` stops and can be run again when there is some space.
 
 Backups use SQLite's online backup API. Never copy the database file while the app is running.
