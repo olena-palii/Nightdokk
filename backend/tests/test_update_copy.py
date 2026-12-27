@@ -385,11 +385,48 @@ def test_a_restore_that_fails_keeps_the_database_replaced_before(
         else:
             patched.setattr(Path, "replace", cut_off_at_the_replaced)
         assert dock.run("restore") == 1
+    assert dock.run("make") == 0
 
     with closing(sqlite3.connect(dock.replaced)) as conn:
         assert conn.execute("SELECT count(*) FROM earlier").fetchone() == (0,)
+
+
+def test_the_log_of_a_damaged_replaced_database_is_kept_until_the_next_one(
+    dock: Dock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    log = dock.replaced.with_name("replaced.db-wal")
+    dock.replaced.write_bytes(b"broken" * 1000)
+    log.write_bytes(b"changes")
+    dock.update()
+    replace = Path.replace
+
+    def cut_off_at_the_replaced(source: Path, target: Path) -> None:
+        if target == dock.replaced:
+            raise OSError("cut off")
+        replace(source, target)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(Path, "replace", cut_off_at_the_replaced)
+        assert dock.run("restore") == 1
+        assert dock.run("restore") == 1
+    assert dock.run("make") == 0
+
+    assert dock.replaced.read_bytes() == b"broken" * 1000
+    assert log.read_bytes() == b"changes"
+
+
+def test_the_log_of_an_earlier_database_is_not_given_to_the_next_one(dock: Dock) -> None:
+    log = dock.replaced.with_name("replaced.db-wal")
+    dock.replaced.write_bytes(b"broken" * 1000)
+    log.write_bytes(b"changes")
+    dock.update()
+
     assert dock.run("restore") == 0
-    assert dock.is_old()
+    assert dock.run("restore") == 0
+
+    assert all(path.read_bytes() != b"changes" for path in dock.versions.iterdir())
+    with closing(sqlite3.connect(dock.replaced)) as conn:
+        assert conn.execute("SELECT count(*) FROM newer").fetchone() == (0,)
 
 
 def test_a_new_copy_does_not_take_over_the_log_of_an_earlier_one(dock: Dock) -> None:
@@ -652,7 +689,14 @@ def test_no_copy_is_made_without_a_database(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("action", ["make", "restore"])
 @pytest.mark.parametrize(
-    "name", ["dock.db", "before-update.db", "before-update.db.pending", "replaced.db"]
+    "name",
+    [
+        "dock.db",
+        "before-update.db",
+        "before-update.db.pending",
+        "replaced.db",
+        "replaced.db.pending",
+    ],
 )
 def test_a_database_in_use_is_left_alone(
     dock: Dock, monkeypatch: pytest.MonkeyPatch, action: str, name: str
