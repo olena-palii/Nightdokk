@@ -1,0 +1,83 @@
+import fc from 'fast-check';
+import { expect, it } from 'vitest';
+import {
+  afterAnswer,
+  afterLeaving,
+  afterRefusal,
+  afterSilence,
+  canStart,
+  isSilentForLong,
+  needsReload,
+  NOTHING_READ,
+  viewOf,
+  type Installation,
+} from './installation';
+
+const UNDER_WAY = ['preparing', 'switching'];
+const commit = fc.constantFrom('aaaaaaa', 'bbbbbbb');
+const installation = fc.record({
+  phase: fc.constantFrom('none', 'preparing', 'switching', 'stuck', 'done', 'failed'),
+  step: fc.option(fc.string()),
+  short_commit: fc.option(commit),
+  problem: fc.option(fc.string()),
+  blocked: fc.option(fc.string()),
+  running_commit: fc.option(commit),
+  start_again: fc.boolean(),
+}) satisfies fc.Arbitrary<Installation>;
+
+it('calls silence a restart only during an update, counted from its beginning', () => {
+  fc.assert(
+    fc.property(installation, fc.array(fc.nat(), { minLength: 1 }), (last, times) => {
+      const silent = times.reduce((reading, now) => afterSilence(reading, 'no answer', now), afterAnswer(last));
+      expect(viewOf(silent)).toEqual(
+        UNDER_WAY.includes(last.phase) ? { status: 'restarting', since: times[0] } : { status: 'unavailable', reason: 'no answer' },
+      );
+    }),
+  );
+});
+
+it('counts a silence again after the page was left, and still knows about the update', () => {
+  fc.assert(
+    fc.property(installation, (last) => {
+      const back = afterLeaving(afterSilence(afterAnswer(last), 'no answer', 1));
+      expect(viewOf(back)).toEqual({ status: 'ready', value: last });
+      expect(viewOf(afterSilence(back, 'no answer', 900_000))).toEqual(viewOf(afterSilence(afterAnswer(last), 'no answer', 900_000)));
+    }),
+  );
+});
+
+it('shows the reason of a refusal, and the state again after the next answer', () => {
+  fc.assert(
+    fc.property(installation, installation, (last, next) => {
+      const refused = afterRefusal(afterSilence(afterAnswer(last), 'no answer', 1), 'no node');
+      expect(viewOf(refused)).toEqual({ status: 'unavailable', reason: 'no node' });
+      expect(viewOf(afterAnswer(next))).toEqual({ status: 'ready', value: next });
+    }),
+  );
+});
+
+it('starts nothing while an update is under way, blocked or unknown', () => {
+  expect(canStart(viewOf(NOTHING_READ))).toBe(false);
+  fc.assert(
+    fc.property(installation, (last) => {
+      expect(canStart(viewOf(afterAnswer(last)))).toBe(last.blocked === null && !UNDER_WAY.includes(last.phase));
+      expect(canStart(viewOf(afterSilence(afterAnswer(last), 'no answer', 1)))).toBe(false);
+    }),
+  );
+});
+
+it('reloads for another version once, and never during an update', () => {
+  fc.assert(
+    fc.property(fc.option(commit), installation, (first, answer) => {
+      const reloads = needsReload(first, answer);
+      const known = first !== null && answer.running_commit !== null;
+      expect(reloads).toBe(known && first !== answer.running_commit && !UNDER_WAY.includes(answer.phase));
+      expect(needsReload(answer.running_commit, answer)).toBe(false);
+    }),
+  );
+});
+
+it('calls a silence long after five minutes', () => {
+  expect(isSilentForLong(1_000, 300_999)).toBe(false);
+  expect(isSilentForLong(1_000, 301_000)).toBe(true);
+});

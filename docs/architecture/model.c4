@@ -634,6 +634,7 @@ model {
 
   web.product.hooks -[imports]-> web.product.client
   web.product.hooks -[importsTypes]-> web.shared.store
+  web.product.hooks -[imports]-> web.shared.domain 'works out what an update shows with'
 
   web.mockup.shell -[imports]-> web.mockup.features
   web.mockup.shell -[imports]-> web.mockup.mocks

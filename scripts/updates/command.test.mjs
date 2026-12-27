@@ -419,6 +419,18 @@ test('the status tells a killed update from one under way', (context) => {
   reader.release();
 });
 
+test('the status asks for a new start only until Nightdokk was started again', (context) => {
+  const { command, versions } = updater(context);
+  const store = new UpdateStore(versions);
+  const update = { phase: 'done', finishedAt: '2026-01-02T10:00:00.000Z', startAgain: ['scripts/run.mjs'] };
+  store.change((state) => ({ ...state, update }));
+  assert.equal(command().status('2026-01-02T09:00:00.000Z').startAgain, true);
+  assert.equal(command().status('2026-01-02T11:00:00.000Z').startAgain, false);
+  store.change((state) => ({ ...state, update: { ...update, startAgain: [] } }));
+  assert.equal(command().status('2026-01-02T09:00:00.000Z').startAgain, false);
+  store.close();
+});
+
 test('the status is read while no update can begin or end', (context) => {
   const { command, versions } = updater(context);
   const read = UpdateStore.prototype.read;

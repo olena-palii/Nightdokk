@@ -626,6 +626,7 @@ export interface components {
       problem: string | null;
       running_commit: string | null;
       short_commit: string | null;
+      start_again: boolean;
       step: string | null;
     };
     Issue: {

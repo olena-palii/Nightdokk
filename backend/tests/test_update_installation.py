@@ -48,10 +48,16 @@ class FakeCommand:
         self.starts = 0
         self.runs = True
         self.supervised = True
+        self.start_again = False
         self.refusal: str | None = None
 
     def status(self) -> str:
-        answer = {"update": self.update, "commandRuns": self.runs, "supervised": self.supervised}
+        answer = {
+            "update": self.update,
+            "commandRuns": self.runs,
+            "supervised": self.supervised,
+            "startAgain": self.start_again,
+        }
         return self.output or json.dumps(answer)
 
     def start(self, running: str) -> str | None:
@@ -147,6 +153,9 @@ def test_success_is_shown_only_by_the_new_version() -> None:
     command.now("done", to={"commit": NEW})
 
     assert _shown(_page(command, commit=NEW))["phase"] == "done"
+    assert _shown(_page(command, commit=NEW))["start_again"] is False
+    command.start_again = True
+    assert _shown(_page(command, commit=NEW))["start_again"] is True
     assert _shown(_page(command, commit=OLD))["phase"] == "none"
 
 
@@ -202,7 +211,6 @@ def test_an_update_that_did_not_begin_says_why() -> None:
         ({"checked_at": None, "state": "checking"}, "is comparing"),
         ({"checked_at": None, "state": "check_failed"}, "could not be compared"),
         ({"ahead": 1, "state": "diverged"}, "commits that main does not have"),
-        ({"behind": 0, "state": "up_to_date"}, "nothing to install"),
     ],
 )
 def test_a_version_that_cannot_be_updated_says_why(version: dict[str, Any], reason: str) -> None:
@@ -251,6 +259,15 @@ def test_the_folder_is_compared_before_every_launch(
 
     assert (pressed.status_code, command.starts) == (answer, starts)
     assert "other code" in pressed.text
+
+
+def test_a_version_that_was_the_newest_at_the_last_check_can_be_updated() -> None:
+    command = FakeCommand()
+
+    pressed = _page(command, behind=0, state="up_to_date").post(INSTALL)
+
+    assert pressed.json()["phase"] == "preparing"
+    assert command.starts == 1
 
 
 def test_only_a_nightdokk_that_npm_start_runs_updates_itself() -> None:
@@ -306,7 +323,9 @@ def _command(folder: Path, script: str) -> NodeUpdateCommand:
 
 def test_the_request_cannot_choose_what_is_installed(tmp_path: Path) -> None:
     said = tmp_path / "arguments"
-    status = '{"update": null, "commandRuns": false, "supervised": true}'
+    status = json.dumps(
+        {"update": None, "commandRuns": False, "supervised": True, "startAgain": False}
+    )
     script = f"""echo "$@" >> "{said}"; echo '{status}'"""
     chosen = {"to": NEW, "remote": "https://example.com/other.git"}
 

@@ -23,6 +23,7 @@ STATUSES = st.builds(
     update=st.none() | RECORDS,
     commandRuns=st.booleans(),
     supervised=st.booleans(),
+    startAgain=st.booleans(),
 )
 
 

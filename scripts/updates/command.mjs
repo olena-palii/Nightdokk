@@ -52,14 +52,15 @@ export class UpdateCommand {
     return this.#programs.stop(reason);
   }
 
-  status() {
+  status(startedAt) {
     const lock = shareLock(this.#versions, 'update');
     try {
       const store = new UpdateStore(this.#versions);
       const { update, ...state } = store.read();
       store.close();
       const shown = lock && update?.phase === 'preparing' ? afterACut(update) : update;
-      return { ...state, update: shown, commandRuns: !lock, supervised: isHeld(this.#versions, 'supervisor') };
+      const startAgain = shown?.phase === 'done' && shown.startAgain?.length > 0 && !(shown.finishedAt < startedAt);
+      return { ...state, update: shown, commandRuns: !lock, supervised: isHeld(this.#versions, 'supervisor'), startAgain };
     } finally {
       lock?.release();
     }
@@ -165,7 +166,7 @@ export async function runUpdate(args, places) {
   const { to, running, status } = parseArgs({ args, options }).values;
   const command = new UpdateCommand(places);
   if (status) {
-    console.log(JSON.stringify(command.status(), null, 2));
+    console.log(JSON.stringify(command.status(process.env.NIGHTDOKK_STARTED_AT), null, 2));
     return 0;
   }
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => command.stop());
