@@ -5,7 +5,7 @@ import { laptop, monitor, phone, screens, tabletLandscape, tabletPortrait, wideS
 const ROUTES = [
   '#/agents/orchestrators',
   '#/agents/done',
-  '#/agents/sessions',
+  '#/sessions/active',
   '#/agents/requests',
   '#/agents/ready',
   '#/issues/issues',
@@ -46,7 +46,7 @@ function tableProblems(table: Locator) {
 }
 
 async function selectedTabProblems(page: Page) {
-  const strip = page.getByRole('tablist', { name: 'Agents view sections' });
+  const strip = page.getByRole('tablist', { name: /^(Agents|Sessions) view sections$/ });
   const box = await strip.boundingBox();
   const tab = await strip.getByRole('tab', { selected: true }).boundingBox();
   if (!box || !tab) return ['missing tab strip'];
@@ -56,7 +56,7 @@ async function selectedTabProblems(page: Page) {
 
 async function routeProblems(page: Page, hash: string, width: number) {
   await open(page, hash);
-  const agents = hash.startsWith('#/agents');
+  const agents = hash.startsWith('#/agents') || hash.startsWith('#/sessions');
   const table = agents ? page.getByRole('tabpanel', { name: 'Run list' }).locator('table') : page.locator('table.issue-grid');
   if (hash.includes('/run-') && width < 1024) return [];
   await expect(table).toBeVisible();
@@ -156,7 +156,7 @@ for (const { width, height } of [tabletLandscape, tabletPortrait]) {
 
 test('the run list keeps its first visible row when it turns into cards', async ({ page }) => {
   await page.setViewportSize(laptop);
-  await open(page, '#/agents/sessions');
+  await open(page, '#/sessions/active');
   const panel = page.getByRole('tabpanel', { name: 'Run list' });
   const row = panel.locator('tbody tr').nth(8);
   await expect(row).toBeVisible();

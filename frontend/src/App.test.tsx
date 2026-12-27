@@ -224,6 +224,27 @@ describe('the product Settings page', () => {
     expect(screen.queryByRole('button', { name: 'Connect device' })).not.toBeInTheDocument();
   });
 
+  it('marks a device connected in the last day as new, until that day is over', async () => {
+    window.location.hash = '#/settings/remote-access';
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const almostADayAgo = new Date(Date.now() - 86_400_000 + 60_000).toISOString();
+    remoteAccess = {
+      enabled: true,
+      on_this_computer: true,
+      devices: [tablet, { ...tablet, id: 'phone', name: 'iPhone, Safari', connected_at: almostADayAgo }],
+    };
+    render(<App />);
+    expect(await screen.findByRole('button', { name: '2 connected devices, 1 new' })).toHaveTextContent('NEW');
+    expect(screen.getByText('iPhone, Safari')).toHaveTextContent('NEW');
+    expect(screen.getByText('iPad, Safari')).not.toHaveTextContent('NEW');
+
+    await act(() => vi.advanceTimersByTimeAsync(70_000));
+
+    expect(screen.getByRole('button', { name: '2 connected devices' })).not.toHaveTextContent('NEW');
+    expect(screen.queryByText('NEW')).not.toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
   it('leads back to the start page from Settings', async () => {
     await openSettings();
     fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));

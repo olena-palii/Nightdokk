@@ -1,12 +1,15 @@
 import { detailTabs, type DetailTab } from './detailTabs';
 
-const agentTabs = ['requests', 'ready', 'orchestrators', 'done', 'sessions'] as const;
+const agentTabs = ['requests', 'ready', 'orchestrators', 'done'] as const;
+const sessionTabs = ['active', 'archived'] as const;
 const issueTabs = ['issues', 'tags'] as const;
-const statisticsTabs = ['efficiency', 'reviews', 'review-cost', 'history', 'definitions', 'discover'] as const;
+const statisticsTabs = ['overview', 'profiles', 'definitions', 'reviews', 'compare', 'history'] as const;
 
 export type AgentTab = (typeof agentTabs)[number];
+export type SessionTab = (typeof sessionTabs)[number];
 export type IssueTab = (typeof issueTabs)[number];
 export type StatisticsTab = (typeof statisticsTabs)[number];
+export type ReviewsPart = 'findings' | 'cost';
 export type AttentionRoute = { page: 'attention'; tab: 'inbox' };
 export type IssueDialogMode = { kind: 'create' } | { kind: 'edit'; issueId: string };
 
@@ -15,7 +18,6 @@ const DEFAULT_DETAIL_TAB: Record<AgentTab, DetailTab> = {
   ready: 'report',
   orchestrators: 'chat',
   done: 'report',
-  sessions: 'chat',
 };
 
 export const INBOX_ROUTE: AttentionRoute = { page: 'attention', tab: 'inbox' };
@@ -24,16 +26,22 @@ export function agentsRoute(tab: AgentTab, runId: string | null = null): Extract
   return { page: 'agents', tab, runId, detailTab: DEFAULT_DETAIL_TAB[tab] };
 }
 
+export function sessionsRoute(tab: SessionTab, runId: string | null = null): Extract<PrototypeRoute, { page: 'sessions' }> {
+  return { page: 'sessions', tab, runId, detailTab: 'chat' };
+}
+
 export type PrototypeRoute =
   | AttentionRoute
   | { page: 'agents'; tab: AgentTab; runId: string | null; detailTab: DetailTab; target?: 'plan' }
+  | { page: 'sessions'; tab: SessionTab; runId: string | null; detailTab: DetailTab; target?: 'plan' }
   | { page: 'run'; runId: string; tab: DetailTab | null; target?: 'plan' }
   | { page: 'stages'; stageKey: null; profile?: string }
   | { page: 'stages'; stageKey: string; version?: string }
   | { page: 'library'; name: null }
   | { page: 'library'; name: string; version?: string; preventionTag?: string }
   | { page: 'projects' }
-  | { page: 'statistics'; tab: StatisticsTab }
+  | { page: 'statistics'; tab: Exclude<StatisticsTab, 'reviews'> }
+  | { page: 'statistics'; tab: 'reviews'; part: ReviewsPart }
   | { page: 'boards'; boardId: string | null; taskId?: string }
   | { page: 'knowledge'; noteId: string | null }
   | { page: 'experiments'; experimentId?: string }
@@ -42,24 +50,39 @@ export type PrototypeRoute =
   | { page: 'blind-tests'; view: 'test'; testId: string }
   | { page: 'settings'; section?: string };
 
+export function statisticsRoute(tab: StatisticsTab, part: ReviewsPart = 'findings'): RouteOf<'statistics'> {
+  return tab === 'reviews' ? { page: 'statistics', tab, part } : { page: 'statistics', tab };
+}
+
 function oneOf<T extends string>(options: readonly T[], value: string | undefined, fallback: T): T {
   return options.find((option) => option === value) ?? fallback;
 }
 
 type RouteParts = readonly (string | undefined)[];
 
+function openedRun([runId, detailTab, section]: RouteParts, fallback: DetailTab) {
+  return {
+    runId: runId || null,
+    detailTab: oneOf(detailTabs, detailTab, fallback),
+    target: detailTab === 'overview' && section === 'plan' ? ('plan' as const) : undefined,
+  };
+}
+
+function parseSessions(tab: SessionTab, parts: RouteParts): PrototypeRoute {
+  return { page: 'sessions', tab, ...openedRun(parts, 'chat') };
+}
+
 const routeParsers = new Map<string, (parts: RouteParts) => PrototypeRoute>([
   ['inbox', () => INBOX_ROUTE],
   [
     'agents',
-    ([a, b, c, d]) => ({
-      page: 'agents',
-      tab: oneOf(agentTabs, a, 'orchestrators'),
-      runId: b || null,
-      detailTab: oneOf(detailTabs, c, DEFAULT_DETAIL_TAB[oneOf(agentTabs, a, 'orchestrators')]),
-      target: c === 'overview' && d === 'plan' ? 'plan' : undefined,
-    }),
+    ([a, b, c, d]) => {
+      if (a === 'sessions') return parseSessions('active', [b, c, d]);
+      const tab = oneOf(agentTabs, a, 'orchestrators');
+      return { page: 'agents', tab, ...openedRun([b, c, d], DEFAULT_DETAIL_TAB[tab]) };
+    },
   ],
+  ['sessions', ([a, ...rest]) => parseSessions(oneOf(sessionTabs, a, 'active'), rest)],
   [
     'run',
     ([a, b, c]) =>
@@ -86,7 +109,7 @@ const routeParsers = new Map<string, (parts: RouteParts) => PrototypeRoute>([
       a ? { page: 'library', name: a, version: b === 'main' ? undefined : b, preventionTag: c } : { page: 'library', name: null },
   ],
   ['projects', () => ({ page: 'projects' })],
-  ['statistics', ([a]) => ({ page: 'statistics', tab: oneOf(statisticsTabs, a, 'efficiency') })],
+  ['statistics', ([a, b]) => statisticsRoute(oneOf(statisticsTabs, a, 'overview'), b === 'cost' ? 'cost' : 'findings')],
   ['boards', ([a, b]) => ({ page: 'boards', boardId: a || null, taskId: b || undefined })],
   ['knowledge', ([a]) => ({ page: 'knowledge', noteId: a || null })],
   ['experiments', ([a]) => ({ page: 'experiments', experimentId: a || undefined })],
@@ -126,9 +149,14 @@ export function parseRoute(hash: string): PrototypeRoute {
 
 type RouteOf<P extends PrototypeRoute['page']> = Extract<PrototypeRoute, { page: P }>;
 
+function runListParts(route: RouteOf<'agents' | 'sessions'>): (string | null)[] {
+  return [route.tab, route.runId, route.runId ? route.detailTab : null, route.target ?? null];
+}
+
 const routeFormatters: { [P in PrototypeRoute['page']]: (route: RouteOf<P>) => (string | null)[] } = {
   attention: () => ['inbox'],
-  agents: (route) => ['agents', route.tab, route.runId, route.runId ? route.detailTab : null, route.target ?? null],
+  agents: (route) => ['agents', ...runListParts(route)],
+  sessions: (route) => ['sessions', ...runListParts(route)],
   run: (route) => ['run', route.runId, route.tab, route.target ?? null],
   stages: (route) => {
     if (route.stageKey !== null) return ['stages', route.stageKey, route.version ?? null];
@@ -139,7 +167,7 @@ const routeFormatters: { [P in PrototypeRoute['page']]: (route: RouteOf<P>) => (
       ? ['library']
       : ['library', route.name, route.version ?? (route.preventionTag ? 'main' : null), route.preventionTag ?? null],
   projects: () => ['projects'],
-  statistics: (route) => ['statistics', route.tab],
+  statistics: (route) => ['statistics', route.tab, route.tab === 'reviews' && route.part === 'cost' ? 'cost' : null],
   boards: (route) => ['boards', route.boardId, route.taskId ?? null],
   knowledge: (route) => ['knowledge', route.noteId],
   experiments: (route) => ['experiments', route.experimentId ?? null],
@@ -175,7 +203,7 @@ const DEFAULT_BACK_ROUTE: PrototypeRoute = {
 
 export function parentRoute(route: PrototypeRoute): PrototypeRoute {
   if (route.page === 'stages')
-    return route.stageKey === null ? { page: 'statistics', tab: 'efficiency' } : { page: 'stages', stageKey: null };
+    return route.stageKey === null ? { page: 'statistics', tab: 'profiles' } : { page: 'stages', stageKey: null };
   if (route.page === 'blind-tests' && route.view !== 'list') return { page: 'blind-tests', view: 'list' };
   if (route.page === 'experiments' && route.experimentId) return { page: 'experiments' };
   if (route.page !== 'library' || route.name === null) return DEFAULT_BACK_ROUTE;
@@ -185,6 +213,7 @@ export function parentRoute(route: PrototypeRoute): PrototypeRoute {
 const PAGE_LABELS: Record<Exclude<PrototypeRoute['page'], 'issues'>, string> = {
   attention: 'Inbox',
   agents: 'Agents',
+  sessions: 'Sessions',
   run: 'Run',
   stages: 'Stages',
   library: 'Agents & Skills',

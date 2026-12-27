@@ -13,16 +13,14 @@ const heatOf = (value: number, peak: number): HeatStyle => ({ '--heat': Math.rou
 
 export function IssueHeatTable({ runs }: { runs: readonly Run[] }) {
   const heat = issueHeat(runs);
-  const [topTag] = heat.tags;
   return (
     <Panel padding="md" className="min-w-0 space-y-3">
       <h2 className="text-style-heading">What do the reviews of each profile catch?</h2>
-      <p className="text-style-caption">
-        {topTag ? `${topTag} issues come up most (${String(heat.tagTotals.get(topTag) ?? 0)}). ` : ''}Each cell counts the issues logged
-        with that tag in the runs of a profile; darker is more, and an issue with two tags counts in both columns.
-        {heat.allTags > heat.tags.length &&
-          ` Only the ${String(TOP_TAGS)} most frequent of ${String(heat.allTags)} tags are shown, and the totals count only those.`}
-      </p>
+      {heat.allTags > heat.tags.length && (
+        <p className="text-style-caption">
+          The {TOP_TAGS} most frequent of {heat.allTags} issue tags.
+        </p>
+      )}
       {heat.total === 0 ? (
         <p className="text-style-caption">No tagged issues yet.</p>
       ) : (

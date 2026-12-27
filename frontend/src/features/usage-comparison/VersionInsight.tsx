@@ -51,11 +51,11 @@ export function VersionInsight({ definition, rows }: { definition: DefinitionUsa
   }
 
   return (
-    <Panel as="section" padding="sm" aria-labelledby={`${id}-heading`} className="min-w-0 space-y-3 bg-surface-muted">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h4 id={`${id}-heading`} className="text-style-subheading">
+    <Panel as="section" padding="md" aria-labelledby={`${id}-heading`} className="min-w-0 space-y-3">
+      <div>
+        <h3 id={`${id}-heading`} className="text-style-heading">
           Compare versions
-        </h4>
+        </h3>
         <p className="text-style-caption">{count(definition.versions.length, 'version')} with recorded runs</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -100,9 +100,9 @@ export function VersionInsight({ definition, rows }: { definition: DefinitionUsa
 
           return (
             <Panel as="section" padding="sm" key={metric} aria-labelledby={`${id}-${metric}`} className="min-w-0 space-y-2">
-              <h5 id={`${id}-${metric}`} className="text-style-label text-heading">
+              <h4 id={`${id}-${metric}`} className="text-style-label text-heading">
                 {metricLabels[metric]} per run
-              </h5>
+              </h4>
               <ComparisonBars bars={bars} formatValue={formatAverage} />
               <p className="flex flex-wrap justify-between gap-x-2 border-t border-divider pt-2 text-style-caption tabular-nums">
                 <span>Change from baseline</span>
