@@ -175,8 +175,8 @@ class Server:
             if running := re.search(r"Uvicorn running on \S+:(\d+)", line):
                 self.main = Listener(int(running.group(1)))
 
-    def stop(self) -> None:
-        self.process.send_signal(signal.SIGTERM)
+    def stop(self, sent: signal.Signals = signal.SIGTERM) -> None:
+        self.process.send_signal(sent)
         self.wait_for("Waiting for connections to close")
 
 
@@ -301,8 +301,43 @@ def test_sigterm_gives_up_on_a_session_still_preparing_at_the_deadline(
     assert [state for _, state, _ in _rows(tmp_path)] == ["provisioning"]
 
 
+@pytest.mark.parametrize("server", [60], indirect=True)
+def test_a_restart_waits_for_a_session_being_prepared_and_asks_to_be_started_again(
+    server: Server, tmp_path: Path
+) -> None:
+    request = server.create_session(tmp_path / "repo")
+    server.stop(signal.SIGUSR1)
+    assert server.process.poll() is None
+    (server.fifos / "release").write_text("go\n", encoding="utf-8")
+
+    request.join(_SAFETY)
+    assert server.process.wait(_SAFETY) == 75
+    assert [state for _, state, _ in _rows(tmp_path)] == ["running"]
+
+
+@pytest.mark.parametrize("server", [60], indirect=True)
+@pytest.mark.parametrize("sent", [signal.SIGINT, signal.SIGTERM])
+def test_a_stop_during_a_restart_waits_too_and_does_not_ask_to_be_started_again(
+    server: Server, tmp_path: Path, sent: signal.Signals
+) -> None:
+    request = server.create_session(tmp_path / "repo")
+    server.stop(signal.SIGUSR1)
+    server.process.send_signal(sent)
+    with pytest.raises(subprocess.TimeoutExpired):
+        server.process.wait(1)
+    (server.fifos / "release").write_text("go\n", encoding="utf-8")
+
+    request.join(_SAFETY)
+    assert server.process.wait(_SAFETY) in (0, -sent)
+    assert [status for status, _ in server.created] == [201]
+    assert [state for _, state, _ in _rows(tmp_path)] == ["running"]
+
+
+@pytest.mark.parametrize(
+    ("sent", "code"), [(signal.SIGTERM, -signal.SIGTERM), (signal.SIGUSR1, 75)]
+)
 def test_live_streams_end_at_the_stop_and_continue_after_a_restart(
-    start: Start, tmp_path: Path
+    start: Start, tmp_path: Path, sent: signal.Signals, code: int
 ) -> None:
     server = start(60)
     device = server.connect_device()
@@ -314,7 +349,7 @@ def test_live_streams_end_at_the_stop_and_continue_after_a_restart(
     ]
     received = [_event_ids(stream) for stream in streams]
     first = [next(ids) for ids in received]
-    server.stop()
+    server.stop(sent)
     before = [[event, *ids] for event, ids in zip(first, received, strict=True)]
     again = server.open_stream(session_id, device, before[1][-1])
     assert list(_event_ids(again)) == []
@@ -324,7 +359,7 @@ def test_live_streams_end_at_the_stop_and_continue_after_a_restart(
     (server.fifos / "release").write_text("go\n", encoding="utf-8")
     request.join(_SAFETY)
     assert [status for status, _ in server.created] == [201]
-    assert server.process.wait(_SAFETY) == -signal.SIGTERM
+    assert server.process.wait(_SAFETY) == code
 
     restarted = start(60, listeners=2)
     with sqlite3.connect(tmp_path / "dock.db") as conn:

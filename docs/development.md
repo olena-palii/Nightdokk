@@ -192,6 +192,16 @@ NIGHTDOKK_PROJECT_DIR=/path/to/nightdokk npm start
 - Keep the database at the same path. Nightdokk recognizes its running containers by that path, and it never moves or copies a database to a new place by itself.
 - `npm run demo` ignores these settings. It makes a temporary repository and database each time.
 
+## Restarting the backend
+
+`npm start` and `npm run backend` can start the backend again without ending themselves. Its process id is in the line `Started server process`:
+
+```sh
+kill -USR1 <process id>
+```
+
+The new process runs the code that is in the checkout now. [`scripts/supervisor.mjs`](../scripts/supervisor.mjs) starts it, and the [specification](../SPEC.md#5-session-states) says when it gives up.
+
 ## Database schema
 
 [`schema.sql`](../backend/src/nightdokk/adapters/sqlite/schema.sql) is the schema that all migrations give an empty database. After adding a migration, run this and commit the file, so the pull request shows what changes:

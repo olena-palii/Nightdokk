@@ -4,6 +4,7 @@ import fcntl
 import logging
 import os
 import shutil
+import signal
 import sys
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
@@ -123,6 +124,7 @@ _logger = logging.getLogger(__name__)
 
 
 _STOP_WAIT = timedelta(seconds=60)
+_RESTART_EXIT_CODE = 75
 
 
 def _lifespan(
@@ -394,10 +396,19 @@ class _DockServer(uvicorn.Server):
         )
         self._sessions = sessions
         self._stop_seconds: int = address.stop_seconds
+        self.restart_requested = False
 
     def handle_exit(self, sig: int, frame: FrameType | None) -> None:
         self._sessions.starts.stop(self._stop_seconds)
+        if self.restart_requested:
+            self.restart_requested = False
+            self.should_exit = False
         super().handle_exit(sig, frame)
+
+    def restart(self, _signal: int, _frame: FrameType | None) -> None:
+        self._sessions.starts.stop(self._stop_seconds)
+        self.restart_requested = True
+        self.should_exit = True
 
 
 def _doctor(options: list[str]) -> int:
@@ -449,4 +460,8 @@ def main() -> None:
     parser.add_argument("--stop-seconds", type=int, default=int(_STOP_WAIT.total_seconds()))
     arguments = parser.parse_args()
     app, sessions = _compose_from_env()
-    _DockServer(app, sessions, arguments).run()
+    server = _DockServer(app, sessions, arguments)
+    signal.signal(signal.SIGUSR1, server.restart)
+    server.run()
+    if server.restart_requested:
+        sys.exit(_RESTART_EXIT_CODE)
