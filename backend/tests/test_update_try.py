@@ -4,6 +4,7 @@ import sys
 from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 from fastapi import FastAPI, HTTPException
@@ -122,27 +123,128 @@ def test_a_row_that_the_new_version_cannot_read_fails_the_try(tmp_path: Path) ->
     code, said = trial.run()
 
     assert code == 1
-    assert "yesterday" in said
+    assert "The new version failed on /api/sessions with" in said
+    assert "row_to_session" in said
+    assert "yesterday" not in said
+
+
+def _saved_run(database: Database, session: Session) -> None:
+    with database.write() as conn:
+        conn.execute(
+            """
+            INSERT INTO orchestrator_runs (id, project_id, node_id, snapshot_id, name, state,
+                created_at, updated_at)
+            VALUES (?, ?, ?, ?, 'Plan', 'completed', ?, ?)
+            """,
+            (
+                str(uuid4()),
+                str(session.project_id),
+                str(session.node_id),
+                str(session.snapshot_id),
+                session.created_at.isoformat(),
+                session.created_at.isoformat(),
+            ),
+        )
+
+
+@pytest.mark.parametrize(
+    ("broken", "page"),
+    [
+        (None, None),
+        (
+            "INSERT INTO events (session_id, kind, payload_json, created_at) "
+            "SELECT id, 'secret', '{}', created_at FROM sessions",
+            "/api/sessions/{}/events/stream",
+        ),
+        (
+            "INSERT INTO artifacts SELECT 'secret', id, 'agent_output', 'log', 'text/plain', 1, "
+            "created_at "
+            "FROM sessions",
+            "/api/sessions/{}/artifacts",
+        ),
+        (
+            "INSERT INTO issues (id, run_id, source, title, details, priority, created_at) "
+            "SELECT 'secret', id, 'user', '', '', 'P1', created_at FROM orchestrator_runs",
+            "/api/runs/{}/issues",
+        ),
+    ],
+)
+def test_the_newest_sessions_and_runs_are_opened(
+    tmp_path: Path, broken: str | None, page: str | None
+) -> None:
+    trial = Try(tmp_path)
+    copy = Database(trial.database)
+    copy.migrate()
+    session = _saved_session(copy, tmp_path)
+    _saved_run(copy, session)
+    with copy.write() as conn:
+        conn.execute("UPDATE sessions SET state = 'completed'")
+        if broken is not None:
+            conn.execute(broken)
+    copy.close()
+
+    code, said = trial.run()
+
+    if page is None:
+        assert code == 0, said
+    else:
+        assert code == 1
+        assert f"The new version failed on {page} with" in said
+        assert "secret" not in said
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ("DELETE FROM sessions", "sessions had 1 rows before the migration and has 0 after"),
+        ("DROP TABLE issues", "issues had 0 rows before the migration and has no table after"),
+        ("UPDATE projects SET name = 'other'", None),
+    ],
+)
+def test_a_migration_that_loses_rows_fails_the_try(
+    tmp_path: Path, change: str, message: str | None, capsys: pytest.CaptureFixture[str]
+) -> None:
+    copy = Database(tmp_path / "copy.db")
+    copy.migrate()
+    create_session(copy, tmp_path)
+
+    def migrate() -> None:
+        with copy.write() as conn:
+            conn.execute("PRAGMA defer_foreign_keys = ON")
+            conn.execute(change)
+
+    code = feature.run(
+        feature.Trial(tmp_path / "copy.db", migrate, _answering(FastAPI())), lambda _: None
+    )
+
+    assert code == (0 if message is None else 1)
+    assert (message or "") in capsys.readouterr().err
+
+
+def _trial(app: FastAPI, folder: Path, status: int = 200) -> feature.Trial:
+    return feature.Trial(folder / "none.db", lambda: None, _answering(app, status))
 
 
 def _answering(app: FastAPI, status: int = 200) -> Callable[[], FastAPI]:
     @app.get("/{path:path}")
-    def answer(path: str) -> str:
-        if path == "api/runs" and status != 200:
+    def answer(path: str) -> list[str]:
+        if path == "api/limits" and status != 200:
             raise HTTPException(status)
-        return path
+        return []
 
     return lambda: app
 
 
-def test_an_answer_that_is_not_ok_fails_the_try(capsys: pytest.CaptureFixture[str]) -> None:
-    assert feature.run(_answering(FastAPI()), lambda _: None) == 0
+def test_an_answer_that_is_not_ok_fails_the_try(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert feature.run(_trial(FastAPI(), tmp_path), lambda _: None) == 0
 
-    assert feature.run(_answering(FastAPI(), 503), lambda _: None) == 1
-    assert "/api/runs with 503" in capsys.readouterr().err
+    assert feature.run(_trial(FastAPI(), tmp_path, 503), lambda _: None) == 1
+    assert "/api/limits with 503" in capsys.readouterr().err
 
 
-def test_what_starts_with_the_app_does_not_start_in_a_try() -> None:
+def test_what_starts_with_the_app_does_not_start_in_a_try(tmp_path: Path) -> None:
     started: list[FastAPI] = []
 
     @asynccontextmanager
@@ -150,7 +252,7 @@ def test_what_starts_with_the_app_does_not_start_in_a_try() -> None:
         started.append(app)
         yield
 
-    assert feature.run(_answering(FastAPI(lifespan=lifespan)), lambda _: None) == 0
+    assert feature.run(_trial(FastAPI(lifespan=lifespan), tmp_path), lambda _: None) == 0
     assert started == []
 
 
@@ -159,7 +261,9 @@ def test_a_try_ends_with_the_command_that_started_it() -> None:
         "import time\n"
         "from nightdokk.adapters.lan import when_stdin_closes\n"
         "from nightdokk.features.update_try import feature\n"
-        "feature.run(lambda: print('building', flush=True) or time.sleep(60), when_stdin_closes)"
+        "from pathlib import Path\n"
+        "build = lambda: print('building', flush=True) or time.sleep(60)\n"
+        "feature.run(feature.Trial(Path('none.db'), lambda: None, build), when_stdin_closes)"
     )
     with subprocess.Popen(
         (sys.executable, "-c", code), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
