@@ -9,9 +9,8 @@ from nightdokk.features.update_copy.sqlite import UpdateCopy
 def run(options: list[str], database: Path, lock: Callable[[Path], None]) -> int:
     parser = argparse.ArgumentParser(prog="nightdokk update-copy")
     parser.add_argument("action", choices=("make", "restore"))
-    parser.add_argument("--folder", type=Path, required=True)
     arguments = parser.parse_args(options)
-    copy = UpdateCopy(database, arguments.folder.resolve())
+    copy = UpdateCopy(database)
     try:
         lock(database)
         if arguments.action == "make":

@@ -46,8 +46,8 @@ def _tokens_with_access(database: Path) -> set[bytes] | None:
         return None
 
 
-def keep_only_current_access(copy: Path, current: Path) -> None:
-    allowed = _tokens_with_access(current)
+def keep_only_current_access(copy: Path, current: Path | None) -> None:
+    allowed = None if current is None else _tokens_with_access(current)
     with closing(sqlite3.connect(copy)) as conn, conn:
         table = conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'connected_devices'")
         if table.fetchone() is None:
