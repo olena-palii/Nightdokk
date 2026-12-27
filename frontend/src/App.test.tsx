@@ -25,6 +25,17 @@ const tablet = {
   this_device: false,
 };
 
+const currentVersion = {
+  state: 'up_to_date',
+  commit: '5d37bf2a6c9e10843bd7f5e2c0a9164837fe5b2d',
+  short_commit: '5d37bf2',
+  has_local_changes: false,
+  ahead: 0,
+  behind: 0,
+  missing: [],
+  checked_at: '2026-01-01T10:00:00Z',
+};
+
 const waitingRun = {
   kind: 'workflow',
   id: '1',
@@ -52,7 +63,11 @@ async function openSettings() {
 
 describe('the product Settings page', () => {
   beforeEach(() => {
-    settings = { '/api/settings/backup': { auto_backup: false }, '/api/settings/theme': { default_theme: null } };
+    settings = {
+      '/api/settings/backup': { auto_backup: false },
+      '/api/settings/theme': { default_theme: null },
+      '/api/updates': currentVersion,
+    };
     runs = [];
     remoteAccess = { enabled: false, available: false, problem: null, unused_link: null, on_this_computer: true, devices: [] };
     window.localStorage.clear();
@@ -76,7 +91,10 @@ describe('the product Settings page', () => {
     });
   });
 
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 
   it('saves daily backups through the API and shows them on again after a reload', async () => {
     await openSettings();
@@ -87,6 +105,42 @@ describe('the product Settings page', () => {
     render(<App />);
 
     expect(await screen.findByRole('switch', { name: 'Daily backups', checked: true })).toBeInTheDocument();
+  });
+
+  it('shows the running version in the map and opens the missing commits from there', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
+    expect(await screen.findByText('Up to date')).toBeInTheDocument();
+    expect(screen.getByText('5d37bf2')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Up to date' })).not.toBeInTheDocument();
+
+    const missing = [{ commit: 'c41e7a95d20b', short_commit: 'c41e7a9', title: 'fix: repair the list' }];
+    settings['/api/updates'] = { ...currentVersion, state: 'behind', behind: 120, missing };
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    const link = screen.getByRole('link', { name: '120 commits behind main' });
+    expect(link).toHaveAttribute('href', '#/settings/update');
+    fireEvent.click(link);
+    act(() => {
+      window.location.hash = '#/settings/update';
+    });
+
+    expect(await screen.findByRole('region', { name: 'Missing commits' })).toHaveTextContent('c41e7a9fix: repair the list');
+    expect(screen.getByText('The newest 1 of 120 commits.')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
+  });
+
+  it('stops saying the version is up to date when Nightdokk does not answer', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    window.location.hash = '#/settings/update';
+    render(<App />);
+    expect(await screen.findByText('Up to date')).toBeInTheDocument();
+
+    vi.stubGlobal('fetch', () => reply({ detail: 'It is stopping' }, 503));
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('The version is unavailable: It is stopping');
+    expect(screen.queryByText('Up to date')).not.toBeInTheDocument();
   });
 
   it('switches to the dark theme in Settings and remembers it', async () => {

@@ -11,12 +11,14 @@ import { RunDetailsPage } from '@/features/run-details/RunDetailsPage';
 import { RunsListPage } from '@/features/runs-list/RunsListPage';
 import { GeneralSettings } from '@/features/settings/GeneralSettings';
 import { SettingsPage } from '@/features/settings/SettingsPage';
+import { UpdatePanel } from '@/features/updates/UpdatePanel';
 import { useApiBackups } from '@/hooks/useApiBackups';
 import { useApiDefaultTheme } from '@/hooks/useApiDefaultTheme';
 import { useApiRemoteAccess } from '@/hooks/useApiRemoteAccess';
 import { useApiRunDetails } from '@/hooks/useApiRunDetails';
 import { useApiRunIssues } from '@/hooks/useApiRunIssues';
 import { useApiRuns } from '@/hooks/useApiRuns';
+import { useApiUpdates } from '@/hooks/useApiUpdates';
 import { provideBackups } from '@/store/backups';
 import { StoreProviders } from '@/store/createSlice';
 import { provideDefaultTheme } from '@/store/defaultTheme';
@@ -24,6 +26,7 @@ import { provideOrchestratorRuns } from '@/store/orchestratorRuns';
 import { provideRemoteAccess } from '@/store/remoteAccess';
 import { provideRunDetails } from '@/store/runDetails';
 import { provideRunIssues } from '@/store/runIssues';
+import { provideUpdates } from '@/store/updates';
 import { Button, EmptyState, Panel, type Destination, type WorkspaceNavGroup } from '@/ui';
 
 const SETTINGS_HASH = formatRoute({ page: 'settings' });
@@ -47,6 +50,7 @@ function ProductSettings({ hash }: { hash: string }) {
       sections={[
         { id: 'general', label: 'General', content: <GeneralSettings /> },
         { id: 'remote-access', label: 'Remote access', content: <RemoteAccessPanel /> },
+        { id: 'update', label: 'Update', content: <UpdatePanel /> },
       ]}
     />,
   );
@@ -175,6 +179,7 @@ export function App() {
   const issues = useApiRunIssues(page === 'agents' ? openRunId(hash) : null);
   const remoteAccess = useApiRemoteAccess();
   const defaultTheme = useApiDefaultTheme();
+  const updates = useApiUpdates();
   const Page = PAGES[page];
   const needYou = needsYouCount(runs.runs);
   useEffect(() => {
@@ -184,6 +189,7 @@ export function App() {
   const stores = [
     provideRemoteAccess(remoteAccess),
     provideDefaultTheme(defaultTheme),
+    provideUpdates(updates),
     provideOrchestratorRuns(runs),
     provideRunDetails(details),
     provideRunIssues(issues),

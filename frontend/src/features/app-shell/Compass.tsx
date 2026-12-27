@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { DesignPicker } from '@/features/appearance/DesignPicker';
+import { VersionStatus } from '@/features/updates/VersionStatus';
 import { Glyph, PageIcon, useDismiss, type WorkspaceNavGroup } from '@/ui';
 
 export function Compass({
@@ -75,9 +76,12 @@ export function Compass({
           </div>
           <footer>
             {footer}
-            <div className="map-theme">
-              <span aria-hidden>Theme</span>
-              <DesignPicker />
+            <div className="flex w-full items-center gap-2">
+              <VersionStatus onOpen={close} />
+              <div className="map-theme">
+                <span aria-hidden>Theme</span>
+                <DesignPicker />
+              </div>
             </div>
           </footer>
         </nav>
