@@ -12,7 +12,6 @@ import { NotificationSounds } from '@/features/notification-sounds/NotificationS
 import { ProjectFilterBar } from '@/features/project-filter/ProjectFilterBar';
 import { iconLabel, projectIcon } from '@/features/projects/ProjectIconPicker';
 import { QuickCaptureForm, useInboxTransfer } from '@/features/quick-capture/QuickCaptureForm';
-import { AgentCharacterProvider } from '@/features/run-agent/AgentCharacter';
 import { AppShell } from '@/features/app-shell/AppShell';
 import { DockMark, cx, focusRing } from '@/ui';
 import { agentsRoute, formatRoute, type PrototypeRoute } from '@/domain/route';
@@ -29,21 +28,23 @@ export function PrototypeApp() {
   return (
     <PrototypeStoreProvider>
       <LibraryProvider>
-        <AgentCharacterProvider>
-          <PrototypeShell />
-        </AgentCharacterProvider>
+        <PrototypeShell />
       </LibraryProvider>
     </PrototypeStoreProvider>
   );
 }
 
+function showsRuns(route: PrototypeRoute): route is Extract<PrototypeRoute, { page: 'agents' | 'sessions' | 'run' }> {
+  return route.page === 'agents' || route.page === 'sessions' || route.page === 'run';
+}
+
 function useScrollReset(route: PrototypeRoute) {
   const scrollArea = useRef<HTMLDivElement>(null);
   const libraryPath = route.page === 'library' ? formatRoute(route) : null;
-  const selectedRunId = route.page === 'agents' ? route.runId : null;
+  const selectedRunId = route.page === 'agents' || route.page === 'sessions' ? route.runId : null;
   const stage = route.page === 'stages' ? (route.stageKey ?? 'list') : null;
   const tab = 'tab' in route ? route.tab : null;
-  const planRunId = (route.page === 'agents' || route.page === 'run') && route.target === 'plan' ? route.runId : null;
+  const planRunId = showsRuns(route) && route.target === 'plan' ? route.runId : null;
   useLayoutEffect(() => {
     const area = scrollArea.current;
     if (!area) return;
@@ -55,7 +56,7 @@ function useScrollReset(route: PrototypeRoute) {
 }
 
 function mainClass(route: PrototypeRoute): string {
-  if (route.page === 'agents' || route.page === 'run') {
+  if (showsRuns(route)) {
     return 'h-full w-full p-3 lg:px-6 lg:py-3';
   }
   if (route.page === 'blind-tests' && route.view === 'test') {
@@ -166,7 +167,7 @@ function PrototypeLinks() {
 function ManagerBots({ route }: { route: PrototypeRoute }) {
   return (
     <>
-      {route.page === 'agents' || route.page === 'run' ? <AgentsManagerBot activeRunId={route.runId} /> : null}
+      {showsRuns(route) ? <AgentsManagerBot activeRunId={route.runId} /> : null}
       <NotificationSounds />
       {route.page === 'boards' ? <BoardsManagerBot activeBoardId={route.boardId} /> : null}
       {route.page === 'attention' ? <InboxManagerBot /> : null}

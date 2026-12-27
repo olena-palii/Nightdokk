@@ -21,7 +21,7 @@ async function resize(page: Page, screen: ViewportSize) {
 }
 
 test('the project control in the bottom bar is never cut off', async ({ page }) => {
-  await open(page, 'agents/sessions', phone);
+  await open(page, 'sessions/active', phone);
   for (const screen of screens) {
     const { width } = screen;
     await resize(page, screen);
@@ -46,7 +46,7 @@ test('the project control in the bottom bar is never cut off', async ({ page }) 
 });
 
 test('the project chips are only shown when all of them fit', async ({ page }) => {
-  await open(page, 'agents/sessions', tabletLandscape);
+  await open(page, 'sessions/active', tabletLandscape);
   const filter = page.getByRole('group', { name: 'Project filter' });
   for (const screen of [tabletLandscape, laptop, monitor]) {
     await resize(page, screen);

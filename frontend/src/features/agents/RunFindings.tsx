@@ -26,7 +26,7 @@ export function RunFindings({ run }: { run: Run }) {
             </p>
             <p className="mt-0.5 text-style-code break-all text-text-muted">{finding.location}</p>
             <p className="mt-0.5 text-style-caption">
-              Logged by {finding.foundBy ?? 'you'}
+              Logged by {finding.foundBy === null ? 'you' : 'a reviewer'}
               {finding.tags.length > 0 && <> · {finding.tags.join(', ')}</>}
             </p>
           </div>

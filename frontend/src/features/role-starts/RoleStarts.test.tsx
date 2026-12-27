@@ -44,7 +44,7 @@ it('shows how many finished runs of its profile each agent of Work worked in, an
   );
   const own = within(screen.getByRole('region', { name: 'Agents of Standard' }));
   expect(own.getByText(/3 finished runs$/)).toBeVisible();
-  expect(own.getByRole('img', { name: `Coordinators: ${seed.agent}` })).toBeVisible();
+  expect(own.getByRole('img', { name: '1 coordinator' })).toBeVisible();
   expect(own.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
     'Reproduce1 of 3 runs, 1 start each',
     'Implement2 of 3 runs, 2.5 starts each',

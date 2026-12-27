@@ -9,8 +9,21 @@ import { runStageHeadings } from '@/domain/orchestratorRuns';
 import { FailureNote, CurrentStage, RoundsCell, IssuesCell } from '@/features/run-progress/RunProgress';
 import { runTrouble } from '@/domain/runTrouble';
 import type { Run } from '@/domain/types';
-import { Badge, RunSignal, StageNames, cx, focusRing, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '@/ui';
-import { AgentName, AgentPortrait } from '@/features/run-agent/RunAgent';
+import {
+  Badge,
+  CrewPortrait,
+  RunSignal,
+  StageNames,
+  cx,
+  focusRing,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from '@/ui';
+import { runAgent } from '@/domain/runAgents';
 import { AgentIdentity } from '@/features/agent-identity/AgentIdentity';
 import { LineChanges } from '@/features/pull-request-link/LineChanges';
 import { RunBottleneckBadge } from '@/features/task-bottlenecks/BottleneckBadge';
@@ -99,7 +112,6 @@ function OriginBadge({ run }: { run: Run }) {
   if (run.origin && run.origin !== 'nightdokk') {
     return <Badge tone="quiet">{run.origin === 'claude-desktop' ? 'Claude Desktop' : 'Terminal'} · read-only</Badge>;
   }
-  if (run.category === 'manager') return <Badge tone="quiet">Manager bot</Badge>;
   if (run.category === 'blind_test') return <Badge tone="quiet">Blind test</Badge>;
   return null;
 }
@@ -108,7 +120,7 @@ function RunTitleCell({ run, layout, actions }: { run: Run; layout: ListLayout; 
   return (
     <TableCell className={layout.matrix ? 'min-w-60 py-2 align-top' : 'py-2 align-top'}>
       <div className="run-identity">
-        <AgentPortrait run={run} />
+        <CrewPortrait member={runAgent(run).name} />
         <div className="min-w-0 flex-1">
           <button
             type="button"
@@ -120,7 +132,6 @@ function RunTitleCell({ run, layout, actions }: { run: Run; layout: ListLayout; 
             {run.title}
           </button>
           <div className="run-meta">
-            <AgentName run={run} />
             <span title="Orchestrator profile">{run.profile}</span>
             <ProjectLabel projectId={run.projectId} />
             <RunBottleneckBadge runId={run.id} />
@@ -170,6 +181,11 @@ function RunRow({ run, layout, selected, actions }: { run: Run; layout: ListLayo
       <CostTimeCell run={run} showCost={!detailOpen} className={numberCell} />
     </TableRow>
   );
+}
+
+function columnCount({ matrix, sessions, detailOpen }: ListLayout): number {
+  if (matrix) return 6;
+  return sessions && !detailOpen ? 4 : 3;
 }
 
 function tableBox({ matrix, sessions, detailOpen }: ListLayout): string {
@@ -272,7 +288,7 @@ export function RunTable({
         <TableBody>
           {runs.map((run, index) => (
             <Fragment key={run.id}>
-              {layout.days && <DoneDayRow runs={runs} index={index} columns={matrix ? 6 : 3} />}
+              {layout.days && <DoneDayRow runs={runs} index={index} columns={columnCount(layout)} />}
               <RunRow run={run} layout={layout} selected={selectedRunId === run.id} actions={actions} />
             </Fragment>
           ))}
