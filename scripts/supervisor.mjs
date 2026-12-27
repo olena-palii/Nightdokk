@@ -84,7 +84,7 @@ export class Supervisor {
 
   async #startBefore(late, folder, onHealthy) {
     const command = await this.#backendCommand(folder, (...program) => this.#output(...program));
-    const backend = command && this.#launch(...command);
+    const backend = command && !late.aborted && this.#launch(...command);
     if (!backend) return { healthy: false, code: 1 };
     const healthy = await this.#becomesHealthy(backend, late);
     if (!healthy) this.#end(backend);

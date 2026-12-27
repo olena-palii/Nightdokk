@@ -212,14 +212,17 @@ test('a preparation that never ends is ended at the deadline', async (context) =
   assert.deepEqual(seen.pids, []);
 });
 
-test('a preparation whose own child hangs is ended at the deadline', async (context) => {
+test('a preparation whose own child hangs is ended at the deadline, and nothing starts after it', async (context) => {
   const parent = `
     const { spawn } = require('node:child_process');
     spawn(process.execPath, ['-e', 'setInterval(() => {}, 1e6)'], { stdio: 'inherit' });
     process.exit(0);
   `;
   const { seen, run } = await world(context, {
-    command: ({ output }) => output(process.execPath, ['-e', parent], {}),
+    command: async ({ fake, output }) => {
+      assert.equal(await output(process.execPath, ['-e', parent], {}), '');
+      return fake;
+    },
     limits: { healthMs: 1_000 },
   });
   assert.equal(await run(), 1);

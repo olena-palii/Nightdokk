@@ -252,8 +252,7 @@ async function runStack(mode) {
     frontend?.kill('SIGTERM');
     setTimeout(() => frontend?.kill('SIGKILL'), STOP_MS);
   };
-  process.on('SIGINT', () => stop(0));
-  process.on('SIGTERM', () => stop(0));
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => stop(0));
 
   const showFrontend = () => {
     if (mode === 'backend' || frontend) return;
