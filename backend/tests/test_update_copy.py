@@ -314,6 +314,7 @@ def test_the_copy_and_the_restored_database_are_for_the_owner_only(
 
     monkeypatch.setattr(Database, "backup_to", look_and_back_up)
     assert dock.run("make") == 0
+    dock.copy.chmod(0o644)
     dock.update()
     assert dock.run("restore") == 0
 
@@ -322,15 +323,25 @@ def test_the_copy_and_the_restored_database_are_for_the_owner_only(
 
 
 @pytest.mark.parametrize("action", ["make", "restore"])
+@pytest.mark.parametrize("name", ["dock.db", "before-update.db"])
 def test_the_database_of_another_user_is_left_alone(
-    dock: Dock, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], action: str
+    dock: Dock, monkeypatch: pytest.MonkeyPatch, action: str, name: str
 ) -> None:
     dock.update()
-    monkeypatch.setattr(os, "geteuid", lambda: dock.path.stat().st_uid + 1)
+    stat = Path.stat
 
-    assert dock.run(action) == 1
+    def with_another_owner(path: Path, **options: bool) -> os.stat_result:
+        found = stat(path, **options)
+        if path.name != name:
+            return found
+        return os.stat_result((*found[:4], found.st_uid + 1, *found[5:]))
 
-    assert "belongs to another user" in capsys.readouterr().err
+    monkeypatch.setattr(Path, "stat", with_another_owner)
+
+    copy = UpdateCopy(dock.path)
+    with pytest.raises(RuntimeError, match=f"{name} belongs to another user"):
+        {"make": copy.make, "restore": copy.restore}[action]()
+
     assert not dock.is_old()
 
 
@@ -551,20 +562,22 @@ def test_a_disk_error_is_not_taken_for_a_missing_database(
 ) -> None:
     dock.update()
     stat = Path.stat
-    seen: list[Path] = []
+    synced: list[Path] = []
+    failed: list[Path] = []
 
-    def fails_when_it_is_put_aside(path: Path, **options: bool) -> os.stat_result:
-        if path == dock.path:
-            seen.append(path)
-            if len(seen) == 3:
-                raise OSError("I/O error")
+    def fails_after_the_copy_is_ready(path: Path, **options: bool) -> os.stat_result:
+        if path == dock.path and synced:
+            failed.append(path)
+            raise OSError("I/O error")
         return stat(path, **options)
 
     with monkeypatch.context() as patched:
-        patched.setattr(Path, "stat", fails_when_it_is_put_aside)
+        patched.setattr(copy_files, "_sync", synced.append)
+        patched.setattr(Path, "stat", fails_after_the_copy_is_ready)
         assert dock.run("restore") == 1
 
-    assert len(seen) == 3
+    assert synced == [dock.copy]
+    assert failed == [dock.path]
     assert not dock.is_old()
 
 
