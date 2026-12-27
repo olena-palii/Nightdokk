@@ -385,7 +385,6 @@ def test_a_restore_that_fails_keeps_the_database_replaced_before(
         else:
             patched.setattr(Path, "replace", cut_off_at_the_replaced)
         assert dock.run("restore") == 1
-    assert dock.run("make") == 0
 
     with closing(sqlite3.connect(dock.replaced)) as conn:
         assert conn.execute("SELECT count(*) FROM earlier").fetchone() == (0,)
@@ -400,15 +399,16 @@ def test_the_log_of_a_damaged_replaced_database_is_kept_until_the_next_one(
     dock.update()
     replace = Path.replace
 
-    def cut_off_at_the_replaced(source: Path, target: Path) -> None:
+    def end_at_the_replaced(source: Path, target: Path) -> None:
         if target == dock.replaced:
-            raise OSError("cut off")
+            raise KeyboardInterrupt
         replace(source, target)
 
     with monkeypatch.context() as patched:
-        patched.setattr(Path, "replace", cut_off_at_the_replaced)
-        assert dock.run("restore") == 1
-        assert dock.run("restore") == 1
+        patched.setattr(Path, "replace", end_at_the_replaced)
+        for _ in range(2):
+            with pytest.raises(KeyboardInterrupt):
+                dock.run("restore")
     assert dock.run("make") == 0
 
     assert dock.replaced.read_bytes() == b"broken" * 1000

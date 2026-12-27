@@ -245,7 +245,11 @@ class UpdateCopy:
             if _exists(kept_log):
                 kept_log.replace(self._earlier_log)
             _remove_logs(self._replaced)
-            self._staged.replace(self._replaced)
+            try:
+                self._staged.replace(self._replaced)
+            except OSError:
+                self._put_the_earlier_log_back()
+                raise
             _sync(self._folder)
         self._earlier_log.unlink(missing_ok=True)
         if _exists(log) and not _exists(kept_log):
