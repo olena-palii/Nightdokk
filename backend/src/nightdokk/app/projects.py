@@ -2,7 +2,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from uuid import UUID, uuid4
 
-from nightdokk.core.models import Project, ProjectTheme, WorktreeInfo
+from nightdokk.core.models import Project, ProjectTheme, WorktreeStatus
 from nightdokk.core.ports import ClockPort, ProjectRepositoryPort, VcsError, VcsPort
 
 
@@ -76,6 +76,6 @@ class ProjectService:
     def delete_project(self, project_id: UUID) -> None:
         self._projects.delete_project(project_id)
 
-    def list_worktrees(self, project_id: UUID) -> list[WorktreeInfo]:
+    def worktree_statuses(self, project_id: UUID) -> list[WorktreeStatus]:
         project = self._projects.get_project(project_id)
-        return self._vcs.list_worktrees(project.repo_path, project.worktrees_root)
+        return self._vcs.worktree_statuses(project.repo_path, project.worktrees_root)

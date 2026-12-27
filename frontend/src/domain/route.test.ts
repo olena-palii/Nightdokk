@@ -7,6 +7,7 @@ const ROUTES: readonly [address: string, route: PrototypeRoute][] = [
   ['#/agents/ready/run-103/report', { page: 'agents', tab: 'ready', runId: 'run-103', detailTab: 'report' }],
   ['#/inbox', INBOX_ROUTE],
   ['#/stages', { page: 'stages', stageKey: null }],
+  ['#/stages/profile/Low%20cost', { page: 'stages', stageKey: null, profile: 'Low cost' }],
   ['#/stages/verify/v1', { page: 'stages', stageKey: 'verify', version: 'v1' }],
   ['#/statistics/discover', { page: 'statistics', tab: 'discover' }],
   ['#/statistics/reviews', { page: 'statistics', tab: 'reviews' }],

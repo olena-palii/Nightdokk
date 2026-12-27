@@ -94,7 +94,8 @@ function StagesPage({ route, nav: { navigate, replace, backRoute, goBack } }: Pa
   return (
     <StagesView
       stageKey={route.stageKey}
-      version={route.version}
+      version={route.stageKey === null ? undefined : route.version}
+      profile={route.stageKey === null ? route.profile : undefined}
       backLabel={routeLabel(backRoute)}
       onBack={goBack}
       onSelectStage={(stageKey) => navigate({ page: 'stages', stageKey })}

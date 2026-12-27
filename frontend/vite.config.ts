@@ -23,6 +23,9 @@ function pagesOf(mode: string): Record<string, string> {
   return { app: 'index.html', prototype: 'prototype.html', gallery: 'gallery.html' };
 }
 
+const MOCKS_MODULES = 'src/**/*.mocked.test.tsx';
+const notInSharedWorkers = [...configDefaults.exclude, 'e2e/**', MOCKS_MODULES];
+
 export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwindcss(), mode !== PROTOTYPE_ONLY && productBundleHasNoPrototype(), prototypeAtRoot()],
   resolve: {
@@ -39,7 +42,6 @@ export default defineConfig(({ mode }) => ({
     },
   },
   test: {
-    exclude: [...configDefaults.exclude, 'e2e/**'],
     globals: true,
     projects: [
       {
@@ -47,14 +49,27 @@ export default defineConfig(({ mode }) => ({
         test: {
           name: 'logic',
           include: ['src/**/*.test.ts', '*.test.js'],
+          exclude: notInSharedWorkers,
           environment: 'node',
+          isolate: false,
           css: true,
           setupFiles: './src/test/properties.ts',
         },
       },
       {
         extends: true,
-        test: { name: 'ui', include: ['src/**/*.test.tsx'], environment: 'jsdom', setupFiles: './src/test/setup.ts' },
+        test: {
+          name: 'ui',
+          include: ['src/**/*.test.tsx'],
+          exclude: notInSharedWorkers,
+          environment: 'jsdom',
+          isolate: false,
+          setupFiles: './src/test/setup.ts',
+        },
+      },
+      {
+        extends: true,
+        test: { name: 'module mocks', include: [MOCKS_MODULES], environment: 'jsdom', setupFiles: './src/test/setup.ts' },
       },
     ],
   },

@@ -1,3 +1,4 @@
+import { stubObjectUrls } from '@/test/objectUrls';
 import { chooseValue } from '@/test/select';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -28,7 +29,7 @@ afterEach(() => {
 
 describe('InboxCard', () =>
   it('shows a captured picture, moves it to another project, and keeps it in the note', () => {
-    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:test', revokeObjectURL: () => undefined }));
+    stubObjectUrls();
     render(
       <PrototypeStoreProvider>
         <Inbox />

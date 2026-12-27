@@ -4,6 +4,7 @@ import { MIN_COMPARED_RUNS } from '@/domain/groupComparison';
 import { coordinators } from '@/domain/runAgents';
 import { scoreCards, verdict, type ScoredCard, type Verdict } from '@/domain/scoreCards';
 import type { Run } from '@/domain/types';
+import { ProfileLink } from '@/features/orchestrator-profiles/ProfileLink';
 import { useProfileColour } from '@/features/orchestrator-profiles/useProfileColour';
 import { HeadToHead } from '@/features/score-comparison/HeadToHead';
 import { ScoreRules } from '@/features/score-comparison/ScoreRules';
@@ -66,8 +67,8 @@ export function ProfileCards({ runs }: { runs: readonly Run[] }) {
       </ol>
       {first && second ? (
         <HeadToHead
-          a={{ ...first, colour: colourOf(first.group) }}
-          b={{ ...second, colour: colourOf(second.group) }}
+          a={{ ...first, colour: colourOf(first.group), name: <ProfileLink profile={first.group} /> }}
+          b={{ ...second, colour: colourOf(second.group), name: <ProfileLink profile={second.group} /> }}
           onClose={() => setPicked([])}
         />
       ) : first ? (

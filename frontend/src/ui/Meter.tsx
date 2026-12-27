@@ -66,35 +66,26 @@ const SEGMENT_CLASSES: Record<SegmentTone, string> = {
 export function SegmentedMeter({ segments, total, label, valueNow, remainderLabel = 'Backlog', className }: SegmentedMeterProps) {
   const clamped = Math.max(0, Math.min(100, valueNow));
   const filledCount = segments.reduce((sum, segment) => sum + segment.count, 0);
-  const remainderCount = Math.max(0, total - filledCount);
-  const parts = segments
-    .filter((segment) => segment.count > 0)
-    .map(({ id, label, count, tone }) => ({ id, label, count, color: SEGMENT_CLASSES[tone] }));
-  if (remainderCount > 0) {
-    parts.push({ id: 'remainder', label: remainderLabel, count: remainderCount, color: 'bar-empty' });
-  }
-  const summary = parts.map((part) => `${part.label}: ${String(part.count)}`).join(' · ');
+  const whole = Math.max(total, filledCount);
+  const parts = segments.filter((segment) => segment.count > 0);
+  const summary = [...parts, { label: remainderLabel, count: whole - filledCount }]
+    .filter((part) => part.count > 0)
+    .map((part) => `${part.label}: ${String(part.count)}`)
+    .join(' · ');
 
   return (
-    <div className={cx('w-full', className)}>
-      <div
-        role="meter"
-        aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={clamped}
-        aria-valuetext={summary ? `${String(clamped)}% · ${summary}` : 'No items'}
-        title={summary || 'No items'}
-        className={cx('chart-stack flex h-(--token-meter-height) w-full overflow-hidden', total === 0 && 'bar-empty')}>
-        {parts.map((part) => (
-          <span
-            key={part.id}
-            data-segment={part.id}
-            className={cx('first:rounded-l-stack last:rounded-r-stack', part.color)}
-            style={{ flex: part.count }}
-          />
-        ))}
-      </div>
+    <div
+      role="meter"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={clamped}
+      aria-valuetext={summary ? `${String(clamped)}% · ${summary}` : 'No items'}
+      title={summary || 'No items'}
+      className={cx('level flex! w-full', className)}>
+      {parts.map(({ id, count, tone }) => (
+        <span key={id} data-segment={id} className={SEGMENT_CLASSES[tone]} style={{ width: `${String((100 * count) / whole)}%` }} />
+      ))}
     </div>
   );
 }

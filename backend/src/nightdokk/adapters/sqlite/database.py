@@ -166,6 +166,7 @@ class Database:
             if journal_mode != "wal":
                 raise RuntimeError(f"Expected SQLite WAL mode, got {journal_mode!r}")
             conn.execute("PRAGMA synchronous = FULL;")
+            conn.execute("PRAGMA fullfsync = ON;")
             conn.execute("PRAGMA busy_timeout = 5000;")
             conn.execute("PRAGMA foreign_keys = ON;")
         except BaseException:

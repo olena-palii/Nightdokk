@@ -453,7 +453,6 @@ class WorktreeInfo(DomainModel):
     path: Path
     branch: str | None = None
     head_sha: CommitSha
-    is_dirty: bool
 
     @field_validator("path")
     @classmethod
@@ -461,3 +460,7 @@ class WorktreeInfo(DomainModel):
         if not value.is_absolute():
             raise ValueError("WorktreeInfo.path must be an absolute path")
         return value
+
+
+class WorktreeStatus(WorktreeInfo):
+    is_dirty: bool

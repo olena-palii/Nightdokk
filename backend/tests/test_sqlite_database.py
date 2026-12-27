@@ -51,11 +51,13 @@ def test_pragmas_on_new_connection(tmp_path: Path) -> None:
         foreign_keys = conn.execute("PRAGMA foreign_keys;").fetchone()[0]
         auto_vacuum = conn.execute("PRAGMA auto_vacuum;").fetchone()[0]
         synchronous = conn.execute("PRAGMA synchronous;").fetchone()[0]
+        fullfsync = conn.execute("PRAGMA fullfsync;").fetchone()[0]
 
     assert str(journal_mode).lower() == "wal"
     assert foreign_keys == 1
     assert auto_vacuum == 2
     assert synchronous == 2
+    assert fullfsync == 1
 
 
 def test_the_next_query_reuses_an_idle_connection(tmp_path: Path) -> None:

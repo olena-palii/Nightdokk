@@ -44,15 +44,15 @@ describe('BlindTestsView', () => {
 
     expect(screen.getByText('Completed')).toBeVisible();
     expect(screen.getByRole('heading', { name: 'One version won 3 of 3 rounds' })).toBeVisible();
-    expect(screen.queryByText('Opus 5.5 · High effort')).not.toBeInTheDocument();
+    expect(screen.queryByText('Opus 5.6 · High effort')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Reveal the versions' }));
-    expect(screen.getByRole('heading', { name: 'Opus 5.5 · High effort' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Opus 5.6 · High effort' })).toBeVisible();
     expect(screen.getByText('Likely better')).toBeVisible();
 
     const rounds = within(screen.getByRole('tablist', { name: 'Blind test rounds' }));
     fireEvent.click(rounds.getByRole('tab', { name: /Round 1/ }));
-    expect(screen.getAllByText('Opus 5.5').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Opus 5.6').length).toBeGreaterThan(0);
   });
 
   it('keeps versions independent when replacing a middle version', () => {

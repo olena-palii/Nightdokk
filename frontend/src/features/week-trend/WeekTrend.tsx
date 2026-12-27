@@ -8,7 +8,8 @@ interface Measure {
   question: string;
   value: (metrics: EfficiencyMetrics) => number | null;
   format: (value: number) => string;
-  formatDiff?: (value: number) => string;
+  unit?: string;
+  diffUnit?: string;
   better: 'up' | 'down';
 }
 
@@ -16,22 +17,31 @@ const SAME_WITHIN = 0.02;
 
 const perFinished = (metrics: EfficiencyMetrics, total: number) => (metrics.finished > 0 ? total / metrics.finished : null);
 
+const whole = (value: number) => String(Math.round(value));
+
 const MEASURES: readonly Measure[] = [
   {
     question: 'Done first try',
     value: (m) => (m.finished > 0 ? (100 * m.firstRound) / m.finished : null),
-    format: (v) => `${String(Math.round(v))}%`,
-    formatDiff: (v) => `${String(Math.round(v))} points`,
+    format: whole,
+    unit: '%',
+    diffUnit: ' points',
     better: 'up',
   },
-  { question: 'Rounds per run', value: (m) => (m.finished > 0 ? m.avgRounds : null), format: (v) => v.toFixed(1), better: 'down' },
+  {
+    question: 'Rounds per run',
+    value: (m) => (m.finished > 0 ? m.avgRounds : null),
+    format: (v) => v.toFixed(1),
+    unit: ' rounds',
+    better: 'down',
+  },
   {
     question: 'Tokens per finished run',
     value: (m) => perFinished(m, m.finishedTokens),
     format: formatTokens,
     better: 'down',
   },
-  { question: 'Minutes waiting for you', value: (m) => m.waitMinutes, format: (v) => String(Math.round(v)), better: 'down' },
+  { question: 'Waiting for you', value: (m) => m.waitMinutes, format: whole, unit: ' minutes', better: 'down' },
 ];
 
 type Trend = 'better' | 'worse' | 'same';
@@ -43,18 +53,32 @@ function trend(now: number | null, before: number | null, measure: Measure): Tre
   return diff > 0 === (measure.better === 'up') ? 'better' : 'worse';
 }
 
-function Change({ now, before, measure }: { now: number; before: number | null; measure: Measure }) {
-  if (before === null) return <span className="text-style-caption">no finished runs the week before</span>;
-  const diff = now - before;
-  const good = trend(now, before, measure) === 'better';
-  if (trend(now, before, measure) === 'same')
-    return <span className="text-style-caption">= about the same as the week before ({measure.format(before)})</span>;
+function Values({ now, before, measure }: { now: number | null; before: number | null; measure: Measure }) {
+  const { format, unit = '' } = measure;
+  const sign = unit === '%' ? unit : '';
   return (
-    <span className={cx('text-style-caption font-bold', good ? 'text-success-text' : 'text-danger-text')}>
-      {diff > 0 ? '▲' : '▼'} {(measure.formatDiff ?? measure.format)(Math.abs(diff))} {good ? 'better' : 'worse'} than the week before (
-      {measure.format(before)})
-    </span>
+    <dd className="tabular-nums text-style-title text-heading">
+      {before !== null && (
+        <span className="text-text-muted">
+          {format(before)}
+          {sign} <span aria-hidden>→</span>
+          <span className="sr-only">to</span>{' '}
+        </span>
+      )}
+      {now === null ? '—' : `${format(now)}${sign}`}
+      {now !== null && !sign && unit && <span className="text-style-caption">{unit}</span>}
+    </dd>
   );
+}
+
+const TREND_CLASS: Record<Trend, string> = { better: 'font-bold text-success-text', worse: 'font-bold text-danger-text', same: '' };
+
+function verdict(now: number | null, before: number | null, measure: Measure): string {
+  if (now === null) return 'no finished runs this week';
+  if (before === null) return 'no finished runs the week before';
+  const change = trend(now, before, measure);
+  if (change === 'same') return 'about the same';
+  return `${measure.format(Math.abs(now - before))}${measure.diffUnit ?? measure.unit ?? ''} ${change}`;
 }
 
 export function WeekTrend({ runs }: { runs: readonly Run[] }) {
@@ -69,22 +93,13 @@ export function WeekTrend({ runs }: { runs: readonly Run[] }) {
       </div>
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {MEASURES.map((measure) => {
-          const value = measure.value(now);
+          const values = [measure.value(now), measure.value(before)] as const;
+          const change = trend(...values, measure);
           return (
-            <Panel
-              padding="sm"
-              key={measure.question}
-              data-trend={trend(value, measure.value(before), measure)}
-              className="space-y-1 bg-surface-muted">
+            <Panel padding="sm" key={measure.question} data-trend={change} className="space-y-1 bg-surface-muted">
               <dt className="text-style-overline">{measure.question}</dt>
-              <dd className="tabular-nums text-style-title text-heading">{value === null ? '—' : measure.format(value)}</dd>
-              <dd>
-                {value === null ? (
-                  <span className="text-style-caption">no finished runs this week</span>
-                ) : (
-                  <Change now={value} before={measure.value(before)} measure={measure} />
-                )}
-              </dd>
+              <Values now={values[0]} before={values[1]} measure={measure} />
+              <dd className={cx('text-style-caption', TREND_CLASS[change])}>{verdict(...values, measure)}</dd>
             </Panel>
           );
         })}

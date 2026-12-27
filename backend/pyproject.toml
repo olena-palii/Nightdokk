@@ -26,6 +26,7 @@ dev = [
     "pyright>=1.1.390",
     "pytest>=8.3.0",
     "pytest-asyncio>=0.24.0",
+    "pytest-xdist>=3.6.0",
     "ruff>=0.8.0",
     "types-pyyaml>=6.0.12.20261122",
     "vulture>=2.16",
@@ -42,7 +43,7 @@ exclude-newer = "7 days"
 [tool.ruff]
 target-version = "py312"
 line-length = 100
-src = ["src", "tests", "."]
+src = ["src", "tests", "models", "."]
 
 [tool.ruff.lint]
 select = [
@@ -67,6 +68,7 @@ ignore = ["S603"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S108", "TID251"]
+"models/**" = ["S101"]
 # Only the wiring and the adapters read the environment; the rest gets its values passed in.
 "src/nightdokk/bootstrap.py" = ["TID251"]
 "src/nightdokk/adapters/**" = ["TID251"]
@@ -135,11 +137,12 @@ ignore_names = [
 [tool.pyright]
 pythonVersion = "3.12"
 typeCheckingMode = "strict"
-include = ["src", "tests", "demo"]
+include = ["src", "tests", "models", "demo"]
 reportMissingTypeStubs = "error"
 reportUnnecessaryTypeIgnoreComment = "error"
 
 [tool.pytest.ini_options]
+# models/ tests designs, not the code, so it runs only with npm run test:models.
 testpaths = ["tests"]
 # The demo's fakes are imported as `demo.fakes`, from backend/.
 pythonpath = ["."]

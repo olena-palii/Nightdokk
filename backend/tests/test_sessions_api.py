@@ -1,6 +1,8 @@
+import os
 import subprocess
 from collections.abc import Iterator
 from pathlib import Path
+from threading import Event
 from time import monotonic, sleep
 from uuid import uuid4
 
@@ -8,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from demo.fakes import NOW, FakeClock, FakeExecutionNode, FakeProvider
+from nightdokk.app.background import BackgroundLoop
 from nightdokk.app.session_host import SessionStorage
 from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
 from nightdokk.core.flags import FeatureFlags
@@ -33,6 +36,14 @@ class QuotaProvider(FakeProvider):
                 updated_at=NOW,
             )
         ]
+
+
+@pytest.fixture
+def no_background_work(monkeypatch: pytest.MonkeyPatch) -> None:
+    def rest(_: BackgroundLoop, __: Event) -> None:
+        return None
+
+    monkeypatch.setattr(BackgroundLoop, "run", rest)
 
 
 @pytest.fixture
@@ -252,7 +263,9 @@ def _still_run(execution: FakeExecutionNode) -> None:
 
 
 def test_a_cancel_answers_503_when_podman_drops_out_on_the_second_stop(
-    api: tuple[TestClient, FakeExecutionNode, str], monkeypatch: pytest.MonkeyPatch
+    no_background_work: None,
+    api: tuple[TestClient, FakeExecutionNode, str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     client, execution, project_id = api
     execution.lines = ["id\n", "wait\n"]
@@ -278,7 +291,9 @@ def test_a_cancel_answers_503_when_podman_drops_out_on_the_second_stop(
 
 
 def test_a_cancel_answers_503_when_the_container_does_not_stop_but_podman_answers(
-    api: tuple[TestClient, FakeExecutionNode, str], monkeypatch: pytest.MonkeyPatch
+    no_background_work: None,
+    api: tuple[TestClient, FakeExecutionNode, str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     client, execution, project_id = api
     execution.lines = ["id\n", "wait\n"]
@@ -300,7 +315,9 @@ def test_a_cancel_answers_503_when_the_container_does_not_stop_but_podman_answer
 
 
 def test_a_reply_answers_503_when_stopping_the_old_container_times_out(
-    api: tuple[TestClient, FakeExecutionNode, str], monkeypatch: pytest.MonkeyPatch
+    no_background_work: None,
+    api: tuple[TestClient, FakeExecutionNode, str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     client, execution, project_id = api
     execution.lines = ["id\n", "wait\n"]
@@ -411,6 +428,43 @@ def test_create_clones_selected_worktree(
     _wait_for(client, response.json()["id"], "completed")
     assert (execution.launched[-1].workspace / marker.name).read_text() == "feature checkout"
     assert not (repo / marker.name).exists()
+
+
+def test_an_unreadable_worktree_only_blocks_sessions_started_from_it(
+    api: tuple[TestClient, FakeExecutionNode, str], tmp_path: Path
+) -> None:
+    client, execution, project_id = api
+    closed = tmp_path / "closed"
+    subprocess.run(
+        [GIT, "worktree", "add", "-b", "closed", str(closed)],
+        cwd=tmp_path / "repo",
+        check=True,
+        capture_output=True,
+    )
+    execution.lines = ["done\n"]
+    body = {
+        "project_id": project_id,
+        "title": "Session",
+        "provider": "codex",
+        "agent": "coder",
+        "prompt": "Run tests",
+    }
+    closed.chmod(0)
+
+    try:
+        if os.access(closed, os.R_OK):
+            pytest.skip("this process can enter a folder without permissions")
+        refused = client.post("/api/sessions", json={**body, "source_ref": "closed"})
+        saved_after_refusal = client.get("/api/sessions").json()
+        started = client.post("/api/sessions", json={**body, "source_ref": "main"})
+    finally:
+        closed.chmod(0o700)
+
+    assert refused.status_code == 422
+    assert refused.json()["detail"] == f"Cannot read the worktree folder {closed.resolve()}"
+    assert saved_after_refusal == []
+    assert started.status_code == 201, started.text
+    _wait_for(client, started.json()["id"], "completed")
 
 
 def test_project_with_session_cannot_be_deleted(

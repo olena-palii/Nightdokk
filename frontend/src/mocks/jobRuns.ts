@@ -11,7 +11,7 @@ export const JOB_RUNS: Run[] = [
     projectId: "nightdokk",
     title: "SQLite WAL backup verification under concurrent writes",
     workflow: null,
-    model: "claude-opus-5-5", effort: "high",
+    model: "claude-opus", modelVersion: "5.6", effort: "high",
     status: { state: "running" },
     stage: "verify",
     skippedStages: ["reproduce"],
@@ -47,7 +47,7 @@ export const JOB_RUNS: Run[] = [
     contextPercent: 37,
     pr: null,
     steps: [
-      { id: "s1", label: "Run concurrent backup test", model: "claude-opus-5-5", effort: "high", agent: "autonomous", state: "running", attempts: 2, minutes: 8, tokens: 88_400, costUsd: 0.52 },
+      { id: "s1", label: "Run concurrent backup test", model: "claude-opus", modelVersion: "5.6", effort: "high", agent: "autonomous", state: "running", attempts: 2, minutes: 8, tokens: 88_400, costUsd: 0.52 },
     ],
     stream: [
       { stage: "verify", minutesAgo: 14, at: "02:25:08", kind: "text", text: "The backup opens cleanly with one writer. I’m increasing concurrency now." },
@@ -78,7 +78,7 @@ export const JOB_RUNS: Run[] = [
     projectId: "orbit-audio",
     title: "Tune notification chime envelope to prevent clipping",
     workflow: null,
-    model: "gpt-6.2-sol", effort: "medium",
+    model: "gpt-sol", modelVersion: "6.2", effort: "medium",
     status: { state: "paused_limit", resumeAt: "03:18" },
     stage: "implement",
     skippedStages: [],
@@ -124,7 +124,7 @@ export const JOB_RUNS: Run[] = [
     contextPercent: 61,
     pr: null,
     steps: [
-      { id: "s1", label: "Adjust WebAudio gain ramp", model: "gpt-6.2-sol", effort: "medium", agent: "coder", state: "waiting", attempts: 3, minutes: 78, tokens: 95_000, costUsd: null },
+      { id: "s1", label: "Adjust WebAudio gain ramp", model: "gpt-sol", modelVersion: "6.2", effort: "medium", agent: "coder", state: "waiting", attempts: 3, minutes: 78, tokens: 95_000, costUsd: null },
     ],
     stream: [
       { stage: "implement", minutesAgo: 12, at: "02:26:33", kind: "warn", text: "Rate limit reached for Codex 5h window. Scheduled resume at 03:18." },

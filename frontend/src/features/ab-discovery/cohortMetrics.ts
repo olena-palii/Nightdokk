@@ -1,6 +1,6 @@
 import { runAverages, type RunAverages } from '@/domain/usage';
 import { effortLabel, effortLevels } from '@/domain/effort';
-import { runModels, runProvider, type ExperimentRecord, type Run } from '@/domain/types';
+import { modelName, runProvider, type ExperimentRecord, type Run } from '@/domain/types';
 import { EMPTY_COHORT_FILTER, type CohortFilter } from '@/features/cohort-filter/cohortTypes';
 
 export interface DiscoveryFinding {
@@ -50,11 +50,18 @@ function providerClusterFindings(runs: readonly Run[]): DiscoveryFinding[] {
 
 const MIN_EFFORT_RUNS = 2;
 
+function byVersion(runs: readonly Run[]): Map<string, Run[]> {
+  const groups = new Map<string, Run[]>();
+  for (const run of runs) {
+    const key = `${run.model}@${run.modelVersion ?? ''}`;
+    groups.set(key, [...(groups.get(key) ?? []), run]);
+  }
+  return groups;
+}
+
 function effortClusterFindings(runs: readonly Run[]): DiscoveryFinding[] {
-  const byModel = new Map<Run['model'], Run[]>();
-  for (const run of runs) byModel.set(run.model, [...(byModel.get(run.model) ?? []), run]);
   const findings: DiscoveryFinding[] = [];
-  for (const [model, modelRuns] of byModel) {
+  for (const [key, modelRuns] of byVersion(runs)) {
     const levels = effortLevels.filter((effort) => modelRuns.filter((run) => run.effort === effort).length >= MIN_EFFORT_RUNS);
     const low = levels[0];
     const high = levels[levels.length - 1];
@@ -62,17 +69,18 @@ function effortClusterFindings(runs: readonly Run[]): DiscoveryFinding[] {
     const lowStats = runAverages(modelRuns.filter((run) => run.effort === low));
     const highStats = runAverages(modelRuns.filter((run) => run.effort === high));
     if (lowStats.avgTokens === highStats.avgTokens) continue;
-    const name = runModels[model].name;
+    const { model, modelVersion } = modelRuns[0] as Run;
+    const name = modelName(model, modelVersion);
     const pct = Math.round((Math.abs(highStats.avgTokens - lowStats.avgTokens) / Math.max(1, lowStats.avgTokens)) * 100);
     findings.push({
-      id: `cluster-effort-${model}`,
+      id: `cluster-effort-${key}`,
       kind: 'cluster',
       title: `${name} at ${effortLabel(high)} uses ~${String(pct)}% ${highStats.avgTokens > lowStats.avgTokens ? 'more' : 'fewer'} tokens than at ${effortLabel(low)}`,
       detail: `${effortLabel(low)} (${String(lowStats.count)} runs, ${String(Math.round(lowStats.avgTokens / 1000))}k avg, ${String(lowStats.completionRate)}% done) vs ${effortLabel(high)} (${String(highStats.count)} runs, ${String(Math.round(highStats.avgTokens / 1000))}k avg, ${String(highStats.completionRate)}% done).`,
       confidence: sampleConfidence(lowStats, highStats),
       compare: {
-        a: { ...EMPTY_COHORT_FILTER, model, effort: low },
-        b: { ...EMPTY_COHORT_FILTER, model, effort: high },
+        a: { ...EMPTY_COHORT_FILTER, model, modelVersion: modelVersion ?? 'all', effort: low },
+        b: { ...EMPTY_COHORT_FILTER, model, modelVersion: modelVersion ?? 'all', effort: high },
       },
     });
   }

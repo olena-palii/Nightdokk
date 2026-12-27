@@ -6,7 +6,8 @@ function scenario(id: string, title: string, seed: Pick<Run, 'status' | 'stage' 
     id,
     title,
     projectId: 'nightdokk',
-    model: 'claude-sonnet-5-5',
+    model: 'claude-sonnet',
+    modelVersion: '5.6',
     effort: 'medium',
     branch: `demo/${id}`,
     skippedStages: ['reproduce'],
@@ -82,7 +83,7 @@ export const RUN_SCENARIOS: Run[] = [
     status: { state: 'running' },
     stage: 'implement',
     now: 'Merging main and resolving the conflict',
-    loops: [{ from: 'ci', to: 'implement', reason: 'Merge conflict with main', atMin: 8 }],
+    loops: [{ from: 'ci', to: 'implement', reason: 'Merge conflict with main', atMin: 8, unmet: 'conflict' }],
     pr: pullRequest({ conflict: true }),
   }),
   scenario('conflict-review', 'Merge conflict in review', {
@@ -95,7 +96,7 @@ export const RUN_SCENARIOS: Run[] = [
     status: { state: 'running' },
     stage: 'implement',
     now: 'Answering 2 review comments',
-    loops: [{ from: 'ci', to: 'implement', reason: '2 unresolved comments', atMin: 8 }],
+    loops: [{ from: 'ci', to: 'implement', reason: '2 unresolved comments', atMin: 8, unmet: 'comments' }],
     pr: pullRequest({ unresolvedComments: 2 }),
   }),
   scenario('unavailable', 'PR state unavailable', {

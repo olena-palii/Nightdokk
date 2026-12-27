@@ -8,6 +8,7 @@ import {
   BackButton,
   Badge,
   Button,
+  Carousel,
   Chip,
   ColorDot,
   ComparisonBars,
@@ -348,6 +349,18 @@ export function TabsMetersPage() {
           </div>
           <div className="p-4 text-style-body">Active tab: {tab}</div>
         </Panel>
+      </Section>
+
+      <Section title="Carousel" className="flex-col items-stretch">
+        <Carousel
+          itemsName="profiles"
+          minItemWidth={224}
+          heading={<h3 className="text-style-heading">Profiles</h3>}
+          items={['Standard', 'Low cost', 'Double review', 'Docs only', 'Night', 'Security', 'Prototype', 'Release'].map((name) => ({
+            key: name,
+            content: <Panel padding="sm">{name}</Panel>,
+          }))}
+        />
       </Section>
 
       <Section title="Comparison bars" className="flex-col items-stretch">

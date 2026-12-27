@@ -1,4 +1,5 @@
 import type { EffortLevel } from '@/domain/effort';
+import type { RunModelId } from '@/domain/types';
 import type { OrchestratorProfile } from '@/features/orchestrator-profiles/profiles';
 import type { StageLimits, StageModelId } from '@/features/stage-config/stageData';
 
@@ -35,6 +36,7 @@ export interface BlindOptionResult {
   checksPassed: string;
   tokens: number;
   elapsedSec: number;
+  modelVersions: Readonly<Partial<Record<RunModelId, string>>>;
 }
 
 export interface BlindRound {

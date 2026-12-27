@@ -238,7 +238,6 @@ export const SHARED_SECTIONS: readonly ThemeSection[] = [
       'bar-radius': 'length',
       'bar-track': 'color',
       'bar-track-height': 'length',
-      'meter-height': 'length',
     },
   },
   {

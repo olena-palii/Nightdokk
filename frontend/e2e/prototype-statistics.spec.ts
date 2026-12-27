@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { phone, tabletPortrait } from './screens';
+import { laptop, phone, tabletPortrait } from './screens';
 
 test('statistics comparison fits a phone without overlapping or sideways scrolling', async ({ page }) => {
   await page.setViewportSize(phone);
@@ -91,4 +91,38 @@ test('every review bar reaches its number, also for values below one', async ({ 
   );
   expect(gaps.length).toBeGreaterThan(10);
   expect(Math.max(...gaps)).toBeLessThan(4);
+});
+
+test('the agents of each profile stay in one row, and a phone goes through the profiles in a circle', async ({ page }) => {
+  await page.setViewportSize(laptop);
+  await page.goto('/prototype.html#/statistics/efficiency');
+  const agents = page.getByRole('region', { name: /^Agents of / });
+  await expect(agents).toHaveCount(3);
+  const tops = await agents.evaluateAll((all) => all.map((agent) => agent.getBoundingClientRect().top));
+  expect(new Set(tops).size).toBe(1);
+  await expect(page.getByRole('button', { name: 'Next page of profiles' })).toHaveCount(0);
+
+  await page.setViewportSize(phone);
+  await expect(agents).toHaveCount(1);
+  for (const profile of ['Low cost', 'Standard', 'Double review', 'Low cost']) {
+    await expect(agents).toHaveAccessibleName(`Agents of ${profile}`);
+    await page.getByRole('button', { name: 'Next page of profiles' }).click();
+  }
+});
+
+test('every profile name on Efficiency and Reviews opens that profile in Stages, and Back returns to the tab', async ({ page }) => {
+  for (const [tab, places] of [
+    ['efficiency', 4],
+    ['reviews', 2],
+  ] as const) {
+    await page.goto(`/prototype.html#/statistics/${tab}`);
+    const links = page.locator('main').getByRole('link', { name: 'Low cost', exact: true });
+    await expect(links).toHaveCount(places);
+    for (let place = 0; place < places; place += 1) {
+      await links.nth(place).click();
+      await expect(page.getByRole('region', { name: 'Profile: Low cost' })).toBeVisible();
+      await page.getByRole('button', { name: /Back to Statistics/ }).click();
+      await expect(page).toHaveURL((url) => url.hash === `#/statistics/${tab}`);
+    }
+  }
 });

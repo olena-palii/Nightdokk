@@ -2,6 +2,7 @@ import type { HistoryEntry } from "@/domain/history";
 import { TODAY } from "@/domain/today";
 import { runModels, type AgentTelemetry, type ReviewFinding, type Run, type RunModelId, type RunStep, type StageId, type StageLoop } from "@/domain/types";
 import { createRun } from "./createRun";
+import { CURRENT_VERSIONS } from "./modelVersions";
 import { PAST_SEEDS, type Gate, type PastSeed } from "./pastRunSeeds";
 
 const STEP_STAGE_OF: Record<string, StageId> = {
@@ -15,12 +16,15 @@ const STEP_STAGE_OF: Record<string, StageId> = {
 
 const LOOP_FROM: Record<Gate, Pick<StageLoop, "from"> & Partial<StageLoop>> = {
   checks: { from: "verify" },
+  conflict: { from: "ci", unmet: "conflict" },
+  comments: { from: "ci", unmet: "comments" },
   agent_review: { from: "review" },
   you: { from: "review", byOwner: true },
 };
 
 const priced = (model: RunModelId) => runModels[model].provider === "claude";
 const SEEDS = PAST_SEEDS;
+const VERSIONS: Readonly<Record<RunModelId, string>> = { ...CURRENT_VERSIONS, "claude-opus": "5.5", "claude-sonnet": "5.5" };
 
 function findings(seed: PastSeed): ReviewFinding[] {
   return (seed.issues ?? []).map(([foundBy, priority, title, tags, status], index) => ({
@@ -40,12 +44,27 @@ const LAST_MINUTE_OF_DAY = 1439;
 const finishedMinAgo = ({ date, time }: PastSeed) =>
   daysAgo(date) * 1440 + LAST_MINUTE_OF_DAY - (Number(time.slice(0, 2)) * 60 + Number(time.slice(3)));
 
+const REFACTOR_SHARE = 0.2;
+const cents = (value: number) => Math.round(value * 100) / 100;
+
+function withRefactor(step: RunStep): RunStep[] {
+  const tokens = Math.round(step.tokens * REFACTOR_SHARE);
+  const minutes = Math.round(step.minutes * REFACTOR_SHARE);
+  const costUsd = step.costUsd === null ? null : cents(step.costUsd * REFACTOR_SHARE);
+  const rest = step.costUsd === null || costUsd === null ? null : cents(step.costUsd - costUsd);
+  return [
+    { ...step, tokens: step.tokens - tokens, minutes: step.minutes - minutes, costUsd: rest },
+    { ...step, id: "refactor", stage: "refactor", label: "Refactor step", attempts: 1, tokens, minutes, costUsd },
+  ];
+}
+
 function steps(seed: PastSeed): RunStep[] {
-  return seed.steps.map(([agent, model, tokens, costUsd, minutes], index) => ({
+  const all = seed.steps.map(([agent, model, tokens, costUsd, minutes], index): RunStep => ({
     id: `s${String(index + 1)}`,
     stage: STEP_STAGE_OF[agent] ?? "implement",
     label: `${agent[0]?.toUpperCase() ?? ""}${agent.slice(1)} step`,
     model,
+    modelVersion: VERSIONS[model],
     effort: seed.effort,
     agent,
     state: seed.failed && index === seed.steps.length - 1 ? "failed" : "done",
@@ -54,6 +73,7 @@ function steps(seed: PastSeed): RunStep[] {
     tokens,
     costUsd,
   }));
+  return seed.refactored ? all.flatMap((step) => (step.agent === "coder" ? withRefactor(step) : [step])) : all;
 }
 
 function events(seed: PastSeed): Run["events"] {
@@ -78,6 +98,7 @@ function pastRun(seed: PastSeed): Run {
     projectId,
     title,
     model,
+    modelVersion: VERSIONS[model],
     effort,
     status: failed ? { state: "failed" } : { state: "completed" },
     stage: failed ? failed[0] : "review",

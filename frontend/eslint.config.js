@@ -34,12 +34,18 @@ const testRules = {
     selector: "MemberExpression[computed=true][property.type='Literal'][object.callee.property.name=/^(get|query|find)AllBy/]",
     message: 'Find the one element by its role and name instead of its position in a list.',
   },
+  moduleMocks: {
+    selector: 'CallExpression[callee.object.name="vi"][callee.property.name=/^(do)?[mM]ock$/]',
+    message: 'Test files share their loaded modules, so a module mock works only in a file named *.mocked.test.tsx.',
+  },
 };
+
+const MAY_MOCK_MODULES = { 'src/**/*.mocked.test.tsx': ['moduleMocks'] };
 
 const TESTS_TO_FIX = {
   'src/ui/FloatingChat.test.tsx': ['styles'],
   'src/ui/AutoGrowTextArea.test.tsx': ['styles'],
-  'src/ui/MermaidDiagram.test.tsx': ['testIds'],
+  'src/ui/MermaidDiagram.mocked.test.tsx': ['testIds', 'moduleMocks'],
   'src/gallery/Gallery.test.tsx': ['testIds'],
   'src/features/inbox-card/InboxCard.test.tsx': ['testIds'],
   'src/features/agents/AgentsView.test.tsx': ['positions'],
@@ -129,7 +135,7 @@ export default tseslint.config(
     },
   },
   { files: ['src/**/*.test.{ts,tsx}'], rules: { 'no-restricted-syntax': ['error', ...Object.values(testRules)] } },
-  ...Object.entries(TESTS_TO_FIX).map(([file, exempt]) => ({
+  ...Object.entries({ ...MAY_MOCK_MODULES, ...TESTS_TO_FIX }).map(([file, exempt]) => ({
     files: [file],
     rules: {
       'no-restricted-syntax': [

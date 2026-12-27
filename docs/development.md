@@ -28,7 +28,7 @@ Internal commands for running the mock UI server, individual services, linters, 
 | `npm run check:containerfile` | Check that the [session image](#session-image) has nothing floating, and that a download with a wrong checksum fails |
 | `npm run check:files` | Check every tracked file for whitespace errors, conflict markers, a newline at the end, and YAML and TOML syntax, and for comments in CSS, as the commit hook does for the staged ones |
 | `npm run check:projects` | Check the project configs in `projects-configs/`; see the [projects guide](./projects.md) |
-| `npm run check:backend` | Run Ruff, Pyright, import-linter, the Python comment check, complexipy (cognitive complexity), vulture (unused Python code), and Pytest |
+| `npm run check:backend` | Run Ruff, Pyright, import-linter, the Python comment check, complexipy (cognitive complexity), vulture (unused Python code), and Pytest. Pytest runs in parallel here, while `uv run pytest` runs serially, for debugging |
 | `npm run check:comments` | Fail on a comment in `scripts/*.mjs`; see [comments](#comments) |
 | `npm run format` / `npm run format:check` | Format `frontend/`, `scripts/` and the root JS and JSON files with Prettier, or only check them. The settings are in `.prettierrc`; Markdown and `docs/` are not formatted |
 | `npm run check:hook` | Test the formatting of staged files and the forbidden phrase jobs with the real Lefthook and Prettier |
@@ -41,6 +41,7 @@ Internal commands for running the mock UI server, individual services, linters, 
 | `npm run check:duplicates` | Fail on code written twice in `frontend/src` or `backend/src`, tests left out, unless the pair of files is in `scripts/duplicates/allowed.txt` with a reason; see [duplicate code](#duplicate-code) |
 | `npm run check:property-tests` | Fail on pure logic of the product without a property test; see [property tests](#property-tests) |
 | `npm run test:properties` | Run only the [property tests](#property-tests); `test:properties:quick` and `test:properties:deep` run fewer or many more examples |
+| `npm run test:models` | Run the [design models](#design-models), which `npm run check` leaves out |
 | `npm run check:test-hygiene` | Fail on a test that sleeps, polls, retries, is focused, or is skipped without a reason; see [test hygiene](#test-hygiene) |
 | `npm run check:security` | Prove that each security check rejects a planted finding, audit every lock file, and scan the changes and every commit for secrets; see [security checks](#security-checks) |
 | `npm run architecture:images` | Draw the layer tables, views and the generated part of `docs/architecture/README.md` again |
@@ -123,6 +124,20 @@ Useful simulated prompts with **Codex**:
 - `Capture a screenshot` — writes a sample PNG artifact.
 - `Read the worktree` — verifies that the selected worktree was cloned.
 
+## Session rules test
+
+`backend/tests/test_session_rules.py` runs the real session code in many situations and checks that a few rules always hold, such as "a cancel wins" and "no session waits for ever". It works like the layout tests: the lists say what to try, and one shared test tries it.
+
+| To cover | Add a line to |
+|---|---|
+| a new state of a session | `SITUATIONS` and `MOVES` |
+| something new that a person or Nightdokk does | `ACTIONS`, and the situations where it can happen |
+| something new that an agent prints | `OUTPUTS`, and `FakeProvider` in `backend/demo/fakes.py` when it does not know the line |
+| a new call that can fail | the fake in `session_world.py`, and `CALLS` |
+| proof that the test notices a mistake | `BREAKS` |
+
+It tries every order of two actions with one switch between them, every two failures during one action, and a stop of Nightdokk before every external call, transaction, lock and wait. Hypothesis generates longer stories. Podman, Git, the agent and the clock are fake. A stop is an exception in every thread, so a real kill of the process, or one inside a transaction, is not covered.
+
 ## Property tests
 
 A property test states what holds for every input, and the library looks for an input that breaks it: [Hypothesis](https://hypothesis.readthedocs.io) in the backend, [fast-check](https://fast-check.dev) in the frontend. They are for the pure logic of the product: parsers, validation, state changes, ordering. They use no database, process or rendering, so they stay fast. The domain logic of the prototype gets them too, because the product will take it over as it is. Mocks get none.
@@ -145,6 +160,12 @@ A module has logic when it has a function: declarations, stubs and constructors 
 | `deep` | 5,000 | `npm run test:properties:deep`, on demand; it takes over a minute |
 
 Hypothesis keeps the inputs that failed in `backend/.hypothesis/`, which Git ignores, and tries them first the next time.
+
+## Design models
+
+A design model in `backend/models/` is a small program that tries every order of the steps of a design, with failures, and checks that its guarantees hold. It imports none of the application's code, so it shows that the design is right, not that the code follows it. The tests in `backend/tests/` check the code.
+
+`npm run test:models` runs the models. It takes over a minute, and a change to the application's code cannot change its result, so `npm run check` leaves the models out. CI runs them when `backend/models/`, `backend/pyproject.toml`, `backend/uv.lock` or `backend/.python-version` changes, or a file that [starts every job](#ci). The `modeling-a-design` skill says how to write one.
 
 ## API types
 
@@ -348,6 +369,15 @@ The flags `--retry`, `--retries`, `--reruns` and `--allowOnly` are rejected in t
 
 Today's violations are in [`scripts/test-hygiene/allowed.txt`](../scripts/test-hygiene/allowed.txt), one line each: `file | function or test | rule | reason`. The list only shrinks: a line that nothing needs any more fails the check, and the review of a pull request accepts no new one. The check follows names, not behavior, so a wait hidden in a helper of another package is not seen.
 
+## Test speed
+
+Vitest runs many frontend test files in one worker, and those files share the loaded modules and the page. Loading them once per worker instead of once per file is what makes the tests fast.
+
+- A file that calls `vi.mock` or `vi.doMock` is named `*.mocked.test.tsx` and gets its own modules and page. ESLint rejects these calls in any other test file.
+- Each file undoes what it changes. After a component test file, [`setup.ts`](../frontend/src/test/setup.ts) resets the timers, stubbed globals, browser storage and URL, empties `<body>`, and removes the attributes of `<html>`. It does not reset a value that a module of the app keeps, and it does not run for `*.test.ts` files.
+- When a test fails only together with other files, run `npx vitest run --isolate` in `frontend/`. If the test passes there, another file left state behind.
+- A test that passes with other files but fails alone relies on state another file left. Make it set up that state itself.
+
 ## Versions
 
 The version is `0.1.0` in `backend/pyproject.toml` and `backend/src/nightdokk/__init__.py`. Nothing raises it automatically and there is no changelog: the history of `main` holds one commit per pull request, with its title and description. Change the version by hand, in both files, and run `uv lock` in `backend/`, when a release is worth naming.
@@ -383,7 +413,7 @@ Review notes, checks and screenshots go in a comment.
 - A draft pull request runs nothing until it is marked ready for review.
 - A new push cancels the run of the previous one.
 - There are five jobs. `Repository checks` runs first: it checks the title and description, runs `npm run check:repo` and `npm run check:architecture`, labels the pull request, and decides which of the others the changed files need. Those then run at the same time.
-- `Backend Quality & Tests` runs only when `backend/` changed.
+- `Backend Quality & Tests` runs only when `backend/` changed. It also runs the [design models](#design-models) when they, the backend's dependencies, its settings or its Python version changed.
 - `Frontend Quality`, `Layout tests (1 of 2)` and `Layout tests (2 of 2)` run only when `frontend/`, `.prettierrc` or `scripts/ports.mjs` changed. The first runs `npm run check:frontend`. The other two each build the prototype and run half of the Playwright layout suite, so one push reports failures of the checks and of both halves. They need no backend; full-stack browser tests come back with the first feature moved from the prototype. To run one half locally: `npm --prefix frontend run test:layout -- --shard=1/2`.
 - `Repository checks` also runs `npm run check:architecture`, `npm run check:duplicates`, `npm run check:format`, `npm run check:hook` and `npm run check:property-tests`. It installs `docs/architecture` with npm's download cache and unpacks the frontend jobs' `node_modules`, whose TypeScript compiler the check uses, so every pull request is checked against the import rules and for copied code, also one whose commits skipped the hooks. Last, it runs `npm run check:security`, with the whole history checked out for gitleaks.
 - The frontend jobs unpack `frontend/node_modules` (about 50 MB packed), and the layout jobs also the Playwright browsers, from the Actions cache, keyed by the hash of `frontend/package-lock.json`, and install only what no cache holds. A pull request can read the caches of `main`, not of other pull requests, so [`.github/workflows/cache-frontend-dependencies.yml`](../.github/workflows/cache-frontend-dependencies.yml) makes them on `main`. Nobody starts it by hand, on a schedule, or after a merge: when a pull request keeps `main`'s lock file and `main` has no cache for it, such as after a lock change or 7 days unused, `Repository checks` starts it, or waits for the run already going, and the frontend jobs then unpack. A pull request that changes the lock file saves its own caches once, for its later pushes.

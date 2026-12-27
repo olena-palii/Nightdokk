@@ -335,7 +335,7 @@ def test_a_clone_that_borrows_objects_is_refused(tmp_path: Path, name: str) -> N
         GitVcsAdapter(Path(GIT)).fetch_branch(agent.repo, agent.path, agent.branch)
 
 
-@pytest.mark.parametrize("name", ["objects/aa", "refs/heads/linked", "refs/linked"])
+@pytest.mark.parametrize("name", ["objects/zz", "refs/heads/linked", "refs/linked"])
 def test_a_symlink_inside_shared_folders_is_refused(tmp_path: Path, name: str) -> None:
     agent = _agent_clone(tmp_path)
     (agent.path / ".git" / name).symlink_to(tmp_path)

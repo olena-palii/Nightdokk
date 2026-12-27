@@ -28,7 +28,8 @@ export type PrototypeRoute =
   | AttentionRoute
   | { page: 'agents'; tab: AgentTab; runId: string | null; detailTab: DetailTab; target?: 'plan' }
   | { page: 'run'; runId: string; tab: DetailTab | null; target?: 'plan' }
-  | { page: 'stages'; stageKey: string | null; version?: string }
+  | { page: 'stages'; stageKey: null; profile?: string }
+  | { page: 'stages'; stageKey: string; version?: string }
   | { page: 'library'; name: null }
   | { page: 'library'; name: string; version?: string; preventionTag?: string }
   | { page: 'projects' }
@@ -71,7 +72,14 @@ const routeParsers = new Map<string, (parts: RouteParts) => PrototypeRoute>([
           }
         : { page: 'agents', tab: 'orchestrators', runId: null, detailTab: 'chat' },
   ],
-  ['stages', ([a, b]) => (a ? { page: 'stages', stageKey: a, version: b === 'main' ? undefined : b } : { page: 'stages', stageKey: null })],
+  [
+    'stages',
+    ([a, b]) => {
+      if (!a) return { page: 'stages', stageKey: null };
+      if (a === 'profile') return { page: 'stages', stageKey: null, profile: b || undefined };
+      return { page: 'stages', stageKey: a, version: b === 'main' ? undefined : b };
+    },
+  ],
   [
     'library',
     ([a, b, c]) =>
@@ -122,7 +130,10 @@ const routeFormatters: { [P in PrototypeRoute['page']]: (route: RouteOf<P>) => (
   attention: () => ['inbox'],
   agents: (route) => ['agents', route.tab, route.runId, route.runId ? route.detailTab : null, route.target ?? null],
   run: (route) => ['run', route.runId, route.tab, route.target ?? null],
-  stages: (route) => (route.stageKey === null ? ['stages'] : ['stages', route.stageKey, route.version ?? null]),
+  stages: (route) => {
+    if (route.stageKey !== null) return ['stages', route.stageKey, route.version ?? null];
+    return route.profile ? ['stages', 'profile', route.profile] : ['stages'];
+  },
   library: (route) =>
     route.name === null
       ? ['library']
@@ -163,7 +174,8 @@ const DEFAULT_BACK_ROUTE: PrototypeRoute = {
 };
 
 export function parentRoute(route: PrototypeRoute): PrototypeRoute {
-  if (route.page === 'stages' && route.stageKey !== null) return { page: 'stages', stageKey: null };
+  if (route.page === 'stages')
+    return route.stageKey === null ? { page: 'statistics', tab: 'efficiency' } : { page: 'stages', stageKey: null };
   if (route.page === 'blind-tests' && route.view !== 'list') return { page: 'blind-tests', view: 'list' };
   if (route.page === 'experiments' && route.experimentId) return { page: 'experiments' };
   if (route.page !== 'library' || route.name === null) return DEFAULT_BACK_ROUTE;

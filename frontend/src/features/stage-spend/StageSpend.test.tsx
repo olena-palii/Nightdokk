@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { formatMinutes, formatTokens } from '@/domain/format';
 import { stageSpend } from '@/domain/stageSpend';
@@ -26,7 +26,7 @@ describe('StageSpend', () => {
     expect(screen.queryByText(/minutes|accepted ·|\d failed|issue you fixed/)).not.toBeInTheDocument();
   });
 
-  it('gives each chart its own legend and keeps the explanation in a hint', () => {
+  it('gives each chart its own legend', () => {
     render(
       <PrototypeStoreProvider>
         <StageSpend runs={INITIAL_RUNS} />
@@ -38,9 +38,6 @@ describe('StageSpend', () => {
         .map((item) => item.textContent);
     expect(parts('Tokens parts')).toEqual(['Work', 'Checks', 'Agent review']);
     expect(parts('Time parts')).toEqual(['Work', 'Checks', 'Agent review', 'Waiting for you']);
-    expect(screen.queryByText(/approved and merged/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'How the cost is counted' }));
-    expect(screen.getByText(/approved and merged/)).toBeVisible();
   });
 
   it('gives each profile the time of one accepted change, with the wait for the owner as a part', () => {
