@@ -254,6 +254,8 @@ def test_sigterm_waits_for_a_session_being_prepared(
     through = server.connect_device() if on_a_device else server.main
     request = server.create_session(tmp_path / "repo", through)
     server.stop()
+    request.join(1.5)
+    assert request.is_alive()
     assert server.process.poll() is None
     (server.fifos / "release").write_text("go\n", encoding="utf-8")
 
