@@ -79,7 +79,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     }),
-  remoteAccess: () => request<Get<'/api/remote-access'>>('/api/remote-access'),
+  remoteAccess: (signal: AbortSignal) => request<Get<'/api/remote-access'>>('/api/remote-access', { signal }),
   changeRemoteAccess: (body: RemoteAccessChange) =>
     request<Put<'/api/remote-access'>>('/api/remote-access', {
       method: 'PUT',
@@ -90,7 +90,7 @@ export const api = {
   removeAllDevices: () => request<Delete<'/api/remote-access/devices'>>('/api/remote-access/devices', { method: 'DELETE' }),
   disconnectThisDevice: () =>
     request<Delete<'/api/remote-access/devices/current'>>('/api/remote-access/devices/current', { method: 'DELETE' }),
-  runs: () => request<Get<'/api/runs'>>('/api/runs?kind=workflow&limit=500'),
+  runs: (signal: AbortSignal) => request<Get<'/api/runs'>>('/api/runs?kind=workflow&limit=500', { signal }),
   run: (id: string) => request<Get<'/api/runs/{run_id}'>>(`/api/runs/${encodeURIComponent(id)}`),
   startRun: (task: string, tags: readonly string[]) =>
     request<Post<'/api/runs'>>('/api/runs', {
