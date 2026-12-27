@@ -27,7 +27,7 @@ class Dock:
     def __init__(self, folder: Path) -> None:
         self.folder = folder
         self.path = folder / "data" / "dock.db"
-        self.versions = self.path.with_name("versions")
+        self.versions = self.path.with_name("dock.db.versions")
         self.copy = self.versions / "before-update.db"
         self.replaced = self.versions / "replaced.db"
         database = Database(self.path)
@@ -161,6 +161,35 @@ def test_damage_outside_the_list_of_devices_turns_access_off_too(dock: Dock) -> 
     assert dock.is_old()
     assert dock.devices() == []
     assert not dock.access_is_on()
+
+
+def test_a_damaged_database_that_is_read_is_not_replaced(
+    dock: Dock, capsys: pytest.CaptureFixture[str]
+) -> None:
+    dock.update()
+    dock.change("INSERT INTO newer VALUES ('one')")
+    _damage_table(dock.path, "schema_migrations")
+    with closing(sqlite3.connect(dock.path)) as writer, closing(sqlite3.connect(dock.path)) as conn:
+        conn.execute("BEGIN")
+        conn.execute("SELECT count(*) FROM newer").fetchone()
+        writer.execute("INSERT INTO newer VALUES ('two')")
+        writer.commit()
+        with pytest.raises(RuntimeError, match="in use"):
+            UpdateCopy(dock.path, busy_seconds=0).restore()
+    assert not dock.is_old()
+
+
+def test_two_databases_in_one_folder_have_copies_of_their_own(dock: Dock) -> None:
+    other = dock.path.with_name("other.db")
+    database = Database(other)
+    database.migrate()
+    database.close()
+
+    assert feature.run(["make"], other, lambda _: None) == 0
+
+    dock.update()
+    assert dock.run("restore") == 0
+    assert dock.devices() == ["tablet", "phone"]
 
 
 def test_a_repeated_restore_keeps_the_log_that_was_already_put_aside(
@@ -301,7 +330,7 @@ def test_a_linked_database_is_replaced_where_it_is(dock: Dock, tmp_path: Path) -
     real, dock.path = dock.path, tmp_path / "linked" / "dock.db"
     dock.path.parent.mkdir()
     dock.path.symlink_to(real)
-    (dock.path.parent / "versions").symlink_to(dock.versions)
+    (dock.path.parent / "dock.db.versions").symlink_to(dock.versions)
 
     assert dock.run("restore") == 0
 
@@ -316,6 +345,7 @@ def test_a_database_among_the_copies_is_left_alone(
     kept = dock.copy.read_bytes()
     dock.path = tmp_path / "data" / "linked.db"
     dock.path.symlink_to(dock.copy)
+    dock.path.with_name("linked.db.versions").symlink_to(dock.versions)
 
     assert [dock.run("make"), dock.run("restore")] == [1, 1]
 

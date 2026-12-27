@@ -17,6 +17,10 @@ from nightdokk.features.connected_devices.sqlite import keep_only_current_access
 _BROKEN = (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB)
 
 
+def _is_broken(error: sqlite3.Error) -> bool:
+    return (error.sqlite_errorcode or 0) & 0xFF in _BROKEN
+
+
 class MissingCopyError(RuntimeError):
     def __init__(self, copy: Path) -> None:
         super().__init__(f"The database was updated, and its copy {copy} is missing")
@@ -59,7 +63,7 @@ def _applied(path: Path, busy_seconds: float) -> set[str] | None:
         ) as conn:
             return applied_migrations(conn)
     except sqlite3.Error as error:
-        if (error.sqlite_errorcode or 0) & 0xFF in _BROKEN:
+        if _is_broken(error):
             return None
         raise
 
@@ -76,7 +80,7 @@ def _damage(path: Path, busy_seconds: float) -> str | None:
         with closing(sqlite3.connect(path, timeout=busy_seconds)) as conn:
             found = conn.execute("PRAGMA integrity_check(1)").fetchone()[0]
     except sqlite3.Error as error:
-        if (error.sqlite_errorcode or 0) & 0xFF in _BROKEN:
+        if _is_broken(error):
             return str(error)
         raise
     return None if found == "ok" else found
@@ -86,7 +90,7 @@ class UpdateCopy:
     def __init__(self, database: Path, *, busy_seconds: float = 5) -> None:
         self._busy_seconds = busy_seconds
         self._database = database.resolve()
-        self._folder = database.absolute().with_name("versions")
+        self._folder = _beside(database.absolute(), ".versions")
         self._copy = self._folder / "before-update.db"
         self._replaced = self._folder / "replaced.db"
 
@@ -130,8 +134,7 @@ class UpdateCopy:
         keep_only_current_access(self._copy, self._database if trusted else None)
         _fold_log_into(self._copy, self._busy_seconds)
         _sync(self._copy)
-        if current is not None:
-            _fold_log_into(self._database, self._busy_seconds)
+        self._refuse_database_in_use()
         self._replace_database()
         return True
 
@@ -139,6 +142,15 @@ class UpdateCopy:
         self._folder.mkdir(parents=True, exist_ok=True)
         if self._folder.samefile(self._database.parent):
             raise RuntimeError(f"{self._folder} holds the database, so it cannot hold copies")
+
+    def _refuse_database_in_use(self) -> None:
+        if not self._database.exists():
+            return
+        try:
+            _fold_log_into(self._database, self._busy_seconds)
+        except sqlite3.Error as error:
+            if not _is_broken(error):
+                raise
 
     def _replace_database(self) -> None:
         if self._database.exists() and not self._is_kept():
