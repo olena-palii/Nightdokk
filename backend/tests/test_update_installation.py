@@ -227,14 +227,18 @@ def test_a_switch_that_does_not_go_on_is_reported_after_a_while(phase: str, advi
     assert (refused.status_code, page.command.starts) == (409, 0)
 
 
-def test_a_switch_that_ended_a_moment_ago_is_not_reported_as_stuck() -> None:
+@pytest.mark.parametrize(("read_at", "later"), [(89, 2), (89.8, 0.3)])
+def test_a_switch_that_ended_a_moment_ago_is_not_reported_as_stuck(
+    read_at: float, later: float
+) -> None:
     page = Page()
     began = page.clock.now().isoformat()
     page.command.now("trying", to={"commit": NEW}, readyAt=began)
-    assert page.later(89)["phase"] == "switching"
+    assert page.later(read_at)["phase"] == "switching"
     page.command.now("failed", to={"commit": NEW}, readyAt=began, problem="not healthy")
 
-    assert page.later(2)["phase"] == "failed"
+    assert page.later(later)["phase"] != "stuck"
+    assert page.later(1)["phase"] == "failed"
 
 
 def test_a_switch_that_began_long_ago_is_reported_at_the_first_look() -> None:

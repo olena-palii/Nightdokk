@@ -94,7 +94,7 @@ async function buildImage() {
   const label = `${IMAGE_LABEL}=${imageSourceHash()}`;
   runSyncOrExit('podman', ['build', '-t', image, '--label', label, '-f', 'containers/Containerfile', 'containers']);
   const { forgetImage } = await import('./updates/switch.mjs');
-  forgetImage(backendEnv(process.env, process.cwd()).NIGHTDOKK_DB_PATH, process.cwd());
+  forgetImage(backendEnv(process.env, process.cwd()), process.cwd());
 }
 
 function runAuth(provider) {

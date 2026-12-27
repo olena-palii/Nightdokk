@@ -52,6 +52,7 @@ class InstallationService:
         self._lock = Lock()
         self._known: CommandStatus | None = None
         self._switch: tuple[str, datetime] | None = None
+        self._switch_seconds = 0.0
         self._read_at: datetime | None = None
 
     def status(self) -> UpdateStatus:
@@ -91,20 +92,21 @@ class InstallationService:
         return self._installation(version) if is_recent else self._read(version)
 
     def _read(self, version: RunningVersion) -> Installation:
+        now = self._clock.now()
         self._known = None if self._command is None else _ask(self._command)
-        self._read_at = self._clock.now()
+        self._read_at = now
+        self._switch_seconds = self._seconds_of_switch(self._known and self._known.update, now)
         return self._installation(version)
 
     def _installation(self, version: RunningVersion) -> Installation:
         status = self._known
         if status is None:
             return Installation(blocked=_NO_COMMAND if self._command is None else _NOT_READ)
-        found = installation_of(status, version.commit, self._seconds_of_switch(status.update))
+        found = installation_of(status, version.commit, self._switch_seconds)
         blocked = reason_not_to_update(version, status, found.phase)
         return Installation.model_validate({**dict(found), "blocked": blocked})
 
-    def _seconds_of_switch(self, update: UpdateRecord | None) -> float:
-        now = self._clock.now()
+    def _seconds_of_switch(self, update: UpdateRecord | None, now: datetime) -> float:
         if update is None or update.phase not in SWITCHING:
             self._switch = None
             return 0

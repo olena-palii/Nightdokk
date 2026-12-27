@@ -174,7 +174,7 @@ Nightdokk has no version numbers, so the commit is the version. `GET /api/update
 - **Started once:** while an update is under way, however it was started, another request only gets its state. The command's lock decides between two that start at the same moment.
 - **Refused with `409`:** when nothing is missing, or for the reason in `blocked`: the running commit is unknown or has commits that `main` does not, Nightdokk was not started with `npm start`, the last switch has not ended, or the state cannot be read.
 - **Phases:** `none`, `preparing` with its `step`, `switching`, `stuck`, `done` and `failed`. `done` appears only while the installed commit is the running one. `stuck` means that a switch has not ended 90 seconds after the version was ready or `npm start` began, for example because the disk is full, and `problem` says what to do.
-- **What is left to do on the computer:** `start_again` is true until `npm start` runs with the scripts of the chosen version, and `build_image` until `npm run image:build` has built the image of the chosen version. A later update, also one that fails, keeps both.
+- **What is left to do on the computer:** `start_again` is true until `npm start` runs with the scripts of the chosen version, and `build_image` until `npm run image:build` has built the image that Nightdokk uses from the files of the chosen version. A later update, also one that fails, keeps both.
 - **How it is read:** from `npm run update -- --status`, at most once a second during an update and otherwise every 30 seconds. `models/update_start_model.py` tries every order of requests, terminals and crashes.
 
 ## 3. Backend layers

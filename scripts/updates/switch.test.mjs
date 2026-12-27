@@ -33,7 +33,7 @@ function world(context, { phase = 'ready', files = {} } = {}) {
       return said[action];
     },
   };
-  const env = { NIGHTDOKK_DB_PATH: databasePath };
+  const env = { NIGHTDOKK_DB_PATH: databasePath, NIGHTDOKK_SESSION_IMAGE: 'session:dev' };
   let open = null;
   const start = (options = {}) => {
     open?.close();
@@ -44,7 +44,7 @@ function world(context, { phase = 'ready', files = {} } = {}) {
     open?.close();
     store.close();
   });
-  return { project, databasePath, installed, to, store, copy, calls, said, tools, start };
+  return { project, databasePath, env, installed, to, store, copy, calls, said, tools, start };
 }
 
 test('a healthy new version is chosen and stays chosen', async (context) => {
@@ -350,14 +350,15 @@ test('only npm start with the scripts of the new version settles the wish for a 
 });
 
 test('only a build of the image that the new version needs settles the wish for one', async (context) => {
-  const { project, databasePath, installed, store, tools, start } = world(context, { files: { 'containers/Containerfile': 'two' } });
+  const { project, env, installed, store, tools, start } = world(context, { files: { 'containers/Containerfile': 'two' } });
   const { next, accept } = start();
   await next(project, tools);
   accept(installed);
-  forgetImage(databasePath, project);
+  forgetImage(env, project);
+  forgetImage({ ...env, NIGHTDOKK_SESSION_IMAGE: 'session:test' }, installed);
   assert.equal(store.read().update.buildImage, true);
   store.change((state) => ({ ...state, update: { image: true, phase: 'done' } }));
-  forgetImage(databasePath, installed);
+  forgetImage(env, installed);
   assert.deepEqual([store.read().update.buildImage, store.read().update.phase], [false, 'done']);
 });
 

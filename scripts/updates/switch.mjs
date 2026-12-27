@@ -35,14 +35,20 @@ function imageOf(folder) {
   return imageSourceHash(path.join(folder, 'containers'));
 }
 
-export function forgetImage(databasePath, folder) {
-  const versions = versionsFolder(databasePath);
+export function forgetImage({ NIGHTDOKK_DB_PATH, NIGHTDOKK_SESSION_IMAGE: built }, folder) {
+  const versions = versionsFolder(NIGHTDOKK_DB_PATH);
   if (!existsSync(path.join(versions, 'state.db'))) return;
   const store = new UpdateStore(versions);
   try {
     store.change((state) => {
-      const { current, update } = state;
-      if (!wantsImage(update) || !existsSync(current?.folder ?? '') || imageOf(current.folder) !== imageOf(folder)) return null;
+      const { current, sessionImage = built, update } = state;
+      if (
+        !wantsImage(update) ||
+        sessionImage !== built ||
+        !existsSync(current?.folder ?? '') ||
+        imageOf(current.folder) !== imageOf(folder)
+      )
+        return null;
       return { ...state, update: { ...update, buildImage: false, image: false } };
     });
   } finally {
@@ -235,7 +241,11 @@ export class VersionSwitch {
 
   #saveRunning(folder) {
     try {
-      this.#store.change((state) => (state.running === folder ? null : { ...state, running: folder }));
+      const sessionImage = this.#env.NIGHTDOKK_SESSION_IMAGE;
+      this.#store.change((state) => {
+        if (state.running === folder && state.sessionImage === sessionImage) return null;
+        return { ...state, running: folder, sessionImage };
+      });
     } catch (error) {
       console.error(`The running version cannot be saved: ${error.message}`);
     }
