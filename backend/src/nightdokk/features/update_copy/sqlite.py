@@ -157,7 +157,7 @@ class UpdateCopy:
         self._migrations_of(pending)
         self._refuse_damage(pending)
         _sync(pending)
-        self._fold_the_log_of_the_copy()
+        self._fold_the_log_of(self._copy)
         pending.replace(self._copy)
         _sync(self._folder)
         _sync(self._folder.parent)
@@ -186,7 +186,7 @@ class UpdateCopy:
         self._refuse_damage(self._copy)
         trusted = None if conn is None or current is None or _damage(conn) else conn
         keep_only_current_access(self._copy, trusted)
-        self._fold_the_log_of_the_copy()
+        self._fold_the_log_of(self._copy)
         _sync(self._copy)
         if conn is not None:
             _fold_the_log(conn)
@@ -195,12 +195,12 @@ class UpdateCopy:
         self._put_the_copy_in_place()
         return True
 
-    def _fold_the_log_of_the_copy(self) -> None:
-        if _exists(self._copy):
-            with _only_user_of(self._copy, self._busy_seconds) as conn:
+    def _fold_the_log_of(self, kept: Path) -> None:
+        if _exists(kept):
+            with _only_user_of(kept, self._busy_seconds) as conn:
                 if conn is not None:
                     _fold_the_log(conn)
-        _remove_logs(self._copy)
+        _remove_logs(kept)
 
     def _prepare_folder(self) -> None:
         for path in (self._folder, *self.databases):
@@ -225,9 +225,11 @@ class UpdateCopy:
 
     def _put_the_database_aside(self) -> None:
         if not self._is_put_aside():
-            self._replaced.unlink(missing_ok=True)
-            _remove_logs(self._replaced)
-            os.link(self._database, self._replaced)
+            staged = _beside(self._replaced, ".pending")
+            staged.unlink(missing_ok=True)
+            os.link(self._database, staged)
+            self._fold_the_log_of(self._replaced)
+            staged.replace(self._replaced)
             _sync(self._folder)
         log, kept_log = (_beside(path, "-wal") for path in (self._database, self._replaced))
         if _exists(log) and not _exists(kept_log):

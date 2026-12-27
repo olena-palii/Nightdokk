@@ -356,6 +356,42 @@ def test_a_first_copy_is_durable_with_its_folder(
     assert synced[-2:] == [dock.versions, dock.versions.parent]
 
 
+@pytest.mark.parametrize("step", ["link", "rename"])
+def test_a_restore_that_fails_keeps_the_database_replaced_before(
+    dock: Dock, monkeypatch: pytest.MonkeyPatch, step: str
+) -> None:
+    with closing(sqlite3.connect(dock.replaced)) as conn:
+        conn.execute("PRAGMA journal_mode = WAL")
+        conn.execute("CREATE TABLE earlier (id TEXT)")
+        conn.commit()
+        log = dock.replaced.with_name("replaced.db-wal")
+        left = {path: path.read_bytes() for path in (dock.replaced, log)}
+    for path, content in left.items():
+        path.write_bytes(content)
+    dock.update()
+    replace = Path.replace
+
+    def cut_off(*_: object) -> None:
+        raise OSError("cut off")
+
+    def cut_off_at_the_replaced(source: Path, target: Path) -> None:
+        if target == dock.replaced:
+            cut_off()
+        replace(source, target)
+
+    with monkeypatch.context() as patched:
+        if step == "link":
+            patched.setattr(os, "link", cut_off)
+        else:
+            patched.setattr(Path, "replace", cut_off_at_the_replaced)
+        assert dock.run("restore") == 1
+
+    with closing(sqlite3.connect(dock.replaced)) as conn:
+        assert conn.execute("SELECT count(*) FROM earlier").fetchone() == (0,)
+    assert dock.run("restore") == 0
+    assert dock.is_old()
+
+
 def test_a_new_copy_does_not_take_over_the_log_of_an_earlier_one(dock: Dock) -> None:
     writer = sqlite3.connect(dock.copy)
     writer.execute("DELETE FROM connected_devices")
