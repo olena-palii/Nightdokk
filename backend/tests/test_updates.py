@@ -198,6 +198,27 @@ def test_a_checkout_with_a_part_of_the_history_is_not_compared(
     assert (status.state, status.ahead, status.behind) == ("check_failed", 0, 0)
 
 
+def test_reading_the_version_never_fetches_missing_files(origin: Path, tmp_path: Path) -> None:
+    folder = tmp_path / "partial"
+    _git(origin, "config", "uploadpack.allowFilter", "true")
+    _git(origin, "config", "uploadpack.allowAnySHA1InWant", "true")
+    _git(tmp_path, "clone", "--filter=tree:0", origin.as_uri(), str(folder))
+    assert _checked(folder).status().state == "up_to_date"
+    (origin / "code.py").write_text("second\n", encoding="utf-8")
+    _git(origin, "add", "code.py")
+    second = _commit(origin, "Change")
+    tree = _git(origin, "rev-parse", "HEAD^{tree}")
+    _git(folder, "fetch", "origin")
+    _git(folder, "update-ref", "HEAD", second)
+    missing = ("rev-list", "--objects", "--missing=print", "-1", "HEAD")
+    assert f"?{tree}" in _git(folder, *missing)
+
+    status = _service(folder).status()
+
+    assert status.state == "unknown_version"
+    assert f"?{tree}" in _git(folder, *missing)
+
+
 def test_a_checkout_that_loses_its_git_folder_never_uses_the_one_around_it(
     origin: Path, installed: Path
 ) -> None:
