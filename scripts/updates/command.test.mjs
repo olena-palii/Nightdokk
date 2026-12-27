@@ -63,6 +63,7 @@ test('the newest main is installed beside, and the checkout stays as it was', as
   const update = await command().run();
 
   assert.equal(update.phase, 'ready');
+  assert.ok(update.readyAt >= update.startedAt);
   assert.equal(update.to.commit, newest);
   assert.equal(versionText(update.to.folder), 'second');
   assert.equal(git(update.to.folder, 'remote', 'get-url', 'origin'), remote);
@@ -478,4 +479,21 @@ test('what is left to do from an earlier update stays when the next one fails', 
   };
   assert.equal((await command().run()).phase, 'failed');
   assert.deepEqual([state().update.startAgain, state().update.image], [['scripts/run.mjs'], true]);
+});
+
+test('what is settled while an update is prepared does not come back', async (context) => {
+  for (const problem of [null, 'no network']) {
+    const { command, remote, versions, programs, state } = updater(context);
+    const store = new UpdateStore(versions);
+    store.change((found) => ({ ...found, update: { id: 'one', phase: 'done', startAgain: ['scripts/run.mjs'], image: true } }));
+    commit(remote, { 'version.txt': 'second' });
+    programs.before['npm ci'] = () => {
+      store.change((found) => ({ ...found, update: { ...found.update, startAgain: [], image: false } }));
+      if (problem) throw new Error(problem);
+    };
+    const { phase } = await command().run();
+    store.close();
+    assert.equal(phase, problem ? 'failed' : 'ready');
+    assert.deepEqual([state().update.startAgain, state().update.image], [[], false]);
+  }
 });

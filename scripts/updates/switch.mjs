@@ -81,7 +81,7 @@ export class VersionSwitch {
     this.#replaced = path.join(versions, 'replaced.db');
     this.#sources = sourcesOf(code);
     this.#saveRunning(code);
-    this.#forgetStartAgain();
+    if (follow) this.#beginAnew();
   }
 
   close() {
@@ -218,8 +218,8 @@ export class VersionSwitch {
     }
     const { from, project, to } = this.#trial;
     try {
-      const image = Boolean(this.#trial.image) || imageOf(from.folder) !== imageOf(to.folder);
-      const ended = { phase: 'done', finishedAt: new Date().toISOString(), startAgain: this.#changedSources(to.folder), image };
+      const newImage = imageOf(from.folder) !== imageOf(to.folder) && { image: true };
+      const ended = { phase: 'done', finishedAt: new Date().toISOString(), startAgain: this.#changedSources(to.folder), ...newImage };
       if (!this.#record(this.#trial, 'trying', ended, { project, current: to, previous: from, running: to.folder }))
         throw new Error('its state has changed');
     } catch (error) {
@@ -241,9 +241,14 @@ export class VersionSwitch {
     }
   }
 
-  #forgetStartAgain() {
+  #beginAnew() {
     try {
-      this.#store.change((state) => (state.update?.startAgain?.length ? { ...state, update: { ...state.update, startAgain: [] } } : null));
+      this.#store.change((state) => {
+        const { current, update } = state;
+        const waits = ['ready', 'claimed'].includes(update?.phase) && { readyAt: new Date().toISOString() };
+        const wished = update?.startAgain?.length > 0 && { startAgain: current ? this.#changedSources(current.folder) : [] };
+        return waits || wished ? { ...state, update: { ...update, ...waits, ...wished } } : null;
+      });
     } catch (error) {
       console.error(`The start of the new scripts cannot be saved: ${error.message}`);
     }

@@ -23,6 +23,10 @@ function waitingVersion(update) {
   return (update?.phase === 'preparing' && update.waiting) || null;
 }
 
+function leftToDo(update) {
+  return { startAgain: update?.startAgain ?? [], image: update?.image ?? false };
+}
+
 function keptFolders({ current, previous, running, update }) {
   const switching = SWITCHING.includes(update?.phase) ? [update.from, update.to] : [];
   const versions = [current, previous, waitingVersion(update), ...switching].filter(Boolean);
@@ -98,15 +102,14 @@ export class UpdateCommand {
   }
 
   async #prepare(store, to) {
-    let started = { id: randomUUID(), project: this.#project, startedAt: new Date().toISOString() };
+    const started = { id: randomUUID(), project: this.#project, startedAt: new Date().toISOString() };
     const { waiting } = store.change((state) => {
       if (SWITCHING.includes(state.update?.phase))
         throw new Error('Nightdokk is switching to another version. If it does not run, npm start finishes that first');
-      const { startAgain = [], image = false } = state.update ?? {};
-      started = { ...started, startAgain, image };
-      return { ...state, update: { ...started, phase: 'preparing', step: 'starting', waiting: waitingVersion(state.update) } };
+      const update = { ...started, ...leftToDo(state.update), phase: 'preparing', step: 'starting', waiting: waitingVersion(state.update) };
+      return { ...state, update };
     }).update;
-    const record = (update) => store.change((state) => ({ ...state, update: { ...started, ...update } })).update;
+    const record = (update) => store.change((state) => ({ ...state, update: { ...started, ...leftToDo(state.update), ...update } })).update;
     const onStep = (step) => {
       record({ phase: 'preparing', step, waiting });
       console.log(`Update: ${step}`);
@@ -125,11 +128,11 @@ export class UpdateCommand {
       const installed = await installer.install({ project: this.#project, running, databasePath: this.#databasePath, to });
       if (this.#programs.stopReason) throw new Error(this.#programs.stopReason);
       if (!installed) return record({ phase: 'already_running', to: running });
-      return record({ phase: 'ready', to: installed });
+      return record({ phase: 'ready', to: installed, readyAt: new Date().toISOString() });
     } catch (error) {
       const problem = this.#programs.stopReason ?? error.message;
       removeUnused(this.#versions, keptFolders(store.read()));
-      return record(waiting ? { phase: 'ready', to: waiting, problem } : { phase: 'failed', problem });
+      return record(waiting ? { phase: 'ready', to: waiting, readyAt: new Date().toISOString(), problem } : { phase: 'failed', problem });
     }
   }
 }

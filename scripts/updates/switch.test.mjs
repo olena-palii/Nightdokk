@@ -60,7 +60,7 @@ test('a healthy new version is chosen and stays chosen', async (context) => {
   assert.equal(accept(installed), true);
   const state = store.read();
   assert.deepEqual([state.update.phase, state.current, state.previous.folder, state.running], ['done', to, project, installed]);
-  assert.deepEqual([state.update.image, state.update.startAgain], [false, []]);
+  assert.deepEqual([Boolean(state.update.image), state.update.startAgain], [false, []]);
   assert.equal(existsSync(copy), false);
   assert.equal(await next(installed, tools), installed);
   assert.deepEqual(chosenVersion(databasePath, project), to);
@@ -334,12 +334,15 @@ test('the files that are compared are all that the supervisor loads', () => {
   assert.deepEqual([...loaded].sort(), SUPERVISOR_FILES);
 });
 
-test('a new start of Nightdokk settles the wish for one, and nothing else', async (context) => {
+test('only npm start with the scripts of the new version settles the wish for a new start, and nothing else', async (context) => {
   const files = { 'containers/Containerfile': 'two', 'scripts/run.mjs': 'two' };
   const { project, installed, store, tools, start } = world(context, { files });
   const { next, accept } = start();
   await next(project, tools);
   accept(installed);
+  assert.deepEqual(store.read().update.startAgain, ['scripts/run.mjs']);
+  start({ code: installed, follow: false });
+  start({ code: project });
   assert.deepEqual(store.read().update.startAgain, ['scripts/run.mjs']);
   start({ code: installed });
   const { startAgain, image, phase } = store.read().update;
@@ -372,4 +375,37 @@ test('an image that was not built is still wanted after another update, and a fa
   second.failed('It did not become healthy');
   await second.next(failing.installed, failing.tools);
   assert.deepEqual([failing.store.read().update.phase, Boolean(failing.store.read().update.image)], ['failed', false]);
+});
+
+test('an image that is built while the new version starts is not asked for again', async (context) => {
+  const { project, installed, store, tools, start } = world(context);
+  store.change((state) => ({ ...state, update: { ...state.update, image: true } }));
+  const { next, accept } = start();
+  await next(project, tools);
+  store.change((state) => ({ ...state, update: { ...state.update, image: false } }));
+  accept(installed);
+  assert.deepEqual([store.read().update.phase, store.read().update.image], ['done', false]);
+});
+
+test('the time of a switch is kept by a running Nightdokk and begins again with npm start', async (context) => {
+  const { project, store, tools, start } = world(context, { phase: 'none' });
+  const { versions, next, accept } = start();
+  await next(project, tools);
+  accept(project);
+  const long = '2020-01-01T00:00:00.000Z';
+  store.change((state) => ({ ...state, update: { ...state.update, phase: 'ready', readyAt: long } }));
+  context.mock.timers.enable({ apis: ['setInterval'] });
+  versions.watch(() => {});
+  context.mock.timers.tick(1_000);
+  assert.deepEqual([store.read().update.phase, store.read().update.readyAt], ['claimed', long]);
+  await next(project, tools);
+  assert.deepEqual([store.read().update.phase, store.read().update.readyAt], ['trying', long]);
+
+  for (const phase of ['ready', 'claimed']) {
+    store.change((state) => ({ ...state, update: { ...state.update, phase, readyAt: long } }));
+    start({ follow: false });
+    assert.equal(store.read().update.readyAt, long);
+    start();
+    assert.ok(store.read().update.readyAt > long);
+  }
 });

@@ -141,6 +141,19 @@ def test_an_update_started_in_a_terminal_is_not_started_again() -> None:
     assert page.command.starts == 0
 
 
+class _TerminalIsFaster(FakeCommand):
+    def start(self) -> None:
+        self.now("preparing", step="downloading")
+        raise UpdateCommandError("Another update is already running")
+
+
+def test_a_press_that_loses_to_a_terminal_shows_the_update_of_the_terminal() -> None:
+    pressed = Page(_TerminalIsFaster()).client.post(INSTALL)
+
+    assert pressed.status_code == 202
+    assert pressed.json()["installation"]["step"] == "downloading"
+
+
 def test_success_is_shown_only_by_the_new_version() -> None:
     page = Page()
     ended = "2026-01-01T10:00:00Z"
@@ -204,6 +217,36 @@ def test_a_switch_that_does_not_go_on_is_reported_after_a_while(phase: str, advi
     assert "npm start" in shown["problem"]
     refused = page.client.post(INSTALL)
     assert (refused.status_code, page.command.starts) == (409, 0)
+
+
+def test_a_switch_that_began_long_ago_is_reported_at_the_first_look() -> None:
+    page = Page()
+    began = page.clock.now()
+    page.clock.offset += timedelta(seconds=91)
+    for phase in ("ready", "claimed", "trying"):
+        page.command.now(phase, to={"commit": NEW}, readyAt=began.isoformat())
+        assert page.later(30)["phase"] == "stuck"
+
+
+def test_a_switch_without_a_time_is_counted_from_the_first_look_through_all_phases() -> None:
+    page = Page()
+    page.command.now("ready", to={"commit": NEW})
+    assert page.later(0)["phase"] == "switching"
+    page.command.now("claimed", to={"commit": NEW})
+    assert page.later(50)["phase"] == "switching"
+    page.command.now("trying", to={"commit": NEW})
+    assert page.later(41)["phase"] == "stuck"
+
+
+def test_the_reason_not_to_update_follows_the_version_shown_beside_it() -> None:
+    page = Page()
+    assert page.later(0)["blocked"] is None
+
+    page.version = RunningVersion.model_validate({**dict(page.version), "ahead": 1})
+    assert "commits that main does not have" in page.later(1)["blocked"]
+    page.version = RunningVersion.model_validate({**dict(page.version), "ahead": 0})
+    assert page.later(1)["blocked"] is None
+    assert page.command.reads == 1
 
 
 def _refusal(page: Page) -> str:

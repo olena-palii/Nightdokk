@@ -7,7 +7,7 @@ from nightdokk.features.updates.models import RunningVersion
 
 InstallationPhase = Literal["none", "preparing", "switching", "stuck", "done", "failed"]
 SWITCH_SECONDS = 90
-_SWITCHING = ("ready", "claimed", "trying")
+SWITCHING = ("ready", "claimed", "trying")
 _NOT_PICKED_UP = (
     "Version {version} is installed, but the running Nightdokk has not switched to it. "
     "Stop Nightdokk on the computer and run npm start."
@@ -51,6 +51,7 @@ class UpdateRecord(BaseModel):
     to: InstalledVersion | None = None
     problem: str | None = None
     finished_at: datetime | None = Field(None, alias="finishedAt")
+    ready_at: datetime | None = Field(None, alias="readyAt")
     start_again: tuple[str, ...] = Field((), alias="startAgain")
     image: bool = False
 
@@ -89,15 +90,15 @@ def _short(update: UpdateRecord) -> str | None:
 
 
 def installation_of(
-    status: CommandStatus, running: str | None, seconds_in_phase: float
+    status: CommandStatus, running: str | None, seconds_of_switch: float
 ) -> Installation:
     update = status.update
     if update is None:
         return Installation()
     if update.phase == "preparing":
         shown = Installation(phase="preparing", step=update.step)
-    elif update.phase in _SWITCHING:
-        goes_on = status.supervised and seconds_in_phase < SWITCH_SECONDS
+    elif update.phase in SWITCHING:
+        goes_on = status.supervised and seconds_of_switch < SWITCH_SECONDS
         shown = _switch(update, goes_on=goes_on)
     else:
         shown = _result(update, running)
