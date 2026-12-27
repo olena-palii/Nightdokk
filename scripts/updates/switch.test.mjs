@@ -9,6 +9,7 @@ import { git, projectWithRemote, saveMigrations, write } from './testing.mjs';
 
 const REPOSITORY = path.resolve(import.meta.dirname, '../..');
 
+const FIRST = 'backend/src/nightdokk/adapters/sqlite/migrations/001_first.sql';
 const MIGRATION = 'backend/src/nightdokk/adapters/sqlite/migrations/002_second.sql';
 
 function world(context, { phase = 'ready', files = {} } = {}) {
@@ -19,7 +20,7 @@ function world(context, { phase = 'ready', files = {} } = {}) {
   const installed = path.join(versions, '0123456789ab-abcdef');
   const source = { 'containers/Containerfile': 'one', 'scripts/run.mjs': 'one' };
   write(project, source);
-  write(installed, { ...source, 'frontend/dist/index.html': 'new pages', [MIGRATION]: '', ...files });
+  write(installed, { ...source, 'frontend/dist/index.html': 'new pages', [FIRST]: '', [MIGRATION]: '', ...files });
   const store = new UpdateStore(versions);
   const from = { commit: git(project, 'rev-parse', 'HEAD'), folder: project };
   const to = { commit: 'b'.repeat(40), folder: installed };
@@ -31,6 +32,11 @@ function world(context, { phase = 'ready', files = {} } = {}) {
     const changed = change.call(this, edit);
     if (disk.unsure && this !== store) throw new Error('disk I/O error');
     return changed;
+  });
+  const read = UpdateStore.prototype.read;
+  context.mock.method(UpdateStore.prototype, 'read', function run() {
+    if (disk.broken && this !== store) throw new Error('disk I/O error');
+    return read.call(this);
   });
   const said = [];
   for (const name of ['log', 'warn', 'error']) context.mock.method(console, name, (line) => said.push(line));
@@ -254,17 +260,55 @@ for (const phase of ['ready', 'trying', 'preparing']) {
   });
 }
 
-test('after the code of the checkout an installed version that does not know the database is not chosen', (context) => {
-  const { project, databasePath, installed, store, start } = world(context, { phase: 'trying' });
+test('the checkout is chosen when only it knows the database', (context) => {
+  const { project, databasePath, installed, store } = world(context);
   const earlier = { commit: 'c'.repeat(40), folder: `${installed}-earlier` };
-  write(earlier.folder, { 'backend/src/nightdokk/adapters/sqlite/migrations/001_first.sql': '' });
+  write(earlier.folder, { [FIRST]: '' });
   store.change((state) => ({ ...state, project, current: earlier }));
-  start().versions.dropWaiting();
   assert.deepEqual(chosenVersion(databasePath, project), earlier);
   saveMigrations(databasePath, ['002_second.sql']);
-  store.change((state) => ({ ...state, update: { ...state.update, phase: 'trying' } }));
-  start().versions.dropWaiting();
+  assert.deepEqual(chosenVersion(databasePath, project), earlier);
+  write(project, { [FIRST]: '', [MIGRATION]: '' });
   assert.equal(chosenVersion(databasePath, project), null);
+  rmSync(earlier.folder, { recursive: true });
+  assert.deepEqual(chosenVersion(databasePath, project), earlier);
+});
+
+for (const phase of ['done', 'failed']) {
+  test(`a result "${phase}" that was saved with an error does not replace the next update`, async (context) => {
+    const { project, installed, store, update, disk, seconds, start } = world(context);
+    const { next, accept, failed } = start();
+    await next();
+    if (phase === 'failed') {
+      failed('It did not become healthy');
+      await next();
+    }
+    disk.unsure = true;
+    accept(phase === 'done' ? installed : project);
+    assert.equal(update().phase, phase);
+    disk.unsure = false;
+    const later = { id: 'two', phase: 'preparing' };
+    store.change((state) => ({ ...state, update: later }));
+    seconds(1);
+    assert.deepEqual(update(), later);
+  });
+}
+
+test('a state that cannot be read does not end a healthy version, and the next start waits for it', async (context) => {
+  const { installed, update, disk, seconds, pauses, tools, start } = world(context);
+  const { next, accept } = start();
+  await next();
+  disk.broken = true;
+  accept(installed);
+  tools.pause = async (milliseconds) => {
+    pauses.push(milliseconds);
+    disk.broken = false;
+  };
+  assert.equal(await next(), installed);
+  assert.deepEqual(pauses, [1_000]);
+  accept(installed);
+  seconds(1);
+  assert.equal(update().phase, 'done');
 });
 
 test('a version that waited is used after a later update was killed', async (context) => {

@@ -99,9 +99,8 @@ export class VersionSwitch {
     this.#store.change((state) => {
       if (!['ready', 'trying'].includes(state.update?.phase)) return null;
       console.log('The update that was waiting is dropped');
-      const current = state.current && this.#unknownTo(state.current.folder) === null ? state.current : null;
       const update = { ...state.update, phase: 'failed', problem: 'The code of the checkout was started instead' };
-      return { ...state, current, update };
+      return { ...state, update };
     });
   }
 
@@ -139,7 +138,7 @@ export class VersionSwitch {
   }
 
   #complain(error) {
-    if (!this.#complained) console.error(`The state of the update cannot be saved, so this is tried again: ${error.message}`);
+    if (!this.#complained) console.error(`The state of the update cannot be read or saved, so this is tried again: ${error.message}`);
     this.#complained = true;
   }
 
@@ -186,6 +185,18 @@ export class VersionSwitch {
   }
 
   async #next(tools) {
+    while (!tools.stopping()) {
+      try {
+        return await this.#choose(tools);
+      } catch (error) {
+        this.#complain(error);
+        await tools.pause(POLL_MS);
+      }
+    }
+    return null;
+  }
+
+  async #choose(tools) {
     this.#serving = false;
     this.#trial = null;
     this.#settleCutUpdate();
@@ -223,22 +234,24 @@ export class VersionSwitch {
   }
 
   #accept(folder) {
-    const { update } = this.#read();
     const finishedAt = new Date().toISOString();
     if (this.#trial) {
       const { from, project, to } = this.#trial;
-      const done = { ...update, phase: 'done', problem: null, finishedAt, startAgain: this.#changedSources(to.folder) };
-      this.#save((state) => ({ ...state, project, current: to, previous: from, running: folder, update: done }));
+      const done = { phase: 'done', problem: null, finishedAt, startAgain: this.#changedSources(to.folder) };
+      this.#finish(done, { project, current: to, previous: from, running: folder });
       console.log(`Version ${to.commit.slice(0, 7)} is running`);
     } else if (this.#problem) {
-      const failed = { ...update, phase: 'failed', problem: this.#problem, finishedAt };
-      this.#save((state) => ({ ...state, running: folder, update: failed }));
+      this.#finish({ phase: 'failed', problem: this.#problem, finishedAt }, { running: folder });
       console.log('The version before the update is running again');
     }
     this.#before = folder;
     this.#trial = null;
     this.#problem = null;
     this.#serving = true;
+  }
+
+  #finish(result, versions) {
+    this.#save((state) => (state.update?.phase === 'trying' ? { ...state, ...versions, update: { ...state.update, ...result } } : null));
   }
 
   #changedSources(folder) {
