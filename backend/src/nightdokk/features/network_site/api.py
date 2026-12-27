@@ -1,10 +1,12 @@
 import asyncio
 import errno
 import socket
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import monotonic
 
 import uvicorn
 from starlette.applications import Starlette
@@ -14,7 +16,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from nightdokk.features.connected_devices.models import NetworkAddress
 from nightdokk.features.connected_devices.service import DeviceRegistry
-from nightdokk.features.device_gate.api import DeviceGate, embedded_network_server
+from nightdokk.features.device_gate.api import DeviceGate, network_config
 from nightdokk.features.network_site.ports import SiteNotBuiltError, SiteUnavailableError
 
 _ENDS = "you disconnect it or turn remote access off"
@@ -56,10 +58,27 @@ def _product(app: ASGIApp, pages: Path) -> ASGIApp:
     return product
 
 
+class _EmbeddedServer(uvicorn.Server):
+    _deadline: float | None = None
+
+    @contextmanager
+    def capture_signals(self) -> Generator[None]:
+        yield
+
+    def finish(self, deadline: float) -> None:
+        self._deadline = asyncio.get_running_loop().time() + deadline - monotonic()
+        self.config.timeout_graceful_shutdown = None
+        self.should_exit = True
+
+    async def _wait_tasks_to_complete(self) -> None:
+        async with asyncio.timeout_at(self._deadline):
+            await super()._wait_tasks_to_complete()
+
+
 @dataclass(frozen=True)
 class _Listening:
     address: NetworkAddress
-    server: uvicorn.Server
+    server: _EmbeddedServer
     task: asyncio.Task[None]
 
 
@@ -122,13 +141,18 @@ class HomeNetworkSite:
     def _serve(self, listener: socket.socket, address: NetworkAddress, pages: Path) -> _Listening:
         cookie = f"nightdokk-{address.port}"
         gate = DeviceGate(_product(self._app, pages), self._registry, cookie, _ENDS)
-        server = embedded_network_server(gate)
+        server = _EmbeddedServer(network_config(gate))
         return _Listening(address, server, asyncio.create_task(server.serve([listener])))
 
     async def _stop(self, listening: _Listening | None) -> None:
         if listening is not None:
             listening.server.should_exit = True
             await asyncio.wait({listening.task})
+
+    async def finish(self, deadline: float) -> None:
+        if self._listening is not None:
+            self._listening.server.finish(deadline)
+        await self.close()
 
     async def close(self) -> None:
         listening, self._listening = self._listening, None

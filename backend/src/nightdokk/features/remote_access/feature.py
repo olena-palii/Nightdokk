@@ -23,6 +23,7 @@ class RemoteAccessWiring:
     clock: ClockPort
     home_address: Callable[[], str]
     build_site: Callable[[Path], str | None]
+    stop_deadline: Callable[[], float]
     port: int = _USUAL_PORT
     pause: Callable[[float], Awaitable[None]] = asyncio.sleep
 
@@ -43,6 +44,6 @@ def install(app: FastAPI, database: Database, wiring: RemoteAccessWiring) -> Non
             try:
                 yield state or {}
             finally:
-                await service.stop()
+                await service.stop(wiring.stop_deadline())
 
     app.router.lifespan_context = lifespan

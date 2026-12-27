@@ -20,6 +20,10 @@ class StartGate:
         self._deadline: float | None = None
         self._depth = _Depth()
 
+    @property
+    def stopping(self) -> bool:
+        return self._deadline is not None
+
     @contextmanager
     def starting(self) -> Generator[None]:
         depth = self._depth.value
@@ -36,10 +40,11 @@ class StartGate:
                 self._starting -= 1
                 self._condition.notify_all()
 
-    def stop(self, seconds: float) -> None:
+    def stop(self, seconds: float) -> float:
         with self._condition:
             if self._deadline is None:
                 self._deadline = monotonic() + seconds
+            return self._deadline
 
     def wait(self) -> bool:
         with self._condition:
