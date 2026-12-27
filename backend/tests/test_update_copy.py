@@ -140,6 +140,28 @@ def test_a_database_that_cannot_be_read_gives_way_to_the_copy_without_access(doc
     assert dock.devices() == []
 
 
+def test_a_repeated_restore_keeps_the_log_that_was_already_put_aside(
+    dock: Dock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dock.path.write_bytes(b"broken" * 1000)
+    dock.path.with_name("dock.db-wal").write_bytes(b"log")
+
+    replace = Path.replace
+
+    def cut_off_at_the_copy(source: Path, target: Path) -> None:
+        if source == dock.copy:
+            raise OSError("cut off")
+        replace(source, target)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(Path, "replace", cut_off_at_the_copy)
+        assert dock.run("restore") == 1
+    assert dock.run("restore") == 0
+    assert dock.is_old()
+    assert dock.replaced.read_bytes() == b"broken" * 1000
+    assert dock.replaced.with_name("replaced.db-wal").read_bytes() == b"log"
+
+
 @pytest.mark.parametrize("step", ["link", "replace", "replaced"])
 def test_a_restore_that_was_cut_off_can_be_repeated(
     dock: Dock, monkeypatch: pytest.MonkeyPatch, step: str

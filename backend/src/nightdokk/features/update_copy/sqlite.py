@@ -111,6 +111,7 @@ class UpdateCopy:
         if current == before:
             return False
         keep_only_current_access(self._copy, self._database)
+        _fold_log_into(self._copy, self._busy_seconds)
         _sync(self._copy)
         if current is not None:
             _fold_log_into(self._database, self._busy_seconds)
@@ -118,9 +119,9 @@ class UpdateCopy:
         return True
 
     def _replace_database(self, replaced: Path) -> None:
-        replaced.unlink(missing_ok=True)
-        _remove_logs(replaced)
-        if self._database.exists():
+        if self._database.exists() and not self._is_kept_as(replaced):
+            replaced.unlink(missing_ok=True)
+            _remove_logs(replaced)
             os.link(self._database, replaced)
         log = _beside(self._database, "-wal")
         if log.exists():
@@ -128,3 +129,6 @@ class UpdateCopy:
         _remove_logs(self._database)
         self._copy.replace(self._database)
         _sync(self._database.parent)
+
+    def _is_kept_as(self, replaced: Path) -> bool:
+        return replaced.exists() and replaced.samefile(self._database)
