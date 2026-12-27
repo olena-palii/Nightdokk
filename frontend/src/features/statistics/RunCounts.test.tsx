@@ -22,7 +22,7 @@ it('shows the same counts on the Agents page, in the mast and on Statistics', ()
   expect(screen.getByRole('tab', { name: /^Sessions/ })).toHaveTextContent(String(counts.sessions));
   cleanup();
 
-  window.location.hash = '#/statistics/efficiency';
+  window.location.hash = '#/statistics/overview';
   render(<PrototypeApp />);
   expect(
     screen.getByText(`${String(counts.working)} runs, ${String(counts.finished)} of them finished in the selected projects.`),

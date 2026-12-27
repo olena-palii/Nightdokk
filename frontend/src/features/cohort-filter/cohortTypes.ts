@@ -27,3 +27,13 @@ export const EMPTY_COHORT_FILTER: CohortFilter = {
   passedGate: 'all',
   tag: 'all',
 };
+
+export interface CohortPair {
+  a: CohortFilter;
+  b: CohortFilter;
+}
+
+export const PROVIDER_PAIR: CohortPair = {
+  a: { ...EMPTY_COHORT_FILTER, provider: 'claude' },
+  b: { ...EMPTY_COHORT_FILTER, provider: 'codex' },
+};

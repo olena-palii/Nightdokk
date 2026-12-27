@@ -3,13 +3,15 @@ import { laptop, phone, tabletPortrait } from './screens';
 
 test('statistics comparison fits a phone without overlapping or sideways scrolling', async ({ page }) => {
   await page.setViewportSize(phone);
-  await page.goto('/prototype.html#/statistics/discover');
+  await page.goto('/prototype.html#/statistics/overview');
   const finding = page.getByRole('listitem').filter({ hasText: 'fewer tokens' });
   const text = await finding.getByText(/^Claude \(/).boundingBox();
-  const action = await finding.getByRole('button', { name: 'Compare below' }).boundingBox();
+  const action = await finding.getByRole('button', { name: 'Compare' }).boundingBox();
   expect(text?.width).toBeGreaterThan(200);
   expect(action?.y).toBeGreaterThanOrEqual((text?.y ?? 0) + (text?.height ?? 0));
 
+  await finding.getByRole('button', { name: 'Compare' }).click();
+  await expect(page.getByRole('tab', { name: 'Compare', selected: true })).toBeVisible();
   const statistics = page.getByRole('table', { name: 'Claude against Codex, absolute numbers' });
   const beyond = await statistics.evaluate((table) => table.scrollWidth - (table.parentElement?.clientWidth ?? 0));
   expect(beyond).toBeLessThanOrEqual(1);
@@ -17,7 +19,7 @@ test('statistics comparison fits a phone without overlapping or sideways scrolli
 
 test('review history on a phone shows whole readable bars, opens on the newest and turns back to older ones', async ({ page }) => {
   await page.setViewportSize(phone);
-  await page.goto('/prototype.html#/statistics/review-cost');
+  await page.goto('/prototype.html#/statistics/reviews/cost');
   const history = page.getByRole('region', { name: 'First reviews, scrollable' });
   const bars = history.getByRole('button');
   await history.scrollIntoViewIfNeeded();
@@ -38,7 +40,7 @@ test('review history on a phone shows whole readable bars, opens on the newest a
 
 test('review history keeps its place when the screen turns', async ({ page }) => {
   await page.setViewportSize(phone);
-  await page.goto('/prototype.html#/statistics/review-cost');
+  await page.goto('/prototype.html#/statistics/reviews/cost');
   const chart = page.getByRole('region', { name: 'Steps', exact: true });
   const bars = chart.getByRole('list', { name: /oldest first$/ }).getByRole('button');
   await chart.scrollIntoViewIfNeeded();
@@ -57,7 +59,7 @@ test('review history keeps its place when the screen turns', async ({ page }) =>
 
 test('the explanation of a review bar is never cut off on a phone', async ({ page }) => {
   await page.setViewportSize(phone);
-  await page.goto('/prototype.html#/statistics/review-cost');
+  await page.goto('/prototype.html#/statistics/reviews/cost');
   const chart = page.getByRole('region', { name: 'Whole pull request', exact: true });
   const bar = chart.getByRole('button', { name: /^Pull request #63/ });
   for (const room of [120, 200, 240, 400]) {
@@ -79,7 +81,7 @@ test('the explanation of a review bar is never cut off on a phone', async ({ pag
 });
 
 test('every review bar reaches its number, also for values below one', async ({ page }) => {
-  await page.goto('/prototype.html#/statistics/review-cost');
+  await page.goto('/prototype.html#/statistics/reviews/cost');
   const steps = page.getByRole('list', { name: 'Steps in steps per changed line, oldest first' });
   await expect(steps).toBeVisible();
   const gaps = await steps.getByRole('button').evaluateAll((bars) =>
@@ -95,7 +97,7 @@ test('every review bar reaches its number, also for values below one', async ({ 
 
 test('the agents of each profile stay in one row, and a phone goes through the profiles in a circle', async ({ page }) => {
   await page.setViewportSize(laptop);
-  await page.goto('/prototype.html#/statistics/efficiency');
+  await page.goto('/prototype.html#/statistics/profiles');
   const agents = page.getByRole('region', { name: /^Agents of / });
   await expect(agents).toHaveCount(3);
   const tops = await agents.evaluateAll((all) => all.map((agent) => agent.getBoundingClientRect().top));
@@ -110,9 +112,9 @@ test('the agents of each profile stay in one row, and a phone goes through the p
   }
 });
 
-test('every profile name on Efficiency and Reviews opens that profile in Stages, and Back returns to the tab', async ({ page }) => {
+test('every profile name on Profiles and Reviews opens that profile in Stages, and Back returns to the tab', async ({ page }) => {
   for (const [tab, places] of [
-    ['efficiency', 4],
+    ['profiles', 4],
     ['reviews', 2],
   ] as const) {
     await page.goto(`/prototype.html#/statistics/${tab}`);
