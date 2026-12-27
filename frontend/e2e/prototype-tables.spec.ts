@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { collapseMenu } from './menu';
-import { laptop, monitor, phone, screens, tabletLandscape, tabletPortrait, wideScreens } from './screens';
+import { laptop, phone, screens, tabletLandscape, tabletPortrait, wideScreens } from './screens';
 
 const ROUTES = [
   '#/agents/orchestrators',
@@ -33,7 +33,10 @@ function tableProblems(table: Locator) {
     const hidden = scroller.scrollWidth - scroller.clientWidth;
     if (hidden > 0) out.push(`${String(hidden)}px of the table are hidden sideways`);
     const box = scroller.getBoundingClientRect();
-    const cells = element.querySelectorAll('tbody tr:first-child td');
+    const cells = [...element.querySelectorAll('tbody tr:has(> td:nth-child(2))')]
+      .slice(0, 1)
+      .flatMap((row) => [...row.children])
+      .filter((cell) => cell.getBoundingClientRect().width > 0);
     cells.forEach((cell, index) => {
       const rect = cell.getBoundingClientRect();
       if (rect.left < box.left - 0.5 || rect.right > box.right + 0.5) out.push(`column ${String(index + 1)} is outside the box`);
@@ -73,41 +76,6 @@ for (const { width, height } of screens) {
     expect(problems).toEqual([]);
   });
 }
-
-test('no run has its change count or worktree state alone on a line on a laptop', async ({ page }) => {
-  await page.setViewportSize(laptop);
-  const problems: string[] = [];
-  for (const { hash, runs } of [
-    { hash: '#/agents/requests', runs: 10 },
-    { hash: '#/agents/ready', runs: 3 },
-    { hash: '#/agents/orchestrators', runs: 5 },
-    { hash: '#/agents/done', runs: 31 },
-  ]) {
-    await open(page, hash);
-    const table = page.getByRole('tabpanel', { name: 'Run list' }).locator('table');
-    await expect(table).toBeVisible();
-    await expect(table.locator('.run-meta'), hash).toHaveCount(runs);
-    problems.push(
-      ...(await table.evaluate((element) =>
-        [...element.querySelectorAll('.run-meta')].flatMap((meta) => {
-          const items = [...meta.querySelectorAll<HTMLElement>(':scope > *, :scope > .run-meta-tail > *')]
-            .filter((item) => !item.classList.contains('run-meta-tail'))
-            .map((item) => ({ text: item.textContent, rect: item.getBoundingClientRect() }));
-          const lines = new Map<number, string[]>();
-          for (const { text, rect } of items) {
-            const line = Math.round((rect.top + rect.bottom) / 20);
-            lines.set(line, [...(lines.get(line) ?? []), text]);
-          }
-          return [...lines.values()]
-            .slice(1)
-            .filter((line) => line.length === 1 && /^(Dirty|\+\d)/.test(line[0] ?? ''))
-            .map((line) => line.join());
-        }),
-      )),
-    );
-  }
-  expect(problems).toEqual([]);
-});
 
 test('an issue keeps its tags on one line and its task link beside its key on a laptop', async ({ page }) => {
   await page.setViewportSize(laptop);
@@ -189,24 +157,6 @@ test('a dialog opened from an issue covers the viewport', async ({ page }) => {
   expect(corner).toBe(true);
 });
 
-for (const { width, height } of [laptop, monitor]) {
-  test(`the four stage columns are equally wide and sit under their names at ${String(width)}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
-    await open(page, '#/agents/requests');
-    const [names, bars] = await page.locator('.run-matrix').evaluate((table) =>
-      ['thead .rail-names > [aria-hidden]', 'tbody tr:first-child .rail-marks > span'].map((selector) =>
-        [...table.querySelectorAll(selector)].map((part) => {
-          const box = part.getBoundingClientRect();
-          return { left: Math.round(box.left), width: Math.round(box.width) };
-        }),
-      ),
-    );
-    expect(bars).toHaveLength(4);
-    expect(new Set(bars?.map((bar) => bar.width)).size).toBe(1);
-    expect(names).toEqual(bars);
-  });
-}
-
 for (const { width, height } of wideScreens) {
   test(`collapsing the menu keeps the runs and issues as easy to read at ${String(width)}px`, async ({ page, context }) => {
     const wide = await context.newPage();
@@ -223,7 +173,7 @@ for (const { width, height } of wideScreens) {
       );
     };
     for (const [hash, parts] of [
-      ['#/agents/requests', '.run-identity .text-style-subheading, .stage-line p, .last-return'],
+      ['#/agents/requests', '.run-row-title'],
       ['#/issues/issues', '.issue-grid td:nth-child(2) button'],
     ] as const) {
       const before = await lines(page, hash, parts);

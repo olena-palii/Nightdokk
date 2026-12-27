@@ -9,7 +9,9 @@ import { ImprovementLoop } from '@/features/improvement-loop/ImprovementLoop';
 import { PreventionOrigin } from '@/features/definition-link/DefinitionLink';
 import { PreventionReportView } from '@/features/prevention-report/PreventionReportView';
 import { IssueDialog } from '@/features/issue-form/IssueDialog';
-import { IssueTable } from './IssueTable';
+import { CleanIssueList } from '@/features/list-designs/CleanIssueList';
+import { useListDesign } from '@/features/list-designs/listDesign';
+import { IssueTable, noIssuesText } from './IssueTable';
 import { PreventionTable } from '@/features/prevention-table/PreventionTable';
 import { countTags, preventionReport, type PreventionSources } from '@/features/prevention-report/preventionReport';
 import { useLoopLinks } from '@/features/loop-links/loopLinks';
@@ -61,6 +63,7 @@ export function IssuesView({ tab, dialog, onDialogChange, tag, onTagChange, onOp
   const { isProjectVisible } = useProjectsStore();
   const [query, setQuery] = useState('');
   const { openTag } = useLoopLinks();
+  const design = useListDesign();
 
   const visibleIssues = useMemo(
     () => issues.filter((issue) => isProjectVisible(issue.projectId)).sort(byOpenSeverityDate),
@@ -80,6 +83,13 @@ export function IssuesView({ tab, dialog, onDialogChange, tag, onTagChange, onOp
     );
   }
 
+  const searching = Boolean(query.trim());
+  const list = {
+    issues: listedIssues,
+    onTagChange,
+    onOpenRun,
+    onEditIssue: (issueId: string) => onDialogChange({ kind: 'edit', issueId }),
+  };
   const clearTag = () => onTagChange(undefined);
 
   return (
@@ -92,7 +102,7 @@ export function IssuesView({ tab, dialog, onDialogChange, tag, onTagChange, onOp
             : 'One row per kind of issue. Look first at the kinds that came back after an experiment.'
         }
       />
-      <ImprovementLoop current={tab === 'issues' ? 'issues' : 'prevention'} />
+      {!design && <ImprovementLoop current={tab === 'issues' ? 'issues' : 'prevention'} />}
 
       {tab === 'issues' ? (
         <>
@@ -109,13 +119,11 @@ export function IssuesView({ tab, dialog, onDialogChange, tag, onTagChange, onOp
               New issue
             </Button>
           </div>
-          <IssueTable
-            issues={listedIssues}
-            searching={Boolean(query.trim())}
-            onTagChange={onTagChange}
-            onOpenRun={onOpenRun}
-            onEditIssue={(issueId) => onDialogChange({ kind: 'edit', issueId })}
-          />
+          {design ? (
+            <CleanIssueList {...list} design={design} emptyText={noIssuesText(searching)} />
+          ) : (
+            <IssueTable {...list} searching={searching} />
+          )}
         </>
       ) : (
         <PreventionTable tagRows={tagRows} sources={sources} onTagChange={onTagChange} />

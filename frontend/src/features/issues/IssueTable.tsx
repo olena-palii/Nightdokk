@@ -68,6 +68,9 @@ function IssueRow({ issue, onTagChange, onOpenRun, onEditIssue }: IssueActions &
   );
 }
 
+export const noIssuesText = (searching: boolean) =>
+  searching ? 'No issue has this key or title.' : 'No issues for the selected projects.';
+
 export function IssueTable({
   issues,
   searching,
@@ -79,7 +82,7 @@ export function IssueTable({
   if (issues.length === 0) {
     return (
       <Panel>
-        <EmptyState>{searching ? 'No issue has this key or title.' : 'No issues for the selected projects.'}</EmptyState>
+        <EmptyState>{noIssuesText(searching)}</EmptyState>
       </Panel>
     );
   }

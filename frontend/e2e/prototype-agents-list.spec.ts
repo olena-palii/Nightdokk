@@ -29,52 +29,63 @@ async function columnWidths(page: Page) {
   return page.getByRole('columnheader').evaluateAll((headers) => headers.map((header) => Math.round(header.getBoundingClientRect().width)));
 }
 
-for (const { width, height } of [laptop, tabletLandscape] as const) {
-  test(`your move widens no column, with or without an open run, at ${String(width)}x${String(height)}`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
-    for (const path of ['requests/run-118', 'ready/run-103', 'requests', 'ready']) {
-      await page.goto(`/prototype.html#/agents/${path}/overview`);
-      await expect(page.getByRole('table')).toBeVisible();
-      const withMoves = await columnWidths(page);
-      const style = await page.addStyleTag({ content: '.owner-move { display: none }' });
-      expect(await columnWidths(page)).toEqual(withMoves);
-      await style.evaluate((element) => element.parentNode?.removeChild(element));
-    }
-  });
+async function cellBoxes(page: Page) {
+  return page
+    .getByRole('tabpanel', { name: 'Run list' })
+    .locator('tbody tr')
+    .evaluateAll((rows) =>
+      rows.map((row) =>
+        [...row.children]
+          .map((cell) => cell.getBoundingClientRect())
+          .map(({ x, y, width, height }) => [x, y, width, height].map(Math.round).join())
+          .join(' '),
+      ),
+    );
 }
 
-async function moves(page: Page) {
-  return page.locator('.owner-move').evaluateAll((labels) =>
-    labels.map((label) => {
-      const range = document.createRange();
-      range.selectNodeContents(label);
-      const text = range.getBoundingClientRect();
-      const box = label.getBoundingClientRect();
-      return {
-        label: label.textContent,
-        lines: Math.round(box.height / 16),
-        shown: text.bottom <= box.bottom + 1 && text.right <= box.right + 1,
-      };
-    }),
-  );
-}
-
-test('your move stays on one line and hides when the column is too narrow for it', async ({ page }) => {
-  for (const { width, height } of [monitor, laptop, tabletLandscape, phone]) {
-    await page.setViewportSize({ width, height });
-    for (const path of width < 1024 ? ['requests', 'ready'] : ['requests', 'ready', 'ready/run-103/report']) {
-      await page.goto(`/prototype.html#/agents/${path}`);
-      await expect(page.locator('.owner-move').first()).toBeVisible();
-      expect((await moves(page)).filter((move) => move.lines !== 1 || !move.shown)).toEqual([]);
-    }
+for (const { width, height } of [monitor, laptop, tabletLandscape]) {
+  for (const list of ['agents/requests', 'agents/done', 'sessions/active']) {
+    test(`opening a run in ${list} moves nothing in the list at ${String(width)}x${String(height)}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto(`/prototype.html#/${list}`);
+      const row = page.locator('tbody tr[aria-selected]').nth(4);
+      await expect(row).toBeVisible();
+      const before = await cellBoxes(page);
+      expect(before.length).toBeGreaterThan(5);
+      await row.locator('.run-row-title').click();
+      await expect(page.getByRole('separator', { name: 'Resize run details' })).toBeVisible();
+      expect(await cellBoxes(page)).toEqual(before);
+    });
   }
-  await page.setViewportSize(laptop);
-  await page.goto('/prototype.html#/agents/ready');
-  await page
-    .locator('.owner-move')
-    .first()
-    .evaluate((label) => (label.textContent = 'Ask the agent to fix it'));
-  expect((await moves(page))[0]).toEqual({ label: 'Ask the agent to fix it', lines: 1, shown: false });
+}
+
+test('a run on a phone starts with its number, then the title, the reason, and the stage with the cost', async ({ page }) => {
+  await page.setViewportSize(phone);
+  await page.goto('/prototype.html#/agents/requests');
+  const row = page.getByRole('tabpanel', { name: 'Run list' }).locator('tbody tr').filter({ hasText: 'run-110' });
+  const middle = async (locator: ReturnType<typeof row.getByText>) => {
+    const box = await locator.boundingBox();
+    if (!box) throw new Error('Not shown');
+    return { x: box.x, y: box.y + box.height / 2, width: box.width };
+  };
+  const [number, task, pull, repository] = [
+    await middle(row.getByText('run-110')),
+    await middle(row.getByRole('link', { name: 'ND-33' })),
+    await middle(row.getByRole('button', { name: '#220' })),
+    await middle(row.getByRole('link', { name: 'Nightdokk' })),
+  ];
+  for (const link of [task, pull, repository]) expect(Math.abs(link.y - number.y)).toBeLessThanOrEqual(3);
+  const title = await middle(row.getByRole('button', { name: 'Unify hover colors on secondary buttons' }));
+  const reason = await middle(row.getByText('Waiting for your permission to push the review fix'));
+  const round = await middle(row.getByText('1/7'));
+  const cost = await middle(row.getByText('$0.17'));
+  expect([number.y, title.y, reason.y, round.y]).toEqual([number.y, title.y, reason.y, round.y].sort((a, b) => a - b));
+  expect(title.y - number.y).toBeGreaterThan(12);
+  expect(reason.y - title.y).toBeGreaterThan(12);
+  expect(round.y - reason.y).toBeGreaterThan(12);
+  expect(Math.abs(cost.y - round.y)).toBeLessThanOrEqual(3);
+  const rowWidth = (await row.boundingBox())?.width ?? 0;
+  expect(reason.width).toBeGreaterThan(rowWidth * 0.85);
 });
 
 test('the day rows take no width from the run titles beside an open run', async ({ page }) => {

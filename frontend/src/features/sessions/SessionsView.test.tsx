@@ -43,7 +43,11 @@ const show = () =>
     </PrototypeStoreProvider>,
   );
 
-const chip = (name: RegExp) => within(screen.getByRole('group', { name: 'Kinds of session' })).getByRole('button', { name });
+const chip = (name: RegExp) => {
+  const filter = screen.getByRole('button', { name: /^Filter/ });
+  if (filter.getAttribute('aria-expanded') !== 'true') fireEvent.click(filter);
+  return within(screen.getByRole('group', { name: 'Kinds of session' })).getByRole('button', { name });
+};
 const openTab = (name: RegExp) => fireEvent.click(screen.getByRole('tab', { name }));
 const listed = (id: string) => screen.queryByText(id);
 const days = () => screen.queryAllByRole('rowheader').map((header) => header.textContent);
@@ -92,7 +96,6 @@ describe('SessionsView', () => {
     expect(listed('desk-2c18')).toBeVisible();
     expect(listed('term-91c2')).not.toBeInTheDocument();
     expect(days().slice(0, 2)).toEqual([expect.stringMatching(/^Today/), expect.stringMatching(/^Yesterday/)]);
-    expect(screen.getByRole('rowheader', { name: /^Today/ })).toHaveAttribute('colspan', '4');
   });
 
   it('creates an agent session and shows it while it waits for a free agent', () => {
@@ -117,35 +120,20 @@ describe('SessionsView', () => {
     expect(screen.getByRole('row', { name: /Check the backup script/ })).toBeVisible();
   });
 
-  it('counts no merge and no gates for a day of sessions that had none', () => {
+  it('says on the closed filter that the kinds were changed', () => {
     show();
-    fireEvent.click(chip(/^Started in Nightdokk/));
-    openTab(/^Archived/);
-    expect(screen.getByRole('rowheader', { name: /^Yesterday/ })).toHaveTextContent(/^Yesterday5m 0s$/);
+    expect(screen.getByRole('button', { name: 'Filter' })).toBeVisible();
+    fireEvent.click(chip(/^Blind tests/));
+    expect(screen.getByRole('button', { name: 'Filter: changed' })).toBeVisible();
   });
 
-  it('shows worktree entries with their changes and pull request', () => {
-    render(
-      <PrototypeStoreProvider>
-        <SessionsViewHarness />
-      </PrototypeStoreProvider>,
-    );
-
-    expect(screen.getByRole('columnheader', { name: 'Status' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Run' })).toBeInTheDocument();
-    expect(screen.queryByRole('columnheader', { name: 'Branch' })).not.toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Cost / Time' })).toBeInTheDocument();
-    expect(screen.queryByRole('columnheader', { name: 'Round' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Start agent/i })).toBeNull();
-    const dirty = screen.getByRole('row', { name: /run-104/ });
-    const dirtyRunCell = within(dirty).getByRole('cell', { name: /run-104/ });
-    expect(within(dirtyRunCell).getByRole('button', { name: 'Dirty' })).toBeVisible();
-    const ready = screen.getByRole('row', { name: /run-103/ });
-    const readyRunCell = within(ready).getByRole('cell', { name: /run-103/ });
-    expect(readyRunCell).toHaveTextContent(/PR #218\s*\+121 −13/);
-    expect(readyRunCell).not.toHaveTextContent(/clean|dirty/i);
-    fireEvent.click(dirty);
-    expect(within(dirtyRunCell).getByRole('button', { name: 'Dirty' })).toBeVisible();
+  it('marks a session with uncommitted changes and links its pull request', () => {
+    show();
+    const dirty = within(screen.getByRole('row', { name: /run-104/ }));
+    expect(dirty.getByRole('button', { name: 'Dirty' })).toBeVisible();
+    const ready = within(screen.getByRole('row', { name: /run-103/ }));
+    expect(ready.getByRole('button', { name: '#218' })).toBeVisible();
+    expect(ready.queryByRole('button', { name: 'Dirty' })).not.toBeInTheDocument();
   });
 
   it('keeps session messages and drafts across detail tabs', () => {

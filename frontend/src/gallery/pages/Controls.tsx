@@ -13,8 +13,6 @@ import {
   CountBadge,
   ColorDot,
   ComparisonBars,
-  CoverPane,
-  coverColumns,
   Dialog,
   DictationButton,
   appendDictation,
@@ -45,6 +43,7 @@ import {
 import { priorities } from '@/domain/priority';
 import { PriorityBadge } from '@/features/priority-badge/PriorityBadge';
 import { Example, Section } from '@/gallery/chrome';
+import { DetailsOverList } from './DetailsOverList';
 
 export function ButtonsPage() {
   return (
@@ -415,18 +414,7 @@ export function TabsMetersPage() {
         </ChartMark>
       </Section>
 
-      <Section title="Details over a list">
-        <div className={`grid h-48 w-full grid-cols-1 gap-4 ${coverColumns}`}>
-          <Panel padding="md" className="isolate">
-            The list keeps its width while the details cover it.
-          </Panel>
-          <CoverPane label="Resize example details" storageKey="nightdokk:gallery-cover">
-            <Panel padding="md" className="flex-1">
-              Drag the handle to the left.
-            </Panel>
-          </CoverPane>
-        </div>
-      </Section>
+      <DetailsOverList />
 
       <Section title="Meters" className="grid grid-cols-1 gap-4 @lg:grid-cols-2">
         <Example title="Context usage (42%)">

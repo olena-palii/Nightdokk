@@ -41,6 +41,7 @@ export const RUN_AGENT_SEEDS: Record<string, AgentSeed> = {
   'run-111': { agent: 'Nori', profile: DEFAULT_PROFILE, report: 'Light and dark palettes share one set of tokens now. Merged.' },
   'run-112': { agent: 'Nori', profile: DEFAULT_PROFILE, report: 'The acceptance criteria render as a checklist on the report. Merged.' },
   'run-113': { agent: 'Nori', profile: DEFAULT_PROFILE, report: 'Runs that wait for an answer now have an inline reply box. Merged.' },
+  'run-120': { agent: 'Fern', profile: DEFAULT_PROFILE, report: 'You stopped me while I compared the totals with the statement.' },
   'run-114': { agent: 'Fern', profile: DEFAULT_PROFILE, report: "Re-importing a statement no longer doubles rows. The main branch changed the same lines, so I'm merging it and answering two review comments." },
   'run-115': {
     agent: 'Nori', profile: DEFAULT_PROFILE,

@@ -13,6 +13,6 @@ for (const { width, height } of [laptop, tabletLandscape, tabletPortrait, phone]
 
     await accept.click();
     await page.goto('/prototype.html#/agents/running/run-119/overview');
-    await expect(page.getByText('Continuing without CI. Agent review started').first()).toBeVisible();
+    await expect(page.getByText('Continuing without CI. Agent review started').filter({ visible: true }).first()).toBeVisible();
   });
 }

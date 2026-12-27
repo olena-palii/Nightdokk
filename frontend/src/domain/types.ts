@@ -199,7 +199,7 @@ export interface RunEvent {
 export interface PullRequestSummary {
   number: number;
   title: string;
-  state: 'draft' | 'open' | 'merged';
+  state: 'draft' | 'open' | 'merged' | 'closed';
   checks: { passed: number; failed: number; pending: number };
   review: 'awaiting_you' | 'approved' | 'none';
   conflict: boolean;

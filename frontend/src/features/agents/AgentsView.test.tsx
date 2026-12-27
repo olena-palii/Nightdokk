@@ -109,21 +109,25 @@ describe('AgentsView', () => {
     expect(screen.queryByRole('link', { name: /Fix rounding/ })).not.toBeInTheDocument();
   });
 
-  it('shows failure reasons in the table only while no details are open', () => {
+  it('keeps every column and the failure reason in the list while details are open', () => {
     render(
       <PrototypeStoreProvider>
         <AgentsViewHarness initialTab="requests" />
       </PrototypeStoreProvider>,
     );
+    const table = within(screen.getByRole('table'));
+    const labels = ['State', 'ID', 'Run', 'Why', 'Stage', 'Repository', 'AI', 'Time · Cost'];
+    const columns = () => table.getAllByRole('columnheader').map((header) => header.textContent);
+    expect(columns()).toEqual(labels);
     const row = screen.getByRole('row', { name: /run-108/ });
     const error = 'Container stopped: out of memory';
-    expect(within(row).getByRole('note', { name: 'Run failure' })).toHaveTextContent(error);
+    expect(within(row).getByText(error)).toBeVisible();
     fireEvent.click(row);
-    expect(within(screen.getByRole('table')).queryByRole('note', { name: 'Run failure' })).not.toBeInTheDocument();
-    const details = screen.getAllByRole('note', { name: 'Run failure' }).filter((note) => !note.closest('table'));
-    expect(details.map((note) => note.textContent)).toEqual([`${error}. The test process used 4.0 GB of the 4 GB limit.`]);
-    fireEvent.click(screen.getByRole('button', { name: 'Close run details' }));
-    expect(within(screen.getByRole('table')).getByText(error)).toBeVisible();
+    expect(columns()).toEqual(labels);
+    expect(within(row).getByText(error)).toBeVisible();
+    expect(screen.getByRole('note', { name: 'Run failure' })).toHaveTextContent(
+      `${error}. The test process used 4.0 GB of the 4 GB limit.`,
+    );
   });
 
   it('keeps your review comment across tabs and sends it back to Work without opening full review', () => {
@@ -191,52 +195,52 @@ describe('AgentsView', () => {
     expect(screen.getByText('run-104')).toBeInTheDocument();
   });
 
-  it('compares stage results, active work and rounds across runs', () => {
+  it('shows the reason, stage, round, repository, time and cost of a run in its row', () => {
     render(
       <PrototypeStoreProvider>
         <AgentsViewHarness initialTab="requests" />
       </PrototypeStoreProvider>,
     );
+    const row = (id: RegExp) => within(screen.getByRole('row', { name: id }));
+    const goTo = (name: RegExp) =>
+      fireEvent.click(within(screen.getByRole('tablist', { name: 'Agents view sections' })).getByRole('tab', { name }));
 
-    const headers = screen.getAllByRole('columnheader');
-    const labels = ['Status', 'Agent & run', 'Work G1 Checks G2 Review You', 'Round', 'Issues', 'Cost · Time'];
-    expect(headers).toHaveLength(labels.length);
-    headers.forEach((header, index) => {
-      expect(header).toHaveAccessibleName(labels[index]);
-    });
-    expect(screen.getByText('run-104')).toBeInTheDocument();
-    expect(screen.getByText('1h 5m')).toBeInTheDocument();
-    const waiting = within(screen.getByRole('row', { name: /run-104/ }));
-    expect(waiting.getByRole('cell', { name: /^\$0\.53/ })).toHaveTextContent('1h 5m');
-    expect(waiting.getByRole('cell', { name: 'Needs youAnswer' })).toBeVisible();
-    const stage = waiting.getByRole('cell', { name: /Work Waiting/ });
-    expect(stage).toHaveTextContent('Waiting for your choice on gallery entry point');
-    const stages = waiting.getByRole('img', { name: /^Stages\./ });
-    expect(stages).toHaveAccessibleName(/Work: needs you; Checks: not started; Agent review: not started; You: not started/);
-    expect(waiting.getByRole('img', { name: 'Round 1 of 7.' })).toHaveTextContent('1/7');
-    const viewTabs = within(screen.getByRole('tablist', { name: 'Agents view sections' }));
-    fireEvent.click(viewTabs.getByRole('tab', { name: /^Ready/ }));
-    expect(screen.getByRole('button', { name: 'PR #218' })).toBeInTheDocument();
-    expect(screen.getByText('43m 8s')).toBeInTheDocument();
-    const conflict = within(screen.getByRole('row', { name: /run-115/ }));
-    expect(conflict.getByRole('button', { name: 'Needs youDecide' })).toBeVisible();
-    const ready = within(screen.getByRole('row', { name: /run-103/ }));
-    expect(ready.getByRole('button', { name: 'ReviewDecide' })).toBeVisible();
-    expect(ready.getByRole('img', { name: /You: ready for review/ })).toBeVisible();
-    fireEvent.click(viewTabs.getByRole('tab', { name: /^Running/ }));
-    const sentBackRow = within(screen.getByRole('row', { name: /run-114/ }));
-    expect(sentBackRow.getByRole('cell', { name: 'Working' })).toBeVisible();
-    expect(sentBackRow.getByRole('img', { name: /Work: working, attempt 3/ })).toHaveAccessibleName(/Work: working, attempt 3/);
-    const rounds = sentBackRow.getByRole('img', { name: /^Round 3 of 7\. Round 2 was sent back by Checks/ });
-    expect(rounds).toHaveTextContent('3/7');
-    expect(sentBackRow.getByText(/^Checks:/)).toHaveTextContent('Checks:');
-    const queued = within(screen.getByRole('row', { name: /run-109/ }));
-    expect(queued.getByText('Queued')).toBeVisible();
-    expect(queued.getByRole('img', { name: /(not started.*){4}/ })).toHaveAccessibleName(/(not started.*){4}/);
-    expect(queued.queryByRole('img', { name: /^Round/ })).not.toBeInTheDocument();
-    fireEvent.click(sentBackRow.getByRole('cell', { name: /^Work/ }));
-    expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.queryByRole('columnheader', { name: 'Round' })).not.toBeInTheDocument();
+    const waiting = row(/run-104/);
+    expect(waiting.getByRole('img', { name: 'Needs you' })).toBeVisible();
+    expect(waiting.getByRole('cell', { name: 'Answer · Waiting for your choice on gallery entry point' })).toBeVisible();
+    expect(waiting.getByRole('img', { name: /^Stages\./ })).toHaveAccessibleName(
+      /Work: needs you; Checks: not started; Agent review: not started; You: not started/,
+    );
+    expect(waiting.getByText('1/7')).toBeVisible();
+    expect(waiting.getByRole('link', { name: 'Nightdokk' })).toHaveAttribute('href', 'https://github.com/nightdokk-demo/nightdokk');
+    expect(waiting.getByRole('cell', { name: '1h 5m · $0.53' })).toBeVisible();
+
+    goTo(/^Ready/);
+    expect(row(/run-103/).getByRole('button', { name: '#218' })).toHaveAttribute('title', 'Pull request #218: Open');
+    expect(row(/run-103/).getByRole('cell', { name: /^Review ready · / })).toBeVisible();
+    expect(row(/run-115/).getByRole('cell', { name: /^Merge conflict · / })).toBeVisible();
+
+    goTo(/^Running/);
+    expect(row(/run-114/).getByRole('cell', { name: /^Work · Merging main/ })).toBeVisible();
+    expect(row(/run-114/).getByText('3/7')).toBeVisible();
+    expect(row(/run-109/).getByRole('img', { name: /(not started.*){4}/ })).toBeVisible();
+  });
+
+  it('names how each finished run ended, with the round it stopped in', () => {
+    render(
+      <PrototypeStoreProvider>
+        <AgentsViewHarness initialTab="done" />
+      </PrototypeStoreProvider>,
+    );
+    const merged = within(screen.getByRole('row', { name: /run-112/ }));
+    expect(merged.getByRole('cell', { name: 'Merged' })).toBeVisible();
+    expect(merged.getByRole('cell', { name: '18:19' })).toBeVisible();
+    const cancelled = within(screen.getByRole('row', { name: /run-120/ }));
+    expect(cancelled.getByRole('img', { name: 'Cancelled' })).toBeVisible();
+    expect(cancelled.getByRole('cell', { name: 'Cancelled by you' })).toBeVisible();
+    expect(cancelled.getByRole('button', { name: '#225' })).toHaveAttribute('title', 'Pull request #225: Closed');
+    expect(cancelled.getByText('2/7')).toBeVisible();
+    expect(cancelled.queryByText(/^\d\d:\d\d$/)).not.toBeInTheDocument();
   });
 
   it('opens RunDetailPanel when clicking a run row and switches detail tabs', () => {
@@ -392,7 +396,8 @@ describe('AgentsView', () => {
     expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.queryByRole('heading', { name: 'Stages' })).toBeNull();
     expect(screen.getByRole('group', { name: 'Run status' })).toHaveTextContent(/Round \d+ \/ \d+/);
-    expect(screen.getAllByRole('img', { name: /^Stages/ })).toHaveLength(1);
+    const outsideList = screen.getAllByRole('img', { name: /^Stages/ }).filter((stages) => !stages.closest('table'));
+    expect(outsideList).toHaveLength(1);
     expect(screen.getByRole('region', { name: 'Stage proof' })).toBeVisible();
     expect(screen.getByRole('region', { name: 'Review gate' })).toBeVisible();
     expect(screen.getByRole('region', { name: 'Artifacts' })).toBeVisible();

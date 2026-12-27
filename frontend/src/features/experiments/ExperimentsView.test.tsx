@@ -69,9 +69,9 @@ describe('ExperimentsView', () =>
     fireEvent.click(within(reportFilter).getByRole('button', { name: 'GrandCapital' }));
     expect(screen.getByText('Affected Issues (0)')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: /Runs/ }));
-    expect(screen.getByText('Related Runs (16)')).toBeInTheDocument();
+    expect(screen.getByText('Related Runs (17)')).toBeInTheDocument();
     fireEvent.click(within(reportFilter).getByRole('button', { name: 'All projects' }));
-    expect(screen.getByText('Related Runs (40)')).toBeInTheDocument();
+    expect(screen.getByText('Related Runs (41)')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '← Back to Experiments' }));
     expect(screen.getByRole('heading', { name: 'Experiments' })).toBeInTheDocument();

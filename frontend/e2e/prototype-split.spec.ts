@@ -28,6 +28,13 @@ for (const { width, height } of [laptop, tabletLandscape]) {
       await expect(details(page)).toBeVisible();
       const list = await box(page, '.run-split-list');
       const before = await box(page, '.run-panel');
+      const grip = await details(page).boundingBox();
+      expect(grip?.x).toBeGreaterThanOrEqual(before.x);
+      const [uncovered, covered] = await page.evaluate(
+        ([edge, y]) => [edge - 2, edge + 2].map((x) => Boolean(document.elementFromPoint(x, y)?.closest('.run-split-list'))),
+        [before.x, list.y + 80] as const,
+      );
+      expect([uncovered, covered]).toEqual([true, false]);
 
       await drag(page, details(page), -150);
       const wider = await box(page, '.run-panel');

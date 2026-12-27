@@ -49,7 +49,7 @@ const PAGES = [
   {
     route: 'agents/requests',
     title: 'Agents',
-    ready: 'Needs you',
+    ready: 'Permission',
     shapes: [
       '.level > *',
       '.rail-marks > [data-phase="done"] > i',
