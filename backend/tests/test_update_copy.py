@@ -1,8 +1,9 @@
 import fcntl
 import os
 import sqlite3
-from contextlib import closing
+from contextlib import closing, redirect_stderr
 from datetime import UTC, datetime, timedelta
+from io import StringIO
 from pathlib import Path
 from uuid import uuid4
 
@@ -351,15 +352,16 @@ def test_a_folder_of_copies_that_is_a_link_is_refused(
     assert dock.copy.read_bytes() == kept
 
 
-def test_no_copy_is_made_of_a_damaged_database(
+def test_a_damaged_database_does_not_replace_the_copy_before(
     dock: Dock, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    kept = dock.copy.read_bytes()
     _damage_table(dock.path, "sessions")
 
     assert dock.run("make") == 1
 
     assert "damaged" in capsys.readouterr().err
-    assert not dock.copy.exists()
+    assert dock.copy.read_bytes() == kept
 
 
 def test_a_disk_error_is_not_taken_for_a_missing_database(
@@ -390,18 +392,24 @@ def test_no_copy_is_made_without_a_database(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("action", ["make", "restore"])
+@pytest.mark.parametrize("name", ["dock.db", "before-update.db", "replaced.db"])
 def test_a_database_in_use_is_left_alone(
-    dock: Dock, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], action: str
+    dock: Dock, monkeypatch: pytest.MonkeyPatch, action: str, name: str
 ) -> None:
     dock.update()
     before = dock.copy.read_bytes()
+    used = dock.path if name == dock.path.name else dock.versions / name
     monkeypatch.setattr("sys.argv", ["nightdokk", "update-copy", action])
     monkeypatch.setenv("NIGHTDOKK_DB_PATH", str(dock.path))
-    with lock_file(dock.path).open("w") as held:
+    output = StringIO()
+    with (
+        lock_file(used).open("w") as held,
+        redirect_stderr(output),
+        pytest.raises(SystemExit) as ended,
+    ):
         fcntl.flock(held, fcntl.LOCK_EX)
-        with pytest.raises(SystemExit) as ended:
-            main()
+        main()
     assert ended.value.code == 1
-    assert "Another Nightdokk is already using" in capsys.readouterr().err
+    assert f"Another Nightdokk is already using {used}" in output.getvalue()
     assert not dock.is_old()
     assert dock.copy.read_bytes() == before

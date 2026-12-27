@@ -101,6 +101,7 @@ class UpdateCopy:
         self._folder = _beside(self._database, ".versions")
         self._copy = self._folder / "before-update.db"
         self._replaced = self._folder / "replaced.db"
+        self.databases = (self._database, self._copy, self._replaced)
 
     @_database_errors()
     def make(self) -> None:
@@ -110,9 +111,8 @@ class UpdateCopy:
         if self._folder.stat().st_dev != self._database.stat().st_dev:
             raise RuntimeError(f"{self._folder} must be on the same disk as {self._database}")
         pending = _beside(self._copy, ".pending")
-        for old in (pending, self._copy):
-            old.unlink(missing_ok=True)
-            _remove_logs(old)
+        pending.unlink(missing_ok=True)
+        _remove_logs(pending)
         source = Database(self._database)
         try:
             source.backup_to(pending)
@@ -121,6 +121,7 @@ class UpdateCopy:
         self._migrations_of(pending)
         self._refuse_damage(pending)
         _sync(pending)
+        _remove_logs(self._copy)
         pending.replace(self._copy)
         _sync(self._folder)
 
