@@ -12,8 +12,7 @@ class UnknownMigrationsError(Exception):
     def __init__(self, names: list[str]) -> None:
         super().__init__(
             f"This version of Nightdokk does not know {', '.join(names)}, which the database has. "
-            "Install a version that knows it: npm run update. Or start a checkout that knows it: "
-            "npm start -- --here"
+            "Install a version that knows it: npm run update"
         )
 
 

@@ -321,6 +321,19 @@ test('a state that cannot be read does not end a healthy version, and the next s
   assert.equal(update().phase, 'done');
 });
 
+test('an open update can be started when the folder of the current version is gone', async (context) => {
+  const { project, databasePath, installed, store, start } = world(context);
+  const gone = { commit: 'e'.repeat(40), folder: `${installed}-gone` };
+  store.change((state) => ({ ...state, project, current: gone }));
+  assert.equal(chosenVersion(databasePath, project), null);
+  const { next, accept } = start();
+  assert.equal(await next(), installed);
+  accept(installed);
+  assert.equal(chosenVersion(databasePath, project).folder, installed);
+  store.change((state) => ({ ...state, current: gone }));
+  assert.deepEqual(chosenVersion(databasePath, project), gone);
+});
+
 test('a link to the database leads to the same versions', (context) => {
   const { databasePath } = world(context);
   const link = path.join(path.dirname(databasePath), 'link.db');

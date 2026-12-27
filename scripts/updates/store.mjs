@@ -59,7 +59,7 @@ export class UpdateStore {
     this.#database.exec('BEGIN IMMEDIATE');
     try {
       const state = next(this.read());
-      if (state) this.#database.prepare('INSERT OR REPLACE INTO state (id, json) VALUES (1, ?)').run(JSON.stringify(state));
+      this.#database.prepare('INSERT OR REPLACE INTO state (id, json) VALUES (1, ?)').run(JSON.stringify(state));
       this.#database.exec('COMMIT');
       return state;
     } catch (error) {

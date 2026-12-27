@@ -261,10 +261,24 @@ npm run schema
 
 Before an update changes the database schema, Nightdokk copies the database to `schema-<version>-<id>.db` in `backups/` next to it, or in `NIGHTDOKK_BACKUP_DIR`, and logs the path. `<version>` is the number or time that starts the name of the newest migration the copy holds, and `<id>` differs between sets of migrations, so two schemas never share a copy. The 3 newest copies are kept, whether `auto_backup` is on or not.
 
-`npm run update` tries the migrations on a temporary copy first, and never puts a copy back by itself. To go back by hand, for example after you pulled a version whose migration failed:
+`npm run update` tries the migrations on a temporary copy first, and never puts a copy back by itself. To go back by hand, in the project folder:
 
-1. Stop Nightdokk.
-2. Check out the old version and print the `<version>` and `<id>` of its copy:
+1. Stop Nightdokk with Ctrl+C and wait until it has ended.
+2. Find the commit of the old version. After `npm run update` it is `update.from.commit` in the output of this command. After a `git pull` it is the commit you had before:
+
+   ```sh
+   npm run update -- --status
+   ```
+
+3. Check out that commit and install its packages:
+
+   ```sh
+   git fetch origin
+   git checkout <commit>
+   npm run setup
+   ```
+
+4. Print the `<version>` and `<id>` of its copy:
 
    ```sh
    names=$(git ls-files '*/migrations/*.sql' | awk -F/ '{print $NF}' | LC_ALL=C sort)
@@ -272,20 +286,20 @@ Before an update changes the database schema, Nightdokk copies the database to `
    echo "$names" | shasum -a 256 | cut -c1-8
    ```
 
-3. In the database's folder (`data/` by default), replace the database with that copy, such as `schema-006-1a2b3c4d.db`. Remove the `-wal` and `-shm` files too, or SQLite applies the newer changes to the copy:
+5. In the database's folder (`data/` by default), replace the database with that copy, such as `schema-006-1a2b3c4d.db`. Remove the `-wal` and `-shm` files too, or SQLite applies the newer changes to the copy:
 
    ```sh
    rm -f nightdokk.db-wal nightdokk.db-shm
    cp backups/schema-006-1a2b3c4d.db nightdokk.db
    ```
 
-4. If `npm run update` installed the version, remove its record too, or `npm start` goes on with that version. Nightdokk then starts from your checkout, which has the old version since step 2:
+6. In the same folder, remove the record of the update. Without it `npm start` runs your checkout, which now has the old version. With it Nightdokk goes on with the new one:
 
    ```sh
    rm -f nightdokk.db.versions/state.db
    ```
 
-5. Start Nightdokk.
+7. Run `npm start` in the project folder. After a later `npm run update` it starts installed versions again.
 
 Whatever was saved after the copy was made is lost. If the update added no migration, there is nothing to restore.
 

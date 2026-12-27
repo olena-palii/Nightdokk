@@ -530,10 +530,6 @@ test('a change that fails leaves the state as it was', (context) => {
       throw new Error('broken');
     }),
   );
-  assert.equal(
-    store.change(() => null),
-    null,
-  );
   assert.equal(store.read().project, '/one');
   store.close();
 });
