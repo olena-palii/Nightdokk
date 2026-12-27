@@ -425,7 +425,7 @@ def test_two_copies_of_nightdokk_do_not_disturb_each_other(origin: Path, install
     assert first.compare_with_main(start, fetched_first, 9).behind == 1
     assert second.compare_with_main(start, fetched_second, 9).behind == 2
     refs = _git(installed, "for-each-ref", "--format=%(refname)", "refs/nightdokk")
-    assert refs == "refs/nightdokk/latest-main"
+    assert refs == "refs/nightdokk/kept-main"
 
 
 class _SlowRepository(GitCodeRepository):

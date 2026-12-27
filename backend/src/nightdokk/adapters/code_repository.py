@@ -9,7 +9,7 @@ from nightdokk.core.ports import CommitTitle, MainComparison, RunningCode, VcsEr
 
 _OWN_CHECKOUT = ("--git-dir=.git", "--work-tree=.")
 _CHANGES = ("--no-optional-locks", "status", "--porcelain", "--untracked-files=no")
-_LATEST_MAIN = "refs/nightdokk/latest-main"
+_KEPT_MAIN = "refs/nightdokk/kept-main"
 
 
 class GitCodeRepository:
@@ -41,7 +41,7 @@ class GitCodeRepository:
             self._fetch_main_into(fetched, stopped)
             latest = self._run("rev-parse", "--verify", f"{fetched}^{{commit}}").strip()
             with suppress(VcsError):
-                self._run("update-ref", _LATEST_MAIN, latest)
+                self._run("update-ref", _KEPT_MAIN, latest)
         finally:
             with suppress(VcsError):
                 self._run("update-ref", "-d", fetched)
