@@ -18,7 +18,8 @@ function isHeld(versions, name) {
 }
 
 function waitingVersion(update) {
-  return update?.phase === 'ready' ? update.to : (update?.waiting ?? null);
+  if (update?.phase === 'ready') return update.to;
+  return (update?.phase === 'preparing' && update.waiting) || null;
 }
 
 function keptFolders({ current, previous, running, update }) {
@@ -92,12 +93,13 @@ export class UpdateCommand {
   }
 
   async #prepare(store, to) {
-    if (SWITCHING.includes(store.read().update?.phase)) {
-      throw new Error('Nightdokk is switching to another version. If it does not run, npm start finishes that first');
-    }
-    const started = { id: randomUUID(), startedAt: new Date().toISOString() };
-    const waiting = waitingVersion(store.read().update);
-    const record = (update) => store.change((state) => ({ ...state, update: { ...started, project: this.#project, ...update } })).update;
+    const started = { id: randomUUID(), project: this.#project, startedAt: new Date().toISOString() };
+    const { waiting } = store.change((state) => {
+      if (SWITCHING.includes(state.update?.phase))
+        throw new Error('Nightdokk is switching to another version. If it does not run, npm start finishes that first');
+      return { ...state, update: { ...started, phase: 'preparing', step: 'starting', waiting: waitingVersion(state.update) } };
+    }).update;
+    const record = (update) => store.change((state) => ({ ...state, update: { ...started, ...update } })).update;
     const onStep = (step) => {
       record({ phase: 'preparing', step, waiting });
       console.log(`Update: ${step}`);

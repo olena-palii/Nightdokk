@@ -217,6 +217,39 @@ test('a failed update keeps the version that already waits, also after a killed 
   assert.deepEqual(folders(), [path.basename(update.to.folder)]);
 });
 
+test('a version that waited before a killed update does not wait again once that is settled', async (context) => {
+  const { command, remote, programs, folders, versions } = updater(context);
+  commit(remote, { 'version.txt': 'second' });
+  const { to: waiting } = await command().run();
+  programs.before['npm ci'] = () => {
+    throw new Error('no space left on device');
+  };
+  commit(remote, { 'version.txt': 'third' });
+  const store = new UpdateStore(versions);
+  context.after(() => store.close());
+  for (const phase of ['done', 'failed']) {
+    store.change((state) => ({ ...state, update: { phase, to: waiting, waiting } }));
+    assert.equal((await command().run()).phase, 'failed');
+    assert.deepEqual(folders(), []);
+  }
+});
+
+test('an update that begins while Nightdokk claims the waiting version leaves the switch alone', async (context) => {
+  const { command, remote, state } = updater(context);
+  commit(remote, { 'version.txt': 'second' });
+  const { to } = await command().run();
+  const change = UpdateStore.prototype.change;
+  let claims = true;
+  context.mock.method(UpdateStore.prototype, 'change', function run(next) {
+    if (claims) change.call(this, (found) => ({ ...found, update: { ...found.update, phase: 'claimed' } }));
+    claims = false;
+    return change.call(this, next);
+  });
+  await assert.rejects(command().run(), /is switching to another version/);
+  assert.deepEqual([state().update.phase, state().update.to], ['claimed', to]);
+  assert.ok(existsSync(to.folder));
+});
+
 test('commits that main does not have are left only when asked', async (context) => {
   const { command, project, remote } = updater(context);
   const newest = commit(remote, { 'version.txt': 'second' });

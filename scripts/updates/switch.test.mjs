@@ -105,6 +105,18 @@ test('a switch that was cut off goes back at the next start, whatever code start
   }
 });
 
+test('after a cut the version before the update is chosen, not the one chosen earlier', (context) => {
+  const { project, databasePath, installed, to, store } = world(context, { phase: 'trying' });
+  const earlier = { commit: 'c'.repeat(40), folder: `${installed}-earlier` };
+  store.change((state) => ({ ...state, project, current: earlier }));
+  assert.equal(chosenVersion(databasePath, project), null);
+  assert.deepEqual(chosenVersion(databasePath, '/another/checkout'), null);
+  store.change((state) => ({ ...state, update: { ...state.update, from: to } }));
+  assert.deepEqual(chosenVersion(databasePath, project), to);
+  store.change((state) => ({ ...state, update: { ...state.update, phase: 'failed' } }));
+  assert.deepEqual(chosenVersion(databasePath, project), earlier);
+});
+
 test('a switch that was cut off before the new version started makes a new copy', async (context) => {
   const { project, installed, copy, calls, tools, start } = world(context, { phase: 'claimed' });
   writeFileSync(copy, 'half');
