@@ -33,6 +33,7 @@ class Computer:
         self.asked = asyncio.Event()
         self.answer = asyncio.Event()
         self.seconds_left = 0.0
+        self.answers = True
         wiring = remote_access.RemoteAccessWiring(
             self.clock, self._address, self._build, self._seconds_to_stop, port=0
         )
@@ -49,7 +50,8 @@ class Computer:
         return self.build_problem
 
     def _seconds_to_stop(self) -> float:
-        asyncio.get_running_loop().call_later(0.2, self.answer.set)
+        if self.answers:
+            asyncio.get_running_loop().call_later(0.2, self.answer.set)
         return self.seconds_left
 
     async def _slow(self) -> str:
@@ -388,3 +390,16 @@ async def test_a_stop_gives_a_device_the_whole_time_that_is_left() -> None:
             request = asyncio.create_task(device.get("/api/slow"))
             await computer.asked.wait()
         assert (await request).json() == "answered"
+
+
+async def test_a_stop_cuts_a_device_that_still_waits_at_the_deadline() -> None:
+    async with asyncio.timeout(10), AsyncExitStack() as clients:
+        computer = Computer(clients)
+        computer.answers = False
+        computer.seconds_left = 0.3
+        async with computer.app.router.lifespan_context(computer.app):
+            device = await computer.device(await computer.turn_on())
+            request = asyncio.create_task(device.get("/api/slow"))
+            await computer.asked.wait()
+        assert not computer.answer.is_set()
+        assert (await request).status_code == 500

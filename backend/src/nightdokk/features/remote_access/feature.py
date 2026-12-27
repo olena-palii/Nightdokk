@@ -1,11 +1,11 @@
 import asyncio
 import socket
-from collections.abc import AsyncGenerator, Callable, Mapping
-from contextlib import asynccontextmanager
+from collections.abc import AsyncGenerator, Callable, Generator, Mapping
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any, cast
+from typing import Any
 
 import uvicorn
 from fastapi import FastAPI
@@ -15,7 +15,7 @@ from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from nightdokk.core.ports import ClockPort
-from nightdokk.features.device_gate.api import DeviceGate, embedded_network_server
+from nightdokk.features.device_gate.api import DeviceGate, network_config
 from nightdokk.features.device_gate.service import DeviceRegistry
 from nightdokk.features.remote_access.api import build_remote_access_router
 from nightdokk.features.remote_access.service import (
@@ -53,11 +53,28 @@ def _product(app: ASGIApp, pages: Path) -> ASGIApp:
     return product
 
 
+class _EmbeddedServer(uvicorn.Server):
+    _deadline: float | None = None
+
+    @contextmanager
+    def capture_signals(self) -> Generator[None]:
+        yield
+
+    def finish(self, seconds: float) -> None:
+        self._deadline = asyncio.get_running_loop().time() + seconds
+        self.config.timeout_graceful_shutdown = None
+        self.should_exit = True
+
+    async def _wait_tasks_to_complete(self) -> None:
+        async with asyncio.timeout_at(self._deadline):
+            await super()._wait_tasks_to_complete()
+
+
 @dataclass(frozen=True)
 class _Listening:
     address: str
     url: str
-    server: uvicorn.Server
+    server: _EmbeddedServer
     task: asyncio.Task[None]
 
 
@@ -100,7 +117,7 @@ class _HomeNetworkSite:
             raise RemoteAccessUnavailableError(f"Cannot listen on {address}: {exc}") from exc
         port: int = listener.getsockname()[1]
         gate = DeviceGate(_product(self._app, pages), self._registry, f"nightdokk-{port}")
-        server = embedded_network_server(gate)
+        server = _EmbeddedServer(network_config(gate))
         task = asyncio.create_task(server.serve([listener]))
         return _Listening(address, f"http://{address}:{port}", server, task)
 
@@ -112,8 +129,7 @@ class _HomeNetworkSite:
 
     async def finish(self) -> None:
         if self._listening is not None:
-            seconds = self._wiring.seconds_to_stop()
-            self._listening.server.config.timeout_graceful_shutdown = cast(int, seconds)
+            self._listening.server.finish(self._wiring.seconds_to_stop())
         await self.close()
 
     async def close(self) -> None:
