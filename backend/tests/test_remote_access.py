@@ -28,6 +28,7 @@ class Computer:
         self.clock = FakeClock()
         self.network: str | None = "127.0.0.1"
         self.build_problem: str | None = None
+        self.network_after_build: str | None = None
         self.builds: list[Path] = []
         self.pauses: asyncio.Queue[float] = asyncio.Queue()
         self.next_try = asyncio.Event()
@@ -58,6 +59,7 @@ class Computer:
 
     def _build(self, folder: Path) -> str | None:
         self.builds.append(folder)
+        self.network = self.network_after_build or self.network
         (folder / "index.html").write_text("the product", encoding="utf-8")
         return self.build_problem
 

@@ -468,3 +468,15 @@ async def test_the_state_names_the_link_that_still_works(nightdokk: Restarts) ->
     running.network = "localhost"
 
     assert (await _until_open(running))["unused_link"] is None
+
+
+async def test_an_address_that_changes_during_the_build_is_noticed(nightdokk: Restarts) -> None:
+    first = await nightdokk.start()
+    device = await first.device(await first.turn_on())
+    await nightdokk.stop()
+
+    second = await nightdokk.start(lambda new: setattr(new, "network_after_build", "localhost"))
+
+    assert (await _until_open(second))["devices"] == []
+    with pytest.raises(ConnectError):
+        await device.get("/")
