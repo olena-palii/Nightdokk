@@ -203,6 +203,41 @@ def test_a_checkout_that_loses_its_git_folder_never_uses_the_one_around_it(
     assert _git(installed, "for-each-ref", "refs/nightdokk") == ""
 
 
+def test_git_variables_of_the_terminal_do_not_choose_another_repository(
+    tmp_path: Path, origin: Path, installed: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    commit = _git(installed, "rev-parse", "HEAD")
+    _commit(origin, "Newer")
+    other = tmp_path / "other"
+    _git(tmp_path, "clone", str(origin), str(other))
+    for name, value in (
+        ("GIT_COMMON_DIR", other / ".git"),
+        ("GIT_OBJECT_DIRECTORY", other / ".git" / "objects"),
+        ("GIT_INDEX_FILE", tmp_path / "no-index"),
+    ):
+        monkeypatch.setenv(name, str(value))
+
+    status = _checked(installed).status()
+
+    assert (status.commit, status.state, status.has_local_changes) == (commit, "behind", False)
+    assert not (other / ".git" / "refs" / "nightdokk").exists()
+
+
+@pytest.mark.parametrize("way", ["replace", "grafts"])
+def test_a_local_change_of_history_does_not_count(origin: Path, installed: Path, way: str) -> None:
+    newer = _commit(origin, "Newer")
+    _git(installed, "fetch", "origin")
+    if way == "replace":
+        _git(installed, "replace", "--graft", newer)
+    else:
+        (installed / ".git" / "info" / "grafts").write_text(f"{newer}\n", encoding="utf-8")
+    assert _git(installed, "rev-list", "--count", newer) == "1"
+
+    status = _checked(installed).status()
+
+    assert (status.state, status.ahead, status.behind) == ("behind", 0, 1)
+
+
 def test_a_linked_worktree_is_a_checkout_of_its_own(origin: Path, installed: Path) -> None:
     worktree = installed.with_name("worktree")
     _git(installed, "worktree", "add", "--detach", str(worktree))

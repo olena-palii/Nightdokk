@@ -4,21 +4,20 @@ from tempfile import TemporaryDirectory
 from threading import Event
 from uuid import uuid4
 
-from nightdokk.adapters.git import Git
+from nightdokk.adapters.git import OwnCheckoutGit
 from nightdokk.core.ports import CommitTitle, MainComparison, RunningCode, VcsError
 
-_OWN_CHECKOUT = ("--git-dir=.git", "--work-tree=.")
 _CHANGES = ("--no-optional-locks", "status", "--porcelain", "--untracked-files=no")
 _KEPT_MAIN = "refs/nightdokk/kept-main"
 
 
 class GitCodeRepository:
     def __init__(self, git_binary: Path, folder: Path) -> None:
-        self._git = Git(git_binary)
+        self._git = OwnCheckoutGit(git_binary, folder)
         self._folder = folder
 
     def _run(self, *args: str) -> str:
-        return self._git.run([*_OWN_CHECKOUT, *args], self._folder)
+        return self._git.run(args)
 
     def running_code(self) -> RunningCode:
         commit = self._run("rev-parse", "--verify", "HEAD^{commit}").strip()
@@ -29,7 +28,7 @@ class GitCodeRepository:
         with TemporaryDirectory(prefix="nightdokk-index-") as directory:
             index = Path(directory) / "index"
             for args in (["read-tree", commit], _CHANGES):
-                shown = self._git.run_with_index(index, [*_OWN_CHECKOUT, *args], self._folder)
+                shown = self._git.run(args, index)
         return shown
 
     def has_remote(self) -> bool:
@@ -49,7 +48,6 @@ class GitCodeRepository:
 
     def _fetch_main_into(self, ref: str, stopped: Event) -> None:
         args = [
-            *_OWN_CHECKOUT,
             "fetch",
             "--quiet",
             "--no-tags",
@@ -61,7 +59,7 @@ class GitCodeRepository:
             "origin",
             f"+refs/heads/main:{ref}",
         ]
-        self._git.run_over_network(args, self._folder, stopped)
+        self._git.run_over_network(args, stopped)
 
     def compare_with_main(self, commit: str, latest: str, limit: int) -> MainComparison:
         if self._run("rev-parse", "--is-shallow-repository").strip() != "false":
