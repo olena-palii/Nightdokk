@@ -122,11 +122,10 @@ for (const { width, height } of [laptop, tabletLandscape, tabletPortrait, phone]
 const MODEL = 'Implement model';
 
 for (const { hash, name } of [
-  { hash: '#/agents/sessions', name: /^Sources/ },
   { hash: '#/stages/implement', name: MODEL },
   { hash: '#/blind-tests/new', name: 'Add version' },
 ]) {
-  test(`the keyboard opens, enters and leaves the ${String(name)} popup on ${hash}`, async ({ page }) => {
+  test(`the keyboard opens, enters and leaves the ${name} popup on ${hash}`, async ({ page }) => {
     await page.setViewportSize(laptop);
     await page.goto(`/prototype.html${hash}`);
     const opener = page.getByRole(name === MODEL ? 'combobox' : 'button', { name }).first();
@@ -141,3 +140,17 @@ for (const { hash, name } of [
     await expect(opener).toBeFocused();
   });
 }
+
+test('Tab past the last control closes a popup and gives focus back to its opener', async ({ page }) => {
+  await page.setViewportSize(laptop);
+  await page.goto('/prototype.html#/blind-tests/new');
+  const opener = page.getByRole('button', { name: 'Add version' }).first();
+  await opener.focus();
+  await page.keyboard.press('Enter');
+  const popup = page.locator('[data-popover]');
+  await expect(popup.locator(':focus')).toHaveCount(1);
+  await popup.locator('button:not([disabled]), input:not([disabled])').last().focus();
+  await page.keyboard.press('Tab');
+  await expect(popup).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});

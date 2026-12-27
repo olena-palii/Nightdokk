@@ -1,8 +1,7 @@
 import { ArrowRight } from 'lucide-react';
 import { formatMinutes } from '@/domain/format';
 import type { JournalEntry, JournalKind, JournalTab } from '@/domain/runDecisions';
-import { AgentName, AgentPortrait } from '@/features/run-agent/RunAgent';
-import { Badge, cx, focusRing, type StatusTone, Panel } from '@/ui';
+import { Badge, CrewPortrait, cx, focusRing, type StatusTone, Panel } from '@/ui';
 
 const KINDS: Record<JournalKind, { row: string; badge: { tone: StatusTone; label: string } | null }> = {
   decision: { row: 'border-attention bg-attention-soft', badge: { tone: 'attention', label: 'Decision' } },
@@ -22,14 +21,11 @@ function Note({ term, children }: { term: string; children: string }) {
 export function JournalRow({ entry, onOpen }: { entry: JournalEntry; onOpen: (tab: JournalTab) => void }) {
   const { row, badge } = KINDS[entry.kind];
   const { link, who } = entry;
-  const agent = { agent: who.name, profile: who.role, stage: 'implement', status: { state: 'completed' } } as const;
   return (
     <Panel as="li" data-kind={entry.kind} className={cx('min-w-0 space-y-1.5 px-3 py-2', row)}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-style-caption" data-member={who.name}>
-        <AgentPortrait run={agent} />
-        <span>
-          <AgentName run={agent} /> · {who.role}
-        </span>
+        <CrewPortrait member={who.name} />
+        <span>{who.role}</span>
         <span className="tabular-nums" title="Minutes into the run">
           {formatMinutes(entry.atMin)}
         </span>

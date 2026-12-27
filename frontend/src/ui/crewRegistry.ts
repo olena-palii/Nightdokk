@@ -5,6 +5,7 @@ export type CrewMember = (typeof crewMembers)[number];
 export const PAGE_OWNERS = {
   inbox: 'Pip',
   agents: 'Byte',
+  sessions: 'Byte',
   stages: 'Byte',
   library: 'Byte',
   boards: 'Ember',

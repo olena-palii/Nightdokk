@@ -71,24 +71,25 @@ function LinkToOpen({ link }: { link: DeviceLink }) {
 }
 
 function ConnectDevice() {
-  const { devices, createLink } = useRemoteAccessStore();
+  const { available, unusedLink, createLink } = useRemoteAccessStore();
   const { busy, failure, run } = useAction();
   const [link, setLink] = useState<DeviceLink | null>(null);
-  if (link && devices.some((device) => device.id === link.device_id)) setLink(null);
+  if (link && link.device_id !== unusedLink) setLink(null);
+  const shown = available ? link : null;
   const makeLink = () => void run(async () => setLink(await createLink()));
   return (
     <li className="space-y-3 px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-style-caption min-w-0">A link lets one device in, for 30 days at most or until Nightdokk stops.</p>
-        {link ? null : (
+        <p className="text-style-caption min-w-0">A link lets one device in for 30 days at most, or until you remove it.</p>
+        {shown ? null : (
           <Button variant="primary" disabled={busy} onClick={makeLink}>
             Connect device
           </Button>
         )}
       </div>
-      {link ? (
+      {shown ? (
         <>
-          <LinkToOpen key={link.url} link={link} />
+          <LinkToOpen key={shown.url} link={shown} />
           <Button autoFocus disabled={busy} onClick={makeLink}>
             New link
           </Button>
@@ -159,6 +160,20 @@ function DeviceRow({ device, now }: { device: ConnectedDevice; now: number }) {
   );
 }
 
+function AccessProblem() {
+  const { enabled, available, problem } = useRemoteAccessStore();
+  if (problem !== null) return <Failure>Your devices cannot open Nightdokk now: {problem}. Nightdokk keeps trying.</Failure>;
+  return enabled && !available ? <Preparing /> : null;
+}
+
+function Preparing() {
+  return (
+    <p role="status" className="text-style-caption">
+      Preparing the site for other devices…
+    </p>
+  );
+}
+
 function AccessSwitch() {
   const { status, enabled, onThisComputer, setEnabled } = useRemoteAccessStore();
   const { busy, failure, run } = useAction();
@@ -169,8 +184,8 @@ function AccessSwitch() {
         <div className="min-w-0 flex-1">
           <p className="text-style-subheading">Devices on your home network</p>
           <p id={hintId} className="text-style-caption">
-            Opens Nightdokk to the devices you connect. Turn it on only in a home network you trust. Turning it off disconnects every
-            device.
+            Opens Nightdokk to the devices you connect. Turn it on only in a home network you trust. It stays on, also after a restart,
+            until you turn it off, and that disconnects every device.
           </p>
         </div>
         <Switch
@@ -181,11 +196,7 @@ function AccessSwitch() {
           onCheckedChange={(next) => void run(() => setEnabled(next))}
         />
       </div>
-      {busy && !enabled ? (
-        <p role="status" className="text-style-caption">
-          Preparing the site for other devices…
-        </p>
-      ) : null}
+      {busy && !enabled ? <Preparing /> : <AccessProblem />}
       {status === 'unavailable' ? <Failure>Remote access settings are unavailable: there is no live connection.</Failure> : null}
       {failure ? <Failure>The change was not saved: {failure}</Failure> : null}
     </li>

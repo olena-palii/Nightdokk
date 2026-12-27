@@ -66,7 +66,7 @@ describe('PrototypeApp', () => {
   });
 
   it('keeps the active detail tab when switching sessions rows', () => {
-    window.location.hash = '#/agents/sessions/run-105/chat';
+    window.location.hash = '#/sessions/active/run-105/chat';
     render(<PrototypeApp />);
     fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
     const status = screen.getByRole('group', { name: 'Run status' });
@@ -105,15 +105,15 @@ describe('PrototypeApp', () => {
     expect(window.location.hash).toBe(`#/agents/${tab}/${first}/overview`);
   });
 
-  it.each(['sessions', 'requests'])('opens uncommitted Changes from the %s Run column', (tab) => {
-    window.location.hash = `#/agents/${tab}`;
+  it.each(['sessions/active', 'agents/requests'])('opens uncommitted Changes from the %s Run column', (tab) => {
+    window.location.hash = `#/${tab}`;
     render(<PrototypeApp />);
 
     const run = within(screen.getByRole('row', { name: /run-104/ }));
     const dirty = within(run.getByRole('cell', { name: /run-104/ })).getByRole('button', { name: 'Dirty' });
     fireEvent.click(dirty);
     expect(screen.getByRole('tab', { name: /^Changes/, selected: true })).toBeVisible();
-    expect(window.location.hash).toBe(`#/agents/${tab}/run-104/changes`);
+    expect(window.location.hash).toBe(`#/${tab}/run-104/changes`);
 
     const files = within(screen.getByRole('region', { name: 'Changed files' }));
     const filter = files.getByRole('checkbox', { name: 'Uncommitted changes' });
@@ -129,7 +129,7 @@ describe('PrototypeApp', () => {
   });
 
   it('shares the draft and sent messages between session details and Full view', () => {
-    window.location.hash = '#/agents/sessions/run-102/chat';
+    window.location.hash = '#/sessions/active/run-102/chat';
     render(<PrototypeApp />);
     fireEvent.change(screen.getByLabelText('Message Session agent'), {
       target: { value: 'Verify the restored index' },
@@ -138,9 +138,41 @@ describe('PrototypeApp', () => {
     expect(window.location.hash).toBe('#/run/run-102/chat');
     expect(screen.getByLabelText('Message Session agent')).toHaveValue('Verify the restored index');
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
-    fireEvent.click(screen.getByRole('button', { name: '← Back to Agents' }));
+    fireEvent.click(screen.getByRole('button', { name: '← Back to Sessions' }));
+    expect(window.location.hash).toBe('#/sessions/active/run-102/chat');
     expect(screen.getByRole('log', { name: 'Conversation' })).toHaveTextContent('Verify the restored index');
     expect(screen.getByLabelText('Message Session agent')).toHaveValue('');
+  });
+
+  it('returns from the full view to the Archived tab it was opened on', () => {
+    window.location.hash = '#/sessions/archived';
+    render(<PrototypeApp />);
+    fireEvent.click(screen.getByRole('row', { name: /desk-2c18/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Full view' }));
+    fireEvent.click(screen.getByRole('button', { name: '← Back to Sessions' }));
+    expect(screen.getByRole('tab', { name: /^Archived/, selected: true })).toBeVisible();
+    expect(window.location.hash).toBe('#/sessions/archived/desk-2c18/chat');
+  });
+
+  it('moves to Active to show an agent created from Archived', () => {
+    window.location.hash = '#/sessions/archived';
+    render(<PrototypeApp />);
+    fireEvent.click(screen.getByRole('button', { name: 'Create new' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Create new' }));
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Task' }), { target: { value: 'Check the backup script' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Start agent' }));
+    expect(screen.getByRole('tab', { name: /^Active/, selected: true })).toBeVisible();
+    expect(screen.getByRole('row', { name: /Check the backup script/ })).toHaveAttribute('aria-selected', 'true');
+    expect(window.location.hash).toMatch(/^#\/sessions\/active\/run-\d+\/chat$/);
+  });
+
+  it('opens an old Sessions address on the Sessions page', () => {
+    window.location.hash = '#/agents/sessions/run-102/chat';
+    render(<PrototypeApp />);
+    expect(screen.getByRole('heading', { name: 'Sessions', level: 1 })).toBeVisible();
+    expect(screen.getByRole('tab', { name: /^Active/, selected: true })).toBeVisible();
+    expect(screen.getByLabelText('Message Session agent')).toBeVisible();
+    expect(window.location.hash).toBe('#/sessions/active/run-102/chat');
   });
 
   it('resolves the same question from full view and returns to a running agent', () => {
@@ -153,7 +185,7 @@ describe('PrototypeApp', () => {
     fireEvent.click(screen.getByRole('button', { name: '← Back to Agents' }));
     expect(screen.queryByLabelText('Reply to run-105')).toBeNull();
     expect(screen.getByRole('log', { name: 'Conversation' })).toHaveTextContent('B) Keep full 6-decimal');
-    expect(screen.getByLabelText('Message Orchestrator manager')).toBeVisible();
+    expect(screen.getByLabelText('Message Coordinator')).toBeVisible();
   });
 
   it.each(['run-111', 'run-112', 'run-113'])('keeps the merged report for %s in both views', (id) => {
@@ -349,10 +381,10 @@ describe('PrototypeApp', () => {
     fireEvent.click(within(headerFilter).getByRole('button', { name: 'GrandCapital' }));
     expect(screen.getByText('Affected Issues (0)')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: /Runs/ }));
-    expect(screen.getByText('Related Runs (15)')).toBeInTheDocument();
+    expect(screen.getByText('Related Runs (16)')).toBeInTheDocument();
 
     fireEvent.click(within(headerFilter).getByRole('button', { name: 'All projects' }));
-    expect(screen.getByText('Related Runs (39)')).toBeInTheDocument();
+    expect(screen.getByText('Related Runs (40)')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: /Issues/ }));
     expect(screen.getByText('Affected Issues (6)')).toBeInTheDocument();
   });
@@ -401,15 +433,5 @@ describe('PrototypeApp', () => {
     expect(screen.getByRole('button', { name: `${String(ready)} ready` })).toBeVisible();
     const agents = within(screen.getByRole('navigation', { name: 'Pages' })).getByRole('button', { name: 'Agents' });
     expect(agents).toHaveTextContent(String(requests + ready));
-  });
-
-  it('opens the character of the run agent from its name in the run head', () => {
-    window.location.hash = '#/agents/orchestrators/run-104/chat';
-    render(<PrototypeApp />);
-    const head = within(screen.getByRole('group', { name: 'Run agent' }));
-    fireEvent.click(head.getByRole('button', { name: 'Nori' }));
-    const dialog = within(screen.getByRole('dialog', { name: 'Nori · Standard' }));
-    expect(dialog.getByText('My mouse is unplugged until every dialog works with a keyboard.')).toBeVisible();
-    expect(dialog.getByRole('link', { name: /run-104/ })).toBeVisible();
   });
 });

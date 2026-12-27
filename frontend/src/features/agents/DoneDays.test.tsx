@@ -34,7 +34,7 @@ const goTo = (name: RegExp) =>
 const days = () => screen.queryAllByRole('rowheader').map((header) => header.textContent);
 
 describe('the days of finished runs', () => {
-  it.each([/^Requests/, /^Ready/, /^Running/, /^Sessions/])('are not shown on the %s tab', (tab) => {
+  it.each([/^Requests/, /^Ready/, /^Running/])('are not shown on the %s tab', (tab) => {
     show();
     goTo(tab);
     expect(days()).toEqual([]);

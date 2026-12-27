@@ -61,10 +61,12 @@ async def _event_frames(
     service: SessionService, session_id: UUID, request: Request, after_id: int
 ) -> AsyncIterator[str]:
     cursor = after_id
-    while not await request.is_disconnected():
+    while not service.starts.stopping and not await request.is_disconnected():
         session_before_events = await asyncio.to_thread(service.get_session, session_id)
         events = await asyncio.to_thread(service.events_after, session_id, cursor)
         for event in events:
+            if service.starts.stopping:
+                return
             cursor = event.id
             yield f"id: {event.id}\ndata: {event.model_dump_json()}\n\n"
         if session_before_events.state in TERMINAL_STATES:

@@ -27,7 +27,7 @@ export function DecidedForYou({ runId, onOpenIssues }: { runId: string; onOpenIs
               <p className="text-style-label text-heading">{title}</p>
             )}
             <p className="text-style-caption text-text-muted">
-              {foundBy ? `Found by ${foundBy} · ` : ''}
+              {foundBy ? 'Found by a reviewer · ' : ''}
               <span className="font-medium text-text">{DECISION_LABELS[decision.kind]}</span>
             </p>
             <p className="text-style-body">{decision.reason}</p>

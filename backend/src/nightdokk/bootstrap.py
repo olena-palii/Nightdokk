@@ -283,7 +283,13 @@ def _compose(
     settings.install(app, db, retention)
     remote_access.install(
         app,
-        remote_access.RemoteAccessWiring(clock, home_address, build_product_pages),
+        db,
+        remote_access.RemoteAccessWiring(
+            clock,
+            home_address,
+            build_product_pages,
+            lambda: service.starts.stop(_STOP_WAIT.total_seconds()),
+        ),
     )
     return app, service
 
