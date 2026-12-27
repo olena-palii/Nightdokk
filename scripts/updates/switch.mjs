@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { imageSourceHash } from '../image-label.mjs';
 import { readPages } from '../site.mjs';
@@ -24,11 +24,16 @@ export const SUPERVISOR_FILES = [
 ];
 
 function sourcesOf(folder) {
-  const hashOf = (file) =>
-    createHash('sha256')
-      .update(readFileSync(path.join(folder, file)))
-      .digest('hex');
-  return Object.fromEntries(SUPERVISOR_FILES.map((file) => [file, existsSync(path.join(folder, file)) ? hashOf(file) : null]));
+  const hashOf = (file) => {
+    try {
+      return createHash('sha256')
+        .update(readFileSync(path.join(folder, file)))
+        .digest('hex');
+    } catch {
+      return null;
+    }
+  };
+  return Object.fromEntries(SUPERVISOR_FILES.map((file) => [file, hashOf(file)]));
 }
 
 function imageOf(folder) {
@@ -45,6 +50,7 @@ export class VersionSwitch {
   #before;
   #complained = false;
   #databasePath;
+  #dropped = null;
   #follow;
   #lock;
   #pages = new Map();
@@ -81,7 +87,7 @@ export class VersionSwitch {
   }
 
   warnAboutOlderCode(folder) {
-    if (this.#follow && this.#read().update?.phase === 'trying') return;
+    if (this.#follow && !this.#dropped && this.#read().update?.phase === 'trying') return;
     const unknown = unknownMigrations(this.#databasePath, folder);
     if (unknown.length > 0) console.warn(`Warning: this code is older than your database and does not know ${unknown.join(', ')}`);
   }
@@ -96,12 +102,8 @@ export class VersionSwitch {
 
   dropWaiting() {
     this.#settleCutUpdate();
-    this.#store.change((state) => {
-      if (!['ready', 'trying'].includes(state.update?.phase)) return null;
-      console.log('The update that was waiting is dropped');
-      const update = { ...state.update, phase: 'failed', problem: 'The code of the checkout was started instead' };
-      return { ...state, update };
-    });
+    const { update } = this.#read();
+    if (['ready', 'trying'].includes(update?.phase)) this.#dropped = update.id;
   }
 
   watch(restart) {
@@ -199,17 +201,18 @@ export class VersionSwitch {
   async #choose(tools) {
     this.#serving = false;
     this.#trial = null;
+    if (this.#dropped) return this.#before;
     this.#settleCutUpdate();
     if (this.#follow && this.#saveAgain()) this.#claim();
     const { update } = this.#read();
     if (!this.#follow || update?.phase !== 'trying') return this.#before;
     if (this.#problem) {
-      const unknown = this.#unknownTo(this.#before);
-      if (unknown === null) {
+      const before = [update.from.folder, this.#before].find((folder) => this.#unknownTo(folder) === null);
+      if (before) {
         console.error('The update failed, so the version before it starts again');
-        return this.#before;
+        return before;
       }
-      await this.#waitToTryAgain(update, unknown, tools);
+      await this.#waitToTryAgain(update, this.#unknownTo(update.from.folder), tools);
       if (tools.stopping()) return null;
     }
     this.#trial = update;
@@ -243,11 +246,24 @@ export class VersionSwitch {
     } else if (this.#problem) {
       this.#finish({ phase: 'failed', problem: this.#problem, finishedAt }, { running: folder });
       console.log('The version before the update is running again');
+    } else if (this.#dropped) {
+      this.#drop(this.#dropped);
     }
+    this.#dropped = null;
     this.#before = folder;
     this.#trial = null;
     this.#problem = null;
     this.#serving = true;
+  }
+
+  #drop(id) {
+    const dropped = { phase: 'failed', problem: 'The code of the checkout was started instead' };
+    this.#save((state) =>
+      state.update?.id === id && ['ready', 'trying'].includes(state.update.phase)
+        ? { ...state, update: { ...state.update, ...dropped } }
+        : null,
+    );
+    console.log('The update that was waiting is dropped');
   }
 
   #finish(result, versions) {

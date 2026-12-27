@@ -251,11 +251,13 @@ for (const phase of ['ready', 'trying', 'preparing']) {
   test(`the code of the checkout can be started when an update is "${phase}"`, async (context) => {
     const { project, databasePath, store, update, to, start } = world(context, { phase });
     if (phase === 'preparing') store.change((state) => ({ ...state, update: { ...state.update, to: null, waiting: to } }));
-    const { next, versions } = start();
+    const { next, accept, versions } = start();
     const reader = shareLock(versionsFolder(databasePath), 'update');
     versions.dropWaiting();
     reader.release();
     assert.equal(await next(), project);
+    assert.equal(update().phase, phase === 'preparing' ? 'ready' : phase);
+    accept(project);
     assert.equal(update().phase, 'failed');
   });
 }
@@ -272,6 +274,34 @@ test('the checkout is chosen when only it knows the database', (context) => {
   assert.equal(chosenVersion(databasePath, project), null);
   rmSync(earlier.folder, { recursive: true });
   assert.deepEqual(chosenVersion(databasePath, project), earlier);
+});
+
+test('the version that ran before a cut switch comes back, or else the one that was started if it knows the database', async (context) => {
+  for (const known of [true, false]) {
+    const { project, installed, databasePath, start } = world(context, { phase: 'trying' });
+    const other = `${installed}-other`;
+    write(other, { [FIRST]: '', [MIGRATION]: '' });
+    if (!known) saveMigrations(databasePath, ['002_second.sql']);
+    const { next, failed, accept } = start({ code: other });
+    assert.equal(await next(), installed);
+    failed('It did not become healthy');
+    const before = known ? project : other;
+    assert.equal(await next(), before);
+    accept(before);
+    assert.equal(await next(), before);
+    context.mock.timers.reset();
+    context.mock.restoreAll();
+  }
+});
+
+test('a supervisor file that cannot be read counts as changed', async (context) => {
+  const { installed, update, start } = world(context);
+  const { next, accept } = start();
+  await next();
+  rmSync(path.join(installed, 'scripts/run.mjs'));
+  mkdirSync(path.join(installed, 'scripts/run.mjs'));
+  accept(installed);
+  assert.deepEqual([update().phase, update().startAgain], ['done', ['scripts/run.mjs']]);
 });
 
 for (const phase of ['done', 'failed']) {
