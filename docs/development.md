@@ -237,6 +237,12 @@ npm start -- --here
 - If the running code has commits that `main` does not have, the command stops and prints the `--to` it needs to leave them.
 - For an older commit of `main`, name it: `npm run update -- --to <commit>`. A version that does not know a migration your database already has is refused, and so is one from before this command.
 
+To test an update and a failed one while a real container works, with a throwaway project, database and image (about a minute and 2 GB of disk space, and it downloads packages that are not in the cache):
+
+```sh
+NIGHTDOKK_SMOKE_IMAGE=localhost/nightdokk-session:dev uv --directory backend run pytest tests/test_update_podman.py
+```
+
 ## Database schema
 
 [`schema.sql`](../backend/src/nightdokk/adapters/sqlite/schema.sql) is the schema that all migrations give an empty database. After adding a migration, run this and commit the file, so the pull request shows what changes:
