@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import Any, cast
 
 import uvicorn
 from fastapi import FastAPI
@@ -110,9 +110,10 @@ class _HomeNetworkSite:
             listening.server.should_exit = True
             await listening.task
 
-    async def finish(self, seconds: int) -> None:
+    async def finish(self) -> None:
         if self._listening is not None:
-            self._listening.server.config.timeout_graceful_shutdown = seconds
+            seconds = self._wiring.seconds_to_stop()
+            self._listening.server.config.timeout_graceful_shutdown = cast(int, seconds)
         await self.close()
 
     async def close(self) -> None:
@@ -135,6 +136,6 @@ def install(app: FastAPI, wiring: RemoteAccessWiring) -> None:
             try:
                 yield state or {}
             finally:
-                await service.stop(int(wiring.seconds_to_stop()))
+                await service.stop()
 
     app.router.lifespan_context = lifespan

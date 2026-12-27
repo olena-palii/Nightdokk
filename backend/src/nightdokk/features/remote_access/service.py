@@ -24,7 +24,7 @@ class NetworkSite(Protocol):
 
     async def close(self) -> None: ...
 
-    async def finish(self, seconds: int) -> None: ...
+    async def finish(self) -> None: ...
 
 
 class RemoteAccessService:
@@ -58,10 +58,10 @@ class RemoteAccessService:
             self._registry.forget_everything()
             await self._site.close()
 
-    async def stop(self, seconds: int) -> None:
+    async def stop(self) -> None:
         async with self._changing:
             self._enabled = False
-            await self._site.finish(seconds)
+            await self._site.finish()
             self._registry.forget_everything()
 
     async def new_link(self) -> DeviceLink:
