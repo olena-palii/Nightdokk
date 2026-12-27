@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback } from 'react';
 import { api } from '@/api/client';
 import type { NewRunIssue, RunIssueDecision, RunIssuesLoad, RunIssuesStore } from '@/store/runIssues';
+import { useLiveData } from './useLiveData';
 
 type Issues = Extract<RunIssuesLoad, { phase: 'found' }>['issues'];
-type Loaded = { runId: string; issues: Issues | null; error: string | null };
+
+const loadIssues = (signal: AbortSignal, runId: string): Promise<Issues> => api.runIssues(runId, signal);
 
 function describe(error: unknown) {
   return error instanceof Error ? error.message : 'The issues could not be loaded.';
@@ -15,37 +17,16 @@ function upsert(issues: Issues, issue: Issues[number]): Issues {
     : [...issues, issue];
 }
 
+function loadOf(issues: Issues | null, problem: unknown): RunIssuesLoad {
+  const error = problem === null ? null : describe(problem);
+  if (issues !== null) return { phase: 'found', issues, refreshError: error };
+  return error === null ? { phase: 'loading' } : { phase: 'failed', message: error };
+}
+
 export function useApiRunIssues(runId: string | null): RunIssuesStore {
-  const [reloads, reload] = useReducer((count: number) => count + 1, 0);
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const writes = useRef(0);
+  const { data, problem, change, readAgain } = useLiveData(loadIssues, { of: runId, everyMs: null });
 
-  useEffect(() => {
-    if (runId === null) return undefined;
-    let left = false;
-    const started = writes.current;
-    const current = () => !left && writes.current === started;
-    api.runIssues(runId).then(
-      (issues) => {
-        if (current()) setLoaded({ runId, issues, error: null });
-      },
-      (error: unknown) => {
-        if (current()) setLoaded((was) => ({ runId, issues: was?.runId === runId ? was.issues : null, error: describe(error) }));
-      },
-    );
-    return () => {
-      left = true;
-    };
-  }, [runId, reloads]);
-
-  const keep = useCallback(
-    (issue: Issues[number]) => {
-      writes.current += 1;
-      setLoaded((was) => (was?.runId === runId && was.issues !== null ? { ...was, issues: upsert(was.issues, issue) } : was));
-      reload();
-    },
-    [runId],
-  );
+  const keep = useCallback((issue: Issues[number]) => change((issues) => (issues === null ? null : upsert(issues, issue))), [change]);
 
   const add = useCallback(
     async (issue: NewRunIssue) => {
@@ -62,10 +43,5 @@ export function useApiRunIssues(runId: string | null): RunIssuesStore {
     [keep],
   );
 
-  let load: RunIssuesLoad = { phase: 'loading' };
-  if (loaded?.runId === runId) {
-    if (loaded.issues !== null) load = { phase: 'found', issues: loaded.issues, refreshError: loaded.error };
-    else if (loaded.error !== null) load = { phase: 'failed', message: loaded.error };
-  }
-  return { load, retry: reload, add, decide };
+  return { load: loadOf(data, problem), retry: readAgain, add, decide };
 }

@@ -2,30 +2,49 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { keepFresh, type FreshData } from './keepFresh';
 
 interface Shown<T> {
+  of: string | null;
   data: T | null;
   answered: boolean;
   problem: unknown;
 }
 
-export function useLiveData<T>(read: (signal: AbortSignal) => Promise<T>, everyMs = 5_000) {
-  const [shown, setShown] = useState<Shown<T>>({ data: null, answered: false, problem: null });
+interface Options<T> {
+  of?: string | null;
+  everyMs?: number | null;
+  isFinal?: (data: T) => boolean;
+}
+
+const empty = (of: string | null) => ({ of, data: null, answered: false, problem: null });
+
+export function useLiveData<T>(
+  read: (signal: AbortSignal, of: string) => Promise<T>,
+  { of = '', everyMs = 5_000, isFinal }: Options<T> = {},
+) {
+  const [shown, setShown] = useState<Shown<T>>(empty(of));
   const source = useRef<FreshData | null>(null);
 
   useEffect(() => {
+    if (of === null) return undefined;
     const fresh = keepFresh({
-      read,
+      read: (signal) => read(signal, of),
       everyMs,
-      onData: (data) => setShown({ data, answered: true, problem: null }),
-      onProblem: (problem) => setShown((previous) => ({ ...previous, problem })),
+      isFinal,
+      onData: (data) => setShown({ of, data, answered: true, problem: null }),
+      onProblem: (problem) => setShown((previous) => ({ ...(previous.of === of ? previous : empty(of)), problem })),
     });
     source.current = fresh;
     return () => fresh.stop();
-  }, [read, everyMs]);
+  }, [read, of, everyMs, isFinal]);
 
-  const change = useCallback((update: (data: T | null) => T | null) => {
-    setShown((previous) => ({ ...previous, data: update(previous.data) }));
-    source.current?.readAgain();
-  }, []);
+  const readAgain = useCallback(() => source.current?.readAgain(), []);
 
-  return { ...shown, change };
+  const change = useCallback(
+    (update: (data: T | null) => T | null) => {
+      setShown((previous) => (previous.of === of ? { ...previous, data: update(previous.data) } : previous));
+      readAgain();
+    },
+    [of, readAgain],
+  );
+
+  return { ...(shown.of === of ? shown : empty(of)), change, readAgain };
 }

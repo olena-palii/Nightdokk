@@ -2,7 +2,8 @@ const ANSWER_MS = 8_000;
 
 interface Reading<T> {
   read: (signal: AbortSignal) => Promise<T>;
-  everyMs: number;
+  everyMs: number | null;
+  isFinal?: ((data: T) => boolean) | undefined;
   onData: (data: T) => void;
   onProblem: (problem: unknown) => void;
 }
@@ -12,7 +13,7 @@ export interface FreshData {
   stop: () => void;
 }
 
-export function keepFresh<T>({ read, everyMs, onData, onProblem }: Reading<T>): FreshData {
+export function keepFresh<T>({ read, everyMs, isFinal = () => false, onData, onProblem }: Reading<T>): FreshData {
   let current: AbortController | null = null;
   let answerTimer: ReturnType<typeof setTimeout> | undefined;
   let nextTimer: ReturnType<typeof setTimeout> | undefined;
@@ -38,17 +39,26 @@ export function keepFresh<T>({ read, everyMs, onData, onProblem }: Reading<T>): 
       show();
       if (overdue) ask();
     };
-    nextTimer = setTimeout(() => {
-      if (current === null) ask();
-      else overdue = true;
-    }, everyMs);
+    if (everyMs !== null) {
+      nextTimer = setTimeout(() => {
+        if (current === null) ask();
+        else overdue = true;
+      }, everyMs);
+    }
     answerTimer = setTimeout(() => {
       const problem = new Error('Nightdokk does not answer');
       request.abort(problem);
       finish(() => onProblem(problem));
     }, ANSWER_MS);
     read(request.signal).then(
-      (data) => finish(() => onData(data)),
+      (data) =>
+        finish(() => {
+          if (isFinal(data)) {
+            clearTimeout(nextTimer);
+            overdue = false;
+          }
+          onData(data);
+        }),
       (problem: unknown) => finish(() => onProblem(problem)),
     );
   };
