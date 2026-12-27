@@ -267,7 +267,7 @@ class OwnCheckoutGit:
 
     def run(self, args: Sequence[str], index: Path | None = None) -> str:
         chosen = {} if index is None else {"GIT_INDEX_FILE": str(index)}
-        environment = self._environment | {"GIT_NO_LAZY_FETCH": "1"} | chosen
+        environment = self._environment | {"GIT_ALLOW_PROTOCOL": ""} | chosen
         return _run([*self._command, *args], self._folder, environment, args)
 
     def run_over_network(self, args: Sequence[str], stopped: Event) -> None:
