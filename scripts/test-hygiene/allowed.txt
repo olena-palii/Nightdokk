@@ -4,6 +4,6 @@ backend/tests/test_orchestrator_runner.py | wait_for | sleep | Polls the API unt
 backend/tests/test_orchestrator_runner.py | wait_for_fetches | sleep | Polls the API until the background branch fetches are recorded, within 30 seconds.
 backend/tests/test_runs_api.py | _settled | sleep | Polls the API until the background runs reach their states, within 30 seconds.
 backend/tests/test_sessions_api.py | _wait_for | sleep | Polls the API until a background session reaches a state, within 30 seconds.
-frontend/e2e/prototype-layout.spec.ts | Agents tabs stay above separately scrolling panels at ${String(width)}px | sleep | Polls until the wheel has scrolled the panel.
+frontend/e2e/prototype-layout.spec.ts | Sessions tabs stay above separately scrolling panels at ${String(width)}px | sleep | Polls until the wheel has scrolled the panel.
 frontend/e2e/prototype-layout.spec.ts | keeps scroll ownership inside workspace across all top-level routes at ${String(width)}px in ${theme} | sleep | Polls until the wheel has scrolled the workspace to the bottom.
 frontend/src/ui/Markdown.test.tsx | Markdown > shows a code block with its language and copies its code | sleep | Waits for the code block to be highlighted.

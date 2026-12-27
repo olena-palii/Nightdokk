@@ -297,7 +297,7 @@ test.describe('on a touch screen', () => {
     '#/inbox',
     '#/agents/requests',
     '#/agents/ready',
-    '#/agents/sessions',
+    '#/sessions/active',
     '#/agents/done',
     '#/agents/orchestrators/run-110/overview',
     '#/boards',
