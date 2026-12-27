@@ -3,7 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { Installer, removeUnused } from './install.mjs';
 import { Programs } from './programs.mjs';
-import { afterACut, holdLock, UpdateStore, versionsFolder } from './store.mjs';
+import { afterACut, holdLock, UpdateStore, versionsFolder, wantsImage } from './store.mjs';
 import { SWITCHING } from './switch.mjs';
 
 const LIMIT_MS = 30 * 60_000;
@@ -24,7 +24,7 @@ function waitingVersion(update) {
 }
 
 function leftToDo(update) {
-  return { startAgain: update?.startAgain ?? [], image: update?.image ?? false };
+  return { startAgain: update?.startAgain ?? [], buildImage: wantsImage(update) };
 }
 
 function keptFolders({ current, previous, running, update }) {
@@ -137,7 +137,8 @@ export class UpdateCommand {
   }
 }
 
-export function describe({ phase, problem, to, from, image, startAgain = [], replaced }, supervised) {
+export function describe(update, supervised) {
+  const { phase, problem, to, from, startAgain = [], replaced } = update;
   const name = to?.commit?.slice(0, 7);
   if (supervised && SWITCHING.includes(phase))
     return [`The running Nightdokk goes on with the switch to version ${name}. See how it ends: npm run update -- --status`];
@@ -149,7 +150,7 @@ export function describe({ phase, problem, to, from, image, startAgain = [], rep
     case 'done':
       return [
         `Nightdokk was updated to version ${name}`,
-        ...(image ? [`The session image changed. Build it: npm run image:build`] : []),
+        ...(wantsImage(update) ? [`The session image changed. Build it: npm run image:build`] : []),
         ...(startAgain.length > 0 ? [`Stop Nightdokk and run npm start when you can, to use the new ${startAgain.join(', ')}`] : []),
       ];
     case 'failed':

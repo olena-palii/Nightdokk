@@ -60,7 +60,7 @@ test('a healthy new version is chosen and stays chosen', async (context) => {
   assert.equal(accept(installed), true);
   const state = store.read();
   assert.deepEqual([state.update.phase, state.current, state.previous.folder, state.running], ['done', to, project, installed]);
-  assert.deepEqual([Boolean(state.update.image), state.update.startAgain], [false, []]);
+  assert.deepEqual([Boolean(state.update.buildImage), state.update.startAgain], [false, []]);
   assert.equal(existsSync(copy), false);
   assert.equal(await next(installed, tools), installed);
   assert.deepEqual(chosenVersion(databasePath, project), to);
@@ -73,7 +73,7 @@ test('changes of the session image and of the supervisor are reported', async (c
   const { next, accept } = start();
   await next(project, tools);
   accept(installed);
-  assert.deepEqual([store.read().update.image, store.read().update.startAgain], [true, ['scripts/run.mjs']]);
+  assert.deepEqual([store.read().update.buildImage, store.read().update.startAgain], [true, ['scripts/run.mjs']]);
 });
 
 for (const result of ['restored', 'kept']) {
@@ -345,8 +345,8 @@ test('only npm start with the scripts of the new version settles the wish for a 
   start({ code: project });
   assert.deepEqual(store.read().update.startAgain, ['scripts/run.mjs']);
   start({ code: installed });
-  const { startAgain, image, phase } = store.read().update;
-  assert.deepEqual([startAgain, image, phase], [[], true, 'done']);
+  const { startAgain, buildImage, phase } = store.read().update;
+  assert.deepEqual([startAgain, buildImage, phase], [[], true, 'done']);
 });
 
 test('only a build of the image that the new version needs settles the wish for one', async (context) => {
@@ -355,36 +355,36 @@ test('only a build of the image that the new version needs settles the wish for 
   await next(project, tools);
   accept(installed);
   forgetImage(databasePath, project);
-  assert.equal(store.read().update.image, true);
+  assert.equal(store.read().update.buildImage, true);
   store.change((state) => ({ ...state, update: { image: true, phase: 'done' } }));
   forgetImage(databasePath, installed);
-  assert.deepEqual([store.read().update.image, store.read().update.phase], [false, 'done']);
+  assert.deepEqual([store.read().update.buildImage, store.read().update.phase], [false, 'done']);
 });
 
 test('an image that was not built is still wanted after another update, and a failed one adds no wish', async (context) => {
   const later = world(context);
-  later.store.change((state) => ({ ...state, update: { ...state.update, image: true } }));
+  later.store.change((state) => ({ ...state, update: { ...state.update, buildImage: true } }));
   const first = later.start();
   await first.next(later.project, later.tools);
   first.accept(later.installed);
-  assert.equal(later.store.read().update.image, true);
+  assert.equal(later.store.read().update.buildImage, true);
 
   const failing = world(context, { files: { 'containers/Containerfile': 'two' } });
   const second = failing.start();
   await second.next(failing.project, failing.tools);
   second.failed('It did not become healthy');
   await second.next(failing.installed, failing.tools);
-  assert.deepEqual([failing.store.read().update.phase, Boolean(failing.store.read().update.image)], ['failed', false]);
+  assert.deepEqual([failing.store.read().update.phase, Boolean(failing.store.read().update.buildImage)], ['failed', false]);
 });
 
 test('an image that is built while the new version starts is not asked for again', async (context) => {
   const { project, installed, store, tools, start } = world(context);
-  store.change((state) => ({ ...state, update: { ...state.update, image: true } }));
+  store.change((state) => ({ ...state, update: { ...state.update, buildImage: true } }));
   const { next, accept } = start();
   await next(project, tools);
-  store.change((state) => ({ ...state, update: { ...state.update, image: false } }));
+  store.change((state) => ({ ...state, update: { ...state.update, buildImage: false } }));
   accept(installed);
-  assert.deepEqual([store.read().update.phase, store.read().update.image], ['done', false]);
+  assert.deepEqual([store.read().update.phase, store.read().update.buildImage], ['done', false]);
 });
 
 test('the time of a switch is kept by a running Nightdokk and begins again with npm start', async (context) => {

@@ -84,9 +84,11 @@ class InstallationService:
     def _recent(self, version: RunningVersion) -> Installation:
         if self._read_at is None:
             return self._read(version)
-        known = self._installation(version)
-        interval = _READ_AGAIN_UNDER_WAY if known.phase in _UNDER_WAY else _READ_AGAIN
-        return known if self._clock.now() - self._read_at < interval else self._read(version)
+        update = self._known and self._known.update
+        changes = update is not None and update.phase in ("preparing", *SWITCHING)
+        interval = _READ_AGAIN_UNDER_WAY if changes else _READ_AGAIN
+        is_recent = self._clock.now() - self._read_at < interval
+        return self._installation(version) if is_recent else self._read(version)
 
     def _read(self, version: RunningVersion) -> Installation:
         self._known = None if self._command is None else _ask(self._command)

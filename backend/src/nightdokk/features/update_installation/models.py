@@ -53,6 +53,7 @@ class UpdateRecord(BaseModel):
     finished_at: datetime | None = Field(None, alias="finishedAt")
     ready_at: datetime | None = Field(None, alias="readyAt")
     start_again: tuple[str, ...] = Field((), alias="startAgain")
+    build_image: bool = Field(False, alias="buildImage")
     image: bool = False
 
 
@@ -102,7 +103,10 @@ def installation_of(
         shown = _switch(update, goes_on=goes_on)
     else:
         shown = _result(update, running)
-    left = {"start_again": bool(update.start_again), "build_image": update.image}
+    left = {
+        "start_again": bool(update.start_again),
+        "build_image": update.build_image or update.image,
+    }
     return Installation.model_validate({**dict(shown), **left})
 
 

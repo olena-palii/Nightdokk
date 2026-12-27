@@ -4,7 +4,7 @@ import path from 'node:path';
 import { imageSourceHash } from '../image-label.mjs';
 import { readPages } from '../site.mjs';
 import { isInstalled, unknownMigrations } from './choice.mjs';
-import { afterACut, holdLock, UpdateStore, versionsFolder } from './store.mjs';
+import { afterACut, holdLock, UpdateStore, versionsFolder, wantsImage } from './store.mjs';
 
 const POLL_MS = 1_000;
 const LOCK_WAIT_MS = 1_000;
@@ -42,8 +42,8 @@ export function forgetImage(databasePath, folder) {
   try {
     store.change((state) => {
       const { current, update } = state;
-      if (!update?.image || !existsSync(current?.folder ?? '') || imageOf(current.folder) !== imageOf(folder)) return null;
-      return { ...state, update: { ...update, image: false } };
+      if (!wantsImage(update) || !existsSync(current?.folder ?? '') || imageOf(current.folder) !== imageOf(folder)) return null;
+      return { ...state, update: { ...update, buildImage: false, image: false } };
     });
   } finally {
     store.close();
@@ -218,7 +218,7 @@ export class VersionSwitch {
     }
     const { from, project, to } = this.#trial;
     try {
-      const newImage = imageOf(from.folder) !== imageOf(to.folder) && { image: true };
+      const newImage = imageOf(from.folder) !== imageOf(to.folder) && { buildImage: true };
       const ended = { phase: 'done', finishedAt: new Date().toISOString(), startAgain: this.#changedSources(to.folder), ...newImage };
       if (!this.#record(this.#trial, 'trying', ended, { project, current: to, previous: from, running: to.folder }))
         throw new Error('its state has changed');

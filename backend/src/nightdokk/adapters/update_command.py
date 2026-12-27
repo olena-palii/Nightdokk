@@ -44,31 +44,34 @@ class NodeUpdateCommand:
         return done.stdout
 
     def start(self) -> None:
-        with TemporaryFile() as said, TemporaryFile() as problem:
-            try:
-                process = subprocess.Popen(
-                    self._command(),
-                    cwd=self._code,
-                    env=self._environment(),
-                    stdin=subprocess.DEVNULL,
-                    stdout=said,
-                    stderr=problem,
-                    start_new_session=True,
-                )
-            except OSError as exc:
-                raise UpdateCommandError(f"npm run update did not start: {exc}") from exc
-            self._under_way = process
-            deadline = monotonic() + _START_SECONDS
-            while True:
-                code = process.poll()
-                if _has_text(said):
-                    return
-                if code is not None:
-                    raise UpdateCommandError(_last_line(_text(problem), code))
-                if monotonic() >= deadline:
-                    _end(process)
-                    raise UpdateCommandError(f"it did not begin in {_START_SECONDS} seconds")
-                sleep(_LOOK_SECONDS)
+        try:
+            with TemporaryFile() as said, TemporaryFile() as problem:
+                self._begin(said, problem)
+        except OSError as exc:
+            raise UpdateCommandError(f"npm run update did not start: {exc}") from exc
+
+    def _begin(self, said: IO[bytes], problem: IO[bytes]) -> None:
+        process = subprocess.Popen(
+            self._command(),
+            cwd=self._code,
+            env=self._environment(),
+            stdin=subprocess.DEVNULL,
+            stdout=said,
+            stderr=problem,
+            start_new_session=True,
+        )
+        self._under_way = process
+        deadline = monotonic() + _START_SECONDS
+        while True:
+            code = process.poll()
+            if _has_text(said):
+                return
+            if code is not None:
+                raise UpdateCommandError(_last_line(_text(problem), code))
+            if monotonic() >= deadline:
+                _end(process)
+                raise UpdateCommandError(f"it did not begin in {_START_SECONDS} seconds")
+            sleep(_LOOK_SECONDS)
 
     def _command(self, *options: str) -> tuple[str, ...]:
         if self._node is None:

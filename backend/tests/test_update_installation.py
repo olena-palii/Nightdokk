@@ -1,3 +1,4 @@
+import errno
 import json
 import os
 import shutil
@@ -179,6 +180,13 @@ def test_work_left_on_the_computer_stays_visible_when_a_later_update_fails() -> 
     assert (shown["phase"], shown["start_again"], shown["build_image"]) == ("failed", True, True)
 
 
+def test_an_image_wanted_before_a_switch_by_an_older_npm_start_is_still_wanted() -> None:
+    page = Page()
+    page.command.now("done", to={"commit": OLD}, buildImage=True, image=False)
+
+    assert page.later(0)["build_image"] is True
+
+
 def test_newer_code_in_the_folder_of_a_running_version_asks_for_a_new_start() -> None:
     page = Page()
     page.command.now("already_running", to={"commit": NEW})
@@ -217,6 +225,16 @@ def test_a_switch_that_does_not_go_on_is_reported_after_a_while(phase: str, advi
     assert "npm start" in shown["problem"]
     refused = page.client.post(INSTALL)
     assert (refused.status_code, page.command.starts) == (409, 0)
+
+
+def test_a_switch_that_ended_a_moment_ago_is_not_reported_as_stuck() -> None:
+    page = Page()
+    began = page.clock.now().isoformat()
+    page.command.now("trying", to={"commit": NEW}, readyAt=began)
+    assert page.later(89)["phase"] == "switching"
+    page.command.now("failed", to={"commit": NEW}, readyAt=began, problem="not healthy")
+
+    assert page.later(2)["phase"] == "failed"
 
 
 def test_a_switch_that_began_long_ago_is_reported_at_the_first_look() -> None:
@@ -396,6 +414,18 @@ def test_a_command_that_never_begins_is_ended(
 
     _, ended = os.waitpid(int(pid.read_text()), 0)
     assert os.WTERMSIG(ended) == signal.SIGTERM
+
+
+def test_a_full_disk_is_the_reason_why_the_command_did_not_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def full() -> None:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(update_command, "TemporaryFile", full)
+
+    with pytest.raises(UpdateCommandError, match="No space left on device"):
+        _command(tmp_path, "echo started").start()
 
 
 def test_without_node_the_reason_is_given(tmp_path: Path) -> None:

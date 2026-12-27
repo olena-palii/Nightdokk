@@ -478,7 +478,7 @@ test('what is left to do from an earlier update stays when the next one fails', 
     throw new Error('no network');
   };
   assert.equal((await command().run()).phase, 'failed');
-  assert.deepEqual([state().update.startAgain, state().update.image], [['scripts/run.mjs'], true]);
+  assert.deepEqual([state().update.startAgain, state().update.buildImage], [['scripts/run.mjs'], true]);
 });
 
 test('what is settled while an update is prepared does not come back', async (context) => {
@@ -488,12 +488,12 @@ test('what is settled while an update is prepared does not come back', async (co
     store.change((found) => ({ ...found, update: { id: 'one', phase: 'done', startAgain: ['scripts/run.mjs'], image: true } }));
     commit(remote, { 'version.txt': 'second' });
     programs.before['npm ci'] = () => {
-      store.change((found) => ({ ...found, update: { ...found.update, startAgain: [], image: false } }));
+      store.change((found) => ({ ...found, update: { ...found.update, startAgain: [], buildImage: false } }));
       if (problem) throw new Error(problem);
     };
     const { phase } = await command().run();
     store.close();
     assert.equal(phase, problem ? 'failed' : 'ready');
-    assert.deepEqual([state().update.startAgain, state().update.image], [[], false]);
+    assert.deepEqual([state().update.startAgain, state().update.buildImage], [[], false]);
   }
 });
