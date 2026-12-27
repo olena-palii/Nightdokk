@@ -40,9 +40,9 @@ const REVIEWS = [
   review(9, { finishedAt: '2026-12-26T04:00:00Z' }),
 ];
 const ENTRIES = [
+  entry(8, { recordedAt: '2026-12-26T06:00:00Z' }),
   entry(7, { fixed: 3, notFixed: 1, resolved: 2, open: 2 }),
   entry(7, { reviewer: 'astra', fixed: 1 }),
-  entry(8, { recordedAt: '2026-12-26T06:00:00Z' }),
 ];
 
 describe('commentRows', () => {
