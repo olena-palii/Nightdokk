@@ -622,7 +622,7 @@ export interface components {
     };
     Installation: {
       blocked: string | null;
-      build_image: boolean;
+      build_image: boolean | null;
       finished_at: string | null;
       phase: 'none' | 'preparing' | 'switching' | 'stuck' | 'done' | 'failed';
       problem: string | null;

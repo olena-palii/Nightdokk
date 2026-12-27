@@ -55,12 +55,13 @@ class InstallationService:
         self._versions = versions
         self._clock = clock
         self._image = image
-        self._build_image = False
+        self._build_image: bool | None = None
         self._image_read_at: datetime | None = None
         self._lock = Lock()
         self._known: CommandStatus | None = None
         self._switch: tuple[str, datetime] | None = None
         self._switch_seconds = 0.0
+        self._start_again = False
         self._read_at: datetime | None = None
 
     def status(self) -> UpdateStatus:
@@ -103,7 +104,10 @@ class InstallationService:
         now = self._clock.now()
         self._known = None if self._command is None else _ask(self._command)
         self._read_at = now
-        self._switch_seconds = self._seconds_of_switch(self._known and self._known.update, now)
+        if self._known is not None:
+            update = self._known.update
+            self._switch_seconds = self._seconds_of_switch(update, now)
+            self._start_again = update is not None and bool(update.start_again)
         return self._installation(version)
 
     def _installation(self, version: RunningVersion) -> Installation:
@@ -115,7 +119,8 @@ class InstallationService:
     def _found(self, version: RunningVersion) -> Installation:
         status = self._known
         if status is None:
-            return Installation(blocked=_NO_COMMAND if self._command is None else _NOT_READ)
+            blocked = _NO_COMMAND if self._command is None else _NOT_READ
+            return Installation(blocked=blocked, start_again=self._start_again)
         found = installation_of(status, version.commit, self._switch_seconds)
         blocked = reason_not_to_update(version, status, found.phase)
         return Installation.model_validate({**dict(found), "blocked": blocked})

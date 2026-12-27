@@ -201,6 +201,26 @@ def test_an_outdated_image_is_wanted_until_it_is_built_whatever_the_last_update_
     assert page.later(30)["build_image"] is False
 
 
+def test_an_image_that_was_never_compared_is_unknown() -> None:
+    page = Page()
+    page.image_is_outdated = None
+
+    assert page.later(0)["build_image"] is None
+
+
+def test_a_state_that_cannot_be_read_for_a_moment_loses_nothing() -> None:
+    page = Page()
+    page.command.now("ready", to={"commit": NEW}, startAgain=["a"])
+    assert page.later(0)["phase"] == "switching"
+    page.command.output = "not JSON"
+    shown = page.later(80)
+    assert (shown["phase"], shown["start_again"]) == ("none", True)
+
+    page.command.output = None
+    shown = page.later(30)
+    assert (shown["phase"], shown["start_again"]) == ("stuck", True)
+
+
 def test_an_outdated_image_is_reported_also_where_updates_are_off() -> None:
     page = Page()
     page.image_is_outdated = True

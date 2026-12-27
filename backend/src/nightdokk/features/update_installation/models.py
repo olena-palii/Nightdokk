@@ -32,7 +32,7 @@ class Installation(BaseModel):
     problem: str | None = None
     finished_at: datetime | None = None
     start_again: bool = False
-    build_image: bool = False
+    build_image: bool | None = None
     blocked: str | None = None
 
 
