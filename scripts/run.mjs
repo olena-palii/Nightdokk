@@ -5,6 +5,7 @@ import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { AUTH_PROVIDERS, probeSignIns } from './auth-status.mjs';
+import { backendEnv } from './backend-env.mjs';
 import { IMAGE_LABEL, imageSourceHash } from './image-label.mjs';
 import { freePort } from './ports.mjs';
 
@@ -155,7 +156,7 @@ function runDoctor(options) {
     ['--directory', 'backend', 'run', '--frozen', 'python', '-m', 'nightdokk', 'doctor', ...ports, ...options],
     {
       stdio: 'inherit',
-      env: backendEnv(),
+      env: backendEnv(process.env, process.cwd()),
     },
   );
   if (result.error) {
@@ -201,14 +202,6 @@ function sharePrototype() {
     process.exit(1);
   });
   server.on('exit', (code) => process.exit(code ?? 0));
-}
-
-function backendEnv() {
-  return {
-    ...process.env,
-    NIGHTDOKK_DB_PATH: process.env.NIGHTDOKK_DB_PATH || path.resolve('data/nightdokk.db'),
-    NIGHTDOKK_SESSION_IMAGE: process.env.NIGHTDOKK_SESSION_IMAGE || 'localhost/nightdokk-session:dev',
-  };
 }
 
 function backendArgs(mode, port) {
@@ -284,7 +277,7 @@ async function runStack(mode) {
 
   const backend = spawn('uv', backendArgs(mode, port), {
     stdio: 'inherit',
-    env: { ...(mode === 'demo' ? process.env : backendEnv()), NIGHTDOKK_BACKEND_PORT: port },
+    env: { ...(mode === 'demo' ? process.env : backendEnv(process.env, process.cwd())), NIGHTDOKK_BACKEND_PORT: port },
   });
   children.push(backend);
 

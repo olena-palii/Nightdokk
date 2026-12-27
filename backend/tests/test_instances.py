@@ -1,11 +1,16 @@
+import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
-from nightdokk.bootstrap import build_app_from_env
+import nightdokk
+from nightdokk.bootstrap import build_app_from_env, main
+from support import GIT
 
 
 @pytest.fixture
@@ -17,6 +22,7 @@ def podman_calls(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     binary.chmod(0o755)
     monkeypatch.setenv("PATH", f"{binary.parent}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setenv("NIGHTDOKK_SESSION_IMAGE", "image")
+    monkeypatch.delenv("NIGHTDOKK_PROJECT_DIR", raising=False)
     return calls
 
 
@@ -57,3 +63,69 @@ def test_a_database_is_used_by_one_copy_at_a_time(
     with pytest.raises(RuntimeError, match="Another Nightdokk is already using"):
         build_app_from_env()
     assert not podman_calls.exists()
+
+
+DESCRIBE = """
+import json
+import nightdokk
+from fastapi.testclient import TestClient
+from nightdokk.bootstrap import build_app_from_env
+with TestClient(build_app_from_env()) as client:
+    projects = client.get("/api/projects").json()
+print(json.dumps({"code": nightdokk.__file__, "projects": projects}))
+"""
+
+
+def copy_code(folder: Path) -> Path:
+    source = folder / "backend" / "src"
+    shutil.copytree(Path(nightdokk.__file__).parent, source / "nightdokk")
+    subprocess.run([GIT, "init", "-b", "main", folder], check=True, capture_output=True)
+    return source
+
+
+def projects_seen_by(source: Path, settings: dict[str, str]) -> list[dict[str, Any]]:
+    done = subprocess.run(
+        [sys.executable, "-c", DESCRIBE],
+        env={**os.environ, "PYTHONPATH": str(source), **settings},
+        check=True,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    found = json.loads(done.stdout)
+    assert Path(found["code"]).is_relative_to(source)
+    return found["projects"]
+
+
+def test_a_second_code_folder_keeps_the_project_and_the_containers(
+    tmp_path: Path, podman_calls: Path
+) -> None:
+    home = tmp_path / "home"
+    own_code = copy_code(home)
+    other_code = copy_code(tmp_path / "other")
+    database = {"NIGHTDOKK_DB_PATH": str(home / "data" / "nightdokk.db")}
+
+    (project,) = projects_seen_by(other_code, {**database, "NIGHTDOKK_PROJECT_DIR": str(home)})
+    assert (project["name"], project["repo_path"]) == ("Nightdokk", str(home))
+    (asked,) = set(podman_calls.read_text(encoding="utf-8").splitlines())
+    assert "label=nightdokk.instance_id=" in asked
+    podman_calls.unlink()
+
+    assert projects_seen_by(own_code, database) == [project]
+    assert set(podman_calls.read_text(encoding="utf-8").splitlines()) == {asked}
+
+
+@pytest.mark.usefixtures("podman_calls")
+@pytest.mark.parametrize("command", [["--host", "127.0.0.1", "--port", "0"], ["doctor"]])
+@pytest.mark.parametrize("wrong", ["relative", "/missing-nightdokk-project"])
+def test_a_wrong_project_folder_is_refused_before_a_database_is_made(
+    command: list[str], wrong: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "relative").mkdir()
+    monkeypatch.chdir(tmp_path)
+    ports = ["--backend-port", "1", "--frontend-port", "2"] if command == ["doctor"] else []
+    monkeypatch.setattr(sys, "argv", ["nightdokk", *command, *ports])
+    monkeypatch.setenv("NIGHTDOKK_PROJECT_DIR", wrong)
+    monkeypatch.setenv("NIGHTDOKK_DB_PATH", str(tmp_path / "data" / "dock.db"))
+    with pytest.raises(RuntimeError, match="NIGHTDOKK_PROJECT_DIR must be an existing absolute"):
+        main()
+    assert not (tmp_path / "data").exists()
