@@ -438,6 +438,7 @@ def test_linux_has_no_podman_machine_to_compare_with(
         (8000, "python -m nightdokk --host 127.0.0.1 --port 8000", "backend"),
         (8000, "python -m demo.server", "backend"),
         (5173, "node /x/frontend/node_modules/.bin/vite --open", "frontend"),
+        (5173, "node scripts/run.mjs start", "."),
     ],
 )
 def test_a_port_held_by_nightdokk_passes(

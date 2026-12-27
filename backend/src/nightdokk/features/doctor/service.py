@@ -12,6 +12,7 @@ from nightdokk.features.doctor_database.models import Check, Passed, Problem
 IMAGE_LABEL = "nightdokk.image_source"
 _BACKEND_COMMAND = re.compile(r" -m (nightdokk|demo\.server)( |$)")
 _FRONTEND_COMMAND = re.compile(r"node_modules/\.bin/vite( |$)")
+_SITE_COMMAND = re.compile(r"scripts/run\.mjs start$")
 
 
 class Report(BaseModel):
@@ -222,9 +223,12 @@ class DoctorService:
         found = re.search(r"^n(.*)$", listing, re.MULTILINE)
         if found is None:
             return None
-        checkout = Path(found.group(1)).parent
+        folder = Path(found.group(1))
+        serves_site = name == "frontend port" and _SITE_COMMAND.search(command) is not None
+        checkout = folder if serves_site else folder.parent
         pattern = _BACKEND_COMMAND if name == "backend port" else _FRONTEND_COMMAND
-        if pattern.search(command) is None or not (checkout / "backend/src/nightdokk").is_dir():
+        known = serves_site or pattern.search(command) is not None
+        if not known or not (checkout / "backend/src/nightdokk").is_dir():
             return None
         return checkout.resolve()
 

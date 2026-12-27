@@ -13,15 +13,15 @@ Internal commands for running the mock UI server, individual services, linters, 
 | `npm run auth:codex` | Sign in to Codex (`--device-auth`) inside `nightdokk-codex-state` |
 | `npm run auth:antigravity` | Sign in to Antigravity (`agy login --no-browser`) inside `nightdokk-antigravity-state` |
 | `npm run auth:status` | Check saved login status for Claude, Codex, and Antigravity inside the container |
-| `npm start` | Start real backend + frontend and open `http://localhost:5173` |
+| `npm start` | Start the real backend, [build the site](#the-built-site-and-the-dev-server) and open it at `http://localhost:5173` |
 | `npm run demo` | Start mock backend (no Podman/credentials) + frontend and open `http://localhost:5173` |
 | `npm run backend` | Start only the real backend API on `http://127.0.0.1:8000` |
-| `npm run frontend` | Start only Vite on `http://localhost:5173` and open the browser |
+| `npm run frontend` | Start only Vite, with hot reload, on `http://localhost:5173` and open the browser |
 | `npm run prototype` | Open the mocked UI prototype, the reference for how the product will look |
 | `npm run prototype:share` | Build the prototype and [open it to a tablet or phone](#the-prototype-on-another-device) with a one-time link |
 | `npm run prototype:link` | Print another one-time link while `prototype:share` runs in this worktree |
 | `npm run gallery` | Open the component gallery with every shared component and state |
-| `npm run open` | Open `http://localhost:5173` in the default browser. Use the address Vite printed if it chose another port |
+| `npm run open` | Open `http://localhost:5173` in the default browser. Use the address that `npm start` or Vite printed if it chose another port |
 | `npm run check` | Run all repository, backend, frontend, comment, format, architecture, duplicate code, property test, test hygiene, hook formatting, and security checks |
 | `npm run check:repo` | Run the script tests, the session image check, the file check, feature folder check, roadmap check, status colors check, and project config check |
 | `npm run check:scripts` | Run the tests of the scripts in `scripts/` |
@@ -76,9 +76,25 @@ npm run --silent doctor -- --json
 
 ## Several copies at once
 
-Copies in different worktrees can run side by side. `npm start`, `npm run demo` and `npm run backend` use port `8000`, or another free port when it is taken, and print the address. Vite moves on from `5173` in the same way. The browser tests always use free ports.
+Copies in different worktrees can run side by side. `npm start`, `npm run demo` and `npm run backend` use port `8000`, or another free port when it is taken, and print the address. The site of `npm start` and Vite move on from `5173` in the same way. The browser tests always use free ports.
 
 To choose the backend port for `npm run frontend` yourself, set `NIGHTDOKK_BACKEND_PORT`. The Playwright layout suite reads `NIGHTDOKK_FRONTEND_PORT`; `scripts/ports.mjs` sets it to a free port, so set it only to choose the port yourself.
+
+## The built site and the dev server
+
+`npm start` builds the product, the prototype and the gallery, and serves that build. It takes several seconds, and a later change in the checkout does not reach the running app. A [restart of the backend](#restarting-the-backend) builds the site again.
+
+To work on the frontend, run the backend and Vite in two terminals. Vite shows each change at once:
+
+```sh
+npm run backend
+```
+
+```sh
+npm run frontend
+```
+
+If the backend printed a port other than `8000`, start Vite with `NIGHTDOKK_BACKEND_PORT` set to it. `npm run demo` also uses Vite. Set `BROWSER=none` to start any of them without opening a browser.
 
 ## Prototype and gallery
 
@@ -200,7 +216,7 @@ NIGHTDOKK_PROJECT_DIR=/path/to/nightdokk npm start
 kill -USR1 <process id>
 ```
 
-The new process runs the code that is in the checkout now. [`scripts/supervisor.mjs`](../scripts/supervisor.mjs) starts it, and the [specification](../SPEC.md#5-session-states) says when it gives up.
+The new process runs the code that is in the checkout now, and `npm start` serves pages built from the same code. The address of the site stays open meanwhile. [`scripts/supervisor.mjs`](../scripts/supervisor.mjs) starts it, and the [specification](../SPEC.md#5-session-states) says when it gives up.
 
 ## Database schema
 

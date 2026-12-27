@@ -44,7 +44,7 @@ npm run auth:status
 npm start
 ```
 
-This starts the Podman machine (on macOS if not already running), launches the backend API (`http://127.0.0.1:8000`) and web dashboard, and automatically opens **[http://localhost:5173](http://localhost:5173)** in your browser.
+This starts the Podman machine (on macOS if not already running), launches the backend API (`http://127.0.0.1:8000`) and builds the web dashboard, and automatically opens **[http://localhost:5173](http://localhost:5173)** in your browser.
 
 To use Nightdokk from a tablet or phone on your home network, turn on **Settings → Remote access** and press **Connect device** to get a one-time link. Access stays on, also after a restart, until you turn it off.
 

@@ -3,7 +3,7 @@ import pytest
 from supervisor_model import Model, Protection, explore
 
 
-def test_every_order_of_steps_ends_with_no_backend_left() -> None:
+def test_every_order_of_steps_ends_with_no_process_left() -> None:
     explored = explore(Model())
 
     assert explored.states > 50
@@ -20,6 +20,8 @@ def test_every_order_of_steps_ends_with_no_backend_left() -> None:
         (Protection.PREPARE_BEFORE_THE_DEADLINE, "only the user can end it"),
         (Protection.END_THE_CHILDREN_TOO, "a child of an old backend runs"),
         (Protection.LIMIT_RESTARTS, "it restarts without a limit"),
+        (Protection.END_THE_BUILD_TOO, "a build is left behind"),
+        (Protection.WAIT_FOR_THE_PAGES, "old pages are shown with a new backend"),
     ],
 )
 def test_the_model_notices_a_missing_protection(protection: Protection, problem: str) -> None:
