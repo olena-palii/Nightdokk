@@ -2,9 +2,9 @@ import { useCallback, useMemo, useState } from 'react';
 import { findByKey } from '@/domain/keys';
 import { issueLinkRefusal } from '@/domain/issueLinks';
 import { addToListOf, removeFromListOf } from '@/domain/lists';
-import { TODAY } from '@/domain/today';
+import { NOW, TODAY } from '@/domain/today';
 import type { Board, BoardTask, IssueRecord, Run, Story } from '@/domain/types';
-import { INITIAL_ISSUES } from '@/mocks/mockData';
+import { INITIAL_ISSUES } from '@/mocks/issues';
 import type { IssuesStore } from '@/store/issues';
 import type { Setter } from './setter';
 import { useProjectOfTask } from './useProjectOfTask';
@@ -60,6 +60,7 @@ function useIssueActions({
           projectId: run.projectId,
           runId,
           date: TODAY,
+          time: NOW,
           state: 'open',
           taskIds: [],
         },
@@ -81,6 +82,7 @@ function useIssueActions({
           source: 'review',
           runId: null,
           date: TODAY,
+          time: NOW,
           state: 'open',
           taskIds: [],
         },

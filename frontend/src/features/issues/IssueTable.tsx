@@ -1,15 +1,15 @@
-import { Bug } from 'lucide-react';
-import { PriorityBadge } from '@/features/priority-badge/PriorityBadge';
-import { ItemKey } from '@/features/item-keys/ItemKey';
-import { IssueTaskLinks } from '@/features/issue-task-link/IssueTaskLinks';
-import { ProjectLabel } from '@/features/projects/ProjectLabel';
+import type { ReactNode } from 'react';
+import { groupByDay } from '@/domain/runDays';
 import type { IssueRecord } from '@/domain/types';
-import { Button, cx, EmptyState, focusRing, Panel, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, TagList } from '@/ui';
-
-const STATE_LABEL: Record<IssueRecord['state'], string> = {
-  open: 'Open',
-  resolved: 'Resolved',
-};
+import { ItemKey } from '@/features/item-keys/ItemKey';
+import { PriorityBadge } from '@/features/priority-badge/PriorityBadge';
+import { DayHead } from '@/features/row-parts/DayHead';
+import { LIST_HEAD } from '@/features/row-parts/listHead';
+import { MoreCount } from '@/features/row-parts/MoreCount';
+import { RowLink, TaskKeyLink } from '@/features/row-parts/rowLinks';
+import { StateIcon } from '@/features/row-parts/StateIcon';
+import { useBoardsStore } from '@/store/boards';
+import { Button, EmptyState, Panel, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, TagList, cx, focusRing } from '@/ui';
 
 interface IssueActions {
   onTagChange: (tag: string) => void;
@@ -17,65 +17,120 @@ interface IssueActions {
   onEditIssue: (issueId: string) => void;
 }
 
-function RunCell({ runId, onOpenRun }: { runId: string | null; onOpenRun: (runId: string) => void }) {
-  if (!runId) return <span className="text-style-caption text-text-faint">—</span>;
+type RowProps = IssueActions & { issue: IssueRecord };
+
+const TAGS_IN_ROW = 2;
+const HEADLESS = ['state', 'edit'];
+
+function IssueTitle({ issue, onEditIssue }: RowProps) {
   return (
-    <Button variant="ghost" size="sm" onClick={() => onOpenRun(runId)}>
-      {runId}
-    </Button>
+    <button
+      type="button"
+      title={issue.title}
+      onClick={() => onEditIssue(issue.id)}
+      className={cx(
+        'issue-title cursor-pointer text-left text-style-body hover:underline focus-visible:focus-outline-inset',
+        issue.state === 'open' ? 'text-heading' : 'text-text-secondary',
+      )}>
+      {issue.title}
+    </button>
   );
 }
 
-function IssueRow({ issue, onTagChange, onOpenRun, onEditIssue }: IssueActions & { issue: IssueRecord }) {
+function IssueTags({ issue: { tags }, onTagChange }: RowProps) {
+  if (tags.length === 0) return null;
+  const rest = tags.slice(TAGS_IN_ROW);
   return (
-    <TableRow>
-      <TableCell>
-        <span className="bug-label" data-state={issue.state}>
-          <Bug size={18} aria-hidden />
-          {STATE_LABEL[issue.state]}
-        </span>
-      </TableCell>
-      <TableCell className={issue.state === 'open' ? 'text-style-subheading' : 'text-style-body text-text-secondary'}>
-        <ItemKey value={issue.key} className="block" />
-        <button type="button" onClick={() => onEditIssue(issue.id)} className={cx('cursor-pointer text-left hover:underline', focusRing)}>
-          {issue.title}
-        </button>
-      </TableCell>
-      <TableCell>
-        <PriorityBadge priority={issue.severity} />
-      </TableCell>
-      <TableCell>
-        <ProjectLabel projectId={issue.projectId} />
-      </TableCell>
-      <TableCell>
-        <RunCell runId={issue.runId} onOpenRun={onOpenRun} />
-      </TableCell>
-      <TableCell>
-        <TagList
-          tags={issue.tags}
-          renderTag={(t) => (
-            <button type="button" onClick={() => onTagChange(t)} className={cx('cursor-pointer hover:text-heading', focusRing)}>
-              {t}
-            </button>
-          )}
-        />
-      </TableCell>
-      <TableCell>
-        <IssueTaskLinks issue={issue} />
-      </TableCell>
-      <TableCell className="whitespace-nowrap text-style-caption tabular-nums">{issue.date}</TableCell>
-    </TableRow>
+    <span className="issue-tags flex items-center gap-1.5">
+      <TagList
+        tags={tags.slice(0, TAGS_IN_ROW)}
+        renderTag={(tag) => (
+          <button
+            type="button"
+            title={`Show issues tagged ${tag}`}
+            onClick={() => onTagChange(tag)}
+            className={cx('cursor-pointer hover:text-heading', focusRing)}>
+            {tag}
+          </button>
+        )}
+      />
+      <MoreCount names={rest} />
+    </span>
   );
 }
 
-export function IssueTable({
-  issues,
-  searching,
-  ...actions
-}: IssueActions & {
-  issues: readonly IssueRecord[];
-  searching: boolean;
-}) {
+function IssueTasks({ issue: { taskIds } }: RowProps) {
+  const { tasks } = useBoardsStore();
+  const [first, ...rest] = taskIds;
+  if (first === undefined) return null;
+  return (
+    <span className="flex items-center gap-2">
+      <TaskKeyLink taskId={first} />
+      <MoreCount names={tasks.filter(({ id }) => rest.includes(id)).map(({ key }) => key)} />
+    </span>
+  );
+}
+
+interface IssueColumn {
+  id: string;
+  label: string;
+  width?: string;
+  align?: 'right';
+  cell: (props: RowProps) => ReactNode;
+}
+
+const COLUMNS: readonly IssueColumn[] = [
+  {
+    id: 'state',
+    label: 'State',
+    width: 'w-12',
+    cell: ({ issue }) =>
+      issue.state === 'open' ? <StateIcon state="needs_you" label="Open" /> : <StateIcon state="done" label="Resolved" />,
+  },
+  { id: 'key', label: 'Key', width: 'w-18', cell: ({ issue }) => <ItemKey value={issue.key} /> },
+  { id: 'title', label: 'Issue', cell: IssueTitle },
+  { id: 'tags', label: 'Tags', width: 'w-54', cell: IssueTags },
+  { id: 'severity', label: 'Severity', width: 'w-20', cell: ({ issue }) => <PriorityBadge priority={issue.severity} /> },
+  {
+    id: 'run',
+    label: 'Run',
+    width: 'w-20',
+    cell: ({ issue: { runId }, onOpenRun }) =>
+      runId && (
+        <RowLink strong onClick={() => onOpenRun(runId)}>
+          {runId}
+        </RowLink>
+      ),
+  },
+  {
+    id: 'task',
+    label: 'Fixed by',
+    width: 'w-26',
+    cell: IssueTasks,
+  },
+  {
+    id: 'time',
+    label: 'Time',
+    width: 'w-18',
+    align: 'right',
+    cell: ({ issue }) => <span className="text-style-caption whitespace-nowrap tabular-nums">{issue.time}</span>,
+  },
+  {
+    id: 'edit',
+    label: 'Edit',
+    width: 'w-20',
+    align: 'right',
+    cell: ({ issue, onEditIssue }) => (
+      <Button size="sm" variant="secondary" aria-label={`Edit ${issue.key}`} onClick={() => onEditIssue(issue.id)}>
+        Edit
+      </Button>
+    ),
+  },
+];
+
+const cellClass = ({ id }: IssueColumn) => `issue-cell-${id}`;
+
+export function IssueTable({ issues, searching, ...actions }: IssueActions & { issues: readonly IssueRecord[]; searching: boolean }) {
   if (issues.length === 0) {
     return (
       <Panel>
@@ -85,22 +140,28 @@ export function IssueTable({
   }
   return (
     <Panel className="issue-box scroll-surface overflow-x-auto">
-      <Table className="issue-grid">
-        <TableHead>
-          <TableHeaderCell>State</TableHeaderCell>
-          <TableHeaderCell>Issue</TableHeaderCell>
-          <TableHeaderCell>Severity</TableHeaderCell>
-          <TableHeaderCell>Project</TableHeaderCell>
-          <TableHeaderCell>Run</TableHeaderCell>
-          <TableHeaderCell>Tags</TableHeaderCell>
-          <TableHeaderCell>Fixed by</TableHeaderCell>
-          <TableHeaderCell>Date</TableHeaderCell>
-        </TableHead>
-        <TableBody>
-          {issues.map((issue) => (
-            <IssueRow key={issue.id} issue={issue} {...actions} />
+      <Table className="issue-grid table-fixed">
+        <TableHead className={LIST_HEAD}>
+          {COLUMNS.map((column) => (
+            <TableHeaderCell key={column.id} align={column.align} className={cx('whitespace-nowrap', column.width, cellClass(column))}>
+              {HEADLESS.includes(column.id) ? <span className="sr-only">{column.label}</span> : column.label}
+            </TableHeaderCell>
           ))}
-        </TableBody>
+        </TableHead>
+        {groupByDay(issues, ({ date }) => date).map(({ day, items }, index) => (
+          <TableBody key={day} className="[&>tr:last-child]:border-b [&>tr:last-child]:border-border">
+            <DayHead day={day} first={index === 0} columnCount={COLUMNS.length} />
+            {items.map((issue) => (
+              <TableRow key={issue.id}>
+                {COLUMNS.map((column) => (
+                  <TableCell key={column.id} align={column.align} className={cx('align-middle', cellClass(column))}>
+                    {column.cell({ issue, ...actions })}
+                  </TableCell>
+                ))}
+              </TableRow>
+            ))}
+          </TableBody>
+        ))}
       </Table>
     </Panel>
   );

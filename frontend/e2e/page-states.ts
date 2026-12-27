@@ -57,7 +57,15 @@ export const pageStates: PageState[] = [
   { name: 'Run, request changes', route: 'agents/ready/run-103/overview', open: press('Request changes') },
   { name: 'Sessions, active', route: 'sessions/active' },
   { name: 'Sessions, archived', route: 'sessions/archived' },
-  { name: 'Sessions, every kind', route: 'sessions/active', open: press(/^Blind tests/) },
+  { name: 'Sessions, choosing kinds', route: 'sessions/active', open: press('Filter') },
+  {
+    name: 'Sessions, every kind',
+    route: 'sessions/active',
+    open: async (page) => {
+      await press('Filter')(page);
+      await press(/^Blind tests/)(page);
+    },
+  },
   { name: 'Sessions, open session', route: 'sessions/active/run-104/chat' },
   { name: 'Sessions, open archived session', route: 'sessions/archived/desk-2c18/chat' },
   { name: 'Sessions, create new', route: 'sessions/active', open: press('Create new') },
@@ -127,7 +135,7 @@ export const pageStates: PageState[] = [
   { name: 'Blind test, result', route: 'blind-tests/bt-2' },
   { name: 'Blind test, running', route: 'blind-tests/bt-3' },
   { name: 'Issues', route: 'issues/issues' },
-  { name: 'Issues, tasks that fix one', route: 'issues/issues', open: press(/^Tasks that fix/) },
+  { name: 'Issues, editing one', route: 'issues/issues', open: press(/^Edit [A-Z]+-/) },
   { name: 'Issue, create', route: 'issue/new' },
   { name: 'Issue, edit', route: 'issue/iss-2' },
   { name: 'Prevention', route: 'issues/tags' },

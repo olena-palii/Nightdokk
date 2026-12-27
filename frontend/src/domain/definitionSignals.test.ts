@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { definitionSignals, signalVerdict } from './definitionSignals';
-import { INITIAL_ISSUES } from '@/mocks/mockData';
+import { INITIAL_ISSUES } from '@/mocks/issues';
 import type { Usage } from './usage';
 import { summarizeUsage } from './usageMetrics';
 

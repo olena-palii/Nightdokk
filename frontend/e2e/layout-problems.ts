@@ -119,7 +119,13 @@ function findProblems(scrollsSideways: string): string[] {
       }
       if (style.position === 'absolute' && frame !== root && layer === root) floating = true;
       if (style.position !== 'static') position = style.position;
-      if (layer === root && ['sticky', 'fixed'].includes(style.position) && root.contains(frame) && frame !== root) layer = frame;
+      if (
+        layer === root &&
+        (['sticky', 'fixed'].includes(style.position) || frame.matches('[data-covers]')) &&
+        root.contains(frame) &&
+        frame !== root
+      )
+        layer = frame;
       if (frame === root) break;
     }
     if (!sideways && (left < -1 || right > window.innerWidth + 1)) problems.add(`"${label(element)}" leaves the screen`);

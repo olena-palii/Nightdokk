@@ -4,7 +4,7 @@ import type { IssueDialogMode } from '@/domain/route';
 import type { IssueRecord } from '@/domain/types';
 
 import { Button, Dialog, EmptyState, Input, Select, type SelectOption } from '@/ui';
-import { IssueTaskLinker } from '@/features/issue-task-link/IssueTaskLinks';
+import { IssueTaskLinker } from '@/features/issue-task-link/IssueTaskLinker';
 import { useIssueTaskLinker } from '@/features/issue-task-link/useIssueTaskLinker';
 import { useProjectsStore } from '@/store/projects';
 import { useIssuesStore } from '@/store/issues';
@@ -48,7 +48,7 @@ function initialDraft(existing: IssueRecord | null, fallbackProjectId: string): 
 }
 
 function LinkedTasksSection({ issue }: { issue: IssueRecord }) {
-  const { linker } = useIssueTaskLinker(issue);
+  const linker = useIssueTaskLinker(issue);
   return (
     <section aria-label="Fixed by tasks" className="space-y-2 border-t border-divider pt-3">
       <h3 className="text-style-overline">Fixed by</h3>

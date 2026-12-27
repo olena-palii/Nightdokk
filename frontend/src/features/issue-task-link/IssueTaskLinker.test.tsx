@@ -10,7 +10,7 @@ describe('issue task links', () =>
       <PrototypeStoreProvider>
         <IssuesView
           tab="issues"
-          dialog={null}
+          dialog={{ kind: 'edit', issueId: 'iss-4' }}
           onDialogChange={vi.fn()}
           tag={undefined}
           onTagChange={vi.fn()}
@@ -21,8 +21,7 @@ describe('issue task links', () =>
       </PrototypeStoreProvider>,
     );
     const row = screen.getByRole('row', { name: /Dark-mode border contrast/ });
-    fireEvent.click(within(row).getByRole('button', { name: 'Tasks that fix ND-37' }));
-    const dialog = screen.getByRole('dialog', { name: 'Tasks that fix ND-37' });
+    const dialog = screen.getByRole('dialog', { name: 'Edit ND-37' });
     const link = (key: string) => {
       fireEvent.change(within(dialog).getByRole('textbox', { name: 'Task that fixes ND-37' }), { target: { value: key } });
       fireEvent.click(within(dialog).getByRole('button', { name: 'Link task' }));
@@ -36,9 +35,8 @@ describe('issue task links', () =>
     expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
     link('ND-10');
     expect(within(dialog).getByRole('alert')).toHaveTextContent('ND-10 is already linked.');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Close dialog' }));
 
-    expect(within(row).getByText('ND-10')).toBeInTheDocument();
+    expect(within(row).getByRole('link', { name: 'ND-10' })).toBeInTheDocument();
     const card = screen.getByRole('group', { name: 'Add Switch contrast in dark mode' });
     expect(within(card).getByText(/fixes/)).toHaveTextContent('fixes ND-37');
   }));

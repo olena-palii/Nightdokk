@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { priorities, type Priority } from '@/domain/priority';
 import { ItemKey, KeyList } from '@/features/item-keys/ItemKey';
-import { IssueTaskLinker } from '@/features/issue-task-link/IssueTaskLinks';
+import { IssueTaskLinker } from '@/features/issue-task-link/IssueTaskLinker';
 import { DependencyEditor } from '@/features/task-dependencies/DependencyEditor';
 import { TaskDetailsDialog } from '@/features/task-details/TaskDetailsDialog';
 import { PriorityPicker } from '@/features/task-priority/PriorityPicker';

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { RUN_AGENTS } from '@/domain/runAgents';
 import { runJournal } from '@/domain/runDecisions';
-import { INITIAL_ISSUES, INITIAL_RUNS } from '@/mocks/mockData';
+import { INITIAL_ISSUES } from '@/mocks/issues';
+import { INITIAL_RUNS } from '@/mocks/mockData';
 import { RUN_JOURNALS } from '@/mocks/runDecisions';
 import { journalGaps } from '@/test/journalGaps';
 

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { definitionSignals, signalVerdict, type DefinitionSignal, type SignalTone } from './definitionSignals';
 import type { Usage } from './usage';
 import { summarizeUsage } from './usageMetrics';
-import { INITIAL_ISSUES } from '@/mocks/mockData';
+import { INITIAL_ISSUES } from '@/mocks/issues';
 
 const NAME = 'implementer';
 const [seed] = INITIAL_ISSUES;

@@ -13,7 +13,7 @@ export function useIssueTaskLinker(issue: IssueRecord) {
     if (!task) throw new Error(`Issue ${issue.id} links unknown task ${id}`);
     return { id, key: task.key, title: task.title };
   });
-  const linker = {
+  return {
     issueKey: issue.key,
     linked,
     refusal,
@@ -21,5 +21,4 @@ export function useIssueTaskLinker(issue: IssueRecord) {
     onDraftChange: clear,
     onUnlink: (taskId: string) => unlinkIssueTask(issue.id, taskId),
   };
-  return { linker, clearRefusal: clear };
 }

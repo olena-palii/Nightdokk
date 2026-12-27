@@ -1,7 +1,8 @@
 import { patchById } from '@/domain/lists';
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { ThemePaletteId } from '@/styles/theme';
-import { INITIAL_BOARDS, INITIAL_ISSUES, INITIAL_PROJECTS, INITIAL_STORIES, INITIAL_TASKS } from '@/mocks/mockData';
+import { INITIAL_ISSUES } from '@/mocks/issues';
+import { INITIAL_BOARDS, INITIAL_PROJECTS, INITIAL_STORIES, INITIAL_TASKS } from '@/mocks/mockData';
 import { CLONE_DELAY_MS, mockCloneResult } from '@/mocks/cloneRemote';
 import { projectPath, type NewProjectInput, type ProjectClone } from '@/domain/newProject';
 import { keySequences, takeKey } from '@/domain/keys';

@@ -13,8 +13,22 @@ export function recentRuns<T extends Pick<Run, 'updatedMinAgo'>>(runs: readonly 
 
 export const byFinish = (a: Pick<Run, 'updatedMinAgo'>, b: Pick<Run, 'updatedMinAgo'>) => a.updatedMinAgo - b.updatedMinAgo;
 
-export function dayLabel(day: string): string {
+export function groupByDay<T>(items: readonly T[], dayOf: (item: T) => string): { day: string; items: readonly T[] }[] {
+  return [...new Set(items.map((item) => dayOf(item)))].map((day) => ({ day, items: items.filter((item) => dayOf(item) === day) }));
+}
+
+function weekday(day: string): string {
   if (day === dayBefore(0)) return 'Today';
   if (day === dayBefore(1)) return 'Yesterday';
-  return new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' });
+}
+
+export function dayHeading(day: string): { name: string; date: string } {
+  const date = new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  return { name: weekday(day), date };
+}
+
+export function finishClock({ updatedMinAgo }: Pick<Run, 'updatedMinAgo'>): string {
+  const minute = MINUTES_PER_DAY - 1 - (updatedMinAgo % MINUTES_PER_DAY);
+  return [Math.floor(minute / 60), minute % 60].map((part) => String(part).padStart(2, '0')).join(':');
 }

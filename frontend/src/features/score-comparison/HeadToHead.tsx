@@ -60,7 +60,7 @@ export function HeadToHead({ a, b, onClose }: { a: Side; b: Side; onClose?: () =
         <p className="text-style-label">{tally(a, b)}</p>
         <table className="w-full text-style-label">
           <thead>
-            <tr className="text-style-caption">
+            <tr className="border-b border-divider text-style-caption">
               <th scope="col" className="text-left font-normal">
                 Share of finished runs
               </th>

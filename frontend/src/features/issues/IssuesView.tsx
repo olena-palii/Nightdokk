@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { matchesSearch } from '@/domain/keys';
-import { comparePriority } from '@/domain/priority';
 import type { IssueDialogMode, IssueTab } from '@/domain/route';
 
 import type { IssueRecord } from '@/domain/types';
@@ -28,9 +27,7 @@ export interface IssuesViewProps {
   onOpenRun: (runId: string) => void;
 }
 
-function byOpenSeverityDate(a: IssueRecord, b: IssueRecord): number {
-  return Number(b.state === 'open') - Number(a.state === 'open') || comparePriority(a.severity, b.severity) || b.date.localeCompare(a.date);
-}
+const newestFirst = (a: IssueRecord, b: IssueRecord) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`);
 
 function listIssues(issues: readonly IssueRecord[], tab: IssueTab, tag: string | undefined, query: string) {
   if (tab !== 'issues') return [...issues];
@@ -63,7 +60,7 @@ export function IssuesView({ tab, dialog, onDialogChange, tag, onTagChange, onOp
   const { openTag } = useLoopLinks();
 
   const visibleIssues = useMemo(
-    () => issues.filter((issue) => isProjectVisible(issue.projectId)).sort(byOpenSeverityDate),
+    () => issues.filter((issue) => isProjectVisible(issue.projectId)).sort(newestFirst),
     [issues, isProjectVisible],
   );
 
