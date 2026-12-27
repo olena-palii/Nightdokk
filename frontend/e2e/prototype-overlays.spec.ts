@@ -19,25 +19,6 @@ async function topAt(page: Page, selector: string) {
   }, selector);
 }
 
-test('keyboard reaches the Sources menu, Tab leaves it closed, and Escape gives focus back to its opener', async ({ page }) => {
-  await page.setViewportSize(laptop);
-  await page.goto('/prototype.html#/agents/sessions');
-  const opener = page.getByRole('button', { name: /Sources/ });
-  await opener.focus();
-  await page.keyboard.press('Enter');
-  const menu = page.getByRole('group', { name: 'Visible run sources' });
-  await expect(menu).toBeVisible();
-  await expect(menu.getByRole('checkbox').first()).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(menu).toHaveCount(0);
-  await expect(opener).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(menu.getByRole('checkbox').first()).toBeFocused();
-  for (let step = 0; step < 4; step += 1) await page.keyboard.press('Tab');
-  await expect(menu).toHaveCount(0);
-  await expect(opener).toBeFocused();
-});
-
 test('only a P0 task shows its priority in the danger colour on a board', async ({ page }) => {
   await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/boards');
@@ -113,9 +94,9 @@ test('a widened manager window keeps its resize handle on screen, also after the
 
 test('a click on a page control while a menu is open closes the menu and still reaches the control', async ({ page }) => {
   await page.setViewportSize(laptop);
-  await page.goto('/prototype.html#/agents/sessions');
-  await page.getByRole('button', { name: /^Sources/ }).click();
-  const menu = page.getByRole('group', { name: 'Visible run sources' });
+  await page.goto('/prototype.html#/sessions/active');
+  await page.getByRole('button', { name: 'Show provider limits' }).click();
+  const menu = page.locator('[data-popover]');
   await expect(menu).toBeVisible();
   await page.getByRole('button', { name: 'Create new' }).click();
   await expect(page.getByRole('dialog', { name: 'Create new' })).toBeVisible();

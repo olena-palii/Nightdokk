@@ -9,6 +9,7 @@ const MAP_ENTRIES: Record<string, OwnedPage> = {
   Inbox: 'inbox',
   Projects: 'projects',
   Agents: 'agents',
+  Sessions: 'sessions',
   Stages: 'stages',
   'Agents & Skills': 'library',
   Boards: 'boards',
