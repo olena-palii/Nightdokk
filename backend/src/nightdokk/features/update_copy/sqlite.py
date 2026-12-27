@@ -242,10 +242,10 @@ class UpdateCopy:
         if not self._is_put_aside():
             self._staged.unlink(missing_ok=True)
             os.link(self._database, self._staged)
-            if _exists(kept_log):
-                kept_log.replace(self._earlier_log)
-            _remove_logs(self._replaced)
             try:
+                if _exists(kept_log):
+                    kept_log.replace(self._earlier_log)
+                _remove_logs(self._replaced)
                 self._staged.replace(self._replaced)
             except OSError:
                 self._put_the_earlier_log_back()
