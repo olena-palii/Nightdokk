@@ -137,15 +137,17 @@ def test_a_switch_that_nobody_continues_is_shown_as_stuck(
     assert ("npm start" in (installation["problem"] or "")) == (shown == "stuck")
 
 
-def test_a_press_while_a_switch_is_stuck_gives_the_words_of_the_command() -> None:
+def test_a_page_cannot_start_an_update_over_a_stuck_one() -> None:
     command = FakeCommand()
     command.now("trying", to={"commit": NEW})
     command.supervised = False
-    command.refusal = "Nightdokk is switching to another version"
+    page = _page(command)
 
-    refused = _page(command).post(INSTALL)
+    refused = page.post(INSTALL)
 
-    assert (refused.status_code, refused.json()["detail"]) == (409, command.refusal)
+    assert (refused.status_code, command.starts) == (409, 0)
+    assert refused.json()["detail"] == _shown(page)["blocked"] == "An update is not finished."
+    assert "npm run update in a terminal" in _shown(page)["problem"]
 
 
 def test_success_is_shown_only_by_the_new_version() -> None:
@@ -174,7 +176,6 @@ def test_an_update_with_nothing_to_install_says_so_only_for_the_running_version(
     [
         {"phase": "failed", "problem": "no network"},
         {"phase": "failed", "problem": "no network", "to": {"commit": NEW}},
-        {"phase": "ready", "problem": "no network", "to": {"commit": NEW}},
     ],
 )
 def test_a_failed_update_shows_its_reason_and_can_be_tried_again(result: dict[str, Any]) -> None:

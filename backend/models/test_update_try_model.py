@@ -21,7 +21,6 @@ MISSING = [
         "the old version is stopped but nothing switches",
     ),
     (Protection.CHECK_UNDER_THE_LOCK, Quality.GOOD, UNKNOWN),
-    (Protection.READ_THE_UNSAVED, Quality.GOOD, "the result names the wrong version"),
     (Protection.SAVE_AFTER_THE_START, Quality.GOOD, UNKNOWN),
 ]
 
@@ -93,8 +92,6 @@ def test_a_corrected_version_ends_every_update_and_never_opens_the_way_to_old_co
     assert explored.ends == BOTH
     assert explored.never_end
     assert not any(state.corrected for state in explored.never_end)
-    broken = explore(Model(quality, corrections=True, without=Protection.KEEP_THE_SWITCH)).broken
-    assert UNKNOWN in broken
 
 
 def test_a_broken_guarantee_is_shown_with_the_steps_that_lead_to_it() -> None:

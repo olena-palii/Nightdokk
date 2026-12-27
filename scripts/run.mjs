@@ -245,7 +245,7 @@ async function openVersions(env, code, { follow, own }) {
   const { VersionSwitch } = await import('./updates/switch.mjs');
   try {
     const versions = new VersionSwitch({ env, code, follow });
-    if (own) versions.dropWaiting();
+    if (own) versions.refuseAnOpenUpdate();
     versions.warnAboutOlderCode(code);
     return versions;
   } catch (error) {

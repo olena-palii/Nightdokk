@@ -229,11 +229,13 @@ After an update, `npm start` in the project folder starts the version it switche
 npm start -- --here
 ```
 
+This is refused while an update is not finished.
+
 - When the update changed the session image, the command asks you to run `npm run image:build`. When it changed the scripts that `npm start` runs, it asks you to stop Nightdokk and start it again.
 - `npm run update -- --status` prints the versions and the progress or result of the last update.
 - The button **Update and reload** in Settings, Update, also on a connected device, starts the same update through `POST /api/updates/installation`, and `GET /api/updates/installation` reports it. It works when `npm start` runs Nightdokk.
 
-- If `npm start` says that neither the new version nor the one before it starts, it tries both again and again. Install a corrected version with `npm run update` when `main` has one. You can leave Nightdokk running meanwhile. Or stop Nightdokk, put the [copy of the database](#restoring-the-database-after-an-update) back and start the old code with `npm start -- --here`.
+- If `npm start` says that neither the new version nor the one before it starts, it tries both again and again. Install a corrected version with `npm run update` in a terminal when `main` has one. You can leave Nightdokk running meanwhile. Or go back by hand: [restore the copy of the database](#restoring-the-database-after-an-update).
 - A version takes about 800 MB, and the command needs 2 GB of free disk space. A later update removes the versions that nothing uses.
 - If a step of the installation fails or you press Ctrl+C, the new folder is removed and nothing else changes.
 - If the running code has commits that `main` does not have, the command stops and prints the `--to` it needs to leave them.
@@ -277,7 +279,13 @@ Before an update changes the database schema, Nightdokk copies the database to `
    cp backups/schema-006-1a2b3c4d.db nightdokk.db
    ```
 
-4. Start Nightdokk.
+4. If `npm run update` installed the version, remove its record too, or `npm start` goes on with that version. Nightdokk then starts from your checkout, which has the old version since step 2:
+
+   ```sh
+   rm -f nightdokk.db.versions/state.db
+   ```
+
+5. Start Nightdokk.
 
 Whatever was saved after the copy was made is lost. If the update added no migration, there is nothing to restore.
 

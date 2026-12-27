@@ -65,7 +65,7 @@ class InstallationService:
             return Installation(blocked=str(refused), running_commit=version.commit)
         stored = _read(command)
         shown = installation_of(stored, running)
-        blocked = None if shown.is_under_way else reason_not_to_update(version)
+        blocked = reason_not_to_update(shown, version)
         run = None if stored.update is None else stored.update.id
         more = {"blocked": blocked, "running_commit": running, "run": run}
         return Installation.model_validate({**dict(shown), **more})

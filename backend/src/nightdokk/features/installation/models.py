@@ -8,7 +8,8 @@ from nightdokk.features.updates.models import UpdateStatus
 UNKNOWN_COMMIT = "Nightdokk cannot read which commit it runs from."
 _STUCK = (
     "The switch to the new version does not go on. If this stays so for a few minutes, "
-    "stop Nightdokk on the computer and run npm start. It finishes the switch or goes back."
+    "stop Nightdokk on the computer and run npm start. It finishes the switch or goes back. "
+    "When there is a corrected version, npm run update in a terminal installs it."
 )
 
 
@@ -69,8 +70,6 @@ def installation_of(status: CommandStatus, running: str | None) -> Installation:
     match update.phase:
         case "preparing":
             return Installation(phase="preparing", step=update.step)
-        case "ready" if update.problem is not None:
-            return Installation(phase="failed", problem=update.problem)
         case "ready" | "trying" if status.is_stuck:
             return Installation(phase="stuck", short_commit=short, problem=_STUCK)
         case "ready" | "trying":
@@ -86,7 +85,11 @@ def installation_of(status: CommandStatus, running: str | None) -> Installation:
             return Installation()
 
 
-def reason_not_to_update(version: UpdateStatus) -> str | None:
+def reason_not_to_update(shown: Installation, version: UpdateStatus) -> str | None:
+    if shown.is_under_way:
+        return None
+    if shown.phase == "stuck":
+        return "An update is not finished."
     if version.commit is None:
         return UNKNOWN_COMMIT
     if version.checked_at is None:
