@@ -8,6 +8,7 @@ from nightdokk.core.ports import CommitTitle, MainComparison, RunningCode, VcsEr
 _OWN_CHECKOUT = ("--git-dir=.git", "--work-tree=.")
 _CHANGES = ("--no-optional-locks", "status", "--porcelain", "--untracked-files=no")
 _LATEST_MAIN = "refs/nightdokk/latest-main"
+_PREVIOUS_MAIN = "refs/nightdokk/previous-main"
 
 
 class GitCodeRepository:
@@ -33,7 +34,14 @@ class GitCodeRepository:
     def has_remote(self) -> bool:
         return "origin" in self._run("remote").split()
 
+    def _set_latest_main_aside(self) -> None:
+        latest = self._run("for-each-ref", "--format=%(objectname)", _LATEST_MAIN).strip()
+        if latest:
+            self._run("update-ref", _PREVIOUS_MAIN, latest)
+            self._run("update-ref", "-d", _LATEST_MAIN)
+
     def fetch_main(self, stopped: Event) -> None:
+        self._set_latest_main_aside()
         args = [
             *_OWN_CHECKOUT,
             "fetch",

@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 from threading import Event, Lock
 from typing import Protocol
 
-from nightdokk.core.ports import ClockPort, MainComparison, RunningCode, VcsError
+from nightdokk.core.ports import ClockPort, MainComparison, RunningCode
 from nightdokk.features.updates.models import MissingCommit, UpdateState, UpdateStatus
 
 _logger = logging.getLogger(__name__)
@@ -86,7 +86,7 @@ class UpdateService:
     def _running_code(self, code: CodeRepository) -> RunningCode | None:
         try:
             return code.running_code()
-        except VcsError as exc:
+        except Exception as exc:
             _logger.warning("The running version of Nightdokk is unknown: %s", exc)
             return None
 

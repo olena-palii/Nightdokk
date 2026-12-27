@@ -239,6 +239,43 @@ def test_a_failed_check_replaces_up_to_date_and_is_tried_again_sooner(
     assert service.status().state == "behind"
 
 
+def test_a_main_that_git_refuses_to_fetch_is_not_up_to_date(
+    tmp_path: Path, origin: Path, installed: Path
+) -> None:
+    clock = FakeClock()
+    service = _service(installed, clock)
+    service.check_if_due()
+    checked = service.status()
+    assert checked.state == "up_to_date"
+    other = tmp_path / "other"
+    other.mkdir()
+    _git(other, "init", "-b", "main")
+    _commit(other, "Unrelated")
+    _commit(other, "Newer")
+    shallow = tmp_path / "shallow"
+    _git(tmp_path, "clone", "--depth=1", other.as_uri(), str(shallow))
+    _git(installed, "remote", "set-url", "origin", shallow.as_uri())
+
+    clock.offset += timedelta(minutes=30)
+    service.check_if_due()
+
+    status = service.status()
+    assert (status.state, status.checked_at) == ("check_failed", checked.checked_at)
+
+
+def test_nightdokk_starts_when_the_version_cannot_be_read(
+    tmp_path: Path, installed: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def full_disk(_: GitCodeRepository) -> None:
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(GitCodeRepository, "running_code", full_disk)
+
+    client = TestClient(_app(tmp_path, installed))
+
+    assert client.get("/api/updates").json()["state"] == "unknown_version"
+
+
 def test_a_failed_check_keeps_the_commits_known_to_be_missing(
     origin: Path, installed: Path
 ) -> None:
