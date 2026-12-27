@@ -3,7 +3,6 @@ import { useState } from 'react';
 import type { DetailTab } from '@/domain/detailTabs';
 import { byAttention, runStatus } from '@/domain/format';
 import type { SessionTab } from '@/domain/route';
-import { runAgent } from '@/domain/runAgents';
 import { byFinish } from '@/domain/runDays';
 import { sessionKind, sessionTab, type SessionKind } from '@/domain/sessions';
 import type { Run } from '@/domain/types';
@@ -40,9 +39,7 @@ function emptyMessage(term: string, shown: KindFilter, tab: SessionTab): string 
 }
 
 function matches(run: Run, term: string): boolean {
-  return [runAgent(run).name, run.id, run.title, run.branch, run.worktree, runStatus(run).label].some((value) =>
-    value.toLowerCase().includes(term),
-  );
+  return [run.id, run.title, run.branch, run.worktree, runStatus(run).label].some((value) => value.toLowerCase().includes(term));
 }
 
 function KindChips({ shown, runs, onChange }: { shown: KindFilter; runs: readonly Run[]; onChange: (next: KindFilter) => void }) {
@@ -111,7 +108,7 @@ export function SessionsView({
               type="search"
               className="w-60 max-w-full min-w-0 shrink"
               aria-label="Filter sessions"
-              placeholder="Search sessions, agents or paths…"
+              placeholder="Search sessions, branches or paths…"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />

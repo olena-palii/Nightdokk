@@ -9,8 +9,21 @@ import { runStageHeadings } from '@/domain/orchestratorRuns';
 import { FailureNote, CurrentStage, RoundsCell, IssuesCell } from '@/features/run-progress/RunProgress';
 import { runTrouble } from '@/domain/runTrouble';
 import type { Run } from '@/domain/types';
-import { Badge, RunSignal, StageNames, cx, focusRing, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '@/ui';
-import { AgentName, AgentPortrait } from '@/features/run-agent/RunAgent';
+import {
+  Badge,
+  CrewPortrait,
+  RunSignal,
+  StageNames,
+  cx,
+  focusRing,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from '@/ui';
+import { runAgent } from '@/domain/runAgents';
 import { AgentIdentity } from '@/features/agent-identity/AgentIdentity';
 import { LineChanges } from '@/features/pull-request-link/LineChanges';
 import { RunBottleneckBadge } from '@/features/task-bottlenecks/BottleneckBadge';
@@ -107,7 +120,7 @@ function RunTitleCell({ run, layout, actions }: { run: Run; layout: ListLayout; 
   return (
     <TableCell className={layout.matrix ? 'min-w-60 py-2 align-top' : 'py-2 align-top'}>
       <div className="run-identity">
-        <AgentPortrait run={run} />
+        <CrewPortrait member={runAgent(run).name} />
         <div className="min-w-0 flex-1">
           <button
             type="button"
@@ -119,7 +132,6 @@ function RunTitleCell({ run, layout, actions }: { run: Run; layout: ListLayout; 
             {run.title}
           </button>
           <div className="run-meta">
-            <AgentName run={run} />
             <span title="Orchestrator profile">{run.profile}</span>
             <ProjectLabel projectId={run.projectId} />
             <RunBottleneckBadge runId={run.id} />

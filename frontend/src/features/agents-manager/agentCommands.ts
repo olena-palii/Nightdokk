@@ -2,6 +2,7 @@ import { runCounts } from '@/domain/runCounts';
 import type { IssueRecord, Run } from '@/domain/types';
 
 import { firstReply, mentions, readPrompt, type Prompt } from '@/features/manager-chat/replyRules';
+import { changesRequested } from '@/features/pr-problems/PrReviewActions';
 import { describeCosts, describeLoops, describeMerge, describeNeeds, describeRun, describeStuck } from './agentReplies';
 import type { PrDecision } from '@/store/runs';
 
@@ -38,7 +39,7 @@ function runCommand(command: string, run: Run, text: string, actions: AgentActio
       return `Logged "${text}" for ${run.id} as P2.`;
     default:
       if (run.pr?.review !== 'awaiting_you') return `${run.id} is not waiting for your review.`;
-      actions.decidePr(run.id, { kind: 'changes_requested', comment: text });
+      actions.decidePr(run.id, changesRequested(run.pr, run.base, text));
       return `Sent ${run.id} back to Implement: ${text}`;
   }
 }

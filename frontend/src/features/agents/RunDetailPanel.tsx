@@ -4,7 +4,8 @@ import { useState } from 'react';
 
 import type { Run } from '@/domain/types';
 import { Button, Dialog } from '@/ui';
-import { PrReviewActions } from '@/features/pr-problems/PrReviewActions';
+import { RunReviewActions } from '@/features/pr-problems/RunReviewActions';
+import { useReviewDraft } from '@/features/pr-problems/useReviewDraft';
 import type { UncommittedFilter } from '@/features/run-changes/RunChanges';
 import { PauseButton } from '@/features/run-pause/PauseButton';
 import { PausedNote } from '@/features/run-pause/PausedNote';
@@ -65,7 +66,7 @@ export function RunDetailPanel({
   onClose,
   onOpenFullPage,
 }: RunDetailPanelProps) {
-  const { decidePr } = useRunsStore();
+  const review = useReviewDraft(run.id);
 
   const head = (
     <RunHeadBar
@@ -93,15 +94,7 @@ export function RunDetailPanel({
         </div>
       ) : null}
 
-      {run.pr && (
-        <PrReviewActions
-          key={run.id}
-          mode="details"
-          pr={run.pr}
-          blocks={run.review.blocks}
-          onDecide={(decision) => decidePr(run.id, decision)}
-        />
-      )}
+      <RunReviewActions key={run.id} run={run} review={review} />
     </>
   );
   return (
@@ -115,7 +108,7 @@ export function RunDetailPanel({
         summary && {
           ...summary,
           content,
-          quick: <QuickDecision run={run} tab={detailTab} onTabChange={onDetailTabChange} />,
+          quick: <QuickDecision run={run} review={review} tab={detailTab} onTabChange={onDetailTabChange} />,
           expandLabel: limitPrompt(run) ? null : 'Request changes',
         }
       }

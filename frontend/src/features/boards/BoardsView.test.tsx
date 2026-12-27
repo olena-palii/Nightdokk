@@ -202,7 +202,7 @@ describe('BoardsView', () => {
     const buttons = within(doing)
       .getAllByRole('button')
       .filter((button) => !titles.includes(button.textContent));
-    expect(buttons.map((button) => button.textContent)).toEqual(['FernFailed', 'PLAN.md', 'NoriResumes 03:18', 'PLAN.md', 'NoriQueued']);
+    expect(buttons.map((button) => button.textContent)).toEqual(['Failed', 'PLAN.md', 'Resumes 03:18', 'PLAN.md', 'Queued']);
   });
 
   it('plans a delegated task with questions, a plan change, and approval before queueing an agent', () => {

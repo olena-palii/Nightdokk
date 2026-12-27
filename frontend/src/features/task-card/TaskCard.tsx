@@ -51,7 +51,6 @@ function CardBubble({
     return (
       <RobotBubble
         member={runAgent(run).name}
-        name={runAgent(run).name}
         label={runBubble.label}
         tone={column === 'done' ? 'quiet' : runBubble.tone}
         onClick={() => onOpenRun(run.id)}

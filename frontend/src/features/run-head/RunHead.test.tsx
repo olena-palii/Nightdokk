@@ -1,20 +1,20 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PrototypeApp } from '@/prototype/PrototypeShell';
 
 const HEADS = [
-  { id: 'run-109', state: 'queued', agent: 'Nori · Low cost', line: /waiting for a free worker/, status: /Queued/ },
-  { id: 'run-108', state: 'failed', agent: 'Fern · Standard', line: /ran out of memory/, status: /Round \d+ \/ \d+ · Failed/ },
+  { id: 'run-109', state: 'queued', agent: 'Low cost', line: /waiting for a free worker/, status: /Queued/ },
+  { id: 'run-108', state: 'failed', agent: 'Standard', line: /ran out of memory/, status: /Round \d+ \/ \d+ · Failed/ },
   {
     id: 'run-101',
     state: 'paused at a limit',
-    agent: 'Nori · Standard',
+    agent: 'Standard',
     line: /paused on the Codex quota/,
     status: /Round \d+ \/ \d+ · /,
   },
-  { id: 'run-111', state: 'done', agent: 'Nori · Standard', line: /Merged\./, status: /Round \d+ \/ \d+ · / },
-  { id: 'run-107', state: 'in Agent review', agent: 'Dusk · Reviewer', line: /before I file my review/, status: /Round \d+ \/ \d+ · / },
-  { id: 'run-117', state: 'at the round cap', agent: 'Fern · Double review', line: /out of rounds/, status: /Round 3 \/ 3 · / },
+  { id: 'run-111', state: 'done', agent: 'Standard', line: /Merged\./, status: /Round \d+ \/ \d+ · / },
+  { id: 'run-107', state: 'in Agent review', agent: 'Reviewer', line: /before I file my review/, status: /Round \d+ \/ \d+ · / },
+  { id: 'run-117', state: 'at the round cap', agent: 'Double review', line: /out of rounds/, status: /Round 3 \/ 3 · / },
 ];
 
 describe('the run head', () => {
@@ -23,15 +23,17 @@ describe('the run head', () => {
     window.sessionStorage.clear();
   });
 
-  it.each(HEADS)('names the agent and says what it is doing for $id when it is $state', ({ id, agent, line, status }) => {
-    window.location.hash = `#/run/${id}/chat`;
-    render(<PrototypeApp />);
-    const head = within(screen.getByRole('group', { name: 'Run agent' }));
-    expect(head.getByRole('button', { name: agent })).toBeVisible();
-    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
-    expect(screen.getByRole('group', { name: 'Agent report' })).toHaveTextContent(line);
-    expect(screen.getByRole('group', { name: 'Run status' })).toHaveTextContent(status);
-  });
+  it.each(HEADS)(
+    'shows the profile or role of the agent, not its name, and says what it is doing for $id when it is $state',
+    ({ id, agent, line, status }) => {
+      window.location.hash = `#/run/${id}/chat`;
+      render(<PrototypeApp />);
+      expect(screen.getByRole('group', { name: 'Run agent' }).textContent).toBe(agent);
+      fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+      expect(screen.getByRole('group', { name: 'Agent report' })).toHaveTextContent(line);
+      expect(screen.getByRole('group', { name: 'Run status' })).toHaveTextContent(status);
+    },
+  );
 
   it('speaks for the new state after you pause and cancel the run', () => {
     window.location.hash = '#/agents/orchestrators/run-114/chat';

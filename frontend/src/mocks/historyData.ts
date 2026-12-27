@@ -27,6 +27,7 @@ export const PROJECT_HISTORY: readonly HistoryEntry[] = [
 
   { id: "h-13", projectId: "grand-capital", date: TODAY, time: "09:16", kind: "waiting", title: "Resolve multi-currency rounding discrepancy on statement export", runId: "run-105", contributions: [by("tester", "claude", 31_200), by("coder", "claude", 18_400)] },
   { id: "h-14", projectId: "grand-capital", date: TODAY, time: "09:15", kind: "ready", title: "Show account names in the transfer list", runId: "run-115", contributions: [by("coder", "claude", 67_000)] },
+  { id: "h-27", projectId: "grand-capital", date: TODAY, time: "09:12", kind: "ready", title: "Sort accounts by last activity", runId: "run-116", contributions: [by("coder", "claude", 58_000)] },
   { id: "h-15", projectId: "grand-capital", date: TODAY, time: "08:22", kind: "started", title: "Fix duplicate rows after re-importing a statement", runId: "run-114", contributions: [by("tester", "codex", 22_000), by("coder", "codex", 96_000)] },
   { id: "h-16", projectId: "grand-capital", date: TODAY, time: "02:14", kind: "ready", title: "Add CSV import validation for multi-currency statements", runId: "run-103", contributions: [by("tester", "codex", 34_000), by("coder", "codex", 51_000), by("reviewer", "claude", 19_200)] },
   { id: "h-17", projectId: "grand-capital", date: "2026-12-11", time: "15:30", kind: "merged", title: "Import holdings from a bank statement", runId: "run-094", contributions: [by("reviewer", "claude", 58_000)] },
