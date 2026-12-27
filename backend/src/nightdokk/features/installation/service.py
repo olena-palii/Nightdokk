@@ -63,9 +63,11 @@ class InstallationService:
             command, running = self._checked_command()
         except UpdateRefusedError as refused:
             return Installation(blocked=str(refused), running_commit=version.commit)
-        shown = installation_of(_read(command), running)
+        stored = _read(command)
+        shown = installation_of(stored, running)
         blocked = None if shown.is_under_way else reason_not_to_update(version)
-        more = {"blocked": blocked, "running_commit": running}
+        run = None if stored.update is None else stored.update.id
+        more = {"blocked": blocked, "running_commit": running, "run": run}
         return Installation.model_validate({**dict(shown), **more})
 
     def start(self) -> Installation:

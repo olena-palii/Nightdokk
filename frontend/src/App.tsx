@@ -14,6 +14,7 @@ import { SettingsPage } from '@/features/settings/SettingsPage';
 import { UpdatePanel } from '@/features/updates/UpdatePanel';
 import { useApiBackups } from '@/hooks/useApiBackups';
 import { useApiDefaultTheme } from '@/hooks/useApiDefaultTheme';
+import { useApiInstallation } from '@/hooks/useApiInstallation';
 import { useApiRemoteAccess } from '@/hooks/useApiRemoteAccess';
 import { useApiRunDetails } from '@/hooks/useApiRunDetails';
 import { useApiRunIssues } from '@/hooks/useApiRunIssues';
@@ -22,6 +23,7 @@ import { useApiUpdates } from '@/hooks/useApiUpdates';
 import { provideBackups } from '@/store/backups';
 import { StoreProviders } from '@/store/createSlice';
 import { provideDefaultTheme } from '@/store/defaultTheme';
+import { provideInstallation } from '@/store/installation';
 import { provideOrchestratorRuns } from '@/store/orchestratorRuns';
 import { provideRemoteAccess } from '@/store/remoteAccess';
 import { provideRunDetails } from '@/store/runDetails';
@@ -140,6 +142,11 @@ const MAIN_CLASSES = {
   agents: 'mx-auto h-full w-full max-w-6xl p-3 lg:p-5',
 };
 
+function showsUpdate(hash: string) {
+  const route = parseRoute(hash);
+  return route.page === 'settings' && route.section === 'update';
+}
+
 const PAGES = { home: Home, settings: ProductSettings, agents: ProductAgents, unknown: NotFound };
 
 const open = (target: string) => () => {
@@ -180,6 +187,7 @@ export function App() {
   const remoteAccess = useApiRemoteAccess();
   const defaultTheme = useApiDefaultTheme();
   const updates = useApiUpdates();
+  const installation = useApiInstallation(showsUpdate(hash), updates.version);
   const Page = PAGES[page];
   const needYou = needsYouCount(runs.runs);
   useEffect(() => {
@@ -190,6 +198,7 @@ export function App() {
     provideRemoteAccess(remoteAccess),
     provideDefaultTheme(defaultTheme),
     provideUpdates(updates),
+    provideInstallation(installation),
     provideOrchestratorRuns(runs),
     provideRunDetails(details),
     provideRunIssues(issues),
