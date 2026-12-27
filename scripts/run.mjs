@@ -14,7 +14,7 @@ const BACKEND_PORT = 8000;
 const FRONTEND_PORT = 5173;
 const FRONTEND_URL = `http://localhost:${FRONTEND_PORT}`;
 const STOP_SECONDS = 60;
-const STOP_MARGIN_MS = 10_000;
+const STOP_MS = STOP_SECONDS * 1000 + 10_000;
 
 function runSyncOrExit(cmd, args) {
   const result = spawnSync(cmd, args, { stdio: 'inherit' });
@@ -240,7 +240,7 @@ async function runStack(mode) {
   const supervisor = new Supervisor({
     backendCommand: (code, output) => backendCommand(mode, port, env, code, output),
     healthUrl: `${backendUrl}/api/health`,
-    limits: { stopMs: STOP_SECONDS * 1000 + STOP_MARGIN_MS },
+    limits: { stopMs: STOP_MS },
   });
 
   let frontend = null;
@@ -250,6 +250,7 @@ async function runStack(mode) {
     exitCode ??= code;
     supervisor.stop();
     frontend?.kill('SIGTERM');
+    setTimeout(() => frontend?.kill('SIGKILL'), STOP_MS);
   };
   process.on('SIGINT', () => stop(0));
   process.on('SIGTERM', () => stop(0));

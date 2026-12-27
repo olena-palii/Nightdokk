@@ -394,6 +394,9 @@ class _DockServer(uvicorn.Server):
 
     def handle_exit(self, sig: int, frame: FrameType | None) -> None:
         self._sessions.starts.stop(self._stop_seconds)
+        if self.restart_requested:
+            self.restart_requested = False
+            self.should_exit = False
         super().handle_exit(sig, frame)
 
     def restart(self, _signal: int, _frame: FrameType | None) -> None:

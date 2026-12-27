@@ -212,13 +212,18 @@ def test_a_restart_waits_for_a_session_being_prepared_and_asks_to_be_started_aga
 
 
 @pytest.mark.parametrize("server", [60], indirect=True)
-def test_sigterm_during_a_restart_does_not_ask_to_be_started_again(
-    server: Server, tmp_path: Path
+@pytest.mark.parametrize("sent", [signal.SIGINT, signal.SIGTERM])
+def test_a_stop_during_a_restart_waits_too_and_does_not_ask_to_be_started_again(
+    server: Server, tmp_path: Path, sent: signal.Signals
 ) -> None:
     request = server.create_session(tmp_path / "repo")
     server.stop(signal.SIGUSR1)
-    server.process.send_signal(signal.SIGTERM)
+    server.process.send_signal(sent)
+    with pytest.raises(subprocess.TimeoutExpired):
+        server.process.wait(1)
     (server.fifos / "release").write_text("go\n", encoding="utf-8")
 
     request.join(_SAFETY)
-    assert server.process.wait(_SAFETY) == -signal.SIGTERM
+    assert server.process.wait(_SAFETY) in (0, -sent)
+    assert [status for status, _ in server.created] == [201]
+    assert [state for _, state, _ in _rows(tmp_path)] == ["running"]
