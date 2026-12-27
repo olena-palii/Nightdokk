@@ -75,6 +75,14 @@ def test_claude_stream() -> None:
     ) == (TokenUsageEvent("claude-sonnet", TokenCounts(12, 8, 4, 2)), CompletedEvent())
 
 
+def test_claude_records_the_version_that_an_alias_ran() -> None:
+    assert CLAUDE.parse_stream_line(
+        '{"type":"result","subtype":"success","is_error":false,"modelUsage":'
+        '{"opus":{"canonicalModel":"claude-opus-5-6","inputTokens":12,"outputTokens":8,'
+        '"cacheReadInputTokens":4,"cacheCreationInputTokens":2}}}'
+    ) == (TokenUsageEvent("claude-opus-5-6", TokenCounts(12, 8, 4, 2)), CompletedEvent())
+
+
 def test_claude_budget_error_is_a_cost_stop() -> None:
     assert CLAUDE.parse_stream_line(
         '{"type":"result","subtype":"error_max_budget_usd","is_error":true}'
