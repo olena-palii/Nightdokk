@@ -1,6 +1,8 @@
+from itertools import product
+
 import pytest
 
-from update_model import Model, Phase, Protection, explore
+from update_model import Model, Phase, Protection, Version, explore
 
 ALONE = [
     (Protection.COPY_AGAIN_AFTER_A_CUT, "saved work is lost"),
@@ -20,7 +22,7 @@ def test_every_end_of_an_update_is_a_healthy_version_with_all_work() -> None:
 
     assert explored.states > 100
     assert explored.broken == set()
-    assert explored.ends == {Phase.DONE, Phase.FAILED}
+    assert explored.ends == set(product(Version, (Phase.DONE, Phase.FAILED)))
 
 
 def test_an_end_can_be_reached_from_every_state() -> None:
