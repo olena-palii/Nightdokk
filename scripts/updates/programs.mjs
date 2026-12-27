@@ -18,18 +18,27 @@ export class Programs {
     return this.#stopReason;
   }
 
-  async run(file, args, options = {}) {
+  async run(file, args, { stdin = 'ignore', limitMs, ...options } = {}) {
     if (this.#stopReason) throw new Error(this.#stopReason);
-    const child = spawn(file, args, { ...options, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+    const child = spawn(file, args, { ...options, stdio: [stdin, 'pipe', 'pipe'], detached: true });
     const said = { stdout: '', stderr: '' };
     for (const stream of ['stdout', 'stderr']) child[stream].setEncoding('utf8').on('data', (part) => (said[stream] += part));
     this.#running.add(child);
+    let ended = null;
+    const endLate = () => {
+      ended = endGroup(child.pid, this.#endMs);
+    };
+    const tooLong = limitMs && child.pid && setTimeout(endLate, limitMs);
     const code = await new Promise((resolve, reject) => {
       child.once('error', reject);
       child.once('close', resolve);
-    }).finally(() => this.#running.delete(child));
-    await this.#stopped;
+    }).finally(() => {
+      clearTimeout(tooLong);
+      this.#running.delete(child);
+    });
+    await Promise.all([this.#stopped, ended]);
     if (this.#stopReason) throw new Error(this.#stopReason);
+    if (ended) throw new Error(`it did not end within ${limitMs / 1000} seconds`);
     if (code === 0) return said.stdout.trim();
     const lines = `${said.stderr.trim() || said.stdout.trim()}`.split('\n').slice(-SHOWN_LINES);
     throw new Error(`${file} ${args[0]} failed: ${lines.join('\n')}`);
