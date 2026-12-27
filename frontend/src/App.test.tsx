@@ -143,6 +143,25 @@ describe('the product Settings page', () => {
     expect(screen.queryByText('Up to date')).not.toBeInTheDocument();
   });
 
+  it('stops saying the version is up to date when a request gets no answer', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    window.location.hash = '#/settings/update';
+    render(<App />);
+    expect(await screen.findByText('Up to date')).toBeInTheDocument();
+
+    vi.stubGlobal(
+      'fetch',
+      (_: string, init?: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(init.signal?.reason as Error));
+        }),
+    );
+    await act(() => vi.advanceTimersByTimeAsync(18_000));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('The version is unavailable: Nightdokk does not answer');
+    expect(screen.queryByText('Up to date')).not.toBeInTheDocument();
+  });
+
   it('switches to the dark theme in Settings and remembers it', async () => {
     await openSettings();
     fireEvent.click(screen.getByRole('combobox', { name: 'Light or dark' }));

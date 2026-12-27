@@ -26,7 +26,9 @@ function Version({ version }: { version: RunningVersion }) {
           <p className="font-semibold">{versionLabel(version)}</p>
           <p className="text-style-caption">{versionNote(version)}</p>
         </Fact>
-        <Fact name="Last check">{version.checked_at ? formatAgo(minutesSince(version.checked_at, now)) : 'Not checked yet'}</Fact>
+        <Fact name="Last successful check">
+          {version.checked_at ? formatAgo(minutesSince(version.checked_at, now)) : 'None since Nightdokk started'}
+        </Fact>
       </dl>
     </TitledPanel>
   );

@@ -43,7 +43,7 @@ function comparison({ ahead, behind }: Counts): string {
 }
 
 function lastComparison(version: RunningVersion): string {
-  return version.checked_at === null ? '' : ` At the last check this version ${comparison(version)}.`;
+  return version.checked_at === null ? '' : ` At the last successful check this version ${comparison(version)}.`;
 }
 
 function stateNote(version: RunningVersion): string {
@@ -55,7 +55,7 @@ function stateNote(version: RunningVersion): string {
     case 'behind':
       return 'Main has commits that this version does not.';
     case 'diverged':
-      return `At the last check this version ${comparison(version)}.`;
+      return `At the last successful check this version ${comparison(version)}.`;
     case 'local_changes':
       return 'This version has every commit of main.';
     case 'no_remote':
@@ -63,7 +63,7 @@ function stateNote(version: RunningVersion): string {
     case 'check_failed':
       return `Main could not be compared with this version. Nightdokk tries again every 5 minutes.${lastComparison(version)}`;
     case 'unknown_version':
-      return 'Nightdokk does not run from a Git repository of its own.';
+      return 'Nightdokk could not read which commit it runs from.';
   }
 }
 

@@ -43,7 +43,7 @@ it('describes the last check when main is out of reach only if a check has worke
   fc.assert(
     fc.property(version, fc.constantFrom<UpdateState>('check_failed', 'no_remote'), (running, state) => {
       const note = versionNote({ ...running, state });
-      expect(note.includes('At the last check')).toBe(running.checked_at !== null);
+      expect(note.includes('At the last successful check')).toBe(running.checked_at !== null);
     }),
   );
 });

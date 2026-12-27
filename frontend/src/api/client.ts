@@ -117,7 +117,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     }),
-  updates: () => request<Get<'/api/updates'>>('/api/updates'),
+  updates: (signal: AbortSignal) => request<Get<'/api/updates'>>('/api/updates', { signal }),
   nodes: () => request<Get<'/api/nodes'>>('/api/nodes'),
   limits: () => request<Get<'/api/limits'>>('/api/limits'),
   projects: () => request<Get<'/api/projects'>>('/api/projects'),
