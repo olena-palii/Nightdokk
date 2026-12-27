@@ -28,6 +28,7 @@ it('counts one missing commit in the singular and every other number in the plur
     fc.property(fc.nat(), (behind) => {
       expect(versionLabel({ state: 'behind', behind })).toBe(`${String(behind)} ${behind === 1 ? 'commit' : 'commits'} behind main`);
     }),
+    { examples: [[1]] },
   );
 });
 
