@@ -118,6 +118,33 @@ def test_titles_keep_their_letters_in_any_output_encoding(origin: Path, installe
     assert [commit.title for commit in status.missing] == ["feat: open the Caf\u00e9"]
 
 
+@pytest.mark.parametrize("address", ["absolute", "relative"])
+def test_an_installed_copy_is_compared_with_the_remote_of_the_project(
+    tmp_path: Path, origin: Path, installed: Path, address: str
+) -> None:
+    copy = tmp_path / "copy"
+    _git(tmp_path, "clone", str(installed), str(copy))
+    newer = tmp_path / "newer"
+    _git(tmp_path, "clone", str(origin), str(newer))
+    _commit(newer, "Only in the new remote")
+    remote = "../newer" if address == "relative" else str(newer)
+    _git(installed, "remote", "set-url", "origin", remote)
+    service = UpdateService(GitCodeRepository(Path(GIT), copy, installed), FakeClock())
+    service.check_if_due()
+    assert [commit.title for commit in service.status().missing] == ["Only in the new remote"]
+
+    private = "https://user:hidden@127.0.0.1:1/code.git"
+    _git(installed, "remote", "set-url", "origin", private)
+    with pytest.raises(VcsError) as failed:
+        GitCodeRepository(Path(GIT), copy, installed).fetch_main(Event())
+    assert "hidden" not in str(failed.value)
+
+    _git(installed, "remote", "remove", "origin")
+    without = UpdateService(GitCodeRepository(Path(GIT), copy, installed), FakeClock())
+    without.check_if_due()
+    assert without.status().state == "no_remote"
+
+
 def test_the_version_stays_the_one_read_at_startup(origin: Path, installed: Path) -> None:
     old = _git(installed, "rev-parse", "HEAD")
     service = _service(installed)
@@ -579,7 +606,7 @@ def _app(root: Path, code: Path | None) -> FastAPI:
             storage=SessionStorage(root / "sessions", root / "artifacts", 100, 4096),
             image="test-image",
             clock=FakeClock(),
-            home=Path("/nonexistent-home"),
+            home=code or Path("/nonexistent-home"),
             code=code,
         ),
     )

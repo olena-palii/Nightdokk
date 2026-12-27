@@ -142,7 +142,7 @@ Nightdokk is the home repository: it keeps the skills, agent settings, and rules
 
 ### 2.8 The running version
 
-Nightdokk has no version numbers, so the commit is the version. `GET /api/updates` (`features/updates/`) says which commit runs and how it compares with `main` of the `origin` remote.
+Nightdokk has no version numbers, so the commit is the version. `GET /api/updates` (`features/updates/`) says which commit runs and how it compares with `main` of the project's `origin` remote, the one an update installs from.
 
 - **The running commit** is read once, at startup, from the folder the code runs from, together with whether tracked files there differ from it, also files and submodules that Git was told to ignore changes in. A file that Git was told to ignore changes in inside a submodule is not noticed. Nightdokk has no submodules. That folder can move to another commit later without changing the answer. A folder that is not the top of its own Git checkout, or whose commit cannot be read, has the state `unknown_version`.
 - **Checking:** a background thread fetches `main` at startup and then every 30 minutes, or 5 minutes after a failed check. A request only reads the last result. A fetch that takes longer than 60 seconds is ended with its child processes. When Nightdokk stops, it ends the fetch under way, also one that is starting at that moment, before it closes. Git never asks for a password there. Every other Git command for the version works without the network, so in a partial clone that lacks a needed object the version is unknown or the check fails.

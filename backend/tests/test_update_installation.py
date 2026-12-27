@@ -237,6 +237,33 @@ def test_a_state_that_became_unreadable_refuses_an_update() -> None:
     assert page.command.starts == 0
 
 
+class _TerminalFailsAfterTheFirstLook(FakeCommand):
+    def __init__(self, asked: Event) -> None:
+        super().__init__()
+        self.now("preparing", step="starting")
+        self._asked = asked
+        self.waiting: Thread | None = None
+
+    def status(self) -> str:
+        said = super().status()
+        if self.reads == 1 and self.waiting is not None:
+            self.waiting.start()
+            assert self._asked.wait(20)
+        self.now("failed", problem="no network")
+        return said
+
+
+def test_a_press_that_waited_behind_the_first_look_sees_the_failure(asked: Event) -> None:
+    command = _TerminalFailsAfterTheFirstLook(asked)
+    page = Page(command)
+    command.waiting = Thread(target=page.client.post, args=(INSTALL,))
+
+    shown = page.client.post(INSTALL).json()["installation"]
+
+    command.waiting.join(20)
+    assert (shown["phase"], command.reads, command.starts) == ("preparing", 2, 0)
+
+
 def test_a_failure_after_an_unreadable_state_is_shown_before_another_try() -> None:
     page = Page()
     page.client.post(INSTALL)

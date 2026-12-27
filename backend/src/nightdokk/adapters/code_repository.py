@@ -20,9 +20,11 @@ _KEPT_MAIN = "refs/nightdokk/kept-main"
 
 
 class GitCodeRepository:
-    def __init__(self, git_binary: Path, folder: Path) -> None:
+    def __init__(self, git_binary: Path, folder: Path, project: Path | None = None) -> None:
         self._git = OwnCheckoutGit(git_binary, folder)
         self._folder = folder
+        self._project = project or folder
+        self._project_git = OwnCheckoutGit(git_binary, self._project)
 
     def _run(self, *args: str) -> str:
         return self._git.run(args)
@@ -40,7 +42,11 @@ class GitCodeRepository:
         return shown
 
     def has_remote(self) -> bool:
-        return "origin" in self._run("remote").split()
+        return "origin" in self._project_git.run(["remote"]).split()
+
+    def _remote(self) -> str:
+        url = self._project_git.run(["remote", "get-url", "origin"]).strip()
+        return str((self._project / url).resolve()) if url.startswith(".") else url
 
     def fetch_main(self, stopped: Event) -> str:
         fetched = f"refs/nightdokk/fetched/{uuid4().hex}"
@@ -55,6 +61,7 @@ class GitCodeRepository:
         return latest
 
     def _fetch_main_into(self, ref: str, stopped: Event) -> None:
+        remote = self._remote()
         args = [
             "fetch",
             "--quiet",
@@ -64,10 +71,14 @@ class GitCodeRepository:
             "--no-write-fetch-head",
             "--no-auto-maintenance",
             "--refmap=",
-            "origin",
+            "--",
+            remote,
             f"+refs/heads/main:{ref}",
         ]
-        self._git.run_over_network(args, stopped)
+        try:
+            self._git.run_over_network(args, stopped)
+        except VcsError as exc:
+            raise VcsError(str(exc).replace(remote, "origin")) from None
 
     def compare_with_main(self, commit: str, latest: str, limit: int) -> MainComparison:
         if self._run("rev-parse", "--is-shallow-repository").strip() != "false":

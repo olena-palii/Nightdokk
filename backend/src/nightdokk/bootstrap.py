@@ -300,7 +300,7 @@ def _compose(
             lambda: service.starts.stop(_STOP_WAIT.total_seconds()),
         ),
     )
-    code = None if runtime.code is None else GitCodeRepository(git_binary, runtime.code)
+    code = runtime.code and GitCodeRepository(git_binary, runtime.code, runtime.home)
     versions = updates.install(app, code, clock)
     installation = update_installation.InstallationService(
         runtime.update_command, versions, clock, runtime.built_image

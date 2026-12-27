@@ -80,6 +80,7 @@ class InstallationService:
     def start(self) -> UpdateStatus:
         starts_before, seen = self._starts, self._seen
         with self._lock:
+            seen = seen or self._seen
             self._read()
             shown = self._shown()
             is_news = seen is not None and seen != self._seen
