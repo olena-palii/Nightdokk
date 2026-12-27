@@ -45,6 +45,7 @@ export class VersionSwitch {
   #problem = INTERRUPTED;
   #refused = null;
   #replaced;
+  #serving = false;
   #sources;
   #store;
   #trial = null;
@@ -114,7 +115,7 @@ export class VersionSwitch {
 
   #claim() {
     const { update } = this.#store.read();
-    if (!this.#follow || !update || update.id === this.#refused || !existsSync(this.#databasePath)) return false;
+    if (!this.#follow || !update || update.id === this.#refused || !this.#serving) return false;
     if (update.phase === 'claimed') return true;
     if (update.phase !== 'ready' || !this.#prepared(update)) return false;
     const claimed = this.#record(update, 'ready', { phase: 'claimed' });
@@ -153,6 +154,7 @@ export class VersionSwitch {
   }
 
   async #next(folder, tools) {
+    this.#serving = false;
     this.#settleCutUpdate();
     const { update } = this.#store.read();
     if (update?.phase !== 'trying') this.#trial = null;
@@ -193,6 +195,7 @@ export class VersionSwitch {
       this.#saveRunning(folder);
       if (this.#wentBack) console.log('The version before the update is running again');
       this.#wentBack = false;
+      this.#serving = true;
       return true;
     }
     const { from, project, to } = this.#trial;
@@ -207,6 +210,7 @@ export class VersionSwitch {
     this.#trial = null;
     this.#removeCopy();
     console.log(`Version ${to.commit.slice(0, 7)} is running`);
+    this.#serving = true;
     return true;
   }
 

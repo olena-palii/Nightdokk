@@ -151,9 +151,10 @@ test('without a database the version before makes one first, and the switch foll
   context.after(versions.watch(() => (asked += 1)));
   assert.equal(await next(project, tools), project);
   context.mock.timers.tick(1_000);
+  saveMigrations(databasePath, ['001_first.sql']);
+  context.mock.timers.tick(1_000);
   assert.deepEqual([calls, asked, store.read().update.phase], [[], 0, 'ready']);
 
-  saveMigrations(databasePath, ['001_first.sql']);
   accept(project);
   context.mock.timers.tick(1_000);
   assert.equal(asked, 1);
@@ -209,6 +210,7 @@ for (const failing of ['trying', 'failed']) {
     if (failing === 'failed') said.make = null;
     const { next, accept, versions } = start();
     let restarts = 0;
+    accept(project);
     versions.watch(() => restarts++);
     context.mock.timers.tick(1_000);
     const change = UpdateStore.prototype.change;
@@ -276,10 +278,13 @@ test('only one Nightdokk at a time uses a database', (context) => {
 
 test('a running Nightdokk asks for the restart until the switch begins', (context) => {
   context.mock.timers.enable({ apis: ['setInterval'] });
-  const { store, start } = world(context);
-  const { versions } = start();
+  const { project, store, start } = world(context);
+  const { accept, versions } = start();
   let restarts = 0;
   versions.watch(() => restarts++);
+  context.mock.timers.tick(3_000);
+  assert.deepEqual([restarts, store.read().update.phase], [0, 'ready']);
+  accept(project);
   context.mock.timers.tick(3_000);
   assert.equal(restarts, 3);
   assert.equal(store.read().update.phase, 'claimed');
