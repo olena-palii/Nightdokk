@@ -43,3 +43,12 @@ def test_ending_the_old_backend_first_keeps_the_work_without_the_lock() -> None:
 
     assert explore(Model(without=no_lock, failures=0)).broken == set()
     assert "saved work is lost" in explore(Model(without=neither, failures=0)).broken
+
+
+def test_a_version_claimed_during_a_start_is_forgotten_unless_asked_for_again() -> None:
+    asked_once = frozenset({Protection.ASK_AGAIN_WHILE_CLAIMED})
+
+    assert explore(Model(failures=0)).broken == set()
+    assert explore(Model(without=asked_once, failures=0)).broken == {
+        "a claimed version is forgotten"
+    }
