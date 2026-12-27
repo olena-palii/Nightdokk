@@ -6,7 +6,17 @@ const PAGES = [
     route: 'statistics/overview',
     title: 'Statistics',
     ready: 'Merge conflicts',
-    shapes: ['.bar-attention', '.bar-review', '.bar-work', '.chart-bad', '.chart-good', '.chart-review', '.chart-warn', '.level > *'],
+    shapes: [
+      '.bar-attention',
+      '.bar-review',
+      '.bar-work',
+      '.chart-bad',
+      '.chart-good',
+      '.chart-rest',
+      '.chart-review',
+      '.chart-warn',
+      '.level > *',
+    ],
   },
   {
     route: 'statistics/profiles',

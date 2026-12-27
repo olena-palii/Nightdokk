@@ -21,7 +21,7 @@ const PROJECTS = [
   { projectId: "orbit-audio", busy: 1, firstNumber: 45, minHours: 4, spreadHours: 110 },
 ] as const;
 
-function seeded(seed: number) {
+export function seeded(seed: number) {
   let state = seed;
   return () => {
     state = (state * 1_103_515_245 + 12_345) % 2_147_483_648;

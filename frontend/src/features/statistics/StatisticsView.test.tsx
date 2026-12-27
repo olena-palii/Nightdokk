@@ -29,6 +29,10 @@ function renderStatistics(first: StatisticsTab) {
 const openTab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
 const blocks = () => screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
 
+const setPeriod = (group: string | RegExp, name: string) =>
+  fireEvent.click(within(screen.getByRole('group', { name: group })).getByRole('button', { name }));
+const ALL_BLOCKS = 'Period of all blocks';
+
 describe('StatisticsView', () => {
   beforeEach(() => localStorage.clear());
 
@@ -39,6 +43,7 @@ describe('StatisticsView', () => {
       'What stands out in your runs?',
       'Is more work getting through first try?',
       'Are problems caught before they reach you?',
+      'How long do you wait for CI?',
       'How fast do pull requests get merged?',
     ]);
     openTab('Profiles');
@@ -69,17 +74,52 @@ describe('StatisticsView', () => {
     expect(screen.getByLabelText('Cohort B run type')).toHaveAttribute('data-value', 'job');
   });
 
+  it('switches every block of the Overview to one period, and keeps it after a visit to another tab', () => {
+    renderStatistics('overview');
+    setPeriod(ALL_BLOCKS, 'Month');
+    const showsMonth = () => {
+      expect(blocks()[0]).toBe('Is this month better than the last?');
+      expect(screen.getByText(/Finished runs per month/)).toBeVisible();
+      expect(screen.getByText(/returns in the last 30 days/)).toBeVisible();
+      expect(screen.getByText(/^Average per push in the last 30 days/)).toBeVisible();
+      expect(within(screen.getByRole('region', { name: 'Median time to merge' })).getAllByRole('listitem')).toHaveLength(6);
+    };
+    showsMonth();
+    openTab('Compare');
+    openTab('Overview');
+    showsMonth();
+  });
+
+  it('changes the period of one block alone, and the switch of all blocks then shows none until it is used', () => {
+    renderStatistics('overview');
+    const chosen = () =>
+      within(screen.getByRole('group', { name: ALL_BLOCKS }))
+        .getAllByRole('button')
+        .filter((button) => button.getAttribute('aria-pressed') === 'true')
+        .map((button) => button.textContent);
+    expect(chosen()).toEqual(['Week']);
+    setPeriod(/How long do you wait/, 'Day');
+    expect(screen.getByText(/^Average per push today/)).toBeVisible();
+    expect(screen.getByText(/Finished runs per week/)).toBeVisible();
+    expect(chosen()).toEqual([]);
+    setPeriod(ALL_BLOCKS, 'Week');
+    expect(screen.getByText(/^Average per push in the last 7 days/)).toBeVisible();
+    expect(chosen()).toEqual(['Week']);
+
+    chooseValue(screen.getByLabelText('Discovery period'), 'year');
+    expect(screen.getByLabelText('Discovery period')).toHaveAttribute('data-value', 'year');
+    expect(chosen()).toEqual([]);
+  });
+
   it('lists what stands out in the chosen period', () => {
     renderStatistics('overview');
+    setPeriod(ALL_BLOCKS, 'Month');
     expect(screen.getByText(/fewer tokens/i)).toBeVisible();
     expect(screen.getAllByRole('button', { name: 'Compare' }).length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText(/^Marked successful:/)).toBeVisible();
     expect(screen.getByText(/^Marked failed:/)).toBeVisible();
     expect(screen.queryByText(/sustained reduction/)).not.toBeInTheDocument();
     expect(screen.queryByText('high confidence')).not.toBeInTheDocument();
-
-    chooseValue(screen.getByLabelText('Discovery period'), '7d');
-    expect(screen.getByLabelText('Discovery period')).toHaveAttribute('data-value', '7d');
   });
 
   it('compares Cohort A vs Cohort B', () => {

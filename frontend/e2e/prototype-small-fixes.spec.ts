@@ -100,7 +100,7 @@ test('chart values do not run into each other on a phone', async ({ page }) => {
   await open(page, 'statistics/overview', phone);
   const chart = page.getByRole('region', { name: 'Median time to merge' });
   for (const period of ['Day', 'Week', 'Month']) {
-    await page.getByRole('button', { name: period, exact: true }).click();
+    await page.getByRole('group', { name: 'Period of all blocks' }).getByRole('button', { name: period, exact: true }).click();
     await painted(page);
     const result = await chart.evaluate((section) => {
       const boxes = [...section.querySelectorAll('li span')]

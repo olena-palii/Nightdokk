@@ -11,7 +11,7 @@ import {
 import { EmptyState } from '@/ui';
 import { CostPanel } from '@/features/review-cost-parts/CostPanel';
 import { effortFacts, reviewerName, tokenFacts } from '@/features/review-cost-parts/reviewers';
-import { HistoryPlot, type BarFacts } from './HistoryPlot';
+import { CostPlot, type BarFacts } from './CostPlot';
 import { LatestNote } from './LatestNote';
 import { TokenLegend } from '@/features/review-cost-parts/ReviewerCosts';
 
@@ -56,7 +56,7 @@ export function CostHistory({ title, note, reviews, scope, scaleWith = scope, me
             {bars.length === 0 ? (
               <EmptyState>No reviews yet.</EmptyState>
             ) : (
-              <HistoryPlot title={title} bars={bars} ticks={ticks} unit={unit} factsOf={costFacts(perLine)} />
+              <CostPlot title={title} bars={bars} ticks={ticks} unit={unit} factsOf={costFacts(perLine)} />
             )}
             {measure === 'tokens' && <TokenLegend />}
           </>

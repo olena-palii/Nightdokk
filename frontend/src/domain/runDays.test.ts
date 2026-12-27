@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { PAST_RUNS } from '@/mocks/pastRuns';
 import { PAST_SEEDS } from '@/mocks/pastRunSeeds';
-import { byFinish, dayLabel, runDay } from './runDays';
+import { byFinish, dayLabel, recentRuns, runDay } from './runDays';
 
 describe('the day a run finished', () => {
   it('is today for a run finished less than a day ago and the day before after that', () => {
     expect([0, 1439, 1440].map((updatedMinAgo) => dayLabel(runDay({ updatedMinAgo })))).toEqual(['Today', 'Today', 'Yesterday']);
+  });
+
+  it('keeps the runs of the last days, today included', () => {
+    const runs = [0, 1439, 1440, 10_079, 10_080].map((updatedMinAgo) => ({ updatedMinAgo }));
+    expect(recentRuns(runs, 1).map((run) => run.updatedMinAgo)).toEqual([0, 1439]);
+    expect(recentRuns(runs, 7).map((run) => run.updatedMinAgo)).toEqual([0, 1439, 1440, 10_079]);
   });
 
   it('orders the finished runs of the seed data by date and time, newest first', () => {

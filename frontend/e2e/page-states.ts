@@ -84,6 +84,16 @@ export const pageStates: PageState[] = [
   { name: 'Projects', route: 'projects' },
   { name: 'Projects, choose an icon', route: 'projects', open: press(/^Nightdokk icon/) },
   { name: 'Statistics, overview', route: 'statistics/overview' },
+  {
+    name: 'Statistics, CI wait of one pull request',
+    route: 'statistics/overview',
+    open: (page) =>
+      page
+        .getByRole('list', { name: /^CI wait by pull request in/ })
+        .getByRole('button')
+        .last()
+        .click(),
+  },
   { name: 'Statistics, profiles', route: 'statistics/profiles' },
   { name: 'Statistics, history', route: 'statistics/history' },
   { name: 'Statistics, reviews', route: 'statistics/reviews' },

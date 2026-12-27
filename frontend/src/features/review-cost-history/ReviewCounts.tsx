@@ -3,7 +3,7 @@ import { axisTicks, latestBars, REVIEWERS, reviewCountBars, type PullRequestRevi
 import { PartLegend } from '@/features/review-cost-parts/ReviewerCosts';
 import { PART_LOOK } from '@/features/review-cost-parts/reviewers';
 import { Panel } from '@/ui';
-import { HistoryPlot, type BarFacts } from './HistoryPlot';
+import { CostPlot, type BarFacts } from './CostPlot';
 import { LatestNote } from './LatestNote';
 
 const TITLE = 'Number of reviews';
@@ -26,7 +26,7 @@ export function ReviewCounts({ reviews }: { reviews: readonly PullRequestReview[
         How many times each model reviewed a pull request.
         <LatestNote />
       </p>
-      <HistoryPlot title={TITLE} bars={bars} ticks={ticks} unit="reviews" factsOf={countFacts} />
+      <CostPlot title={TITLE} bars={bars} ticks={ticks} unit="reviews" factsOf={countFacts} />
       <PartLegend label="Models" parts={REVIEWERS} />
     </Panel>
   );

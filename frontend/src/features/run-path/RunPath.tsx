@@ -1,61 +1,68 @@
-import { dailyEnds } from '@/domain/efficiency';
+import { endsByPeriod, type EndsBucket } from '@/domain/efficiency';
+import type { InsightPeriod } from '@/domain/pullRequestInsights';
 import { AxisLabels } from '@/features/axis-labels/AxisLabels';
 import type { Run } from '@/domain/types';
+import { PeriodHeading, type PeriodProps } from '@/features/period-switch/PeriodHeading';
 import { Panel, cx } from '@/ui';
 
-const DAYS = 14;
 const PARTS = [
   { key: 'firstRound', label: 'First try', colour: 'chart-good' },
   { key: 'sentBack', label: 'Sent back, then done', colour: 'chart-warn' },
   { key: 'failed', label: 'Failed', colour: 'chart-bad' },
 ] as const;
 
-const shortDay = (day: string) =>
-  new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const PERIOD_NOTES: Record<InsightPeriod, { bar: string; now: string }> = {
+  day: { bar: 'day', now: 'today' },
+  week: { bar: 'week', now: 'this week' },
+  month: { bar: 'month', now: 'this month' },
+};
 
-function share(days: ReturnType<typeof dailyEnds>) {
-  const firstRound = days.reduce((sum, day) => sum + day.firstRound, 0);
-  const all = days.reduce((sum, day) => sum + day.firstRound + day.sentBack + day.failed, 0);
-  return all > 0 ? Math.round((100 * firstRound) / all) : null;
+const totalOf = (bucket: EndsBucket) => bucket.firstRound + bucket.sentBack + bucket.failed;
+
+function share(bucket: EndsBucket | undefined) {
+  return bucket && totalOf(bucket) > 0 ? Math.round((100 * bucket.firstRound) / totalOf(bucket)) : null;
 }
 
-export function RunPath({ runs }: { runs: readonly Run[] }) {
-  const days = dailyEnds(runs, DAYS);
-  const peak = Math.max(1, ...days.map((day) => day.firstRound + day.sentBack + day.failed));
-  const [earlier, later] = [share(days.slice(0, 7)), share(days.slice(7))];
+export function RunPath({ runs, period, onPeriodChange }: PeriodProps & { runs: readonly Run[] }) {
+  const { bar, now } = PERIOD_NOTES[period];
+  const buckets = endsByPeriod(runs, period);
+  const peak = Math.max(1, ...buckets.map(totalOf));
+  const [earlier, later] = [share(buckets.at(-2)), share(buckets.at(-1))];
   const direction =
     earlier === null || later === null
       ? 'Too few finished runs to see a direction.'
       : later === earlier
         ? `First-try share held at ${String(later)}%.`
-        : `First-try share went ${later > earlier ? 'up' : 'down'} from ${String(earlier)}% to ${String(later)}% this week.`;
+        : `First-try share went ${later > earlier ? 'up' : 'down'} from ${String(earlier)}% to ${String(later)}% ${now}.`;
   return (
     <Panel padding="md" className="space-y-3">
-      <h2 className="text-style-heading">Is more work getting through first try?</h2>
+      <PeriodHeading title="Is more work getting through first try?" period={period} onPeriodChange={onPeriodChange} />
       <p className="text-style-caption">
-        {direction} Finished runs per day, last {DAYS} days.
+        {direction} Finished runs per {bar}.
       </p>
-      <ol className="grid h-48 items-end gap-1 chart-base" style={{ gridTemplateColumns: `repeat(${String(DAYS)}, minmax(0, 1fr))` }}>
-        {days.map((day) => {
-          const total = day.firstRound + day.sentBack + day.failed;
-          const words = PARTS.map(({ key, label }) => `${String(day[key])} ${label.toLowerCase()}`).join(', ');
+      <ol
+        className="grid h-48 items-end gap-1 chart-base"
+        style={{ gridTemplateColumns: `repeat(${String(buckets.length)}, minmax(0, 1fr))` }}>
+        {buckets.map((bucket) => {
+          const total = totalOf(bucket);
+          const words = PARTS.map(({ key, label }) => `${String(bucket[key])} ${label.toLowerCase()}`).join(', ');
           return (
             <li
-              key={day.day}
-              aria-label={`${shortDay(day.day)}: ${total === 0 ? 'no finished runs' : words}`}
+              key={bucket.start}
+              aria-label={`${bucket.label}: ${total === 0 ? 'no finished runs' : words}`}
               title={words}
               className="flex h-full flex-col justify-end text-style-caption font-bold">
               {total > 0 && <span className="column-figure text-center">{total}</span>}
               <div className="chart-stack flex flex-col-reverse overflow-hidden" style={{ height: `${String((85 * total) / peak)}%` }}>
-                {PARTS.filter(({ key }) => day[key] > 0).map(({ key, colour }) => (
-                  <div key={key} className={colour} style={{ flexGrow: day[key] }} />
+                {PARTS.filter(({ key }) => bucket[key] > 0).map(({ key, colour }) => (
+                  <div key={key} className={colour} style={{ flexGrow: bucket[key] }} />
                 ))}
               </div>
             </li>
           );
         })}
       </ol>
-      <AxisLabels className="gap-1" labels={days.map((day) => ({ key: day.day, text: shortDay(day.day), dateTime: day.day }))} />
+      <AxisLabels className="gap-1" labels={buckets.map(({ start, end, label }) => ({ key: start, text: label, dateTime: end }))} />
       <ul className="flex flex-wrap gap-3 text-style-caption">
         {PARTS.map(({ key, label, colour }) => (
           <li key={key} className="flex items-center gap-1.5">

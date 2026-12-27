@@ -66,7 +66,7 @@ function FindingCard({ finding: { topic, ranked, times, clear } }: { finding: Re
             <span className="truncate" title={NAMES[group]}>
               {NAMES[group]}
             </span>
-            <span aria-hidden className="chart-stack bar-height-2 overflow-hidden">
+            <span aria-hidden className="bar-height-2">
               <span
                 className={cx('block h-full', clear && group === most.group ? 'chart-warn' : 'chart-rest')}
                 style={{ width: `${String((100 * value) / most.value)}%` }}

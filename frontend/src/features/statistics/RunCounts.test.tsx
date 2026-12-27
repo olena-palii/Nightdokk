@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, expect, it } from 'vitest';
 import { runCounts } from '@/domain/runCounts';
 import { INITIAL_RUNS } from '@/mocks/mockData';
@@ -23,8 +23,9 @@ it('shows the same counts on the Agents page, in the mast and on Statistics', ()
 
   window.location.hash = '#/statistics/overview';
   render(<PrototypeApp />);
-  expect(
-    screen.getByText(`${String(counts.working)} runs, ${String(counts.finished)} of them finished in the selected projects.`),
-  ).toBeVisible();
+  expect(screen.getByText('34 runs in the last 7 days')).toBeVisible();
+  const trend = within(screen.getByRole('group', { name: /Is this week better/ }));
+  fireEvent.click(trend.getByRole('button', { name: 'Day' }));
+  expect(screen.getByText(`${String(counts.working)} runs of all time`)).toBeVisible();
   expect(screen.getByText(`${String(counts.running)} running`)).toBeVisible();
 });

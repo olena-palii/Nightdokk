@@ -1,6 +1,10 @@
 import { gateRoad, type GateRoad as Road, type GateStop, type ReturnGate } from '@/domain/efficiency';
+import { PERIOD_DAYS } from '@/domain/pullRequestInsights';
+import { recentRuns } from '@/domain/runDays';
 import type { PullRequestCondition, Run } from '@/domain/types';
 import { count } from '@/domain/usageMetrics';
+import { PERIOD_WORDS } from '@/features/period-switch/periodWords';
+import { PeriodHeading, type PeriodProps } from '@/features/period-switch/PeriodHeading';
 import { Panel, SegmentedMeter, type MeterSegment } from '@/ui';
 
 const GATE_NAMES: Record<ReturnGate, string> = { checks: 'Checks', agent_review: 'Agent review', review: 'Your review' };
@@ -48,15 +52,16 @@ function Station({ stop, road: { returns, checks } }: { stop: GateStop; road: Ro
   );
 }
 
-export function GateRoad({ runs }: { runs: readonly Run[] }) {
-  const road = gateRoad(runs);
+export function GateRoad({ runs, period, onPeriodChange }: PeriodProps & { runs: readonly Run[] }) {
+  const road = gateRoad(recentRuns(runs, PERIOD_DAYS[period]));
+  const { now } = PERIOD_WORDS[period];
   return (
     <Panel padding="md" className="space-y-3">
-      <h2 className="text-style-heading">Are problems caught before they reach you?</h2>
+      <PeriodHeading title="Are problems caught before they reach you?" period={period} onPeriodChange={onPeriodChange} />
       <p className="text-style-caption">
         {road.returns === 0
-          ? 'No returns to Work yet'
-          : `${String(road.beforeYou)} of ${count(road.returns, 'return')} happened before your review`}
+          ? `No returns to Work ${now}`
+          : `${String(road.beforeYou)} of ${count(road.returns, 'return')} ${now} happened before your review`}
       </p>
       <ol className="flex flex-col gap-2 md:flex-row md:items-stretch">
         <Panel as="li" className="grid place-items-center border-dashed px-4 py-2 text-style-label bg-transparent">
