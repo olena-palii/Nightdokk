@@ -5,7 +5,7 @@ const PAGES = [
   '#/inbox',
   '#/agents/requests',
   '#/agents/orchestrators',
-  '#/agents/sessions',
+  '#/sessions/active',
   '#/run/run-104/effort',
   '#/projects',
   '#/stages',
@@ -13,7 +13,8 @@ const PAGES = [
   '#/library',
   '#/issues/issues',
   '#/issues/tags',
-  '#/statistics/efficiency',
+  '#/statistics/overview',
+  '#/statistics/profiles',
   '#/experiments',
   '#/blind-tests',
   '#/knowledge',
@@ -79,7 +80,7 @@ for (const { width, height } of [tabletLandscape, laptop, monitor]) {
     };
     const reference = await boxes();
     expect(reference.rows, 'the toolbar is one row').toBe(1);
-    for (const name of ['Ready for review', 'Running', 'Done', 'Sessions', 'Requests']) {
+    for (const name of ['Ready for review', 'Running', 'Done', 'Requests']) {
       await page.getByRole('tab', { name, exact: false }).first().click();
       expect(await boxes(), name).toEqual(reference);
     }
@@ -132,7 +133,7 @@ for (const { route, opener, title } of [
 
 test('a phone page keeps at least 55% of the height for its content', async ({ page }) => {
   await page.setViewportSize(phone);
-  for (const hash of ['#/inbox', '#/projects', '#/statistics/efficiency', '#/agents/orchestrators', '#/boards', '#/settings']) {
+  for (const hash of ['#/inbox', '#/projects', '#/statistics/overview', '#/agents/orchestrators', '#/boards', '#/settings']) {
     await page.goto(`/prototype.html${hash}`);
     const box = await page.locator('.workspace-scroll').boundingBox();
     expect((box?.height ?? 0) / phone.height, hash).toBeGreaterThanOrEqual(0.55);
@@ -151,7 +152,7 @@ test('the limits and the node status keep their place from page to page, with or
     return { limits: await limits.boundingBox(), node: await node.boundingBox() };
   };
   const withManager = await place('#/issues/issues');
-  const without = await place('#/statistics/efficiency');
+  const without = await place('#/statistics/overview');
   expect(without).toEqual(withManager);
 });
 

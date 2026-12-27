@@ -1,17 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { agentsRoute, formatRoute, INBOX_ROUTE, parseRoute, type PrototypeRoute } from './route';
+import { agentsRoute, formatRoute, INBOX_ROUTE, parseRoute, sessionsRoute, type PrototypeRoute } from './route';
 
 const ROUTES: readonly [address: string, route: PrototypeRoute][] = [
   ['#/agents/requests', agentsRoute('requests')],
   ['#/agents/requests/run-104/changes', { page: 'agents', tab: 'requests', runId: 'run-104', detailTab: 'changes' }],
   ['#/agents/ready/run-103/report', { page: 'agents', tab: 'ready', runId: 'run-103', detailTab: 'report' }],
+  ['#/sessions/active', sessionsRoute('active')],
+  ['#/sessions/archived/run-102/chat', sessionsRoute('archived', 'run-102')],
   ['#/inbox', INBOX_ROUTE],
   ['#/stages', { page: 'stages', stageKey: null }],
   ['#/stages/profile/Low%20cost', { page: 'stages', stageKey: null, profile: 'Low cost' }],
   ['#/stages/verify/v1', { page: 'stages', stageKey: 'verify', version: 'v1' }],
-  ['#/statistics/discover', { page: 'statistics', tab: 'discover' }],
-  ['#/statistics/reviews', { page: 'statistics', tab: 'reviews' }],
-  ['#/statistics/review-cost', { page: 'statistics', tab: 'review-cost' }],
+  ['#/statistics/compare', { page: 'statistics', tab: 'compare' }],
+  ['#/statistics/reviews', { page: 'statistics', tab: 'reviews', part: 'findings' }],
+  ['#/statistics/reviews/cost', { page: 'statistics', tab: 'reviews', part: 'cost' }],
   ['#/issues/issues/ui-tokens', { page: 'issues', tab: 'issues', tag: 'ui-tokens' }],
   ['#/issue/new', { page: 'issues', tab: 'issues', dialog: { kind: 'create' } }],
   ['#/issue/iss-1/ui-tokens', { page: 'issues', tab: 'issues', tag: 'ui-tokens', dialog: { kind: 'edit', issueId: 'iss-1' } }],
@@ -29,6 +31,14 @@ describe('routes', () => {
   it('opens Ready on the report and Requests on the chat', () => {
     expect(parseRoute('#/agents/ready/run-103')).toMatchObject({ detailTab: 'report' });
     expect(parseRoute('#/agents/requests/run-104')).toMatchObject({ detailTab: 'chat' });
+  });
+
+  it.each([
+    ['#/agents/sessions', '#/sessions/active'],
+    ['#/agents/sessions/run-104/effort', '#/sessions/active/run-104/effort'],
+    ['#/agents/sessions/run-104/overview/plan', '#/sessions/active/run-104/overview/plan'],
+  ])('reads the old address %s as the Sessions page', (old, now) => {
+    expect(formatRoute(parseRoute(old))).toBe(now);
   });
 
   it('opens Requests on the start page', () => {

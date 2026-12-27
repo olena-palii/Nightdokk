@@ -77,23 +77,6 @@ describe('AgentsView', () => {
     expect(conversation.getByText(/B\) Keep full 6-decimal/)).toBeVisible();
   });
 
-  it('keeps session messages and drafts across detail tabs', () => {
-    render(
-      <PrototypeStoreProvider>
-        <AgentsViewHarness initialTab="sessions" initialSelectedRunId="run-102" initialDetailTab="chat" />
-      </PrototypeStoreProvider>,
-    );
-    const input = screen.getByLabelText('Message Session agent');
-    fireEvent.change(input, { target: { value: 'Test a locked database' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Interrupt and send' }));
-    fireEvent.change(input, { target: { value: 'Save the logs' } });
-    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
-    fireEvent.click(screen.getByRole('tab', { name: 'Chat' }));
-    expect(screen.getByText('Test a locked database')).toBeVisible();
-    expect(screen.getByText(/I stopped the current action/)).toBeVisible();
-    expect(screen.getByLabelText('Message Session agent')).toHaveValue('Save the logs');
-  });
-
   it('shows No task in Overview for a run without a linked board task', () => {
     render(
       <PrototypeStoreProvider>
@@ -124,20 +107,6 @@ describe('AgentsView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Unlink board task' }));
     expect(screen.getByRole('button', { name: 'No task' })).toBeVisible();
     expect(screen.queryByRole('link', { name: /Fix rounding/ })).not.toBeInTheDocument();
-  });
-
-  it('corrects an existing worktree link using the task ID', () => {
-    render(
-      <PrototypeStoreProvider>
-        <AgentsViewHarness initialTab="sessions" initialSelectedRunId="run-102" />
-      </PrototypeStoreProvider>,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Unlink board task' }));
-    fireEvent.click(screen.getByRole('button', { name: 'No task' }));
-    const search = screen.getByRole('searchbox', { name: 'Search board tasks' });
-    fireEvent.change(search, { target: { value: 'tsk-19' } });
-    fireEvent.keyDown(search, { key: 'Enter' });
-    expect(screen.getByRole('link', { name: 'Audit container mount exclusions' })).toBeVisible();
   });
 
   it('shows failure reasons in the table only while no details are open', () => {
@@ -212,7 +181,7 @@ describe('AgentsView', () => {
         <AgentsViewHarness initialTab="requests" />
       </PrototypeStoreProvider>,
     );
-    const field = screen.getByRole('searchbox', { name: 'Filter runs and sessions' });
+    const field = screen.getByRole('searchbox', { name: 'Filter runs' });
     fireEvent.change(field, { target: { value: ' RUN-105 ' } });
     expect(screen.getByText('run-105')).toBeInTheDocument();
     expect(screen.queryByText('run-104')).not.toBeInTheDocument();
@@ -496,61 +465,16 @@ describe('AgentsView', () => {
     expect(screen.getAllByText('Continuing after reply: "Open at /gallery.html"').length).toBeGreaterThan(0);
   });
 
-  it('switches to Sessions tab and shows worktree entries', () => {
-    render(
-      <PrototypeStoreProvider>
-        <AgentsViewHarness />
-      </PrototypeStoreProvider>,
-    );
-
-    const viewTabs = screen.getByRole('tablist', { name: 'Agents view sections' });
-    fireEvent.click(within(viewTabs).getByRole('tab', { name: /Sessions/ }));
-
-    expect(screen.getByRole('columnheader', { name: 'Status' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Run' })).toBeInTheDocument();
-    expect(screen.queryByRole('columnheader', { name: 'Branch' })).not.toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Cost / Time' })).toBeInTheDocument();
-    expect(screen.queryByRole('columnheader', { name: 'Round' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Start agent/i })).toBeNull();
-    const dirty = screen.getByRole('row', { name: /run-104/ });
-    const dirtyRunCell = within(dirty).getByRole('cell', { name: /run-104/ });
-    expect(within(dirtyRunCell).getByRole('button', { name: 'Dirty' })).toBeVisible();
-    const ready = screen.getByRole('row', { name: /run-103/ });
-    expect(within(ready).getByRole('cell', { name: /run-103/ })).toHaveTextContent(/PR #218\s*\+121 −13\s*Clean/);
-    fireEvent.click(dirty);
-    expect(within(dirtyRunCell).getByRole('button', { name: 'Dirty' })).toBeVisible();
-  });
-
-  it('hides manager bots and blind tests by default and toggles all four sources from the Sources menu', () => {
+  it('lists only the runs Nightdokk works on, not sessions started elsewhere or blind tests', () => {
     render(
       <PrototypeStoreProvider>
         <AgentsViewHarness initialTab="done" />
       </PrototypeStoreProvider>,
     );
 
-    expect(screen.queryByText('mgr-inbox')).not.toBeInTheDocument();
-    expect(screen.queryByText('bt-1-r1-v1')).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: /Sources/ }));
-    const menu = within(screen.getByRole('group', { name: 'Visible run sources' }));
-    expect(menu.getByLabelText(/Nightdokk working runs/)).toBeChecked();
-    expect(menu.getByLabelText(/Claude Desktop & external apps/)).toBeChecked();
-    expect(menu.getByLabelText(/Manager bots/)).not.toBeChecked();
-    expect(menu.getByLabelText(/Blind tests/)).not.toBeChecked();
-
-    fireEvent.click(menu.getByLabelText(/Manager bots/));
-    fireEvent.click(menu.getByLabelText(/Blind tests/));
-    expect(screen.queryByText('mgr-inbox')).not.toBeInTheDocument();
-    expect(screen.getByText('bt-1-r1-v1')).toBeVisible();
-
     expect(screen.getByText('run-111')).toBeVisible();
-
-    fireEvent.click(menu.getByLabelText(/Nightdokk working runs/));
-    expect(screen.queryByText('run-111')).not.toBeInTheDocument();
-
-    const viewTabs = screen.getByRole('tablist', { name: 'Agents view sections' });
-    fireEvent.click(within(viewTabs).getByRole('tab', { name: /Sessions/ }));
-    expect(screen.getByText('mgr-inbox')).toBeVisible();
+    for (const id of ['mgr-inbox', 'bt-1-r1-v1', 'term-91c2']) expect(screen.queryByText(id)).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Sessions/ })).not.toBeInTheDocument();
   });
 
   it('switches selected agent runs with ArrowDown and ArrowUp', () => {
@@ -584,7 +508,7 @@ describe('AgentsView', () => {
     const firstRow = screen.getAllByRole('row')[1];
     if (!firstRow) throw new Error('The table needs a run');
     fireEvent.click(firstRow);
-    screen.getByRole('button', { name: /Sources/ }).focus();
+    screen.getByRole('button', { name: 'Create new' }).focus();
 
     fireEvent.keyDown(window, { key: 'ArrowDown' });
     expect(screen.getAllByRole('row')[1]).toHaveAttribute('aria-selected', 'true');

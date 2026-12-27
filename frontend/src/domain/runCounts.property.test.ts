@@ -42,7 +42,6 @@ it('counts each part as no larger than the whole it belongs to', () => {
     fc.property(runs, (list) => {
       const counts = runCounts(list);
       expect(counts.listed).toBeLessThanOrEqual(list.length);
-      expect(counts.sessions).toBeLessThanOrEqual(list.length);
       expect(counts.working).toBeLessThanOrEqual(counts.listed);
       expect(counts.running + counts.finished).toBeLessThanOrEqual(counts.working);
       expect(counts.needYou).toBeLessThanOrEqual(counts.working);
@@ -60,7 +59,6 @@ it('adds up the counts of two sets of runs taken together', () => {
         working: a.working + b.working,
         running: a.running + b.running,
         finished: a.finished + b.finished,
-        sessions: a.sessions + b.sessions,
         needYou: a.needYou + b.needYou,
       });
     }),

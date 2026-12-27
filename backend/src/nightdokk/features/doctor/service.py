@@ -212,7 +212,7 @@ class DoctorService:
         if foreign:
             listed = ", ".join(f"{path} (pid {pid})" for pid, path in foreign.items())
             message = f"{port} is held by Nightdokk from another checkout: {listed}"
-            fix = "stop that copy, or Nightdokk starts on another port"
+            fix = "stop that copy, or Nightdokk starts on another port if their databases differ"
             return Problem(name=name, status="warn", message=message, fix=fix)
         return Passed(name=name, message=f"{port} is held by Nightdokk")
 
