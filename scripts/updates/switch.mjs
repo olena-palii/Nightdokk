@@ -169,16 +169,19 @@ export class VersionSwitch {
   }
 
   async #begin(update, folder, tools) {
+    if (update.phase === 'ready' && !this.#record(update, 'ready', { phase: 'claimed' })) return folder;
     const from = { commit: await tools.output('git', ['rev-parse', '--verify', 'HEAD'], { cwd: folder }), folder };
     const copied = existsSync(this.#databasePath);
     const made = !copied || (await this.#copyTool(folder, tools, 'make')) !== null;
     if (tools.stopping()) return null;
     if (!made) {
-      this.#record(update, update.phase, { phase: 'failed', problem: 'The database could not be copied, so nothing was changed' });
+      this.#record(update, 'claimed', { phase: 'failed', problem: 'The database could not be copied, so nothing was changed' });
       return folder;
     }
     const image = imageOf(folder) !== imageOf(update.to.folder);
-    this.#trial = this.#record(update, update.phase, { phase: 'trying', problem: null, from, copied, image }).update;
+    const trying = this.#record(update, 'claimed', { phase: 'trying', problem: null, from, copied, image });
+    if (!trying) throw new Error('its state has changed');
+    this.#trial = trying.update;
     return update.to.folder;
   }
 
@@ -225,7 +228,7 @@ export class VersionSwitch {
 
   async #goBack(update, folder, tools) {
     const target = this.#trial ? update.from.folder : folder;
-    const result = update.copied ? await this.#copyTool(target, tools, 'restore') : 'kept';
+    const result = update.copied ? await this.#copyTool(target, tools, 'restore') : this.#keepNewDatabase(target);
     if (tools.stopping()) return null;
     if (result === null) {
       console.error('The database could not be put back. Correct the problem above and start Nightdokk again');
@@ -245,6 +248,18 @@ export class VersionSwitch {
     console.error('The update failed, so the version before it starts again');
     if (replaced) console.error(`The database of the failed version is kept in ${replaced}`);
     return target;
+  }
+
+  #keepNewDatabase(folder) {
+    try {
+      const unknown = unknownMigrations(this.#databasePath, folder);
+      if (unknown.length === 0) return 'kept';
+      console.error(`The failed version created ${this.#databasePath}, and the version before it does not know ${unknown.join(', ')}`);
+    } catch (error) {
+      console.error(`The failed version created ${this.#databasePath}, which cannot be read: ${error.message}`);
+    }
+    console.error('There was no database before the update, so move this one away');
+    return null;
   }
 
   #copyTool(folder, { output }, action) {
