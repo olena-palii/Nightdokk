@@ -56,7 +56,7 @@ it('gives every step the outcome worked out by hand', () => {
     fc.property(rules, runs, (rule, given) => {
       const list = given.map(
         ({ agent, state, ...run }, index) =>
-          ({ ...run, id: `r${String(index)}`, steps: [{ id: 's1', agent, state, model: 'claude-sonnet-5-5' }] }) as unknown as Run,
+          ({ ...run, id: `r${String(index)}`, steps: [{ id: 's1', agent, state, model: 'claude-sonnet' }] }) as unknown as Run,
       );
       const item = { version: 1, name: SKILL, minutes: 1, tokens: 1, events: 1, errors: 0 };
       const invocations = Object.fromEntries(given.map(({ used }, index) => [`r${String(index)}`, { s1: used ? [item] : [] }]));

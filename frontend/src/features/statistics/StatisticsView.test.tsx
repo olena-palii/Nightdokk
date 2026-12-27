@@ -89,7 +89,7 @@ describe('StatisticsView', () => {
     chooseValue(screen.getByLabelText('Cohort A provider'), 'all');
     expect(screen.getByText('Completion rate')).toBeVisible();
 
-    chooseValue(screen.getByLabelText('Cohort A model'), 'gpt-6.2-sol');
+    chooseValue(screen.getByLabelText('Cohort A model'), 'gpt-sol');
     expect(within(screen.getByLabelText('Cohort A effort')).queryByRole('option', { name: 'Max' })).not.toBeInTheDocument();
     chooseValue(screen.getByLabelText('Cohort A effort'), 'high');
     chooseValue(screen.getByLabelText('Cohort A model'), 'all');

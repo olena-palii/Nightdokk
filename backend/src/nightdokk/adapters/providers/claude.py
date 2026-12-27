@@ -66,6 +66,7 @@ _SILENT_BLOCKS = frozenset(
 
 
 class _ModelUsage(BaseModel):
+    canonicalModel: str | None = None
     inputTokens: TokenCount
     outputTokens: TokenCount
     cacheReadInputTokens: TokenCount
@@ -174,7 +175,7 @@ def _error_event(result: _Line) -> ProviderEvent:
 def _result_events(line: str, result: _Line, is_error: bool) -> tuple[ProviderEvent, ...]:
     usage = tuple(
         TokenUsageEvent(
-            model,
+            counts.canonicalModel or model,
             TokenCounts(
                 counts.inputTokens,
                 counts.outputTokens,
