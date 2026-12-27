@@ -12,7 +12,8 @@ def run(options: list[str], database: Path, lock: Callable[[Path], None]) -> int
     arguments = parser.parse_args(options)
     copy = UpdateCopy(database)
     try:
-        lock(database)
+        for used in copy.databases:
+            lock(used)
         if arguments.action == "make":
             copy.make()
         elif copy.restore():
