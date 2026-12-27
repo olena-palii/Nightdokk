@@ -85,10 +85,9 @@ def _damage(conn: sqlite3.Connection) -> str | None:
 
 def _locked_exclusively(path: Path, conn: sqlite3.Connection) -> bool:
     try:
-        mode = conn.execute("PRAGMA journal_mode = DELETE").fetchone()[0]
-        if mode != "delete":
-            raise RuntimeError(f"{path} is in use")
+        conn.execute("PRAGMA locking_mode = EXCLUSIVE")
         conn.execute("BEGIN EXCLUSIVE")
+        conn.execute("COMMIT")
     except sqlite3.Error as error:
         if _is_broken(error):
             return False
@@ -104,6 +103,11 @@ def _lock_of_readers(path: Path) -> Generator[None]:
         except (BlockingIOError, PermissionError) as error:
             raise RuntimeError(f"{path} is in use") from error
         yield
+
+
+def _fold_the_log(conn: sqlite3.Connection) -> None:
+    if conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]:
+        raise RuntimeError("The log of the database is in use")
 
 
 @contextmanager
@@ -152,6 +156,8 @@ class UpdateCopy:
     def restore(self) -> bool:
         self._prepare_folder()
         if not _exists(self._database):
+            if _exists(_beside(self._database, "-wal")):
+                raise RuntimeError(f"{self._database} is missing, but its log is still there")
             return self._restore_over(None)
         with _only_user_of(self._database, self._busy_seconds) as conn:
             return self._restore_over(conn)
@@ -166,10 +172,12 @@ class UpdateCopy:
         if current == self._migrations_of(self._copy):
             return False
         self._refuse_damage(self._copy)
-        trusted = conn is not None and current is not None and not _damage(conn)
-        keep_only_current_access(self._copy, conn if trusted else None)
+        trusted = None if conn is None or current is None or _damage(conn) else conn
+        keep_only_current_access(self._copy, trusted)
         self._fold_the_log_of_the_copy()
         _sync(self._copy)
+        if trusted is not None:
+            _fold_the_log(trusted)
         if _exists(self._database):
             self._put_the_database_aside()
         self._put_the_copy_in_place()
@@ -177,8 +185,9 @@ class UpdateCopy:
 
     def _fold_the_log_of_the_copy(self) -> None:
         if _exists(self._copy):
-            with _only_user_of(self._copy, self._busy_seconds):
-                pass
+            with _only_user_of(self._copy, self._busy_seconds) as conn:
+                if conn is not None:
+                    _fold_the_log(conn)
         _remove_logs(self._copy)
 
     def _prepare_folder(self) -> None:
