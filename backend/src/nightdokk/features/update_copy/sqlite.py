@@ -188,7 +188,8 @@ class UpdateCopy:
             if conn is None or not current or current - known or was_cut_off or _damage(conn):
                 raise MissingCopyError(self._copy)
             return False
-        if conn and current == self._migrations_of(self._copy) and not was_cut_off:
+        same = self._migrations_of(self._copy) == current
+        if conn and same and not was_cut_off:
             if _damage(conn):
                 raise RuntimeError(f"{self._database} is damaged. Its copy: {self._copy}")
             return False
