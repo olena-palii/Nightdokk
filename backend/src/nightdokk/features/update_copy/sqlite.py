@@ -1,7 +1,6 @@
 import fcntl
 import os
 import sqlite3
-import stat
 import sys
 from collections.abc import Generator
 from contextlib import closing, contextmanager
@@ -58,18 +57,6 @@ def _exists(path: Path) -> bool:
     except FileNotFoundError:
         return False
     return True
-
-
-def _give_the_access_of(source: Path, path: Path) -> None:
-    allowed = source.stat()
-    mode = stat.S_IMODE(allowed.st_mode)
-    path.chmod(0o600)
-    if path.stat().st_gid != allowed.st_gid:
-        try:
-            os.chown(path, -1, allowed.st_gid)
-        except PermissionError:
-            mode &= stat.S_IRWXU
-    path.chmod(mode)
 
 
 def _remove_logs(path: Path) -> None:
@@ -162,7 +149,6 @@ class UpdateCopy:
         pending.unlink(missing_ok=True)
         _remove_logs(pending)
         pending.touch(mode=0o600, exist_ok=False)
-        _give_the_access_of(self._database, pending)
         source = Database(self._database)
         try:
             source.backup_to(pending)
@@ -200,8 +186,6 @@ class UpdateCopy:
         trusted = None if conn is None or current is None or _damage(conn) else conn
         keep_only_current_access(self._copy, trusted)
         self._fold_the_log_of_the_copy()
-        if _exists(self._database):
-            _give_the_access_of(self._database, self._copy)
         _sync(self._copy)
         if conn is not None:
             _fold_the_log(conn)
@@ -221,6 +205,8 @@ class UpdateCopy:
         for path in (self._folder, *self.databases):
             if path.is_symlink():
                 raise RuntimeError(f"{path} is a link, so another database may use it too")
+        if _exists(self._database) and self._database.stat().st_uid != os.geteuid():
+            raise RuntimeError(f"{self._database} belongs to another user")
         self._folder.mkdir(parents=True, exist_ok=True)
 
     def _migrations_of(self, copy: Path) -> set[str]:
