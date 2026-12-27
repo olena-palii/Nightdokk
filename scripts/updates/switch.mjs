@@ -40,6 +40,14 @@ function imageOf(folder) {
   return imageSourceHash(path.join(folder, 'containers'));
 }
 
+function hasOtherImage(folder, image) {
+  try {
+    return imageOf(folder) !== image;
+  } catch {
+    return true;
+  }
+}
+
 function commitOf(folder) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
   const { status, stdout } = spawnSync('git', ['rev-parse', '--verify', 'HEAD'], { cwd: folder, encoding: 'utf8', env });
@@ -178,7 +186,7 @@ export class VersionSwitch {
     try {
       this.#pages = new Map([[folder, readPages(path.join(folder, 'frontend/dist'))]]);
       const from = before ?? { commit: commitOf(this.#before), folder: this.#before };
-      return { ...update, problem: null, from, image: imageOf(folder) !== imageOf(from.folder) };
+      return { ...update, problem: null, from, image: hasOtherImage(from.folder, imageOf(folder)) };
     } catch (error) {
       return { ...update, phase: 'failed', problem: `The installed version is not complete: ${error.message}` };
     }

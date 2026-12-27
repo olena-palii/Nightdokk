@@ -199,6 +199,20 @@ test('a corrected version takes the place of one that does not start', async (co
   assert.deepEqual([update().phase, store.read().current], ['done', corrected]);
 });
 
+test('a corrected version is tried also when the folder to go back to is gone', async (context) => {
+  const { project, installed, from, store, update, start } = world(context, { phase: 'trying' });
+  const gone = { ...from, folder: `${project}-moved` };
+  const corrected = { commit: 'd'.repeat(40), folder: `${installed}-corrected` };
+  write(corrected.folder, { 'containers/Containerfile': 'one', 'frontend/dist/index.html': 'corrected pages' });
+  store.change((state) => ({
+    ...state,
+    switching: { ...state.switching, from: gone },
+    update: { id: 'two', project, phase: 'ready', to: corrected },
+  }));
+  assert.equal(await start().next(), corrected.folder);
+  assert.deepEqual([update().phase, update().from, update().image], ['trying', gone, true]);
+});
+
 for (const why of ['its start cannot be saved', 'it is not complete']) {
   test(`the switch goes on, also after a restart, when a corrected version cannot be tried because ${why}`, async (context) => {
     const { project, installed, from, store, disk, update, start } = world(context);
