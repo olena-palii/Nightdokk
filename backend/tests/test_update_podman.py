@@ -1,0 +1,211 @@
+import json
+import os
+import shutil
+import signal
+import subprocess
+from collections import deque
+from collections.abc import Generator
+from contextlib import contextmanager
+from pathlib import Path
+from threading import Thread
+from typing import Any
+from uuid import NAMESPACE_URL, uuid4, uuid5
+
+import pytest
+from httpx2 import Client
+
+IMAGE = os.environ.get("NIGHTDOKK_SMOKE_IMAGE", "")
+PODMAN = shutil.which("podman")
+NODE = shutil.which("node") or "node"
+REPOSITORY = Path(__file__).parents[2]
+BACKEND = Path("backend/src/nightdokk")
+
+pytestmark = [
+    pytest.mark.podman,
+    pytest.mark.skipif(PODMAN is None, reason="podman is not on PATH"),
+    pytest.mark.skipif(not IMAGE, reason="set NIGHTDOKK_SMOKE_IMAGE to a built session image"),
+]
+
+_AGENT = """#!/bin/bash
+echo '{"type":"system","subtype":"init","session_id":"one"}'
+n=0
+while [ ! -e /artifacts/finish ]; do
+  n=$((n + 1))
+  echo '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"step-'$n'"}]}}'
+  sleep 0.1
+done
+echo $n > /artifacts/steps
+echo '{"type":"result","subtype":"success","is_error":false}'
+"""
+_PODMAN = """#!/bin/bash
+exec {podman} "${{@//nightdokk-claude-state/{volume}}}"
+"""
+
+
+def _run(*command: str | Path, cwd: Path | None = None) -> str:
+    done = subprocess.run(command, cwd=cwd, check=True, capture_output=True, text=True)
+    return done.stdout.strip()
+
+
+def _commit(repository: Path, message: str) -> str:
+    author = ("-c", "user.name=Test", "-c", "user.email=test@example.com")
+    options = (*author, "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null")
+    _run("git", *options, "commit", "--all", "--quiet", "--message", message, cwd=repository)
+    return _run("git", "rev-parse", "HEAD", cwd=repository)
+
+
+class Dock:
+    def __init__(self, folder: Path, image: str, volume: str) -> None:
+        self.remote = folder / "remote"
+        self.project = folder / "project"
+        _run("git", "clone", "--quiet", "--no-hardlinks", REPOSITORY, self.remote)
+        _run("git", "checkout", "--quiet", "-B", "main", cwd=self.remote)
+        _run("git", "clone", "--quiet", self.remote, self.project)
+        tools = folder / "tools"
+        tools.mkdir()
+        podman = tools / "podman"
+        podman.write_text(_PODMAN.format(podman=PODMAN, volume=volume))
+        podman.chmod(0o755)
+        own = {name: value for name, value in os.environ.items() if "NIGHTDOKK" not in name}
+        self._env = {
+            **own,
+            "PATH": f"{tools}:{own['PATH']}",
+            "BROWSER": "none",
+            "NIGHTDOKK_PROJECT_DIR": str(self.project),
+            "NIGHTDOKK_SESSION_IMAGE": image,
+        }
+        database = self.project / "data" / "nightdokk.db"
+        self.label = f"label=nightdokk.instance_id={uuid5(NAMESPACE_URL, database.as_uri())}"
+
+    @contextmanager
+    def running(self) -> Generator[None]:
+        command = (NODE, "scripts/run.mjs", "start")
+        with subprocess.Popen(
+            command, cwd=REPOSITORY, env=self._env, stdout=subprocess.PIPE, text=True
+        ) as process:
+            assert process.stdout is not None
+            try:
+                address = next(line.split()[-1] for line in process.stdout if "is open at" in line)
+                Thread(target=deque, args=(process.stdout, 0), daemon=True).start()
+                with Client(base_url=address, timeout=30) as self.api:
+                    yield
+            finally:
+                process.send_signal(signal.SIGINT)
+
+    def status(self) -> Any:
+        return json.loads(self.update("--status").stdout)
+
+    def update(self, *options: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            (NODE, "scripts/run.mjs", "update", *options),
+            cwd=REPOSITORY,
+            env=self._env,
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+
+
+class RunningAgent:
+    def __init__(self, dock: Dock) -> None:
+        self._dock = dock
+        request = {
+            "project_id": dock.api.get("/api/projects").json()[0]["id"],
+            "title": "Count",
+            "provider": "claude",
+            "agent": "counter",
+            "prompt": "Count",
+        }
+        created = dock.api.post("/api/sessions", json=request)
+        assert created.status_code == 201, created.text
+        self.id = created.json()["id"]
+        self.steps: list[str] = []
+        self._last_event = 0
+
+    def container(self) -> str:
+        label = f"label=nightdokk.session_id={self.id}"
+        return _run("podman", "ps", "--no-trunc", "--quiet", "--filter", label)
+
+    def follow(self, more_steps: int | None = None) -> None:
+        wanted = None if more_steps is None else len(self.steps) + more_steps
+        url = f"/api/sessions/{self.id}/events/stream"
+        headers = {"Last-Event-ID": str(self._last_event)}
+        with self._dock.api.stream("GET", url, headers=headers) as answer:
+            for line in answer.iter_lines():
+                if not line.startswith("data: "):
+                    continue
+                event = json.loads(line.removeprefix("data: "))
+                self._last_event = event["id"]
+                if event["kind"] == "tool_call":
+                    self.steps.append(json.loads(event["payload_json"])["name"])
+                if wanted is not None and len(self.steps) >= wanted:
+                    return
+
+    def finish(self) -> list[str]:
+        artifacts = self._dock.project / "data" / "artifacts" / self.id
+        (artifacts / "finish").touch()
+        self.follow()
+        count = int((artifacts / "steps").read_text())
+        return [f"step-{number}" for number in range(1, count + 1)]
+
+
+@pytest.fixture
+def dock(tmp_path: Path) -> Generator[Dock]:
+    assert PODMAN is not None
+    name = f"nightdokk-update-{uuid4()}"
+    image = f"localhost/{name}"
+    (tmp_path / "image").mkdir()
+    (tmp_path / "image" / "claude").write_text(_AGENT)
+    recipe = f"FROM {IMAGE}\nCOPY --chmod=0755 claude /usr/local/bin/claude\n"
+    (tmp_path / "image" / "Containerfile").write_text(recipe)
+    _run(PODMAN, "build", "--quiet", "--tag", image, tmp_path / "image")
+    dock = Dock(tmp_path, image, name)
+    try:
+        with dock.running():
+            yield dock
+    finally:
+        for kind, *options in (("container", "--all"), ("network",)):
+            left = _run(PODMAN, kind, "ls", *options, "--quiet", "--filter", dock.label)
+            if left:
+                _run(PODMAN, kind, "rm", "--force", *left.split())
+        _run(PODMAN, "volume", "rm", "--force", name)
+        _run(PODMAN, "image", "rm", "--force", image)
+
+
+def test_an_agent_works_through_an_update_and_a_failed_one(dock: Dock) -> None:
+    before = _run("git", "status", "--porcelain", "--branch", cwd=dock.project)
+    agent = RunningAgent(dock)
+    agent.follow(more_steps=5)
+    container = agent.container()
+    assert container
+
+    with (dock.remote / "README.md").open("a") as readme:
+        readme.write("A later version\n")
+    good = _commit(dock.remote, "docs: a later version")
+    updated = dock.update()
+    assert updated.returncode == 0, updated.stderr
+    assert dock.status()["current"]["commit"] == good
+    agent.follow(more_steps=5)
+    assert agent.container() == container
+
+    routes = dock.remote / BACKEND / "api/routes.py"
+    routes.write_text(
+        routes.read_text().replace(
+            "snapshot = health", "__import__('os')._exit(1)\n        snapshot = health"
+        )
+    )
+    migration = dock.remote / BACKEND / "adapters/sqlite/migrations/299901010000_newer.sql"
+    migration.write_text("CREATE TABLE newer (id TEXT);")
+    _run("git", "add", "--all", cwd=dock.remote)
+    _commit(dock.remote, "feat: a version that ends at the first question")
+    failed = dock.update()
+    assert failed.returncode == 1
+    assert "The database of the failed version is kept" in failed.stderr
+    assert dock.status()["current"]["commit"] == good
+    agent.follow(more_steps=5)
+    assert agent.container() == container
+
+    written = agent.finish()
+    assert agent.steps == written
+    assert dock.api.get(f"/api/sessions/{agent.id}").json()["state"] == "completed"
+    assert _run("git", "status", "--porcelain", "--branch", cwd=dock.project) == before
