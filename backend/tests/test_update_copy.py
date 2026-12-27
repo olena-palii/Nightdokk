@@ -27,8 +27,9 @@ class Dock:
     def __init__(self, folder: Path) -> None:
         self.folder = folder
         self.path = folder / "data" / "dock.db"
-        self.copy = folder / "versions" / "before.db"
-        self.replaced = folder / "versions" / "replaced.db"
+        self.versions = folder / "versions"
+        self.copy = self.versions / "before-update.db"
+        self.replaced = self.versions / "replaced.db"
         database = Database(self.path)
         database.migrate()
         self.session = create_session(database, folder)
@@ -39,9 +40,7 @@ class Dock:
         database.close()
 
     def run(self, action: str) -> int:
-        replaced = ["--replaced", str(self.replaced)] if action == "restore" else []
-        options = [action, "--copy", str(self.copy), *replaced]
-        return feature.run(options, self.path, lambda _: None)
+        return feature.run([action, "--folder", str(self.versions)], self.path, lambda _: None)
 
     def update(self, sql: str = "CREATE TABLE newer (id TEXT);") -> None:
         folder = self.folder / "update"
@@ -198,7 +197,7 @@ def test_a_new_copy_does_not_take_over_the_log_of_an_earlier_one(dock: Dock) -> 
     writer = sqlite3.connect(dock.copy)
     writer.execute("DELETE FROM connected_devices")
     writer.commit()
-    log = dock.copy.with_name("before.db-wal")
+    log = dock.copy.with_name("before-update.db-wal")
     left = log.read_bytes()
     assert left
     writer.close()
@@ -225,18 +224,18 @@ def test_what_a_killed_version_left_in_its_log_is_kept_aside(dock: Dock) -> None
 
 def test_a_failed_read_or_a_busy_log_is_no_reason_to_replace_the_database(dock: Dock) -> None:
     dock.update()
-    copy = UpdateCopy(dock.path, dock.copy, busy_seconds=0)
+    copy = UpdateCopy(dock.path, dock.versions, busy_seconds=0)
     with closing(sqlite3.connect(dock.path)) as reader:
         reader.execute("BEGIN")
         reader.execute("SELECT count(*) FROM newer").fetchone()
         dock.change("INSERT INTO newer VALUES ('late')")
         with pytest.raises(RuntimeError, match="in use"):
-            copy.restore(dock.replaced)
+            copy.restore()
     with closing(sqlite3.connect(dock.path)) as holder:
         holder.execute("PRAGMA locking_mode = EXCLUSIVE")
         holder.execute("INSERT INTO newer VALUES ('later')")
         with pytest.raises(RuntimeError, match="locked"):
-            copy.restore(dock.replaced)
+            copy.restore()
     assert not dock.is_old()
 
 
@@ -282,26 +281,41 @@ def test_a_busy_list_of_devices_is_no_reason_to_turn_access_off(dock: Dock) -> N
     assert dock.devices() == ["tablet", "phone"]
 
 
-@pytest.mark.parametrize("ending", ["", "-wal", ".pending"])
-def test_the_files_of_the_database_are_never_taken_for_a_copy(dock: Dock, ending: str) -> None:
+@pytest.mark.parametrize("through_a_link", [False, True])
+def test_the_folder_of_the_database_is_never_used_for_copies(
+    dock: Dock, tmp_path: Path, capsys: pytest.CaptureFixture[str], through_a_link: bool
+) -> None:
     dock.update()
-    before = dock.path.read_bytes()
-    copy = dock.copy
-    same = dock.path.with_name(dock.path.name + ending)
-    dock.copy = same
-    assert dock.run("make") == 1
-    assert dock.run("restore") == 1
-    dock.copy, dock.replaced = copy, same
-    assert dock.run("restore") == 1
-    dock.replaced = copy
-    assert dock.run("restore") == 1
-    assert copy.exists()
-    assert dock.path.read_bytes() == before
+    dock.versions = dock.path.parent
+    if through_a_link:
+        link = tmp_path / "linked.db"
+        link.symlink_to(dock.path)
+        dock.path = link
+    files = sorted(dock.versions.iterdir())
+
+    assert [dock.run("make"), dock.run("restore")] == [1, 1]
+
+    assert "holds the database" in capsys.readouterr().err
+    assert sorted(dock.versions.iterdir()) == files
+    assert not dock.is_old()
+
+
+def test_a_linked_database_is_replaced_where_it_is(dock: Dock, tmp_path: Path) -> None:
+    dock.update()
+    real = dock.path
+    dock.path = tmp_path / "linked" / "dock.db"
+    dock.path.parent.mkdir()
+    dock.path.symlink_to(real)
+
+    assert dock.run("restore") == 0
+
+    assert dock.path.is_symlink()
+    dock.path = real
+    assert dock.is_old()
 
 
 def test_no_copy_is_made_without_a_database(tmp_path: Path) -> None:
-    copy = tmp_path / "copy.db"
-    options = ["make", "--copy", str(copy)]
+    options = ["make", "--folder", str(tmp_path / "versions")]
     assert feature.run(options, tmp_path / "none.db", lambda _: None) == 1
     assert list(tmp_path.iterdir()) == []
 
@@ -312,8 +326,7 @@ def test_a_database_in_use_is_left_alone(
 ) -> None:
     dock.update()
     before = dock.copy.read_bytes()
-    replaced = ["--replaced", str(dock.replaced)] if action == "restore" else []
-    options = ["nightdokk", "update-copy", action, "--copy", str(dock.copy), *replaced]
+    options = ["nightdokk", "update-copy", action, "--folder", str(dock.versions)]
     monkeypatch.setattr("sys.argv", options)
     monkeypatch.setenv("NIGHTDOKK_DB_PATH", str(dock.path))
     with lock_file(dock.path).open("w") as held:
