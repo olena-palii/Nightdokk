@@ -185,7 +185,7 @@ class UpdateCopy:
         was_cut_off = self._is_put_aside()
         if not _exists(self._copy):
             known = {path.name for path in migration_files(migration_directories())}
-            if current is None or current - known or was_cut_off:
+            if not current or current - known or was_cut_off:
                 raise MissingCopyError(self._copy)
             return False
         if current == self._migrations_of(self._copy) and not was_cut_off:
