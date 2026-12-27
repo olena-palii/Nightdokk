@@ -6,6 +6,7 @@ const NOTHING_YET = { project: null, current: null, previous: null, running: nul
 const SQLITE_BUSY = 5;
 
 export function versionsFolder(databasePath) {
+  if (existsSync(databasePath)) return `${realpathSync.native(databasePath)}.versions`;
   const folder = path.dirname(databasePath);
   return path.join(existsSync(folder) ? realpathSync.native(folder) : folder, `${path.basename(databasePath)}.versions`);
 }

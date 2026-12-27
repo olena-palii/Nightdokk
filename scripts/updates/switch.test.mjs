@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { chosenVersion } from './choice.mjs';
@@ -177,6 +177,13 @@ test('an update under way is left alone by a start', async (context) => {
   assert.equal(await start().next(project, tools), project);
   assert.equal(store.read().update.phase, 'preparing');
   lock.release();
+});
+
+test('a link to the database leads to the same versions', (context) => {
+  const { databasePath } = world(context);
+  const link = path.join(path.dirname(databasePath), 'link.db');
+  symlinkSync(databasePath, link);
+  assert.equal(versionsFolder(link), versionsFolder(databasePath));
 });
 
 test('only one Nightdokk at a time uses a database', (context) => {
