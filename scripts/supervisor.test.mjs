@@ -25,6 +25,10 @@ process.on('SIGTERM', async () => {
 });
 const act = (order) => {
   if (order === 'start a child') spawn(process.execPath, ['--input-type=module', '-e', child, boss], { stdio: 'ignore' });
+  if (order === 'die of SIGTERM') {
+    process.removeAllListeners('SIGTERM');
+    process.kill(process.pid, 'SIGTERM');
+  }
   if (order.startsWith('exit ')) process.exit(Number(order.slice(5)));
 };
 act(await tell('booted'));
@@ -40,7 +44,7 @@ function isRunning(pid) {
   }
 }
 
-async function world(context, { orders = {}, limits = {}, command = null, buildPages, versions } = {}) {
+async function world(context, { orders = {}, limits = {}, command = null, buildPages, versions, onRestart = () => {} } = {}) {
   const root = mkdtempSync(path.join(tmpdir(), 'nightdokk-supervisor-'));
   const script = path.join(root, 'backend.mjs');
   writeFileSync(script, FAKE_BACKEND);
@@ -90,7 +94,10 @@ async function world(context, { orders = {}, limits = {}, command = null, buildP
     supervisor.run('/code', {
       versions,
       onHealthy: (pages) => happens(`healthy ${++seen.healthy}`).resolve(pages),
-      onRestart: () => seen.restartedAfter.push(seen.pids.length),
+      onRestart: () => {
+        seen.restartedAfter.push(seen.pids.length);
+        onRestart();
+      },
     });
   return { supervisor, seen, run, bossUrl, happens: (event) => happens(event).promise };
 }
@@ -111,17 +118,80 @@ test('a backend that asks for it is started again, after the old one ended', asy
   assert.deepEqual(seen.pids.filter(isRunning), []);
 });
 
-for (const code of [0, 3]) {
-  test(`a backend that ends with ${code} is not started again`, async (context) => {
-    const crash = Promise.withResolvers();
-    const { seen, run, happens } = await world(context, { orders: { 'serving 1': crash.promise } });
+test('a backend that ends with 0 is not started again', async (context) => {
+  const end = Promise.withResolvers();
+  const { seen, run, happens } = await world(context, { orders: { 'serving 1': end.promise } });
+  const ended = run();
+  await happens('healthy 1');
+  end.resolve('exit 0');
+  assert.equal(await ended, 0);
+  assert.equal(seen.pids.length, 1);
+});
+
+for (const [signal, starts] of [
+  ['SIGTERM', 1],
+  ['SIGKILL', 2],
+]) {
+  test(`a backend that ends by ${signal} is started ${starts === 1 ? 'only once' : 'again'}`, async (context) => {
+    const { supervisor, seen, run, happens } = await world(context, {
+      orders: { 'stopping 1': 'die of SIGTERM' },
+      limits: { crashPausesMs: [1] },
+    });
     const ended = run();
     await happens('healthy 1');
-    crash.resolve(`exit ${code}`);
-    assert.equal(await ended, code);
-    assert.equal(seen.pids.length, 1);
+    process.kill(seen.pids[0], signal);
+    if (starts === 2) {
+      await happens('healthy 2');
+      supervisor.stop();
+    }
+    assert.equal(await ended, starts === 1 ? 1 : 0);
+    assert.equal(seen.pids.length, starts);
   });
 }
+
+test('a crash after the start is healthy starts the same version again, a few times', async (context) => {
+  const crashes = [1, 2].map(() => Promise.withResolvers());
+  const orders = { 'serving 1': crashes[0].promise, 'booted 2': 'exit 4', 'serving 3': crashes[1].promise };
+  const { seen, run, happens } = await world(context, { orders, limits: { crashPausesMs: [1, 1] } });
+  const ended = run();
+  await happens('healthy 1');
+  crashes[0].resolve('exit 3');
+  await happens('healthy 2');
+  assert.deepEqual(seen.folders, ['/code', '/code', '/code']);
+  assert.deepEqual(seen.aliveAtBoot, [0, 0, 0]);
+  assert.deepEqual(seen.restartedAfter, [1, 2]);
+  crashes[1].resolve('exit 5');
+  assert.equal(await ended, 5);
+  assert.equal(seen.pids.length, 3);
+});
+
+test('the count of crashes starts again after a long healthy time', async (context) => {
+  const crashes = [1, 2].map(() => Promise.withResolvers());
+  const orders = { 'serving 1': crashes[0].promise, 'serving 2': crashes[1].promise };
+  const { supervisor, run, happens } = await world(context, { orders, limits: { crashPausesMs: [1], stableMs: 0 } });
+  const ended = run();
+  for (const [index, { resolve }] of crashes.entries()) {
+    await happens(`healthy ${index + 1}`);
+    resolve('exit 3');
+  }
+  await happens('healthy 3');
+  supervisor.stop();
+  assert.equal(await ended, 0);
+});
+
+test('a stop during the pause after a crash starts nothing', { timeout: 10_000 }, async (context) => {
+  const crash = Promise.withResolvers();
+  const { supervisor, seen, run, happens } = await world(context, {
+    orders: { 'serving 1': crash.promise },
+    limits: { crashPausesMs: [60_000] },
+    onRestart: () => supervisor.stop(),
+  });
+  const ended = run();
+  await happens('healthy 1');
+  crash.resolve('exit 3');
+  assert.equal(await ended, 0);
+  assert.equal(seen.pids.length, 1);
+});
 
 for (const [order, code] of [
   ['exit 4', 4],
@@ -136,15 +206,15 @@ for (const [order, code] of [
   });
 }
 
-test('a failed start after a restart ends everything', async (context) => {
+test('a failed start after a restart counts as a crash', async (context) => {
   const again = Promise.withResolvers();
-  const orders = { 'serving 1': again.promise, 'booted 2': 'exit 4' };
-  const { seen, run, happens } = await world(context, { orders });
+  const orders = { 'serving 1': again.promise, 'booted 2': 'exit 4', 'booted 3': 'exit 4' };
+  const { seen, run, happens } = await world(context, { orders, limits: { crashPausesMs: [1] } });
   const ended = run();
   await happens('healthy 1');
   again.resolve('exit 75');
   assert.equal(await ended, 4);
-  assert.equal(seen.pids.length, 2);
+  assert.equal(seen.pids.length, 3);
 });
 
 test('a backend that never answers is ended', async (context) => {

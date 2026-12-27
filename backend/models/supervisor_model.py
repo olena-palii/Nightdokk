@@ -5,6 +5,7 @@ from enum import Enum, auto
 
 class Phase(Enum):
     LAUNCH = auto()
+    PAUSE = auto()
     STUCK_BEFORE_LAUNCH = auto()
     WATCH = auto()
     DONE = auto()
@@ -29,6 +30,7 @@ class Protection(Enum):
     END_AN_UNHEALTHY_ONE = auto()
     KILL_AT_THE_DEADLINE = auto()
     LIMIT_RESTARTS = auto()
+    LIMIT_CRASHES = auto()
     END_THE_CHILDREN_TOO = auto()
     PREPARE_BEFORE_THE_DEADLINE = auto()
     END_THE_BUILD_TOO = auto()
@@ -36,6 +38,7 @@ class Protection(Enum):
 
 
 RESTARTS = 3
+CRASHES = 2
 
 
 @dataclass(frozen=True)
@@ -49,6 +52,7 @@ class State:
     signalled: bool = False
     stop_requested: bool = False
     restarts: int = 0
+    crashes: int = 0
 
 
 @dataclass(frozen=True)
@@ -69,7 +73,7 @@ class Model:
         if state.phase is Phase.STUCK_BEFORE_LAUNCH:
             if state.stop_requested or self._has(Protection.PREPARE_BEFORE_THE_DEADLINE):
                 yield replace(state, phase=Phase.DONE)
-        elif state.phase is Phase.LAUNCH:
+        elif state.phase in (Phase.LAUNCH, Phase.PAUSE):
             yield from self._launch(state)
         else:
             if state.build is Build.RUNNING:
@@ -109,6 +113,8 @@ class Model:
             yield from self._ends(state)
         elif state.signalled and self._has(Protection.KILL_AT_THE_DEADLINE):
             yield self._exited(state)
+            if self._may_recover(state):
+                yield self._recovering(state)
         if state.backend is not Backend.HEALTHY and not state.signalled:
             if self._has(Protection.END_AN_UNHEALTHY_ONE):
                 yield replace(state, signalled=True)
@@ -122,6 +128,8 @@ class Model:
             yield replace(ended, build=Build.NONE, ready=False)
         if self._may_restart(state):
             yield self._restarting(state)
+        if self._may_recover(state):
+            yield self._recovering(state)
 
     def _child_after_exit(self, state: State) -> bool:
         return state.child and not self._has(Protection.END_THE_CHILDREN_TOO)
@@ -138,6 +146,20 @@ class Model:
             and state.restarts <= RESTARTS
             and not (limited and state.restarts == RESTARTS)
         )
+
+    def _may_recover(self, state: State) -> bool:
+        limited = self._has(Protection.LIMIT_CRASHES)
+        was_healthy = state.backend is Backend.HEALTHY or state.restarts + state.crashes > 0
+        return (
+            was_healthy
+            and not state.stop_requested
+            and state.crashes <= CRASHES
+            and not (limited and state.crashes == CRASHES)
+        )
+
+    def _recovering(self, state: State) -> State:
+        again = self._restarting(state)
+        return replace(again, phase=Phase.PAUSE, restarts=state.restarts, crashes=state.crashes + 1)
 
     def _restarting(self, state: State) -> State:
         waits = self._has(Protection.WAIT_FOR_THE_OLD_ONE)
@@ -158,10 +180,12 @@ def broken(state: State, *, last: bool) -> set[str]:
     checks = {
         "two backends run": state.second,
         "a backend is left behind": done and state.backend is not Backend.NONE,
-        "a child of an old backend runs": state.child and state.phase is Phase.LAUNCH,
+        "a child of an old backend runs": state.child
+        and state.phase in (Phase.LAUNCH, Phase.PAUSE),
         "a build is left behind": done and state.build is Build.RUNNING,
         "old pages are shown with a new backend": state.ready and state.build is not Build.DONE,
         "it restarts without a limit": state.restarts > RESTARTS,
+        "it starts again after crashes without a limit": state.crashes > CRASHES,
         "only the user can end it": last and not done,
         "a stop is ignored": state.stop_requested
         and state.backend is not Backend.NONE

@@ -3,7 +3,17 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 export const RESTART_EXIT_CODE = 75;
 
-const LIMITS = { healthMs: 30_000, pagesMs: 120_000, stopMs: 70_000, groupMs: 3_000, restarts: 5, withinMs: 60_000 };
+const LIMITS = {
+  healthMs: 30_000,
+  pagesMs: 120_000,
+  stopMs: 70_000,
+  groupMs: 3_000,
+  restarts: 5,
+  withinMs: 60_000,
+  crashPausesMs: [1_000, 5_000, 15_000, 30_000, 60_000],
+  stableMs: 10 * 60_000,
+};
+const STOP_SIGNALS = ['SIGTERM', 'SIGINT', 'SIGHUP', 'SIGQUIT'];
 const TRY_MS = 2_000;
 const PAUSE_MS = 250;
 const GROUP_PAUSE_MS = 20;
@@ -65,7 +75,24 @@ export class Supervisor {
 
   async run(first, { onHealthy = () => {}, onRestart = () => {}, versions = ONE_VERSION } = {}) {
     let restarts = [];
+    let crashes = 0;
+    let healthySince = null;
     let folder = first;
+    const show = (pages) => {
+      healthySince = Date.now();
+      onHealthy(pages);
+    };
+    const recovers = async (code) => {
+      const wait = this.#limits.crashPausesMs[crashes++];
+      if (wait === undefined) {
+        console.error('The backend crashes again and again, so Nightdokk stops');
+        return false;
+      }
+      console.error(`The backend ended with ${code}. It is started again in ${wait / 1000} seconds`);
+      onRestart();
+      await pause(wait);
+      return true;
+    };
     const pause = (milliseconds) => delay(milliseconds, undefined, { signal: this.#stopped.signal }).catch(() => {});
     const tools = { pause, stopping: () => this.#stopping };
     while (true) {
@@ -73,19 +100,24 @@ export class Supervisor {
       if (this.#stopping) return 0;
       if (folder === null) return 1;
       this.#restartAsked = false;
-      const { healthy, code, problem } = await this.#start(folder, { accept: versions.accept, onHealthy });
+      const { healthy, code, asked, problem } = await this.#start(folder, { accept: versions.accept, onHealthy: show });
       if (this.#stopping) return 0;
       if (!healthy) {
         console.error(problem);
-        if (!this.#left && versions.failed(problem)) continue;
+        if (!this.#left && (versions.failed(problem) || (healthySince && (await recovers(code))))) continue;
         return code === RESTART_EXIT_CODE ? 1 : code || 1;
       }
       if (this.#left) return 1;
+      if (Date.now() - healthySince >= this.#limits.stableMs) crashes = 0;
       if (this.#restartAsked) {
         onRestart();
         continue;
       }
-      if (code !== RESTART_EXIT_CODE) return code;
+      if (asked) return code;
+      if (code !== RESTART_EXIT_CODE) {
+        if (await recovers(code)) continue;
+        return code;
+      }
       const now = Date.now();
       restarts = [...restarts.filter((time) => now - time < this.#limits.withinMs), now];
       if (restarts.length > this.#limits.restarts) {
@@ -161,7 +193,7 @@ export class Supervisor {
     await building;
     const asksAgain = answered && code === RESTART_EXIT_CODE;
     const problem = answered ? 'The start ended before the site was built' : `The backend did not become healthy at ${this.#healthUrl}`;
-    return { healthy: site !== null || asksAgain, code, problem };
+    return { healthy: site !== null || asksAgain, code, asked: code === 0 || backend.askedToStop, problem };
   }
 
   async #becomesHealthy(backend, late) {
@@ -198,11 +230,12 @@ export class Supervisor {
           return allEnded;
         });
       });
-      child.once('close', async (code) => {
+      child.once('close', async (code, signal) => {
         const allEnded = await othersEnded;
         if (!allEnded) console.error(`A program that ${file} started does not end, so Nightdokk stops`);
         this.#left ||= !allEnded;
         this.#running.delete(running);
+        running.askedToStop = STOP_SIGNALS.includes(signal);
         resolve(!allEnded || code === null || code < 0 ? 1 : code);
       });
     });
