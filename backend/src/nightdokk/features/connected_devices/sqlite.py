@@ -1,0 +1,98 @@
+import logging
+import sqlite3
+from collections.abc import Generator, Iterable
+from contextlib import contextmanager
+from datetime import datetime
+from uuid import UUID
+
+from nightdokk.adapters.sqlite.database import Database
+from nightdokk.features.connected_devices.models import Device, NetworkAddress
+
+_logger = logging.getLogger(__name__)
+
+
+@contextmanager
+def _best_effort() -> Generator[None]:
+    try:
+        yield
+    except sqlite3.Error:
+        _logger.warning("The list of connected devices was not brought up to date", exc_info=True)
+
+
+def _device(row: sqlite3.Row) -> Device:
+    seen = datetime.fromisoformat(row["last_seen_at"])
+    return Device(
+        id=UUID(row["id"]),
+        name=row["name"],
+        connected_at=datetime.fromisoformat(row["connected_at"]),
+        last_seen_at=seen,
+        expires_at=datetime.fromisoformat(row["expires_at"]),
+        seen_saved_at=seen,
+    )
+
+
+class SqliteRemoteAccessStore:
+    def __init__(self, database: Database) -> None:
+        self._database = database
+
+    def address(self) -> NetworkAddress | None:
+        with self._database.connect() as conn:
+            row = conn.execute("SELECT address, port FROM remote_access").fetchone()
+        return None if row is None else NetworkAddress(row["address"], row["port"])
+
+    def turn_on(self, address: NetworkAddress) -> None:
+        with self._database.write() as conn:
+            conn.execute("DELETE FROM remote_access")
+            conn.execute(
+                "INSERT INTO remote_access (id, address, port) VALUES (1, ?, ?)",
+                (address.host, address.port),
+            )
+
+    def turn_off(self) -> None:
+        with self._database.write() as conn:
+            conn.execute("DELETE FROM remote_access")
+
+    def devices(self) -> dict[bytes, Device]:
+        with self._database.connect() as conn:
+            rows = conn.execute("SELECT * FROM connected_devices ORDER BY rowid").fetchall()
+        return {row["token_digest"]: _device(row) for row in rows}
+
+    def add(self, token_digest: bytes, device: Device) -> None:
+        with self._database.write() as conn:
+            conn.execute(
+                """
+                INSERT INTO connected_devices (
+                    token_digest, id, name, connected_at, last_seen_at, expires_at
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    token_digest,
+                    str(device.id),
+                    device.name,
+                    device.connected_at.isoformat(),
+                    device.last_seen_at.isoformat(),
+                    device.expires_at.isoformat(),
+                ),
+            )
+
+    def remove(self, device_id: UUID) -> None:
+        with self._database.write() as conn:
+            conn.execute("DELETE FROM connected_devices WHERE id = ?", (str(device_id),))
+
+    def remove_all(self) -> None:
+        with self._database.write() as conn:
+            conn.execute("DELETE FROM connected_devices")
+
+    def drop_expired(self, token_digests: Iterable[bytes]) -> None:
+        with _best_effort(), self._database.write() as conn:
+            conn.executemany(
+                "DELETE FROM connected_devices WHERE token_digest = ?",
+                [(digest,) for digest in token_digests],
+            )
+
+    def note_seen(self, token_digest: bytes, at: datetime) -> None:
+        with _best_effort(), self._database.write() as conn:
+            conn.execute(
+                "UPDATE connected_devices SET last_seen_at = ? WHERE token_digest = ?",
+                (at.isoformat(), token_digest),
+            )

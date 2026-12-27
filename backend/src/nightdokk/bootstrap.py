@@ -281,6 +281,7 @@ def _compose(
     settings.install(app, db, retention)
     remote_access.install(
         app,
+        db,
         remote_access.RemoteAccessWiring(clock, home_address, build_product_pages),
     )
     return app, service

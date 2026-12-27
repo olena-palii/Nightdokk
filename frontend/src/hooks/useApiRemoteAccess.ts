@@ -4,12 +4,14 @@ import type { RemoteAccessStore } from '@/store/remoteAccess';
 
 const POLL_MS = 5000;
 
-type State = Pick<RemoteAccessStore, 'status' | 'enabled' | 'onThisComputer' | 'devices'>;
+type State = Pick<RemoteAccessStore, 'status' | 'enabled' | 'available' | 'problem' | 'onThisComputer' | 'devices'>;
 type Saved = Awaited<ReturnType<typeof api.remoteAccess>>;
 
 const stateOf = (saved: Saved): State => ({
   status: 'ready',
   enabled: saved.enabled,
+  available: saved.available,
+  problem: saved.problem,
   onThisComputer: saved.on_this_computer,
   devices: saved.devices,
 });
@@ -17,7 +19,14 @@ const stateOf = (saved: Saved): State => ({
 const lostAccess = (error: unknown) => error instanceof ApiError && error.status === 403;
 
 export function useApiRemoteAccess(): RemoteAccessStore {
-  const [state, setState] = useState<State>({ status: 'loading', enabled: false, onThisComputer: false, devices: [] });
+  const [state, setState] = useState<State>({
+    status: 'loading',
+    enabled: false,
+    available: false,
+    problem: null,
+    onThisComputer: false,
+    devices: [],
+  });
   const version = useRef(0);
 
   const show = useCallback((saved: Saved) => {

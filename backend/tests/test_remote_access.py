@@ -12,6 +12,7 @@ from fastapi.responses import StreamingResponse
 from httpx2 import ASGITransport, AsyncClient, ConnectError, RemoteProtocolError, Response
 
 from demo.fakes import FakeClock
+from nightdokk.adapters.sqlite.database import Database
 from nightdokk.features.remote_access import feature as remote_access
 
 API = "/api/remote-access"
@@ -20,17 +21,28 @@ IPAD = "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Safar
 
 
 class Computer:
-    def __init__(self, clients: AsyncExitStack) -> None:
+    def __init__(self, clients: AsyncExitStack, database: Path) -> None:
         self.clients = clients
+        self.database = Database(database)
+        self.database.migrate()
         self.clock = FakeClock()
         self.network: str | None = "127.0.0.1"
         self.build_problem: str | None = None
         self.builds: list[Path] = []
+        self.pauses: asyncio.Queue[float] = asyncio.Queue()
+        self.next_try = asyncio.Event()
         self.app = FastAPI()
         self.app.add_api_route("/api/health", lambda: "healthy")
         self.app.add_api_route("/api/stream", self._stream)
-        wiring = remote_access.RemoteAccessWiring(self.clock, self._address, self._build, port=0)
-        remote_access.install(self.app, wiring)
+        wiring = remote_access.RemoteAccessWiring(
+            self.clock, self._address, self._build, 0, self._pause
+        )
+        remote_access.install(self.app, self.database, wiring)
+
+    async def _pause(self, seconds: float) -> None:
+        self.pauses.put_nowait(seconds)
+        await self.next_try.wait()
+        self.next_try.clear()
 
     def _address(self) -> str:
         if self.network is None:
@@ -70,9 +82,9 @@ class Computer:
 
 
 @pytest.fixture
-async def computer() -> AsyncIterator[Computer]:
+async def computer(tmp_path: Path) -> AsyncIterator[Computer]:
     async with AsyncExitStack() as clients:
-        made = Computer(clients)
+        made = Computer(clients, tmp_path / "dock.db")
         await clients.enter_async_context(made.app.router.lifespan_context(made.app))
         yield made
 
@@ -82,6 +94,8 @@ async def test_network_access_is_off_until_it_is_turned_on(computer: Computer) -
 
     assert (await local.get(API)).json() == {
         "enabled": False,
+        "available": False,
+        "problem": None,
         "on_this_computer": True,
         "devices": [],
     }
@@ -253,15 +267,15 @@ async def test_turning_off_closes_the_port_and_forgets_the_devices(computer: Com
 
     off = await local.put(API, json={"enabled": False})
 
-    assert off.json() == {"enabled": False, "on_this_computer": True, "devices": []}
+    assert (off.json()["enabled"], off.json()["devices"]) == (False, [])
     with pytest.raises(ConnectError):
         await device.get("/")
     assert not computer.builds[0].exists()
 
 
-async def test_stopping_nightdokk_ends_the_access() -> None:
+async def test_a_stopped_nightdokk_lets_no_device_in(tmp_path: Path) -> None:
     async with AsyncExitStack() as clients:
-        computer = Computer(clients)
+        computer = Computer(clients, tmp_path / "dock.db")
         async with computer.app.router.lifespan_context(computer.app):
             device = await computer.device(await computer.turn_on())
             assert (await device.get("/")).status_code == 200

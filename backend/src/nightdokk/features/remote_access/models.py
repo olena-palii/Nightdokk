@@ -18,6 +18,8 @@ class RemoteAccess(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     enabled: bool
+    available: bool
+    problem: str | None
     on_this_computer: bool
     devices: tuple[ConnectedDevice, ...]
 

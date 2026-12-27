@@ -1,13 +1,25 @@
 import asyncio
+import logging
+from collections.abc import Awaitable, Callable
 from datetime import timedelta
-from typing import Protocol
 from uuid import UUID, uuid4
 
 from nightdokk.core.ports import ClockPort
-from nightdokk.features.device_gate.service import CONNECT_PATH, DeviceRegistry
+from nightdokk.features.connected_devices.models import NetworkAddress
+from nightdokk.features.connected_devices.service import CONNECT_PATH, DeviceRegistry
+from nightdokk.features.network_site.ports import (
+    NetworkSite,
+    SiteNotBuiltError,
+    SiteUnavailableError,
+)
 from nightdokk.features.remote_access.models import ConnectedDevice, DeviceLink
+from nightdokk.features.remote_access.ports import RemoteAccessStore
 
 LINK_LIFETIME = timedelta(minutes=10)
+REOPENING = "reopen remote access"
+_RETRY_SECONDS = 10
+_BUILD_RETRY_SECONDS = 300
+_logger = logging.getLogger(__name__)
 
 
 class RemoteAccessOffError(RuntimeError):
@@ -15,59 +27,110 @@ class RemoteAccessOffError(RuntimeError):
         super().__init__("Remote access is off")
 
 
-class RemoteAccessUnavailableError(RuntimeError):
-    pass
-
-
-class NetworkSite(Protocol):
-    async def open(self) -> str: ...
-
-    async def close(self) -> None: ...
-
-
 class RemoteAccessService:
-    def __init__(self, registry: DeviceRegistry, site: NetworkSite, clock: ClockPort) -> None:
+    def __init__(
+        self,
+        registry: DeviceRegistry,
+        site: NetworkSite,
+        store: RemoteAccessStore,
+        clock: ClockPort,
+    ) -> None:
         self._registry = registry
         self._site = site
+        self._store = store
         self._clock = clock
         self._changing = asyncio.Lock()
-        self._enabled = False
-        self._address: str | None = None
+        self._reopening: asyncio.Task[None] | None = None
+        self._address: NetworkAddress | None = None
+        self._problem: str | None = None
 
     @property
     def enabled(self) -> bool:
-        return self._enabled
+        return self._address is not None
+
+    @property
+    def available(self) -> bool:
+        return self.enabled and self._site.is_open
+
+    @property
+    def problem(self) -> str | None:
+        return self._problem if self.enabled and not self.available else None
+
+    def start(self, pause: Callable[[float], Awaitable[None]]) -> None:
+        self._address = self._store.address()
+        if self._address is not None:
+            self._registry.restore()
+            self._reopening = asyncio.create_task(self._reopen(pause), name=REOPENING)
+
+    async def _reopen(self, pause: Callable[[float], Awaitable[None]]) -> None:
+        while (seconds := await self._try_to_reopen()) is not None:
+            await pause(seconds)
+
+    async def _try_to_reopen(self) -> float | None:
+        async with self._changing:
+            if not self.enabled or self.available:
+                return None
+            try:
+                await self._open()
+            except SiteNotBuiltError:
+                return _BUILD_RETRY_SECONDS
+            except SiteUnavailableError:
+                return _RETRY_SECONDS
+            except Exception:
+                _logger.exception("Remote access could not be opened")
+                self._problem = "Something went wrong. The log of Nightdokk says what"
+                return _RETRY_SECONDS
+            return None
+
+    async def stop(self) -> None:
+        async with self._changing:
+            if self._reopening is not None:
+                self._reopening.cancel()
+                await asyncio.wait({self._reopening})
+            await self._site.close()
 
     async def turn_on(self) -> None:
         async with self._changing:
             await self._open()
-            self._enabled = True
 
-    async def _open(self) -> str:
-        address = await self._site.open()
-        if address != self._address:
-            self._registry.forget_everything()
-            self._address = address
-        return address
+    async def _open(self) -> None:
+        try:
+            await self._site.open(self._address, self._save)
+        except SiteUnavailableError as exc:
+            self._problem = str(exc)
+            raise
+
+    def _save(self, address: NetworkAddress) -> None:
+        if address == self._address:
+            return
+        self._store.turn_on(address)
+        self._registry.forget_in_memory()
+        self._address = address
 
     async def turn_off(self) -> None:
         async with self._changing:
-            self._enabled = False
-            self._registry.forget_everything()
+            self._store.turn_off()
+            self._registry.forget_in_memory()
+            self._address = None
             await self._site.close()
 
     async def new_link(self) -> DeviceLink:
         async with self._changing:
-            if not self._enabled:
+            if not self.enabled:
                 raise RemoteAccessOffError
-            address = await self._open()
+            await self._open()
             self._registry.forget_links()
             device_id = uuid4()
             return DeviceLink(
                 device_id=device_id,
-                url=f"{address}{CONNECT_PATH}{self._registry.new_link(device_id)}",
+                url=f"{self._url()}{CONNECT_PATH}{self._registry.new_link(device_id)}",
                 expires_at=self._clock.now() + LINK_LIFETIME,
             )
+
+    def _url(self) -> str:
+        if self._address is None:
+            raise RemoteAccessOffError
+        return f"http://{self._address.host}:{self._address.port}"
 
     def devices(self, current: UUID | None) -> tuple[ConnectedDevice, ...]:
         return tuple(

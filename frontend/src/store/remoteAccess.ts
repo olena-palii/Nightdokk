@@ -17,6 +17,8 @@ export interface DeviceLink {
 export interface RemoteAccessStore {
   status: 'loading' | 'ready' | 'unavailable';
   enabled: boolean;
+  available: boolean;
+  problem: string | null;
   onThisComputer: boolean;
   devices: readonly ConnectedDevice[];
   setEnabled: (enabled: boolean) => Promise<void>;

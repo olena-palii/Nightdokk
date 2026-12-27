@@ -7,11 +7,11 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from nightdokk.api.errors import http_errors
 from nightdokk.features.device_gate.api import DEVICE_IN_SCOPE
+from nightdokk.features.network_site.ports import SiteUnavailableError
 from nightdokk.features.remote_access.models import DeviceLink, RemoteAccess, RemoteAccessChange
 from nightdokk.features.remote_access.service import (
     RemoteAccessOffError,
     RemoteAccessService,
-    RemoteAccessUnavailableError,
 )
 
 _THIS_COMPUTER = re.compile(r"(localhost|127\.0\.0\.1|\[::1\])(:\d+)?")
@@ -65,6 +65,8 @@ def build_remote_access_router(service: RemoteAccessService) -> APIRouter:
     def state(request: Request) -> RemoteAccess:
         return RemoteAccess(
             enabled=service.enabled,
+            available=service.available,
+            problem=service.problem,
             on_this_computer=_is_on_this_computer(request),
             devices=service.devices(_current_device(request)),
         )
@@ -75,13 +77,13 @@ def build_remote_access_router(service: RemoteAccessService) -> APIRouter:
 
     @router.put("", dependencies=[Depends(_only_on_this_computer)])
     async def change_remote_access(request: Request, change: RemoteAccessChange) -> RemoteAccess:
-        with http_errors((RemoteAccessUnavailableError, 503)):
+        with http_errors((SiteUnavailableError, 503)):
             await (service.turn_on() if change.enabled else service.turn_off())
         return state(request)
 
     @router.post("/links", status_code=201, dependencies=[Depends(_only_on_this_computer)])
     async def connect_device() -> DeviceLink:
-        with http_errors((RemoteAccessOffError, 409), (RemoteAccessUnavailableError, 503)):
+        with http_errors((RemoteAccessOffError, 409), (SiteUnavailableError, 503)):
             return await service.new_link()
 
     @router.delete("/devices", dependencies=[Depends(_known_visitor)])

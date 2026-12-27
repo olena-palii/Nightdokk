@@ -18,6 +18,8 @@ export function useMockRemoteAccess() {
     () => ({
       status: 'ready',
       enabled,
+      available: enabled,
+      problem: null,
       onThisComputer: true,
       devices,
       setEnabled: (next) => {
