@@ -62,7 +62,7 @@ test('the explanation of a review bar is never cut off on a phone', async ({ pag
   await page.setViewportSize(phone);
   await page.goto('/prototype.html#/statistics/reviews/cost');
   const chart = page.getByRole('region', { name: 'Whole pull request', exact: true });
-  const bar = chart.getByRole('button', { name: /^Pull request #63/ });
+  const bar = chart.getByRole('button', { name: /^PR #63/ });
   for (const room of [120, 200, 240, 400]) {
     await bar.evaluate((element, below) => {
       let page = element.parentElement;

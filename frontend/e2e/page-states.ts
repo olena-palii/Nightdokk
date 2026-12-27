@@ -108,6 +108,17 @@ export const pageStates: PageState[] = [
         .last()
         .click(),
   },
+  { name: 'Statistics, review comments', route: 'statistics/reviews/comments' },
+  {
+    name: 'Statistics, review comments of one bar',
+    route: 'statistics/reviews/comments',
+    open: (page) =>
+      page
+        .getByRole('list', { name: /^Number of comments in/ })
+        .getByRole('button')
+        .last()
+        .click(),
+  },
   { name: 'Statistics, definitions', route: 'statistics/definitions' },
   { name: 'Statistics, compare', route: 'statistics/compare' },
   { name: 'Blind tests', route: 'blind-tests' },

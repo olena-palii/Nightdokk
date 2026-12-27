@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
-import { isChangeSize, withSizeToggled } from './changeSizes';
+import { changeSizeOf, isChangeSize, withSizeToggled } from './changeSizes';
 
 const SIZES = ['xs', 's', 'm', 'l', 'xl'] as const;
 const choice = fc.shuffledSubarray([...SIZES]);
@@ -20,6 +20,14 @@ it('knows the five sizes and nothing else', () => {
   fc.assert(
     fc.property(fc.anything(), (value) => {
       expect(isChangeSize(value)).toBe((SIZES as readonly unknown[]).includes(value));
+    }),
+  );
+});
+
+it('never gives a bigger change a smaller size', () => {
+  fc.assert(
+    fc.property(fc.nat({ max: 5000 }), fc.nat({ max: 5000 }), (lines, more) => {
+      expect(SIZES.indexOf(changeSizeOf(lines + more))).toBeGreaterThanOrEqual(SIZES.indexOf(changeSizeOf(lines)));
     }),
   );
 });

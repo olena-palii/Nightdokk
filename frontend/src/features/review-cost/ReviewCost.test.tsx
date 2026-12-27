@@ -9,7 +9,7 @@ const renderPage = () =>
       <ReviewCost />
     </PrototypeStoreProvider>,
   );
-const barsOf = (title: string) => within(screen.getByRole('region', { name: title })).getAllByRole('button', { name: /^Pull request #/ });
+const barsOf = (title: string) => within(screen.getByRole('region', { name: title })).getAllByRole('button', { name: /^PR #/ });
 
 it('counts per changed line first and switches only the chart whose switch is used', () => {
   renderPage();
@@ -41,7 +41,7 @@ it('counts the reviews of each pull request by model', () => {
   const bars = barsOf('Number of reviews');
   expect(bars).toHaveLength(14);
   expect(bars.at(-1)).toHaveAccessibleName(
-    /^Pull request #67: Areas docs backend, Pull request size 360 lines added, 19 removed in 13 files, Gemini Helium 2, Codex Astra 2, Together 4 reviews/,
+    /^PR #67: Areas docs backend, PR size L, 360 lines added, 19 removed in 13 files, Gemini Helium 2, Codex Astra 2, Together 4 reviews, Tokens 3\.56M, Tokens per review 890k, Last finished/,
   );
 });
 
@@ -57,11 +57,11 @@ it('compares small, medium and large changes for each model that reviewed them',
 
 it('explains a bar while the pointer is on it', () => {
   renderPage();
-  const bar = within(screen.getByRole('region', { name: 'First reviews' })).getByRole('button', { name: /^Pull request #62/ });
+  const bar = within(screen.getByRole('region', { name: 'First reviews' })).getByRole('button', { name: /^PR #62/ });
   expect(screen.queryByRole('tooltip', { hidden: true })).not.toBeInTheDocument();
   fireEvent.mouseEnter(bar);
   expect(screen.getByRole('tooltip', { hidden: true })).toHaveTextContent('Together397k tokens per line');
-  expect(screen.getByRole('tooltip', { hidden: true })).toHaveTextContent('Pull request size+1 −1 · 1 file');
+  expect(screen.getByRole('tooltip', { hidden: true })).toHaveTextContent('PR size+1 −1 · 1 fileXS');
   expect(screen.getByRole('tooltip', { hidden: true })).toHaveTextContent(/Finished\d+ Dec, \d\d:\d\d/);
   fireEvent.mouseLeave(bar);
   expect(screen.queryByRole('tooltip', { hidden: true })).not.toBeInTheDocument();

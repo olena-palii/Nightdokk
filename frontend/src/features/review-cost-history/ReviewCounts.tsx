@@ -1,33 +1,13 @@
-import { formatMoment } from '@/domain/format';
-import { axisTicks, latestBars, REVIEWERS, reviewCountBars, type PullRequestReview } from '@/domain/reviewCost';
-import { PartLegend } from '@/features/review-cost-parts/ReviewerCosts';
-import { PART_LOOK } from '@/features/review-cost-parts/reviewers';
-import { Panel } from '@/ui';
-import { CostPlot, type BarFacts } from './CostPlot';
-import { LatestNote } from './LatestNote';
-
-const TITLE = 'Number of reviews';
-
-const countFacts: BarFacts = (bar) => [
-  [
-    ...bar.parts.map(({ part, value }) => [PART_LOOK[part].label, String(value)] as const),
-    ['Together', `${String(bar.value)} ${bar.value === 1 ? 'review' : 'reviews'}`],
-    ['Last finished', formatMoment(new Date(bar.finishedAt))],
-  ],
-];
+import { reviewCountBars, type PullRequestReview } from '@/domain/reviewCost';
+import { ModelCounts } from './ModelCounts';
 
 export function ReviewCounts({ reviews }: { reviews: readonly PullRequestReview[] }) {
-  const bars = latestBars(reviewCountBars(reviews));
-  const ticks = axisTicks(Math.max(...bars.map((bar) => bar.value)), { whole: true });
   return (
-    <Panel as="section" aria-label={TITLE} padding="md" className="min-w-0 space-y-3 xl:col-span-2">
-      <h2 className="text-style-heading">{TITLE}</h2>
-      <p className="text-style-caption">
-        How many times each model reviewed a pull request.
-        <LatestNote />
-      </p>
-      <CostPlot title={TITLE} bars={bars} ticks={ticks} unit="reviews" factsOf={countFacts} />
-      <PartLegend label="Models" parts={REVIEWERS} />
-    </Panel>
+    <ModelCounts
+      title="Number of reviews"
+      note="How many times each model reviewed a pull request."
+      counted="review"
+      bars={reviewCountBars(reviews)}
+    />
   );
 }

@@ -22,6 +22,7 @@ const PAGES = [
   '#/statistics/overview',
   '#/statistics/profiles',
   '#/statistics/history',
+  '#/statistics/reviews/comments',
   '#/experiments',
   '#/blind-tests',
   '#/blind-tests/new',

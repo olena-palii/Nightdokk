@@ -31,15 +31,15 @@ const renderCharts = (count: number) => {
   );
   return ['Steps', 'Number of reviews'].map((title) => {
     const chart = screen.getByRole('region', { name: title });
-    return { chart, bars: within(chart).getAllByRole('button', { name: /^Pull request #/ }) };
+    return { chart, bars: within(chart).getAllByRole('button', { name: /^PR #/ }) };
   });
 };
 
 it('shows only the latest 100 bars and names the limit', () => {
   for (const { chart, bars } of renderCharts(1234)) {
     expect(bars).toHaveLength(100);
-    expect(bars[0]).toHaveAccessibleName(/^Pull request #1135:/);
-    expect(bars.at(-1)).toHaveAccessibleName(/^Pull request #1234:/);
+    expect(bars[0]).toHaveAccessibleName(/^PR #1135:/);
+    expect(bars.at(-1)).toHaveAccessibleName(/^PR #1234:/);
     expect(chart).toHaveTextContent('Up to the latest 100.');
   }
 });

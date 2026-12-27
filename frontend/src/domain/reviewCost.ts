@@ -20,7 +20,8 @@ export interface PullRequestReview {
   areas: readonly ProjectArea[];
 }
 
-export const reviewTokens = (review: PullRequestReview) => review.input + review.cached + review.output;
+export const reviewTokens = (review: Pick<PullRequestReview, 'input' | 'cached' | 'output'>) =>
+  review.input + review.cached + review.output;
 export const changedLines = (review: PullRequestReview) => review.added + review.removed;
 
 export interface ReviewerCost {
@@ -74,6 +75,7 @@ export type ReviewUse = Pick<PullRequestReview, 'input' | 'cached' | 'output' | 
 
 export interface CostBar {
   key: string;
+  projectId: string;
   pullRequest: number;
   finishedAt: string;
   added: number;
@@ -106,6 +108,7 @@ function barOf(group: readonly PullRequestReview[], latest: PullRequestReview, p
   const used = (name: keyof ReviewUse) => group.reduce((sum, review) => sum + review[name], 0) / units;
   return {
     key: `${latest.projectId}-${String(latest.pullRequest)}-${latest.finishedAt}-${latest.reviewer}`,
+    projectId: latest.projectId,
     pullRequest: latest.pullRequest,
     finishedAt: latest.finishedAt,
     added: latest.added,

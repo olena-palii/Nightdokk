@@ -1,12 +1,13 @@
 import type { Run } from '@/domain/types';
 import { LineChanges } from './LineChanges';
+import { pullRequestUrl } from './pullRequestUrl';
 
 export function PullRequestLink({ run, label }: { run: Run; label?: string }) {
   if (!run.pr) return null;
   return (
     <span className="inline-flex items-center gap-1.5">
       <a
-        href={`https://github.com/nightdokk-demo/${run.projectId}/pull/${String(run.pr.number)}`}
+        href={pullRequestUrl(run.projectId, run.pr.number)}
         target="_blank"
         rel="noopener noreferrer"
         aria-label={label}

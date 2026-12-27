@@ -57,6 +57,8 @@ describe('StatisticsView', () => {
     openTab('Cost');
     expect(blocks()).toContain('Which model reviews cheaper?');
     expect(blocks()).not.toContain("Which profile's reviews are worth it?");
+    openTab('Comments');
+    expect(blocks()).toEqual(['Number of comments', 'Do the comments get fixed?']);
     openTab('Compare');
     expect(blocks()).toEqual(['Which of two groups of runs does better?']);
   });
