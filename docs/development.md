@@ -96,14 +96,14 @@ The gallery, `npm run gallery` at `/gallery.html`, shows every shared component 
 - The build does not follow later changes in the code: stop the command and run it again.
 - It uses plain HTTP, so anyone on the network can read the traffic. Use it only on a home network you trust. Browsers allow the microphone (dictation) and the copy buttons only on HTTPS and `localhost`, so they do not work there. `crypto.randomUUID` is missing there too, so use `newId` from `frontend/src/domain/newId.ts`; ESLint checks it.
 
-The rules for links and devices are in `backend/src/nightdokk/features/device_gate/`.
+The rules for links and devices are in `backend/src/nightdokk/features/connected_devices/`, and the check of every request is in `device_gate/` next to it.
 
 ## Nightdokk on another device
 
 `npm start`, then open **Settings → Remote access** on the computer, turn it on and press **Connect device**. Scan the QR code with a tablet or phone on the same network, or open the link there, and press **Connect**. How it is protected is in the [specification](../SPEC.md#26-remote-access).
 
-- Turning it on builds the product, which takes several seconds. The build does not follow later changes in the code: turn it off and on again.
-- It is off after every restart of Nightdokk, and every device needs a new link then.
+- Turning it on builds the product, which takes several seconds. The build does not follow later changes in the code. Restarting Nightdokk builds it again and keeps the devices.
+- It stays on after a restart of Nightdokk, and connected devices keep working. Turn it off in Settings when you no longer need it.
 - The macOS firewall may ask whether Python may accept incoming connections: allow it.
 - The limits of plain HTTP are the same as for [the prototype](#the-prototype-on-another-device).
 

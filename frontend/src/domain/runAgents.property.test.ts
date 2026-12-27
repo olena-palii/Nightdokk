@@ -18,7 +18,6 @@ describe('runAgent', () => {
       fc.property(run, (input) => {
         const profile = lead(input);
         expect(RUN_AGENTS[profile.name]).toBe(profile);
-        expect(profile.bio.trim()).not.toBe('');
       }),
     );
   });

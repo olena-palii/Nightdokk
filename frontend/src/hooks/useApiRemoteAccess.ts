@@ -4,12 +4,15 @@ import type { RemoteAccessStore } from '@/store/remoteAccess';
 
 const POLL_MS = 5000;
 
-type State = Pick<RemoteAccessStore, 'status' | 'enabled' | 'onThisComputer' | 'devices'>;
+type State = Pick<RemoteAccessStore, 'status' | 'enabled' | 'available' | 'problem' | 'unusedLink' | 'onThisComputer' | 'devices'>;
 type Saved = Awaited<ReturnType<typeof api.remoteAccess>>;
 
 const stateOf = (saved: Saved): State => ({
   status: 'ready',
   enabled: saved.enabled,
+  available: saved.available,
+  problem: saved.problem,
+  unusedLink: saved.unused_link,
   onThisComputer: saved.on_this_computer,
   devices: saved.devices,
 });
@@ -17,7 +20,15 @@ const stateOf = (saved: Saved): State => ({
 const lostAccess = (error: unknown) => error instanceof ApiError && error.status === 403;
 
 export function useApiRemoteAccess(): RemoteAccessStore {
-  const [state, setState] = useState<State>({ status: 'loading', enabled: false, onThisComputer: false, devices: [] });
+  const [state, setState] = useState<State>({
+    status: 'loading',
+    enabled: false,
+    available: false,
+    problem: null,
+    unusedLink: null,
+    onThisComputer: false,
+    devices: [],
+  });
   const version = useRef(0);
 
   const show = useCallback((saved: Saved) => {
@@ -47,6 +58,12 @@ export function useApiRemoteAccess(): RemoteAccessStore {
   }, []);
 
   const setEnabled = useCallback(async (enabled: boolean) => show(await api.changeRemoteAccess({ enabled })), [show]);
+  const createLink = useCallback(async () => {
+    const link = await api.connectDevice();
+    version.current += 1;
+    setState((previous) => ({ ...previous, available: true, problem: null, unusedLink: link.device_id }));
+    return link;
+  }, []);
   const removeAllDevices = useCallback(async () => {
     try {
       show(await api.removeAllDevices());
@@ -64,7 +81,7 @@ export function useApiRemoteAccess(): RemoteAccessStore {
   }, []);
 
   return useMemo(
-    () => ({ ...state, setEnabled, createLink: api.connectDevice, removeAllDevices, disconnectThisDevice }),
-    [state, setEnabled, removeAllDevices, disconnectThisDevice],
+    () => ({ ...state, setEnabled, createLink, removeAllDevices, disconnectThisDevice }),
+    [state, setEnabled, createLink, removeAllDevices, disconnectThisDevice],
   );
 }

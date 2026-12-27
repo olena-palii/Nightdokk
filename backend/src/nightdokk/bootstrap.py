@@ -125,11 +125,6 @@ _logger = logging.getLogger(__name__)
 _STOP_WAIT = timedelta(seconds=60)
 
 
-def _seconds_to_stop(service: SessionService) -> float:
-    service.starts.stop(_STOP_WAIT.total_seconds())
-    return service.starts.seconds_left()
-
-
 def _lifespan(
     database: Database,
     service: SessionService,
@@ -286,8 +281,12 @@ def _compose(
     settings.install(app, db, retention)
     remote_access.install(
         app,
+        db,
         remote_access.RemoteAccessWiring(
-            clock, home_address, build_product_pages, lambda: _seconds_to_stop(service)
+            clock,
+            home_address,
+            build_product_pages,
+            lambda: service.starts.stop(_STOP_WAIT.total_seconds()),
         ),
     )
     return app, service

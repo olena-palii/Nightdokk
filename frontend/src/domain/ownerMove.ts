@@ -1,5 +1,4 @@
 import { limitPrompt } from './limits';
-import { runAgent } from './runAgents';
 import type { Run, WaitingReason } from './types';
 
 export const OWNER_MOVE_LABELS = {
@@ -22,10 +21,10 @@ export interface OwnerMove {
 }
 
 const WAITING_ASKS: Record<WaitingReason, (run: Run) => string> = {
-  question: (run) => `${runAgent(run).name} asks: ${run.question ?? run.now}`,
-  permission: (run) => `${runAgent(run).name} asks to run a command`,
-  auth: (run) => `${runAgent(run).name} cannot go on until you sign in`,
-  rate_limit: (run) => `${runAgent(run).name} hit a rate limit`,
+  question: (run) => `The agent asks: ${run.question ?? run.now}`,
+  permission: () => 'The agent asks to run a command',
+  auth: () => 'The agent cannot go on until you sign in',
+  rate_limit: () => 'The agent hit a rate limit',
   cost_limit: (run) => limitPrompt(run)?.summary ?? run.now,
   time_limit: (run) => run.now,
   round_limit: (run) => limitPrompt(run)?.summary ?? run.now,

@@ -64,7 +64,7 @@ describe('AgentsView', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Chat/ }));
     const conversation = within(screen.getByRole('log', { name: 'Conversation' }));
     fireEvent.click(screen.getByRole('button', { name: 'Queue a correction' }));
-    fireEvent.change(screen.getByLabelText('Message Orchestrator manager'), {
+    fireEvent.change(screen.getByLabelText('Message Coordinator'), {
       target: { value: 'Keep the CSV headers' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Queue' }));
@@ -139,10 +139,12 @@ describe('AgentsView', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Report' }));
     openDecision();
     expect(screen.getByRole('textbox', { name: 'Review comment' })).toHaveValue(note);
-    openDecision();
-    expect(screen.queryByRole('textbox', { name: 'Review comment' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Hide' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fix conflict with your comment' }));
+    expect(screen.queryByRole('button', { name: /Fix conflict/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Effort' }));
     const events = screen.getByRole('region', { name: 'Timeline events' });
+    expect(events).toHaveTextContent('Merge main and resolve the conflict');
     expect(events).toHaveTextContent(note);
   });
 
@@ -216,6 +218,8 @@ describe('AgentsView', () => {
     fireEvent.click(viewTabs.getByRole('tab', { name: /^Ready/ }));
     expect(screen.getByRole('button', { name: 'PR #218' })).toBeInTheDocument();
     expect(screen.getByText('43m 8s')).toBeInTheDocument();
+    const conflict = within(screen.getByRole('row', { name: /run-115/ }));
+    expect(conflict.getByRole('button', { name: 'Needs youDecide' })).toBeVisible();
     const ready = within(screen.getByRole('row', { name: /run-103/ }));
     expect(ready.getByRole('button', { name: 'ReviewDecide' })).toBeVisible();
     expect(ready.getByRole('img', { name: /You: ready for review/ })).toBeVisible();

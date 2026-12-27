@@ -1,3 +1,4 @@
+import { canFixConflict } from '@/domain/format';
 import type { Run } from '@/domain/types';
 import { elapsedMinutes, settleMessages } from './runHelpers';
 import type { PrDecision } from '@/store/runs';
@@ -57,7 +58,7 @@ export function withPrDecision(run: Run, decision: PrDecision): Run {
     ...run,
     status: { state: 'running' },
     stage: 'implement',
-    now: 'Working on your requested changes',
+    now: canFixConflict(pr) ? `Merging ${run.base} and resolving the conflict` : 'Working on your requested changes',
     updatedMinAgo: 0,
     loops: [...run.loops, { from: 'review', to: 'implement', reason: decision.comment, atMin: elapsedMinutes(run), byOwner: true }],
     pr: { ...pr, review: 'none', conflict: false, unresolvedComments: 0 },

@@ -5,13 +5,14 @@ import signal
 import sqlite3
 import subprocess
 import sys
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Iterator, Mapping
 from contextlib import suppress
 from dataclasses import dataclass
 from http.client import HTTPConnection, HTTPResponse
 from pathlib import Path
 from queue import Queue
 from threading import Thread
+from typing import Protocol
 from urllib.parse import urlsplit
 
 import pytest
@@ -160,13 +161,25 @@ class Server:
         assert (self.fifos / "preparing").read_text(encoding="utf-8") == "started\n"
         return request
 
+    def wait_until_open(self, listeners: int) -> None:
+        opened = 0
+        while opened < listeners or self.main.port == 0:
+            line = self.wait_for("")
+            opened += "Started server process" in line
+            if running := re.search(r"Uvicorn running on \S+:(\d+)", line):
+                self.main = Listener(int(running.group(1)))
+
     def stop(self) -> None:
         self.process.send_signal(signal.SIGTERM)
         self.wait_for("Waiting for connections to close")
 
 
+class Start(Protocol):
+    def __call__(self, stop_seconds: int, listeners: int = 1) -> Server: ...
+
+
 @pytest.fixture
-def start(tmp_path: Path) -> Iterator[Callable[[int], Server]]:
+def start(tmp_path: Path) -> Iterator[Start]:
     fifos = tmp_path / "fifos"
     fifos.mkdir()
     for name in ("preparing", "release", "logs"):
@@ -195,7 +208,7 @@ def start(tmp_path: Path) -> Iterator[Callable[[int], Server]]:
     )
     processes: list[subprocess.Popen[str]] = []
 
-    def start(stop_seconds: int) -> Server:
+    def start(stop_seconds: int, listeners: int = 1) -> Server:
         process = subprocess.Popen(
             [
                 sys.executable,
@@ -219,10 +232,7 @@ def start(tmp_path: Path) -> Iterator[Callable[[int], Server]]:
         )
         processes.append(process)
         running = Server(process, fifos)
-        started = running.wait_for("Uvicorn running on")
-        match = re.search(r":(\d+)", started)
-        assert match is not None
-        running.main = Listener(int(match.group(1)))
+        running.wait_until_open(listeners)
         return running
 
     try:
@@ -237,7 +247,7 @@ def start(tmp_path: Path) -> Iterator[Callable[[int], Server]]:
 
 
 @pytest.fixture
-def server(start: Callable[[int], Server], request: pytest.FixtureRequest) -> Server:
+def server(start: Start, request: pytest.FixtureRequest) -> Server:
     return start(request.param)
 
 
@@ -283,7 +293,7 @@ def test_sigterm_gives_up_on_a_session_still_preparing_at_the_deadline(
 
 
 def test_live_streams_end_at_the_stop_and_continue_after_a_restart(
-    start: Callable[[int], Server], tmp_path: Path
+    start: Start, tmp_path: Path
 ) -> None:
     server = start(60)
     device = server.connect_device()
@@ -307,11 +317,11 @@ def test_live_streams_end_at_the_stop_and_continue_after_a_restart(
     assert [status for status, _ in server.created] == [201]
     assert server.process.wait(_SAFETY) == -signal.SIGTERM
 
-    restarted = start(60)
+    restarted = start(60, listeners=2)
     with sqlite3.connect(tmp_path / "dock.db") as conn:
         stored = [row[0] for row in conn.execute("SELECT id FROM events ORDER BY id")]
-    for ids in before:
+    for ids, listener in zip(before, (restarted.main, device), strict=True):
         missed = len(stored) - len(ids)
         assert missed > 0
-        rest = _event_ids(restarted.open_stream(session_id, restarted.main, ids[-1]))
+        rest = _event_ids(restarted.open_stream(session_id, listener, ids[-1]))
         assert ids + [next(rest) for _ in range(missed)] == stored

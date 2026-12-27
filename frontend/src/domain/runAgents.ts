@@ -1,31 +1,26 @@
 import { type Run, type RunAgentName } from './types';
 
-export interface RunAgentCharacter {
+export interface RunAgentLook {
   name: RunAgentName;
   role: string | null;
-  bio: string;
 }
 
-export const RUN_AGENTS: Record<RunAgentName, RunAgentCharacter> = {
-  Cove: {
-    name: 'Cove',
-    role: null,
-    bio: 'I keep the queue moving and hand each run to whoever fits it. Nobody gets a shortcut past the gates.',
-  },
-  Fern: { name: 'Fern', role: null, bio: 'I make retries boring. If a request lands twice, you should still get one receipt.' },
-  Nori: { name: 'Nori', role: null, bio: 'My mouse is unplugged until every dialog works with a keyboard.' },
-  Orbit: { name: 'Orbit', role: null, bio: 'Give me the logs and a reproducible failure. I bring the stopwatch.' },
-  Sunny: { name: 'Sunny', role: null, bio: 'I am new on the shift. I write the page you open when you forget how something works.' },
-  Dusk: { name: 'Dusk', role: 'Reviewer', bio: 'I look for the case nobody put in the happy path. Then I file it.' },
-  Rune: { name: 'Rune', role: 'Reviewer', bio: 'I read every line twice and say what I see, even the small things.' },
-  Moss: { name: 'Moss', role: 'Reviewer', bio: 'I file few issues, and each one comes with the test that proves it.' },
-  Pip: { name: 'Pip', role: 'Inbox manager', bio: 'I read your letters to yourself and file each one where it belongs.' },
-  Ember: { name: 'Ember', role: 'Boards manager', bio: 'I keep the boards honest: every card has an owner and a next step.' },
+export const RUN_AGENTS: Record<RunAgentName, RunAgentLook> = {
+  Cove: { name: 'Cove', role: null },
+  Fern: { name: 'Fern', role: null },
+  Nori: { name: 'Nori', role: null },
+  Orbit: { name: 'Orbit', role: null },
+  Sunny: { name: 'Sunny', role: null },
+  Dusk: { name: 'Dusk', role: 'Reviewer' },
+  Rune: { name: 'Rune', role: 'Reviewer' },
+  Moss: { name: 'Moss', role: 'Reviewer' },
+  Pip: { name: 'Pip', role: 'Inbox manager' },
+  Ember: { name: 'Ember', role: 'Boards manager' },
 };
 
 const REVIEWER: RunAgentName = 'Dusk';
 
-export function runAgent(run: Pick<Run, 'agent' | 'stage' | 'status'>): RunAgentCharacter {
+export function runAgent(run: Pick<Run, 'agent' | 'stage' | 'status'>): RunAgentLook {
   const reviewing = run.stage === 'review' && run.status.state !== 'completed';
   return RUN_AGENTS[reviewing ? REVIEWER : run.agent];
 }

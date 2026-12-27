@@ -3,11 +3,10 @@ import { runStatus } from '@/domain/format';
 import { runAgent, runAgentCaption } from '@/domain/runAgents';
 import { runTrouble } from '@/domain/runTrouble';
 import { pipelineTrack, roundSummary } from '@/domain/stages';
-import { StageBar, TroubleNote } from '@/ui';
+import { CrewPortrait, StageBar, TroubleNote } from '@/ui';
 import type { Run } from '@/domain/types';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
 import { PullRequestLink } from '@/features/pull-request-link/PullRequestLink';
-import { AgentName, AgentPortrait } from '@/features/run-agent/RunAgent';
 
 export function RunHeadBar({ run, actions, level = 2 }: { run: Run; actions: ReactNode; level?: 1 | 2 }) {
   const Title = level === 1 ? 'h1' : 'h2';
@@ -24,9 +23,8 @@ export function RunHeadBar({ run, actions, level = 2 }: { run: Run; actions: Rea
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
         <div data-member={agent.name} role="group" aria-label="Run agent" className="flex min-w-0 items-center gap-1.5 text-style-caption">
-          <AgentPortrait run={run} />
-          <AgentName run={run} />
-          <span className="text-text-secondary">· {runAgentCaption(run)}</span>
+          <CrewPortrait member={agent.name} />
+          <span className="text-text-secondary">{runAgentCaption(run)}</span>
         </div>
         <div className="run-meta mt-0!">
           <ProjectLabel projectId={run.projectId} />
@@ -61,12 +59,10 @@ export function RunAgentCard({ run }: { run: Run }) {
   return (
     <div data-member={agent.name} role="group" aria-label="Agent report" className="flex items-start gap-4">
       <span className="agent-portrait-large shrink-0">
-        <AgentPortrait run={run} />
+        <CrewPortrait member={agent.name} />
       </span>
       <div className="min-w-0 space-y-1">
-        <p className="text-style-label">
-          <AgentName run={run} /> <span className="text-text-secondary">· {runAgentCaption(run)}</span>
-        </p>
+        <p className="text-style-label">{runAgentCaption(run)}</p>
         <p className="text-style-body text-text-secondary">{run.report}</p>
       </div>
     </div>

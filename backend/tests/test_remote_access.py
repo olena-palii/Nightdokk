@@ -5,6 +5,7 @@ from contextlib import AsyncExitStack, suppress
 from datetime import timedelta
 from pathlib import Path
 from shutil import rmtree
+from time import monotonic
 
 import pytest
 from fastapi import FastAPI
@@ -12,6 +13,7 @@ from fastapi.responses import StreamingResponse
 from httpx2 import ASGITransport, AsyncClient, ConnectError, RemoteProtocolError, Response
 
 from demo.fakes import FakeClock
+from nightdokk.adapters.sqlite.database import Database
 from nightdokk.features.remote_access import feature as remote_access
 
 API = "/api/remote-access"
@@ -20,12 +22,19 @@ IPAD = "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Safar
 
 
 class Computer:
-    def __init__(self, clients: AsyncExitStack) -> None:
+    def __init__(self, clients: AsyncExitStack, database: Path) -> None:
         self.clients = clients
+        self.database = Database(database)
+        self.database.migrate()
         self.clock = FakeClock()
         self.network: str | None = "127.0.0.1"
         self.build_problem: str | None = None
+        self.network_after_build: str | None = None
         self.builds: list[Path] = []
+        self.pauses: asyncio.Queue[float] = asyncio.Queue()
+        self.next_try = asyncio.Event()
+        self.next_cleanup = asyncio.Event()
+        self.cleanups = asyncio.Semaphore(0)
         self.app = FastAPI()
         self.app.add_api_route("/api/health", lambda: "healthy")
         self.app.add_api_route("/api/stream", self._stream)
@@ -35,9 +44,19 @@ class Computer:
         self.seconds_left = 0.0
         self.answers = True
         wiring = remote_access.RemoteAccessWiring(
-            self.clock, self._address, self._build, self._seconds_to_stop, port=0
+            self.clock, self._address, self._build, self._stop_deadline, 0, self._pause
         )
-        remote_access.install(self.app, wiring)
+        remote_access.install(self.app, self.database, wiring)
+
+    async def _pause(self, seconds: float) -> None:
+        if seconds == 3600:
+            self.cleanups.release()
+            await self.next_cleanup.wait()
+            self.next_cleanup.clear()
+            return
+        self.pauses.put_nowait(seconds)
+        await self.next_try.wait()
+        self.next_try.clear()
 
     def _address(self) -> str:
         if self.network is None:
@@ -46,13 +65,14 @@ class Computer:
 
     def _build(self, folder: Path) -> str | None:
         self.builds.append(folder)
+        self.network = self.network_after_build or self.network
         (folder / "index.html").write_text("the product", encoding="utf-8")
         return self.build_problem
 
-    def _seconds_to_stop(self) -> float:
+    def _stop_deadline(self) -> float:
         if self.answers:
             asyncio.get_running_loop().call_later(0.2, self.answer.set)
-        return self.seconds_left
+        return monotonic() + self.seconds_left
 
     async def _slow(self) -> str:
         self.asked.set()
@@ -87,9 +107,9 @@ class Computer:
 
 
 @pytest.fixture
-async def computer() -> AsyncIterator[Computer]:
+async def computer(tmp_path: Path) -> AsyncIterator[Computer]:
     async with AsyncExitStack() as clients:
-        made = Computer(clients)
+        made = Computer(clients, tmp_path / "dock.db")
         await clients.enter_async_context(made.app.router.lifespan_context(made.app))
         yield made
 
@@ -99,6 +119,9 @@ async def test_network_access_is_off_until_it_is_turned_on(computer: Computer) -
 
     assert (await local.get(API)).json() == {
         "enabled": False,
+        "available": False,
+        "problem": None,
+        "unused_link": None,
         "on_this_computer": True,
         "devices": [],
     }
@@ -270,15 +293,15 @@ async def test_turning_off_closes_the_port_and_forgets_the_devices(computer: Com
 
     off = await local.put(API, json={"enabled": False})
 
-    assert off.json() == {"enabled": False, "on_this_computer": True, "devices": []}
+    assert (off.json()["enabled"], off.json()["devices"]) == (False, [])
     with pytest.raises(ConnectError):
         await device.get("/")
     assert not computer.builds[0].exists()
 
 
-async def test_stopping_nightdokk_ends_the_access() -> None:
+async def test_a_stopped_nightdokk_lets_no_device_in(tmp_path: Path) -> None:
     async with AsyncExitStack() as clients:
-        computer = Computer(clients)
+        computer = Computer(clients, tmp_path / "dock.db")
         async with computer.app.router.lifespan_context(computer.app):
             device = await computer.device(await computer.turn_on())
             assert (await device.get("/")).status_code == 200
@@ -381,9 +404,9 @@ async def test_the_access_log_keeps_no_code_and_still_works_for_the_main_server(
     assert kept.lines == ["a request to the main server"]
 
 
-async def test_a_stop_gives_a_device_the_whole_time_that_is_left() -> None:
+async def test_a_stop_gives_a_device_the_whole_time_that_is_left(tmp_path: Path) -> None:
     async with AsyncExitStack() as clients:
-        computer = Computer(clients)
+        computer = Computer(clients, tmp_path / "dock.db")
         computer.seconds_left = 0.9
         async with computer.app.router.lifespan_context(computer.app):
             device = await computer.device(await computer.turn_on())
@@ -392,9 +415,9 @@ async def test_a_stop_gives_a_device_the_whole_time_that_is_left() -> None:
         assert (await request).json() == "answered"
 
 
-async def test_a_stop_cuts_a_device_that_still_waits_at_the_deadline() -> None:
+async def test_a_stop_cuts_a_device_that_still_waits_at_the_deadline(tmp_path: Path) -> None:
     async with asyncio.timeout(10), AsyncExitStack() as clients:
-        computer = Computer(clients)
+        computer = Computer(clients, tmp_path / "dock.db")
         computer.answers = False
         computer.seconds_left = 0.3
         async with computer.app.router.lifespan_context(computer.app):
