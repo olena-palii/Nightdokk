@@ -134,7 +134,15 @@ class UpdateCopy:
         self._copy = self._folder / "before-update.db"
         self._replaced = self._folder / "replaced.db"
         self._pending = _beside(self._copy, ".pending")
-        self.databases = (self._database, self._copy, self._pending, self._replaced)
+        self._staged = _beside(self._replaced, ".pending")
+        self._earlier_log = _beside(self._replaced, ".earlier-wal")
+        self.databases = (
+            self._database,
+            self._copy,
+            self._pending,
+            self._replaced,
+            self._staged,
+        )
 
     @_database_errors()
     def make(self) -> None:
@@ -157,7 +165,7 @@ class UpdateCopy:
         self._migrations_of(pending)
         self._refuse_damage(pending)
         _sync(pending)
-        self._fold_the_log_of(self._copy)
+        self._fold_the_log_of_the_copy()
         pending.replace(self._copy)
         _sync(self._folder)
         _sync(self._folder.parent)
@@ -186,7 +194,7 @@ class UpdateCopy:
         self._refuse_damage(self._copy)
         trusted = None if conn is None or current is None or _damage(conn) else conn
         keep_only_current_access(self._copy, trusted)
-        self._fold_the_log_of(self._copy)
+        self._fold_the_log_of_the_copy()
         _sync(self._copy)
         if conn is not None:
             _fold_the_log(conn)
@@ -195,12 +203,12 @@ class UpdateCopy:
         self._put_the_copy_in_place()
         return True
 
-    def _fold_the_log_of(self, kept: Path) -> None:
-        if _exists(kept):
-            with _only_user_of(kept, self._busy_seconds) as conn:
+    def _fold_the_log_of_the_copy(self) -> None:
+        if _exists(self._copy):
+            with _only_user_of(self._copy, self._busy_seconds) as conn:
                 if conn is not None:
                     _fold_the_log(conn)
-        _remove_logs(kept)
+        _remove_logs(self._copy)
 
     def _prepare_folder(self) -> None:
         for path in (self._folder, *self.databases):
@@ -209,6 +217,7 @@ class UpdateCopy:
             if _exists(path) and path.stat().st_uid != os.geteuid():
                 raise RuntimeError(f"{path} belongs to another user")
         self._folder.mkdir(parents=True, exist_ok=True)
+        self._put_the_earlier_log_back()
 
     def _migrations_of(self, copy: Path) -> set[str]:
         with closing(sqlite3.connect(copy, timeout=self._busy_seconds)) as conn:
@@ -223,15 +232,22 @@ class UpdateCopy:
         if damage:
             raise RuntimeError(f"The copy {copy} is damaged: {damage}")
 
+    def _put_the_earlier_log_back(self) -> None:
+        log = _beside(self._replaced, "-wal")
+        if _exists(self._earlier_log) and not _exists(log) and not self._is_put_aside():
+            self._earlier_log.replace(log)
+
     def _put_the_database_aside(self) -> None:
-        if not self._is_put_aside():
-            staged = _beside(self._replaced, ".pending")
-            staged.unlink(missing_ok=True)
-            os.link(self._database, staged)
-            self._fold_the_log_of(self._replaced)
-            staged.replace(self._replaced)
-            _sync(self._folder)
         log, kept_log = (_beside(path, "-wal") for path in (self._database, self._replaced))
+        if not self._is_put_aside():
+            self._staged.unlink(missing_ok=True)
+            os.link(self._database, self._staged)
+            if _exists(kept_log):
+                kept_log.replace(self._earlier_log)
+            _remove_logs(self._replaced)
+            self._staged.replace(self._replaced)
+            _sync(self._folder)
+        self._earlier_log.unlink(missing_ok=True)
         if _exists(log) and not _exists(kept_log):
             log.replace(kept_log)
 
