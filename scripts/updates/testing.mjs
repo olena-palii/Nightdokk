@@ -52,7 +52,7 @@ export function projectWithRemote(context, files = {}) {
 export function saveMigrations(databasePath, names) {
   const database = new DatabaseSync(databasePath);
   database.exec('CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY)');
-  for (const name of names) database.prepare('INSERT INTO schema_migrations VALUES (?)').run(name);
+  for (const name of names) database.prepare('INSERT OR IGNORE INTO schema_migrations VALUES (?)').run(name);
   database.close();
 }
 

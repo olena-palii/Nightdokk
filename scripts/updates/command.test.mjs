@@ -242,19 +242,19 @@ test('a version that waited before a killed update does not wait again once that
   }
 });
 
-test('an update that begins while Nightdokk claims the waiting version leaves the switch alone', async (context) => {
+test('an update that begins while Nightdokk switches to the waiting version leaves the switch alone', async (context) => {
   const { command, remote, state } = updater(context);
   commit(remote, { 'version.txt': 'second' });
   const { to } = await command().run();
   const change = UpdateStore.prototype.change;
   let claims = true;
   context.mock.method(UpdateStore.prototype, 'change', function run(next) {
-    if (claims) change.call(this, (found) => ({ ...found, update: { ...found.update, phase: 'claimed' } }));
+    if (claims) change.call(this, (found) => ({ ...found, update: { ...found.update, phase: 'trying' } }));
     claims = false;
     return change.call(this, next);
   });
   await assert.rejects(command().run(), /is switching to another version/);
-  assert.deepEqual([state().update.phase, state().update.to], ['claimed', to]);
+  assert.deepEqual([state().update.phase, state().update.to], ['trying', to]);
   assert.ok(existsSync(to.folder));
 });
 
@@ -370,8 +370,8 @@ async function followed(context, act) {
 for (const phase of ['done', 'failed']) {
   test(`the command waits until the running Nightdokk says "${phase}"`, async (context) => {
     const { update, folders } = await followed(context, ({ change }) => {
-      const { update: claimed } = change({ phase: 'claimed' });
-      setImmediate(() => change({ phase, from: { commit: 'old', folder: '/old' }, to: claimed.to }));
+      const { update: trying } = change({ phase: 'trying' });
+      setImmediate(() => change({ phase, from: { commit: 'old', folder: '/old' }, to: trying.to }));
     });
     assert.equal(update.phase, phase);
     assert.equal(folders().length, 0);
@@ -387,6 +387,13 @@ test('the command ends when Nightdokk stops during the switch, and no other upda
   await assert.rejects(command().run(), /is switching to another version/);
   assert.equal(state().update.phase, 'trying');
   assert.deepEqual(folders(), [path.basename(update.to.folder)]);
+});
+
+test('the command ends when the new version does not start and the one before it cannot', { timeout: 10_000 }, async (context) => {
+  const { update } = await followed(context, ({ change }) => {
+    change({ phase: 'trying', from: { commit: 'old', folder: '/old' }, problem: 'It crashed' });
+  });
+  assert.deepEqual([update.phase, update.problem], ['trying', 'It crashed']);
 });
 
 test('an update that nobody picks up waits for the next start', async (context) => {
@@ -472,13 +479,12 @@ test('a failed write of the state gives its own error, also when SQLite has alre
   assert.equal(store.read().project, null);
 });
 
-for (const phase of ['claimed', 'trying']) {
-  test(`a command stopped at "${phase}" says whether Nightdokk still switches`, () => {
-    const update = { phase, to: { commit: 'a'.repeat(40) } };
-    assert.match(describe(update, true).join(), /running Nightdokk goes on/);
-    assert.match(describe(update, false).join(), /stopped before/);
-  });
-}
+test('a command that ends during the switch says who goes on with it', () => {
+  const update = { phase: 'trying', to: { commit: 'a'.repeat(40) } };
+  assert.match(describe(update, true).join(), /has not started yet.*running npm start goes on/);
+  assert.match(describe(update, false).join(), /next npm start goes on.*npm start -- --here/);
+  assert.match(describe({ ...update, problem: 'It crashed' }, true).join(), /does not start. It crashed/);
+});
 
 test('a lock is free again after its release', (context) => {
   const { versions } = projectWithRemote(context);

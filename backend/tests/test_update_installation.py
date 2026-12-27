@@ -98,7 +98,7 @@ def test_an_update_shows_its_steps_and_is_not_started_again() -> None:
     assert (pressed.status_code, pressed.json()["phase"]) == (202, "preparing")
     command.now("preparing", step="downloading")
     assert page.post(INSTALL).json()["step"] == "downloading"
-    for phase in ("ready", "claimed", "trying"):
+    for phase in ("ready", "trying"):
         command.now(phase, to={"commit": NEW})
         shown = _page(command, commit=NEW if phase == "trying" else OLD).post(INSTALL).json()
         assert (shown["phase"], shown["short_commit"]) == ("switching", NEW[:7])
@@ -110,11 +110,11 @@ def test_an_update_shows_its_steps_and_is_not_started_again() -> None:
     [
         ("ready", OLD, {}, "switching"),
         ("ready", OLD, {"runs": False}, "stuck"),
-        ("claimed", OLD, {"runs": False}, "stuck"),
-        ("claimed", OLD, {"supervised": False}, "stuck"),
+        ("ready", OLD, {"supervised": False}, "stuck"),
         ("trying", NEW, {"runs": False}, "switching"),
         ("trying", NEW, {"supervised": False}, "stuck"),
-        ("trying", OLD, {}, "stuck"),
+        ("trying", OLD, {"runs": False}, "switching"),
+        ("trying", OLD, {"supervised": False}, "stuck"),
     ],
 )
 def test_a_switch_that_nobody_continues_is_shown_as_stuck(
@@ -133,8 +133,8 @@ def test_a_switch_that_nobody_continues_is_shown_as_stuck(
 
 def test_a_press_while_a_switch_is_stuck_gives_the_words_of_the_command() -> None:
     command = FakeCommand()
-    command.now("claimed", to={"commit": NEW})
-    command.runs = False
+    command.now("trying", to={"commit": NEW})
+    command.supervised = False
     command.refusal = "Nightdokk is switching to another version"
 
     refused = _page(command).post(INSTALL)

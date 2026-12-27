@@ -4,12 +4,12 @@ import { parseArgs } from 'node:util';
 import { Installer, removeUnused } from './install.mjs';
 import { Programs } from './programs.mjs';
 import { afterACut, holdLock, shareLock, UpdateStore, versionsFolder } from './store.mjs';
-import { SWITCHING } from './switch.mjs';
 
 const LIMIT_MS = 30 * 60_000;
 const STOPPED = 'The update was stopped';
 const CLAIM_MS = 10_000;
 const LOOK_MS = 250;
+const DROP_IT = 'To drop that version and run the code of the checkout: npm start -- --here';
 const START_WAIT_MS = 1_000;
 
 function isHeld(versions, name) {
@@ -24,7 +24,7 @@ function waitingVersion(update) {
 }
 
 function keptFolders({ current, previous, running, update }) {
-  const switching = SWITCHING.includes(update?.phase) ? [update.from, update.to] : [];
+  const switching = update?.phase === 'trying' ? [update.from, update.to] : [];
   const versions = [current, previous, waitingVersion(update), ...switching].filter(Boolean);
   return [running, ...versions.map(({ folder }) => folder)];
 }
@@ -90,6 +90,7 @@ export class UpdateCommand {
     while (true) {
       const { update } = store.read();
       if (update.id !== ready.id || ['done', 'failed'].includes(update.phase)) return update;
+      if (update.phase === 'trying' && update.problem) return update;
       const waits = update.phase === 'ready' && Date.now() < claimBy;
       if (this.#programs.stopReason || (!waits && update.phase === 'ready') || !isHeld(this.#versions, 'supervisor'))
         return store.read().update;
@@ -100,8 +101,8 @@ export class UpdateCommand {
   async #prepare(store, to, runningCommit) {
     const started = { id: randomUUID(), project: this.#project, startedAt: new Date().toISOString() };
     const { waiting } = store.change((state) => {
-      if (SWITCHING.includes(state.update?.phase))
-        throw new Error('Nightdokk is switching to another version. If it does not run, npm start finishes that first');
+      if (state.update?.phase === 'trying')
+        throw new Error(`Nightdokk is switching to another version. If it does not run, npm start goes on with that. ${DROP_IT}`);
       return { ...state, update: { ...started, phase: 'preparing', step: 'starting', waiting: waitingVersion(state.update) } };
     }).update;
     const record = (update) => store.change((state) => ({ ...state, update: { ...started, ...update } })).update;
@@ -133,10 +134,8 @@ export class UpdateCommand {
   }
 }
 
-export function describe({ phase, problem, to, from, image, startAgain = [], replaced }, supervised) {
+export function describe({ phase, problem, to, from, image, startAgain = [] }, supervised) {
   const name = to?.commit?.slice(0, 7);
-  if (supervised && SWITCHING.includes(phase))
-    return [`The running Nightdokk goes on with the switch to version ${name}. See how it ends: npm run update -- --status`];
   switch (phase) {
     case 'already_running':
       return [`Version ${name} already runs, so there is nothing to install`];
@@ -149,14 +148,14 @@ export function describe({ phase, problem, to, from, image, startAgain = [], rep
         ...(startAgain.length > 0 ? [`Stop Nightdokk and run npm start when you can, to use the new ${startAgain.join(', ')}`] : []),
       ];
     case 'failed':
-      return [
-        from ? `Version ${name} was installed but is not used. ${problem}` : `Nothing was updated. ${problem}`,
-        ...(replaced ? [`The database of the failed version is kept in ${replaced}`] : []),
-      ];
-    case 'trying':
-      return [`Nightdokk stopped before version ${name} was healthy. The next npm start goes back to the version before it`];
+      return [from ? `Version ${name} was installed but is not used. ${problem}` : `Nothing was updated. ${problem}`];
     default:
-      return [`Nightdokk stopped before it switched to version ${name}. The next npm start does that`];
+      return [
+        problem ? `Version ${name} does not start. ${problem}` : `Version ${name} has not started yet`,
+        supervised
+          ? 'The running npm start goes on with it. See how it ends: npm run update -- --status'
+          : `The next npm start goes on with it. ${DROP_IT}`,
+      ];
   }
 }
 
@@ -171,11 +170,11 @@ export async function runUpdate(args, places) {
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => command.stop());
   process.stdout.on('error', () => {});
   const update = await command.run({ to, running }).catch((error) => ({ phase: 'failed', problem: error.message }));
-  const failed = Boolean(update.problem) || SWITCHING.includes(update.phase);
+  const failed = Boolean(update.problem) || update.phase === 'trying';
   const lines =
     update.problem && update.phase === 'ready'
       ? [`Nothing was updated. ${update.problem}`]
-      : describe(update, SWITCHING.includes(update.phase) && command.status().supervised);
+      : describe(update, update.phase === 'trying' && command.status().supervised);
   for (const line of lines) (failed ? console.error : console.log)(line);
   return failed ? 1 : 0;
 }

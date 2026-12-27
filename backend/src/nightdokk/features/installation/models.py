@@ -48,10 +48,10 @@ class CommandStatus(BaseModel):
     command_runs: bool
     supervised: bool
 
-    def is_stuck(self, commit: str | None, running: str | None) -> bool:
-        if self.update is not None and self.update.phase == "trying":
-            return not self.supervised or commit != running
-        return not self.supervised or not self.command_runs
+    @property
+    def is_stuck(self) -> bool:
+        waits = self.update is not None and self.update.phase == "ready"
+        return not self.supervised or (waits and not self.command_runs)
 
 
 def installation_of(status: CommandStatus, running: str | None) -> Installation:
@@ -65,9 +65,9 @@ def installation_of(status: CommandStatus, running: str | None) -> Installation:
             return Installation(phase="preparing", step=update.step)
         case "ready" if update.problem is not None:
             return Installation(phase="failed", problem=update.problem)
-        case "ready" | "claimed" | "trying" if status.is_stuck(commit, running):
+        case "ready" | "trying" if status.is_stuck:
             return Installation(phase="stuck", short_commit=short, problem=_STUCK)
-        case "ready" | "claimed" | "trying":
+        case "ready" | "trying":
             return Installation(phase="switching", short_commit=short)
         case "failed":
             return Installation(phase="failed", short_commit=short, problem=update.problem)

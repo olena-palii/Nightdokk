@@ -5,124 +5,233 @@ import { test } from 'node:test';
 import { chosenVersion } from './choice.mjs';
 import { holdLock, shareLock, UpdateStore, versionsFolder } from './store.mjs';
 import { SUPERVISOR_FILES, VersionSwitch } from './switch.mjs';
-import { projectWithRemote, saveMigrations, write } from './testing.mjs';
+import { git, projectWithRemote, saveMigrations, write } from './testing.mjs';
 
 const REPOSITORY = path.resolve(import.meta.dirname, '../..');
 
+const MIGRATION = 'backend/src/nightdokk/adapters/sqlite/migrations/002_second.sql';
+
 function world(context, { phase = 'ready', files = {} } = {}) {
+  context.mock.timers.enable({ apis: ['setInterval'] });
   const { project, databasePath, versions } = projectWithRemote(context);
   saveMigrations(databasePath, ['001_first.sql']);
   mkdirSync(versions, { recursive: true });
   const installed = path.join(versions, '0123456789ab-abcdef');
-  const source = { 'containers/Containerfile': 'one', 'scripts/run.mjs': 'one', 'scripts/updates/store.mjs': '' };
+  const source = { 'containers/Containerfile': 'one', 'scripts/run.mjs': 'one' };
   write(project, source);
-  write(installed, { ...source, 'frontend/dist/index.html': 'new pages', ...files });
+  write(installed, { ...source, 'frontend/dist/index.html': 'new pages', [MIGRATION]: '', ...files });
   const store = new UpdateStore(versions);
+  const from = { commit: git(project, 'rev-parse', 'HEAD'), folder: project };
   const to = { commit: 'b'.repeat(40), folder: installed };
-  store.change((state) => ({ ...state, update: { id: 'one', project, phase, to, from: { commit: 'a', folder: project } } }));
-  const copy = path.join(versions, 'before-update.db');
-  const calls = [];
-  const said = { make: '', restore: 'restored' };
-  const tools = {
-    stopping: () => false,
-    output: async (file, args) => {
-      if (file === 'git') return 'a'.repeat(40);
-      const action = args.find((arg) => arg in said);
-      calls.push([action, args[1], store.read().update.phase]);
-      if (action === 'make' && said.make !== null) writeFileSync(copy, 'copy');
-      return said[action];
-    },
-  };
-  const env = { NIGHTDOKK_DB_PATH: databasePath };
+  store.change((state) => ({ ...state, update: { id: 'one', project, phase, to, ...(phase === 'trying' && { from }) } }));
+  const disk = { full: false };
+  const change = UpdateStore.prototype.change;
+  context.mock.method(UpdateStore.prototype, 'change', function run(edit) {
+    if (disk.full && this !== store) throw new Error('database or disk is full');
+    const changed = change.call(this, edit);
+    if (disk.unsure && this !== store) throw new Error('disk I/O error');
+    return changed;
+  });
+  const said = [];
+  for (const name of ['log', 'warn', 'error']) context.mock.method(console, name, (line) => said.push(line));
+  const pauses = [];
+  const tools = { stopping: () => false, pause: async (milliseconds) => pauses.push(milliseconds) };
+  let restarts = 0;
   let open = null;
   const start = (options = {}) => {
     open?.close();
-    open = new VersionSwitch({ env, code: project, follow: true, ...options });
-    return { versions: open, ...open.hooks() };
+    open = new VersionSwitch({ env: { NIGHTDOKK_DB_PATH: databasePath }, code: project, follow: true, ...options });
+    context.after(open.watch(() => (restarts += 1)));
+    const { next, ...hooks } = open.hooks();
+    return { versions: open, ...hooks, next: () => next(null, tools) };
   };
   context.after(() => {
     open?.close();
     store.close();
   });
-  return { project, databasePath, installed, to, store, copy, calls, said, tools, start };
+  const seconds = (count) => context.mock.timers.tick(count * 1_000);
+  const update = () => store.read().update;
+  return { project, databasePath, installed, from, to, store, update, disk, said, pauses, tools, start, seconds, restarts: () => restarts };
 }
 
 test('a healthy new version is chosen and stays chosen', async (context) => {
-  const { project, databasePath, installed, to, store, copy, calls, tools, start } = world(context);
+  const { project, databasePath, installed, from, to, store, update, start } = world(context);
   const { next, accept, versions } = start();
-  assert.equal(await next(project, tools), installed);
-  assert.deepEqual(calls, [['make', path.join(project, 'backend'), 'claimed']]);
-  assert.equal(store.read().update.phase, 'trying');
-  assert.equal(store.read().current, null);
+  assert.equal(await next(), installed);
+  assert.deepEqual([update().phase, update().from, store.read().current], ['trying', from, null]);
   assert.equal(versions.pagesOf(installed).get('/index.html').body.toString(), 'new pages');
   assert.equal(versions.pagesOf(project), null);
 
-  assert.equal(accept(installed), true);
+  accept(installed);
   const state = store.read();
-  assert.deepEqual([state.update.phase, state.current, state.previous.folder, state.running], ['done', to, project, installed]);
+  assert.deepEqual([state.update.phase, state.current, state.previous, state.running], ['done', to, from, installed]);
   assert.deepEqual([state.update.image, state.update.startAgain], [false, []]);
-  assert.equal(existsSync(copy), false);
-  assert.equal(await next(installed, tools), installed);
+  assert.equal(await next(), installed);
   assert.deepEqual(chosenVersion(databasePath, project), to);
   assert.equal(chosenVersion(databasePath, '/another/checkout'), null);
 });
 
 test('changes of the session image and of the supervisor are reported', async (context) => {
   const files = { 'containers/Containerfile': 'two', 'scripts/run.mjs': 'two' };
-  const { project, installed, store, tools, start } = world(context, { files });
+  const { installed, update, start } = world(context, { files });
   const { next, accept } = start();
-  await next(project, tools);
+  await next();
   accept(installed);
-  assert.deepEqual([store.read().update.image, store.read().update.startAgain], [true, ['scripts/run.mjs']]);
+  assert.deepEqual([update().image, update().startAgain], [true, ['scripts/run.mjs']]);
 });
 
-for (const result of ['restored', 'kept']) {
-  test(`a new version that fails gives way to the one before it, with the database ${result}`, async (context) => {
-    const { project, installed, store, copy, calls, said, tools, start } = world(context);
-    said.restore = result;
-    const { next, failed, accept } = start();
-    assert.equal(await next(project, tools), installed);
-    assert.equal(failed('It did not become healthy'), true);
-    assert.equal(await next(installed, tools), project);
-    assert.deepEqual(calls.at(-1), ['restore', path.join(project, 'backend'), 'trying']);
-    const { update, current } = store.read();
-    assert.deepEqual([update.phase, update.problem, current], ['failed', 'It did not become healthy', null]);
-    assert.equal(Boolean(update.replaced), result === 'restored');
-    assert.equal(existsSync(copy), false);
-    assert.equal(failed('The old one fails too'), false);
-    accept(project);
-    assert.equal(store.read().running, project);
+test('a running version is asked to stop once, after the switch is saved', async (context) => {
+  const { project, installed, update, disk, seconds, restarts, start } = world(context);
+  const { next, accept } = start();
+  seconds(3);
+  assert.deepEqual([restarts(), update().phase], [0, 'ready']);
+  disk.full = true;
+  accept(project);
+  seconds(3);
+  assert.deepEqual([restarts(), update().phase], [0, 'ready']);
+  disk.full = false;
+  seconds(3);
+  assert.deepEqual([restarts(), update().phase], [1, 'trying']);
+  assert.equal(await next(), installed);
+});
+
+test('a switch that was saved goes on, also when saving it reported a failure', async (context) => {
+  const { project, installed, update, disk, seconds, restarts, start } = world(context);
+  const { next, accept } = start();
+  accept(project);
+  disk.unsure = true;
+  seconds(1);
+  assert.deepEqual([restarts(), update().phase], [0, 'trying']);
+  disk.unsure = false;
+  seconds(3);
+  assert.equal(restarts(), 1);
+  assert.equal(await next(), installed);
+});
+
+test('a switch that cannot be saved at the start waits, and the version before runs', async (context) => {
+  const { project, update, disk, seconds, restarts, start } = world(context);
+  const { next, accept } = start();
+  disk.full = true;
+  assert.equal(await next(), project);
+  accept(project);
+  seconds(2);
+  assert.deepEqual([restarts(), update().phase], [0, 'ready']);
+  disk.full = false;
+  seconds(1);
+  assert.deepEqual([restarts(), update().phase], [1, 'trying']);
+});
+
+test('a new version that fails gives way to the one before it when that one knows the database', async (context) => {
+  const { project, installed, store, update, pauses, start } = world(context);
+  const { next, accept, failed } = start();
+  assert.equal(await next(), installed);
+  assert.equal(failed('It did not become healthy'), true);
+  assert.equal(await next(), project);
+  assert.equal(update().phase, 'trying');
+  accept(project);
+  assert.deepEqual([update().phase, update().problem], ['failed', 'It did not become healthy']);
+  assert.deepEqual([store.read().running, store.read().current, pauses], [project, null, []]);
+  assert.equal(failed('The old one fails later'), false);
+  assert.equal(await next(), project);
+});
+
+test('when the version before cannot start either, the next start tries the new one', async (context) => {
+  const { project, installed, update, start } = world(context);
+  const { next, failed } = start();
+  await next();
+  failed('It did not become healthy');
+  assert.equal(await next(), project);
+  assert.equal(failed('The database is in use'), false);
+  assert.equal(update().phase, 'trying');
+  assert.equal(await start().next(), installed);
+});
+
+test('the version before never starts on a database that it does not know', async (context) => {
+  const { databasePath, installed, to, store, update, pauses, said, start } = world(context);
+  const { next, accept, failed } = start();
+  await next();
+  saveMigrations(databasePath, ['002_second.sql']);
+  for (const times of [1, 2]) {
+    failed('It did not become healthy');
+    assert.equal(await next(), installed);
+    assert.deepEqual(pauses, Array(times).fill(15_000));
+  }
+  assert.equal(update().phase, 'trying');
+  assert.match(update().problem, /does not know 002_second.sql.*did not become healthy/);
+  assert.match(said.at(-1), /tried again in 15 seconds/);
+  accept(installed);
+  assert.deepEqual([update().phase, update().problem, store.read().current], ['done', null, to]);
+});
+
+test('a database that cannot be read counts as not known', async (context) => {
+  const { databasePath, installed, start } = world(context);
+  const { next, failed } = start();
+  await next();
+  rmSync(databasePath);
+  mkdirSync(databasePath);
+  failed('It did not become healthy');
+  assert.equal(await next(), installed);
+});
+
+test('a stop during the pause starts nothing', async (context) => {
+  const { databasePath, update, tools, start } = world(context);
+  const { next, failed } = start();
+  await next();
+  saveMigrations(databasePath, ['002_second.sql']);
+  failed('It did not become healthy');
+  tools.stopping = () => true;
+  assert.equal(await next(), null);
+  assert.equal(update().phase, 'trying');
+});
+
+test('a switch that was cut off goes on at the next start', async (context) => {
+  const { project, databasePath, installed, update, start } = world(context, { phase: 'trying' });
+  assert.equal(chosenVersion(databasePath, project), null);
+  const { next, accept } = start();
+  assert.equal(await next(), installed);
+  accept(installed);
+  assert.equal(update().phase, 'done');
+});
+
+for (const phase of ['done', 'failed']) {
+  test(`a result "${phase}" that cannot be saved counts already, and is saved again until it works`, async (context) => {
+    const { project, installed, store, update, disk, seconds, restarts, start } = world(context);
+    const { next, accept, failed } = start();
+    await next();
+    disk.full = true;
+    if (phase === 'failed') failed('It did not become healthy');
+    const running = phase === 'done' ? installed : project;
+    if (phase === 'failed') assert.equal(await next(), project);
+    accept(running);
+    seconds(3);
+    assert.equal(update().phase, 'trying');
+    assert.equal(await next(), running);
+    accept(running);
+    disk.full = false;
+    seconds(1);
+    assert.deepEqual([update().phase, store.read().running, restarts()], [phase, running, 0]);
   });
 }
 
-test('a switch that was cut off goes back at the next start, whatever code starts', async (context) => {
-  for (const follow of [true, false]) {
-    const { project, store, calls, tools, start } = world(context, { phase: 'trying' });
-    const { next } = start({ follow });
-    assert.equal(await next(project, tools), project);
-    assert.deepEqual(calls, [['restore', path.join(project, 'backend'), 'trying']]);
-    assert.match(store.read().update.problem, /cut off/);
+test('a waiting version that is not complete is not switched to', async (context) => {
+  const { project, installed, update, start } = world(context);
+  rmSync(installed, { recursive: true });
+  assert.equal(await start().next(), project);
+  assert.equal(update().phase, 'failed');
+  assert.match(update().problem, /not complete/);
+});
+
+test('code that does not follow updates leaves them as they are', async (context) => {
+  for (const phase of ['ready', 'trying']) {
+    const { project, update, seconds, restarts, start } = world(context, { phase });
+    const { next, accept } = start({ follow: false });
+    assert.equal(await next(), project);
+    accept(project);
+    seconds(2);
+    assert.deepEqual([restarts(), update().phase], [0, phase]);
+    context.mock.timers.reset();
+    context.mock.restoreAll();
   }
-});
-
-test('after a cut the version before the update is chosen, not the one chosen earlier', (context) => {
-  const { project, databasePath, installed, to, store } = world(context, { phase: 'trying' });
-  const earlier = { commit: 'c'.repeat(40), folder: `${installed}-earlier` };
-  store.change((state) => ({ ...state, project, current: earlier }));
-  assert.equal(chosenVersion(databasePath, project), null);
-  assert.deepEqual(chosenVersion(databasePath, '/another/checkout'), null);
-  store.change((state) => ({ ...state, update: { ...state.update, from: to } }));
-  assert.deepEqual(chosenVersion(databasePath, project), to);
-  store.change((state) => ({ ...state, update: { ...state.update, phase: 'failed' } }));
-  assert.deepEqual(chosenVersion(databasePath, project), earlier);
-});
-
-test('a switch that was cut off before the new version started makes a new copy', async (context) => {
-  const { project, installed, copy, calls, tools, start } = world(context, { phase: 'claimed' });
-  writeFileSync(copy, 'half');
-  assert.equal(await start().next(project, tools), installed);
-  assert.equal(calls[0][0], 'make');
-  assert.equal(readFileSync(copy, 'utf8'), 'copy');
 });
 
 test('the version that starts counts as the running one before it is healthy', (context) => {
@@ -132,148 +241,46 @@ test('the version that starts counts as the running one before it is healthy', (
   assert.equal(store.read().running, project);
 });
 
-test('without the commit to go back to nothing is switched', async (context) => {
-  const { project, calls, store, tools, start } = world(context);
-  assert.equal(await start().next(project, { ...tools, output: async () => null }), project);
-  assert.deepEqual([calls, store.read().update.phase], [[], 'claimed']);
-});
-
-test('a slow copy at the start is not disturbed by the look for updates', async (context) => {
-  context.mock.timers.enable({ apis: ['setInterval'] });
-  for (const made of ['', null]) {
-    const { project, installed, store, said, tools, start } = world(context);
-    said.make = made;
-    const { versions, next } = start();
-    context.after(versions.watch(() => {}));
-    const { output } = tools;
-    const slow = async (...program) => {
-      context.mock.timers.tick(1_000);
-      return output(...program);
-    };
-    assert.equal(await next(project, { ...tools, output: slow }), made === null ? project : installed);
-    assert.equal(store.read().update.phase, made === null ? 'failed' : 'trying');
-  }
-});
-
-test('without a database the version before makes one first, and the switch follows', async (context) => {
-  context.mock.timers.enable({ apis: ['setInterval'] });
-  const { project, databasePath, installed, calls, store, tools, start } = world(context);
-  rmSync(databasePath);
-  const { versions, next, accept } = start();
-  let asked = 0;
-  context.after(versions.watch(() => (asked += 1)));
-  assert.equal(await next(project, tools), project);
-  context.mock.timers.tick(1_000);
-  saveMigrations(databasePath, ['001_first.sql']);
-  context.mock.timers.tick(1_000);
-  assert.deepEqual([calls, asked, store.read().update.phase], [[], 0, 'ready']);
-
-  accept(project);
-  context.mock.timers.tick(1_000);
-  assert.equal(asked, 1);
-  assert.equal(await next(project, tools), installed);
-  assert.equal(calls[0][0], 'make');
-});
-
-test('without a copy or with a missing version nothing is switched', async (context) => {
-  const first = world(context);
-  first.said.make = null;
-  assert.equal(await first.start().next(first.project, first.tools), first.project);
-  assert.match(first.store.read().update.problem, /could not be copied/);
-
-  const second = world(context);
-  rmSync(second.installed, { recursive: true });
-  assert.equal(await second.start().next(second.project, second.tools), second.project);
-  assert.match(second.store.read().update.problem, /not complete/);
-  assert.deepEqual(second.calls, []);
-});
-
-test('when the database cannot be put back nothing starts, and the next start tries again', async (context) => {
-  const { project, store, said, tools, start } = world(context, { phase: 'trying' });
-  said.restore = null;
-  assert.equal(await start().next(project, tools), null);
-  assert.equal(store.read().update.phase, 'trying');
-  said.restore = 'restored';
-  assert.equal(await start().next(project, tools), project);
-  assert.equal(store.read().update.phase, 'failed');
-});
-
-test('a stop during the copy or the restore leaves the rest to the next start', async (context) => {
-  for (const phase of ['claimed', 'trying']) {
-    const { project, store, tools, start } = world(context, { phase });
-    assert.equal(await start().next(project, { ...tools, stopping: () => true }), null);
-    assert.equal(store.read().update.phase, phase);
-  }
-});
-
-test('a new version that cannot be saved is not accepted', async (context) => {
-  const { project, installed, store, tools, start } = world(context);
-  const { next, accept, failed } = start();
-  await next(project, tools);
-  store.change((state) => ({ ...state, update: { ...state.update, id: 'other' } }));
-  assert.equal(accept(installed), false);
-  assert.equal(failed('not saved'), true);
-  assert.equal(store.read().current, null);
-});
-
-for (const failing of ['trying', 'failed']) {
-  test(`a switch that cannot be saved as "${failing}" is tried once, not again and again`, async (context) => {
-    context.mock.timers.enable({ apis: ['setInterval'] });
-    const { project, store, said, tools, start } = world(context);
-    if (failing === 'failed') said.make = null;
-    const { next, accept, versions } = start();
-    let restarts = 0;
-    accept(project);
-    versions.watch(() => restarts++);
-    context.mock.timers.tick(1_000);
-    const change = UpdateStore.prototype.change;
-    context.mock.method(UpdateStore.prototype, 'change', function run(edit) {
-      return change.call(this, (state) => {
-        const next = edit(state);
-        if (next?.update.phase === failing) throw new Error('database or disk is full');
-        return next;
-      });
-    });
-    assert.equal(await next(project, tools), project);
-    assert.equal(accept(project), true);
-    context.mock.timers.tick(5_000);
-    assert.deepEqual([restarts, store.read().update.phase], [1, 'claimed']);
+for (const phase of ['ready', 'trying', 'preparing']) {
+  test(`the code of the checkout can be started when an update is "${phase}"`, async (context) => {
+    const { project, databasePath, store, update, to, start } = world(context, { phase });
+    if (phase === 'preparing') store.change((state) => ({ ...state, update: { ...state.update, to: null, waiting: to } }));
+    const { next, versions } = start();
+    const reader = shareLock(versionsFolder(databasePath), 'update');
+    versions.dropWaiting();
+    reader.release();
+    assert.equal(await next(), project);
+    assert.equal(update().phase, 'failed');
   });
 }
 
-test('the code of the checkout is started also when a killed update left a waiting version', async (context) => {
-  const { project, databasePath, store, to, tools, start } = world(context, { phase: 'preparing' });
-  store.change((state) => ({ ...state, update: { ...state.update, to: null, waiting: to } }));
-  const { next, versions } = start();
-  const reader = shareLock(versionsFolder(databasePath), 'update');
-  versions.dropWaiting();
-  reader.release();
-  assert.equal(await next(project, tools), project);
-  assert.equal(store.read().update.phase, 'failed');
-});
-
-test('a waiting version is dropped when the code of the checkout is asked for', async (context) => {
-  const { project, store, tools, start } = world(context);
-  const { next, versions } = start();
-  versions.dropWaiting();
-  assert.equal(await next(project, tools), project);
-  assert.equal(store.read().update.phase, 'failed');
+test('after the code of the checkout an installed version that does not know the database is not chosen', (context) => {
+  const { project, databasePath, installed, store, start } = world(context, { phase: 'trying' });
+  const earlier = { commit: 'c'.repeat(40), folder: `${installed}-earlier` };
+  write(earlier.folder, { 'backend/src/nightdokk/adapters/sqlite/migrations/001_first.sql': '' });
+  store.change((state) => ({ ...state, project, current: earlier }));
+  start().versions.dropWaiting();
+  assert.deepEqual(chosenVersion(databasePath, project), earlier);
+  saveMigrations(databasePath, ['002_second.sql']);
+  store.change((state) => ({ ...state, update: { ...state.update, phase: 'trying' } }));
+  start().versions.dropWaiting();
+  assert.equal(chosenVersion(databasePath, project), null);
 });
 
 test('a version that waited is used after a later update was killed', async (context) => {
-  const { project, installed, to, store, tools, start } = world(context, { phase: 'preparing' });
+  const { installed, to, store, update, start } = world(context, { phase: 'preparing' });
   store.change((state) => ({ ...state, update: { ...state.update, to: null, waiting: to } }));
   const { next, accept } = start();
-  assert.equal(await next(project, tools), installed);
+  assert.equal(await next(), installed);
   accept(installed);
-  assert.deepEqual([store.read().update.phase, store.read().update.problem], ['done', null]);
+  assert.deepEqual([update().phase, update().problem], ['done', null]);
 });
 
 test('an update under way is left alone by a start', async (context) => {
-  const { project, databasePath, store, tools, start } = world(context, { phase: 'preparing' });
+  const { project, databasePath, update, start } = world(context, { phase: 'preparing' });
   const lock = holdLock(versionsFolder(databasePath), 'update');
-  assert.equal(await start().next(project, tools), project);
-  assert.equal(store.read().update.phase, 'preparing');
+  assert.equal(await start().next(), project);
+  assert.equal(update().phase, 'preparing');
   lock.release();
 });
 
@@ -301,23 +308,6 @@ test('only one Nightdokk at a time uses a database', (context) => {
   start();
   const env = { NIGHTDOKK_DB_PATH: databasePath };
   assert.throws(() => new VersionSwitch({ env, code: project, follow: true }), /already runs/);
-});
-
-test('a running Nightdokk asks for the restart until the switch begins', (context) => {
-  context.mock.timers.enable({ apis: ['setInterval'] });
-  const { project, store, start } = world(context);
-  const { accept, versions } = start();
-  let restarts = 0;
-  versions.watch(() => restarts++);
-  context.mock.timers.tick(3_000);
-  assert.deepEqual([restarts, store.read().update.phase], [0, 'ready']);
-  accept(project);
-  context.mock.timers.tick(3_000);
-  assert.equal(restarts, 3);
-  assert.equal(store.read().update.phase, 'claimed');
-  store.change((state) => ({ ...state, update: { ...state.update, phase: 'trying' } }));
-  context.mock.timers.tick(3_000);
-  assert.equal(restarts, 3);
 });
 
 test('the files that are compared are all that the supervisor loads', () => {

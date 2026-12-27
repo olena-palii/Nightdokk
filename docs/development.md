@@ -221,7 +221,7 @@ The new process runs the code that is now in the folder Nightdokk runs from, whi
 
 ## Updating Nightdokk
 
-`npm run update` downloads the newest commit of `main` from the `origin` remote of the project folder and prepares it in a folder of its own, in `data/nightdokk.db.versions/` next to the database. Your checkout stays as it is, so it does not matter that it is behind or has changes. It tries the new version on a temporary copy of the database, and a version that fails there is not used. Nightdokk switches when everything is ready: a running one at once, a stopped one at the next `npm start`. Agents keep working. If the new version does not start, the old one comes back with its database. The [specification](../SPEC.md#29-updating-nightdokk) describes each step.
+`npm run update` downloads the newest commit of `main` from the `origin` remote of the project folder and prepares it in a folder of its own, in `data/nightdokk.db.versions/` next to the database. Your checkout stays as it is, so it does not matter that it is behind or has changes. It tries the new version on a temporary copy of the database, and a version that fails there is not used. Nightdokk switches when everything is ready: a running one at once, a stopped one at the next `npm start`. Agents keep working. If the new version does not start, the old one comes back, unless the new one has already changed the database schema. The [specification](../SPEC.md#29-updating-nightdokk) describes each step.
 
 After an update, `npm start` in the project folder starts the version it switched to, not the code of the checkout. To run the checkout's own code:
 
@@ -233,12 +233,13 @@ npm start -- --here
 - `npm run update -- --status` prints the versions and the progress or result of the last update.
 - `POST /api/updates/installation` starts the same update, and `GET /api/updates/installation` reports it.
 
+- If `npm start` says that the version before the update does not know a migration, it tries the new version again and again. When it does not succeed, stop Nightdokk. Either run code that knows the migration, for example a corrected `main`: `git pull`, `npm run setup` and `npm start -- --here`. Or put the [copy of the database](#restoring-the-database-after-an-update) back and start the old code with `npm start -- --here`.
 - A version takes about 800 MB, and the command needs 2 GB of free disk space. A later update removes the versions that nothing uses.
 - If a step of the installation fails or you press Ctrl+C, the new folder is removed and nothing else changes.
 - If the running code has commits that `main` does not have, the command stops and prints the `--to` it needs to leave them.
 - For an older commit of `main`, name it: `npm run update -- --to <commit>`. A version that does not know a migration your database already has is refused, and so is one that is too old to be tried on a copy.
 
-To test an update and a failed one while a real container works, with a throwaway project, database and image (about a minute and 2 GB of disk space, and it downloads packages that are not in the cache):
+To test a good update and three failed ones while a real container works, with a throwaway project, database and image (about 3 minutes and 2 GB of disk space, and it downloads packages that are not in the cache):
 
 ```sh
 NIGHTDOKK_SMOKE_IMAGE=localhost/nightdokk-session:dev uv --directory backend run pytest tests/test_update_podman.py
@@ -258,7 +259,7 @@ npm run schema
 
 Before an update changes the database schema, Nightdokk copies the database to `schema-<version>-<id>.db` in `backups/` next to it, or in `NIGHTDOKK_BACKUP_DIR`, and logs the path. `<version>` is the number or time that starts the name of the newest migration the copy holds, and `<id>` differs between sets of migrations, so two schemas never share a copy. The 3 newest copies are kept, whether `auto_backup` is on or not.
 
-`npm run update` goes back by itself when the new version does not start. To go back by hand, for example after you pulled a version whose migration failed:
+`npm run update` tries the migrations on a temporary copy first, and never puts a copy back by itself. To go back by hand, for example after you pulled a version whose migration failed:
 
 1. Stop Nightdokk.
 2. Check out the old version and print the `<version>` and `<id>` of its copy:

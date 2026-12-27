@@ -42,7 +42,7 @@ export async function endGroup(leader, waitMs) {
   return false;
 }
 
-const ONE_VERSION = { next: (folder) => folder, accept: () => true, failed: () => false };
+const ONE_VERSION = { next: (folder) => folder, accept: () => {}, failed: () => false };
 
 export class Supervisor {
   #backend = null;
@@ -53,6 +53,7 @@ export class Supervisor {
   #limits;
   #restartAsked = false;
   #running = new Set();
+  #stopped = new AbortController();
   #stopping = false;
 
   constructor({ backendCommand, healthUrl, buildPages = async () => new Map(), limits = {} }) {
@@ -65,7 +66,8 @@ export class Supervisor {
   async run(first, { onHealthy = () => {}, onRestart = () => {}, versions = ONE_VERSION } = {}) {
     let restarts = [];
     let folder = first;
-    const tools = { output: (...program) => this.#output(...program), stopping: () => this.#stopping };
+    const pause = (milliseconds) => delay(milliseconds, undefined, { signal: this.#stopped.signal }).catch(() => {});
+    const tools = { pause, stopping: () => this.#stopping };
     while (true) {
       folder = await versions.next(folder, tools);
       if (this.#stopping) return 0;
@@ -103,6 +105,7 @@ export class Supervisor {
 
   stop() {
     this.#stopping = true;
+    this.#stopped.abort();
     this.#endAll();
   }
 
@@ -146,9 +149,10 @@ export class Supervisor {
     const answered = await this.#becomesHealthy(backend, late);
     if (answered) onAnswer();
     const built = answered ? await pages : null;
-    const site = built !== null && !this.#stopping && accept(folder) ? built : null;
+    const site = this.#stopping ? null : built;
     if (site === null) this.#endAll();
     else {
+      accept(folder);
       this.#backend = backend;
       onHealthy(site);
     }
