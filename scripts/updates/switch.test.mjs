@@ -371,3 +371,13 @@ test('the time of a switch is kept by a running Nightdokk and begins again with 
     assert.ok(store.read().update.readyAt > long);
   }
 });
+
+test('the reason why a later update failed is kept until the version that waited runs', async (context) => {
+  const { project, installed, store, tools, start } = world(context);
+  store.change((state) => ({ ...state, update: { ...state.update, problem: 'no network' } }));
+  const { next, accept } = start();
+  await next(project, tools);
+  assert.deepEqual([store.read().update.phase, store.read().update.problem], ['trying', 'no network']);
+  accept(installed);
+  assert.deepEqual([store.read().update.phase, store.read().update.problem], ['done', null]);
+});

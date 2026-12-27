@@ -188,7 +188,7 @@ export class VersionSwitch {
       return folder;
     }
     const image = imageOf(folder) !== imageOf(update.to.folder);
-    const trying = this.#record(update, 'claimed', { phase: 'trying', problem: null, from, image });
+    const trying = this.#record(update, 'claimed', { phase: 'trying', from, image });
     if (!trying) throw new Error('its state has changed');
     this.#trial = trying.update;
     return update.to.folder;
@@ -203,7 +203,7 @@ export class VersionSwitch {
       return true;
     }
     const { from, project, to } = this.#trial;
-    const ended = { phase: 'done', finishedAt: new Date().toISOString(), startAgain: this.#changedSources(to.folder) };
+    const ended = { phase: 'done', problem: null, finishedAt: new Date().toISOString(), startAgain: this.#changedSources(to.folder) };
     try {
       if (!this.#record(this.#trial, 'trying', ended, { project, current: to, previous: from, running: to.folder }))
         throw new Error('its state has changed');

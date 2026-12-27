@@ -399,8 +399,23 @@ def test_a_copy_that_cannot_be_updated_says_why() -> None:
     assert "cannot be read" in _refusal(broken)
 
 
+@pytest.mark.parametrize(
+    ("state", "reason"), [("checking", "is comparing"), ("check_failed", "could not be compared")]
+)
+def test_without_a_comparison_it_is_not_said_that_nothing_is_missing(
+    state: str, reason: str
+) -> None:
+    page = Page(behind=0)
+    page.version = RunningVersion.model_validate({**dict(page.version), "state": state})
+
+    assert reason in _refusal(page)
+
+
 def test_nothing_is_installed_when_nothing_is_missing() -> None:
     page = Page(behind=0)
+    compared = {"state": "up_to_date", "checked_at": page.clock.now()}
+    page.version = RunningVersion.model_validate({**dict(page.version), **compared})
+    assert page.later(0)["blocked"] is None
 
     assert page.client.post(INSTALL).status_code == 409
     assert page.command.starts == 0
