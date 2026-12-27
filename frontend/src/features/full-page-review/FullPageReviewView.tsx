@@ -8,10 +8,11 @@ import { decisionSummary, type DecisionSummary } from '@/features/quick-decision
 import { QuickDecision } from '@/features/quick-decision/QuickDecision';
 import { limitPrompt } from '@/domain/limits';
 import { RunSections } from '@/features/agents/RunSections';
-import { PrReviewActions } from '@/features/pr-problems/PrReviewActions';
+import { RunReviewActions } from '@/features/pr-problems/RunReviewActions';
+import { useReviewDraft, type ReviewDraft } from '@/features/pr-problems/useReviewDraft';
 import { PauseButton } from '@/features/run-pause/PauseButton';
 import { PausedNote } from '@/features/run-pause/PausedNote';
-import { useRunsStore, type PrDecision } from '@/store/runs';
+import { useRunsStore } from '@/store/runs';
 
 export interface FullPageReviewViewProps {
   runId: string;
@@ -23,7 +24,8 @@ export interface FullPageReviewViewProps {
 }
 
 export function FullPageReviewView({ runId, tab, onTabChange, backLabel = 'agents', pinNavigation, onBack }: FullPageReviewViewProps) {
-  const { runs, decidePr } = useRunsStore();
+  const { runs } = useRunsStore();
+  const review = useReviewDraft(runId);
   const run = runs.find(({ id }) => id === runId);
 
   if (!run) {
@@ -52,12 +54,12 @@ export function FullPageReviewView({ runId, tab, onTabChange, backLabel = 'agent
         decision={
           summary && {
             ...summary,
-            quick: <QuickDecision run={run} tab={tab} onTabChange={onTabChange} />,
+            quick: <QuickDecision run={run} review={review} tab={tab} onTabChange={onTabChange} />,
             expandLabel: limitPrompt(run) ? null : 'Request changes',
             content: (
               <>
                 <PausedNote run={run} />
-                {needsDecision(run) && <ReviewDecision run={run} onDecide={decidePr} />}
+                {needsDecision(run) && <ReviewDecision run={run} review={review} />}
               </>
             ),
           }
@@ -77,7 +79,7 @@ function needsDecision(run: Run): boolean {
   return run.status.state === 'completed' || run.pr.review === 'awaiting_you';
 }
 
-function ReviewDecision({ run, onDecide }: { run: Run; onDecide: (runId: string, decision: PrDecision) => void }) {
+function ReviewDecision({ run, review }: { run: Run; review: ReviewDraft }) {
   return (
     <aside aria-label="Review decision" className="min-w-0">
       {run.pr ? (
@@ -93,13 +95,7 @@ function ReviewDecision({ run, onDecide }: { run: Run; onDecide: (runId: string,
             </span>
           </div>
           <div className="order-first">
-            <PrReviewActions
-              key={run.id}
-              mode="details"
-              pr={run.pr}
-              blocks={run.review.blocks}
-              onDecide={(decision) => onDecide(run.id, decision)}
-            />
+            <RunReviewActions key={run.id} run={run} review={review} />
           </div>
           {run.pr.review !== 'awaiting_you' && run.status.state !== 'failed' ? <p className="text-style-body">{run.now}</p> : null}
         </Panel>

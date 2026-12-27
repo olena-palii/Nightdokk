@@ -178,6 +178,10 @@ export function askCount(run: Run): number {
   return run.events.filter((event) => event.kind === 'ask').length;
 }
 
+export function canFixConflict(pr: PullRequestSummary): boolean {
+  return pr.conflict && pr.state === 'open' && pr.unavailableReason === null;
+}
+
 export function prProblems(pr: PullRequestSummary): string[] {
   if (pr.state === 'merged') return [];
   return [
