@@ -142,8 +142,10 @@ function describe({ phase, problem, to, from, image, startAgain = [], replaced }
         from ? `Version ${name} was installed but is not used. ${problem}` : `Nothing was updated. ${problem}`,
         ...(replaced ? [`The database of the failed version is kept in ${replaced}`] : []),
       ];
+    case 'trying':
+      return [`Nightdokk stopped before version ${name} was healthy. The next npm start goes back to the version before it`];
     default:
-      return ['Nightdokk stopped during the switch. The next npm start finishes it'];
+      return [`Nightdokk stopped before it switched to version ${name}. The next npm start does that`];
   }
 }
 

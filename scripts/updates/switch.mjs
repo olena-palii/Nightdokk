@@ -75,6 +75,7 @@ export class VersionSwitch {
   }
 
   warnAboutOlderCode(folder) {
+    if (this.#store.read().update?.phase === 'trying') return;
     const unknown = unknownMigrations(this.#databasePath, folder);
     if (unknown.length > 0) console.warn(`Warning: this code is older than your database and does not know ${unknown.join(', ')}`);
   }
@@ -224,19 +225,7 @@ export class VersionSwitch {
 
   #copyTool(folder, { output }, action) {
     const backend = path.join(folder, 'backend');
-    const python = [
-      '--directory',
-      backend,
-      'run',
-      '--frozen',
-      'python',
-      '-m',
-      'nightdokk',
-      'update-copy',
-      action,
-      '--folder',
-      this.#versions,
-    ];
+    const python = ['--directory', backend, 'run', '--frozen', 'python', '-m', 'nightdokk', 'update-copy', action];
     return output('uv', python, { env: this.#env });
   }
 

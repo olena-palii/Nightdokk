@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { UpdateCommand } from './command.mjs';
 import { Programs } from './programs.mjs';
@@ -352,6 +353,20 @@ test('the status tells a killed update from one under way', (context) => {
   assert.equal(command().status().update.phase, 'preparing');
   lock.release();
   assert.deepEqual([command().status().update.phase, command().status().supervised], ['failed', false]);
+});
+
+test('a failed write of the state gives its own error, also when SQLite has already rolled back', (context) => {
+  const { versions } = updater(context);
+  const store = new UpdateStore(versions);
+  context.after(() => store.close());
+  const exec = DatabaseSync.prototype.exec;
+  context.mock.method(DatabaseSync.prototype, 'exec', function run(sql) {
+    if (sql !== 'COMMIT') return exec.call(this, sql);
+    exec.call(this, 'ROLLBACK');
+    throw new Error('database or disk is full');
+  });
+  assert.throws(() => store.change((state) => ({ ...state, project: 'new' })), /disk is full/);
+  assert.equal(store.read().project, null);
 });
 
 test('a lock is free again after its release', (context) => {

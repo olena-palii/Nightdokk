@@ -125,8 +125,8 @@ A wave is the earliest moment a feature can start, not a deadline. Each mileston
 | mvp | 4 | `issue-triage`, `orchestrator-profiles` | **runner:** `issue-triage`, `orchestrator-profiles` |
 | mvp | 5 | `run-report` | – |
 | mvp | 6 | `merge-run`, `request-changes` | **report-ui:** `merge-run`, `request-changes` |
-| next | 1 | `boards`, `run-activity`, `agent-artifacts`, `inbox`, `run-diff`, `stage-proof`, `library`, `projects-page`, `speech-to-text`, `requests-list`, `load-test`, `limits-header`, `sessions-tab`, `run-pause`, `update-command`, `correlated-types`, `project-filter`, `run-retry`, `session-caches`, `run-timeline`, `worktree-cleanup`, `stage-columns`, `step-stats`, `review-queue`, `codex-signals`, `antigravity-signals`, `provider-quota`, `provider-sign-in`, `run-retro`, `local-agent-setup`, `mutation-tests`, `context-size`, `golden-scenarios`, `observability`, `auto-continue` | **runs-ui:** `run-activity`, `stage-proof`, `sessions-tab`, `stage-columns`<br>**sessions:** `run-activity`, `agent-artifacts`, `load-test`, `run-pause`, `run-retry`, `session-caches`, `observability`, `auto-continue`<br>**providers:** `run-activity`, `codex-signals`, `antigravity-signals`, `provider-quota`, `provider-sign-in`, `context-size`<br>**shell:** `inbox`, `limits-header`, `project-filter`, `provider-sign-in`<br>**git:** `run-diff`, `worktree-cleanup`<br>**api:** `speech-to-text`, `correlated-types` |
-| next | 2 | `task-run-link`, `run-files`, `library-versions`, `run-message`, `item-keys`, `inbox-images`, `task-priority`, `task-dependencies`, `inbox-to-task`, `project-history`, `database-access`, `projects-folder`, `run-takeover`, `chat-export`, `tool-approvals`, `session-mirror`, `many-boards`, `inbox-to-issue`, `inbox-project`, `issue-task-link`, `update-test` | **boards-ui:** `task-run-link`, `item-keys`, `task-priority`, `task-dependencies`, `many-boards`, `issue-task-link`<br>**sessions:** `run-message`, `database-access`, `run-takeover`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
+| next | 1 | `boards`, `run-activity`, `agent-artifacts`, `inbox`, `run-diff`, `stage-proof`, `library`, `projects-page`, `speech-to-text`, `requests-list`, `load-test`, `limits-header`, `sessions-tab`, `run-pause`, `correlated-types`, `project-filter`, `run-retry`, `session-caches`, `run-timeline`, `worktree-cleanup`, `stage-columns`, `step-stats`, `review-queue`, `codex-signals`, `antigravity-signals`, `provider-quota`, `provider-sign-in`, `run-retro`, `local-agent-setup`, `mutation-tests`, `context-size`, `golden-scenarios`, `observability`, `update-test`, `auto-continue` | **runs-ui:** `run-activity`, `stage-proof`, `sessions-tab`, `stage-columns`<br>**sessions:** `run-activity`, `agent-artifacts`, `load-test`, `run-pause`, `run-retry`, `session-caches`, `observability`, `auto-continue`<br>**providers:** `run-activity`, `codex-signals`, `antigravity-signals`, `provider-quota`, `provider-sign-in`, `context-size`<br>**shell:** `inbox`, `limits-header`, `project-filter`, `provider-sign-in`<br>**git:** `run-diff`, `worktree-cleanup`<br>**api:** `speech-to-text`, `correlated-types` |
+| next | 2 | `task-run-link`, `run-files`, `library-versions`, `run-message`, `item-keys`, `inbox-images`, `task-priority`, `task-dependencies`, `inbox-to-task`, `project-history`, `database-access`, `projects-folder`, `run-takeover`, `chat-export`, `tool-approvals`, `session-mirror`, `many-boards`, `inbox-to-issue`, `inbox-project`, `issue-task-link` | **boards-ui:** `task-run-link`, `item-keys`, `task-priority`, `task-dependencies`, `many-boards`, `issue-task-link`<br>**sessions:** `run-message`, `database-access`, `run-takeover`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
 | next | 3 | `delegate-task`, `report-page`, `chat-inputs`, `multi-answer`, `roadmap-import`, `board-badges`, `issue-keys`, `agent-evals` | **boards-ui:** `delegate-task`, `board-badges`<br>**shell:** `chat-inputs`, `board-badges` |
 | next | 4 | `task-planning`, `dictation`, `ready-list` | – |
 | next | 5 | `manager-boards`, `plan-in-run` | – |
@@ -916,18 +916,15 @@ Update Nightdokk while agents keep working. Their containers already survive a r
 | Feature | What you get | Milestone | Needs | Touches |
 |---|---|---|---|---|
 | `observability` | Logs and traces show what Nightdokk, each container, and each agent did, with the run and session they belong to | next | – | `sessions` |
-| `update-command` | One command updates Nightdokk to the newest release (stable) or to the newest `main` (dev), and returns to the old version and its copy of the database if the new one does not start | next | – | – |
-| `update-test` | A test updates Nightdokk while a real container is running | next | `update-command` | – |
+| `update-test` | A test updates Nightdokk while a real container is running | next | – | – |
 | `auto-continue` | After a crash or an update, a run whose container is gone continues the same session by itself | next | – | `sessions` |
 
 <!-- generated:diagram -->
 ```mermaid
 flowchart LR
   observability["observability"]
-  update-command["update-command"]
   update-test["update-test"]
   auto-continue["auto-continue"]
-  update-command --> update-test
   classDef outside stroke-dasharray: 4 4
   classDef mvp stroke-width:3px
   classDef later color:#888
@@ -964,7 +961,6 @@ Only the features that come up first. Add the others when their turn comes.
 | `run-takeover` | Commits you add are in the branch the gates read, and no agent writes while the run is yours |
 | `task-planning` | An approval is bound to a hash of the plan and settings, so a change cancels it, and it expires. The button works only 2 seconds after it appears |
 | `auto-continue` | The agent is told to check whether its commit, push, or `gh` call already happened. More than 3 continuations in 5 minutes stop the run as `stalled`, and a planned restart does not count |
-| `update-command` | A version that does not start is rolled back together with the database copy, and a downgrade needs a flag |
 | `context-size` | A test with a recorded session of each provider shows the number in the run, or "unavailable" where the provider reports none |
 | `golden-scenarios` | A run that passes, one that loops to its round limit, and one that stops on a usage limit and resumes pass in CI without a real CLI or a real wait |
 | `remote-access` | No port is open to the internet, only listed routes answer a remote device, and approving, starting, and merging are signed with a hardware key |

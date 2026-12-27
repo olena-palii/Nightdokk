@@ -14,7 +14,7 @@ Internal commands for running the mock UI server, individual services, linters, 
 | `npm run auth:antigravity` | Sign in to Antigravity (`agy login --no-browser`) inside `nightdokk-antigravity-state` |
 | `npm run auth:status` | Check saved login status for Claude, Codex, and Antigravity inside the container |
 | `npm start` | Start the real backend, [build the site](#the-built-site-and-the-dev-server) and open it at `http://localhost:5173` |
-| `npm run update` | Install the newest `main` [beside the running version](#installing-a-new-version); it does not switch to it yet |
+| `npm run update` | [Update Nightdokk](#updating-nightdokk) to the newest `main` |
 | `npm run demo` | Start mock backend (no Podman/credentials) + frontend and open `http://localhost:5173` |
 | `npm run backend` | Start only the real backend API on `http://127.0.0.1:8000` |
 | `npm run frontend` | Start only Vite, with hot reload, on `http://localhost:5173` and open the browser |
@@ -217,14 +217,23 @@ NIGHTDOKK_PROJECT_DIR=/path/to/nightdokk npm start
 kill -USR1 <process id>
 ```
 
-The new process runs the code that is in the checkout now, and `npm start` serves pages built from the same code. The address of the site stays open meanwhile. [`scripts/supervisor.mjs`](../scripts/supervisor.mjs) starts it, and the [specification](../SPEC.md#5-session-states) says when it gives up.
+The new process runs the code that is now in the folder Nightdokk runs from, which after [an update](#updating-nightdokk) is not the checkout, and `npm start` serves pages built from the same code. The address of the site stays open meanwhile. [`scripts/supervisor.mjs`](../scripts/supervisor.mjs) starts it, and the [specification](../SPEC.md#5-session-states) says when it gives up.
 
-## Installing a new version
+## Updating Nightdokk
 
-`npm run update` downloads the newest commit of `main` from the `origin` remote of the project folder and prepares it in a folder of its own, in `data/versions/` next to the database. The running Nightdokk and your checkout stay as they are, so it does not matter that the checkout is behind or has changes. Nightdokk does not switch to the new version yet.
+`npm run update` downloads the newest commit of `main` from the `origin` remote of the project folder and prepares it in a folder of its own, in `data/versions/` next to the database. Your checkout stays as it is, so it does not matter that it is behind or has changes. Nightdokk switches when everything is ready: a running one at once, a stopped one at the next `npm start`. Agents keep working. If the new version does not start, the old one comes back with its database. The [specification](../SPEC.md#29-updating-nightdokk) describes each step.
+
+After an update, `npm start` in the project folder starts the version it switched to, not the code of the checkout. To run the checkout's own code:
+
+```sh
+npm start -- --here
+```
+
+- When the update changed the session image, the command asks you to run `npm run image:build`. When it changed the scripts that `npm start` runs, it asks you to stop Nightdokk and start it again.
+- `npm run update -- --status` prints the versions and the progress or result of the last update.
 
 - A version takes about 800 MB, and the command needs 2 GB of free disk space. A later update removes the versions that nothing uses.
-- If a step fails or you press Ctrl+C, the new folder is removed and nothing else changes.
+- If a step of the installation fails or you press Ctrl+C, the new folder is removed and nothing else changes.
 - If the running code has commits that `main` does not have, the command stops and prints the `--to` it needs to leave them.
 - For an older commit of `main`, name it: `npm run update -- --to <commit>`. A version that does not know a migration your database already has is refused, and so is one from before this command.
 
@@ -242,7 +251,7 @@ npm run schema
 
 Before an update changes the database schema, Nightdokk copies the database to `schema-<version>-<id>.db` in `backups/` next to it, or in `NIGHTDOKK_BACKUP_DIR`, and logs the path. `<version>` is the number or time that starts the name of the newest migration the copy holds, and `<id>` differs between sets of migrations, so two schemas never share a copy. The 3 newest copies are kept, whether `auto_backup` is on or not.
 
-To go back to the old version, for example after a migration failed:
+`npm run update` goes back by itself when the new version does not start. To go back by hand, for example after you pulled a version whose migration failed:
 
 1. Stop Nightdokk.
 2. Check out the old version and print the `<version>` and `<id>` of its copy:

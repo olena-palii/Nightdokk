@@ -151,14 +151,21 @@ Nightdokk has no version numbers, so the commit is the version. `GET /api/update
 - **Part of the history:** a shallow clone cannot be compared, so its state is `check_failed`.
 - **Missing commits:** `behind` counts all of them, and `missing` lists the newest 100.
 
-### 2.9 Installing a new version
+### 2.9 Updating Nightdokk
 
-`npm run update` (`scripts/updates/`) installs the newest commit of `main` of the project's `origin` remote beside the running version. Switching to it is [not built yet](./docs/roadmap.md).
+`npm run update` (`scripts/updates/`) installs the newest commit of `main` of the project's `origin` remote beside the running version. The running `npm start` then switches to it and goes back if it does not start. If Nightdokk is not running, the next `npm start` switches.
 
 - **Where:** `versions/` next to the database, one folder with a full Git clone for each version. `versions/state.db` holds the current, the previous and the waiting version and the progress or the result of the last update.
 - **How:** the Python and npm packages come from the lock files, and the site is built in advance. Then the new backend is asked for its options, which loads all its code. Only a version that passed every step is recorded as ready. If a later update fails, that version stays ready.
 - **What stays as it is:** your checkout. The command reads its remote's address and borrows its Git objects, and writes nothing there.
 - **One at a time:** a lock that the system releases when the process ends, also after a crash. What a killed update left is removed by the next one.
+- **Switching:** `scripts/supervisor.mjs` ends the old backend, copies the database, records that it is trying the new version and starts it, on the same ports with the same settings. Containers keep running, as in any [restart](#5-session-states). The new version counts as healthy when its backend answers. That is recorded before its site is shown.
+- **Going back:** a version that is not healthy, or a switch cut off before that by a crash, a power cut or Ctrl+C, is undone, and the old version starts. The copy of the database is put back only if the new version migrated it, and the replaced database is kept as `versions/replaced.db`. After the new version was healthy, nothing goes back by itself.
+- **When going back is not safe:** if the copy is missing or damaged, or a program still uses the database, nothing starts, and the next `npm start` tries again.
+- **Which version starts:** the choice is kept with the data and names the project folder, so other checkouts are not affected. `npm start` there starts the chosen version and says so. `npm start -- --here` runs the checkout's own code once and drops a version that was waiting. `npm run doctor`, `npm run image:build` and `npm run update` also use the chosen version, `npm run backend` never does.
+- **Which versions are kept:** the running one, the one before it and one that is waiting.
+- **What an update does not replace:** the scripts that a running `npm start` has loaded, such as the supervisor and the site's server, until Nightdokk is stopped and started, and the session image. The command names both when they changed.
+- **Progress and result:** `npm run update -- --status` prints them as JSON, also after the restart. No API endpoint or button uses it yet. `models/update_model.py` describes the steps, and its test tries every order and cut of them.
 
 ## 3. Backend layers
 
@@ -206,7 +213,7 @@ The schema is defined by the [engine migrations](./backend/src/nightdokk/adapter
 
 `auto_backup` is a saved setting, off at first, that you change on the Settings page (`GET` and `PUT /api/settings/backup`). Turning it on makes a backup at once, and the daily maintenance makes the next ones.
 
-`python -m nightdokk update-copy` (`features/update_copy/`) is for the update command, which is [not built yet](./docs/roadmap.md). `make` copies the database, and `restore` puts that copy back. Both refuse while a Nightdokk uses the database. `restore` changes nothing when the database has the same migrations as the copy, so nothing saved since is lost, and otherwise keeps the replaced database beside the copy, in `versions/` next to the database. The copy never gives back access that was taken away: devices missing from the replaced database are removed from the copy, and remote access is turned off if it was off there or if that database is damaged. A restore that was cut off can be run again.
+`python -m nightdokk update-copy` (`features/update_copy/`) is for [the update command](#29-updating-nightdokk). `make` copies the database, and `restore` puts that copy back. Both refuse while a Nightdokk uses the database. `restore` changes nothing when the database has the same migrations as the copy, so nothing saved since is lost, and otherwise keeps the replaced database beside the copy, in `versions/` next to the database. The copy never gives back access that was taken away: devices missing from the replaced database are removed from the copy, and remote access is turned off if it was off there or if that database is damaged. A restore that was cut off can be run again.
 
 Backups use SQLite's online backup API. Never copy the database file while the app is running.
 
