@@ -1,7 +1,7 @@
 import { devicesNoun, isNewDevice } from '@/domain/remoteAccess';
 import { useRemoteAccessStore } from '@/store/remoteAccess';
 import { NewLabel } from './NewLabel';
-import { useNow } from './useNow';
+import { useNow } from '@/ui';
 
 export function ConnectedDevicesCount({ onOpen }: { onOpen: () => void }) {
   const { devices } = useRemoteAccessStore();

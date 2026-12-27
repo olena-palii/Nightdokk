@@ -128,5 +128,6 @@ export const pageStates: PageState[] = [
     route: 'settings/remote-access',
     open: (page) => page.getByRole('switch', { name: 'Devices on your home network' }).click(),
   },
+  { name: 'Settings, update', route: 'settings/update' },
   { name: 'Settings, sounds', route: 'settings', open: tab('Sounds') },
 ];

@@ -1,4 +1,4 @@
-import type { ComponentPropsWithRef, ElementType, ReactNode } from 'react';
+import { useId, type ComponentPropsWithRef, type ElementType, type ReactNode } from 'react';
 import { InPageHead, PageHeadTrailing } from './PageFrame';
 import { cx } from './cx';
 
@@ -49,6 +49,20 @@ export function PageHeader({ title, subtitle, actions, actionsClassName }: PageH
         <PageHeadTrailing />
       </div>
     </InPageHead>
+  );
+}
+
+export function TitledPanel({ title, children }: { title: string; children: ReactNode }) {
+  const headingId = useId();
+  return (
+    <section aria-labelledby={headingId}>
+      <Panel>
+        <h2 id={headingId} className="text-style-heading border-b border-divider px-4 py-3">
+          {title}
+        </h2>
+        {children}
+      </Panel>
+    </section>
   );
 }
 

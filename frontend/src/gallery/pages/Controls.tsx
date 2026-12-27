@@ -16,6 +16,7 @@ import {
   DictationButton,
   appendDictation,
   EmptyState,
+  TitledPanel,
   Input,
   Meter,
   NumberField,
@@ -434,6 +435,9 @@ export function DialogsPanelsPage() {
           />
           <EmptyState>No items match the current filter.</EmptyState>
         </Panel>
+        <TitledPanel title="Panel with a title">
+          <p className="text-style-body px-4 py-3">Content under the title.</p>
+        </TitledPanel>
       </Section>
 
       <Dialog

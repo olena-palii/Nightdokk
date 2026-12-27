@@ -3,9 +3,8 @@ import { formatAgo } from '@/domain/format';
 import { formatCountdown, isNewDevice, minutesSince, secondsUntil } from '@/domain/remoteAccess';
 import { CopyButton } from '@/features/agents/CopyButton';
 import { useRemoteAccessStore, type ConnectedDevice, type DeviceLink } from '@/store/remoteAccess';
-import { Badge, Button, cx, Dialog, Input, Panel, QrCode, Switch } from '@/ui';
+import { Badge, Button, cx, Dialog, Input, Panel, QrCode, Switch, useNow } from '@/ui';
 import { NewLabel } from './NewLabel';
-import { useNow } from './useNow';
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 

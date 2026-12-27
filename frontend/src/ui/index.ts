@@ -46,7 +46,7 @@ export {
 export { NumberField, formatNumber, type NumberFieldProps } from './NumberField';
 export { SaveNoticeProvider, useSaveNotice, type SavedChange } from './SaveNotice';
 export { PalettePicker, type PalettePickerProps } from './PalettePicker';
-export { EmptyState, PageHeader, Panel, type PageHeaderProps, type PanelProps } from './Panel';
+export { EmptyState, PageHeader, Panel, TitledPanel, type PageHeaderProps, type PanelProps } from './Panel';
 export { HumanLabel } from './HumanLabel';
 export { RobotBubble, type RobotBubbleProps } from './RobotBubble';
 export { DockMark, type WorkspaceNavGroup, type WorkspaceNavItem } from './DockMark';
@@ -74,6 +74,7 @@ export { QrCode } from './QrCode';
 export { nextTabIndex, Tabs, type TabItem, type TabsProps } from './Tabs';
 
 export { managerName, ownerOf, type OwnedPage } from './crewRegistry';
+export { useNow } from './useNow';
 export { useDismiss } from './useDismiss';
 export {
   /** @galleryOnly */

@@ -1,5 +1,5 @@
 import { useId, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Button, Panel, Switch, useSaveNotice, type SavedChange } from '@/ui';
+import { Button, Switch, TitledPanel, useSaveNotice, type SavedChange } from '@/ui';
 import { AppearancePicker } from '@/features/appearance/AppearancePicker';
 import { DesignPicker } from '@/features/appearance/DesignPicker';
 import { designLabel, designOrFirst, followDefaultDesign, onDesign, shownDesign } from '@/features/appearance/design';
@@ -21,16 +21,10 @@ function SettingRow({ title, hint, hintId, children }: { title: string; hint: st
 }
 
 function SettingsGroup({ title, children }: { title: string; children: ReactNode }) {
-  const headingId = useId();
   return (
-    <section aria-labelledby={headingId}>
-      <Panel>
-        <h2 id={headingId} className="text-style-heading border-b border-divider px-4 py-3">
-          {title}
-        </h2>
-        <ul className="divide-y divide-divider">{children}</ul>
-      </Panel>
-    </section>
+    <TitledPanel title={title}>
+      <ul className="divide-y divide-divider">{children}</ul>
+    </TitledPanel>
   );
 }
 
