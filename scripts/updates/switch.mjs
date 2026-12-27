@@ -114,7 +114,7 @@ export class VersionSwitch {
 
   #claim() {
     const { update } = this.#store.read();
-    if (!this.#follow || !update || update.id === this.#refused) return false;
+    if (!this.#follow || !update || update.id === this.#refused || !existsSync(this.#databasePath)) return false;
     if (update.phase === 'claimed') return true;
     if (update.phase !== 'ready' || !this.#prepared(update)) return false;
     const claimed = this.#record(update, 'ready', { phase: 'claimed' });

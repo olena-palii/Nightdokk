@@ -150,7 +150,8 @@ test('without a database the version before makes one first, and the switch foll
   let asked = 0;
   context.after(versions.watch(() => (asked += 1)));
   assert.equal(await next(project, tools), project);
-  assert.deepEqual([calls, store.read().update.phase], [[], 'ready']);
+  context.mock.timers.tick(1_000);
+  assert.deepEqual([calls, asked, store.read().update.phase], [[], 0, 'ready']);
 
   saveMigrations(databasePath, ['001_first.sql']);
   accept(project);
