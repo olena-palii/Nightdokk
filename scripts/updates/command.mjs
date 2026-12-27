@@ -52,14 +52,16 @@ export class UpdateCommand {
     return this.#programs.stop(reason);
   }
 
-  status() {
+  status(startedAt) {
     const lock = shareLock(this.#versions, 'update');
     try {
       const store = new UpdateStore(this.#versions);
       const state = store.read();
       store.close();
       const { preparing, switching, ...versions } = state;
-      return { ...versions, update: shownUpdate(state, !lock), commandRuns: !lock, supervised: isHeld(this.#versions, 'supervisor') };
+      const update = shownUpdate(state, !lock);
+      const supervised = isHeld(this.#versions, 'supervisor');
+      return { ...versions, update, commandRuns: !lock, supervised, startAgain: needsStart(update, startedAt) };
     } finally {
       lock?.release();
     }
@@ -133,6 +135,11 @@ export class UpdateCommand {
   }
 }
 
+function needsStart(update, startedAt) {
+  if (update?.phase !== 'done' || !update.startAgain?.length) return false;
+  return startedAt === undefined ? null : update.finishedAt >= startedAt;
+}
+
 export function describe({ phase, problem, to, from, image, startAgain = [] }, supervised) {
   const name = to?.commit?.slice(0, 7);
   switch (phase) {
@@ -163,7 +170,7 @@ export async function runUpdate(args, places) {
   const { to, running, status } = parseArgs({ args, options }).values;
   const command = new UpdateCommand(places);
   if (status) {
-    console.log(JSON.stringify(command.status(), null, 2));
+    console.log(JSON.stringify(command.status(process.env.NIGHTDOKK_STARTED_AT), null, 2));
     return 0;
   }
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => command.stop());

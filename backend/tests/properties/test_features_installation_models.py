@@ -23,6 +23,7 @@ STATUSES = st.builds(
     update=st.none() | RECORDS,
     commandRuns=st.booleans(),
     supervised=st.booleans(),
+    startAgain=st.none() | st.booleans(),
 )
 
 
@@ -31,7 +32,7 @@ def test_success_and_failure_are_never_mixed_up(status: CommandStatus, running: 
     update = status.update
     shown = installation_of(status, running)
 
-    if shown.phase == "done":
+    if shown.phase in {"done", "already_running"}:
         assert update is not None
         assert update.to is not None
         assert update.to.commit == running

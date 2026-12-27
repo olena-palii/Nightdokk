@@ -231,7 +231,7 @@ npm start -- --here
 
 - When the update changed the session image, the command asks you to run `npm run image:build`. When it changed the scripts that `npm start` runs, it asks you to stop Nightdokk and start it again.
 - `npm run update -- --status` prints the versions and the progress or result of the last update.
-- `POST /api/updates/installation` starts the same update, and `GET /api/updates/installation` reports it.
+- The button **Update and reload** in Settings, Update, also on a connected device, starts the same update through `POST /api/updates/installation`, and `GET /api/updates/installation` reports it. It works when `npm start` runs Nightdokk.
 
 - If `npm start` says that neither the new version nor the one before it starts, it tries both again and again. Install a corrected version with `npm run update` when `main` has one. You can leave Nightdokk running meanwhile. Or stop Nightdokk, put the [copy of the database](#restoring-the-database-after-an-update) back and start the old code with `npm start -- --here`.
 - A version takes about 800 MB, and the command needs 2 GB of free disk space. A later update removes the versions that nothing uses.

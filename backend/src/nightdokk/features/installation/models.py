@@ -12,7 +12,9 @@ _STUCK = (
 )
 
 
-InstallationPhase = Literal["none", "preparing", "switching", "stuck", "done", "failed"]
+InstallationPhase = Literal[
+    "none", "preparing", "switching", "stuck", "done", "already_running", "failed"
+]
 
 
 class Installation(BaseModel):
@@ -24,6 +26,8 @@ class Installation(BaseModel):
     problem: str | None = None
     blocked: str | None = None
     running_commit: str | None = None
+    start_again: bool = False
+    run: str | None = None
 
     @property
     def is_under_way(self) -> bool:
@@ -35,6 +39,7 @@ class InstalledVersion(BaseModel):
 
 
 class UpdateRecord(BaseModel):
+    id: str | None = None
     phase: str
     step: str | None = None
     to: InstalledVersion | None = None
@@ -47,6 +52,7 @@ class CommandStatus(BaseModel):
     update: UpdateRecord | None
     command_runs: bool
     supervised: bool
+    start_again: bool | None
 
     @property
     def is_stuck(self) -> bool:
@@ -72,7 +78,10 @@ def installation_of(status: CommandStatus, running: str | None) -> Installation:
         case "failed":
             return Installation(phase="failed", short_commit=short, problem=update.problem)
         case "done" if commit is not None and commit == running:
-            return Installation(phase="done", short_commit=short)
+            start_again = status.start_again is not False
+            return Installation(phase="done", short_commit=short, start_again=start_again)
+        case "already_running" if commit is not None and commit == running:
+            return Installation(phase="already_running", short_commit=short)
         case _:
             return Installation()
 
@@ -89,4 +98,4 @@ def reason_not_to_update(version: UpdateStatus) -> str | None:
             "This version has commits that main does not have, and an update would leave them "
             "out. Run npm run update on the computer. It says how to leave them."
         )
-    return None if version.behind > 0 else "There is nothing to install."
+    return None
