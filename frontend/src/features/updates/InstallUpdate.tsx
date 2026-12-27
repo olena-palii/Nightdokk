@@ -1,10 +1,11 @@
+import { LoaderCircle } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { formatAgo } from '@/domain/format';
 import { minutesSince } from '@/domain/remoteAccess';
 import { isUnderWay, progressText, whyNoUpdate, type RunningVersion } from '@/domain/updates';
 import { useRemoteAccessStore } from '@/store/remoteAccess';
 import { useUpdatesStore } from '@/store/updates';
-import { Button, PulsingDot, TitledPanel, TroubleNote, useNow } from '@/ui';
+import { Button, TitledPanel, TroubleNote, useNow } from '@/ui';
 
 function Trouble({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -68,8 +69,8 @@ function Progress({ version }: { version: RunningVersion }) {
   const { silentSince } = useUpdatesStore();
   const now = useNow();
   return (
-    <p role="status" className="text-style-body flex items-baseline gap-2">
-      <PulsingDot />
+    <p role="status" className="text-style-body flex items-start gap-2">
+      <LoaderCircle aria-hidden="true" className="mt-1 size-3.5 shrink-0 animate-spin motion-reduce:animate-none" />
       <span className="min-w-0">{progressText(version, silentSince, now)}</span>
     </p>
   );
