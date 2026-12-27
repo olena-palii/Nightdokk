@@ -23,7 +23,7 @@ class MissingCommit(BaseModel):
     title: str
 
 
-class UpdateStatus(BaseModel):
+class RunningVersion(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     state: UpdateState

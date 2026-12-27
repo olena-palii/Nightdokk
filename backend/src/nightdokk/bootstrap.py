@@ -43,6 +43,7 @@ from nightdokk.adapters.sqlite.sessions import (
     SqliteSessionRepository,
 )
 from nightdokk.adapters.sqlite.usage import SqliteLimitRepository, SqliteTokenUsageRepository
+from nightdokk.adapters.update_command import NodeUpdateCommand
 from nightdokk.adapters.vcs import GitVcsAdapter
 from nightdokk.adapters.web_build import build_product_pages
 from nightdokk.adapters.yaml_loader import load_orchestrator_yaml
@@ -91,6 +92,7 @@ from nightdokk.features.prototype_link import feature as prototype_link
 from nightdokk.features.remote_access import feature as remote_access
 from nightdokk.features.settings import feature as settings
 from nightdokk.features.update_copy import feature as update_copy
+from nightdokk.features.update_installation import feature as update_installation
 from nightdokk.features.updates import feature as updates
 
 _CODE_FOLDER = Path(__file__).resolve().parents[3]
@@ -110,6 +112,7 @@ class SessionRuntime:
     clock: ClockPort
     home: Path
     code: Path | None = None
+    update_command: update_installation.UpdateCommand | None = None
 
 
 @dataclass(frozen=True)
@@ -296,7 +299,8 @@ def _compose(
         ),
     )
     code = None if runtime.code is None else GitCodeRepository(git_binary, runtime.code)
-    updates.install(app, code, clock)
+    versions = updates.install(app, code, clock)
+    update_installation.install(app, runtime.update_command, versions, clock)
     return app, service
 
 
@@ -382,6 +386,12 @@ def _compose_from_env() -> tuple[FastAPI, SessionService]:
             clock=SystemClock(),
             home=home,
             code=_CODE_FOLDER,
+            update_command=NodeUpdateCommand(
+                Path(node) if (node := shutil.which("node")) else None,
+                _CODE_FOLDER,
+                home,
+                database_path,
+            ),
         ),
     )
 

@@ -47,7 +47,7 @@ def _current_device(request: Request) -> UUID | None:
     return request.scope.get(DEVICE_IN_SCOPE)
 
 
-def _known_visitor(request: Request) -> None:
+def known_visitor(request: Request) -> None:
     if _current_device(request) is None:
         _only_on_this_computer(request)
 
@@ -87,7 +87,7 @@ def build_remote_access_router(service: RemoteAccessService) -> APIRouter:
         with http_errors((RemoteAccessOffError, 409), (SiteUnavailableError, 503)):
             return await service.new_link()
 
-    @router.delete("/devices", dependencies=[Depends(_known_visitor)])
+    @router.delete("/devices", dependencies=[Depends(known_visitor)])
     async def remove_all_devices(request: Request) -> RemoteAccess:
         service.remove_all()
         return state(request)

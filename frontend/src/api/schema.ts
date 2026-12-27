@@ -479,6 +479,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/updates/installation': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['install_newest_version_api_updates_installation_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -603,6 +619,16 @@ export interface components {
     };
     InputRequestedPayload: {
       prompt: string;
+    };
+    Installation: {
+      blocked?: string | null;
+      build_image?: boolean;
+      finished_at?: string | null;
+      phase?: 'none' | 'preparing' | 'switching' | 'stuck' | 'done' | 'failed';
+      problem?: string | null;
+      short_commit?: string | null;
+      start_again?: boolean;
+      step?: string | null;
     };
     Issue: {
       created_at: string;
@@ -902,6 +928,7 @@ export interface components {
       checked_at: string | null;
       commit: string | null;
       has_local_changes: boolean;
+      installation: components['schemas']['Installation'];
       missing: components['schemas']['MissingCommit'][];
       short_commit: string | null;
       state: 'checking' | 'up_to_date' | 'behind' | 'diverged' | 'local_changes' | 'no_remote' | 'check_failed' | 'unknown_version';
@@ -1995,6 +2022,25 @@ export interface operations {
     requestBody?: never;
     responses: {
       200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UpdateStatus'];
+        };
+      };
+    };
+  };
+  install_newest_version_api_updates_installation_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      202: {
         headers: {
           [name: string]: unknown;
         };

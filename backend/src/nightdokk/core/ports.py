@@ -70,6 +70,10 @@ class VcsError(RuntimeError):
     pass
 
 
+class UpdateCommandError(RuntimeError):
+    pass
+
+
 class NodeRepositoryPort(Protocol):
     def list_nodes(self) -> list[Node]: ...
 

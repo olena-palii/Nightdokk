@@ -1,0 +1,369 @@
+import json
+import os
+import shutil
+import signal
+import subprocess
+from contextlib import suppress
+from datetime import timedelta
+from pathlib import Path
+from threading import Barrier, BrokenBarrierError, Thread
+from typing import Any
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from demo.fakes import FakeClock
+from nightdokk.adapters import update_command
+from nightdokk.adapters.update_command import NodeUpdateCommand
+from nightdokk.core.ports import UpdateCommandError
+from nightdokk.features.connected_devices.service import DeviceRegistry
+from nightdokk.features.device_gate.api import DeviceGate
+from nightdokk.features.update_installation.api import build_updates_router
+from nightdokk.features.update_installation.models import CommandStatus
+from nightdokk.features.update_installation.service import InstallationService
+from nightdokk.features.updates.models import MissingCommit, RunningVersion
+
+OLD, NEW = "a" * 40, "b" * 40
+INSTALL = "/api/updates/installation"
+HERE = "http://localhost:5173"
+HOST = "192.168.1.20:4321"
+REPOSITORY = Path(__file__).parents[2]
+
+
+class FakeCommand:
+    def __init__(self) -> None:
+        self.supervised = True
+        self.update: dict[str, Any] | None = None
+        self.starts = 0
+        self.reads = 0
+        self.problem: str | None = None
+        self.output: str | None = None
+
+    def status(self) -> str:
+        self.reads += 1
+        return self.output or json.dumps({"supervised": self.supervised, "update": self.update})
+
+    def start(self) -> None:
+        if self.problem is not None:
+            raise UpdateCommandError(self.problem)
+        self.starts += 1
+        self.now("preparing", step="starting")
+
+    def now(self, phase: str, **more: object) -> None:
+        self.update = {"id": f"update-{self.starts}", "phase": phase, **more}
+
+
+class Page:
+    def __init__(
+        self,
+        command: FakeCommand | None = None,
+        *,
+        commit: str | None = OLD,
+        ahead: int = 0,
+        behind: int = 1,
+    ) -> None:
+        self.command = command or FakeCommand()
+        self.clock = FakeClock()
+        missing = (MissingCommit(commit=NEW, short_commit=NEW[:7], title="Newer"),)
+        self.version = RunningVersion(
+            state="behind",
+            commit=commit,
+            short_commit=commit and commit[:7],
+            has_local_changes=False,
+            ahead=ahead,
+            behind=behind,
+            missing=missing if behind else (),
+            checked_at=None,
+        )
+        self.app = FastAPI()
+        service = InstallationService(self.command, self, self.clock)
+        self.app.include_router(build_updates_router(service))
+        self.client = TestClient(self.app, base_url=HERE, client=("127.0.0.1", 1))
+
+    def status(self) -> RunningVersion:
+        return self.version
+
+    def later(self, seconds: float) -> dict[str, Any]:
+        self.clock.offset += timedelta(seconds=seconds)
+        return self.client.get("/api/updates").json()["installation"]
+
+
+def test_a_press_starts_one_update_and_every_page_sees_its_steps() -> None:
+    page = Page()
+    assert page.later(0)["phase"] == "none"
+
+    pressed = page.client.post(INSTALL)
+    again = page.client.post(INSTALL)
+
+    assert (pressed.status_code, again.status_code, page.command.starts) == (202, 202, 1)
+    assert pressed.json()["commit"] == OLD
+    assert pressed.json()["installation"]["step"] == "starting"
+    page.command.now("preparing", step="downloading")
+    assert page.later(1)["step"] == "downloading"
+    for phase in ("ready", "claimed", "trying"):
+        page.command.now(phase, to={"commit": NEW})
+        shown = page.later(1)
+        assert (shown["phase"], shown["short_commit"]) == ("switching", NEW[:7])
+        assert page.client.post(INSTALL).status_code == 202
+    assert page.command.starts == 1
+
+
+class _ReadByTwoAtOnce(FakeCommand):
+    def __init__(self) -> None:
+        super().__init__()
+        self._both_read = Barrier(2)
+
+    def status(self) -> str:
+        said = super().status()
+        with suppress(BrokenBarrierError):
+            self._both_read.wait(0.5)
+        return said
+
+
+def test_presses_at_the_same_moment_start_one_update() -> None:
+    page = Page(_ReadByTwoAtOnce())
+    threads = [Thread(target=page.client.post, args=(INSTALL,)) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(20)
+
+    assert page.command.starts == 1
+
+
+def test_an_update_started_in_a_terminal_is_not_started_again() -> None:
+    page = Page()
+    assert page.later(0)["phase"] == "none"
+    page.command.now("preparing", step="downloading")
+
+    assert page.client.post(INSTALL).json()["installation"]["step"] == "downloading"
+    assert page.command.starts == 0
+
+
+def test_success_is_shown_only_by_the_new_version() -> None:
+    page = Page()
+    ended = "2026-01-01T10:00:00Z"
+    page.command.now("done", to={"commit": NEW}, finishedAt=ended, startAgain=["a"], image=True)
+    assert page.later(0)["phase"] == "none"
+
+    page.version = RunningVersion.model_validate({**dict(page.version), "commit": NEW})
+
+    shown = page.later(60)
+    assert (shown["phase"], shown["short_commit"], shown["finished_at"]) == ("done", NEW[:7], ended)
+    assert (shown["start_again"], shown["build_image"]) == (True, True)
+    page.command.now("done", to={"commit": NEW}, startAgain=[], image=False)
+    shown = page.later(60)
+    assert (shown["start_again"], shown["build_image"]) == (False, False)
+
+
+def test_a_failed_update_shows_its_reason_and_can_be_tried_again() -> None:
+    page = Page()
+    page.command.now("failed", problem="no space left on device")
+
+    shown = page.later(0)
+
+    assert (shown["phase"], shown["problem"]) == ("failed", "no space left on device")
+    assert shown["blocked"] is None
+    assert page.client.post(INSTALL).status_code == 202
+    assert page.command.starts == 1
+
+
+@pytest.mark.parametrize(
+    ("phase", "advice"), [("ready", "has not switched"), ("claimed", "disk"), ("trying", "disk")]
+)
+def test_a_switch_that_does_not_go_on_is_reported_after_a_while(phase: str, advice: str) -> None:
+    page = Page()
+    page.command.now(phase, to={"commit": NEW})
+    assert page.later(0)["phase"] == "switching"
+    assert page.later(80)["phase"] == "switching"
+
+    shown = page.later(11)
+
+    assert shown["phase"] == "stuck"
+    assert advice in shown["problem"]
+    assert "npm start" in shown["problem"]
+    refused = page.client.post(INSTALL)
+    assert (refused.status_code, page.command.starts) == (409, 0)
+
+
+def _refusal(page: Page) -> str:
+    shown = page.later(0)["blocked"]
+    refused = page.client.post(INSTALL)
+    assert (refused.status_code, refused.json()["detail"]) == (409, shown)
+    assert page.command.starts == 0
+    return shown
+
+
+def test_a_copy_that_cannot_be_updated_says_why() -> None:
+    alone = Page()
+    alone.command.supervised = False
+    assert "npm start" in _refusal(alone)
+    assert "which commit" in _refusal(Page(commit=None))
+    assert "commits that main does not have" in _refusal(Page(ahead=1))
+    broken = Page()
+    broken.command.output = "not JSON"
+    assert "cannot be read" in _refusal(broken)
+
+
+def test_nothing_is_installed_when_nothing_is_missing() -> None:
+    page = Page(behind=0)
+
+    assert page.client.post(INSTALL).status_code == 409
+    assert page.command.starts == 0
+
+
+def test_an_update_that_did_not_start_says_why() -> None:
+    page = Page()
+    page.command.problem = "database or disk is full"
+
+    refused = page.client.post(INSTALL)
+
+    assert (refused.status_code, refused.json()["detail"]) == (503, "database or disk is full")
+
+
+def test_an_idle_page_asks_the_command_only_now_and_then() -> None:
+    page = Page()
+    for _ in range(3):
+        page.later(9)
+    assert page.command.reads == 1
+    page.later(12)
+    assert page.command.reads == 2
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [{"Origin": "http://example.com"}, {"Host": "example.com"}, {"Origin": "http://localhost:1"}],
+)
+def test_another_site_in_the_browser_cannot_start_an_update(headers: dict[str, str]) -> None:
+    page = Page()
+
+    assert page.client.post(INSTALL, headers=headers).status_code == 403
+    assert page.command.starts == 0
+
+    assert page.client.post(INSTALL, headers={"Origin": HERE}).status_code == 202
+
+
+def test_only_a_connected_device_of_the_network_starts_an_update() -> None:
+    page = Page()
+    gate = DeviceGate(page.app, DeviceRegistry(page.clock), "device", "the site stops")
+    device = TestClient(gate, base_url=f"http://{HOST}", client=("192.168.1.30", 1))
+    own = {"Origin": f"http://{HOST}"}
+
+    assert device.post(INSTALL, headers=own).status_code == 403
+    assert page.command.starts == 0
+
+    device.post(gate.new_link(), headers=own, follow_redirects=False)
+    assert device.post(INSTALL).status_code == 403
+    assert page.command.starts == 0
+    assert device.post(INSTALL, headers=own).status_code == 202
+    assert page.command.starts == 1
+
+
+def test_the_request_cannot_choose_what_is_installed(tmp_path: Path) -> None:
+    said = tmp_path / "arguments"
+    command = _command(tmp_path, f'echo "$@" >> "{said}"; [ "$4" = --status ] || echo started')
+    page = Page()
+    service = InstallationService(_Recorded(page.command, command), page, page.clock)
+    app = FastAPI()
+    app.include_router(build_updates_router(service))
+    client = TestClient(app, base_url=HERE, client=("127.0.0.1", 1))
+    chosen = {"to": NEW, "remote": "https://example.com/other.git"}
+
+    assert client.post(INSTALL, params=chosen, json=chosen).status_code == 202
+
+    assert said.read_text() == "scripts/run.mjs update --here\n"
+
+
+class _Recorded(FakeCommand):
+    def __init__(self, shown: FakeCommand, started: NodeUpdateCommand) -> None:
+        super().__init__()
+        self._shown, self._started = shown, started
+
+    def status(self) -> str:
+        return self._shown.status()
+
+    def start(self) -> None:
+        self._started.start()
+
+
+def _command(folder: Path, script: str) -> NodeUpdateCommand:
+    node = folder / "node"
+    node.write_text(f"#!/bin/sh\n{script}\n", encoding="utf-8")
+    node.chmod(0o755)
+    return NodeUpdateCommand(node, folder, folder, folder / "test.db")
+
+
+def test_the_update_runs_in_a_session_of_its_own(tmp_path: Path) -> None:
+    pid = tmp_path / "pid"
+    _command(tmp_path, f'echo $$ > "{pid}"; echo started; exec sleep 60').start()
+
+    update = int(pid.read_text())
+    try:
+        assert os.getsid(update) == update != os.getsid(0)
+    finally:
+        os.killpg(update, signal.SIGKILL)
+
+
+@pytest.mark.parametrize(
+    ("script", "problem"),
+    [
+        ("echo first >&2; echo 'disk is full' >&2; exit 1", "disk is full"),
+        ("exit 3", "exit code 3"),
+    ],
+)
+def test_a_command_that_ends_before_it_begins_gives_its_reason(
+    tmp_path: Path, script: str, problem: str
+) -> None:
+    command = _command(tmp_path, script)
+    with pytest.raises(UpdateCommandError, match=problem):
+        command.start()
+    with pytest.raises(UpdateCommandError, match=problem):
+        command.status()
+
+
+def test_a_command_that_never_begins_is_ended(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(update_command, "_START_SECONDS", 0.5)
+    pid = tmp_path / "pid"
+
+    with pytest.raises(UpdateCommandError, match="did not begin"):
+        _command(tmp_path, f'echo $$ > "{pid}"; exec sleep 60').start()
+
+    _, ended = os.waitpid(int(pid.read_text()), 0)
+    assert os.WTERMSIG(ended) == signal.SIGTERM
+
+
+def test_without_node_the_reason_is_given(tmp_path: Path) -> None:
+    command = NodeUpdateCommand(None, tmp_path, tmp_path, tmp_path / "test.db")
+    for call in (command.start, command.status):
+        with pytest.raises(UpdateCommandError, match="node was not found"):
+            call()
+
+
+def test_the_real_command_reports_what_it_did(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    node = shutil.which("node")
+    assert node is not None
+    command = NodeUpdateCommand(Path(node), REPOSITORY, tmp_path, tmp_path / "test.db")
+    before = CommandStatus.model_validate_json(command.status())
+    assert (before.supervised, before.update) == (False, None)
+    popen: type[subprocess.Popen[bytes]] = subprocess.Popen
+    started: list[subprocess.Popen[bytes]] = []
+
+    def remember(command: tuple[str, ...], **options: Any) -> subprocess.Popen[bytes]:
+        process = popen(command, **options)
+        started.append(process)
+        return process
+
+    monkeypatch.setattr(subprocess, "Popen", remember)
+    command.start()
+    assert started[0].wait(60) == 1
+
+    update = CommandStatus.model_validate_json(command.status()).update
+    assert update is not None
+    assert update.phase == "failed"
+    assert update.problem is not None
+    assert "git remote failed" in update.problem

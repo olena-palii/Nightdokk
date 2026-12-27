@@ -165,7 +165,17 @@ Nightdokk has no version numbers, so the commit is the version. `GET /api/update
 - **Which version starts:** the choice is kept with the data and names the project folder, so other checkouts are not affected. `npm start` there starts the chosen version and says so. `npm start -- --here` runs the checkout's own code once and drops a version that was waiting. `npm run doctor`, `npm run image:build` and `npm run update` also use the chosen version, `npm run backend` never does.
 - **Which versions are kept:** the running one, the one before it and one that is waiting.
 - **What an update does not replace:** the scripts that a running `npm start` has loaded, such as the supervisor and the site's server, until Nightdokk is stopped and started, and the session image. The command names both when they changed.
-- **Progress and result:** `npm run update -- --status` prints them as JSON, also after the restart. No API endpoint or button uses it yet. `models/update_model.py` describes the steps, and its test tries every order and cut of them.
+- **Progress and result:** `npm run update -- --status` prints them as JSON, also after the restart. `models/update_model.py` describes the steps, and its test tries every order and cut of them.
+
+`POST /api/updates/installation` (`features/update_installation/`) starts the same command. The request has no parameters, so it can only install the newest `main` of the project's own remote. `GET /api/updates` reports the state in `installation`.
+
+- **Who may start it:** this computer or a [connected device](#26-remote-access). A page of another site gets `403`.
+- **A process of its own:** the command runs in its own session, so it goes on when the backend that started it ends. It also goes on when Nightdokk is stopped, and then the next `npm start` switches.
+- **Started once:** while an update is under way, however it was started, another request only gets its state. The command's lock decides between two that start at the same moment.
+- **Refused with `409`:** when nothing is missing, or for the reason in `blocked`: the running commit is unknown or has commits that `main` does not, Nightdokk was not started by `scripts/run.mjs`, the last switch has not ended, or the state cannot be read.
+- **Phases:** `none`, `preparing` with its `step`, `switching`, `stuck`, `done` and `failed`. `done` appears only while the installed commit is the running one. `stuck` means that a switch has not ended after 90 seconds, for example because the disk is full, and `problem` says what to do.
+- **What is left to do on the computer:** `start_again` is true until `npm start` runs again, and `build_image` until `npm run image:build` has built the image of that version.
+- **How it is read:** from `npm run update -- --status`, at most once a second during an update and otherwise every 30 seconds. `models/update_start_model.py` tries every order of requests, terminals and crashes.
 
 ## 3. Backend layers
 

@@ -231,6 +231,7 @@ npm start -- --here
 
 - When the update changed the session image, the command asks you to run `npm run image:build`. When it changed the scripts that `npm start` runs, it asks you to stop Nightdokk and start it again.
 - `npm run update -- --status` prints the versions and the progress or result of the last update.
+- `POST /api/updates/installation` starts the same update from a page, and `GET /api/updates` reports it.
 
 - A version takes about 800 MB, and the command needs 2 GB of free disk space. A later update removes the versions that nothing uses.
 - If a step of the installation fails or you press Ctrl+C, the new folder is removed and nothing else changes.

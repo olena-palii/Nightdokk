@@ -388,6 +388,20 @@ test('the status tells a killed update from one under way', (context) => {
   assert.deepEqual([command().status().update.phase, command().status().supervised], ['failed', false]);
 });
 
+test('an update starts although the status looks at its lock at that moment', async (context) => {
+  const { command, versions } = updater(context);
+  const holder = spawn(process.execPath, [
+    '--input-type=module',
+    '-e',
+    `import { holdLock } from ${JSON.stringify(new URL('./store.mjs', import.meta.url).href)};
+     const lock = holdLock(${JSON.stringify(versions)}, 'update');
+     console.log('held');
+     setTimeout(() => lock.release(), 300);`,
+  ]);
+  await once(holder.stdout, 'data');
+  assert.equal((await command().run()).phase, 'already_running');
+});
+
 test('the status does not call an update cut off that ends at that moment', (context) => {
   const { command, versions } = updater(context);
   const store = new UpdateStore(versions);

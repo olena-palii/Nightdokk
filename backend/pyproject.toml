@@ -106,6 +106,7 @@ ignore_names = [
     "badge_icon",
     "at",
     "current_step_id",
+    "build_image",
     "updated_at",
     "pr_url",
     "error_message",

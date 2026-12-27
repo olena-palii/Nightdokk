@@ -4,7 +4,7 @@ from threading import Event, Lock
 from typing import Protocol
 
 from nightdokk.core.ports import ClockPort, MainComparison, RunningCode
-from nightdokk.features.updates.models import MissingCommit, UpdateState, UpdateStatus
+from nightdokk.features.updates.models import MissingCommit, RunningVersion, UpdateState
 
 _logger = logging.getLogger(__name__)
 _CHECK_INTERVAL = timedelta(minutes=30)
@@ -32,8 +32,8 @@ def _state(comparison: MainComparison, *, changed: bool) -> UpdateState:
     return "local_changes" if changed else "up_to_date"
 
 
-def _changed(status: UpdateStatus, **changes: object) -> UpdateStatus:
-    return UpdateStatus.model_validate(status.model_dump() | changes)
+def _changed(status: RunningVersion, **changes: object) -> RunningVersion:
+    return RunningVersion.model_validate(status.model_dump() | changes)
 
 
 class UpdateService:
@@ -46,7 +46,7 @@ class UpdateService:
         self._startup = self._at_startup(code)
         self._status = self._startup
 
-    def status(self) -> UpdateStatus:
+    def status(self) -> RunningVersion:
         return self._status
 
     def keep_checking(self) -> None:
@@ -69,10 +69,10 @@ class UpdateService:
         interval = _CHECK_INTERVAL if succeeded else _RETRY_INTERVAL
         self._next_check = self._clock.now() + interval
 
-    def _at_startup(self, code: CodeRepository | None) -> UpdateStatus:
+    def _at_startup(self, code: CodeRepository | None) -> RunningVersion:
         running = None if code is None else self._running_code(code)
         commit = None if running is None else running.commit
-        return UpdateStatus(
+        return RunningVersion(
             state="unknown_version" if commit is None else "checking",
             commit=commit,
             short_commit=None if commit is None else commit[:_SHORT_COMMIT],
@@ -111,7 +111,7 @@ class UpdateService:
             _logger.warning("Nightdokk could not check for updates: %s", error)
         self._status = _changed(self._status, state="check_failed")
 
-    def _compared(self, comparison: MainComparison) -> UpdateStatus:
+    def _compared(self, comparison: MainComparison) -> RunningVersion:
         return _changed(
             self._startup,
             state=_state(comparison, changed=self._startup.has_local_changes),

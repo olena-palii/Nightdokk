@@ -35,6 +35,21 @@ function imageOf(folder) {
   return imageSourceHash(path.join(folder, 'containers'));
 }
 
+export function forgetImage(databasePath, folder) {
+  const versions = versionsFolder(databasePath);
+  if (!existsSync(path.join(versions, 'state.db'))) return;
+  const store = new UpdateStore(versions);
+  try {
+    store.change((state) => {
+      const { update } = state;
+      if (!update?.image || !existsSync(update.to.folder) || imageOf(update.to.folder) !== imageOf(folder)) return null;
+      return { ...state, update: { ...update, image: false } };
+    });
+  } finally {
+    store.close();
+  }
+}
+
 export class VersionSwitch {
   #copy;
   #databasePath;
@@ -66,6 +81,7 @@ export class VersionSwitch {
     this.#replaced = path.join(versions, 'replaced.db');
     this.#sources = sourcesOf(code);
     this.#saveRunning(code);
+    this.#forgetStartAgain();
   }
 
   close() {
@@ -222,6 +238,14 @@ export class VersionSwitch {
       this.#store.change((state) => (state.running === folder ? null : { ...state, running: folder }));
     } catch (error) {
       console.error(`The running version cannot be saved: ${error.message}`);
+    }
+  }
+
+  #forgetStartAgain() {
+    try {
+      this.#store.change((state) => (state.update?.startAgain?.length ? { ...state, update: { ...state.update, startAgain: [] } } : null));
+    } catch (error) {
+      console.error(`The start of the new scripts cannot be saved: ${error.message}`);
     }
   }
 

@@ -7,13 +7,11 @@ from typing import Any
 from fastapi import FastAPI
 
 from nightdokk.core.ports import ClockPort
-from nightdokk.features.updates.api import build_updates_router
 from nightdokk.features.updates.service import CodeRepository, UpdateService
 
 
-def install(app: FastAPI, code: CodeRepository | None, clock: ClockPort) -> None:
+def install(app: FastAPI, code: CodeRepository | None, clock: ClockPort) -> UpdateService:
     service = UpdateService(code, clock)
-    app.include_router(build_updates_router(service))
     started = app.router.lifespan_context
 
     @asynccontextmanager
@@ -26,3 +24,4 @@ def install(app: FastAPI, code: CodeRepository | None, clock: ClockPort) -> None
             await asyncio.to_thread(service.stop)
 
     app.router.lifespan_context = lifespan
+    return service

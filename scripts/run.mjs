@@ -88,11 +88,13 @@ function ensurePodman({ start, optional = false }) {
 
 const DEFAULT_IMAGE = 'localhost/nightdokk-session:dev';
 
-function buildImage() {
+async function buildImage() {
   ensurePodman({ start: true });
   const image = process.env.NIGHTDOKK_SESSION_IMAGE || DEFAULT_IMAGE;
   const label = `${IMAGE_LABEL}=${imageSourceHash()}`;
   runSyncOrExit('podman', ['build', '-t', image, '--label', label, '-f', 'containers/Containerfile', 'containers']);
+  const { forgetImage } = await import('./updates/switch.mjs');
+  forgetImage(backendEnv(process.env, process.cwd()).NIGHTDOKK_DB_PATH, process.cwd());
 }
 
 function runAuth(provider) {
@@ -342,7 +344,7 @@ if (!own && ['start', 'update', 'doctor', 'image:build'].includes(command)) awai
 if (command === 'setup') {
   runSetup();
 } else if (command === 'image:build') {
-  buildImage();
+  await buildImage();
 } else if (command === 'auth') {
   runAuth(process.argv[3]);
 } else if (command === 'auth:status') {

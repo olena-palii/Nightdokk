@@ -10,6 +10,7 @@ const LIMIT_MS = 30 * 60_000;
 const STOPPED = 'The update was stopped';
 const CLAIM_MS = 10_000;
 const LOOK_MS = 250;
+const STATUS_ENDS_MS = 1_000;
 
 function isHeld(versions, name) {
   const lock = holdLock(versions, name);
@@ -65,7 +66,7 @@ export class UpdateCommand {
   }
 
   async run({ to = null } = {}) {
-    const lock = holdLock(this.#versions, 'update');
+    const lock = holdLock(this.#versions, 'update', STATUS_ENDS_MS);
     if (!lock) throw new Error('Another update is already running');
     const store = new UpdateStore(this.#versions);
     const tooLong = setTimeout(() => this.stop('The update took longer than 30 minutes'), LIMIT_MS);

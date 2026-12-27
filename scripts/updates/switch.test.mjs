@@ -4,7 +4,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { chosenVersion } from './choice.mjs';
 import { holdLock, UpdateStore, versionsFolder } from './store.mjs';
-import { SUPERVISOR_FILES, VersionSwitch } from './switch.mjs';
+import { forgetImage, SUPERVISOR_FILES, VersionSwitch } from './switch.mjs';
 import { projectWithRemote, saveMigrations, write } from './testing.mjs';
 
 const REPOSITORY = path.resolve(import.meta.dirname, '../..');
@@ -332,4 +332,27 @@ test('the files that are compared are all that the supervisor loads', () => {
   load('scripts/run.mjs');
   assert.ok(loaded.size > 5);
   assert.deepEqual([...loaded].sort(), SUPERVISOR_FILES);
+});
+
+test('a new start of Nightdokk settles the wish for one, and nothing else', async (context) => {
+  const files = { 'containers/Containerfile': 'two', 'scripts/run.mjs': 'two' };
+  const { project, installed, store, tools, start } = world(context, { files });
+  const { next, accept } = start();
+  await next(project, tools);
+  accept(installed);
+  assert.deepEqual(store.read().update.startAgain, ['scripts/run.mjs']);
+  start({ code: installed });
+  const { startAgain, image, phase } = store.read().update;
+  assert.deepEqual([startAgain, image, phase], [[], true, 'done']);
+});
+
+test('only a build of the image that the new version needs settles the wish for one', async (context) => {
+  const { project, databasePath, installed, store, tools, start } = world(context, { files: { 'containers/Containerfile': 'two' } });
+  const { next, accept } = start();
+  await next(project, tools);
+  accept(installed);
+  forgetImage(databasePath, project);
+  assert.equal(store.read().update.image, true);
+  forgetImage(databasePath, installed);
+  assert.deepEqual([store.read().update.image, store.read().update.phase], [false, 'done']);
 });
