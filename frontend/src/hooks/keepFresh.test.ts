@@ -8,7 +8,7 @@ interface Request {
   refuse: () => void;
 }
 
-function inMemoryBackend() {
+function inMemoryBackend(options: { everyMs?: number | null; isFinal?: (version: number) => boolean } = {}) {
   const server = { version: 1 };
   const waiting: Request[] = [];
   const screen = { shown: 0, problem: '' };
@@ -22,6 +22,7 @@ function inMemoryBackend() {
   const fresh = keepFresh({
     read,
     everyMs: 5_000,
+    ...options,
     onData: (version) => Object.assign(screen, { shown: version, problem: '' }),
     onProblem: (problem) => Object.assign(screen, { problem: (problem as Error).message }),
   });
@@ -128,6 +129,31 @@ describe('keepFresh', () => {
     expect(count.reads).toBe(2);
     await settle(waiting.at(-1), 'answer');
     expect(screen).toEqual({ shown: 1, problem: '' });
+  });
+
+  it('stops asking after a final answer, until you change something', async () => {
+    const { settle, waiting, count, write, screen } = inMemoryBackend({ isFinal: (version) => version === 1 });
+    await vi.advanceTimersByTimeAsync(7_000);
+    await settle(waiting[0], 'answer');
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(count.reads).toBe(1);
+    write();
+    await settle(waiting[0], 'answer');
+    expect(screen.shown).toBe(2);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(count.reads).toBe(3);
+  });
+
+  it('does not repeat a read without an interval, and still gives up on it', async () => {
+    const { settle, waiting, count, screen, fresh } = inMemoryBackend({ everyMs: null });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(screen.problem).toBe('Nightdokk does not answer');
+    expect(count.reads).toBe(1);
+    fresh.readAgain();
+    await settle(waiting.at(-1), 'answer');
+    expect(screen).toEqual({ shown: 1, problem: '' });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(count.reads).toBe(2);
   });
 
   it('shows nothing that arrives after a stop', async () => {

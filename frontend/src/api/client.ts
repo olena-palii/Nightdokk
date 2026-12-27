@@ -91,7 +91,7 @@ export const api = {
   disconnectThisDevice: () =>
     request<Delete<'/api/remote-access/devices/current'>>('/api/remote-access/devices/current', { method: 'DELETE' }),
   runs: (signal: AbortSignal) => request<Get<'/api/runs'>>('/api/runs?kind=workflow&limit=500', { signal }),
-  run: (id: string) => request<Get<'/api/runs/{run_id}'>>(`/api/runs/${encodeURIComponent(id)}`),
+  run: (id: string, signal: AbortSignal) => request<Get<'/api/runs/{run_id}'>>(`/api/runs/${encodeURIComponent(id)}`, { signal }),
   startRun: (task: string, tags: readonly string[]) =>
     request<Post<'/api/runs'>>('/api/runs', {
       method: 'POST',
@@ -104,7 +104,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ session_id: sessionId }),
     }),
-  runIssues: (runId: string) => request<Get<'/api/runs/{run_id}/issues'>>(runIssuesPath(runId)),
+  runIssues: (runId: string, signal: AbortSignal) => request<Get<'/api/runs/{run_id}/issues'>>(runIssuesPath(runId), { signal }),
   addIssue: (runId: string, body: NewIssue) =>
     request<Post<'/api/runs/{run_id}/issues'>>(runIssuesPath(runId), {
       method: 'POST',
@@ -126,7 +126,7 @@ export const api = {
     const query = new URLSearchParams(filters).toString();
     return request<Get<'/api/sessions'>>(query ? `/api/sessions?${query}` : '/api/sessions');
   },
-  session: (id: string) => request<Get<'/api/sessions/{session_id}'>>(sessionPath(id)),
+  session: (id: string, signal: AbortSignal) => request<Get<'/api/sessions/{session_id}'>>(sessionPath(id), { signal }),
   createSession: (body: CreateSessionRequest) =>
     request<Post<'/api/sessions'>>('/api/sessions', {
       method: 'POST',
