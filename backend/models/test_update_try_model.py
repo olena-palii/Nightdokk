@@ -85,6 +85,18 @@ def test_a_version_that_fails_on_the_copy_never_opens_the_database(quality: Qual
     assert without_the_rule.never_end == set()
 
 
+def test_a_corrected_version_ends_every_update_and_never_opens_the_way_to_old_code() -> None:
+    quality = Quality.ONLY_REAL_AFTER_MIGRATING
+    explored = explore(Model(quality, corrections=True))
+
+    assert explored.broken == {}
+    assert explored.ends == BOTH
+    assert explored.never_end
+    assert not any(state.corrected for state in explored.never_end)
+    broken = explore(Model(quality, corrections=True, without=Protection.KEEP_THE_SWITCH)).broken
+    assert UNKNOWN in broken
+
+
 def test_a_broken_guarantee_is_shown_with_the_steps_that_lead_to_it() -> None:
     steps = explore(Model(without=Protection.NO_JOBS)).broken["the try touches running agents"]
 

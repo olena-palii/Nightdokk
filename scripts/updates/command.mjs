@@ -3,7 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { Installer, removeUnused } from './install.mjs';
 import { Programs } from './programs.mjs';
-import { holdLock, isUnfinished, shareLock, UpdateStore, versionsFolder, withoutPreparation } from './store.mjs';
+import { holdLock, openUpdate, readyUpdate, shareLock, UpdateStore, versionsFolder, withoutPreparation } from './store.mjs';
 
 const LIMIT_MS = 30 * 60_000;
 const STOPPED = 'The update was stopped';
@@ -18,18 +18,15 @@ function isHeld(versions, name) {
   return !lock;
 }
 
-function keptFolders({ current, previous, running, update }) {
-  const switching = isUnfinished(update) ? [update.from, update.to, update.insteadOf] : [];
-  return [running, ...[current, previous, ...switching].filter(Boolean).map(({ folder }) => folder)];
-}
-
-function triedUntilNow(update) {
-  return update?.phase === 'trying' ? update.to : isUnfinished(update) && update.insteadOf;
+function keptFolders(state) {
+  const { current, previous, running, switching } = state;
+  const versions = [current, previous, readyUpdate(state)?.to, switching?.from, switching?.to];
+  return [running, ...versions.filter(Boolean).map(({ folder }) => folder)];
 }
 
 function shownUpdate(state, commandRuns) {
-  if (!state.preparing) return state.update;
-  return commandRuns ? { ...state.preparing, phase: 'preparing' } : withoutPreparation(state, 'The update was cut off').update;
+  if (!state.preparing) return openUpdate(state);
+  return commandRuns ? { ...state.preparing, phase: 'preparing' } : openUpdate(withoutPreparation(state, 'The update was cut off'));
 }
 
 export class UpdateCommand {
@@ -61,7 +58,7 @@ export class UpdateCommand {
       const store = new UpdateStore(this.#versions);
       const state = store.read();
       store.close();
-      const { preparing, ...versions } = state;
+      const { preparing, switching, ...versions } = state;
       return { ...versions, update: shownUpdate(state, !lock), commandRuns: !lock, supervised: isHeld(this.#versions, 'supervisor') };
     } finally {
       lock?.release();
@@ -91,12 +88,12 @@ export class UpdateCommand {
     if (isHeld(this.#versions, 'supervisor')) console.log('Update: switching');
     const claimBy = Date.now() + this.#claimMs;
     while (true) {
-      const { update } = store.read();
+      const update = openUpdate(store.read());
       if (update.id !== ready.id || ['done', 'failed'].includes(update.phase)) return update;
       if (update.phase === 'trying' && update.problem) return update;
       const waits = update.phase === 'ready' && Date.now() < claimBy;
       if (this.#programs.stopReason || (!waits && update.phase === 'ready') || !isHeld(this.#versions, 'supervisor'))
-        return store.read().update;
+        return openUpdate(store.read());
       await delay(LOOK_MS);
     }
   }
@@ -124,9 +121,8 @@ export class UpdateCommand {
         throw new Error(`${folder} has other code now, so a failed update could not go back. Run npm start again and then update`);
       const result = { ...started, ...(installed ? { phase: 'ready', to: installed } : { phase: 'already_running', to: running }) };
       store.change((state) => {
-        const tried = triedUntilNow(state.update);
-        if (!installed && state.update?.phase === 'trying') return { ...state, preparing: null };
-        return { ...state, preparing: null, update: { ...result, ...(tried && { insteadOf: tried }) } };
+        const update = !installed && state.switching ? state.update : result;
+        return { ...state, preparing: null, update };
       });
       return result;
     } catch (error) {

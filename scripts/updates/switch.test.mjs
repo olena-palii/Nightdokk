@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync
 import path from 'node:path';
 import { test } from 'node:test';
 import { chosenVersion } from './choice.mjs';
-import { UpdateStore, versionsFolder, withoutPreparation } from './store.mjs';
+import { holdLock, openUpdate, UpdateStore, versionsFolder, withoutPreparation } from './store.mjs';
 import { SUPERVISOR_FILES, VersionSwitch } from './switch.mjs';
 import { git, projectWithRemote, saveMigrations, write } from './testing.mjs';
 
@@ -24,7 +24,8 @@ function world(context, { phase = 'ready', files = {} } = {}) {
   const store = new UpdateStore(versions);
   const from = { commit: git(project, 'rev-parse', 'HEAD'), folder: project };
   const to = { commit: 'b'.repeat(40), folder: installed };
-  store.change((state) => ({ ...state, update: { id: 'one', project, phase, to, ...(phase === 'trying' && { from }) } }));
+  const first = { id: 'one', project, to };
+  store.change((state) => ({ ...state, ...(phase === 'trying' ? { switching: { ...first, from } } : { update: { ...first, phase } }) }));
   const disk = { full: false };
   const change = UpdateStore.prototype.change;
   context.mock.method(UpdateStore.prototype, 'change', function run(edit) {
@@ -56,8 +57,30 @@ function world(context, { phase = 'ready', files = {} } = {}) {
     store.close();
   });
   const seconds = (count) => context.mock.timers.tick(count * 1_000);
-  const update = () => store.read().update;
-  return { project, databasePath, installed, from, to, store, update, disk, said, pauses, tools, start, seconds, restarts: () => restarts };
+  const update = () => openUpdate(store.read());
+  const prepares = ({ killed = false } = {}) => {
+    store.change((state) => ({ ...state, preparing: { id: 'two', step: 'downloading' } }));
+    const lock = holdLock(versions, 'update');
+    if (killed) lock.release();
+    else context.after(() => lock.release());
+  };
+  return {
+    prepares,
+    project,
+    databasePath,
+    installed,
+    from,
+    to,
+    store,
+    update,
+    disk,
+    said,
+    pauses,
+    tools,
+    start,
+    seconds,
+    restarts: () => restarts,
+  };
 }
 
 test('a healthy new version is chosen and stays chosen', async (context) => {
@@ -177,9 +200,9 @@ test('a corrected version takes the place of one that does not start', async (co
 });
 
 for (const why of ['its start cannot be saved', 'it is not complete']) {
-  test(`the version before stays guarded when a corrected version cannot be tried because ${why}`, async (context) => {
-    const { project, installed, store, disk, pauses, start } = world(context);
-    const { next, failed, versions } = start();
+  test(`the switch goes on, also after a restart, when a corrected version cannot be tried because ${why}`, async (context) => {
+    const { project, installed, from, store, disk, update, start } = world(context);
+    const { next, failed } = start();
     await next();
     failed('It did not become healthy');
     await next();
@@ -189,14 +212,23 @@ for (const why of ['its start cannot be saved', 'it is not complete']) {
       write(corrected.folder, { 'containers/Containerfile': 'one', 'frontend/dist/index.html': 'corrected pages' });
       disk.full = true;
     }
-    store.change((state) => ({ ...state, update: { id: 'two', project, phase: 'ready', to: corrected } }));
-    assert.equal(await next(), project);
-    assert.equal(versions.guards(project), true);
-    assert.equal(failed('It does not know the database'), true);
+    store.change((state) => ({
+      ...state,
+      update: { id: 'two', project, phase: 'ready', to: corrected },
+    }));
+    assert.equal(await next(), installed);
+
     disk.full = false;
-    assert.equal(await next(), why === 'it is not complete' ? project : corrected.folder);
-    assert.equal(versions.guards(project), true);
-    assert.deepEqual(pauses, [15_000, 15_000]);
+    const again = start({ code: `${installed}-chosen` });
+    assert.equal(await again.next(), why === 'it is not complete' ? installed : corrected.folder);
+    assert.equal(again.versions.guards(project), true);
+    again.failed('It did not become healthy');
+    assert.equal(await again.next(), project);
+    assert.equal(again.versions.guards(project), true);
+    assert.deepEqual(update().from, from);
+    again.accept(project);
+    assert.equal(again.versions.guards(project), false);
+    assert.deepEqual([update().phase, store.read().switching], ['failed', null]);
   });
 }
 
@@ -299,8 +331,8 @@ test('the version that starts counts as the running one before it is healthy', (
 
 for (const phase of ['ready', 'trying']) {
   test(`the code of the checkout can be started when an update is "${phase}", and drops only that one`, async (context) => {
-    const { project, installed, store, update, seconds, restarts, start } = world(context, { phase });
-    store.change((state) => ({ ...state, preparing: { id: 'two', step: 'downloading' } }));
+    const { prepares, project, installed, store, update, seconds, restarts, start } = world(context, { phase });
+    prepares();
     const { next, accept, versions } = start();
     versions.dropWaiting();
     assert.equal(await next(), project);
@@ -370,13 +402,31 @@ test('a state that cannot be read does not end a healthy version, and the next s
 });
 
 test('a version that waits is used while a later one is prepared', async (context) => {
-  const { installed, store, update, start } = world(context);
-  store.change((state) => ({ ...state, preparing: { id: 'two', step: 'downloading' } }));
+  const { prepares, installed, store, update, start } = world(context);
+  prepares();
   const { next, accept } = start();
   assert.equal(await next(), installed);
   accept(installed);
   assert.deepEqual([update().phase, store.read().preparing.step], ['done', 'downloading']);
 });
+
+for (const phase of ['done', 'failed', 'not complete', 'dropped']) {
+  test(`a preparation that was killed does not hide that an earlier update is ${phase} after it`, async (context) => {
+    const { prepares, project, installed, store, start } = world(context);
+    prepares({ killed: true });
+    if (phase === 'not complete') rmSync(path.join(installed, 'frontend'), { recursive: true });
+    const { next, accept, failed, versions } = start();
+    if (phase === 'dropped') versions.dropWaiting();
+    else await next();
+    if (phase === 'failed') {
+      failed('It did not become healthy');
+      await next();
+    }
+    if (['done', 'failed'].includes(phase)) accept(phase === 'done' ? installed : project);
+    const { preparing, update } = store.read();
+    assert.deepEqual([preparing, update.id, update.phase], [null, 'one', phase === 'done' ? 'done' : 'failed']);
+  });
+}
 
 test('a link to the database leads to the same versions', (context) => {
   const { databasePath } = world(context);

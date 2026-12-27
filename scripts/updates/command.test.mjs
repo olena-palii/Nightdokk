@@ -68,7 +68,7 @@ test('the newest main is installed beside, and the checkout stays as it was', as
   assert.equal(git(update.to.folder, 'remote', 'get-url', 'origin'), remote);
   assert.equal(git(update.to.folder, 'rev-parse', '--show-toplevel'), update.to.folder);
   assert.deepEqual(folders(), [path.basename(update.to.folder)]);
-  assert.deepEqual(state(), { project: null, current: null, previous: null, running: null, preparing: null, update });
+  assert.deepEqual(state(), { project: null, current: null, previous: null, running: null, preparing: null, update, switching: null });
   assert.deepEqual(checkoutOf(project), before);
   assert.equal(versionText(project), 'edited');
   const prepared = programs.asked.filter((name) => !name.startsWith('git '));
@@ -231,16 +231,16 @@ test('a new update can be prepared while one is tried, and replaces it only when
   const { to } = await command().run();
   const store = new UpdateStore(versions);
   context.after(() => store.close());
-  store.change((found) => ({ ...found, update: { ...found.update, phase: 'trying', from: { commit: 'old', folder: '/old' } } }));
-  const { id } = state().update;
+  store.change((found) => ({ ...found, update: null, switching: { ...found.update, from: { commit: 'old', folder: '/old' } } }));
+  const { id } = state().switching;
   commit(remote, { 'version.txt': 'corrected' });
   programs.before['npm ci'] = () => {
-    assert.deepEqual([state().update.phase, state().update.to], ['trying', to]);
+    assert.deepEqual([state().update, state().switching.to], [null, to]);
     assert.equal(command().status().update.phase, 'preparing');
     throw new Error('no space left on device');
   };
   assert.equal((await command().run()).phase, 'failed');
-  assert.deepEqual([state().update.phase, state().update.id], ['trying', id]);
+  assert.deepEqual([state().update, state().switching.id, command().status().update.phase], [null, id, 'trying']);
   assert.deepEqual(folders(), [path.basename(to.folder)]);
   programs.before = {};
   const corrected = await command().run();
@@ -251,7 +251,7 @@ test('a new update can be prepared while one is tried, and replaces it only when
   const last = await command().run();
   assert.equal(last.to.commit, later);
   assert.deepEqual(folders().sort(), [to, last.to].map(({ folder }) => path.basename(folder)).sort());
-  store.change((found) => ({ ...found, current: last.to, update: { ...found.update, phase: 'done' } }));
+  store.change((found) => ({ ...found, current: last.to, switching: null, update: { ...found.update, phase: 'done' } }));
   await command().run({ running: last.to.commit });
   assert.deepEqual(folders(), [path.basename(last.to.folder)]);
 });
@@ -359,7 +359,13 @@ async function followed(context, act) {
     const poll = setInterval(() => {
       if (store.read().update?.phase !== 'ready') return;
       clearInterval(poll);
-      act({ store, supervisor, change: (change) => store.change((state) => ({ ...state, update: { ...state.update, ...change } })) });
+      const { phase: _ready, ...found } = store.read().update;
+      const switching = { ...found, from: { commit: 'old', folder: '/old' } };
+      act({
+        supervisor,
+        tries: (more) => store.change((state) => ({ ...state, update: null, switching: { ...switching, ...more } })),
+        ends: (phase) => store.change((state) => ({ ...state, update: { ...switching, phase }, switching: null })),
+      });
     });
   };
   return { ...world, update: await world.command().run() };
@@ -367,9 +373,9 @@ async function followed(context, act) {
 
 for (const phase of ['done', 'failed']) {
   test(`the command waits until the running Nightdokk says "${phase}"`, async (context) => {
-    const { update, folders } = await followed(context, ({ change }) => {
-      const { update: trying } = change({ phase: 'trying' });
-      setImmediate(() => change({ phase, from: { commit: 'old', folder: '/old' }, to: trying.to }));
+    const { update, folders } = await followed(context, ({ tries, ends }) => {
+      tries();
+      setImmediate(() => ends(phase));
     });
     assert.equal(update.phase, phase);
     assert.equal(folders().length, 0);
@@ -377,18 +383,18 @@ for (const phase of ['done', 'failed']) {
 }
 
 test('the command ends when Nightdokk stops during the switch', async (context) => {
-  const { update, folders, state } = await followed(context, ({ change, supervisor }) => {
-    change({ phase: 'trying', from: { commit: 'old', folder: '/old' } });
+  const { update, folders, state } = await followed(context, ({ tries, supervisor }) => {
+    tries();
     supervisor.release();
   });
   assert.equal(update.phase, 'trying');
-  assert.equal(state().update.phase, 'trying');
+  assert.equal(state().switching.id, update.id);
   assert.deepEqual(folders(), [path.basename(update.to.folder)]);
 });
 
 test('the command ends when the new version does not start and the one before it cannot', { timeout: 10_000 }, async (context) => {
-  const { update } = await followed(context, ({ change }) => {
-    change({ phase: 'trying', from: { commit: 'old', folder: '/old' }, problem: 'It crashed' });
+  const { update } = await followed(context, ({ tries }) => {
+    tries({ problem: 'It crashed' });
   });
   assert.deepEqual([update.phase, update.problem], ['trying', 'It crashed']);
 });

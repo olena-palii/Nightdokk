@@ -13,6 +13,7 @@ class Protection(Enum):
     LOCK = "one backend at a time holds the lock of the database"
     SAVE_BEFORE_THE_STOP = "the old version is stopped only after the switch is saved"
     CHECK_UNDER_THE_LOCK = "the old version checks the migrations while it holds the database"
+    KEEP_THE_SWITCH = "a corrected version that waits does not replace the open switch"
     SAVE_AGAIN = "a result that could not be saved is saved again until it works"
     GO_ON_WHEN_SAVED = "a saved switch goes on, also when saving it reported a failure"
     READ_THE_UNSAVED = "a result that is not saved yet counts already"
@@ -83,6 +84,8 @@ class State:
     touched: bool = False
     two_backends: bool = False
     stopped_in_vain: bool = False
+    corrected_waits: bool = False
+    corrected: bool = False
 
 
 class Kind(Enum):
@@ -105,6 +108,7 @@ class Model:
     without: Protection | None = None
     failures: int = 3
     left_backend_ends: bool = True
+    corrections: bool = False
 
     def has(self, protection: Protection) -> bool:
         return protection is not self.without
@@ -123,6 +127,13 @@ class Model:
                 yield Action("the copy is made", replace(state, tool=Tool.TRY))
         elif state.tool in {Tool.TRY, Tool.LEFT_BEHIND}:
             yield from self._try(state)
+        elif self._may_be_corrected(state):
+            waits = replace(state, corrected_waits=True)
+            yield Action("a corrected version is ready", waits, Kind.USER)
+
+    def _may_be_corrected(self, state: State) -> bool:
+        had_one = state.corrected or state.corrected_waits
+        return self.corrections and state.phase is Phase.TRYING and not had_one and not state.full
 
     def _prepared(self, state: State, phase: Phase) -> Iterator[Action]:
         ended = replace(state, tool=Tool.NONE)
@@ -163,7 +174,7 @@ class Model:
             ended = replace(state, backend=Backend.NONE)
             yield Action("the backend that was left ends", ended, Kind.TROUBLE_ENDS)
         migrates = state.backend is Backend.NEW and state.migrations < self.migrations
-        if migrates and self.quality not in FAILS_AT_ONCE and not state.full:
+        if migrates and self._quality(state) not in FAILS_AT_ONCE and not state.full:
             later = replace(state, migrations=state.migrations + 1)
             yield Action("the backend that was left migrates", later)
 
@@ -189,20 +200,37 @@ class Model:
         phase = state.phase
         if state.unsaved and self.has(Protection.READ_THE_UNSAVED):
             phase = state.unsaved
-        if phase is Phase.READY:
+        if state.corrected_waits and phase is Phase.TRYING:
+            yield from self._claim_the_corrected(state)
+        elif phase is Phase.READY:
             old = self._started(state, Backend.OLD)
             yield from self._saves(state, "TRYING", replace(state, phase=Phase.TRYING), old)
         elif phase in {Phase.TRYING, Phase.DONE}:
-            started = self._started(state, Backend.NEW)
-            if phase is Phase.TRYING:
-                works = started.step is Step.SERVE
-                started = replace(started, step=Step.WATCH if works else Step.JUDGE)
+            tries = phase is Phase.TRYING
+            started = self._tried(state) if tries else self._started(state, Backend.NEW)
             yield Action("start the new version", started)
         elif phase is Phase.PREPARING and _is_cut(state):
             old = self._started(state, Backend.OLD)
             yield from self._saves(state, "FAILED", replace(old, phase=Phase.FAILED), old)
         else:
             yield Action("start the old version", self._started(state, Backend.OLD))
+
+    def _claim_the_corrected(self, state: State) -> Iterator[Action]:
+        claimed = replace(state, corrected_waits=False, corrected=True)
+        if self.has(Protection.KEEP_THE_SWITCH):
+            lost = self._tried(state)
+        else:
+            lost = self._started(state, Backend.OLD)
+        yield from self._saves(state, "TRYING the corrected version", claimed, lost)
+        yield Action("the corrected version is not complete", replace(lost, corrected_waits=False))
+
+    def _tried(self, state: State) -> State:
+        started = self._started(state, Backend.NEW)
+        works = started.step is Step.SERVE
+        return replace(started, step=Step.WATCH if works else Step.JUDGE)
+
+    def _quality(self, state: State) -> Quality:
+        return Quality.GOOD if state.corrected else self.quality
 
     def _started(self, state: State, backend: Backend) -> State:
         if state.backend is not Backend.NONE:
@@ -216,11 +244,11 @@ class Model:
         if state.failures < self.failures:
             moment = replace(failed, failures=state.failures + 1)
             yield Action("the new version fails for a moment", moment)
-        if self.quality in FAILS_AT_ONCE or state.full:
+        if self._quality(state) in FAILS_AT_ONCE or state.full:
             yield Action("the new version cannot start", failed)
         elif state.migrations < self.migrations:
             yield Action("one migration is saved", replace(state, migrations=state.migrations + 1))
-        elif self.quality is Quality.GOOD:
+        elif self._quality(state) is Quality.GOOD:
             yield from self._ends(replace(state, step=Step.SERVE), Phase.DONE)
         else:
             yield Action("the new version does not answer", failed)
@@ -244,6 +272,7 @@ class Model:
             yield Action("neither starts, so wait", replace(started, step=Step.CHOOSE))
 
     def _ends(self, state: State, phase: Phase) -> Iterator[Action]:
+        state = replace(state, corrected_waits=False)
         yield from self._saves(
             state, phase.name, replace(state, phase=phase), replace(state, unsaved=phase)
         )

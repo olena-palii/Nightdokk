@@ -5,7 +5,7 @@ import path from 'node:path';
 import { imageSourceHash } from '../image-label.mjs';
 import { readPages } from '../site.mjs';
 import { isInstalled, unknownMigrations } from './choice.mjs';
-import { holdLock, isUnfinished, UpdateStore, versionsFolder } from './store.mjs';
+import { holdLock, openUpdate, readyUpdate, UpdateStore, versionsFolder, withoutCutPreparation } from './store.mjs';
 
 const POLL_MS = 1_000;
 const LOCK_WAIT_MS = 1_000;
@@ -58,7 +58,7 @@ export class VersionSwitch {
   #serving = false;
   #sources;
   #store;
-  #switching = false;
+  #switching = null;
   #trial = null;
   #unsaved = [];
   #versions;
@@ -88,11 +88,11 @@ export class VersionSwitch {
   }
 
   guards(folder) {
-    return this.#switching || isInstalled(this.#versions, folder);
+    return Boolean(this.#switching) || isInstalled(this.#versions, folder);
   }
 
   warnAboutOlderCode(folder) {
-    if (this.guards(folder) || (this.#follow && this.#read().update?.phase === 'trying')) return;
+    if (this.guards(folder) || (this.#follow && this.#read().switching)) return;
     const unknown = unknownMigrations(this.#databasePath, folder);
     if (unknown.length > 0) console.warn(`Warning: this code is older than your database and does not know ${unknown.join(', ')}`);
   }
@@ -107,9 +107,10 @@ export class VersionSwitch {
 
   dropWaiting() {
     this.#store.change((state) => {
-      if (!isUnfinished(state.update)) return null;
+      if (!readyUpdate(state) && !state.switching) return null;
       console.log('The update that was waiting is dropped');
-      return { ...state, update: { ...state.update, phase: 'failed', problem: 'The code of the checkout was chosen instead' } };
+      const update = { ...openUpdate(state), phase: 'failed', problem: 'The code of the checkout was chosen instead' };
+      return { ...withoutCutPreparation(this.#versions, state), switching: null, update };
     });
   }
 
@@ -153,16 +154,18 @@ export class VersionSwitch {
 
   #claim() {
     try {
-      const { update } = this.#store.read();
-      if (update?.phase === 'trying') return true;
-      if (update?.phase !== 'ready') return false;
-      const edit = this.#prepared(update.to.folder);
+      const { switching, ...found } = this.#store.read();
+      const ready = readyUpdate(found);
+      if (!ready) return Boolean(switching);
+      const claim = this.#claimOf(ready, switching?.from);
       const claimed = this.#store.change((state) => {
-        if (state.update?.id !== update.id || state.update.phase !== 'ready') return null;
-        return { ...state, update: { ...state.update, ...edit } };
+        if (readyUpdate(state)?.id !== ready.id) return null;
+        return claim.problem
+          ? { ...withoutCutPreparation(this.#versions, state), update: claim }
+          : { ...state, update: null, switching: claim };
       });
-      if (claimed?.update.phase !== 'trying') return false;
-      console.log(`Switching to version ${update.to.commit.slice(0, 7)}`);
+      if (claimed?.switching?.id !== ready.id) return Boolean(claimed?.switching);
+      console.log(`Switching to version ${ready.to.commit.slice(0, 7)}`);
       return true;
     } catch (error) {
       this.#complain(error);
@@ -170,13 +173,14 @@ export class VersionSwitch {
     }
   }
 
-  #prepared(folder) {
+  #claimOf({ phase: _ready, ...update }, before) {
+    const { folder } = update.to;
     try {
       this.#pages = new Map([[folder, readPages(path.join(folder, 'frontend/dist'))]]);
-      const image = imageOf(folder) !== imageOf(this.#before);
-      return { phase: 'trying', problem: null, from: { commit: commitOf(this.#before), folder: this.#before }, image };
+      const from = before ?? { commit: commitOf(this.#before), folder: this.#before };
+      return { ...update, problem: null, from, image: imageOf(folder) !== imageOf(from.folder) };
     } catch (error) {
-      return { phase: 'failed', problem: `The installed version is not complete: ${error.message}` };
+      return { ...update, phase: 'failed', problem: `The installed version is not complete: ${error.message}` };
     }
   }
 
@@ -198,16 +202,16 @@ export class VersionSwitch {
     if (this.#neitherStarts) await this.#waitToTryAgain(tools);
     if (tools.stopping()) return null;
     if (this.#follow && this.#saveAgain()) this.#claim();
-    const { update } = this.#read();
-    if (!this.#follow || update?.phase !== 'trying') return this.#before;
-    if (this.#failure?.id === update.id) {
+    this.#switching = this.#follow ? this.#read().switching : null;
+    if (!this.#switching) return this.#before;
+    const { id, from, to } = this.#switching;
+    if (this.#failure?.id === id) {
       console.error('The update failed, so the version before it starts again');
-      return update.from.folder;
+      return from.folder;
     }
     this.#failure = null;
-    this.#trial = update;
-    this.#switching = true;
-    return update.to.folder;
+    this.#trial = this.#switching;
+    return to.folder;
   }
 
   async #waitToTryAgain(tools) {
@@ -216,7 +220,7 @@ export class VersionSwitch {
     this.#neitherStarts = false;
     if (failure) {
       const problem = `${failure.problem}, and the version before it does not start either`;
-      this.#finish(failure.id, { problem });
+      this.#save((state) => (state.switching?.id === failure.id ? { ...state, switching: { ...state.switching, problem } } : null));
       console.error(problem);
     }
     console.error(`No version starts, so this is tried again in ${PAUSE_MS / 1000} seconds`);
@@ -238,12 +242,16 @@ export class VersionSwitch {
     this.#before = folder;
     this.#trial = null;
     this.#failure = null;
-    this.#switching = false;
+    this.#switching = null;
     this.#serving = true;
   }
 
-  #finish(id, result, versions = {}) {
-    this.#save((state) => ({ ...state, ...versions, update: state.update?.id === id ? { ...state.update, ...result } : state.update }));
+  #finish(id, result, versions) {
+    this.#save((state) => {
+      if (state.switching?.id !== id) return null;
+      const update = readyUpdate(state) ?? { ...state.switching, ...result };
+      return { ...withoutCutPreparation(this.#versions, state), ...versions, switching: null, update };
+    });
   }
 
   #changedSources(folder) {
@@ -253,7 +261,7 @@ export class VersionSwitch {
 
   #failed(problem) {
     if (this.#trial) this.#failure = { id: this.#trial.id, problem };
-    else this.#neitherStarts = this.#switching;
-    return this.#switching;
+    else this.#neitherStarts = Boolean(this.#switching);
+    return Boolean(this.#switching);
   }
 }
