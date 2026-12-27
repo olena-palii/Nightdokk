@@ -5,7 +5,7 @@ const AREA_TONES: Record<ProjectArea, StatusTone> = { docs: 'done', backend: 'at
 
 export function AreaLabels({ areas }: { areas: readonly ProjectArea[] }) {
   return areas.map((area) => (
-    <Badge key={area} tone={AREA_TONES[area]} mark={false}>
+    <Badge key={area} tone={AREA_TONES[area]}>
       {area}
     </Badge>
   ));

@@ -237,7 +237,7 @@ export function ExperimentReportView({ experiment, onBack }: { experiment: Exper
               <div className="flex items-center gap-2">
                 <TagList tags={issue.tags} />
                 <ProjectLabel projectId={issue.projectId} />
-                <PriorityBadge priority={issue.severity} settled={issue.state !== 'open'} />
+                <PriorityBadge priority={issue.severity} />
               </div>
             </div>
           )}

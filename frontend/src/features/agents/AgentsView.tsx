@@ -111,8 +111,8 @@ export function AgentsView({
   const layout = listLayout(false, selectedRun !== null, tab === 'done');
 
   const tabs: readonly TabItem<AgentTab>[] = [
-    { id: 'requests', label: 'Requests', count: attention.requests.length, tone: 'attention' },
-    { id: 'ready', label: 'Ready for review', shortLabel: 'Ready', count: attention.ready.length, tone: 'review' },
+    { id: 'requests', label: 'Requests', count: attention.requests.length },
+    { id: 'ready', label: 'Ready for review', shortLabel: 'Ready', count: attention.ready.length },
     { id: 'orchestrators', label: 'Running', count: countOn('orchestrators') },
     { id: 'done', label: 'Done', count: countOn('done') },
   ];

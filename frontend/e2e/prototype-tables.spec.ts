@@ -100,7 +100,7 @@ test('no run has its change count or worktree state alone on a line on a laptop'
           }
           return [...lines.values()]
             .slice(1)
-            .filter((line) => line.length === 1 && /^(Clean|Dirty|\+\d)/.test(line[0] ?? ''))
+            .filter((line) => line.length === 1 && /^(Dirty|\+\d)/.test(line[0] ?? ''))
             .map((line) => line.join());
         }),
       )),

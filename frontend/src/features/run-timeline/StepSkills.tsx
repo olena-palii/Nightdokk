@@ -31,7 +31,7 @@ export function StepSkills({ run, step }: { run: Run; step: RunStep }) {
         aria-label={`Skills for ${step.label}${toCheck > 0 ? `, ${String(toCheck)} to check` : ''}`}>
         Skills · {items.length}
         {toCheck > 0 && (
-          <Badge tone="attention" className="ml-2">
+          <Badge tone="quiet" className="ml-2">
             {toCheck} to check
           </Badge>
         )}

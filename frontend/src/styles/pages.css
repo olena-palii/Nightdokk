@@ -136,13 +136,16 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  font: var(--font-weight-normal) var(--token-size-body) / 1.25rem var(--font-sans);
   color: var(--color-heading);
 }
 .bug-label svg {
   width: 18px;
   color: var(--color-attention);
 }
-.bug-label[data-state='resolved'],
+.bug-label[data-state='resolved'] {
+  color: var(--color-text-secondary);
+}
 .bug-label[data-state='resolved'] svg {
   color: var(--color-text-muted);
 }

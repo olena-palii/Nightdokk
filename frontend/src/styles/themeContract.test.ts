@@ -10,7 +10,7 @@ const [firstTheme] = THEMES;
 const TYPES = new Map<string, ThemeValue>([...SHARED_SECTIONS, ...PALETTE_SECTIONS].flatMap(({ tokens }) => Object.entries(tokens)));
 
 const LENGTH = String.raw`-?[\d.]+(?:px|rem|em)`;
-const COLOR = String.raw`(?:transparent|currentColor|#0000|oklch\([\d.]+ [\d.]+ [\d.]+(?: \/ [\d.]+%)?\)|color-mix\(in oklab, var\(--token-[\w-]+\) [\d.]+%, transparent\)|var\(--token-[\w-]+\))`;
+const COLOR = String.raw`(?:transparent|currentColor|#0000|oklch\([\d.]+ [\d.]+ [\d.]+(?: \/ [\d.]+%)?\)|color-mix\(in oklab, var\(--token-[\w-]+\) [\d.]+%, (?:transparent|var\(--token-[\w-]+\))\)|var\(--token-[\w-]+\))`;
 const LAYER = String.raw`(?:inset )?(?:(?:0|${LENGTH}) ){2,4}${COLOR}`;
 const LAYERS = String.raw`${LAYER}(?:, ${LAYER})*`;
 const SHAPES: Record<ThemeValue, string> = {

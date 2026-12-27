@@ -48,14 +48,14 @@ describe('IssuesView', () => {
     expect(screen.getByText('Agent looped 3× on WebAudio gain ramp without failing fast')).toBeInTheDocument();
 
     const rows = screen.getAllByRole('row');
-    expect(rows[1]).toHaveTextContent('open');
+    expect(rows[1]).toHaveTextContent('Open');
     expect(rows[1]).toHaveTextContent('P1');
-    expect(rows[2]).toHaveTextContent('open');
-    expect(rows[3]).toHaveTextContent('resolved');
+    expect(rows[2]).toHaveTextContent('Open');
+    expect(rows[3]).toHaveTextContent('Resolved');
 
-    expect(within(rows[1] as HTMLElement).getByText('P1')).toHaveAttribute('data-tone', 'attention');
+    expect(within(rows[1] as HTMLElement).getByText('P1')).toHaveAttribute('data-tone', 'danger');
     expect(within(rows[2] as HTMLElement).getByText('P2')).toHaveAttribute('data-tone', 'quiet');
-    expect(within(rows[3] as HTMLElement).getByText('P1')).toHaveAttribute('data-tone', 'quiet');
+    expect(within(rows[3] as HTMLElement).getByText('P1')).toHaveAttribute('data-tone', 'danger');
 
     fireEvent.click(screen.getByRole('button', { name: 'run-101' }));
     expect(onOpenRun).toHaveBeenCalledWith('run-101');

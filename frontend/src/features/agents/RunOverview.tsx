@@ -68,10 +68,10 @@ export function RunOverview({ run, onTabChange, onOpenPlan }: RunOverviewProps) 
         <Fact label="Head">
           <span className="text-style-code">
             {run.head}
-            {hasWorktree(run) ? (
+            {hasWorktree(run) && dirty ? (
               <>
                 {' '}
-                <span className={dirty ? 'text-attention-text' : 'text-text-muted'}>{dirty ? 'dirty' : 'clean'}</span>
+                <Badge tone="quiet">Dirty</Badge>
               </>
             ) : null}
           </span>

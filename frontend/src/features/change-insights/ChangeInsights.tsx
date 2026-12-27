@@ -48,7 +48,7 @@ export function ChangeDiagram({ run, files }: { run: Run; files: readonly FileCh
 
 const KIND_TONE = {
   implementation: 'done',
-  refactor: 'attention',
+  refactor: 'quiet',
   tests: 'quiet',
   cleanup: 'quiet',
 } as const;

@@ -94,7 +94,7 @@ function IssueItem({ issue }: { issue: IssueRecord }) {
       </div>
       <div className="flex items-center gap-2">
         <ProjectLabel projectId={issue.projectId} />
-        <PriorityBadge priority={issue.severity} settled={issue.state !== 'open'} />
+        <PriorityBadge priority={issue.severity} />
       </div>
     </div>
   );

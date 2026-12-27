@@ -2,9 +2,10 @@ export { DialogActions } from './Dialog';
 export { ManagerDockContext, type ManagerDock } from './ManagerDock';
 export {
   Badge,
+  badgeLook,
   CodeTag,
   ColorDot,
-  PulsingDot,
+  CountBadge,
   TagList,
   type BadgeProps,
   type CodeTagProps,

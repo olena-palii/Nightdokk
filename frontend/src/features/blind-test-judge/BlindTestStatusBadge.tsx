@@ -1,6 +1,6 @@
 import { RUNNING_STATUS } from '@/domain/format';
 import type { BlindRound, BlindTestStatus } from '@/features/blind-test-data/blindTestTypes';
-import { Badge, PulsingDot } from '@/ui';
+import { Badge } from '@/ui';
 
 const STATUS = {
   completed: { label: 'Completed', tone: 'done' },
@@ -11,10 +11,5 @@ const STATUS = {
 
 export function BlindTestStatusBadge({ status }: { status: BlindTestStatus | BlindRound['status'] }) {
   const { label, tone } = STATUS[status];
-  return (
-    <Badge tone={tone}>
-      {status === 'running' && <PulsingDot />}
-      {label}
-    </Badge>
-  );
+  return <Badge tone={tone}>{label}</Badge>;
 }

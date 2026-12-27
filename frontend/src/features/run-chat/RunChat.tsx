@@ -20,7 +20,6 @@ export function chatTab(run: Run, selected: boolean): TabItem<'chat'> {
     id: 'chat',
     label: 'Chat',
     count: run.status.state === 'waiting_input' && run.question && !selected ? 1 : undefined,
-    tone: 'attention',
   };
 }
 

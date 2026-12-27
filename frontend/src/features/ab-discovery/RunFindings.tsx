@@ -28,10 +28,8 @@ const PERIOD_OPTIONS: SelectOption<FindingsPeriod>[] = [
   { value: 'year', label: 'Last 1 year' },
 ];
 
-function confidenceTone(confidence: DiscoveryFinding['confidence']): 'done' | 'attention' | 'quiet' {
-  if (confidence === 'high') return 'done';
-  if (confidence === 'medium') return 'attention';
-  return 'quiet';
+function confidenceTone(confidence: DiscoveryFinding['confidence']): 'done' | 'quiet' {
+  return confidence === 'high' ? 'done' : 'quiet';
 }
 
 function FindingIcon({ kind }: { kind: DiscoveryFinding['kind'] }) {
@@ -74,9 +72,7 @@ function FindingList({
                 Compare
               </Button>
             ) : null}
-            <Badge tone={confidenceTone(item.confidence)} mark={false}>
-              {item.confidence} confidence
-            </Badge>
+            <Badge tone={confidenceTone(item.confidence)}>{item.confidence} confidence</Badge>
           </div>
         </li>
       ))}

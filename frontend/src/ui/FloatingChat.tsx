@@ -2,7 +2,7 @@ import { CrewPortrait, type CrewMember } from './CrewPortrait';
 import { Download, Send, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { Badge, type StatusTone } from './Badge';
+import { Badge, CountBadge, type StatusTone } from './Badge';
 import { Button } from './Button';
 import { ChatInput } from './ChatInput';
 import { Attachment, Message } from './ChatMessage';
@@ -329,10 +329,8 @@ function ChatLauncher({
       <CrewPortrait member={member} />
       <span>{title}</span>
       {unreadCount > 0 ? (
-        <span
-          aria-label={`${String(unreadCount)} waiting`}
-          className="bg-attention-soft px-1.5 rounded-badge py-0.25 text-style-caption font-medium tabular-nums text-attention-text">
-          {unreadCount}
+        <span aria-label={`${String(unreadCount)} waiting`}>
+          <CountBadge count={unreadCount} tone="attention" ariaHidden />
         </span>
       ) : null}
     </button>

@@ -18,7 +18,7 @@ export function StepConditions({ step }: { step: StageStepConfig }) {
         <div role="group" aria-label={`PR sizes of ${step.name}`} className="flex flex-wrap items-center gap-1.5 pl-6">
           <span className="text-text-muted">PR size:</span>
           {step.sizes.map((size) => (
-            <Badge key={size} tone="quiet" mark={false}>
+            <Badge key={size} tone="quiet">
               {size}
             </Badge>
           ))}

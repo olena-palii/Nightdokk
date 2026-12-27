@@ -182,6 +182,7 @@ const CONTRAST_PAIRS: readonly ContrastPair[] = [
   ...[...SURFACES, ...STATES].flatMap((bg) => TEXTS.map((fg): ContrastPair => [`--token-${fg}`, bg, AAA])),
   ...[...SURFACES, '--token-hover'].flatMap((bg) => QUIET_TEXTS.map((fg): ContrastPair => [`--token-${fg}`, bg, AAA])),
   ...SOFTS.map((bg): ContrastPair => ['--token-heading', bg, AAA]),
+  ['--token-limit-text', '--token-limit-soft', AAA],
   ...FILLS.map((fill): ContrastPair => ['--token-on-fill', `--token-fill-${fill}`, AAA]),
   ...[...SURFACES, ...STATES].flatMap((bg) => ['--token-work', '--token-border-strong'].map((edge): ContrastPair => [edge, bg, MARK])),
   ...SERIES.map((series): ContrastPair => [series, '--token-surface', MARK]),

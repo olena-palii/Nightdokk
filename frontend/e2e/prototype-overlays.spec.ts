@@ -19,7 +19,7 @@ async function topAt(page: Page, selector: string) {
   }, selector);
 }
 
-test('only a P0 task shows its priority in the danger colour on a board', async ({ page }) => {
+test('only P0 and P1 tasks show their priority in the danger colour on a board', async ({ page }) => {
   await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/boards');
   const pickers = page.getByRole('combobox', { name: /^Priority of/ });
@@ -34,12 +34,11 @@ test('only a P0 task shows its priority in the danger colour on a board', async 
         sample.remove();
         return getComputedStyle(item).color === danger;
       })
-      .map((item) => `${item.textContent} ${item.getAttribute('aria-label') ?? ''}`),
+      .map((item) => item.textContent),
   );
-  expect(marked).toEqual([
-    'P0 Priority of Highlight P0/P1 findings in decision rail',
-    'P0 Priority of Inline reply box for waiting_input runs',
-  ]);
+  const urgent = (await pickers.allTextContents()).filter((text) => text === 'P0' || text === 'P1');
+  expect(new Set(urgent)).toEqual(new Set(['P0', 'P1']));
+  expect(marked).toEqual(urgent);
 });
 
 test('closing a dropdown by clicking the dialog backdrop keeps the dialog and what was typed', async ({ page }) => {

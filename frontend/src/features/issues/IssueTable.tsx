@@ -4,26 +4,11 @@ import { ItemKey } from '@/features/item-keys/ItemKey';
 import { IssueTaskLinks } from '@/features/issue-task-link/IssueTaskLinks';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
 import type { IssueRecord } from '@/domain/types';
-import {
-  Badge,
-  Button,
-  cx,
-  EmptyState,
-  focusRing,
-  Panel,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeaderCell,
-  TableRow,
-  TagList,
-  type StatusTone,
-} from '@/ui';
+import { Button, cx, EmptyState, focusRing, Panel, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, TagList } from '@/ui';
 
-const STATE_TONE: Record<IssueRecord['state'], StatusTone> = {
-  open: 'attention',
-  resolved: 'quiet',
+const STATE_LABEL: Record<IssueRecord['state'], string> = {
+  open: 'Open',
+  resolved: 'Resolved',
 };
 
 interface IssueActions {
@@ -47,7 +32,7 @@ function IssueRow({ issue, onTagChange, onOpenRun, onEditIssue }: IssueActions &
       <TableCell>
         <span className="bug-label" data-state={issue.state}>
           <Bug size={18} aria-hidden />
-          <Badge tone={STATE_TONE[issue.state]}>{issue.state}</Badge>
+          {STATE_LABEL[issue.state]}
         </span>
       </TableCell>
       <TableCell className={issue.state === 'open' ? 'text-style-subheading' : 'text-style-body text-text-secondary'}>
@@ -57,7 +42,7 @@ function IssueRow({ issue, onTagChange, onOpenRun, onEditIssue }: IssueActions &
         </button>
       </TableCell>
       <TableCell>
-        <PriorityBadge priority={issue.severity} settled={issue.state !== 'open'} />
+        <PriorityBadge priority={issue.severity} />
       </TableCell>
       <TableCell>
         <ProjectLabel projectId={issue.projectId} />

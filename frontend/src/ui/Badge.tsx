@@ -5,13 +5,13 @@ import { cx, focusRing } from './cx';
 export type StatusTone = 'attention' | 'review' | 'danger' | 'limit' | 'run' | 'done' | 'quiet';
 
 export const BADGE_SURFACES: Record<StatusTone, string> = {
-  attention: 'bg-attention-soft text-heading',
-  review: 'bg-review-soft text-heading',
-  danger: 'bg-danger-soft text-heading',
-  limit: 'bg-limit-soft text-heading',
-  run: 'bg-info-soft text-heading',
-  done: 'bg-success-soft text-heading',
-  quiet: 'bg-surface-subtle text-text-secondary',
+  attention: 'bg-attention-soft text-attention-text',
+  review: 'bg-review-soft text-review-text',
+  danger: 'bg-danger-soft text-danger-text',
+  limit: 'bg-limit-soft text-limit-text',
+  run: 'bg-info-soft text-info-text',
+  done: 'bg-success-soft text-success-text',
+  quiet: 'bg-limit-soft text-limit-text',
 };
 
 export const BADGE_BORDERS: Record<StatusTone, string> = {
@@ -34,22 +34,14 @@ const BADGE_EDGES: Record<StatusTone, string> = {
   quiet: 'border-border/(--token-badge-edge)',
 };
 
-const BADGE_MARKS: Record<StatusTone, string | null> = {
-  attention: 'bg-attention',
-  review: 'bg-review',
-  danger: 'bg-danger',
-  limit: 'bg-limit',
-  run: 'bg-info',
-  done: 'bg-success',
-  quiet: null,
-};
-
-const COUNT_SURFACES: Record<StatusTone, string> = { ...BADGE_SURFACES, quiet: 'text-text-muted' };
+export function badgeLook(tone: StatusTone) {
+  return cx('border rounded-badge', BADGE_SURFACES[tone], BADGE_EDGES[tone]);
+}
 
 export interface BadgeProps {
   tone?: StatusTone;
   icon?: LucideIcon;
-  mark?: boolean;
+  strong?: boolean;
   children: ReactNode;
   className?: string;
 }
@@ -64,22 +56,17 @@ const BADGE_ICONS: Record<StatusTone, string> = {
   quiet: 'text-text-muted',
 };
 
-function BadgeMark({ tone, icon: Icon }: { tone: StatusTone; icon: LucideIcon | undefined }) {
-  if (Icon) return <Icon size={12} strokeWidth={2.5} aria-hidden className={cx('shrink-0', BADGE_ICONS[tone])} />;
-  return BADGE_MARKS[tone] && <span aria-hidden className={cx('size-1.5 shrink-0 rounded-dot', BADGE_MARKS[tone])} />;
-}
-
-export function Badge({ tone = 'quiet', icon, mark = true, children, className }: BadgeProps) {
+export function Badge({ tone = 'quiet', icon: Icon, strong = false, children, className }: BadgeProps) {
   return (
     <span
       data-tone={tone}
       className={cx(
-        'inline-flex items-center gap-1.5 border rounded-badge px-badge-x py-badge-y text-fine leading-4 font-medium whitespace-nowrap',
-        BADGE_SURFACES[tone],
-        BADGE_EDGES[tone],
+        'inline-flex items-center gap-1.5 px-badge-x py-badge-y text-fine leading-4 whitespace-nowrap',
+        strong ? 'font-bold' : 'font-medium',
+        badgeLook(tone),
         className,
       )}>
-      {mark && <BadgeMark tone={tone} icon={icon} />}
+      {Icon && <Icon size={12} strokeWidth={2.5} aria-hidden className={cx('shrink-0', BADGE_ICONS[tone])} />}
       {children}
     </span>
   );
@@ -89,14 +76,16 @@ export interface CountBadgeProps {
   count: number;
   tone?: StatusTone;
   ariaHidden?: boolean;
+  title?: string;
   className?: string;
 }
 
-export function CountBadge({ count, tone = 'quiet', ariaHidden, className }: CountBadgeProps) {
+export function CountBadge({ count, tone = 'quiet', ariaHidden, title, className }: CountBadgeProps) {
   return (
     <span
       aria-hidden={ariaHidden}
-      className={cx('rounded-badge px-badge-x py-0.25 text-style-caption font-medium tabular-nums', COUNT_SURFACES[tone], className)}>
+      title={title}
+      className={cx('rounded-badge px-badge-x py-0.25 text-style-caption font-medium tabular-nums', BADGE_SURFACES[tone], className)}>
       {count}
     </span>
   );
