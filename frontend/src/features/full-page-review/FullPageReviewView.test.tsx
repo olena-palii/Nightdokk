@@ -73,7 +73,7 @@ describe('FullPageReviewView', () => {
   it.each([
     ['run-104', 'Work: needs you'],
     ['run-114', 'Work: working, attempt 3'],
-    ['run-115', 'You: ready for review'],
+    ['run-115', 'You: Merge conflict'],
     ['run-103', 'You: ready for review'],
     ['run-108', 'Work: failed'],
   ])('identifies the current stage for %s', (runId, stage) => {
@@ -158,5 +158,26 @@ describe('FullPageReviewView', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('shows what changed since your review once the conflict is fixed, and offers to merge', () => {
+    render(<ReportHarness runId="run-116" />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Report' }));
+    expect(screen.getByRole('heading', { name: 'Changed since your review' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Approve & merge' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Fix conflict' })).not.toBeInTheDocument();
+  });
+
+  it('offers to fix a conflict and not to merge', () => {
+    render(<ReportHarness runId="run-115" />);
+    openDecision();
+
+    const problems = screen.getByRole('list', { name: 'Pull request problems' });
+    expect(problems).toHaveTextContent('Merge conflict with the base branch');
+    expect(screen.queryByRole('button', { name: 'Approve & merge' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fix conflict' }));
+    expect(screen.queryByRole('list', { name: 'Pull request problems' })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Run story' })).toHaveTextContent('Merge main and resolve the conflict');
   });
 });

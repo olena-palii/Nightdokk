@@ -30,6 +30,7 @@ export const SKILL_INVOCATIONS: SkillInvocations = {
   "run-113": { s1: [skill(2, "design-review", [12, 16400, 10])] },
   "run-114": { s1: [skill(2, "test-suite", [7, 8600, 7])], s2: [skill(2, "repo-search", [10, 12400, 8])] },
   "run-115": { s1: [skill(2, "repo-search", [4, 4900, 5])] },
+  "run-116": { s1: [skill(2, "repo-search", [3, 3900, 4])] },
   "run-117": { s1: [skill(2, "test-suite", [5, 7800, 6])], s3: [skill(2, "test-suite", [9, 12400, 11, 2])] },
   "run-118": { s2: [skill(2, "code-review", [6, 9100, 7])] },
 };
@@ -56,6 +57,7 @@ export const AGENT_TELEMETRY: AgentTelemetry = {
   "run-113": { coder: [2, 36, 0] },
   "run-114": { tester: [2, 16, 0], coder: [2, 43, 1] },
   "run-115": { coder: [2, 22, 0] },
+  "run-116": { coder: [2, 19, 0] },
   "run-117": { tester: [2, 14, 0], coder: [2, 61, 1], verifier: [2, 12, 0] },
   "run-118": { coder: [1, 38, 0], verifier: [1, 15, 0] },
   "run-119": { coder: [2, 21, 0] },
