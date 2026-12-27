@@ -182,6 +182,7 @@ class UpdateCopy:
             return False
         if current == self._migrations_of(self._copy) and not was_cut_off:
             return False
+        self._copy.chmod(0o600)
         self._refuse_damage(self._copy)
         trusted = None if conn is None or current is None or _damage(conn) else conn
         keep_only_current_access(self._copy, trusted)
@@ -205,8 +206,8 @@ class UpdateCopy:
         for path in (self._folder, *self.databases):
             if path.is_symlink():
                 raise RuntimeError(f"{path} is a link, so another database may use it too")
-        if _exists(self._database) and self._database.stat().st_uid != os.geteuid():
-            raise RuntimeError(f"{self._database} belongs to another user")
+            if _exists(path) and path.stat().st_uid != os.geteuid():
+                raise RuntimeError(f"{path} belongs to another user")
         self._folder.mkdir(parents=True, exist_ok=True)
 
     def _migrations_of(self, copy: Path) -> set[str]:
