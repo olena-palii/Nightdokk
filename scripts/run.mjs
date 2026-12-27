@@ -8,6 +8,7 @@ import { AUTH_PROVIDERS, probeSignIns } from './auth-status.mjs';
 import { backendEnv } from './backend-env.mjs';
 import { IMAGE_LABEL, imageSourceHash } from './image-label.mjs';
 import { freePort } from './ports.mjs';
+import { buildPages, Site } from './site.mjs';
 import { Supervisor } from './supervisor.mjs';
 
 const BACKEND_PORT = 8000;
@@ -175,8 +176,7 @@ function openUrl(url) {
       : process.platform === 'win32'
         ? ['cmd', ['/c', 'start', '', url]]
         : ['xdg-open', [url]];
-  const child = spawn(cmd, args, { stdio: 'inherit' });
-  child.on('exit', (code) => process.exit(code ?? 0));
+  return spawn(cmd, args, { stdio: 'inherit' });
 }
 
 function prototypeLinkArgs() {
@@ -224,6 +224,13 @@ function startFrontend(port) {
   });
 }
 
+async function openSite(site) {
+  const url = `http://localhost:${await site.open(FRONTEND_PORT)}`;
+  console.log(`Nightdokk is open at ${url}`);
+  if (process.env.BROWSER === 'none') return;
+  openUrl(url).on('error', (error) => console.error(`Open ${url} in a browser: ${error.message}`));
+}
+
 async function runStack(mode) {
   if (mode === 'start' || mode === 'backend') {
     ensurePodman({ start: true });
@@ -241,14 +248,18 @@ async function runStack(mode) {
   const supervisor = new Supervisor({
     backendCommand: (code, output) => backendCommand(mode, port, env, code, output),
     healthUrl: `${backendUrl}/api/health`,
+    ...(mode === 'start' && { buildPages }),
     limits: { stopMs: STOP_MS },
   });
 
+  const site = mode === 'start' ? new Site(port) : null;
   let frontend = null;
   let frontendExited = null;
   let exitCode = null;
+  let shown = false;
   const stop = (code) => {
     exitCode ??= code;
+    site?.close();
     supervisor.stop();
     frontend?.kill('SIGTERM');
     setTimeout(() => frontend?.kill('SIGKILL'), STOP_MS);
@@ -261,13 +272,23 @@ async function runStack(mode) {
   });
   for (const signal of ['SIGTERM', 'SIGHUP', 'SIGQUIT']) process.on(signal, () => stop(0));
 
-  const showFrontend = () => {
-    if (mode === 'backend' || frontend) return;
-    frontend = startFrontend(port);
-    frontendExited = new Promise((resolve) => frontend.once('exit', resolve));
-    frontendExited.then((code) => stop(code ?? 0));
+  const show = (pages) => {
+    site?.show(pages);
+    if (shown) return;
+    shown = true;
+    if (mode === 'demo') {
+      frontend = startFrontend(port);
+      frontendExited = new Promise((resolve) => frontend.once('exit', resolve));
+      frontendExited.then((code) => stop(code ?? 0));
+    } else if (site) {
+      openSite(site).catch((error) => {
+        console.error(`The site cannot be opened: ${error.message}`);
+        stop(1);
+      });
+    }
   };
-  stop(await supervisor.run(folder, showFrontend));
+  if (mode === 'start') console.log('Building the site...');
+  stop(await supervisor.run(folder, { onHealthy: show, onRestart: () => site?.closeApi() }));
   await frontendExited;
   process.exit(exitCode);
 }
@@ -284,7 +305,7 @@ if (command === 'setup') {
 } else if (command === 'doctor') {
   runDoctor(process.argv.slice(3));
 } else if (command === 'open') {
-  openUrl(FRONTEND_URL);
+  openUrl(FRONTEND_URL).on('exit', (code) => process.exit(code ?? 0));
 } else if (command === 'prototype:share') {
   sharePrototype();
 } else if (command === 'prototype:link') {

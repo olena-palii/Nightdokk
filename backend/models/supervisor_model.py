@@ -17,6 +17,12 @@ class Backend(Enum):
     HUNG = auto()
 
 
+class Build(Enum):
+    NONE = auto()
+    RUNNING = auto()
+    DONE = auto()
+
+
 class Protection(Enum):
     NO_LAUNCH_AFTER_STOP = auto()
     WAIT_FOR_THE_OLD_ONE = auto()
@@ -25,6 +31,8 @@ class Protection(Enum):
     LIMIT_RESTARTS = auto()
     END_THE_CHILDREN_TOO = auto()
     PREPARE_BEFORE_THE_DEADLINE = auto()
+    END_THE_BUILD_TOO = auto()
+    WAIT_FOR_THE_PAGES = auto()
 
 
 RESTARTS = 3
@@ -35,7 +43,9 @@ class State:
     phase: Phase = Phase.LAUNCH
     backend: Backend = Backend.NONE
     child: bool = False
+    build: Build = Build.NONE
     second: bool = False
+    ready: bool = False
     signalled: bool = False
     stop_requested: bool = False
     restarts: int = 0
@@ -61,8 +71,14 @@ class Model:
                 yield replace(state, phase=Phase.DONE)
         elif state.phase is Phase.LAUNCH:
             yield from self._launch(state)
-        elif state.backend is not Backend.NONE:
-            yield from self._watch(state)
+        else:
+            if state.build is Build.RUNNING:
+                yield replace(state, build=Build.DONE)
+                yield replace(state, build=Build.NONE, signalled=True)
+            if state.backend is not Backend.NONE:
+                yield from self._watch(state)
+            elif state.build is not Build.RUNNING or not self._has(Protection.END_THE_BUILD_TOO):
+                yield replace(state, phase=Phase.DONE)
 
     def _launch(self, state: State) -> Iterator[State]:
         yield replace(state, phase=Phase.DONE)
@@ -71,7 +87,13 @@ class Model:
             return
         second = state.backend is not Backend.NONE
         yield replace(
-            state, phase=Phase.WATCH, backend=Backend.STARTING, second=second, signalled=False
+            state,
+            phase=Phase.WATCH,
+            backend=Backend.STARTING,
+            build=Build.RUNNING,
+            ready=False,
+            second=second,
+            signalled=False,
         )
 
     def _watch(self, state: State) -> Iterator[State]:
@@ -79,13 +101,12 @@ class Model:
             yield replace(state, backend=Backend.HEALTHY)
         if state.backend is Backend.HEALTHY:
             yield replace(state, child=True)
+        built = state.build is Build.DONE or not self._has(Protection.WAIT_FOR_THE_PAGES)
+        if state.backend is Backend.HEALTHY and built and not state.signalled:
+            yield replace(state, ready=True)
         if state.backend is not Backend.HUNG:
             yield replace(state, backend=Backend.HUNG)
-            yield self._exited(state)
-            if state.child:
-                yield replace(state, phase=Phase.DONE, backend=Backend.NONE)
-            if self._may_restart(state):
-                yield self._restarting(state)
+            yield from self._ends(state)
         elif state.signalled and self._has(Protection.KILL_AT_THE_DEADLINE):
             yield self._exited(state)
         if state.backend is not Backend.HEALTHY and not state.signalled:
@@ -94,12 +115,20 @@ class Model:
             else:
                 yield replace(state, phase=Phase.DONE)
 
+    def _ends(self, state: State) -> Iterator[State]:
+        yield self._exited(state)
+        if state.child:
+            ended = replace(state, phase=Phase.DONE, backend=Backend.NONE)
+            yield replace(ended, build=Build.NONE, ready=False)
+        if self._may_restart(state):
+            yield self._restarting(state)
+
     def _child_after_exit(self, state: State) -> bool:
         return state.child and not self._has(Protection.END_THE_CHILDREN_TOO)
 
     def _exited(self, state: State) -> State:
         child = self._child_after_exit(state)
-        return replace(state, child=child, phase=Phase.DONE, backend=Backend.NONE)
+        return replace(state, child=child, backend=Backend.NONE, signalled=True)
 
     def _may_restart(self, state: State) -> bool:
         limited = self._has(Protection.LIMIT_RESTARTS)
@@ -118,6 +147,8 @@ class Model:
             phase=Phase.LAUNCH,
             backend=backend,
             child=self._child_after_exit(state),
+            build=Build.NONE,
+            ready=False,
             restarts=state.restarts + 1,
         )
 
@@ -128,6 +159,8 @@ def broken(state: State, *, last: bool) -> set[str]:
         "two backends run": state.second,
         "a backend is left behind": done and state.backend is not Backend.NONE,
         "a child of an old backend runs": state.child and state.phase is Phase.LAUNCH,
+        "a build is left behind": done and state.build is Build.RUNNING,
+        "old pages are shown with a new backend": state.ready and state.build is not Build.DONE,
         "it restarts without a limit": state.restarts > RESTARTS,
         "only the user can end it": last and not done,
         "a stop is ignored": state.stop_requested

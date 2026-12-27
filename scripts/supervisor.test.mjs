@@ -24,7 +24,7 @@ const act = (order) => {
   if (order.startsWith('exit ')) process.exit(Number(order.slice(5)));
 };
 act(await tell('booted'));
-createServer((_, answer) => answer.end('ok')).listen(Number(port), '127.0.0.1', async () => act(await tell('serving')));
+createServer((_, answer) => answer.end('ok', () => tell('answered'))).listen(Number(port), '127.0.0.1', async () => act(await tell('serving')));
 `;
 
 function isRunning(pid) {
@@ -36,12 +36,12 @@ function isRunning(pid) {
   }
 }
 
-async function world(context, { orders = {}, limits = {}, command = null } = {}) {
+async function world(context, { orders = {}, limits = {}, command = null, buildPages } = {}) {
   const root = mkdtempSync(path.join(tmpdir(), 'nightdokk-supervisor-'));
   const script = path.join(root, 'backend.mjs');
   writeFileSync(script, FAKE_BACKEND);
   const waiting = new Map();
-  const seen = { pids: [], children: [], folders: [], events: [], aliveAtBoot: [], healthy: 0 };
+  const seen = { pids: [], children: [], restartedAfter: [], folders: [], events: [], aliveAtBoot: [], healthy: 0 };
 
   const happens = (event) => {
     if (!waiting.has(event)) waiting.set(event, Promise.withResolvers());
@@ -73,6 +73,7 @@ async function world(context, { orders = {}, limits = {}, command = null } = {})
       return command ? command({ fake, output, bossUrl }) : fake;
     },
     healthUrl: `http://127.0.0.1:${port}/api/health`,
+    buildPages,
     limits,
   });
   context.after(() => {
@@ -81,8 +82,12 @@ async function world(context, { orders = {}, limits = {}, command = null } = {})
     boss.close();
     rmSync(root, { recursive: true, force: true });
   });
-  const run = () => supervisor.run('/code', () => happens(`healthy ${++seen.healthy}`).resolve());
-  return { supervisor, seen, run, happens: (event) => happens(event).promise };
+  const run = () =>
+    supervisor.run('/code', {
+      onHealthy: (pages) => happens(`healthy ${++seen.healthy}`).resolve(pages),
+      onRestart: () => seen.restartedAfter.push(seen.pids.length),
+    });
+  return { supervisor, seen, run, bossUrl, happens: (event) => happens(event).promise };
 }
 
 test('a backend that asks for it is started again, after the old one ended', async (context) => {
@@ -192,7 +197,8 @@ test('a backend that asks for a restart after a stop is not started again', asyn
   await happens('healthy 1');
   supervisor.stop();
   assert.equal(await ended, 0);
-  assert.deepEqual(seen.events, ['booted 1', 'serving 1', 'stopping 1']);
+  assert.ok(seen.events.includes('stopping 1'));
+  assert.equal(seen.pids.length, 1);
 });
 
 test('a stop while the next start is prepared ends the preparation and starts no backend', async (context) => {
@@ -322,4 +328,83 @@ test('a start whose program is missing fails', async (context) => {
     command: ({ output }) => output('nightdokk-no-such-program', [], {}),
   });
   assert.equal(await run(), 1);
+});
+
+test('every start builds the pages again and waits for them', async (context) => {
+  const again = Promise.withResolvers();
+  const slow = Promise.withResolvers();
+  const builds = [Promise.resolve('pages 1'), slow.promise];
+  const { supervisor, seen, run, happens } = await world(context, {
+    orders: { 'serving 1': again.promise },
+    buildPages: () => builds.shift(),
+  });
+  const ended = run();
+  assert.equal(await happens('healthy 1'), 'pages 1');
+  again.resolve('exit 75');
+  await happens('serving 2');
+  assert.equal(seen.healthy, 1);
+  slow.resolve('pages 2');
+  assert.equal(await happens('healthy 2'), 'pages 2');
+  assert.deepEqual(seen.restartedAfter, [1]);
+  supervisor.stop();
+  assert.equal(await ended, 0);
+});
+
+for (const [problem, buildPages] of [
+  ['fails', async () => null],
+  ['throws', async () => Promise.reject(new Error('no space left'))],
+]) {
+  test(`a build that ${problem} ends the backend`, async (context) => {
+    const { seen, run } = await world(context, { buildPages });
+    assert.equal(await run(), 1);
+    assert.equal(seen.healthy, 0);
+    assert.deepEqual(seen.pids.filter(isRunning), []);
+  });
+}
+
+const ENDLESS_BUILD = `await fetch(process.argv[1] + '/building/' + process.pid); setInterval(() => {}, 1e6);`;
+const buildForEver = (output, bossUrl) => output(process.execPath, ['--input-type=module', '-e', ENDLESS_BUILD, bossUrl], {});
+
+for (const cause of ['a stop', 'a crash of the backend']) {
+  test(`${cause} during the build ends the build too`, async (context) => {
+    const builder = Promise.withResolvers();
+    const started = await world(context, {
+      orders: { 'serving 1': builder.promise },
+      buildPages: (_, output) => buildForEver(output, started.bossUrl),
+    });
+    const { supervisor, seen, run, happens } = started;
+    const ended = run();
+    await Promise.all([happens('building 0'), happens('serving 1')]);
+    if (cause === 'a stop') supervisor.stop();
+    builder.resolve(cause === 'a stop' ? 'go on' : 'exit 6');
+    assert.equal(await ended, cause === 'a stop' ? 0 : 6);
+    assert.equal(seen.healthy, 0);
+  });
+}
+
+test('a build that never ends is ended at its deadline', async (context) => {
+  const started = await world(context, {
+    buildPages: (_, output) => buildForEver(output, started.bossUrl),
+    limits: { pagesMs: 1_000 },
+  });
+  assert.equal(await started.run(), 1);
+  assert.equal(started.seen.healthy, 0);
+  assert.deepEqual(started.seen.pids.filter(isRunning), []);
+});
+
+test('a restart during the build builds the pages again', async (context) => {
+  const again = Promise.withResolvers();
+  const builds = [(output) => buildForEver(output, started.bossUrl), async () => 'pages 2'];
+  const started = await world(context, {
+    orders: { 'serving 1': again.promise },
+    buildPages: (_, output) => builds.shift()(output),
+  });
+  const { supervisor, seen, run, happens } = started;
+  const ended = run();
+  await Promise.all([happens('answered 1'), happens('building 0')]);
+  again.resolve('exit 75');
+  assert.equal(await happens('healthy 1'), 'pages 2');
+  assert.equal(seen.pids.length, 2);
+  supervisor.stop();
+  assert.equal(await ended, 0);
 });

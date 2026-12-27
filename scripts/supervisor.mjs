@@ -3,7 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 export const RESTART_EXIT_CODE = 75;
 
-const LIMITS = { healthMs: 30_000, stopMs: 70_000, groupMs: 3_000, restarts: 5, withinMs: 60_000 };
+const LIMITS = { healthMs: 30_000, pagesMs: 120_000, stopMs: 70_000, groupMs: 3_000, restarts: 5, withinMs: 60_000 };
 const TRY_MS = 2_000;
 const PAUSE_MS = 250;
 const GROUP_PAUSE_MS = 20;
@@ -44,24 +44,26 @@ async function endGroup(leader, waitMs) {
 
 export class Supervisor {
   #backendCommand;
+  #buildPages;
   #healthUrl;
   #limits;
   #running = new Set();
   #stopping = false;
 
-  constructor({ backendCommand, healthUrl, limits = {} }) {
+  constructor({ backendCommand, healthUrl, buildPages = async () => new Map(), limits = {} }) {
     this.#backendCommand = backendCommand;
+    this.#buildPages = buildPages;
     this.#healthUrl = healthUrl;
     this.#limits = { ...LIMITS, ...limits };
   }
 
-  async run(folder, onHealthy = () => {}) {
+  async run(folder, { onHealthy = () => {}, onRestart = () => {} } = {}) {
     let restarts = [];
     while (true) {
-      const { healthy, code } = await this.#start(folder, onHealthy);
+      const { healthy, code, problem } = await this.#start(folder, onHealthy);
       if (this.#stopping) return 0;
       if (!healthy) {
-        console.error(`The backend did not become healthy at ${this.#healthUrl}`);
+        console.error(problem);
         return code === RESTART_EXIT_CODE ? 1 : code || 1;
       }
       if (code !== RESTART_EXIT_CODE) return code;
@@ -72,6 +74,7 @@ export class Supervisor {
         return 1;
       }
       console.log('Restarting the backend');
+      onRestart();
     }
   }
 
@@ -86,28 +89,46 @@ export class Supervisor {
 
   async #start(folder, onHealthy) {
     const late = new AbortController();
-    const deadline = setTimeout(() => {
-      late.abort();
-      this.#endAll();
-    }, this.#limits.healthMs);
+    const endAfter = (milliseconds) =>
+      setTimeout(() => {
+        late.abort();
+        this.#endAll();
+      }, milliseconds);
+    const deadlines = { health: endAfter(this.#limits.healthMs), pages: endAfter(this.#limits.pagesMs) };
     try {
-      return await this.#startBefore(late.signal, folder, () => {
-        clearTimeout(deadline);
-        if (!this.#stopping) onHealthy();
+      return await this.#startBefore(late.signal, folder, {
+        onAnswer: () => clearTimeout(deadlines.health),
+        onHealthy: (pages) => {
+          clearTimeout(deadlines.pages);
+          if (!this.#stopping) onHealthy(pages);
+        },
       });
     } finally {
-      clearTimeout(deadline);
+      clearTimeout(deadlines.health);
+      clearTimeout(deadlines.pages);
     }
   }
 
-  async #startBefore(late, folder, onHealthy) {
-    const command = await this.#backendCommand(folder, (...program) => this.#output(...program));
+  async #startBefore(late, folder, { onAnswer, onHealthy }) {
+    const output = (...program) => this.#output(...program);
+    const command = await this.#backendCommand(folder, output);
     const backend = command && !late.aborted && this.#launch(...command);
-    if (!backend) return { healthy: false, code: 1 };
-    const healthy = await this.#becomesHealthy(backend, late);
-    if (!healthy) this.#end(backend);
-    else onHealthy();
-    return { healthy, code: await backend.exited };
+    if (!backend) return { healthy: false, code: 1, problem: 'The backend could not be started' };
+    const building = this.#buildPages(folder, output).catch((error) => {
+      console.error(error.message);
+      return null;
+    });
+    const pages = Promise.race([building, backend.exited.then(() => null)]);
+    const answered = await this.#becomesHealthy(backend, late);
+    if (answered) onAnswer();
+    const site = answered ? await pages : null;
+    if (site === null) this.#endAll();
+    else onHealthy(site);
+    const code = await backend.exited;
+    await building;
+    const asksAgain = answered && code === RESTART_EXIT_CODE;
+    const problem = answered ? 'The start ended before the site was built' : `The backend did not become healthy at ${this.#healthUrl}`;
+    return { healthy: site !== null || asksAgain, code, problem };
   }
 
   async #becomesHealthy(backend, late) {
