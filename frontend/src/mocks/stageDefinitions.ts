@@ -74,10 +74,10 @@ export const INITIAL_STAGE_DEFINITIONS: StageDefinition[] = [
       { maxRounds: 7, maxMinutes: 90, maxTokens: 500_000 },
       {
         v1: [
-          step("orch-main", "Coordinator", "Leads one run from the task to the report.", { model: "claude-sonnet-5-5", effort: "medium", agent: "autonomous", skills: ["repo-search"] }),
+          step("orch-main", "Coordinator", "Leads one run from the task to the report.", { model: "claude-sonnet", effort: "medium", agent: "autonomous", skills: ["repo-search"] }),
         ],
         v2: [
-          step("orch-main", "Coordinator", "Leads one run from the task to the report.", { model: "claude-opus-5-5", effort: "high", agent: "autonomous", skills: ["repo-search", "code-review"] }),
+          step("orch-main", "Coordinator", "Leads one run from the task to the report.", { model: "claude-opus", effort: "high", agent: "autonomous", skills: ["repo-search", "code-review"] }),
         ],
       },
     ),
@@ -94,8 +94,8 @@ export const INITIAL_STAGE_DEFINITIONS: StageDefinition[] = [
       extra: "Attach command output and expected vs actual diff to RunProof.",
     },
     {
-      v1: { model: "claude-sonnet-5-5", effort: "medium", agent: "tester", skills: ["test-suite"] },
-      v2: { model: "claude-sonnet-5-5", effort: "medium", agent: "tester", skills: ["repo-search", "test-suite"] },
+      v1: { model: "claude-sonnet", effort: "medium", agent: "tester", skills: ["test-suite"] },
+      v2: { model: "claude-sonnet", effort: "medium", agent: "tester", skills: ["repo-search", "test-suite"] },
     },
   ),
   workRole(
@@ -110,8 +110,8 @@ export const INITIAL_STAGE_DEFINITIONS: StageDefinition[] = [
       extra: "Keep feature folders under 400 lines and run targeted tests before handoff.",
     },
     {
-      v1: { model: "claude-sonnet-5-5", effort: "medium", agent: "coder", skills: ["repo-search"] },
-      v2: { model: "claude-sonnet-5-5", effort: "medium", agent: "coder", skills: ["repo-search", "test-suite"] },
+      v1: { model: "claude-sonnet", effort: "medium", agent: "coder", skills: ["repo-search"] },
+      v2: { model: "claude-sonnet", effort: "medium", agent: "coder", skills: ["repo-search", "test-suite"] },
     },
   ),
   workRole(
@@ -126,8 +126,8 @@ export const INITIAL_STAGE_DEFINITIONS: StageDefinition[] = [
       extra: "Ensure no circular imports or unused exports remain.",
     },
     {
-      v1: { model: "gpt-6.2-sol", effort: "medium", agent: "coder", skills: ["code-review"] },
-      v2: { model: "gpt-6.2-sol", effort: "medium", agent: "coder", skills: ["code-review", "repo-search"] },
+      v1: { model: "gpt-sol", effort: "medium", agent: "coder", skills: ["code-review"] },
+      v2: { model: "gpt-sol", effort: "medium", agent: "coder", skills: ["code-review", "repo-search"] },
     },
   ),
   {
@@ -143,12 +143,12 @@ export const INITIAL_STAGE_DEFINITIONS: StageDefinition[] = [
       { maxRounds: 2, maxMinutes: 30, maxTokens: 120_000 },
       {
         v1: [
-          step("rev-diff", "Diff & risk summary", "Read the diff and name the risky layers.", { model: "claude-opus-5-5", effort: "high", agent: "reviewer", skills: ["code-review"], limits: { maxStarts: 3, maxMinutes: 15, maxTokens: 60_000 } }),
+          step("rev-diff", "Diff & risk summary", "Read the diff and name the risky layers.", { model: "claude-opus", effort: "high", agent: "reviewer", skills: ["code-review"], limits: { maxStarts: 3, maxMinutes: 15, maxTokens: 60_000 } }),
         ],
         v2: [
-          step("rev-diff", "Diff & risk summary", "Read the diff and name the risky layers.", { model: "claude-opus-5-5", effort: "high", agent: "reviewer", skills: ["code-review"], limits: { maxStarts: 3, maxMinutes: 15, maxTokens: 60_000 } }),
-          step("rev-design", "Visual & UX review pass", "Check the look and the theme of changed screens.", { model: "claude-sonnet-5-5", effort: "medium", agent: "reviewer", skills: ["design-review"], limits: { maxStarts: 2, maxMinutes: 10, maxTokens: 30_000 }, areas: ["ui"] }),
-          step("rev-criteria", "Acceptance criteria check", "Compare the result with the plan and name what is missing.", { model: "gpt-6.2-sol", effort: "medium", agent: "verifier", skills: ["test-suite"], limits: { maxStarts: 1, maxMinutes: 10, maxTokens: 30_000 } }),
+          step("rev-diff", "Diff & risk summary", "Read the diff and name the risky layers.", { model: "claude-opus", effort: "high", agent: "reviewer", skills: ["code-review"], limits: { maxStarts: 3, maxMinutes: 15, maxTokens: 60_000 } }),
+          step("rev-design", "Visual & UX review pass", "Check the look and the theme of changed screens.", { model: "claude-sonnet", effort: "medium", agent: "reviewer", skills: ["design-review"], limits: { maxStarts: 2, maxMinutes: 10, maxTokens: 30_000 }, areas: ["ui"] }),
+          step("rev-criteria", "Acceptance criteria check", "Compare the result with the plan and name what is missing.", { model: "gpt-sol", effort: "medium", agent: "verifier", skills: ["test-suite"], limits: { maxStarts: 1, maxMinutes: 10, maxTokens: 30_000 } }),
         ],
       },
     ),

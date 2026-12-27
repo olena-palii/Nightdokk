@@ -1,19 +1,19 @@
 import { effortLabel } from '@/domain/effort';
-import { runModels, type Run } from '@/domain/types';
+import { modelName, runModels, type ModelRecord, type Run } from '@/domain/types';
 import { ProviderLabel } from '@/features/ai-limits/ProviderLabel';
 import { DefinitionLink } from '@/features/definition-link/DefinitionLink';
 
-type ModelRun = Pick<Run, 'model' | 'effort'>;
+type ModelRun = ModelRecord & Pick<Run, 'effort'>;
 
 export function modelEffortText(step: ModelRun): string {
-  return `${runModels[step.model].name} · ${effortLabel(step.effort)}`;
+  return `${modelName(step.model, step.modelVersion)} · ${effortLabel(step.effort)}`;
 }
 
 export function ModelEffort({ step }: { step: ModelRun }) {
   return (
     <>
       <ProviderLabel provider={runModels[step.model].provider} />
-      <span>{runModels[step.model].name}</span>
+      <span>{modelName(step.model, step.modelVersion)}</span>
       <span aria-hidden>·</span>
       <span>{effortLabel(step.effort)}</span>
     </>

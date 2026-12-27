@@ -11,7 +11,7 @@ from nightdokk.app.projects import (
     InvalidProjectPathError,
     ProjectService,
 )
-from nightdokk.core.models import Project, ProjectTheme, WorktreeInfo
+from nightdokk.core.models import Project, ProjectTheme, WorktreeStatus
 from nightdokk.core.ports import (
     DuplicateProjectNameError,
     ProjectInUseError,
@@ -61,7 +61,7 @@ class WorktreeResponse(BaseModel):
     is_dirty: bool
 
     @classmethod
-    def from_domain(cls, worktree: WorktreeInfo) -> "WorktreeResponse":
+    def from_domain(cls, worktree: WorktreeStatus) -> "WorktreeResponse":
         return cls(
             path=str(worktree.path),
             branch=worktree.branch,
@@ -105,7 +105,7 @@ def build_projects_router(service: ProjectService) -> APIRouter:
     @router.get("/{project_id}/worktrees", response_model=list[WorktreeResponse])
     def list_worktrees(project_id: UUID) -> list[WorktreeResponse]:
         with http_errors((ProjectNotFoundError, 404), (VcsError, 409)):
-            worktrees = service.list_worktrees(project_id)
+            worktrees = service.worktree_statuses(project_id)
         return [WorktreeResponse.from_domain(wt) for wt in worktrees]
 
     return router

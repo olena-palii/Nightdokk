@@ -4,6 +4,7 @@ import type { Run } from '@/domain/types';
 import type { BlindOptionResult, BlindRound, BlindTest } from '@/features/blind-test-data/blindTestTypes';
 import { profilePlan, managerSettings } from '@/features/orchestrator-profiles/profiles';
 import { createRun } from '@/mocks/createRun';
+import { ranOn } from '@/mocks/modelVersions';
 
 function optionRun(test: BlindTest, round: BlindRound, option: BlindOptionResult): Run {
   const variant = test.variants.find((item) => item.id === option.variantId);
@@ -15,7 +16,7 @@ function optionRun(test: BlindTest, round: BlindRound, option: BlindOptionResult
           ...profilePlan(variant.profile, []),
           maxRounds: managerSettings(variant.profile).limits?.maxRounds ?? DEFAULT_RUN_LIMITS.maxRounds,
         }
-      : { model: variant.model, effort: variant.effort, workflow: null, steps: [], stage: 'implement' as const };
+      : { model: variant.model, modelVersion: null, effort: variant.effort, workflow: null, steps: [], stage: 'implement' as const };
   const run = createRun({
     id: option.runId,
     kind: variant.kind,
@@ -34,7 +35,8 @@ function optionRun(test: BlindTest, round: BlindRound, option: BlindOptionResult
       blocks: [{ kind: 'text', title: 'Changes', body: option.output }],
     },
   });
-  return done ? finishBlindRun(run) : run;
+  const ran = ranOn(run, option.modelVersions);
+  return done ? finishBlindRun(ran) : ran;
 }
 
 export function finishBlindRun(run: Run): Run {

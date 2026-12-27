@@ -27,7 +27,7 @@ describe('SessionsView activity', () => {
     const row = screen.getByText('SQLite WAL backup verification under concurrent writes').closest('tr');
     if (!row) throw new Error('Session row missing');
     const activity = within(row);
-    expect(activity.getByText('Opus 5.5')).toBeVisible();
+    expect(activity.getByText('Opus 5.6')).toBeVisible();
     expect(activity.getByText('autonomous')).toBeVisible();
     expect(activity.getByText('Running hypothesis property tests on backup snapshots')).toBeVisible();
   });
@@ -36,7 +36,7 @@ describe('SessionsView activity', () => {
     renderView('run-102');
     expect(screen.queryByRole('columnheader', { name: 'Activity' })).not.toBeInTheDocument();
     const header = within(screen.getByLabelText('Current agent'));
-    expect(header.getByText('Opus 5.5')).toBeVisible();
+    expect(header.getByText('Opus 5.6')).toBeVisible();
     expect(header.getByText('37% context')).toBeVisible();
     expect(header.getByText(/88k · \$0.52/)).toBeVisible();
   });

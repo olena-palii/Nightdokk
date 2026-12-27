@@ -68,6 +68,7 @@ def test_projects_crud_and_worktrees_flow(tmp_path: Path, isolated_git_env: None
     wt_root.mkdir()
     feature_wt = wt_root / "feature-a"
     _git(repo, "worktree", "add", str(feature_wt), "-b", "feature-a")
+    (feature_wt / "untracked.txt").write_text("dirty\n", encoding="utf-8")
 
     client = _make_client(tmp_path)
 
@@ -113,6 +114,7 @@ def test_projects_crud_and_worktrees_flow(tmp_path: Path, isolated_git_env: None
     assert branches["main"]["path"] == str(repo.resolve())
     assert branches["main"]["head_sha"] == head_sha
     assert branches["feature-a"]["path"] == str(feature_wt.resolve())
+    assert (branches["main"]["is_dirty"], branches["feature-a"]["is_dirty"]) == (False, True)
 
     del_resp = client.delete(f"/api/projects/{project_id}")
     assert del_resp.status_code == 204
@@ -148,6 +150,12 @@ def test_projects_error_mapping_and_validation(
         json={"name": "plain", "repo_path": str(non_git_dir)},
     )
     assert not_git.status_code == 400
+
+    bare_repo = tmp_path / "bare"
+    _git(tmp_path, "clone", "--bare", str(repo), str(bare_repo))
+    bare = client.post("/api/projects", json={"name": "bare", "repo_path": str(bare_repo)})
+    assert bare.status_code == 400
+    assert "bare repositories" in bare.json()["detail"]
 
     monkeypatch.chdir(tmp_path)
     relative = client.post(

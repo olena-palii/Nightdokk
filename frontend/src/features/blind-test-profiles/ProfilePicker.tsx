@@ -1,15 +1,23 @@
-import { runModels } from '@/domain/types';
+import { modelName, type RunModelId } from '@/domain/types';
 import { mainVersion, managerSettings, type OrchestratorProfile } from '@/features/orchestrator-profiles/profiles';
 import { formatStageLimits } from '@/features/stage-config/stageData';
 
-export function ProfileSummary({ profile, showManager = false }: { profile: OrchestratorProfile; showManager?: boolean }) {
+export function ProfileSummary({
+  profile,
+  showManager = false,
+  versions = {},
+}: {
+  profile: OrchestratorProfile;
+  showManager?: boolean;
+  versions?: Readonly<Partial<Record<RunModelId, string>>>;
+}) {
   const manager = showManager ? managerSettings(profile) : null;
   return (
     <details className="min-w-0 space-y-2 text-style-caption [overflow-wrap:anywhere]">
       <summary className="cursor-pointer text-style-label text-heading">
         {manager ? (
           <>
-            {profile.name} · {runModels[manager.model].name} · {manager.agent}
+            {profile.name} · {modelName(manager.model, versions[manager.model])} · {manager.agent}
           </>
         ) : (
           'Profile details'
@@ -28,7 +36,7 @@ export function ProfileSummary({ profile, showManager = false }: { profile: Orch
               {steps.length === 0 ? <p>Skipped</p> : null}
               {steps.map((step) => (
                 <p key={step.id}>
-                  {[step.name, runModels[step.model].name, step.agent, ...step.skills, formatStageLimits(step.limits)]
+                  {[step.name, modelName(step.model, versions[step.model]), step.agent, ...step.skills, formatStageLimits(step.limits)]
                     .filter(Boolean)
                     .join(' · ')}
                 </p>

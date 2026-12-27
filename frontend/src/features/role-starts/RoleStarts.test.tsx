@@ -13,7 +13,8 @@ it('shows how many finished runs of its profile each agent of Work worked in, an
   const step = {
     id: 's1',
     label: 'Code',
-    model: 'claude-sonnet-5-5',
+    model: 'claude-sonnet',
+    modelVersion: null,
     effort: 'medium',
     state: 'done',
     minutes: 1,
