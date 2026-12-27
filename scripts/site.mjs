@@ -18,7 +18,7 @@ const TYPES = {
   '.woff2': 'font/woff2',
 };
 
-function readPages(folder) {
+export function readPages(folder) {
   const files = readdirSync(folder, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile());
   return new Map(
     files.map((entry) => {

@@ -15,6 +15,10 @@ import { createServer } from 'node:http';
 const [boss, port] = process.argv.slice(2);
 const tell = async (event) => (await fetch(boss + '/' + event + '/' + process.pid)).text();
 const child = "await fetch(process.argv[1] + '/child/' + process.pid); setInterval(() => {}, 1e6);";
+process.on('SIGUSR1', async () => {
+  const order = await tell('restarting');
+  act(order === 'go on' ? 'exit 75' : order);
+});
 process.on('SIGTERM', async () => {
   const order = await tell('stopping');
   if (order !== 'ignore') act(order === 'go on' ? 'exit 0' : order);
@@ -36,7 +40,7 @@ function isRunning(pid) {
   }
 }
 
-async function world(context, { orders = {}, limits = {}, command = null, buildPages } = {}) {
+async function world(context, { orders = {}, limits = {}, command = null, buildPages, versions } = {}) {
   const root = mkdtempSync(path.join(tmpdir(), 'nightdokk-supervisor-'));
   const script = path.join(root, 'backend.mjs');
   writeFileSync(script, FAKE_BACKEND);
@@ -84,6 +88,7 @@ async function world(context, { orders = {}, limits = {}, command = null, buildP
   });
   const run = () =>
     supervisor.run('/code', {
+      versions,
       onHealthy: (pages) => happens(`healthy ${++seen.healthy}`).resolve(pages),
       onRestart: () => seen.restartedAfter.push(seen.pids.length),
     });
@@ -190,6 +195,62 @@ for (const moment of ['booted 2', 'serving 2', 'healthy 2']) {
     assert.deepEqual(seen.pids.filter(isRunning), []);
   });
 }
+
+function twoVersions({ accept = () => true } = {}) {
+  const chosen = ['/code', '/new', '/code'];
+  const said = { accepted: [], problems: [] };
+  return {
+    said,
+    next: () => chosen.shift() ?? null,
+    accept: (folder) => {
+      said.accepted.push(folder);
+      return accept(folder);
+    },
+    failed: (problem) => said.accepted.length < 3 && Boolean(said.problems.push(problem)),
+  };
+}
+
+test('a restart that was asked for changes the version, however the old backend ends', async (context) => {
+  const versions = twoVersions();
+  const { supervisor, seen, run, happens } = await world(context, { versions, orders: { 'restarting 1': 'exit 3' } });
+  const ended = run();
+  await happens('healthy 1');
+  supervisor.restart();
+  supervisor.restart();
+  await happens('healthy 2');
+  assert.equal(seen.events.filter((event) => event === 'restarting 1').length, 1);
+  assert.deepEqual(seen.folders, ['/code', '/new']);
+  assert.deepEqual(versions.said.accepted, ['/code', '/new']);
+  assert.deepEqual(seen.aliveAtBoot, [0, 0]);
+  assert.deepEqual(seen.restartedAfter, [1]);
+  supervisor.stop();
+  assert.equal(await ended, 0);
+});
+
+for (const [problem, orders, accept] of [
+  ['crashes', { 'booted 2': 'exit 4' }, () => true],
+  ['is not accepted', {}, (folder) => folder !== '/new'],
+]) {
+  test(`a new version that ${problem} gives way to the one before it, and is never shown`, async (context) => {
+    const versions = twoVersions({ accept });
+    const { supervisor, seen, run, happens } = await world(context, { versions, orders });
+    const ended = run();
+    await happens('healthy 1');
+    supervisor.restart();
+    await happens('healthy 2');
+    assert.deepEqual(seen.folders, ['/code', '/new', '/code']);
+    assert.deepEqual(seen.aliveAtBoot, [0, 0, 0]);
+    assert.equal(versions.said.problems.length, 1);
+    supervisor.stop();
+    assert.equal(await ended, 0);
+  });
+}
+
+test('without a version to start everything ends', async (context) => {
+  const { seen, run } = await world(context, { versions: { next: () => null, accept: () => true, failed: () => false } });
+  assert.equal(await run(), 1);
+  assert.deepEqual(seen.pids, []);
+});
 
 test('a backend that asks for a restart after a stop is not started again', async (context) => {
   const { supervisor, seen, run, happens } = await world(context, { orders: { 'stopping 1': 'exit 75' } });
