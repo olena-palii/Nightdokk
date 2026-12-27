@@ -345,6 +345,21 @@ def test_the_database_of_another_user_is_left_alone(
     assert not dock.is_old()
 
 
+def test_a_log_is_written_through_to_the_disk_before_it_is_emptied(
+    dock: Dock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dock.update()
+    modes: list[int] = []
+
+    def look(conn: sqlite3.Connection) -> None:
+        modes.append(conn.execute("PRAGMA fullfsync").fetchone()[0])
+
+    monkeypatch.setattr(copy_files, "_fold_the_log", look)
+    assert dock.run("restore") == 0
+
+    assert modes == [1, 1]
+
+
 def test_a_first_copy_is_durable_with_its_folder(
     dock: Dock, monkeypatch: pytest.MonkeyPatch
 ) -> None:

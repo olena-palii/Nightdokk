@@ -119,6 +119,7 @@ def _fold_the_log(conn: sqlite3.Connection) -> None:
 @contextmanager
 def _only_user_of(path: Path, busy_seconds: float) -> Generator[sqlite3.Connection | None]:
     with closing(sqlite3.connect(path, timeout=busy_seconds, isolation_level=None)) as conn:
+        conn.execute("PRAGMA fullfsync = ON")
         if _locked_exclusively(path, conn):
             yield conn
             return
