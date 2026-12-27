@@ -18,6 +18,7 @@ from nightdokk.features.remote_access.ports import RemoteAccessStore
 LINK_LIFETIME = timedelta(minutes=10)
 REOPENING = "reopen remote access"
 _RETRY_SECONDS = 10
+_UNKNOWN_PROBLEM = "Something went wrong. The log of Nightdokk says what"
 _BUILD_RETRY_SECONDS = 300
 _logger = logging.getLogger(__name__)
 
@@ -41,6 +42,7 @@ class RemoteAccessService:
         self._clock = clock
         self._changing = asyncio.Lock()
         self._reopening: asyncio.Task[None] | None = None
+        self._pause: Callable[[float], Awaitable[None]] = asyncio.sleep
         self._address: NetworkAddress | None = None
         self._problem: str | None = None
 
@@ -50,21 +52,26 @@ class RemoteAccessService:
 
     @property
     def available(self) -> bool:
-        return self.enabled and self._site.is_open
+        return self.enabled and self._site.is_open and self._problem is None
 
     @property
     def problem(self) -> str | None:
-        return self._problem if self.enabled and not self.available else None
+        return self._problem if self.enabled else None
 
     def start(self, pause: Callable[[float], Awaitable[None]]) -> None:
+        self._pause = pause
         self._address = self._store.address()
         if self._address is not None:
             self._registry.restore()
-            self._reopening = asyncio.create_task(self._reopen(pause), name=REOPENING)
+            self._keep_trying()
 
-    async def _reopen(self, pause: Callable[[float], Awaitable[None]]) -> None:
+    def _keep_trying(self) -> None:
+        if self._reopening is None or self._reopening.done():
+            self._reopening = asyncio.create_task(self._reopen(), name=REOPENING)
+
+    async def _reopen(self) -> None:
         while (seconds := await self._try_to_reopen()) is not None:
-            await pause(seconds)
+            await self._pause(seconds)
 
     async def _try_to_reopen(self) -> float | None:
         async with self._changing:
@@ -78,7 +85,6 @@ class RemoteAccessService:
                 return _RETRY_SECONDS
             except Exception:
                 _logger.exception("Remote access could not be opened")
-                self._problem = "Something went wrong. The log of Nightdokk says what"
                 return _RETRY_SECONDS
             return None
 
@@ -96,9 +102,13 @@ class RemoteAccessService:
     async def _open(self) -> None:
         try:
             await self._site.open(self._address, self._save)
-        except SiteUnavailableError as exc:
-            self._problem = str(exc)
+        except Exception as exc:
+            known = isinstance(exc, SiteUnavailableError)
+            self._problem = str(exc) if known else _UNKNOWN_PROBLEM
+            if self.enabled:
+                self._keep_trying()
             raise
+        self._problem = None
 
     def _save(self, address: NetworkAddress) -> None:
         if address == self._address:

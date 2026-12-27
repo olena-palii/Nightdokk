@@ -36,8 +36,8 @@ class _MemoryOnly:
     def remove_all(self) -> None:
         pass
 
-    def drop_expired(self, token_digests: Iterable[bytes]) -> None:
-        pass
+    def drop_expired(self, token_digests: Iterable[bytes]) -> bool:
+        return True
 
     def note_seen(self, token_digest: bytes, at: datetime) -> None:
         pass
@@ -104,16 +104,15 @@ class DeviceRegistry:
 
     def devices(self) -> tuple[Device, ...]:
         self._drop_expired()
-        return tuple(self._devices.values())
+        now = self._clock.now()
+        return tuple(device for device in self._devices.values() if now < device.expires_at)
 
     def _drop_expired(self) -> None:
         now = self._clock.now()
         expired = [key for key, device in self._devices.items() if now >= device.expires_at]
-        if not expired:
-            return
-        for key in expired:
-            del self._devices[key]
-        self._store.drop_expired(expired)
+        if expired and self._store.drop_expired(expired):
+            for key in expired:
+                del self._devices[key]
 
     def forget_links(self) -> None:
         self._links.clear()

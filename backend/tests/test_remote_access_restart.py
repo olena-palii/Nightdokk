@@ -370,3 +370,51 @@ async def test_a_last_use_that_cannot_be_saved_does_not_refuse_the_device(
     first.clock.offset = timedelta(minutes=5)
 
     assert await _is_let_in(device)
+
+
+async def test_a_network_lost_while_running_is_shown_and_tried_again(nightdokk: Restarts) -> None:
+    running = await nightdokk.start()
+    local = await running.turn_on()
+    device = await running.device(local)
+    running.network = None
+
+    assert (await local.post(f"{API}/links")).status_code == 503
+    lost = await _until_it_fails(running)
+    assert (lost["available"], lost["problem"]) == (False, "no network")
+    assert len(lost["devices"]) == 1
+    running.network = "127.0.0.1"
+
+    assert (await _until_open(running))["problem"] is None
+    assert await _is_let_in(device)
+
+
+async def test_an_expired_device_is_deleted_once_the_database_can_be_written(
+    nightdokk: Restarts,
+) -> None:
+    running = await nightdokk.start()
+    device = await running.device(await running.turn_on())
+    with running.database.write() as conn:
+        conn.execute(
+            "CREATE TRIGGER busy BEFORE DELETE ON connected_devices "
+            "BEGIN SELECT RAISE(ABORT, 'busy'); END"
+        )
+    running.clock.offset = timedelta(days=30)
+    assert (await _state(running))["devices"] == []
+    assert _rows(nightdokk.database, "connected_devices") == 1
+    with running.database.write() as conn:
+        conn.execute("DROP TRIGGER busy")
+
+    assert (await _state(running))["devices"] == []
+    assert _rows(nightdokk.database, "connected_devices") == 0
+    assert not await _is_let_in(device)
+
+
+async def test_a_stop_ends_an_open_stream_and_keeps_its_device(nightdokk: Restarts) -> None:
+    first = await nightdokk.start()
+    device = await first.device(await first.turn_on())
+    async with device.stream("GET", "/api/stream") as stream:
+        assert await anext(stream.aiter_lines()) == "data: first"
+        await asyncio.wait_for(nightdokk.stop(), 5)
+
+    await _until_open(await nightdokk.start())
+    assert await _is_let_in(device)

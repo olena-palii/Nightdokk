@@ -83,12 +83,14 @@ class SqliteRemoteAccessStore:
         with self._database.write() as conn:
             conn.execute("DELETE FROM connected_devices")
 
-    def drop_expired(self, token_digests: Iterable[bytes]) -> None:
+    def drop_expired(self, token_digests: Iterable[bytes]) -> bool:
         with _best_effort(), self._database.write() as conn:
             conn.executemany(
                 "DELETE FROM connected_devices WHERE token_digest = ?",
                 [(digest,) for digest in token_digests],
             )
+            return True
+        return False
 
     def note_seen(self, token_digest: bytes, at: datetime) -> None:
         with _best_effort(), self._database.write() as conn:

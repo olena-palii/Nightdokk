@@ -40,6 +40,7 @@ class State(NamedTuple):
     kept_address: str = ""
     known: frozenset[int] = frozenset()
     listening: str = ""
+    failed: bool = False
     network: str = "A"
     port_taken: bool = False
     site_broken: bool = False
@@ -131,7 +132,8 @@ class Model:
             yield Step("turns off", _asks(s, "computer", Change("off"), _devices(s)))
         if s.known:
             yield Step("removes all", _asks(s, "computer", Change("all"), s.known))
-        retries = s.retries and self.has(Protection.TRIES_AGAIN) and not s.listening
+        closed = s.failed or not s.listening
+        retries = s.retries and self.has(Protection.TRIES_AGAIN) and closed
         if not s.kept_address or retries or (s.listening and s.listening[0] != s.network):
             yield from self._opens(s)
 
@@ -142,6 +144,8 @@ class Model:
             leaving = _devices(s) if moves and self._forgets(s, address) else frozenset[int]()
             change = Change("open", 0, address)
             yield Step(f"opens {address}", _asks(s, "computer", change, leaving))
+        elif s.listening and not s.failed:
+            yield Step("a link finds no way to open", s._replace(failed=True, retries=True))
         elif not self.has(Protection.ABSENCE_IS_NO_ADDRESS):
             lost = s._replace(known=frozenset(), saved=frozenset())
             yield Step("cannot open and forgets", lost)
@@ -203,9 +207,9 @@ class Model:
                 address, known = self._changed(s, change, s.kept_address, s.known)
                 return s._replace(kept_address=address, known=known)
             case "listen":
-                return s._replace(listening=change.address)
+                return s._replace(listening=change.address, failed=False)
             case "close":
-                return s._replace(listening="")
+                return s._replace(listening="", failed=False)
             case _:
                 return _reported(s, change)
 
@@ -242,6 +246,7 @@ def _stopped(s: State) -> State:
         kept_address="",
         known=frozenset(),
         listening="",
+        failed=False,
         computer=NOTHING,
         device=NOTHING,
         retries=False,
@@ -279,7 +284,7 @@ def can_open(model: Model, s: State) -> bool:
 
 
 def _stays_closed(model: Model, s: State) -> bool:
-    waits = s.running and s.kept_address and not s.listening
+    waits = s.running and s.kept_address and (s.failed or not s.listening)
     return bool(waits) and s.computer == s.device == NOTHING and not can_open(model, s)
 
 
