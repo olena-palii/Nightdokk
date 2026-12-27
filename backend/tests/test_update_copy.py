@@ -300,10 +300,10 @@ def test_a_restore_that_was_cut_off_can_be_repeated(
     assert dock.devices() == ["phone"]
 
 
-def test_a_copy_can_be_read_by_nobody_else_from_its_creation(
+def test_the_copy_and_the_restored_database_are_for_the_owner_only(
     dock: Dock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    dock.path.chmod(0o600)
+    dock.path.chmod(0o644)
     pending = dock.versions / "before-update.db.pending"
     seen: list[int] = []
     backup_to = Database.backup_to
@@ -321,38 +321,17 @@ def test_a_copy_can_be_read_by_nobody_else_from_its_creation(
     assert dock.path.stat().st_mode & 0o777 == 0o600
 
 
-def test_a_restored_database_keeps_the_access_it_had_before_the_restore(dock: Dock) -> None:
-    dock.path.chmod(0o644)
-    assert dock.run("make") == 0
-    dock.path.chmod(0o600)
-    dock.update()
-
-    assert dock.run("restore") == 0
-
-    assert dock.path.stat().st_mode & 0o777 == 0o600
-
-
-@pytest.mark.parametrize(("may_change_it", "mode"), [(True, 0o640), (False, 0o600)])
-def test_the_group_of_the_folder_gets_no_access_to_the_copy(
-    dock: Dock, monkeypatch: pytest.MonkeyPatch, may_change_it: bool, mode: int
+@pytest.mark.parametrize("action", ["make", "restore"])
+def test_the_database_of_another_user_is_left_alone(
+    dock: Dock, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], action: str
 ) -> None:
-    dock.path.chmod(0o640)
-    group = dock.path.stat().st_gid
-    other = next((gid for gid in os.getgroups() if gid != group), None)
-    if other is None:
-        pytest.skip("the user is in one group only")
-    os.chown(dock.path, -1, other)
+    dock.update()
+    monkeypatch.setattr(os, "geteuid", lambda: dock.path.stat().st_uid + 1)
 
-    def refuse(*_: object) -> None:
-        raise PermissionError
+    assert dock.run(action) == 1
 
-    if not may_change_it:
-        monkeypatch.setattr(os, "chown", refuse)
-    assert dock.run("make") == 0
-
-    found = dock.copy.stat()
-    assert found.st_mode & 0o777 == mode
-    assert (found.st_gid == other) == may_change_it
+    assert "belongs to another user" in capsys.readouterr().err
+    assert not dock.is_old()
 
 
 def test_a_first_copy_is_durable_with_its_folder(
