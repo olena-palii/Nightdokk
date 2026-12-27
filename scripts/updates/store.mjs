@@ -13,7 +13,8 @@ export function versionsFolder(databasePath) {
 
 export function afterACut(update) {
   const problem = 'The update was cut off';
-  return update.waiting ? { ...update, phase: 'ready', to: update.waiting, problem } : { ...update, phase: 'failed', problem };
+  const { waiting, ...cut } = update;
+  return waiting ? { ...cut, phase: 'ready', to: waiting, problem } : { ...cut, phase: 'failed', problem };
 }
 
 export function holdLock(folder, name, waitMs = 0) {

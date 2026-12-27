@@ -12,9 +12,10 @@ export function chosenVersion(databasePath, project) {
   const versions = versionsFolder(databasePath);
   if (!existsSync(path.join(versions, 'state.db'))) return null;
   const store = new UpdateStore(versions);
-  const state = store.read();
+  const { current, update, ...state } = store.read();
   store.close();
-  return state.project === project ? state.current : null;
+  if (update?.phase === 'trying' && update.project === project) return update.from.folder === project ? null : update.from;
+  return state.project === project ? current : null;
 }
 
 export function unknownMigrations(databasePath, folder) {
