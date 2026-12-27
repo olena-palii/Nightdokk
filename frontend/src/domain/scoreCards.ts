@@ -1,7 +1,7 @@
 import { compareGroups, isFinishedRun, type GroupShares } from './groupComparison';
 import { runDay } from './runDays';
 import { dayBefore } from './today';
-import { runModels, type Run, type RunModelId } from './types';
+import { modelName, type Run } from './types';
 
 export const TREND_DAYS = 7;
 
@@ -53,10 +53,13 @@ export function runEnds(runs: readonly Run[]): RunEnds {
 }
 
 function mainModel(runs: readonly Run[]): string {
-  const counts = new Map<RunModelId, number>();
-  for (const run of runs) counts.set(run.model, (counts.get(run.model) ?? 0) + 1);
+  const counts = new Map<string, number>();
+  for (const run of runs) {
+    const name = modelName(run.model, run.modelVersion);
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
   const [top] = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  return top ? runModels[top[0]].name : '—';
+  return top ? top[0] : '—';
 }
 
 function scoresOf<A extends string>(runs: readonly Run[], groupOf: (run: Run) => A): Map<A, number> {

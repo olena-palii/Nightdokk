@@ -12,8 +12,7 @@ const rule: SkillExpectation = {
   elsewhere: 'suspicious',
 };
 
-const step = (given: Partial<RunStep> = {}) =>
-  ({ id: 's1', agent: 'coder', state: 'done', model: 'claude-sonnet-5-5', ...given }) as RunStep;
+const step = (given: Partial<RunStep> = {}) => ({ id: 's1', agent: 'coder', state: 'done', model: 'claude-sonnet', ...given }) as RunStep;
 const run = (given: Partial<Run> = {}) => ({ id: 'r1', projectId: 'blog', tags: ['ui'], files: [], ...given }) as unknown as Run;
 
 interface Given {
@@ -84,7 +83,7 @@ describe('a skill against its expectation', () => {
     expect(check([], { step: step({ state: 'failed' }) })).toBe('missed');
     expect(check([], { step: step({ agent: 'tester' }), rule: { ...rule, agents: ANY } })).toBe('unavailable');
     expect(check([], { run: run({ id: 'r2' }) })).toBe('unknown');
-    expect(check([], { step: step({ model: 'gpt-6.2-sol' }) })).toBe('unknown');
+    expect(check([], { step: step({ model: 'gpt-sol' }) })).toBe('unknown');
   });
 });
 
