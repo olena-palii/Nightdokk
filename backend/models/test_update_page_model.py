@@ -14,4 +14,8 @@ def test_every_open_page_ends_with_the_code_of_the_running_version() -> None:
 def test_the_model_notices_a_missing_protection(protection: Protection) -> None:
     explored = explore(Model(without=frozenset({protection})))
 
-    assert "an old page stays open with a new backend" in explored.broken
+    foreign = protection is Protection.COMPARE_OWN_SCRIPTS_ONLY
+    broken = (
+        "the page reloads for nothing" if foreign else "an old page stays open with a new backend"
+    )
+    assert broken in explored.broken

@@ -106,6 +106,16 @@ it('asks to look at the computer only after a long silence', () => {
   );
 });
 
+it('says that nothing is missing only when main was compared', () => {
+  fc.assert(
+    fc.property(version, (running) => {
+      const current = { ...running, behind: 0, installation: { ...running.installation, blocked: null } };
+      const compared = current.state === 'up_to_date' || current.state === 'local_changes';
+      expect(whyNoUpdate(current) === 'There is nothing to install.').toBe(compared);
+    }),
+  );
+});
+
 it('offers an update only with missing commits and nothing in the way, and shows every offer', () => {
   fc.assert(
     fc.property(version, (running) => {

@@ -13,6 +13,7 @@ class Protection(Enum):
     COMPARE_THE_PAGE_AT_THE_FIRST_ANSWER = auto()
     CHECK_AGAIN_AFTER_A_FAILED_CHECK = auto()
     SHOW_NEW_PAGES_BEFORE_THE_API = auto()
+    COMPARE_OWN_SCRIPTS_ONLY = auto()
 
 
 @dataclass(frozen=True)
@@ -70,7 +71,7 @@ class Model:
             tries_again = self._has(Protection.CHECK_AGAIN_AFTER_A_FAILED_CHECK)
             unknown = state if tries_again else known
             yield replace(unknown, failed_checks=state.failed_checks - 1)
-        if state.code is state.pages:
+        if state.code is state.pages and self._has(Protection.COMPARE_OWN_SCRIPTS_ONLY):
             yield known
         else:
             loaded = self._load(state)

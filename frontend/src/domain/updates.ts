@@ -132,7 +132,7 @@ export function progressText({ installation }: Pick<RunningVersion, 'installatio
 export function whyNoUpdate(version: RunningVersion): string | null {
   if (version.installation.blocked !== null) return version.installation.blocked;
   if (version.behind > 0) return null;
-  return version.state === 'checking' ? 'Nightdokk is comparing this version with main.' : 'There is nothing to install.';
+  return version.state === 'up_to_date' || version.state === 'local_changes' ? 'There is nothing to install.' : stateNote(version);
 }
 
 export function showsUpdate(version: RunningVersion): boolean {

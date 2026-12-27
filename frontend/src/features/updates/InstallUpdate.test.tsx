@@ -127,9 +127,14 @@ it('reloads a page that was loaded from the old version during the restart', asy
   script.setAttribute('src', '/assets/index-old.js');
   document.head.append(script);
   served = '<script type="module" src="/assets/index-old.js"></script>';
+  const foreign = document.createElement('script');
+  foreign.type = 'text/plain';
+  foreign.setAttribute('src', 'chrome-extension://abc/assets/inject.js');
+  document.head.append(foreign);
   await open(behind);
   await seconds(30);
   expect(reload).not.toHaveBeenCalled();
+  foreign.remove();
 
   served = '<script type="module" src="/assets/index-new.js"></script>';
   await open(behind);
