@@ -81,11 +81,17 @@ class State:
     stopped_in_vain: bool = False
 
 
+class Kind(Enum):
+    STEP = "somebody does this sooner or later"
+    TROUBLE_ENDS = "this happens in the end, if it stays possible for long enough"
+    USER = "the user does not do this without end"
+
+
 @dataclass(frozen=True)
 class Action:
     name: str
     after: State
-    helps: bool = True
+    kind: Kind = Kind.STEP
 
 
 @dataclass(frozen=True)
@@ -149,7 +155,8 @@ class Model:
 
     def _left_backend(self, state: State) -> Iterator[Action]:
         if self.left_backend_ends:
-            yield Action("the backend that was left ends", replace(state, backend=Backend.NONE))
+            ended = replace(state, backend=Backend.NONE)
+            yield Action("the backend that was left ends", ended, Kind.TROUBLE_ENDS)
         migrates = state.backend is Backend.NEW and state.migrations < self.migrations
         if migrates and self.quality not in FAILS_AT_ONCE and not state.full:
             later = replace(state, migrations=state.migrations + 1)
@@ -160,10 +167,10 @@ class Model:
             yield Action(f"save {name}", saved)
         if state.full or state.failures < self.failures:
             failures = state.failures + (not state.full)
-            yield Action(f"save {name} fails", replace(lost, failures=failures), helps=False)
+            yield Action(f"save {name} fails", replace(lost, failures=failures))
         if not state.full and state.failures < self.failures:
             unsure = replace(lost, phase=saved.phase, failures=state.failures + 1)
-            yield Action(f"save {name} works but reports a failure", unsure, helps=False)
+            yield Action(f"save {name} works but reports a failure", unsure)
 
     def _save_again(self, state: State) -> Iterator[Action]:
         if state.unsaved and self.has(Protection.SAVE_AGAIN):
@@ -201,7 +208,9 @@ class Model:
 
     def _watch(self, state: State) -> Iterator[Action]:
         failed = replace(state, step=Step.JUDGE, backend=Backend.NONE)
-        yield Action("the new version fails for a moment", failed, helps=False)
+        if state.failures < self.failures:
+            moment = replace(failed, failures=state.failures + 1)
+            yield Action("the new version fails for a moment", moment)
         if self.quality in FAILS_AT_ONCE or state.full:
             yield Action("the new version cannot start", failed)
         elif state.migrations < self.migrations:
@@ -228,8 +237,8 @@ class Model:
 
     def _serve(self, state: State) -> Iterator[Action]:
         stopped = replace(state, step=Step.CHOOSE, backend=Backend.NONE)
-        yield Action("the backend is restarted", stopped, helps=False)
-        yield Action("stop", replace(stopped, step=Step.OFF, unsaved=None), helps=False)
+        yield Action("the backend is restarted", stopped, Kind.USER)
+        yield Action("stop", replace(stopped, step=Step.OFF, unsaved=None), Kind.USER)
         if state.phase is Phase.TRYING and state.unsaved is None:
             if self.has(Protection.GO_ON_WHEN_SAVED):
                 yield Action("go on with the saved switch", stopped)
@@ -241,27 +250,27 @@ class Model:
 
     def _trouble(self, state: State) -> Iterator[Action]:
         if state.full:
-            yield Action("there is space again", replace(state, full=False))
+            yield Action("there is space again", replace(state, full=False), Kind.TROUBLE_ENDS)
         if state.failures >= self.failures:
             return
         later = replace(state, failures=state.failures + 1)
         if not state.full:
-            yield Action("the disk is full", replace(later, full=True), helps=False)
+            yield Action("the disk is full", replace(later, full=True))
         cut = replace(later, step=Step.OFF, unsaved=None)
         if state.step is not Step.OFF:
-            yield Action("the supervisor is killed", cut, helps=False)
+            yield Action("the supervisor is killed", cut)
         gone = replace(cut, backend=Backend.NONE, tool=Tool.NONE)
-        yield Action("the power fails", gone, helps=False)
+        yield Action("the power fails", gone)
         if state.tool in PREPARES:
             left = replace(later, tool=Tool.LEFT_BEHIND)
-            yield Action("the update command is killed", left, helps=False)
+            yield Action("the update command is killed", left)
 
 
 def _is_cut(state: State) -> bool:
     return state.phase is Phase.PREPARING and state.tool not in PREPARES
 
 
-def broken(state: State) -> set[str]:
+def broken(state: State, model: Model) -> set[str]:
     results = {Phase.DONE: Backend.NEW, Phase.FAILED: Backend.OLD}
     serves = state.step is Step.SERVE and state.unsaved is None
     checks = {
@@ -269,6 +278,8 @@ def broken(state: State) -> set[str]:
         and state.migrations > 0,
         "a version that never answered opens the database": state.backend is Backend.NEW
         and not state.tried,
+        "a version that failed on the copy opens the database": state.backend is Backend.NEW
+        and model.quality in FAILS_ON_THE_COPY,
         "the try touches running agents": state.touched,
         "two backends use the database": state.two_backends,
         "the old version is stopped but nothing switches": state.stopped_in_vain,
@@ -283,7 +294,7 @@ class Explored:
     states: int
     broken: dict[str, list[str]]
     ends: set[Phase]
-    stuck: set[State]
+    never_end: set[State]
 
 
 def _result(state: State, model: Model) -> Phase | None:
@@ -302,31 +313,71 @@ def _path_to(state: State, came_from: dict[State, tuple[State, str] | None]) -> 
     return names[::-1]
 
 
-def _that_reach(ends: set[State], helped_by: dict[State, set[State]]) -> set[State]:
-    reached, waiting = set(ends), list(ends)
-    while waiting:
-        fresh = helped_by[waiting.pop()] - reached
-        reached |= fresh
-        waiting.extend(fresh)
-    return reached
+def _finished_last(follow: dict[State, set[State]]) -> list[State]:
+    seen, order = set[State](), list[State]()
+    for first in follow:
+        waiting = [(first, False)]
+        while waiting:
+            state, finished = waiting.pop()
+            if finished:
+                order.append(state)
+            elif state not in seen:
+                seen.add(state)
+                waiting.append((state, True))
+                waiting.extend((after, False) for after in follow[state])
+    return order[::-1]
+
+
+def _groups_that_reach_each_other(follow: dict[State, set[State]]) -> Iterator[set[State]]:
+    back: dict[State, set[State]] = {state: set() for state in follow}
+    for state, afters in follow.items():
+        for after in afters:
+            back[after].add(state)
+    taken = set[State]()
+    for first in _finished_last(follow):
+        if first in taken:
+            continue
+        loop, waiting = {first}, [first]
+        while waiting:
+            fresh = back[waiting.pop()] - taken - loop
+            loop |= fresh
+            waiting.extend(fresh)
+        taken |= loop
+        if len(loop) > 1 or first in follow[first]:
+            yield loop
+
+
+def _never_end(actions: dict[State, list[Action]], ends: set[State]) -> set[State]:
+    follow = {
+        state: {action.after for action in after if action.kind is not Kind.USER} - ends
+        for state, after in actions.items()
+        if state not in ends
+    }
+    acts = {state for state in follow if any(a.kind is not Kind.USER for a in actions[state])}
+    never = set(follow) - acts
+    for loop in _groups_that_reach_each_other(follow):
+        possible = [
+            {action.name for action in actions[state] if action.kind is Kind.TROUBLE_ENDS}
+            for state in loop
+        ]
+        if not set[str].intersection(*possible):
+            never |= loop
+    return never
 
 
 def explore(model: Model) -> Explored:
     first = State()
     waiting, found = deque([first]), dict[str, list[str]]()
     came_from: dict[State, tuple[State, str] | None] = {first: None}
-    helped_by: dict[State, set[State]] = {first: set()}
+    actions = dict[State, list[Action]]()
     while waiting:
         state = waiting.popleft()
-        for problem in broken(state) - found.keys():
+        for problem in broken(state, model) - found.keys():
             found[problem] = _path_to(state, came_from)
-        for action in model.actions(state):
+        actions[state] = list(model.actions(state))
+        for action in actions[state]:
             if action.after not in came_from:
                 came_from[action.after] = (state, action.name)
-                helped_by[action.after] = set()
                 waiting.append(action.after)
-            if action.helps:
-                helped_by[action.after].add(state)
-    ends = {state: result for state in helped_by if (result := _result(state, model))}
-    stuck = set(helped_by) - _that_reach(set(ends), helped_by)
-    return Explored(len(helped_by), found, set(ends.values()), stuck)
+    ends = {state: result for state in actions if (result := _result(state, model))}
+    return Explored(len(actions), found, set(ends.values()), _never_end(actions, set(ends)))

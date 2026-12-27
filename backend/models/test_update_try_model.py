@@ -7,6 +7,11 @@ BOTH = {Phase.DONE, Phase.FAILED}
 UNKNOWN = "the old version runs on a database it does not know"
 MISSING = [
     (Protection.TRY_ON_A_COPY, Quality.GOOD, "a version that never answered opens the database"),
+    (
+        Protection.TRY_ON_A_COPY,
+        Quality.FAILS_AT_ONCE,
+        "a version that failed on the copy opens the database",
+    ),
     (Protection.OWN_FILE, Quality.FAILS_AFTER_MIGRATING, UNKNOWN),
     (Protection.NO_JOBS, Quality.GOOD, "the try touches running agents"),
     (Protection.LOCK, Quality.GOOD, "two backends use the database"),
@@ -38,12 +43,11 @@ def test_every_order_keeps_the_guarantees(quality: Quality, migrations: int) -> 
 def test_every_update_ends_except_the_one_that_is_accepted(
     quality: Quality, migrations: int
 ) -> None:
-    stuck = explore(Model(quality, migrations)).stuck
+    never_end = explore(Model(quality, migrations)).never_end
 
     accepted = quality is Quality.ONLY_REAL_AFTER_MIGRATING and migrations > 0
-    assert bool(stuck) == accepted
-    assert all(state.tried for state in stuck)
-    assert all(state.migrations > 0 for state in stuck if state.step is Step.JUDGE)
+    assert bool(never_end) == accepted
+    assert all(state.tried and state.migrations > 0 for state in never_end)
 
 
 @pytest.mark.parametrize("migrations", [0, 2])
@@ -53,9 +57,9 @@ def test_a_left_backend_that_never_ends_is_the_only_other_thing_that_holds_up_an
     explored = explore(Model(migrations=migrations, left_backend_ends=False))
 
     assert explored.broken == {}
-    assert explored.stuck
-    assert {state.step for state in explored.stuck} <= {Step.OFF, Step.CHOOSE, Step.JUDGE}
-    assert all(state.backend is not Backend.NONE for state in explored.stuck)
+    assert explored.never_end
+    assert {state.step for state in explored.never_end} <= {Step.OFF, Step.CHOOSE, Step.JUDGE}
+    assert all(state.backend is not Backend.NONE for state in explored.never_end)
 
 
 @pytest.mark.parametrize(("protection", "quality", "problem"), MISSING)
@@ -69,7 +73,7 @@ def test_the_model_notices_a_missing_protection(
 def test_without_a_second_look_at_what_is_saved_an_update_can_stay_open(
     protection: Protection,
 ) -> None:
-    assert explore(Model(without=protection)).stuck
+    assert explore(Model(without=protection)).never_end
 
 
 @pytest.mark.parametrize("quality", [Quality.FAILS_AT_ONCE, Quality.FAILS_AFTER_MIGRATING])
@@ -78,7 +82,7 @@ def test_a_version_that_fails_on_the_copy_never_opens_the_database(quality: Qual
 
     assert without_the_rule.states > 100
     assert without_the_rule.broken == {}
-    assert without_the_rule.stuck == set()
+    assert without_the_rule.never_end == set()
 
 
 def test_a_broken_guarantee_is_shown_with_the_steps_that_lead_to_it() -> None:
