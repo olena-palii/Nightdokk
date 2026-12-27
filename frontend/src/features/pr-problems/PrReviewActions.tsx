@@ -15,7 +15,7 @@ interface PrReviewActionsProps {
   onDecide: (decision: PrDecision) => void;
 }
 
-function changesRequested(pr: PullRequestSummary, base: string, message: string): PrDecision {
+export function changesRequested(pr: PullRequestSummary, base: string, message: string): PrDecision {
   const request = canFixConflict(pr) ? `Merge ${base} and resolve the conflict` : '';
   return { kind: 'changes_requested', comment: [request, message].filter(Boolean).join('.\n') };
 }

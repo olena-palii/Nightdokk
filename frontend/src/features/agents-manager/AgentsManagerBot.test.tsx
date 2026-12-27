@@ -47,6 +47,17 @@ describe('AgentsManagerBot', () => {
     expect(screen.getByText(/PR #218 is not ready to merge/)).toBeInTheDocument();
   });
 
+  it.each([
+    ['run-115', /Merge main and resolve the conflict\.\s+Rename the column/],
+    ['run-103', /(?<!conflict\.\s+)Rename the column/],
+  ])('resolves a conflict of %s in the same round as the changes you ask for', (runId, reason) => {
+    renderBot(runId);
+    ask('request changes: Rename the column');
+    fireEvent.click(screen.getByRole('button', { name: 'Why sent back?' }));
+    const answer = screen.getAllByText(/Rename the column/).at(-1);
+    expect(answer).toHaveTextContent(reason);
+  });
+
   it('pauses and resumes the open run', () => {
     renderBot('run-102');
     ask('pause');
