@@ -43,11 +43,13 @@ export class VersionSwitch {
   #lock;
   #pages = new Map();
   #problem = INTERRUPTED;
+  #refused = null;
   #replaced;
   #sources;
   #store;
   #trial = null;
   #versions;
+  #wentBack = false;
 
   constructor({ env, follow, code }) {
     const databasePath = env.NIGHTDOKK_DB_PATH;
@@ -89,6 +91,7 @@ export class VersionSwitch {
   }
 
   dropWaiting() {
+    this.#settleCutUpdate();
     this.#store.change((state) => {
       if (!['ready', 'claimed'].includes(state.update?.phase)) return null;
       console.log('The update that was waiting is dropped');
@@ -111,8 +114,9 @@ export class VersionSwitch {
 
   #claim() {
     const { update } = this.#store.read();
-    if (this.#follow && update?.phase === 'claimed') return true;
-    if (!this.#follow || update?.phase !== 'ready' || !this.#prepared(update)) return false;
+    if (!this.#follow || !update || update.id === this.#refused) return false;
+    if (update.phase === 'claimed') return true;
+    if (update.phase !== 'ready' || !this.#prepared(update)) return false;
     const claimed = this.#record(update, 'ready', { phase: 'claimed' });
     if (claimed) console.log(`Switching to version ${update.to.commit.slice(0, 7)}`);
     return Boolean(claimed);
@@ -154,7 +158,14 @@ export class VersionSwitch {
     if (update?.phase !== 'trying') this.#trial = null;
     if (update?.phase === 'trying') return this.#goBack(update, folder, tools);
     const waits = this.#follow && ['ready', 'claimed'].includes(update?.phase);
-    return waits && this.#prepared(update) ? this.#begin(update, folder, tools) : folder;
+    if (!waits) return folder;
+    try {
+      return this.#prepared(update) ? await this.#begin(update, folder, tools) : folder;
+    } catch (error) {
+      this.#refused = update.id;
+      console.error(`The version is not changed: ${error.message}. Start Nightdokk again to try once more`);
+      return folder;
+    }
   }
 
   async #begin(update, folder, tools) {
@@ -162,23 +173,20 @@ export class VersionSwitch {
     const copied = existsSync(this.#databasePath);
     const made = !copied || (await this.#copyTool(folder, tools, 'make')) !== null;
     if (tools.stopping()) return null;
-    try {
-      if (!made) {
-        this.#record(update, update.phase, { phase: 'failed', problem: 'The database could not be copied, so nothing was changed' });
-        return folder;
-      }
-      const image = imageOf(folder) !== imageOf(update.to.folder);
-      this.#trial = this.#record(update, update.phase, { phase: 'trying', problem: null, from, copied, image }).update;
-    } catch (error) {
-      console.error(`The version is not changed: ${error.message}`);
+    if (!made) {
+      this.#record(update, update.phase, { phase: 'failed', problem: 'The database could not be copied, so nothing was changed' });
       return folder;
     }
+    const image = imageOf(folder) !== imageOf(update.to.folder);
+    this.#trial = this.#record(update, update.phase, { phase: 'trying', problem: null, from, copied, image }).update;
     return update.to.folder;
   }
 
   #accept(folder) {
     if (!this.#trial) {
       this.#saveRunning(folder);
+      if (this.#wentBack) console.log('The version before the update is running again');
+      this.#wentBack = false;
       return true;
     }
     const { from, project, to } = this.#trial;
@@ -233,6 +241,7 @@ export class VersionSwitch {
     }
     this.#trial = null;
     this.#problem = INTERRUPTED;
+    this.#wentBack = true;
     console.error('The update failed, so the version before it starts again');
     if (replaced) console.error(`The database of the failed version is kept in ${replaced}`);
     return target;

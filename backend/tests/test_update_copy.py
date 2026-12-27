@@ -330,7 +330,6 @@ def test_a_linked_database_is_replaced_where_it_is(dock: Dock, tmp_path: Path) -
     real, dock.path = dock.path, tmp_path / "linked" / "dock.db"
     dock.path.parent.mkdir()
     dock.path.symlink_to(real)
-    (dock.path.parent / "dock.db.versions").symlink_to(dock.versions)
 
     assert dock.run("restore") == 0
 
@@ -339,18 +338,50 @@ def test_a_linked_database_is_replaced_where_it_is(dock: Dock, tmp_path: Path) -
     assert dock.is_old()
 
 
-def test_a_database_among_the_copies_is_left_alone(
+def test_a_folder_of_copies_that_is_a_link_is_refused(
     dock: Dock, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     kept = dock.copy.read_bytes()
-    dock.path = tmp_path / "data" / "linked.db"
-    dock.path.symlink_to(dock.copy)
-    dock.path.with_name("linked.db.versions").symlink_to(dock.versions)
+    dock.path = dock.path.rename(dock.path.with_name("other.db"))
+    dock.path.with_name("other.db.versions").symlink_to(dock.versions)
 
     assert [dock.run("make"), dock.run("restore")] == [1, 1]
 
-    assert "holds the database" in capsys.readouterr().err
+    assert "is a link" in capsys.readouterr().err
     assert dock.copy.read_bytes() == kept
+
+
+def test_no_copy_is_made_of_a_damaged_database(
+    dock: Dock, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _damage_table(dock.path, "sessions")
+
+    assert dock.run("make") == 1
+
+    assert "damaged" in capsys.readouterr().err
+    assert not dock.copy.exists()
+
+
+def test_a_disk_error_is_not_taken_for_a_missing_database(
+    dock: Dock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dock.update()
+    stat = Path.stat
+    seen: list[Path] = []
+
+    def fails_when_it_is_put_aside(path: Path, **options: bool) -> os.stat_result:
+        if path == dock.path:
+            seen.append(path)
+            if len(seen) == 3:
+                raise OSError("I/O error")
+        return stat(path, **options)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(Path, "stat", fails_when_it_is_put_aside)
+        assert dock.run("restore") == 1
+
+    assert len(seen) == 3
+    assert not dock.is_old()
 
 
 def test_no_copy_is_made_without_a_database(tmp_path: Path) -> None:

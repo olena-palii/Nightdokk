@@ -322,7 +322,7 @@ async function update(options) {
 async function runChosen(name, args) {
   const code = realpathSync.native(process.cwd());
   const env = backendEnv(process.env, code);
-  if (env.NIGHTDOKK_PROJECT_DIR !== code || !existsSync(`${env.NIGHTDOKK_DB_PATH}.versions/state.db`)) return;
+  if (env.NIGHTDOKK_PROJECT_DIR !== code) return;
   const { chosenVersion, runVersion } = await import('./updates/choice.mjs');
   const chosen = chosenVersion(env.NIGHTDOKK_DB_PATH, code);
   if (!chosen) return;
