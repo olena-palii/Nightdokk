@@ -41,7 +41,7 @@ for (const { width, height } of [laptop, tabletLandscape, phone]) {
 }
 
 test('the profile cards stay under 430px with a full-size radar on a laptop', async ({ page }) => {
-  await open(page, 'statistics/efficiency', laptop.width, laptop.height);
+  await open(page, 'statistics/profiles', laptop.width, laptop.height);
   for (const profile of PROFILES) {
     const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name: profile, exact: true }) });
     await expect(card).toBeVisible();

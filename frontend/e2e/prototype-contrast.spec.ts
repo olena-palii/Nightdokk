@@ -3,14 +3,17 @@ import { designs, showDesign } from './designs';
 
 const PAGES = [
   {
-    route: 'statistics/efficiency',
+    route: 'statistics/overview',
+    title: 'Statistics',
+    ready: 'Merge conflicts',
+    shapes: ['.bar-attention', '.bar-review', '.bar-work', '.chart-bad', '.chart-good', '.chart-review', '.chart-warn', '.level > *'],
+  },
+  {
+    route: 'statistics/profiles',
     title: 'Statistics',
     ready: 'How its runs ended',
     shapes: [
-      '.bar-attention',
       '.bar-meter',
-      '.bar-review',
-      '.bar-work',
       '.chart-bad',
       '.chart-checks',
       '.chart-good',
@@ -28,7 +31,7 @@ const PAGES = [
     shapes: ['.chart-bad', '.chart-good', '.chart-open', '.chart-point', '.level > *'],
   },
   {
-    route: 'statistics/review-cost',
+    route: 'statistics/reviews/cost',
     title: 'Statistics',
     ready: 'Which model reviews cheaper?',
     shapes: ['.chart-checks', '.chart-lead', '.chart-manual', '.chart-rest', '.chart-review', '.chart-warn', '.chart-work', '.level > *'],

@@ -76,7 +76,7 @@ function families(route: PrototypeRoute, counts: NavCounts): NavGroup[] {
     {
       title: 'Statistics',
       items: [
-        { page: 'statistics', label: 'Statistics', route: { page: 'statistics', tab: 'efficiency' }, active: route.page === 'statistics' },
+        { page: 'statistics', label: 'Statistics', route: { page: 'statistics', tab: 'overview' }, active: route.page === 'statistics' },
         { page: 'blind-tests', label: 'Blind test', route: { page: 'blind-tests', view: 'list' }, active: route.page === 'blind-tests' },
       ],
     },

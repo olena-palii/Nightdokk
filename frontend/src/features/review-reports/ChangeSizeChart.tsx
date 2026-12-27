@@ -66,10 +66,7 @@ export function ChangeSizeChart({ runs }: { runs: readonly Run[] }) {
   return (
     <Panel padding="md" className="min-w-0 space-y-3">
       <h2 className="text-style-heading">Do bigger changes get more issues?</h2>
-      <p className="text-style-caption">
-        {verdictText(sizes)} Each bar is one pull request, oldest on the left: lines added up, lines removed down; the dots are the issues
-        logged on it (right axis; no dot means none).
-      </p>
+      <p className="text-style-caption">{verdictText(sizes)}</p>
       {sizes.length === 0 ? (
         <p className="text-style-caption">No pull requests in the selected projects yet.</p>
       ) : (

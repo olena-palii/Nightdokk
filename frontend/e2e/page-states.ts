@@ -83,14 +83,14 @@ export const pageStates: PageState[] = [
   },
   { name: 'Projects', route: 'projects' },
   { name: 'Projects, choose an icon', route: 'projects', open: press(/^Nightdokk icon/) },
-  { name: 'Statistics, efficiency', route: 'statistics/efficiency' },
+  { name: 'Statistics, overview', route: 'statistics/overview' },
+  { name: 'Statistics, profiles', route: 'statistics/profiles' },
   { name: 'Statistics, history', route: 'statistics/history' },
-  { name: 'Statistics, insights', route: 'statistics/history', open: tab('Insights') },
   { name: 'Statistics, reviews', route: 'statistics/reviews' },
-  { name: 'Statistics, review cost', route: 'statistics/review-cost' },
+  { name: 'Statistics, review cost', route: 'statistics/reviews/cost' },
   {
     name: 'Statistics, review cost of one bar',
-    route: 'statistics/review-cost',
+    route: 'statistics/reviews/cost',
     open: (page) =>
       page
         .getByRole('list', { name: /^First reviews in/ })
@@ -99,7 +99,7 @@ export const pageStates: PageState[] = [
         .click(),
   },
   { name: 'Statistics, definitions', route: 'statistics/definitions' },
-  { name: 'Statistics, compare', route: 'statistics/discover' },
+  { name: 'Statistics, compare', route: 'statistics/compare' },
   { name: 'Blind tests', route: 'blind-tests' },
   { name: 'Blind test, new', route: 'blind-tests/new' },
   { name: 'Blind test, judging', route: 'blind-tests/bt-1' },

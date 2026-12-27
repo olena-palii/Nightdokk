@@ -21,7 +21,7 @@ it('shows the same counts on the Agents page, in the mast and on Statistics', ()
   expect(onTabs.reduce((sum, count) => sum + count, 0)).toBe(counts.listed);
   cleanup();
 
-  window.location.hash = '#/statistics/efficiency';
+  window.location.hash = '#/statistics/overview';
   render(<PrototypeApp />);
   expect(
     screen.getByText(`${String(counts.working)} runs, ${String(counts.finished)} of them finished in the selected projects.`),

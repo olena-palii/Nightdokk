@@ -93,7 +93,7 @@ describe('page icons and manager portraits', () => {
   });
 
   it('shows no manager button on a page without a manager', () => {
-    window.location.hash = '#/statistics/efficiency';
+    window.location.hash = '#/statistics/overview';
     render(<PrototypeApp />);
     expect(() => managerName('statistics')).toThrow();
     expect(screen.queryByRole('button', { name: /^Open .* Manager$/ })).toBeNull();

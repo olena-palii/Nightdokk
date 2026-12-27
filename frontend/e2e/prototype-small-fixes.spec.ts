@@ -97,8 +97,7 @@ for (const screen of [laptop, tabletPortrait, phone]) {
 }
 
 test('chart values do not run into each other on a phone', async ({ page }) => {
-  await open(page, 'statistics/history', phone);
-  await page.getByRole('tab', { name: 'Insights' }).click();
+  await open(page, 'statistics/overview', phone);
   const chart = page.getByRole('region', { name: 'Median time to merge' });
   for (const period of ['Day', 'Week', 'Month']) {
     await page.getByRole('button', { name: period, exact: true }).click();
