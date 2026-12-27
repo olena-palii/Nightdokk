@@ -25,7 +25,7 @@ def _is_broken(error: sqlite3.Error) -> bool:
 
 class MissingCopyError(RuntimeError):
     def __init__(self, copy: Path) -> None:
-        super().__init__(f"The database was updated, and its copy {copy} is missing")
+        super().__init__(f"The database was updated or is damaged, and its copy {copy} is missing")
 
 
 @contextmanager
@@ -185,7 +185,7 @@ class UpdateCopy:
         was_cut_off = self._is_put_aside()
         if not _exists(self._copy):
             known = {path.name for path in migration_files(migration_directories())}
-            if not current or current - known or was_cut_off:
+            if conn is None or not current or current - known or was_cut_off or _damage(conn):
                 raise MissingCopyError(self._copy)
             return False
         if current == self._migrations_of(self._copy) and not was_cut_off:
