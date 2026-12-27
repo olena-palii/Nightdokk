@@ -386,6 +386,9 @@ model {
         update_copy = module 'update_copy/' {
           description 'Copies the database before an update and puts the copy back when the update fails'
         }
+        update_try = module 'update_try/' {
+          description 'Starts a new version on a copy of the database, without its background jobs, and asks it'
+        }
         updates = module 'updates/' {
           description 'Says which commit is running and how far it is behind main'
         }
