@@ -177,6 +177,37 @@ def test_changes_that_git_was_told_to_ignore_are_noticed(installed: Path, flag: 
     assert _checked(installed).status().state == "local_changes"
 
 
+def test_a_changed_submodule_that_git_was_told_to_ignore_is_noticed(origin: Path) -> None:
+    part = origin / "part"
+    _git(origin, "clone", str(origin), str(part))
+    (origin / ".gitmodules").write_text(
+        '[submodule "part"]\n\tpath = part\n\turl = ./part\n\tignore = all\n', encoding="utf-8"
+    )
+    _git(origin, "add", "--force", ".gitmodules", "part")
+    _commit(origin, "Add a part")
+    _git(origin, "remote", "add", "origin", str(origin))
+    assert _checked(origin).status().state == "up_to_date"
+
+    _commit(part, "Newer part")
+
+    assert _git(origin, "status", "--porcelain") == ""
+    assert _checked(origin).status().state == "local_changes"
+
+
+def test_reading_the_version_starts_no_file_monitor(installed: Path, tmp_path: Path) -> None:
+    started = tmp_path / "started"
+    monitor = tmp_path / "monitor"
+    monitor.write_text(f"#!/bin/sh\ntouch '{started}'\n", encoding="utf-8")
+    monitor.chmod(0o755)
+    _git(installed, "config", "core.fsmonitor", str(monitor))
+
+    assert _checked(installed).status().state == "up_to_date"
+    assert not started.exists()
+
+    _git(installed, "status")
+    assert started.exists()
+
+
 def test_a_new_file_that_is_only_staged_is_a_change(installed: Path) -> None:
     (installed / "new.py").write_text("new\n", encoding="utf-8")
     assert _checked(installed).status().state == "up_to_date"

@@ -7,7 +7,15 @@ from uuid import uuid4
 from nightdokk.adapters.git import OwnCheckoutGit
 from nightdokk.core.ports import CommitTitle, MainComparison, RunningCode, VcsError
 
-_CHANGES = ("--no-optional-locks", "status", "--porcelain", "--untracked-files=no")
+_CHANGES = (
+    "-c",
+    "core.fsmonitor=false",
+    "--no-optional-locks",
+    "status",
+    "--porcelain",
+    "--untracked-files=no",
+    "--ignore-submodules=untracked",
+)
 _KEPT_MAIN = "refs/nightdokk/kept-main"
 
 
