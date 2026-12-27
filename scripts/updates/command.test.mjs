@@ -250,13 +250,23 @@ test('an update that begins while Nightdokk claims the waiting version leaves th
   assert.ok(existsSync(to.folder));
 });
 
-test('a folder that was moved to the newest commit does not hide that an older one runs', async (context) => {
-  const { command, project, remote, first } = updater(context);
-  const second = commit(remote, { 'version.txt': 'second' });
+test('a folder that no longer has the running version is not left for an update', async (context) => {
+  const { command, project, remote, first, state, folders, programs } = updater(context);
+  commit(remote, { 'version.txt': 'second' });
   git(project, 'pull', '--quiet');
-  assert.equal((await command().run()).phase, 'already_running');
-  const update = await command().run({ running: first });
-  assert.deepEqual([update.phase, update.to.commit], ['ready', second]);
+  await assert.rejects(command().run({ running: first }), /has other code now.*run npm start/);
+  assert.equal(state().update, null);
+
+  git(project, 'reset', '--quiet', '--hard', first);
+  programs.before['npm ci'] = () => git(project, 'pull', '--quiet');
+  const moved = await command().run({ running: first });
+  assert.equal(moved.phase, 'failed');
+  assert.match(moved.problem, /has other code now/);
+  assert.deepEqual(folders(), []);
+
+  git(project, 'reset', '--quiet', '--hard', first);
+  programs.before = {};
+  assert.equal((await command().run({ running: first })).phase, 'ready');
 });
 
 test('commits that main does not have are left only when asked', async (context) => {

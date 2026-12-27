@@ -19,6 +19,7 @@ from nightdokk.features.device_gate.api import DeviceGate
 from nightdokk.features.updates.api import build_updates_router
 from nightdokk.features.updates.models import CommandStatus, UpdateStatus
 from nightdokk.features.updates.service import InstallationService, UpdateCommand, UpdateService
+from support import GIT
 
 OLD, NEW = "a" * 40, "b" * 40
 INSTALL = "/api/updates/installation"
@@ -339,7 +340,8 @@ def test_the_real_command_goes_on_after_nobody_reads_it(
     command = NodeUpdateCommand(REPOSITORY, node)
     assert CommandStatus.model_validate_json(command.status()).update is None
 
-    assert command.start(OLD) is None
+    head = subprocess.check_output([GIT, "rev-parse", "HEAD"], cwd=REPOSITORY, text=True).strip()
+    assert command.start(head) is None
 
     assert started[-1].wait(60) == 1
     update = CommandStatus.model_validate_json(command.status()).update
