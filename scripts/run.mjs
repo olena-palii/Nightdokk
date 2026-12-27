@@ -259,7 +259,7 @@ async function runStack(mode, { own = false } = {}) {
 
   const folder = process.cwd();
   const settings = mode === 'demo' ? process.env : backendEnv(process.env, folder);
-  const env = { ...settings, NIGHTDOKK_BACKEND_PORT: port };
+  const env = { ...settings, NIGHTDOKK_BACKEND_PORT: port, NIGHTDOKK_UPDATES: mode === 'start' ? 'on' : 'off' };
   const versions = mode === 'demo' ? null : await openVersions(env, folder, { follow: mode === 'start', own });
   const supervisor = new Supervisor({
     backendCommand: (code, output) => backendCommand(mode, port, env, code, output),

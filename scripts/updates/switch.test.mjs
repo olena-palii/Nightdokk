@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync
 import path from 'node:path';
 import { test } from 'node:test';
 import { chosenVersion } from './choice.mjs';
-import { holdLock, UpdateStore, versionsFolder } from './store.mjs';
+import { holdLock, shareLock, UpdateStore, versionsFolder } from './store.mjs';
 import { SUPERVISOR_FILES, VersionSwitch } from './switch.mjs';
 import { projectWithRemote, saveMigrations, write } from './testing.mjs';
 
@@ -242,10 +242,12 @@ for (const failing of ['trying', 'failed']) {
 }
 
 test('the code of the checkout is started also when a killed update left a waiting version', async (context) => {
-  const { project, store, to, tools, start } = world(context, { phase: 'preparing' });
+  const { project, databasePath, store, to, tools, start } = world(context, { phase: 'preparing' });
   store.change((state) => ({ ...state, update: { ...state.update, to: null, waiting: to } }));
   const { next, versions } = start();
+  const reader = shareLock(versionsFolder(databasePath), 'update');
   versions.dropWaiting();
+  reader.release();
   assert.equal(await next(project, tools), project);
   assert.equal(store.read().update.phase, 'failed');
 });

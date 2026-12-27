@@ -135,6 +135,7 @@ ignore_names = [
     "on_this_computer",
     "short_commit",
     "checked_at",
+    "running_commit",
 ]
 
 [tool.pyright]

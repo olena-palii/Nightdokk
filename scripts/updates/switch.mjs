@@ -143,7 +143,7 @@ export class VersionSwitch {
 
   #settleCutUpdate() {
     if (this.#store.read().update?.phase !== 'preparing') return;
-    const lock = holdLock(this.#versions, 'update');
+    const lock = holdLock(this.#versions, 'update', 0, 'BEGIN IMMEDIATE');
     if (!lock) return;
     try {
       this.#store.change((state) => (state.update.phase === 'preparing' ? { ...state, update: afterACut(state.update) } : null));
