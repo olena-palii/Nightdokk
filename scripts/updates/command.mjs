@@ -59,7 +59,7 @@ export class UpdateCommand {
       const { update, ...state } = store.read();
       store.close();
       const shown = lock && update?.phase === 'preparing' ? afterACut(update) : update;
-      const startAgain = shown?.phase === 'done' && shown.startAgain?.length > 0 && !(shown.finishedAt < startedAt);
+      const startAgain = needsStart(shown, startedAt);
       return { ...state, update: shown, commandRuns: !lock, supervised: isHeld(this.#versions, 'supervisor'), startAgain };
     } finally {
       lock?.release();
@@ -132,6 +132,11 @@ export class UpdateCommand {
       return record(waiting ? { phase: 'ready', to: waiting, problem } : { phase: 'failed', problem });
     }
   }
+}
+
+function needsStart(update, startedAt) {
+  if (update?.phase !== 'done' || !update.startAgain?.length) return false;
+  return startedAt === undefined ? null : update.finishedAt >= startedAt;
 }
 
 export function describe({ phase, problem, to, from, image, startAgain = [], replaced }, supervised) {

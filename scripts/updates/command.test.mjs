@@ -434,6 +434,7 @@ test('the status asks for a new start only until Nightdokk was started again', (
   store.change((state) => ({ ...state, update }));
   assert.equal(command().status('2026-01-02T09:00:00.000Z').startAgain, true);
   assert.equal(command().status('2026-01-02T11:00:00.000Z').startAgain, false);
+  assert.equal(command().status().startAgain, null);
   store.change((state) => ({ ...state, update: { ...update, startAgain: [] } }));
   assert.equal(command().status('2026-01-02T09:00:00.000Z').startAgain, false);
   store.close();

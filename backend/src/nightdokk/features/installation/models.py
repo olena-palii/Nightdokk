@@ -52,7 +52,7 @@ class CommandStatus(BaseModel):
     update: UpdateRecord | None
     command_runs: bool
     supervised: bool
-    start_again: bool
+    start_again: bool | None
 
     def is_stuck(self, commit: str | None, running: str | None) -> bool:
         if self.update is not None and self.update.phase == "trying":
@@ -78,7 +78,8 @@ def installation_of(status: CommandStatus, running: str | None) -> Installation:
         case "failed":
             return Installation(phase="failed", short_commit=short, problem=update.problem)
         case "done" if commit is not None and commit == running:
-            return Installation(phase="done", short_commit=short, start_again=status.start_again)
+            start_again = status.start_again is not False
+            return Installation(phase="done", short_commit=short, start_again=start_again)
         case "already_running" if commit is not None and commit == running:
             return Installation(phase="already_running", short_commit=short)
         case _:

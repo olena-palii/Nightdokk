@@ -48,7 +48,7 @@ class FakeCommand:
         self.starts = 0
         self.runs = True
         self.supervised = True
-        self.start_again = False
+        self.start_again: bool | None = False
         self.refusal: str | None = None
 
     def status(self) -> str:
@@ -154,8 +154,9 @@ def test_success_is_shown_only_by_the_new_version() -> None:
 
     assert _shown(_page(command, commit=NEW))["phase"] == "done"
     assert _shown(_page(command, commit=NEW))["start_again"] is False
-    command.start_again = True
-    assert _shown(_page(command, commit=NEW))["start_again"] is True
+    for old_npm_start_or_needed in (None, True):
+        command.start_again = old_npm_start_or_needed
+        assert _shown(_page(command, commit=NEW))["start_again"] is True
     assert _shown(_page(command, commit=OLD))["phase"] == "none"
 
 
