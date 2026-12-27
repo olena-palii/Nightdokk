@@ -1,8 +1,10 @@
 .book {
   flex: 1 1 0;
   min-height: 0;
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(14rem, 26%) minmax(0, 1fr);
+  --contents-width: clamp(224px, var(--contents-share) * 100%, 50%);
+  grid-template-columns: var(--contents-width) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   align-items: stretch;
   gap: var(--space-4);

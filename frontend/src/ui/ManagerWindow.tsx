@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { cx, focusRing } from './cx';
+import { followPointer } from './followPointer';
 import { useMediaQuery } from './useMediaQuery';
 import { layoutHeight } from './keyboardRoom';
 import { visibleArea } from './visibleArea';
@@ -101,6 +102,31 @@ function useAnchorBox(anchor: RefObject<HTMLElement | null>, touch: boolean) {
   return box;
 }
 
+function WidthGrip({
+  label,
+  onPointerDown,
+  onKeyDown,
+}: {
+  label: string;
+  onPointerDown: (event: PointerEvent<HTMLElement>) => void;
+  onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={`Resize width of ${label}`}
+      title="Drag left or right; arrow keys work too"
+      onPointerDown={onPointerDown}
+      onKeyDown={onKeyDown}
+      className={cx(
+        'absolute top-1/2 -left-1.5 z-10 grid h-24 w-4 -translate-y-1/2 cursor-ew-resize touch-none place-items-center text-text-muted hover:text-accent-text',
+        focusRing,
+      )}>
+      <span className="h-12 w-1 bg-current" />
+    </button>
+  );
+}
+
 export interface ManagerWindowProps {
   anchor: RefObject<HTMLElement | null>;
   label: string;
@@ -123,26 +149,19 @@ export function ManagerWindow({ anchor, label, children }: ManagerWindowProps) {
     remember(preference);
   };
 
-  const onPointerDown = (event: PointerEvent<HTMLElement>, vertical = false) => {
+  const onPointerDown = (event: PointerEvent<HTMLElement>, axis?: 'width' | 'height') => {
     dragged.current = false;
-    event.preventDefault();
-    const handle = event.currentTarget;
-    handle.setPointerCapture(event.pointerId);
     const start = { x: event.clientX, y: event.clientY, ...shown };
     const move = (moved: globalThis.PointerEvent) => {
       const dy = start.y - moved.clientY;
-      if (vertical && !dragged.current && Math.abs(dy) < 3) return;
+      if (axis === 'height' && !dragged.current && Math.abs(dy) < 3) return;
       dragged.current = true;
-      update({ width: vertical ? size.width : start.width + start.x - moved.clientX, height: start.height + dy });
+      update({
+        width: axis === 'height' ? size.width : start.width + start.x - moved.clientX,
+        height: axis === 'width' ? size.height : start.height + dy,
+      });
     };
-    const stop = () => {
-      handle.removeEventListener('pointermove', move);
-      handle.removeEventListener('pointerup', stop);
-      handle.removeEventListener('pointercancel', stop);
-    };
-    handle.addEventListener('pointermove', move);
-    handle.addEventListener('pointerup', stop);
-    handle.addEventListener('pointercancel', stop);
+    followPointer(event, move);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     const steps: Record<string, [number, number]> = {
@@ -164,7 +183,7 @@ export function ManagerWindow({ anchor, label, children }: ManagerWindowProps) {
         type="button"
         aria-label={`Resize height of ${label}`}
         title="Drag up or down, use arrow keys, or click to toggle full height"
-        onPointerDown={(event) => onPointerDown(event, true)}
+        onPointerDown={(event) => onPointerDown(event, 'height')}
         onClick={(event) => {
           if (event.detail && dragged.current) return;
           update({ width: size.width, height: shown.height === box.max.height ? box.initialHeight : box.max.height });
@@ -176,6 +195,7 @@ export function ManagerWindow({ anchor, label, children }: ManagerWindowProps) {
         )}>
         <span className="h-1 w-12 bg-current" />
       </button>
+      {!phone && <WidthGrip label={label} onPointerDown={(event) => onPointerDown(event, 'width')} onKeyDown={onKeyDown} />}
       {!phone && (
         <button
           type="button"

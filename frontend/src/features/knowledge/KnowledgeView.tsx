@@ -12,6 +12,7 @@ import { NoteAttachments } from '@/features/obsidian-notes/NoteAttachments';
 import { VaultActions } from '@/features/obsidian-notes/VaultActions';
 import { NoteTags } from '@/features/note-tags/NoteTags';
 import { VaultTree } from '@/features/vault-tree/VaultTree';
+import { Book } from './Book';
 import { NotePropertiesBlock } from './NotePropertiesBlock';
 import { useNotesStore } from '@/store/notes';
 import { useProjectsStore } from '@/store/projects';
@@ -162,28 +163,38 @@ export function KnowledgeView({ noteId, onSelectNote, onOpenRun }: KnowledgeView
         }
       />
 
-      <div className="book" data-pane={pane}>
-        <Panel padding="none" className="book-contents" role="region" aria-label="Contents">
-          <div className="book-title">Contents</div>
-          <ReadingToggle className="" />
-          <VaultTree notes={shown} selectedId={selectedNote?.id ?? null} query={query} onQueryChange={setQuery} onSelectNote={selectNote} />
-        </Panel>
-
-        <Panel className="book-page wrap-anywhere" padding="none" role="region" aria-label="Note page">
-          <ReadingToggle className="absolute top-3 right-3 z-[1]" />
-          <div className="book-leaf" tabIndex={0} aria-label="Note text" role="group">
-            <Button variant="ghost" onClick={() => setPane('tree')} className="book-back -ml-2 mb-2 gap-1 px-2">
-              <ArrowLeft size={16} aria-hidden />
-              Contents
-            </Button>
-            {selectedNote === null ? (
-              <EmptyState>The vault has no notes yet.</EmptyState>
-            ) : (
-              <NoteArticle note={selectedNote} notes={shown} onSelectNote={selectNote} onOpenTag={openTag} onOpenRun={onOpenRun} />
-            )}
-          </div>
-        </Panel>
-      </div>
+      <Book
+        pane={pane}
+        contents={
+          <Panel padding="none" className="book-contents" role="region" aria-label="Contents">
+            <div className="book-title">Contents</div>
+            <ReadingToggle className="" />
+            <VaultTree
+              notes={shown}
+              selectedId={selectedNote?.id ?? null}
+              query={query}
+              onQueryChange={setQuery}
+              onSelectNote={selectNote}
+            />
+          </Panel>
+        }
+        page={
+          <Panel className="book-page wrap-anywhere" padding="none" role="region" aria-label="Note page">
+            <ReadingToggle className="absolute top-3 right-3 z-[1]" />
+            <div className="book-leaf" tabIndex={0} aria-label="Note text" role="group">
+              <Button variant="ghost" onClick={() => setPane('tree')} className="book-back -ml-2 mb-2 gap-1 px-2">
+                <ArrowLeft size={16} aria-hidden />
+                Contents
+              </Button>
+              {selectedNote === null ? (
+                <EmptyState>The vault has no notes yet.</EmptyState>
+              ) : (
+                <NoteArticle note={selectedNote} notes={shown} onSelectNote={selectNote} onOpenTag={openTag} onOpenRun={onOpenRun} />
+              )}
+            </div>
+          </Panel>
+        }
+      />
     </section>
   );
 }

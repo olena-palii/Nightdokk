@@ -61,6 +61,22 @@ test('the window resizes from its corner and keeps its size when closed and open
   expect(await win.boundingBox()).toEqual(after);
 });
 
+test('the left grip changes only the width of the window', async ({ page }) => {
+  await page.setViewportSize(laptop);
+  await page.goto('/prototype.html#/knowledge');
+  await page.getByRole('button', OPEN).click();
+  const win = page.getByRole('dialog', { name: 'Quill · Knowledge Manager' });
+  const before = await win.boundingBox();
+  const grip = await win.getByRole('button', { name: 'Resize width of Quill · Knowledge Manager' }).boundingBox();
+  if (!before || !grip) throw new Error('Missing window');
+  const [x, y] = [grip.x + grip.width / 2, grip.y + grip.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 100, y - 60);
+  await page.mouse.up();
+  expect(await win.boundingBox()).toEqual({ ...before, x: before.x - 100, width: before.width + 100 });
+});
+
 test('in reading mode the window opens from the floating launcher', async ({ page }) => {
   await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/knowledge');

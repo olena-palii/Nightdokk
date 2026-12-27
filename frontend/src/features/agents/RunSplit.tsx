@@ -1,7 +1,7 @@
 import { useCallback, type ReactNode } from 'react';
 import type { DetailTab } from '@/domain/detailTabs';
 import type { Run } from '@/domain/types';
-import { cx, EmptyState, Panel } from '@/ui';
+import { CoverPane, coverColumns, cx, EmptyState, Panel } from '@/ui';
 import { RunDetailPanel } from './RunDetailPanel';
 import { RunTable, type ListLayout } from './RunTable';
 
@@ -71,12 +71,8 @@ export function RunSplit({
 }: RunSplitProps) {
   const listRef = useKeepTopRow();
   return (
-    <div
-      className={cx(
-        'run-split grid min-h-0 flex-1 grid-cols-1 gap-4',
-        selectedRun ? 'grid-rows-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]' : 'grid-rows-1',
-      )}>
-      <div className={cx('run-split-list flex min-h-0 min-w-0 flex-col gap-3', selectedRun && 'max-lg:hidden')}>
+    <div className={cx('run-split grid min-h-0 flex-1 grid-cols-1 grid-rows-1 gap-4', selectedRun && coverColumns)}>
+      <div className={cx('run-split-list isolate flex min-h-0 min-w-0 flex-col gap-3', selectedRun && 'max-lg:hidden')}>
         {header}
         <Panel
           key={listKey}
@@ -105,18 +101,20 @@ export function RunSplit({
       </div>
 
       {selectedRun ? (
-        <RunDetailPanel
-          run={selectedRun}
-          session={session}
-          detailTab={detailTab}
-          onDetailTabChange={onDetailTabChange}
-          uncommittedFilter={{
-            checked: selectedRun.id === uncommittedRunId,
-            onChange: (checked) => onUncommittedRunIdChange(checked ? selectedRun.id : null),
-          }}
-          onClose={() => onSelect(null)}
-          onOpenFullPage={() => onOpenFullPage(selectedRun.id)}
-        />
+        <CoverPane label="Resize run details" storageKey="nightdokk:details-cover">
+          <RunDetailPanel
+            run={selectedRun}
+            session={session}
+            detailTab={detailTab}
+            onDetailTabChange={onDetailTabChange}
+            uncommittedFilter={{
+              checked: selectedRun.id === uncommittedRunId,
+              onChange: (checked) => onUncommittedRunIdChange(checked ? selectedRun.id : null),
+            }}
+            onClose={() => onSelect(null)}
+            onOpenFullPage={() => onOpenFullPage(selectedRun.id)}
+          />
+        </CoverPane>
       ) : null}
     </div>
   );

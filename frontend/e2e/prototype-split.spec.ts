@@ -1,0 +1,100 @@
+import { expect, test, type Page } from '@playwright/test';
+import { laptop, phone, tabletLandscape, tabletPortrait } from './screens';
+
+const details = (page: Page) => page.getByRole('separator', { name: 'Resize run details' });
+const contents = (page: Page) => page.getByRole('separator', { name: 'Resize contents' });
+
+async function box(page: Page, selector: string) {
+  const found = await page.locator(selector).boundingBox();
+  if (!found) throw new Error(`Missing ${selector}`);
+  return found;
+}
+
+async function drag(page: Page, handle: ReturnType<typeof details>, distance: number) {
+  const grip = await handle.boundingBox();
+  if (!grip) throw new Error('Missing handle');
+  const [x, y] = [grip.x + grip.width / 2, grip.y + grip.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + distance, y, { steps: 4 });
+  await page.mouse.up();
+}
+
+for (const { width, height } of [laptop, tabletLandscape]) {
+  for (const route of ['agents/orchestrators/run-104/overview', 'sessions/active/desk-7f3a/overview']) {
+    test(`dragged details of ${route} cover the list without moving it at ${String(width)}x${String(height)}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto(`/prototype.html#/${route}`);
+      await expect(details(page)).toBeVisible();
+      const list = await box(page, '.run-split-list');
+      const before = await box(page, '.run-panel');
+
+      await drag(page, details(page), -150);
+      const wider = await box(page, '.run-panel');
+      expect(Math.abs(before.x - wider.x - 150)).toBeLessThanOrEqual(1);
+      expect(Math.abs(wider.x + wider.width - before.x - before.width)).toBeLessThanOrEqual(1);
+      expect(await box(page, '.run-split-list')).toEqual(list);
+      const onTop = await page.evaluate(([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest('.run-panel')), [
+        wider.x + 20,
+        wider.y + wider.height / 2,
+      ] as const);
+      expect(onTop).toBe(true);
+
+      await page.reload();
+      await expect(details(page)).toBeVisible();
+      expect(Math.abs((await box(page, '.run-panel')).x - wider.x)).toBeLessThanOrEqual(1);
+
+      await drag(page, details(page), -width);
+      const widest = await box(page, '.run-panel');
+      expect(widest.x).toBeGreaterThan(list.x + 60);
+      expect(widest.x).toBeLessThan(list.x + 120);
+
+      await drag(page, details(page), width);
+      expect(await box(page, '.run-panel')).toEqual(before);
+    });
+  }
+}
+
+test('the Knowledge contents and the note share the width between two limits', async ({ page }) => {
+  await page.setViewportSize(laptop);
+  await page.goto('/prototype.html#/knowledge');
+  await expect(contents(page)).toBeVisible();
+  const book = await box(page, '.book');
+  const before = await box(page, '.book-contents');
+  const fits = async () => {
+    const [tree, note] = [await box(page, '.book-contents'), await box(page, '.book-page')];
+    expect(Math.abs(note.x - tree.x - tree.width - 16)).toBeLessThanOrEqual(1);
+    expect(Math.abs(note.x + note.width - book.x - book.width)).toBeLessThanOrEqual(1);
+    return tree.width;
+  };
+
+  await drag(page, contents(page), 100);
+  expect(Math.abs((await fits()) - before.width - 100)).toBeLessThanOrEqual(1);
+  await drag(page, contents(page), laptop.width);
+  expect(Math.abs((await fits()) - book.width / 2)).toBeLessThanOrEqual(1);
+  await drag(page, contents(page), -laptop.width);
+  expect(Math.abs((await fits()) - 224)).toBeLessThanOrEqual(1);
+  await contents(page).press('ArrowRight');
+  expect(Math.abs((await fits()) - 256)).toBeLessThanOrEqual(1);
+  await contents(page).dblclick();
+  expect(await fits()).toBe(before.width);
+});
+
+test('a kept width changes nothing where only one side is shown', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.localStorage.setItem('nightdokk:details-cover', '1');
+    window.localStorage.setItem('nightdokk:knowledge-contents', '0.5');
+  });
+  for (const { screen, route, card, handle } of [
+    { screen: tabletPortrait, route: 'agents/orchestrators/run-104/overview', card: '.run-panel', handle: details },
+    { screen: phone, route: 'knowledge/note-3', card: '.book-page', handle: contents },
+  ]) {
+    await page.setViewportSize(screen);
+    await page.goto(`/prototype.html#/${route}`);
+    const shown = await box(page, card);
+    const main = await box(page, 'main');
+    expect(shown.x).toBeGreaterThanOrEqual(main.x);
+    expect(shown.width).toBeGreaterThan(main.width * 0.85);
+    await expect(handle(page)).toBeHidden();
+  }
+});
