@@ -125,6 +125,19 @@ test('a switch that was cut off before the new version started makes a new copy'
   assert.equal(readFileSync(copy, 'utf8'), 'copy');
 });
 
+test('the version that starts counts as the running one before it is healthy', (context) => {
+  const { project, installed, store, start } = world(context);
+  store.change((state) => ({ ...state, running: installed }));
+  start();
+  assert.equal(store.read().running, project);
+});
+
+test('without the commit to go back to nothing is switched', async (context) => {
+  const { project, calls, store, tools, start } = world(context);
+  assert.equal(await start().next(project, { ...tools, output: async () => null }), project);
+  assert.deepEqual([calls, store.read().update.phase], [[], 'claimed']);
+});
+
 test('a slow copy at the start is not disturbed by the look for updates', async (context) => {
   context.mock.timers.enable({ apis: ['setInterval'] });
   for (const made of ['', null]) {
