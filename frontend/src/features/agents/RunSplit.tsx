@@ -1,7 +1,7 @@
 import { useCallback, type ReactNode } from 'react';
 import type { DetailTab } from '@/domain/detailTabs';
 import type { Run } from '@/domain/types';
-import { CoverPane, coverColumns, coveredList, uncoveredWidth, cx, EmptyState, Panel } from '@/ui';
+import { CoverPane, coveredList, uncoveredWidth, usePaneWidth, cx, EmptyState, Panel } from '@/ui';
 import { RunDetailPanel } from './RunDetailPanel';
 import { RunList, type RunListProps } from '@/features/run-list/RunList';
 
@@ -72,6 +72,7 @@ export function RunSplit({
   onOpenFullPage,
 }: RunSplitProps) {
   const listRef = useKeepTopRow();
+  const width = usePaneWidth('nightdokk:details-width');
   const list: RunListProps = {
     sessions,
     days,
@@ -87,7 +88,7 @@ export function RunSplit({
     },
   };
   return (
-    <div className={cx('run-split grid min-h-0 flex-1 grid-cols-1 grid-rows-1', selectedRun && coverColumns)}>
+    <div style={width.style} className="run-split grid min-h-0 flex-1 grid-cols-1 grid-rows-1">
       <div className={cx('run-split-list isolate flex min-h-0 min-w-0 flex-col gap-3', selectedRun && cx('max-lg:hidden', coveredList))}>
         {selectedRun ? <div className={uncoveredWidth}>{header}</div> : header}
         <Panel
@@ -101,7 +102,7 @@ export function RunSplit({
       </div>
 
       {selectedRun ? (
-        <CoverPane label="Resize run details" storageKey="nightdokk:details-cover">
+        <CoverPane label="Resize run details" width={width}>
           <RunDetailPanel
             run={selectedRun}
             session={session}

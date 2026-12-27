@@ -17,7 +17,7 @@ export { ChartMark, type ChartFact, type ChartMarkProps } from './ChartMark';
 export { Carousel, type CarouselProps } from './Carousel';
 export { Chip, type ChipProps } from './Chip';
 export { ComparisonBars } from './ComparisonBars';
-export { CoverPane, coverColumns, coveredList, uncoveredWidth, type CoverPaneProps } from './CoverPane';
+export { CoverPane, coveredList, uncoveredWidth, usePaneWidth, type CoverPaneProps } from './CoverPane';
 export { SplitHandle, useStoredShare, type SplitHandleProps, type SplitRange } from './SplitHandle';
 export { cx, focusRing } from './cx';
 export { addAttachments } from './attachments';

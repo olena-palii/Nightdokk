@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { laptop, phone, tabletLandscape, tabletPortrait } from './screens';
+import { laptop, monitor, phone, tabletLandscape, tabletPortrait } from './screens';
 
 const details = (page: Page) => page.getByRole('separator', { name: 'Resize run details' });
 const contents = (page: Page) => page.getByRole('separator', { name: 'Resize contents' });
@@ -20,7 +20,7 @@ async function drag(page: Page, handle: ReturnType<typeof details>, distance: nu
   await page.mouse.up();
 }
 
-for (const { width, height } of [laptop, tabletLandscape]) {
+for (const { width, height } of [monitor, laptop, tabletLandscape]) {
   for (const route of ['agents/orchestrators/run-104/overview', 'sessions/active/desk-7f3a/overview']) {
     test(`dragged details of ${route} cover the list without moving it at ${String(width)}x${String(height)}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
@@ -57,6 +57,12 @@ for (const { width, height } of [laptop, tabletLandscape]) {
       expect(widest.x).toBeLessThan(list.x + 120);
 
       await drag(page, details(page), width);
+      const narrowest = await box(page, '.run-panel');
+      expect(Math.abs(narrowest.width - 360)).toBeLessThanOrEqual(1);
+      expect(Math.abs(narrowest.x + narrowest.width - before.x - before.width)).toBeLessThanOrEqual(1);
+      expect(await box(page, '.run-split-list')).toEqual(list);
+
+      await details(page).dblclick();
       expect(await box(page, '.run-panel')).toEqual(before);
     });
   }
@@ -89,7 +95,7 @@ test('the Knowledge contents and the note share the width between two limits', a
 
 test('a kept width changes nothing where only one side is shown', async ({ page }) => {
   await page.addInitScript(() => {
-    window.localStorage.setItem('nightdokk:details-cover', '1');
+    window.localStorage.setItem('nightdokk:details-width', '1');
     window.localStorage.setItem('nightdokk:knowledge-contents', '0.5');
   });
   for (const { screen, route, card, handle } of [
@@ -104,4 +110,26 @@ test('a kept width changes nothing where only one side is shown', async ({ page 
     expect(shown.width).toBeGreaterThan(main.width * 0.85);
     await expect(handle(page)).toBeHidden();
   }
+});
+
+test('every tab of the narrowest details fits its width on a monitor', async ({ page }) => {
+  await page.setViewportSize(monitor);
+  await page.goto('/prototype.html#/agents/orchestrators/run-104/overview');
+  await details(page).press('Home');
+  const panel = page.locator('.run-panel');
+  const tabs = panel.getByRole('tab');
+  await expect(tabs.first()).toBeVisible();
+  const wide: string[] = [];
+  for (const tab of await tabs.all()) {
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    const spilled = await panel.evaluate((element) => {
+      const edge = element.getBoundingClientRect().right;
+      return [...element.querySelectorAll('[role="tabpanel"]')].some(
+        (part) => part.getBoundingClientRect().right > edge + 1 || part.scrollWidth > part.clientWidth + 1,
+      );
+    });
+    if (spilled) wide.push((await tab.textContent()) ?? '');
+  }
+  expect(wide).toEqual([]);
 });
