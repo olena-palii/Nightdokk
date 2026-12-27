@@ -17,7 +17,7 @@ from nightdokk.core.ports import UpdateCommandError
 from nightdokk.features.connected_devices.service import DeviceRegistry
 from nightdokk.features.device_gate.api import DeviceGate
 from nightdokk.features.updates.api import build_updates_router
-from nightdokk.features.updates.models import CommandStatus, UpdateStatus
+from nightdokk.features.updates.models import CommandStatus, MissingCommit, UpdateStatus
 from nightdokk.features.updates.service import InstallationService, UpdateCommand, UpdateService
 
 OLD, NEW = "a" * 40, "b" * 40
@@ -160,10 +160,16 @@ def test_newer_code_in_the_folder_of_the_running_version_asks_for_a_new_start() 
     command = FakeCommand()
     command.now("already_running", to={"commit": NEW})
 
-    shown = _shown(_page(command))
+    newer = MissingCommit(commit=NEW, short_commit=NEW[:7], title="Newer")
+
+    shown = _shown(_page(command, missing=(newer,)))
 
     assert shown["phase"] == "failed"
     assert "npm start" in shown["problem"]
+    after_the_start = _page(command, commit=NEW, behind=0)
+    assert _shown(after_the_start)["phase"] == "none"
+    after_a_pull = _page(command, commit="c" * 40, behind=0)
+    assert _shown(after_a_pull)["phase"] == "none"
 
 
 def test_a_press_that_loses_to_a_terminal_shows_the_update_of_the_terminal() -> None:
@@ -314,11 +320,11 @@ def test_a_silent_command_does_not_hold_the_request(
 ) -> None:
     monkeypatch.setattr(update_command, "_SECONDS", 0.2)
 
-    problem = _command(tmp_path, "exec sleep 60").start()
+    with pytest.raises(UpdateCommandError, match="may still begin"):
+        _command(tmp_path, "exec sleep 60").start()
 
     started[0].kill()
     assert started[0].wait() == -signal.SIGKILL
-    assert "may still begin" in (problem or "")
 
 
 def test_without_node_the_reason_is_given(tmp_path: Path) -> None:

@@ -88,8 +88,8 @@ class CommandStatus(BaseModel):
         return not self.supervised or not self.command_runs
 
 
-def installation_of(status: CommandStatus, running: str | None) -> Installation:
-    update = status.update
+def installation_of(status: CommandStatus, version: UpdateStatus) -> Installation:
+    update, running = status.update, version.commit
     if update is None:
         return Installation()
     commit = None if update.to is None else update.to.commit
@@ -107,7 +107,7 @@ def installation_of(status: CommandStatus, running: str | None) -> Installation:
             return Installation(phase="failed", short_commit=short, problem=update.problem)
         case "done" if commit is not None and commit == running:
             return Installation(phase="done", short_commit=short)
-        case "already_running" if commit != running:
+        case "already_running" if commit in {missing.commit for missing in version.missing}:
             return Installation(phase="failed", short_commit=short, problem=_ALREADY_THERE)
         case _:
             return Installation()

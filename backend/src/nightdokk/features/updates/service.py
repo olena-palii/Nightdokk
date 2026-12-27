@@ -164,7 +164,7 @@ class InstallationService:
         if self._command is None:
             return Installation(blocked=_NOT_BY_NPM_START, running_commit=self._version().commit)
         version = self._version()
-        shown = installation_of(_read(self._command), version.commit)
+        shown = installation_of(_read(self._command), version)
         return Installation.model_validate(
             {
                 **dict(shown),

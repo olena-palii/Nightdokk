@@ -46,7 +46,9 @@ class NodeUpdateCommand:
                 if said:
                     return None
                 if said is None:
-                    return f"npm run update is silent for {_SECONDS} seconds. It may still begin"
+                    raise UpdateCommandError(
+                        f"npm run update is silent for {_SECONDS} seconds. It may still begin"
+                    )
                 problem.seek(0)
                 return problem.read().decode(errors="replace").strip() or "The update did not begin"
         except OSError as exc:
