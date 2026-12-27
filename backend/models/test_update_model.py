@@ -36,5 +36,10 @@ def test_the_lock_keeps_the_work_when_the_old_backend_is_not_ended_first() -> No
 
     assert explore(Model(without=not_ended)).broken == set()
 
-    without_a_lock = not_ended | {Protection.LOCK_THE_DATABASE}
-    assert "saved work is lost" in explore(Model(without=without_a_lock)).broken
+
+def test_ending_the_old_backend_first_keeps_the_work_without_the_lock() -> None:
+    no_lock = frozenset({Protection.LOCK_THE_DATABASE})
+    neither = no_lock | {Protection.END_THE_OLD_FIRST}
+
+    assert explore(Model(without=no_lock, failures=0)).broken == set()
+    assert "saved work is lost" in explore(Model(without=neither, failures=0)).broken
