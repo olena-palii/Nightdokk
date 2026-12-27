@@ -1,0 +1,60 @@
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+
+const NOTHING_YET = { project: null, current: null, previous: null, update: null };
+const SQLITE_BUSY = 5;
+
+export function versionsFolder(databasePath) {
+  return path.join(path.dirname(databasePath), 'versions');
+}
+
+export function holdLock(folder, name) {
+  mkdirSync(folder, { recursive: true });
+  const lock = new DatabaseSync(path.join(folder, `${name}.lock`));
+  try {
+    lock.exec('PRAGMA busy_timeout = 0; BEGIN EXCLUSIVE');
+  } catch (error) {
+    lock.close();
+    if (error.errcode === SQLITE_BUSY) return null;
+    throw error;
+  }
+  return { release: () => lock.close() };
+}
+
+export class UpdateStore {
+  #database;
+
+  constructor(folder) {
+    mkdirSync(folder, { recursive: true });
+    this.#database = new DatabaseSync(path.join(folder, 'state.db'));
+    this.#database.exec(`
+      PRAGMA busy_timeout = 5000;
+      PRAGMA synchronous = FULL;
+      PRAGMA fullfsync = ON;
+      CREATE TABLE IF NOT EXISTS state (id INTEGER PRIMARY KEY CHECK (id = 1), json TEXT NOT NULL);
+    `);
+  }
+
+  read() {
+    const row = this.#database.prepare('SELECT json FROM state').get();
+    return row ? JSON.parse(row.json) : NOTHING_YET;
+  }
+
+  change(next) {
+    this.#database.exec('BEGIN IMMEDIATE');
+    try {
+      const state = next(this.read());
+      if (state) this.#database.prepare('INSERT OR REPLACE INTO state (id, json) VALUES (1, ?)').run(JSON.stringify(state));
+      this.#database.exec('COMMIT');
+      return state;
+    } catch (error) {
+      if (this.#database.isTransaction !== false) this.#database.exec('ROLLBACK');
+      throw error;
+    }
+  }
+
+  close() {
+    this.#database.close();
+  }
+}

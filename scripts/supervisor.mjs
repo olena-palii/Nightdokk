@@ -30,7 +30,7 @@ function signalGroup(leader, signal) {
   }
 }
 
-async function endGroup(leader, waitMs) {
+export async function endGroup(leader, waitMs) {
   for (const signal of ['SIGTERM', 'SIGKILL']) {
     if (!signalGroup(leader, signal)) return true;
     const deadline = Date.now() + waitMs;
