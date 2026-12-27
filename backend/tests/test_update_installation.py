@@ -159,6 +159,15 @@ def test_success_is_shown_only_by_the_new_version() -> None:
     assert _shown(_page(command, commit=OLD))["phase"] == "none"
 
 
+def test_an_update_with_nothing_to_install_says_so_only_for_the_running_version() -> None:
+    command = FakeCommand()
+    command.now("already_running", to={"commit": NEW})
+
+    shown = _shown(_page(command, commit=NEW))
+    assert (shown["phase"], shown["short_commit"]) == ("newest", NEW[:7])
+    assert _shown(_page(command, commit=OLD))["phase"] == "none"
+
+
 @pytest.mark.parametrize(
     "result",
     [

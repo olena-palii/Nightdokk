@@ -47,14 +47,18 @@ export function useApiInstallation(shown: boolean, version: UpdatesStore['versio
     source.current = fresh;
     return () => {
       fresh.stop();
+      source.current = null;
       setReading(afterLeaving);
     };
   }, [shown, show]);
 
   const startUpdate = useCallback(async () => {
+    const asked = source.current;
     try {
-      show(await api.startUpdate(AbortSignal.timeout(START_MS)));
-      source.current?.readAgain();
+      const installation = await api.startUpdate(AbortSignal.timeout(START_MS));
+      if (asked === null || asked !== source.current) return;
+      show(installation);
+      asked.readAgain();
     } catch (error) {
       const refused = error instanceof ApiError && error.status === REFUSED;
       const reason = error instanceof Error ? error.message : String(error);

@@ -1,5 +1,5 @@
 export interface Installation {
-  phase: 'none' | 'preparing' | 'switching' | 'stuck' | 'done' | 'failed';
+  phase: 'none' | 'preparing' | 'switching' | 'stuck' | 'done' | 'newest' | 'failed';
   step: string | null;
   short_commit: string | null;
   problem: string | null;

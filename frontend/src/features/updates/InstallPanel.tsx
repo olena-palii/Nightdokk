@@ -35,6 +35,15 @@ function Restarting({ since }: { since: number }) {
 
 const nameOf = (commit: string | null) => (commit === null ? '' : ` ${commit}`);
 
+function Updated({ value }: { value: Installation }) {
+  return (
+    <p className="text-style-body">
+      Nightdokk was updated to version{nameOf(value.short_commit)}.
+      {value.start_again ? ' A part of it works only after you stop Nightdokk on the computer and run npm start.' : null}
+    </p>
+  );
+}
+
 function Phase({ value }: { value: Installation }) {
   const { phase, short_commit: commit, blocked } = value;
   const problem = value.problem ?? 'the reason is unknown';
@@ -48,12 +57,9 @@ function Phase({ value }: { value: Installation }) {
     case 'failed':
       return <Problem>{`The last update failed, and the previous version keeps running. ${problem}`}</Problem>;
     case 'done':
-      return (
-        <p className="text-style-body">
-          Nightdokk was updated to version{nameOf(commit)}.
-          {value.start_again ? ' A part of it works only after you stop Nightdokk on the computer and run npm start.' : null}
-        </p>
-      );
+      return <Updated value={value} />;
+    case 'newest':
+      return <p className="text-style-body">Nothing was installed. Version{nameOf(commit)} was already the newest.</p>;
     case 'none':
       return blocked === null ? <p className="text-style-caption">{ABOUT}</p> : null;
   }

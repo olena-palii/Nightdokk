@@ -16,7 +16,7 @@ import {
 const UNDER_WAY = ['preparing', 'switching'];
 const commit = fc.constantFrom('aaaaaaa', 'bbbbbbb');
 const installation = fc.record({
-  phase: fc.constantFrom('none', 'preparing', 'switching', 'stuck', 'done', 'failed'),
+  phase: fc.constantFrom('none', 'preparing', 'switching', 'stuck', 'done', 'newest', 'failed'),
   step: fc.option(fc.string()),
   short_commit: fc.option(commit),
   problem: fc.option(fc.string()),

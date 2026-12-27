@@ -292,6 +292,35 @@ describe('the product Settings page', () => {
       expect(await screen.findByRole('button', { name: 'Update and reload' })).toBeDisabled();
     });
 
+    it('ignores the answer to a press that comes after you left the section', async () => {
+      const answering = globalThis.fetch;
+      let answerPress: (response: Response) => void = () => undefined;
+      vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+        init?.method === 'POST' ? new Promise<Response>((resolve) => (answerPress = resolve)) : answering(url, init),
+      );
+      await press();
+      act(() => {
+        window.location.hash = '#/settings/general';
+      });
+      await screen.findByRole('switch', { name: 'Daily backups' });
+      vi.stubGlobal('fetch', () => new Promise(() => undefined));
+      await act(async () => {
+        answerPress(await reply({ ...notStarted, phase: 'failed', problem: 'no network' }, 202));
+        await vi.advanceTimersByTimeAsync(100);
+      });
+      act(() => {
+        window.location.hash = '#/settings/update';
+      });
+      expect(await screen.findByRole('button', { name: 'Update and reload' })).toBeDisabled();
+      expect(screen.queryByText(/no network/)).not.toBeInTheDocument();
+    });
+
+    it('says that nothing was installed when the version was already the newest', async () => {
+      await answers({ phase: 'newest', short_commit: 'aaaaaaa' });
+      expect(screen.getByText('Nothing was installed. Version aaaaaaa was already the newest.')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Update and reload' })).toBeEnabled();
+    });
+
     it('reloads also when only the state of the update told the first version', async () => {
       cleanup();
       const answering = globalThis.fetch;

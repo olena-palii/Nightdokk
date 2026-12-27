@@ -12,7 +12,7 @@ _STUCK = (
 )
 
 
-InstallationPhase = Literal["none", "preparing", "switching", "stuck", "done", "failed"]
+InstallationPhase = Literal["none", "preparing", "switching", "stuck", "done", "newest", "failed"]
 
 
 class Installation(BaseModel):
@@ -75,6 +75,8 @@ def installation_of(status: CommandStatus, running: str | None) -> Installation:
             return Installation(phase="failed", short_commit=short, problem=update.problem)
         case "done" if commit is not None and commit == running:
             return Installation(phase="done", short_commit=short, start_again=status.start_again)
+        case "already_running" if commit is not None and commit == running:
+            return Installation(phase="newest", short_commit=short)
         case _:
             return Installation()
 
