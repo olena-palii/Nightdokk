@@ -57,7 +57,7 @@ export class Supervisor {
     this.#limits = { ...LIMITS, ...limits };
   }
 
-  async run(folder, onHealthy = () => {}) {
+  async run(folder, { onHealthy = () => {}, onRestart = () => {} } = {}) {
     let restarts = [];
     while (true) {
       const { healthy, code, problem } = await this.#start(folder, onHealthy);
@@ -74,6 +74,7 @@ export class Supervisor {
         return 1;
       }
       console.log('Restarting the backend');
+      onRestart();
     }
   }
 

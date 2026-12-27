@@ -41,7 +41,7 @@ async function world(context, { orders = {}, limits = {}, command = null, buildP
   const script = path.join(root, 'backend.mjs');
   writeFileSync(script, FAKE_BACKEND);
   const waiting = new Map();
-  const seen = { pids: [], children: [], folders: [], events: [], aliveAtBoot: [], healthy: 0 };
+  const seen = { pids: [], children: [], restartedAfter: [], folders: [], events: [], aliveAtBoot: [], healthy: 0 };
 
   const happens = (event) => {
     if (!waiting.has(event)) waiting.set(event, Promise.withResolvers());
@@ -82,7 +82,11 @@ async function world(context, { orders = {}, limits = {}, command = null, buildP
     boss.close();
     rmSync(root, { recursive: true, force: true });
   });
-  const run = () => supervisor.run('/code', (pages) => happens(`healthy ${++seen.healthy}`).resolve(pages));
+  const run = () =>
+    supervisor.run('/code', {
+      onHealthy: (pages) => happens(`healthy ${++seen.healthy}`).resolve(pages),
+      onRestart: () => seen.restartedAfter.push(seen.pids.length),
+    });
   return { supervisor, seen, run, bossUrl, happens: (event) => happens(event).promise };
 }
 
@@ -341,6 +345,7 @@ test('every start builds the pages again and waits for them', async (context) =>
   assert.equal(seen.healthy, 1);
   slow.resolve('pages 2');
   assert.equal(await happens('healthy 2'), 'pages 2');
+  assert.deepEqual(seen.restartedAfter, [1]);
   supervisor.stop();
   assert.equal(await ended, 0);
 });

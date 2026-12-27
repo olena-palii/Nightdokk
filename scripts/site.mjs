@@ -5,6 +5,7 @@ import path from 'node:path';
 import { pipeline } from 'node:stream';
 
 const THIS_COMPUTER = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
+const ASSETS = '/assets/';
 const LOOPBACK = ['127.0.0.1', '::1'];
 const NO_IPV6 = new Set(['EADDRNOTAVAIL', 'EAFNOSUPPORT']);
 const TYPES = {
@@ -58,6 +59,8 @@ function listen(server, port, address) {
 export class Site {
   #backendPort;
   #pages = new Map();
+  #earlierPages = new Map();
+  #open = false;
   #servers = [];
 
   constructor(backendPort) {
@@ -65,7 +68,13 @@ export class Site {
   }
 
   show(pages) {
+    this.#earlierPages = this.#pages;
     this.#pages = pages;
+    this.#open = true;
+  }
+
+  closeApi() {
+    this.#open = false;
   }
 
   async open(preferred) {
@@ -106,17 +115,19 @@ export class Site {
       return;
     }
     const [address] = request.url.split('?');
-    if (address.startsWith('/api/')) this.#forward(request, response);
-    else this.#sendPage(address === '/' ? '/index.html' : address, request.method, response);
+    if (address.startsWith('/api/')) {
+      if (this.#open) this.#forward(request, response);
+      else response.destroy();
+    } else this.#sendPage(address === '/' ? '/index.html' : address, request.method, response);
   }
 
   #sendPage(address, method, response) {
-    const page = this.#pages.get(address);
+    const named = address.startsWith(ASSETS);
+    const page = this.#pages.get(address) ?? (named ? this.#earlierPages.get(address) : undefined);
     if (!page || !['GET', 'HEAD'].includes(method)) {
       response.writeHead(page ? 405 : 404).end();
       return;
     }
-    const named = address.startsWith('/assets/');
     response.writeHead(200, {
       'Content-Type': page.type,
       'Content-Length': page.body.length,

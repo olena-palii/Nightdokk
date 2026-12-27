@@ -192,3 +192,25 @@ test('an upload that the page breaks off reaches the backend as broken off, and 
   assert.equal(await broken.promise, false);
   assert.equal(await (await fetch(`${url}/api/health`)).text(), 'ok');
 });
+
+test('from a restart until the new pages are shown the API is closed, also when the backend already answers', async (context) => {
+  const backend = await listening(context, (_, answer) => answer.end('ok'));
+  const { site, url } = await opened(context, backend.port);
+  site.closeApi();
+  await assert.rejects(fetch(`${url}/api/health`), TypeError);
+  assert.equal(await (await fetch(url)).text(), 'home');
+  site.show(pagesOf({ '/index.html': 'new home' }));
+  assert.equal(await (await fetch(`${url}/api/health`)).text(), 'ok');
+});
+
+test('a page of the build before still finds its files, and nothing else of that build', async (context) => {
+  const { site, url } = await opened(context, 1, { '/index.html': 'one', '/old.html': 'one', '/assets/one.js': 'one' });
+  site.show(pagesOf({ '/index.html': 'two', '/assets/two.js': 'two' }));
+  const get = async (address) => {
+    const answer = await fetch(`${url}${address}`);
+    return answer.ok ? answer.text() : answer.status;
+  };
+  assert.deepEqual([await get('/'), await get('/assets/one.js'), await get('/old.html')], ['two', 'one', 404]);
+  site.show(pagesOf({ '/index.html': 'three' }));
+  assert.deepEqual([await get('/assets/two.js'), await get('/assets/one.js')], ['two', 404]);
+});

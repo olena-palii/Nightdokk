@@ -288,7 +288,7 @@ async function runStack(mode) {
     }
   };
   if (mode === 'start') console.log('Building the site...');
-  stop(await supervisor.run(folder, show));
+  stop(await supervisor.run(folder, { onHealthy: show, onRestart: () => site?.closeApi() }));
   await frontendExited;
   process.exit(exitCode);
 }
