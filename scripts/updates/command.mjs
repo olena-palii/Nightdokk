@@ -7,9 +7,12 @@ import { holdLock, UpdateStore, versionsFolder } from './store.mjs';
 const LIMIT_MS = 30 * 60_000;
 const STOPPED = 'The update was stopped';
 
+function waitingVersion(update) {
+  return update?.phase === 'ready' ? update.to : (update?.waiting ?? null);
+}
+
 function keptFolders({ current, previous, update }) {
-  const waiting = update?.phase === 'ready' ? update.to : null;
-  return [current, previous, waiting].filter(Boolean).map(({ folder }) => folder);
+  return [current, previous, waitingVersion(update)].filter(Boolean).map(({ folder }) => folder);
 }
 
 export class UpdateCommand {
@@ -53,9 +56,10 @@ export class UpdateCommand {
 
   async #prepare(store, to) {
     const started = { id: randomUUID(), startedAt: new Date().toISOString() };
+    const waiting = waitingVersion(store.read().update);
     const record = (update) => store.change((state) => ({ ...state, project: this.#project, update: { ...started, ...update } })).update;
     const onStep = (step) => {
-      record({ phase: 'preparing', step });
+      record({ phase: 'preparing', step, waiting });
       console.log(`Update: ${step}`);
     };
     const installer = new Installer({
@@ -70,11 +74,12 @@ export class UpdateCommand {
       const running = { commit: await installer.commitOf(this.#code), folder: this.#code };
       const installed = await installer.install({ project: this.#project, running, databasePath: this.#databasePath, to });
       if (this.#programs.stopReason) throw new Error(this.#programs.stopReason);
-      if (!installed) return record({ phase: 'up_to_date', to: running });
+      if (!installed) return record({ phase: 'already_running', to: running });
       return record({ phase: 'ready', to: installed });
     } catch (error) {
       const problem = this.#programs.stopReason ?? error.message;
-      return record({ phase: 'failed', problem });
+      removeUnused(this.#versions, keptFolders(store.read()));
+      return record(waiting ? { phase: 'ready', to: waiting, problem } : { phase: 'failed', problem });
     }
   }
 }
@@ -85,12 +90,12 @@ export async function runUpdate(args, places) {
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => command.stop());
   process.stdout.on('error', () => {});
   const { phase, problem, to: version } = await command.run({ to }).catch((error) => ({ phase: 'failed', problem: error.message }));
-  if (phase === 'failed') {
+  if (problem) {
     console.error(`Nothing was updated. ${problem}`);
     return 1;
   }
   const name = version.commit.slice(0, 7);
-  if (phase === 'up_to_date') console.log(`Version ${name} is already the newest`);
+  if (phase === 'already_running') console.log(`Version ${name} already runs, so there is nothing to install`);
   else console.log(`Version ${name} is installed in ${version.folder}. Nightdokk does not switch to it yet`);
   return 0;
 }
