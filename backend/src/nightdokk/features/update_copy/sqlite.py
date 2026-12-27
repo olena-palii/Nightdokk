@@ -71,6 +71,23 @@ def _fold_log_into(path: Path, busy_seconds: float) -> None:
         raise RuntimeError(f"{path} is in use")
 
 
+def _refuse_shared_files(*databases: Path) -> None:
+    seen: set[Path] = set()
+    for database in databases:
+        pending = _beside(database, ".pending")
+        files = {_beside(path, end) for path in (database, pending) for end in ("", "-wal", "-shm")}
+        if seen & files:
+            raise RuntimeError(f"{database} is already used for another copy of the database")
+        seen |= files
+
+
+def _check_every_page(copy: Path, busy_seconds: float) -> None:
+    with closing(sqlite3.connect(copy, timeout=busy_seconds)) as conn:
+        found = conn.execute("PRAGMA integrity_check(1)").fetchone()[0]
+    if found != "ok":
+        raise RuntimeError(f"The copy {copy} is damaged: {found}")
+
+
 class UpdateCopy:
     def __init__(self, database: Path, copy: Path, *, busy_seconds: float = 5) -> None:
         self._busy_seconds = busy_seconds
@@ -79,6 +96,7 @@ class UpdateCopy:
 
     @_database_errors()
     def make(self) -> None:
+        _refuse_shared_files(self._database, self._copy)
         if not self._database.is_file():
             raise FileNotFoundError(f"There is no database at {self._database}")
         self._copy.parent.mkdir(parents=True, exist_ok=True)
@@ -99,6 +117,7 @@ class UpdateCopy:
 
     @_database_errors()
     def restore(self, replaced: Path) -> bool:
+        _refuse_shared_files(self._database, self._copy, replaced)
         current = _applied(self._database, self._busy_seconds)
         if not self._copy.exists():
             known = {path.name for path in migration_files(migration_directories())}
@@ -110,6 +129,7 @@ class UpdateCopy:
             raise RuntimeError(f"The copy {self._copy} cannot be read")
         if current == before:
             return False
+        _check_every_page(self._copy, self._busy_seconds)
         keep_only_current_access(self._copy, self._database)
         _fold_log_into(self._copy, self._busy_seconds)
         _sync(self._copy)
@@ -127,8 +147,10 @@ class UpdateCopy:
         if log.exists():
             log.replace(_beside(replaced, "-wal"))
         _remove_logs(self._database)
+        _sync(replaced.parent)
         self._copy.replace(self._database)
         _sync(self._database.parent)
+        _sync(self._copy.parent)
 
     def _is_kept_as(self, replaced: Path) -> bool:
         return replaced.exists() and replaced.samefile(self._database)

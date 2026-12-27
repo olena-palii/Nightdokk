@@ -10,6 +10,7 @@ from nightdokk.adapters.sqlite.database import Database
 from nightdokk.features.connected_devices.models import Device, NetworkAddress
 
 _logger = logging.getLogger(__name__)
+_UNREADABLE = (sqlite3.SQLITE_ERROR, sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB)
 
 
 @contextmanager
@@ -38,7 +39,9 @@ def _tokens_with_access(database: Path) -> set[bytes] | None:
             if conn.execute("SELECT 1 FROM remote_access").fetchone() is None:
                 return None
             return {row[0] for row in conn.execute("SELECT token_digest FROM connected_devices")}
-    except sqlite3.Error:
+    except sqlite3.Error as error:
+        if (error.sqlite_errorcode or 0) & 0xFF not in _UNREADABLE:
+            raise
         _logger.warning("Remote access is turned off: its devices cannot be read", exc_info=True)
         return None
 
