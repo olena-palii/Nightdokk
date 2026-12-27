@@ -383,6 +383,9 @@ model {
         settings = module 'settings/' {
           description 'Reads and changes the saved settings, such as daily backups'
         }
+        update_copy = module 'update_copy/' {
+          description 'Copies the database before an update and puts the copy back when the update fails'
+        }
         updates = module 'updates/' {
           description 'Says which commit is running and how far it is behind main'
         }
@@ -593,6 +596,8 @@ model {
   control.features.doctor_database -[uses]-> control.adapters.sqlite 'reads the database through'
   control.features.doctor_database -[uses]-> control.core.ports 'uses'
   control.features.settings -[uses]-> control.services.retention 'turns backups on and off through'
+  control.features.update_copy -[uses]-> control.features.connected_devices 'keeps removed devices out through'
+  control.features.update_copy -[uses]-> control.adapters.sqlite 'copies the database through'
   control.features.updates -[uses]-> control.core.ports 'reads the time and compares commits through'
   control.features.issues -[uses]-> control.adapters.sqlite 'stores issues and reads runs through'
   control.features.issues -[uses]-> control.core.ports 'uses'
