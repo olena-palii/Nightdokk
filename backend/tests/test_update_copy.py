@@ -356,7 +356,7 @@ def test_a_first_copy_is_durable_with_its_folder(
     assert synced[-2:] == [dock.versions, dock.versions.parent]
 
 
-@pytest.mark.parametrize("step", ["link", "rename"])
+@pytest.mark.parametrize("step", ["link", "logs", "rename"])
 def test_a_restore_that_fails_keeps_the_database_replaced_before(
     dock: Dock, monkeypatch: pytest.MonkeyPatch, step: str
 ) -> None:
@@ -374,6 +374,13 @@ def test_a_restore_that_fails_keeps_the_database_replaced_before(
     def cut_off(*_: object) -> None:
         raise OSError("cut off")
 
+    unlink = Path.unlink
+
+    def cut_off_at_its_logs(path: Path, missing_ok: bool = False) -> None:
+        if path.name == "replaced.db-shm":
+            cut_off()
+        unlink(path, missing_ok=missing_ok)
+
     def cut_off_at_the_replaced(source: Path, target: Path) -> None:
         if target == dock.replaced:
             cut_off()
@@ -382,6 +389,8 @@ def test_a_restore_that_fails_keeps_the_database_replaced_before(
     with monkeypatch.context() as patched:
         if step == "link":
             patched.setattr(os, "link", cut_off)
+        elif step == "logs":
+            patched.setattr(Path, "unlink", cut_off_at_its_logs)
         else:
             patched.setattr(Path, "replace", cut_off_at_the_replaced)
         assert dock.run("restore") == 1
