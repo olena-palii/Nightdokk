@@ -16,7 +16,8 @@ def test_every_order_of_steps_ends_with_no_backend_left() -> None:
         (Protection.NO_LAUNCH_AFTER_STOP, "a stop is ignored"),
         (Protection.WAIT_FOR_THE_OLD_ONE, "two backends run"),
         (Protection.END_AN_UNHEALTHY_ONE, "a backend is left behind"),
-        (Protection.KILL_AT_THE_DEADLINE, "it never ends"),
+        (Protection.KILL_AT_THE_DEADLINE, "only the user can end it"),
+        (Protection.PREPARE_BEFORE_THE_DEADLINE, "only the user can end it"),
         (Protection.LIMIT_RESTARTS, "it restarts without a limit"),
     ],
 )

@@ -5,6 +5,7 @@ from enum import Enum, auto
 
 class Phase(Enum):
     LAUNCH = auto()
+    STUCK_BEFORE_LAUNCH = auto()
     WATCH = auto()
     DONE = auto()
 
@@ -22,6 +23,7 @@ class Protection(Enum):
     END_AN_UNHEALTHY_ONE = auto()
     KILL_AT_THE_DEADLINE = auto()
     LIMIT_RESTARTS = auto()
+    PREPARE_BEFORE_THE_DEADLINE = auto()
 
 
 RESTARTS = 3
@@ -44,19 +46,25 @@ class Model:
     def _has(self, protection: Protection) -> bool:
         return self.without is not protection
 
+    def stopped_by_the_user(self, state: State) -> Iterator[State]:
+        if state.phase is not Phase.DONE and not state.stop_requested:
+            runs = state.backend is not Backend.NONE
+            yield replace(state, stop_requested=True, signalled=state.signalled or runs)
+
     def next_states(self, state: State) -> Iterator[State]:
         if state.phase is Phase.DONE:
             return
-        if not state.stop_requested:
-            runs = state.backend is not Backend.NONE
-            yield replace(state, stop_requested=True, signalled=state.signalled or runs)
-        if state.phase is Phase.LAUNCH:
+        if state.phase is Phase.STUCK_BEFORE_LAUNCH:
+            if state.stop_requested or self._has(Protection.PREPARE_BEFORE_THE_DEADLINE):
+                yield replace(state, phase=Phase.DONE)
+        elif state.phase is Phase.LAUNCH:
             yield from self._launch(state)
         elif state.backend is not Backend.NONE:
             yield from self._watch(state)
 
     def _launch(self, state: State) -> Iterator[State]:
         yield replace(state, phase=Phase.DONE)
+        yield replace(state, phase=Phase.STUCK_BEFORE_LAUNCH)
         if state.stop_requested and self._has(Protection.NO_LAUNCH_AFTER_STOP):
             return
         second = state.backend is not Backend.NONE
@@ -104,7 +112,7 @@ def broken(state: State, *, last: bool) -> set[str]:
         "two backends run": state.second,
         "a backend is left behind": done and state.backend is not Backend.NONE,
         "it restarts without a limit": state.restarts > RESTARTS,
-        "it never ends": last and not done,
+        "only the user can end it": last and not done,
         "a stop is ignored": state.stop_requested
         and state.backend is not Backend.NONE
         and not state.signalled,
@@ -125,7 +133,7 @@ def explore(model: Model) -> Explored:
         state = waiting.pop()
         after = set(model.next_states(state))
         found |= broken(state, last=not after)
-        fresh = after - seen
+        fresh = (after | set(model.stopped_by_the_user(state))) - seen
         seen |= fresh
         waiting.extend(fresh)
     return Explored(len(seen), found)

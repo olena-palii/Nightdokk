@@ -54,22 +54,38 @@ export class Supervisor {
 
   stop() {
     this.#stopping = true;
-    for (const running of this.#running) this.#end(running);
+    this.#endAll();
   }
 
   async #start(folder, onHealthy) {
+    const late = new AbortController();
+    const deadline = setTimeout(() => {
+      late.abort();
+      this.#endAll();
+    }, this.#limits.healthMs);
+    try {
+      return await this.#startBefore(late.signal, folder, () => {
+        clearTimeout(deadline);
+        if (!this.#stopping) onHealthy();
+      });
+    } finally {
+      clearTimeout(deadline);
+    }
+  }
+
+  async #startBefore(late, folder, onHealthy) {
     const command = await this.#backendCommand(folder, (...program) => this.#output(...program));
     const backend = command && this.#launch(...command);
     if (!backend) return { healthy: false, code: 1 };
-    const healthy = await this.#becomesHealthy(backend);
+    const healthy = await this.#becomesHealthy(backend, late);
     if (!healthy) this.#end(backend);
-    else if (!this.#stopping) onHealthy();
+    else onHealthy();
     return { healthy, code: await backend.exited };
   }
 
-  async #becomesHealthy(backend) {
+  async #becomesHealthy(backend, late) {
     const waiting = new AbortController();
-    const signal = AbortSignal.any([waiting.signal, AbortSignal.timeout(this.#limits.healthMs)]);
+    const signal = AbortSignal.any([waiting.signal, late]);
     try {
       return await Promise.race([answers(this.#healthUrl, signal), backend.exited.then(() => false)]);
     } finally {
@@ -103,6 +119,10 @@ export class Supervisor {
       child.once('close', (code) => ended(code ?? 1));
     });
     return running;
+  }
+
+  #endAll() {
+    for (const running of this.#running) this.#end(running);
   }
 
   #end({ child, exited }) {

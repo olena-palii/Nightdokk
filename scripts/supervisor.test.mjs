@@ -203,6 +203,15 @@ test('a stop while the next start is prepared ends the preparation and starts no
   assert.deepEqual(seen.pids, []);
 });
 
+test('a preparation that never ends is ended at the deadline', async (context) => {
+  const { seen, run } = await world(context, {
+    command: ({ output }) => output(process.execPath, ['-e', 'setInterval(() => {}, 1e6)'], {}),
+    limits: { healthMs: 300 },
+  });
+  assert.equal(await run(), 1);
+  assert.deepEqual(seen.pids, []);
+});
+
 test('a stop right before the launch starts no backend', async (context) => {
   const asked = Promise.withResolvers();
   const prepared = Promise.withResolvers();
