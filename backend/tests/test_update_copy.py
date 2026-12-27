@@ -284,7 +284,8 @@ def test_a_restore_that_was_cut_off_can_be_repeated(
 
             def replace_and_cut_off(source: Path, target: Path) -> None:
                 replace(source, target)
-                cut_off()
+                if source == dock.copy:
+                    cut_off()
 
             patched.setattr(Path, "replace", replace_and_cut_off)
         else:
@@ -292,9 +293,43 @@ def test_a_restore_that_was_cut_off_can_be_repeated(
         assert dock.run("restore") == 1
 
     assert dock.path.exists()
+    assert dock.copy.exists() == (step != "replaced")
+    assert dock.is_old() == (step == "replaced")
     assert dock.run("restore") == 0
     assert dock.is_old()
     assert dock.devices() == ["phone"]
+
+
+def test_a_copy_can_be_read_by_nobody_else_from_its_creation(
+    dock: Dock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dock.path.chmod(0o600)
+    pending = dock.versions / "before-update.db.pending"
+    seen: list[int] = []
+    backup_to = Database.backup_to
+
+    def look_and_back_up(database: Database, target: Path) -> None:
+        seen.append(pending.stat().st_mode & 0o777)
+        backup_to(database, target)
+
+    monkeypatch.setattr(Database, "backup_to", look_and_back_up)
+    assert dock.run("make") == 0
+    dock.update()
+    assert dock.run("restore") == 0
+
+    assert seen == [0o600]
+    assert dock.path.stat().st_mode & 0o777 == 0o600
+
+
+def test_a_first_copy_is_durable_with_its_folder(
+    dock: Dock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    synced: list[Path] = []
+    monkeypatch.setattr(copy_files, "_sync", synced.append)
+
+    assert dock.run("make") == 0
+
+    assert synced[-2:] == [dock.versions, dock.versions.parent]
 
 
 def test_a_new_copy_does_not_take_over_the_log_of_an_earlier_one(dock: Dock) -> None:
