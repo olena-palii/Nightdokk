@@ -223,9 +223,20 @@ export class VersionSwitch {
   }
 
   #copyTool(folder, { output }, action) {
-    const files = ['--copy', this.#copy, ...(action === 'restore' ? ['--replaced', this.#replaced] : [])];
     const backend = path.join(folder, 'backend');
-    const python = ['--directory', backend, 'run', '--frozen', 'python', '-m', 'nightdokk', 'update-copy', action, ...files];
+    const python = [
+      '--directory',
+      backend,
+      'run',
+      '--frozen',
+      'python',
+      '-m',
+      'nightdokk',
+      'update-copy',
+      action,
+      '--folder',
+      this.#versions,
+    ];
     return output('uv', python, { env: this.#env });
   }
 
