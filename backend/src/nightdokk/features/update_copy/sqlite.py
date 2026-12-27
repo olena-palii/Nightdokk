@@ -15,6 +15,8 @@ from nightdokk.adapters.sqlite.database import (
 from nightdokk.features.connected_devices.sqlite import keep_only_current_access
 
 _BROKEN = (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB)
+_SHARED_FIRST = 0x40000002
+_SHARED_SIZE = 510
 
 
 def _is_broken(error: sqlite3.Error) -> bool:
@@ -62,43 +64,56 @@ def _remove_logs(path: Path) -> None:
         _beside(path, suffix).unlink(missing_ok=True)
 
 
-def _applied(path: Path, busy_seconds: float) -> set[str] | None:
-    if not _exists(path):
-        return None
+def _applied(conn: sqlite3.Connection) -> set[str] | None:
     try:
-        with closing(
-            sqlite3.connect(f"{path.as_uri()}?mode=rw", uri=True, timeout=busy_seconds)
-        ) as conn:
-            return applied_migrations(conn)
+        return applied_migrations(conn)
     except sqlite3.Error as error:
         if _is_broken(error):
             return None
         raise
 
 
-@contextmanager
-def _only_user_of(path: Path, busy_seconds: float) -> Generator[None]:
-    with closing(sqlite3.connect(path, timeout=busy_seconds, isolation_level=None)) as conn:
-        try:
-            mode = conn.execute("PRAGMA journal_mode = DELETE").fetchone()[0]
-            if mode != "delete":
-                raise RuntimeError(f"{path} is in use")
-            conn.execute("BEGIN EXCLUSIVE")
-        except sqlite3.Error as error:
-            if not _is_broken(error):
-                raise RuntimeError(f"{path} is in use: {error}") from error
-        yield
-
-
-def _damage(path: Path, busy_seconds: float) -> str | None:
+def _damage(conn: sqlite3.Connection) -> str | None:
     try:
-        with closing(sqlite3.connect(path, timeout=busy_seconds)) as conn:
-            found = conn.execute("PRAGMA integrity_check(1)").fetchone()[0]
+        found = conn.execute("PRAGMA integrity_check(1)").fetchone()[0]
     except sqlite3.Error as error:
         if _is_broken(error):
             return str(error)
         raise
     return None if found == "ok" else found
+
+
+def _locked_exclusively(path: Path, conn: sqlite3.Connection) -> bool:
+    try:
+        mode = conn.execute("PRAGMA journal_mode = DELETE").fetchone()[0]
+        if mode != "delete":
+            raise RuntimeError(f"{path} is in use")
+        conn.execute("BEGIN EXCLUSIVE")
+    except sqlite3.Error as error:
+        if _is_broken(error):
+            return False
+        raise RuntimeError(f"{path} is in use: {error}") from error
+    return True
+
+
+@contextmanager
+def _lock_of_readers(path: Path) -> Generator[None]:
+    with path.open("r+b") as file:
+        try:
+            fcntl.lockf(file, fcntl.LOCK_EX | fcntl.LOCK_NB, _SHARED_SIZE, _SHARED_FIRST)
+        except (BlockingIOError, PermissionError) as error:
+            raise RuntimeError(f"{path} is in use") from error
+        yield
+
+
+@contextmanager
+def _only_user_of(path: Path, busy_seconds: float) -> Generator[sqlite3.Connection | None]:
+    with closing(sqlite3.connect(path, timeout=busy_seconds, isolation_level=None)) as conn:
+        if _locked_exclusively(path, conn):
+            yield conn
+            return
+    with _lock_of_readers(path):
+        yield None
 
 
 class UpdateCopy:
@@ -136,7 +151,13 @@ class UpdateCopy:
     @_database_errors()
     def restore(self) -> bool:
         self._prepare_folder()
-        current = _applied(self._database, self._busy_seconds)
+        if not _exists(self._database):
+            return self._restore_over(None)
+        with _only_user_of(self._database, self._busy_seconds) as conn:
+            return self._restore_over(conn)
+
+    def _restore_over(self, conn: sqlite3.Connection | None) -> bool:
+        current = None if conn is None else _applied(conn)
         if not _exists(self._copy):
             known = {path.name for path in migration_files(migration_directories())}
             if current is None or current - known:
@@ -145,16 +166,13 @@ class UpdateCopy:
         if current == self._migrations_of(self._copy):
             return False
         self._refuse_damage(self._copy)
-        trusted = current is not None and not _damage(self._database, self._busy_seconds)
-        keep_only_current_access(self._copy, self._database if trusted else None)
+        trusted = conn is not None and current is not None and not _damage(conn)
+        keep_only_current_access(self._copy, conn if trusted else None)
         self._fold_the_log_of_the_copy()
         _sync(self._copy)
-        if not _exists(self._database):
-            self._put_the_copy_in_place()
-            return True
-        with _only_user_of(self._database, self._busy_seconds):
+        if _exists(self._database):
             self._put_the_database_aside()
-            self._put_the_copy_in_place()
+        self._put_the_copy_in_place()
         return True
 
     def _fold_the_log_of_the_copy(self) -> None:
@@ -164,18 +182,22 @@ class UpdateCopy:
         _remove_logs(self._copy)
 
     def _prepare_folder(self) -> None:
-        if self._folder.is_symlink():
-            raise RuntimeError(f"{self._folder} is a link, so another database may use it too")
+        for path in (self._folder, *self.databases):
+            if path.is_symlink():
+                raise RuntimeError(f"{path} is a link, so another database may use it too")
         self._folder.mkdir(parents=True, exist_ok=True)
 
     def _migrations_of(self, copy: Path) -> set[str]:
-        migrations = _applied(copy, self._busy_seconds)
+        with closing(sqlite3.connect(copy, timeout=self._busy_seconds)) as conn:
+            migrations = _applied(conn)
         if not migrations:
             raise RuntimeError(f"The copy {copy} cannot be read")
         return migrations
 
     def _refuse_damage(self, copy: Path) -> None:
-        if damage := _damage(copy, self._busy_seconds):
+        with closing(sqlite3.connect(copy, timeout=self._busy_seconds)) as conn:
+            damage = _damage(conn)
+        if damage:
             raise RuntimeError(f"The copy {copy} is damaged: {damage}")
 
     def _put_the_database_aside(self) -> None:
