@@ -597,6 +597,18 @@ def test_a_cut_after_the_log_was_put_aside_brings_no_device_back(
         assert conn.execute("SELECT name FROM connected_devices").fetchall() == [("phone",)]
 
 
+def test_a_damaged_database_is_not_reported_as_kept(
+    dock: Dock, capsys: pytest.CaptureFixture[str]
+) -> None:
+    dock.change("DELETE FROM connected_devices WHERE name = 'tablet'")
+    _damage_table(dock.path, "sessions")
+
+    assert dock.run("restore") == 1
+
+    assert f"Its copy: {dock.copy}" in capsys.readouterr().err
+    assert dock.devices() == ["phone"]
+
+
 def test_a_damaged_or_empty_database_without_its_copy_is_not_kept(dock: Dock) -> None:
     dock.copy.unlink()
     assert dock.run("restore") == 0
