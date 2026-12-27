@@ -597,6 +597,16 @@ def test_a_cut_after_the_log_was_put_aside_brings_no_device_back(
         assert conn.execute("SELECT name FROM connected_devices").fetchall() == [("phone",)]
 
 
+def test_an_empty_copy_replaces_neither_a_broken_nor_a_missing_database(dock: Dock) -> None:
+    dock.copy.write_bytes(b"")
+    dock.path.write_bytes(b"broken" * 1000)
+    assert dock.run("restore") == 1
+    assert dock.path.read_bytes() == b"broken" * 1000
+    dock.path.unlink()
+    assert dock.run("restore") == 1
+    assert not dock.path.exists()
+
+
 def test_a_damaged_database_is_not_reported_as_kept(
     dock: Dock, capsys: pytest.CaptureFixture[str]
 ) -> None:
