@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { prProblems } from '@/domain/format';
+import { canFixConflict, prProblems } from '@/domain/format';
 
 import type { PullRequestSummary, ReportBlock } from '@/domain/types';
 import { Button, TextArea } from '@/ui';
@@ -11,11 +10,9 @@ interface PrReviewActionsProps {
   base: string;
   blocks: readonly ReportBlock[];
   mode: 'details' | 'full';
+  comment: string;
+  onCommentChange: (comment: string) => void;
   onDecide: (decision: PrDecision) => void;
-}
-
-function canFixConflict(pr: PullRequestSummary): boolean {
-  return pr.conflict && pr.state === 'open' && pr.unavailableReason === null;
 }
 
 function changesRequested(pr: PullRequestSummary, base: string, message: string): PrDecision {
@@ -23,15 +20,16 @@ function changesRequested(pr: PullRequestSummary, base: string, message: string)
   return { kind: 'changes_requested', comment: [request, message].filter(Boolean).join('.\n') };
 }
 
-export function conflictFix(pr: PullRequestSummary, base: string, blocks: readonly ReportBlock[], comment = ''): PrDecision | null {
+export function conflictFix(pr: PullRequestSummary, base: string, blocks: readonly ReportBlock[], comment: string): PrDecision | null {
   if (!canFixConflict(pr)) return null;
   return changesRequested(pr, base, [...choiceSelections(blocks), comment.trim()].filter(Boolean).join('\n'));
 }
 
-export function conflictFixLabel(blocks: readonly ReportBlock[]): string {
+export function conflictFixLabel(blocks: readonly ReportBlock[], comment: string): string {
   const chosen = blocks.flatMap((block) => (block.kind === 'choices' && block.selected ? [block.selected] : []));
-  if (chosen.length === 0) return 'Fix conflict';
-  return `Fix conflict with ${chosen.length === 1 ? 'option' : 'options'} ${chosen.join(', ')}`;
+  const options = chosen.length > 0 && `${chosen.length === 1 ? 'option' : 'options'} ${chosen.join(', ')}`;
+  const extras = [options, comment.trim() && 'your comment'].filter(Boolean).join(' and ');
+  return extras ? `Fix conflict with ${extras}` : 'Fix conflict';
 }
 
 function choiceSelections(blocks: readonly ReportBlock[]): string[] {
@@ -101,8 +99,7 @@ function ReviewForm({
   );
 }
 
-export function PrReviewActions({ pr, base, blocks, mode, onDecide }: PrReviewActionsProps) {
-  const [comment, setComment] = useState('');
+export function PrReviewActions({ pr, base, blocks, mode, comment, onCommentChange, onDecide }: PrReviewActionsProps) {
   const details = mode === 'details';
   const problems = prProblems(pr);
 
@@ -119,7 +116,7 @@ export function PrReviewActions({ pr, base, blocks, mode, onDecide }: PrReviewAc
           selections={choiceSelections(blocks)}
           details={details}
           comment={comment}
-          onCommentChange={setComment}
+          onCommentChange={onCommentChange}
           onDecide={onDecide}
         />
       )}

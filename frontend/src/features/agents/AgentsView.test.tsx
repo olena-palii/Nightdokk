@@ -170,8 +170,9 @@ describe('AgentsView', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Report' }));
     openDecision();
     expect(screen.getByRole('textbox', { name: 'Review comment' })).toHaveValue(note);
-    fireEvent.click(screen.getByRole('button', { name: 'Fix conflict' }));
-    expect(screen.queryByRole('button', { name: 'Fix conflict' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Hide' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fix conflict with your comment' }));
+    expect(screen.queryByRole('button', { name: /Fix conflict/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Effort' }));
     const events = screen.getByRole('region', { name: 'Timeline events' });
     expect(events).toHaveTextContent('Merge main and resolve the conflict');
