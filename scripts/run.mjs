@@ -10,7 +10,6 @@ import { IMAGE_LABEL, imageSourceHash } from './image-label.mjs';
 import { freePort } from './ports.mjs';
 import { buildPages, Site } from './site.mjs';
 import { Supervisor } from './supervisor.mjs';
-import { runUpdate } from './updates/command.mjs';
 
 const BACKEND_PORT = 8000;
 const FRONTEND_PORT = 5173;
@@ -295,6 +294,7 @@ async function runStack(mode) {
 }
 
 async function update(options) {
+  const { runUpdate } = await import('./updates/command.mjs');
   const code = process.cwd();
   const env = backendEnv(process.env, code);
   process.exit(await runUpdate(options, { code, project: env.NIGHTDOKK_PROJECT_DIR || code, databasePath: env.NIGHTDOKK_DB_PATH }));

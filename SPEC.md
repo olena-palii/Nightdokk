@@ -151,6 +151,15 @@ Nightdokk has no version numbers, so the commit is the version. `GET /api/update
 - **Part of the history:** a shallow clone cannot be compared, so its state is `check_failed`.
 - **Missing commits:** `behind` counts all of them, and `missing` lists the newest 100.
 
+### 2.9 Installing a new version
+
+`npm run update` (`scripts/updates/`) installs the newest commit of `main` of the project's `origin` remote beside the running version. Switching to it is [not built yet](./docs/roadmap.md).
+
+- **Where:** `versions/` next to the database, one folder with a full Git clone for each version. `versions/state.db` holds the current, the previous and the waiting version and the progress or the result of the last update.
+- **How:** the Python and npm packages come from the lock files, and the site is built in advance. Then the new backend is asked for its options, which loads all its code. Only a version that passed every step is recorded as ready.
+- **What stays as it is:** your checkout. The command reads its remote's address and borrows its Git objects, and writes nothing there.
+- **One at a time:** a lock that the system releases when the process ends, also after a crash. What a killed update left is removed by the next one.
+
 ## 3. Backend layers
 
 Dependencies point inward: `api/` → `app/` → `core/`, and `adapters/` → `core/`. `bootstrap.py` connects them. An endpoint only calls a service in `app/`: it imports nothing from `adapters/`, only errors from `core/ports.py`, and no name ending in `Port`, `Repository` or `Repositories`, which `npm run check:architecture` checks by the imported module and name, and the services keep their repositories private. The [architecture model](./docs/architecture/README.md) holds the exact rules as a table, and `npm run check:architecture` enforces them.

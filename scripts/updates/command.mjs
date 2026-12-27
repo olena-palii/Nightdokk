@@ -69,6 +69,7 @@ export class UpdateCommand {
       removeUnused(this.#versions, keptFolders(store.read()));
       const running = { commit: await installer.commitOf(this.#code), folder: this.#code };
       const installed = await installer.install({ project: this.#project, running, databasePath: this.#databasePath, to });
+      if (this.#programs.stopReason) throw new Error(this.#programs.stopReason);
       if (!installed) return record({ phase: 'up_to_date', to: running });
       return record({ phase: 'ready', to: installed });
     } catch (error) {
