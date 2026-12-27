@@ -58,6 +58,7 @@ class State:
     backend: Version | None = Version.OLD
     opened: bool = True
     schema: Version = Version.OLD
+    needed_schema: Version = Version.NEW
     copy: Copy = Copy.NONE
     failures: int = 0
     never_healthy: bool = True
@@ -125,7 +126,7 @@ class Model:
         then = Step.WATCH_NEW if watches else Step.MARK_DONE
         started = replace(state, step=then, backend=Version.NEW)
         yield started
-        yield replace(started, schema=Version.NEW)
+        yield replace(started, schema=state.needed_schema)
 
     def _mark_failed(self, state: State) -> Iterator[State]:
         yield replace(state, phase=Phase.FAILED, step=Step.START_OLD)
@@ -170,6 +171,8 @@ class Model:
     def _watch(self, state: State) -> Iterator[State]:
         ended = replace(state, backend=None, opened=False)
         yield replace(ended, step=Step.RESTORE)
+        if state.schema is not state.needed_schema:
+            return
         opened = not self._has(Protection.MARK_BEFORE_OPENING)
         yield replace(state, step=Step.MARK_DONE, opened=opened, never_healthy=False)
 
@@ -222,6 +225,8 @@ def broken(state: State, *, last: bool) -> set[str]:
         "saved work is lost": state.lost_work,
         "the database is replaced under a backend": state.replaced_under_a_backend,
         "old code runs on the new schema": state.old_on_new_schema,
+        "the new version is chosen on the old schema": state.phase is Phase.DONE
+        and state.schema is not state.needed_schema,
         "a version that was never healthy is chosen": state.chosen is Version.NEW
         and state.never_healthy,
         "it ends without a running version": last and not serves,
@@ -249,7 +254,12 @@ def _that_reach(ends: set[State], before: dict[State, set[State]]) -> set[State]
 
 def explore(model: Model) -> Explored:
     ready_during_a_start = State(step=Step.START_OLD, backend=None, opened=False)
-    waiting, found, ends = [State(), ready_during_a_start], set[str](), set[State]()
+    waiting = [
+        replace(start, needed_schema=schema)
+        for start in (State(), ready_during_a_start)
+        for schema in Version
+    ]
+    found, ends = set[str](), set[State]()
     before: dict[State, set[State]] = {state: set() for state in waiting}
     while waiting:
         state = waiting.pop()
