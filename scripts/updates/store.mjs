@@ -5,10 +5,14 @@ import { DatabaseSync } from 'node:sqlite';
 const NOTHING_YET = { project: null, current: null, previous: null, running: null, update: null };
 const SQLITE_BUSY = 5;
 
+function realPath(place) {
+  if (existsSync(place)) return realpathSync.native(place);
+  const parent = path.dirname(place);
+  return parent === place ? place : path.join(realPath(parent), path.basename(place));
+}
+
 export function versionsFolder(databasePath) {
-  if (existsSync(databasePath)) return `${realpathSync.native(databasePath)}.versions`;
-  const folder = path.dirname(databasePath);
-  return path.join(existsSync(folder) ? realpathSync.native(folder) : folder, `${path.basename(databasePath)}.versions`);
+  return `${realPath(databasePath)}.versions`;
 }
 
 export function afterACut(update) {
