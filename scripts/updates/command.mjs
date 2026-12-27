@@ -3,7 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { Installer, removeUnused } from './install.mjs';
 import { Programs } from './programs.mjs';
-import { afterACut, holdLock, UpdateStore, versionsFolder } from './store.mjs';
+import { afterACut, holdLock, shareLock, UpdateStore, versionsFolder } from './store.mjs';
 import { SWITCHING } from './switch.mjs';
 
 const LIMIT_MS = 30 * 60_000;
@@ -11,7 +11,6 @@ const STOPPED = 'The update was stopped';
 const CLAIM_MS = 10_000;
 const LOOK_MS = 250;
 const START_WAIT_MS = 1_000;
-const STATUS_WAIT_MS = 100;
 
 function isHeld(versions, name) {
   const lock = holdLock(versions, name);
@@ -54,7 +53,7 @@ export class UpdateCommand {
   }
 
   status() {
-    const lock = holdLock(this.#versions, 'update', STATUS_WAIT_MS);
+    const lock = shareLock(this.#versions, 'update');
     try {
       const store = new UpdateStore(this.#versions);
       const { update, ...state } = store.read();
@@ -66,13 +65,13 @@ export class UpdateCommand {
     }
   }
 
-  async run({ to = null } = {}) {
+  async run({ to = null, running = null } = {}) {
     const lock = holdLock(this.#versions, 'update', START_WAIT_MS);
     if (!lock) throw new Error('Another update is already running');
     const store = new UpdateStore(this.#versions);
     const tooLong = setTimeout(() => this.stop('The update took longer than 30 minutes'), LIMIT_MS);
     try {
-      const update = await this.#prepare(store, to);
+      const update = await this.#prepare(store, to, running);
       return update.phase === 'ready' && !update.problem ? await this.#follow(store, update) : update;
     } finally {
       clearTimeout(tooLong);
@@ -98,7 +97,7 @@ export class UpdateCommand {
     }
   }
 
-  async #prepare(store, to) {
+  async #prepare(store, to, runningCommit) {
     const started = { id: randomUUID(), project: this.#project, startedAt: new Date().toISOString() };
     const { waiting } = store.change((state) => {
       if (SWITCHING.includes(state.update?.phase))
@@ -120,7 +119,7 @@ export class UpdateCommand {
       onStep('starting');
       removeUnused(this.#versions, keptFolders(store.read()));
       const folder = (isHeld(this.#versions, 'supervisor') && store.read().running) || this.#code;
-      const running = { commit: await installer.commitOf(folder), folder };
+      const running = { commit: runningCommit ?? (await installer.commitOf(folder)), folder };
       const installed = await installer.install({ project: this.#project, running, databasePath: this.#databasePath, to });
       if (this.#programs.stopReason) throw new Error(this.#programs.stopReason);
       if (!installed) return record({ phase: 'already_running', to: running });
@@ -161,7 +160,8 @@ export function describe({ phase, problem, to, from, image, startAgain = [], rep
 }
 
 export async function runUpdate(args, places) {
-  const { to, status } = parseArgs({ args, options: { to: { type: 'string' }, status: { type: 'boolean' } } }).values;
+  const options = { to: { type: 'string' }, running: { type: 'string' }, status: { type: 'boolean' } };
+  const { to, running, status } = parseArgs({ args, options }).values;
   const command = new UpdateCommand(places);
   if (status) {
     console.log(JSON.stringify(command.status(), null, 2));
@@ -169,7 +169,7 @@ export async function runUpdate(args, places) {
   }
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => command.stop());
   process.stdout.on('error', () => {});
-  const update = await command.run({ to }).catch((error) => ({ phase: 'failed', problem: error.message }));
+  const update = await command.run({ to, running }).catch((error) => ({ phase: 'failed', problem: error.message }));
   const failed = Boolean(update.problem) || SWITCHING.includes(update.phase);
   const lines =
     update.problem && update.phase === 'ready'

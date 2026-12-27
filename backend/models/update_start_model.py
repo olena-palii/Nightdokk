@@ -35,6 +35,7 @@ class Protection(Enum):
     OWN_SESSION = auto()
     ANSWER_AFTER_THE_FIRST_WORD = auto()
     WAIT_FOR_A_READER = auto()
+    READERS_SHARE_THE_LOCK = auto()
 
 
 @dataclass(frozen=True)
@@ -62,7 +63,10 @@ class Model:
         return protection not in self.without
 
     def shown(self, state: State) -> Answer:
-        held = {state.button, state.terminal} & _HOLDS
+        holders = {state.button, state.terminal}
+        if not self._has(Protection.READERS_SHARE_THE_LOCK):
+            holders.add(state.reader)
+        held = holders & _HOLDS
         if state.stored is Stored.PREPARING and not held and self._has(Protection.SEE_A_CUT):
             return Answer.RESULT
         answers = {Stored.NOTHING: Answer.NOTHING, Stored.FAILED: Answer.RESULT}
@@ -111,15 +115,15 @@ class Model:
                 yield replace(state, **{name: Command.ENDED}, stored=result)
 
 
-def broken(model: Model, state: State, *, last: bool) -> set[str]:
+def broken(model: Model, state: State) -> set[str]:
     began = state.button in {Command.PREPARING, Command.ENDED}
     checks = {
         "two updates prepare at once": state.button is state.terminal is Command.PREPARING,
         "a restart of the backend ends the update": state.ended_by_a_restart,
         "a reader of the status refuses an update": state.refused_by_a_reader,
         "a press is answered as if nothing began": state.answer is Answer.NOTHING and began,
-        "a cut update is shown as going on": last
-        and state.stored is Stored.PREPARING
+        "a cut update is shown as going on": state.stored is Stored.PREPARING
+        and not {state.button, state.terminal} & _HOLDS
         and model.shown(state) is Answer.UNDER_WAY,
     }
     return {name for name, failed in checks.items() if failed}
@@ -131,7 +135,7 @@ def explore(model: Model) -> tuple[int, set[str]]:
     while waiting:
         state = waiting.pop()
         after = set(model.next_states(state))
-        found |= broken(model, state, last=not after)
+        found |= broken(model, state)
         waiting.extend(after - seen)
         seen |= after
     return len(seen), found

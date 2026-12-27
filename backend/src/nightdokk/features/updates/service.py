@@ -152,7 +152,7 @@ class UpdateRefusedError(RuntimeError):
 class UpdateCommand(Protocol):
     def status(self) -> str: ...
 
-    def start(self) -> str | None: ...
+    def start(self, running: str) -> str | None: ...
 
 
 class InstallationService:
@@ -164,11 +164,11 @@ class InstallationService:
         if self._command is None:
             return Installation(blocked=_NOT_BY_NPM_START, running_commit=self._version().commit)
         version = self._version()
-        shown = installation_of(_read(self._command), version)
+        shown = installation_of(_read(self._command), version.commit)
         return Installation.model_validate(
             {
                 **dict(shown),
-                "blocked": reason_not_to_update(version),
+                "blocked": None if shown.is_under_way else reason_not_to_update(version),
                 "running_commit": version.commit,
             }
         )
@@ -177,9 +177,10 @@ class InstallationService:
         before = self.status()
         if before.is_under_way:
             return before
-        if self._command is None or before.blocked is not None:
+        running = before.running_commit
+        if self._command is None or running is None or before.blocked is not None:
             raise UpdateRefusedError(before.blocked)
-        problem = self._command.start()
+        problem = self._command.start(running)
         after = self.status()
         if problem is not None and not after.is_under_way:
             raise UpdateRefusedError(problem)

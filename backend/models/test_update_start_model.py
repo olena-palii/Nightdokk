@@ -8,6 +8,7 @@ ALONE = [
     (Protection.OWN_SESSION, "a restart of the backend ends the update"),
     (Protection.ANSWER_AFTER_THE_FIRST_WORD, "a press is answered as if nothing began"),
     (Protection.WAIT_FOR_A_READER, "a reader of the status refuses an update"),
+    (Protection.READERS_SHARE_THE_LOCK, "a cut update is shown as going on"),
 ]
 
 

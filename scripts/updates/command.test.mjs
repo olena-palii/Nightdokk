@@ -250,6 +250,15 @@ test('an update that begins while Nightdokk claims the waiting version leaves th
   assert.ok(existsSync(to.folder));
 });
 
+test('a folder that was moved to the newest commit does not hide that an older one runs', async (context) => {
+  const { command, project, remote, first } = updater(context);
+  const second = commit(remote, { 'version.txt': 'second' });
+  git(project, 'pull', '--quiet');
+  assert.equal((await command().run()).phase, 'already_running');
+  const update = await command().run({ running: first });
+  assert.deepEqual([update.phase, update.to.commit], ['ready', second]);
+});
+
 test('commits that main does not have are left only when asked', async (context) => {
   const { command, project, remote } = updater(context);
   const newest = commit(remote, { 'version.txt': 'second' });
@@ -395,10 +404,11 @@ test('the status is read while no update can begin or end', (context) => {
   context.mock.method(UpdateStore.prototype, 'read', function run() {
     reads += 1;
     assert.equal(holdLock(versions, 'update'), null);
+    if (reads === 1) assert.equal(command().status().commandRuns, false);
     return read.call(this);
   });
   assert.equal(command().status().commandRuns, false);
-  assert.equal(reads, 1);
+  assert.equal(reads, 2);
   const lock = holdLock(versions, 'update');
   assert.equal(command().status().commandRuns, true);
   lock.release();

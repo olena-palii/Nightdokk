@@ -29,11 +29,11 @@ class NodeUpdateCommand:
         except (OSError, subprocess.SubprocessError) as exc:
             raise UpdateCommandError(f"The state of the update cannot be read: {exc}") from exc
 
-    def start(self) -> str | None:
+    def start(self, running: str) -> str | None:
         try:
             with TemporaryFile() as problem:
                 process = subprocess.Popen(
-                    self._command,
+                    [*self._command, "--running", running],
                     cwd=self._code,
                     stdin=subprocess.DEVNULL,
                     stdout=subprocess.PIPE,

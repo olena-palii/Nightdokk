@@ -15,10 +15,6 @@ UpdateState = Literal[
     "unknown_version",
 ]
 
-_ALREADY_THERE = (
-    "The folder of Nightdokk already has the newest version, but an older one is running. "
-    "Stop Nightdokk on the computer and run npm start."
-)
 _STUCK = (
     "The switch to the new version does not go on. If this stays so for a few minutes, "
     "stop Nightdokk on the computer and run npm start. It finishes the switch or goes back."
@@ -88,8 +84,8 @@ class CommandStatus(BaseModel):
         return not self.supervised or not self.command_runs
 
 
-def installation_of(status: CommandStatus, version: UpdateStatus) -> Installation:
-    update, running = status.update, version.commit
+def installation_of(status: CommandStatus, running: str | None) -> Installation:
+    update = status.update
     if update is None:
         return Installation()
     commit = None if update.to is None else update.to.commit
@@ -107,8 +103,6 @@ def installation_of(status: CommandStatus, version: UpdateStatus) -> Installatio
             return Installation(phase="failed", short_commit=short, problem=update.problem)
         case "done" if commit is not None and commit == running:
             return Installation(phase="done", short_commit=short)
-        case "already_running" if commit in {missing.commit for missing in version.missing}:
-            return Installation(phase="failed", short_commit=short, problem=_ALREADY_THERE)
         case _:
             return Installation()
 

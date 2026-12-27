@@ -17,7 +17,7 @@ from nightdokk.core.ports import UpdateCommandError
 from nightdokk.features.connected_devices.service import DeviceRegistry
 from nightdokk.features.device_gate.api import DeviceGate
 from nightdokk.features.updates.api import build_updates_router
-from nightdokk.features.updates.models import CommandStatus, MissingCommit, UpdateStatus
+from nightdokk.features.updates.models import CommandStatus, UpdateStatus
 from nightdokk.features.updates.service import InstallationService, UpdateCommand, UpdateService
 
 OLD, NEW = "a" * 40, "b" * 40
@@ -50,7 +50,8 @@ class FakeCommand:
         answer = {"update": self.update, "commandRuns": self.runs, "supervised": self.supervised}
         return self.output or json.dumps(answer)
 
-    def start(self) -> str | None:
+    def start(self, running: str) -> str | None:
+        assert running == OLD
         self.starts += 1
         if self.refusal is None:
             self.now("preparing", step="starting")
@@ -156,25 +157,18 @@ def test_a_failed_update_shows_its_reason_and_can_be_tried_again(result: dict[st
     assert page.post(INSTALL).json()["phase"] == "preparing"
 
 
-def test_newer_code_in_the_folder_of_the_running_version_asks_for_a_new_start() -> None:
+def test_an_update_under_way_is_shown_without_a_reason_not_to_start() -> None:
     command = FakeCommand()
-    command.now("already_running", to={"commit": NEW})
+    command.now("preparing", step="downloading")
+    page = _page(command, checked_at=None, state="checking")
 
-    newer = MissingCommit(commit=NEW, short_commit=NEW[:7], title="Newer")
-
-    shown = _shown(_page(command, missing=(newer,)))
-
-    assert shown["phase"] == "failed"
-    assert "npm start" in shown["problem"]
-    after_the_start = _page(command, commit=NEW, behind=0)
-    assert _shown(after_the_start)["phase"] == "none"
-    after_a_pull = _page(command, commit="c" * 40, behind=0)
-    assert _shown(after_a_pull)["phase"] == "none"
+    assert _shown(page)["blocked"] is None
+    assert page.post(INSTALL).status_code == 202
 
 
 def test_a_press_that_loses_to_a_terminal_shows_the_update_of_the_terminal() -> None:
     class TerminalIsFaster(FakeCommand):
-        def start(self) -> str:
+        def start(self, running: str) -> str:
             self.now("preparing", step="downloading")
             return "Another update is already running"
 
@@ -272,14 +266,14 @@ def test_the_request_cannot_choose_what_is_installed(tmp_path: Path) -> None:
 
     assert pressed.status_code == 202
     asked = "scripts/run.mjs update --here --status\n"
-    assert said.read_text() == f"{asked}scripts/run.mjs update --here\n{asked}"
+    assert said.read_text() == f"{asked}scripts/run.mjs update --here --running {OLD}\n{asked}"
 
 
 def test_the_update_runs_in_a_session_of_its_own(tmp_path: Path) -> None:
     pid = tmp_path / "pid"
     script = f'echo $$ > "{pid}"; echo started; exec sleep 60'
 
-    assert _command(tmp_path, script).start() is None
+    assert _command(tmp_path, script).start(OLD) is None
 
     update = int(pid.read_text())
     try:
@@ -297,7 +291,7 @@ def test_a_command_that_ends_before_it_begins_gives_its_reason(
 ) -> None:
     command = _command(tmp_path, script)
 
-    assert problem in (command.start() or "")
+    assert problem in (command.start(OLD) or "")
     with pytest.raises(UpdateCommandError, match="cannot be read"):
         command.status()
 
@@ -321,7 +315,7 @@ def test_a_silent_command_does_not_hold_the_request(
     monkeypatch.setattr(update_command, "_SECONDS", 0.2)
 
     with pytest.raises(UpdateCommandError, match="may still begin"):
-        _command(tmp_path, "exec sleep 60").start()
+        _command(tmp_path, "exec sleep 60").start(OLD)
 
     started[0].kill()
     assert started[0].wait() == -signal.SIGKILL
@@ -329,9 +323,10 @@ def test_a_silent_command_does_not_hold_the_request(
 
 def test_without_node_the_reason_is_given(tmp_path: Path) -> None:
     command = NodeUpdateCommand(tmp_path, str(tmp_path / "node"))
-    for call in (command.start, command.status):
-        with pytest.raises(UpdateCommandError, match="No such file"):
-            call()
+    with pytest.raises(UpdateCommandError, match="No such file"):
+        command.start(OLD)
+    with pytest.raises(UpdateCommandError, match="No such file"):
+        command.status()
 
 
 def test_the_real_command_goes_on_after_nobody_reads_it(
@@ -344,7 +339,7 @@ def test_the_real_command_goes_on_after_nobody_reads_it(
     command = NodeUpdateCommand(REPOSITORY, node)
     assert CommandStatus.model_validate_json(command.status()).update is None
 
-    assert command.start() is None
+    assert command.start(OLD) is None
 
     assert started[-1].wait(60) == 1
     update = CommandStatus.model_validate_json(command.status()).update

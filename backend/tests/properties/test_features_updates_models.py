@@ -5,7 +5,6 @@ from nightdokk.features.updates.models import (
     CommandStatus,
     InstalledVersion,
     UpdateRecord,
-    UpdateStatus,
     installation_of,
 )
 
@@ -30,17 +29,7 @@ STATUSES = st.builds(
 @given(STATUSES, st.none() | COMMITS)
 def test_success_and_failure_are_never_mixed_up(status: CommandStatus, running: str | None) -> None:
     update = status.update
-    version = UpdateStatus(
-        state="behind",
-        commit=running,
-        short_commit=None,
-        has_local_changes=False,
-        ahead=0,
-        behind=1,
-        missing=(),
-        checked_at=None,
-    )
-    shown = installation_of(status, version)
+    shown = installation_of(status, running)
 
     if shown.phase == "done":
         assert update is not None
