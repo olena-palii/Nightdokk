@@ -35,6 +35,7 @@ class Step(Enum):
     MARK_FAILED = auto()
     START_OLD = auto()
     SERVE = auto()
+    SERVE_UNAWARE = auto()
 
 
 class Protection(Enum):
@@ -44,7 +45,6 @@ class Protection(Enum):
     MARK_BEFORE_OPENING = auto()
     RESTORE_A_MIGRATED_DATABASE = auto()
     KEEP_WHAT_IS_NOT_MIGRATED = auto()
-    USE_UP_THE_COPY = auto()
     LOCK_THE_DATABASE = auto()
 
 
@@ -66,15 +66,17 @@ class State:
 
 @dataclass(frozen=True)
 class Model:
-    without: frozenset[Protection] = frozenset()
+    without: Protection | None = None
     failures: int = 3
 
     def _has(self, protection: Protection) -> bool:
-        return protection not in self.without
+        return self.without is not protection
 
     def next_states(self, state: State) -> Iterator[State]:
         yield from self._user_works(state)
         yield from self._supervisor(state)
+        if state.step is Step.SERVE_UNAWARE:
+            yield replace(state, step=Step.DOWN, backend=None, opened=False)
         if state.failures < self.failures and state.step is not Step.DOWN:
             down = replace(state, step=Step.DOWN, failures=state.failures + 1)
             yield replace(down, backend=None, opened=False)
@@ -87,6 +89,7 @@ class Model:
     def _supervisor(self, state: State) -> Iterator[State]:
         steps = {
             Step.DOWN: self._start_again,
+            Step.SERVE_UNAWARE: self._nothing,
             Step.SERVE: self._claim,
             Step.CHOOSE: self._choose,
             Step.COPY: self._copy,
@@ -102,7 +105,13 @@ class Model:
 
     def _start_again(self, state: State) -> Iterator[State]:
         yield replace(state, step=Step.CHOOSE)
-        yield replace(state, step=Step.CHOOSE, backend=None, opened=False)
+        ended = replace(state, backend=None, opened=False)
+        yield replace(ended, step=Step.CHOOSE)
+        if state.phase is Phase.TRYING and state.schema is Version.OLD:
+            yield replace(ended, step=Step.SERVE_UNAWARE, backend=Version.OLD, opened=True)
+
+    def _nothing(self, _: State) -> Iterator[State]:
+        yield from ()
 
     def _mark_trying(self, state: State) -> Iterator[State]:
         yield replace(state, phase=Phase.TRYING, step=Step.START_NEW)
@@ -184,9 +193,7 @@ class Model:
             after = replace(after, schema=schema, lost_work=lost)
             if state.backend is not None:
                 after = replace(after, replaced_under_a_backend=True)
-        if self._has(Protection.USE_UP_THE_COPY) or restores:
-            after = replace(after, copy=Copy.NONE)
-        yield after
+        yield replace(after, copy=Copy.NONE)
         yield from self._fails(state, Step.DOWN)
 
     def _start_chosen(self, state: State) -> Iterator[State]:

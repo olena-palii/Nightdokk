@@ -42,11 +42,16 @@ export async function endGroup(leader, waitMs) {
   return false;
 }
 
+const ONE_VERSION = { next: (folder) => folder, accept: () => true, failed: () => false };
+
 export class Supervisor {
+  #backend = null;
   #backendCommand;
   #buildPages;
   #healthUrl;
+  #left = false;
   #limits;
+  #restartAsked = false;
   #running = new Set();
   #stopping = false;
 
@@ -57,14 +62,26 @@ export class Supervisor {
     this.#limits = { ...LIMITS, ...limits };
   }
 
-  async run(folder, { onHealthy = () => {}, onRestart = () => {} } = {}) {
+  async run(first, { onHealthy = () => {}, onRestart = () => {}, versions = ONE_VERSION } = {}) {
     let restarts = [];
+    let folder = first;
+    const tools = { output: (...program) => this.#output(...program), stopping: () => this.#stopping };
     while (true) {
-      const { healthy, code, problem } = await this.#start(folder, onHealthy);
+      folder = await versions.next(folder, tools);
+      if (this.#stopping) return 0;
+      if (folder === null) return 1;
+      this.#restartAsked = false;
+      const { healthy, code, problem } = await this.#start(folder, { accept: versions.accept, onHealthy });
       if (this.#stopping) return 0;
       if (!healthy) {
         console.error(problem);
+        if (!this.#left && versions.failed(problem)) continue;
         return code === RESTART_EXIT_CODE ? 1 : code || 1;
+      }
+      if (this.#left) return 1;
+      if (this.#restartAsked) {
+        onRestart();
+        continue;
       }
       if (code !== RESTART_EXIT_CODE) return code;
       const now = Date.now();
@@ -78,6 +95,12 @@ export class Supervisor {
     }
   }
 
+  restart() {
+    if (!this.#backend || this.#stopping) return;
+    this.#restartAsked = true;
+    this.#end(this.#backend, 'SIGUSR1');
+  }
+
   stop() {
     this.#stopping = true;
     this.#endAll();
@@ -87,7 +110,7 @@ export class Supervisor {
     for (const { child } of this.#running) child.kill('SIGINT');
   }
 
-  async #start(folder, onHealthy) {
+  async #start(folder, { accept, onHealthy }) {
     const late = new AbortController();
     const endAfter = (milliseconds) =>
       setTimeout(() => {
@@ -97,6 +120,7 @@ export class Supervisor {
     const deadlines = { health: endAfter(this.#limits.healthMs), pages: endAfter(this.#limits.pagesMs) };
     try {
       return await this.#startBefore(late.signal, folder, {
+        accept,
         onAnswer: () => clearTimeout(deadlines.health),
         onHealthy: (pages) => {
           clearTimeout(deadlines.pages);
@@ -109,7 +133,7 @@ export class Supervisor {
     }
   }
 
-  async #startBefore(late, folder, { onAnswer, onHealthy }) {
+  async #startBefore(late, folder, { accept, onAnswer, onHealthy }) {
     const output = (...program) => this.#output(...program);
     const command = await this.#backendCommand(folder, output);
     const backend = command && !late.aborted && this.#launch(...command);
@@ -121,10 +145,15 @@ export class Supervisor {
     const pages = Promise.race([building, backend.exited.then(() => null)]);
     const answered = await this.#becomesHealthy(backend, late);
     if (answered) onAnswer();
-    const site = answered ? await pages : null;
+    const built = answered ? await pages : null;
+    const site = built !== null && !this.#stopping && accept() ? built : null;
     if (site === null) this.#endAll();
-    else onHealthy(site);
+    else {
+      this.#backend = backend;
+      onHealthy(site);
+    }
     const code = await backend.exited;
+    this.#backend = null;
     await building;
     const asksAgain = answered && code === RESTART_EXIT_CODE;
     const problem = answered ? 'The start ended before the site was built' : `The backend did not become healthy at ${this.#healthUrl}`;
@@ -168,6 +197,7 @@ export class Supervisor {
       child.once('close', async (code) => {
         const allEnded = await othersEnded;
         if (!allEnded) console.error(`A program that ${file} started does not end, so Nightdokk stops`);
+        this.#left ||= !allEnded;
         this.#running.delete(running);
         resolve(!allEnded || code === null || code < 0 ? 1 : code);
       });
@@ -179,8 +209,8 @@ export class Supervisor {
     for (const running of this.#running) this.#end(running);
   }
 
-  #end({ child, exited }) {
-    child.kill('SIGTERM');
+  #end({ child, exited }, signal = 'SIGTERM') {
+    child.kill(signal);
     const deadline = setTimeout(() => child.kill('SIGKILL'), this.#limits.stopMs);
     exited.then(() => clearTimeout(deadline));
   }
