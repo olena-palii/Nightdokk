@@ -621,14 +621,14 @@ export interface components {
       prompt: string;
     };
     Installation: {
-      blocked?: string | null;
-      build_image?: boolean;
-      finished_at?: string | null;
-      phase?: 'none' | 'preparing' | 'switching' | 'stuck' | 'done' | 'failed';
-      problem?: string | null;
-      short_commit?: string | null;
-      start_again?: boolean;
-      step?: string | null;
+      blocked: string | null;
+      build_image: boolean;
+      finished_at: string | null;
+      phase: 'none' | 'preparing' | 'switching' | 'stuck' | 'done' | 'failed';
+      problem: string | null;
+      short_commit: string | null;
+      start_again: boolean;
+      step: string | null;
     };
     Issue: {
       created_at: string;

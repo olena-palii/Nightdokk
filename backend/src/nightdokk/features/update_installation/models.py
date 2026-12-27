@@ -24,7 +24,7 @@ _ALREADY_THERE = (
 
 
 class Installation(BaseModel):
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, json_schema_serialization_defaults_required=True)
 
     phase: InstallationPhase = "none"
     step: str | None = None
