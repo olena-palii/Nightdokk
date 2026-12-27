@@ -13,7 +13,7 @@ export interface Installation {
   short_commit: string | null;
   problem: string | null;
   finished_at: string | null;
-  start_again: boolean;
+  start_again: boolean | null;
   build_image: boolean | null;
   blocked: string | null;
 }
@@ -137,6 +137,6 @@ export function whyNoUpdate(version: RunningVersion): string | null {
 
 export function showsUpdate(version: RunningVersion): boolean {
   const { phase, start_again, build_image } = version.installation;
-  if (version.behind > 0 || version.commit === null || start_again || build_image === true) return true;
+  if (version.behind > 0 || version.commit === null || start_again === true || build_image === true) return true;
   return phase !== 'none' && !(phase === 'failed' && version.state === 'up_to_date');
 }

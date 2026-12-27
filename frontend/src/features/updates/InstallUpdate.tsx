@@ -68,11 +68,15 @@ function DevicesWarning() {
 function Progress({ version }: { version: RunningVersion }) {
   const { silentSince } = useUpdatesStore();
   const now = useNow();
+  const { problem } = version.installation;
   return (
-    <p role="status" className="text-style-body flex items-start gap-2">
-      <LoaderCircle aria-hidden="true" className="mt-1 size-3.5 shrink-0 animate-spin motion-reduce:animate-none" />
-      <span className="min-w-0">{progressText(version, silentSince, now)}</span>
-    </p>
+    <div className="space-y-1">
+      <p role="status" className="text-style-body flex items-start gap-2">
+        <LoaderCircle aria-hidden="true" className="mt-1 size-3.5 shrink-0 animate-spin motion-reduce:animate-none" />
+        <span className="min-w-0">{progressText(version, silentSince, now)}</span>
+      </p>
+      {problem === null ? null : <p className="text-style-body wrap-anywhere">{problem}</p>}
+    </div>
   );
 }
 

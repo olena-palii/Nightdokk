@@ -87,6 +87,9 @@ it('follows an update through the restart and reloads when the new version answe
   nightdokk = { ...behind, installation: { ...idle, phase: 'switching', short_commit: 'bbbbbbb' } };
   await seconds(1);
   expect(screen.getByText(/Switching to version bbbbbbb/)).toBeInTheDocument();
+  nightdokk = { ...nightdokk, installation: { ...nightdokk.installation, problem: 'Nothing newer could be installed: no network' } };
+  await seconds(1);
+  expect(screen.getByText('Nothing newer could be installed: no network')).toBeInTheDocument();
 
   nightdokk = null;
   await seconds(2);

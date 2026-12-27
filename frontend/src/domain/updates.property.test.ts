@@ -24,7 +24,7 @@ const installation = fc.record({
   short_commit: fc.option(fc.constant('abcdef0')),
   problem: fc.option(fc.string()),
   finished_at: fc.constant(null),
-  start_again: fc.boolean(),
+  start_again: fc.option(fc.boolean()),
   build_image: fc.option(fc.boolean()),
   blocked: fc.option(fc.constant('A reason')),
 }) satisfies fc.Arbitrary<Installation>;
