@@ -65,7 +65,7 @@ function StageDetailHeader({
           <h1 className="text-style-title">{item.name}</h1>
           <Badge tone="quiet">Profile: {profile}</Badge>
           {item.id === 'orchestrator' ? null : <Badge tone="quiet">{RUN_STAGE_LABELS[STEP_STAGE[item.id]].label}</Badge>}
-          <Badge tone={isMain ? 'done' : 'attention'}>
+          <Badge tone={isMain ? 'done' : 'quiet'}>
             {isMain ? `v${String(item.main)} (main)` : `Viewing v${String(shown)} · main is v${String(item.main)}`}
           </Badge>
         </div>

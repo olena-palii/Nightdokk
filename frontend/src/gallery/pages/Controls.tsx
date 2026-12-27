@@ -10,6 +10,7 @@ import {
   Button,
   Carousel,
   Chip,
+  CountBadge,
   ColorDot,
   ComparisonBars,
   Dialog,
@@ -39,6 +40,8 @@ import {
   type StageTrackItem,
   type StatusTone,
 } from '@/ui';
+import { priorities } from '@/domain/priority';
+import { PriorityBadge } from '@/features/priority-badge/PriorityBadge';
 import { Example, Section } from '@/gallery/chrome';
 
 export function ButtonsPage() {
@@ -84,7 +87,15 @@ export function ButtonsPage() {
   );
 }
 
-const TONES: StatusTone[] = ['attention', 'review', 'danger', 'limit', 'run', 'done', 'quiet'];
+const LABELS: { tone: StatusTone; color: string; samples: readonly string[] }[] = [
+  { tone: 'attention', color: 'Orange', samples: ['Decision', 'Ready to judge', '2 since'] },
+  { tone: 'danger', color: 'Red', samples: ['Failed', 'Removed'] },
+  { tone: 'done', color: 'Green', samples: ['Approved', 'Current', 'Live'] },
+  { tone: 'run', color: 'Blue', samples: ['Focused', 'Running'] },
+  { tone: 'review', color: 'Purple', samples: ['Awaiting your review', 'Open'] },
+  { tone: 'limit', color: 'Limit', samples: ['Paused', 'Budget limit'] },
+  { tone: 'quiet', color: 'Gray', samples: ['NEW', '5 to check', 'Dirty'] },
+];
 
 const SAMPLE_TAGS = ['ui-tokens', 'sqlite', 'architecture'];
 
@@ -108,20 +119,35 @@ export function BadgesChipsPage() {
       </Section>
 
       <Section title="Status badges">
-        {TONES.map((tone) => (
-          <Badge key={tone} tone={tone}>
-            {tone}
-          </Badge>
+        {LABELS.map(({ tone, color, samples }) => (
+          <Example key={tone} title={color}>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {samples.map((sample) => (
+                <Badge key={sample} tone={tone}>
+                  {sample}
+                </Badge>
+              ))}
+              <CountBadge count={3} tone={tone} />
+            </div>
+          </Example>
         ))}
-        <Badge tone="review" mark={false}>
-          Without a mark
-        </Badge>
-        <Badge tone="done" icon={Check}>
-          Expected
-        </Badge>
-        <Badge tone="danger" icon={Ban}>
-          Not expected
-        </Badge>
+        <Example title="Priorities">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {priorities.map((priority) => (
+              <PriorityBadge key={priority} priority={priority} />
+            ))}
+          </div>
+        </Example>
+        <Example title="With an icon">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Badge tone="done" icon={Check}>
+              Expected
+            </Badge>
+            <Badge tone="danger" icon={Ban}>
+              Not expected
+            </Badge>
+          </div>
+        </Example>
       </Section>
 
       <Section title="Project chips">
@@ -342,8 +368,8 @@ export function TabsMetersPage() {
               value={tab}
               onChange={setTab}
               tabs={[
-                { id: 'requests', label: 'Requests', count: 2, tone: 'attention' },
-                { id: 'ready', label: 'Ready', count: 1, tone: 'review' },
+                { id: 'requests', label: 'Requests', count: 2 },
+                { id: 'ready', label: 'Ready', count: 1 },
                 { id: 'inbox', label: 'Inbox', count: 4 },
               ]}
             />

@@ -2,9 +2,10 @@ import { runStatus } from '@/domain/format';
 import { runTrouble } from '@/domain/runTrouble';
 import { roundSummary, flowStage, pipelineTrack, returnReason } from '@/domain/stages';
 import { RUN_STAGE_LABELS } from '@/domain/orchestratorRuns';
-import { byPriority, isBlocking } from '@/domain/priority';
+import { byPriority } from '@/domain/priority';
 import type { Run } from '@/domain/types';
-import { Badge, ReturnMark, StageBar, StateMark, TableCell } from '@/ui';
+import { PriorityBadge } from '@/features/priority-badge/PriorityBadge';
+import { ReturnMark, StageBar, StateMark, TableCell } from '@/ui';
 
 function statusLine(run: Run): string {
   const named = run.status.state === 'paused_limit' || (run.status.state === 'completed' && run.pr?.review === 'awaiting_you');
@@ -89,7 +90,7 @@ export function IssuesCell({ run }: { run: Run }) {
       <div className="issue-total">
         <span className="sm:sr-only">Open issues </span>
         {open.length}
-        {top && <Badge tone={isBlocking(top) ? 'danger' : 'attention'}>{top}</Badge>}
+        {top && <PriorityBadge priority={top} />}
       </div>
     </TableCell>
   );

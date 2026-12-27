@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState, type KeyboardEvent } from 'react';
-import { CountBadge, type StatusTone } from './Badge';
+import { CountBadge } from './Badge';
 import { cx, focusRing } from './cx';
 import { InPageHead } from './PageFrame';
 
@@ -8,7 +8,6 @@ export interface TabItem<T extends string> {
   label: string;
   shortLabel?: string;
   count?: number;
-  tone?: StatusTone;
 }
 
 export interface TabsProps<T extends string> {
@@ -83,7 +82,6 @@ export function Tabs<T extends string>({ label, tabs, value, onChange, className
       )}>
       {tabs.map((tab) => {
         const selected = tab.id === value;
-        const countTone = tab.count && tab.count > 0 && tab.tone ? tab.tone : 'quiet';
         return (
           <button
             key={tab.id}
@@ -109,7 +107,7 @@ export function Tabs<T extends string>({ label, tabs, value, onChange, className
                 </span>
               </>
             )}
-            {tab.count === undefined ? null : <CountBadge count={tab.count} tone={countTone} />}
+            {tab.count === undefined ? null : <CountBadge count={tab.count} />}
           </button>
         );
       })}

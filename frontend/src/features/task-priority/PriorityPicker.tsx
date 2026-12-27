@@ -1,6 +1,7 @@
 import { Minus, OctagonAlert, SignalHigh, SignalLow, SignalMedium, SignalZero, type LucideIcon } from 'lucide-react';
 import { priorities, priorityLabel, type Priority } from '@/domain/priority';
-import { cx, Select } from '@/ui';
+import { PRIORITY_TONE } from '@/features/priority-badge/priorityTone';
+import { badgeLook, cx, Select } from '@/ui';
 
 const NONE = 'none';
 type PriorityChoice = Priority | typeof NONE;
@@ -35,7 +36,12 @@ export function PriorityPicker({ priority, taskTitle, onChange }: PriorityPicker
       onChange={(value) => onChange(priorities.find((item) => item === value) ?? null)}
       className={cx(
         'shrink-0',
-        choice === 'P0' ? 'text-danger-text [&>button]:font-medium' : choice === NONE ? 'text-text-faint' : 'text-text-muted',
+        priority === null
+          ? 'text-text-faint'
+          : cx(
+              '[&>button]:rounded-badge [&>button]:font-bold [&>button:hover]:bg-current/10 [&>button]:-m-px [&>button]:w-[calc(100%+2px)] [&>button]:px-badge-x [&>button]:py-badge-y [&>button>svg:first-child]:hidden [&>button>svg]:text-inherit',
+              badgeLook(PRIORITY_TONE[priority]),
+            ),
       )}
     />
   );

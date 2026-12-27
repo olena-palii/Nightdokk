@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, List, Pin } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { Board } from '@/domain/types';
-import { Button, Input, Select, cx, focusRing } from '@/ui';
+import { Button, CountBadge, Input, Select, cx, focusRing } from '@/ui';
 import { formatBoardNotificationTitle, type BoardNotificationCounts } from './boardNotifications';
 import { navigateTabs, usePinnedBoards, useSelectedTabInView, useTabOverflow } from './useBoardTabs';
 
@@ -36,14 +36,7 @@ function BoardTab({
       <span className="inline-flex items-center gap-1.5">
         {pinned && <Pin size={12} aria-hidden />}
         <span>{board.name}</span>
-        {counts && waitingTotal > 0 ? (
-          <span
-            aria-hidden="true"
-            title={formatBoardNotificationTitle(counts)}
-            className="bg-attention-soft px-1.5 rounded-badge py-0.25 text-style-caption font-medium text-heading">
-            {waitingTotal}
-          </span>
-        ) : null}
+        {counts && waitingTotal > 0 ? <CountBadge count={waitingTotal} ariaHidden title={formatBoardNotificationTitle(counts)} /> : null}
       </span>
     </button>
   );

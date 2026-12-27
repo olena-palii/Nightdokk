@@ -60,7 +60,7 @@ function TagTableRow({
       <TableCell>
         <div className="flex items-center gap-1.5">
           <CodeTag className="whitespace-nowrap text-heading">{row.tag}</CodeTag>
-          {tagExperiments.length === 0 ? <Badge tone="attention">Uncovered</Badge> : null}
+          {tagExperiments.length === 0 ? <Badge tone="quiet">Uncovered</Badge> : null}
         </div>
       </TableCell>
       <TableCell className="text-style-label tabular-nums">{row.count}</TableCell>

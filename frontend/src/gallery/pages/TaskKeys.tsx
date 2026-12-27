@@ -65,13 +65,10 @@ export function TaskKeysGalleryPage() {
       </Section>
       <Section title="Issue severity">
         {priorities.map((priority) => (
-          <Example key={priority} title={`Open ${priority}`}>
+          <Example key={priority} title={priority}>
             <PriorityBadge priority={priority} />
           </Example>
         ))}
-        <Example title="Resolved P0">
-          <PriorityBadge priority="P0" settled />
-        </Example>
       </Section>
       <Section title="Dependencies" className="items-stretch">
         {[

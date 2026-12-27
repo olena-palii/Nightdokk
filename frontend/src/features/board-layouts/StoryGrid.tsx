@@ -163,7 +163,7 @@ function StoryRow({ story, ...props }: Omit<StoryGridProps, 'stories'> & { story
           <CollapseButton story={story} collapsed={collapsed} onToggle={() => onToggleStory(story.id)} />
           <ItemKey value={story.key} />
           <h3 className="text-style-subheading min-w-40 flex-1 wrap-break-word">{story.title}</h3>
-          {waiting > 0 && <Badge tone="attention">{waiting} for you</Badge>}
+          {waiting > 0 && <Badge tone="quiet">{waiting} for you</Badge>}
           <StoryProgress story={story} storyTasks={storyTasks} columnOf={columnOf} />
         </div>
         <AddTaskForm storyTitle={story.title} onAdd={(title) => onAddTask(story.id, title)} />

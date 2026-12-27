@@ -141,7 +141,9 @@ describe('SessionsView', () => {
     const dirtyRunCell = within(dirty).getByRole('cell', { name: /run-104/ });
     expect(within(dirtyRunCell).getByRole('button', { name: 'Dirty' })).toBeVisible();
     const ready = screen.getByRole('row', { name: /run-103/ });
-    expect(within(ready).getByRole('cell', { name: /run-103/ })).toHaveTextContent(/PR #218\s*\+121 −13\s*Clean/);
+    const readyRunCell = within(ready).getByRole('cell', { name: /run-103/ });
+    expect(readyRunCell).toHaveTextContent(/PR #218\s*\+121 −13/);
+    expect(readyRunCell).not.toHaveTextContent(/clean|dirty/i);
     fireEvent.click(dirty);
     expect(within(dirtyRunCell).getByRole('button', { name: 'Dirty' })).toBeVisible();
   });

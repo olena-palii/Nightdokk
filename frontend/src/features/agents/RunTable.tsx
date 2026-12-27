@@ -90,20 +90,19 @@ function PrLinkLabel({ prNumber, onClick }: { prNumber: number; onClick: () => v
   );
 }
 
-function RunCleanlinessBadge({ run, onDirtyClick }: { run: Run; onDirtyClick: () => void }) {
-  if (!hasWorktree(run)) return null;
-  if (!run.files.some((file) => file.uncommitted)) return <span className="font-medium text-text-secondary">Clean</span>;
+function DirtyBadge({ run, onDirtyClick }: { run: Run; onDirtyClick: () => void }) {
+  if (!hasWorktree(run) || !run.files.some((file) => file.uncommitted)) return null;
 
   return (
     <button
       type="button"
       title="Show uncommitted changes"
-      className={cx('dirty-link cursor-pointer font-medium', focusRing)}
+      className={cx('cursor-pointer rounded-badge', focusRing)}
       onClick={(event) => {
         event.stopPropagation();
         onDirtyClick();
       }}>
-      Dirty
+      <Badge tone="quiet">Dirty</Badge>
     </button>
   );
 }
@@ -140,7 +139,7 @@ function RunTitleCell({ run, layout, actions }: { run: Run; layout: ListLayout; 
               <span className="text-style-code text-text-faint">{run.id}</span>
               {run.pr && <PrLinkLabel prNumber={run.pr.number} onClick={() => actions.onOpenPr(run.id)} />}
               {run.pr && <LineChanges run={run} />}
-              <RunCleanlinessBadge run={run} onDirtyClick={() => actions.onShowUncommitted(run.id)} />
+              <DirtyBadge run={run} onDirtyClick={() => actions.onShowUncommitted(run.id)} />
             </span>
           </div>
         </div>

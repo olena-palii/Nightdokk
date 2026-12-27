@@ -69,7 +69,7 @@ export function RunsListPage({ query, onQueryChange }: RunsListPageProps) {
       />
       <Tabs
         label="Agents view sections"
-        tabs={[{ id: 'orchestrators', label: 'Orchestrators', count: needYou, tone: 'attention' }]}
+        tabs={[{ id: 'orchestrators', label: 'Orchestrators', count: needYou }]}
         value="orchestrators"
         onChange={() => undefined}
       />

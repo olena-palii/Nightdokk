@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { DECISION_LABELS, originLine, SOURCE_LABELS, type RunIssue } from '@/domain/runIssues';
+import { PriorityBadge } from '@/features/priority-badge/PriorityBadge';
 import { useRunIssuesStore, type RunIssuesLoad } from '@/store/runIssues';
-import { Badge, Button, EmptyState, TagList, Panel } from '@/ui';
+import { Button, EmptyState, TagList, Panel } from '@/ui';
 import { DecisionForm } from './DecisionForm';
 import { NewIssueForm } from './NewIssueForm';
 
@@ -27,7 +28,7 @@ function IssueItem({ issue }: { issue: RunIssue }) {
   return (
     <Panel as="li" padding="sm" className="space-y-1 bg-transparent">
       <div className="flex flex-wrap items-center gap-2">
-        <Badge>{issue.priority}</Badge>
+        <PriorityBadge priority={issue.priority} />
         <span className="text-style-body font-medium">{issue.title}</span>
         <span className="text-style-caption text-text-muted">
           {SOURCE_LABELS[issue.source]}
