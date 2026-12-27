@@ -46,19 +46,25 @@ case "$1 $3 $4" in
 esac
 """
 
+_NPM = """#!/bin/sh
+while [ "$1" != "--outDir" ]; do shift; done
+echo "the product" > "$2/index.html"
+if [ -p "{fifos}/building" ]; then
+  (exec 9> "{fifos}/building"; echo "$2" >&9; cat "{fifos}/release") &
+  wait
+fi
+"""
+
 _START = """
+import os
 import runpy
 from pathlib import Path
 
 from nightdokk import bootstrap
-
-
-def build_pages(folder: Path) -> None:
-    (folder / "index.html").write_text("the product", encoding="utf-8")
-
+from nightdokk.adapters import web_build
 
 bootstrap.home_address = lambda: "127.0.0.1"
-bootstrap.build_product_pages = build_pages
+web_build._FRONTEND = Path(os.environ["TEST_FRONTEND"])
 runpy.run_module("nightdokk", run_name="__main__")
 """
 
@@ -169,8 +175,8 @@ class Server:
             if running := re.search(r"Uvicorn running on \S+:(\d+)", line):
                 self.main = Listener(int(running.group(1)))
 
-    def stop(self) -> None:
-        self.process.send_signal(signal.SIGTERM)
+    def stop(self, sent: signal.Signals = signal.SIGTERM) -> None:
+        self.process.send_signal(sent)
         self.wait_for("Waiting for connections to close")
 
 
@@ -186,8 +192,10 @@ def start(tmp_path: Path) -> Iterator[Start]:
         os.mkfifo(fifos / name)
     binary = tmp_path / "bin" / "podman"
     binary.parent.mkdir()
-    binary.write_text(_PODMAN.format(fifos=fifos), encoding="utf-8")
-    binary.chmod(0o755)
+    for program, script in ((binary, _PODMAN), (binary.with_name("npm"), _NPM)):
+        program.write_text(script.format(fifos=fifos), encoding="utf-8")
+        program.chmod(0o755)
+    (tmp_path / "frontend" / "node_modules").mkdir(parents=True)
     repo = tmp_path / "repo"
     subprocess.run([GIT, "init", "-b", "main", repo], check=True, capture_output=True)
     subprocess.run(
@@ -226,6 +234,7 @@ def start(tmp_path: Path) -> Iterator[Start]:
                 "PATH": f"{binary.parent}{os.pathsep}{os.environ['PATH']}",
                 "NIGHTDOKK_DB_PATH": str(tmp_path / "dock.db"),
                 "NIGHTDOKK_SESSION_IMAGE": "image",
+                "TEST_FRONTEND": str(tmp_path / "frontend"),
             },
             stderr=subprocess.PIPE,
             text=True,
@@ -292,8 +301,43 @@ def test_sigterm_gives_up_on_a_session_still_preparing_at_the_deadline(
     assert [state for _, state, _ in _rows(tmp_path)] == ["provisioning"]
 
 
+@pytest.mark.parametrize("server", [60], indirect=True)
+def test_a_restart_waits_for_a_session_being_prepared_and_asks_to_be_started_again(
+    server: Server, tmp_path: Path
+) -> None:
+    request = server.create_session(tmp_path / "repo")
+    server.stop(signal.SIGUSR1)
+    assert server.process.poll() is None
+    (server.fifos / "release").write_text("go\n", encoding="utf-8")
+
+    request.join(_SAFETY)
+    assert server.process.wait(_SAFETY) == 75
+    assert [state for _, state, _ in _rows(tmp_path)] == ["running"]
+
+
+@pytest.mark.parametrize("server", [60], indirect=True)
+@pytest.mark.parametrize("sent", [signal.SIGINT, signal.SIGTERM])
+def test_a_stop_during_a_restart_waits_too_and_does_not_ask_to_be_started_again(
+    server: Server, tmp_path: Path, sent: signal.Signals
+) -> None:
+    request = server.create_session(tmp_path / "repo")
+    server.stop(signal.SIGUSR1)
+    server.process.send_signal(sent)
+    with pytest.raises(subprocess.TimeoutExpired):
+        server.process.wait(1)
+    (server.fifos / "release").write_text("go\n", encoding="utf-8")
+
+    request.join(_SAFETY)
+    assert server.process.wait(_SAFETY) in (0, -sent)
+    assert [status for status, _ in server.created] == [201]
+    assert [state for _, state, _ in _rows(tmp_path)] == ["running"]
+
+
+@pytest.mark.parametrize(
+    ("sent", "code"), [(signal.SIGTERM, -signal.SIGTERM), (signal.SIGUSR1, 75)]
+)
 def test_live_streams_end_at_the_stop_and_continue_after_a_restart(
-    start: Start, tmp_path: Path
+    start: Start, tmp_path: Path, sent: signal.Signals, code: int
 ) -> None:
     server = start(60)
     device = server.connect_device()
@@ -305,7 +349,7 @@ def test_live_streams_end_at_the_stop_and_continue_after_a_restart(
     ]
     received = [_event_ids(stream) for stream in streams]
     first = [next(ids) for ids in received]
-    server.stop()
+    server.stop(sent)
     before = [[event, *ids] for event, ids in zip(first, received, strict=True)]
     again = server.open_stream(session_id, device, before[1][-1])
     assert list(_event_ids(again)) == []
@@ -315,7 +359,7 @@ def test_live_streams_end_at_the_stop_and_continue_after_a_restart(
     (server.fifos / "release").write_text("go\n", encoding="utf-8")
     request.join(_SAFETY)
     assert [status for status, _ in server.created] == [201]
-    assert server.process.wait(_SAFETY) == -signal.SIGTERM
+    assert server.process.wait(_SAFETY) == code
 
     restarted = start(60, listeners=2)
     with sqlite3.connect(tmp_path / "dock.db") as conn:
@@ -325,3 +369,49 @@ def test_live_streams_end_at_the_stop_and_continue_after_a_restart(
         assert missed > 0
         rest = _event_ids(restarted.open_stream(session_id, listener, ids[-1]))
         assert ids + [next(rest) for _ in range(missed)] == stored
+
+
+@pytest.mark.parametrize("asked_by", ["start", "user"])
+def test_a_stop_ends_the_site_build_and_its_children(
+    start: Start, tmp_path: Path, asked_by: str
+) -> None:
+    building = tmp_path / "fifos" / "building"
+    server = start(60)
+    device = server.connect_device() if asked_by == "start" else None
+    os.mkfifo(building)
+    if asked_by == "start":
+        server.process.send_signal(signal.SIGTERM)
+        assert server.process.wait(_SAFETY) == -signal.SIGTERM
+        server = start(60)
+    answers: list[tuple[int, bytes]] = []
+
+    def turn_on() -> None:
+        body = {"enabled": True}
+        answers.append(server.send("PUT", "/api/remote-access", body, server.main))
+
+    request = Thread(target=turn_on)
+    if asked_by == "user":
+        request.start()
+    said_by_the_build: Queue[str] = Queue()
+
+    def listen() -> None:
+        with building.open(encoding="utf-8") as held_by_the_build:
+            said_by_the_build.put(held_by_the_build.readline())
+            said_by_the_build.put(held_by_the_build.read())
+
+    Thread(target=listen, daemon=True).start()
+    folder = Path(said_by_the_build.get(timeout=_SAFETY).strip())
+    assert (folder / "index.html").is_file()
+
+    server.process.send_signal(signal.SIGTERM)
+
+    assert server.process.wait(_SAFETY) == -signal.SIGTERM
+    assert said_by_the_build.get(timeout=_SAFETY) == ""
+    assert not folder.exists()
+    if device is None:
+        request.join(_SAFETY)
+        assert [status for status, _ in answers] == [503]
+        return
+    building.unlink()
+    restarted = start(60, listeners=2)
+    assert restarted.send("GET", "/", {}, device) == (200, b"the product\n")

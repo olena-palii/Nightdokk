@@ -8,12 +8,14 @@ import { AUTH_PROVIDERS, probeSignIns } from './auth-status.mjs';
 import { backendEnv } from './backend-env.mjs';
 import { IMAGE_LABEL, imageSourceHash } from './image-label.mjs';
 import { freePort } from './ports.mjs';
+import { Supervisor } from './supervisor.mjs';
 
 const BACKEND_PORT = 8000;
 const FRONTEND_PORT = 5173;
 const FRONTEND_URL = `http://localhost:${FRONTEND_PORT}`;
 const STOP_SECONDS = 60;
-const STOP_MARGIN_MS = 10_000;
+const SECOND_CTRL_C_MS = 1_000;
+const STOP_MS = STOP_SECONDS * 1000 + 10_000;
 
 function runSyncOrExit(cmd, args) {
   const result = spawnSync(cmd, args, { stdio: 'inherit' });
@@ -204,40 +206,22 @@ function sharePrototype() {
   server.on('exit', (code) => process.exit(code ?? 0));
 }
 
-function backendArgs(mode, port) {
-  if (mode === 'demo') {
-    return ['--directory', 'backend', 'run', '--frozen', 'python', '-m', 'demo.server'];
-  }
-  return [
-    '--directory',
-    'backend',
-    'run',
-    '--frozen',
-    'python',
-    '-m',
-    'nightdokk',
-    '--host',
-    '127.0.0.1',
-    '--port',
-    port,
-    '--stop-seconds',
-    String(STOP_SECONDS),
-  ];
+async function backendCommand(mode, port, env, folder, output) {
+  const cwd = path.join(folder, 'backend');
+  const findPython = ['--directory', cwd, 'run', '--frozen', 'python', '-c', 'import sys; print(sys.executable)'];
+  const python = await output('uv', findPython, { env });
+  if (!python) return null;
+  const address = ['--host', '127.0.0.1', '--port', port, '--stop-seconds', String(STOP_SECONDS)];
+  const args = mode === 'demo' ? ['-m', 'demo.server'] : ['-m', 'nightdokk', ...address];
+  return [python, args, { cwd, env, stdio: 'inherit' }];
 }
 
-async function waitForHealth(backendProcess, healthUrl) {
-  const deadline = Date.now() + 30_000;
-  while (Date.now() < deadline) {
-    if (backendProcess.exitCode !== null) {
-      return false;
-    }
-    try {
-      const response = await fetch(healthUrl);
-      if (response.ok) return true;
-    } catch {}
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-  return false;
+function startFrontend(port) {
+  const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+  return spawn(npmCmd, ['--prefix', 'frontend', 'run', 'dev', '--', '--open'], {
+    stdio: 'inherit',
+    env: { ...process.env, NIGHTDOKK_BACKEND_PORT: port },
+  });
 }
 
 async function runStack(mode) {
@@ -247,65 +231,45 @@ async function runStack(mode) {
 
   const port = String(await freePort(BACKEND_PORT));
   const backendUrl = `http://127.0.0.1:${port}`;
-  const healthUrl = `${backendUrl}/api/health`;
   if (port !== String(BACKEND_PORT)) {
     console.log(`Port ${BACKEND_PORT} is in use, so the backend runs on ${backendUrl}`);
   }
 
-  const children = [];
-  let shuttingDown = false;
+  const folder = process.cwd();
+  const settings = mode === 'demo' ? process.env : backendEnv(process.env, folder);
+  const env = { ...settings, NIGHTDOKK_BACKEND_PORT: port };
+  const supervisor = new Supervisor({
+    backendCommand: (code, output) => backendCommand(mode, port, env, code, output),
+    healthUrl: `${backendUrl}/api/health`,
+    limits: { stopMs: STOP_MS },
+  });
 
-  const shutdown = async (code = 0) => {
-    if (shuttingDown) return;
-    shuttingDown = true;
-    const running = children.filter((child) => child.exitCode === null && child.signalCode === null);
-    const exited = running.map((child) => new Promise((resolve) => child.once('exit', resolve)));
-    for (const child of running) child.kill('SIGTERM');
-    const deadline = setTimeout(
-      () => {
-        for (const child of running) child.kill('SIGKILL');
-      },
-      STOP_SECONDS * 1000 + STOP_MARGIN_MS,
-    );
-    await Promise.all(exited);
-    clearTimeout(deadline);
-    process.exit(code);
+  let frontend = null;
+  let frontendExited = null;
+  let exitCode = null;
+  const stop = (code) => {
+    exitCode ??= code;
+    supervisor.stop();
+    frontend?.kill('SIGTERM');
+    setTimeout(() => frontend?.kill('SIGKILL'), STOP_MS);
   };
-
-  process.on('SIGINT', () => shutdown(0));
-  process.on('SIGTERM', () => shutdown(0));
-
-  const backend = spawn('uv', backendArgs(mode, port), {
-    stdio: 'inherit',
-    env: { ...(mode === 'demo' ? process.env : backendEnv(process.env, process.cwd())), NIGHTDOKK_BACKEND_PORT: port },
+  let interruptedAt = null;
+  process.on('SIGINT', () => {
+    interruptedAt ??= Date.now();
+    if (Date.now() - interruptedAt > SECOND_CTRL_C_MS) supervisor.hurry();
+    stop(0);
   });
-  children.push(backend);
+  for (const signal of ['SIGTERM', 'SIGHUP', 'SIGQUIT']) process.on(signal, () => stop(0));
 
-  backend.on('exit', (code) => {
-    if (!shuttingDown) shutdown(code ?? 1);
-  });
-
-  if (mode === 'backend') return;
-
-  const healthy = await waitForHealth(backend, healthUrl);
-  if (!healthy) {
-    if (!shuttingDown) {
-      console.error('Backend failed to become healthy at', healthUrl);
-      shutdown(1);
-    }
-    return;
-  }
-
-  const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-  const frontend = spawn(npmCmd, ['--prefix', 'frontend', 'run', 'dev', '--', '--open'], {
-    stdio: 'inherit',
-    env: { ...process.env, NIGHTDOKK_BACKEND_PORT: port },
-  });
-  children.push(frontend);
-
-  frontend.on('exit', (code) => {
-    if (!shuttingDown) shutdown(code ?? 0);
-  });
+  const showFrontend = () => {
+    if (mode === 'backend' || frontend) return;
+    frontend = startFrontend(port);
+    frontendExited = new Promise((resolve) => frontend.once('exit', resolve));
+    frontendExited.then((code) => stop(code ?? 0));
+  };
+  stop(await supervisor.run(folder, showFrontend));
+  await frontendExited;
+  process.exit(exitCode);
 }
 
 const command = process.argv[2];
