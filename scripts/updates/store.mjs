@@ -7,7 +7,12 @@ const SQLITE_BUSY = 5;
 
 export function versionsFolder(databasePath) {
   const folder = path.dirname(databasePath);
-  return path.join(existsSync(folder) ? realpathSync.native(folder) : folder, 'versions');
+  return path.join(existsSync(folder) ? realpathSync.native(folder) : folder, `${path.basename(databasePath)}.versions`);
+}
+
+export function afterACut(update) {
+  const problem = 'The update was cut off';
+  return update.waiting ? { ...update, phase: 'ready', to: update.waiting, problem } : { ...update, phase: 'failed', problem };
 }
 
 export function holdLock(folder, name, waitMs = 0) {

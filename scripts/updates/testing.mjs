@@ -46,7 +46,7 @@ export function projectWithRemote(context, files = {}) {
   git(root, 'clone', '--quiet', remote, project);
   const databasePath = path.join(project, 'data/nightdokk.db');
   mkdirSync(path.dirname(databasePath));
-  return { root, remote, project, first, databasePath, versions: path.join(project, 'data/versions') };
+  return { root, remote, project, first, databasePath, versions: `${databasePath}.versions` };
 }
 
 export function saveMigrations(databasePath, names) {

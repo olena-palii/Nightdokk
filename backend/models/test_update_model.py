@@ -21,6 +21,7 @@ def test_every_order_of_an_update_ends_with_a_healthy_version_and_all_work() -> 
         (Protection.RESTORE_A_MIGRATED_DATABASE, "old code runs on the new schema"),
         (Protection.KEEP_WHAT_IS_NOT_MIGRATED, "saved work is lost"),
         (Protection.LOCK_THE_DATABASE, "the database is replaced under a backend"),
+        (Protection.ASK_AGAIN_WHILE_CLAIMED, "a claimed version is forgotten"),
     ],
 )
 def test_the_model_notices_a_missing_protection(protection: Protection, problem: str) -> None:

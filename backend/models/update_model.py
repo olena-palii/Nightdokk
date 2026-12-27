@@ -46,6 +46,7 @@ class Protection(Enum):
     RESTORE_A_MIGRATED_DATABASE = auto()
     KEEP_WHAT_IS_NOT_MIGRATED = auto()
     LOCK_THE_DATABASE = auto()
+    ASK_AGAIN_WHILE_CLAIMED = auto()
 
 
 @dataclass(frozen=True)
@@ -131,7 +132,8 @@ class Model:
             yield replace(state, step=then, failures=state.failures + 1)
 
     def _claim(self, state: State) -> Iterator[State]:
-        if state.phase is not Phase.READY:
+        asks_again = self._has(Protection.ASK_AGAIN_WHILE_CLAIMED)
+        if state.phase not in ({Phase.READY, Phase.CLAIMED} if asks_again else {Phase.READY}):
             return
         claimed = replace(state, phase=Phase.CLAIMED, step=Step.COPY)
         if self._has(Protection.END_THE_OLD_FIRST):
@@ -197,6 +199,8 @@ class Model:
         yield from self._fails(state, Step.DOWN)
 
     def _start_chosen(self, state: State) -> Iterator[State]:
+        if state.phase is Phase.READY:
+            yield replace(state, phase=Phase.CLAIMED)
         if state.backend is not None and self._has(Protection.LOCK_THE_DATABASE):
             yield replace(state, step=Step.DOWN)
             return
@@ -219,6 +223,7 @@ def broken(state: State, *, last: bool) -> set[str]:
         "a version that was never healthy is chosen": state.chosen is Version.NEW
         and state.never_healthy,
         "it ends without a running version": last and not serves,
+        "a claimed version is forgotten": last and state.phase is Phase.CLAIMED and serves,
     }
     return {name for name, failed in checks.items() if failed}
 
@@ -231,8 +236,9 @@ class Explored:
 
 
 def explore(model: Model) -> Explored:
-    start = State()
-    seen, waiting, found, ends = {start}, [start], set[str](), set[Phase]()
+    ready_during_a_start = State(step=Step.START_OLD, backend=None, opened=False)
+    waiting, found, ends = [State(), ready_during_a_start], set[str](), set[Phase]()
+    seen = set(waiting)
     while waiting:
         state = waiting.pop()
         after = set(model.next_states(state))

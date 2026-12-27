@@ -4,7 +4,7 @@ import path from 'node:path';
 import { imageSourceHash } from '../image-label.mjs';
 import { readPages } from '../site.mjs';
 import { isInstalled, unknownMigrations } from './choice.mjs';
-import { holdLock, UpdateStore, versionsFolder } from './store.mjs';
+import { afterACut, holdLock, UpdateStore, versionsFolder } from './store.mjs';
 
 const POLL_MS = 1_000;
 const LOCK_WAIT_MS = 1_000;
@@ -111,6 +111,7 @@ export class VersionSwitch {
 
   #claim() {
     const { update } = this.#store.read();
+    if (this.#follow && update?.phase === 'claimed') return true;
     if (!this.#follow || update?.phase !== 'ready' || !this.#prepared(update)) return false;
     const claimed = this.#record(update, 'ready', { phase: 'claimed' });
     if (claimed) console.log(`Switching to version ${update.to.commit.slice(0, 7)}`);
@@ -134,7 +135,21 @@ export class VersionSwitch {
     });
   }
 
+  #settleCutUpdate() {
+    if (this.#store.read().update?.phase !== 'preparing') return;
+    const lock = holdLock(this.#versions, 'update');
+    if (!lock) return;
+    try {
+      this.#store.change((state) => (state.update.phase === 'preparing' ? { ...state, update: afterACut(state.update) } : null));
+    } catch (error) {
+      console.error(`The update that was cut off cannot be saved: ${error.message}`);
+    } finally {
+      lock.release();
+    }
+  }
+
   async #next(folder, tools) {
+    this.#settleCutUpdate();
     const { update } = this.#store.read();
     if (update?.phase !== 'trying') this.#trial = null;
     if (update?.phase === 'trying') return this.#goBack(update, folder, tools);
@@ -153,7 +168,7 @@ export class VersionSwitch {
         return folder;
       }
       const image = imageOf(folder) !== imageOf(update.to.folder);
-      this.#trial = this.#record(update, update.phase, { phase: 'trying', from, copied, image }).update;
+      this.#trial = this.#record(update, update.phase, { phase: 'trying', problem: null, from, copied, image }).update;
     } catch (error) {
       console.error(`The version is not changed: ${error.message}`);
       return folder;
@@ -166,10 +181,10 @@ export class VersionSwitch {
       this.#saveRunning(folder);
       return true;
     }
-    const { from, to } = this.#trial;
+    const { from, project, to } = this.#trial;
     const ended = { phase: 'done', finishedAt: new Date().toISOString(), startAgain: this.#changedSources(to.folder) };
     try {
-      if (!this.#record(this.#trial, 'trying', ended, { current: to, previous: from, running: to.folder }))
+      if (!this.#record(this.#trial, 'trying', ended, { project, current: to, previous: from, running: to.folder }))
         throw new Error('its state has changed');
     } catch (error) {
       console.error(`The new version cannot be saved: ${error.message}`);

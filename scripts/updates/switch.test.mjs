@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import path from 'node:path';
 import { test } from 'node:test';
 import { chosenVersion } from './choice.mjs';
-import { UpdateStore } from './store.mjs';
+import { holdLock, UpdateStore, versionsFolder } from './store.mjs';
 import { SUPERVISOR_FILES, VersionSwitch } from './switch.mjs';
 import { projectWithRemote, saveMigrations, write } from './testing.mjs';
 
@@ -19,7 +19,7 @@ function world(context, { phase = 'ready', files = {} } = {}) {
   write(installed, { ...source, 'frontend/dist/index.html': 'new pages', ...files });
   const store = new UpdateStore(versions);
   const to = { commit: 'b'.repeat(40), folder: installed };
-  store.change((state) => ({ ...state, project, update: { id: 'one', phase, to, from: { commit: 'a', folder: project }, copied: true } }));
+  store.change((state) => ({ ...state, update: { id: 'one', project, phase, to, from: { commit: 'a', folder: project }, copied: true } }));
   const copy = path.join(versions, 'before-update.db');
   const calls = [];
   const said = { make: '', restore: 'restored' };
@@ -162,6 +162,23 @@ test('a waiting version is dropped when the code of the checkout is asked for', 
   assert.equal(store.read().update.phase, 'failed');
 });
 
+test('a version that waited is used after a later update was killed', async (context) => {
+  const { project, installed, to, store, tools, start } = world(context, { phase: 'preparing' });
+  store.change((state) => ({ ...state, update: { ...state.update, to: null, waiting: to } }));
+  const { next, accept } = start();
+  assert.equal(await next(project, tools), installed);
+  accept(installed);
+  assert.deepEqual([store.read().update.phase, store.read().update.problem], ['done', null]);
+});
+
+test('an update under way is left alone by a start', async (context) => {
+  const { project, databasePath, store, tools, start } = world(context, { phase: 'preparing' });
+  const lock = holdLock(versionsFolder(databasePath), 'update');
+  assert.equal(await start().next(project, tools), project);
+  assert.equal(store.read().update.phase, 'preparing');
+  lock.release();
+});
+
 test('only one Nightdokk at a time uses a database', (context) => {
   const { project, databasePath, start } = world(context);
   start();
@@ -169,15 +186,18 @@ test('only one Nightdokk at a time uses a database', (context) => {
   assert.throws(() => new VersionSwitch({ env, code: project, follow: true }), /already runs/);
 });
 
-test('a running Nightdokk picks up a ready version once', (context) => {
+test('a running Nightdokk asks for the restart until the switch begins', (context) => {
   context.mock.timers.enable({ apis: ['setInterval'] });
   const { store, start } = world(context);
   const { versions } = start();
   let restarts = 0;
   versions.watch(() => restarts++);
   context.mock.timers.tick(3_000);
-  assert.equal(restarts, 1);
+  assert.equal(restarts, 3);
   assert.equal(store.read().update.phase, 'claimed');
+  store.change((state) => ({ ...state, update: { ...state.update, phase: 'trying' } }));
+  context.mock.timers.tick(3_000);
+  assert.equal(restarts, 3);
 });
 
 test('the files that are compared are all that the supervisor loads', () => {

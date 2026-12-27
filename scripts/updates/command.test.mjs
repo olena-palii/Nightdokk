@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { UpdateCommand } from './command.mjs';
+import { describe, UpdateCommand } from './command.mjs';
 import { Programs } from './programs.mjs';
 import { holdLock, UpdateStore } from './store.mjs';
 import { commit, git, projectWithRemote, saveMigrations, versionText, write } from './testing.mjs';
@@ -68,7 +68,7 @@ test('the newest main is installed beside, and the checkout stays as it was', as
   assert.equal(git(update.to.folder, 'remote', 'get-url', 'origin'), remote);
   assert.equal(git(update.to.folder, 'rev-parse', '--show-toplevel'), update.to.folder);
   assert.deepEqual(folders(), [path.basename(update.to.folder)]);
-  assert.deepEqual(state(), { project, current: null, previous: null, running: null, update });
+  assert.deepEqual(state(), { project: null, current: null, previous: null, running: null, update });
   assert.deepEqual(checkoutOf(project), before);
   assert.equal(versionText(project), 'edited');
   const prepared = programs.asked.filter((name) => !name.startsWith('git '));
@@ -368,6 +368,14 @@ test('a failed write of the state gives its own error, also when SQLite has alre
   assert.throws(() => store.change((state) => ({ ...state, project: 'new' })), /disk is full/);
   assert.equal(store.read().project, null);
 });
+
+for (const phase of ['claimed', 'trying']) {
+  test(`a command stopped at "${phase}" says whether Nightdokk still switches`, () => {
+    const update = { phase, to: { commit: 'a'.repeat(40) } };
+    assert.match(describe(update, true).join(), /running Nightdokk goes on/);
+    assert.match(describe(update, false).join(), /stopped before/);
+  });
+}
 
 test('a lock is free again after its release', (context) => {
   const { versions } = projectWithRemote(context);

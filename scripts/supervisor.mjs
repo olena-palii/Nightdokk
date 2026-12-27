@@ -96,7 +96,7 @@ export class Supervisor {
   }
 
   restart() {
-    if (!this.#backend || this.#stopping) return;
+    if (!this.#backend || this.#stopping || this.#restartAsked) return;
     this.#restartAsked = true;
     this.#end(this.#backend, 'SIGUSR1');
   }

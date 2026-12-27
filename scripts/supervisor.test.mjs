@@ -216,7 +216,9 @@ test('a restart that was asked for changes the version, however the old backend 
   const ended = run();
   await happens('healthy 1');
   supervisor.restart();
+  supervisor.restart();
   await happens('healthy 2');
+  assert.equal(seen.events.filter((event) => event === 'restarting 1').length, 1);
   assert.deepEqual(seen.folders, ['/code', '/new']);
   assert.deepEqual(versions.said.accepted, ['/code', '/new']);
   assert.deepEqual(seen.aliveAtBoot, [0, 0]);

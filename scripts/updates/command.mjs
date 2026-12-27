@@ -3,7 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { Installer, removeUnused } from './install.mjs';
 import { Programs } from './programs.mjs';
-import { holdLock, UpdateStore, versionsFolder } from './store.mjs';
+import { afterACut, holdLock, UpdateStore, versionsFolder } from './store.mjs';
 import { SWITCHING } from './switch.mjs';
 
 const LIMIT_MS = 30 * 60_000;
@@ -55,7 +55,7 @@ export class UpdateCommand {
     const state = store.read();
     store.close();
     const cutOff = state.update?.phase === 'preparing' && !isHeld(this.#versions, 'update');
-    const update = cutOff ? { ...state.update, phase: 'failed', problem: 'The update was cut off' } : state.update;
+    const update = cutOff ? afterACut(state.update) : state.update;
     return { ...state, update, supervised: isHeld(this.#versions, 'supervisor') };
   }
 
@@ -79,6 +79,7 @@ export class UpdateCommand {
   }
 
   async #follow(store, ready) {
+    if (isHeld(this.#versions, 'supervisor')) console.log('Update: switching');
     const claimBy = Date.now() + this.#claimMs;
     while (true) {
       const { update } = store.read();
@@ -96,7 +97,7 @@ export class UpdateCommand {
     }
     const started = { id: randomUUID(), startedAt: new Date().toISOString() };
     const waiting = waitingVersion(store.read().update);
-    const record = (update) => store.change((state) => ({ ...state, project: this.#project, update: { ...started, ...update } })).update;
+    const record = (update) => store.change((state) => ({ ...state, update: { ...started, project: this.#project, ...update } })).update;
     const onStep = (step) => {
       record({ phase: 'preparing', step, waiting });
       console.log(`Update: ${step}`);
@@ -124,13 +125,15 @@ export class UpdateCommand {
   }
 }
 
-function describe({ phase, problem, to, from, image, startAgain = [], replaced }) {
+export function describe({ phase, problem, to, from, image, startAgain = [], replaced }, supervised) {
   const name = to?.commit?.slice(0, 7);
+  if (supervised && SWITCHING.includes(phase))
+    return [`The running Nightdokk goes on with the switch to version ${name}. See how it ends: npm run update -- --status`];
   switch (phase) {
     case 'already_running':
       return [`Version ${name} already runs, so there is nothing to install`];
     case 'ready':
-      return [`Version ${name} is installed. The next npm start switches to it`];
+      return [`Version ${name} is installed. The running npm start, or else the next one, switches to it`];
     case 'done':
       return [
         `Nightdokk was updated to version ${name}`,
@@ -160,7 +163,8 @@ export async function runUpdate(args, places) {
   process.stdout.on('error', () => {});
   const update = await command.run({ to }).catch((error) => ({ phase: 'failed', problem: error.message }));
   const failed = Boolean(update.problem) || SWITCHING.includes(update.phase);
-  const lines = update.problem && update.phase === 'ready' ? [`Nothing was updated. ${update.problem}`] : describe(update);
+  const lines =
+    update.problem && update.phase === 'ready' ? [`Nothing was updated. ${update.problem}`] : describe(update, command.status().supervised);
   for (const line of lines) (failed ? console.error : console.log)(line);
   return failed ? 1 : 0;
 }
