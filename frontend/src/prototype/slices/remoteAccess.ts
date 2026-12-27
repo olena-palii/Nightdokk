@@ -14,10 +14,14 @@ const LINK_START = 'http://192.168.1.20:5180/connect/Zk3vQ8sT1yLw6RbN0pXe4HcJ';
 export function useMockRemoteAccess() {
   const [enabled, setEnabled] = useState(true);
   const [devices, setDevices] = useState(DEVICES);
+  const [unusedLink, setUnusedLink] = useState<string | null>(null);
   const store = useMemo<RemoteAccessStore>(
     () => ({
       status: 'ready',
       enabled,
+      available: enabled,
+      problem: null,
+      unusedLink,
       onThisComputer: true,
       devices,
       setEnabled: (next) => {
@@ -25,7 +29,11 @@ export function useMockRemoteAccess() {
         if (!next) setDevices([]);
         return Promise.resolve();
       },
-      createLink: () => Promise.resolve({ device_id: 'new', url: `${LINK_START}${newId()}`, expires_at: ago(-10) }),
+      createLink: () => {
+        const id = newId();
+        setUnusedLink(id);
+        return Promise.resolve({ device_id: id, url: `${LINK_START}${id}`, expires_at: ago(-10) });
+      },
       removeAllDevices: () => {
         setDevices([]);
         return Promise.resolve();
@@ -35,7 +43,7 @@ export function useMockRemoteAccess() {
         return Promise.resolve();
       },
     }),
-    [enabled, devices],
+    [enabled, devices, unusedLink],
   );
   return { store };
 }

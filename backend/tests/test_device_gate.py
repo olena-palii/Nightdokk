@@ -6,8 +6,8 @@ from httpx2 import ASGITransport, AsyncClient, Response
 from starlette.responses import PlainTextResponse
 
 from demo.fakes import FakeClock
+from nightdokk.features.connected_devices.service import DeviceRegistry
 from nightdokk.features.device_gate.api import DeviceGate
-from nightdokk.features.device_gate.service import DeviceRegistry
 
 HOST = "192.168.1.20:4321"
 ORIGIN = {"Origin": f"http://{HOST}"}
@@ -17,7 +17,9 @@ PAGE = "the site"
 class Site:
     def __init__(self) -> None:
         self.clock = FakeClock()
-        self.gate = DeviceGate(PlainTextResponse(PAGE), DeviceRegistry(self.clock), "device")
+        self.gate = DeviceGate(
+            PlainTextResponse(PAGE), DeviceRegistry(self.clock), "device", "the site stops"
+        )
         self.client = AsyncClient(transport=ASGITransport(self.gate), base_url=f"http://{HOST}")
 
     async def connect(self) -> Response:

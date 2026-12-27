@@ -1,3 +1,26 @@
+import asyncio
+from dataclasses import dataclass, field
+from datetime import datetime
+from uuid import UUID
+
+
+@dataclass(frozen=True)
+class NetworkAddress:
+    host: str
+    port: int
+
+
+@dataclass(frozen=True)
+class Device:
+    id: UUID
+    name: str
+    connected_at: datetime
+    last_seen_at: datetime
+    expires_at: datetime
+    seen_saved_at: datetime
+    removed: asyncio.Event = field(default_factory=asyncio.Event, compare=False, repr=False)
+
+
 _KINDS = (
     ("iPad", "iPad"),
     ("iPhone", "iPhone"),

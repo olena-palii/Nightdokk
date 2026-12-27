@@ -5,7 +5,7 @@ from hypothesis import strategies as st
 from hypothesis.stateful import RuleBasedStateMachine, invariant, rule
 
 from demo.fakes import FakeClock
-from nightdokk.features.device_gate.service import DeviceRegistry
+from nightdokk.features.connected_devices.service import DeviceRegistry
 
 
 @given(st.text())
@@ -53,8 +53,8 @@ class LinksAndDevices(RuleBasedStateMachine):
         self.devices[token] = timedelta()
 
     @rule()
-    def forget_everything(self) -> None:
-        self.registry.forget_everything()
+    def forget_in_memory(self) -> None:
+        self.registry.forget_in_memory()
         assert not any(self.registry.link_works(code) for code in self.unused)
         self.unused.clear()
         self.devices.clear()

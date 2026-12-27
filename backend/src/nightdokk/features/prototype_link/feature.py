@@ -10,8 +10,8 @@ from starlette.routing import Mount
 from starlette.staticfiles import StaticFiles
 
 from nightdokk.core.ports import ClockPort
+from nightdokk.features.connected_devices.service import DeviceRegistry
 from nightdokk.features.device_gate.api import DeviceGate, network_server
-from nightdokk.features.device_gate.service import DeviceRegistry
 from nightdokk.features.prototype_link.service import LinkRequests, WhenParentStops
 
 _SHARING = """
@@ -60,7 +60,8 @@ async def _serve(
     port: int = listener.getsockname()[1]
 
     site = Starlette(routes=[Mount("/", StaticFiles(directory=share.site, html=True))])
-    gate = DeviceGate(site, DeviceRegistry(share.clock), f"nightdokk-prototype-{port}")
+    cookie = f"nightdokk-prototype-{port}"
+    gate = DeviceGate(site, DeviceRegistry(share.clock), cookie, "the site stops")
     server = network_server(gate)
 
     def new_link() -> str:
