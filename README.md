@@ -6,7 +6,7 @@ Nightdokk is a local web dashboard for running Claude Code, Codex, and Antigravi
 
 - [Git](https://git-scm.com/)
 - Python 3.12+ and [uv](https://docs.astral.sh/uv/)
-- Node.js 22+ and npm
+- Node.js 22.13+ and npm
 - Rootless [Podman](https://podman.io/)
 
 ## Quick Start

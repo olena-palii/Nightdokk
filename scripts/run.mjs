@@ -293,6 +293,13 @@ async function runStack(mode) {
   process.exit(exitCode);
 }
 
+async function update(options) {
+  const { runUpdate } = await import('./updates/command.mjs');
+  const code = process.cwd();
+  const env = backendEnv(process.env, code);
+  process.exit(await runUpdate(options, { code, project: env.NIGHTDOKK_PROJECT_DIR || code, databasePath: env.NIGHTDOKK_DB_PATH }));
+}
+
 const command = process.argv[2];
 if (command === 'setup') {
   runSetup();
@@ -304,6 +311,8 @@ if (command === 'setup') {
   runAuthStatus();
 } else if (command === 'doctor') {
   runDoctor(process.argv.slice(3));
+} else if (command === 'update') {
+  await update(process.argv.slice(3));
 } else if (command === 'open') {
   openUrl(FRONTEND_URL).on('exit', (code) => process.exit(code ?? 0));
 } else if (command === 'prototype:share') {
@@ -314,7 +323,7 @@ if (command === 'setup') {
   await runStack(command);
 } else {
   console.error(
-    'Usage: node scripts/run.mjs <setup|image:build|auth <claude|codex|antigravity>|auth:status|doctor|start|demo|backend|open|prototype:share|prototype:link>',
+    'Usage: node scripts/run.mjs <setup|image:build|auth <claude|codex|antigravity>|auth:status|doctor|update|start|demo|backend|open|prototype:share|prototype:link>',
   );
   process.exit(2);
 }

@@ -23,6 +23,12 @@ test('an explicit database wins over the project folder', () => {
   assert.equal(backendEnv(env, '/code').NIGHTDOKK_DB_PATH, '/elsewhere/dock.db');
 });
 
+test('relative paths are those the backend of the code folder would use', () => {
+  const env = backendEnv({ NIGHTDOKK_DB_PATH: '../dock.db', NIGHTDOKK_BACKUP_DIR: 'copies' }, '/code');
+  assert.equal(env.NIGHTDOKK_DB_PATH, '/code/dock.db');
+  assert.equal(env.NIGHTDOKK_BACKUP_DIR, '/code/backend/copies');
+});
+
 test('another spelling of the project folder gives the same paths', () => {
   const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'nightdokk-env-')));
   try {
