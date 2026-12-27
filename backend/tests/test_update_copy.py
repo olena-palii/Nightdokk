@@ -424,10 +424,13 @@ def test_a_cut_after_the_log_was_put_aside_brings_no_device_back(
     assert left[log]
     _damage_at(dock.path, place)
     without_the_log = dock.path.read_bytes()
+    kept_log = dock.replaced.with_name("replaced.db-wal")
+    kept_at_the_cut: list[bytes] = []
     replace = Path.replace
 
     def cut_off_at_the_copy(source: Path, target: Path) -> None:
         if source == dock.copy:
+            kept_at_the_cut.append(kept_log.read_bytes())
             raise OSError("cut off")
         replace(source, target)
 
@@ -441,11 +444,23 @@ def test_a_cut_after_the_log_was_put_aside_brings_no_device_back(
         assert dock.run("restore") == 1
     if not folds:
         dock.path.write_bytes(without_the_log)
+        assert kept_at_the_cut[0]
+        kept_log.write_bytes(kept_at_the_cut[0])
 
+    assert dock.run("make") == 1
     assert dock.run("restore") == 0
     assert dock.is_old()
     assert dock.devices() == []
     assert not dock.access_is_on()
+    with closing(sqlite3.connect(dock.replaced)) as conn:
+        assert conn.execute("SELECT name FROM connected_devices").fetchall() == [("phone",)]
+
+
+def test_a_restore_that_was_cut_off_is_not_forgotten_without_its_copy(dock: Dock) -> None:
+    dock.replaced.hardlink_to(dock.path)
+    dock.copy.unlink()
+
+    assert dock.run("restore") == 1
 
 
 def test_a_copy_that_cannot_be_published_leaves_the_one_before_with_its_log(
