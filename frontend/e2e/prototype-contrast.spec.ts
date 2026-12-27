@@ -3,14 +3,17 @@ import { designs, showDesign } from './designs';
 
 const PAGES = [
   {
-    route: 'statistics/efficiency',
+    route: 'statistics/overview',
+    title: 'Statistics',
+    ready: 'Merge conflicts',
+    shapes: ['.bar-attention', '.bar-review', '.bar-work', '.chart-bad', '.chart-good', '.chart-review', '.chart-warn', '.level > *'],
+  },
+  {
+    route: 'statistics/profiles',
     title: 'Statistics',
     ready: 'How its runs ended',
     shapes: [
-      '.bar-attention',
       '.bar-meter',
-      '.bar-review',
-      '.bar-work',
       '.chart-bad',
       '.chart-checks',
       '.chart-good',
@@ -28,7 +31,7 @@ const PAGES = [
     shapes: ['.chart-bad', '.chart-good', '.chart-open', '.chart-point', '.level > *'],
   },
   {
-    route: 'statistics/review-cost',
+    route: 'statistics/reviews/cost',
     title: 'Statistics',
     ready: 'Which model reviews cheaper?',
     shapes: ['.chart-checks', '.chart-lead', '.chart-manual', '.chart-rest', '.chart-review', '.chart-warn', '.chart-work', '.level > *'],
@@ -42,8 +45,13 @@ const PAGES = [
       '.rail-marks > [data-phase="done"] > i',
       '.rail-marks > [data-phase="failed"] > i',
       '.rail-marks > [data-phase="needs_you"] > i',
-      'input[type="checkbox"]',
     ],
+  },
+  {
+    route: 'statistics/definitions',
+    title: 'Statistics',
+    ready: 'Filter definitions',
+    shapes: ['.chart-manual', '.chart-review', '.level > *', 'input[type="checkbox"]'],
   },
   {
     route: 'boards',
@@ -140,12 +148,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.goto(`/prototype.html#/${route}`);
       await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
       await expect(page.locator('main').getByText(ready).first()).toBeVisible();
-      if (route === 'agents/requests') {
-        await page.getByRole('button', { name: /^Sources/ }).click();
-        const boxes = page.getByRole('group', { name: 'Visible run sources' }).getByRole('checkbox');
+      if (route === 'statistics/definitions') {
+        const boxes = page.getByRole('group', { name: 'Filter definitions' }).getByRole('checkbox');
         await boxes.first().press('Space');
-        await expect(boxes.first()).not.toBeChecked();
-        await expect(boxes.nth(1)).toBeChecked();
+        await expect(boxes.first()).toBeChecked();
+        await expect(boxes.nth(1)).not.toBeChecked();
         await expect(boxes.first()).toHaveCSS('appearance', 'none');
       }
       if (title === 'Settings') await page.getByRole('tab', { name: 'Sounds' }).click();

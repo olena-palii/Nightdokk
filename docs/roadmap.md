@@ -17,7 +17,7 @@ One calm browser workspace for everything that happens around CLI agents:
 | **Boards** | Which stories are moving, and which task is mine or an agent's? |
 | **Projects** | Which repositories do I work in? |
 | **Knowledge** | What have I learned (Obsidian vault)? |
-| **Statistics** (Efficiency · Project History · Agents & Skills · Compare & Discover) | Where do time and tokens go, what happened in each project, and which setup works better? |
+| **Statistics** (Overview · Profiles · Agents & Skills · Reviews · Compare · History) | Where do time and tokens go, what happened in each project, and which setup works better? |
 | **Experiments** | Did a change to how agents work help? |
 | **Stages and Blind test** | How do individual agents and orchestrators compare on the same tasks? |
 | **Issues** (Issues · Prevention) | Which failures repeat, and did an experiment stop them? |
@@ -804,7 +804,7 @@ Day totals add up to the project total, which matches `token_usage`. It reads ex
 | Feature | What you get | Milestone | Needs | Touches |
 |---|---|---|---|---|
 | `project-history` | What happened in a project by day, with agents and tokens | next | `projects-page`, `pr-status` | – |
-| `pr-insights` | A project's Insights tab charts merged pull requests and the median time to merge, by day, week, or month | later | `project-history`, `merge-run` | – |
+| `pr-insights` | The Overview tab of Statistics charts merged pull requests and the median time to merge, by day, week, or month | later | `project-history`, `merge-run` | – |
 
 <!-- generated:diagram -->
 ```mermaid

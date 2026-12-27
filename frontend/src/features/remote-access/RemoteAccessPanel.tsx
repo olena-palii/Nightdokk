@@ -1,20 +1,13 @@
 import { useEffect, useId, useState } from 'react';
 import { formatAgo } from '@/domain/format';
-import { formatCountdown, minutesSince, secondsUntil } from '@/domain/remoteAccess';
+import { formatCountdown, isNewDevice, minutesSince, secondsUntil } from '@/domain/remoteAccess';
 import { CopyButton } from '@/features/agents/CopyButton';
 import { useRemoteAccessStore, type ConnectedDevice, type DeviceLink } from '@/store/remoteAccess';
 import { Badge, Button, cx, Dialog, Input, Panel, QrCode, Switch } from '@/ui';
+import { NewLabel } from './NewLabel';
+import { useNow } from './useNow';
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
-function useNow(everyMs: number): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), everyMs);
-    return () => window.clearInterval(timer);
-  }, [everyMs]);
-  return now;
-}
 
 function useAction() {
   const [busy, setBusy] = useState(false);
@@ -133,6 +126,7 @@ function DeviceRow({ device, now }: { device: ConnectedDevice; now: number }) {
           <p className="text-style-subheading flex flex-wrap items-center gap-2">
             {device.name}
             {device.this_device ? <Badge>This device</Badge> : null}
+            {isNewDevice(device.connected_at, now) ? <NewLabel /> : null}
           </p>
           <p className="text-style-caption">
             Connected {formatAgo(minutesSince(device.connected_at, now))}, last used {formatAgo(minutesSince(device.last_seen_at, now))}
@@ -201,7 +195,7 @@ function AccessSwitch() {
 function DeviceList() {
   const { devices, removeAllDevices } = useRemoteAccessStore();
   const { busy, failure, run } = useAction();
-  const now = useNow(10_000);
+  const now = useNow();
   const headingId = useId();
   return (
     <section aria-labelledby={headingId}>

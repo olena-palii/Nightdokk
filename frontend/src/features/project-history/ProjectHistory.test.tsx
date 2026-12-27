@@ -22,14 +22,6 @@ function renderHistory(projectId: string) {
 }
 
 describe('HistoryPage', () => {
-  it("shows the selected project's merged pull requests on the Insights tab", () => {
-    renderHistory('orbit-audio');
-    fireEvent.click(screen.getByRole('tab', { name: 'Insights' }));
-    expect(screen.getByRole('region', { name: 'Pull request throughput' })).toBeInTheDocument();
-    expect(screen.getByText(/^47 merged/)).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { level: 2, name: /2026$/ })).not.toBeInTheDocument();
-  });
-
   it("shows only the selected project's days, newest first, each with its tokens", () => {
     renderHistory('orbit-audio');
     expect(screen.getAllByRole('heading', { level: 2, name: /2026$/ }).map((day) => day.textContent)).toEqual([

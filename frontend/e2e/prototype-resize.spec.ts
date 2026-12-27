@@ -43,7 +43,7 @@ for (const { route, title } of [
 for (const [route, tab] of [
   ['run/run-110/effort', 'Effort'],
   ['run/run-103/issues', /^Issues/],
-  ['statistics/discover', 'Compare & Discover'],
+  ['statistics/history', 'History'],
 ] as const) {
   test(`a phone opens ${route} with its tab in view`, async ({ page }) => {
     await page.setViewportSize(phone);

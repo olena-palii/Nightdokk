@@ -1,7 +1,7 @@
 import { useBoardLists } from '@/features/board-lists/useBoardLists';
 import { getBoardNotificationCounts } from '@/features/board-tabs/boardNotifications';
 import { isWorkingRun } from '@/domain/format';
-import { agentsRoute, INBOX_ROUTE, type PrototypeRoute } from '@/domain/route';
+import { agentsRoute, INBOX_ROUTE, sessionsRoute, type PrototypeRoute } from '@/domain/route';
 import type { OwnedPage, StatusTone } from '@/ui';
 
 import { useProjectsStore } from '@/store/projects';
@@ -54,6 +54,7 @@ function families(route: PrototypeRoute, counts: NavCounts): NavGroup[] {
           count: counts.waiting,
           tone: 'attention',
         },
+        { page: 'sessions', label: 'Sessions', route: sessionsRoute('active'), active: route.page === 'sessions' },
         { page: 'stages', label: 'Stages', route: { page: 'stages', stageKey: null }, active: route.page === 'stages' },
         { page: 'library', label: 'Agents & Skills', route: { page: 'library', name: null }, active: route.page === 'library' },
       ],
@@ -75,7 +76,7 @@ function families(route: PrototypeRoute, counts: NavCounts): NavGroup[] {
     {
       title: 'Statistics',
       items: [
-        { page: 'statistics', label: 'Statistics', route: { page: 'statistics', tab: 'efficiency' }, active: route.page === 'statistics' },
+        { page: 'statistics', label: 'Statistics', route: { page: 'statistics', tab: 'overview' }, active: route.page === 'statistics' },
         { page: 'blind-tests', label: 'Blind test', route: { page: 'blind-tests', view: 'list' }, active: route.page === 'blind-tests' },
       ],
     },

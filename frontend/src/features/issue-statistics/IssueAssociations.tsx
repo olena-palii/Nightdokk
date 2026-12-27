@@ -73,10 +73,12 @@ export function IssueAssociations({
     );
   }
 
+  const only = names.length === 1 ? names[0] : null;
+
   return (
-    <section className="space-y-3">
+    <Panel padding="md" className="space-y-3">
       <div>
-        <h4 className="text-style-subheading">Issue associations</h4>
+        <h3 className="text-style-heading">{only ? `Which issues come with ${only}?` : 'Which issues come with which agent or skill?'}</h3>
         <p className="mt-1 text-style-caption">
           Does a tag turn up more often in the runs that used a definition than in the runs that did not? Only differences seen in at least{' '}
           {MIN_TAGGED_RUNS} tagged runs are shown, largest gap first.
@@ -107,6 +109,6 @@ export function IssueAssociations({
           {cards(weak)}
         </details>
       )}
-    </section>
+    </Panel>
   );
 }

@@ -1,20 +1,12 @@
-import { useState } from 'react';
 import { formatTokens } from '@/domain/format';
 
-import { EmptyState, Tabs } from '@/ui';
-import { PullRequestInsights } from '@/features/pr-insights/PullRequestInsights';
+import { EmptyState } from '@/ui';
 import { HistoryEntryItem } from './HistoryEntryItem';
 import { HistoryTotals } from './HistoryTotals';
 import { formatDay, groupByDay, summarize, type HistoryEntry } from '@/domain/history';
 import { useRunsStore } from '@/store/runs';
 import { useInsightsStore } from '@/store/insights';
 import { useProjectsStore } from '@/store/projects';
-
-type HistoryTab = 'timeline' | 'insights';
-const TABS = [
-  { id: 'timeline', label: 'Timeline' },
-  { id: 'insights', label: 'Insights' },
-] as const;
 
 function HistoryTimeline({ entries, onOpenRun }: { entries: readonly HistoryEntry[]; onOpenRun: (runId: string) => void }) {
   const { runs } = useRunsStore();
@@ -49,20 +41,12 @@ function HistoryTimeline({ entries, onOpenRun }: { entries: readonly HistoryEntr
 }
 
 export function HistoryPage({ onOpenRun }: { onOpenRun: (runId: string) => void }) {
-  const { history, mergedPullRequests } = useInsightsStore();
+  const { history } = useInsightsStore();
   const { isProjectVisible } = useProjectsStore();
-  const [tab, setTab] = useState<HistoryTab>('timeline');
-  const visibleHistory = history.filter((entry) => isProjectVisible(entry.projectId));
-  const visiblePrs = mergedPullRequests.filter((pr) => isProjectVisible(pr.projectId));
 
   return (
-    <div className="@container space-y-4">
-      <Tabs label="Project history views" tabs={TABS} value={tab} onChange={setTab} />
-      {tab === 'timeline' ? (
-        <HistoryTimeline entries={visibleHistory} onOpenRun={onOpenRun} />
-      ) : (
-        <PullRequestInsights pullRequests={visiblePrs} />
-      )}
+    <div className="@container">
+      <HistoryTimeline entries={history.filter((entry) => isProjectVisible(entry.projectId))} onOpenRun={onOpenRun} />
     </div>
   );
 }

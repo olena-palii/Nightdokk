@@ -89,6 +89,8 @@ from nightdokk.features.prototype_link import feature as prototype_link
 from nightdokk.features.remote_access import feature as remote_access
 from nightdokk.features.settings import feature as settings
 
+_CODE_FOLDER = Path(__file__).resolve().parents[3]
+
 
 class SystemClock:
     def now(self) -> datetime:
@@ -318,7 +320,18 @@ def _database_files_from_env() -> DatabaseFiles:
     return DatabaseFiles(path, Path(backups).resolve() if backups else None)
 
 
+def _project_folder_from_env() -> Path:
+    value = os.environ.get("NIGHTDOKK_PROJECT_DIR")
+    if not value:
+        return _CODE_FOLDER
+    folder = Path(value)
+    if not folder.is_absolute() or not folder.is_dir():
+        raise RuntimeError(f"NIGHTDOKK_PROJECT_DIR must be an existing absolute folder: {value}")
+    return folder.resolve()
+
+
 def _compose_from_env() -> tuple[FastAPI, SessionService]:
+    home = _project_folder_from_env()
     database = _database_files_from_env()
     git_binary = shutil.which("git")
     if git_binary is None:
@@ -353,7 +366,7 @@ def _compose_from_env() -> tuple[FastAPI, SessionService]:
             ),
             image=image,
             clock=SystemClock(),
-            home=Path(__file__).resolve().parents[3],
+            home=home,
         ),
     )
 
@@ -387,12 +400,13 @@ def _doctor(options: list[str]) -> int:
     parser.add_argument("--frontend-port", type=int, required=True)
     parser.add_argument("--json", action="store_true")
     arguments = parser.parse_args(options)
+    _project_folder_from_env()
     database = _database_files_from_env()
     setup = doctor.DoctorSetup(
         database=database.path,
         backups=database.backups,
         image=_required_env("NIGHTDOKK_SESSION_IMAGE"),
-        repository=Path(__file__).parents[3],
+        repository=_CODE_FOLDER,
         backend_port=arguments.backend_port,
         frontend_port=arguments.frontend_port,
         platform=sys.platform,
