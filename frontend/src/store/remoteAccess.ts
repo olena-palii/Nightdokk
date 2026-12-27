@@ -19,6 +19,7 @@ export interface RemoteAccessStore {
   enabled: boolean;
   available: boolean;
   problem: string | null;
+  unusedLink: string | null;
   onThisComputer: boolean;
   devices: readonly ConnectedDevice[];
   setEnabled: (enabled: boolean) => Promise<void>;

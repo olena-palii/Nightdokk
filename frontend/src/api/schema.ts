@@ -723,6 +723,7 @@ export interface components {
       enabled: boolean;
       on_this_computer: boolean;
       problem: string | null;
+      unused_link: string | null;
     };
     RemoteAccessChange: {
       enabled: boolean;

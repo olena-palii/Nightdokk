@@ -67,6 +67,7 @@ def build_remote_access_router(service: RemoteAccessService) -> APIRouter:
             enabled=service.enabled,
             available=service.available,
             problem=service.problem,
+            unused_link=service.unused_link(),
             on_this_computer=_is_on_this_computer(request),
             devices=service.devices(_current_device(request)),
         )

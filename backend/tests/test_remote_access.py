@@ -31,6 +31,8 @@ class Computer:
         self.builds: list[Path] = []
         self.pauses: asyncio.Queue[float] = asyncio.Queue()
         self.next_try = asyncio.Event()
+        self.next_cleanup = asyncio.Event()
+        self.cleanups = asyncio.Semaphore(0)
         self.app = FastAPI()
         self.app.add_api_route("/api/health", lambda: "healthy")
         self.app.add_api_route("/api/stream", self._stream)
@@ -40,6 +42,11 @@ class Computer:
         remote_access.install(self.app, self.database, wiring)
 
     async def _pause(self, seconds: float) -> None:
+        if seconds == 3600:
+            self.cleanups.release()
+            await self.next_cleanup.wait()
+            self.next_cleanup.clear()
+            return
         self.pauses.put_nowait(seconds)
         await self.next_try.wait()
         self.next_try.clear()
@@ -96,6 +103,7 @@ async def test_network_access_is_off_until_it_is_turned_on(computer: Computer) -
         "enabled": False,
         "available": False,
         "problem": None,
+        "unused_link": None,
         "on_this_computer": True,
         "devices": [],
     }

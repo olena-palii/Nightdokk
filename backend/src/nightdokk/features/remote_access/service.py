@@ -20,6 +20,7 @@ REOPENING = "reopen remote access"
 _RETRY_SECONDS = 10
 _UNKNOWN_PROBLEM = "Something went wrong. The log of Nightdokk says what"
 _BUILD_RETRY_SECONDS = 300
+_CLEANUP_SECONDS = 3600
 _logger = logging.getLogger(__name__)
 
 
@@ -42,6 +43,7 @@ class RemoteAccessService:
         self._clock = clock
         self._changing = asyncio.Lock()
         self._reopening: asyncio.Task[None] | None = None
+        self._cleaning: asyncio.Task[None] | None = None
         self._pause: Callable[[float], Awaitable[None]] = asyncio.sleep
         self._address: NetworkAddress | None = None
         self._problem: str | None = None
@@ -64,6 +66,12 @@ class RemoteAccessService:
         if self._address is not None:
             self._registry.restore()
             self._keep_trying()
+        self._cleaning = asyncio.create_task(self._clean_up())
+
+    async def _clean_up(self) -> None:
+        while True:
+            await self._pause(_CLEANUP_SECONDS)
+            self._registry.drop_expired()
 
     def _keep_trying(self) -> None:
         if self._reopening is None or self._reopening.done():
@@ -90,9 +98,10 @@ class RemoteAccessService:
 
     async def stop(self) -> None:
         async with self._changing:
-            if self._reopening is not None:
-                self._reopening.cancel()
-                await asyncio.wait({self._reopening})
+            for task in (self._reopening, self._cleaning):
+                if task is not None:
+                    task.cancel()
+                    await asyncio.wait({task})
             await self._site.close()
 
     async def turn_on(self) -> None:
@@ -109,6 +118,12 @@ class RemoteAccessService:
                 self._keep_trying()
             raise
         self._problem = None
+        self._stop_trying()
+
+    def _stop_trying(self) -> None:
+        if self._reopening is not None and self._reopening is not asyncio.current_task():
+            self._reopening.cancel()
+            self._reopening = None
 
     def _save(self, address: NetworkAddress) -> None:
         if address == self._address:
@@ -141,6 +156,9 @@ class RemoteAccessService:
         if self._address is None:
             raise RemoteAccessOffError
         return f"http://{self._address.host}:{self._address.port}"
+
+    def unused_link(self) -> UUID | None:
+        return self._registry.unused_link()
 
     def devices(self, current: UUID | None) -> tuple[ConnectedDevice, ...]:
         return tuple(

@@ -62,7 +62,7 @@ class DeviceRegistry:
 
     def restore(self) -> None:
         self._devices = dict(self._store.devices())
-        self._drop_expired()
+        self.drop_expired()
 
     def new_link(self, device_id: UUID | None = None) -> str:
         self._links = {code: link for code, link in self._links.items() if self._is_fresh(link)}
@@ -103,16 +103,19 @@ class DeviceRegistry:
         return device
 
     def devices(self) -> tuple[Device, ...]:
-        self._drop_expired()
+        self.drop_expired()
         now = self._clock.now()
         return tuple(device for device in self._devices.values() if now < device.expires_at)
 
-    def _drop_expired(self) -> None:
+    def drop_expired(self) -> None:
         now = self._clock.now()
         expired = [key for key, device in self._devices.items() if now >= device.expires_at]
         if expired and self._store.drop_expired(expired):
             for key in expired:
                 del self._devices[key]
+
+    def unused_link(self) -> UUID | None:
+        return next((link.device_id for link in self._links.values()), None)
 
     def forget_links(self) -> None:
         self._links.clear()

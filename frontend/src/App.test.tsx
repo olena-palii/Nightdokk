@@ -6,7 +6,14 @@ import { App } from './App';
 
 let settings: Record<string, unknown>;
 let runs: unknown[];
-let remoteAccess: { enabled: boolean; available: boolean; problem: string | null; on_this_computer: boolean; devices: unknown[] };
+let remoteAccess: {
+  enabled: boolean;
+  available: boolean;
+  problem: string | null;
+  unused_link: string | null;
+  on_this_computer: boolean;
+  devices: unknown[];
+};
 
 const LINK = 'http://192.168.1.20:5180/connect/code';
 
@@ -47,13 +54,15 @@ describe('the product Settings page', () => {
   beforeEach(() => {
     settings = { '/api/settings/backup': { auto_backup: false }, '/api/settings/theme': { default_theme: null } };
     runs = [];
-    remoteAccess = { enabled: false, available: false, problem: null, on_this_computer: true, devices: [] };
+    remoteAccess = { enabled: false, available: false, problem: null, unused_link: null, on_this_computer: true, devices: [] };
     window.localStorage.clear();
     window.location.hash = '';
     vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
       if (url.startsWith('/api/runs')) return reply(runs);
-      if (url === '/api/remote-access/links')
+      if (url === '/api/remote-access/links') {
+        remoteAccess = { ...remoteAccess, unused_link: tablet.id };
         return reply({ device_id: tablet.id, url: LINK, expires_at: new Date(Date.now() + 600_000).toISOString() }, 201);
+      }
       if (url.startsWith('/api/remote-access')) {
         if (init?.method === 'PUT') {
           const { enabled } = JSON.parse(init.body as string) as { enabled: boolean };
@@ -142,7 +151,7 @@ describe('the product Settings page', () => {
     await act(() => vi.advanceTimersByTimeAsync(5000));
     expect(screen.getByRole('textbox', { name: 'One-time link' })).toBeInTheDocument();
 
-    remoteAccess = { ...remoteAccess, devices: [tablet] };
+    remoteAccess = { ...remoteAccess, unused_link: null, devices: [tablet] };
     await act(() => vi.advanceTimersByTimeAsync(5000));
 
     expect(screen.queryByRole('textbox', { name: 'One-time link' })).not.toBeInTheDocument();
@@ -156,7 +165,7 @@ describe('the product Settings page', () => {
 
   it('counts down the time of a link, says when it expired, and starts again with a new link', async () => {
     window.location.hash = '#/settings/remote-access';
-    remoteAccess = { enabled: true, available: true, problem: null, on_this_computer: true, devices: [] };
+    remoteAccess = { enabled: true, available: true, problem: null, unused_link: null, on_this_computer: true, devices: [] };
     vi.useFakeTimers({ shouldAdvanceTime: true });
     render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: 'Connect device' }));
@@ -179,7 +188,14 @@ describe('the product Settings page', () => {
 
   it('disconnects this device only after a confirmation', async () => {
     window.location.hash = '#/settings/remote-access';
-    remoteAccess = { enabled: true, available: true, problem: null, on_this_computer: false, devices: [{ ...tablet, this_device: true }] };
+    remoteAccess = {
+      enabled: true,
+      available: true,
+      problem: null,
+      unused_link: null,
+      on_this_computer: false,
+      devices: [{ ...tablet, this_device: true }],
+    };
     const removals = vi.fn();
     vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
       if (init?.method !== 'DELETE')
@@ -204,6 +220,7 @@ describe('the product Settings page', () => {
       enabled: true,
       available: true,
       problem: null,
+      unused_link: null,
       on_this_computer: true,
       devices: [tablet, { ...tablet, id: 'phone', name: 'iPhone, Safari' }],
     };
@@ -220,6 +237,7 @@ describe('the product Settings page', () => {
       enabled: true,
       available: true,
       problem: null,
+      unused_link: null,
       on_this_computer: false,
       devices: [
         { ...tablet, this_device: true },
@@ -243,6 +261,7 @@ describe('the product Settings page', () => {
       enabled: true,
       available: true,
       problem: null,
+      unused_link: null,
       on_this_computer: true,
       devices: [tablet, { ...tablet, id: 'phone', name: 'iPhone, Safari', connected_at: almostADayAgo }],
     };
@@ -260,7 +279,7 @@ describe('the product Settings page', () => {
 
   it('says why remote access does not work after a restart, until it works', async () => {
     window.location.hash = '#/settings/remote-access';
-    remoteAccess = { enabled: true, available: false, problem: null, on_this_computer: true, devices: [tablet] };
+    remoteAccess = { enabled: true, available: false, problem: null, unused_link: null, on_this_computer: true, devices: [tablet] };
     vi.useFakeTimers({ shouldAdvanceTime: true });
     render(<App />);
     expect(await screen.findByRole('switch', { name: 'Devices on your home network', checked: true })).toBeInTheDocument();

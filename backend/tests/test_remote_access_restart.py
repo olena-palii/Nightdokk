@@ -418,3 +418,49 @@ async def test_a_stop_ends_an_open_stream_and_keeps_its_device(nightdokk: Restar
 
     await _until_open(await nightdokk.start())
     assert await _is_let_in(device)
+
+
+async def test_an_expired_device_is_deleted_when_nobody_looks(nightdokk: Restarts) -> None:
+    running = await nightdokk.start()
+    await running.device(await running.turn_on())
+    await running.cleanups.acquire()
+    running.clock.offset = timedelta(days=30)
+
+    running.next_cleanup.set()
+    await asyncio.wait_for(running.cleanups.acquire(), 10)
+
+    assert _rows(nightdokk.database, "connected_devices") == 0
+
+
+async def test_a_lost_network_does_not_wait_for_an_earlier_build_problem(
+    nightdokk: Restarts,
+) -> None:
+    first = await nightdokk.start()
+    await first.turn_on()
+    await nightdokk.stop()
+    second = await nightdokk.start(lambda new: setattr(new, "build_problem", "no site"))
+    await _until_it_fails(second, 300)
+    second.build_problem = None
+    local = await second.client()
+    assert (await local.post(f"{API}/links")).status_code == 201
+    second.network = None
+
+    assert (await local.post(f"{API}/links")).status_code == 503
+
+    assert (await _until_it_fails(second, 10))["problem"] == "no network"
+
+
+async def test_the_state_names_the_link_that_still_works(nightdokk: Restarts) -> None:
+    running = await nightdokk.start()
+    local = await running.turn_on()
+    await running.device(local)
+    assert (await _state(running))["unused_link"] is None
+    await local.post(f"{API}/links")
+    link = (await local.post(f"{API}/links")).json()["device_id"]
+    assert (await _state(running))["unused_link"] == link
+    running.network = None
+    assert (await local.post(f"{API}/links")).status_code == 503
+    assert (await _until_it_fails(running))["unused_link"] == link
+    running.network = "localhost"
+
+    assert (await _until_open(running))["unused_link"] is None

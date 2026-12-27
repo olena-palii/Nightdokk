@@ -71,10 +71,10 @@ function LinkToOpen({ link }: { link: DeviceLink }) {
 }
 
 function ConnectDevice() {
-  const { devices, createLink } = useRemoteAccessStore();
+  const { unusedLink, createLink } = useRemoteAccessStore();
   const { busy, failure, run } = useAction();
   const [link, setLink] = useState<DeviceLink | null>(null);
-  if (link && devices.some((device) => device.id === link.device_id)) setLink(null);
+  if (link && link.device_id !== unusedLink) setLink(null);
   const makeLink = () => void run(async () => setLink(await createLink()));
   return (
     <li className="space-y-3 px-4 py-3">
