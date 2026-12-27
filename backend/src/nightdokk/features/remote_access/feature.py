@@ -32,6 +32,7 @@ class RemoteAccessWiring:
     clock: ClockPort
     home_address: Callable[[], str]
     build_site: Callable[[Path], str | None]
+    seconds_to_stop: Callable[[], float]
     port: int = _USUAL_PORT
 
 
@@ -109,6 +110,11 @@ class _HomeNetworkSite:
             listening.server.should_exit = True
             await listening.task
 
+    async def finish(self, seconds: int) -> None:
+        if self._listening is not None:
+            self._listening.server.config.timeout_graceful_shutdown = seconds
+        await self.close()
+
     async def close(self) -> None:
         await self._stop_listening()
         pages, self._pages = self._pages, None
@@ -129,6 +135,6 @@ def install(app: FastAPI, wiring: RemoteAccessWiring) -> None:
             try:
                 yield state or {}
             finally:
-                await service.turn_off()
+                await service.stop(int(wiring.seconds_to_stop()))
 
     app.router.lifespan_context = lifespan

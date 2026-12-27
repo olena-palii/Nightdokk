@@ -24,6 +24,8 @@ class NetworkSite(Protocol):
 
     async def close(self) -> None: ...
 
+    async def finish(self, seconds: int) -> None: ...
+
 
 class RemoteAccessService:
     def __init__(self, registry: DeviceRegistry, site: NetworkSite, clock: ClockPort) -> None:
@@ -55,6 +57,12 @@ class RemoteAccessService:
             self._enabled = False
             self._registry.forget_everything()
             await self._site.close()
+
+    async def stop(self, seconds: int) -> None:
+        async with self._changing:
+            self._enabled = False
+            await self._site.finish(seconds)
+            self._registry.forget_everything()
 
     async def new_link(self) -> DeviceLink:
         async with self._changing:

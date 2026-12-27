@@ -29,7 +29,9 @@ class Computer:
         self.app = FastAPI()
         self.app.add_api_route("/api/health", lambda: "healthy")
         self.app.add_api_route("/api/stream", self._stream)
-        wiring = remote_access.RemoteAccessWiring(self.clock, self._address, self._build, port=0)
+        wiring = remote_access.RemoteAccessWiring(
+            self.clock, self._address, self._build, lambda: 0, port=0
+        )
         remote_access.install(self.app, wiring)
 
     def _address(self) -> str:

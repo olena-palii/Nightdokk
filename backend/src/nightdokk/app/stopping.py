@@ -45,9 +45,11 @@ class StartGate:
             if self._deadline is None:
                 self._deadline = monotonic() + seconds
 
+    def seconds_left(self) -> float:
+        if self._deadline is None:
+            raise RuntimeError("Request the stop before waiting for it")
+        return max(0.0, self._deadline - monotonic())
+
     def wait(self) -> bool:
         with self._condition:
-            if self._deadline is None:
-                raise RuntimeError("Request the stop before waiting for it")
-            remaining = max(0.0, self._deadline - monotonic())
-            return self._condition.wait_for(lambda: self._starting == 0, remaining)
+            return self._condition.wait_for(lambda: self._starting == 0, self.seconds_left())

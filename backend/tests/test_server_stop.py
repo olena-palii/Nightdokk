@@ -7,6 +7,7 @@ import subprocess
 import sys
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import suppress
+from dataclasses import dataclass
 from http.client import HTTPConnection, HTTPResponse
 from pathlib import Path
 from queue import Queue
@@ -67,12 +68,22 @@ def _event_ids(stream: HTTPResponse) -> Iterator[int]:
             yield int(line.removeprefix(b"id: "))
 
 
+@dataclass(frozen=True)
+class Listener:
+    port: int
+    cookie: str = ""
+
+    @property
+    def headers(self) -> dict[str, str]:
+        return {"Origin": f"http://127.0.0.1:{self.port}", "Cookie": self.cookie}
+
+
 class Server:
     def __init__(self, process: subprocess.Popen[str], fifos: Path) -> None:
         self.process = process
         self.fifos = fifos
         self.lines: Queue[str] = Queue()
-        self.port = 0
+        self.main = Listener(0)
         self.created: list[tuple[int, bytes]] = []
         self.log: list[str] = []
         Thread(target=self._read, daemon=True).start()
@@ -89,33 +100,36 @@ class Server:
             if text in line:
                 return line
 
-    def post(self, path: str, body: Mapping[str, object]) -> tuple[int, bytes]:
-        return self.send("POST", path, body)
+    def post(
+        self, path: str, body: Mapping[str, object], through: Listener | None = None
+    ) -> tuple[int, bytes]:
+        return self.send("POST", path, body, through or self.main)
 
-    def send(self, method: str, path: str, body: Mapping[str, object]) -> tuple[int, bytes]:
-        connection = HTTPConnection("127.0.0.1", self.port, timeout=_SAFETY)
+    def send(
+        self, method: str, path: str, body: Mapping[str, object], through: Listener
+    ) -> tuple[int, bytes]:
+        connection = HTTPConnection("127.0.0.1", through.port, timeout=_SAFETY)
+        headers = {**through.headers, "Content-Type": "application/json"}
         try:
-            connection.request(method, path, json.dumps(body), {"Content-Type": "application/json"})
+            connection.request(method, path, json.dumps(body), headers)
             response = connection.getresponse()
             return response.status, response.read()
         finally:
             connection.close()
 
-    def open_stream(
-        self, session_id: str, after: int = 0, *, port: int = 0, cookie: str = ""
-    ) -> HTTPResponse:
-        connection = HTTPConnection("127.0.0.1", port or self.port, timeout=_SAFETY)
+    def open_stream(self, session_id: str, through: Listener, after: int = 0) -> HTTPResponse:
+        connection = HTTPConnection("127.0.0.1", through.port, timeout=_SAFETY)
         connection.request(
             "GET",
             f"/api/sessions/{session_id}/events/stream",
-            headers={"Last-Event-ID": str(after), "Cookie": cookie},
+            headers={**through.headers, "Last-Event-ID": str(after)},
         )
         response = connection.getresponse()
         assert response.status == 200
         return response
 
-    def connect_device(self) -> tuple[int, str]:
-        self.send("PUT", "/api/remote-access", {"enabled": True})
+    def connect_device(self) -> Listener:
+        self.send("PUT", "/api/remote-access", {"enabled": True}, self.main)
         _, link = self.post("/api/remote-access/links", {})
         address: str = json.loads(link)["url"]
         url = urlsplit(address)
@@ -126,9 +140,9 @@ class Server:
             cookie = connection.getresponse().headers["Set-Cookie"]
         finally:
             connection.close()
-        return url.port, cookie.split(";")[0]
+        return Listener(url.port, cookie.split(";")[0])
 
-    def create_session(self, repo: Path) -> Thread:
+    def create_session(self, repo: Path, through: Listener | None = None) -> Thread:
         _, project = self.post("/api/projects", {"name": "Test", "repo_path": str(repo)})
         body = {
             "project_id": json.loads(project)["id"],
@@ -139,7 +153,7 @@ class Server:
         }
 
         def create() -> None:
-            self.created.append(self.post("/api/sessions", body))
+            self.created.append(self.post("/api/sessions", body, through))
 
         request = Thread(target=create)
         request.start()
@@ -208,7 +222,7 @@ def start(tmp_path: Path) -> Iterator[Callable[[int], Server]]:
         started = running.wait_for("Uvicorn running on")
         match = re.search(r":(\d+)", started)
         assert match is not None
-        running.port = int(match.group(1))
+        running.main = Listener(int(match.group(1)))
         return running
 
     try:
@@ -232,9 +246,13 @@ def _rows(tmp_path: Path) -> list[tuple[str, str, str | None]]:
         return conn.execute("SELECT id, state, container_id FROM sessions").fetchall()
 
 
+@pytest.mark.parametrize("on_a_device", [False, True])
 @pytest.mark.parametrize("server", [60], indirect=True)
-def test_sigterm_waits_for_a_session_being_prepared(server: Server, tmp_path: Path) -> None:
-    request = server.create_session(tmp_path / "repo")
+def test_sigterm_waits_for_a_session_being_prepared(
+    server: Server, tmp_path: Path, on_a_device: bool
+) -> None:
+    through = server.connect_device() if on_a_device else server.main
+    request = server.create_session(tmp_path / "repo", through)
     server.stop()
     assert server.process.poll() is None
     (server.fifos / "release").write_text("go\n", encoding="utf-8")
@@ -266,18 +284,18 @@ def test_live_streams_end_at_the_stop_and_continue_after_a_restart(
     start: Callable[[int], Server], tmp_path: Path
 ) -> None:
     server = start(60)
-    port, cookie = server.connect_device()
+    device = server.connect_device()
     request = server.create_session(tmp_path / "repo")
     ((session_id, _, _),) = _rows(tmp_path)
     streams = [
-        server.open_stream(session_id),
-        server.open_stream(session_id, port=port, cookie=cookie),
+        server.open_stream(session_id, server.main),
+        server.open_stream(session_id, device),
     ]
     received = [_event_ids(stream) for stream in streams]
     first = [next(ids) for ids in received]
     server.stop()
     before = [[event, *ids] for event, ids in zip(first, received, strict=True)]
-    again = server.open_stream(session_id, before[1][-1], port=port, cookie=cookie)
+    again = server.open_stream(session_id, device, before[1][-1])
     assert list(_event_ids(again)) == []
     assert request.is_alive()
     assert server.process.poll() is None
@@ -293,5 +311,5 @@ def test_live_streams_end_at_the_stop_and_continue_after_a_restart(
     for ids in before:
         missed = len(stored) - len(ids)
         assert missed > 0
-        rest = _event_ids(restarted.open_stream(session_id, ids[-1]))
+        rest = _event_ids(restarted.open_stream(session_id, restarted.main, ids[-1]))
         assert ids + [next(rest) for _ in range(missed)] == stored
