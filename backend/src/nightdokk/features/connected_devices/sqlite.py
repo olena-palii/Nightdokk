@@ -33,12 +33,11 @@ def _device(row: sqlite3.Row) -> Device:
     )
 
 
-def _tokens_with_access(database: Path) -> set[bytes] | None:
+def _tokens_with_access(conn: sqlite3.Connection) -> set[bytes] | None:
     try:
-        with closing(sqlite3.connect(f"{database.as_uri()}?mode=rw", uri=True)) as conn:
-            if conn.execute("SELECT 1 FROM remote_access").fetchone() is None:
-                return None
-            return {row[0] for row in conn.execute("SELECT token_digest FROM connected_devices")}
+        if conn.execute("SELECT 1 FROM remote_access").fetchone() is None:
+            return None
+        return {row[0] for row in conn.execute("SELECT token_digest FROM connected_devices")}
     except sqlite3.Error as error:
         if (error.sqlite_errorcode or 0) & 0xFF not in _UNREADABLE:
             raise
@@ -46,7 +45,7 @@ def _tokens_with_access(database: Path) -> set[bytes] | None:
         return None
 
 
-def keep_only_current_access(copy: Path, current: Path | None) -> None:
+def keep_only_current_access(copy: Path, current: sqlite3.Connection | None) -> None:
     allowed = None if current is None else _tokens_with_access(current)
     with closing(sqlite3.connect(copy)) as conn, conn:
         table = conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'connected_devices'")

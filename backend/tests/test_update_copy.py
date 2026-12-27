@@ -1,6 +1,8 @@
 import fcntl
 import os
 import sqlite3
+import subprocess
+import sys
 from contextlib import closing, redirect_stderr
 from datetime import UTC, datetime, timedelta
 from io import StringIO
@@ -180,6 +182,48 @@ def test_a_damaged_database_that_is_read_is_not_replaced(
     assert not dock.is_old()
 
 
+_READER = """
+import sqlite3, sys
+conn = sqlite3.connect(sys.argv[1])
+conn.execute("BEGIN")
+conn.execute("SELECT count(*) FROM newer").fetchone()
+print("reading", flush=True)
+sys.stdin.read()
+"""
+
+
+def test_a_reader_is_noticed_also_when_the_whole_database_is_damaged(dock: Dock) -> None:
+    dock.update()
+    command = (sys.executable, "-c", _READER, str(dock.path))
+    with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as reader:
+        assert reader.stdout is not None
+        assert reader.stdout.readline() == b"reading\n"
+        with dock.path.open("r+b") as file:
+            file.write(b"broken" * 20)
+        with pytest.raises(RuntimeError, match="in use"):
+            UpdateCopy(dock.path, busy_seconds=0).restore()
+        reader.communicate()
+
+    assert dock.run("restore") == 0
+    assert dock.is_old()
+
+
+@pytest.mark.parametrize("name", ["before-update.db", "replaced.db"])
+def test_a_linked_copy_is_refused_and_its_database_stays(dock: Dock, name: str) -> None:
+    dock.update()
+    other = dock.path.with_name("other.db")
+    other.write_bytes(dock.copy.read_bytes())
+    linked = dock.versions / name
+    linked.unlink(missing_ok=True)
+    linked.symlink_to(other)
+    before = other.read_bytes()
+
+    assert [dock.run("make"), dock.run("restore")] == [1, 1]
+
+    assert other.read_bytes() == before
+    assert not dock.is_old()
+
+
 def test_two_databases_in_one_folder_have_copies_of_their_own(dock: Dock) -> None:
     other = dock.path.with_name("other.db")
     database = Database(other)
@@ -316,15 +360,17 @@ def test_a_copy_with_a_damaged_page_never_replaces_the_database(
 
 
 def test_a_busy_list_of_devices_is_no_reason_to_turn_access_off(dock: Dock) -> None:
-    def busy(*_: object, **__: object) -> None:
-        error = sqlite3.OperationalError("disk I/O error")
-        error.sqlite_errorcode = sqlite3.SQLITE_IOERR
-        raise error
+    class Busy(sqlite3.Connection):
+        def execute(self, *_: object) -> sqlite3.Cursor:
+            error = sqlite3.OperationalError("disk I/O error")
+            error.sqlite_errorcode = sqlite3.SQLITE_IOERR
+            raise error
 
-    with pytest.MonkeyPatch.context() as patched:
-        patched.setattr(sqlite3, "connect", busy)
-        with pytest.raises(sqlite3.OperationalError):
-            keep_only_current_access(dock.copy, dock.path)
+    with (
+        closing(sqlite3.connect(dock.path, factory=Busy)) as conn,
+        pytest.raises(sqlite3.OperationalError),
+    ):
+        keep_only_current_access(dock.copy, conn)
     assert dock.devices() == ["tablet", "phone"]
 
 
