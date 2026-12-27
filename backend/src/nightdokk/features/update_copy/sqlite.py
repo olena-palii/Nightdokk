@@ -60,12 +60,16 @@ def _exists(path: Path) -> bool:
     return True
 
 
-def _create_with_the_access_of(source: Path, path: Path) -> None:
-    descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-    try:
-        os.fchmod(descriptor, stat.S_IMODE(source.stat().st_mode))
-    finally:
-        os.close(descriptor)
+def _give_the_access_of(source: Path, path: Path) -> None:
+    allowed = source.stat()
+    mode = stat.S_IMODE(allowed.st_mode)
+    path.chmod(0o600)
+    if path.stat().st_gid != allowed.st_gid:
+        try:
+            os.chown(path, -1, allowed.st_gid)
+        except PermissionError:
+            mode &= stat.S_IRWXU
+    path.chmod(mode)
 
 
 def _remove_logs(path: Path) -> None:
@@ -157,7 +161,8 @@ class UpdateCopy:
         pending = self._pending
         pending.unlink(missing_ok=True)
         _remove_logs(pending)
-        _create_with_the_access_of(self._database, pending)
+        pending.touch(mode=0o600, exist_ok=False)
+        _give_the_access_of(self._database, pending)
         source = Database(self._database)
         try:
             source.backup_to(pending)
@@ -195,6 +200,8 @@ class UpdateCopy:
         trusted = None if conn is None or current is None or _damage(conn) else conn
         keep_only_current_access(self._copy, trusted)
         self._fold_the_log_of_the_copy()
+        if _exists(self._database):
+            _give_the_access_of(self._database, self._copy)
         _sync(self._copy)
         if conn is not None:
             _fold_the_log(conn)
