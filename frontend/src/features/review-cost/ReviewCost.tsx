@@ -41,7 +41,9 @@ export function ReviewCost() {
           scope="pull-request"
         />
         <CostHistory title="Steps" note="Steps the model took in each review." reviews={reviews} scope="all" measure="steps" />
-        <ReviewCounts reviews={reviews} />
+        <div className="min-w-0 xl:col-span-2">
+          <ReviewCounts reviews={reviews} />
+        </div>
       </div>
       <CostBySize reviews={recent} />
     </div>

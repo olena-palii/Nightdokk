@@ -1,14 +1,17 @@
+import { changeSizeOf } from '@/domain/changeSizes';
 import type { CostBar } from '@/domain/reviewCost';
 import { AreaLabels } from '@/features/area-labels/AreaLabels';
 import { HistoryPlot, type HistoryLook } from '@/features/history-plot/HistoryPlot';
 import { LineCounts } from '@/features/pull-request-link/LineChanges';
 import { formatAmount, PART_LOOK, ReviewerIcon } from '@/features/review-cost-parts/reviewers';
+import { Badge } from '@/ui';
 
 export type BarFacts = HistoryLook<CostBar>['factsOf'];
 
 function changeOf({ areas, added, removed, files }: CostBar) {
   const changed = `${String(files)} ${files === 1 ? 'file' : 'files'}`;
-  const size = `Pull request size ${String(added)} lines added, ${String(removed)} removed in ${changed}`;
+  const label = changeSizeOf(added + removed).toUpperCase();
+  const size = `PR size ${label}, ${String(added)} lines added, ${String(removed)} removed in ${changed}`;
   return {
     text: areas.length > 0 ? `Areas ${areas.join(' ')}, ${size}` : size,
     content: (
@@ -21,10 +24,13 @@ function changeOf({ areas, added, removed, files }: CostBar) {
             </span>
           </div>
         )}
-        <p className="flex items-baseline justify-between gap-4 whitespace-nowrap">
-          Pull request size
-          <span>
-            <LineCounts added={added} removed={removed} /> · {changed}
+        <p className="flex items-center justify-between gap-4 whitespace-nowrap">
+          PR size
+          <span className="flex items-center gap-1.5">
+            <span>
+              <LineCounts added={added} removed={removed} /> · {changed}
+            </span>
+            <Badge>{label}</Badge>
           </span>
         </p>
       </div>

@@ -14,6 +14,7 @@ const ROUTES: readonly [address: string, route: PrototypeRoute][] = [
   ['#/statistics/compare', { page: 'statistics', tab: 'compare' }],
   ['#/statistics/reviews', { page: 'statistics', tab: 'reviews', part: 'findings' }],
   ['#/statistics/reviews/cost', { page: 'statistics', tab: 'reviews', part: 'cost' }],
+  ['#/statistics/reviews/comments', { page: 'statistics', tab: 'reviews', part: 'comments' }],
   ['#/issues/issues/ui-tokens', { page: 'issues', tab: 'issues', tag: 'ui-tokens' }],
   ['#/issue/new', { page: 'issues', tab: 'issues', dialog: { kind: 'create' } }],
   ['#/issue/iss-1/ui-tokens', { page: 'issues', tab: 'issues', tag: 'ui-tokens', dialog: { kind: 'edit', issueId: 'iss-1' } }],

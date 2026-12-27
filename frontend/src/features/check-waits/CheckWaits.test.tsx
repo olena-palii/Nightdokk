@@ -42,18 +42,18 @@ it('shows the wait of each pull request, and the switch keeps those that touch t
   renderWaits([...pushes('backend', 6), ...pushes('ui', 14)]);
   const bars = () =>
     within(screen.getByRole('region', { name: 'CI wait by pull request' }))
-      .getAllByRole('button', { name: /^Pull request #/ })
+      .getAllByRole('button', { name: /^PR #/ })
       .map((bar) => /#\d+/.exec(bar.getAttribute('aria-label') ?? '')?.[0]);
   expect(bars()).toEqual(['#200', '#100', '#201', '#101', '#202', '#102']);
   fireEvent.click(within(screen.getByRole('group', { name: 'Area' })).getByRole('button', { name: 'ui' }));
   expect(bars()).toEqual(['#100', '#101', '#102']);
-  expect(screen.getByRole('button', { name: /^Pull request #102:.*Average wait 14m/ })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^PR #102:.*Average wait 14m/ })).toBeInTheDocument();
 });
 
 it('keeps the history of pull requests when nothing was pushed in the last 7 days', () => {
   renderWaits(pushes('ui', 14).map((wait) => ({ ...wait, pushedAt: '2026-11-20T10:00:00Z' })));
   expect(screen.getByText('No CI checks in the last 7 days.')).toBeInTheDocument();
-  expect(screen.getAllByRole('button', { name: /^Pull request #/ })).toHaveLength(3);
+  expect(screen.getAllByRole('button', { name: /^PR #/ })).toHaveLength(3);
 });
 
 it('counts today, the last 7 days or the last 30 days', () => {

@@ -47,6 +47,12 @@ const PAGES = [
     shapes: ['.chart-checks', '.chart-lead', '.chart-manual', '.chart-rest', '.chart-review', '.chart-warn', '.chart-work', '.level > *'],
   },
   {
+    route: 'statistics/reviews/comments',
+    title: 'Statistics',
+    ready: 'Do the comments get fixed?',
+    shapes: ['.chart-lead', '.chart-manual', '.level > *'],
+  },
+  {
     route: 'agents/requests',
     title: 'Agents',
     ready: 'Permission',

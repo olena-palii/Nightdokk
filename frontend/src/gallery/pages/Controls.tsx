@@ -26,18 +26,12 @@ import {
   SaveNoticeProvider,
   SegmentedMeter,
   Select,
-  STAGE_BOX_LABELS,
-  StageBar,
-  StageTrack,
   QrCode,
   Switch,
   Tabs,
   TagList,
   TextArea,
   useSaveNotice,
-  stageBoxStates,
-  type StageBoxState,
-  type StageTrackItem,
   type StatusTone,
 } from '@/ui';
 import { priorities } from '@/domain/priority';
@@ -167,58 +161,6 @@ export function BadgesChipsPage() {
             Restore tags
           </Button>
         )}
-      </Section>
-    </div>
-  );
-}
-
-const STAGE_DEMO_LABELS = ['Work', 'G1 Checks', 'G2 Review', 'You'] as const;
-
-function demoTrack(states: readonly StageBoxState[]): StageTrackItem[] {
-  return STAGE_DEMO_LABELS.map((label, index) => ({
-    id: label,
-    label,
-    shortLabel: label,
-    state: states[index] ?? 'not_started',
-    attempt: 1,
-  }));
-}
-
-function repeatedTrack(attempt: number): StageTrackItem[] {
-  return demoTrack(['done', 'working']).map((item) => (item.state === 'working' ? { ...item, attempt } : item));
-}
-
-function trackWithCurrent(state: StageBoxState): StageTrackItem[] {
-  return demoTrack(state === 'not_started' ? [] : ['skipped', 'done', state]);
-}
-
-export function StageTrackPage() {
-  return (
-    <div className="flex flex-col gap-6">
-      <Section title="Agents table" className="flex-col items-stretch">
-        {stageBoxStates.map((state) => (
-          <Example key={state} title={STAGE_BOX_LABELS[state]}>
-            <div className="w-56">
-              <StageBar items={trackWithCurrent(state)} />
-            </div>
-          </Example>
-        ))}
-        <Example title="third attempt">
-          <div className="w-56">
-            <StageBar items={repeatedTrack(3)} />
-          </div>
-        </Example>
-      </Section>
-
-      <Section title="Run details" className="flex-col items-stretch">
-        {stageBoxStates.map((state) => (
-          <Example key={state} title={STAGE_BOX_LABELS[state]}>
-            <StageTrack items={trackWithCurrent(state)} />
-          </Example>
-        ))}
-        <Example title="Third attempt">
-          <StageTrack items={repeatedTrack(3)} />
-        </Example>
       </Section>
     </div>
   );
@@ -406,7 +348,7 @@ export function TabsMetersPage() {
 
       <Section title="Chart mark" className="items-end">
         <ChartMark
-          title="Pull request #12"
+          title="PR #12"
           facts={[[['Reviews', '2']], [['Tokens', '84k']]]}
           header={{ text: '120 lines changed', content: '120 lines changed' }}
           className="flex h-24 w-9 items-end">
