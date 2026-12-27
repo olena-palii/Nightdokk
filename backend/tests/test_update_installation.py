@@ -7,6 +7,7 @@ import subprocess
 from collections.abc import Callable
 from contextlib import suppress
 from datetime import timedelta
+from functools import partial
 from pathlib import Path
 from threading import Barrier, BrokenBarrierError, Event, Lock, Thread
 from typing import Any
@@ -42,6 +43,7 @@ class FakeCommand:
         self.can_install = True
         self.update: dict[str, Any] | None = None
         self.starts = 0
+        self.after: str | None = None
         self.reads = 0
         self.problem: str | None = None
         self.output: str | None = None
@@ -50,7 +52,8 @@ class FakeCommand:
         self.reads += 1
         return self.output or json.dumps({"supervised": self.supervised, "update": self.update})
 
-    def start(self) -> None:
+    def start(self, after: str | None) -> None:
+        self.after = after
         if self.problem is not None:
             raise UpdateCommandError(self.problem)
         self.starts += 1
@@ -153,8 +156,8 @@ class _FailsWhile(FakeCommand):
             other, self.other = self.other, None
             other()
 
-    def start(self) -> None:
-        super().start()
+    def start(self, after: str | None) -> None:
+        super().start(after)
         self._reach("it starts")
         if self.moment == "it starts":
             self.now("failed", problem="no network")
@@ -234,6 +237,39 @@ def test_a_state_that_became_unreadable_refuses_an_update() -> None:
     assert page.command.starts == 0
 
 
+def test_a_failure_after_an_unreadable_state_is_shown_before_another_try() -> None:
+    page = Page()
+    page.client.post(INSTALL)
+    page.command.output = "not JSON"
+    assert page.later(1)["phase"] == "none"
+    page.command.output = None
+    page.command.now("failed", problem="no network")
+
+    shown = page.client.post(INSTALL).json()["installation"]
+
+    assert (shown["problem"], page.command.starts) == ("no network", 1)
+
+
+class _TerminalFailsFirst(FakeCommand):
+    def start(self, after: str | None) -> None:
+        self.after = after
+        self.update = {"id": "of a terminal", "phase": "failed", "problem": "no network"}
+        raise UpdateCommandError("Another update has run in the meantime")
+
+
+def test_a_terminal_that_fails_before_the_command_has_the_lock_is_shown() -> None:
+    command = _TerminalFailsFirst()
+    command.now("failed", problem="earlier")
+    page = Page(command)
+    page.later(0)
+
+    pressed = page.client.post(INSTALL)
+
+    assert command.after == "update-0"
+    assert pressed.status_code == 202
+    assert pressed.json()["installation"]["problem"] == "no network"
+
+
 def test_missing_commits_cannot_be_installed_once_the_remote_is_gone() -> None:
     page = Page()
     gone = {"state": "no_remote", "checked_at": page.clock.now()}
@@ -267,7 +303,7 @@ def test_an_update_started_in_a_terminal_is_not_started_again() -> None:
 
 
 class _TerminalIsFaster(FakeCommand):
-    def start(self) -> None:
+    def start(self, after: str | None) -> None:
         self.now("preparing", step="downloading")
         raise UpdateCommandError("Another update is already running")
 
@@ -604,7 +640,7 @@ def test_the_request_cannot_choose_what_is_installed(tmp_path: Path) -> None:
 
     assert client.post(INSTALL, params=chosen, json=chosen).status_code == 202
 
-    assert said.read_text() == "scripts/run.mjs update --here\n"
+    assert said.read_text() == "scripts/run.mjs update --here --after none\n"
 
 
 class _Recorded(FakeCommand):
@@ -615,8 +651,8 @@ class _Recorded(FakeCommand):
     def status(self) -> str:
         return self._shown.status()
 
-    def start(self) -> None:
-        self._started.start()
+    def start(self, after: str | None) -> None:
+        self._started.start(after)
 
 
 def _command(folder: Path, script: str) -> NodeUpdateCommand:
@@ -628,7 +664,7 @@ def _command(folder: Path, script: str) -> NodeUpdateCommand:
 
 def test_the_update_runs_in_a_session_of_its_own(tmp_path: Path) -> None:
     pid = tmp_path / "pid"
-    _command(tmp_path, f'echo $$ > "{pid}"; echo started; exec sleep 60').start()
+    _command(tmp_path, f'echo $$ > "{pid}"; echo started; exec sleep 60').start(after=None)
 
     update = int(pid.read_text())
     try:
@@ -649,7 +685,7 @@ def test_a_command_that_ends_before_it_begins_gives_its_reason(
 ) -> None:
     command = _command(tmp_path, script)
     with pytest.raises(UpdateCommandError, match=problem):
-        command.start()
+        command.start(after=None)
     with pytest.raises(UpdateCommandError, match=problem):
         command.status()
 
@@ -674,7 +710,7 @@ def test_a_command_that_never_begins_is_ended(
     monkeypatch.setattr(update_command, "_START_SECONDS", 0.5)
 
     with pytest.raises(UpdateCommandError, match="did not begin"):
-        _command(tmp_path, "exec sleep 60").start()
+        _command(tmp_path, "exec sleep 60").start(after=None)
 
     assert started[0].wait(20) == -signal.SIGTERM
 
@@ -688,12 +724,12 @@ def test_a_full_disk_is_the_reason_why_the_command_did_not_start(
     monkeypatch.setattr(update_command, "TemporaryFile", full)
 
     with pytest.raises(UpdateCommandError, match="No space left on device"):
-        _command(tmp_path, "echo started").start()
+        _command(tmp_path, "echo started").start(after=None)
 
 
 def test_without_node_the_reason_is_given(tmp_path: Path) -> None:
     command = NodeUpdateCommand(None, tmp_path, tmp_path, tmp_path / "test.db")
-    for call in (command.start, command.status):
+    for call in (partial(command.start, after=None), command.status):
         with pytest.raises(UpdateCommandError, match="node was not found"):
             call()
 
@@ -706,7 +742,7 @@ def test_the_real_command_reports_what_it_did(
     command = NodeUpdateCommand(Path(node), REPOSITORY, tmp_path, tmp_path / "test.db")
     before = CommandStatus.model_validate_json(command.status())
     assert (before.supervised, before.update) == (False, None)
-    command.start()
+    command.start(after=None)
     assert started[-1].wait(60) == 1
 
     update = CommandStatus.model_validate_json(command.status()).update

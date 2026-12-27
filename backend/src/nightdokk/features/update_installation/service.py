@@ -22,6 +22,7 @@ _NO_COMMAND = "This copy of Nightdokk cannot update itself. Start Nightdokk with
 _NOT_READ = "The state of the last update cannot be read."
 _UNDER_WAY = ("preparing", "switching")
 _CHANGING = ("preparing", *SWITCHING)
+type _Attempt = tuple[str | None, bool]
 _READ_AGAIN = timedelta(seconds=30)
 _READ_AGAIN_UNDER_WAY = timedelta(seconds=1)
 
@@ -32,7 +33,7 @@ class UpdateCommand(Protocol):
 
     def status(self) -> str: ...
 
-    def start(self) -> None: ...
+    def start(self, after: str | None) -> None: ...
 
 
 class SessionImage(Protocol):
@@ -63,6 +64,7 @@ class InstallationService:
         self._image_read_at: datetime | None = None
         self._lock = Lock()
         self._starts = 0
+        self._seen: _Attempt | None = None
         self._known: CommandStatus | None = None
         self._switch: tuple[str, datetime] | None = None
         self._switch_seconds = 0.0
@@ -76,11 +78,11 @@ class InstallationService:
             return self._shown()
 
     def start(self) -> UpdateStatus:
-        starts_before, seen = self._starts, self._known
+        starts_before, seen = self._starts, self._seen
         with self._lock:
             self._read()
             shown = self._shown()
-            is_news = _has_news(seen, self._known)
+            is_news = seen is not None and seen != self._seen
             if _is_under_way(shown) or is_news or self._starts != starts_before:
                 return shown
             blocked = shown.installation.blocked
@@ -88,15 +90,15 @@ class InstallationService:
                 raise UpdateRefusedError(blocked or _NO_COMMAND)
             if shown.behind == 0:
                 raise UpdateRefusedError("There is nothing to install.")
-            return self._started(self._command)
+            return self._started(self._command, self._seen)
 
-    def _started(self, command: UpdateCommand) -> UpdateStatus:
+    def _started(self, command: UpdateCommand, seen: _Attempt | None) -> UpdateStatus:
         try:
-            command.start()
+            command.start(after=None if seen is None else seen[0])
         except UpdateCommandError:
             self._read()
             shown = self._shown()
-            if _is_under_way(shown):
+            if _is_under_way(shown) or self._seen != seen:
                 return shown
             raise
         self._read()
@@ -117,6 +119,7 @@ class InstallationService:
         self._read_at = now
         if self._known is not None:
             update = self._known.update
+            self._seen = _attempt(update)
             self._switch_seconds = self._seconds_of_switch(update, now)
             self._start_again = update is not None and bool(update.start_again)
         self._look_at_image()
@@ -163,15 +166,10 @@ def _ask(command: UpdateCommand) -> CommandStatus | None:
         return None
 
 
-def _has_news(before: CommandStatus | None, now: CommandStatus | None) -> bool:
-    if before is None or now is None:
-        return False
-    return _attempt(before) != _attempt(now)
-
-
-def _attempt(status: CommandStatus) -> tuple[str, bool] | None:
-    update = status.update
-    return None if update is None else (update.id, update.phase in _CHANGING)
+def _attempt(update: UpdateRecord | None) -> _Attempt:
+    if update is None:
+        return None, False
+    return update.id, update.phase in _CHANGING
 
 
 def _is_under_way(shown: UpdateStatus) -> bool:

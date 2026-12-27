@@ -516,3 +516,13 @@ test('what is settled while an update is prepared does not come back', async (co
     assert.deepEqual(state().update.startAgain, []);
   }
 });
+
+test('an update asked for after a known one is not begun when another one has run since', async (context) => {
+  const { command, state } = updater(context);
+  assert.equal((await command().run({ after: 'none' })).phase, 'already_running');
+  const { id } = state().update;
+  await assert.rejects(command().run({ after: 'none' }), /Another update has run in the meantime/);
+  assert.equal(state().update.id, id);
+  assert.equal((await command().run({ after: id })).phase, 'already_running');
+  assert.notEqual(state().update.id, id);
+});

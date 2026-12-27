@@ -7,6 +7,7 @@ import { afterACut, holdLock, UpdateStore, versionsFolder } from './store.mjs';
 import { SWITCHING } from './switch.mjs';
 
 const LIMIT_MS = 30 * 60_000;
+const NO_UPDATE = 'none';
 const STOPPED = 'The update was stopped';
 const CLAIM_MS = 10_000;
 const LOOK_MS = 250;
@@ -65,7 +66,7 @@ export class UpdateCommand {
     return { ...state, supervised: isHeld(this.#versions, 'supervisor') };
   }
 
-  async run({ to = null } = {}) {
+  async run({ to = null, after = null } = {}) {
     const store = new UpdateStore(this.#versions);
     const lock = this.#lockForUpdate(store);
     if (!lock) {
@@ -74,7 +75,7 @@ export class UpdateCommand {
     }
     const tooLong = setTimeout(() => this.stop('The update took longer than 30 minutes'), LIMIT_MS);
     try {
-      const update = await this.#prepare(store, to);
+      const update = await this.#prepare(store, { to, after });
       return update.phase === 'ready' && !update.problem ? await this.#follow(store, update) : update;
     } finally {
       clearTimeout(tooLong);
@@ -111,9 +112,10 @@ export class UpdateCommand {
     }
   }
 
-  async #prepare(store, to) {
+  async #prepare(store, { to, after }) {
     const started = { id: randomUUID(), project: this.#project, startedAt: new Date().toISOString() };
     const { waiting } = store.change((state) => {
+      if (after !== null && after !== (state.update?.id ?? NO_UPDATE)) throw new Error('Another update has run in the meantime');
       if (SWITCHING.includes(state.update?.phase))
         throw new Error('Nightdokk is switching to another version. If it does not run, npm start finishes that first');
       const update = {
@@ -182,7 +184,8 @@ export function describe({ phase, problem, to, from, image, startAgain = [], rep
 }
 
 export async function runUpdate(args, places) {
-  const { to, status } = parseArgs({ args, options: { to: { type: 'string' }, status: { type: 'boolean' } } }).values;
+  const options = { to: { type: 'string' }, after: { type: 'string' }, status: { type: 'boolean' } };
+  const { to, after, status } = parseArgs({ args, options }).values;
   const command = new UpdateCommand(places);
   if (status) {
     console.log(JSON.stringify(command.status(), null, 2));
@@ -190,7 +193,7 @@ export async function runUpdate(args, places) {
   }
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => command.stop());
   process.stdout.on('error', () => {});
-  const update = await command.run({ to }).catch((error) => ({ phase: 'failed', problem: error.message }));
+  const update = await command.run({ to, after }).catch((error) => ({ phase: 'failed', problem: error.message }));
   const failed = Boolean(update.problem) || SWITCHING.includes(update.phase);
   const lines =
     update.problem && update.phase === 'ready'

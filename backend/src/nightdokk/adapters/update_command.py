@@ -12,6 +12,7 @@ from nightdokk.core.ports import UpdateCommandError
 _STATUS_SECONDS = 10
 _START_SECONDS = 20
 _LOOK_SECONDS = 0.05
+_NO_UPDATE = "none"
 _SETTINGS = ("NIGHTDOKK_PROJECT_DIR", "NIGHTDOKK_DB_PATH")
 
 
@@ -44,16 +45,16 @@ class NodeUpdateCommand:
             raise UpdateCommandError(_last_line(done.stderr, done.returncode))
         return done.stdout
 
-    def start(self) -> None:
+    def start(self, after: str | None) -> None:
         try:
             with TemporaryFile() as said, TemporaryFile() as problem:
-                self._begin(said, problem)
+                self._begin(self._command("--after", after or _NO_UPDATE), said, problem)
         except OSError as exc:
             raise UpdateCommandError(f"npm run update did not start: {exc}") from exc
 
-    def _begin(self, said: IO[bytes], problem: IO[bytes]) -> None:
+    def _begin(self, command: tuple[str, ...], said: IO[bytes], problem: IO[bytes]) -> None:
         process = subprocess.Popen(
-            self._command(),
+            command,
             cwd=self._code,
             env=self._environment(),
             stdin=subprocess.DEVNULL,
