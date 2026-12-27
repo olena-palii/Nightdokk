@@ -188,3 +188,38 @@ for (const { width, height } of wideScreens) {
     }
   });
 }
+
+test('Done of one project keeps how each run ended readable on a tablet', async ({ page }) => {
+  await page.setViewportSize(tabletPortrait);
+  await open(page, '#/agents/done');
+  const ends = page.getByRole('tabpanel', { name: 'Run list' }).locator('td.run-row-cell-status > span');
+  const narrowest = () => ends.evaluateAll((all) => Math.min(...all.map((end) => end.clientWidth)));
+  const allProjects = await narrowest();
+  await page.getByRole('combobox', { name: 'Project' }).click();
+  await page.getByRole('option', { name: 'GrandCapital' }).click();
+  await expect(page.locator('col.run-row-cell-project')).toHaveCount(0);
+  expect(await narrowest()).toBeGreaterThanOrEqual(allProjects);
+});
+
+test('long tags and a second linked task stay inside their columns', async ({ page }) => {
+  await page.setViewportSize(laptop);
+  await open(page, '#/issues/issues');
+  await page.getByRole('button', { name: 'Edit ND-36' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit ND-36' });
+  await dialog.getByRole('textbox', { name: 'Task that fixes ND-36' }).fill('ND-10');
+  await dialog.getByRole('button', { name: 'Link task' }).click();
+  await dialog.getByLabel('Tags (comma-separated)').fill('agentic-workflows, sqlite-lock, audio');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toBeHidden();
+  const row = page.getByRole('row', { name: /ND-36/ });
+  await expect(row.getByText('+1')).toHaveCount(2);
+  const spilled = await row.evaluate((element) =>
+    [...element.querySelectorAll('td')].flatMap((cell) => {
+      const edge = cell.getBoundingClientRect().right;
+      return [...cell.querySelectorAll('a, button, span')].some((part) => part.getBoundingClientRect().right > edge + 0.5)
+        ? [cell.className]
+        : [];
+    }),
+  );
+  expect(spilled).toEqual([]);
+});

@@ -375,8 +375,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.issue-tags > span {
+.issue-tags > span:first-child {
   flex-wrap: nowrap;
+}
+.issue-tags > span:first-child,
+.issue-tags > span:first-child > span {
+  min-width: 0;
 }
 @variant table-cards {
   .issue-grid,

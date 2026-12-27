@@ -5,8 +5,10 @@ import { ItemKey } from '@/features/item-keys/ItemKey';
 import { PriorityBadge } from '@/features/priority-badge/PriorityBadge';
 import { DayHead } from '@/features/row-parts/DayHead';
 import { LIST_HEAD } from '@/features/row-parts/listHead';
+import { MoreCount } from '@/features/row-parts/MoreCount';
 import { RowLink, TaskKeyLink } from '@/features/row-parts/rowLinks';
 import { StateIcon } from '@/features/row-parts/StateIcon';
+import { useBoardsStore } from '@/store/boards';
 import { Button, EmptyState, Panel, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, TagList, cx, focusRing } from '@/ui';
 
 interface IssueActions {
@@ -52,11 +54,19 @@ function IssueTags({ issue: { tags }, onTagChange }: RowProps) {
           </button>
         )}
       />
-      {rest.length > 0 && (
-        <span title={rest.join(', ')} className="text-style-caption">
-          +{rest.length}
-        </span>
-      )}
+      <MoreCount names={rest} />
+    </span>
+  );
+}
+
+function IssueTasks({ issue: { taskIds } }: RowProps) {
+  const { tasks } = useBoardsStore();
+  const [first, ...rest] = taskIds;
+  if (first === undefined) return null;
+  return (
+    <span className="flex items-center gap-2">
+      <TaskKeyLink taskId={first} />
+      <MoreCount names={tasks.filter(({ id }) => rest.includes(id)).map(({ key }) => key)} />
     </span>
   );
 }
@@ -79,7 +89,7 @@ const COLUMNS: readonly IssueColumn[] = [
   },
   { id: 'key', label: 'Key', width: 'w-18', cell: ({ issue }) => <ItemKey value={issue.key} /> },
   { id: 'title', label: 'Issue', cell: IssueTitle },
-  { id: 'tags', label: 'Tags', width: 'w-50', cell: IssueTags },
+  { id: 'tags', label: 'Tags', width: 'w-54', cell: IssueTags },
   { id: 'severity', label: 'Severity', width: 'w-20', cell: ({ issue }) => <PriorityBadge priority={issue.severity} /> },
   {
     id: 'run',
@@ -96,14 +106,7 @@ const COLUMNS: readonly IssueColumn[] = [
     id: 'task',
     label: 'Fixed by',
     width: 'w-26',
-    cell: ({ issue: { taskIds } }) =>
-      taskIds.length > 0 && (
-        <span className="flex gap-2 overflow-hidden">
-          {taskIds.map((taskId) => (
-            <TaskKeyLink key={taskId} taskId={taskId} />
-          ))}
-        </span>
-      ),
+    cell: IssueTasks,
   },
   {
     id: 'time',
