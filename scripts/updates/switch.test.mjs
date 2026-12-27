@@ -353,6 +353,23 @@ test('only a build of the image that the new version needs settles the wish for 
   accept(installed);
   forgetImage(databasePath, project);
   assert.equal(store.read().update.image, true);
+  store.change((state) => ({ ...state, update: { image: true, phase: 'done' } }));
   forgetImage(databasePath, installed);
   assert.deepEqual([store.read().update.image, store.read().update.phase], [false, 'done']);
+});
+
+test('an image that was not built is still wanted after another update, and a failed one adds no wish', async (context) => {
+  const later = world(context);
+  later.store.change((state) => ({ ...state, update: { ...state.update, image: true } }));
+  const first = later.start();
+  await first.next(later.project, later.tools);
+  first.accept(later.installed);
+  assert.equal(later.store.read().update.image, true);
+
+  const failing = world(context, { files: { 'containers/Containerfile': 'two' } });
+  const second = failing.start();
+  await second.next(failing.project, failing.tools);
+  second.failed('It did not become healthy');
+  await second.next(failing.installed, failing.tools);
+  assert.deepEqual([failing.store.read().update.phase, Boolean(failing.store.read().update.image)], ['failed', false]);
 });

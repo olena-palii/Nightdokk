@@ -157,6 +157,25 @@ def test_success_is_shown_only_by_the_new_version() -> None:
     assert (shown["start_again"], shown["build_image"]) == (False, False)
 
 
+def test_work_left_on_the_computer_stays_visible_when_a_later_update_fails() -> None:
+    page = Page()
+    page.command.now("failed", problem="no network", startAgain=["a"], image=True)
+
+    shown = page.later(0)
+
+    assert (shown["phase"], shown["start_again"], shown["build_image"]) == ("failed", True, True)
+
+
+def test_newer_code_in_the_folder_of_a_running_version_asks_for_a_new_start() -> None:
+    page = Page()
+    page.command.now("already_running", to={"commit": NEW})
+    shown = page.later(0)
+    assert (shown["phase"], NEW[:7] in shown["problem"]) == ("failed", True)
+
+    page.command.now("already_running", to={"commit": OLD})
+    assert page.later(60)["phase"] == "none"
+
+
 def test_a_failed_update_shows_its_reason_and_can_be_tried_again() -> None:
     page = Page()
     page.command.now("failed", problem="no space left on device")
@@ -327,9 +346,10 @@ def test_a_command_that_never_begins_is_ended(
 ) -> None:
     monkeypatch.setattr(update_command, "_START_SECONDS", 0.5)
     pid = tmp_path / "pid"
+    command = _command(tmp_path, f'echo $$ > "{pid}"; exec sleep 60')
 
     with pytest.raises(UpdateCommandError, match="did not begin"):
-        _command(tmp_path, f'echo $$ > "{pid}"; exec sleep 60').start()
+        command.start()
 
     _, ended = os.waitpid(int(pid.read_text()), 0)
     assert os.WTERMSIG(ended) == signal.SIGTERM

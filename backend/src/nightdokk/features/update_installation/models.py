@@ -17,6 +17,10 @@ _CUT_SHORT = (
     "the terminal window of npm start shows the reason. Free some space, then stop Nightdokk "
     "and run npm start. It finishes the switch or goes back."
 )
+_ALREADY_THERE = (
+    "The folder of Nightdokk already has version {version}, but Nightdokk was started before "
+    "that. Stop Nightdokk on the computer and run npm start."
+)
 
 
 class Installation(BaseModel):
@@ -56,39 +60,49 @@ class CommandStatus(BaseModel):
     update: UpdateRecord | None
 
 
+def _switch(update: UpdateRecord, *, goes_on: bool) -> Installation:
+    short = _short(update)
+    if goes_on:
+        return Installation(phase="switching", short_commit=short)
+    text = _NOT_PICKED_UP if update.phase == "ready" else _CUT_SHORT
+    return Installation(phase="stuck", short_commit=short, problem=text.format(version=short))
+
+
+def _result(update: UpdateRecord, running: str | None) -> Installation:
+    short = _short(update)
+    is_running = update.to is not None and update.to.commit == running
+    if update.phase == "failed":
+        problem = update.problem or "The reason is not known"
+        return Installation(
+            phase="failed", short_commit=short, problem=problem, finished_at=update.finished_at
+        )
+    if update.phase == "done" and is_running:
+        return Installation(phase="done", short_commit=short, finished_at=update.finished_at)
+    if update.phase == "already_running" and not is_running:
+        problem = _ALREADY_THERE.format(version=short)
+        return Installation(phase="failed", short_commit=short, problem=problem)
+    return Installation()
+
+
+def _short(update: UpdateRecord) -> str | None:
+    return None if update.to is None else update.to.commit[:7]
+
+
 def installation_of(
     status: CommandStatus, running: str | None, seconds_in_phase: float
 ) -> Installation:
     update = status.update
     if update is None:
         return Installation()
-    commit = None if update.to is None else update.to.commit
-    short = None if commit is None else commit[:7]
     if update.phase == "preparing":
-        return Installation(phase="preparing", step=update.step)
-    if update.phase in _SWITCHING:
-        if status.supervised and seconds_in_phase < SWITCH_SECONDS:
-            return Installation(phase="switching", short_commit=short)
-        text = _NOT_PICKED_UP if update.phase == "ready" else _CUT_SHORT
-        return Installation(
-            phase="stuck", short_commit=short, problem=text.format(version=short or "unknown")
-        )
-    if update.phase == "failed":
-        return Installation(
-            phase="failed",
-            short_commit=short,
-            problem=update.problem or "The reason is not known",
-            finished_at=update.finished_at,
-        )
-    if update.phase == "done" and commit is not None and commit == running:
-        return Installation(
-            phase="done",
-            short_commit=short,
-            finished_at=update.finished_at,
-            start_again=bool(update.start_again),
-            build_image=update.image,
-        )
-    return Installation()
+        shown = Installation(phase="preparing", step=update.step)
+    elif update.phase in _SWITCHING:
+        goes_on = status.supervised and seconds_in_phase < SWITCH_SECONDS
+        shown = _switch(update, goes_on=goes_on)
+    else:
+        shown = _result(update, running)
+    left = {"start_again": bool(update.start_again), "build_image": update.image}
+    return Installation.model_validate({**dict(shown), **left})
 
 
 def reason_not_to_update(

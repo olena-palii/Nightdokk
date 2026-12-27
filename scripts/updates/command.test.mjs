@@ -466,3 +466,16 @@ test('a change that fails leaves the state as it was', (context) => {
   assert.equal(store.read().project, '/one');
   store.close();
 });
+
+test('what is left to do from an earlier update stays when the next one fails', async (context) => {
+  const { command, remote, versions, programs, state } = updater(context);
+  const store = new UpdateStore(versions);
+  store.change((found) => ({ ...found, update: { id: 'one', phase: 'done', startAgain: ['scripts/run.mjs'], image: true } }));
+  store.close();
+  commit(remote, { 'version.txt': 'second' });
+  programs.before['npm ci'] = () => {
+    throw new Error('no network');
+  };
+  assert.equal((await command().run()).phase, 'failed');
+  assert.deepEqual([state().update.startAgain, state().update.image], [['scripts/run.mjs'], true]);
+});

@@ -98,10 +98,12 @@ export class UpdateCommand {
   }
 
   async #prepare(store, to) {
-    const started = { id: randomUUID(), project: this.#project, startedAt: new Date().toISOString() };
+    let started = { id: randomUUID(), project: this.#project, startedAt: new Date().toISOString() };
     const { waiting } = store.change((state) => {
       if (SWITCHING.includes(state.update?.phase))
         throw new Error('Nightdokk is switching to another version. If it does not run, npm start finishes that first');
+      const { startAgain = [], image = false } = state.update ?? {};
+      started = { ...started, startAgain, image };
       return { ...state, update: { ...started, phase: 'preparing', step: 'starting', waiting: waitingVersion(state.update) } };
     }).update;
     const record = (update) => store.change((state) => ({ ...state, update: { ...started, ...update } })).update;

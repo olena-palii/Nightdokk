@@ -41,8 +41,8 @@ export function forgetImage(databasePath, folder) {
   const store = new UpdateStore(versions);
   try {
     store.change((state) => {
-      const { update } = state;
-      if (!update?.image || !existsSync(update.to.folder) || imageOf(update.to.folder) !== imageOf(folder)) return null;
+      const { current, update } = state;
+      if (!update?.image || !existsSync(current?.folder ?? '') || imageOf(current.folder) !== imageOf(folder)) return null;
       return { ...state, update: { ...update, image: false } };
     });
   } finally {
@@ -202,8 +202,7 @@ export class VersionSwitch {
       this.#record(update, 'claimed', { phase: 'failed', problem: 'The database could not be copied, so nothing was changed' });
       return folder;
     }
-    const image = imageOf(folder) !== imageOf(update.to.folder);
-    const trying = this.#record(update, 'claimed', { phase: 'trying', problem: null, from, image });
+    const trying = this.#record(update, 'claimed', { phase: 'trying', problem: null, from });
     if (!trying) throw new Error('its state has changed');
     this.#trial = trying.update;
     return update.to.folder;
@@ -218,8 +217,9 @@ export class VersionSwitch {
       return true;
     }
     const { from, project, to } = this.#trial;
-    const ended = { phase: 'done', finishedAt: new Date().toISOString(), startAgain: this.#changedSources(to.folder) };
     try {
+      const image = Boolean(this.#trial.image) || imageOf(from.folder) !== imageOf(to.folder);
+      const ended = { phase: 'done', finishedAt: new Date().toISOString(), startAgain: this.#changedSources(to.folder), image };
       if (!this.#record(this.#trial, 'trying', ended, { project, current: to, previous: from, running: to.folder }))
         throw new Error('its state has changed');
     } catch (error) {

@@ -386,7 +386,9 @@ def _compose_from_env() -> tuple[FastAPI, SessionService]:
             clock=SystemClock(),
             home=home,
             code=_CODE_FOLDER,
-            update_command=NodeUpdateCommand(
+            update_command=None
+            if os.environ.get("NIGHTDOKK_UPDATES") == "off"
+            else NodeUpdateCommand(
                 Path(node) if (node := shutil.which("node")) else None,
                 _CODE_FOLDER,
                 home,

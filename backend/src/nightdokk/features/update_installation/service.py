@@ -16,7 +16,7 @@ from nightdokk.features.update_installation.models import (
 from nightdokk.features.updates.models import RunningVersion
 
 _logger = logging.getLogger(__name__)
-_NO_COMMAND = "This copy of Nightdokk cannot update itself."
+_NO_COMMAND = "This copy of Nightdokk cannot update itself. Start Nightdokk with npm start."
 _UNDER_WAY = ("preparing", "switching")
 _READ_AGAIN = timedelta(seconds=30)
 _READ_AGAIN_UNDER_WAY = timedelta(seconds=1)
