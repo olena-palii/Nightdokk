@@ -36,6 +36,7 @@ class Protection(Enum):
     ANSWER_AFTER_THE_FIRST_WORD = auto()
     WAIT_FOR_A_READER = auto()
     READERS_SHARE_THE_LOCK = auto()
+    SETTLE_BESIDE_A_READER = auto()
 
 
 @dataclass(frozen=True)
@@ -48,7 +49,7 @@ class State:
     cuts: int = 0
     ended_by_a_restart: bool = False
     reader: Command = Command.NOT_ASKED
-    refused_by_a_reader: bool = False
+    disturbed_by_a_reader: bool = False
 
 
 _HOLDS = {Command.LOCKED, Command.PREPARING}
@@ -81,9 +82,18 @@ class Model:
             yield replace(state, reader=Command.ENDED)
         elif state.reader is Command.NOT_ASKED and not {state.button, state.terminal} & _HOLDS:
             yield replace(state, reader=Command.LOCKED)
+        yield from self._start_of_nightdokk(state)
         yield from self._backend(state)
         for name in ("button", "terminal"):
             yield from self._command(state, name)
+
+    def _start_of_nightdokk(self, state: State) -> Iterator[State]:
+        if state.stored is not Stored.PREPARING or {state.button, state.terminal} & _HOLDS:
+            return
+        if state.reader is Command.LOCKED and not self._has(Protection.SETTLE_BESIDE_A_READER):
+            yield replace(state, disturbed_by_a_reader=True)
+        else:
+            yield replace(state, stored=Stored.FAILED)
 
     def _backend(self, state: State) -> Iterator[State]:
         waits = self._has(Protection.ANSWER_AFTER_THE_FIRST_WORD)
@@ -104,7 +114,7 @@ class Model:
             yield replace(state, **{name: Command.CUT}, cuts=1)
         if own is Command.ASKED and state.reader is Command.LOCKED:
             if not self._has(Protection.WAIT_FOR_A_READER):
-                yield replace(state, **{name: Command.REFUSED}, refused_by_a_reader=True)
+                yield replace(state, **{name: Command.REFUSED}, disturbed_by_a_reader=True)
         elif own is Command.ASKED:
             refused = other in _HOLDS and self._has(Protection.ONE_LOCK)
             yield replace(state, **{name: Command.REFUSED if refused else Command.LOCKED})
@@ -120,7 +130,7 @@ def broken(model: Model, state: State) -> set[str]:
     checks = {
         "two updates prepare at once": state.button is state.terminal is Command.PREPARING,
         "a restart of the backend ends the update": state.ended_by_a_restart,
-        "a reader of the status refuses an update": state.refused_by_a_reader,
+        "a reader of the status gets in the way": state.disturbed_by_a_reader,
         "a press is answered as if nothing began": state.answer is Answer.NOTHING and began,
         "a cut update is shown as going on": state.stored is Stored.PREPARING
         and not {state.button, state.terminal} & _HOLDS

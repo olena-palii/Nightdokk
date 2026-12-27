@@ -31,6 +31,10 @@ function sourcesOf(folder) {
   return Object.fromEntries(SUPERVISOR_FILES.map((file) => [file, existsSync(path.join(folder, file)) ? hashOf(file) : null]));
 }
 
+function headOf(folder, tools) {
+  return tools.output('git', ['rev-parse', '--verify', 'HEAD'], { cwd: folder });
+}
+
 function imageOf(folder) {
   return imageSourceHash(path.join(folder, 'containers'));
 }
@@ -43,6 +47,7 @@ export class VersionSwitch {
   #lock;
   #pages = new Map();
   #problem = INTERRUPTED;
+  #ran = null;
   #refused = null;
   #replaced;
   #serving = false;
@@ -86,7 +91,7 @@ export class VersionSwitch {
 
   hooks() {
     return {
-      next: (folder, tools) => this.#next(folder, tools),
+      next: (folder, tools) => this.#choose(folder, tools),
       accept: (folder) => this.#accept(folder),
       failed: (problem) => this.#failed(problem),
     };
@@ -143,7 +148,7 @@ export class VersionSwitch {
 
   #settleCutUpdate() {
     if (this.#store.read().update?.phase !== 'preparing') return;
-    const lock = holdLock(this.#versions, 'update');
+    const lock = holdLock(this.#versions, 'update', 0, 'BEGIN IMMEDIATE');
     if (!lock) return;
     try {
       this.#store.change((state) => (state.update.phase === 'preparing' ? { ...state, update: afterACut(state.update) } : null));
@@ -152,6 +157,12 @@ export class VersionSwitch {
     } finally {
       lock.release();
     }
+  }
+
+  async #choose(folder, tools) {
+    const chosen = await this.#next(folder, tools);
+    this.#ran = chosen && (await headOf(chosen, tools));
+    return chosen;
   }
 
   async #next(folder, tools) {
@@ -177,9 +188,13 @@ export class VersionSwitch {
 
   async #begin(update, folder, tools) {
     if (update.phase === 'ready' && !this.#record(update, 'ready', { phase: 'claimed' })) return folder;
-    const from = { commit: await tools.output('git', ['rev-parse', '--verify', 'HEAD'], { cwd: folder }), folder };
+    const from = { commit: await headOf(folder, tools), folder };
     if (tools.stopping()) return null;
     if (!from.commit) throw new Error(`the commit of ${folder} cannot be read`);
+    if (this.#ran && this.#ran !== from.commit) {
+      this.#record(update, 'claimed', { phase: 'failed', problem: `${folder} has other code now, so nothing was changed. Update again` });
+      return folder;
+    }
     const made = (await this.#copyTool(folder, tools, 'make')) !== null;
     if (tools.stopping()) return null;
     if (!made) {

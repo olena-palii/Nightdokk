@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync
 import path from 'node:path';
 import { test } from 'node:test';
 import { chosenVersion } from './choice.mjs';
-import { holdLock, UpdateStore, versionsFolder } from './store.mjs';
+import { holdLock, shareLock, UpdateStore, versionsFolder } from './store.mjs';
 import { SUPERVISOR_FILES, VersionSwitch } from './switch.mjs';
 import { projectWithRemote, saveMigrations, write } from './testing.mjs';
 
@@ -242,12 +242,30 @@ for (const failing of ['trying', 'failed']) {
 }
 
 test('the code of the checkout is started also when a killed update left a waiting version', async (context) => {
-  const { project, store, to, tools, start } = world(context, { phase: 'preparing' });
+  const { project, databasePath, store, to, tools, start } = world(context, { phase: 'preparing' });
   store.change((state) => ({ ...state, update: { ...state.update, to: null, waiting: to } }));
   const { next, versions } = start();
+  const reader = shareLock(versionsFolder(databasePath), 'update');
   versions.dropWaiting();
+  reader.release();
   assert.equal(await next(project, tools), project);
   assert.equal(store.read().update.phase, 'failed');
+});
+
+test('a version is not switched when its folder has other code since its start', async (context) => {
+  const { project, installed, store, calls, tools, start } = world(context, { phase: 'done' });
+  const { next, accept } = start();
+  await next(project, tools);
+  accept(project);
+  store.change((state) => ({ ...state, update: { ...state.update, phase: 'ready' } }));
+  const { output } = tools;
+  const pulled = { ...tools, output: async (file, ...rest) => (file === 'git' ? 'c'.repeat(40) : output(file, ...rest)) };
+  assert.equal(await next(project, pulled), project);
+  assert.deepEqual(calls, []);
+  assert.match(store.read().update.problem, /has other code now/);
+
+  store.change((state) => ({ ...state, update: { ...state.update, phase: 'ready' } }));
+  assert.equal(await next(project, pulled), installed);
 });
 
 test('a waiting version is dropped when the code of the checkout is asked for', async (context) => {

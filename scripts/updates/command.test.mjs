@@ -8,7 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { describe, UpdateCommand } from './command.mjs';
 import { Programs } from './programs.mjs';
-import { holdLock, UpdateStore } from './store.mjs';
+import { holdLock, shareLock, UpdateStore } from './store.mjs';
 import { commit, git, projectWithRemote, saveMigrations, versionText, write } from './testing.mjs';
 
 class FakePrograms extends Programs {
@@ -269,6 +269,14 @@ test('a folder that no longer has the running version is not left for an update'
   assert.equal((await command().run({ running: first })).phase, 'ready');
 });
 
+test('a version is not called the newest when its folder got other code meanwhile', async (context) => {
+  const { command, project, first, programs } = updater(context);
+  programs.before['ls-remote'] = () => commit(project, { 'version.txt': 'pulled' });
+  const update = await command().run({ running: first });
+  assert.equal(update.phase, 'failed');
+  assert.match(update.problem, /has other code now/);
+});
+
 test('commits that main does not have are left only when asked', async (context) => {
   const { command, project, remote } = updater(context);
   const newest = commit(remote, { 'version.txt': 'second' });
@@ -382,7 +390,7 @@ test('an update that nobody picks up waits for the next start', async (context) 
 });
 
 test('what is newest is compared with the version that runs', async (context) => {
-  const { project, remote, root, versions, command, first } = updater(context);
+  const { project, remote, root, versions, command, first, programs } = updater(context);
   const other = path.join(root, 'other');
   git(root, 'clone', '--quiet', remote, other);
   commit(project, { 'own.txt': 'mine' });
@@ -393,7 +401,9 @@ test('what is newest is compared with the version that runs', async (context) =>
   const supervisor = holdLock(versions, 'supervisor');
   const update = await command().run();
   assert.deepEqual([update.phase, update.to], ['already_running', { commit: first, folder: other }]);
-  supervisor.release();
+
+  programs.before['ls-remote'] = () => supervisor.release();
+  assert.equal((await command().run()).phase, 'already_running');
 });
 
 test('the status tells a killed update from one under way', (context) => {
@@ -404,7 +414,9 @@ test('the status tells a killed update from one under way', (context) => {
   const lock = holdLock(versions, 'update');
   assert.equal(command().status().update.phase, 'preparing');
   lock.release();
+  const reader = shareLock(versions, 'supervisor');
   assert.deepEqual([command().status().update.phase, command().status().supervised], ['failed', false]);
+  reader.release();
 });
 
 test('the status is read while no update can begin or end', (context) => {
