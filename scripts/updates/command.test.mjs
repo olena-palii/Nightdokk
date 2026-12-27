@@ -99,7 +99,7 @@ for (const step of [
   'uv sync',
   'npm ci',
   'vite.js build',
-  'nightdokk --help',
+  'nightdokk update-try',
   '^sync$',
 ]) {
   test(`a failure in "${step}" leaves nothing behind but the reason`, async (context) => {
@@ -121,6 +121,14 @@ for (const step of [
     assert.equal((await command().run()).phase, 'ready');
   });
 }
+
+test('a copy of the database that a killed update left is removed by the next one', async (context) => {
+  const { command, versions, remote } = updater(context);
+  write(versions, { 'try/nightdokk.db': 'left' });
+  rmSync(remote, { recursive: true });
+  assert.equal((await command().run()).phase, 'failed');
+  assert.equal(existsSync(path.join(versions, 'try')), false);
+});
 
 test('without the network nothing is installed', async (context) => {
   const { command, remote, folders } = updater(context);
@@ -306,9 +314,9 @@ test('a version that does not fit the database or cannot update again is refused
   commit(remote, { 'version.txt': 'second' });
   assert.match((await command().run()).problem, /299901010000_later\.sql/);
   rmSync(databasePath);
-  git(remote, 'rm', '--quiet', 'scripts/updates/store.mjs');
+  git(remote, 'rm', '--quiet', 'backend/src/nightdokk/features/update_try/feature.py');
   commit(remote, {});
-  assert.match((await command().run()).problem, /older than the update command/);
+  assert.match((await command().run()).problem, /older than the try on a copy/);
   assert.ok(!programs.asked.some((name) => name.startsWith('uv')));
 });
 
