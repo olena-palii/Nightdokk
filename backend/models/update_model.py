@@ -239,7 +239,7 @@ def broken(state: State, *, last: bool) -> set[str]:
 class Explored:
     states: int
     broken: set[str]
-    ends: set[Phase]
+    ends: set[tuple[Version, Phase]]
     stuck: set[State]
 
 
@@ -274,4 +274,5 @@ def explore(model: Model) -> Explored:
                 waiting.append(following)
             before[following].add(state)
     stuck = set(before) - _that_reach(ends, before)
-    return Explored(len(before), found, {state.phase for state in ends}, stuck)
+    reached = {(state.needed_schema, state.phase) for state in ends}
+    return Explored(len(before), found, reached, stuck)
