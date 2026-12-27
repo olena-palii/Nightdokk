@@ -177,6 +177,21 @@ npm run api-types
 
 `npm run check:api-types`, part of `npm run check`, the commit hook and CI's Repository checks job, fails when the two disagree. Never edit the file by hand. A new payload or field also fails `tsc` until the live event checks in [`events.ts`](../frontend/src/api/events.ts) cover it.
 
+## Code, project and data folders
+
+By default a checkout is all three: the code that runs, the project `Nightdokk` that runs work on, and the place of `data/`. So each checkout or worktree has a database of its own.
+
+To run other code with the same project and data, set `NIGHTDOKK_PROJECT_DIR` to the checkout that has them, and stop the Nightdokk that uses them:
+
+```sh
+NIGHTDOKK_PROJECT_DIR=/path/to/nightdokk npm start
+```
+
+- `npm start`, `npm run backend` and `npm run doctor` then use `data/nightdokk.db` in that folder, unless `NIGHTDOKK_DB_PATH` names another database.
+- The frontend, the session image's `containers/` and the migrations still come from the folder the command runs in. Newer code updates the database schema, after [making a copy](#restoring-the-database-after-an-update).
+- Keep the database at the same path. Nightdokk recognizes its running containers by that path, and it never moves or copies a database to a new place by itself.
+- `npm run demo` ignores these settings. It makes a temporary repository and database each time.
+
 ## Database schema
 
 [`schema.sql`](../backend/src/nightdokk/adapters/sqlite/schema.sql) is the schema that all migrations give an empty database. After adding a migration, run this and commit the file, so the pull request shows what changes:

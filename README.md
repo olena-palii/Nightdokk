@@ -50,7 +50,7 @@ To use Nightdokk from a tablet or phone on your home network, turn on **Settings
 
 If something does not work, run `npm run doctor`. It checks Podman, the session image, the database, backups, provider sign-ins and ports, and prints the fix for each problem.
 
-To override defaults, set `NIGHTDOKK_DB_PATH` (default: `./data/nightdokk.db`) or `NIGHTDOKK_SESSION_IMAGE` (default: `localhost/nightdokk-session:dev`) before running `npm start`. To re-open the running dashboard in your browser at any time, run:
+To override defaults, set `NIGHTDOKK_DB_PATH` (an absolute path, default: `data/nightdokk.db` in this folder) or `NIGHTDOKK_SESSION_IMAGE` (default: `localhost/nightdokk-session:dev`) before running `npm start`. To re-open the running dashboard in your browser at any time, run:
 
 ```sh
 npm run open
