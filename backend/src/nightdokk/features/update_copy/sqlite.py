@@ -1,6 +1,7 @@
 import fcntl
 import os
 import sqlite3
+import stat
 import sys
 from collections.abc import Generator
 from contextlib import closing, contextmanager
@@ -57,6 +58,14 @@ def _exists(path: Path) -> bool:
     except FileNotFoundError:
         return False
     return True
+
+
+def _create_with_the_access_of(source: Path, path: Path) -> None:
+    descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    try:
+        os.fchmod(descriptor, stat.S_IMODE(source.stat().st_mode))
+    finally:
+        os.close(descriptor)
 
 
 def _remove_logs(path: Path) -> None:
@@ -148,6 +157,7 @@ class UpdateCopy:
         pending = self._pending
         pending.unlink(missing_ok=True)
         _remove_logs(pending)
+        _create_with_the_access_of(self._database, pending)
         source = Database(self._database)
         try:
             source.backup_to(pending)
@@ -159,6 +169,7 @@ class UpdateCopy:
         self._fold_the_log_of_the_copy()
         pending.replace(self._copy)
         _sync(self._folder)
+        _sync(self._folder.parent)
 
     @_database_errors()
     def restore(self) -> bool:
