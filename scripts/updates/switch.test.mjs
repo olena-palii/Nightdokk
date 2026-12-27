@@ -51,7 +51,7 @@ test('a healthy new version is chosen and stays chosen', async (context) => {
   const { project, databasePath, installed, to, store, copy, calls, tools, start } = world(context);
   const { next, accept, versions } = start();
   assert.equal(await next(project, tools), installed);
-  assert.deepEqual(calls, [['make', path.join(project, 'backend'), 'ready']]);
+  assert.deepEqual(calls, [['make', path.join(project, 'backend'), 'claimed']]);
   assert.equal(store.read().update.phase, 'trying');
   assert.equal(store.read().current, null);
   assert.equal(versions.pagesOf(installed).get('/index.html').body.toString(), 'new pages');
@@ -123,6 +123,41 @@ test('a switch that was cut off before the new version started makes a new copy'
   assert.equal(await start().next(project, tools), installed);
   assert.equal(calls[0][0], 'make');
   assert.equal(readFileSync(copy, 'utf8'), 'copy');
+});
+
+test('a slow copy at the start is not disturbed by the look for updates', async (context) => {
+  context.mock.timers.enable({ apis: ['setInterval'] });
+  for (const made of ['', null]) {
+    const { project, installed, store, said, tools, start } = world(context);
+    said.make = made;
+    const { versions, next } = start();
+    context.after(versions.watch(() => {}));
+    const { output } = tools;
+    const slow = async (...program) => {
+      context.mock.timers.tick(1_000);
+      return output(...program);
+    };
+    assert.equal(await next(project, { ...tools, output: slow }), made === null ? project : installed);
+    assert.equal(store.read().update.phase, made === null ? 'failed' : 'trying');
+  }
+});
+
+test('a database that only the failed version made is not given to the older code', async (context) => {
+  const { project, databasePath, store, tools, start } = world(context, { phase: 'trying' });
+  store.change((state) => ({ ...state, update: { ...state.update, copied: false } }));
+  write(project, { 'backend/src/nightdokk/001_first.sql': '' });
+  saveMigrations(databasePath, ['002_newer.sql']);
+  const errors = context.mock.method(console, 'error', () => {});
+  const { next } = start();
+  assert.equal(await next(project, tools), null);
+  assert.match(errors.mock.calls[0].arguments[0], /does not know 002_newer.sql/);
+  writeFileSync(databasePath, 'broken'.repeat(1000));
+  assert.equal(await next(project, tools), null);
+  assert.equal(store.read().update.phase, 'trying');
+
+  rmSync(databasePath);
+  assert.equal(await next(project, tools), project);
+  assert.equal(store.read().update.phase, 'failed');
 });
 
 test('without a copy or with a missing version nothing is switched', async (context) => {
