@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { Installer, removeUnused } from './install.mjs';
@@ -25,8 +26,13 @@ function keptFolders(state) {
 }
 
 function shownUpdate(state, commandRuns) {
-  if (!state.preparing) return openUpdate(state);
-  return commandRuns ? { ...state.preparing, phase: 'preparing' } : openUpdate(withoutPreparation(state, 'The update was cut off'));
+  if (state.preparing && commandRuns) return { ...state.preparing, phase: 'preparing' };
+  const update = openUpdate(state.preparing ? withoutPreparation(state, 'The update was cut off') : state);
+  return update?.attempt ? { ...update, id: update.attempt } : update;
+}
+
+function outcomeOf(ready, state) {
+  return state.update?.id === ready.id ? state.update : openUpdate(state);
 }
 
 export class UpdateCommand {
@@ -90,12 +96,12 @@ export class UpdateCommand {
     if (isHeld(this.#versions, 'supervisor')) console.log('Update: switching');
     const claimBy = Date.now() + this.#claimMs;
     while (true) {
-      const update = openUpdate(store.read());
+      const update = outcomeOf(ready, store.read());
       if (update.id !== ready.id || ['done', 'failed'].includes(update.phase)) return update;
       if (update.phase === 'trying' && update.problem) return update;
       const waits = update.phase === 'ready' && Date.now() < claimBy;
       if (this.#programs.stopReason || (!waits && update.phase === 'ready') || !isHeld(this.#versions, 'supervisor'))
-        return openUpdate(store.read());
+        return outcomeOf(ready, store.read());
       await delay(LOOK_MS);
     }
   }
@@ -116,10 +122,12 @@ export class UpdateCommand {
     try {
       removeUnused(this.#versions, keptFolders(store.read()));
       const folder = (isHeld(this.#versions, 'supervisor') && store.read().running) || this.#code;
-      const running = { commit: runningCommit ?? (await installer.commitOf(folder)), folder };
+      const { from } = store.read().switching ?? {};
+      const isGone = from?.folder === folder && !existsSync(folder);
+      const running = { commit: isGone ? from.commit : (runningCommit ?? (await installer.commitOf(folder))), folder };
       const installed = await installer.install({ project: this.#project, running, databasePath: this.#databasePath, to });
       if (this.#programs.stopReason) throw new Error(this.#programs.stopReason);
-      if ((await installer.commitOf(folder)) !== running.commit)
+      if (!isGone && (await installer.commitOf(folder)) !== running.commit)
         throw new Error(`${folder} has other code now, so a failed update could not go back. Run npm start again and then update`);
       const result = { ...started, ...(installed ? { phase: 'ready', to: installed } : { phase: 'already_running', to: running }) };
       store.change((state) => {

@@ -363,8 +363,9 @@ async function followed(context, act) {
       const switching = { ...found, from: { commit: 'old', folder: '/old' } };
       act({
         supervisor,
-        tries: (more) => store.change((state) => ({ ...state, update: null, switching: { ...switching, ...more } })),
-        ends: (phase) => store.change((state) => ({ ...state, update: { ...switching, phase }, switching: null })),
+        tries: (more, keep) =>
+          store.change((state) => ({ ...state, update: keep ? state.update : null, switching: { ...switching, ...more } })),
+        ends: (phase, more) => store.change((state) => ({ ...state, update: { ...switching, phase, ...more }, switching: null })),
       });
     });
   };
@@ -397,6 +398,45 @@ test('the command ends when the new version does not start and the one before it
     tries({ problem: 'It crashed' });
   });
   assert.deepEqual([update.phase, update.problem], ['trying', 'It crashed']);
+});
+
+test('the command says why its version was refused while an earlier one is still tried', { timeout: 10_000 }, async (context) => {
+  const { update } = await followed(context, ({ tries, ends }) => {
+    ends('failed', { problem: 'It is not complete' });
+    tries({ id: 'earlier' }, 'keep the result');
+  });
+  assert.deepEqual([update.phase, update.problem], ['failed', 'It is not complete']);
+});
+
+test('a corrected version is installed also when the folder to go back to is gone', async (context) => {
+  const { command, remote, versions, first, project, state } = updater(context);
+  const store = new UpdateStore(versions);
+  context.after(() => store.close());
+  const from = { commit: first, folder: `${project}-moved` };
+  const to = { commit: 'b'.repeat(40), folder: path.join(versions, 'bbbbbbbbbbbb-bbbbbb') };
+  store.change((found) => ({ ...found, running: from.folder, switching: { id: 'stuck', project, from, to } }));
+  const corrected = commit(remote, { 'version.txt': 'corrected' });
+  const supervisor = holdLock(versions, 'supervisor');
+  context.after(() => supervisor.release());
+  const update = await command({ claimMs: 0 }).run();
+  assert.deepEqual([update.phase, update.to?.commit, state().switching.id], ['ready', corrected, 'stuck']);
+});
+
+test('a preparation that fails beside a waiting version is shown as a run of its own', async (context) => {
+  const { command, remote, programs, state } = updater(context);
+  commit(remote, { 'version.txt': 'second' });
+  const waiting = await command().run();
+  commit(remote, { 'version.txt': 'third' });
+  let prepared = null;
+  programs.before['npm ci'] = () => {
+    prepared = command().status().update.id;
+    throw new Error('no space left on device');
+  };
+  await command().run();
+  const { update } = command().status();
+  assert.deepEqual([update.id, update.to, state().update.id], [prepared, waiting.to, waiting.id]);
+  assert.notEqual(prepared, waiting.id);
+  assert.match(update.problem, /no space left/);
 });
 
 test('an update that nobody picks up waits for the next start', async (context) => {

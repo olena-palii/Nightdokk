@@ -26,8 +26,8 @@ export function openUpdate(state) {
 export function withoutPreparation({ preparing, ...state }, problem) {
   const { id, project, startedAt } = preparing;
   const rest = { ...state, preparing: null };
-  if (readyUpdate(state)) return { ...rest, update: { ...state.update, problem } };
-  if (state.switching) return { ...rest, switching: { ...state.switching, problem } };
+  if (readyUpdate(state)) return { ...rest, update: { ...state.update, problem, attempt: id } };
+  if (state.switching) return { ...rest, switching: { ...state.switching, problem, attempt: id } };
   return { ...rest, update: { id, project, startedAt, phase: 'failed', problem } };
 }
 
