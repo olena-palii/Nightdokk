@@ -2,11 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError } from '@/api/client';
 import {
   afterAnswer,
+  afterLeaving,
+  afterPress,
+  afterPressAnswer,
   afterRefusal,
   afterSilence,
+  isStarting,
   needsReload,
   NOTHING_READ,
-  untilNextRead,
   viewOf,
   type Installation,
 } from '@/domain/installation';
@@ -17,6 +20,17 @@ import { keepFresh, type FreshData } from './keepFresh';
 const POLL_MS = 2_000;
 const START_MS = 65_000;
 const REFUSED = 409;
+
+async function problemOfStart(): Promise<string | null> {
+  try {
+    await api.startUpdate(AbortSignal.timeout(START_MS));
+    return null;
+  } catch (error) {
+    const refused = error instanceof ApiError && error.status === REFUSED;
+    const reason = error instanceof Error ? error.message : String(error);
+    return `${refused ? 'The update was not started' : 'It is not known whether the update started'}: ${reason}`;
+  }
+}
 
 export function useApiInstallation(shown: boolean, version: UpdatesStore['version']): InstallationStore {
   const firstCommit = useRef<string | null>(null);
@@ -30,7 +44,7 @@ export function useApiInstallation(shown: boolean, version: UpdatesStore['versio
   const show = useCallback((installation: Installation) => {
     firstCommit.current ??= installation.running_commit;
     if (needsReload(firstCommit.current, installation)) window.location.reload();
-    else setReading(afterAnswer(installation));
+    else setReading((reading) => afterAnswer(reading, installation));
   }, []);
 
   useEffect(() => {
@@ -48,24 +62,24 @@ export function useApiInstallation(shown: boolean, version: UpdatesStore['versio
     return () => {
       fresh.stop();
       source.current = null;
-      setReading(untilNextRead);
+      setReading(afterLeaving);
     };
   }, [shown, show]);
 
   const startUpdate = useCallback(async () => {
-    try {
-      await api.startUpdate(AbortSignal.timeout(START_MS));
-    } catch (error) {
-      const refused = error instanceof ApiError && error.status === REFUSED;
-      const reason = error instanceof Error ? error.message : String(error);
-      throw new Error(`${refused ? 'The update was not started' : 'It is not known whether the update started'}: ${reason}`, {
-        cause: error,
-      });
-    } finally {
-      setReading(untilNextRead);
-      source.current?.readAgain();
-    }
+    setReading(afterPress);
+    const problem = await problemOfStart();
+    setReading((reading) => afterPressAnswer(reading, problem));
+    source.current?.readAgain();
   }, []);
 
-  return useMemo(() => ({ installation: viewOf(reading), startUpdate }), [reading, startUpdate]);
+  return useMemo(
+    () => ({
+      installation: viewOf(reading),
+      starting: isStarting(reading),
+      startProblem: reading.press?.problem ?? null,
+      startUpdate: () => void startUpdate(),
+    }),
+    [reading, startUpdate],
+  );
 }

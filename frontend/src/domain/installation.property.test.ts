@@ -2,10 +2,13 @@ import fc from 'fast-check';
 import { expect, it } from 'vitest';
 import {
   afterAnswer,
-  untilNextRead,
+  afterLeaving,
+  afterPress,
+  afterPressAnswer,
   afterRefusal,
   afterSilence,
   canStart,
+  isStarting,
   isSilentForLong,
   needsReload,
   NOTHING_READ,
@@ -26,10 +29,13 @@ const installation = fc.record({
   run: fc.option(fc.constantFrom('one', 'two')),
 }) satisfies fc.Arbitrary<Installation>;
 
+const read = (last: Installation) => afterAnswer(NOTHING_READ, last);
+const isNewRun = (before: Installation, { phase, run }: Installation) => UNDER_WAY.includes(phase) || (run !== null && run !== before.run);
+
 it('calls silence a restart only during an update, counted from its beginning', () => {
   fc.assert(
     fc.property(installation, fc.array(fc.nat(), { minLength: 1 }), (last, times) => {
-      const silent = times.reduce((reading, now) => afterSilence(reading, 'no answer', now), afterAnswer(last));
+      const silent = times.reduce((reading, now) => afterSilence(reading, 'no answer', now), read(last));
       expect(viewOf(silent)).toEqual(
         UNDER_WAY.includes(last.phase) ? { status: 'restarting', since: times[0] } : { status: 'unavailable', reason: 'no answer' },
       );
@@ -40,10 +46,10 @@ it('calls silence a restart only during an update, counted from its beginning', 
 it('counts a silence again after the page was left, and still knows about the update', () => {
   fc.assert(
     fc.property(installation, (last) => {
-      const back = untilNextRead(afterSilence(afterAnswer(last), 'no answer', 1));
+      const back = afterLeaving(afterSilence(read(last), 'no answer', 1));
       expect(viewOf(back)).toEqual(UNDER_WAY.includes(last.phase) ? { status: 'ready', value: last } : { status: 'loading' });
       expect(canStart(viewOf(back))).toBe(false);
-      expect(viewOf(afterSilence(back, 'no answer', 900_000))).toEqual(viewOf(afterSilence(afterAnswer(last), 'no answer', 900_000)));
+      expect(viewOf(afterSilence(back, 'no answer', 900_000))).toEqual(viewOf(afterSilence(read(last), 'no answer', 900_000)));
     }),
   );
 });
@@ -51,9 +57,9 @@ it('counts a silence again after the page was left, and still knows about the up
 it('shows the reason of a refusal, and the state again after the next answer', () => {
   fc.assert(
     fc.property(installation, installation, (last, next) => {
-      const refused = afterRefusal(afterSilence(afterAnswer(last), 'no answer', 1), 'no node');
+      const refused = afterRefusal(afterSilence(read(last), 'no answer', 1), 'no node');
       expect(viewOf(refused)).toEqual({ status: 'unavailable', reason: 'no node' });
-      expect(viewOf(afterAnswer(next))).toEqual({ status: 'ready', value: next });
+      expect(viewOf(afterAnswer(refused, next))).toEqual({ status: 'ready', value: next });
     }),
   );
 });
@@ -62,8 +68,32 @@ it('starts nothing while an update is under way, blocked or unknown', () => {
   expect(canStart(viewOf(NOTHING_READ))).toBe(false);
   fc.assert(
     fc.property(installation, (last) => {
-      expect(canStart(viewOf(afterAnswer(last)))).toBe(last.blocked === null && !UNDER_WAY.includes(last.phase));
-      expect(canStart(viewOf(afterSilence(afterAnswer(last), 'no answer', 1)))).toBe(false);
+      expect(canStart(viewOf(read(last)))).toBe(last.blocked === null && !UNDER_WAY.includes(last.phase));
+      expect(canStart(viewOf(afterSilence(read(last), 'no answer', 1)))).toBe(false);
+    }),
+  );
+});
+
+it('keeps what was read after a press when it shows a new run, and otherwise waits for the next read', () => {
+  fc.assert(
+    fc.property(installation, installation, fc.option(fc.constant('lost')), (before, during, problem) => {
+      const pressed = afterAnswer(afterPress(read(before)), during);
+      expect(isStarting(pressed)).toBe(true);
+      const answered = afterPressAnswer(pressed, problem);
+      expect(isStarting(answered)).toBe(false);
+      expect(viewOf(answered)).toEqual(isNewRun(before, during) ? viewOf(read(during)) : { status: 'loading' });
+      expect(answered.press?.problem ?? null).toBe(isNewRun(before, during) ? null : problem);
+    }),
+  );
+});
+
+it('says that a start is not known until a new run is read, also after the page was left', () => {
+  fc.assert(
+    fc.property(installation, fc.array(installation), fc.boolean(), (before, reads, leaves) => {
+      const lost = afterPressAnswer(afterPress(read(before)), 'lost');
+      const kept = reads.reduce(afterAnswer, leaves ? afterLeaving(lost) : lost);
+      const known = UNDER_WAY.includes(before.phase) || reads.some((next) => isNewRun(before, next));
+      expect(kept.press?.problem ?? null).toBe(known ? null : 'lost');
     }),
   );
 });

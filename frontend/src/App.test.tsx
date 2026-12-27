@@ -281,21 +281,38 @@ describe('the product Settings page', () => {
       expect(screen.getByRole('alert')).toHaveTextContent('no network');
     });
 
-    it('shows what it read last, not a late answer to the press', async () => {
+    it('keeps the failure that it read before a late answer to the press', async () => {
       const answering = globalThis.fetch;
-      let answerPress: (response: Response) => void = () => undefined;
+      let losePress: (reason: Error) => void = () => undefined;
       vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
-        init?.method === 'POST' ? new Promise<Response>((resolve) => (answerPress = resolve)) : answering(url, init),
+        init?.method === 'POST' ? new Promise((_, reject) => (losePress = reject)) : answering(url, init),
       );
       await press();
       await answers({ phase: 'failed', problem: 'no network', run: 'one' });
-      vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+      vi.stubGlobal('fetch', () => new Promise(() => undefined));
       await act(async () => {
-        answerPress(await reply({ ...notStarted, phase: 'preparing', step: 'downloading', run: 'one' }, 202));
+        losePress(new TypeError('Failed to fetch'));
         await vi.advanceTimersByTimeAsync(100);
       });
-      expect(screen.queryByText(/^Nightdokk is restarting|downloading/)).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Update and reload' })).toBeDisabled();
+      expect(screen.getByRole('alert')).toHaveTextContent('The last update failed, and the previous version keeps running. no network');
+    });
+
+    it('still says that a start is not known after you left the section and came back', async () => {
+      const answering = globalThis.fetch;
+      vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+        init?.method === 'POST' ? Promise.reject(new TypeError('Failed to fetch')) : answering(url, init),
+      );
+      await press();
+      act(() => {
+        window.location.hash = '#/settings/general';
+      });
+      await screen.findByRole('switch', { name: 'Daily backups' });
+      act(() => {
+        window.location.hash = '#/settings/update';
+      });
+      expect(await screen.findByText(/^It is not known whether the update started/)).toBeInTheDocument();
+      await answers({ phase: 'failed', problem: 'no network', run: 'one' });
+      expect(screen.queryByText(/^It is not known whether the update started/)).not.toBeInTheDocument();
     });
 
     it('asks nothing while another section is open', async () => {

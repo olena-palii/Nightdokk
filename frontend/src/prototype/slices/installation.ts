@@ -18,9 +18,10 @@ export function useMockInstallation() {
   const store = useMemo<InstallationStore>(
     () => ({
       installation: { status: 'ready', value },
+      starting: false,
+      startProblem: null,
       startUpdate: () => {
         setValue({ ...NOT_STARTED, phase: 'preparing', step: 'installing the dependencies' });
-        return Promise.resolve();
       },
     }),
     [value],
