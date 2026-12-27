@@ -12,7 +12,10 @@ from nightdokk.adapters.sqlite.database import Database, lock_file, migration_di
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
 from nightdokk.bootstrap import main
 from nightdokk.features.connected_devices.models import Device, NetworkAddress
-from nightdokk.features.connected_devices.sqlite import SqliteRemoteAccessStore
+from nightdokk.features.connected_devices.sqlite import (
+    SqliteRemoteAccessStore,
+    keep_only_current_access,
+)
 from nightdokk.features.update_copy import feature
 from nightdokk.features.update_copy.sqlite import UpdateCopy
 from support import create_session
@@ -248,6 +251,52 @@ def test_a_missing_or_broken_copy_never_replaces_the_database(
     assert dock.run("restore") == 1
     assert "is missing" in capsys.readouterr().err
     assert not dock.is_old()
+
+
+def test_a_copy_with_a_damaged_page_never_replaces_the_database(
+    dock: Dock, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with closing(sqlite3.connect(dock.copy)) as conn:
+        size = conn.execute("PRAGMA page_size").fetchone()[0]
+        query = "SELECT rootpage FROM sqlite_master WHERE name = 'sessions'"
+        page = conn.execute(query).fetchone()[0]
+    with dock.copy.open("r+b") as file:
+        file.seek((page - 1) * size)
+        file.write(b"broken" * 100)
+    dock.update()
+    assert dock.run("restore") == 1
+    assert "damaged" in capsys.readouterr().err
+    assert not dock.is_old()
+
+
+def test_a_busy_list_of_devices_is_no_reason_to_turn_access_off(dock: Dock) -> None:
+    def busy(*_: object, **__: object) -> None:
+        error = sqlite3.OperationalError("disk I/O error")
+        error.sqlite_errorcode = sqlite3.SQLITE_IOERR
+        raise error
+
+    with pytest.MonkeyPatch.context() as patched:
+        patched.setattr(sqlite3, "connect", busy)
+        with pytest.raises(sqlite3.OperationalError):
+            keep_only_current_access(dock.copy, dock.path)
+    assert dock.devices() == ["tablet", "phone"]
+
+
+@pytest.mark.parametrize("ending", ["", "-wal", ".pending"])
+def test_the_files_of_the_database_are_never_taken_for_a_copy(dock: Dock, ending: str) -> None:
+    dock.update()
+    before = dock.path.read_bytes()
+    copy = dock.copy
+    same = dock.path.with_name(dock.path.name + ending)
+    dock.copy = same
+    assert dock.run("make") == 1
+    assert dock.run("restore") == 1
+    dock.copy, dock.replaced = copy, same
+    assert dock.run("restore") == 1
+    dock.replaced = copy
+    assert dock.run("restore") == 1
+    assert copy.exists()
+    assert dock.path.read_bytes() == before
 
 
 def test_no_copy_is_made_without_a_database(tmp_path: Path) -> None:
