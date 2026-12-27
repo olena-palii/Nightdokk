@@ -156,6 +156,60 @@ def test_changed_files_are_not_up_to_date(origin: Path, installed: Path) -> None
     assert (status.state, status.has_local_changes) == ("behind", True)
 
 
+@pytest.mark.parametrize("flag", ["--assume-unchanged", "--skip-worktree"])
+def test_changes_that_git_was_told_to_ignore_are_noticed(installed: Path, flag: str) -> None:
+    _git(installed, "update-index", flag, "code.py")
+    assert _checked(installed).status().state == "up_to_date"
+
+    (installed / "code.py").write_text("changed\n", encoding="utf-8")
+
+    assert _git(installed, "status", "--porcelain") == ""
+    assert _checked(installed).status().state == "local_changes"
+
+
+def test_a_new_file_that_is_only_staged_is_a_change(installed: Path) -> None:
+    (installed / "new.py").write_text("new\n", encoding="utf-8")
+    assert _checked(installed).status().state == "up_to_date"
+
+    _git(installed, "add", "new.py")
+
+    assert _checked(installed).status().state == "local_changes"
+
+
+def test_a_checkout_with_a_part_of_the_history_is_not_compared(
+    tmp_path: Path, origin: Path
+) -> None:
+    _commit(origin, "Shared")
+    shallow = tmp_path / "shallow"
+    _git(tmp_path, "clone", "--depth=1", origin.as_uri(), str(shallow))
+
+    status = _checked(shallow).status()
+
+    assert (status.state, status.ahead, status.behind) == ("check_failed", 0, 0)
+
+
+def test_a_checkout_that_loses_its_git_folder_never_uses_the_one_around_it(
+    origin: Path, installed: Path
+) -> None:
+    inside = installed / "inside"
+    _git(installed, "clone", str(origin), str(inside))
+    service = _service(inside)
+    (inside / ".git").rename(installed.with_name("lost"))
+
+    service.check_if_due()
+
+    assert service.status().state == "check_failed"
+    assert _git(installed, "for-each-ref", "refs/nightdokk") == ""
+
+
+def test_a_linked_worktree_is_a_checkout_of_its_own(origin: Path, installed: Path) -> None:
+    worktree = installed.with_name("worktree")
+    _git(installed, "worktree", "add", "--detach", str(worktree))
+    _commit(origin, "Newer")
+
+    assert _checked(worktree).status().state == "behind"
+
+
 def test_a_repository_without_a_remote_says_so(origin: Path) -> None:
     status = _checked(origin).status()
     assert (status.state, status.checked_at) == ("no_remote", None)

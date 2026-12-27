@@ -1,9 +1,12 @@
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from threading import Event
 
 from nightdokk.adapters.git import Git
 from nightdokk.core.ports import CommitTitle, MainComparison, RunningCode, VcsError
 
+_OWN_CHECKOUT = ("--git-dir=.git", "--work-tree=.")
+_CHANGES = ("--no-optional-locks", "status", "--porcelain", "--untracked-files=no")
 _LATEST_MAIN = "refs/nightdokk/latest-main"
 
 
@@ -13,20 +16,26 @@ class GitCodeRepository:
         self._folder = folder
 
     def _run(self, *args: str) -> str:
-        return self._git.run(args, self._folder)
+        return self._git.run([*_OWN_CHECKOUT, *args], self._folder)
 
     def running_code(self) -> RunningCode:
-        if self._run("rev-parse", "--show-prefix").strip():
-            raise VcsError(f"{self._folder} is not the top folder of a Git checkout")
         commit = self._run("rev-parse", "--verify", "HEAD^{commit}").strip()
-        changes = self._run("--no-optional-locks", "status", "--porcelain", "--untracked-files=no")
+        changes = self._run(*_CHANGES) or self._changes_hidden_by_the_index(commit)
         return RunningCode(commit, changed=bool(changes.strip()))
+
+    def _changes_hidden_by_the_index(self, commit: str) -> str:
+        with TemporaryDirectory(prefix="nightdokk-index-") as directory:
+            index = Path(directory) / "index"
+            for args in (["read-tree", commit], _CHANGES):
+                shown = self._git.run_with_index(index, [*_OWN_CHECKOUT, *args], self._folder)
+        return shown
 
     def has_remote(self) -> bool:
         return "origin" in self._run("remote").split()
 
     def fetch_main(self, stopped: Event) -> None:
         args = [
+            *_OWN_CHECKOUT,
             "fetch",
             "--quiet",
             "--no-tags",
@@ -41,6 +50,8 @@ class GitCodeRepository:
         self._git.run_over_network(args, self._folder, stopped)
 
     def compare_with_main(self, commit: str, limit: int) -> MainComparison:
+        if self._run("rev-parse", "--is-shallow-repository").strip() != "false":
+            raise VcsError(f"{self._folder} has only a part of the history")
         latest = self._run("rev-parse", "--verify", f"{_LATEST_MAIN}^{{commit}}").strip()
         counts = self._run("rev-list", "--left-right", "--count", f"{commit}...{latest}")
         ahead, behind = (int(count) for count in counts.split())

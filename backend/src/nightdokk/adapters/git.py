@@ -220,6 +220,10 @@ class Git:
     def run(self, args: Sequence[str], cwd: Path) -> str:
         return _run([str(self._git), *args], cwd, os.environ | _NEVER_PROMPT, args)
 
+    def run_with_index(self, index: Path, args: Sequence[str], cwd: Path) -> str:
+        environment = os.environ | _NEVER_PROMPT | {"GIT_INDEX_FILE": str(index)}
+        return _run([str(self._git), *args], cwd, environment, args)
+
     def run_over_network(self, args: Sequence[str], cwd: Path, stopped: Event) -> None:
         shown = f"git {' '.join(args)}"
         with TemporaryFile() as errors:
