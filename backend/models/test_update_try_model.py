@@ -20,7 +20,7 @@ MISSING = [
         Quality.GOOD,
         "the old version is stopped but nothing switches",
     ),
-    (Protection.KNOWS_FIRST, Quality.GOOD, UNKNOWN),
+    (Protection.CHECK_UNDER_THE_LOCK, Quality.GOOD, UNKNOWN),
     (Protection.READ_THE_UNSAVED, Quality.GOOD, "the result names the wrong version"),
     (Protection.SAVE_AFTER_THE_START, Quality.GOOD, UNKNOWN),
 ]
@@ -78,7 +78,7 @@ def test_without_a_second_look_at_what_is_saved_an_update_can_stay_open(
 
 @pytest.mark.parametrize("quality", [Quality.FAILS_AT_ONCE, Quality.FAILS_AFTER_MIGRATING])
 def test_a_version_that_fails_on_the_copy_never_opens_the_database(quality: Quality) -> None:
-    without_the_rule = explore(Model(quality, without=Protection.KNOWS_FIRST))
+    without_the_rule = explore(Model(quality, without=Protection.CHECK_UNDER_THE_LOCK))
 
     assert without_the_rule.states > 100
     assert without_the_rule.broken == {}

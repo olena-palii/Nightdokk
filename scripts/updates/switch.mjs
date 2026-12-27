@@ -5,7 +5,7 @@ import path from 'node:path';
 import { imageSourceHash } from '../image-label.mjs';
 import { readPages } from '../site.mjs';
 import { isInstalled, unknownMigrations } from './choice.mjs';
-import { afterACut, holdLock, UpdateStore, versionsFolder } from './store.mjs';
+import { holdLock, isUnfinished, UpdateStore, versionsFolder } from './store.mjs';
 
 const POLL_MS = 1_000;
 const LOCK_WAIT_MS = 1_000;
@@ -50,11 +50,11 @@ export class VersionSwitch {
   #before;
   #complained = false;
   #databasePath;
-  #dropped = null;
+  #failure = null;
   #follow;
   #lock;
+  #neitherStarts = false;
   #pages = new Map();
-  #problem = null;
   #serving = false;
   #sources;
   #store;
@@ -86,8 +86,12 @@ export class VersionSwitch {
     return this.#pages.get(folder) ?? readPages(path.join(folder, 'frontend/dist'));
   }
 
+  guards(folder) {
+    return Boolean(this.#trial || this.#failure) || isInstalled(this.#versions, folder);
+  }
+
   warnAboutOlderCode(folder) {
-    if (this.#follow && !this.#dropped && this.#read().update?.phase === 'trying') return;
+    if (this.guards(folder) || (this.#follow && this.#read().update?.phase === 'trying')) return;
     const unknown = unknownMigrations(this.#databasePath, folder);
     if (unknown.length > 0) console.warn(`Warning: this code is older than your database and does not know ${unknown.join(', ')}`);
   }
@@ -101,9 +105,11 @@ export class VersionSwitch {
   }
 
   dropWaiting() {
-    this.#settleCutUpdate();
-    const { update } = this.#read();
-    if (['ready', 'trying'].includes(update?.phase)) this.#dropped = update.id;
+    this.#store.change((state) => {
+      if (!isUnfinished(state.update)) return null;
+      console.log('The update that was waiting is dropped');
+      return { ...state, update: { ...state.update, phase: 'failed', problem: 'The code of the checkout was chosen instead' } };
+    });
   }
 
   watch(restart) {
@@ -173,19 +179,6 @@ export class VersionSwitch {
     }
   }
 
-  #settleCutUpdate() {
-    if (this.#store.read().update?.phase !== 'preparing') return;
-    const lock = holdLock(this.#versions, 'update', 0, 'BEGIN IMMEDIATE');
-    if (!lock) return;
-    try {
-      this.#store.change((state) => (state.update.phase === 'preparing' ? { ...state, update: afterACut(state.update) } : null));
-    } catch (error) {
-      this.#complain(error);
-    } finally {
-      lock.release();
-    }
-  }
-
   async #next(tools) {
     while (!tools.stopping()) {
       try {
@@ -201,37 +194,26 @@ export class VersionSwitch {
   async #choose(tools) {
     this.#serving = false;
     this.#trial = null;
-    if (this.#dropped) return this.#before;
-    this.#settleCutUpdate();
+    if (this.#neitherStarts) await this.#waitToTryAgain(tools);
+    if (tools.stopping()) return null;
     if (this.#follow && this.#saveAgain()) this.#claim();
     const { update } = this.#read();
     if (!this.#follow || update?.phase !== 'trying') return this.#before;
-    if (this.#problem) {
-      const before = [update.from.folder, this.#before].find((folder) => this.#unknownTo(folder) === null);
-      if (before) {
-        console.error('The update failed, so the version before it starts again');
-        return before;
-      }
-      await this.#waitToTryAgain(update, this.#unknownTo(update.from.folder), tools);
-      if (tools.stopping()) return null;
+    if (this.#failure?.id === update.id) {
+      console.error('The update failed, so the version before it starts again');
+      return update.from.folder;
     }
+    this.#failure = null;
     this.#trial = update;
     return update.to.folder;
   }
 
-  #unknownTo(folder) {
-    try {
-      const unknown = unknownMigrations(this.#databasePath, folder);
-      return unknown.length > 0 ? `does not know ${unknown.join(', ')}` : null;
-    } catch (error) {
-      return `cannot be compared with the database: ${error.message}`;
-    }
-  }
-
-  async #waitToTryAgain(update, unknown, tools) {
-    const problem = `The version before it ${unknown}, so it cannot start. ${this.#problem}`;
-    this.#problem = null;
-    this.#save((state) => (state.update?.id === update.id ? { ...state, update: { ...state.update, problem } } : null));
+  async #waitToTryAgain(tools) {
+    const { id } = this.#failure;
+    const problem = `${this.#failure.problem}, and the version before it does not start either`;
+    this.#failure = null;
+    this.#neitherStarts = false;
+    this.#finish(id, { problem });
     console.error(`${problem}. The new version is tried again in ${PAUSE_MS / 1000} seconds`);
     await tools.pause(PAUSE_MS);
   }
@@ -239,35 +221,23 @@ export class VersionSwitch {
   #accept(folder) {
     const finishedAt = new Date().toISOString();
     if (this.#trial) {
-      const { from, project, to } = this.#trial;
+      const { id, from, project, to } = this.#trial;
       const done = { phase: 'done', problem: null, finishedAt, startAgain: this.#changedSources(to.folder) };
-      this.#finish(done, { project, current: to, previous: from, running: folder });
+      this.#finish(id, done, { project, current: to, previous: from, running: folder });
       console.log(`Version ${to.commit.slice(0, 7)} is running`);
-    } else if (this.#problem) {
-      this.#finish({ phase: 'failed', problem: this.#problem, finishedAt }, { running: folder });
+    } else if (this.#failure) {
+      const { id, problem } = this.#failure;
+      this.#finish(id, { phase: 'failed', problem, finishedAt }, { running: folder });
       console.log('The version before the update is running again');
-    } else if (this.#dropped) {
-      this.#drop(this.#dropped);
     }
-    this.#dropped = null;
     this.#before = folder;
     this.#trial = null;
-    this.#problem = null;
+    this.#failure = null;
     this.#serving = true;
   }
 
-  #drop(id) {
-    const dropped = { phase: 'failed', problem: 'The code of the checkout was started instead' };
-    this.#save((state) =>
-      state.update?.id === id && ['ready', 'trying'].includes(state.update.phase)
-        ? { ...state, update: { ...state.update, ...dropped } }
-        : null,
-    );
-    console.log('The update that was waiting is dropped');
-  }
-
-  #finish(result, versions) {
-    this.#save((state) => (state.update?.phase === 'trying' ? { ...state, ...versions, update: { ...state.update, ...result } } : null));
+  #finish(id, result, versions = {}) {
+    this.#save((state) => ({ ...state, ...versions, update: state.update?.id === id ? { ...state.update, ...result } : state.update }));
   }
 
   #changedSources(folder) {
@@ -276,8 +246,9 @@ export class VersionSwitch {
   }
 
   #failed(problem) {
-    if (!this.#trial) return false;
-    this.#problem = problem;
+    if (this.#trial) this.#failure = { id: this.#trial.id, problem };
+    else if (this.#failure) this.#neitherStarts = true;
+    else return false;
     return true;
   }
 }

@@ -14,18 +14,7 @@ export function chosenVersion(databasePath, project) {
   const store = new UpdateStore(versions);
   const state = store.read();
   store.close();
-  if (state.project !== project || !state.current) return null;
-  const { folder } = state.current;
-  const onlyTheCheckoutFits = existsSync(folder) && !knowsAll(databasePath, folder) && knowsAll(databasePath, project);
-  return onlyTheCheckoutFits ? null : state.current;
-}
-
-function knowsAll(databasePath, folder) {
-  try {
-    return unknownMigrations(databasePath, folder).length === 0;
-  } catch {
-    return false;
-  }
+  return state.project === project ? state.current : null;
 }
 
 export function unknownMigrations(databasePath, folder) {

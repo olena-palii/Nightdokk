@@ -115,8 +115,8 @@ export class Installer {
   }
 
   #checkFits(folder, databasePath) {
-    if (!existsSync(path.join(folder, 'backend/src/nightdokk/features/update_try/feature.py'))) {
-      throw new Error('That version is older than the try on a copy of the database, so it cannot be tried');
+    if (!existsSync(path.join(folder, 'backend/src/nightdokk/adapters/sqlite/known_database.py'))) {
+      throw new Error('That version is too old: it does not check that it knows the database before it starts');
     }
     const unknown = unknownMigrations(databasePath, folder);
     if (unknown.length > 0) throw new Error(`That version does not know these changes of your database: ${unknown.join(', ')}`);

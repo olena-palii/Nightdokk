@@ -37,7 +37,7 @@ export function projectWithRemote(context, files = {}) {
   const first = commit(remote, {
     '.gitignore': '/data/\n',
     'version.txt': 'first',
-    'backend/src/nightdokk/features/update_try/feature.py': '',
+    'backend/src/nightdokk/adapters/sqlite/known_database.py': '',
     [`${MIGRATIONS}/001_first.sql`]: 'CREATE TABLE first (id);',
     'frontend/index.html': '',
     ...files,

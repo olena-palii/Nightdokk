@@ -221,10 +221,9 @@ class Versions:
         (self._remote / BACKEND / _MIGRATIONS / "299901010000_never.sql").unlink()
         return self._save(self._with_a_start("os._exit(1)"))
 
-    def fails_once_for_real(self, marker: Path) -> str:
+    def migrates_and_fails_for_real(self) -> str:
         self._add_migration("299901010001_newer.sql")
-        path = f"Path({str(marker)!r})"
-        return self._save(self._with_a_start(f"{path}.exists() or ({path}.touch(), os._exit(1))"))
+        return self._save(self._with_a_start("os._exit(1)"))
 
     def _with_a_start(self, code: str) -> str:
         start = "        reconciler.reconcile()\n"
@@ -247,7 +246,7 @@ def _migrations(dock: Dock) -> set[str]:
         return {name for (name,) in conn.execute("SELECT name FROM schema_migrations")}
 
 
-def test_an_agent_works_through_good_and_failed_updates(dock: Dock, tmp_path: Path) -> None:
+def test_an_agent_works_through_good_and_failed_updates(dock: Dock) -> None:
     before = dock.checkout()
     versions = Versions(dock.remote)
     agent = RunningAgent(dock)
@@ -280,13 +279,17 @@ def test_an_agent_works_through_good_and_failed_updates(dock: Dock, tmp_path: Pa
     assert dock.status()["current"]["commit"] == good
     agent.follow_what_it_writes_from_now()
 
-    late = versions.fails_once_for_real(tmp_path / "started")
-    unclear = dock.update()
-    assert unclear.returncode == 1
-    assert "does not know 299901010001_newer.sql" in unclear.stderr
-    dock.says(f"Version {late[:7]} is running")
-    assert dock.status()["update"]["phase"] == "done"
+    versions.migrates_and_fails_for_real()
+    stuck = dock.update()
+    assert stuck.returncode == 1
+    assert "the version before it does not start either" in stuck.stderr
+    assert dock.status()["update"]["phase"] == "trying"
     assert _migrations(dock) == migrations | {"299901010001_newer.sql"}
+
+    corrected = versions.good()
+    dock.update()
+    dock.says(f"Version {corrected[:7]} is running")
+    assert dock.status()["update"]["phase"] == "done"
     agent.follow_what_it_writes_from_now()
     assert agent.container() == container
 

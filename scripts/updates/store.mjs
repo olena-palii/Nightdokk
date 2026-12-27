@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-const NOTHING_YET = { project: null, current: null, previous: null, running: null, update: null };
+const NOTHING_YET = { project: null, current: null, previous: null, running: null, preparing: null, update: null };
 const SQLITE_BUSY = 5;
 
 function realPath(place) {
@@ -15,10 +15,14 @@ export function versionsFolder(databasePath) {
   return `${realPath(databasePath)}.versions`;
 }
 
-export function afterACut(update) {
-  const problem = 'The update was cut off';
-  const { waiting, ...cut } = update;
-  return waiting ? { ...cut, phase: 'ready', to: waiting, problem } : { ...cut, phase: 'failed', problem };
+export function isUnfinished(update) {
+  return ['ready', 'trying'].includes(update?.phase);
+}
+
+export function withoutPreparation({ preparing, ...state }, problem) {
+  const { id, project, startedAt } = preparing;
+  const failed = { id, project, startedAt, phase: 'failed', problem };
+  return { ...state, preparing: null, update: isUnfinished(state.update) ? { ...state.update, problem } : failed };
 }
 
 export function holdLock(folder, name, waitMs = 0, begin = 'BEGIN EXCLUSIVE') {

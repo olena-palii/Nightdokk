@@ -233,11 +233,11 @@ npm start -- --here
 - `npm run update -- --status` prints the versions and the progress or result of the last update.
 - `POST /api/updates/installation` starts the same update, and `GET /api/updates/installation` reports it.
 
-- If `npm start` says that the version before the update does not know a migration, it tries the new version again and again. When it does not succeed, stop Nightdokk. Either run code that knows the migration, for example a corrected `main`: `git pull`, `npm run setup` and `npm start -- --here`. Or put the [copy of the database](#restoring-the-database-after-an-update) back and start the old code with `npm start -- --here`.
+- If `npm start` says that neither the new version nor the one before it starts, it tries both again and again. Install a corrected version with `npm run update` when `main` has one. You can leave Nightdokk running meanwhile. Or stop Nightdokk, put the [copy of the database](#restoring-the-database-after-an-update) back and start the old code with `npm start -- --here`.
 - A version takes about 800 MB, and the command needs 2 GB of free disk space. A later update removes the versions that nothing uses.
 - If a step of the installation fails or you press Ctrl+C, the new folder is removed and nothing else changes.
 - If the running code has commits that `main` does not have, the command stops and prints the `--to` it needs to leave them.
-- For an older commit of `main`, name it: `npm run update -- --to <commit>`. A version that does not know a migration your database already has is refused, and so is one that is too old to be tried on a copy.
+- For an older commit of `main`, name it: `npm run update -- --to <commit>`. A version that does not know a migration your database already has is refused, and so is one that is too old to check the database before it starts.
 
 To test a good update and three failed ones while a real container works, with a throwaway project, database and image (about 3 minutes and 2 GB of disk space, and it downloads packages that are not in the cache):
 

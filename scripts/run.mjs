@@ -208,12 +208,20 @@ function sharePrototype() {
   server.on('exit', (code) => process.exit(code ?? 0));
 }
 
-async function backendCommand(mode, port, env, folder, output) {
+async function backendCommand(mode, port, env, folder, output, guarded) {
   const cwd = path.join(folder, 'backend');
   const findPython = ['--directory', cwd, 'run', '--frozen', 'python', '-c', 'import sys; print(sys.executable)'];
   const python = await output('uv', findPython, { env });
   if (!python) return null;
-  const address = ['--host', '127.0.0.1', '--port', port, '--stop-seconds', String(STOP_SECONDS)];
+  const address = [
+    '--host',
+    '127.0.0.1',
+    '--port',
+    port,
+    '--stop-seconds',
+    String(STOP_SECONDS),
+    ...(guarded ? ['--only-known-database'] : []),
+  ];
   const args = mode === 'demo' ? ['-m', 'demo.server'] : ['-m', 'nightdokk', ...address];
   return [python, args, { cwd, env, stdio: 'inherit' }];
 }
@@ -262,7 +270,7 @@ async function runStack(mode, { own = false } = {}) {
   const env = { ...settings, NIGHTDOKK_BACKEND_PORT: port, NIGHTDOKK_UPDATES: mode === 'start' ? 'on' : 'off' };
   const versions = mode === 'demo' ? null : await openVersions(env, folder, { follow: mode === 'start', own });
   const supervisor = new Supervisor({
-    backendCommand: (code, output) => backendCommand(mode, port, env, code, output),
+    backendCommand: (code, output) => backendCommand(mode, port, env, code, output, versions?.guards(code)),
     healthUrl: `${backendUrl}/api/health`,
     ...(mode === 'start' && { buildPages: async (code, output) => versions.pagesOf(code) ?? buildPages(code, output) }),
     limits: { stopMs: STOP_MS },
