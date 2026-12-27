@@ -285,7 +285,7 @@ def _compose(
         remote_access.RemoteAccessWiring(
             clock,
             home_address,
-            build_product_pages,
+            lambda folder: build_product_pages(folder, lambda: service.starts.stopping),
             lambda: service.starts.stop(_STOP_WAIT.total_seconds()),
         ),
     )
