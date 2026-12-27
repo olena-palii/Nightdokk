@@ -8,7 +8,7 @@ from collections.abc import Callable
 from contextlib import suppress
 from datetime import timedelta
 from pathlib import Path
-from threading import Barrier, BrokenBarrierError, Event, Thread
+from threading import Barrier, BrokenBarrierError, Event, Lock, Thread
 from typing import Any
 
 import pytest
@@ -23,9 +23,10 @@ from nightdokk.core.ports import UpdateCommandError
 from nightdokk.core.session_image import IMAGE_LABEL, image_source_hash
 from nightdokk.features.connected_devices.service import DeviceRegistry
 from nightdokk.features.device_gate.api import DeviceGate
+from nightdokk.features.update_installation import service
 from nightdokk.features.update_installation.api import build_updates_router
 from nightdokk.features.update_installation.models import CommandStatus
-from nightdokk.features.update_installation.service import InstallationService
+from nightdokk.features.update_installation.service import InstallationService, UpdateRefusedError
 from nightdokk.features.updates.models import MissingCommit, RunningVersion
 
 OLD, NEW = "a" * 40, "b" * 40
@@ -70,7 +71,6 @@ class Page:
     ) -> None:
         self.command = command or FakeCommand()
         self.clock = FakeClock()
-        self.on_version: Callable[[], None] = lambda: None
         self.image_is_outdated: bool | None = False
         missing = (MissingCommit(commit=NEW, short_commit=NEW[:7], title="Newer"),)
         self.version = RunningVersion(
@@ -89,7 +89,6 @@ class Page:
         self.client = TestClient(self.app, base_url=HERE, client=("127.0.0.1", 1))
 
     def status(self) -> RunningVersion:
-        self.on_version()
         return self.version
 
     def is_outdated(self) -> bool | None:
@@ -143,37 +142,85 @@ def test_presses_at_the_same_moment_start_one_update() -> None:
     assert page.command.starts == 1
 
 
-class _FailsAtOnce(FakeCommand):
-    def __init__(self) -> None:
+class _FailsWhile(FakeCommand):
+    def __init__(self, moment: str) -> None:
         super().__init__()
+        self.moment = moment
         self.other: Callable[[], None] | None = None
+
+    def _reach(self, moment: str) -> None:
+        if self.other is not None and moment == self.moment:
+            other, self.other = self.other, None
+            other()
 
     def start(self) -> None:
         super().start()
-        if self.other is not None:
-            self.other()
-        self.now("failed", problem="no network")
+        self._reach("it starts")
+        if self.moment == "it starts":
+            self.now("failed", problem="no network")
+
+    def status(self) -> str:
+        said = super().status()
+        if self.starts > 0:
+            self._reach("its state is read")
+            self.now("failed", problem="no network")
+        return said
 
 
-def test_a_press_that_waited_for_another_one_gets_its_result_also_when_it_failed() -> None:
-    command = _FailsAtOnce()
+@pytest.fixture
+def asked(monkeypatch: pytest.MonkeyPatch) -> Event:
+    waits = Event()
+
+    class NoticedLock:
+        def __init__(self) -> None:
+            self._lock = Lock()
+
+        def __enter__(self) -> None:
+            if self._lock.locked():
+                waits.set()
+            self._lock.acquire()
+
+        def __exit__(self, *_: object) -> None:
+            self._lock.release()
+
+    monkeypatch.setattr(service, "Lock", NoticedLock)
+    return waits
+
+
+@pytest.mark.parametrize("moment", ["it starts", "its state is read"])
+def test_a_press_during_a_start_gets_its_result_also_when_it_failed(
+    asked: Event, moment: str
+) -> None:
+    command = _FailsWhile(moment)
     page = Page(command)
     waiting = Thread(target=page.client.post, args=(INSTALL,))
-    asked = Event()
 
     def press_again() -> None:
-        page.on_version = asked.set
         waiting.start()
         assert asked.wait(20)
 
     command.other = press_again
-    assert page.client.post(INSTALL).json()["installation"]["phase"] == "failed"
+    assert page.client.post(INSTALL).status_code == 202
     waiting.join(20)
     assert command.starts == 1
 
-    command.other = None
     assert page.client.post(INSTALL).status_code == 202
     assert command.starts == 2
+
+
+def test_an_update_is_judged_by_the_comparison_after_the_state_was_read() -> None:
+    page = Page()
+    command = page.command
+
+    class Rewritten(FakeCommand):
+        def status(self) -> str:
+            page.version = RunningVersion.model_validate({**dict(page.version), "ahead": 1})
+            return command.status()
+
+    late = Rewritten()
+    with pytest.raises(UpdateRefusedError, match="commits that main does not have"):
+        InstallationService(late, page, page.clock).start()
+    assert late.starts == 0
 
 
 def test_an_update_started_in_a_terminal_is_not_started_again() -> None:

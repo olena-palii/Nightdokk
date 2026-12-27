@@ -70,43 +70,46 @@ class InstallationService:
 
     def status(self) -> UpdateStatus:
         with self._lock:
-            version = self._versions.status()
-            return _joined(version, self._recent(version))
+            if self._is_old():
+                self._read()
+            return self._shown()
 
     def start(self) -> UpdateStatus:
         starts_before = self._starts
-        version = self._versions.status()
         with self._lock:
-            installation = self._read(version)
-            if installation.phase in _UNDER_WAY or self._starts != starts_before:
-                return _joined(version, installation)
-            if self._command is None or installation.blocked is not None:
-                raise UpdateRefusedError(installation.blocked or _NO_COMMAND)
-            if version.behind == 0:
+            self._read()
+            shown = self._shown()
+            if _is_under_way(shown) or self._starts != starts_before:
+                return shown
+            blocked = shown.installation.blocked
+            if self._command is None or blocked is not None:
+                raise UpdateRefusedError(blocked or _NO_COMMAND)
+            if shown.behind == 0:
                 raise UpdateRefusedError("There is nothing to install.")
-            return _joined(version, self._started(self._command, version))
+            return self._started(self._command)
 
-    def _started(self, command: UpdateCommand, version: RunningVersion) -> Installation:
+    def _started(self, command: UpdateCommand) -> UpdateStatus:
         try:
             command.start()
         except UpdateCommandError:
-            installation = self._read(version)
-            if installation.phase in _UNDER_WAY:
-                return installation
+            self._read()
+            shown = self._shown()
+            if _is_under_way(shown):
+                return shown
             raise
+        self._read()
         self._starts += 1
-        return self._read(version)
+        return self._shown()
 
-    def _recent(self, version: RunningVersion) -> Installation:
+    def _is_old(self) -> bool:
         if self._read_at is None:
-            return self._read(version)
+            return True
         update = self._known and self._known.update
         changes = update is not None and update.phase in ("preparing", *SWITCHING)
         interval = _READ_AGAIN_UNDER_WAY if changes else _READ_AGAIN
-        is_recent = self._clock.now() - self._read_at < interval
-        return self._installation(version) if is_recent else self._read(version)
+        return self._clock.now() - self._read_at >= interval
 
-    def _read(self, version: RunningVersion) -> Installation:
+    def _read(self) -> None:
         now = self._clock.now()
         self._known = None if self._command is None else _ask(self._command)
         self._read_at = now
@@ -114,12 +117,12 @@ class InstallationService:
             update = self._known.update
             self._switch_seconds = self._seconds_of_switch(update, now)
             self._start_again = update is not None and bool(update.start_again)
-        return self._installation(version)
-
-    def _installation(self, version: RunningVersion) -> Installation:
-        found = self._found(version)
         self._look_at_image()
-        return Installation.model_validate({**dict(found), "build_image": self._build_image})
+
+    def _shown(self) -> UpdateStatus:
+        version = self._versions.status()
+        found = {**dict(self._found(version)), "build_image": self._build_image}
+        return UpdateStatus(**dict(version), installation=Installation.model_validate(found))
 
     def _found(self, version: RunningVersion) -> Installation:
         status = self._known
@@ -158,5 +161,5 @@ def _ask(command: UpdateCommand) -> CommandStatus | None:
         return None
 
 
-def _joined(version: RunningVersion, installation: Installation) -> UpdateStatus:
-    return UpdateStatus(**dict(version), installation=installation)
+def _is_under_way(shown: UpdateStatus) -> bool:
+    return shown.installation.phase in _UNDER_WAY
