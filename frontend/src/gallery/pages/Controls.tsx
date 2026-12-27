@@ -12,6 +12,8 @@ import {
   Chip,
   ColorDot,
   ComparisonBars,
+  CoverPane,
+  coverColumns,
   Dialog,
   DictationButton,
   appendDictation,
@@ -385,6 +387,19 @@ export function TabsMetersPage() {
           className="flex h-24 w-9 items-end">
           <span className="chart-lead h-full w-full" />
         </ChartMark>
+      </Section>
+
+      <Section title="Details over a list">
+        <div className={`grid h-48 w-full grid-cols-1 gap-4 ${coverColumns}`}>
+          <Panel padding="md" className="isolate">
+            The list keeps its width while the details cover it.
+          </Panel>
+          <CoverPane label="Resize example details" storageKey="nightdokk:gallery-cover">
+            <Panel padding="md" className="flex-1">
+              Drag the handle to the left.
+            </Panel>
+          </CoverPane>
+        </div>
       </Section>
 
       <Section title="Meters" className="grid grid-cols-1 gap-4 @lg:grid-cols-2">
