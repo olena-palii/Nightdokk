@@ -1,15 +1,16 @@
 import copy
 import fcntl
 import os
-import resource
 import shutil
 import sqlite3
 from collections.abc import Callable, Generator
 from contextlib import closing, contextmanager, redirect_stderr
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 from uuid import uuid4
 
 import pytest
@@ -189,13 +190,18 @@ class Cut(BaseException):
 
 
 @contextmanager
-def _files_no_larger_than(size: int) -> Generator[None]:
-    before = resource.getrlimit(resource.RLIMIT_FSIZE)
-    resource.setrlimit(resource.RLIMIT_FSIZE, (size, before[1]))
-    try:
+def _checkpoint_fails(monkeypatch: pytest.MonkeyPatch, code: int) -> Generator[None]:
+    class Failing(sqlite3.Connection):
+        def execute(self, sql: str, *parameters: Any) -> sqlite3.Cursor:
+            if "wal_checkpoint" in sql:
+                error = sqlite3.OperationalError("the checkpoint failed")
+                error.sqlite_errorcode = code
+                raise error
+            return super().execute(sql, *parameters)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(sqlite3, "connect", partial(sqlite3.connect, factory=Failing))
         yield
-    finally:
-        resource.setrlimit(resource.RLIMIT_FSIZE, before)
 
 
 def _cut_off_before_the_copy_is_in_place(dock: Dock, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -394,20 +400,35 @@ def test_a_database_damaged_without_a_new_migration_gives_way_to_the_copy(
     database.close()
 
 
-def test_a_log_that_does_not_fit_on_the_disk_is_kept_beside_the_replaced_database(
-    dock: Dock,
+@pytest.mark.parametrize("code", [sqlite3.SQLITE_FULL, sqlite3.SQLITE_CORRUPT])
+def test_a_log_that_cannot_be_written_into_its_database_is_kept_beside_it(
+    dock: Dock, monkeypatch: pytest.MonkeyPatch, code: int
 ) -> None:
-    left = _leave_a_log(dock, "INSERT INTO newer VALUES (zeroblob(5000000))")
-    database, log = left.values()
+    left = _leave_a_log(dock, "INSERT INTO newer VALUES ('late')")
 
-    with _files_no_larger_than(len(database) + 100_000):
+    with _checkpoint_fails(monkeypatch, code):
         assert dock.run("restore") == 0
 
     assert dock.is_old()
-    assert dock.devices() == ["tablet", "phone"]
-    assert dock.replaced.with_name("replaced.db-wal").read_bytes() == log
+    kept = (dock.replaced, dock.replaced.with_name("replaced.db-wal"))
+    assert [path.read_bytes() for path in kept] == list(left.values())
     with closing(sqlite3.connect(dock.replaced)) as conn:
-        assert conn.execute("SELECT length(id) FROM newer").fetchall() == [(5_000_000,)]
+        assert conn.execute("SELECT id FROM newer").fetchall() == [("late",)]
+
+
+def test_a_disk_error_while_the_log_is_written_stops_before_anything_is_moved(
+    dock: Dock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    left = _leave_a_log(dock, "DELETE FROM connected_devices WHERE name = 'tablet'")
+
+    with _checkpoint_fails(monkeypatch, sqlite3.SQLITE_IOERR_WRITE):
+        assert dock.run("restore") == 1
+
+    assert not dock.replaced.exists()
+    assert {path: path.read_bytes() for path in left} == left
+    assert dock.run("restore") == 0
+    assert dock.is_old()
+    assert dock.devices() == ["phone"]
 
 
 def test_a_log_that_was_put_aside_is_not_replaced_by_a_later_one(

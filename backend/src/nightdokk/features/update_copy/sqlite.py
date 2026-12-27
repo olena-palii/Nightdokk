@@ -3,7 +3,7 @@ import os
 import sqlite3
 import sys
 from collections.abc import Generator
-from contextlib import closing, contextmanager, suppress
+from contextlib import closing, contextmanager
 from pathlib import Path
 from shutil import disk_usage
 
@@ -104,9 +104,15 @@ def _write_the_log_if_there_is_space(database: Path, conn: sqlite3.Connection) -
     log = _beside(database, "-wal")
     if _has_content(log) and disk_usage(log).free < log.stat().st_size + _SPACE_LEFT_FREE:
         return
-    with suppress(sqlite3.Error):
-        conn.execute("PRAGMA fullfsync = ON")
-        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+    conn.execute("PRAGMA fullfsync = ON")
+    try:
+        busy = conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]
+    except sqlite3.Error as error:
+        if _is_broken(error) or error.sqlite_errorcode == sqlite3.SQLITE_FULL:
+            return
+        raise
+    if busy:
+        raise RuntimeError(f"The log of {database} is in use")
 
 
 @contextmanager
