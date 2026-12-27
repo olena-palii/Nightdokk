@@ -218,15 +218,21 @@ test('a preparation whose own child hangs is ended at the deadline, and nothing 
     spawn(process.execPath, ['-e', 'setInterval(() => {}, 1e6)'], { stdio: 'inherit' });
     process.exit(0);
   `;
-  const { seen, run } = await world(context, {
+  let launched = false;
+  const { run } = await world(context, {
     command: async ({ fake, output }) => {
       assert.equal(await output(process.execPath, ['-e', parent], {}), '');
-      return fake;
+      return {
+        *[Symbol.iterator]() {
+          launched = true;
+          yield* fake;
+        },
+      };
     },
     limits: { healthMs: 1_000 },
   });
   assert.equal(await run(), 1);
-  assert.deepEqual(seen.pids, []);
+  assert.equal(launched, false);
 });
 
 test('a stop right before the launch starts no backend', async (context) => {
