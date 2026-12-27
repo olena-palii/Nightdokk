@@ -32,9 +32,10 @@ n=0
 while [ ! -e /artifacts/finish ]; do
   n=$((n + 1))
   echo '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"step-'$n'"}]}}'
+  echo $n > /artifacts/steps.new
+  mv /artifacts/steps.new /artifacts/steps
   sleep 0.1
 done
-echo $n > /artifacts/steps
 echo '{"type":"result","subtype":"success","is_error":false}'
 """
 _PODMAN = """#!/bin/bash
@@ -76,7 +77,18 @@ class Dock:
             "NIGHTDOKK_SESSION_IMAGE": image,
         }
         database = self.project / "data" / "nightdokk.db"
-        self.label = f"label=nightdokk.instance_id={uuid5(NAMESPACE_URL, database.as_uri())}"
+        self._label = f"label=nightdokk.instance_id={uuid5(NAMESPACE_URL, database.as_uri())}"
+
+    def remove_what_is_left(self) -> None:
+        for kind, *options in (("container", "--all"), ("network",)):
+            left = _run("podman", kind, "ls", *options, "--quiet", "--filter", self._label)
+            if left:
+                _run("podman", kind, "rm", "--force", *left.split())
+        shutil.rmtree(self.project / "data", ignore_errors=True)
+
+    def checkout(self) -> str:
+        head = _run("git", "rev-parse", "HEAD", cwd=self.project)
+        return head + _run("git", "status", "--porcelain", "--branch", cwd=self.project)
 
     @contextmanager
     def running(self) -> Generator[None]:
@@ -131,13 +143,22 @@ class RunningAgent:
         self.id = created.json()["id"]
         self.steps: list[str] = []
         self._last_event = 0
+        self._artifacts = dock.project / "data" / "artifacts" / self.id
 
     def container(self) -> str:
         label = f"label=nightdokk.session_id={self.id}"
         return _run("podman", "ps", "--no-trunc", "--quiet", "--filter", label)
 
-    def follow(self, more_steps: int | None = None) -> None:
-        wanted = None if more_steps is None else len(self.steps) + more_steps
+    def _written(self) -> int:
+        count = self._artifacts / "steps"
+        return int(count.read_text()) if count.exists() else 0
+
+    def follow_what_it_writes_from_now(self) -> None:
+        wanted = self._written() + 5
+        self._follow(wanted)
+        assert len(self.steps) == wanted
+
+    def _follow(self, wanted: int | None = None) -> None:
         url = f"/api/sessions/{self.id}/events/stream"
         headers = {"Last-Event-ID": str(self._last_event)}
         with self._dock.api.stream("GET", url, headers=headers) as answer:
@@ -152,11 +173,9 @@ class RunningAgent:
                     return
 
     def finish(self) -> list[str]:
-        artifacts = self._dock.project / "data" / "artifacts" / self.id
-        (artifacts / "finish").touch()
-        self.follow()
-        count = int((artifacts / "steps").read_text())
-        return [f"step-{number}" for number in range(1, count + 1)]
+        (self._artifacts / "finish").touch()
+        self._follow()
+        return [f"step-{number}" for number in range(1, self._written() + 1)]
 
 
 @pytest.fixture
@@ -169,23 +188,22 @@ def dock(tmp_path: Path) -> Generator[Dock]:
     recipe = f"FROM {IMAGE}\nCOPY --chmod=0755 claude /usr/local/bin/claude\n"
     (tmp_path / "image" / "Containerfile").write_text(recipe)
     _run(PODMAN, "build", "--quiet", "--tag", image, tmp_path / "image")
-    dock = Dock(tmp_path, image, name)
     try:
-        with dock.running():
-            yield dock
+        dock = Dock(tmp_path, image, name)
+        try:
+            with dock.running():
+                yield dock
+        finally:
+            dock.remove_what_is_left()
     finally:
-        for kind, *options in (("container", "--all"), ("network",)):
-            left = _run(PODMAN, kind, "ls", *options, "--quiet", "--filter", dock.label)
-            if left:
-                _run(PODMAN, kind, "rm", "--force", *left.split())
         _run(PODMAN, "volume", "rm", "--force", name)
         _run(PODMAN, "image", "rm", "--force", image)
 
 
 def test_an_agent_works_through_an_update_and_a_failed_one(dock: Dock) -> None:
-    before = _run("git", "status", "--porcelain", "--branch", cwd=dock.project)
+    before = dock.checkout()
     agent = RunningAgent(dock)
-    agent.follow(more_steps=5)
+    agent.follow_what_it_writes_from_now()
     container = agent.container()
     assert container
 
@@ -196,7 +214,7 @@ def test_an_agent_works_through_an_update_and_a_failed_one(dock: Dock) -> None:
     assert updated.returncode == 0, updated.stderr
     dock.says(f"Version {good[:7]} is running")
     assert dock.status()["current"]["commit"] == good
-    agent.follow(more_steps=5)
+    agent.follow_what_it_writes_from_now()
     assert agent.container() == container
 
     routes = dock.remote / BACKEND / "api/routes.py"
@@ -214,10 +232,10 @@ def test_an_agent_works_through_an_update_and_a_failed_one(dock: Dock) -> None:
     assert "The database of the failed version is kept" in failed.stderr
     dock.says("The version before the update is running again")
     assert dock.status()["current"]["commit"] == good
-    agent.follow(more_steps=5)
+    agent.follow_what_it_writes_from_now()
     assert agent.container() == container
 
     written = agent.finish()
     assert agent.steps == written
     assert dock.api.get(f"/api/sessions/{agent.id}").json()["state"] == "completed"
-    assert _run("git", "status", "--porcelain", "--branch", cwd=dock.project) == before
+    assert dock.checkout() == before
