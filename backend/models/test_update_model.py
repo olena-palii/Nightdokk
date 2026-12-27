@@ -2,8 +2,19 @@ import pytest
 
 from update_model import Model, Phase, Protection, explore
 
+ALONE = [
+    (Protection.COPY_AGAIN_AFTER_A_CUT, "saved work is lost"),
+    (Protection.MARK_BEFORE_THE_START, "old code runs on the new schema"),
+    (Protection.WATCH_BEFORE_THE_CHOICE, "a version that was never healthy is chosen"),
+    (Protection.MARK_BEFORE_OPENING, "saved work is lost"),
+    (Protection.RESTORE_A_MIGRATED_DATABASE, "old code runs on the new schema"),
+    (Protection.KEEP_WHAT_IS_NOT_MIGRATED, "saved work is lost"),
+    (Protection.LOCK_THE_DATABASE, "the database is replaced under a backend"),
+    (Protection.ASK_AGAIN_WHILE_CLAIMED, "a claimed version is forgotten"),
+]
 
-def test_every_order_of_an_update_ends_with_a_healthy_version_and_all_work() -> None:
+
+def test_every_end_of_an_update_is_a_healthy_version_with_all_work() -> None:
     explored = explore(Model())
 
     assert explored.states > 100
@@ -11,18 +22,19 @@ def test_every_order_of_an_update_ends_with_a_healthy_version_and_all_work() -> 
     assert explored.ends == {Phase.DONE, Phase.FAILED}
 
 
-@pytest.mark.parametrize(
-    ("protection", "problem"),
-    [
-        (Protection.END_THE_OLD_FIRST, "saved work is lost"),
-        (Protection.COPY_AGAIN_AFTER_A_CUT, "saved work is lost"),
-        (Protection.MARK_BEFORE_THE_START, "old code runs on the new schema"),
-        (Protection.MARK_BEFORE_OPENING, "saved work is lost"),
-        (Protection.RESTORE_A_MIGRATED_DATABASE, "old code runs on the new schema"),
-        (Protection.KEEP_WHAT_IS_NOT_MIGRATED, "saved work is lost"),
-        (Protection.LOCK_THE_DATABASE, "the database is replaced under a backend"),
-        (Protection.ASK_AGAIN_WHILE_CLAIMED, "a claimed version is forgotten"),
-    ],
-)
+def test_an_end_can_be_reached_from_every_state() -> None:
+    assert explore(Model()).stuck == set()
+
+
+@pytest.mark.parametrize(("protection", "problem"), ALONE)
 def test_the_model_notices_a_missing_protection(protection: Protection, problem: str) -> None:
-    assert problem in explore(Model(without=protection)).broken
+    assert problem in explore(Model(without=frozenset({protection}))).broken
+
+
+def test_the_lock_keeps_the_work_when_the_old_backend_is_not_ended_first() -> None:
+    not_ended = frozenset({Protection.END_THE_OLD_FIRST})
+
+    assert explore(Model(without=not_ended)).broken == set()
+
+    without_a_lock = not_ended | {Protection.LOCK_THE_DATABASE}
+    assert "saved work is lost" in explore(Model(without=without_a_lock)).broken

@@ -42,6 +42,7 @@ class Protection(Enum):
     END_THE_OLD_FIRST = auto()
     COPY_AGAIN_AFTER_A_CUT = auto()
     MARK_BEFORE_THE_START = auto()
+    WATCH_BEFORE_THE_CHOICE = auto()
     MARK_BEFORE_OPENING = auto()
     RESTORE_A_MIGRATED_DATABASE = auto()
     KEEP_WHAT_IS_NOT_MIGRATED = auto()
@@ -67,16 +68,17 @@ class State:
 
 @dataclass(frozen=True)
 class Model:
-    without: Protection | None = None
+    without: frozenset[Protection] = frozenset()
     failures: int = 3
 
     def _has(self, protection: Protection) -> bool:
-        return self.without is not protection
+        return protection not in self.without
 
     def next_states(self, state: State) -> Iterator[State]:
         yield from self._user_works(state)
         yield from self._supervisor(state)
-        if state.step is Step.SERVE_UNAWARE:
+        serves_after_an_unsaved_end = state.step is Step.SERVE and state.phase is Phase.TRYING
+        if state.step is Step.SERVE_UNAWARE or serves_after_an_unsaved_end:
             yield replace(state, step=Step.DOWN, backend=None, opened=False)
         if state.failures < self.failures and state.step is not Step.DOWN:
             down = replace(state, step=Step.DOWN, failures=state.failures + 1)
@@ -119,7 +121,9 @@ class Model:
         yield from self._fails(state, Step.START_OLD)
 
     def _start_new(self, state: State) -> Iterator[State]:
-        started = replace(state, step=Step.WATCH_NEW, backend=Version.NEW)
+        watches = self._has(Protection.WATCH_BEFORE_THE_CHOICE)
+        then = Step.WATCH_NEW if watches else Step.MARK_DONE
+        started = replace(state, step=then, backend=Version.NEW)
         yield started
         yield replace(started, schema=Version.NEW)
 
@@ -149,10 +153,7 @@ class Model:
             yield replace(state, step=Step.START_OLD)
 
     def _database_is_free(self, state: State) -> bool:
-        ended_first = self._has(Protection.END_THE_OLD_FIRST)
-        return state.backend is None or not (
-            self._has(Protection.LOCK_THE_DATABASE) and ended_first
-        )
+        return state.backend is None or not self._has(Protection.LOCK_THE_DATABASE)
 
     def _copy(self, state: State) -> Iterator[State]:
         if not self._database_is_free(state):
@@ -169,13 +170,11 @@ class Model:
     def _watch(self, state: State) -> Iterator[State]:
         ended = replace(state, backend=None, opened=False)
         yield replace(ended, step=Step.RESTORE)
-        if self._has(Protection.MARK_BEFORE_OPENING):
-            yield replace(state, step=Step.MARK_DONE)
-        else:
-            yield replace(state, step=Step.MARK_DONE, opened=True, never_healthy=False)
+        opened = not self._has(Protection.MARK_BEFORE_OPENING)
+        yield replace(state, step=Step.MARK_DONE, opened=opened, never_healthy=False)
 
     def _mark_done(self, state: State) -> Iterator[State]:
-        done = replace(state, phase=Phase.DONE, chosen=Version.NEW, never_healthy=False)
+        done = replace(state, phase=Phase.DONE, chosen=Version.NEW)
         yield replace(done, step=Step.SERVE, opened=True)
         ended = replace(state, backend=None, opened=False)
         yield from self._fails(ended, Step.RESTORE)
@@ -233,20 +232,33 @@ class Explored:
     states: int
     broken: set[str]
     ends: set[Phase]
+    stuck: set[State]
+
+
+def _that_reach(ends: set[State], before: dict[State, set[State]]) -> set[State]:
+    reached, waiting = set(ends), list(ends)
+    while waiting:
+        fresh = before[waiting.pop()] - reached
+        reached |= fresh
+        waiting.extend(fresh)
+    return reached
 
 
 def explore(model: Model) -> Explored:
     ready_during_a_start = State(step=Step.START_OLD, backend=None, opened=False)
-    waiting, found, ends = [State(), ready_during_a_start], set[str](), set[Phase]()
-    seen = set(waiting)
+    waiting, found, ends = [State(), ready_during_a_start], set[str](), set[State]()
+    before: dict[State, set[State]] = {state: set() for state in waiting}
     while waiting:
         state = waiting.pop()
         after = set(model.next_states(state))
-        last = state.step is Step.SERVE and state.phase in {Phase.DONE, Phase.FAILED}
-        found |= broken(state, last=last or not after)
+        last = not after or (state.step is Step.SERVE and state.phase in {Phase.DONE, Phase.FAILED})
+        found |= broken(state, last=last)
         if last:
-            ends.add(state.phase)
-        fresh = after - seen
-        seen |= fresh
-        waiting.extend(fresh)
-    return Explored(len(seen), found, ends)
+            ends.add(state)
+        for following in after:
+            if following not in before:
+                before[following] = set()
+                waiting.append(following)
+            before[following].add(state)
+    stuck = set(before) - _that_reach(ends, before)
+    return Explored(len(before), found, {state.phase for state in ends}, stuck)
