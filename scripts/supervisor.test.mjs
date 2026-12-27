@@ -149,6 +149,50 @@ for (const [signal, starts] of [
   });
 }
 
+for (const moment of ['booted 2', 'answered 2']) {
+  test(`a signal to the backend at "${moment}" of a new start is a stop that was asked for`, async (context) => {
+    let builds = 0;
+    const again = Promise.withResolvers();
+    const { seen, run, happens } = await world(context, {
+      orders: { 'serving 1': again.promise, 'stopping 2': 'die of SIGTERM' },
+      limits: { crashPausesMs: [1, 1] },
+      buildPages: async () => {
+        builds += 1;
+        if (builds === 2) await happens('stopping 2');
+        return new Map();
+      },
+    });
+    const ended = run();
+    await happens('healthy 1');
+    again.resolve('exit 3');
+    await happens(moment);
+    process.kill(seen.pids[1], 'SIGTERM');
+    assert.equal(await ended, 1);
+    assert.equal(seen.pids.length, 2);
+  });
+}
+
+test('a new start that is ended because the site cannot be built counts as a crash', async (context) => {
+  let builds = 0;
+  const again = Promise.withResolvers();
+  const { supervisor, seen, run, happens } = await world(context, {
+    orders: { 'serving 1': again.promise },
+    limits: { crashPausesMs: [1] },
+    buildPages: async () => {
+      builds += 1;
+      if (builds === 2) throw new Error('no space left');
+      return new Map();
+    },
+  });
+  const ended = run();
+  await happens('healthy 1');
+  again.resolve('exit 75');
+  await happens('healthy 2');
+  assert.equal(seen.pids.length, 3);
+  supervisor.stop();
+  assert.equal(await ended, 0);
+});
+
 test('a crash after the start is healthy starts the same version again, a few times', async (context) => {
   const crashes = [1, 2].map(() => Promise.withResolvers());
   const orders = { 'serving 1': crashes[0].promise, 'booted 2': 'exit 4', 'serving 3': crashes[1].promise };

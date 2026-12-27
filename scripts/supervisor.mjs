@@ -104,7 +104,7 @@ export class Supervisor {
       if (this.#stopping) return 0;
       if (!healthy) {
         console.error(problem);
-        if (!this.#left && (versions.failed(problem) || (healthySince && (await recovers(code))))) continue;
+        if (!this.#left && (versions.failed(problem) || (healthySince && !asked && (await recovers(code))))) continue;
         return code === RESTART_EXIT_CODE ? 1 : code || 1;
       }
       if (this.#left) return 1;
@@ -193,7 +193,7 @@ export class Supervisor {
     await building;
     const asksAgain = answered && code === RESTART_EXIT_CODE;
     const problem = answered ? 'The start ended before the site was built' : `The backend did not become healthy at ${this.#healthUrl}`;
-    return { healthy: site !== null || asksAgain, code, asked: code === 0 || backend.askedToStop, problem };
+    return { healthy: site !== null || asksAgain, code, asked: backend.askedToStop, problem };
   }
 
   async #becomesHealthy(backend, late) {
@@ -235,7 +235,7 @@ export class Supervisor {
         if (!allEnded) console.error(`A program that ${file} started does not end, so Nightdokk stops`);
         this.#left ||= !allEnded;
         this.#running.delete(running);
-        running.askedToStop = STOP_SIGNALS.includes(signal);
+        running.askedToStop = !running.endedHere && (code === 0 || STOP_SIGNALS.includes(signal));
         resolve(!allEnded || code === null || code < 0 ? 1 : code);
       });
     });
@@ -246,7 +246,9 @@ export class Supervisor {
     for (const running of this.#running) this.#end(running);
   }
 
-  #end({ child, exited }, signal = 'SIGTERM') {
+  #end(running, signal = 'SIGTERM') {
+    const { child, exited } = running;
+    running.endedHere ||= child.exitCode === null && child.signalCode === null;
     child.kill(signal);
     const deadline = setTimeout(() => child.kill('SIGKILL'), this.#limits.stopMs);
     exited.then(() => clearTimeout(deadline));
