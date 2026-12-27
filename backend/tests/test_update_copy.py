@@ -217,7 +217,24 @@ def _cut_off(monkeypatch: pytest.MonkeyPatch, at: int, *, done: bool) -> Generat
         yield
 
 
-_STATES = ("migrated", "damaged", "unreadable")
+_STATES = ("migrated", "half written", "damaged", "unreadable")
+
+
+def _write_half_of_the_log(dock: Dock) -> None:
+    page = 4096
+    log = dock.path.with_name("dock.db-wal").read_bytes()[32:]
+    frames = [log[at : at + 24 + page] for at in range(0, len(log), 24 + page)]
+    with dock.path.open("r+b") as file:
+        for frame in frames[: len(frames) // 2]:
+            file.seek((int.from_bytes(frame[:4]) - 1) * page)
+            file.write(frame[24:])
+    alone = dock.folder / "alone.db"
+    alone.write_bytes(dock.path.read_bytes())
+    with (
+        closing(sqlite3.connect(alone)) as conn,
+        pytest.raises(sqlite3.DatabaseError, match="malformed"),
+    ):
+        conn.execute("PRAGMA integrity_check(connected_devices)").fetchone()
 
 
 def _fail(dock: Dock, state: str) -> list[str]:
@@ -226,6 +243,8 @@ def _fail(dock: Dock, state: str) -> list[str]:
         "INSERT INTO newer VALUES ('late')",
         "DELETE FROM connected_devices WHERE name = 'tablet'",
     )
+    if state == "half written":
+        _write_half_of_the_log(dock)
     if state == "damaged":
         with closing(sqlite3.connect(dock.copy)) as conn:
             place = _place_of("sessions", conn)

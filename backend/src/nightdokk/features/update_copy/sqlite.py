@@ -162,8 +162,9 @@ class UpdateCopy:
         if not _exists(self._copy):
             raise MissingCopyError(self._copy)
         self._prepare(self._copy)
-        keep_only_current_access(self._copy, current)
-        _sync(self._copy)
+        if not self._is_put_aside():
+            keep_only_current_access(self._copy, current)
+            _sync(self._copy)
         if current is not None:
             self._put_the_database_aside()
         self._pending.unlink(missing_ok=True)
