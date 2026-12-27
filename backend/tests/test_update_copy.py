@@ -457,6 +457,34 @@ def test_a_disk_error_is_not_taken_for_a_missing_database(
     assert not dock.is_old()
 
 
+def test_a_restore_that_replaces_nothing_leaves_the_kind_of_log(dock: Dock) -> None:
+    def journal_mode() -> str:
+        with closing(sqlite3.connect(dock.path)) as conn:
+            return str(conn.execute("PRAGMA journal_mode").fetchone()[0])
+
+    assert journal_mode() == "wal"
+    assert dock.run("restore") == 0
+    assert journal_mode() == "wal"
+    dock.update()
+    _damage_table(dock.copy, "sessions")
+    assert dock.run("restore") == 1
+    assert journal_mode() == "wal"
+
+
+def test_the_log_of_a_missing_database_is_not_removed(
+    dock: Dock, capsys: pytest.CaptureFixture[str]
+) -> None:
+    dock.path.unlink()
+    log = dock.path.with_name("dock.db-wal")
+    log.write_bytes(b"changes")
+
+    assert dock.run("restore") == 1
+
+    assert "its log is still there" in capsys.readouterr().err
+    assert log.read_bytes() == b"changes"
+    assert not dock.path.exists()
+
+
 def test_no_copy_is_made_without_a_database(tmp_path: Path) -> None:
     assert feature.run(["make"], tmp_path / "none.db", lambda _: None) == 1
     assert list(tmp_path.iterdir()) == []
