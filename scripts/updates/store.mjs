@@ -21,10 +21,6 @@ export function afterACut(update) {
   return waiting ? { ...cut, phase: 'ready', to: waiting, problem } : { ...cut, phase: 'failed', problem };
 }
 
-export function wantsImage(update) {
-  return Boolean(update?.buildImage || update?.image);
-}
-
 export function holdLock(folder, name, waitMs = 0) {
   mkdirSync(folder, { recursive: true });
   const lock = new DatabaseSync(path.join(folder, `${name}.lock`));

@@ -3,7 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { Installer, removeUnused } from './install.mjs';
 import { Programs } from './programs.mjs';
-import { afterACut, holdLock, UpdateStore, versionsFolder, wantsImage } from './store.mjs';
+import { afterACut, holdLock, UpdateStore, versionsFolder } from './store.mjs';
 import { SWITCHING } from './switch.mjs';
 
 const LIMIT_MS = 30 * 60_000;
@@ -21,10 +21,6 @@ function isHeld(versions, name) {
 function waitingVersion(update) {
   if (update?.phase === 'ready') return update.to;
   return (update?.phase === 'preparing' && update.waiting) || null;
-}
-
-function leftToDo(update) {
-  return { startAgain: update?.startAgain ?? [], buildImage: wantsImage(update) };
 }
 
 function keptFolders({ current, previous, running, update }) {
@@ -106,10 +102,17 @@ export class UpdateCommand {
     const { waiting } = store.change((state) => {
       if (SWITCHING.includes(state.update?.phase))
         throw new Error('Nightdokk is switching to another version. If it does not run, npm start finishes that first');
-      const update = { ...started, ...leftToDo(state.update), phase: 'preparing', step: 'starting', waiting: waitingVersion(state.update) };
+      const update = {
+        ...started,
+        startAgain: state.update?.startAgain ?? [],
+        phase: 'preparing',
+        step: 'starting',
+        waiting: waitingVersion(state.update),
+      };
       return { ...state, update };
     }).update;
-    const record = (update) => store.change((state) => ({ ...state, update: { ...started, ...leftToDo(state.update), ...update } })).update;
+    const record = (update) =>
+      store.change((state) => ({ ...state, update: { ...started, startAgain: state.update.startAgain, ...update } })).update;
     const onStep = (step) => {
       record({ phase: 'preparing', step, waiting });
       console.log(`Update: ${step}`);
@@ -137,8 +140,7 @@ export class UpdateCommand {
   }
 }
 
-export function describe(update, supervised) {
-  const { phase, problem, to, from, startAgain = [], replaced } = update;
+export function describe({ phase, problem, to, from, image, startAgain = [], replaced }, supervised) {
   const name = to?.commit?.slice(0, 7);
   if (supervised && SWITCHING.includes(phase))
     return [`The running Nightdokk goes on with the switch to version ${name}. See how it ends: npm run update -- --status`];
@@ -150,7 +152,7 @@ export function describe(update, supervised) {
     case 'done':
       return [
         `Nightdokk was updated to version ${name}`,
-        ...(wantsImage(update) ? [`The session image changed. Build it: npm run image:build`] : []),
+        ...(image ? [`The session image changed. Build it: npm run image:build`] : []),
         ...(startAgain.length > 0 ? [`Stop Nightdokk and run npm start when you can, to use the new ${startAgain.join(', ')}`] : []),
       ];
     case 'failed':

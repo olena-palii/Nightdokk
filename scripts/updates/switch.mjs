@@ -4,7 +4,7 @@ import path from 'node:path';
 import { imageSourceHash } from '../image-label.mjs';
 import { readPages } from '../site.mjs';
 import { isInstalled, unknownMigrations } from './choice.mjs';
-import { afterACut, holdLock, UpdateStore, versionsFolder, wantsImage } from './store.mjs';
+import { afterACut, holdLock, UpdateStore, versionsFolder } from './store.mjs';
 
 const POLL_MS = 1_000;
 const LOCK_WAIT_MS = 1_000;
@@ -33,27 +33,6 @@ function sourcesOf(folder) {
 
 function imageOf(folder) {
   return imageSourceHash(path.join(folder, 'containers'));
-}
-
-export function forgetImage({ NIGHTDOKK_DB_PATH, NIGHTDOKK_SESSION_IMAGE: built }, folder) {
-  const versions = versionsFolder(NIGHTDOKK_DB_PATH);
-  if (!existsSync(path.join(versions, 'state.db'))) return;
-  const store = new UpdateStore(versions);
-  try {
-    store.change((state) => {
-      const { current, sessionImage = built, update } = state;
-      if (
-        !wantsImage(update) ||
-        sessionImage !== built ||
-        !existsSync(current?.folder ?? '') ||
-        imageOf(current.folder) !== imageOf(folder)
-      )
-        return null;
-      return { ...state, update: { ...update, buildImage: false, image: false } };
-    });
-  } finally {
-    store.close();
-  }
 }
 
 export class VersionSwitch {
@@ -208,7 +187,8 @@ export class VersionSwitch {
       this.#record(update, 'claimed', { phase: 'failed', problem: 'The database could not be copied, so nothing was changed' });
       return folder;
     }
-    const trying = this.#record(update, 'claimed', { phase: 'trying', problem: null, from });
+    const image = imageOf(folder) !== imageOf(update.to.folder);
+    const trying = this.#record(update, 'claimed', { phase: 'trying', problem: null, from, image });
     if (!trying) throw new Error('its state has changed');
     this.#trial = trying.update;
     return update.to.folder;
@@ -223,9 +203,8 @@ export class VersionSwitch {
       return true;
     }
     const { from, project, to } = this.#trial;
+    const ended = { phase: 'done', finishedAt: new Date().toISOString(), startAgain: this.#changedSources(to.folder) };
     try {
-      const newImage = imageOf(from.folder) !== imageOf(to.folder) && { buildImage: true };
-      const ended = { phase: 'done', finishedAt: new Date().toISOString(), startAgain: this.#changedSources(to.folder), ...newImage };
       if (!this.#record(this.#trial, 'trying', ended, { project, current: to, previous: from, running: to.folder }))
         throw new Error('its state has changed');
     } catch (error) {
@@ -241,11 +220,7 @@ export class VersionSwitch {
 
   #saveRunning(folder) {
     try {
-      const sessionImage = this.#env.NIGHTDOKK_SESSION_IMAGE;
-      this.#store.change((state) => {
-        if (state.running === folder && state.sessionImage === sessionImage) return null;
-        return { ...state, running: folder, sessionImage };
-      });
+      this.#store.change((state) => (state.running === folder ? null : { ...state, running: folder }));
     } catch (error) {
       console.error(`The running version cannot be saved: ${error.message}`);
     }

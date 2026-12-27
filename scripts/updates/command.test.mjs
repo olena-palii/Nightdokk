@@ -471,29 +471,29 @@ test('a change that fails leaves the state as it was', (context) => {
 test('what is left to do from an earlier update stays when the next one fails', async (context) => {
   const { command, remote, versions, programs, state } = updater(context);
   const store = new UpdateStore(versions);
-  store.change((found) => ({ ...found, update: { id: 'one', phase: 'done', startAgain: ['scripts/run.mjs'], image: true } }));
+  store.change((found) => ({ ...found, update: { id: 'one', phase: 'done', startAgain: ['scripts/run.mjs'] } }));
   store.close();
   commit(remote, { 'version.txt': 'second' });
   programs.before['npm ci'] = () => {
     throw new Error('no network');
   };
   assert.equal((await command().run()).phase, 'failed');
-  assert.deepEqual([state().update.startAgain, state().update.buildImage], [['scripts/run.mjs'], true]);
+  assert.deepEqual(state().update.startAgain, ['scripts/run.mjs']);
 });
 
 test('what is settled while an update is prepared does not come back', async (context) => {
   for (const problem of [null, 'no network']) {
     const { command, remote, versions, programs, state } = updater(context);
     const store = new UpdateStore(versions);
-    store.change((found) => ({ ...found, update: { id: 'one', phase: 'done', startAgain: ['scripts/run.mjs'], image: true } }));
+    store.change((found) => ({ ...found, update: { id: 'one', phase: 'done', startAgain: ['scripts/run.mjs'] } }));
     commit(remote, { 'version.txt': 'second' });
     programs.before['npm ci'] = () => {
-      store.change((found) => ({ ...found, update: { ...found.update, startAgain: [], buildImage: false } }));
+      store.change((found) => ({ ...found, update: { ...found.update, startAgain: [] } }));
       if (problem) throw new Error(problem);
     };
     const { phase } = await command().run();
     store.close();
     assert.equal(phase, problem ? 'failed' : 'ready');
-    assert.deepEqual([state().update.startAgain, state().update.buildImage], [[], false]);
+    assert.deepEqual(state().update.startAgain, []);
   }
 });

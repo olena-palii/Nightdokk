@@ -16,8 +16,10 @@ from fastapi.testclient import TestClient
 
 from demo.fakes import FakeClock
 from nightdokk.adapters import update_command
+from nightdokk.adapters.session_image import PodmanSessionImage
 from nightdokk.adapters.update_command import NodeUpdateCommand
 from nightdokk.core.ports import UpdateCommandError
+from nightdokk.core.session_image import IMAGE_LABEL, image_source_hash
 from nightdokk.features.connected_devices.service import DeviceRegistry
 from nightdokk.features.device_gate.api import DeviceGate
 from nightdokk.features.update_installation.api import build_updates_router
@@ -66,6 +68,7 @@ class Page:
     ) -> None:
         self.command = command or FakeCommand()
         self.clock = FakeClock()
+        self.image_is_outdated = False
         missing = (MissingCommit(commit=NEW, short_commit=NEW[:7], title="Newer"),)
         self.version = RunningVersion(
             state="behind",
@@ -78,12 +81,15 @@ class Page:
             checked_at=None,
         )
         self.app = FastAPI()
-        service = InstallationService(self.command, self, self.clock)
+        service = InstallationService(self.command, self, self.clock, self)
         self.app.include_router(build_updates_router(service))
         self.client = TestClient(self.app, base_url=HERE, client=("127.0.0.1", 1))
 
     def status(self) -> RunningVersion:
         return self.version
+
+    def is_outdated(self) -> bool:
+        return self.image_is_outdated
 
     def later(self, seconds: float) -> dict[str, Any]:
         self.clock.offset += timedelta(seconds=seconds)
@@ -158,33 +164,66 @@ def test_a_press_that_loses_to_a_terminal_shows_the_update_of_the_terminal() -> 
 def test_success_is_shown_only_by_the_new_version() -> None:
     page = Page()
     ended = "2026-01-01T10:00:00Z"
-    page.command.now("done", to={"commit": NEW}, finishedAt=ended, startAgain=["a"], image=True)
+    page.command.now("done", to={"commit": NEW}, finishedAt=ended, startAgain=["a"])
     assert page.later(0)["phase"] == "none"
 
     page.version = RunningVersion.model_validate({**dict(page.version), "commit": NEW})
 
     shown = page.later(60)
     assert (shown["phase"], shown["short_commit"], shown["finished_at"]) == ("done", NEW[:7], ended)
-    assert (shown["start_again"], shown["build_image"]) == (True, True)
-    page.command.now("done", to={"commit": NEW}, startAgain=[], image=False)
+    assert shown["start_again"] is True
+    page.command.now("done", to={"commit": NEW}, startAgain=[])
     shown = page.later(60)
-    assert (shown["start_again"], shown["build_image"]) == (False, False)
+    assert shown["start_again"] is False
 
 
 def test_work_left_on_the_computer_stays_visible_when_a_later_update_fails() -> None:
     page = Page()
-    page.command.now("failed", problem="no network", startAgain=["a"], image=True)
+    page.command.now("failed", problem="no network", startAgain=["a"])
 
     shown = page.later(0)
 
-    assert (shown["phase"], shown["start_again"], shown["build_image"]) == ("failed", True, True)
+    assert (shown["phase"], shown["start_again"]) == ("failed", True)
 
 
-def test_an_image_wanted_before_a_switch_by_an_older_npm_start_is_still_wanted() -> None:
+def test_an_outdated_image_is_wanted_until_it_is_built_whatever_the_last_update_did() -> None:
     page = Page()
-    page.command.now("done", to={"commit": OLD}, buildImage=True, image=False)
-
+    page.image_is_outdated = True
     assert page.later(0)["build_image"] is True
+    page.command.now("failed", problem="no network")
+    assert page.later(30)["build_image"] is True
+
+    page.image_is_outdated = False
+    assert page.later(30)["build_image"] is False
+
+
+def _podman(folder: Path, script: str) -> PodmanSessionImage:
+    podman = folder / "podman"
+    podman.write_text(f"#!/bin/sh\n{script}\n", encoding="utf-8")
+    podman.chmod(0o755)
+    containers = folder / "containers"
+    containers.mkdir(exist_ok=True)
+    (containers / "Containerfile").write_text("FROM base\n", encoding="utf-8")
+    return PodmanSessionImage(podman, "session:dev", containers)
+
+
+def test_the_image_is_compared_by_the_label_of_the_tag_in_use(tmp_path: Path) -> None:
+    image = _podman(tmp_path, 'echo "$@" > "$0.asked"; cat "$0.labels"')
+    labels = tmp_path / "podman.labels"
+    labels.write_text("null", encoding="utf-8")
+    assert image.is_outdated() is True
+    built = {IMAGE_LABEL: image_source_hash(tmp_path / "containers")}
+    labels.write_text(json.dumps(built), encoding="utf-8")
+    assert image.is_outdated() is False
+    (tmp_path / "containers" / "Containerfile").write_text("FROM other\n", encoding="utf-8")
+    assert image.is_outdated() is True
+    asked = (tmp_path / "podman.asked").read_text(encoding="utf-8").split()
+    assert (asked[:2], asked[-1]) == (["image", "inspect"], "session:dev")
+
+
+@pytest.mark.parametrize("script", ["exit 125", "echo broken"])
+def test_an_image_that_cannot_be_read_asks_for_nothing(tmp_path: Path, script: str) -> None:
+    assert _podman(tmp_path, script).is_outdated() is False
 
 
 def test_newer_code_in_the_folder_of_a_running_version_asks_for_a_new_start() -> None:
@@ -406,18 +445,29 @@ def test_a_command_that_ends_before_it_begins_gives_its_reason(
         command.status()
 
 
+@pytest.fixture
+def started(monkeypatch: pytest.MonkeyPatch) -> list[subprocess.Popen[bytes]]:
+    popen: type[subprocess.Popen[bytes]] = subprocess.Popen
+    processes: list[subprocess.Popen[bytes]] = []
+
+    def remember(command: tuple[str, ...], **options: Any) -> subprocess.Popen[bytes]:
+        process = popen(command, **options)
+        processes.append(process)
+        return process
+
+    monkeypatch.setattr(subprocess, "Popen", remember)
+    return processes
+
+
 def test_a_command_that_never_begins_is_ended(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, started: list[subprocess.Popen[bytes]]
 ) -> None:
     monkeypatch.setattr(update_command, "_START_SECONDS", 0.5)
-    pid = tmp_path / "pid"
-    command = _command(tmp_path, f'echo $$ > "{pid}"; exec sleep 60')
 
     with pytest.raises(UpdateCommandError, match="did not begin"):
-        command.start()
+        _command(tmp_path, "exec sleep 60").start()
 
-    _, ended = os.waitpid(int(pid.read_text()), 0)
-    assert os.WTERMSIG(ended) == signal.SIGTERM
+    assert started[0].wait(20) == -signal.SIGTERM
 
 
 def test_a_full_disk_is_the_reason_why_the_command_did_not_start(
@@ -440,24 +490,15 @@ def test_without_node_the_reason_is_given(tmp_path: Path) -> None:
 
 
 def test_the_real_command_reports_what_it_did(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, started: list[subprocess.Popen[bytes]]
 ) -> None:
     node = shutil.which("node")
     assert node is not None
     command = NodeUpdateCommand(Path(node), REPOSITORY, tmp_path, tmp_path / "test.db")
     before = CommandStatus.model_validate_json(command.status())
     assert (before.supervised, before.update) == (False, None)
-    popen: type[subprocess.Popen[bytes]] = subprocess.Popen
-    started: list[subprocess.Popen[bytes]] = []
-
-    def remember(command: tuple[str, ...], **options: Any) -> subprocess.Popen[bytes]:
-        process = popen(command, **options)
-        started.append(process)
-        return process
-
-    monkeypatch.setattr(subprocess, "Popen", remember)
     command.start()
-    assert started[0].wait(60) == 1
+    assert started[-1].wait(60) == 1
 
     update = CommandStatus.model_validate_json(command.status()).update
     assert update is not None

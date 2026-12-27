@@ -1,4 +1,3 @@
-import hashlib
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -6,10 +5,10 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
+from nightdokk.core.session_image import is_built_from, labels_command
 from nightdokk.features.doctor.ports import CommandResult, HostProbe
 from nightdokk.features.doctor_database.models import Check, Passed, Problem
 
-IMAGE_LABEL = "nightdokk.image_source"
 _BACKEND_COMMAND = re.compile(r" -m (nightdokk|demo\.server)( |$)")
 _FRONTEND_COMMAND = re.compile(r"node_modules/\.bin/vite( |$)")
 _SITE_COMMAND = re.compile(r"scripts/run\.mjs start$")
@@ -48,17 +47,8 @@ class _Machine(BaseModel):
     Resources: _Resources
 
 
-_LABELS = TypeAdapter(dict[str, str] | None)
 _SIGN_INS = TypeAdapter(Annotated[list[_SignIn], Field(min_length=1)])
 _MACHINES = TypeAdapter(Annotated[list[_Machine], Field(min_length=1)])
-
-
-def image_source_hash(directory: Path) -> str:
-    digest = hashlib.sha256()
-    for path in sorted(directory.iterdir()):
-        if path.is_file() and not path.name.startswith("."):
-            digest.update(path.name.encode() + b"\0" + path.read_bytes() + b"\0")
-    return digest.hexdigest()
 
 
 def _last_line(result: CommandResult) -> str:
@@ -149,20 +139,18 @@ class DoctorService:
             return False, _skipped(name, "Podman")
         image = self._setup.image
         build = "run `npm run image:build`"
-        result = self._host.run(
-            ("podman", "image", "inspect", "--format", "{{json .Labels}}", image)
-        )
+        result = self._host.run(labels_command("podman", image))
         try:
             if result.exit_code != 0:
                 raise ValueError(_last_line(result))
-            labels = _LABELS.validate_json(result.stdout) or {}
+            is_current = is_built_from(self._setup.repository / "containers", result.stdout)
         except ValidationError:
             message = f"unexpected labels for {image}"
             return False, Problem(name=name, status="fail", message=message, fix=build)
         except ValueError as error:
             message = f"{image} cannot be read: {error}"
             return False, Problem(name=name, status="fail", message=message, fix=build)
-        if labels.get(IMAGE_LABEL) != image_source_hash(self._setup.repository / "containers"):
+        if not is_current:
             message = f"{image} was not built from the current containers/"
             return False, Problem(name=name, status="fail", message=message, fix=build)
         return True, Passed(name=name, message=f"{image} matches containers/")

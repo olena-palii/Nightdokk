@@ -28,6 +28,7 @@ from nightdokk.adapters.podman import LocalPodmanNode
 from nightdokk.adapters.providers.antigravity import AntigravityProvider
 from nightdokk.adapters.providers.claude import ClaudeProvider
 from nightdokk.adapters.providers.codex import CodexProvider
+from nightdokk.adapters.session_image import PodmanSessionImage
 from nightdokk.adapters.sqlite.catalog import (
     SqliteNodeRepository,
     SqliteProjectRepository,
@@ -113,6 +114,7 @@ class SessionRuntime:
     home: Path
     code: Path | None = None
     update_command: update_installation.UpdateCommand | None = None
+    built_image: update_installation.SessionImage | None = None
 
 
 @dataclass(frozen=True)
@@ -300,7 +302,10 @@ def _compose(
     )
     code = None if runtime.code is None else GitCodeRepository(git_binary, runtime.code)
     versions = updates.install(app, code, clock)
-    update_installation.install(app, runtime.update_command, versions, clock)
+    installation = update_installation.InstallationService(
+        runtime.update_command, versions, clock, runtime.built_image
+    )
+    update_installation.install(app, installation)
     return app, service
 
 
@@ -386,6 +391,7 @@ def _compose_from_env() -> tuple[FastAPI, SessionService]:
             clock=SystemClock(),
             home=home,
             code=_CODE_FOLDER,
+            built_image=PodmanSessionImage(Path(podman_binary), image, _CODE_FOLDER / "containers"),
             update_command=None
             if os.environ.get("NIGHTDOKK_UPDATES") == "off"
             else NodeUpdateCommand(

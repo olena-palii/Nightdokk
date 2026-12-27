@@ -21,6 +21,7 @@ _MAY_START_PROCESSES = {
     "adapters/git.py",
     "adapters/host.py",
     "adapters/podman.py",
+    "adapters/session_image.py",
     "adapters/update_command.py",
 }
 _PROCESS_MODULES = {"multiprocessing", "pty", "subprocess"}

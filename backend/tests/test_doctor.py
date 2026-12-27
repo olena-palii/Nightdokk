@@ -14,8 +14,9 @@ import pytest
 from nightdokk.adapters.host import Completed, LocalHost
 from nightdokk.adapters.sqlite.database import Database, lock_file
 from nightdokk.adapters.sqlite.retention import SqliteRetentionRepository
+from nightdokk.core.session_image import IMAGE_LABEL, image_source_hash
 from nightdokk.features.doctor import feature
-from nightdokk.features.doctor.service import IMAGE_LABEL, DoctorSetup, image_source_hash
+from nightdokk.features.doctor.service import DoctorSetup
 from nightdokk.features.doctor_database.service import database_checks
 from nightdokk.features.doctor_database.sqlite import SqliteDatabaseProbe
 
