@@ -11,7 +11,6 @@ from nightdokk.features.updates.models import (
     CommandStatus,
     Installation,
     MissingCommit,
-    UpdateRecord,
     UpdateState,
     UpdateStatus,
     installation_of,
@@ -163,11 +162,15 @@ class InstallationService:
 
     def status(self) -> Installation:
         if self._command is None:
-            return Installation(blocked=_NOT_BY_NPM_START)
+            return Installation(blocked=_NOT_BY_NPM_START, running_commit=self._version().commit)
         version = self._version()
         shown = installation_of(_read(self._command), version.commit)
         return Installation.model_validate(
-            {**dict(shown), "blocked": reason_not_to_update(version)}
+            {
+                **dict(shown),
+                "blocked": reason_not_to_update(version),
+                "running_commit": version.commit,
+            }
         )
 
     def start(self) -> Installation:
@@ -183,8 +186,8 @@ class InstallationService:
         return after
 
 
-def _read(command: UpdateCommand) -> UpdateRecord | None:
+def _read(command: UpdateCommand) -> CommandStatus:
     try:
-        return CommandStatus.model_validate_json(command.status()).update
+        return CommandStatus.model_validate_json(command.status())
     except ValidationError as exc:
         raise UpdateCommandError("npm run update -- --status printed something else") from exc

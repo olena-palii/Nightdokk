@@ -2,6 +2,7 @@ from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
+from pydantic.alias_generators import to_camel
 
 UpdateState = Literal[
     "checking",
@@ -17,6 +18,10 @@ UpdateState = Literal[
 _ALREADY_THERE = (
     "The folder of Nightdokk already has the newest version, but an older one is running. "
     "Stop Nightdokk on the computer and run npm start."
+)
+_STUCK = (
+    "The switch to the new version does not go on. If this stays so for a few minutes, "
+    "stop Nightdokk on the computer and run npm start. It finishes the switch or goes back."
 )
 
 
@@ -41,7 +46,7 @@ class UpdateStatus(BaseModel):
     checked_at: datetime | None
 
 
-InstallationPhase = Literal["none", "preparing", "switching", "done", "failed"]
+InstallationPhase = Literal["none", "preparing", "switching", "stuck", "done", "failed"]
 
 
 class Installation(BaseModel):
@@ -52,6 +57,7 @@ class Installation(BaseModel):
     short_commit: str | None = None
     problem: str | None = None
     blocked: str | None = None
+    running_commit: str | None = None
 
     @property
     def is_under_way(self) -> bool:
@@ -70,10 +76,20 @@ class UpdateRecord(BaseModel):
 
 
 class CommandStatus(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel)
+
     update: UpdateRecord | None
+    command_runs: bool
+    supervised: bool
+
+    def is_stuck(self, commit: str | None, running: str | None) -> bool:
+        if self.update is not None and self.update.phase == "trying":
+            return not self.supervised or commit != running
+        return not self.supervised or not self.command_runs
 
 
-def installation_of(update: UpdateRecord | None, running: str | None) -> Installation:
+def installation_of(status: CommandStatus, running: str | None) -> Installation:
+    update = status.update
     if update is None:
         return Installation()
     commit = None if update.to is None else update.to.commit
@@ -83,6 +99,8 @@ def installation_of(update: UpdateRecord | None, running: str | None) -> Install
             return Installation(phase="preparing", step=update.step)
         case "ready" if update.problem is not None:
             return Installation(phase="failed", problem=update.problem)
+        case "ready" | "claimed" | "trying" if status.is_stuck(commit, running):
+            return Installation(phase="stuck", short_commit=short, problem=_STUCK)
         case "ready" | "claimed" | "trying":
             return Installation(phase="switching", short_commit=short)
         case "failed":

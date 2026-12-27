@@ -622,8 +622,9 @@ export interface components {
     };
     Installation: {
       blocked: string | null;
-      phase: 'none' | 'preparing' | 'switching' | 'done' | 'failed';
+      phase: 'none' | 'preparing' | 'switching' | 'stuck' | 'done' | 'failed';
       problem: string | null;
+      running_commit: string | null;
       short_commit: string | null;
       step: string | null;
     };

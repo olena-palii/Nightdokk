@@ -1,3 +1,4 @@
+import os
 import subprocess
 from pathlib import Path
 from select import select
@@ -37,20 +38,24 @@ class NodeUpdateCommand:
                     stdin=subprocess.DEVNULL,
                     stdout=subprocess.PIPE,
                     stderr=problem,
+                    env={**os.environ, "NODE_NO_WARNINGS": "1"},
                     start_new_session=True,
                 )
                 Thread(target=process.wait, daemon=True).start()
-                if _has_begun(process):
+                said = _first_line(process)
+                if said:
                     return None
+                if said is None:
+                    return f"npm run update is silent for {_SECONDS} seconds. It may still begin"
                 problem.seek(0)
                 return problem.read().decode(errors="replace").strip() or "The update did not begin"
         except OSError as exc:
             raise UpdateCommandError(f"npm run update did not start: {exc}") from exc
 
 
-def _has_begun(process: subprocess.Popen[bytes]) -> bool:
+def _first_line(process: subprocess.Popen[bytes]) -> bytes | None:
     if process.stdout is None:
-        return False
+        return None
     with process.stdout as said:
         ready, _, _ = select([said], [], [], _SECONDS)
-        return bool(ready and said.readline())
+        return said.readline() if ready else None

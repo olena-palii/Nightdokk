@@ -388,22 +388,34 @@ test('the status tells a killed update from one under way', (context) => {
   assert.deepEqual([command().status().update.phase, command().status().supervised], ['failed', false]);
 });
 
-test('the status does not call an update cut off that ends at that moment', (context) => {
+test('the status is read while no update can begin or end', (context) => {
   const { command, versions } = updater(context);
-  const store = new UpdateStore(versions);
-  context.after(() => store.close());
-  store.change((state) => ({ ...state, update: { phase: 'preparing' } }));
   const read = UpdateStore.prototype.read;
-  let ends = true;
+  let reads = 0;
   context.mock.method(UpdateStore.prototype, 'read', function run() {
-    const found = read.call(this);
-    if (ends) {
-      ends = false;
-      store.change((state) => ({ ...state, update: { phase: 'ready' } }));
-    }
-    return found;
+    reads += 1;
+    assert.equal(holdLock(versions, 'update'), null);
+    return read.call(this);
   });
-  assert.equal(command().status().update.phase, 'ready');
+  assert.equal(command().status().commandRuns, false);
+  assert.equal(reads, 1);
+  const lock = holdLock(versions, 'update');
+  assert.equal(command().status().commandRuns, true);
+  lock.release();
+});
+
+test('an update waits for a status that is being read', async (context) => {
+  const { command, versions } = updater(context);
+  const reader = `
+    import { holdLock } from ${JSON.stringify(path.join(import.meta.dirname, 'store.mjs'))};
+    const lock = holdLock(process.argv[1], 'update');
+    process.stdout.write('held');
+    setTimeout(() => lock.release(), 200);
+  `;
+  const other = spawn(process.execPath, ['--input-type=module', '-e', reader, versions], { stdio: ['ignore', 'pipe', 'inherit'] });
+  context.after(() => other.kill('SIGKILL'));
+  await once(other.stdout, 'data');
+  assert.equal((await command().run()).phase, 'already_running');
 });
 
 test('a failed write of the state gives its own error, also when SQLite has already rolled back', (context) => {

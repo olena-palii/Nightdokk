@@ -42,10 +42,13 @@ class FakeCommand:
         self.update: dict[str, Any] | None = None
         self.output: str | None = None
         self.starts = 0
+        self.runs = True
+        self.supervised = True
         self.refusal: str | None = None
 
     def status(self) -> str:
-        return self.output or json.dumps({"supervised": True, "update": self.update})
+        answer = {"update": self.update, "commandRuns": self.runs, "supervised": self.supervised}
+        return self.output or json.dumps(answer)
 
     def start(self) -> str | None:
         self.starts += 1
@@ -85,9 +88,46 @@ def test_an_update_shows_its_steps_and_is_not_started_again() -> None:
     assert page.post(INSTALL).json()["step"] == "downloading"
     for phase in ("ready", "claimed", "trying"):
         command.now(phase, to={"commit": NEW})
-        shown = page.post(INSTALL).json()
+        shown = _page(command, commit=NEW if phase == "trying" else OLD).post(INSTALL).json()
         assert (shown["phase"], shown["short_commit"]) == ("switching", NEW[:7])
     assert command.starts == 1
+
+
+@pytest.mark.parametrize(
+    ("phase", "running", "goes_on", "shown"),
+    [
+        ("ready", OLD, {}, "switching"),
+        ("ready", OLD, {"runs": False}, "stuck"),
+        ("claimed", OLD, {"runs": False}, "stuck"),
+        ("claimed", OLD, {"supervised": False}, "stuck"),
+        ("trying", NEW, {"runs": False}, "switching"),
+        ("trying", NEW, {"supervised": False}, "stuck"),
+        ("trying", OLD, {}, "stuck"),
+    ],
+)
+def test_a_switch_that_nobody_continues_is_shown_as_stuck(
+    phase: str, running: str, goes_on: dict[str, bool], shown: str
+) -> None:
+    command = FakeCommand()
+    command.now(phase, to={"commit": NEW})
+    command.runs = goes_on.get("runs", True)
+    command.supervised = goes_on.get("supervised", True)
+
+    installation = _shown(_page(command, commit=running))
+
+    assert (installation["phase"], installation["running_commit"]) == (shown, running)
+    assert ("npm start" in (installation["problem"] or "")) == (shown == "stuck")
+
+
+def test_a_press_while_a_switch_is_stuck_gives_the_words_of_the_command() -> None:
+    command = FakeCommand()
+    command.now("claimed", to={"commit": NEW})
+    command.runs = False
+    command.refusal = "Nightdokk is switching to another version"
+
+    refused = _page(command).post(INSTALL)
+
+    assert (refused.status_code, refused.json()["detail"]) == (409, command.refusal)
 
 
 def test_success_is_shown_only_by_the_new_version() -> None:
@@ -218,14 +258,15 @@ def _command(folder: Path, script: str) -> NodeUpdateCommand:
 
 def test_the_request_cannot_choose_what_is_installed(tmp_path: Path) -> None:
     said = tmp_path / "arguments"
-    script = f"""echo "$@" >> "{said}"; echo '{{"update": null}}'"""
+    status = '{"update": null, "commandRuns": false, "supervised": true}'
+    script = f"""echo "$@" >> "{said}"; echo '{status}'"""
     chosen = {"to": NEW, "remote": "https://example.com/other.git"}
 
     pressed = _page(_command(tmp_path, script)).post(INSTALL, params=chosen, json=chosen)
 
     assert pressed.status_code == 202
-    status = "scripts/run.mjs update --here --status\n"
-    assert said.read_text() == f"{status}scripts/run.mjs update --here\n{status}"
+    asked = "scripts/run.mjs update --here --status\n"
+    assert said.read_text() == f"{asked}scripts/run.mjs update --here\n{asked}"
 
 
 def test_the_update_runs_in_a_session_of_its_own(tmp_path: Path) -> None:
@@ -277,7 +318,7 @@ def test_a_silent_command_does_not_hold_the_request(
 
     started[0].kill()
     assert started[0].wait() == -signal.SIGKILL
-    assert problem == "The update did not begin"
+    assert "may still begin" in (problem or "")
 
 
 def test_without_node_the_reason_is_given(tmp_path: Path) -> None:

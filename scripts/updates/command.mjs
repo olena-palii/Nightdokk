@@ -10,6 +10,8 @@ const LIMIT_MS = 30 * 60_000;
 const STOPPED = 'The update was stopped';
 const CLAIM_MS = 10_000;
 const LOOK_MS = 250;
+const START_WAIT_MS = 1_000;
+const STATUS_WAIT_MS = 100;
 
 function isHeld(versions, name) {
   const lock = holdLock(versions, name);
@@ -52,20 +54,20 @@ export class UpdateCommand {
   }
 
   status() {
-    const store = new UpdateStore(this.#versions);
-    let state = store.read();
-    const lock = state.update?.phase === 'preparing' && holdLock(this.#versions, 'update');
-    if (lock) {
-      state = store.read();
-      if (state.update.phase === 'preparing') state = { ...state, update: afterACut(state.update) };
-      lock.release();
+    const lock = holdLock(this.#versions, 'update', STATUS_WAIT_MS);
+    try {
+      const store = new UpdateStore(this.#versions);
+      const { update, ...state } = store.read();
+      store.close();
+      const shown = lock && update?.phase === 'preparing' ? afterACut(update) : update;
+      return { ...state, update: shown, commandRuns: !lock, supervised: isHeld(this.#versions, 'supervisor') };
+    } finally {
+      lock?.release();
     }
-    store.close();
-    return { ...state, supervised: isHeld(this.#versions, 'supervisor') };
   }
 
   async run({ to = null } = {}) {
-    const lock = holdLock(this.#versions, 'update');
+    const lock = holdLock(this.#versions, 'update', START_WAIT_MS);
     if (!lock) throw new Error('Another update is already running');
     const store = new UpdateStore(this.#versions);
     const tooLong = setTimeout(() => this.stop('The update took longer than 30 minutes'), LIMIT_MS);

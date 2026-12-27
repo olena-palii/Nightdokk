@@ -34,6 +34,7 @@ class Protection(Enum):
     SEE_A_CUT = auto()
     OWN_SESSION = auto()
     ANSWER_AFTER_THE_FIRST_WORD = auto()
+    WAIT_FOR_A_READER = auto()
 
 
 @dataclass(frozen=True)
@@ -45,6 +46,8 @@ class State:
     restarts: int = 0
     cuts: int = 0
     ended_by_a_restart: bool = False
+    reader: Command = Command.NOT_ASKED
+    refused_by_a_reader: bool = False
 
 
 _HOLDS = {Command.LOCKED, Command.PREPARING}
@@ -70,6 +73,10 @@ class Model:
             yield replace(state, button=Command.ASKED, answer=Answer.WAITING)
         if state.terminal is Command.NOT_ASKED:
             yield replace(state, terminal=Command.ASKED)
+        if state.reader is Command.LOCKED:
+            yield replace(state, reader=Command.ENDED)
+        elif state.reader is Command.NOT_ASKED and not {state.button, state.terminal} & _HOLDS:
+            yield replace(state, reader=Command.LOCKED)
         yield from self._backend(state)
         for name in ("button", "terminal"):
             yield from self._command(state, name)
@@ -91,7 +98,10 @@ class Model:
             own, other = other, own
         if own in _SILENT | _HOLDS and state.cuts == 0:
             yield replace(state, **{name: Command.CUT}, cuts=1)
-        if own is Command.ASKED:
+        if own is Command.ASKED and state.reader is Command.LOCKED:
+            if not self._has(Protection.WAIT_FOR_A_READER):
+                yield replace(state, **{name: Command.REFUSED}, refused_by_a_reader=True)
+        elif own is Command.ASKED:
             refused = other in _HOLDS and self._has(Protection.ONE_LOCK)
             yield replace(state, **{name: Command.REFUSED if refused else Command.LOCKED})
         elif own is Command.LOCKED:
@@ -106,6 +116,7 @@ def broken(model: Model, state: State, *, last: bool) -> set[str]:
     checks = {
         "two updates prepare at once": state.button is state.terminal is Command.PREPARING,
         "a restart of the backend ends the update": state.ended_by_a_restart,
+        "a reader of the status refuses an update": state.refused_by_a_reader,
         "a press is answered as if nothing began": state.answer is Answer.NOTHING and began,
         "a cut update is shown as going on": last
         and state.stored is Stored.PREPARING
