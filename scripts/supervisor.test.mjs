@@ -212,6 +212,20 @@ test('a preparation that never ends is ended at the deadline', async (context) =
   assert.deepEqual(seen.pids, []);
 });
 
+test('a preparation whose own child hangs is ended at the deadline', async (context) => {
+  const parent = `
+    const { spawn } = require('node:child_process');
+    spawn(process.execPath, ['-e', 'setInterval(() => {}, 1e6)'], { stdio: 'inherit' });
+    process.exit(0);
+  `;
+  const { seen, run } = await world(context, {
+    command: ({ output }) => output(process.execPath, ['-e', parent], {}),
+    limits: { healthMs: 1_000 },
+  });
+  assert.equal(await run(), 1);
+  assert.deepEqual(seen.pids, []);
+});
+
 test('a stop right before the launch starts no backend', async (context) => {
   const asked = Promise.withResolvers();
   const prepared = Promise.withResolvers();
