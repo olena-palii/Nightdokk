@@ -2,7 +2,7 @@ import os
 import subprocess
 from datetime import timedelta
 from pathlib import Path
-from threading import Event
+from threading import Event, Thread
 from time import monotonic
 
 import pytest
@@ -63,7 +63,7 @@ def _service(folder: Path, clock: FakeClock | None = None) -> UpdateService:
 
 def _checked(folder: Path) -> UpdateService:
     service = _service(folder)
-    service.check_if_due(Event())
+    service.check_if_due()
     return service
 
 
@@ -74,7 +74,7 @@ def test_a_version_at_the_tip_of_main_is_up_to_date_only_after_a_check(installed
     before = service.status()
     assert (before.state, before.commit, before.checked_at) == ("checking", commit, None)
 
-    service.check_if_due(Event())
+    service.check_if_due()
 
     after = service.status()
     assert (after.state, after.commit, after.short_commit) == ("up_to_date", commit, commit[:7])
@@ -114,7 +114,7 @@ def test_the_version_stays_the_one_read_at_startup(origin: Path, installed: Path
     _commit(origin, "Newer")
     _git(installed, "pull")
 
-    service.check_if_due(Event())
+    service.check_if_due()
 
     assert _git(installed, "rev-parse", "HEAD") != old
     assert (service.status().commit, service.status().state) == (old, "behind")
@@ -167,21 +167,21 @@ def test_a_failed_check_replaces_up_to_date_and_is_tried_again_sooner(
 ) -> None:
     clock = FakeClock()
     service = _service(installed, clock)
-    service.check_if_due(Event())
+    service.check_if_due()
     checked_at = service.status().checked_at
     away = origin.rename(origin.with_name("away"))
 
     clock.offset += timedelta(minutes=29)
-    service.check_if_due(Event())
+    service.check_if_due()
     assert service.status().state == "up_to_date"
     clock.offset += timedelta(minutes=1)
-    service.check_if_due(Event())
+    service.check_if_due()
     assert (service.status().state, service.status().checked_at) == ("check_failed", checked_at)
 
     away.rename(origin)
     _commit(origin, "Newer")
     clock.offset += timedelta(minutes=5)
-    service.check_if_due(Event())
+    service.check_if_due()
     assert service.status().state == "behind"
 
 
@@ -191,15 +191,36 @@ def test_a_failed_check_keeps_the_commits_known_to_be_missing(
     clock = FakeClock()
     service = _service(installed, clock)
     _commit(origin, "Newer")
-    service.check_if_due(Event())
+    service.check_if_due()
     origin.rename(origin.with_name("away"))
 
     clock.offset += timedelta(minutes=30)
-    service.check_if_due(Event())
+    service.check_if_due()
 
     status = service.status()
     assert (status.state, status.behind) == ("check_failed", 1)
     assert [commit.title for commit in status.missing] == ["Newer"]
+
+
+def test_a_removed_remote_keeps_the_last_comparison(origin: Path, installed: Path) -> None:
+    clock = FakeClock()
+    service = _service(installed, clock)
+    _commit(origin, "Newer")
+    service.check_if_due()
+    known = service.status()
+    _git(installed, "remote", "rename", "origin", "elsewhere")
+
+    clock.offset += timedelta(minutes=30)
+    service.check_if_due()
+    assert service.status().state == "no_remote"
+    _git(installed, "remote", "add", "origin", str(origin.with_name("away")))
+    clock.offset += timedelta(minutes=30)
+    service.check_if_due()
+
+    failed = service.status()
+    assert failed.state == "check_failed"
+    assert (failed.behind, failed.missing) == (1, known.missing)
+    assert failed.checked_at == known.checked_at
 
 
 def test_a_folder_that_is_not_its_own_checkout_has_no_known_version(installed: Path) -> None:
@@ -234,30 +255,40 @@ def test_a_check_changes_no_branch_tag_index_or_file(origin: Path, installed: Pa
     assert code.read_text(encoding="utf-8") == "first\n"
 
 
-def _slow_remote(installed: Path, tmp_path: Path) -> None:
+def _slow_remote(installed: Path, tmp_path: Path) -> int:
+    alive = tmp_path / "alive"
+    os.mkfifo(alive)
+    reader = os.open(alive, os.O_RDONLY | os.O_NONBLOCK)
     script = tmp_path / "slow-ssh"
-    script.write_text("#!/bin/sh\nsleep 60 &\nwait\n", encoding="utf-8")
+    script.write_text(
+        f"#!/bin/sh\nexec 3>'{alive}'\necho started >&3\nsleep 60 &\nwait\n", encoding="utf-8"
+    )
     script.chmod(0o700)
     _git(installed, "remote", "set-url", "origin", "ssh://example.invalid/repo")
     _git(installed, "config", "core.sshCommand", str(script))
     _git(installed, "config", "ssh.variant", "ssh")
+    return reader
 
 
-def test_a_fetch_that_hangs_is_given_up(
+def test_a_fetch_that_hangs_is_given_up_with_its_child_processes(
     installed: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _slow_remote(installed, tmp_path)
-    monkeypatch.setattr(git_adapter, "_NETWORK_SECONDS", 0.5)
+    reader = _slow_remote(installed, tmp_path)
+    monkeypatch.setattr(git_adapter, "_NETWORK_SECONDS", 2)
     began = monotonic()
 
-    with pytest.raises(VcsError, match=r"did not finish in 0\.5 seconds"):
+    with pytest.raises(VcsError, match="did not finish in 2 seconds"):
         GitCodeRepository(Path(GIT), installed).fetch_main(Event())
 
+    os.set_blocking(reader, True)
+    assert os.read(reader, 100) == b"started\n"
+    assert os.read(reader, 100) == b""
+    os.close(reader)
     assert monotonic() - began < 20
 
 
 def test_stopping_ends_a_fetch_that_hangs(installed: Path, tmp_path: Path) -> None:
-    _slow_remote(installed, tmp_path)
+    os.close(_slow_remote(installed, tmp_path))
     stopped = Event()
     stopped.set()
     began = monotonic()
@@ -266,6 +297,49 @@ def test_stopping_ends_a_fetch_that_hangs(installed: Path, tmp_path: Path) -> No
         GitCodeRepository(Path(GIT), installed).fetch_main(stopped)
 
     assert monotonic() - began < 20
+
+
+class _SlowRepository(GitCodeRepository):
+    def __init__(self, folder: Path) -> None:
+        super().__init__(Path(GIT), folder)
+        self.asked, self.answer, self.fetching = Event(), Event(), Event()
+        self.ended = False
+
+    def has_remote(self) -> bool:
+        self.asked.set()
+        return self.answer.wait(20)
+
+    def fetch_main(self, stopped: Event) -> None:
+        self.fetching.set()
+        stopped.wait(20)
+        self.ended = True
+
+
+def test_no_fetch_starts_after_a_stop(installed: Path) -> None:
+    code = _SlowRepository(installed)
+    service = UpdateService(code, FakeClock())
+    thread = Thread(target=service.keep_checking, daemon=True)
+    thread.start()
+    assert code.asked.wait(20)
+
+    service.stop()
+    code.answer.set()
+    thread.join(20)
+
+    assert not thread.is_alive()
+    assert not code.fetching.is_set()
+
+
+def test_a_stop_waits_for_the_fetch_under_way_to_end(installed: Path) -> None:
+    code = _SlowRepository(installed)
+    code.answer.set()
+    service = UpdateService(code, FakeClock())
+    Thread(target=service.keep_checking, daemon=True).start()
+    assert code.fetching.wait(20)
+
+    service.stop()
+
+    assert code.ended
 
 
 def _app(root: Path, code: Path | None) -> FastAPI:
@@ -292,8 +366,8 @@ def test_the_running_app_checks_in_the_background(
     checked = Event()
     check = UpdateService.check_if_due
 
-    def check_and_tell(service: UpdateService, stopped: Event) -> None:
-        check(service, stopped)
+    def check_and_tell(service: UpdateService) -> None:
+        check(service)
         checked.set()
 
     monkeypatch.setattr(UpdateService, "check_if_due", check_and_tell)

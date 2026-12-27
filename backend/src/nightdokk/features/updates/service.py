@@ -1,6 +1,6 @@
 import logging
 from datetime import datetime, timedelta
-from threading import Event
+from threading import Event, Lock
 from typing import Protocol
 
 from nightdokk.core.ports import ClockPort, MainComparison, RunningCode, VcsError
@@ -9,6 +9,7 @@ from nightdokk.features.updates.models import MissingCommit, UpdateState, Update
 _logger = logging.getLogger(__name__)
 _CHECK_INTERVAL = timedelta(minutes=30)
 _RETRY_INTERVAL = timedelta(minutes=5)
+_TICK_SECONDS = 10
 _LISTED_COMMITS = 100
 _SHORT_COMMIT = 7
 
@@ -40,19 +41,31 @@ class UpdateService:
         self._code = code
         self._clock = clock
         self._next_check: datetime | None = None
+        self._stopped = Event()
+        self._fetching = Lock()
         self._startup = self._at_startup(code)
         self._status = self._startup
 
     def status(self) -> UpdateStatus:
         return self._status
 
-    def check_if_due(self, stopped: Event) -> None:
+    def keep_checking(self) -> None:
+        while not self._stopped.is_set():
+            self.check_if_due()
+            self._stopped.wait(_TICK_SECONDS)
+
+    def stop(self) -> None:
+        self._stopped.set()
+        with self._fetching:
+            pass
+
+    def check_if_due(self) -> None:
         commit = self._startup.commit
         if self._code is None or commit is None:
             return
         if self._next_check is not None and self._clock.now() < self._next_check:
             return
-        succeeded = self._check(self._code, commit, stopped)
+        succeeded = self._check(self._code, commit)
         interval = _CHECK_INTERVAL if succeeded else _RETRY_INTERVAL
         self._next_check = self._clock.now() + interval
 
@@ -77,21 +90,24 @@ class UpdateService:
             _logger.warning("The running version of Nightdokk is unknown: %s", exc)
             return None
 
-    def _check(self, code: CodeRepository, commit: str, stopped: Event) -> bool:
+    def _check(self, code: CodeRepository, commit: str) -> bool:
         try:
             if not code.has_remote():
-                self._status = _changed(self._startup, state="no_remote")
+                self._status = _changed(self._status, state="no_remote")
                 return True
-            code.fetch_main(stopped)
+            with self._fetching:
+                if self._stopped.is_set():
+                    return False
+                code.fetch_main(self._stopped)
             comparison = code.compare_with_main(commit, _LISTED_COMMITS)
         except Exception as exc:
-            self._fail(exc, stopping=stopped.is_set())
+            self._fail(exc)
             return False
         self._status = self._compared(comparison)
         return True
 
-    def _fail(self, error: Exception, *, stopping: bool) -> None:
-        if not stopping and self._status.state != "check_failed":
+    def _fail(self, error: Exception) -> None:
+        if not self._stopped.is_set() and self._status.state != "check_failed":
             _logger.warning("Nightdokk could not check for updates: %s", error)
         self._status = _changed(self._status, state="check_failed")
 

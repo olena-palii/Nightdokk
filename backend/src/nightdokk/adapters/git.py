@@ -5,7 +5,7 @@ import subprocess
 from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, TemporaryFile
 from threading import Event
 from time import monotonic
 from typing import NamedTuple
@@ -83,14 +83,14 @@ def _run(command: list[str], cwd: Path, environment: Mapping[str, str], args: Se
 def _kill_group(process: subprocess.Popen[bytes]) -> None:
     with suppress(ProcessLookupError, PermissionError):
         os.killpg(process.pid, signal.SIGKILL)
-    process.communicate()
+    process.wait()
 
 
-def _wait_for(process: subprocess.Popen[bytes], shown: str, stopped: Event) -> bytes:
+def _wait_for(process: subprocess.Popen[bytes], shown: str, stopped: Event) -> int:
     deadline = monotonic() + _NETWORK_SECONDS
     while True:
         try:
-            return process.communicate(timeout=_STOP_CHECK_SECONDS)[1]
+            return process.wait(timeout=_STOP_CHECK_SECONDS)
         except subprocess.TimeoutExpired:
             if stopped.is_set():
                 raise VcsError(f"{shown} was stopped") from None
@@ -222,25 +222,28 @@ class Git:
 
     def run_over_network(self, args: Sequence[str], cwd: Path, stopped: Event) -> None:
         shown = f"git {' '.join(args)}"
-        try:
-            process = subprocess.Popen(
-                [str(self._git), *args],
-                cwd=cwd,
-                env=os.environ | _NEVER_ASK,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.PIPE,
-                start_new_session=True,
-            )
-        except OSError as exc:
-            raise VcsError(f"{shown} failed to execute: {exc}") from exc
-        try:
-            errors = _wait_for(process, shown, stopped)
-        except BaseException:
-            _kill_group(process)
-            raise
-        if process.returncode != 0:
-            raise VcsError(f"{shown} failed: {errors.decode(errors='replace').strip()}")
+        with TemporaryFile() as errors:
+            try:
+                process = subprocess.Popen(
+                    [str(self._git), *args],
+                    cwd=cwd,
+                    env=os.environ | _NEVER_ASK,
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=errors,
+                    start_new_session=True,
+                )
+            except OSError as exc:
+                raise VcsError(f"{shown} failed to execute: {exc}") from exc
+            try:
+                exit_code = _wait_for(process, shown, stopped)
+            except BaseException:
+                _kill_group(process)
+                raise
+            if exit_code != 0:
+                errors.seek(0)
+                problem = errors.read().decode(errors="replace").strip()
+                raise VcsError(f"{shown} failed: {problem}")
 
     def run_in_scratch(self, git_dir: Path, args: Sequence[str]) -> str:
         home = git_dir.parent
