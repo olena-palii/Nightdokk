@@ -144,8 +144,6 @@ def test_a_repeated_restore_keeps_the_log_that_was_already_put_aside(
     dock: Dock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     dock.path.write_bytes(b"broken" * 1000)
-    dock.path.with_name("dock.db-wal").write_bytes(b"log")
-
     replace = Path.replace
 
     def cut_off_at_the_copy(source: Path, target: Path) -> None:
@@ -156,10 +154,12 @@ def test_a_repeated_restore_keeps_the_log_that_was_already_put_aside(
     with monkeypatch.context() as patched:
         patched.setattr(Path, "replace", cut_off_at_the_copy)
         assert dock.run("restore") == 1
+    kept_log = dock.replaced.with_name("replaced.db-wal")
+    kept_log.write_bytes(b"log")
     assert dock.run("restore") == 0
     assert dock.is_old()
     assert dock.replaced.read_bytes() == b"broken" * 1000
-    assert dock.replaced.with_name("replaced.db-wal").read_bytes() == b"log"
+    assert kept_log.read_bytes() == b"log"
 
 
 @pytest.mark.parametrize("step", ["link", "replace", "replaced"])
