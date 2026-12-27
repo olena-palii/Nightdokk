@@ -61,6 +61,7 @@ class InstallationService:
         self._build_image: bool | None = None
         self._image_read_at: datetime | None = None
         self._lock = Lock()
+        self._starts = 0
         self._known: CommandStatus | None = None
         self._switch: tuple[str, datetime] | None = None
         self._switch_seconds = 0.0
@@ -73,10 +74,11 @@ class InstallationService:
             return _joined(version, self._recent(version))
 
     def start(self) -> UpdateStatus:
+        starts_before = self._starts
+        version = self._versions.status()
         with self._lock:
-            version = self._versions.status()
             installation = self._read(version)
-            if installation.phase in _UNDER_WAY:
+            if installation.phase in _UNDER_WAY or self._starts != starts_before:
                 return _joined(version, installation)
             if self._command is None or installation.blocked is not None:
                 raise UpdateRefusedError(installation.blocked or _NO_COMMAND)
@@ -92,6 +94,7 @@ class InstallationService:
             if installation.phase in _UNDER_WAY:
                 return installation
             raise
+        self._starts += 1
         return self._read(version)
 
     def _recent(self, version: RunningVersion) -> Installation:
@@ -115,8 +118,7 @@ class InstallationService:
 
     def _installation(self, version: RunningVersion) -> Installation:
         found = self._found(version)
-        if found.phase not in _UNDER_WAY:
-            self._look_at_image()
+        self._look_at_image()
         return Installation.model_validate({**dict(found), "build_image": self._build_image})
 
     def _found(self, version: RunningVersion) -> Installation:

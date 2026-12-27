@@ -4,10 +4,11 @@ import os
 import shutil
 import signal
 import subprocess
+from collections.abc import Callable
 from contextlib import suppress
 from datetime import timedelta
 from pathlib import Path
-from threading import Barrier, BrokenBarrierError, Thread
+from threading import Barrier, BrokenBarrierError, Event, Thread
 from typing import Any
 
 import pytest
@@ -69,6 +70,7 @@ class Page:
     ) -> None:
         self.command = command or FakeCommand()
         self.clock = FakeClock()
+        self.on_version: Callable[[], None] = lambda: None
         self.image_is_outdated: bool | None = False
         missing = (MissingCommit(commit=NEW, short_commit=NEW[:7], title="Newer"),)
         self.version = RunningVersion(
@@ -87,6 +89,7 @@ class Page:
         self.client = TestClient(self.app, base_url=HERE, client=("127.0.0.1", 1))
 
     def status(self) -> RunningVersion:
+        self.on_version()
         return self.version
 
     def is_outdated(self) -> bool | None:
@@ -138,6 +141,39 @@ def test_presses_at_the_same_moment_start_one_update() -> None:
         thread.join(20)
 
     assert page.command.starts == 1
+
+
+class _FailsAtOnce(FakeCommand):
+    def __init__(self) -> None:
+        super().__init__()
+        self.other: Callable[[], None] | None = None
+
+    def start(self) -> None:
+        super().start()
+        if self.other is not None:
+            self.other()
+        self.now("failed", problem="no network")
+
+
+def test_a_press_that_waited_for_another_one_gets_its_result_also_when_it_failed() -> None:
+    command = _FailsAtOnce()
+    page = Page(command)
+    waiting = Thread(target=page.client.post, args=(INSTALL,))
+    asked = Event()
+
+    def press_again() -> None:
+        page.on_version = asked.set
+        waiting.start()
+        assert asked.wait(20)
+
+    command.other = press_again
+    assert page.client.post(INSTALL).json()["installation"]["phase"] == "failed"
+    waiting.join(20)
+    assert command.starts == 1
+
+    command.other = None
+    assert page.client.post(INSTALL).status_code == 202
+    assert command.starts == 2
 
 
 def test_an_update_started_in_a_terminal_is_not_started_again() -> None:
@@ -198,6 +234,8 @@ def test_an_outdated_image_is_wanted_until_it_is_built_whatever_the_last_update_
     page.command.output = "not JSON"
     assert page.later(30)["build_image"] is True
 
+    page.command.output = None
+    page.command.now("preparing", step="downloading")
     page.image_is_outdated = False
     assert page.later(30)["build_image"] is False
 
