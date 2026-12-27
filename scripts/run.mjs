@@ -259,7 +259,7 @@ async function runStack(mode) {
     if (Date.now() - interruptedAt > SECOND_CTRL_C_MS) supervisor.hurry();
     stop(0);
   });
-  for (const signal of ['SIGTERM', 'SIGHUP']) process.on(signal, () => stop(0));
+  for (const signal of ['SIGTERM', 'SIGHUP', 'SIGQUIT']) process.on(signal, () => stop(0));
 
   const showFrontend = () => {
     if (mode === 'backend' || frontend) return;

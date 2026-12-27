@@ -237,6 +237,25 @@ test('a child that a preparation leaves behind does not hold up the start', asyn
   assert.equal(await ended, 0);
 });
 
+test('a child that cannot be ended fails the start, also when it holds the output', async (context) => {
+  const parent = `
+    const { spawn } = require('node:child_process');
+    const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1e6)'], { stdio: 'inherit' });
+    process.stdout.write(String(child.pid), () => process.exit(0));
+  `;
+  const kill = process.kill.bind(process);
+  const groups = new Set();
+  const { seen, run } = await world(context, {
+    command: async ({ fake, output }) => ((await output(process.execPath, ['-e', parent], {})) === null ? null : fake),
+    limits: { groupMs: 50 },
+  });
+  context.after(() => groups.forEach((group) => kill(group, 'SIGKILL')));
+  context.mock.method(process, 'kill', (pid, signal) => (pid < 0 ? Boolean(groups.add(pid)) : kill(pid, signal)));
+  assert.equal(await run(), 1);
+  assert.equal(groups.size, 1);
+  assert.deepEqual(seen.pids, []);
+});
+
 test('no backend starts after the deadline of the preparation', async (context) => {
   const patient = `process.on('SIGTERM', () => process.exit(0)); setInterval(() => {}, 1e6);`;
   let launched = false;

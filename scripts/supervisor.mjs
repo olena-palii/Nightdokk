@@ -3,10 +3,9 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 export const RESTART_EXIT_CODE = 75;
 
-const LIMITS = { healthMs: 30_000, stopMs: 70_000, restarts: 5, withinMs: 60_000 };
+const LIMITS = { healthMs: 30_000, stopMs: 70_000, groupMs: 3_000, restarts: 5, withinMs: 60_000 };
 const TRY_MS = 2_000;
 const PAUSE_MS = 250;
-const GROUP_MS = 3_000;
 const GROUP_PAUSE_MS = 20;
 
 async function answers(url, signal) {
@@ -31,10 +30,10 @@ function signalGroup(leader, signal) {
   }
 }
 
-async function endGroup(leader) {
+async function endGroup(leader, waitMs) {
   for (const signal of ['SIGTERM', 'SIGKILL']) {
     if (!signalGroup(leader, signal)) return true;
-    const deadline = Date.now() + GROUP_MS;
+    const deadline = Date.now() + waitMs;
     while (Date.now() < deadline) {
       await delay(GROUP_PAUSE_MS);
       if (!signalGroup(leader, 0)) return true;
@@ -139,7 +138,12 @@ export class Supervisor {
       child.once('error', (error) => {
         if (child.pid === undefined) console.error(`Failed to run ${file}: ${error.message}`);
       });
-      child.once('exit', () => (othersEnded = endGroup(child.pid)));
+      child.once('exit', () => {
+        othersEnded = endGroup(child.pid, this.#limits.groupMs).then((allEnded) => {
+          if (!allEnded) child.stdout?.destroy();
+          return allEnded;
+        });
+      });
       child.once('close', async (code) => {
         const allEnded = await othersEnded;
         if (!allEnded) console.error(`A program that ${file} started does not end, so Nightdokk stops`);
