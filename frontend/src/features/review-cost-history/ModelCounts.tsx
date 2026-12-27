@@ -30,7 +30,7 @@ export interface ModelCountsProps {
 
 export function ModelCounts({ title, note, counted, bars }: ModelCountsProps) {
   const latest = latestBars(bars);
-  const ticks = axisTicks(Math.max(...latest.map((bar) => bar.value)), { whole: true });
+  const ticks = axisTicks(Math.max(1, ...latest.map((bar) => bar.value)), { whole: true });
   return (
     <Panel as="section" aria-label={title} padding="md" className="min-w-0 space-y-3">
       <h2 className="text-style-heading">{title}</h2>

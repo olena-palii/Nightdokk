@@ -1,7 +1,9 @@
 import { render, screen, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
+import { commentCountBars } from '@/domain/reviewComments';
 import type { PullRequestReview } from '@/domain/reviewCost';
 import { CostHistory } from './CostHistory';
+import { ModelCounts } from './ModelCounts';
 import { ReviewCounts } from './ReviewCounts';
 
 const reviewsOf = (count: number): PullRequestReview[] =>
@@ -49,4 +51,21 @@ it('shows all bars when there are no more than 100, and still names the limit', 
     expect(bars).toHaveLength(100);
     expect(chart).toHaveTextContent('Up to the latest 100.');
   }
+});
+
+it('keeps a scale above zero when no pull request has a comment', () => {
+  const none = {
+    projectId: 'nightdokk',
+    reviewer: 'helium',
+    recordedAt: '2026-01-02T00:00:00Z',
+    fixed: 0,
+    notFixed: 0,
+    resolved: 0,
+    open: 0,
+  };
+  const bars = commentCountBars([{ ...none, reviewer: 'helium', pullRequest: 1 }], reviewsOf(1));
+  render(<ModelCounts title="Number of comments" note="Comments." counted="comment" bars={bars} />);
+  const chart = within(screen.getByRole('region', { name: 'Number of comments' }));
+  expect(chart.getByRole('button', { name: /^PR #1:.*Together 0 comments/ })).toBeVisible();
+  expect(chart.getByText('1')).toBeVisible();
 });

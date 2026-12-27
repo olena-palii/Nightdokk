@@ -39,7 +39,11 @@ const REVIEWS = [
   review(8, { finishedAt: '2026-12-26T03:00:00Z' }),
   review(9, { finishedAt: '2026-12-26T04:00:00Z' }),
 ];
-const ENTRIES = [entry(7, { fixed: 3, notFixed: 1, resolved: 2, open: 2 }), entry(7, { reviewer: 'astra', fixed: 1 }), entry(8)];
+const ENTRIES = [
+  entry(7, { fixed: 3, notFixed: 1, resolved: 2, open: 2 }),
+  entry(7, { reviewer: 'astra', fixed: 1 }),
+  entry(8, { recordedAt: '2026-12-26T06:00:00Z' }),
+];
 
 describe('commentRows', () => {
   it('gives each model the tokens of its own reviews of that pull request, newest first', () => {
@@ -51,9 +55,9 @@ describe('commentRows', () => {
       row.tokensPerComment,
     ]);
     expect(shown).toEqual([
-      [8, 'helium', 0, 1000, null],
       [7, 'helium', 8, 2000, 250],
       [7, 'astra', 1, 200, 200],
+      [8, 'helium', 0, 1000, null],
     ]);
   });
 });
