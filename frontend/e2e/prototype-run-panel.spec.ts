@@ -3,7 +3,7 @@ import { laptop, monitor, phone, screens, tabletLandscape, tabletPortrait } from
 
 const RUNS = ['run-103', 'run-104', 'run-105', 'run-110', 'run-111', 'run-115', 'run-116', 'run-117', 'run-118', 'desk-7f3a'] as const;
 const SIZES = [laptop, tabletLandscape, tabletPortrait, phone];
-const DECISION = /^(Approve|Request changes|Allow|Deny|Continue|Raise|Stop the run|Ask agent|Answer in chat)/;
+const DECISION = /^(Approve|Fix conflict|Request changes|Allow|Deny|Continue|Raise|Stop the run|Ask agent|Answer in chat)/;
 
 async function settle(page: Page) {
   await page.evaluate(async () => {
