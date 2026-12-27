@@ -215,7 +215,10 @@ class Model:
 
 def broken(state: State, *, last: bool) -> set[str]:
     serves = state.step is Step.SERVE and state.opened and state.backend is state.chosen
+    results = {Phase.DONE: Version.NEW, Phase.FAILED: Version.OLD}
     checks = {
+        "the result names the wrong version": results.get(state.phase, state.chosen)
+        is not state.chosen,
         "saved work is lost": state.lost_work,
         "the database is replaced under a backend": state.replaced_under_a_backend,
         "old code runs on the new schema": state.old_on_new_schema,
