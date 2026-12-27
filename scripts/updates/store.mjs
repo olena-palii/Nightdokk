@@ -49,9 +49,15 @@ export class UpdateStore {
       this.#database.exec('COMMIT');
       return state;
     } catch (error) {
-      if (this.#database.isTransaction !== false) this.#database.exec('ROLLBACK');
+      this.#rollBack();
       throw error;
     }
+  }
+
+  #rollBack() {
+    try {
+      this.#database.exec('ROLLBACK');
+    } catch {}
   }
 
   close() {
