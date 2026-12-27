@@ -321,6 +321,40 @@ def test_a_copy_can_be_read_by_nobody_else_from_its_creation(
     assert dock.path.stat().st_mode & 0o777 == 0o600
 
 
+def test_a_restored_database_keeps_the_access_it_had_before_the_restore(dock: Dock) -> None:
+    dock.path.chmod(0o644)
+    assert dock.run("make") == 0
+    dock.path.chmod(0o600)
+    dock.update()
+
+    assert dock.run("restore") == 0
+
+    assert dock.path.stat().st_mode & 0o777 == 0o600
+
+
+@pytest.mark.parametrize(("may_change_it", "mode"), [(True, 0o640), (False, 0o600)])
+def test_the_group_of_the_folder_gets_no_access_to_the_copy(
+    dock: Dock, monkeypatch: pytest.MonkeyPatch, may_change_it: bool, mode: int
+) -> None:
+    dock.path.chmod(0o640)
+    group = dock.path.stat().st_gid
+    other = next((gid for gid in os.getgroups() if gid != group), None)
+    if other is None:
+        pytest.skip("the user is in one group only")
+    os.chown(dock.path, -1, other)
+
+    def refuse(*_: object) -> None:
+        raise PermissionError
+
+    if not may_change_it:
+        monkeypatch.setattr(os, "chown", refuse)
+    assert dock.run("make") == 0
+
+    found = dock.copy.stat()
+    assert found.st_mode & 0o777 == mode
+    assert (found.st_gid == other) == may_change_it
+
+
 def test_a_first_copy_is_durable_with_its_folder(
     dock: Dock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
