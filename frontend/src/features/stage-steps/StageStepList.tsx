@@ -1,18 +1,18 @@
 import { ArrowDown, ArrowUp, Plus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { effortLabel, type EffortLevel } from '@/domain/effort';
-import { PROJECT_AREA_NAMES, withAreaToggled } from '@/domain/projectAreas';
 import { withMember } from '@/domain/lists';
 import { runModelIds, runModels } from '@/domain/types';
 import { ProviderIcon, ProviderLabel } from '@/features/ai-limits/ProviderLabel';
-import { AreaLabels } from '@/features/area-labels/AreaLabels';
 import { DefinitionLink } from '@/features/definition-link/DefinitionLink';
 import { SkillLinks } from '@/features/definition-link/SkillLinks';
 import { agents, skills } from '@/features/definition-link/definitions';
 import { EffortSelect, effortOptions, withModel } from '@/features/stage-config/stepEffort';
 import { formatStageLimits, type StageModelId, type StageStepConfig } from '@/features/stage-config/stageData';
 import { LimitsEditor } from '@/features/stage-config/LimitsEditor';
-import { Button, Chip, InfoHint, Input, Select, Switch, type SelectOption, Panel } from '@/ui';
+import { ChipsField } from '@/features/step-conditions/ChipsField';
+import { StepConditionFields, StepConditions } from '@/features/step-conditions/StepConditions';
+import { Button, InfoHint, Input, Select, Switch, type SelectOption, Panel } from '@/ui';
 
 const AGENT_OPTIONS: readonly SelectOption<string>[] = Object.keys(agents)
   .sort()
@@ -67,12 +67,7 @@ function OverviewStepRow({ step, index, onToggle }: { step: StageStepConfig; ind
           </div>
 
           <SkillLinks skills={step.skills} empty="No skills set" className="pl-6" />
-          {step.areas ? (
-            <div role="group" aria-label={`Areas of ${step.name}`} className="flex flex-wrap items-center gap-1.5 pl-6">
-              <span className="text-text-muted">Areas:</span>
-              <AreaLabels areas={step.areas} />
-            </div>
-          ) : null}
+          <StepConditions step={step} />
         </div>
         <Switch aria-label={`Enable ${step.name}`} checked={step.enabled} onCheckedChange={onToggle} />
       </div>
@@ -104,31 +99,6 @@ function AgentField({ label, agent, onChange }: { label: string; agent: string; 
       </label>
       <DefinitionLink name={agent} label="View agent" aria-label={`View agent: ${agent}`} />
     </span>
-  );
-}
-
-function ChipsField<T extends string>({
-  title,
-  label,
-  options,
-  chosen,
-  onToggle,
-}: {
-  title: string;
-  label: string;
-  options: readonly T[];
-  chosen: readonly T[];
-  onToggle: (value: T) => void;
-}) {
-  return (
-    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={label}>
-      <span className="text-style-caption text-text-muted">{title}:</span>
-      {options.map((value) => (
-        <Chip key={value} selected={chosen.includes(value)} onClick={() => onToggle(value)}>
-          {value}
-        </Chip>
-      ))}
-    </div>
   );
 }
 
@@ -198,7 +168,7 @@ export function StepEditorRow<T extends StepSettings>({
   name: string;
   action: ReactNode;
   onChange: (next: T) => void;
-} & ({ mode: 'stage'; description: string; areasField: ReactNode } | { mode: 'version'; providerField: ReactNode })) {
+} & ({ mode: 'stage'; description: string; conditions: ReactNode } | { mode: 'version'; providerField: ReactNode })) {
   const models =
     editor.mode === 'version'
       ? MODEL_OPTIONS.filter(({ value }) => runModels[value].provider === runModels[step.model].provider)
@@ -243,7 +213,7 @@ export function StepEditorRow<T extends StepSettings>({
 
       <div className="space-y-2.5 pl-6">
         <ChipsField title="Skills" label={`Skills for ${name}`} options={SKILL_NAMES} chosen={step.skills} onToggle={toggleSkill} />
-        {editor.mode === 'stage' ? editor.areasField : null}
+        {editor.mode === 'stage' ? editor.conditions : null}
       </div>
     </Panel>
   );
@@ -323,7 +293,8 @@ export function StageStepList({ steps, onChange }: { steps: readonly StageStepCo
         <div className="flex items-center gap-2">
           <h2 className="text-style-heading">Review steps</h2>
           <InfoHint label="About the order">
-            Steps run one at a time, in this order. A step with areas runs only when the change touches one of them.
+            Steps run one at a time, in this order. A step with areas or PR sizes runs only when the change touches one of the areas and has
+            one of the sizes.
           </InfoHint>
           <span className="text-style-caption tabular-nums">
             {activeCount} / {steps.length} enabled
@@ -354,15 +325,7 @@ export function StageStepList({ steps, onChange }: { steps: readonly StageStepCo
                 />
               </span>
             }
-            areasField={
-              <ChipsField
-                title="Areas"
-                label={`Areas for ${step.name}`}
-                options={PROJECT_AREA_NAMES}
-                chosen={step.areas ?? []}
-                onToggle={(area) => replace({ ...step, areas: withAreaToggled(step.areas, area) })}
-              />
-            }
+            conditions={<StepConditionFields step={step} onChange={replace} />}
             step={step}
             index={index}
             onChange={replace}

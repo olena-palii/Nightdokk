@@ -60,6 +60,13 @@ describe('setup weaknesses of a blind test', () => {
     ]);
   });
 
+  it('tells two profiles apart by the PR sizes of a review step', () => {
+    const base = profile('Double review');
+    const everySize = structuredClone(base.stages);
+    for (const step of everySize.flatMap((stage) => stage.versions).flatMap((version) => version.steps)) delete step.sizes;
+    expect(setupWeaknesses([orchestrator(base), orchestrator({ name: 'every size', stages: everySize })], 6)).toEqual([]);
+  });
+
   it('counts the stages in which two profiles differ when there is more than one', () => {
     expect(setupWeaknesses([orchestrator(profile('Standard')), orchestrator(profile('Low cost'))], 6)).toEqual([
       'Profiles Standard and Low cost differ in 5 stages, so a win will not say which one caused it.',

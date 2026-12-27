@@ -1,3 +1,4 @@
+import type { ChangeSize } from '@/domain/changeSizes';
 import type { ProjectArea } from '@/domain/projectAreas';
 import type { EffortLevel } from '@/domain/effort';
 import type { runModels, StageId } from '@/domain/types';
@@ -23,6 +24,7 @@ export interface StageStepConfig {
   skills: string[];
   limits?: StageLimits;
   areas?: ProjectArea[];
+  sizes?: ChangeSize[];
 }
 
 export interface StageVersionEntry {

@@ -32,6 +32,7 @@ const SECURITY_REVIEW: StageStepConfig = {
   agent: "security-audit",
   skills: ["code-review"],
   limits: { maxStarts: 1, maxMinutes: 10, maxTokens: 40_000 },
+  sizes: ["m", "l", "xl"],
 };
 
 const doubleReviewStages = changeSteps((stage, steps) => {

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { ProfilesStore } from '@/store/profiles';
+import { isChangeSize } from '@/domain/changeSizes';
 import { deprecate, offeredProfiles, restore, setDefault, validMarks, type ProfileMarks } from '@/domain/profileMarks';
 import { isProjectArea } from '@/domain/projectAreas';
 import { runModels } from '@/domain/types';
@@ -36,8 +37,12 @@ function validSkills(value: unknown) {
   return Array.isArray(value) && value.every((skill: unknown) => typeof skill === 'string');
 }
 
-function validAreas(value: unknown) {
-  return value === undefined || (Array.isArray(value) && value.length > 0 && value.every(isProjectArea));
+function validChoice(value: unknown, isOption: (item: unknown) => boolean) {
+  return value === undefined || (Array.isArray(value) && value.length > 0 && value.every(isOption));
+}
+
+function validConditions(step: Record<string, unknown>) {
+  return validChoice(step.areas, isProjectArea) && validChoice(step.sizes, isChangeSize);
 }
 
 function validModel(step: Record<string, unknown>) {
@@ -57,7 +62,7 @@ function validStep(step: unknown) {
     typeof step.agent === 'string' &&
     validSkills(step.skills) &&
     limits(step.limits) &&
-    validAreas(step.areas)
+    validConditions(step)
   );
 }
 
