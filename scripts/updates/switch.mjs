@@ -65,6 +65,7 @@ export class VersionSwitch {
     this.#follow = follow;
     this.#replaced = path.join(versions, 'replaced.db');
     this.#sources = sourcesOf(code);
+    this.#saveRunning(code);
   }
 
   close() {
@@ -177,6 +178,8 @@ export class VersionSwitch {
   async #begin(update, folder, tools) {
     if (update.phase === 'ready' && !this.#record(update, 'ready', { phase: 'claimed' })) return folder;
     const from = { commit: await tools.output('git', ['rev-parse', '--verify', 'HEAD'], { cwd: folder }), folder };
+    if (tools.stopping()) return null;
+    if (!from.commit) throw new Error(`the commit of ${folder} cannot be read`);
     const made = (await this.#copyTool(folder, tools, 'make')) !== null;
     if (tools.stopping()) return null;
     if (!made) {
