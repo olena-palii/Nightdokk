@@ -25,6 +25,7 @@ const issue: IssueRecord = {
   severity: 'P2',
   tags: [],
   date: '2026-12-20',
+  time: '12:00',
   state: 'open',
   taskIds: [],
 };

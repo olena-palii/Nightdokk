@@ -268,7 +268,7 @@ describe('approving a step on the run page', () => {
   it('ignores the late refusal of an older approval while a newer one is under way', async () => {
     const finish: ((response: Response) => void)[] = [];
     answer = () => new Promise((resolve) => finish.push(resolve));
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       await openRun();
       fireEvent.click(button());

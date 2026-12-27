@@ -317,6 +317,14 @@ def test_the_request_cannot_choose_what_is_installed(tmp_path: Path) -> None:
     assert said.read_text() == f"{asked}scripts/run.mjs update --here --running {OLD}\n{asked}"
 
 
+def test_a_long_state_is_read_to_its_end(tmp_path: Path) -> None:
+    script = tmp_path / "scripts" / "run.mjs"
+    script.parent.mkdir()
+    script.write_text("console.log('x'.repeat(1_000_000)); process.exit(0);", encoding="utf-8")
+
+    assert len(NodeUpdateCommand(tmp_path).status().strip()) == 1_000_000
+
+
 def test_the_update_runs_in_a_session_of_its_own(tmp_path: Path) -> None:
     pid = tmp_path / "pid"
     script = f'echo $$ > "{pid}"; echo started; exec sleep 60'

@@ -389,6 +389,9 @@ model {
         installation = module 'installation/' {
           description 'Starts an update and shows its state'
         }
+        update_try = module 'update_try/' {
+          description 'Starts a new version on a copy of the database, without its background jobs, and asks it'
+        }
         updates = module 'updates/' {
           description 'Says which commit is running and how far it is behind main'
         }

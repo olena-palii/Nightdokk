@@ -16,7 +16,7 @@ for (const { width, height } of [tabletLandscape, laptop]) {
       const bounds = await strip.boundingBox();
       if (!bounds) throw new Error('Missing tab strip');
       expect(await panel.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(bounds.y + bounds.height - 0.5);
-      await panel.hover();
+      await panel.hover({ position: { x: 100, y: 200 } });
       await page.mouse.wheel(0, 900);
       await expect.poll(() => panel.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
       expect(await strip.boundingBox()).toEqual(bounds);
@@ -24,7 +24,6 @@ for (const { width, height } of [tabletLandscape, laptop]) {
     await page.getByRole('tab', { name: /Chat/ }).click();
     await expect(page.getByLabel('Current agent')).toHaveText(/68% context/);
     await expect(page.getByLabel('Current agent')).not.toContainText('Refactor');
-    await expect(page.getByRole('columnheader', { name: 'Activity' })).toHaveCount(0);
   });
 }
 
@@ -46,8 +45,8 @@ for (const list of ['agents/done', 'sessions/active']) {
     await page.goto(`/prototype.html#/${list}`);
     const panel = page.getByRole('tabpanel', { name: 'Run list' });
     const sessions = list === 'sessions/active';
-    const run = panel.getByRole('columnheader', { name: sessions ? 'Run' : 'Agent & run', exact: true });
-    const elapsed = panel.getByRole('columnheader', { name: sessions ? 'Cost / Time' : 'Cost · Time' });
+    const run = panel.getByRole('columnheader', { name: sessions ? 'Session' : 'Run', exact: true });
+    const elapsed = panel.getByRole('columnheader', { name: sessions ? 'Time · Cost' : 'Merged' });
     await expect(run).toBeVisible();
     await page.evaluate(async () => {
       await document.fonts.ready;
@@ -349,9 +348,9 @@ test('Agent version -> Run -> reload -> Back returns to version, and history-onl
   await expect(page.getByRole('combobox', { name: 'Preview version' })).toHaveAttribute('data-value', 'v1');
 });
 
-test('renders Activity column and Chat stage according to P4 view context matrix', async ({ page }) => {
+test('Agents and Sessions both name the Status column and open the chat of the current agent', async ({ page }) => {
   await page.goto('/prototype.html#/agents/requests');
-  await expect(page.getByRole('columnheader', { name: 'Activity' })).toHaveCount(0);
+  await expect(page.getByRole('columnheader', { name: 'Status' })).toHaveCount(1);
   await page
     .getByRole('button', { name: /Resolve multi-currency rounding/i })
     .first()
@@ -360,12 +359,11 @@ test('renders Activity column and Chat stage according to P4 view context matrix
   await expect(page.getByLabel('Current agent')).toContainText('Implement');
 
   await page.goto('/prototype.html#/sessions/active');
-  await expect(page.getByRole('columnheader', { name: 'Activity' })).toHaveCount(1);
+  await expect(page.getByRole('columnheader', { name: 'Status' })).toHaveCount(1);
   await page
     .getByRole('button', { name: /Tune notification chime/i })
     .first()
     .click();
-  await expect(page.getByRole('columnheader', { name: 'Activity' })).toHaveCount(0);
   await page.getByRole('tab', { name: /Chat/ }).click();
   await expect(page.getByLabel('Current agent')).not.toContainText('Implement');
 });

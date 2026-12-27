@@ -105,12 +105,12 @@ describe('PrototypeApp', () => {
     expect(window.location.hash).toBe(`#/agents/${tab}/${first}/overview`);
   });
 
-  it.each(['sessions/active', 'agents/requests'])('opens uncommitted Changes from the %s Run column', (tab) => {
+  it.each(['sessions/active', 'agents/requests'])('opens uncommitted Changes from the Dirty label in %s', (tab) => {
     window.location.hash = `#/${tab}`;
     render(<PrototypeApp />);
 
     const run = within(screen.getByRole('row', { name: /run-104/ }));
-    const dirty = within(run.getByRole('cell', { name: /run-104/ })).getByRole('button', { name: 'Dirty' });
+    const dirty = run.getByRole('button', { name: 'Dirty' });
     fireEvent.click(dirty);
     expect(screen.getByRole('tab', { name: /^Changes/, selected: true })).toBeVisible();
     expect(window.location.hash).toBe(`#/${tab}/run-104/changes`);
@@ -381,10 +381,10 @@ describe('PrototypeApp', () => {
     fireEvent.click(within(headerFilter).getByRole('button', { name: 'GrandCapital' }));
     expect(screen.getByText('Affected Issues (0)')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: /Runs/ }));
-    expect(screen.getByText('Related Runs (16)')).toBeInTheDocument();
+    expect(screen.getByText('Related Runs (17)')).toBeInTheDocument();
 
     fireEvent.click(within(headerFilter).getByRole('button', { name: 'All projects' }));
-    expect(screen.getByText('Related Runs (40)')).toBeInTheDocument();
+    expect(screen.getByText('Related Runs (41)')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: /Issues/ }));
     expect(screen.getByText('Affected Issues (6)')).toBeInTheDocument();
   });

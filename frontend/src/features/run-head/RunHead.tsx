@@ -6,6 +6,8 @@ import { pipelineTrack, roundSummary } from '@/domain/stages';
 import { CrewPortrait, StageBar, TroubleNote } from '@/ui';
 import type { Run } from '@/domain/types';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
+import { OriginBadge } from '@/features/row-parts/OriginBadge';
+import { RunBottleneckBadge } from '@/features/task-bottlenecks/BottleneckBadge';
 import { PullRequestLink } from '@/features/pull-request-link/PullRequestLink';
 
 export function RunHeadBar({ run, actions, level = 2 }: { run: Run; actions: ReactNode; level?: 1 | 2 }) {
@@ -29,6 +31,8 @@ export function RunHeadBar({ run, actions, level = 2 }: { run: Run; actions: Rea
         <div className="run-meta mt-0!">
           <ProjectLabel projectId={run.projectId} />
           <span className="text-style-code text-text-faint">{run.id}</span>
+          <OriginBadge run={run} />
+          <RunBottleneckBadge runId={run.id} />
           {run.pr ? <PullRequestLink run={run} label={`Pull request #${String(run.pr.number)} on GitHub`} /> : null}
         </div>
         <div role="group" aria-label="Run status" className="flex min-w-0 flex-[1_1_18rem] flex-wrap items-center gap-x-3 gap-y-1">

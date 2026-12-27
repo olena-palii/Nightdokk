@@ -17,15 +17,18 @@ class NodeUpdateCommand:
 
     def status(self) -> str:
         try:
-            return subprocess.run(
-                [*self._command, "--status"],
-                cwd=self._code,
-                stdin=subprocess.DEVNULL,
-                capture_output=True,
-                text=True,
-                timeout=_SECONDS,
-                check=True,
-            ).stdout
+            with TemporaryFile("w+", encoding="utf-8") as said:
+                subprocess.run(
+                    [*self._command, "--status"],
+                    cwd=self._code,
+                    stdin=subprocess.DEVNULL,
+                    stdout=said,
+                    stderr=subprocess.DEVNULL,
+                    timeout=_SECONDS,
+                    check=True,
+                )
+                said.seek(0)
+                return said.read()
         except (OSError, subprocess.SubprocessError) as exc:
             raise UpdateCommandError(f"The state of the update cannot be read: {exc}") from exc
 

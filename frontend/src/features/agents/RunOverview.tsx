@@ -16,6 +16,7 @@ const PR_TONE: Record<PullRequestSummary['state'], StatusTone> = {
   draft: 'quiet',
   open: 'run',
   merged: 'done',
+  closed: 'danger',
 };
 
 function PullRequestChecks({ pr }: { pr: PullRequestSummary }) {

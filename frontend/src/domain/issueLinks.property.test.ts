@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
-import { INITIAL_ISSUES, INITIAL_TASKS } from '@/mocks/mockData';
+import { INITIAL_ISSUES } from '@/mocks/issues';
+import { INITIAL_TASKS } from '@/mocks/mockData';
 import { issueLinkRefusal } from './issueLinks';
 
 const [seedIssue] = INITIAL_ISSUES;

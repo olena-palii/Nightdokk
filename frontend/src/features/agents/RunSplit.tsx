@@ -1,16 +1,17 @@
 import { useCallback, type ReactNode } from 'react';
 import type { DetailTab } from '@/domain/detailTabs';
 import type { Run } from '@/domain/types';
-import { CoverPane, coverColumns, cx, EmptyState, Panel } from '@/ui';
+import { CoverPane, coveredList, uncoveredWidth, usePaneWidth, cx, EmptyState, Panel } from '@/ui';
 import { RunDetailPanel } from './RunDetailPanel';
-import { RunTable, type ListLayout } from './RunTable';
+import { RunList, type RunListProps } from '@/features/run-list/RunList';
 
 export interface RunSplitProps {
   header?: ReactNode;
   listKey: string;
   runs: readonly Run[];
   emptyText: string;
-  layout: ListLayout;
+  sessions?: boolean;
+  days: boolean;
   selectedRun: Run | null;
   session: boolean;
   detailTab: DetailTab;
@@ -58,7 +59,8 @@ export function RunSplit({
   listKey,
   runs,
   emptyText,
-  layout,
+  sessions = false,
+  days,
   selectedRun,
   session,
   detailTab,
@@ -70,38 +72,37 @@ export function RunSplit({
   onOpenFullPage,
 }: RunSplitProps) {
   const listRef = useKeepTopRow();
+  const width = usePaneWidth('nightdokk:details-width');
+  const list: RunListProps = {
+    sessions,
+    days,
+    runs,
+    selectedRunId: selectedRun?.id,
+    actions: {
+      onSelect,
+      onOpenPr: onOpenFullPage,
+      onShowUncommitted: (runId: string) => {
+        onUncommittedRunIdChange(runId);
+        onSelectRun(runId, 'changes');
+      },
+    },
+  };
   return (
-    <div className={cx('run-split grid min-h-0 flex-1 grid-cols-1 grid-rows-1 gap-4', selectedRun && coverColumns)}>
-      <div className={cx('run-split-list isolate flex min-h-0 min-w-0 flex-col gap-3', selectedRun && 'max-lg:hidden')}>
-        {header}
+    <div style={width.style} className="run-split grid min-h-0 flex-1 grid-cols-1 grid-rows-1">
+      <div className={cx('run-split-list isolate flex min-h-0 min-w-0 flex-col gap-3', selectedRun && cx('max-lg:hidden', coveredList))}>
+        {selectedRun ? <div className={uncoveredWidth}>{header}</div> : header}
         <Panel
           key={listKey}
           ref={listRef}
           className="scroll-surface min-h-0 scroll-pt-10 overflow-auto pb-2"
           aria-label="Run list"
           role="tabpanel">
-          {runs.length === 0 ? (
-            <EmptyState>{emptyText}</EmptyState>
-          ) : (
-            <RunTable
-              runs={runs}
-              layout={layout}
-              selectedRunId={selectedRun?.id}
-              actions={{
-                onSelect,
-                onOpenPr: onOpenFullPage,
-                onShowUncommitted: (runId) => {
-                  onUncommittedRunIdChange(runId);
-                  onSelectRun(runId, 'changes');
-                },
-              }}
-            />
-          )}
+          {runs.length === 0 ? <EmptyState>{emptyText}</EmptyState> : <RunList {...list} />}
         </Panel>
       </div>
 
       {selectedRun ? (
-        <CoverPane label="Resize run details" storageKey="nightdokk:details-cover">
+        <CoverPane label="Resize run details" width={width}>
           <RunDetailPanel
             run={selectedRun}
             session={session}

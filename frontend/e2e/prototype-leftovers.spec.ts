@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { laptop, monitor, phone, screens, tabletPortrait } from './screens';
+import { laptop, phone, screens, tabletPortrait } from './screens';
 
 async function open(page: Page, hash: string) {
   await page.goto(`/prototype.html${hash}`);
@@ -63,39 +63,6 @@ test('an experiment card shows its description, up to three lines, on a laptop',
   );
   expect(clipped).toEqual([]);
 });
-
-for (const { width, height, full } of [
-  { ...laptop, full: false },
-  { ...monitor, full: true },
-]) {
-  test(`the last return reason takes up to three lines and uses its cell at ${String(width)}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
-    const problems: string[] = [];
-    for (const hash of ['#/agents/requests', '#/agents/ready', '#/agents/orchestrators']) {
-      await open(page, hash);
-      await expect(page.locator('.last-return').first()).toBeVisible();
-      const found = await page.locator('.last-return').evaluateAll(
-        (reasons, wide) =>
-          reasons.flatMap((reason) => {
-            const out: string[] = [];
-            const style = getComputedStyle(reason);
-            const text = reason.textContent;
-            if (reason.clientHeight > 3 * parseFloat(style.lineHeight) + 1) out.push(`${text} is on more than three lines`);
-            const cell = reason.closest('td');
-            if (!cell) return ['no cell'];
-            const padding = parseFloat(getComputedStyle(cell).paddingLeft) + parseFloat(getComputedStyle(cell).paddingRight);
-            const truncated = reason.scrollWidth > reason.clientWidth || reason.scrollHeight > reason.clientHeight + 1;
-            if (truncated && cell.clientWidth - padding - reason.clientWidth > 1) out.push(`${text} is cut with room left in the cell`);
-            if (truncated && wide && reason.clientWidth < 300) out.push(`${text} is cut at ${String(reason.clientWidth)}px`);
-            return out;
-          }),
-        full,
-      );
-      problems.push(...found.map((problem) => `${hash}: ${problem}`));
-    }
-    expect(problems).toEqual([]);
-  });
-}
 
 test('a card in All tasks shows its story name in up to two lines on a portrait tablet', async ({ page }) => {
   await page.setViewportSize(tabletPortrait);
@@ -315,19 +282,3 @@ test.describe('on a touch screen', () => {
     });
   }
 });
-
-for (const { width, height } of [phone, tabletPortrait]) {
-  test(`a run card shows the whole reason of its last return at ${String(width)}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
-    await open(page, '#/agents/ready');
-    await expect(page.locator('.last-return').first()).toBeVisible();
-    const cut = await page
-      .locator('.last-return')
-      .evaluateAll((reasons) =>
-        reasons
-          .filter((reason) => reason.scrollHeight > reason.clientHeight + 1 || reason.scrollWidth > reason.clientWidth + 1)
-          .map((reason) => reason.textContent),
-      );
-    expect(cut).toEqual([]);
-  });
-}

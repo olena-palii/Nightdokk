@@ -13,6 +13,7 @@ export const DECIDED_ISSUES: IssueRecord[] = [
   {
     ...base,
     id: 'iss-11',
+    time: '14:12',
     key: 'ND-43',
     runId: 'run-111',
     title: 'Badge contrast looks low in the dark theme',
@@ -24,6 +25,7 @@ export const DECIDED_ISSUES: IssueRecord[] = [
   {
     ...base,
     id: 'iss-12',
+    time: '14:26',
     key: 'ND-44',
     runId: 'run-111',
     title: 'Two tokens hold the same border colour',
@@ -35,6 +37,7 @@ export const DECIDED_ISSUES: IssueRecord[] = [
   {
     ...base,
     id: 'iss-13',
+    time: '14:14',
     key: 'ND-45',
     runId: 'run-111',
     title: 'Old chart colours ignore the new tokens',
@@ -46,6 +49,7 @@ export const DECIDED_ISSUES: IssueRecord[] = [
   {
     ...base,
     id: 'iss-14',
+    time: '14:31',
     key: 'ND-46',
     runId: 'run-111',
     title: 'Old hex value left in the badge styles',
@@ -57,6 +61,7 @@ export const DECIDED_ISSUES: IssueRecord[] = [
   {
     ...base,
     id: 'iss-15',
+    time: '16:05',
     key: 'ND-47',
     runId: 'run-112',
     title: 'Checklist has no export to a file',
@@ -68,6 +73,7 @@ export const DECIDED_ISSUES: IssueRecord[] = [
   {
     ...base,
     id: 'iss-16',
+    time: '16:20',
     key: 'ND-48',
     runId: 'run-112',
     title: 'Empty report shows no checklist heading',
@@ -79,6 +85,7 @@ export const DECIDED_ISSUES: IssueRecord[] = [
   {
     ...base,
     id: 'iss-17',
+    time: '19:33',
     key: 'GC-9',
     projectId: 'grand-capital',
     runId: 'run-103',
@@ -91,6 +98,7 @@ export const DECIDED_ISSUES: IssueRecord[] = [
   {
     ...base,
     id: 'iss-18',
+    time: '19:36',
     key: 'GC-10',
     projectId: 'grand-capital',
     runId: 'run-103',

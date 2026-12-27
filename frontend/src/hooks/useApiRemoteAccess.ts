@@ -1,14 +1,21 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { api, ApiError } from '@/api/client';
 import type { RemoteAccessStore } from '@/store/remoteAccess';
-
-const POLL_MS = 5000;
+import { useLiveData } from './useLiveData';
 
 type State = Pick<RemoteAccessStore, 'status' | 'enabled' | 'available' | 'problem' | 'unusedLink' | 'onThisComputer' | 'devices'>;
 type Saved = Awaited<ReturnType<typeof api.remoteAccess>>;
 
-const stateOf = (saved: Saved): State => ({
-  status: 'ready',
+const NOTHING_SAVED: Omit<State, 'status'> = {
+  enabled: false,
+  available: false,
+  problem: null,
+  unusedLink: null,
+  onThisComputer: false,
+  devices: [],
+};
+
+const stateOf = (saved: Saved): Omit<State, 'status'> => ({
   enabled: saved.enabled,
   available: saved.available,
   problem: saved.problem,
@@ -19,51 +26,26 @@ const stateOf = (saved: Saved): State => ({
 
 const lostAccess = (error: unknown) => error instanceof ApiError && error.status === 403;
 
-export function useApiRemoteAccess(): RemoteAccessStore {
-  const [state, setState] = useState<State>({
-    status: 'loading',
-    enabled: false,
-    available: false,
-    problem: null,
-    unusedLink: null,
-    onThisComputer: false,
-    devices: [],
-  });
-  const version = useRef(0);
+function statusOf(saved: Saved | null, problem: unknown): State['status'] {
+  if (problem !== null && !lostAccess(problem)) return 'unavailable';
+  return saved === null ? 'loading' : 'ready';
+}
 
-  const show = useCallback((saved: Saved) => {
-    version.current += 1;
-    setState(stateOf(saved));
-  }, []);
+export function useApiRemoteAccess(): RemoteAccessStore {
+  const { data, problem, change } = useLiveData(api.remoteAccess);
+  const state = useMemo(() => ({ ...(data === null ? NOTHING_SAVED : stateOf(data)), status: statusOf(data, problem) }), [data, problem]);
 
   useEffect(() => {
-    let left = false;
-    const load = async () => {
-      const asked = version.current;
-      try {
-        const saved = await api.remoteAccess();
-        if (!left && asked === version.current) setState(stateOf(saved));
-      } catch (error) {
-        if (left) return;
-        if (lostAccess(error)) window.location.reload();
-        else setState((previous) => ({ ...previous, status: 'unavailable' }));
-      }
-    };
-    void load();
-    const timer = window.setInterval(() => void load(), POLL_MS);
-    return () => {
-      left = true;
-      window.clearInterval(timer);
-    };
-  }, []);
+    if (lostAccess(problem)) window.location.reload();
+  }, [problem]);
 
+  const show = useCallback((saved: Saved) => change(() => saved), [change]);
   const setEnabled = useCallback(async (enabled: boolean) => show(await api.changeRemoteAccess({ enabled })), [show]);
   const createLink = useCallback(async () => {
     const link = await api.connectDevice();
-    version.current += 1;
-    setState((previous) => ({ ...previous, available: true, problem: null, unusedLink: link.device_id }));
+    change((saved) => (saved === null ? null : { ...saved, available: true, problem: null, unused_link: link.device_id }));
     return link;
-  }, []);
+  }, [change]);
   const removeAllDevices = useCallback(async () => {
     try {
       show(await api.removeAllDevices());

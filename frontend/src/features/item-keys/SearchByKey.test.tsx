@@ -44,7 +44,7 @@ describe('search by key', () => {
       </PrototypeStoreProvider>,
     );
     fireEvent.change(screen.getByRole('textbox', { name: 'Search issues' }), { target: { value: 'oa-10' } });
-    expect(screen.getAllByRole('row')).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: /^Edit / })).toHaveLength(1);
     expect(screen.getByText('Agent looped 3× on WebAudio gain ramp without failing fast')).toBeInTheDocument();
   });
 });

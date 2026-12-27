@@ -9,7 +9,6 @@ import { Plus } from 'lucide-react';
 import { NewRunDialog } from '@/features/new-run/NewRunDialog';
 import { Button, Input, PageHeader, Tabs, type TabItem } from '@/ui';
 import { RunSplit } from './RunSplit';
-import { listLayout } from './RunTable';
 import type { DetailTab } from '@/domain/detailTabs';
 import { byFinish } from '@/domain/runDays';
 import { useRunsStore } from '@/store/runs';
@@ -108,7 +107,6 @@ export function AgentsView({
   const { displayedRuns, selectedRun } = listRuns(projectRuns, attention, filter);
   const listedTabs = workingRuns(projectRuns).map(runTab);
   const countOn = (id: AgentTab) => listedTabs.filter((listed) => listed === id).length;
-  const layout = listLayout(false, selectedRun !== null, tab === 'done');
 
   const tabs: readonly TabItem<AgentTab>[] = [
     { id: 'requests', label: 'Requests', count: attention.requests.length },
@@ -140,14 +138,14 @@ export function AgentsView({
                 setUncommittedRunId(null);
                 onTabChange(tab);
               }}
-              className="flex-wrap @max-[34rem]:gap-0 @max-[34rem]:[&>button]:gap-1 @max-[34rem]:[&>button]:px-1 @max-[34rem]:[&>button>span:last-child]:px-1 @max-[26rem]:[&>button]:flex-col @max-[26rem]:[&>button]:justify-end @max-[26rem]:[&>button]:gap-0.5"
+              className="flex-wrap @max-[34rem]:gap-0 @max-[34rem]:[&>button]:gap-1 @max-[34rem]:[&>button]:px-1 @max-[34rem]:[&>button>span:last-child]:px-1 @max-[23rem]:[&>button]:flex-col @max-[23rem]:[&>button]:justify-end @max-[23rem]:[&>button]:gap-0.5"
             />
           </div>
         }
         listKey={tab}
         runs={displayedRuns}
         emptyText={emptyMessage(filter)}
-        layout={layout}
+        days={tab === 'done'}
         selectedRun={selectedRun}
         session={(tab === 'requests' || tab === 'ready') && selectedRun?.kind === 'job'}
         detailTab={detailTab}
