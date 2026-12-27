@@ -526,3 +526,16 @@ test('an update asked for after a known one is not begun when another one has ru
   assert.equal((await command().run({ after: id })).phase, 'already_running');
   assert.notEqual(state().update.id, id);
 });
+
+for (const address of ['./mirrors/main', 'mirrors/main', '../remote'])
+  test(`a remote at ${address} is found from the project folder`, async (context) => {
+    const { project, remote, command } = updater(context);
+    const newest = commit(remote, { 'version.txt': 'second' });
+    git(project, 'clone', '--quiet', remote, 'mirrors/main');
+    git(project, 'remote', 'set-url', 'origin', address);
+
+    const update = await command().run();
+
+    assert.equal(update.to.commit, newest);
+    assert.equal(git(update.to.folder, 'remote', 'get-url', 'origin'), path.resolve(project, address));
+  });

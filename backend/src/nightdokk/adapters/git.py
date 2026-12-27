@@ -251,6 +251,14 @@ class Git:
             yield CloneGit(self._git, work_tree, repository)
 
 
+def _with_settings(environment: Mapping[str, str], settings: Mapping[str, str]) -> dict[str, str]:
+    first = int(environment.get("GIT_CONFIG_COUNT") or 0)
+    added = {"GIT_CONFIG_COUNT": str(first + len(settings))}
+    for index, (key, value) in enumerate(settings.items(), first):
+        added |= {f"GIT_CONFIG_KEY_{index}": key, f"GIT_CONFIG_VALUE_{index}": value}
+    return {**environment, **added}
+
+
 class OwnCheckoutGit:
     def __init__(self, git_binary: Path, folder: Path) -> None:
         self._command = [
@@ -270,7 +278,9 @@ class OwnCheckoutGit:
         environment = self._environment | {"GIT_ALLOW_PROTOCOL": ""} | chosen
         return _run([*self._command, *args], self._folder, environment, args)
 
-    def run_over_network(self, args: Sequence[str], stopped: Event) -> None:
+    def run_over_network(
+        self, args: Sequence[str], stopped: Event, settings: Mapping[str, str]
+    ) -> None:
         shown = f"git {' '.join(args)}"
         if stopped.is_set():
             raise VcsError(f"{shown} was stopped")
@@ -279,7 +289,7 @@ class OwnCheckoutGit:
                 process = subprocess.Popen(
                     [*self._command, *args],
                     cwd=self._folder,
-                    env=self._environment | _NEVER_ASK,
+                    env=_with_settings(self._environment | _NEVER_ASK, settings),
                     stdin=subprocess.DEVNULL,
                     stdout=subprocess.DEVNULL,
                     stderr=errors,

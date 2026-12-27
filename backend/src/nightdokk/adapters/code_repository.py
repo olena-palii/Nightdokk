@@ -17,6 +17,7 @@ _CHANGES = (
     "--ignore-submodules=untracked",
 )
 _KEPT_MAIN = "refs/nightdokk/kept-main"
+_REMOTE = "origin-of-the-project"
 
 
 class GitCodeRepository:
@@ -46,7 +47,9 @@ class GitCodeRepository:
 
     def _remote(self) -> str:
         url = self._project_git.run(["remote", "get-url", "origin"]).strip()
-        return str((self._project / url).resolve()) if url.startswith(".") else url
+        before_colon, colon, _ = url.partition(":")
+        is_path = not colon or "/" in before_colon
+        return str((self._project / url).resolve()) if is_path else url
 
     def fetch_main(self, stopped: Event) -> str:
         fetched = f"refs/nightdokk/fetched/{uuid4().hex}"
@@ -71,12 +74,11 @@ class GitCodeRepository:
             "--no-write-fetch-head",
             "--no-auto-maintenance",
             "--refmap=",
-            "--",
-            remote,
+            _REMOTE,
             f"+refs/heads/main:{ref}",
         ]
         try:
-            self._git.run_over_network(args, stopped)
+            self._git.run_over_network(args, stopped, {f"remote.{_REMOTE}.url": remote})
         except VcsError as exc:
             raise VcsError(str(exc).replace(remote, "origin")) from None
 

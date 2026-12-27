@@ -19,6 +19,6 @@ def labels_command(podman: str, image: str) -> tuple[str, ...]:
     return (podman, "image", "inspect", "--format", "{{json .Labels}}", image)
 
 
-def is_built_from(directory: Path, labels: str) -> bool:
+def is_built_from(source_hash: str, labels: str) -> bool:
     found = _LABELS.validate_json(labels) or {}
-    return found.get(IMAGE_LABEL) == image_source_hash(directory)
+    return found.get(IMAGE_LABEL) == source_hash

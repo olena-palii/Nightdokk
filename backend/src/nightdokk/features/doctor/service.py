@@ -5,7 +5,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
-from nightdokk.core.session_image import is_built_from, labels_command
+from nightdokk.core.session_image import image_source_hash, is_built_from, labels_command
 from nightdokk.features.doctor.ports import CommandResult, HostProbe
 from nightdokk.features.doctor_database.models import Check, Passed, Problem
 
@@ -143,7 +143,9 @@ class DoctorService:
         try:
             if result.exit_code != 0:
                 raise ValueError(_last_line(result))
-            is_current = is_built_from(self._setup.repository / "containers", result.stdout)
+            is_current = is_built_from(
+                image_source_hash(self._setup.repository / "containers"), result.stdout
+            )
         except ValidationError:
             message = f"unexpected labels for {image}"
             return False, Problem(name=name, status="fail", message=message, fix=build)

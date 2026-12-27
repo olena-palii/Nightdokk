@@ -81,7 +81,8 @@ export class Installer {
 
   async #remote(project) {
     const url = await this.#git(project, 'remote', 'get-url', 'origin');
-    return url.startsWith('.') ? path.resolve(project, url) : url;
+    const isPath = !/^[^/]*:/.test(url);
+    return isPath ? path.resolve(project, url) : url;
   }
 
   async #newest(remote) {

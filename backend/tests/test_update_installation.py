@@ -467,8 +467,11 @@ def test_the_image_is_compared_by_the_label_of_the_tag_in_use(tmp_path: Path) ->
     built = {IMAGE_LABEL: image_source_hash(tmp_path / "containers")}
     labels.write_text(json.dumps(built), encoding="utf-8")
     assert image.is_outdated() is False
-    (tmp_path / "containers" / "Containerfile").write_text("FROM other\n", encoding="utf-8")
-    assert image.is_outdated() is True
+    changed = tmp_path / "containers" / "Containerfile"
+    changed.write_text("FROM other\n", encoding="utf-8")
+    assert image.is_outdated() is False
+    restarted = PodmanSessionImage(tmp_path / "podman", "session:dev", changed.parent)
+    assert restarted.is_outdated() is True
     asked = (tmp_path / "podman.asked").read_text(encoding="utf-8").split()
     assert (asked[:2], asked[-1]) == (["image", "inspect"], "session:dev")
 

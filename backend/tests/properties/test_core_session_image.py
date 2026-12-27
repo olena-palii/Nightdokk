@@ -23,8 +23,8 @@ def test_an_image_is_current_only_when_it_was_built_from_the_same_files(
 ) -> None:
     with TemporaryDirectory() as first, TemporaryDirectory() as second:
         label = image_source_hash(_written(first, built))
-        directory = _written(second, present)
+        running = image_source_hash(_written(second, present))
         labels = json.dumps({**other, IMAGE_LABEL: label})
 
-        assert is_built_from(directory, labels) == (built == present)
-        assert not is_built_from(directory, json.dumps(other or None))
+        assert is_built_from(running, labels) == (built == present)
+        assert not is_built_from(running, json.dumps(other or None))

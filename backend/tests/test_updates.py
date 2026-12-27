@@ -118,31 +118,42 @@ def test_titles_keep_their_letters_in_any_output_encoding(origin: Path, installe
     assert [commit.title for commit in status.missing] == ["feat: open the Caf\u00e9"]
 
 
-@pytest.mark.parametrize("address", ["absolute", "relative"])
+@pytest.mark.parametrize("address", ["{project}/mirrors/newer", "./mirrors/newer", "mirrors/newer"])
 def test_an_installed_copy_is_compared_with_the_remote_of_the_project(
     tmp_path: Path, origin: Path, installed: Path, address: str
 ) -> None:
     copy = tmp_path / "copy"
     _git(tmp_path, "clone", str(installed), str(copy))
-    newer = tmp_path / "newer"
+    newer = installed / "mirrors" / "newer"
     _git(tmp_path, "clone", str(origin), str(newer))
     _commit(newer, "Only in the new remote")
-    remote = "../newer" if address == "relative" else str(newer)
-    _git(installed, "remote", "set-url", "origin", remote)
+    _git(installed, "remote", "set-url", "origin", address.format(project=installed))
     service = UpdateService(GitCodeRepository(Path(GIT), copy, installed), FakeClock())
     service.check_if_due()
     assert [commit.title for commit in service.status().missing] == ["Only in the new remote"]
-
-    private = "https://user:hidden@127.0.0.1:1/code.git"
-    _git(installed, "remote", "set-url", "origin", private)
-    with pytest.raises(VcsError) as failed:
-        GitCodeRepository(Path(GIT), copy, installed).fetch_main(Event())
-    assert "hidden" not in str(failed.value)
 
     _git(installed, "remote", "remove", "origin")
     without = UpdateService(GitCodeRepository(Path(GIT), copy, installed), FakeClock())
     without.check_if_due()
     assert without.status().state == "no_remote"
+
+
+def test_a_password_in_the_remote_is_in_no_argument_and_no_message(
+    tmp_path: Path, installed: Path
+) -> None:
+    private = "https://user:hidden@127.0.0.1:1/code.git"
+    _git(installed, "remote", "set-url", "origin", private)
+    asked = tmp_path / "asked"
+    recorder = tmp_path / "git"
+    recorder.write_text(f'#!/bin/sh\necho "$@" >> "{asked}"\nexec "{GIT}" "$@"\n', encoding="utf-8")
+    recorder.chmod(0o755)
+
+    with pytest.raises(VcsError, match=r"127\.0\.0\.1|origin") as failed:
+        GitCodeRepository(recorder, installed).fetch_main(Event())
+
+    assert "hidden" not in str(failed.value)
+    assert " fetch " in asked.read_text(encoding="utf-8")
+    assert "hidden" not in asked.read_text(encoding="utf-8")
 
 
 def test_the_version_stays_the_one_read_at_startup(origin: Path, installed: Path) -> None:
