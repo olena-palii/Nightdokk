@@ -25,7 +25,7 @@ const installation = fc.record({
   problem: fc.option(fc.string()),
   finished_at: fc.constant(null),
   start_again: fc.boolean(),
-  build_image: fc.boolean(),
+  build_image: fc.option(fc.boolean()),
   blocked: fc.option(fc.constant('A reason')),
 }) satisfies fc.Arbitrary<Installation>;
 

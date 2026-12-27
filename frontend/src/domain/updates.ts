@@ -14,7 +14,7 @@ export interface Installation {
   problem: string | null;
   finished_at: string | null;
   start_again: boolean;
-  build_image: boolean;
+  build_image: boolean | null;
   blocked: string | null;
 }
 
@@ -137,6 +137,6 @@ export function whyNoUpdate(version: RunningVersion): string | null {
 
 export function showsUpdate(version: RunningVersion): boolean {
   const { phase, start_again, build_image } = version.installation;
-  if (version.behind > 0 || version.commit === null || start_again || build_image) return true;
+  if (version.behind > 0 || version.commit === null || start_again || build_image === true) return true;
   return phase !== 'none' && !(phase === 'failed' && version.state === 'up_to_date');
 }
