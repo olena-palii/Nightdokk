@@ -245,10 +245,10 @@ export class VersionSwitch {
       return null;
     }
     const replaced = result === 'restored' ? this.#replaced : null;
-    this.#removeCopy();
     try {
       const failed = { phase: 'failed', problem: this.#problem, finishedAt: new Date().toISOString(), replaced };
       this.#record(update, 'trying', failed);
+      this.#removeCopy();
     } catch (error) {
       console.error(`The failed update cannot be saved: ${error.message}`);
     }

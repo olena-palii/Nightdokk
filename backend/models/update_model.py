@@ -21,6 +21,7 @@ class Copy(Enum):
     FRESH = auto()
     STALE = auto()
     OF_NEW_SCHEMA = auto()
+    IN_PLACE = auto()
 
 
 class Step(Enum):
@@ -45,6 +46,8 @@ class Protection(Enum):
     WATCH_BEFORE_THE_CHOICE = auto()
     MARK_BEFORE_OPENING = auto()
     RESTORE_A_MIGRATED_DATABASE = auto()
+    RESTORE_A_DAMAGED_DATABASE = auto()
+    KEEP_THE_COPY_UNTIL_SAVED = auto()
     KEEP_WHAT_IS_NOT_MIGRATED = auto()
     LOCK_THE_DATABASE = auto()
     ASK_AGAIN_WHILE_CLAIMED = auto()
@@ -65,6 +68,9 @@ class State:
     lost_work: bool = False
     replaced_under_a_backend: bool = False
     old_on_new_schema: bool = False
+    damaged: bool = False
+    replaced: bool = False
+    told: bool = False
 
 
 @dataclass(frozen=True)
@@ -108,10 +114,12 @@ class Model:
         return steps[state.step](state)
 
     def _start_again(self, state: State) -> Iterator[State]:
+        if state.phase is Phase.TRYING:
+            state = replace(state, told=False)
         yield replace(state, step=Step.CHOOSE)
         ended = replace(state, backend=None, opened=False)
         yield replace(ended, step=Step.CHOOSE)
-        if state.phase is Phase.TRYING and state.schema is Version.OLD:
+        if state.phase is Phase.TRYING and state.schema is Version.OLD and not state.damaged:
             yield replace(ended, step=Step.SERVE_UNAWARE, backend=Version.OLD, opened=True)
 
     def _nothing(self, _: State) -> Iterator[State]:
@@ -127,9 +135,10 @@ class Model:
         started = replace(state, step=then, backend=Version.NEW)
         yield started
         yield replace(started, schema=state.needed_schema)
+        yield from self._fails(replace(started, damaged=True), then)
 
     def _mark_failed(self, state: State) -> Iterator[State]:
-        yield replace(state, phase=Phase.FAILED, step=Step.START_OLD)
+        yield replace(state, phase=Phase.FAILED, step=Step.START_OLD, copy=Copy.NONE)
         yield from self._fails(state, Step.START_OLD)
 
     def _fails(self, state: State, then: Step) -> Iterator[State]:
@@ -186,19 +195,35 @@ class Model:
         if state.backend is not None and self._has(Protection.LOCK_THE_DATABASE):
             yield replace(state, step=Step.DOWN)
             return
+        yield from self._fails(state, Step.DOWN)
+        if state.damaged and not self._has(Protection.RESTORE_A_DAMAGED_DATABASE):
+            yield replace(state, step=Step.DOWN)
+            return
+        after = self._after_restore(state)
+        if not self._has(Protection.KEEP_THE_COPY_UNTIL_SAVED):
+            after = replace(after, copy=Copy.NONE)
+        yield replace(after, step=Step.MARK_FAILED)
+        yield from self._fails(after, Step.DOWN)
+
+    def _after_restore(self, state: State) -> State:
+        if state.copy is Copy.IN_PLACE:
+            return replace(state, told=True)
         migrated = state.schema is Version.NEW
         restores = migrated and self._has(Protection.RESTORE_A_MIGRATED_DATABASE)
-        if not self._has(Protection.KEEP_WHAT_IS_NOT_MIGRATED):
-            restores = restores or state.copy is not Copy.NONE
-        after = replace(state, step=Step.MARK_FAILED)
-        if restores and state.copy is not Copy.NONE:
-            schema = Version.NEW if state.copy is Copy.OF_NEW_SCHEMA else Version.OLD
-            lost = state.lost_work or state.copy is Copy.STALE
-            after = replace(after, schema=schema, lost_work=lost)
-            if state.backend is not None:
-                after = replace(after, replaced_under_a_backend=True)
-        yield replace(after, copy=Copy.NONE)
-        yield from self._fails(state, Step.DOWN)
+        if state.damaged or not self._has(Protection.KEEP_WHAT_IS_NOT_MIGRATED):
+            restores = True
+        if not restores or state.copy is Copy.NONE:
+            return state
+        return replace(
+            state,
+            schema=Version.NEW if state.copy is Copy.OF_NEW_SCHEMA else Version.OLD,
+            lost_work=state.lost_work or state.copy is Copy.STALE,
+            replaced_under_a_backend=state.backend is not None,
+            copy=Copy.IN_PLACE,
+            damaged=False,
+            replaced=True,
+            told=True,
+        )
 
     def _start_chosen(self, state: State) -> Iterator[State]:
         if state.phase is Phase.READY:
@@ -230,6 +255,12 @@ def broken(state: State, *, last: bool) -> set[str]:
         "a version that was never healthy is chosen": state.chosen is Version.NEW
         and state.never_healthy,
         "it ends without a running version": last and not serves,
+        "the user is not told that the database was replaced": state.phase is Phase.FAILED
+        and state.replaced
+        and not state.told,
+        "the old version runs on a damaged database": serves
+        and state.damaged
+        and state.phase is Phase.FAILED,
         "a claimed version is forgotten": last and state.phase is Phase.CLAIMED and serves,
     }
     return {name for name, failed in checks.items() if failed}

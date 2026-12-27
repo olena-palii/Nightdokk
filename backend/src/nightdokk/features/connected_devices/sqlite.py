@@ -35,6 +35,11 @@ def _device(row: sqlite3.Row) -> Device:
 
 def _tokens_with_access(conn: sqlite3.Connection) -> set[bytes] | None:
     try:
+        for table in ("remote_access", "connected_devices"):
+            found = conn.execute(f"PRAGMA integrity_check({table})").fetchone()[0]
+            if found != "ok":
+                _logger.warning("Remote access is turned off: %s is damaged: %s", table, found)
+                return None
         if conn.execute("SELECT 1 FROM remote_access").fetchone() is None:
             return None
         return {row[0] for row in conn.execute("SELECT token_digest FROM connected_devices")}

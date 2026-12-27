@@ -12,6 +12,7 @@ ALONE = [
     (Protection.MARK_BEFORE_OPENING, "saved work is lost"),
     (Protection.RESTORE_A_MIGRATED_DATABASE, "old code runs on the new schema"),
     (Protection.KEEP_WHAT_IS_NOT_MIGRATED, "saved work is lost"),
+    (Protection.KEEP_THE_COPY_UNTIL_SAVED, "the user is not told that the database was replaced"),
     (Protection.LOCK_THE_DATABASE, "the database is replaced under a backend"),
     (Protection.ASK_AGAIN_WHILE_CLAIMED, "a claimed version is forgotten"),
 ]
@@ -32,6 +33,12 @@ def test_an_end_can_be_reached_from_every_state() -> None:
 @pytest.mark.parametrize(("protection", "problem"), ALONE)
 def test_the_model_notices_a_missing_protection(protection: Protection, problem: str) -> None:
     assert problem in explore(Model(without=frozenset({protection}))).broken
+
+
+def test_an_update_that_damaged_the_database_ends_only_with_the_copy_put_back() -> None:
+    refused = frozenset({Protection.RESTORE_A_DAMAGED_DATABASE})
+
+    assert explore(Model(without=refused)).stuck != set()
 
 
 def test_the_lock_keeps_the_work_when_the_old_backend_is_not_ended_first() -> None:

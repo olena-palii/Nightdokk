@@ -95,6 +95,26 @@ for (const result of ['restored', 'kept']) {
   });
 }
 
+test('the copy stays until the failed update is saved, so a repeated restore can tell what it replaced', async (context) => {
+  const { project, copy, store, tools, start } = world(context, { phase: 'trying' });
+  writeFileSync(copy, 'copy');
+  const change = UpdateStore.prototype.change;
+  const full = context.mock.method(UpdateStore.prototype, 'change', function run(edit) {
+    return change.call(this, (state) => {
+      const next = edit(state);
+      if (next?.update.phase === 'failed') throw new Error('database or disk is full');
+      return next;
+    });
+  });
+  assert.equal(await start().next(project, tools), project);
+  assert.deepEqual([existsSync(copy), store.read().update.phase], [true, 'trying']);
+
+  full.mock.restore();
+  assert.equal(await start().next(project, tools), project);
+  assert.deepEqual([existsSync(copy), store.read().update.phase], [false, 'failed']);
+  assert.match(store.read().update.replaced, /replaced\.db$/);
+});
+
 test('a switch that was cut off goes back at the next start, whatever code starts', async (context) => {
   for (const follow of [true, false]) {
     const { project, store, calls, tools, start } = world(context, { phase: 'trying' });
