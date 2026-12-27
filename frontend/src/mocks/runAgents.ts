@@ -30,7 +30,7 @@ export const RUN_AGENT_SEEDS: Record<string, AgentSeed> = {
   },
   'run-107': {
     agent: 'Nori', profile: DOUBLE_REVIEW,
-    report: "Nori's patch marks every P0 and P1 finding. I'm checking each one against the diff before I file my review.",
+    report: "The patch marks every P0 and P1 finding. I'm checking each one against the diff before I file my review.",
   },
   'run-108': {
     agent: 'Fern', profile: DEFAULT_PROFILE,

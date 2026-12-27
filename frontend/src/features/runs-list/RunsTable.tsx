@@ -57,9 +57,7 @@ export function RunsTable({ runs, connection, query }: { runs: readonly ListedRu
                       className="text-action block text-style-body font-medium">
                       {run.title}
                     </a>
-                    <div className="run-meta">
-                      <b>{COORDINATOR.name}</b> · #{run.id.slice(0, 8)}
-                    </div>
+                    <div className="run-meta">#{run.id.slice(0, 8)}</div>
                   </div>
                 </div>
               </TableCell>

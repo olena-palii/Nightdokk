@@ -9,19 +9,13 @@ export interface RobotBubbleProps {
   tone: StatusTone;
   onClick: () => void;
   member?: CrewMember;
-  name?: string;
 }
 
-export function RobotBubble({ label, tone, onClick, member = ownerOf('boards'), name }: RobotBubbleProps) {
+export function RobotBubble({ label, tone, onClick, member = ownerOf('boards') }: RobotBubbleProps) {
   return (
     <button type="button" onClick={onClick} data-signal={tone} className={cx('worker-call', focusRing)}>
       <div className="grid justify-items-center" data-member={member}>
         <CrewPortrait member={member} />
-        {name ? (
-          <small aria-hidden="true" className="text-fine text-text-secondary">
-            {name}
-          </small>
-        ) : null}
       </div>
       <Panel as="span" className={cx('relative min-w-0 px-2.5 py-1 text-left', BADGE_SURFACES[tone], BADGE_BORDERS[tone])}>
         <span

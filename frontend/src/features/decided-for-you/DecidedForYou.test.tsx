@@ -18,7 +18,7 @@ describe('DecidedForYou', () => {
     const rows = within(section).getAllByRole('listitem');
     expect(rows).toHaveLength(3);
     expect(rows[0]).toHaveTextContent('Badge contrast looks low in the dark theme');
-    expect(rows[0]).toHaveTextContent('Found by Dusk · Not a problem');
+    expect(rows[0]).toHaveTextContent('Found by a reviewer · Not a problem');
     expect(rows[0]).toHaveTextContent('The measured contrast is 4.8 to 1, above the 4.5 minimum.');
     expect(section).toHaveTextContent('Duplicate');
     expect(section).toHaveTextContent('Deferred');

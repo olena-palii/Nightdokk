@@ -185,7 +185,7 @@ describe('PrototypeApp', () => {
     fireEvent.click(screen.getByRole('button', { name: '← Back to Agents' }));
     expect(screen.queryByLabelText('Reply to run-105')).toBeNull();
     expect(screen.getByRole('log', { name: 'Conversation' })).toHaveTextContent('B) Keep full 6-decimal');
-    expect(screen.getByLabelText('Message Orchestrator manager')).toBeVisible();
+    expect(screen.getByLabelText('Message Coordinator')).toBeVisible();
   });
 
   it.each(['run-111', 'run-112', 'run-113'])('keeps the merged report for %s in both views', (id) => {
@@ -433,15 +433,5 @@ describe('PrototypeApp', () => {
     expect(screen.getByRole('button', { name: `${String(ready)} ready` })).toBeVisible();
     const agents = within(screen.getByRole('navigation', { name: 'Pages' })).getByRole('button', { name: 'Agents' });
     expect(agents).toHaveTextContent(String(requests + ready));
-  });
-
-  it('opens the character of the run agent from its name in the run head', () => {
-    window.location.hash = '#/agents/orchestrators/run-104/chat';
-    render(<PrototypeApp />);
-    const head = within(screen.getByRole('group', { name: 'Run agent' }));
-    fireEvent.click(head.getByRole('button', { name: 'Nori' }));
-    const dialog = within(screen.getByRole('dialog', { name: 'Nori · Standard' }));
-    expect(dialog.getByText('My mouse is unplugged until every dialog works with a keyboard.')).toBeVisible();
-    expect(dialog.getByRole('link', { name: /run-104/ })).toBeVisible();
   });
 });

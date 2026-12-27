@@ -11,7 +11,6 @@ import { Button, Input, PageHeader, Tabs, type TabItem } from '@/ui';
 import { RunSplit } from './RunSplit';
 import { listLayout } from './RunTable';
 import type { DetailTab } from '@/domain/detailTabs';
-import { runAgent } from '@/domain/runAgents';
 import { byFinish } from '@/domain/runDays';
 import { useRunsStore } from '@/store/runs';
 import { useProjectsStore } from '@/store/projects';
@@ -37,8 +36,7 @@ interface RunFilter {
 }
 
 function listRuns(runs: readonly Run[], attention: AttentionLists, { tab, term, selectedRunId }: RunFilter) {
-  const matches = (run: Run) =>
-    [runAgent(run).name, run.id, run.title, run.branch, runStatus(run).label].some((value) => value.toLowerCase().includes(term));
+  const matches = (run: Run) => [run.id, run.title, run.branch, runStatus(run).label].some((value) => value.toLowerCase().includes(term));
   const waiting = tab === 'requests' || tab === 'ready';
   const listed = waiting ? [...attention[tab]] : workingRuns(runs);
   const inTab = listed.sort(byAttention).filter((run) => (waiting || runTab(run) === tab) && matches(run));
@@ -79,7 +77,7 @@ function AgentsHeader({
             type="search"
             className="w-60 max-w-full min-w-0 shrink"
             aria-label="Filter runs"
-            placeholder="Search runs, agents or branches…"
+            placeholder="Search runs or branches…"
             value={query}
             onChange={(event) => onQuery(event.target.value)}
           />

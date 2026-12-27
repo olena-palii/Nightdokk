@@ -46,7 +46,7 @@ it('shows three coordinators of a profile and counts the rest', () => {
   if (!run) throw new Error('No seed run');
   show((['Nori', 'Fern', 'Cove', 'Orbit', 'Sunny'] as const).map((agent) => ({ ...run, id: agent, agent, profile: 'Standard' })));
   const card = within(screen.getByRole('article', { name: 'Standard' }));
-  expect(card.getByRole('img', { name: 'Coordinators: Cove, Fern, Nori, Orbit, Sunny' })).toHaveTextContent('+2');
+  expect(card.getByRole('img', { name: '5 coordinators' })).toHaveTextContent('+2');
 });
 
 it('keeps the headline to the leader and its score, and counts the score in a hint', () => {
