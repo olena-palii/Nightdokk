@@ -19,9 +19,9 @@ class CodeRepository(Protocol):
 
     def has_remote(self) -> bool: ...
 
-    def fetch_main(self, stopped: Event) -> None: ...
+    def fetch_main(self, stopped: Event) -> str: ...
 
-    def compare_with_main(self, commit: str, limit: int) -> MainComparison: ...
+    def compare_with_main(self, commit: str, latest: str, limit: int) -> MainComparison: ...
 
 
 def _state(comparison: MainComparison, *, changed: bool) -> UpdateState:
@@ -98,8 +98,8 @@ class UpdateService:
             with self._fetching:
                 if self._stopped.is_set():
                     return False
-                code.fetch_main(self._stopped)
-            comparison = code.compare_with_main(commit, _LISTED_COMMITS)
+                latest = code.fetch_main(self._stopped)
+            comparison = code.compare_with_main(commit, latest, _LISTED_COMMITS)
         except Exception as exc:
             self._fail(exc)
             return False

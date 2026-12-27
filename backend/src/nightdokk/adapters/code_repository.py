@@ -1,6 +1,8 @@
+from contextlib import suppress
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event
+from uuid import uuid4
 
 from nightdokk.adapters.git import Git
 from nightdokk.core.ports import CommitTitle, MainComparison, RunningCode, VcsError
@@ -8,7 +10,6 @@ from nightdokk.core.ports import CommitTitle, MainComparison, RunningCode, VcsEr
 _OWN_CHECKOUT = ("--git-dir=.git", "--work-tree=.")
 _CHANGES = ("--no-optional-locks", "status", "--porcelain", "--untracked-files=no")
 _LATEST_MAIN = "refs/nightdokk/latest-main"
-_PREVIOUS_MAIN = "refs/nightdokk/previous-main"
 
 
 class GitCodeRepository:
@@ -34,14 +35,19 @@ class GitCodeRepository:
     def has_remote(self) -> bool:
         return "origin" in self._run("remote").split()
 
-    def _set_latest_main_aside(self) -> None:
-        latest = self._run("for-each-ref", "--format=%(objectname)", _LATEST_MAIN).strip()
-        if latest:
-            self._run("update-ref", _PREVIOUS_MAIN, latest)
-            self._run("update-ref", "-d", _LATEST_MAIN)
+    def fetch_main(self, stopped: Event) -> str:
+        fetched = f"refs/nightdokk/fetched/{uuid4().hex}"
+        try:
+            self._fetch_main_into(fetched, stopped)
+            latest = self._run("rev-parse", "--verify", f"{fetched}^{{commit}}").strip()
+            with suppress(VcsError):
+                self._run("update-ref", _LATEST_MAIN, latest)
+        finally:
+            with suppress(VcsError):
+                self._run("update-ref", "-d", fetched)
+        return latest
 
-    def fetch_main(self, stopped: Event) -> None:
-        self._set_latest_main_aside()
+    def _fetch_main_into(self, ref: str, stopped: Event) -> None:
         args = [
             *_OWN_CHECKOUT,
             "fetch",
@@ -53,14 +59,13 @@ class GitCodeRepository:
             "--no-auto-maintenance",
             "--refmap=",
             "origin",
-            f"+refs/heads/main:{_LATEST_MAIN}",
+            f"+refs/heads/main:{ref}",
         ]
         self._git.run_over_network(args, self._folder, stopped)
 
-    def compare_with_main(self, commit: str, limit: int) -> MainComparison:
+    def compare_with_main(self, commit: str, latest: str, limit: int) -> MainComparison:
         if self._run("rev-parse", "--is-shallow-repository").strip() != "false":
             raise VcsError(f"{self._folder} has only a part of the history")
-        latest = self._run("rev-parse", "--verify", f"{_LATEST_MAIN}^{{commit}}").strip()
         counts = self._run("rev-list", "--left-right", "--count", f"{commit}...{latest}")
         ahead, behind = (int(count) for count in counts.split())
         listing = self._run(

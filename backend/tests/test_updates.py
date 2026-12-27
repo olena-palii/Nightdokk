@@ -2,6 +2,7 @@ import os
 import subprocess
 from datetime import timedelta
 from pathlib import Path
+from select import select
 from threading import Event, Thread
 from time import monotonic
 
@@ -100,9 +101,9 @@ def test_the_count_is_complete_when_the_list_is_cut(origin: Path, installed: Pat
     for number in range(4):
         _commit(origin, f"Change {number}")
     code = GitCodeRepository(Path(GIT), installed)
-    code.fetch_main(Event())
+    latest = code.fetch_main(Event())
 
-    comparison = code.compare_with_main(start, limit=3)
+    comparison = code.compare_with_main(start, latest, limit=3)
 
     assert comparison.behind == 4
     assert [commit.title for commit in comparison.missing] == ["Change 3", "Change 2", "Change 1"]
@@ -379,15 +380,52 @@ def test_a_fetch_that_hangs_is_given_up_with_its_child_processes(
 
 
 def test_stopping_ends_a_fetch_that_hangs(installed: Path, tmp_path: Path) -> None:
-    os.close(_slow_remote(installed, tmp_path))
+    reader = _slow_remote(installed, tmp_path)
+    service = _service(installed)
+    thread = Thread(target=service.keep_checking, daemon=True)
+    thread.start()
+    assert select([reader], [], [], 20)[0] == [reader]
+    os.set_blocking(reader, True)
+    assert os.read(reader, 100) == b"started\n"
+
+    began = monotonic()
+    service.stop()
+
+    assert os.read(reader, 100) == b""
+    assert monotonic() - began < 20
+    os.close(reader)
+    thread.join(20)
+    assert not thread.is_alive()
+
+
+def test_a_fetch_does_not_start_after_a_stop(
+    installed: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reader = _slow_remote(installed, tmp_path)
+    monkeypatch.setattr(git_adapter, "_STOP_CHECK_SECONDS", 3)
     stopped = Event()
     stopped.set()
-    began = monotonic()
 
     with pytest.raises(VcsError, match="was stopped"):
         GitCodeRepository(Path(GIT), installed).fetch_main(stopped)
 
-    assert monotonic() - began < 20
+    assert os.read(reader, 100) == b""
+    os.close(reader)
+
+
+def test_two_copies_of_nightdokk_do_not_disturb_each_other(origin: Path, installed: Path) -> None:
+    first, second = (GitCodeRepository(Path(GIT), installed) for _ in range(2))
+    start = _git(installed, "rev-parse", "HEAD")
+    older = _commit(origin, "Older")
+    fetched_first = first.fetch_main(Event())
+    newer = _commit(origin, "Newer")
+    fetched_second = second.fetch_main(Event())
+
+    assert (fetched_first, fetched_second) == (older, newer)
+    assert first.compare_with_main(start, fetched_first, 9).behind == 1
+    assert second.compare_with_main(start, fetched_second, 9).behind == 2
+    refs = _git(installed, "for-each-ref", "--format=%(refname)", "refs/nightdokk")
+    assert refs == "refs/nightdokk/latest-main"
 
 
 class _SlowRepository(GitCodeRepository):
@@ -400,10 +438,11 @@ class _SlowRepository(GitCodeRepository):
         self.asked.set()
         return self.answer.wait(20)
 
-    def fetch_main(self, stopped: Event) -> None:
+    def fetch_main(self, stopped: Event) -> str:
         self.fetching.set()
         stopped.wait(20)
         self.ended = True
+        raise VcsError("stopped")
 
 
 def test_no_fetch_starts_after_a_stop(installed: Path) -> None:

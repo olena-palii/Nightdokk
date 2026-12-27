@@ -226,6 +226,8 @@ class Git:
 
     def run_over_network(self, args: Sequence[str], cwd: Path, stopped: Event) -> None:
         shown = f"git {' '.join(args)}"
+        if stopped.is_set():
+            raise VcsError(f"{shown} was stopped")
         with TemporaryFile() as errors:
             try:
                 process = subprocess.Popen(
