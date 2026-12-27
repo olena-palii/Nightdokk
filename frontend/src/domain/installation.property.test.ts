@@ -40,7 +40,8 @@ it('counts a silence again after the page was left, and still knows about the up
   fc.assert(
     fc.property(installation, (last) => {
       const back = afterLeaving(afterSilence(afterAnswer(last), 'no answer', 1));
-      expect(viewOf(back)).toEqual({ status: 'ready', value: last });
+      expect(viewOf(back)).toEqual(UNDER_WAY.includes(last.phase) ? { status: 'ready', value: last } : { status: 'loading' });
+      expect(canStart(viewOf(back))).toBe(false);
       expect(viewOf(afterSilence(back, 'no answer', 900_000))).toEqual(viewOf(afterSilence(afterAnswer(last), 'no answer', 900_000)));
     }),
   );

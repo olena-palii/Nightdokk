@@ -18,25 +18,20 @@ const POLL_MS = 2_000;
 const START_MS = 65_000;
 const REFUSED = 409;
 
-function useFirstCommit(version: UpdatesStore['version']): string | null {
-  const commit = version.status === 'ready' ? version.value.commit : null;
-  const [first, setFirst] = useState(commit);
-  if (first === null && commit !== null) setFirst(commit);
-  return first;
-}
-
 export function useApiInstallation(shown: boolean, version: UpdatesStore['version']): InstallationStore {
-  const firstCommit = useFirstCommit(version);
+  const firstCommit = useRef<string | null>(null);
   const [reading, setReading] = useState(NOTHING_READ);
   const source = useRef<FreshData | null>(null);
 
-  const show = useCallback(
-    (installation: Installation) => {
-      if (needsReload(firstCommit, installation)) window.location.reload();
-      else setReading(afterAnswer(installation));
-    },
-    [firstCommit],
-  );
+  useEffect(() => {
+    if (version.status === 'ready') firstCommit.current ??= version.value.commit;
+  }, [version]);
+
+  const show = useCallback((installation: Installation) => {
+    firstCommit.current ??= installation.running_commit;
+    if (needsReload(firstCommit.current, installation)) window.location.reload();
+    else setReading(afterAnswer(installation));
+  }, []);
 
   useEffect(() => {
     if (!shown) return undefined;

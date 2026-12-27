@@ -36,7 +36,7 @@ export const afterSilence = ({ last, silentSince }: Reading, problem: string, no
   silentSince: silentSince ?? now,
 });
 
-export const afterLeaving = ({ last }: Reading): Reading => ({ last, problem: null, silentSince: null });
+export const afterLeaving = ({ last }: Reading): Reading => (last && isUnderWay(last) ? afterAnswer(last) : NOTHING_READ);
 
 export function viewOf({ last, problem, silentSince }: Reading): InstallationView {
   if (problem === null) return last ? { status: 'ready', value: last } : { status: 'loading' };

@@ -279,6 +279,35 @@ describe('the product Settings page', () => {
       expect(asked).toHaveBeenCalledWith('/api/updates');
       expect(asked).not.toHaveBeenCalledWith('/api/updates/installation');
     });
+
+    it('waits for a new answer after you come back to the section', async () => {
+      act(() => {
+        window.location.hash = '#/settings/general';
+      });
+      await screen.findByRole('switch', { name: 'Daily backups' });
+      vi.stubGlobal('fetch', () => new Promise(() => undefined));
+      act(() => {
+        window.location.hash = '#/settings/update';
+      });
+      expect(await screen.findByRole('button', { name: 'Update and reload' })).toBeDisabled();
+    });
+
+    it('reloads also when only the state of the update told the first version', async () => {
+      cleanup();
+      const answering = globalThis.fetch;
+      vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+        url === '/api/updates' ? Promise.reject(new TypeError('Failed to fetch')) : answering(url, init),
+      );
+      render(<App />);
+      await screen.findByText(/^Installs the newest main/);
+      vi.stubGlobal('fetch', answering);
+      settings['/api/updates'] = { ...currentVersion, commit: 'c41e7a95d20b' };
+      await answers({ phase: 'switching' });
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      expect(reload).not.toHaveBeenCalled();
+      await answers({ phase: 'done', short_commit: 'c41e7a9', running_commit: 'c41e7a95d20b' });
+      expect(reload).toHaveBeenCalled();
+    });
   });
 
   it('switches to the dark theme in Settings and remembers it', async () => {
