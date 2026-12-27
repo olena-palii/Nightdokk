@@ -9,7 +9,8 @@ export type AgentTab = (typeof agentTabs)[number];
 export type SessionTab = (typeof sessionTabs)[number];
 export type IssueTab = (typeof issueTabs)[number];
 export type StatisticsTab = (typeof statisticsTabs)[number];
-export type ReviewsPart = 'findings' | 'cost';
+const reviewsParts = ['findings', 'cost', 'comments'] as const;
+export type ReviewsPart = (typeof reviewsParts)[number];
 export type AttentionRoute = { page: 'attention'; tab: 'inbox' };
 export type IssueDialogMode = { kind: 'create' } | { kind: 'edit'; issueId: string };
 
@@ -109,7 +110,7 @@ const routeParsers = new Map<string, (parts: RouteParts) => PrototypeRoute>([
       a ? { page: 'library', name: a, version: b === 'main' ? undefined : b, preventionTag: c } : { page: 'library', name: null },
   ],
   ['projects', () => ({ page: 'projects' })],
-  ['statistics', ([a, b]) => statisticsRoute(oneOf(statisticsTabs, a, 'overview'), b === 'cost' ? 'cost' : 'findings')],
+  ['statistics', ([a, b]) => statisticsRoute(oneOf(statisticsTabs, a, 'overview'), oneOf(reviewsParts, b, 'findings'))],
   ['boards', ([a, b]) => ({ page: 'boards', boardId: a || null, taskId: b || undefined })],
   ['knowledge', ([a]) => ({ page: 'knowledge', noteId: a || null })],
   ['experiments', ([a]) => ({ page: 'experiments', experimentId: a || undefined })],
@@ -167,7 +168,7 @@ const routeFormatters: { [P in PrototypeRoute['page']]: (route: RouteOf<P>) => (
       ? ['library']
       : ['library', route.name, route.version ?? (route.preventionTag ? 'main' : null), route.preventionTag ?? null],
   projects: () => ['projects'],
-  statistics: (route) => ['statistics', route.tab, route.tab === 'reviews' && route.part === 'cost' ? 'cost' : null],
+  statistics: (route) => ['statistics', route.tab, route.tab === 'reviews' && route.part !== 'findings' ? route.part : null],
   boards: (route) => ['boards', route.boardId, route.taskId ?? null],
   knowledge: (route) => ['knowledge', route.noteId],
   experiments: (route) => ['experiments', route.experimentId ?? null],

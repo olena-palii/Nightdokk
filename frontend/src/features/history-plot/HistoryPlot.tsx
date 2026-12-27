@@ -23,7 +23,7 @@ function Column<B extends HistoryBar>({ bar, top, look, guided }: { bar: B; top:
   const height = percent(Math.min(1, bar.value / top));
   return (
     <ChartMark
-      title={`Pull request #${String(bar.pullRequest)}`}
+      title={`PR #${String(bar.pullRequest)}`}
       facts={look.factsOf(bar)}
       header={look.headerOf(bar)}
       className={cx('group block w-full hover:bg-hover', !look.footOf && 'pb-2')}>
