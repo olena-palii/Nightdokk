@@ -33,14 +33,6 @@ def _device(row: sqlite3.Row) -> Device:
     )
 
 
-def _can_be_read(row: sqlite3.Row) -> bool:
-    try:
-        _device(row)
-    except (TypeError, ValueError):
-        return False
-    return True
-
-
 def _tokens_with_access(conn: sqlite3.Connection) -> set[bytes] | None:
     try:
         if conn.execute("SELECT 1 FROM remote_access").fetchone() is None:
@@ -63,10 +55,8 @@ def keep_only_current_access(copy: Path, current: sqlite3.Connection | None) -> 
         conn.execute("PRAGMA foreign_keys = ON")
         if allowed is None:
             conn.execute("DELETE FROM remote_access")
-        conn.row_factory = sqlite3.Row
-        for row in conn.execute("SELECT * FROM connected_devices").fetchall():
-            token = row["token_digest"]
-            if token not in (allowed or ()) or not _can_be_read(row):
+        for (token,) in conn.execute("SELECT token_digest FROM connected_devices").fetchall():
+            if token not in (allowed or ()):
                 conn.execute("DELETE FROM connected_devices WHERE token_digest = ?", (token,))
 
 
