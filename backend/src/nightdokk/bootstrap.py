@@ -86,6 +86,7 @@ from nightdokk.core.ports import (
 from nightdokk.core.run_capacity import MAX_WORKING_RUNS
 from nightdokk.features.analytics import feature as analytics
 from nightdokk.features.doctor import feature as doctor
+from nightdokk.features.installation import feature as installation
 from nightdokk.features.issues import feature as issues
 from nightdokk.features.local_checks import feature as local_checks
 from nightdokk.features.prototype_link import feature as prototype_link
@@ -111,7 +112,7 @@ class SessionRuntime:
     clock: ClockPort
     home: Path
     code: Path | None = None
-    update_command: updates.UpdateCommand | None = None
+    update_command: installation.UpdateCommand | None = None
 
 
 @dataclass(frozen=True)
@@ -298,7 +299,9 @@ def _compose(
         ),
     )
     code = None if runtime.code is None else GitCodeRepository(git_binary, runtime.code)
-    updates.install(app, code, clock, runtime.update_command)
+    version = updates.install(app, code, clock)
+    commit_of_folder = None if code is None else code.commit
+    installation.install(app, runtime.update_command, commit_of_folder, version.status)
     return app, service
 
 

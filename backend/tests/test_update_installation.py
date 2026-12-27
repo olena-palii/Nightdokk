@@ -18,9 +18,10 @@ from nightdokk.adapters.update_command import NodeUpdateCommand
 from nightdokk.core.ports import UpdateCommandError, VcsError
 from nightdokk.features.connected_devices.service import DeviceRegistry
 from nightdokk.features.device_gate.api import DeviceGate
-from nightdokk.features.updates.api import build_updates_router
-from nightdokk.features.updates.models import CommandStatus, UpdateStatus
-from nightdokk.features.updates.service import InstallationService, UpdateCommand, UpdateService
+from nightdokk.features.installation.api import build_installation_router
+from nightdokk.features.installation.models import CommandStatus
+from nightdokk.features.installation.service import InstallationService, UpdateCommand
+from nightdokk.features.updates.models import UpdateStatus
 from support import GIT
 
 OLD, NEW = "a" * 40, "b" * 40
@@ -69,8 +70,9 @@ def _app(
 ) -> FastAPI:
     running = UpdateStatus.model_validate({**dict(BEHIND), **version})
     app = FastAPI()
-    installation = InstallationService(command, folder, lambda: running)
-    app.include_router(build_updates_router(UpdateService(None, FakeClock()), installation))
+    commit_of_folder = folder or (lambda: running.commit or "")
+    installation = InstallationService(command, commit_of_folder, lambda: running)
+    app.include_router(build_installation_router(installation))
     return app
 
 
@@ -226,6 +228,29 @@ def test_a_folder_with_other_code_than_the_running_version_runs_nothing(tmp_path
     head.side_effect = VcsError("no git")
     assert (page.get(INSTALL).status_code, page.post(INSTALL).status_code) == (503, 503)
     assert not said.exists()
+
+
+def test_nothing_runs_while_the_running_commit_is_unknown(tmp_path: Path) -> None:
+    said = tmp_path / "arguments"
+    page = _page(_command(tmp_path, f'echo "$@" >> "{said}"'), commit=None)
+
+    assert "which commit" in _shown(page)["blocked"]
+    assert page.post(INSTALL).status_code == 409
+    assert not said.exists()
+
+
+@pytest.mark.parametrize(
+    ("commits", "answer", "starts"), [([OLD, NEW], 409, 0), ([OLD, OLD, NEW], 202, 1)]
+)
+def test_the_folder_is_compared_before_every_launch(
+    commits: list[str], answer: int, starts: int
+) -> None:
+    command = FakeCommand()
+
+    pressed = _local(_app(command, Mock(side_effect=commits))).post(INSTALL)
+
+    assert (pressed.status_code, command.starts) == (answer, starts)
+    assert "other code" in pressed.text
 
 
 def test_only_a_nightdokk_that_npm_start_runs_updates_itself() -> None:

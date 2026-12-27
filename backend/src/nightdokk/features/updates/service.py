@@ -1,21 +1,10 @@
 import logging
-from collections.abc import Callable
 from datetime import datetime, timedelta
 from threading import Event, Lock
 from typing import Protocol
 
-from pydantic import ValidationError
-
-from nightdokk.core.ports import ClockPort, MainComparison, RunningCode, UpdateCommandError
-from nightdokk.features.updates.models import (
-    CommandStatus,
-    Installation,
-    MissingCommit,
-    UpdateState,
-    UpdateStatus,
-    installation_of,
-    reason_not_to_update,
-)
+from nightdokk.core.ports import ClockPort, MainComparison, RunningCode
+from nightdokk.features.updates.models import MissingCommit, UpdateState, UpdateStatus
 
 _logger = logging.getLogger(__name__)
 _CHECK_INTERVAL = timedelta(minutes=30)
@@ -24,19 +13,8 @@ _TICK_SECONDS = 10
 _LISTED_COMMITS = 100
 _SHORT_COMMIT = 7
 
-_OTHER_CODE = (
-    "The folder of Nightdokk has other code than the version that runs, so a failed update "
-    "could not go back. Stop Nightdokk on the computer, run npm start and update again."
-)
-_NOT_BY_NPM_START = (
-    "Nightdokk cannot update itself the way it was started. "
-    "Stop it on the computer and run npm start."
-)
-
 
 class CodeRepository(Protocol):
-    def commit(self) -> str: ...
-
     def running_code(self) -> RunningCode: ...
 
     def has_remote(self) -> bool: ...
@@ -149,61 +127,3 @@ class UpdateService:
             ],
             checked_at=self._clock.now(),
         )
-
-
-class UpdateRefusedError(RuntimeError):
-    pass
-
-
-class UpdateCommand(Protocol):
-    def status(self) -> str: ...
-
-    def start(self, running: str) -> str | None: ...
-
-
-class InstallationService:
-    def __init__(
-        self,
-        command: UpdateCommand | None,
-        commit_of_folder: Callable[[], str] | None,
-        version: Callable[[], UpdateStatus],
-    ) -> None:
-        self._command = command
-        self._commit_of_folder = commit_of_folder
-        self._version = version
-
-    def status(self) -> Installation:
-        version = self._version()
-        if self._command is None:
-            return Installation(blocked=_NOT_BY_NPM_START, running_commit=version.commit)
-        running = version.commit
-        if running and self._commit_of_folder and self._commit_of_folder() != running:
-            return Installation(blocked=_OTHER_CODE, running_commit=running)
-        shown = installation_of(_read(self._command), version.commit)
-        return Installation.model_validate(
-            {
-                **dict(shown),
-                "blocked": None if shown.is_under_way else reason_not_to_update(version),
-                "running_commit": version.commit,
-            }
-        )
-
-    def start(self) -> Installation:
-        before = self.status()
-        if before.is_under_way:
-            return before
-        running = before.running_commit
-        if self._command is None or running is None or before.blocked is not None:
-            raise UpdateRefusedError(before.blocked)
-        problem = self._command.start(running)
-        after = self.status()
-        if problem is not None and not after.is_under_way:
-            raise UpdateRefusedError(problem)
-        return after
-
-
-def _read(command: UpdateCommand) -> CommandStatus:
-    try:
-        return CommandStatus.model_validate_json(command.status())
-    except ValidationError as exc:
-        raise UpdateCommandError("npm run update -- --status printed something else") from exc

@@ -1,7 +1,7 @@
 from hypothesis import given
 from hypothesis import strategies as st
 
-from nightdokk.features.updates.models import (
+from nightdokk.features.installation.models import (
     CommandStatus,
     InstalledVersion,
     UpdateRecord,

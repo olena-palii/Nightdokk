@@ -386,8 +386,11 @@ model {
         update_copy = module 'update_copy/' {
           description 'Copies the database before an update and puts the copy back when the update fails'
         }
+        installation = module 'installation/' {
+          description 'Starts an update and shows its state'
+        }
         updates = module 'updates/' {
-          description 'Says which commit is running and how far it is behind main, and starts an update'
+          description 'Says which commit is running and how far it is behind main'
         }
 
         // The same five parts in every feature folder: `*` stands for the feature's name.
@@ -602,7 +605,9 @@ model {
   control.features.update_copy -[uses]-> control.features.connected_devices 'keeps removed devices out through'
   control.features.update_copy -[uses]-> control.adapters.sqlite 'copies the database through'
   control.features.updates -[uses]-> control.core.ports 'reads the time and compares commits through'
-  control.features.updates -[uses]-> control.features.remote_access 'refuses other sites through'
+  control.features.installation -[uses]-> control.features.updates 'reads the running version from'
+  control.features.installation -[uses]-> control.features.remote_access 'refuses other sites through'
+  control.features.installation -[uses]-> control.core.ports 'starts an update through'
   control.features.issues -[uses]-> control.adapters.sqlite 'stores issues and reads runs through'
   control.features.issues -[uses]-> control.core.ports 'uses'
   control.features.local_checks -[uses]-> control.services.sessions 'starts check containers through the session host of'
