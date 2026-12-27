@@ -208,6 +208,40 @@ def test_a_press_during_a_start_gets_its_result_also_when_it_failed(
     assert command.starts == 2
 
 
+def test_a_failure_that_no_page_has_seen_is_shown_before_another_try() -> None:
+    page = Page()
+    page.client.post(INSTALL)
+    page.command.now("failed", problem="no network")
+    shown = page.client.post(INSTALL)
+    assert (shown.status_code, shown.json()["installation"]["phase"]) == (202, "failed")
+    assert page.command.starts == 1
+
+    page.command.update = {"id": "of a terminal", "phase": "failed", "problem": "disk is full"}
+    shown = page.client.post(INSTALL).json()["installation"]
+    assert (shown["problem"], page.command.starts) == ("disk is full", 1)
+
+    page.client.post(INSTALL)
+    assert page.command.starts == 2
+
+
+def test_a_state_that_became_unreadable_refuses_an_update() -> None:
+    page = Page()
+    page.command.now("failed", problem="no network")
+    page.later(0)
+    page.command.output = "not JSON"
+
+    assert page.client.post(INSTALL).status_code == 409
+    assert page.command.starts == 0
+
+
+def test_missing_commits_cannot_be_installed_once_the_remote_is_gone() -> None:
+    page = Page()
+    gone = {"state": "no_remote", "checked_at": page.clock.now()}
+    page.version = RunningVersion.model_validate({**dict(page.version), **gone})
+
+    assert "no remote named origin" in _refusal(page)
+
+
 def test_an_update_is_judged_by_the_comparison_after_the_state_was_read() -> None:
     page = Page()
     command = page.command
@@ -485,7 +519,12 @@ def test_a_copy_that_cannot_be_updated_says_why() -> None:
 
 
 @pytest.mark.parametrize(
-    ("state", "reason"), [("checking", "is comparing"), ("check_failed", "could not be compared")]
+    ("state", "reason"),
+    [
+        ("checking", "is comparing"),
+        ("check_failed", "could not be compared"),
+        ("no_remote", "no remote named origin"),
+    ],
 )
 def test_without_a_comparison_it_is_not_said_that_nothing_is_missing(
     state: str, reason: str

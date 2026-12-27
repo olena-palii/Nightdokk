@@ -121,6 +121,8 @@ def reason_not_to_update(
             "This version has commits that main does not have, and an update would leave them "
             "out. Update on the computer with npm run update."
         )
+    if version.state == "no_remote":
+        return "The repository Nightdokk runs from has no remote named origin."
     if version.checked_at is None and version.behind == 0:
         if version.state == "checking":
             return "Nightdokk is comparing this version with main."

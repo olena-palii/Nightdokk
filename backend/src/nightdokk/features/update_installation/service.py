@@ -21,6 +21,7 @@ _logger = logging.getLogger(__name__)
 _NO_COMMAND = "This copy of Nightdokk cannot update itself. Start Nightdokk with npm start."
 _NOT_READ = "The state of the last update cannot be read."
 _UNDER_WAY = ("preparing", "switching")
+_CHANGING = ("preparing", *SWITCHING)
 _READ_AGAIN = timedelta(seconds=30)
 _READ_AGAIN_UNDER_WAY = timedelta(seconds=1)
 
@@ -75,11 +76,12 @@ class InstallationService:
             return self._shown()
 
     def start(self) -> UpdateStatus:
-        starts_before = self._starts
+        starts_before, seen = self._starts, self._known
         with self._lock:
             self._read()
             shown = self._shown()
-            if _is_under_way(shown) or self._starts != starts_before:
+            is_news = _has_news(seen, self._known)
+            if _is_under_way(shown) or is_news or self._starts != starts_before:
                 return shown
             blocked = shown.installation.blocked
             if self._command is None or blocked is not None:
@@ -105,7 +107,7 @@ class InstallationService:
         if self._read_at is None:
             return True
         update = self._known and self._known.update
-        changes = update is not None and update.phase in ("preparing", *SWITCHING)
+        changes = update is not None and update.phase in _CHANGING
         interval = _READ_AGAIN_UNDER_WAY if changes else _READ_AGAIN
         return self._clock.now() - self._read_at >= interval
 
@@ -159,6 +161,17 @@ def _ask(command: UpdateCommand) -> CommandStatus | None:
     except (UpdateCommandError, ValidationError) as exc:
         _logger.warning("The state of the last update cannot be read: %s", exc)
         return None
+
+
+def _has_news(before: CommandStatus | None, now: CommandStatus | None) -> bool:
+    if before is None or now is None:
+        return False
+    return _attempt(before) != _attempt(now)
+
+
+def _attempt(status: CommandStatus) -> tuple[str, bool] | None:
+    update = status.update
+    return None if update is None else (update.id, update.phase in _CHANGING)
 
 
 def _is_under_way(shown: UpdateStatus) -> bool:
