@@ -109,6 +109,15 @@ def test_the_count_is_complete_when_the_list_is_cut(origin: Path, installed: Pat
     assert [commit.title for commit in comparison.missing] == ["Change 3", "Change 2", "Change 1"]
 
 
+def test_titles_keep_their_letters_in_any_output_encoding(origin: Path, installed: Path) -> None:
+    _git(installed, "config", "i18n.logOutputEncoding", "ISO-8859-1")
+    _commit(origin, "feat: open the Caf\u00e9")
+
+    status = _checked(installed).status()
+
+    assert [commit.title for commit in status.missing] == ["feat: open the Caf\u00e9"]
+
+
 def test_the_version_stays_the_one_read_at_startup(origin: Path, installed: Path) -> None:
     old = _git(installed, "rev-parse", "HEAD")
     service = _service(installed)

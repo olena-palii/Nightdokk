@@ -69,6 +69,7 @@ class GitCodeRepository:
         listing = self._run(
             "rev-list",
             "--no-commit-header",
+            "--encoding=UTF-8",
             "--format=%H %s",
             f"--max-count={limit}",
             latest,

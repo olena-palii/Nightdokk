@@ -18,11 +18,11 @@ def install(app: FastAPI, code: CodeRepository | None, clock: ClockPort) -> None
 
     @asynccontextmanager
     async def lifespan(running: FastAPI) -> AsyncGenerator[Mapping[str, Any]]:
-        async with started(running) as state:
-            Thread(target=service.keep_checking, daemon=True).start()
-            try:
+        try:
+            async with started(running) as state:
+                Thread(target=service.keep_checking, daemon=True).start()
                 yield state or {}
-            finally:
-                await asyncio.to_thread(service.stop)
+        finally:
+            await asyncio.to_thread(service.stop)
 
     app.router.lifespan_context = lifespan
