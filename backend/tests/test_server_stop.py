@@ -93,8 +93,8 @@ class Server:
         assert (self.fifos / "preparing").read_text(encoding="utf-8") == "started\n"
         return request
 
-    def stop(self) -> None:
-        self.process.send_signal(signal.SIGTERM)
+    def stop(self, sent: signal.Signals = signal.SIGTERM) -> None:
+        self.process.send_signal(sent)
         self.wait_for("Waiting for connections to close")
 
 
@@ -195,3 +195,30 @@ def test_sigterm_gives_up_on_a_session_still_preparing_at_the_deadline(
     request.join(_SAFETY)
     assert [status for status, _ in server.created] == [500]
     assert [state for _, state, _ in _rows(tmp_path)] == ["provisioning"]
+
+
+@pytest.mark.parametrize("server", [60], indirect=True)
+def test_a_restart_waits_for_a_session_being_prepared_and_asks_to_be_started_again(
+    server: Server, tmp_path: Path
+) -> None:
+    request = server.create_session(tmp_path / "repo")
+    server.stop(signal.SIGUSR1)
+    assert server.process.poll() is None
+    (server.fifos / "release").write_text("go\n", encoding="utf-8")
+
+    request.join(_SAFETY)
+    assert server.process.wait(_SAFETY) == 75
+    assert [state for _, state, _ in _rows(tmp_path)] == ["running"]
+
+
+@pytest.mark.parametrize("server", [60], indirect=True)
+def test_sigterm_during_a_restart_does_not_ask_to_be_started_again(
+    server: Server, tmp_path: Path
+) -> None:
+    request = server.create_session(tmp_path / "repo")
+    server.stop(signal.SIGUSR1)
+    server.process.send_signal(signal.SIGTERM)
+    (server.fifos / "release").write_text("go\n", encoding="utf-8")
+
+    request.join(_SAFETY)
+    assert server.process.wait(_SAFETY) == -signal.SIGTERM
