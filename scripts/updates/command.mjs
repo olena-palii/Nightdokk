@@ -53,11 +53,15 @@ export class UpdateCommand {
 
   status() {
     const store = new UpdateStore(this.#versions);
-    const state = store.read();
+    let state = store.read();
+    const lock = state.update?.phase === 'preparing' && holdLock(this.#versions, 'update');
+    if (lock) {
+      state = store.read();
+      if (state.update.phase === 'preparing') state = { ...state, update: afterACut(state.update) };
+      lock.release();
+    }
     store.close();
-    const cutOff = state.update?.phase === 'preparing' && !isHeld(this.#versions, 'update');
-    const update = cutOff ? afterACut(state.update) : state.update;
-    return { ...state, update, supervised: isHeld(this.#versions, 'supervisor') };
+    return { ...state, supervised: isHeld(this.#versions, 'supervisor') };
   }
 
   async run({ to = null } = {}) {
