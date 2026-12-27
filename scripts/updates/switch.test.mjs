@@ -154,6 +154,39 @@ test('a new version that cannot be saved is not accepted', async (context) => {
   assert.equal(store.read().current, null);
 });
 
+for (const failing of ['trying', 'failed']) {
+  test(`a switch that cannot be saved as "${failing}" is tried once, not again and again`, async (context) => {
+    context.mock.timers.enable({ apis: ['setInterval'] });
+    const { project, store, said, tools, start } = world(context);
+    if (failing === 'failed') said.make = null;
+    const { next, accept, versions } = start();
+    let restarts = 0;
+    versions.watch(() => restarts++);
+    context.mock.timers.tick(1_000);
+    const change = UpdateStore.prototype.change;
+    context.mock.method(UpdateStore.prototype, 'change', function run(edit) {
+      return change.call(this, (state) => {
+        const next = edit(state);
+        if (next?.update.phase === failing) throw new Error('database or disk is full');
+        return next;
+      });
+    });
+    assert.equal(await next(project, tools), project);
+    assert.equal(accept(project), true);
+    context.mock.timers.tick(5_000);
+    assert.deepEqual([restarts, store.read().update.phase], [1, 'claimed']);
+  });
+}
+
+test('the code of the checkout is started also when a killed update left a waiting version', async (context) => {
+  const { project, store, to, tools, start } = world(context, { phase: 'preparing' });
+  store.change((state) => ({ ...state, update: { ...state.update, to: null, waiting: to } }));
+  const { next, versions } = start();
+  versions.dropWaiting();
+  assert.equal(await next(project, tools), project);
+  assert.equal(store.read().update.phase, 'failed');
+});
+
 test('a waiting version is dropped when the code of the checkout is asked for', async (context) => {
   const { project, store, tools, start } = world(context);
   const { next, versions } = start();

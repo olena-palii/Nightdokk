@@ -164,7 +164,9 @@ export async function runUpdate(args, places) {
   const update = await command.run({ to }).catch((error) => ({ phase: 'failed', problem: error.message }));
   const failed = Boolean(update.problem) || SWITCHING.includes(update.phase);
   const lines =
-    update.problem && update.phase === 'ready' ? [`Nothing was updated. ${update.problem}`] : describe(update, command.status().supervised);
+    update.problem && update.phase === 'ready'
+      ? [`Nothing was updated. ${update.problem}`]
+      : describe(update, SWITCHING.includes(update.phase) && command.status().supervised);
   for (const line of lines) (failed ? console.error : console.log)(line);
   return failed ? 1 : 0;
 }
