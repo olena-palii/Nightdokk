@@ -1,16 +1,14 @@
 import logging
 import sqlite3
 from collections.abc import Generator, Iterable
-from contextlib import closing, contextmanager
+from contextlib import contextmanager
 from datetime import datetime
-from pathlib import Path
 from uuid import UUID
 
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.features.connected_devices.models import Device, NetworkAddress
 
 _logger = logging.getLogger(__name__)
-_UNREADABLE = (sqlite3.SQLITE_ERROR, sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB)
 
 
 @contextmanager
@@ -31,33 +29,6 @@ def _device(row: sqlite3.Row) -> Device:
         expires_at=datetime.fromisoformat(row["expires_at"]),
         seen_saved_at=seen,
     )
-
-
-def _tokens_with_access(conn: sqlite3.Connection) -> set[bytes] | None:
-    try:
-        if conn.execute("SELECT 1 FROM remote_access").fetchone() is None:
-            return None
-        return {row[0] for row in conn.execute("SELECT token_digest FROM connected_devices")}
-    except sqlite3.Error as error:
-        if (error.sqlite_errorcode or 0) & 0xFF not in _UNREADABLE:
-            raise
-        _logger.warning("Remote access is turned off: its devices cannot be read", exc_info=True)
-        return None
-
-
-def keep_only_current_access(copy: Path, current: sqlite3.Connection | None) -> None:
-    allowed = None if current is None else _tokens_with_access(current)
-    with closing(sqlite3.connect(copy)) as conn, conn:
-        table = conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'connected_devices'")
-        if table.fetchone() is None:
-            return
-        conn.execute("PRAGMA fullfsync = ON")
-        conn.execute("PRAGMA foreign_keys = ON")
-        if allowed is None:
-            conn.execute("DELETE FROM remote_access")
-        for (token,) in conn.execute("SELECT token_digest FROM connected_devices").fetchall():
-            if token not in (allowed or ()):
-                conn.execute("DELETE FROM connected_devices WHERE token_digest = ?", (token,))
 
 
 class SqliteRemoteAccessStore:

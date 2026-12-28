@@ -38,6 +38,8 @@ const descriptionOf = (element) => {
 
 const sourceFileOf = (uri) => (uri.startsWith('file:') ? path.relative(ROOT, fileURLToPath(uri)).split(path.sep).join('/') : uri);
 
+export const bySource = (a, b) => path.basename(a.file).localeCompare(path.basename(b.file)) || a.line - b.line;
+
 export async function readModel(likec4) {
   if (likec4.hasErrors()) {
     const errors = likec4.getErrors().map((error) => `  ${error.sourceFsPath}:${error.line} ${error.message}`);
@@ -66,7 +68,8 @@ export async function readModel(likec4) {
         file: location ? sourceFileOf(location.uri) : MODEL_DIR,
         line: location ? location.range.start.line + 1 : 0,
       };
-    });
+    })
+    .sort(bySource);
   const modules = elements
     .filter((element) => listOf(element, 'file').length > 0)
     .map((element) => ({ id: element.id, file: listOf(element, 'file')[0], parent: element.id.split('.').slice(0, -1).join('.') }));

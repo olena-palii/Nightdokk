@@ -307,7 +307,7 @@ Before an update changes the database schema, Nightdokk copies the database to `
 
 8. Run `npm start` in the project folder. After a later `npm run update` it starts installed versions again.
 
-Whatever was saved after the copy was made is lost. If the update added no migration, there is nothing to restore.
+Whatever was saved after the copy was made is lost. This includes removals: a device that you removed since then has access again, and remote access that you turned off since then is on again, so check both in Settings. If the update added no migration, there is nothing to restore.
 
 ## Commit hooks
 

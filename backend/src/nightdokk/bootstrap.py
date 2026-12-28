@@ -96,7 +96,6 @@ from nightdokk.features.local_checks import feature as local_checks
 from nightdokk.features.prototype_link import feature as prototype_link
 from nightdokk.features.remote_access import feature as remote_access
 from nightdokk.features.settings import feature as settings
-from nightdokk.features.update_copy import feature as update_copy
 from nightdokk.features.update_try import feature as update_try
 from nightdokk.features.updates import feature as updates
 
@@ -476,8 +475,6 @@ def main() -> None:
         sys.exit(_doctor(sys.argv[2:]))
     if sys.argv[1:2] == ["prototype-link"]:
         sys.exit(_prototype_link(sys.argv[2:]))
-    if sys.argv[1:2] == ["update-copy"]:
-        sys.exit(update_copy.run(sys.argv[2:], _database_files_from_env().path, _lock_database))
     if sys.argv[1:] == ["update-try"]:
         sys.exit(update_try.run(build_app_from_env, when_stdin_closes))
     parser = argparse.ArgumentParser(prog="nightdokk")
