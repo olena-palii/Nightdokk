@@ -161,6 +161,19 @@ test('a crash or a new start after an update of only the page starts its version
   assert.equal(await again.next(), page.folder);
 });
 
+test('after an update of only the page its version stays the chosen one when its first start fails', async (context) => {
+  const { store, seconds, offer, next, failed } = await runningInstalled(context);
+  const page = offer('c');
+  seconds(1);
+  assert.equal(await next(), page.folder);
+  assert.equal(failed('It did not become healthy'), false);
+  assert.equal(await next(), page.folder);
+
+  offer('d', null);
+  assert.equal(await next(), store.read().update.to.folder);
+  assert.equal(store.read().update.from.folder, page.folder);
+});
+
 test('a crash before the new page is shown starts the new version as a whole', async (context) => {
   const { store, shown, offer, next } = await runningInstalled(context);
   const page = offer('c');
