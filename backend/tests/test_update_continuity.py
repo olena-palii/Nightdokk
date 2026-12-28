@@ -34,8 +34,10 @@ class WorkingAgent(FakeExecutionNode):
         self.followed = Semaphore(0)
         self.finishes = Event()
         self.ended = Event()
+        self.ended.set()
 
     def stream_logs(self, container_id: str) -> Iterator[str]:
+        self.ended.clear()
         try:
             yield from self.lines[:2]
             self.followed.release()
