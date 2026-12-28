@@ -1,8 +1,8 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 
 from nightdokk.features.remote_access.api import known_visitor
 from nightdokk.features.updates.models import UpdateStatus
-from nightdokk.features.updates.service import UpdateService
+from nightdokk.features.updates.service import CheckStoppedError, UpdateService
 
 
 def build_updates_router(service: UpdateService) -> APIRouter:
@@ -14,6 +14,9 @@ def build_updates_router(service: UpdateService) -> APIRouter:
 
     @router.post("/check", dependencies=[Depends(known_visitor)])
     def check_for_updates() -> UpdateStatus:
-        return service.check_now()
+        try:
+            return service.check_now()
+        except CheckStoppedError as exc:
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
 
     return router

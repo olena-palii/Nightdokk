@@ -462,6 +462,6 @@ def test_a_stop_ends_the_fetch_that_a_request_waits_for(
     server.process.send_signal(sent)
 
     answer = connection.getresponse()
-    assert (answer.status, json.loads(answer.read())["checked_at"]) == (200, None)
+    assert (answer.status, json.loads(answer.read())) == (503, {"detail": "Nightdokk is stopping"})
     connection.close()
     assert server.process.wait(_SAFETY) == (75 if sent == signal.SIGUSR1 else -signal.SIGTERM)

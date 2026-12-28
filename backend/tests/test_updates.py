@@ -18,7 +18,7 @@ from nightdokk.app.session_host import SessionStorage
 from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
 from nightdokk.core.flags import FeatureFlags
 from nightdokk.core.ports import MainComparison, VcsError
-from nightdokk.features.updates.service import NpmStart, UpdateService
+from nightdokk.features.updates.service import CheckStoppedError, NpmStart, UpdateService
 from support import GIT
 
 START_SCRIPTS = {"scripts/run.mjs": None}
@@ -756,3 +756,16 @@ def test_a_page_checks_now_and_a_page_of_another_site_cannot(
     checked = page.post("/api/updates/check", headers={"Origin": here})
     assert (checked.status_code, checked.json()["behind"]) == (200, 1)
     assert page.get("/api/updates").json() == checked.json()
+
+
+def test_a_check_that_a_stop_interrupts_does_not_answer_with_the_last_result(
+    installed: Path,
+) -> None:
+    stopping = Event()
+    code = GitCodeRepository(Path(GIT), installed)
+    service = UpdateService(code, FakeClock(), NpmStart(START_SCRIPTS), stopping.is_set)
+    assert service.check_now().state == "up_to_date"
+    stopping.set()
+
+    with pytest.raises(CheckStoppedError):
+        service.check_now()

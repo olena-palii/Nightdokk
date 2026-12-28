@@ -63,6 +63,11 @@ def _changed(status: UpdateStatus, **changes: object) -> UpdateStatus:
     return UpdateStatus.model_validate(status.model_dump() | changes)
 
 
+class CheckStoppedError(Exception):
+    def __init__(self) -> None:
+        super().__init__("Nightdokk is stopping")
+
+
 class UpdateService:
     def __init__(
         self,
@@ -111,7 +116,9 @@ class UpdateService:
     def check_now(self) -> UpdateStatus:
         with self._checking:
             self._check_main(only_if_due=False)
-        return self.status()
+            if self._is_stopped():
+                raise CheckStoppedError
+            return self.status()
 
     def _check_main(self, *, only_if_due: bool) -> None:
         shown = self._not_compared()

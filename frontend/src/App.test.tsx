@@ -195,6 +195,22 @@ describe('the product Settings page', () => {
     expect(await screen.findByRole('button', { name: 'Check now' })).toBeEnabled();
   });
 
+  it('says that a check failed also when a check in the background worked meanwhile', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    window.location.hash = '#/settings/update';
+    let fail = () => {};
+    answerChecks(() => new Promise((_, reject) => (fail = () => reject(new Error('signal timed out')))));
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Check now' }));
+    settings['/api/updates'] = { ...currentVersion, checked_at: new Date().toISOString() };
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(screen.getByText('now')).toBeInTheDocument();
+
+    fail();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('signal timed out');
+  });
+
   it('stops saying the version is up to date when Nightdokk does not answer', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     window.location.hash = '#/settings/update';
