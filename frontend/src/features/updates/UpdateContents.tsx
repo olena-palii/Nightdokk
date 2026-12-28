@@ -3,14 +3,14 @@ import { updateContents, type RunningVersion } from '@/domain/updates';
 import { Commits } from './Commits';
 
 interface Props {
-  version: RunningVersion;
+  version: RunningVersion | null;
   canInstall: boolean;
   children: ReactNode;
 }
 
 export function UpdateContents({ version, canInstall, children }: Props) {
-  const contents = updateContents(version);
-  if (contents === null) return children;
+  const contents = version && updateContents(version);
+  if (!contents) return children;
   return (
     <section aria-label="What this update brings" className="space-y-3">
       <div>

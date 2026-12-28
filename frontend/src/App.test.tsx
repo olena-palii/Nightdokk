@@ -343,6 +343,29 @@ describe('the product Settings page', () => {
       expect(screen.getByRole('button', { name: 'Update and reload' })).toBeEnabled();
     });
 
+    it('does not ask to stop Nightdokk once an update was asked for', async () => {
+      await answers({ phase: 'done', start_again: true, image_command: 'npm run image:build' });
+      expect(screen.getAllByText(/^At the computer:/)).toHaveLength(2);
+      const answering = globalThis.fetch;
+      let accept = () => {};
+      vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+        init?.method === 'POST'
+          ? new Promise((resolve) => (accept = () => void reply(notStarted, 202).then(resolve)))
+          : answering(url, init),
+      );
+      await press();
+      expect(screen.getByText('Starting')).toBeInTheDocument();
+      expect(screen.queryByText(/^At the computer:/)).not.toBeInTheDocument();
+
+      vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+      await act(async () => {
+        accept();
+        await vi.advanceTimersByTimeAsync(4_000);
+      });
+      expect(screen.getByText('Nightdokk is restarting')).toBeInTheDocument();
+      expect(screen.queryByText(/^At the computer:/)).not.toBeInTheDocument();
+    });
+
     it('stays on the page after a failed update and can try again', async () => {
       await answers({ phase: 'failed', problem: 'no network' });
       expect(screen.getByRole('alert')).toHaveTextContent('The last update failed: no network. The previous version keeps running.');

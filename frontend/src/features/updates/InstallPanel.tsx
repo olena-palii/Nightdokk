@@ -91,22 +91,13 @@ function Installing({ version }: { version: RunningVersion | null }) {
   const isBehind = version !== null && version.behind > 0;
   const isBusy = starting || goesOn(installation);
   const canInstall = isBusy || canStart(installation);
-  const action = (
-    <>
-      {isBehind || isBusy ? <UpdateButton /> : null}
-      {startProblem === null ? null : <Problem>{startProblem}</Problem>}
-      <InstallationProblem installation={installation} />
-    </>
-  );
   return (
     <div className="space-y-3 border-t border-divider px-4 py-3 empty:hidden">
-      {version === null ? (
-        action
-      ) : (
-        <UpdateContents version={version} canInstall={canInstall}>
-          {action}
-        </UpdateContents>
-      )}
+      <UpdateContents version={version} canInstall={canInstall}>
+        {isBehind || isBusy ? <UpdateButton /> : null}
+        {startProblem === null ? null : <Problem>{startProblem}</Problem>}
+        <InstallationProblem installation={installation} />
+      </UpdateContents>
     </div>
   );
 }

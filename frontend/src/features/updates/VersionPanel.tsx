@@ -1,6 +1,7 @@
 import { formatAgo } from '@/domain/format';
 import { isUnderWay, type Installation, type InstallationView, type LastUpdate } from '@/domain/installation';
 import { minutesSince } from '@/domain/remoteAccess';
+import { useInstallationStore } from '@/store/installation';
 import { TitledPanel, useNow } from '@/ui';
 import { Commits } from './Commits';
 import { Good } from './Good';
@@ -61,12 +62,12 @@ function Content({ value }: { value: Installation }) {
     <>
       {last ? <Installed last={last} /> : null}
       {last === null ? <NoUpdate neverUpdated={neverUpdated} /> : null}
-      <AtComputer value={value} />
     </>
   );
 }
 
 function State({ installation }: { installation: InstallationView }) {
+  const { starting } = useInstallationStore();
   switch (installation.status) {
     case 'unavailable':
       return <NoUpdate neverUpdated={false} />;
@@ -74,7 +75,12 @@ function State({ installation }: { installation: InstallationView }) {
     case 'restarting':
       return installation.before ? <Content value={installation.before} /> : <p className="text-style-caption">Loading…</p>;
     case 'ready':
-      return <Content value={installation.value} />;
+      return (
+        <>
+          <Content value={installation.value} />
+          {starting ? null : <AtComputer value={installation.value} />}
+        </>
+      );
   }
 }
 
