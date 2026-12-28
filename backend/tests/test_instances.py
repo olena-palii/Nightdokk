@@ -87,7 +87,7 @@ def test_the_page_learns_how_to_build_an_old_session_image(
     folders = {"NIGHTDOKK_DB_PATH": database, "NIGHTDOKK_PROJECT_DIR": str(project)}
     done = subprocess.run(
         [sys.executable, "-c", SHOW_IMAGE],
-        env={**os.environ, **folders},
+        env={**os.environ, **folders, "NIGHTDOKK_UPDATES": "on"},
         check=True,
         capture_output=True,
         text=True,

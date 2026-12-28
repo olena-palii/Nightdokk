@@ -66,19 +66,12 @@ class InstallationService:
             raise UpdateRefusedError(_OTHER_CODE)
         return self._command, running
 
-    def _image_command(self) -> str | None:
-        return self._build_image if self._image_is_old() else None
-
     def status(self) -> Installation:
         version = self._version()
         try:
             command, running = self._checked_command()
         except UpdateRefusedError as refused:
-            return Installation(
-                blocked=str(refused),
-                running_commit=version.commit,
-                image_command=self._image_command(),
-            )
+            return Installation(blocked=str(refused), running_commit=version.commit)
         stored = _read(command)
         shown = installation_of(stored, running)
         blocked = reason_not_to_update(shown, version)
@@ -87,7 +80,7 @@ class InstallationService:
             "blocked": blocked,
             "running_commit": running,
             "run": run,
-            "image_command": self._image_command(),
+            "image_command": self._build_image if self._image_is_old() else None,
         }
         return Installation.model_validate({**dict(shown), **more})
 

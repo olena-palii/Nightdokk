@@ -144,22 +144,33 @@ def test_a_switch_that_nobody_continues_is_shown_as_stuck(
     assert ("npm start" in (installation["problem"] or "")) == (shown == "stuck")
 
 
-@pytest.mark.parametrize("command", [FakeCommand(), None])
 @pytest.mark.parametrize(
     ("checkout", "build"),
     [(False, "npm run image:build"), (True, "npm run image:build -- --here")],
 )
 def test_the_page_names_the_command_for_an_old_image_until_it_is_built(
-    command: FakeCommand | None, checkout: bool, build: str
+    checkout: bool, build: str
 ) -> None:
     is_old = Mock(side_effect=[True, False])
     app = FastAPI()
     running = RunningVersion(lambda: OLD, lambda: BEHIND, is_old, checkout)
-    service = InstallationService(command, running)
+    service = InstallationService(FakeCommand(), running)
     app.include_router(build_installation_router(service))
     page = _local(app)
 
     assert [_shown(page)["image_command"] for _ in range(2)] == [build, None]
+
+
+@pytest.mark.parametrize(("command", "folder"), [(None, OLD), (FakeCommand(), NEW)])
+def test_a_page_that_asks_for_a_restart_does_not_ask_for_an_image_yet(
+    command: FakeCommand | None, folder: str
+) -> None:
+    running = RunningVersion(lambda: folder, lambda: BEHIND, lambda: True, True)
+
+    shown = InstallationService(command, running).status()
+
+    assert "run npm start" in (shown.blocked or "")
+    assert shown.image_command is None
 
 
 @pytest.mark.parametrize(
