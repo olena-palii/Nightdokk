@@ -12,13 +12,14 @@ const LAYOUTS = [
 
 for (const { width, height, collapsed } of LAYOUTS) {
   const size = `${String(width)}x${String(height)}${collapsed ? ' with the menu collapsed' : ''}`;
-  for (const { name, route, open } of pageStates) {
+  for (const { name, route, open, modal = false } of pageStates) {
     test(`${name}: everything fits at ${size}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       if (collapsed) await collapseMenu(page);
       await page.goto(`/prototype.html#/${route}`);
       await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
       await open?.(page);
+      await expect(page.locator('[aria-modal="true"]'), 'the list marks the states with a dialog').toHaveCount(modal ? 1 : 0);
       for (const design of designs) {
         await showDesign(page, design);
         expect(await layoutProblems(page), design).toEqual([]);
