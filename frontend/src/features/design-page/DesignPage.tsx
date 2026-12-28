@@ -18,12 +18,17 @@ interface DesignPageProps {
 
 export function DesignPage({ design, backLabel, onBack }: DesignPageProps) {
   const [tab, setTab] = useState<'overview' | 'versions'>('overview');
+  const [comparisons, setComparisons] = useState(0);
+  const showChanges = () => {
+    setTab('versions');
+    setComparisons(comparisons + 1);
+  };
   return (
     <section aria-label={design.title} className="space-y-4">
       <BackRow destination={backLabel} onBack={onBack} />
       <PageHeader title={design.title} />
       <DesignFacts design={design} />
-      <ApprovalPanel design={design} onCompare={() => setTab('versions')} />
+      <ApprovalPanel design={design} onCompare={showChanges} />
       <Tabs
         label="Parts of the design"
         value={tab}
@@ -34,7 +39,7 @@ export function DesignPage({ design, backLabel, onBack }: DesignPageProps) {
         ]}
       />
       {tab === 'versions' ? (
-        <DesignVersions key={currentVersion(design)} design={design} />
+        <DesignVersions key={`${String(currentVersion(design))}-${String(comparisons)}`} design={design} />
       ) : (
         <>
           <DesignDocument design={design} text={textOf(design)} />
