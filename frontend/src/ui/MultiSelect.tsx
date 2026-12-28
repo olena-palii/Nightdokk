@@ -1,4 +1,4 @@
-import { SELECT_ALL, SelectBox, type SelectButtonProps, type SelectOption } from './SelectBox';
+import { SelectBox, type BoxOption, type SelectButtonProps, type SelectOption } from './SelectBox';
 
 export interface MultiSelectProps extends SelectButtonProps {
   values: readonly string[];
@@ -9,12 +9,13 @@ export interface MultiSelectProps extends SelectButtonProps {
 
 export function MultiSelect({ values, onChange, options, anyLabel, ...rest }: MultiSelectProps) {
   const chosen = options.filter(({ value }) => values.includes(value));
-  const all = options.length > 0 && chosen.length === options.length;
-  const labels = all ? [] : chosen.map(({ label }) => label);
+  const every = options.length > 0 && chosen.length === options.length;
+  const labels = every ? [] : chosen.map(({ label }) => label);
   const [first = anyLabel, ...others] = labels;
-  const pick = (value: string) => {
-    if (value === SELECT_ALL) onChange(all ? [] : options.map((option) => option.value));
-    else onChange(values.includes(value) ? values.filter((other) => other !== value) : [...values, value]);
+  const all: BoxOption<string> = { value: '', label: 'Select all', all: every ? 'every' : chosen.length > 0 ? 'some' : 'none' };
+  const pick = (option: BoxOption<string>) => {
+    if (option.all) onChange(every ? [] : options.map(({ value }) => value));
+    else onChange(values.includes(option.value) ? values.filter((other) => other !== option.value) : [...values, option.value]);
   };
   return (
     <SelectBox
@@ -23,8 +24,8 @@ export function MultiSelect({ values, onChange, options, anyLabel, ...rest }: Mu
       title={labels.length > 0 ? labels.join(', ') : undefined}
       value={values.join(' ')}
       shown={{ label: others.length > 0 ? `${first} +${String(others.length)}` : first }}
-      chosen={all ? [SELECT_ALL, ...values] : values}
-      options={options.length > 0 ? [{ value: SELECT_ALL, label: 'Select all' }, ...options] : options}
+      chosen={values}
+      options={options.length > 0 ? [all, ...options] : options}
       onPick={pick}
     />
   );

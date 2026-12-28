@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { MultiSelect } from './MultiSelect';
 
 const OPTIONS = ['data', 'infra', 'ui'].map((value) => ({ value, label: value }));
@@ -64,4 +64,23 @@ it('works from the keyboard, and typing a letter opens the list without choosing
   fireEvent.keyDown(trigger, { key: 'ArrowDown' });
   fireEvent.keyDown(trigger, { key: ' ' });
   expect(chosen()).toEqual(['infra', 'ui']);
+});
+
+it('tells an option without a value from Select all', () => {
+  const onChange = vi.fn();
+  const options = [{ value: '', label: 'No area' }, ...OPTIONS];
+  render(<MultiSelect aria-label="Area" anyLabel="Any area" values={['']} options={options} onChange={onChange} />);
+  fireEvent.click(screen.getByRole('combobox', { name: 'Area' }));
+  expect(ticked()).toEqual(['No area']);
+  fireEvent.click(screen.getByRole('option', { name: 'No area' }));
+  expect(onChange).toHaveBeenLastCalledWith([]);
+  fireEvent.click(screen.getByRole('option', { name: 'Select all' }));
+  expect(onChange).toHaveBeenLastCalledWith(['', 'data', 'infra', 'ui']);
+});
+
+it('shows Select all as empty while the only chosen value is no longer an option', () => {
+  render(<MultiSelect aria-label="Area" anyLabel="Any area" values={['gone']} options={OPTIONS} onChange={vi.fn()} />);
+  fireEvent.click(screen.getByRole('combobox', { name: 'Area' }));
+  const all = screen.getByRole('option', { name: 'Select all' });
+  expect(all.querySelector<HTMLInputElement>('input[type="checkbox"]')?.indeterminate).toBe(false);
 });
