@@ -440,7 +440,13 @@ export function DialogsPanelsPage() {
       <Section title="Before and after slider" className="flex-col items-stretch">
         <SwipeCompare
           label="Gallery comparison"
-          before={<div className="bg-surface-elevated p-6 text-style-body">Old text</div>}
+          before={
+            <div className="bg-surface-elevated p-6 text-style-body">
+              <p>First old line</p>
+              <p>Second old line</p>
+              <p>Last old line</p>
+            </div>
+          }
           after={<div className="bg-surface-elevated p-6 text-right text-style-body">New text</div>}
         />
       </Section>
