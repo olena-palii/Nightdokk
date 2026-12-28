@@ -152,7 +152,7 @@ describe('the product Settings page', () => {
       window.location.hash = '#/settings/update';
     });
 
-    expect(await screen.findByRole('region', { name: 'Missing commits' })).toHaveTextContent('c41e7a9fix: repair the list');
+    expect(await screen.findByRole('region', { name: 'What this update brings' })).toHaveTextContent('Repair the list');
     expect(screen.getByText('The newest 1 of 120 commits.')).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
   });
@@ -172,7 +172,7 @@ describe('the product Settings page', () => {
 
     expect(await screen.findByText('1 commit behind main')).toBeInTheDocument();
     expect(screen.queryByText('Up to date')).not.toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Missing commits' })).toHaveTextContent('fix: repair the list');
+    expect(screen.getByRole('region', { name: 'What this update brings' })).toHaveTextContent('Repair the list');
   });
 
   it('says why the last check failed until the next press, also while Nightdokk does not answer', async () => {
@@ -345,24 +345,49 @@ describe('the product Settings page', () => {
     it('says before the update what must be done at the computer', async () => {
       expect(screen.queryByRole('region', { name: 'What this update brings' })).not.toBeInTheDocument();
       const show = (brings: string[], keepsRunning = false) => {
-        settings['/api/updates'] = { ...currentVersion, state: 'behind', behind: 2, brings, keeps_running: keepsRunning };
+        const missing = [{ commit: 'c41e7a95d20b', short_commit: 'c41e7a9', title: 'fix: repair the list' }];
+        settings['/api/updates'] = { ...currentVersion, state: 'behind', behind: 1, brings, keeps_running: keepsRunning, missing };
         return act(() => vi.advanceTimersByTimeAsync(10_000));
       };
 
       await show(['page', 'start_scripts']);
       const contents = screen.getByRole('region', { name: 'What this update brings' });
-      expect(contents).toHaveTextContent('Something must be done at the computer after this update.');
-      expect(contents).toHaveTextContent('At the computer: Stop Nightdokk after the update and run npm start.');
-      expect(contents).not.toHaveTextContent('image:build');
+      expect(contents).toHaveTextContent('The interface and the start scripts change. Nightdokk restarts by itself.');
+      expect(contents).toHaveTextContent('After the update, stop Nightdokk at the computer and run npm start.');
 
       await show(['page']);
-      expect(contents).toHaveTextContent('Only the page changes. Nothing to do at the computer.');
+      expect(contents).toHaveTextContent('Only the interface changes. Nightdokk restarts by itself.');
+      expect(contents).not.toHaveTextContent('at the computer');
 
       await show(['page'], true);
-      expect(contents).toHaveTextContent('Only the page changes. Nightdokk does not restart. Nothing to do at the computer.');
+      expect(contents).toHaveTextContent('Only the interface changes. Nightdokk does not restart.');
 
+      await show(['page', 'start_scripts']);
+      expect(contents).toHaveTextContent('at the computer');
       await answers({ blocked: 'An update is not finished.' });
-      expect(screen.queryByRole('region', { name: 'What this update brings' })).not.toBeInTheDocument();
+      expect(contents).toHaveTextContent(/^What this update bringsRepair the list$/);
+    });
+
+    it('lists the five newest commits of the update, and all of them after a press', async () => {
+      const missing = ['one', 'two', 'three', 'four', 'five', 'six', 'seven'].map((name) => ({
+        commit: name,
+        short_commit: name,
+        title: `feat(ui)!: add ${name} (#1)`,
+      }));
+      settings['/api/updates'] = { ...currentVersion, state: 'behind', behind: 120, brings: ['page'], missing };
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      const contents = within(screen.getByRole('region', { name: 'What this update brings' }));
+      const shown = () => contents.getAllByRole('listitem').map((item) => item.textContent);
+      const first = ['Add one (#1)', 'Add two (#1)', 'Add three (#1)', 'Add four (#1)', 'Add five (#1)'];
+      expect(shown()).toEqual(first);
+      expect(contents.queryByText(/The newest/)).not.toBeInTheDocument();
+
+      fireEvent.click(contents.getByRole('button', { name: 'Show more (2)' }));
+      expect(contents.getByText('The newest 7 of 120 commits.')).toBeInTheDocument();
+      expect(shown()).toEqual([...first, 'Add six (#1)', 'Add seven (#1)']);
+
+      fireEvent.click(contents.getByRole('button', { name: 'Show less' }));
+      expect(shown()).toEqual(first);
     });
 
     it('says why an update cannot start and why a press was refused', async () => {

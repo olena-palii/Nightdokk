@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
-import { updateContents, versionLabel, versionNote, type ChangeKind, type RunningVersion, type UpdateState } from './updates';
+import { commitTitle, updateContents, versionLabel, versionNote, type ChangeKind, type RunningVersion, type UpdateState } from './updates';
 
 const OTHER_STATES: UpdateState[] = ['checking', 'behind', 'diverged', 'local_changes', 'no_remote', 'check_failed', 'unknown_version'];
 
@@ -73,9 +73,7 @@ it('sends someone to the computer only for the scripts of npm start', () => {
       expect(contents === null).toBe(running.behind === 0);
       if (contents === null) return;
       const needed = running.brings.includes('start_scripts');
-      expect(contents.summary.includes('Nothing to do at the computer')).toBe(!needed);
-      expect(contents.summary.includes('must be done at the computer')).toBe(needed);
-      expect(contents.changes).toHaveLength(running.brings.length);
+      expect(contents.atComputer !== null).toBe(needed);
     }),
   );
 });
@@ -89,12 +87,34 @@ it('says that Nightdokk does not restart only when this is known', () => {
   );
 });
 
-it('says that only the page changes when nothing else does', () => {
+it('says that only the interface changes when nothing else does', () => {
   fc.assert(
     fc.property(version, (running) => {
       const onlyPage = running.brings.length === 1 && running.brings[0] === 'page';
-      expect(updateContents({ ...running, behind: 1 })?.summary.startsWith('Only the page')).toBe(onlyPage);
+      expect(updateContents({ ...running, behind: 1 })?.summary.startsWith('Only the interface')).toBe(onlyPage);
     }),
     { examples: [[{ ...RUNNING, brings: ['page'] }]] },
   );
+});
+
+it.each<[ChangeKind[], string]>([
+  [[], 'Nightdokk itself does not change, only files such as documentation or tests.'],
+  [['code'], 'Only the server changes.'],
+  [['start_scripts'], 'Only the start scripts change.'],
+  [['page', 'code'], 'The interface and the server change.'],
+  [['page', 'code', 'migration'], 'The interface, the server and the database change.'],
+  [['packages', 'image'], 'The installed packages and the agent image change.'],
+])('names what changes: %j', (brings, sentence) => {
+  const restarts = brings.length === 0 || brings[0] === 'start_scripts' ? '' : ' Nightdokk restarts by itself.';
+  const slower = brings.includes('image') ? ' The update can take several minutes longer.' : '';
+  const summary = updateContents({ ...RUNNING, behind: 1, brings, keeps_running: false })?.summary;
+  expect(summary).toBe(`${sentence}${restarts}${slower}`);
+});
+
+it.each([
+  ['feat(navigation): return to the same page (#138)', 'Return to the same page (#138)'],
+  ['fix!: drop the old field', 'Drop the old field'],
+  ['Merge branch: a note', 'Merge branch: a note'],
+])('shows the title %j without its technical start', (title, shown) => {
+  expect(commitTitle(title)).toBe(shown);
 });

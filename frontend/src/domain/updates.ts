@@ -76,47 +76,51 @@ export function versionNote(version: RunningVersion): string {
   return version.has_local_changes ? `${note} Its files were changed after that commit.` : note;
 }
 
-interface Change {
-  name: string;
-  note?: string;
-  atComputer?: string;
-}
-
-const CHANGES: Record<ChangeKind, Change> = {
-  page: { name: 'The page' },
-  code: { name: 'Other code' },
-  migration: {
-    name: 'A database migration',
-    note: 'If the new version changes the database and then does not start, Nightdokk stays down until someone is at the computer.',
-  },
-  packages: { name: 'New packages', note: 'The update installs them.' },
-  image: {
-    name: 'A changed session image',
-    note: 'The update builds it, which can take several minutes. Agents that already work keep the old one.',
-  },
-  start_scripts: {
-    name: 'Changed scripts of npm start',
-    atComputer: 'Stop Nightdokk after the update and run npm start. Until then the old scripts keep running.',
-  },
+const PARTS: Record<ChangeKind, string> = {
+  page: 'the interface',
+  code: 'the server',
+  migration: 'the database',
+  packages: 'the installed packages',
+  image: 'the agent image',
+  start_scripts: 'the start scripts',
 };
 
 export interface UpdateContents {
   summary: string;
-  changes: readonly Change[];
+  atComputer: string | null;
 }
 
 type Contents = Pick<RunningVersion, 'behind' | 'brings' | 'keeps_running'>;
 
 function whatChanges(brings: readonly ChangeKind[]): string {
-  if (brings.length === 0) return 'Only files that Nightdokk does not run, such as documentation or tests. ';
-  return brings.every((kind) => kind === 'page') ? 'Only the page changes. ' : '';
+  const parts = brings.map((kind) => PARTS[kind]);
+  const last = parts.pop();
+  if (last === undefined) return 'Nightdokk itself does not change, only files such as documentation or tests.';
+  if (parts.length === 0) return `Only ${last} ${last.endsWith('s') ? 'change' : 'changes'}.`;
+  const all = `${parts.join(', ')} and ${last} change.`;
+  return all.charAt(0).toUpperCase() + all.slice(1);
 }
 
-function summaryOf({ brings, keeps_running: keepsRunning }: Contents): string {
-  if (brings.some((kind) => CHANGES[kind].atComputer)) return 'Something must be done at the computer after this update.';
-  return `${whatChanges(brings)}${keepsRunning ? 'Nightdokk does not restart. ' : ''}Nothing to do at the computer.`;
+function restart({ brings, keeps_running: keepsRunning }: Contents): string[] {
+  if (keepsRunning) return ['Nightdokk does not restart.'];
+  return brings.every((kind) => kind === 'start_scripts') ? [] : ['Nightdokk restarts by itself.'];
 }
 
 export function updateContents(version: Contents): UpdateContents | null {
-  return version.behind === 0 ? null : { summary: summaryOf(version), changes: version.brings.map((kind) => CHANGES[kind]) };
+  const { behind, brings } = version;
+  if (behind === 0) return null;
+  const sentences = [
+    whatChanges(brings),
+    ...restart(version),
+    ...(brings.includes('image') ? ['The update can take several minutes longer.'] : []),
+  ];
+  return {
+    summary: sentences.join(' '),
+    atComputer: brings.includes('start_scripts') ? 'After the update, stop Nightdokk at the computer and run npm start.' : null,
+  };
+}
+
+export function commitTitle(title: string): string {
+  const plain = title.replace(/^[a-z]+(\([^)]*\))?!?:\s+/, '');
+  return plain.charAt(0).toUpperCase() + plain.slice(1);
 }
