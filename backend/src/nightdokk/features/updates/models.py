@@ -20,7 +20,7 @@ ChangeKind = Literal["page", "code", "migration", "packages", "image", "start_sc
 
 _ORDER: tuple[ChangeKind, ...] = get_args(ChangeKind)
 _NEVER_RUNS = re.compile(
-    r"^(docs|reports|\.github|\.claude|backend/(tests|models)|frontend/e2e)/"
+    r"^(docs|reports|\.github|\.claude|backend/(tests|models)|frontend/(e2e|src/test))/"
     r"|\.md$|\.test\.\w+$"
 )
 _MIGRATION = re.compile(r"^backend/src/nightdokk/(.+/)?migrations/[^/]+\.sql$")

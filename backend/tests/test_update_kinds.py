@@ -37,6 +37,7 @@ NEVER_RUN = [
     "backend/models/update_try_model.py",
     "frontend/e2e/page-states.ts",
     "frontend/src/App.test.tsx",
+    "frontend/src/test/setup.ts",
     "scripts/supervisor.test.mjs",
 ]
 
