@@ -1,6 +1,7 @@
 import {
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -10,7 +11,10 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { cx } from './cx';
+import { FOCUSABLE } from './focusable';
 import { layoutHeight } from './keyboardRoom';
+import { useOverlay } from './overlayStack';
+import { useOutsidePress } from './useOutsidePress';
 import { visibleArea } from './visibleArea';
 
 export interface PopoverProps extends Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
@@ -111,8 +115,6 @@ function useFollowAnchor(
   return box;
 }
 
-const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
-
 function swallowNextClick(target: EventTarget | null) {
   const swallow = (event: MouseEvent) => {
     if (event.target !== target) return;
@@ -127,33 +129,26 @@ function useClosers(
   ref: RefObject<HTMLDivElement | null>,
 ) {
   const hadFocus = useRef(false);
+  const inside = useMemo(() => [ref, anchor], [ref, anchor]);
+  useOverlay(open, () => {
+    hadFocus.current = hadFocus.current || Boolean(ref.current?.contains(document.activeElement));
+    onClose();
+  });
+  useOutsidePress(open, inside, (target) => {
+    hadFocus.current = false;
+    if (target instanceof Element && target.hasAttribute('data-dialog-backdrop')) swallowNextClick(target);
+    onClose();
+  });
   useEffect(() => {
     if (!open) return undefined;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.stopPropagation();
-      hadFocus.current = hadFocus.current || Boolean(ref.current?.contains(document.activeElement));
-      onClose();
-    };
-    const onDown = (event: PointerEvent) => {
-      const target = event.target instanceof Node ? event.target : null;
-      if (target && (ref.current?.contains(target) || anchor.current?.contains(target))) return;
-      hadFocus.current = false;
-      if (target instanceof Element && target.hasAttribute('data-dialog-backdrop')) swallowNextClick(target);
-      onClose();
-    };
     const onFocusIn = () => {
       hadFocus.current = Boolean(ref.current?.contains(document.activeElement));
     };
-    document.addEventListener('keydown', onKey, true);
-    document.addEventListener('pointerdown', onDown);
     document.addEventListener('focusin', onFocusIn);
     return () => {
-      document.removeEventListener('keydown', onKey, true);
-      document.removeEventListener('pointerdown', onDown);
       document.removeEventListener('focusin', onFocusIn);
     };
-  }, [open, anchor, onClose, ref]);
+  }, [open, ref]);
   useEffect(() => {
     if (open && takeFocus) {
       const frame = requestAnimationFrame(() => ref.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus());

@@ -1,7 +1,9 @@
-import { useEffect, useId, type ReactNode } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from './Button';
 import { cx } from './cx';
+import { focusEdge, useDialogFocus } from './dialogFocus';
+import { useOverlay } from './overlayStack';
 
 export interface DialogProps {
   open: boolean;
@@ -12,19 +14,15 @@ export interface DialogProps {
   className?: string;
 }
 
-export function Dialog({ open, title, onClose, children, footer, className }: DialogProps) {
+export function Dialog({ open, ...rest }: DialogProps) {
+  return open ? <OpenDialog {...rest} /> : null;
+}
+
+function OpenDialog({ title, onClose, children, footer, className }: Omit<DialogProps, 'open'>) {
   const titleId = useId();
-
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
-
-  if (!open) return null;
+  const panel = useRef<HTMLDivElement>(null);
+  useDialogFocus(panel);
+  useOverlay(true, () => onClose());
 
   return createPortal(
     <div
@@ -35,12 +33,15 @@ export function Dialog({ open, title, onClose, children, footer, className }: Di
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}>
+      <span tabIndex={0} aria-hidden="true" onFocus={() => focusEdge(panel.current, 'last')} />
       <div
+        ref={panel}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         className={cx(
-          'flex max-h-[calc(var(--visible-height,100dvh)-2rem)] w-full max-w-lg flex-col overflow-hidden border rounded-overlay border-(--token-overlay-edge) bg-surface-elevated shadow-overlay',
+          'flex max-h-[calc(var(--visible-height,100dvh)-2rem)] w-full max-w-lg flex-col overflow-hidden border outline-none rounded-overlay border-(--token-overlay-edge) bg-surface-elevated shadow-overlay',
           className,
         )}>
         <div className="flex shrink-0 items-center justify-between border-b border-divider px-4 py-3">
@@ -54,6 +55,7 @@ export function Dialog({ open, title, onClose, children, footer, className }: Di
         <div className="min-h-0 flex-1 overflow-y-auto p-4 has-[[data-dialog-actions]]:scroll-pb-16">{children}</div>
         {footer ? <div className="flex shrink-0 items-center justify-end gap-2 border-t border-divider px-4 py-3">{footer}</div> : null}
       </div>
+      <span tabIndex={0} aria-hidden="true" onFocus={() => focusEdge(panel.current, 'first')} />
     </div>,
     document.body,
   );
