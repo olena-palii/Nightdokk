@@ -38,6 +38,11 @@ export function useLiveData<T>(
 
   const readAgain = useCallback(() => source.current?.readAgain(), []);
 
+  const refresh = useCallback(async () => {
+    readAgain();
+    await source.current?.nextAnswer();
+  }, [readAgain]);
+
   const change = useCallback(
     (update: (data: T | null) => T | null) => {
       setShown((previous) => (previous.of === of ? { ...previous, data: update(previous.data) } : previous));
@@ -46,5 +51,5 @@ export function useLiveData<T>(
     [of, readAgain],
   );
 
-  return { ...(shown.of === of ? shown : empty(of)), change, readAgain };
+  return { ...(shown.of === of ? shown : empty(of)), change, readAgain, refresh };
 }

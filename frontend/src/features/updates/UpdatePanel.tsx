@@ -1,11 +1,12 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { formatAgo } from '@/domain/format';
 import { minutesSince } from '@/domain/remoteAccess';
-import { versionLabel, versionNote, type RunningVersion } from '@/domain/updates';
+import { versionNote, type RunningVersion } from '@/domain/updates';
 import { useInstallationStore } from '@/store/installation';
 import { useUpdatesStore } from '@/store/updates';
-import { TitledPanel, useNow } from '@/ui';
+import { Button, TitledPanel, useNow } from '@/ui';
 import { InstallPanel } from './InstallPanel';
+import { VersionLabel } from './VersionLabel';
 
 function Fact({ name, children }: { name: string; children: ReactNode }) {
   return (
@@ -16,7 +17,27 @@ function Fact({ name, children }: { name: string; children: ReactNode }) {
   );
 }
 
-function Version({ version }: { version: RunningVersion }) {
+function useCheck() {
+  const { checkNow } = useUpdatesStore();
+  const [checking, setChecking] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const check = async () => {
+    setChecking(true);
+    setProblem(null);
+    try {
+      await checkNow();
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : String(error));
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  return { checking, problem, check: () => void check() };
+}
+
+function Version({ version, checkButton }: { version: RunningVersion; checkButton: ReactNode }) {
   const now = useNow();
   return (
     <TitledPanel title="Version">
@@ -25,8 +46,15 @@ function Version({ version }: { version: RunningVersion }) {
           {version.commit ? <span className="text-style-code break-all">{version.commit}</span> : 'Unknown'}
         </Fact>
         <Fact name="Status">
-          <p className="font-semibold">{versionLabel(version)}</p>
-          <p className="text-style-caption">{versionNote(version)}</p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-semibold">
+                <VersionLabel version={version} />
+              </p>
+              <p className="text-style-caption">{versionNote(version)}</p>
+            </div>
+            {version.commit ? checkButton : null}
+          </div>
         </Fact>
         <Fact name="Last successful check">
           {version.checked_at ? formatAgo(minutesSince(version.checked_at, now)) : 'None since Nightdokk started'}
@@ -57,7 +85,7 @@ function MissingCommits({ version }: { version: RunningVersion }) {
   );
 }
 
-function VersionFacts() {
+function VersionFacts({ checkButton }: { checkButton: ReactNode }) {
   const { version } = useUpdatesStore();
   const { installation } = useInstallationStore();
   if (version.status === 'loading') return <p className="text-style-caption">Loading…</p>;
@@ -71,17 +99,29 @@ function VersionFacts() {
   }
   return (
     <>
-      <Version version={version.value} />
+      <Version version={version.value} checkButton={checkButton} />
       {version.value.missing.length > 0 ? <MissingCommits version={version.value} /> : null}
     </>
   );
 }
 
 export function UpdatePanel() {
+  const { checking, problem, check } = useCheck();
   return (
     <div className="space-y-4">
       <InstallPanel />
-      <VersionFacts />
+      {problem === null ? null : (
+        <p role="alert" className="text-style-body text-danger-text">
+          Your last check failed: {problem}
+        </p>
+      )}
+      <VersionFacts
+        checkButton={
+          <Button disabled={checking} onClick={check}>
+            {checking ? 'Checking…' : 'Check now'}
+          </Button>
+        }
+      />
     </div>
   );
 }

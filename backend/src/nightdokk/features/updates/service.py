@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from threading import Event, Lock
@@ -35,7 +35,7 @@ class CodeRepository(Protocol):
 
     def has_remote(self) -> bool: ...
 
-    def fetch_main(self, stopped: Event) -> str: ...
+    def fetch_main(self, is_stopped: Callable[[], bool]) -> str: ...
 
     def compare_with_main(self, commit: str, latest: str, limit: int) -> MainComparison: ...
 
@@ -63,19 +63,27 @@ def _changed(status: UpdateStatus, **changes: object) -> UpdateStatus:
     return UpdateStatus.model_validate(status.model_dump() | changes)
 
 
+class CheckStoppedError(Exception):
+    def __init__(self) -> None:
+        super().__init__("Nightdokk is stopping")
+
+
 class UpdateService:
     def __init__(
         self,
         code: CodeRepository | None,
         clock: ClockPort,
         npm_start: NpmStart,
+        stop_requested: Callable[[], bool] = lambda: False,
     ) -> None:
+        self._stop_requested = stop_requested
         self._page_version = npm_start.page_version
         self._start_scripts = npm_start.scripts
         self._code = code
         self._clock = clock
         self._next_check: datetime | None = None
         self._stopped = Event()
+        self._checking = Lock()
         self._fetching = Lock()
         self._startup = self._at_startup(code)
         self._status = self._startup
@@ -98,13 +106,28 @@ class UpdateService:
         with self._fetching:
             pass
 
+    def _is_stopped(self) -> bool:
+        return self._stopped.is_set() or self._stop_requested()
+
     def check_if_due(self) -> None:
+        with self._checking:
+            self._check_main(only_if_due=True)
+
+    def check_now(self) -> UpdateStatus:
+        with self._checking:
+            self._check_main(only_if_due=False)
+            if self._is_stopped():
+                raise CheckStoppedError
+            return self.status()
+
+    def _check_main(self, *, only_if_due: bool) -> None:
         shown = self._not_compared()
         if self._code is None or shown.commit is None:
             return
         if self._status.commit != shown.commit:
             self._status, self._next_check = shown, None
-        if self._next_check is not None and self._clock.now() < self._next_check:
+        due = self._next_check is None or self._clock.now() >= self._next_check
+        if only_if_due and not due:
             return
         succeeded = self._check(self._code, shown.commit)
         interval = _CHECK_INTERVAL if succeeded else _RETRY_INTERVAL
@@ -150,9 +173,9 @@ class UpdateService:
                 self._status = _changed(self._status, state="no_remote")
                 return True
             with self._fetching:
-                if self._stopped.is_set():
+                if self._is_stopped():
                     return False
-                latest = code.fetch_main(self._stopped)
+                latest = code.fetch_main(self._is_stopped)
             comparison = code.compare_with_main(commit, latest, _LISTED_COMMITS)
             brings = self._kinds(code, latest, comparison) if comparison.behind > 0 else ()
         except Exception as exc:
@@ -173,7 +196,7 @@ class UpdateService:
         return comparison.behind > 0 and only_page and self._page_version is not None
 
     def _fail(self, error: Exception) -> None:
-        if not self._stopped.is_set() and self._status.state != "check_failed":
+        if not self._is_stopped() and self._status.state != "check_failed":
             _logger.warning("Nightdokk could not check for updates: %s", error)
         self._status = _changed(self._status, state="check_failed")
 

@@ -1,5 +1,6 @@
 import os
 import subprocess
+from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
 from select import select
@@ -16,8 +17,8 @@ from nightdokk.adapters.code_repository import GitCodeRepository
 from nightdokk.app.session_host import SessionStorage
 from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
 from nightdokk.core.flags import FeatureFlags
-from nightdokk.core.ports import VcsError
-from nightdokk.features.updates.service import NpmStart, UpdateService
+from nightdokk.core.ports import MainComparison, VcsError
+from nightdokk.features.updates.service import CheckStoppedError, NpmStart, UpdateService
 from support import GIT
 
 START_SCRIPTS = {"scripts/run.mjs": None}
@@ -173,7 +174,7 @@ def test_the_count_is_complete_when_the_list_is_cut(origin: Path, installed: Pat
     for number in range(4):
         _commit(origin, f"Change {number}")
     code = GitCodeRepository(Path(GIT), installed)
-    latest = code.fetch_main(Event())
+    latest = code.fetch_main(lambda: False)
 
     comparison = code.compare_with_main(start, latest, limit=3)
 
@@ -538,7 +539,7 @@ def test_a_fetch_that_hangs_is_given_up_with_its_child_processes(
     began = monotonic()
 
     with pytest.raises(VcsError, match="did not finish in 2 seconds"):
-        GitCodeRepository(Path(GIT), installed).fetch_main(Event())
+        GitCodeRepository(Path(GIT), installed).fetch_main(lambda: False)
 
     os.set_blocking(reader, True)
     assert os.read(reader, 100) == b"started\n"
@@ -575,7 +576,7 @@ def test_a_fetch_does_not_start_after_a_stop(
     stopped.set()
 
     with pytest.raises(VcsError, match="was stopped"):
-        GitCodeRepository(Path(GIT), installed).fetch_main(stopped)
+        GitCodeRepository(Path(GIT), installed).fetch_main(stopped.is_set)
 
     assert os.read(reader, 100) == b""
     os.close(reader)
@@ -585,9 +586,9 @@ def test_two_copies_of_nightdokk_do_not_disturb_each_other(origin: Path, install
     first, second = (GitCodeRepository(Path(GIT), installed) for _ in range(2))
     start = _git(installed, "rev-parse", "HEAD")
     older = _commit(origin, "Older")
-    fetched_first = first.fetch_main(Event())
+    fetched_first = first.fetch_main(lambda: False)
     newer = _commit(origin, "Newer")
-    fetched_second = second.fetch_main(Event())
+    fetched_second = second.fetch_main(lambda: False)
 
     assert (fetched_first, fetched_second) == (older, newer)
     assert first.compare_with_main(start, fetched_first, 9).behind == 1
@@ -606,9 +607,11 @@ class _SlowRepository(GitCodeRepository):
         self.asked.set()
         return self.answer.wait(20)
 
-    def fetch_main(self, stopped: Event) -> str:
+    def fetch_main(self, is_stopped: Callable[[], bool]) -> str:
         self.fetching.set()
-        stopped.wait(20)
+        deadline = monotonic() + 20
+        while not is_stopped() and monotonic() < deadline:
+            Event().wait(0.01)
         self.ended = True
         raise VcsError("stopped")
 
@@ -685,3 +688,84 @@ def test_a_request_never_fetches(tmp_path: Path, installed: Path) -> None:
 
     assert states == ["checking"] * 3
     assert _git(installed, "for-each-ref", "refs/nightdokk") == ""
+
+
+def test_check_now_does_not_wait_for_the_next_check_and_moves_it(
+    origin: Path, installed: Path
+) -> None:
+    clock = FakeClock()
+    service = _service(installed, clock)
+    service.check_if_due()
+    _commit(origin, "Newer")
+    clock.offset += timedelta(minutes=20)
+    service.check_if_due()
+    assert service.status().state == "up_to_date"
+
+    checked = service.check_now()
+
+    assert (checked.state, checked.behind, checked.checked_at) == ("behind", 1, clock.now())
+    assert service.status() == checked
+    _commit(origin, "Newest")
+    clock.offset += timedelta(minutes=29)
+    service.check_if_due()
+    assert service.status().behind == 1
+    clock.offset += timedelta(minutes=1)
+    service.check_if_due()
+    assert service.status().behind == 2
+
+
+class _HeldRepository(GitCodeRepository):
+    def __init__(self, folder: Path) -> None:
+        super().__init__(Path(GIT), folder)
+        self.fetched, self.newer_shown = Event(), Event()
+        self.comparisons = 0
+
+    def compare_with_main(self, commit: str, latest: str, limit: int) -> MainComparison:
+        self.comparisons += 1
+        if self.comparisons == 1:
+            self.fetched.set()
+            self.newer_shown.wait(1)
+        return super().compare_with_main(commit, latest, limit)
+
+
+def test_a_check_under_way_never_replaces_a_newer_result(origin: Path, installed: Path) -> None:
+    code = _HeldRepository(installed)
+    service = UpdateService(code, FakeClock(), NpmStart(START_SCRIPTS))
+    background = Thread(target=service.check_if_due, daemon=True)
+    background.start()
+    assert code.fetched.wait(20)
+    _commit(origin, "Newer")
+
+    pressed = service.check_now()
+    code.newer_shown.set()
+    background.join(20)
+
+    assert (pressed.state, service.status().state, code.comparisons) == ("behind", "behind", 2)
+
+
+def test_a_page_checks_now_and_a_page_of_another_site_cannot(
+    tmp_path: Path, origin: Path, installed: Path
+) -> None:
+    here = "http://localhost:8000"
+    page = TestClient(_app(tmp_path, installed), base_url=here, client=("127.0.0.1", 50000))
+    _commit(origin, "Newer")
+
+    refused = page.post("/api/updates/check", headers={"Origin": "http://example.com"})
+    assert (refused.status_code, page.get("/api/updates").json()["state"]) == (403, "checking")
+
+    checked = page.post("/api/updates/check", headers={"Origin": here})
+    assert (checked.status_code, checked.json()["behind"]) == (200, 1)
+    assert page.get("/api/updates").json() == checked.json()
+
+
+def test_a_check_that_a_stop_interrupts_does_not_answer_with_the_last_result(
+    installed: Path,
+) -> None:
+    stopping = Event()
+    code = GitCodeRepository(Path(GIT), installed)
+    service = UpdateService(code, FakeClock(), NpmStart(START_SCRIPTS), stopping.is_set)
+    assert service.check_now().state == "up_to_date"
+    stopping.set()
+
+    with pytest.raises(CheckStoppedError):
+        service.check_now()

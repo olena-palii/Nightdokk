@@ -69,6 +69,18 @@ function reply(body: unknown, status = 200) {
   return Promise.resolve(new Response(JSON.stringify(body), { status }));
 }
 
+function answerChecks(check: () => Promise<Response>) {
+  const answering = globalThis.fetch;
+  vi.stubGlobal('fetch', (url: string, init?: RequestInit) => (url === '/api/updates/check' ? check() : answering(url, init)));
+}
+
+function checkFinds(version: object) {
+  answerChecks(() => {
+    settings['/api/updates'] = version;
+    return reply(version);
+  });
+}
+
 async function openSettings() {
   render(<App />);
   fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
@@ -143,6 +155,79 @@ describe('the product Settings page', () => {
     expect(await screen.findByRole('region', { name: 'Missing commits' })).toHaveTextContent('c41e7a9fix: repair the list');
     expect(screen.getByText('The newest 1 of 120 commits.')).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
+  });
+
+  it('checks for a new version at once and shows what it found', async () => {
+    window.location.hash = '#/settings/update';
+    checkFinds(currentVersion);
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Check now' }));
+    expect(screen.getByRole('button', { name: 'Checking…' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Check now' })).toBeEnabled();
+    expect(screen.getByText('Up to date')).toBeInTheDocument();
+
+    const missing = [{ commit: 'c41e7a95d20b', short_commit: 'c41e7a9', title: 'fix: repair the list' }];
+    checkFinds({ ...currentVersion, state: 'behind', behind: 1, missing });
+    fireEvent.click(screen.getByRole('button', { name: 'Check now' }));
+
+    expect(await screen.findByText('1 commit behind main')).toBeInTheDocument();
+    expect(screen.queryByText('Up to date')).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Missing commits' })).toHaveTextContent('fix: repair the list');
+  });
+
+  it('says why the last check failed until the next press, also while Nightdokk does not answer', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    window.location.hash = '#/settings/update';
+    answerChecks(() => reply({ detail: 'It is stopping' }, 503));
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Check now' }));
+    expect(await screen.findByText('Your last check failed: It is stopping')).toHaveAttribute('role', 'alert');
+
+    const answering = globalThis.fetch;
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('No connection')));
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(screen.getByText('The version is unavailable: No connection')).toBeInTheDocument();
+    expect(screen.getByText('Your last check failed: It is stopping')).toBeInTheDocument();
+
+    vi.stubGlobal('fetch', answering);
+    checkFinds(currentVersion);
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(screen.getByText('Your last check failed: It is stopping')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Check now' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Check now' })).toBeEnabled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('says that it is checking until the new status is shown, and keeps a newer one from a poll', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    window.location.hash = '#/settings/update';
+    let answer = () => {};
+    answerChecks(() => new Promise((resolve) => (answer = () => void reply(currentVersion).then(resolve))));
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Check now' }));
+    settings['/api/updates'] = { ...currentVersion, state: 'behind', behind: 1 };
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(screen.getByText('1 commit behind main')).toBeInTheDocument();
+    const answering = globalThis.fetch;
+    let show = () => {};
+    const read = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          show = () => void reply({ ...currentVersion, state: 'behind', behind: 2 }).then(resolve);
+        }),
+    );
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => (url === '/api/updates' ? read() : answering(url, init)));
+
+    answer();
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    expect(read).toHaveBeenCalledOnce();
+    expect(screen.getByText('1 commit behind main')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Checking…' })).toBeDisabled();
+
+    show();
+    expect(await screen.findByRole('button', { name: 'Check now' })).toBeEnabled();
+    expect(screen.getByText('2 commits behind main')).toBeInTheDocument();
   });
 
   it('stops saying the version is up to date when Nightdokk does not answer', async () => {
