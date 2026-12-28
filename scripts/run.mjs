@@ -280,7 +280,10 @@ async function runStack(mode, { own = false } = {}) {
   const updates = { NIGHTDOKK_UPDATES: mode === 'start' ? 'on' : 'off', NIGHTDOKK_STARTED_AT: new Date().toISOString() };
   const env = { ...settings, NIGHTDOKK_BACKEND_PORT: port, ...updates };
   const versions = mode === 'demo' ? null : await openVersions(env, folder, { follow: mode === 'start', own });
-  if (versions) env.NIGHTDOKK_START_SCRIPTS = JSON.stringify(versions.loadedScripts);
+  if (versions) {
+    env.NIGHTDOKK_START_SCRIPTS = JSON.stringify(versions.loadedScripts);
+    env.NIGHTDOKK_UPDATE_STATE = versions.stateFile;
+  }
   const supervisor = new Supervisor({
     backendCommand: (code, output) => backendCommand(mode, port, env, code, output, versions?.guards(code)),
     healthUrl: `${backendUrl}/api/health`,
@@ -324,7 +327,7 @@ async function runStack(mode, { own = false } = {}) {
     }
   };
   if (mode === 'start') console.log('Preparing the site...');
-  versions?.watch(() => supervisor.restart());
+  versions?.watch({ restart: () => supervisor.restart(), showPages: (pages) => site?.showPages(pages) });
   stop(
     await supervisor.run(folder, { onHealthy: show, onRestart: () => site?.closeApi(), ...(versions && { versions: versions.hooks() }) }),
   );

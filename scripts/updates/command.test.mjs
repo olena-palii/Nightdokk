@@ -68,7 +68,7 @@ test('the newest main is installed beside, and the checkout stays as it was', as
   assert.equal(git(update.to.folder, 'remote', 'get-url', 'origin'), remote);
   assert.equal(git(update.to.folder, 'rev-parse', '--show-toplevel'), update.to.folder);
   assert.deepEqual(folders(), [path.basename(update.to.folder)]);
-  assert.deepEqual(state(), { project: null, current: null, previous: null, running: null, update });
+  assert.deepEqual(state(), { project: null, current: null, previous: null, running: null, page: null, update });
   assert.deepEqual(checkoutOf(project), before);
   assert.equal(versionText(project), 'edited');
   const prepared = programs.asked.filter((name) => !name.startsWith('git '));
@@ -83,6 +83,109 @@ test('the newest main is installed beside, and the checkout stays as it was', as
       'sync',
     ],
   );
+});
+
+async function installedAndRunning(world) {
+  const { command, remote, versions } = world;
+  commit(remote, { 'version.txt': 'second' });
+  const { to } = await command().run();
+  const supervisor = holdLock(versions, 'supervisor');
+  const change = (edit) => {
+    const store = new UpdateStore(versions);
+    store.change(edit);
+    store.close();
+  };
+  change((state) => ({ ...state, current: to, running: to.folder, update: { ...state.update, phase: 'done' } }));
+  return { to, supervisor, change };
+}
+
+function answerKinds(programs, kinds) {
+  const run = programs.run.bind(programs);
+  programs.run = async (file, args, options) => {
+    const said = await run(file, args, options);
+    if (!args.includes('update-kinds')) return said;
+    if (kinds === null) throw new Error('the kinds are unknown');
+    return kinds;
+  };
+}
+
+for (const [kinds, keeps] of [
+  ['page', true],
+  ['page code', false],
+  ['page packages', false],
+  ['', false],
+  [null, false],
+]) {
+  test(`an update that brings "${kinds}" ${keeps ? 'keeps' : 'restarts'} the backend`, async (context) => {
+    const world = updater(context);
+    const { command, programs, remote } = world;
+    const { to, supervisor } = await installedAndRunning(world);
+    context.after(() => supervisor.release());
+    commit(remote, { 'frontend/index.html': 'new' });
+    answerKinds(programs, kinds);
+    programs.asked.length = 0;
+
+    const update = await command({ claimMs: 0 }).run();
+
+    assert.equal(update.phase, 'ready');
+    assert.equal(update.keepsBackend, keeps ? to.folder : null);
+    assert.ok(programs.asked.includes(`python -m nightdokk update-kinds ${to.commit}`));
+    assert.equal(programs.asked.filter((name) => name.includes('--mode product --outDir dist-devices')).length, keeps ? 1 : 0);
+  });
+}
+
+test('a backend that runs from the checkout is always restarted, because its files can change', async (context) => {
+  const { command, programs, remote } = updater(context);
+  commit(remote, { 'frontend/index.html': 'new' });
+  answerKinds(programs, 'page');
+  assert.equal((await command().run()).keepsBackend, null);
+});
+
+test('after an update of only the page the next one is compared with the backend, whose folder is kept', async (context) => {
+  const world = updater(context);
+  const { command, programs, remote, folders, state } = world;
+  const { to: backend, supervisor, change } = await installedAndRunning(world);
+  context.after(() => supervisor.release());
+  answerKinds(programs, 'page');
+  const pages = [];
+  for (const text of ['one', 'two']) {
+    commit(remote, { 'frontend/index.html': text });
+    const { to } = await command({ claimMs: 0 }).run();
+    pages.push(to);
+    change(({ update, current, ...rest }) => ({ ...rest, previous: current, current: to, page: to, update: { ...update, phase: 'done' } }));
+  }
+  const again = await command().run();
+  assert.deepEqual([again.phase, again.to], ['already_running', pages[1]]);
+  assert.deepEqual(folders().sort(), [backend, ...pages].map(({ folder }) => path.basename(folder)).sort());
+
+  commit(remote, { 'frontend/index.html': '' });
+  answerKinds(programs, '');
+  assert.equal((await command({ claimMs: 0 }).run()).keepsBackend, backend.folder);
+  change(({ update, ...rest }) => ({ ...rest, update: { ...update, phase: 'done' } }));
+
+  commit(remote, { 'version.txt': 'code' });
+  programs.asked.length = 0;
+  await command({ claimMs: 0 }).run();
+  assert.ok(programs.asked.includes(`python -m nightdokk update-kinds ${backend.commit}`));
+  assert.ok(state().running === backend.folder && existsSync(backend.folder));
+});
+
+test('a page that main took out of its history is left only when asked', async (context) => {
+  const world = updater(context);
+  const { command, programs, remote } = world;
+  const { to: backend, supervisor, change } = await installedAndRunning(world);
+  context.after(() => supervisor.release());
+  answerKinds(programs, 'page');
+  commit(remote, { 'frontend/index.html': 'one' });
+  const { to } = await command({ claimMs: 0 }).run();
+  change(({ update, ...rest }) => ({ ...rest, current: to, page: to, update: { ...update, phase: 'done' } }));
+  git(remote, 'reset', '--quiet', '--hard', backend.commit);
+  const newest = commit(remote, { 'frontend/index.html': 'instead' });
+
+  const refused = await command({ claimMs: 0 }).run();
+  assert.equal(refused.phase, 'failed');
+  assert.ok(refused.problem.includes(`--to ${newest.slice(0, 12)}`));
+  assert.equal((await command({ claimMs: 0 }).run({ to: newest })).to.commit, newest);
 });
 
 test('a running version that is the newest is not installed again', async (context) => {

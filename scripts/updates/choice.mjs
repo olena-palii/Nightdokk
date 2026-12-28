@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { isOpen, UpdateStore, versionsFolder } from './store.mjs';
+import { isOpen, stateFile, UpdateStore, versionsFolder } from './store.mjs';
 
 export function isInstalled(versions, folder) {
   return path.dirname(folder) === versions;
@@ -14,7 +14,7 @@ export function isLost(version) {
 
 export function chosenVersion(databasePath, project) {
   const versions = versionsFolder(databasePath);
-  if (!existsSync(path.join(versions, 'state.db'))) return null;
+  if (!existsSync(stateFile(versions))) return null;
   const store = new UpdateStore(versions);
   const state = store.read();
   store.close();

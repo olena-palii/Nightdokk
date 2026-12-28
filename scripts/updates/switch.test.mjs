@@ -29,6 +29,10 @@ function world(context, { phase = 'ready', files = {} } = {}) {
   const change = UpdateStore.prototype.change;
   context.mock.method(UpdateStore.prototype, 'change', function run(edit) {
     if (disk.full && this !== store) throw new Error('database or disk is full');
+    if (disk.fullAtTheEnd && this !== store) {
+      edit(this.read());
+      throw new Error('database or disk is full');
+    }
     const changed = change.call(this, edit);
     if (disk.unsure && this !== store) throw new Error('disk I/O error');
     return changed;
@@ -43,11 +47,14 @@ function world(context, { phase = 'ready', files = {} } = {}) {
   const pauses = [];
   const tools = { stopping: () => false, pause: async (milliseconds) => pauses.push(milliseconds) };
   let restarts = 0;
+  const shown = [];
   let open = null;
   const start = (options = {}) => {
     open?.close();
     open = new VersionSwitch({ env: { NIGHTDOKK_DB_PATH: databasePath }, code: project, follow: true, ...options });
-    context.after(open.watch(() => (restarts += 1)));
+    context.after(
+      open.watch({ restart: () => (restarts += 1), showPages: (pages) => shown.push(pages.get('/index.html').body.toString()) }),
+    );
     const { next, ...hooks } = open.hooks();
     return { versions: open, ...hooks, next: () => next(null, tools) };
   };
@@ -71,6 +78,7 @@ function world(context, { phase = 'ready', files = {} } = {}) {
     tools,
     start,
     seconds,
+    shown,
     restarts: () => restarts,
   };
 }
@@ -90,6 +98,188 @@ test('a healthy new version is chosen and stays chosen', async (context) => {
   assert.equal(await next(), installed);
   assert.deepEqual(chosenVersion(databasePath, project), to);
   assert.equal(chosenVersion(databasePath, '/another/checkout'), null);
+});
+
+function onlyThePage(world) {
+  const { project, installed, store } = world;
+  const at = (name) => ({ commit: name.repeat(40), folder: `${installed}-${name}` });
+  const offer = (name, keepsBackend = installed) => {
+    const to = at(name);
+    write(to.folder, { 'containers/Containerfile': 'one', 'scripts/run.mjs': 'one', 'frontend/dist/index.html': `page ${name}` });
+    store.change((state) => ({ ...state, update: { id: name, project, phase: 'ready', to, keepsBackend } }));
+    return to;
+  };
+  return { offer };
+}
+
+async function runningInstalled(context) {
+  const all = world(context);
+  const started = all.start();
+  started.accept(await started.next());
+  return { ...all, ...started, ...onlyThePage(all) };
+}
+
+test('an update of only the page shows it and leaves the backend running', async (context) => {
+  const { project, databasePath, installed, store, shown, restarts, seconds, offer } = await runningInstalled(context);
+  const page = offer('c');
+  seconds(3);
+  const { update, current, previous, running, page: served } = store.read();
+  assert.deepEqual([restarts(), shown], [0, ['page c']]);
+  assert.deepEqual([update.phase, update.problem, update.startAgain, update.from.folder], ['done', null, [], installed]);
+  assert.deepEqual([current, previous.folder, running, served], [page, installed, installed, page]);
+  assert.deepEqual(chosenVersion(databasePath, project), page);
+
+  const next = offer('d');
+  seconds(1);
+  assert.deepEqual([restarts(), shown, store.read().running, store.read().page], [0, ['page c', 'page d'], installed, next]);
+  assert.equal(store.read().previous.folder, page.folder);
+});
+
+test('after an update of only the page a later update of the code restarts the backend, and a failure goes back to the newer page', async (context) => {
+  const { store, restarts, seconds, offer, next, accept, failed } = await runningInstalled(context);
+  const page = offer('c');
+  seconds(1);
+  const code = offer('d', null);
+  seconds(1);
+  assert.deepEqual([restarts(), store.read().update.phase, store.read().update.from.folder], [1, 'trying', page.folder]);
+  assert.equal(await next(), code.folder);
+  assert.equal(store.read().page, null);
+  failed('It did not become healthy');
+  accept(await next());
+  assert.deepEqual([store.read().update.phase, store.read().running, store.read().page], ['failed', page.folder, null]);
+});
+
+test('a crash or a new start after an update of only the page starts its version as a whole', async (context) => {
+  const { store, seconds, offer, next, accept, start } = await runningInstalled(context);
+  const page = offer('c');
+  seconds(1);
+  assert.equal(await next(), page.folder);
+  accept(page.folder);
+  assert.deepEqual([store.read().running, store.read().page], [page.folder, null]);
+
+  const again = start({ code: page.folder });
+  assert.equal(await again.next(), page.folder);
+});
+
+test('after an update of only the page its version stays the chosen one when its first start fails', async (context) => {
+  const { store, seconds, offer, next, failed } = await runningInstalled(context);
+  const page = offer('c');
+  seconds(1);
+  assert.equal(await next(), page.folder);
+  assert.equal(failed('It did not become healthy'), false);
+  assert.equal(await next(), page.folder);
+
+  offer('d', null);
+  assert.equal(await next(), store.read().update.to.folder);
+  assert.equal(store.read().update.from.folder, page.folder);
+});
+
+test('a full disk during a crash does not leave the record at the backend from before', async (context) => {
+  const { store, seconds, offer, next, accept, disk } = await runningInstalled(context);
+  const page = offer('c');
+  seconds(1);
+  disk.full = true;
+  accept(await next());
+  disk.full = false;
+  seconds(1);
+  assert.deepEqual([store.read().running, store.read().page, store.read().update.phase], [page.folder, null, 'done']);
+});
+
+test('a page that a restart replaced before its result was saved is shown again', async (context) => {
+  const { installed, store, shown, seconds, offer, next, accept, disk } = await runningInstalled(context);
+  const page = offer('c');
+  disk.fullAtTheEnd = true;
+  seconds(1);
+  const started = await next();
+  assert.equal(started, installed);
+  accept(started);
+  disk.fullAtTheEnd = false;
+  seconds(2);
+  assert.deepEqual([shown, store.read().page, store.read().update.phase], [['page c', 'page c'], page, 'done']);
+});
+
+test('a crash before the new page is shown starts the new version as a whole', async (context) => {
+  const { store, shown, offer, next } = await runningInstalled(context);
+  const page = offer('c');
+  assert.equal(await next(), page.folder);
+  assert.deepEqual([shown, store.read().update.phase, store.read().page], [[], 'trying', null]);
+});
+
+test('other code that is started on purpose is not replaced by a page from before', async (context) => {
+  const { project, seconds, offer, start } = await runningInstalled(context);
+  offer('c');
+  seconds(1);
+  assert.equal(await start({ code: project }).next(), project);
+});
+
+test('the backend is restarted when another one runs than the update was prepared for', async (context) => {
+  const { store, shown, restarts, seconds, offer } = await runningInstalled(context);
+  offer('c', '/another/version');
+  seconds(1);
+  assert.deepEqual([restarts(), shown, store.read().update.phase], [1, [], 'trying']);
+});
+
+test('an update that arrives while the one before it is decided is never skipped or shown by half', async (context) => {
+  for (const [first, second] of [
+    [null, 'page'],
+    ['page', 'page'],
+    ['page', 'code'],
+    ['code', 'page'],
+  ]) {
+    const { installed, store, shown, restarts, seconds, offer } = await runningInstalled(context);
+    const bring = (name, kind) => offer(name, kind === 'page' ? installed : null);
+    if (first) bring('c', first);
+    const read = UpdateStore.prototype.read;
+    let arrive = () => bring('d', second);
+    const mock = context.mock.method(UpdateStore.prototype, 'read', function () {
+      const state = read.call(this);
+      const act = arrive;
+      arrive = null;
+      act?.();
+      return state;
+    });
+    seconds(2);
+    mock.mock.restore();
+    const { update, page } = store.read();
+    const pageOnly = second === 'page';
+    assert.deepEqual(
+      [update.id, update.phase, shown, page?.commit[0], restarts()],
+      pageOnly ? ['d', 'done', ['page d'], 'd', 0] : ['d', 'trying', [], undefined, 1],
+    );
+    context.mock.timers.reset();
+  }
+});
+
+test('a page whose result was never saved is not the version to go back to', async (context) => {
+  const { installed, store, shown, restarts, seconds, offer, disk } = await runningInstalled(context);
+  offer('c');
+  disk.fullAtTheEnd = true;
+  seconds(2);
+  disk.fullAtTheEnd = false;
+  offer('d', null);
+  seconds(1);
+  assert.deepEqual([shown, restarts(), store.read().update.from.folder], [['page c'], 1, installed]);
+});
+
+for (const trouble of ['full', 'fullAtTheEnd', 'unsure']) {
+  test(`a new page is shown once and its result is saved in the end, with a disk that is ${trouble}`, async (context) => {
+    const { installed, store, shown, restarts, seconds, offer, disk, next } = await runningInstalled(context);
+    const page = offer('c');
+    disk[trouble] = true;
+    seconds(3);
+    disk[trouble] = false;
+    seconds(1);
+    const { update, previous, running } = store.read();
+    assert.deepEqual([shown, restarts(), update.phase, previous.folder, running], [['page c'], 0, 'done', installed, installed]);
+    assert.equal(await next(), page.folder);
+  });
+}
+
+test('a page that cannot be read fails the update and keeps the one before', async (context) => {
+  const { store, shown, restarts, seconds, offer } = await runningInstalled(context);
+  rmSync(path.join(offer('c').folder, 'frontend/dist'), { recursive: true });
+  seconds(2);
+  assert.deepEqual([shown, restarts(), store.read().update.phase, store.read().page], [[], 0, 'failed', null]);
 });
 
 test('changes of the supervisor are reported', async (context) => {

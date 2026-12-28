@@ -225,7 +225,7 @@ It also starts the backend again when the backend crashes, up to 5 times with gr
 
 ## Updating Nightdokk
 
-`npm run update` downloads the newest commit of `main` from the `origin` remote of the project folder and prepares it in a folder of its own, in `data/nightdokk.db.versions/` next to the database. Your checkout stays as it is, so it does not matter that it is behind or has changes. It tries the new version on a temporary copy of the database, and a version that fails there is not used. Nightdokk switches when everything is ready: a running one at once, a stopped one at the next `npm start`. Agents keep working. If the new version does not start, the old one comes back, unless the new one has already changed the database schema. The [specification](../SPEC.md#29-updating-nightdokk) describes each step.
+`npm run update` downloads the newest commit of `main` from the `origin` remote of the project folder and prepares it in a folder of its own, in `data/nightdokk.db.versions/` next to the database. Your checkout stays as it is, so it does not matter that it is behind or has changes. It tries the new version on a temporary copy of the database, and a version that fails there is not used. Nightdokk switches when everything is ready: a running one at once, a stopped one at the next `npm start`. If only the page changed, a running one shows the new page without a restart. Agents keep working. If the new version does not start, the old one comes back, unless the new one has already changed the database schema. The [specification](../SPEC.md#29-updating-nightdokk) describes each step.
 
 After an update, `npm start` in the project folder starts the version it switched to, not the code of the checkout. To run the checkout's own code:
 
@@ -245,7 +245,7 @@ This is refused while an update is not finished.
 - If the running code has commits that `main` does not have, the command stops and prints the `--to` it needs to leave them.
 - For an older commit of `main`, name it: `npm run update -- --to <commit>`. A version that does not know a migration your database already has is refused, and so is one that is too old to check the database before it starts.
 
-To test a good update and three failed ones while a real container works, with a throwaway project, database and image (about 3 minutes and 2 GB of disk space, and it downloads packages that are not in the cache):
+To test a good update, one of only the page and three failed ones while a real container works, with a throwaway project, database and image (about 5 minutes and 2 GB of disk space, and it downloads packages that are not in the cache):
 
 ```sh
 NIGHTDOKK_SMOKE_IMAGE=localhost/nightdokk-session:dev uv --directory backend run pytest tests/test_update_podman.py

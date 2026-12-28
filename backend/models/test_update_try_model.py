@@ -27,6 +27,7 @@ MISSING = [
     ),
     (Protection.CHECK_UNDER_THE_LOCK, Quality.GOOD, UNKNOWN),
     (Protection.SAVE_AFTER_THE_START, Quality.GOOD, UNKNOWN),
+    (Protection.ONLY_THE_PAGE, Quality.GOOD, "the result names the wrong version"),
 ]
 
 SECOND_LOOKS = [Protection.SAVE_AGAIN, Protection.GO_ON_WHEN_SAVED, Protection.SEE_A_CUT]
@@ -87,6 +88,21 @@ def test_a_version_that_fails_on_the_copy_never_opens_the_database(quality: Qual
     assert without_the_rule.states > 100
     assert without_the_rule.broken == {}
     assert without_the_rule.never_end == set()
+
+
+def test_an_update_of_only_the_page_keeps_the_guarantees_without_a_stop() -> None:
+    explored = explore(Model(migrations=0, only_the_page=True))
+
+    assert explored.states > 100
+    assert explored.broken == {}
+    assert explored.ends == BOTH
+    assert explored.never_end == set()
+
+
+def test_a_page_that_is_shown_after_the_result_can_stay_the_old_one() -> None:
+    model = Model(migrations=0, only_the_page=True, without=Protection.SHOW_BEFORE_SAVE)
+
+    assert "the result names the wrong version" in explore(model).broken
 
 
 def test_a_corrected_version_ends_every_update_and_never_opens_the_way_to_old_code() -> None:

@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-const NOTHING_YET = { project: null, current: null, previous: null, running: null, update: null };
+const NOTHING_YET = { project: null, current: null, previous: null, running: null, page: null, update: null };
 const SQLITE_BUSY = 5;
 
 function realPath(place) {
@@ -13,6 +13,10 @@ function realPath(place) {
 
 export function versionsFolder(databasePath) {
   return `${realPath(databasePath)}.versions`;
+}
+
+export function stateFile(versions) {
+  return path.join(versions, 'state.db');
 }
 
 export function isOpen(update) {
@@ -41,7 +45,7 @@ export class UpdateStore {
 
   constructor(folder) {
     mkdirSync(folder, { recursive: true });
-    this.#database = new DatabaseSync(path.join(folder, 'state.db'));
+    this.#database = new DatabaseSync(stateFile(folder));
     this.#database.exec(`
       PRAGMA busy_timeout = 5000;
       PRAGMA synchronous = FULL;

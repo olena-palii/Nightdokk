@@ -17,6 +17,8 @@ class Protection(Enum):
     SAVE_AGAIN = "a result that could not be saved is saved again until it works"
     GO_ON_WHEN_SAVED = "a saved switch goes on, also when saving it reported a failure"
     SEE_A_CUT = "an update that nobody prepares any more counts as failed"
+    ONLY_THE_PAGE = "only an update that changes nothing but the page keeps the backend"
+    SHOW_BEFORE_SAVE = "the new page is shown before the result is saved"
     SAVE_AFTER_THE_START = "a failure is saved only when the old version holds the database"
 
 
@@ -74,6 +76,7 @@ NOTHING_STARTED = {Step.OFF, Step.CHOOSE, Step.JUDGE, Step.CHECKED}
 class State:
     step: Step = Step.SERVE
     backend: Backend = Backend.OLD
+    page: Backend = Backend.OLD
     phase: Phase = Phase.NONE
     unsaved: Phase | None = None
     tool: Tool = Tool.NONE
@@ -109,6 +112,7 @@ class Model:
     failures: int = 3
     left_backend_ends: bool = True
     corrections: bool = False
+    only_the_page: bool = False
 
     def has(self, protection: Protection) -> bool:
         return protection is not self.without
@@ -237,7 +241,7 @@ class Model:
             if self.has(Protection.LOCK):
                 return replace(state, step=Step.OFF, unsaved=None)
             state = replace(state, two_backends=True)
-        return replace(state, step=Step.SERVE, backend=backend)
+        return replace(state, step=Step.SERVE, backend=backend, page=backend)
 
     def _watch(self, state: State) -> Iterator[Action]:
         failed = replace(state, step=Step.JUDGE, backend=Backend.NONE)
@@ -283,11 +287,22 @@ class Model:
         if state.phase is Phase.TRYING and state.unsaved is None:
             if self.has(Protection.GO_ON_WHEN_SAVED):
                 yield Action("go on with the saved switch", stopped)
+        elif state.phase is Phase.READY and self._keeps_the_backend:
+            yield from self._new_page(state)
         elif state.phase is Phase.READY:
             waits = self.has(Protection.SAVE_BEFORE_THE_STOP)
             lost = state if waits else self._started(stopped, Backend.OLD)
             lost = replace(lost, stopped_in_vain=lost is not state)
             yield from self._saves(state, "TRYING", replace(stopped, phase=Phase.TRYING), lost)
+
+    @property
+    def _keeps_the_backend(self) -> bool:
+        return self.only_the_page or not self.has(Protection.ONLY_THE_PAGE)
+
+    def _new_page(self, state: State) -> Iterator[Action]:
+        shown = replace(state, page=Backend.NEW)
+        lost = shown if self.has(Protection.SHOW_BEFORE_SAVE) else state
+        yield from self._saves(state, "DONE", replace(shown, phase=Phase.DONE), lost)
 
     def _trouble(self, state: State) -> Iterator[Action]:
         if state.full:
@@ -314,6 +329,7 @@ def _is_cut(state: State) -> bool:
 def broken(state: State, model: Model) -> set[str]:
     results = {Phase.DONE: Backend.NEW, Phase.FAILED: Backend.OLD}
     serves = state.step is Step.SERVE and state.unsaved is None
+    runs = state.page if model.only_the_page else state.backend
     checks = {
         "the old version runs on a database it does not know": state.backend is Backend.OLD
         and state.migrations > 0,
@@ -326,8 +342,7 @@ def broken(state: State, model: Model) -> set[str]:
         "the try touches running agents": state.touched,
         "two backends use the database": state.two_backends,
         "the old version is stopped but nothing switches": state.stopped_in_vain,
-        "the result names the wrong version": serves
-        and results.get(state.phase, state.backend) is not state.backend,
+        "the result names the wrong version": serves and results.get(state.phase, runs) is not runs,
     }
     return {name for name, failed in checks.items() if failed}
 
