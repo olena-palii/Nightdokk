@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { freePort } from './ports.mjs';
-import { Supervisor } from './supervisor.mjs';
+import { commitOf, Supervisor } from './supervisor.mjs';
 import { commit, projectWithRemote } from './updates/testing.mjs';
 
 const FAKE_BACKEND = `
@@ -311,6 +311,37 @@ test('a crash does not start other code that came into the folder', async (conte
   crash.resolve('exit 3');
   assert.equal(await ended, 3);
   assert.equal(seen.pids.length, 1);
+});
+
+test('code that changes while the next start is prepared is not started after a crash', async (context) => {
+  const { project } = projectWithRemote(context);
+  const crash = Promise.withResolvers();
+  const { seen, run, happens } = await world(context, {
+    orders: { 'serving 1': crash.promise },
+    limits: { crashPausesMs: [1] },
+    folder: project,
+    versions: {
+      next: (folder) => {
+        if (seen.healthy === 1) commit(project, { 'version.txt': 'pulled' });
+        return folder;
+      },
+      accept: () => {},
+      failed: () => false,
+    },
+  });
+  const ended = run();
+  await happens('healthy 1');
+  crash.resolve('exit 3');
+  assert.equal(await ended, 3);
+  assert.equal(seen.pids.length, 1);
+});
+
+test('the commit of a repository around the folder is not the commit of the folder', (context) => {
+  const { project } = projectWithRemote(context);
+  const inner = path.join(project, 'inner');
+  mkdirSync(inner);
+  assert.match(commitOf(project), /^[0-9a-f]{40}$/);
+  assert.equal(commitOf(inner), null);
 });
 
 test('a crash starts nothing when Git cannot name the commit', async (context) => {

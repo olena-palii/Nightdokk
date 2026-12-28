@@ -21,7 +21,11 @@ const GROUP_PAUSE_MS = 20;
 
 export function commitOf(folder) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
-  const { status, stdout } = spawnSync('git', ['rev-parse', '--verify', 'HEAD'], { cwd: folder, encoding: 'utf8', env });
+  const { status, stdout } = spawnSync('git', ['--git-dir=.git', '--work-tree=.', 'rev-parse', '--verify', 'HEAD^{commit}'], {
+    cwd: folder,
+    encoding: 'utf8',
+    env,
+  });
   return status === 0 ? stdout.trim() : null;
 }
 
@@ -88,6 +92,7 @@ export class Supervisor {
     let healthySince = null;
     let version = null;
     let counted = null;
+    let crashed = null;
     let folder = first;
     const show = (pages) => {
       healthySince = Date.now();
@@ -102,10 +107,8 @@ export class Supervisor {
       console.error(`The backend ended with ${code}. It is started again in ${wait / 1000} seconds`);
       onRestart();
       await pause(wait);
-      if (this.#stopping || (version && versionOf(folder) === version)) return true;
-      const reason = version ? 'changed since the start' : 'has no commit that Git can read';
-      console.error(`The code in ${folder} ${reason}, so Nightdokk stops. Run npm start to use it`);
-      return false;
+      crashed = { folder, code };
+      return true;
     };
     const pause = (milliseconds) => delay(milliseconds, undefined, { signal: this.#stopped.signal }).catch(() => {});
     const versionOf = (name) => {
@@ -118,11 +121,21 @@ export class Supervisor {
       if (this.#stopping) return 0;
       if (folder === null) return 1;
       this.#restartAsked = false;
-      version = versionOf(folder);
-      const { healthy, code, asked, problem } = await this.#start(folder, { accept: versions.accept, onHealthy: show });
+      const recovery = crashed?.folder === folder ? crashed : null;
+      crashed = null;
+      if (!recovery) version = versionOf(folder);
+      const refusal = () => {
+        const found = versionOf(folder);
+        if (!recovery) version = found;
+        if (!recovery || (found && found === version)) return null;
+        const reason = found && version ? 'changed since the start' : 'has no commit that Git can read';
+        return `The code in ${folder} ${reason}, so Nightdokk stops. Run npm start to use it`;
+      };
+      const { healthy, code, asked, problem, refused } = await this.#start(folder, { refusal, accept: versions.accept, onHealthy: show });
       if (this.#stopping) return 0;
       if (!healthy) {
         console.error(problem);
+        if (refused) return recovery.code;
         if (!this.#left && (versions.failed(problem) || (healthySince && !asked && (await recovers(code))))) continue;
         return code === RESTART_EXIT_CODE ? 1 : code || 1;
       }
@@ -165,7 +178,7 @@ export class Supervisor {
     for (const { child } of this.#running) child.kill('SIGINT');
   }
 
-  async #start(folder, { accept, onHealthy }) {
+  async #start(folder, { refusal, accept, onHealthy }) {
     const late = new AbortController();
     const endAfter = (milliseconds) =>
       setTimeout(() => {
@@ -175,6 +188,7 @@ export class Supervisor {
     const deadlines = { health: endAfter(this.#limits.healthMs), pages: endAfter(this.#limits.pagesMs) };
     try {
       return await this.#startBefore(late.signal, folder, {
+        refusal,
         accept,
         onAnswer: () => clearTimeout(deadlines.health),
         onHealthy: (pages) => {
@@ -188,9 +202,11 @@ export class Supervisor {
     }
   }
 
-  async #startBefore(late, folder, { accept, onAnswer, onHealthy }) {
+  async #startBefore(late, folder, { refusal, accept, onAnswer, onHealthy }) {
     const output = (...program) => this.#output(...program);
     const command = await this.#backendCommand(folder, output);
+    const refused = command && refusal();
+    if (refused) return { healthy: false, refused: true, problem: refused };
     const id = randomUUID();
     const backend = command && !late.aborted && this.#launchAs(id, ...command);
     if (!backend) return { healthy: false, code: 1, problem: 'The backend could not be started' };
