@@ -1,4 +1,4 @@
-import { mergeBlocker, runsOfProof, type Proof } from '@/domain/proofs';
+import { mergeBlocker, needsMerge, runsOfProof, type Proof } from '@/domain/proofs';
 import type { Run } from '@/domain/types';
 import { LinkedText } from '@/features/linked-text/LinkedText';
 import { useRunsStore } from '@/store/runs';
@@ -24,7 +24,7 @@ function AcceptProof({ proof, onAccept }: { proof: Proof; onAccept: () => void }
   const behind = runs.filter((run) => refs.includes(run.id));
   const blocker = behind.map(mergeBlocker).find((reason) => reason !== null);
   if (blocker) return <span className="text-style-caption">{blocker}</span>;
-  const unmerged = behind.filter((run) => run.pr && run.pr.review !== 'approved');
+  const unmerged = behind.filter(needsMerge);
   const accept = () => {
     for (const run of unmerged) decidePr(run.id, { kind: 'approved' });
     onAccept();
