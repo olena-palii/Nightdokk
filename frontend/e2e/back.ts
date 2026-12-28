@@ -26,7 +26,7 @@ export function settle(page: Page) {
     let last = places();
     for (let still = 0; still < 6; still += 1) {
       await new Promise(requestAnimationFrame);
-      if (places() !== last) still = 0;
+      if (places() !== last || document.querySelector('pre[data-highlighted="false"]')) still = 0;
       last = places();
     }
   });
