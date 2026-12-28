@@ -14,13 +14,18 @@ from fastapi.testclient import TestClient
 
 from demo.fakes import FakeClock
 from nightdokk.adapters import update_command
+from nightdokk.adapters.podman import image_is_old
 from nightdokk.adapters.update_command import NodeUpdateCommand
 from nightdokk.core.ports import UpdateCommandError, VcsError
 from nightdokk.features.connected_devices.service import DeviceRegistry
 from nightdokk.features.device_gate.api import DeviceGate
 from nightdokk.features.installation.api import build_installation_router
 from nightdokk.features.installation.models import CommandStatus
-from nightdokk.features.installation.service import InstallationService, UpdateCommand
+from nightdokk.features.installation.service import (
+    InstallationService,
+    RunningVersion,
+    UpdateCommand,
+)
 from nightdokk.features.updates.models import UpdateStatus
 from support import GIT
 
@@ -78,7 +83,8 @@ def _app(
     running = UpdateStatus.model_validate({**dict(BEHIND), **version})
     app = FastAPI()
     commit_of_folder = folder or (lambda: running.commit or "")
-    installation = InstallationService(command, commit_of_folder, lambda: running)
+    read = RunningVersion(commit_of_folder, lambda: running, lambda: False)
+    installation = InstallationService(command, read)
     app.include_router(build_installation_router(installation))
     return app
 
@@ -136,6 +142,32 @@ def test_a_switch_that_nobody_continues_is_shown_as_stuck(
 
     assert (installation["phase"], installation["running_commit"]) == (shown, running)
     assert ("npm start" in (installation["problem"] or "")) == (shown == "stuck")
+
+
+@pytest.mark.parametrize("command", [FakeCommand(), None])
+def test_an_old_session_image_is_shown_until_it_is_built(command: FakeCommand | None) -> None:
+    is_old = Mock(side_effect=[True, False])
+    app = FastAPI()
+    service = InstallationService(command, RunningVersion(lambda: OLD, lambda: BEHIND, is_old))
+    app.include_router(build_installation_router(service))
+    page = _local(app)
+
+    assert [_shown(page)["image_is_old"] for _ in range(2)] == [True, False]
+
+
+@pytest.mark.parametrize(
+    ("script", "old"),
+    [("echo 341e27df541f", False), ("true", True), ("exit 125", False)],
+)
+def test_an_image_is_old_only_when_podman_says_so(tmp_path: Path, script: str, old: bool) -> None:
+    podman = tmp_path / "podman"
+    podman.write_text(f'#!/bin/sh\necho "$@" > "{tmp_path}/asked"\n{script}\n', encoding="utf-8")
+    podman.chmod(0o755)
+
+    assert image_is_old(podman, "localhost/image:dev", "source=one") is old
+
+    asked = (tmp_path / "asked").read_text(encoding="utf-8")
+    assert "--filter reference=localhost/image:dev --filter label=source=one" in asked
 
 
 def test_a_page_cannot_start_an_update_over_a_stuck_one() -> None:

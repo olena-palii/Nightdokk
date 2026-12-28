@@ -80,6 +80,8 @@ export class Installer {
     await this.#build(folder);
     this.#step('trying the new version on a copy of the database');
     await tryOnACopy({ versions: this.#versions, databasePath, project, folder, env: this.#env, run: this.#run });
+    this.#step('building the session image if it changed');
+    await this.#program(folder, process.execPath, 'scripts/run.mjs', 'image:build', '--here', '--if-needed');
     await this.#program(this.#versions, 'sync');
     return { commit, folder };
   }

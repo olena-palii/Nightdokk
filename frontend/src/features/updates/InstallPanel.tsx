@@ -1,4 +1,4 @@
-import { canStart, isSilentForLong, type Installation, type InstallationView } from '@/domain/installation';
+import { canStart, isUnderWay, isSilentForLong, type Installation, type InstallationView } from '@/domain/installation';
 import { updateContents } from '@/domain/updates';
 import { useInstallationStore } from '@/store/installation';
 import { useUpdatesStore } from '@/store/updates';
@@ -100,6 +100,15 @@ function Contents() {
   );
 }
 
+function OldImage({ value }: { value: Installation }) {
+  if (!value.image_is_old || isUnderWay(value)) return null;
+  return (
+    <p className="text-style-body font-semibold">
+      At the computer: Run npm run image:build. The session image is missing or was not built for this version, so new agents may not work.
+    </p>
+  );
+}
+
 export function InstallPanel() {
   const { installation, starting, startProblem, startUpdate } = useInstallationStore();
   const blocked = installation.status === 'ready' ? installation.value.blocked : null;
@@ -107,6 +116,7 @@ export function InstallPanel() {
     <TitledPanel title="Update">
       <div className="space-y-3 px-4 py-3">
         <State installation={installation} />
+        {installation.status === 'ready' ? <OldImage value={installation.value} /> : null}
         {blocked === null ? null : <p className="text-style-caption">{blocked}</p>}
         {installation.status === 'ready' && blocked === null ? <Contents /> : null}
         {startProblem === null ? null : <Problem>{startProblem}</Problem>}

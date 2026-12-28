@@ -8,6 +8,7 @@ MIGRATIONS = 2
 
 class Protection(Enum):
     TRY_ON_A_COPY = "a version is ready only after it answered on a copy"
+    IMAGE_BEFORE_READY = "a version is ready only after its session image is built"
     OWN_FILE = "the try opens the copy, never the database"
     NO_JOBS = "the try runs no jobs, containers or network"
     LOCK = "one backend at a time holds the lock of the database"
@@ -44,10 +45,11 @@ class Tool(Enum):
     NONE = auto()
     COPY = auto()
     TRY = auto()
+    IMAGE = auto()
     LEFT_BEHIND = auto()
 
 
-PREPARES = {Tool.COPY, Tool.TRY}
+PREPARES = {Tool.COPY, Tool.TRY, Tool.IMAGE}
 
 
 class Backend(Enum):
@@ -77,6 +79,7 @@ class State:
     tool: Tool = Tool.NONE
     migrations: int = 0
     tried: bool = False
+    image_built: bool = False
     full: bool = False
     failures: int = 0
     touched: bool = False
@@ -124,6 +127,8 @@ class Model:
                 yield Action("the copy is made", replace(state, tool=Tool.TRY))
         elif state.tool in {Tool.TRY, Tool.LEFT_BEHIND}:
             yield from self._try(state)
+        elif state.tool is Tool.IMAGE:
+            yield from self._image(state)
         elif self._may_be_corrected(state):
             corrected = replace(state, corrected=True)
             yield Action("a corrected version takes its place", corrected, Kind.USER)
@@ -150,7 +155,18 @@ class Model:
         if not self.has(Protection.TRY_ON_A_COPY):
             yield from self._prepared(state, Phase.READY)
         elif self.quality not in FAILS_ON_THE_COPY and not state.full:
-            yield from self._prepared(replace(state, tried=True), Phase.READY)
+            tried = replace(state, tried=True)
+            if self.has(Protection.IMAGE_BEFORE_READY):
+                yield Action("the copy answers", replace(tried, tool=Tool.IMAGE))
+            else:
+                yield from self._prepared(tried, Phase.READY)
+
+    def _image(self, state: State) -> Iterator[Action]:
+        yield from self._prepared(state, Phase.FAILED)
+        if not state.full:
+            built = replace(state, image_built=True)
+            yield from self._prepared(built, Phase.READY)
+            yield from self._prepared(built, Phase.FAILED)
 
     def _supervisor(self, state: State) -> Iterator[Action]:
         steps = {
@@ -305,6 +321,8 @@ def broken(state: State, model: Model) -> set[str]:
         and not state.tried,
         "a version that failed on the copy opens the database": state.backend is Backend.NEW
         and model.quality in FAILS_ON_THE_COPY,
+        "the new version starts agents in an old image": state.backend is Backend.NEW
+        and not state.image_built,
         "the try touches running agents": state.touched,
         "two backends use the database": state.two_backends,
         "the old version is stopped but nothing switches": state.stopped_in_vain,

@@ -46,6 +46,7 @@ const notStarted = {
   running_commit: currentVersion.commit,
   start_again: false,
   run: null,
+  image_is_old: false,
 };
 
 const waitingRun = {
@@ -236,6 +237,15 @@ describe('the product Settings page', () => {
       expect(screen.getByText(/updated to version b52a1f8. A part of it works only after .* run npm start/)).toBeInTheDocument();
       await answers({ phase: 'done', short_commit: 'b52a1f8' });
       expect(screen.queryByText(/npm start/)).not.toBeInTheDocument();
+    });
+
+    it('asks for a new session image until the image fits the version', async () => {
+      await answers({ phase: 'done', short_commit: 'b52a1f8', image_is_old: true });
+      expect(screen.getByText(/At the computer: Run npm run image:build/)).toBeInTheDocument();
+      await answers({ phase: 'preparing', step: 'downloading', image_is_old: true });
+      expect(screen.queryByText(/image:build/)).not.toBeInTheDocument();
+      await answers({ phase: 'done', short_commit: 'b52a1f8' });
+      expect(screen.queryByText(/image:build/)).not.toBeInTheDocument();
     });
 
     it('says before the update what must be done at the computer', async () => {

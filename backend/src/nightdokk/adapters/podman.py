@@ -112,6 +112,14 @@ def answers_within(seconds: float, arguments: tuple[str, ...]) -> bool:
     return result.returncode == 0
 
 
+def image_is_old(podman: Path, image: str, label: str) -> bool:
+    filters = ("--filter", f"reference={image}", "--filter", f"label={label}")
+    try:
+        return not run_within(ANSWER_SECONDS, (str(podman), "images", "--quiet", *filters)).strip()
+    except (OSError, RuntimeError):
+        return False
+
+
 _answers = partial(answers_within, ANSWER_SECONDS)
 
 

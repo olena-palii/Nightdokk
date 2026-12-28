@@ -29,6 +29,7 @@ class Installation(BaseModel):
     running_commit: str | None = None
     start_again: bool = False
     run: str | None = None
+    image_is_old: bool = False
 
     @property
     def is_under_way(self) -> bool:

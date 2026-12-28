@@ -12,6 +12,11 @@ MISSING = [
         Quality.FAILS_AT_ONCE,
         "a version that failed on the copy opens the database",
     ),
+    (
+        Protection.IMAGE_BEFORE_READY,
+        Quality.GOOD,
+        "the new version starts agents in an old image",
+    ),
     (Protection.OWN_FILE, Quality.FAILS_AFTER_MIGRATING, UNKNOWN),
     (Protection.NO_JOBS, Quality.GOOD, "the try touches running agents"),
     (Protection.LOCK, Quality.GOOD, "two backends use the database"),

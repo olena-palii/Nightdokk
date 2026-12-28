@@ -15,6 +15,8 @@ from uuid import NAMESPACE_URL, uuid4, uuid5
 import pytest
 from httpx2 import Client
 
+from nightdokk.features.doctor.service import IMAGE_LABEL, image_label
+
 IMAGE = os.environ.get("NIGHTDOKK_SMOKE_IMAGE", "")
 PODMAN = shutil.which("podman")
 NODE = shutil.which("node") or "node"
@@ -59,6 +61,7 @@ def _commit(repository: Path, message: str) -> str:
 
 class Dock:
     def __init__(self, folder: Path, image: str, volume: str) -> None:
+        self.image = image
         self.remote = folder / "remote"
         self.project = folder / "project"
         _run("git", "clone", "--quiet", "--no-hardlinks", REPOSITORY, self.remote)
@@ -187,9 +190,12 @@ def dock(tmp_path: Path) -> Generator[Dock]:
     image = f"localhost/{name}"
     (tmp_path / "image").mkdir()
     (tmp_path / "image" / "claude").write_text(_AGENT)
-    recipe = f"FROM {IMAGE}\nCOPY --chmod=0755 claude /usr/local/bin/claude\n"
+    recipe = (
+        f"FROM {IMAGE}\nCOPY --chmod=0755 claude /usr/local/bin/claude\n"
+        f"LABEL {image_label(REPOSITORY)}\n"
+    )
     (tmp_path / "image" / "Containerfile").write_text(recipe)
-    _run(PODMAN, "build", "--quiet", "--tag", image, tmp_path / "image")
+    first = _run(PODMAN, "build", "--quiet", "--tag", image, tmp_path / "image")
     try:
         dock = Dock(tmp_path, image, name)
         try:
@@ -199,7 +205,7 @@ def dock(tmp_path: Path) -> Generator[Dock]:
             dock.remove_what_is_left()
     finally:
         _run(PODMAN, "volume", "rm", "--force", name)
-        _run(PODMAN, "image", "rm", "--force", image)
+        _run(PODMAN, "image", "rm", "--force", "--ignore", image, first)
 
 
 class Versions:
@@ -207,6 +213,13 @@ class Versions:
         self._remote = remote
         self._bootstrap = remote / BACKEND / "bootstrap.py"
         self._good = self._bootstrap.read_text()
+
+    def with_another_image(self, image: str) -> str:
+        shutil.rmtree(self._remote / "containers")
+        (self._remote / "containers").mkdir()
+        recipe = f"FROM {image}\nRUN touch /tmp/newer\n"
+        (self._remote / "containers" / "Containerfile").write_text(recipe)
+        return self.good()
 
     def good(self) -> str:
         with (self._remote / "README.md").open("a") as readme:
@@ -286,12 +299,15 @@ def test_an_agent_works_through_good_and_failed_updates(dock: Dock) -> None:
     assert dock.status()["update"]["phase"] == "trying"
     assert _migrations(dock) == migrations | {"299901010001_newer.sql"}
 
-    corrected = versions.good()
+    corrected = versions.with_another_image(dock.image)
     dock.update()
     dock.says(f"Version {corrected[:7]} is running")
     assert dock.status()["update"]["phase"] == "done"
     agent.follow_what_it_writes_from_now()
     assert agent.container() == container
+    label = f'{{{{index .Labels "{IMAGE_LABEL}"}}}}'
+    built = _run("podman", "image", "inspect", "--format", label, dock.image)
+    assert f"{IMAGE_LABEL}={built}" == image_label(dock.remote)
 
     written = agent.finish()
     assert agent.steps == written

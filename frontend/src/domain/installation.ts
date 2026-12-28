@@ -7,6 +7,7 @@ export interface Installation {
   running_commit: string | null;
   start_again: boolean;
   run: string | null;
+  image_is_old: boolean;
 }
 
 export interface Press {

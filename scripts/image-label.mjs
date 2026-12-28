@@ -9,9 +9,10 @@ export const CONTAINERS = path.resolve(path.dirname(fileURLToPath(import.meta.ur
 
 export function imageSourceHash(directory = CONTAINERS) {
   const hash = createHash('sha256');
-  for (const name of readdirSync(directory)
-    .filter((entry) => !entry.startsWith('.') && statSync(path.join(directory, entry)).isFile())
-    .sort()) {
+  const names = readdirSync(directory, { recursive: true })
+    .map((entry) => entry.split(path.sep).join('/'))
+    .filter((entry) => !/(^|\/)\./.test(entry) && statSync(path.join(directory, entry)).isFile());
+  for (const name of names.sort()) {
     hash.update(`${name}\0`);
     hash.update(readFileSync(path.join(directory, name)));
     hash.update('\0');
