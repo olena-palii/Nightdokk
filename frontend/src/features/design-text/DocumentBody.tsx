@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useCallback, type ReactNode } from 'react';
 import { splitReferences } from '@/domain/references';
 import { formatRoute } from '@/domain/route';
 import type { Design } from '@/domain/designs';
@@ -6,8 +6,6 @@ import { useReference, type RouteOf } from '@/features/linked-text/LinkedText';
 import { Evidence } from '@/features/proof-card/Evidence';
 import { useDesignsStore } from '@/store/designs';
 import { cx, focusRing, Markdown } from '@/ui';
-
-const PICTURE = /^!\[[^\]]*\]\(([^)]+)\)$/m;
 
 const renderLink = (href: string, children: ReactNode) =>
   href.startsWith('#/') ? (
@@ -28,18 +26,23 @@ export function DocumentBody({ design, children }: { design: Design; children: s
       const route = part.reference ? routeOf(part.text) : null;
       return { text: part.text, href: route ? formatRoute(route) : null };
     });
+  const { pictures } = design;
+  const renderPicture = useCallback(
+    (name: string) => {
+      const picture = Object.hasOwn(pictures, name) ? pictures[name] : undefined;
+      return picture ? (
+        <div className="my-4">
+          <Evidence evidence={picture} />
+        </div>
+      ) : null;
+    },
+    [pictures],
+  );
   return (
-    <div className="space-y-4 text-style-body">
-      {children.split(PICTURE).map((piece, index) => {
-        if (index % 2 === 0)
-          return piece.trim() === '' ? null : (
-            <Markdown key={index} renderLink={renderLink} splitText={splitText}>
-              {piece}
-            </Markdown>
-          );
-        const picture = design.pictures[piece];
-        return picture ? <Evidence key={index} evidence={picture} /> : null;
-      })}
+    <div className="text-style-body">
+      <Markdown renderLink={renderLink} splitText={splitText} renderPicture={renderPicture}>
+        {children}
+      </Markdown>
     </div>
   );
 }
