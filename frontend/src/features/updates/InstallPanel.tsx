@@ -111,6 +111,8 @@ function OldImage({ value }: { value: Installation }) {
 
 export function InstallPanel() {
   const { installation, starting, startProblem, startUpdate } = useInstallationStore();
+  const { version } = useUpdatesStore();
+  const isCompared = version.status === 'ready' && version.value.checked_at !== null;
   const blocked = installation.status === 'ready' ? installation.value.blocked : null;
   return (
     <TitledPanel title="Update">
@@ -120,7 +122,7 @@ export function InstallPanel() {
         {blocked === null ? null : <p className="text-style-caption">{blocked}</p>}
         {installation.status === 'ready' && blocked === null ? <Contents /> : null}
         {startProblem === null ? null : <Problem>{startProblem}</Problem>}
-        <Button variant="primary" disabled={starting || !canStart(installation)} onClick={startUpdate}>
+        <Button variant="primary" disabled={starting || !isCompared || !canStart(installation)} onClick={startUpdate}>
           Update and reload
         </Button>
       </div>
