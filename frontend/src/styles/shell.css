@@ -513,23 +513,6 @@
   overflow-x: hidden;
   text-overflow: ellipsis;
 }
-.home-port {
-  display: grid;
-  grid-template-columns: 1.5fr 1fr;
-  gap: 1rem;
-}
-.home-port > div {
-  display: grid;
-  justify-items: start;
-  gap: 1rem;
-  align-content: center;
-  min-height: 18rem;
-  padding: clamp(1.25rem, 3vw, 4rem);
-}
-.home-port h1 {
-  font-size: clamp(2rem, 4vw, 3rem);
-  line-height: 1.2;
-}
 .workspace-nav,
 .workspace-id,
 .destinations,
@@ -655,6 +638,7 @@
   }
   .mast-actions {
     flex: 1;
+    justify-content: flex-end;
     min-width: 0;
     padding: 0;
   }
@@ -663,22 +647,11 @@
     min-width: 0;
     width: auto;
   }
-  .mast-inbox small {
-    font-size: var(--token-size-micro);
-    line-height: 13px;
-    margin: 0;
-  }
   .port-map {
     top: 100%;
   }
   .side-nav {
     display: none;
-  }
-  .home-port {
-    grid-template-columns: 1fr;
-  }
-  .home-port > div {
-    min-height: 0;
   }
   .page-head > .focus-toggle {
     order: 1;

@@ -1,5 +1,5 @@
 import { Check, X } from 'lucide-react';
-import { useEffect, useState, type ClipboardEvent, type DragEvent } from 'react';
+import { useState, type ClipboardEvent, type DragEvent } from 'react';
 import { Glyph, Input, addAttachments, cx, focusRing } from '@/ui';
 
 export interface QuickCaptureFormProps {
@@ -99,51 +99,4 @@ export function QuickCaptureForm({ onCapture, placeholder = 'Capture to inbox…
       ) : null}
     </form>
   );
-}
-
-const TRANSFER_KEY = 'nightdokk:prototype-inbox-transfer';
-
-export function InboxTransfer() {
-  const [error, setError] = useState(false);
-  return (
-    <form
-      className="relative"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const text = new FormData(event.currentTarget).get('idea');
-        if (typeof text !== 'string' || !text.trim()) return;
-        try {
-          window.sessionStorage.setItem(TRANSFER_KEY, text.trim());
-        } catch {
-          setError(true);
-          return;
-        }
-        window.location.assign('/prototype.html#/inbox');
-      }}>
-      <Input
-        name="idea"
-        aria-label="Send to prototype inbox"
-        placeholder="Send to prototype inbox…"
-        className="w-full pl-9 pr-2"
-        required
-      />
-      <button type="submit" className="post-button" aria-label="Open in prototype inbox">
-        <Glyph name="capture" size={18} />
-      </button>
-      <small className="absolute top-full right-0 mt-1 bg-surface px-2 text-style-caption" role={error ? 'alert' : undefined}>
-        {error ? 'Browser storage unavailable. Nothing sent.' : 'Prototype · clears on reload'}
-      </small>
-    </form>
-  );
-}
-
-export function useInboxTransfer(capture: (text: string) => void) {
-  useEffect(() => {
-    if (window.location.hash !== '#/inbox') return;
-    const text = window.sessionStorage.getItem(TRANSFER_KEY);
-    if (text) {
-      window.sessionStorage.removeItem(TRANSFER_KEY);
-      capture(text);
-    }
-  }, [capture]);
 }
