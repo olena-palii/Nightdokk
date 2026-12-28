@@ -12,6 +12,7 @@ const NOT_STARTED: Installation = {
   start_again: false,
   run: null,
   image_command: null,
+  never_updated: false,
   last_update: {
     finished_at: new Date(Date.now() - 2 * 24 * 60 * 60_000).toISOString(),
     count: 6,

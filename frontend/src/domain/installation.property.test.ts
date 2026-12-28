@@ -29,6 +29,7 @@ const installation = fc.record({
   run: fc.option(fc.constantFrom('one', 'two')),
   image_command: fc.constantFrom(null, 'npm run image:build'),
   last_update: fc.constant(null),
+  never_updated: fc.boolean(),
 }) satisfies fc.Arbitrary<Installation>;
 
 const idle = installation.filter(({ phase }) => !UNDER_WAY.includes(phase));
@@ -52,7 +53,7 @@ it('counts a silence again after the page was left, and still knows about the up
   fc.assert(
     fc.property(installation, (last) => {
       const back = afterLeaving(afterSilence(read(last), 'no answer', 1));
-      expect(viewOf(back)).toEqual(UNDER_WAY.includes(last.phase) ? { status: 'ready', value: last } : { status: 'loading' });
+      expect(viewOf(back)).toEqual(UNDER_WAY.includes(last.phase) ? { status: 'ready', value: last } : { status: 'loading', before: null });
       expect(canStart(viewOf(back))).toBe(false);
       expect(viewOf(afterSilence(back, 'no answer', 900_000))).toEqual(viewOf(afterSilence(read(last), 'no answer', 900_000)));
     }),
@@ -86,9 +87,12 @@ it('keeps what was read after a press when it shows a new run, and otherwise wai
       const pressed = leaves ? afterLeaving(seen) : seen;
       expect(isStarting(pressed)).toBe(true);
       const answered = afterPressAnswer(pressed, problem);
-      expect(isStarting(answered)).toBe(false);
+      expect(isStarting(answered)).toBe(!isNewRun(before, during) && problem === null);
+      expect(isStarting(afterAnswer(answered, before))).toBe(false);
       expect(viewOf(answered)).toEqual(
-        isNewRun(before, during) ? viewOf(leaves ? afterLeaving(read(during)) : read(during)) : { status: 'loading' },
+        isNewRun(before, during)
+          ? viewOf(leaves ? afterLeaving(read(during)) : read(during))
+          : { status: 'loading', before: leaves ? null : during },
       );
       expect(answered.press?.problem ?? null).toBe(isNewRun(before, during) ? null : problem);
     }),

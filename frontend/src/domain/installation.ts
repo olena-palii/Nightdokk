@@ -16,6 +16,7 @@ export interface Installation {
   start_again: boolean;
   run: string | null;
   image_command: string | null;
+  never_updated: boolean;
   last_update: LastUpdate | null;
 }
 
@@ -23,34 +24,38 @@ export interface Press {
   runBefore: string | null;
   problem: string | null;
   proven: boolean;
+  answered: boolean;
 }
 
 export interface Reading {
   last: Installation | null;
+  outdated: boolean;
   problem: string | null;
   silentSince: number | null;
   press: Press | null;
 }
 
 export type InstallationView =
-  | { status: 'loading' }
+  | { status: 'loading'; before: Installation | null }
   | { status: 'ready'; value: Installation }
   | { status: 'restarting'; since: number; value: Installation }
   | { status: 'unavailable'; reason: string };
 
-export const NOTHING_READ: Reading = { last: null, problem: null, silentSince: null, press: null };
+export const NOTHING_READ: Reading = { last: null, outdated: false, problem: null, silentSince: null, press: null };
 
 const LONG_SILENCE_MS = 5 * 60_000;
 
 export const isUnderWay = ({ phase }: Installation) => phase === 'preparing' || phase === 'switching';
 
 function afterProof(press: Press | null, last: Installation): Press | null {
+  if (press?.answered) return null;
   if (press === null || !(isUnderWay(last) || ![null, press.runBefore].includes(last.run))) return press;
   return press.problem === null ? { ...press, proven: true } : null;
 }
 
 export const afterAnswer = ({ press }: Reading, last: Installation): Reading => ({
   last,
+  outdated: false,
   problem: null,
   silentSince: null,
   press: afterProof(press, last),
@@ -72,18 +77,19 @@ export const afterLeaving = ({ last, press }: Reading): Reading => ({
 
 export const afterPress = (reading: Reading): Reading => ({
   ...reading,
-  press: { runBefore: reading.last?.run ?? null, problem: null, proven: false },
+  press: { runBefore: reading.last?.run ?? null, problem: null, proven: false, answered: false },
 });
 
 export function afterPressAnswer(reading: Reading, problem: string | null): Reading {
   if (reading.press === null || reading.press.proven) return { ...reading, press: null };
-  return { ...NOTHING_READ, press: problem === null ? null : { ...reading.press, problem } };
+  const press = { ...reading.press, problem, answered: problem === null };
+  return { ...NOTHING_READ, last: reading.last, outdated: true, press };
 }
 
 export const isStarting = ({ press }: Reading) => press !== null && press.problem === null;
 
-export function viewOf({ last, problem, silentSince }: Reading): InstallationView {
-  if (problem === null) return last ? { status: 'ready', value: last } : { status: 'loading' };
+export function viewOf({ last, outdated, problem, silentSince }: Reading): InstallationView {
+  if (problem === null) return last && !outdated ? { status: 'ready', value: last } : { status: 'loading', before: last };
   if (last && isUnderWay(last) && silentSince !== null) return { status: 'restarting', since: silentSince, value: last };
   return { status: 'unavailable', reason: problem };
 }

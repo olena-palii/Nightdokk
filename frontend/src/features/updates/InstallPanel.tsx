@@ -89,10 +89,11 @@ function InstallationProblem({ installation }: { installation: InstallationView 
 function Installing({ version }: { version: RunningVersion | null }) {
   const { installation, starting, startProblem } = useInstallationStore();
   const isBehind = version !== null && version.behind > 0;
-  const canInstall = installation.status === 'restarting' || (installation.status === 'ready' && installation.value.blocked === null);
+  const isBusy = starting || goesOn(installation);
+  const canInstall = isBusy || canStart(installation);
   const action = (
     <>
-      {isBehind || starting || goesOn(installation) ? <UpdateButton /> : null}
+      {isBehind || isBusy ? <UpdateButton /> : null}
       {startProblem === null ? null : <Problem>{startProblem}</Problem>}
       <InstallationProblem installation={installation} />
     </>

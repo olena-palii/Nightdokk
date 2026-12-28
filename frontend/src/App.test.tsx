@@ -49,6 +49,7 @@ const notStarted = {
   run: null,
   image_command: null,
   last_update: null,
+  never_updated: true,
 };
 
 const behindByOne = {
@@ -320,6 +321,28 @@ describe('the product Settings page', () => {
       expect(reload).toHaveBeenCalled();
     });
 
+    it('stays the same between the answer to a press and the first step', async () => {
+      const answering = globalThis.fetch;
+      vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+        init?.method === 'POST'
+          ? reply(notStarted, 202)
+          : url.endsWith('/installation')
+            ? new Promise(() => undefined)
+            : answering(url, init),
+      );
+      await press();
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      expect(screen.getByRole('button', { name: 'Updating…' })).toBeDisabled();
+      expect(screen.getByText('Starting')).toHaveAttribute('role', 'status');
+      expect(screen.getByText('Not updated yet')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Check now' })).not.toBeInTheDocument();
+
+      vi.stubGlobal('fetch', answering);
+      await answers({ phase: 'failed', problem: 'no network' });
+      await act(() => vi.advanceTimersByTimeAsync(8_000));
+      expect(screen.getByRole('button', { name: 'Update and reload' })).toBeEnabled();
+    });
+
     it('stays on the page after a failed update and can try again', async () => {
       await answers({ phase: 'failed', problem: 'no network' });
       expect(screen.getByRole('alert')).toHaveTextContent('The last update failed: no network. The previous version keeps running.');
@@ -546,7 +569,7 @@ describe('the product Settings page', () => {
       act(() => {
         window.location.hash = '#/settings/update';
       });
-      expect(await screen.findByRole('button', { name: 'Update and reload' })).toBeDisabled();
+      expect(await screen.findByRole('button', { name: 'Updating…' })).toBeDisabled();
       expect(screen.queryByText(/no network/)).not.toBeInTheDocument();
     });
 

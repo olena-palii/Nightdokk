@@ -140,6 +140,7 @@ ignore_names = [
     "image_command",
     "running_commit",
     "last_update",
+    "never_updated",
 ]
 
 [tool.pyright]

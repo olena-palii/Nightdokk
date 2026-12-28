@@ -50,13 +50,17 @@ function AtComputer({ value }: { value: Installation }) {
   );
 }
 
+function NoUpdate({ neverUpdated }: { neverUpdated: boolean }) {
+  if (neverUpdated) return <p className="text-style-body font-semibold">Not updated yet</p>;
+  return <p className="text-style-caption">It is not known when this version was installed.</p>;
+}
+
 function Content({ value }: { value: Installation }) {
-  const { last_update: last, blocked } = value;
+  const { last_update: last, never_updated: neverUpdated } = value;
   return (
     <>
       {last ? <Installed last={last} /> : null}
-      {last === null && blocked === null ? <p className="text-style-body font-semibold">Not updated yet</p> : null}
-      {last === null && blocked !== null ? <p className="text-style-caption">It is not known when this version was installed.</p> : null}
+      {last === null ? <NoUpdate neverUpdated={neverUpdated} /> : null}
       <AtComputer value={value} />
     </>
   );
@@ -65,9 +69,9 @@ function Content({ value }: { value: Installation }) {
 function State({ installation }: { installation: InstallationView }) {
   switch (installation.status) {
     case 'loading':
-      return <p className="text-style-caption">Loading…</p>;
+      return installation.before ? <Content value={installation.before} /> : <p className="text-style-caption">Loading…</p>;
     case 'unavailable':
-      return <p className="text-style-caption">It is not known when this version was installed.</p>;
+      return <NoUpdate neverUpdated={false} />;
     case 'restarting':
     case 'ready':
       return <Content value={installation.value} />;

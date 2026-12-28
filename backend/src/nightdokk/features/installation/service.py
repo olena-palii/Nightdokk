@@ -95,6 +95,7 @@ class InstallationService:
             "running_commit": version.commit,
             "run": run,
             "last_update": self._last_update(installed_change(stored, version.commit)),
+            "never_updated": stored.current is None,
             "image_command": self._build_image if self._image_is_old() else None,
         }
         return Installation.model_validate({**dict(shown), **more})

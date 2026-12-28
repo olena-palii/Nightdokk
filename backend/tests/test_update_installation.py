@@ -302,7 +302,10 @@ def test_the_time_of_an_update_is_shown_also_without_its_commits(updated: FakeCo
 def test_the_last_update_is_unknown_for_a_version_that_no_update_installed(
     updated: FakeCommand,
 ) -> None:
-    assert _shown(_page(updated, commit=NEW))["last_update"] is None
+    other = _shown(_page(updated, commit=NEW))
+    assert (other["last_update"], other["never_updated"]) == (None, False)
+    assert _shown(_page(FakeCommand()))["never_updated"] is True
+    assert _shown(_page(None))["never_updated"] is False
     updated.versions["previous"] = None
     assert _last_update(updated) is None
 

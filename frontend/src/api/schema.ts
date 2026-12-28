@@ -640,6 +640,7 @@ export interface components {
       blocked: string | null;
       image_command: string | null;
       last_update: components['schemas']['LastUpdate'] | null;
+      never_updated: boolean;
       phase: 'none' | 'preparing' | 'switching' | 'stuck' | 'done' | 'already_running' | 'failed';
       problem: string | null;
       run: string | null;

@@ -42,6 +42,7 @@ class Installation(BaseModel):
     run: str | None = None
     image_command: str | None = None
     last_update: LastUpdate | None = None
+    never_updated: bool = False
 
     @property
     def is_under_way(self) -> bool:
