@@ -52,7 +52,7 @@ function Phase({ value }: { value: Installation }) {
     case 'preparing':
       return <Progress>{`Installing another version: ${String(value.step)}. This takes a few minutes.`}</Progress>;
     case 'switching':
-      return <Progress>{`Switching to version${nameOf(commit)}. Nightdokk will not answer for a moment.`}</Progress>;
+      return <Progress>{`Switching to version${nameOf(commit)}. Nightdokk may not answer for a moment.`}</Progress>;
     case 'stuck':
       return <Problem>{problem}</Problem>;
     case 'failed':

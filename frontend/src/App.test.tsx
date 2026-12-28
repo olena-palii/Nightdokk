@@ -34,6 +34,7 @@ const currentVersion = {
   behind: 0,
   missing: [],
   brings: [],
+  keeps_running: false,
   checked_at: '2026-01-01T10:00:00Z',
 };
 
@@ -258,8 +259,8 @@ describe('the product Settings page', () => {
 
     it('says before the update what must be done at the computer', async () => {
       expect(screen.queryByRole('region', { name: 'What this update brings' })).not.toBeInTheDocument();
-      const show = (brings: string[]) => {
-        settings['/api/updates'] = { ...currentVersion, state: 'behind', behind: 2, brings };
+      const show = (brings: string[], keepsRunning = false) => {
+        settings['/api/updates'] = { ...currentVersion, state: 'behind', behind: 2, brings, keeps_running: keepsRunning };
         return act(() => vi.advanceTimersByTimeAsync(10_000));
       };
 
@@ -271,6 +272,9 @@ describe('the product Settings page', () => {
 
       await show(['page']);
       expect(contents).toHaveTextContent('Only the page changes. Nothing to do at the computer.');
+
+      await show(['page'], true);
+      expect(contents).toHaveTextContent('Only the page changes. Nightdokk does not restart. Nothing to do at the computer.');
 
       await answers({ blocked: 'An update is not finished.' });
       expect(screen.queryByRole('region', { name: 'What this update brings' })).not.toBeInTheDocument();

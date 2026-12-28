@@ -15,6 +15,7 @@ const version = fc.record({
   behind: fc.nat(),
   missing: fc.constant([]),
   brings: fc.uniqueArray(kind),
+  keeps_running: fc.boolean(),
   checked_at: fc.option(fc.constant('2026-01-01T10:00:00Z')),
 }) satisfies fc.Arbitrary<RunningVersion>;
 
@@ -27,6 +28,7 @@ const RUNNING: RunningVersion = {
   behind: 1,
   missing: [],
   brings: [],
+  keeps_running: false,
   checked_at: null,
 };
 
@@ -74,6 +76,15 @@ it('sends someone to the computer only for the scripts of npm start', () => {
       expect(contents.summary.includes('Nothing to do at the computer')).toBe(!needed);
       expect(contents.summary.includes('must be done at the computer')).toBe(needed);
       expect(contents.changes).toHaveLength(running.brings.length);
+    }),
+  );
+});
+
+it('says that Nightdokk does not restart only when this is known', () => {
+  fc.assert(
+    fc.property(version, (running) => {
+      const promised = updateContents({ ...running, behind: 1, brings: ['page'] })?.summary.includes('Nightdokk does not restart');
+      expect(promised).toBe(running.keeps_running);
     }),
   );
 });
