@@ -66,6 +66,16 @@ it('describes the last check without a remote only if a check has worked', () =>
   );
 });
 
+it('still names the own commits of this version after a failed check', () => {
+  fc.assert(
+    fc.property(version, (running) => {
+      const note = versionNote({ ...running, state: 'check_failed' }) ?? '';
+      expect(note.includes('that main does not have')).toBe(running.checked_at !== null && running.ahead > 0);
+    }),
+    { examples: [[{ ...RUNNING, ahead: 2, checked_at: '2026-01-01T10:00:00Z' }], [{ ...RUNNING, ahead: 2 }], [RUNNING]] },
+  );
+});
+
 it('sends someone to the computer only for the scripts of npm start', () => {
   fc.assert(
     fc.property(version, (running) => {

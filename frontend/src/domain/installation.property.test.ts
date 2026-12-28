@@ -42,7 +42,7 @@ it('calls silence a restart only during an update, counted from its beginning', 
       const silent = times.reduce((reading, now) => afterSilence(reading, 'no answer', now), read(last));
       expect(viewOf(silent)).toEqual(
         UNDER_WAY.includes(last.phase)
-          ? { status: 'restarting', since: times[0], value: last }
+          ? { status: 'restarting', since: times[0], before: last }
           : { status: 'unavailable', reason: 'no answer' },
       );
     }),
@@ -95,6 +95,17 @@ it('keeps what was read after a press when it shows a new run, and otherwise wai
           : { status: 'loading', before: leaves ? null : during },
       );
       expect(answered.press?.problem ?? null).toBe(isNewRun(before, during) ? null : problem);
+    }),
+  );
+});
+
+it('counts a silence right after an accepted press as a restart, also after the page was left', () => {
+  fc.assert(
+    fc.property(idle, fc.boolean(), (before, leaves) => {
+      const accepted = afterPressAnswer(afterPress(read(before)), null);
+      const silent = afterSilence(afterSilence(leaves ? afterLeaving(accepted) : accepted, 'no answer', 1), 'no answer', 2);
+      expect(viewOf(silent)).toEqual({ status: 'restarting', since: 1, before: leaves ? null : before });
+      expect(viewOf(afterAnswer(silent, before))).toEqual({ status: 'ready', value: before });
     }),
   );
 });

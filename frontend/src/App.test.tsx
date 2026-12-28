@@ -369,6 +369,19 @@ describe('the product Settings page', () => {
       expect(screen.queryByText(/image:build/)).not.toBeInTheDocument();
     });
 
+    it('keeps the instructions for the computer when only the version cannot be read', async () => {
+      const answering = globalThis.fetch;
+      vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+        url === '/api/updates' ? reply({ detail: 'no git' }, 503) : answering(url, init),
+      );
+      settings['/api/updates/installation'] = { ...notStarted, image_command: 'npm run image:build' };
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      expect(screen.getByText('The version is unavailable: no git')).toBeInTheDocument();
+      const version = within(screen.getByRole('region', { name: 'Version' }));
+      expect(version.getByText('Unknown')).toBeInTheDocument();
+      expect(version.getByText(/Run npm run image:build/)).toBeInTheDocument();
+    });
+
     it('is shown only when there is something new', async () => {
       expect(screen.getByRole('button', { name: 'Update and reload' })).toBeEnabled();
       settings['/api/updates'] = currentVersion;

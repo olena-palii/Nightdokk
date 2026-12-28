@@ -43,7 +43,9 @@ export function UpdatePanel() {
   if (read.status === 'loading') return <p className="text-style-caption">Loading…</p>;
   return (
     <div className="space-y-4">
-      {version === null ? null : <VersionPanel shortCommit={version.short_commit} installation={installation} />}
+      {version === null && installation.status !== 'ready' ? null : (
+        <VersionPanel shortCommit={version?.short_commit ?? null} installation={installation} />
+      )}
       <InstallPanel
         version={version}
         versionProblem={

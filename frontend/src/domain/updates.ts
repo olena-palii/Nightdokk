@@ -51,6 +51,8 @@ function stateNote(version: RunningVersion): string | null {
   switch (version.state) {
     case 'diverged':
       return compared;
+    case 'check_failed':
+      return version.checked_at !== null && version.ahead > 0 ? compared : null;
     case 'no_remote':
       return `The repository Nightdokk runs from has no remote named origin.${version.checked_at === null ? '' : ` ${compared}`}`;
     case 'unknown_version':

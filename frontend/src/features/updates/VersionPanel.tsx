@@ -68,11 +68,11 @@ function Content({ value }: { value: Installation }) {
 
 function State({ installation }: { installation: InstallationView }) {
   switch (installation.status) {
-    case 'loading':
-      return installation.before ? <Content value={installation.before} /> : <p className="text-style-caption">Loading…</p>;
     case 'unavailable':
       return <NoUpdate neverUpdated={false} />;
+    case 'loading':
     case 'restarting':
+      return installation.before ? <Content value={installation.before} /> : <p className="text-style-caption">Loading…</p>;
     case 'ready':
       return <Content value={installation.value} />;
   }
