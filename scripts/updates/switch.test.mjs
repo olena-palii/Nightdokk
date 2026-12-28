@@ -279,17 +279,19 @@ for (const phase of ['done', 'failed']) {
     const { project, installed, store, update, disk, seconds, restarts, start } = world(context);
     const { next, accept, failed } = start();
     await next();
+    disk.full = true;
     if (phase === 'failed') {
       failed('It did not become healthy');
       await next();
     }
-    disk.full = true;
-    accept(phase === 'done' ? installed : project);
+    const healthy = phase === 'done' ? installed : project;
+    accept(healthy);
     seconds(3);
     assert.deepEqual([update().phase, restarts()], ['trying', 0]);
     disk.full = false;
     seconds(1);
-    assert.deepEqual([update().phase, store.read().current?.folder, restarts()], [phase, phase === 'done' ? installed : undefined, 0]);
+    const { current, running } = store.read();
+    assert.deepEqual([update().phase, current?.folder, running, restarts()], [phase, phase === 'done' ? installed : undefined, healthy, 0]);
   });
 }
 

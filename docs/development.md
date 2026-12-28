@@ -286,7 +286,7 @@ Before an update changes the database schema, Nightdokk copies the database to `
    echo "$names" | shasum -a 256 | cut -c1-8
    ```
 
-5. In the database's folder (`data/` by default), replace the database with that copy, such as `schema-006-1a2b3c4d.db`. Remove the `-wal` and `-shm` files too, or SQLite applies the newer changes to the copy:
+5. Go to the database's folder (`data/` by default). That copy, such as `schema-006-1a2b3c4d.db`, must be the newest one that `ls -t backups/schema-*` shows. If a newer one is there, the database was used by a newer version after it, for example with `npm start -- --here`. Then repeat steps 3 and 4 with the commit of that version, or you lose what was saved since. Replace the database with the copy. Remove the `-wal` and `-shm` files too, or SQLite applies the newer changes to the copy:
 
    ```sh
    rm -f nightdokk.db-wal nightdokk.db-shm

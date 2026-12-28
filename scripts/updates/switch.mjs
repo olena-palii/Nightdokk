@@ -199,7 +199,7 @@ export class VersionSwitch {
       this.#unsaved = (state) => {
         const change = state.update.id === id ? result : { from: healthy };
         const kept = isLost(state.current) ? { current: null } : {};
-        return { ...state, ...(versions ?? kept), update: { ...state.update, ...change } };
+        return { ...state, ...(versions ?? kept), running: folder, update: { ...state.update, ...change } };
       };
       this.#saveResult();
       console.log(this.#failure ? 'The version before the update is running again' : `Version ${to.commit.slice(0, 7)} is running`);
