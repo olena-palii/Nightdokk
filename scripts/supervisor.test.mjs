@@ -33,7 +33,8 @@ const act = (order) => {
   if (order.startsWith('exit ')) process.exit(Number(order.slice(5)));
 };
 act(await tell('booted'));
-createServer((_, answer) => answer.end('ok', () => tell('answered'))).listen(Number(port), '127.0.0.1', async () => act(await tell('serving')));
+const headers = { 'x-nightdokk-start': process.env.NIGHTDOKK_START };
+createServer((_, answer) => answer.writeHead(200, headers).end('ok', () => tell('answered'))).listen(Number(port), '127.0.0.1', async () => act(await tell('serving')));
 `;
 
 function isRunning(pid) {
@@ -328,11 +329,11 @@ test('a crash starts nothing when Git cannot name the commit', async (context) =
 
 test('another program that took the port during the pause is not shown as this backend', async (context) => {
   const crash = Promise.withResolvers();
-  const other = createServer((_request, response) => response.end());
+  const other = createServer((_request, response) => response.writeHead(200, { 'x-nightdokk-start': 'another' }).end());
   context.after(() => other.close());
   const { seen, run, port, happens } = await world(context, {
     orders: { 'serving 1': crash.promise },
-    limits: { crashPausesMs: [1] },
+    limits: { crashPausesMs: [1], healthMs: 1_000 },
     versions: {
       next: async (folder) => {
         if (seen.healthy === 0) return folder;
@@ -347,7 +348,7 @@ test('another program that took the port during the pause is not shown as this b
   await happens('healthy 1');
   crash.resolve('exit 3');
   assert.equal(await ended, 1);
-  assert.deepEqual([seen.pids.length, seen.healthy], [1, 1]);
+  assert.deepEqual([seen.pids.length, seen.healthy], [2, 1]);
 });
 
 test('new code that a restart loads on purpose may fail once and is tried again', async (context) => {

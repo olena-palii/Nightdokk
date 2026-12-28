@@ -1,4 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 
 export const RESTART_EXIT_CODE = 75;
@@ -24,12 +25,12 @@ export function commitOf(folder) {
   return status === 0 ? stdout.trim() : null;
 }
 
-async function answers(url, signal) {
+async function answers(url, id, signal) {
   while (!signal.aborted) {
     try {
       const response = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(TRY_MS)]) });
       await response.body?.cancel();
-      if (response.ok) return true;
+      if (response.ok && response.headers.get('x-nightdokk-start') === id) return true;
     } catch {}
     await delay(PAUSE_MS, undefined, { signal }).catch(() => {});
   }
@@ -43,16 +44,6 @@ function signalGroup(leader, signal) {
     if (error.code === 'ESRCH') return false;
     if (error.code === 'EPERM') return true;
     throw error;
-  }
-}
-
-async function isTaken(url) {
-  try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(TRY_MS) });
-    await response.body?.cancel();
-    return true;
-  } catch (error) {
-    return error.name === 'TimeoutError';
   }
 }
 
@@ -105,7 +96,7 @@ export class Supervisor {
     const recovers = async (code) => {
       const wait = this.#limits.crashPausesMs[crashes++];
       if (wait === undefined) {
-        console.error('The backend crashes again and again, so Nightdokk stops');
+        console.error(`The backend ended with ${code}, and it is not started again`);
         return false;
       }
       console.error(`The backend ended with ${code}. It is started again in ${wait / 1000} seconds`);
@@ -200,16 +191,15 @@ export class Supervisor {
   async #startBefore(late, folder, { accept, onAnswer, onHealthy }) {
     const output = (...program) => this.#output(...program);
     const command = await this.#backendCommand(folder, output);
-    if (await isTaken(this.#healthUrl))
-      return { healthy: false, code: 1, problem: `Another program already answers at ${this.#healthUrl}` };
-    const backend = command && !late.aborted && this.#launch(...command);
+    const id = randomUUID();
+    const backend = command && !late.aborted && this.#launchAs(id, ...command);
     if (!backend) return { healthy: false, code: 1, problem: 'The backend could not be started' };
     const building = this.#buildPages(folder, output).catch((error) => {
       console.error(error.message);
       return null;
     });
     const pages = Promise.race([building, backend.exited.then(() => null)]);
-    const answered = await this.#becomesHealthy(backend, late);
+    const answered = await this.#becomesHealthy(backend, id, late);
     if (answered) onAnswer();
     const built = answered ? await pages : null;
     const site = this.#stopping ? null : built;
@@ -227,11 +217,15 @@ export class Supervisor {
     return { healthy: site !== null || asksAgain, code, asked: backend.askedToStop, problem };
   }
 
-  async #becomesHealthy(backend, late) {
+  #launchAs(id, file, args, options) {
+    return this.#launch(file, args, { ...options, env: { ...(options.env ?? process.env), NIGHTDOKK_START: id } });
+  }
+
+  async #becomesHealthy(backend, id, late) {
     const waiting = new AbortController();
     const signal = AbortSignal.any([waiting.signal, late]);
     try {
-      return await Promise.race([answers(this.#healthUrl, signal), backend.exited.then(() => false)]);
+      return await Promise.race([answers(this.#healthUrl, id, signal), backend.exited.then(() => false)]);
     } finally {
       waiting.abort();
     }

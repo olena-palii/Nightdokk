@@ -15,7 +15,13 @@ from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.sessions import SqliteArtifactRepository
 from nightdokk.app.session_host import SessionStorage
-from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, SystemClock, build_app
+from nightdokk.bootstrap import (
+    DatabaseFiles,
+    SessionRuntime,
+    SystemClock,
+    build_app,
+    start_headers,
+)
 from nightdokk.core.flags import FeatureFlags
 from nightdokk.core.models import Artifact, Project, ProjectTheme
 
@@ -124,7 +130,10 @@ def main() -> None:
     with TemporaryDirectory(prefix="nightdokk-playwright-") as directory:
         app = build_demo(Path(git_path), Path(directory).resolve())
         uvicorn.run(
-            app, host="127.0.0.1", port=int(os.environ.get("NIGHTDOKK_BACKEND_PORT", "8000"))
+            app,
+            host="127.0.0.1",
+            port=int(os.environ.get("NIGHTDOKK_BACKEND_PORT", "8000")),
+            headers=start_headers(),
         )
 
 
