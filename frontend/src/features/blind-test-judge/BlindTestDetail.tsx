@@ -4,7 +4,7 @@ import type { BlindOptionKey, BlindRound, BlindTest } from '@/features/blind-tes
 import { BlindOptionCard } from '@/features/blind-test-option/BlindOptionCard';
 import { VerdictPanel } from '@/features/blind-test-verdict/VerdictPanel';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
-import { BackButton, Button, Meter, Panel, Tabs, cx } from '@/ui';
+import { BackRow, Button, Meter, Panel, Tabs, cx } from '@/ui';
 import { BlindTestStatusBadge } from './BlindTestStatusBadge';
 import { JudgingFooter } from './JudgingFooter';
 
@@ -101,12 +101,9 @@ function RoundSelectorBar({
   );
 }
 
-function DetailHeader({ test, backLabel, onBack }: { test: BlindTest; backLabel: string; onBack: () => void }) {
+function DetailHeader({ test }: { test: BlindTest }) {
   return (
     <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 in-data-short:flex-1 in-data-short:flex-nowrap">
-      <div className="w-full shrink-0 in-data-short:w-auto">
-        <BackButton destination={backLabel} onBack={onBack} />
-      </div>
       <h1 className="line-clamp-2 min-w-0 text-style-title in-data-short:line-clamp-1">{test.title}</h1>
       <span className="max-md:hidden in-data-short:hidden">
         <ProjectLabel projectId={test.projectId} />
@@ -208,10 +205,11 @@ export function BlindTestDetail({ test, backLabel, actions }: { test: BlindTest;
       data-judging={judging}
       className={cx(
         'flex flex-col gap-3 sm:h-full [overflow-wrap:anywhere] in-data-short:gap-1',
-        test.status === 'running' && 'mx-auto max-w-6xl',
+        test.status === 'running' && 'max-w-6xl',
       )}>
+      <BackRow destination={backLabel} onBack={onBack} />
       <div className="flex shrink-0 flex-col gap-3 in-data-short:flex-row in-data-short:items-end">
-        <DetailHeader test={test} backLabel={backLabel} onBack={onBack} />
+        <DetailHeader test={test} />
         {test.status === 'running' ? null : (
           <RoundSelectorBar
             test={test}

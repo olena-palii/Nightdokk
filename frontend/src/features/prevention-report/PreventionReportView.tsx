@@ -3,7 +3,7 @@ import { renderAgentTag } from '@/features/definition-link/DefinitionLink';
 import { PriorityBadge } from '@/features/priority-badge/PriorityBadge';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
 import type { ExperimentRecord, IssueRecord, Run } from '@/domain/types';
-import { Badge, BackButton, Button, PageHeader, Panel, TagList } from '@/ui';
+import { Badge, BackRow, Button, PageHeader, Panel, TagList } from '@/ui';
 import { ReportListSection } from '@/features/report-list/ReportListSection';
 import { PreventionInsights } from '@/features/issue-statistics/PreventionInsights';
 import { experimentRecurrences, WeekBars } from '@/features/week-bars/WeekBars';
@@ -130,10 +130,7 @@ export function PreventionReportView({
 
   return (
     <section aria-label={`Prevention report: ${subject.tag}`} className="space-y-4">
-      <div>
-        <BackButton destination={backLabel} onBack={onBack} />
-      </div>
-
+      <BackRow destination={backLabel} onBack={onBack} />
       <PageHeader title={`Prevention report: ${subject.tag}`} />
 
       <ReportStats subject={subject} appliedDates={sortedExperiments.map((exp) => exp.startAt.slice(0, 10))} />
