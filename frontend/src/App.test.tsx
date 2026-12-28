@@ -480,6 +480,22 @@ describe('the product Settings page', () => {
       expect(screen.getByText('Unknown version')).toBeInTheDocument();
     });
 
+    it('hides the last failure once you try again, and shows a new one at once', async () => {
+      await answers({ phase: 'failed', problem: 'no network', run: 'one' });
+      expect(screen.getByRole('alert')).toHaveTextContent('no network');
+      const answering = globalThis.fetch;
+      vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+        init?.method === 'POST' ? new Promise(() => undefined) : answering(url, init),
+      );
+      await press();
+      await act(() => vi.advanceTimersByTimeAsync(2_000));
+      expect(screen.getByText('Starting')).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+      await answers({ phase: 'failed', problem: 'disk is full', run: 'two' });
+      expect(screen.getByRole('alert')).toHaveTextContent('disk is full');
+    });
+
     it('stays on the page after a failed update and can try again', async () => {
       await answers({ phase: 'failed', problem: 'no network' });
       expect(screen.getByRole('alert')).toHaveTextContent('The last update failed: no network. The previous version keeps running.');

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { formatAgo } from '@/domain/format';
-import { canStart, installationStep, isSilentForLong, type InstallationView } from '@/domain/installation';
+import { canStart, installationStep, isSilentForLong } from '@/domain/installation';
 import { minutesSince } from '@/domain/remoteAccess';
 import { versionNote, type RunningVersion } from '@/domain/updates';
 import { useInstallationStore, useIsUpdating } from '@/store/installation';
@@ -69,10 +69,11 @@ function LongSilence({ since }: { since: number }) {
   );
 }
 
-function InstallationProblem({ installation }: { installation: InstallationView }) {
+function InstallationProblem() {
+  const { installation, starting } = useInstallationStore();
   if (installation.status === 'restarting') return <LongSilence since={installation.since} />;
   if (installation.status === 'unavailable') return <Problem>The state of the update is unavailable: {installation.reason}</Problem>;
-  if (installation.status === 'loading') return null;
+  if (installation.status === 'loading' || starting) return null;
   const { phase, problem, blocked } = installation.value;
   const reason = problem ?? 'The reason is unknown.';
   return (
@@ -96,7 +97,7 @@ function Installing({ version }: { version: RunningVersion | null }) {
       <UpdateContents version={version} canInstall={canInstall}>
         {isBehind || isBusy ? <UpdateButton /> : null}
         {startProblem === null ? null : <Problem>{startProblem}</Problem>}
-        <InstallationProblem installation={installation} />
+        <InstallationProblem />
       </UpdateContents>
     </div>
   );
