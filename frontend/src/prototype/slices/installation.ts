@@ -32,6 +32,7 @@ export function useMockInstallation() {
   const store = useMemo<InstallationStore>(
     () => ({
       installation: { status: 'ready', value },
+      lastRead: value,
       starting: false,
       startProblem: null,
       startUpdate: () => {

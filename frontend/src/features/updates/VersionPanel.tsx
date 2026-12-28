@@ -1,7 +1,7 @@
 import { formatAgo } from '@/domain/format';
-import { isUnderWay, type Installation, type InstallationView, type LastUpdate } from '@/domain/installation';
+import type { Installation, LastUpdate } from '@/domain/installation';
 import { minutesSince } from '@/domain/remoteAccess';
-import { useInstallationStore } from '@/store/installation';
+import { useInstallationStore, useIsUpdating } from '@/store/installation';
 import { TitledPanel, useNow } from '@/ui';
 import { Commits } from './Commits';
 import { Good } from './Good';
@@ -33,7 +33,6 @@ function Installed({ last }: { last: LastUpdate }) {
 }
 
 function AtComputer({ value }: { value: Installation }) {
-  if (isUnderWay(value)) return null;
   return (
     <>
       {value.phase === 'done' && value.start_again ? (
@@ -56,39 +55,22 @@ function NoUpdate({ neverUpdated }: { neverUpdated: boolean }) {
   return <p className="text-style-caption">It is not known when this version was installed.</p>;
 }
 
-function Content({ value }: { value: Installation }) {
-  const { last_update: last, never_updated: neverUpdated } = value;
-  return (
-    <>
-      {last ? <Installed last={last} /> : null}
-      {last === null ? <NoUpdate neverUpdated={neverUpdated} /> : null}
-    </>
-  );
+function History() {
+  const { installation, lastRead } = useInstallationStore();
+  if (lastRead?.last_update) return <Installed last={lastRead.last_update} />;
+  if (lastRead || installation.status === 'unavailable') return <NoUpdate neverUpdated={lastRead?.never_updated === true} />;
+  return <p className="text-style-caption">Loading…</p>;
 }
 
-function State({ installation }: { installation: InstallationView }) {
-  const { starting } = useInstallationStore();
-  switch (installation.status) {
-    case 'unavailable':
-      return <NoUpdate neverUpdated={false} />;
-    case 'loading':
-    case 'restarting':
-      return installation.before ? <Content value={installation.before} /> : <p className="text-style-caption">Loading…</p>;
-    case 'ready':
-      return (
-        <>
-          <Content value={installation.value} />
-          {starting ? null : <AtComputer value={installation.value} />}
-        </>
-      );
-  }
-}
-
-export function VersionPanel({ shortCommit, installation }: { shortCommit: string | null; installation: InstallationView }) {
+export function VersionPanel({ shortCommit }: { shortCommit: string | null }) {
+  const { installation, lastRead } = useInstallationStore();
+  const isUpdating = useIsUpdating();
+  const commit = lastRead?.running_commit?.slice(0, 7) ?? shortCommit;
   return (
-    <TitledPanel title="Version" aside={<span className="text-style-code">{shortCommit ?? 'Unknown'}</span>}>
+    <TitledPanel title="Version" aside={<span className="text-style-code">{commit ?? 'Unknown'}</span>}>
       <div className="space-y-2 px-4 py-3">
-        <State installation={installation} />
+        <History />
+        {installation.status === 'ready' && !isUpdating ? <AtComputer value={installation.value} /> : null}
       </div>
     </TitledPanel>
   );

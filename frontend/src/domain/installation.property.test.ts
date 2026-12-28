@@ -14,6 +14,7 @@ import {
   NOTHING_READ,
   viewOf,
   type Installation,
+  type Reading,
 } from './installation';
 
 const UNDER_WAY = ['preparing', 'switching'];
@@ -41,9 +42,7 @@ it('calls silence a restart only during an update, counted from its beginning', 
     fc.property(installation, fc.array(fc.nat(), { minLength: 1 }), (last, times) => {
       const silent = times.reduce((reading, now) => afterSilence(reading, 'no answer', now), read(last));
       expect(viewOf(silent)).toEqual(
-        UNDER_WAY.includes(last.phase)
-          ? { status: 'restarting', since: times[0], before: last }
-          : { status: 'unavailable', reason: 'no answer' },
+        UNDER_WAY.includes(last.phase) ? { status: 'restarting', since: times[0] } : { status: 'unavailable', reason: 'no answer' },
       );
     }),
   );
@@ -53,7 +52,7 @@ it('counts a silence again after the page was left, and still knows about the up
   fc.assert(
     fc.property(installation, (last) => {
       const back = afterLeaving(afterSilence(read(last), 'no answer', 1));
-      expect(viewOf(back)).toEqual(UNDER_WAY.includes(last.phase) ? { status: 'ready', value: last } : { status: 'loading', before: null });
+      expect(viewOf(back)).toEqual(UNDER_WAY.includes(last.phase) ? { status: 'ready', value: last } : { status: 'loading' });
       expect(canStart(viewOf(back))).toBe(false);
       expect(viewOf(afterSilence(back, 'no answer', 900_000))).toEqual(viewOf(afterSilence(read(last), 'no answer', 900_000)));
     }),
@@ -90,9 +89,7 @@ it('keeps what was read after a press when it shows a new run, and otherwise wai
       expect(isStarting(answered)).toBe(!isNewRun(before, during) && problem === null);
       expect(isStarting(afterAnswer(answered, before))).toBe(false);
       expect(viewOf(answered)).toEqual(
-        isNewRun(before, during)
-          ? viewOf(leaves ? afterLeaving(read(during)) : read(during))
-          : { status: 'loading', before: leaves ? null : during },
+        isNewRun(before, during) ? viewOf(leaves ? afterLeaving(read(during)) : read(during)) : { status: 'loading' },
       );
       expect(answered.press?.problem ?? null).toBe(isNewRun(before, during) ? null : problem);
     }),
@@ -104,8 +101,23 @@ it('counts a silence right after an accepted press as a restart, also after the 
     fc.property(idle, fc.boolean(), (before, leaves) => {
       const accepted = afterPressAnswer(afterPress(read(before)), null);
       const silent = afterSilence(afterSilence(leaves ? afterLeaving(accepted) : accepted, 'no answer', 1), 'no answer', 2);
-      expect(viewOf(silent)).toEqual({ status: 'restarting', since: 1, before: leaves ? null : before });
+      expect(viewOf(silent)).toEqual({ status: 'restarting', since: 1 });
       expect(viewOf(afterAnswer(silent, before))).toEqual({ status: 'ready', value: before });
+    }),
+  );
+});
+
+it('keeps the last answer whatever happens after it while the page is open', () => {
+  const event = fc.constantFrom<(reading: Reading) => Reading>(
+    afterPress,
+    (reading) => afterPressAnswer(reading, null),
+    (reading) => afterPressAnswer(reading, 'lost'),
+    (reading) => afterRefusal(reading, 'no node'),
+    (reading) => afterSilence(reading, 'no answer', 1),
+  );
+  fc.assert(
+    fc.property(installation, fc.array(event), (last, events) => {
+      expect(events.reduce((reading, after) => after(reading), read(last)).last).toEqual(last);
     }),
   );
 });

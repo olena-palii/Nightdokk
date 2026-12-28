@@ -36,9 +36,9 @@ export interface Reading {
 }
 
 export type InstallationView =
-  | { status: 'loading'; before: Installation | null }
+  | { status: 'loading' }
   | { status: 'ready'; value: Installation }
-  | { status: 'restarting'; since: number; before: Installation | null }
+  | { status: 'restarting'; since: number }
   | { status: 'unavailable'; reason: string };
 
 export const NOTHING_READ: Reading = { last: null, outdated: false, problem: null, silentSince: null, press: null };
@@ -89,9 +89,9 @@ export function afterPressAnswer(reading: Reading, problem: string | null): Read
 export const isStarting = ({ press }: Reading) => press !== null && press.problem === null && !press.proven;
 
 export function viewOf({ last, outdated, problem, silentSince, press }: Reading): InstallationView {
-  if (problem === null) return last && !outdated ? { status: 'ready', value: last } : { status: 'loading', before: last };
+  if (problem === null) return last && !outdated ? { status: 'ready', value: last } : { status: 'loading' };
   const hasBegun = press?.answered === true || (last !== null && isUnderWay(last));
-  if (hasBegun && silentSince !== null) return { status: 'restarting', since: silentSince, before: last };
+  if (hasBegun && silentSince !== null) return { status: 'restarting', since: silentSince };
   return { status: 'unavailable', reason: problem };
 }
 

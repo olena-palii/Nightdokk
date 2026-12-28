@@ -403,6 +403,30 @@ describe('the product Settings page', () => {
       expect(screen.queryByText(/^The version is unavailable/)).not.toBeInTheDocument();
     });
 
+    it('changes the version and its history together', async () => {
+      const last_update = { finished_at: new Date(Date.now() - 60 * 60_000).toISOString(), count: 0, commits: [] };
+      await answers({ phase: 'switching', last_update });
+      const version = screen.getByRole('region', { name: 'Version' });
+      expect(version).toHaveTextContent('5d37bf2Updated 1h 0m ago');
+
+      settings['/api/updates'] = { ...currentVersion, commit: 'c41e7a95d20b', short_commit: 'c41e7a9' };
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      expect(screen.getByText('Up to date')).toBeInTheDocument();
+      expect(version).toHaveTextContent('5d37bf2Updated 1h 0m ago');
+    });
+
+    it('keeps the history of the version when a poll fails before the press is answered', async () => {
+      const answering = globalThis.fetch;
+      vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+        if (init?.method === 'POST') return new Promise(() => undefined);
+        return url.endsWith('/installation') ? Promise.reject(new TypeError('Failed to fetch')) : answering(url, init);
+      });
+      await press();
+      await act(() => vi.advanceTimersByTimeAsync(4_000));
+      expect(screen.getByRole('button', { name: 'Updating…' })).toBeDisabled();
+      expect(screen.getByRole('region', { name: 'Version' })).toHaveTextContent('Not updated yet');
+    });
+
     it('stays on the page after a failed update and can try again', async () => {
       await answers({ phase: 'failed', problem: 'no network' });
       expect(screen.getByRole('alert')).toHaveTextContent('The last update failed: no network. The previous version keeps running.');
@@ -438,7 +462,7 @@ describe('the product Settings page', () => {
       await act(() => vi.advanceTimersByTimeAsync(10_000));
       expect(screen.getByText('The version is unavailable: no git')).toBeInTheDocument();
       const version = within(screen.getByRole('region', { name: 'Version' }));
-      expect(version.getByText('Unknown')).toBeInTheDocument();
+      expect(version.getByText('5d37bf2')).toBeInTheDocument();
       expect(version.getByText(/Run npm run image:build/)).toBeInTheDocument();
     });
 

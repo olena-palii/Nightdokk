@@ -1,8 +1,9 @@
-import { goesOn, type InstallationView } from '@/domain/installation';
+import { goesOn, type Installation, type InstallationView } from '@/domain/installation';
 import { createSlice } from './createSlice';
 
 export interface InstallationStore {
   installation: InstallationView;
+  lastRead: Installation | null;
   starting: boolean;
   startProblem: string | null;
   startUpdate: () => void;

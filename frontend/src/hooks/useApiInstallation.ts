@@ -79,6 +79,7 @@ export function useApiInstallation(shown: boolean, version: UpdatesStore['versio
   return useMemo(
     () => ({
       installation: viewOf(reading),
+      lastRead: reading.last,
       starting: isStarting(reading),
       startProblem: reading.press?.problem ?? null,
       startUpdate: () => void startUpdate(),

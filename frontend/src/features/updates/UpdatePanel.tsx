@@ -37,14 +37,12 @@ function useShownVersion() {
 export function UpdatePanel() {
   const { checking, problem: checkProblem, check } = useCheck();
   const { version, problem } = useShownVersion();
-  const { installation } = useInstallationStore();
+  const { lastRead } = useInstallationStore();
   const { version: read } = useUpdatesStore();
   if (read.status === 'loading') return <p className="text-style-caption">Loading…</p>;
   return (
     <div className="space-y-4">
-      {version === null && installation.status !== 'ready' ? null : (
-        <VersionPanel shortCommit={version?.short_commit ?? null} installation={installation} />
-      )}
+      {version === null && lastRead === null ? null : <VersionPanel shortCommit={version?.short_commit ?? null} />}
       <InstallPanel
         version={version}
         versionProblem={
