@@ -131,8 +131,8 @@ A wave is the earliest moment a feature can start, not a deadline. Each mileston
 | next | 4 | `task-planning`, `dictation`, `ready-list` | – |
 | next | 5 | `manager-boards`, `plan-in-run` | – |
 | next | 6 | `manager-agents`, `manager-inbox` | – |
-| later | 1 | `vault-design`, `experiments`, `skill-usage`, `pr-labels`, `remote-access`, `node-protocol`, `storage-usage`, `dictation-settings`, `parallel-helpers`, `change-size`, `report-comparison`, `report-choices`, `report-charts`, `read-gateway`, `request-page`, `sounds`, `inbox-image-text`, `friction-issues`, `library-editing`, `pr-insights` | **lab-ui:** `experiments`, `friction-issues`<br>**shell:** `storage-usage`, `dictation-settings`, `sounds`<br>**git:** `parallel-helpers`, `change-size`<br>**report-ui:** `report-comparison`, `report-choices`, `report-charts`, `request-page` |
-| later | 2 | `vault-notes`, `experiment-reports`, `prevention`, `library-stats`, `label-stats`, `share-to-inbox`, `skill-expectations` | **lab-ui:** `experiment-reports`, `prevention`<br>**library-ui:** `library-stats`, `skill-expectations` |
+| later | 1 | `vault-design`, `experiments`, `skill-usage`, `pr-labels`, `remote-access`, `signed-changes`, `node-protocol`, `storage-usage`, `dictation-settings`, `parallel-helpers`, `change-size`, `report-comparison`, `report-choices`, `report-charts`, `read-gateway`, `request-page`, `sounds`, `inbox-image-text`, `friction-issues`, `library-editing`, `pr-insights` | **lab-ui:** `experiments`, `friction-issues`<br>**shell:** `storage-usage`, `dictation-settings`, `sounds`<br>**git:** `parallel-helpers`, `change-size`<br>**report-ui:** `report-comparison`, `report-choices`, `report-charts`, `request-page` |
+| later | 2 | `vault-notes`, `experiment-reports`, `prevention`, `library-stats`, `label-stats`, `share-to-inbox`, `skill-expectations`, `automatic-updates` | **lab-ui:** `experiment-reports`, `prevention`<br>**library-ui:** `library-stats`, `skill-expectations`<br>**shell:** `share-to-inbox`, `automatic-updates` |
 | later | 3 | `prevention-reports`, `inbox-to-note`, `issue-discovery`, `project-docs`, `note-editing`, `note-runs`, `manager-experiments`, `manager-knowledge` | **lab-ui:** `prevention-reports`, `manager-experiments` |
 | later | 4 | `manager-prevention` | – |
 <!-- /generated -->
@@ -933,13 +933,15 @@ flowchart LR
 
 ### Safe updates
 
-Update Nightdokk while agents keep working. Their containers already survive a restart of the Control Plane; these features cover what can still go wrong. They come before agents work unattended.
+Update Nightdokk while agents keep working. Their containers already survive a restart of the Control Plane; these features cover what can still go wrong. The `next` ones come before agents work unattended.
 
 | Feature | What you get | Milestone | Needs | Touches |
 |---|---|---|---|---|
 | `observability` | Logs and traces show what Nightdokk, each container, and each agent did, with the run and session they belong to | next | – | `sessions` |
 | `auto-continue` | After a crash or an update, a run whose container is gone continues the same session by itself | next | – | `sessions` |
 | `migration-rollback` | Every new migration has a rollback. If a new version changed the database and then does not start, Nightdokk undoes the change by itself and starts the version from before the update | next | `stage-loops` | – |
+| `signed-changes` | Your computer signs each pull request before its merge, and an update shows a warning for a change in `main` without a valid signature | later | – | – |
+| `automatic-updates` | Simple new versions are installed by themselves. A setting turns this off, and the button **Update and reload** stays | later | `signed-changes` | `shell` |
 
 **Why `migration-rollback` waits for `stage-loops`.** `stage-loops` removes the YAML graph and changes how a run is stored. Until then the old structure can simply be dropped, and a rollback for it would be work for data that nobody keeps. Waiting costs nothing, because migrations merged earlier never need a rollback. Build it before you use Nightdokk every day: from then on the data matters, and you may update from a tablet, away from the computer. Until it is built, the database is [restored by hand](./development.md#restoring-the-database-after-an-update).
 
@@ -964,6 +966,30 @@ Update Nightdokk while agents keep working. Their containers already survive a r
 
 **Migrations that lose data**, such as dropping a column that is in use or joining two states into one, fail test 2. Keep the old column, or show the old value under a new name in the code. If neither works, you decide about that one migration: the page then says before the update that it cannot be undone by itself. Moving to Postgres (`database-access`) needs a plan of its own.
 
+**Ideas for `automatic-updates`.** Not decided yet.
+
+- The setting has three values: off, only simple changes, and all. The last one also installs migrations, so it waits for `migration-rollback`.
+- `main` can change dozens of times a day, so several changes are installed together, at most once in a few hours.
+- An update must first know what kind of change it brings:
+
+| Change | Installed | What you see |
+|---|---|---|
+| Only the page | By itself | Nothing is blocked. The page offers to load the new version |
+| Other code | By itself | The page stays open and agents keep working. For a short time nothing can be sent |
+| A migration | By itself, with the value "all", if it can be undone. Otherwise only by you | The same, for longer. If the new version does not start, the wait includes the rollback |
+| Packages, the session image, or the scripts that start Nightdokk | Only by you | A notification says that a version waits, and why |
+
+- An open page is never reloaded by itself, because you may be writing. While the backend restarts, the page says so and keeps the text you typed.
+
+**Ideas for `signed-changes`.** Not decided yet. They protect against someone who got into the GitHub account.
+
+- The private key is in the keychain of your computer, never on GitHub or in the container of an agent.
+- The signature covers the changes, whitespace included, the number of the pull request, and its design note. It is made right before the merge, because a new commit makes it invalid.
+- It is a hidden mark in the description, such as `<!-- nightdokk design=note-41 sign=... -->`. The description becomes the body of the squash commit, so an update can check every new commit of `main` against its own changes. The check of descriptions must then allow the mark.
+- Without a valid signature nothing is installed by itself. With the button it is, after you confirm the warning.
+- A pull request made on another computer has no signature. If `main` changed near the same lines, the pull request is signed again.
+- It does not help if the computer itself is broken into, if an agent there is tricked into a harmful change, or if a package is harmful.
+
 <!-- generated:diagram -->
 ```mermaid
 flowchart LR
@@ -971,7 +997,11 @@ flowchart LR
   observability["observability"]
   auto-continue["auto-continue"]
   migration-rollback["migration-rollback"]
+  signed-changes["signed-changes"]
+  automatic-updates["automatic-updates"]
   stage-loops --> migration-rollback
+  signed-changes --> automatic-updates
+  class signed-changes,automatic-updates later
   classDef outside stroke-dasharray: 4 4
   classDef mvp stroke-width:3px
   classDef later color:#888
