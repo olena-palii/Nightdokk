@@ -174,6 +174,17 @@ test('after an update of only the page its version stays the chosen one when its
   assert.equal(store.read().update.from.folder, page.folder);
 });
 
+test('a full disk during a crash does not leave the record at the backend from before', async (context) => {
+  const { store, seconds, offer, next, accept, disk } = await runningInstalled(context);
+  const page = offer('c');
+  seconds(1);
+  disk.full = true;
+  accept(await next());
+  disk.full = false;
+  seconds(1);
+  assert.deepEqual([store.read().running, store.read().page, store.read().update.phase], [page.folder, null, 'done']);
+});
+
 test('a crash before the new page is shown starts the new version as a whole', async (context) => {
   const { store, shown, offer, next } = await runningInstalled(context);
   const page = offer('c');

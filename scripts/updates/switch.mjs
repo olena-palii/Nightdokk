@@ -190,7 +190,8 @@ export class VersionSwitch {
       if (this.#failure) console.error('The update failed, so the version before it starts again');
       folder = (this.#failure ? update.from : update.to).folder;
     }
-    this.#attempt(() => this.#store.change((now) => ({ ...now, running: folder, page: null })));
+    this.#unsaved = (now) => ({ ...now, running: folder, page: null });
+    this.#saveResult();
     return folder;
   }
 
