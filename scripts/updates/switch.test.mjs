@@ -185,6 +185,19 @@ test('a full disk during a crash does not leave the record at the backend from b
   assert.deepEqual([store.read().running, store.read().page, store.read().update.phase], [page.folder, null, 'done']);
 });
 
+test('a page that a restart replaced before its result was saved is shown again', async (context) => {
+  const { installed, store, shown, seconds, offer, next, accept, disk } = await runningInstalled(context);
+  const page = offer('c');
+  disk.fullAtTheEnd = true;
+  seconds(1);
+  const started = await next();
+  assert.equal(started, installed);
+  accept(started);
+  disk.fullAtTheEnd = false;
+  seconds(2);
+  assert.deepEqual([shown, store.read().page, store.read().update.phase], [['page c', 'page c'], page, 'done']);
+});
+
 test('a crash before the new page is shown starts the new version as a whole', async (context) => {
   const { store, shown, offer, next } = await runningInstalled(context);
   const page = offer('c');

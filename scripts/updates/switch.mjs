@@ -229,6 +229,7 @@ export class VersionSwitch {
       console.log(this.#failure ? 'The version before the update is running again' : `Version ${to.commit.slice(0, 7)} is running`);
     }
     this.#before = folder;
+    this.#shown = folder;
     this.#open = null;
     this.#failure = null;
     this.#serving = true;
