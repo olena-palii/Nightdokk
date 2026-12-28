@@ -95,7 +95,7 @@ type Contents = Pick<RunningVersion, 'behind' | 'brings' | 'keeps_running'>;
 function whatChanges(brings: readonly ChangeKind[]): string {
   const parts = brings.map((kind) => PARTS[kind]);
   const last = parts.pop();
-  if (last === undefined) return 'Only documentation or tests change.';
+  if (last === undefined) return 'Nightdokk itself does not change, only files such as documentation or tests.';
   if (parts.length === 0) return `Only ${last} ${last.endsWith('s') ? 'change' : 'changes'}.`;
   const all = `${parts.join(', ')} and ${last} change.`;
   return all.charAt(0).toUpperCase() + all.slice(1);

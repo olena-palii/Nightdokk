@@ -98,7 +98,7 @@ it('says that only the interface changes when nothing else does', () => {
 });
 
 it.each<[ChangeKind[], string]>([
-  [[], 'Only documentation or tests change.'],
+  [[], 'Nightdokk itself does not change, only files such as documentation or tests.'],
   [['code'], 'Only the server changes.'],
   [['start_scripts'], 'Only the start scripts change.'],
   [['page', 'code'], 'The interface and the server change.'],
