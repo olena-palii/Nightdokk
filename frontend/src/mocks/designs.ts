@@ -1,4 +1,4 @@
-import type { Design } from "@/domain/designs";
+import type { Design, DesignProof } from "@/domain/designs";
 import { MULTI_CURRENCY } from "./largeDesign";
 
 type Texts = Partial<Record<"Goal" | "Design" | "Guarantees" | "Out of scope" | "Accepted limits" | "Acceptance criteria", string>>;
@@ -18,9 +18,16 @@ const design = ({ text, ...seed }: Seed): Design => ({
   workedAt: null,
   versions: [{ text, author: seed.manager ?? "You", reason: seed.status === "idea" ? "The idea" : "The first text", at: seed.createdAt }],
   approvals: [],
+  proofs: [],
+  pictures: {},
+  waves: [],
   closing: null,
   ...seed,
 });
+
+type ProofSeed = Pick<DesignProof, "id" | "title" | "refs" | "criterion" | "claim"> & { output: string; state?: DesignProof["state"] };
+
+const proof = ({ output, state = "proven", ...seed }: ProofSeed): DesignProof => ({ ...seed, state, evidence: { kind: "command", output } });
 
 const CHECKLIST = document({
   Goal: "I see in ten seconds whether a run did what I asked.",
@@ -47,6 +54,11 @@ export const INITIAL_DESIGNS: readonly Design[] = [
       "Acceptance criteria": list("The question and the reply box show on the Requests tab", "The run continues after the answer"),
     }),
     approvals: [{ version: 1, at: "2026-12-08 18:05" }],
+    proofs: [
+      proof({ id: "proof-1", title: "Reply box", refs: "ND-18, run-113", criterion: "The question and the reply box show on the Requests tab", claim: "A waiting run shows its question and a reply box.", output: "$ npm run test -- requests\n\n PASS  requests/reply.test.ts (6 tests)\n\n 6 passed, 0 failed" }),
+      proof({ id: "proof-2", title: "The run goes on", refs: "ND-18, run-113", criterion: "The run continues after the answer", claim: "A test answers a waiting run and sees it continue.", output: "$ npm run test -- continue\n\n PASS  runs/continue.test.ts (4 tests)\n\n 4 passed, 0 failed" }),
+    ],
+    waves: [{ from: "13 Dec, 08:40", to: "13 Dec, 17:20", tasks: [{ ticket: "ND-18" }] }],
     closing: { at: "2026-12-13 17:20", text: list(
       "The run leaves the list only when it starts to work again, not right after Send. Otherwise a lost answer would go unnoticed. See run-113.",
       "An answer can be sent again if the run did not get it. The design did not say what happens then.",
@@ -63,6 +75,7 @@ export const INITIAL_DESIGNS: readonly Design[] = [
       "Acceptance criteria": list("Lines of one merchant show as one row", "The total of the row matches its lines"),
     }),
     approvals: [{ version: 1, at: "2026-12-07 20:15" }],
+    waves: [{ from: "13 Dec, 15:50", tasks: [{ ticket: "", runId: "run-120" }] }],
     closing: { at: "2026-12-13 16:30", text: "Banks write the same merchant in too many ways. Half of the rows stayed apart, so the totals were wrong." },
   }),
   design({
@@ -83,6 +96,14 @@ export const INITIAL_DESIGNS: readonly Design[] = [
       "Acceptance criteria": list("A second import of the same file adds no rows", "Amounts keep every cent"),
     }),
     approvals: [{ version: 1, at: "2026-11-21 19:40" }],
+    proofs: [
+      proof({ id: "proof-1", title: "Second import", refs: "run-061", criterion: "A second import of the same file adds no rows", claim: "A test imports one file twice and compares the rows.", output: "$ npm run test -- reimport\n\n PASS  import/twice.test.ts (3 tests)\n\n 3 passed, 0 failed" }),
+      proof({ id: "proof-2", title: "Amounts", refs: "run-064", criterion: "Amounts keep every cent", claim: "A test compares 5 000 amounts with the file.", output: "$ npm run test -- amounts\n\n PASS  import/amounts.test.ts (2 tests)\n\n 2 passed, 0 failed" }),
+    ],
+    waves: [
+      { from: "23 Nov, 15:30", to: "23 Nov, 18:10", tasks: [{ ticket: "", runId: "run-061" }] },
+      { from: "26 Nov, 11:00", to: "26 Nov, 18:00", tasks: [{ ticket: "", runId: "run-064" }] },
+    ],
     closing: { at: "2026-11-26 18:00", text: "Nothing." },
   }),
   design({
@@ -97,18 +118,40 @@ export const INITIAL_DESIGNS: readonly Design[] = [
       },
     ],
     approvals: [{ version: 1, at: "2026-12-10 12:00" }],
+    proofs: [
+      proof({ id: "proof-1", title: "Marks and proofs", refs: "ND-13, run-112", criterion: "Every criterion shows its mark and its proof", claim: "Reports with 3 and with 40 criteria show a mark and a proof on every line.", output: "$ npm run test -- report\n\n PASS  report/marks.test.ts (8 tests)\n\n 8 passed, 0 failed" }),
+      proof({ id: "proof-2", title: "Serious findings first", refs: "ND-13, run-112", criterion: "The most serious findings are at the top", claim: "A test puts a P0 finding last and sees it first in the report.", output: "$ npm run test -- order\n\n PASS  report/order.test.ts (5 tests)\n\n 5 passed, 0 failed", state: "review" }),
+      {
+        id: "proof-3", title: "Report on a phone", refs: "ND-13, run-112", criterion: "The report reads well on a phone", state: "review",
+        claim: "At 412 pixels every criterion is one line with its result.",
+        evidence: {
+          kind: "comparison", title: "Report", columns: ["Criterion", "Result"],
+          before: [["The page loads, see the text below", "See the text"], ["Files import, see the text below", "See the text"], ["Totals match, see the text below", "See the text"]],
+          after: [["The page loads", "Met"], ["Files import", "Met"], ["Totals match", "Not met"]],
+        },
+      },
+    ],
+    waves: [{ from: "13 Dec, 09:50", tasks: [{ ticket: "ND-13" }, { ticket: "ND-15" }] }],
   }),
   design({
     id: "note-34", title: "A container sees only the folders it needs", status: "design", projectId: "nightdokk", manager: "Run reliability",
     tags: ["area/infra", "feature/containers"], createdAt: "2026-12-12 14:00",
     text: document({
       Goal: "A run cannot read files of another project, even by mistake.",
-      Design: `The page of a run lists the folders its container can open.\n\nA run that asks for another folder stops and asks you. The question looks like in note-12.`,
+      Design: `The page of a run lists the folders its container can open.\n\n![Folders of a run, before and after](folders)\n\nA run that asks for another folder stops and asks you. The question looks like in note-12.`,
       Guarantees: list("A container never gets the home folder."),
       "Out of scope": list("Limits on the network"),
       "Accepted limits": list("Runs that already work keep their wider access until they finish."),
       "Acceptance criteria": list("A test container cannot open a folder of another project", "The page of a run lists its folders"),
     }),
+    pictures: {
+      folders: {
+        kind: "comparison", title: "Folders", columns: ["Folder", "Access"],
+        before: [["Home folder", "Read and write"], ["All projects", "Read"], ["Package cache", "Read and write"]],
+        after: [["Nightdokk", "Read and write"], ["Task files", "Read"], ["Package cache", "Read"]],
+      },
+    },
+    waves: [{ waitsFor: "your approval", tasks: [{ ticket: "ND-27" }] }],
   }),
   design({
     id: "note-37", title: "One chime for a burst of notifications", status: "in_progress", projectId: "orbit-audio", manager: "Notification chimes",
@@ -122,6 +165,11 @@ export const INITIAL_DESIGNS: readonly Design[] = [
       "Acceptance criteria": list("Ten notifications in a second play one chime", "A chime never clips", "The slider changes the volume at once"),
     }),
     approvals: [{ version: 1, at: "2026-12-12 09:15" }],
+    proofs: [proof({ id: "proof-1", title: "No clipping", refs: "OA-3, run-101", criterion: "A chime never clips", claim: "None of 200 recorded chimes is above the limit.", output: "$ npm run bench -- chimes\n\n chimes       200\n above limit  0" })],
+    waves: [
+      { from: "13 Dec, 20:30", tasks: [{ ticket: "OA-3" }] },
+      { from: "13 Dec, 22:55", tasks: [{ ticket: "OA-4" }, { ticket: "OA-5" }] },
+    ],
   }),
   design({
     id: "note-38", title: "Sort the inbox with the keyboard", status: "design", projectId: "nightdokk",
@@ -133,6 +181,7 @@ export const INITIAL_DESIGNS: readonly Design[] = [
       "Acceptance criteria": list("Every action of a note has its key", "The keys do nothing while I write"),
     }),
     approvals: [{ version: 1, at: "2026-12-13 08:10" }],
+    waves: [{ tasks: [{ ticket: "ND-20" }] }],
   }),
   design({
     id: "note-41", title: "Answer a run with a picture", status: "idea", projectId: "nightdokk",

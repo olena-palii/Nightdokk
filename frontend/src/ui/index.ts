@@ -1,6 +1,7 @@
 export { DialogActions } from './Dialog';
 export { ManagerDockContext, type ManagerDock } from './ManagerDock';
 export {
+  TONE_BLOCKS,
   Badge,
   badgeLook,
   CodeTag,
@@ -37,6 +38,7 @@ export { useMediaQuery } from './useMediaQuery';
 export { TableScroll } from './TableScroll';
 export { InfoHint } from './InfoHint';
 export { Popover, type PopoverProps } from './Popover';
+export { CodeBlock } from './CodeBlock';
 export { SwipeCompare } from './SwipeCompare';
 export { MultiSelect, type MultiSelectProps } from './MultiSelect';
 export { Select, type SelectProps } from './Select';

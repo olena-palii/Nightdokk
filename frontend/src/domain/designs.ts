@@ -1,8 +1,15 @@
 import { changesToApprove, criteriaOf, lastApproval, sectionBody, textOf, type DesignText } from './designText';
 import { matchesSearch } from './keys';
+import type { Wave } from './planWaves';
+import type { Proof, ProofEvidence } from './proofs';
+import { splitReferences } from './references';
 
 export const designStatuses = ['idea', 'design', 'in_progress', 'implemented', 'cancelled'] as const;
 export type DesignStatus = (typeof designStatuses)[number];
+
+export interface DesignProof extends Proof {
+  criterion: string;
+}
 
 export interface Design extends DesignText {
   id: string;
@@ -13,6 +20,9 @@ export interface Design extends DesignText {
   tags: readonly string[];
   createdAt: string;
   workedAt: string | null;
+  proofs: readonly DesignProof[];
+  pictures: Readonly<Record<string, ProofEvidence>>;
+  waves: readonly Wave[];
   closing: { at: string; text: string } | null;
 }
 
@@ -23,6 +33,10 @@ export interface DesignBook {
 
 export function isClosed({ status }: Pick<Design, 'status'>): boolean {
   return status === 'implemented' || status === 'cancelled';
+}
+
+export function proofOf({ proofs }: Pick<Design, 'proofs'>, criterion: string): DesignProof | null {
+  return proofs.find((proof) => proof.criterion === criterion) ?? null;
 }
 
 function missingText(design: Design): string | null {
@@ -37,9 +51,21 @@ export function approvalRefusal(design: Design): string | null {
   return missingText(design);
 }
 
+export function acceptProof(design: Design, proofId: string): Design {
+  if (isClosed(design)) return design;
+  return {
+    ...design,
+    proofs: design.proofs.map((proof) => (proof.id === proofId && proof.state === 'review' ? { ...proof, state: 'proven' } : proof)),
+  };
+}
+
 export function waitsForYou(design: Design): boolean {
   if (isClosed(design) || design.status === 'idea') return false;
   return lastApproval(design) ? changesToApprove(design).length > 0 : approvalRefusal(design) === null;
+}
+
+export function mentionedIn(designs: readonly Design[], id: string): Design[] {
+  return designs.filter((design) => design.id !== id && splitReferences(textOf(design)).some(({ text }) => text === id));
 }
 
 export function updatedAt({ createdAt, workedAt, versions, approvals, closing }: Design): string {
@@ -66,6 +92,9 @@ export function addIdea(book: DesignBook, { title, projectId, text }: NewIdea, a
     workedAt: null,
     versions: [{ text: text.trim(), author: 'You', reason: 'The idea', at }],
     approvals: [],
+    proofs: [],
+    pictures: {},
+    waves: [],
     closing: null,
   };
   return { designs: [idea, ...book.designs], lastNumber };

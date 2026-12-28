@@ -72,7 +72,7 @@ test('a card in All tasks shows its story name in up to two lines on a portrait 
   const stories = cards.getByText(
     /^(Modular Feature Architecture|Visual Gallery & Theme Tokens|Full-Page Review & Screenshot Diff|Attention Center & Quick Capture|Knowledge & Tag Prevention|Container Security & SQLite Hygiene)$/,
   );
-  await expect(stories).toHaveCount(18);
+  await expect(stories).toHaveCount(25);
   const clipped = await stories.evaluateAll((items) =>
     items.flatMap((story) => {
       const twoLines = 2 * parseFloat(getComputedStyle(story).lineHeight);
