@@ -7,6 +7,7 @@ export interface MultiSelectProps extends SelectButtonProps {
   anyLabel: string;
 }
 
+/** @galleryOnly */
 export function MultiSelect({ values, onChange, options, anyLabel, ...rest }: MultiSelectProps) {
   const chosen = options.filter(({ value }) => values.includes(value));
   const all = options.length > 0 && chosen.length === options.length;
