@@ -10,6 +10,14 @@ export interface SelectProps<T extends string> extends SelectButtonProps {
 export function Select<T extends string>({ value, onChange, options, variant = 'field', ...rest }: SelectProps<T>) {
   const shown = options.find((option) => option.value === value);
   return (
-    <SelectBox {...rest} value={value} shown={shown} chosen={[value]} options={options} onPick={onChange} quiet={variant === 'quiet'} />
+    <SelectBox
+      {...rest}
+      value={value}
+      shown={shown}
+      chosen={[value]}
+      options={options}
+      onPick={(option) => onChange(option.value)}
+      quiet={variant === 'quiet'}
+    />
   );
 }
