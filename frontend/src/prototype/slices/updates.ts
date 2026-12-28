@@ -11,6 +11,7 @@ export const MOCK_UPDATES: UpdatesStore = {
       ahead: 0,
       behind: 3,
       brings: ['page', 'code', 'migration', 'packages', 'image', 'start_scripts'],
+      keeps_running: false,
       missing: [
         {
           commit: 'c41e7a95d20b6f38e1a7c9045bd2f8630e9a7b14',

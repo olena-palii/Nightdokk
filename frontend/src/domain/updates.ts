@@ -18,6 +18,7 @@ export interface RunningVersion {
   behind: number;
   missing: readonly MissingCommit[];
   brings: readonly ChangeKind[];
+  keeps_running: boolean;
   checked_at: string | null;
 }
 
@@ -104,16 +105,16 @@ export interface UpdateContents {
   changes: readonly Change[];
 }
 
-type Contents = Pick<RunningVersion, 'behind' | 'brings'>;
+type Contents = Pick<RunningVersion, 'behind' | 'brings' | 'keeps_running'>;
 
 function whatChanges(brings: readonly ChangeKind[]): string {
   if (brings.length === 0) return 'Only files that Nightdokk does not run, such as documentation or tests. ';
   return brings.every((kind) => kind === 'page') ? 'Only the page changes. ' : '';
 }
 
-function summaryOf({ brings }: Contents): string {
+function summaryOf({ brings, keeps_running: keepsRunning }: Contents): string {
   if (brings.some((kind) => CHANGES[kind].atComputer)) return 'Something must be done at the computer after this update.';
-  return `${whatChanges(brings)}Nothing to do at the computer.`;
+  return `${whatChanges(brings)}${keepsRunning ? 'Nightdokk does not restart. ' : ''}Nothing to do at the computer.`;
 }
 
 export function updateContents(version: Contents): UpdateContents | null {
