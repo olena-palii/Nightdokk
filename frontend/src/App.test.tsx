@@ -532,6 +532,8 @@ describe('the product Settings page', () => {
       );
       await press();
       await answers({ phase: 'failed', problem: 'no network', run: 'one' });
+      expect(screen.queryByRole('button', { name: 'Updating…' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Update and reload' })).toBeEnabled();
       vi.stubGlobal('fetch', () => new Promise(() => undefined));
       await act(async () => {
         losePress(new TypeError('Failed to fetch'));

@@ -85,7 +85,7 @@ it('keeps what was read after a press when it shows a new run, and otherwise wai
     fc.property(idle, installation, fc.option(fc.constant('lost')), fc.boolean(), (before, during, problem, leaves) => {
       const seen = afterAnswer(afterPress(read(before)), during);
       const pressed = leaves ? afterLeaving(seen) : seen;
-      expect(isStarting(pressed)).toBe(true);
+      expect(isStarting(pressed)).toBe(!isNewRun(before, during));
       const answered = afterPressAnswer(pressed, problem);
       expect(isStarting(answered)).toBe(!isNewRun(before, during) && problem === null);
       expect(isStarting(afterAnswer(answered, before))).toBe(false);

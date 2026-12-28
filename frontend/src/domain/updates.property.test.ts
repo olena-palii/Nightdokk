@@ -66,6 +66,12 @@ it('describes the last check without a remote only if a check has worked', () =>
   );
 });
 
+it('says that a version with changed files has every commit of main', () => {
+  expect(versionNote({ ...RUNNING, state: 'local_changes', behind: 0, has_local_changes: true })).toBe(
+    'This version has every commit of main. The files of this version were changed after its commit.',
+  );
+});
+
 it('still names the own commits of this version after a failed check', () => {
   fc.assert(
     fc.property(version, (running) => {

@@ -86,7 +86,7 @@ export function afterPressAnswer(reading: Reading, problem: string | null): Read
   return { ...NOTHING_READ, last: reading.last, outdated: true, press };
 }
 
-export const isStarting = ({ press }: Reading) => press !== null && press.problem === null;
+export const isStarting = ({ press }: Reading) => press !== null && press.problem === null && !press.proven;
 
 export function viewOf({ last, outdated, problem, silentSince, press }: Reading): InstallationView {
   if (problem === null) return last && !outdated ? { status: 'ready', value: last } : { status: 'loading', before: last };
