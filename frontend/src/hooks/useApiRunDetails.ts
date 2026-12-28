@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback } from 'react';
 import { api, ApiError } from '@/api/client';
 import type { RunDetailsLoad, RunDetailsStore } from '@/store/runDetails';
-
-const POLL_MS = 5000;
+import { useLiveData } from './useLiveData';
 
 type StepReason = Extract<RunDetailsLoad, { phase: 'found' }>['steps'][number]['reason'];
+
+type Loaded = { phase: 'missing' } | Omit<Extract<RunDetailsLoad, { phase: 'found' }>, 'offline'>;
 
 type ApiSession = Awaited<ReturnType<typeof api.session>>;
 
@@ -18,12 +19,12 @@ function stepReason(session: Pick<ApiSession, 'state' | 'error_message' | 'pause
   return session.state === 'failed' ? { kind: 'session_failed', error: session.error_message } : null;
 }
 
-async function read(runId: string): Promise<RunDetailsLoad> {
-  const run = await api.run(runId);
+async function readRun(signal: AbortSignal, runId: string): Promise<Loaded> {
+  const run = await api.run(runId, signal);
   if (run.kind !== 'workflow') return { phase: 'missing' };
   const steps = await Promise.all(
     run.steps.map(async (effort) => {
-      const session = await api.session(effort.session_id);
+      const session = await api.session(effort.session_id, signal);
       return {
         id: session.id,
         title: session.title,
@@ -38,63 +39,47 @@ async function read(runId: string): Promise<RunDetailsLoad> {
       };
     }),
   );
-  return { phase: 'found', run, steps, offline: false };
+  return { phase: 'found', run, steps };
 }
 
-function failed(error: unknown, previous: RunDetailsLoad): RunDetailsLoad {
-  if (error instanceof ApiError && error.status === 404) return { phase: 'missing' };
-  if (previous.phase === 'found') return { ...previous, offline: true };
-  return { phase: 'failed', message: error instanceof Error ? error.message : 'The run could not be loaded.' };
+async function loadRun(signal: AbortSignal, runId: string): Promise<Loaded> {
+  try {
+    return await readRun(signal, runId);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return { phase: 'missing' };
+    throw error;
+  }
+}
+
+const isFinished = (loaded: Loaded) => loaded.phase === 'found' && loaded.run.finished_at !== null;
+
+function loadOf(data: Loaded | null, problem: unknown): RunDetailsLoad {
+  if (data?.phase === 'found') return { ...data, offline: problem !== null };
+  if (problem !== null) return { phase: 'failed', message: problem instanceof Error ? problem.message : 'The run could not be loaded.' };
+  return data ?? { phase: 'loading' };
 }
 
 export function useApiRunDetails(runId: string | null): RunDetailsStore {
-  const [loaded, setLoaded] = useState<{ runId: string; load: RunDetailsLoad } | null>(null);
-  const [tick, setTick] = useState(0);
+  const { data, problem, readAgain } = useLiveData(loadRun, { of: runId, isFinal: isFinished });
 
-  useEffect(() => {
-    if (runId === null) return undefined;
-    let left = false;
-    let pending = false;
-    let timer = 0;
-    const fetchOnce = () => {
-      if (pending) return;
-      pending = true;
-      void read(runId)
-        .then(
-          (load) => {
-            if (left) return;
-            setLoaded({ runId, load });
-            if (load.phase === 'found' && load.run.finished_at !== null) window.clearInterval(timer);
-          },
-          (error: unknown) => {
-            if (!left)
-              setLoaded((previous) => ({ runId, load: failed(error, previous?.runId === runId ? previous.load : { phase: 'loading' }) }));
-          },
-        )
-        .finally(() => {
-          pending = false;
-        });
-    };
-    fetchOnce();
-    timer = window.setInterval(fetchOnce, POLL_MS);
-    return () => {
-      left = true;
-      window.clearInterval(timer);
-    };
-  }, [runId, tick]);
+  const answer = useCallback(
+    async (sessionId: string, question: number, text: string) => {
+      await api.reply(sessionId, question, text, []);
+      readAgain();
+    },
+    [readAgain],
+  );
 
-  const answer = useCallback(async (sessionId: string, question: number, text: string) => {
-    await api.reply(sessionId, question, text, []);
-    setTick((count) => count + 1);
-  }, []);
+  const approve = useCallback(
+    async (id: string, sessionId: string) => {
+      try {
+        await api.approve(id, sessionId);
+      } finally {
+        readAgain();
+      }
+    },
+    [readAgain],
+  );
 
-  const approve = useCallback(async (id: string, sessionId: string) => {
-    try {
-      await api.approve(id, sessionId);
-    } finally {
-      setTick((count) => count + 1);
-    }
-  }, []);
-
-  return { load: loaded?.runId === runId ? loaded.load : { phase: 'loading' }, approve, answer };
+  return { load: loadOf(data, problem), approve, answer };
 }

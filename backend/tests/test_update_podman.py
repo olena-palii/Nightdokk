@@ -2,9 +2,10 @@ import json
 import os
 import shutil
 import signal
+import sqlite3
 import subprocess
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from pathlib import Path
 from queue import Queue
 from threading import Thread
@@ -14,11 +15,14 @@ from uuid import NAMESPACE_URL, uuid4, uuid5
 import pytest
 from httpx2 import Client
 
+from nightdokk.features.doctor.service import IMAGE_LABEL, image_label
+
 IMAGE = os.environ.get("NIGHTDOKK_SMOKE_IMAGE", "")
 PODMAN = shutil.which("podman")
 NODE = shutil.which("node") or "node"
 REPOSITORY = Path(__file__).parents[2]
 BACKEND = Path("backend/src/nightdokk")
+_MIGRATIONS = Path("adapters/sqlite/migrations")
 
 pytestmark = [
     pytest.mark.podman,
@@ -57,6 +61,7 @@ def _commit(repository: Path, message: str) -> str:
 
 class Dock:
     def __init__(self, folder: Path, image: str, volume: str) -> None:
+        self.image = image
         self.remote = folder / "remote"
         self.project = folder / "project"
         _run("git", "clone", "--quiet", "--no-hardlinks", REPOSITORY, self.remote)
@@ -113,6 +118,9 @@ class Dock:
         while words not in (line := self._lines.get(timeout=60)):
             pass
         return line
+
+    def start_of_the_backend(self) -> str:
+        return self.api.get("/api/health").headers["x-nightdokk-start"]
 
     def status(self) -> Any:
         return json.loads(self.update("--status").stdout)
@@ -185,9 +193,12 @@ def dock(tmp_path: Path) -> Generator[Dock]:
     image = f"localhost/{name}"
     (tmp_path / "image").mkdir()
     (tmp_path / "image" / "claude").write_text(_AGENT)
-    recipe = f"FROM {IMAGE}\nCOPY --chmod=0755 claude /usr/local/bin/claude\n"
+    recipe = (
+        f"FROM {IMAGE}\nCOPY --chmod=0755 claude /usr/local/bin/claude\n"
+        f"LABEL {image_label(REPOSITORY)}\n"
+    )
     (tmp_path / "image" / "Containerfile").write_text(recipe)
-    _run(PODMAN, "build", "--quiet", "--tag", image, tmp_path / "image")
+    first = _run(PODMAN, "build", "--quiet", "--tag", image, tmp_path / "image")
     try:
         dock = Dock(tmp_path, image, name)
         try:
@@ -197,45 +208,149 @@ def dock(tmp_path: Path) -> Generator[Dock]:
             dock.remove_what_is_left()
     finally:
         _run(PODMAN, "volume", "rm", "--force", name)
-        _run(PODMAN, "image", "rm", "--force", image)
+        _run(PODMAN, "image", "rm", "--force", "--ignore", image, first)
 
 
-def test_an_agent_works_through_an_update_and_a_failed_one(dock: Dock) -> None:
+class Versions:
+    def __init__(self, remote: Path) -> None:
+        self._remote = remote
+        self._bootstrap = remote / BACKEND / "bootstrap.py"
+        self._good = self._bootstrap.read_text()
+
+    def with_another_image(self, image: str) -> str:
+        shutil.rmtree(self._remote / "containers")
+        (self._remote / "containers").mkdir()
+        recipe = f"FROM {image}\nRUN touch /tmp/newer\n"
+        (self._remote / "containers" / "Containerfile").write_text(recipe)
+        return self.good()
+
+    def good(self) -> str:
+        with (self._remote / "README.md").open("a") as readme:
+            readme.write("A later version\n")
+        return self._save(self._good)
+
+    def with_new_code(self) -> str:
+        return self._save(f"{self._good}\n_NEWER = True\n")
+
+    def only_a_page(self) -> str:
+        page = self._remote / "frontend" / "index.html"
+        page.write_text(page.read_text().replace("<title>", "<title>Newer "))
+        return self._save(self._good)
+
+    def fails_on_a_copy(self) -> str:
+        self._add_migration("299901010000_never.sql")
+        return self._save(self._good.replace("    db.migrate()\n", "    db.migrate()\n    1 / 0\n"))
+
+    def fails_only_for_real(self) -> str:
+        (self._remote / BACKEND / _MIGRATIONS / "299901010000_never.sql").unlink()
+        return self._save(self._with_a_start("os._exit(1)"))
+
+    def migrates_and_fails_for_real(self) -> str:
+        self._add_migration("299901010001_newer.sql")
+        return self._save(self._with_a_start("os._exit(1)"))
+
+    def _with_a_start(self, code: str) -> str:
+        start = "        reconciler.reconcile()\n"
+        assert start in self._good
+        return self._good.replace(start, f"        {code}\n{start}")
+
+    def _add_migration(self, name: str) -> None:
+        sql = f"CREATE TABLE {name[13:-4]} (id TEXT);"
+        (self._remote / BACKEND / _MIGRATIONS / name).write_text(sql)
+
+    def _save(self, bootstrap: str) -> str:
+        self._bootstrap.write_text(bootstrap)
+        _run("git", "add", "--all", cwd=self._remote)
+        return _commit(self._remote, "feat: another version")
+
+
+def _migrations(dock: Dock) -> set[str]:
+    database = dock.project / "data" / "nightdokk.db"
+    with closing(sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)) as conn:
+        return {name for (name,) in conn.execute("SELECT name FROM schema_migrations")}
+
+
+def test_an_agent_works_through_good_and_failed_updates(dock: Dock) -> None:
     before = dock.checkout()
+    versions = Versions(dock.remote)
     agent = RunningAgent(dock)
     agent.follow_what_it_writes_from_now()
     container = agent.container()
     assert container
 
-    with (dock.remote / "README.md").open("a") as readme:
-        readme.write("A later version\n")
-    good = _commit(dock.remote, "docs: a later version")
+    good = versions.good()
     updated = dock.update()
     assert updated.returncode == 0, updated.stderr
     dock.says(f"Version {good[:7]} is running")
     assert dock.status()["current"]["commit"] == good
     agent.follow_what_it_writes_from_now()
-    assert agent.container() == container
+    migrations = _migrations(dock)
 
-    routes = dock.remote / BACKEND / "api/routes.py"
-    routes.write_text(
-        routes.read_text().replace(
-            "snapshot = health", "__import__('os')._exit(1)\n        snapshot = health"
-        )
-    )
-    migration = dock.remote / BACKEND / "adapters/sqlite/migrations/299901010000_newer.sql"
-    migration.write_text("CREATE TABLE newer (id TEXT);")
-    _run("git", "add", "--all", cwd=dock.remote)
-    _commit(dock.remote, "feat: a version that ends at the first question")
+    versions.fails_on_a_copy()
     failed = dock.update()
     assert failed.returncode == 1
-    assert "The database of the failed version is kept" in failed.stderr
+    assert "does not work on a copy of the database" in failed.stderr
+    assert "ZeroDivisionError" in failed.stderr
+    assert not (dock.project / "data" / "nightdokk.db.versions" / "try").exists()
+    assert _migrations(dock) == migrations
+    agent.follow_what_it_writes_from_now()
+
+    versions.fails_only_for_real()
+    failed = dock.update()
+    assert failed.returncode == 1
+    assert "was installed but is not used" in failed.stderr
     dock.says("The version before the update is running again")
     assert dock.status()["current"]["commit"] == good
     agent.follow_what_it_writes_from_now()
+
+    versions.migrates_and_fails_for_real()
+    stuck = dock.update()
+    assert stuck.returncode == 1
+    assert "the version before it does not start either" in stuck.stderr
+    assert dock.status()["update"]["phase"] == "trying"
+    assert _migrations(dock) == migrations | {"299901010001_newer.sql"}
+
+    corrected = versions.with_another_image(dock.image)
+    dock.update()
+    dock.says(f"Version {corrected[:7]} is running")
+    assert dock.status()["update"]["phase"] == "done"
+    agent.follow_what_it_writes_from_now()
     assert agent.container() == container
+    label = f'{{{{index .Labels "{IMAGE_LABEL}"}}}}'
+    built = _run("podman", "image", "inspect", "--format", label, dock.image)
+    assert f"{IMAGE_LABEL}={built}" == image_label(dock.remote)
 
     written = agent.finish()
     assert agent.steps == written
     assert dock.api.get(f"/api/sessions/{agent.id}").json()["state"] == "completed"
     assert dock.checkout() == before
+
+
+def test_an_update_of_only_the_page_keeps_the_backend_and_the_next_one_restarts_it(
+    dock: Dock,
+) -> None:
+    versions = Versions(dock.remote)
+    versions.good()
+    assert dock.update().returncode == 0
+    dock.says("is running")
+    agent = RunningAgent(dock)
+    agent.follow_what_it_writes_from_now()
+
+    start = dock.start_of_the_backend()
+    assert start
+    page = versions.only_a_page()
+    updated = dock.update()
+    assert updated.returncode == 0, updated.stderr
+    dock.says(f"The page of version {page[:7]} is shown")
+    assert dock.start_of_the_backend() == start
+    assert "<title>Newer " in dock.api.get("/").text
+    assert dock.api.get("/api/updates").json()["commit"] == page
+    agent.follow_what_it_writes_from_now()
+
+    code = versions.with_new_code()
+    assert dock.update().returncode == 0
+    dock.says(f"Version {code[:7]} is running")
+    assert dock.start_of_the_backend() != start
+    assert dock.api.get("/api/updates").json()["commit"] == code
+    agent.follow_what_it_writes_from_now()
+    assert agent.finish() == agent.steps

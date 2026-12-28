@@ -33,7 +33,21 @@ const currentVersion = {
   ahead: 0,
   behind: 0,
   missing: [],
+  brings: [],
+  keeps_running: false,
   checked_at: '2026-01-01T10:00:00Z',
+};
+
+const notStarted = {
+  phase: 'none',
+  step: null,
+  short_commit: null,
+  problem: null,
+  blocked: null,
+  running_commit: currentVersion.commit,
+  start_again: false,
+  run: null,
+  image_command: null,
 };
 
 const waitingRun = {
@@ -67,6 +81,7 @@ describe('the product Settings page', () => {
       '/api/settings/backup': { auto_backup: false },
       '/api/settings/theme': { default_theme: null },
       '/api/updates': currentVersion,
+      '/api/updates/installation': notStarted,
     };
     runs = [];
     remoteAccess = { enabled: false, available: false, problem: null, unused_link: null, on_this_computer: true, devices: [] };
@@ -139,7 +154,7 @@ describe('the product Settings page', () => {
     vi.stubGlobal('fetch', () => reply({ detail: 'It is stopping' }, 503));
     await act(() => vi.advanceTimersByTimeAsync(10_000));
 
-    expect(screen.getByRole('alert')).toHaveTextContent('The version is unavailable: It is stopping');
+    expect(screen.getByText('The version is unavailable: It is stopping')).toHaveAttribute('role', 'alert');
     expect(screen.queryByText('Up to date')).not.toBeInTheDocument();
   });
 
@@ -158,8 +173,264 @@ describe('the product Settings page', () => {
     );
     await act(() => vi.advanceTimersByTimeAsync(18_000));
 
-    expect(screen.getByRole('alert')).toHaveTextContent('The version is unavailable: Nightdokk does not answer');
+    expect(screen.getByText('The version is unavailable: Nightdokk does not answer')).toHaveAttribute('role', 'alert');
     expect(screen.queryByText('Up to date')).not.toBeInTheDocument();
+  });
+
+  describe('the button that updates Nightdokk', () => {
+    const reload = vi.fn();
+    const answers = (installation: object) => {
+      settings['/api/updates/installation'] = { ...notStarted, ...installation };
+      return act(() => vi.advanceTimersByTimeAsync(2_000));
+    };
+
+    beforeEach(async () => {
+      reload.mockClear();
+      const real = window.location;
+      const location = new Proxy({} as Location, {
+        get: (_, name) => (name === 'reload' ? reload : (Reflect.get(real, name) as unknown)),
+        set: (_, name, value) => Reflect.set(real, name, value),
+      });
+      vi.stubGlobal('location', location);
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      window.location.hash = '#/settings/update';
+      render(<App />);
+      await screen.findByText(/^Installs the newest main/);
+    });
+
+    const press = () => act(async () => Promise.resolve(fireEvent.click(screen.getByRole('button', { name: 'Update and reload' }))));
+
+    it('shows the steps, waits through the restart and reloads for the new version', async () => {
+      settings['/api/updates/installation'] = { ...notStarted, phase: 'preparing', step: 'downloading' };
+      await press();
+      expect(await screen.findByText(/Installing another version: downloading/)).toHaveAttribute('role', 'status');
+      expect(screen.getByRole('button', { name: 'Update and reload' })).toBeDisabled();
+      await answers({ phase: 'switching', short_commit: 'c41e7a9' });
+      expect(screen.getByText(/Switching to version c41e7a9/)).toHaveAttribute('role', 'status');
+
+      const answering = globalThis.fetch;
+      vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+      await act(() => vi.advanceTimersByTimeAsync(12_000));
+      expect(screen.getByText(/Nightdokk is restarting/)).toHaveAttribute('role', 'status');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      await act(() => vi.advanceTimersByTimeAsync(5 * 60_000));
+      expect(screen.getByRole('alert')).toHaveTextContent('has not answered for more than 5 minutes');
+
+      vi.stubGlobal('fetch', answering);
+      await answers({ phase: 'switching', running_commit: 'c41e7a95d20b' });
+      expect(reload).not.toHaveBeenCalled();
+      await answers({ phase: 'done', short_commit: 'c41e7a9', running_commit: 'c41e7a95d20b' });
+      expect(reload).toHaveBeenCalled();
+    });
+
+    it('stays on the page after a failed update and can try again', async () => {
+      await answers({ phase: 'failed', problem: 'no network' });
+      expect(screen.getByRole('alert')).toHaveTextContent('The last update failed, and the previous version keeps running. no network');
+      expect(reload).not.toHaveBeenCalled();
+
+      settings['/api/updates/installation'] = { ...notStarted, phase: 'preparing', step: 'starting' };
+      await press();
+      expect(await screen.findByText(/starting/)).toHaveAttribute('role', 'status');
+    });
+
+    it('asks for a new npm start while a part of the new version needs it', async () => {
+      await answers({ phase: 'done', short_commit: 'b52a1f8', start_again: true });
+      expect(screen.getByText(/updated to version b52a1f8. A part of it works only after .* run npm start/)).toBeInTheDocument();
+      await answers({ phase: 'done', short_commit: 'b52a1f8' });
+      expect(screen.queryByText(/npm start/)).not.toBeInTheDocument();
+    });
+
+    it('asks for a new session image until the image fits the version', async () => {
+      await answers({ phase: 'done', short_commit: 'b52a1f8', image_command: 'npm run image:build' });
+      expect(screen.getByText(/At the computer: Run npm run image:build/)).toBeInTheDocument();
+      await answers({ phase: 'preparing', step: 'downloading', image_command: 'npm run image:build' });
+      expect(screen.queryByText(/image:build/)).not.toBeInTheDocument();
+      await answers({ phase: 'done', short_commit: 'b52a1f8' });
+      expect(screen.queryByText(/image:build/)).not.toBeInTheDocument();
+    });
+
+    it('cannot be pressed before the page knows what the update brings', async () => {
+      const button = screen.getByRole('button', { name: 'Update and reload' });
+      expect(button).toBeEnabled();
+      settings['/api/updates'] = { ...currentVersion, state: 'checking', checked_at: null };
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      expect(button).toBeDisabled();
+    });
+
+    it('says before the update what must be done at the computer', async () => {
+      expect(screen.queryByRole('region', { name: 'What this update brings' })).not.toBeInTheDocument();
+      const show = (brings: string[], keepsRunning = false) => {
+        settings['/api/updates'] = { ...currentVersion, state: 'behind', behind: 2, brings, keeps_running: keepsRunning };
+        return act(() => vi.advanceTimersByTimeAsync(10_000));
+      };
+
+      await show(['page', 'start_scripts']);
+      const contents = screen.getByRole('region', { name: 'What this update brings' });
+      expect(contents).toHaveTextContent('Something must be done at the computer after this update.');
+      expect(contents).toHaveTextContent('At the computer: Stop Nightdokk after the update and run npm start.');
+      expect(contents).not.toHaveTextContent('image:build');
+
+      await show(['page']);
+      expect(contents).toHaveTextContent('Only the page changes. Nothing to do at the computer.');
+
+      await show(['page'], true);
+      expect(contents).toHaveTextContent('Only the page changes. Nightdokk does not restart. Nothing to do at the computer.');
+
+      await answers({ blocked: 'An update is not finished.' });
+      expect(screen.queryByRole('region', { name: 'What this update brings' })).not.toBeInTheDocument();
+    });
+
+    it('says why an update cannot start and why a press was refused', async () => {
+      const answering = globalThis.fetch;
+      vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+        init?.method === 'POST' ? reply({ detail: 'disk is full' }, 409) : answering(url, init),
+      );
+      await press();
+      expect(await screen.findByRole('alert')).toHaveTextContent('The update was not started: disk is full');
+
+      await answers({ blocked: 'Nightdokk is comparing this version with main.' });
+      expect(screen.getByText('Nightdokk is comparing this version with main.')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Update and reload' })).toBeDisabled();
+    });
+
+    it('does not say that an update failed to start when only its answer was lost', async () => {
+      const answering = globalThis.fetch;
+      vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+        init?.method === 'POST' ? Promise.reject(new TypeError('Failed to fetch')) : answering(url, init),
+      );
+      await press();
+      expect(await screen.findByRole('alert')).toHaveTextContent('It is not known whether the update started: Failed to fetch');
+
+      await answers({ phase: 'preparing', step: 'downloading' });
+      expect(screen.getByText(/downloading/)).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      await answers({ phase: 'failed', problem: 'no network' });
+      expect(screen.getByRole('alert')).toHaveTextContent('The last update failed, and the previous version keeps running. no network');
+    });
+
+    it('says that a start is not known only until another run of the update is read', async () => {
+      const failed = { phase: 'failed', problem: 'no network' };
+      await answers({ ...failed, run: 'one' });
+      const answering = globalThis.fetch;
+      vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+        init?.method === 'POST' ? Promise.reject(new TypeError('Failed to fetch')) : answering(url, init),
+      );
+      await press();
+      await answers({ ...failed, run: 'one' });
+      expect(screen.getByText(/^It is not known whether the update started/)).toBeInTheDocument();
+
+      await answers({ ...failed, run: 'two' });
+      expect(screen.queryByText(/^It is not known whether the update started/)).not.toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent('no network');
+    });
+
+    it('keeps the failure that it read before a late answer to the press', async () => {
+      const answering = globalThis.fetch;
+      let losePress: (reason: Error) => void = () => undefined;
+      vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+        init?.method === 'POST' ? new Promise((_, reject) => (losePress = reject)) : answering(url, init),
+      );
+      await press();
+      await answers({ phase: 'failed', problem: 'no network', run: 'one' });
+      vi.stubGlobal('fetch', () => new Promise(() => undefined));
+      await act(async () => {
+        losePress(new TypeError('Failed to fetch'));
+        await vi.advanceTimersByTimeAsync(100);
+      });
+      expect(screen.getByRole('alert')).toHaveTextContent('The last update failed, and the previous version keeps running. no network');
+    });
+
+    it('still says that a start is not known after you left the section and came back', async () => {
+      const answering = globalThis.fetch;
+      vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+        init?.method === 'POST' ? Promise.reject(new TypeError('Failed to fetch')) : answering(url, init),
+      );
+      await press();
+      act(() => {
+        window.location.hash = '#/settings/general';
+      });
+      await screen.findByRole('switch', { name: 'Daily backups' });
+      act(() => {
+        window.location.hash = '#/settings/update';
+      });
+      expect(await screen.findByText(/^It is not known whether the update started/)).toBeInTheDocument();
+      await answers({ phase: 'failed', problem: 'no network', run: 'one' });
+      expect(screen.queryByText(/^It is not known whether the update started/)).not.toBeInTheDocument();
+    });
+
+    it('asks nothing while another section is open', async () => {
+      act(() => {
+        window.location.hash = '#/settings/general';
+      });
+      await screen.findByRole('switch', { name: 'Daily backups' });
+      const answering = globalThis.fetch;
+      const asked = vi.fn();
+      vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+        asked(url);
+        return answering(url, init);
+      });
+      await act(() => vi.advanceTimersByTimeAsync(12_000));
+      expect(asked).toHaveBeenCalledWith('/api/updates');
+      expect(asked).not.toHaveBeenCalledWith('/api/updates/installation');
+    });
+
+    it('waits for a new answer after you come back to the section', async () => {
+      act(() => {
+        window.location.hash = '#/settings/general';
+      });
+      await screen.findByRole('switch', { name: 'Daily backups' });
+      vi.stubGlobal('fetch', () => new Promise(() => undefined));
+      act(() => {
+        window.location.hash = '#/settings/update';
+      });
+      expect(await screen.findByRole('button', { name: 'Update and reload' })).toBeDisabled();
+    });
+
+    it('ignores the answer to a press that comes after you left the section', async () => {
+      const answering = globalThis.fetch;
+      let answerPress: (response: Response) => void = () => undefined;
+      vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+        init?.method === 'POST' ? new Promise<Response>((resolve) => (answerPress = resolve)) : answering(url, init),
+      );
+      await press();
+      act(() => {
+        window.location.hash = '#/settings/general';
+      });
+      await screen.findByRole('switch', { name: 'Daily backups' });
+      vi.stubGlobal('fetch', () => new Promise(() => undefined));
+      await act(async () => {
+        answerPress(await reply({ ...notStarted, phase: 'failed', problem: 'no network' }, 202));
+        await vi.advanceTimersByTimeAsync(100);
+      });
+      act(() => {
+        window.location.hash = '#/settings/update';
+      });
+      expect(await screen.findByRole('button', { name: 'Update and reload' })).toBeDisabled();
+      expect(screen.queryByText(/no network/)).not.toBeInTheDocument();
+    });
+
+    it('says that nothing was installed when the version already runs', async () => {
+      await answers({ phase: 'already_running', short_commit: 'aaaaaaa' });
+      expect(screen.getByText('Nothing was installed, because version aaaaaaa already runs.')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Update and reload' })).toBeEnabled();
+    });
+
+    it('reloads also when only the state of the update told the first version', async () => {
+      cleanup();
+      const answering = globalThis.fetch;
+      vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+        url === '/api/updates' ? Promise.reject(new TypeError('Failed to fetch')) : answering(url, init),
+      );
+      render(<App />);
+      await screen.findByText(/^Installs the newest main/);
+      vi.stubGlobal('fetch', answering);
+      settings['/api/updates'] = { ...currentVersion, commit: 'c41e7a95d20b' };
+      await answers({ phase: 'switching' });
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      expect(reload).not.toHaveBeenCalled();
+      await answers({ phase: 'done', short_commit: 'c41e7a9', running_commit: 'c41e7a95d20b' });
+      expect(reload).toHaveBeenCalled();
+    });
   });
 
   it('switches to the dark theme in Settings and remembers it', async () => {
@@ -394,14 +665,28 @@ describe('the product Settings page', () => {
     vi.useRealTimers();
   });
 
-  it('leads back to the start page from Settings', async () => {
-    await openSettings();
+  it('starts on Agents and leads back there from Settings', async () => {
+    runs = [waitingRun];
+    render(<App />);
+    expect(await screen.findByText('Fix the build')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    await screen.findByRole('heading', { name: 'Settings' });
     fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
-    fireEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Home' }));
-    expect(await screen.findByRole('heading', { name: 'Your watch' })).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Agents' }));
+    expect(await screen.findByText('Fix the build')).toBeInTheDocument();
   });
 
-  it('says an unknown address has no page instead of showing the start page', () => {
+  it('leads to the prototype only from the Map', () => {
+    const toPrototype = () => [...document.querySelectorAll('a')].filter((link) => link.href.includes('prototype'));
+    render(<App />);
+    expect(toPrototype()).toEqual([]);
+    expect(screen.queryByText(/prototype/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
+    expect(toPrototype()).toEqual([screen.getByRole('link', { name: 'Open prototype' })]);
+    expect(screen.getByRole('link', { name: 'Open prototype' })).toHaveAttribute('href', '/prototype.html');
+  });
+
+  it('says an unknown address has no page instead of showing Agents', () => {
     window.location.hash = '#/nowhere';
     render(<App />);
     expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();

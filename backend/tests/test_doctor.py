@@ -15,7 +15,12 @@ from nightdokk.adapters.host import Completed, LocalHost
 from nightdokk.adapters.sqlite.database import Database, lock_file
 from nightdokk.adapters.sqlite.retention import SqliteRetentionRepository
 from nightdokk.features.doctor import feature
-from nightdokk.features.doctor.service import IMAGE_LABEL, DoctorSetup, image_source_hash
+from nightdokk.features.doctor.service import (
+    IMAGE_LABEL,
+    DoctorSetup,
+    image_label,
+    image_source_hash,
+)
 from nightdokk.features.doctor_database.service import database_checks
 from nightdokk.features.doctor_database.sqlite import SqliteDatabaseProbe
 
@@ -174,13 +179,15 @@ def test_a_missing_image_fails(setup: _Setup, capsys: pytest.CaptureFixture[str]
     assert checks["sign-ins"]["status"] == "warn"
 
 
-def test_a_folder_inside_containers_does_not_change_the_image_hash(setup: _Setup) -> None:
+def test_an_empty_folder_inside_containers_does_not_change_the_image_hash(setup: _Setup) -> None:
     containers = setup.repository / "containers"
     before = image_source_hash(containers)
 
     (containers / "cache").mkdir()
-
     assert image_source_hash(containers) == before
+
+    (containers / "cache" / "hooks.json").write_text("{}", encoding="utf-8")
+    assert image_source_hash(containers) != before
 
 
 @pytest.mark.parametrize("labels", ["null", "{}", json.dumps({IMAGE_LABEL: "old"})])
@@ -558,4 +565,4 @@ def test_the_build_script_labels_the_image_with_the_same_hash() -> None:
         text=True,
     ).stdout.strip()
 
-    assert printed == f"{IMAGE_LABEL}={image_source_hash(_REPOSITORY / 'containers')}"
+    assert printed == image_label(_REPOSITORY)

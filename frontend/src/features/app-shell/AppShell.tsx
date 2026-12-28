@@ -15,7 +15,7 @@ interface AppShellProps {
   footerLinks?: ReactNode;
   onSettings: () => void;
   settingsActive: boolean;
-  inbox: ReactNode;
+  inbox?: ReactNode;
   tools?: ReactNode;
   pageKey: string;
   scrollRef?: Ref<HTMLDivElement>;
@@ -90,7 +90,7 @@ export function AppShell({
               <p>{summary}</p>
             </div>
             <div className="mast-actions">
-              <div className="mast-inbox">{inbox}</div>
+              {inbox ? <div className="mast-inbox">{inbox}</div> : null}
               <SettingsButton onClick={onSettings} active={settingsActive} />
               <ThemeButton />
               <Compass groups={groups} footer={footerLinks} project={project} />

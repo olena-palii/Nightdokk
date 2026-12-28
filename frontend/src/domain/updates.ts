@@ -7,6 +7,8 @@ export interface MissingCommit {
 export type UpdateState =
   'checking' | 'up_to_date' | 'behind' | 'diverged' | 'local_changes' | 'no_remote' | 'check_failed' | 'unknown_version';
 
+export type ChangeKind = 'page' | 'code' | 'migration' | 'packages' | 'image' | 'start_scripts';
+
 export interface RunningVersion {
   state: UpdateState;
   commit: string | null;
@@ -15,6 +17,8 @@ export interface RunningVersion {
   ahead: number;
   behind: number;
   missing: readonly MissingCommit[];
+  brings: readonly ChangeKind[];
+  keeps_running: boolean;
   checked_at: string | null;
 }
 
@@ -70,4 +74,49 @@ function stateNote(version: RunningVersion): string {
 export function versionNote(version: RunningVersion): string {
   const note = stateNote(version);
   return version.has_local_changes ? `${note} Its files were changed after that commit.` : note;
+}
+
+interface Change {
+  name: string;
+  note?: string;
+  atComputer?: string;
+}
+
+const CHANGES: Record<ChangeKind, Change> = {
+  page: { name: 'The page' },
+  code: { name: 'Other code' },
+  migration: {
+    name: 'A database migration',
+    note: 'If the new version changes the database and then does not start, Nightdokk stays down until someone is at the computer.',
+  },
+  packages: { name: 'New packages', note: 'The update installs them.' },
+  image: {
+    name: 'A changed session image',
+    note: 'The update builds it, which can take several minutes. Agents that already work keep the old one.',
+  },
+  start_scripts: {
+    name: 'Changed scripts of npm start',
+    atComputer: 'Stop Nightdokk after the update and run npm start. Until then the old scripts keep running.',
+  },
+};
+
+export interface UpdateContents {
+  summary: string;
+  changes: readonly Change[];
+}
+
+type Contents = Pick<RunningVersion, 'behind' | 'brings' | 'keeps_running'>;
+
+function whatChanges(brings: readonly ChangeKind[]): string {
+  if (brings.length === 0) return 'Only files that Nightdokk does not run, such as documentation or tests. ';
+  return brings.every((kind) => kind === 'page') ? 'Only the page changes. ' : '';
+}
+
+function summaryOf({ brings, keeps_running: keepsRunning }: Contents): string {
+  if (brings.some((kind) => CHANGES[kind].atComputer)) return 'Something must be done at the computer after this update.';
+  return `${whatChanges(brings)}${keepsRunning ? 'Nightdokk does not restart. ' : ''}Nothing to do at the computer.`;
+}
+
+export function updateContents(version: Contents): UpdateContents | null {
+  return version.behind === 0 ? null : { summary: summaryOf(version), changes: version.brings.map((kind) => CHANGES[kind]) };
 }

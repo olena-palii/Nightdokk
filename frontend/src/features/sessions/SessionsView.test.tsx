@@ -43,52 +43,51 @@ const show = () =>
     </PrototypeStoreProvider>,
   );
 
-const chip = (name: RegExp) => {
-  const filter = screen.getByRole('button', { name: /^Filter/ });
-  if (filter.getAttribute('aria-expanded') !== 'true') fireEvent.click(filter);
-  return within(screen.getByRole('group', { name: 'Kinds of session' })).getByRole('button', { name });
-};
+const chip = (name: string) => within(screen.getByRole('group', { name: 'Kind of session' })).getByRole('button', { name });
 const openTab = (name: RegExp) => fireEvent.click(screen.getByRole('tab', { name }));
 const listed = (id: string) => screen.queryByText(id);
 const days = () => screen.queryAllByRole('rowheader').map((header) => header.textContent);
 
 describe('SessionsView', () => {
-  it('shows sessions started here and elsewhere, and blind tests only when asked', () => {
-    show();
-    expect(chip(/^Started in Nightdokk/)).toHaveAttribute('aria-pressed', 'true');
-    expect(chip(/^Started outside Nightdokk/)).toHaveAttribute('aria-pressed', 'true');
-    expect(chip(/^Blind tests/)).toHaveAttribute('aria-pressed', 'false');
-    expect(listed('run-104')).toBeVisible();
-    expect(listed('term-91c2')).toBeVisible();
-    expect(listed('bt-1-r1-v1')).not.toBeInTheDocument();
-    expect(listed('mgr-inbox')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Manager bots/ })).not.toBeInTheDocument();
-  });
-
-  it('adds and removes each kind with its chip, in the list and in the tab counts', () => {
+  it('shows one kind of session at a time, first the internal ones, or all of them', () => {
     show();
     const activeCount = () => Number(/\d+$/.exec(screen.getByRole('tab', { name: /^Active/ }).textContent)?.[0]);
-    const before = activeCount();
-
-    fireEvent.click(chip(/^Started outside Nightdokk/));
-    expect(listed('term-91c2')).not.toBeInTheDocument();
+    const internal = activeCount();
+    expect(chip('Internal')).toHaveAttribute('aria-pressed', 'true');
     expect(listed('run-104')).toBeVisible();
-    expect(activeCount()).toBe(before - 2);
+    expect(listed('term-91c2')).not.toBeInTheDocument();
+    expect(listed('bt-1-r1-v1')).not.toBeInTheDocument();
 
-    fireEvent.click(chip(/^Started in Nightdokk/));
+    fireEvent.click(chip('External'));
+    const external = activeCount();
+    expect(chip('Internal')).toHaveAttribute('aria-pressed', 'false');
+    expect(listed('term-91c2')).toBeVisible();
     expect(listed('run-104')).not.toBeInTheDocument();
-    expect(screen.getByText('Choose at least one kind of session.')).toBeVisible();
 
-    fireEvent.click(chip(/^Blind tests/));
-    openTab(/^Archived/);
-    fireEvent.click(chip(/^Started in Nightdokk/));
-    openTab(/^Active/);
-    expect(listed('run-104')).toBeVisible();
+    fireEvent.click(chip('Blind tests'));
+    const blind = activeCount();
+    expect(listed('bt-1-r1-v1')).toBeVisible();
     expect(listed('term-91c2')).not.toBeInTheDocument();
+
+    fireEvent.click(chip('All'));
+    for (const id of ['run-104', 'term-91c2', 'bt-1-r1-v1']) expect(listed(id)).toBeVisible();
+    expect(listed('mgr-inbox')).not.toBeInTheDocument();
+    expect(activeCount()).toBe(internal + external + blind);
+  });
+
+  it('opens on the kind of the session in the address', () => {
+    render(
+      <PrototypeStoreProvider>
+        <SessionsViewHarness initialSelectedRunId="term-91c2" />
+      </PrototypeStoreProvider>,
+    );
+    expect(chip('External')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('row', { name: /term-91c2/ })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('keeps a removed worktree in Archived, grouped by day', () => {
     show();
+    fireEvent.click(chip('All'));
     expect(listed('desk-2c18')).not.toBeInTheDocument();
     expect(days()).toEqual([]);
 
@@ -110,21 +109,14 @@ describe('SessionsView', () => {
 
   it('shows a new agent even when its kind was off and a search was typed', () => {
     show();
-    fireEvent.click(chip(/^Started in Nightdokk/));
+    fireEvent.click(chip('External'));
     fireEvent.change(screen.getByRole('searchbox', { name: 'Filter sessions' }), { target: { value: 'nothing like this' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create new' }));
     const dialog = within(screen.getByRole('dialog', { name: 'Create new' }));
     fireEvent.change(dialog.getByRole('textbox', { name: 'Task' }), { target: { value: 'Check the backup script' } });
     fireEvent.click(dialog.getByRole('button', { name: 'Start agent' }));
-    expect(chip(/^Started in Nightdokk/)).toHaveAttribute('aria-pressed', 'true');
+    expect(chip('Internal')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('row', { name: /Check the backup script/ })).toBeVisible();
-  });
-
-  it('says on the closed filter that the kinds were changed', () => {
-    show();
-    expect(screen.getByRole('button', { name: 'Filter' })).toBeVisible();
-    fireEvent.click(chip(/^Blind tests/));
-    expect(screen.getByRole('button', { name: 'Filter: changed' })).toBeVisible();
   });
 
   it('marks a session with uncommitted changes and links its pull request', () => {

@@ -1,0 +1,93 @@
+export interface Installation {
+  phase: 'none' | 'preparing' | 'switching' | 'stuck' | 'done' | 'already_running' | 'failed';
+  step: string | null;
+  short_commit: string | null;
+  problem: string | null;
+  blocked: string | null;
+  running_commit: string | null;
+  start_again: boolean;
+  run: string | null;
+  image_command: string | null;
+}
+
+export interface Press {
+  runBefore: string | null;
+  problem: string | null;
+  proven: boolean;
+}
+
+export interface Reading {
+  last: Installation | null;
+  problem: string | null;
+  silentSince: number | null;
+  press: Press | null;
+}
+
+export type InstallationView =
+  | { status: 'loading' }
+  | { status: 'ready'; value: Installation }
+  | { status: 'restarting'; since: number }
+  | { status: 'unavailable'; reason: string };
+
+export const NOTHING_READ: Reading = { last: null, problem: null, silentSince: null, press: null };
+
+const LONG_SILENCE_MS = 5 * 60_000;
+
+export const isUnderWay = ({ phase }: Installation) => phase === 'preparing' || phase === 'switching';
+
+function afterProof(press: Press | null, last: Installation): Press | null {
+  if (press === null || !(isUnderWay(last) || ![null, press.runBefore].includes(last.run))) return press;
+  return press.problem === null ? { ...press, proven: true } : null;
+}
+
+export const afterAnswer = ({ press }: Reading, last: Installation): Reading => ({
+  last,
+  problem: null,
+  silentSince: null,
+  press: afterProof(press, last),
+});
+
+export const afterRefusal = (reading: Reading, problem: string): Reading => ({ ...reading, problem, silentSince: null });
+
+export const afterSilence = (reading: Reading, problem: string, now: number): Reading => ({
+  ...reading,
+  problem,
+  silentSince: reading.silentSince ?? now,
+});
+
+export const afterLeaving = ({ last, press }: Reading): Reading => ({
+  ...NOTHING_READ,
+  last: last && isUnderWay(last) ? last : null,
+  press,
+});
+
+export const afterPress = (reading: Reading): Reading => ({
+  ...reading,
+  press: { runBefore: reading.last?.run ?? null, problem: null, proven: false },
+});
+
+export function afterPressAnswer(reading: Reading, problem: string | null): Reading {
+  if (reading.press === null || reading.press.proven) return { ...reading, press: null };
+  return { ...NOTHING_READ, press: problem === null ? null : { ...reading.press, problem } };
+}
+
+export const isStarting = ({ press }: Reading) => press !== null && press.problem === null;
+
+export function viewOf({ last, problem, silentSince }: Reading): InstallationView {
+  if (problem === null) return last ? { status: 'ready', value: last } : { status: 'loading' };
+  if (last && isUnderWay(last) && silentSince !== null) return { status: 'restarting', since: silentSince };
+  return { status: 'unavailable', reason: problem };
+}
+
+const goesOn = (view: InstallationView) => view.status === 'restarting' || (view.status === 'ready' && isUnderWay(view.value));
+
+export function canStart(view: InstallationView): boolean {
+  return view.status === 'ready' && view.value.blocked === null && !goesOn(view);
+}
+
+export function needsReload(firstCommit: string | null, installation: Installation): boolean {
+  const { running_commit: running } = installation;
+  return firstCommit !== null && running !== null && running !== firstCommit && !isUnderWay(installation);
+}
+
+export const isSilentForLong = (since: number, now: number) => now - since >= LONG_SILENCE_MS;

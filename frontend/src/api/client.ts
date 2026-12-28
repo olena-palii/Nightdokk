@@ -11,7 +11,7 @@ import type {
 } from './types';
 
 type JsonBody<Response> = Response extends { content: { 'application/json': infer Body } } ? Body : never;
-type Reply<Operation> = Operation extends { responses: infer Responses } ? JsonBody<Responses[keyof Responses & (200 | 201)]> : never;
+type Reply<Operation> = Operation extends { responses: infer Responses } ? JsonBody<Responses[keyof Responses & (200 | 201 | 202)]> : never;
 type Get<Path extends keyof paths> = Reply<paths[Path]['get']>;
 type Post<Path extends keyof paths> = Reply<paths[Path]['post']>;
 type Delete<Path extends keyof paths> = Reply<paths[Path]['delete']>;
@@ -79,7 +79,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     }),
-  remoteAccess: () => request<Get<'/api/remote-access'>>('/api/remote-access'),
+  remoteAccess: (signal: AbortSignal) => request<Get<'/api/remote-access'>>('/api/remote-access', { signal }),
   changeRemoteAccess: (body: RemoteAccessChange) =>
     request<Put<'/api/remote-access'>>('/api/remote-access', {
       method: 'PUT',
@@ -90,8 +90,8 @@ export const api = {
   removeAllDevices: () => request<Delete<'/api/remote-access/devices'>>('/api/remote-access/devices', { method: 'DELETE' }),
   disconnectThisDevice: () =>
     request<Delete<'/api/remote-access/devices/current'>>('/api/remote-access/devices/current', { method: 'DELETE' }),
-  runs: () => request<Get<'/api/runs'>>('/api/runs?kind=workflow&limit=500'),
-  run: (id: string) => request<Get<'/api/runs/{run_id}'>>(`/api/runs/${encodeURIComponent(id)}`),
+  runs: (signal: AbortSignal) => request<Get<'/api/runs'>>('/api/runs?kind=workflow&limit=500', { signal }),
+  run: (id: string, signal: AbortSignal) => request<Get<'/api/runs/{run_id}'>>(`/api/runs/${encodeURIComponent(id)}`, { signal }),
   startRun: (task: string, tags: readonly string[]) =>
     request<Post<'/api/runs'>>('/api/runs', {
       method: 'POST',
@@ -104,7 +104,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ session_id: sessionId }),
     }),
-  runIssues: (runId: string) => request<Get<'/api/runs/{run_id}/issues'>>(runIssuesPath(runId)),
+  runIssues: (runId: string, signal: AbortSignal) => request<Get<'/api/runs/{run_id}/issues'>>(runIssuesPath(runId), { signal }),
   addIssue: (runId: string, body: NewIssue) =>
     request<Post<'/api/runs/{run_id}/issues'>>(runIssuesPath(runId), {
       method: 'POST',
@@ -118,6 +118,8 @@ export const api = {
       body: JSON.stringify(body),
     }),
   updates: (signal: AbortSignal) => request<Get<'/api/updates'>>('/api/updates', { signal }),
+  installation: (signal: AbortSignal) => request<Get<'/api/updates/installation'>>('/api/updates/installation', { signal }),
+  startUpdate: (signal: AbortSignal) => request<Post<'/api/updates/installation'>>('/api/updates/installation', { method: 'POST', signal }),
   nodes: () => request<Get<'/api/nodes'>>('/api/nodes'),
   limits: () => request<Get<'/api/limits'>>('/api/limits'),
   projects: () => request<Get<'/api/projects'>>('/api/projects'),
@@ -126,7 +128,7 @@ export const api = {
     const query = new URLSearchParams(filters).toString();
     return request<Get<'/api/sessions'>>(query ? `/api/sessions?${query}` : '/api/sessions');
   },
-  session: (id: string) => request<Get<'/api/sessions/{session_id}'>>(sessionPath(id)),
+  session: (id: string, signal: AbortSignal) => request<Get<'/api/sessions/{session_id}'>>(sessionPath(id), { signal }),
   createSession: (body: CreateSessionRequest) =>
     request<Post<'/api/sessions'>>('/api/sessions', {
       method: 'POST',

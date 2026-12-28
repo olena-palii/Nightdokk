@@ -3,29 +3,28 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { Installer, removeUnused } from './install.mjs';
 import { Programs } from './programs.mjs';
-import { afterACut, holdLock, UpdateStore, versionsFolder } from './store.mjs';
-import { SWITCHING } from './switch.mjs';
+import { holdLock, isOpen, shareLock, UpdateStore, versionsFolder } from './store.mjs';
 
 const LIMIT_MS = 30 * 60_000;
 const STOPPED = 'The update was stopped';
 const CLAIM_MS = 10_000;
 const LOOK_MS = 250;
+const START_WAIT_MS = 1_000;
 
 function isHeld(versions, name) {
-  const lock = holdLock(versions, name);
+  const lock = shareLock(versions, name);
   lock?.release();
   return !lock;
 }
 
-function waitingVersion(update) {
-  if (update?.phase === 'ready') return update.to;
-  return (update?.phase === 'preparing' && update.waiting) || null;
+function keptFolders({ current, previous, running, update }) {
+  const versions = [current, previous, ...(isOpen(update) ? [update.from, update.to] : [])];
+  return [running, ...versions.filter(Boolean).map(({ folder }) => folder)];
 }
 
-function keptFolders({ current, previous, running, update }) {
-  const switching = SWITCHING.includes(update?.phase) ? [update.from, update.to] : [];
-  const versions = [current, previous, waitingVersion(update), ...switching].filter(Boolean);
-  return [running, ...versions.map(({ folder }) => folder)];
+function shownUpdate(update, commandRuns) {
+  if (commandRuns) return update?.step ? { ...update, phase: 'preparing' } : update;
+  return update?.phase === 'preparing' ? { ...update, phase: 'failed', problem: 'The update was cut off' } : update;
 }
 
 export class UpdateCommand {
@@ -51,27 +50,28 @@ export class UpdateCommand {
     return this.#programs.stop(reason);
   }
 
-  status() {
-    const store = new UpdateStore(this.#versions);
-    let state = store.read();
-    const lock = state.update?.phase === 'preparing' && holdLock(this.#versions, 'update');
-    if (lock) {
-      state = store.read();
-      if (state.update.phase === 'preparing') state = { ...state, update: afterACut(state.update) };
-      lock.release();
+  status(startedAt) {
+    const lock = shareLock(this.#versions, 'update');
+    try {
+      const store = new UpdateStore(this.#versions);
+      const state = store.read();
+      store.close();
+      const update = shownUpdate(state.update, !lock);
+      const supervised = isHeld(this.#versions, 'supervisor');
+      return { ...state, update, commandRuns: !lock, supervised, startAgain: needsStart(update, startedAt) };
+    } finally {
+      lock?.release();
     }
-    store.close();
-    return { ...state, supervised: isHeld(this.#versions, 'supervisor') };
   }
 
-  async run({ to = null } = {}) {
-    const lock = holdLock(this.#versions, 'update');
+  async run({ to = null, running = null } = {}) {
+    const lock = holdLock(this.#versions, 'update', START_WAIT_MS);
     if (!lock) throw new Error('Another update is already running');
     const store = new UpdateStore(this.#versions);
     const tooLong = setTimeout(() => this.stop('The update took longer than 30 minutes'), LIMIT_MS);
     try {
-      const update = await this.#prepare(store, to);
-      return update.phase === 'ready' && !update.problem ? await this.#follow(store, update) : update;
+      const update = await this.#prepare(store, to, running);
+      return isOpen(update) && !update.problem ? await this.#follow(store, update) : update;
     } finally {
       clearTimeout(tooLong);
       try {
@@ -83,29 +83,30 @@ export class UpdateCommand {
     }
   }
 
-  async #follow(store, ready) {
-    if (isHeld(this.#versions, 'supervisor')) console.log('Update: switching');
+  async #follow(store, { id }) {
+    if (!isHeld(this.#versions, 'supervisor')) return store.read().update;
+    console.log('Update: switching');
     const claimBy = Date.now() + this.#claimMs;
     while (true) {
       const { update } = store.read();
-      if (update.id !== ready.id || ['done', 'failed'].includes(update.phase)) return update;
-      const waits = update.phase === 'ready' && Date.now() < claimBy;
-      if (this.#programs.stopReason || (!waits && update.phase === 'ready') || !isHeld(this.#versions, 'supervisor'))
-        return store.read().update;
+      if (update.id !== id || !isOpen(update) || update.problem) return update;
+      const isLate = update.phase === 'ready' && Date.now() >= claimBy;
+      if (this.#programs.stopReason || isLate || !isHeld(this.#versions, 'supervisor')) break;
       await delay(LOOK_MS);
     }
+    const { update } = store.read();
+    return { ...update, isUnfinished: update.id === id && update.phase === 'trying' };
   }
 
-  async #prepare(store, to) {
+  async #prepare(store, to, runningCommit) {
     const started = { id: randomUUID(), project: this.#project, startedAt: new Date().toISOString() };
-    const { waiting } = store.change((state) => {
-      if (SWITCHING.includes(state.update?.phase))
-        throw new Error('Nightdokk is switching to another version. If it does not run, npm start finishes that first');
-      return { ...state, update: { ...started, phase: 'preparing', step: 'starting', waiting: waitingVersion(state.update) } };
-    }).update;
-    const record = (update) => store.change((state) => ({ ...state, update: { ...started, ...update } })).update;
+    const save = (closed, open) =>
+      store.change(({ update, ...state }) => ({
+        ...state,
+        update: isOpen(update) ? { ...update, step: null, ...open(update) } : { ...started, ...closed },
+      }));
     const onStep = (step) => {
-      record({ phase: 'preparing', step, waiting });
+      save({ phase: 'preparing', step }, () => ({ step }));
       console.log(`Update: ${step}`);
     };
     const installer = new Installer({
@@ -114,65 +115,84 @@ export class UpdateCommand {
       run: (...program) => this.#programs.run(...program),
       onStep,
     });
+    onStep('starting');
     try {
-      onStep('starting');
-      removeUnused(this.#versions, keptFolders(store.read()));
-      const folder = (isHeld(this.#versions, 'supervisor') && store.read().running) || this.#code;
-      const running = { commit: await installer.commitOf(folder), folder };
-      const installed = await installer.install({ project: this.#project, running, databasePath: this.#databasePath, to });
+      const state = store.read();
+      removeUnused(this.#versions, keptFolders(state));
+      const running = await this.#runningVersion(state, runningCommit, installer);
+      const installed = await installer.install({
+        project: this.#project,
+        running,
+        databasePath: this.#databasePath,
+        to,
+        always: isOpen(state.update),
+      });
       if (this.#programs.stopReason) throw new Error(this.#programs.stopReason);
-      if (!installed) return record({ phase: 'already_running', to: running });
-      return record({ phase: 'ready', to: installed });
+      if (!running.isSaved && (await installer.commitOf(running.folder)) !== running.commit)
+        throw new Error(`${running.folder} has other code now, so a failed update could not go back. Run npm start again and then update`);
+      if (!installed) {
+        const result = { phase: 'already_running', to: running.shown };
+        save(result, () => ({}));
+        return result;
+      }
+      return save({ phase: 'ready', ...installed }, () => ({ ...started, ...installed, problem: null })).update;
     } catch (error) {
-      const problem = this.#programs.stopReason ?? error.message;
-      removeUnused(this.#versions, keptFolders(store.read()));
-      return record(waiting ? { phase: 'ready', to: waiting, problem } : { phase: 'failed', problem });
+      const result = { phase: 'failed', problem: this.#programs.stopReason ?? error.message };
+      save(result, () => ({ problem: result.problem }));
+      return result;
     }
+  }
+
+  async #runningVersion({ running, page, update }, commit, installer) {
+    if (update.phase === 'trying') return { ...update.from, shown: update.from, isSaved: true };
+    const supervised = isHeld(this.#versions, 'supervisor') && running;
+    const folder = supervised || this.#code;
+    const version = { commit: commit ?? (await installer.commitOf(folder)), folder };
+    return { ...version, shown: (supervised && page) || version };
   }
 }
 
-export function describe({ phase, problem, to, from, image, startAgain = [], replaced }, supervised) {
+function needsStart(update, startedAt) {
+  if (update?.phase !== 'done' || !update.startAgain?.length) return false;
+  return startedAt === undefined ? null : update.finishedAt >= startedAt;
+}
+
+export function describe({ phase, problem, to, from, startAgain = [] }, supervised) {
   const name = to?.commit?.slice(0, 7);
-  if (supervised && SWITCHING.includes(phase))
-    return [`The running Nightdokk goes on with the switch to version ${name}. See how it ends: npm run update -- --status`];
+  const restart = startAgain.length > 0 ? [`Stop Nightdokk and run npm start when you can, to use the new ${startAgain.join(', ')}`] : [];
   switch (phase) {
     case 'already_running':
       return [`Version ${name} already runs, so there is nothing to install`];
     case 'ready':
       return [`Version ${name} is installed. The running npm start, or else the next one, switches to it`];
     case 'done':
-      return [
-        `Nightdokk was updated to version ${name}`,
-        ...(image ? [`The session image changed. Build it: npm run image:build`] : []),
-        ...(startAgain.length > 0 ? [`Stop Nightdokk and run npm start when you can, to use the new ${startAgain.join(', ')}`] : []),
-      ];
+      return [`Nightdokk was updated to version ${name}`, ...restart];
     case 'failed':
-      return [
-        from ? `Version ${name} was installed but is not used. ${problem}` : `Nothing was updated. ${problem}`,
-        ...(replaced ? [`The database of the failed version is kept in ${replaced}`] : []),
-      ];
-    case 'trying':
-      return [`Nightdokk stopped before version ${name} was healthy. The next npm start goes back to the version before it`];
+      return [from ? `Version ${name} was installed but is not used. ${problem}` : `Nothing was updated. ${problem}`, ...restart];
     default:
-      return [`Nightdokk stopped before it switched to version ${name}. The next npm start does that`];
+      return [
+        problem ? `Version ${name} does not start. ${problem}` : `Version ${name} has not started yet`,
+        supervised
+          ? 'The running npm start goes on with it. See how it ends: npm run update -- --status'
+          : 'The next npm start goes on with it',
+        'A corrected version takes its place: npm run update',
+      ];
   }
 }
 
 export async function runUpdate(args, places) {
-  const { to, status } = parseArgs({ args, options: { to: { type: 'string' }, status: { type: 'boolean' } } }).values;
+  const options = { to: { type: 'string' }, running: { type: 'string' }, status: { type: 'boolean' } };
+  const { to, running, status } = parseArgs({ args, options }).values;
   const command = new UpdateCommand(places);
   if (status) {
-    console.log(JSON.stringify(command.status(), null, 2));
+    console.log(JSON.stringify(command.status(process.env.NIGHTDOKK_STARTED_AT), null, 2));
     return 0;
   }
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => command.stop());
   process.stdout.on('error', () => {});
-  const update = await command.run({ to }).catch((error) => ({ phase: 'failed', problem: error.message }));
-  const failed = Boolean(update.problem) || SWITCHING.includes(update.phase);
-  const lines =
-    update.problem && update.phase === 'ready'
-      ? [`Nothing was updated. ${update.problem}`]
-      : describe(update, SWITCHING.includes(update.phase) && command.status().supervised);
-  for (const line of lines) (failed ? console.error : console.log)(line);
+  const update = await command.run({ to, running }).catch((error) => ({ phase: 'failed', problem: error.message }));
+  const failed = Boolean(update.problem || update.isUnfinished);
+  for (const line of describe(update, update.phase === 'trying' && command.status().supervised))
+    (failed ? console.error : console.log)(line);
   return failed ? 1 : 0;
 }

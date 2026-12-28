@@ -1,4 +1,4 @@
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import datetime
@@ -67,6 +67,10 @@ class BranchMovedError(RuntimeError):
 
 
 class VcsError(RuntimeError):
+    pass
+
+
+class UpdateCommandError(RuntimeError):
     pass
 
 
@@ -149,6 +153,15 @@ class RunningCode:
 
 
 @dataclass(frozen=True)
+class PageVersion:
+    commit: str
+    folder: Path
+
+
+type PageVersionReader = Callable[[], PageVersion | None]
+
+
+@dataclass(frozen=True)
 class CommitTitle:
     commit: str
     title: str
@@ -159,6 +172,7 @@ class MainComparison:
     ahead: int
     behind: int
     missing: tuple[CommitTitle, ...]
+    changed_files: tuple[str, ...]
 
 
 class VcsPort(Protocol):

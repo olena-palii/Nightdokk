@@ -217,11 +217,15 @@ NIGHTDOKK_PROJECT_DIR=/path/to/nightdokk npm start
 kill -USR1 <process id>
 ```
 
-The new process runs the code that is now in the folder Nightdokk runs from, which after [an update](#updating-nightdokk) is not the checkout, and `npm start` serves pages built from the same code. The address of the site stays open meanwhile. [`scripts/supervisor.mjs`](../scripts/supervisor.mjs) starts it, and the [specification](../SPEC.md#5-session-states) says when it gives up.
+The new process runs the code that is now in the folder Nightdokk runs from, which after [an update](#updating-nightdokk) is not the checkout, and `npm start` serves pages built from the same code. The address of the site stays open meanwhile.
+
+It also starts the backend again when the backend crashes, up to 5 times with growing pauses, so `kill -KILL <process id>` shows that. To end Nightdokk, use Ctrl+C.
+
+[`scripts/supervisor.mjs`](../scripts/supervisor.mjs) starts it, and the [specification](../SPEC.md#5-session-states) says when it gives up.
 
 ## Updating Nightdokk
 
-`npm run update` downloads the newest commit of `main` from the `origin` remote of the project folder and prepares it in a folder of its own, in `data/nightdokk.db.versions/` next to the database. Your checkout stays as it is, so it does not matter that it is behind or has changes. Nightdokk switches when everything is ready: a running one at once, a stopped one at the next `npm start`. Agents keep working. If the new version does not start, the old one comes back with its database. The [specification](../SPEC.md#29-updating-nightdokk) describes each step.
+`npm run update` downloads the newest commit of `main` from the `origin` remote of the project folder and prepares it in a folder of its own, in `data/nightdokk.db.versions/` next to the database. Your checkout stays as it is, so it does not matter that it is behind or has changes. It tries the new version on a temporary copy of the database, and a version that fails there is not used. Nightdokk switches when everything is ready: a running one at once, a stopped one at the next `npm start`. If only the page changed, a running one shows the new page without a restart. Agents keep working. If the new version does not start, the old one comes back, unless the new one has already changed the database schema. The [specification](../SPEC.md#29-updating-nightdokk) describes each step.
 
 After an update, `npm start` in the project folder starts the version it switched to, not the code of the checkout. To run the checkout's own code:
 
@@ -229,19 +233,25 @@ After an update, `npm start` in the project folder starts the version it switche
 npm start -- --here
 ```
 
-- When the update changed the session image, the command asks you to run `npm run image:build`. When it changed the scripts that `npm start` runs, it asks you to stop Nightdokk and start it again.
-- `npm run update -- --status` prints the versions and the progress or result of the last update.
+This is refused while an update is not finished.
 
+- The update builds the session image if it does not fit the new version. Podman must run during every update, because the update asks it for the image. When the update changed the scripts that `npm start` runs, it asks you to stop Nightdokk and start it again.
+- `npm run update -- --status` prints the versions and the progress or result of the last update.
+- The button **Update and reload** in Settings, Update, also on a connected device, starts the same update through `POST /api/updates/installation`, and `GET /api/updates/installation` reports it. It works when `npm start` runs Nightdokk.
+
+- If `npm start` says that neither the new version nor the one before it starts, it tries both again and again. Install a corrected version with `npm run update` in a terminal when `main` has one. You can leave Nightdokk running meanwhile. Or go back by hand: [restore the copy of the database](#restoring-the-database-after-an-update).
 - A version takes about 800 MB, and the command needs 2 GB of free disk space. A later update removes the versions that nothing uses.
 - If a step of the installation fails or you press Ctrl+C, the new folder is removed and nothing else changes.
 - If the running code has commits that `main` does not have, the command stops and prints the `--to` it needs to leave them.
-- For an older commit of `main`, name it: `npm run update -- --to <commit>`. A version that does not know a migration your database already has is refused, and so is one from before this command.
+- For an older commit of `main`, name it: `npm run update -- --to <commit>`. A version that does not know a migration your database already has is refused, and so is one that is too old to check the database before it starts.
 
-To test an update and a failed one while a real container works, with a throwaway project, database and image (about a minute and 2 GB of disk space, and it downloads packages that are not in the cache):
+To test a good update, one of only the page and three failed ones while a real container works, with a throwaway project, database and image (about 5 minutes and 2 GB of disk space, and it downloads packages that are not in the cache):
 
 ```sh
 NIGHTDOKK_SMOKE_IMAGE=localhost/nightdokk-session:dev uv --directory backend run pytest tests/test_update_podman.py
 ```
+
+CI builds no session image, so it skips this test. `tests/test_update_continuity.py` runs there instead: with a simulated container, it starts Nightdokk again with one more migration and checks that a working agent is followed to its end and that a connected device keeps its access.
 
 ## Database schema
 
@@ -257,10 +267,30 @@ npm run schema
 
 Before an update changes the database schema, Nightdokk copies the database to `schema-<version>-<id>.db` in `backups/` next to it, or in `NIGHTDOKK_BACKUP_DIR`, and logs the path. `<version>` is the number or time that starts the name of the newest migration the copy holds, and `<id>` differs between sets of migrations, so two schemas never share a copy. The 3 newest copies are kept, whether `auto_backup` is on or not.
 
-`npm run update` goes back by itself when the new version does not start. To go back by hand, for example after you pulled a version whose migration failed:
+`npm run update` tries the migrations on a temporary copy first, and never puts a copy back by itself. To go back by hand, in the project folder:
 
-1. Stop Nightdokk.
-2. Check out the old version and print the `<version>` and `<id>` of its copy:
+1. Stop Nightdokk with Ctrl+C and wait until it has ended.
+2. In the database's folder (`data/` by default), list the copies with their times, newest first. Take the oldest one that was made after Nightdokk last ran properly, in any version, also if only agents worked in it. Usually this is the copy from the time of the failed update. It holds all the work. Later copies come from versions that never started, and earlier ones miss work:
+
+   ```sh
+   ls -lt backups/schema-*
+   ```
+
+3. Find the commit of the old version. After `npm run update` it is `update.from.commit` in the output of this command. After a `git pull` it is the commit you had before:
+
+   ```sh
+   npm run update -- --status
+   ```
+
+4. Check out that commit and install its packages:
+
+   ```sh
+   git fetch origin
+   git checkout <commit>
+   npm run setup
+   ```
+
+5. Print the `<version>` and `<id>` that this commit knows. They must be the ones in the name of your copy. If they are not, first check the time of your copy again. If it is right, the old version ran on a database that a newer one had changed, for example with `npm start -- --here`. Then repeat step 4 with the commit of that newer version:
 
    ```sh
    names=$(git ls-files '*/migrations/*.sql' | awk -F/ '{print $NF}' | LC_ALL=C sort)
@@ -268,16 +298,22 @@ Before an update changes the database schema, Nightdokk copies the database to `
    echo "$names" | shasum -a 256 | cut -c1-8
    ```
 
-3. In the database's folder (`data/` by default), replace the database with that copy, such as `schema-006-1a2b3c4d.db`. Remove the `-wal` and `-shm` files too, or SQLite applies the newer changes to the copy:
+6. In the database's folder, replace the database with your copy, such as `schema-006-1a2b3c4d.db`. Remove the `-wal` and `-shm` files too, or SQLite applies the newer changes to the copy:
 
    ```sh
    rm -f nightdokk.db-wal nightdokk.db-shm
    cp backups/schema-006-1a2b3c4d.db nightdokk.db
    ```
 
-4. Start Nightdokk.
+7. In the same folder, remove the record of the update. Without it `npm start` runs your checkout, which now has the old version. With it Nightdokk goes on with the new one:
 
-Whatever was saved after the copy was made is lost. If the update added no migration, there is nothing to restore.
+   ```sh
+   rm -f nightdokk.db.versions/state.db
+   ```
+
+8. Run `npm start` in the project folder. After a later `npm run update` it starts installed versions again.
+
+Whatever was saved after the copy was made is lost. This includes removals: a device that you removed since then has access again, and remote access that you turned off since then is on again, so check both in Settings. If the update added no migration, there is nothing to restore.
 
 ## Commit hooks
 
@@ -344,7 +380,7 @@ To check the [container sandbox](../SPEC.md#24-the-container-sandbox) in a real 
 NIGHTDOKK_SMOKE_IMAGE=localhost/nightdokk-session:dev uv --directory backend run pytest tests/test_podman_smoke.py
 ```
 
-`npm run image:build` builds [`containers/Containerfile`](../containers/Containerfile), the image agents run in, and labels it `nightdokk.image_source` with a hash of the files in `containers/`, so [`npm run doctor`](#doctor) can tell an image built from older files. What it pins, and where a new value comes from:
+`npm run image:build` builds [`containers/Containerfile`](../containers/Containerfile), the image agents run in, and labels it `nightdokk.image_source` with a hash of the files in `containers/` and its subfolders, so [`npm run doctor`](#doctor) can tell an image built from older files. What it pins, and where a new value comes from:
 
 | What | Pinned as | Release and checksums |
 |---|---|---|
@@ -465,7 +501,7 @@ A tool may name a branch its own way, such as `claude/…` from the Claude app o
 
 Pull requests are squashed, so the title becomes the commit on `main`. CI's `Repository checks` job checks the title and the description on every push; [`.github/workflows/pr-title.yml`](../.github/workflows/pr-title.yml) checks the title and the description again when you edit them, which starts no CI run.
 
-The squash commit takes the pull request's description as its body, so it has one shape: a short paragraph on why, then at most 8 bullets on what changed, including any decision a reviewer would not guess. The check rejects headings, a second paragraph, a description that starts with a bullet, more than 8 bullets, nested ones included, and more than 1,200 characters. It does not judge how short the paragraph is; aim for 1–3 sentences. It ignores `Co-Authored-By:` and "Generated with Claude Code" lines, which a description leaves out: GitHub adds the first from the branch's commits. [`scripts/pr-attribution.mjs`](../scripts/pr-attribution.mjs) removes both from the description on GitHub, and edits it only when it has one. It runs in two places:
+The squash commit takes the pull request's description as its body, so it has one shape: a short paragraph on why, then at most 8 bullets on what changed and on the limits, including any decision a reviewer would not guess. The check rejects headings, a second paragraph, a description that starts with a bullet, more than 8 bullets, nested ones included, and more than 1,200 characters. It does not judge how short the paragraph is; aim for 1–3 sentences. It ignores `Co-Authored-By:` and "Generated with Claude Code" lines, which a description leaves out: GitHub adds the first from the branch's commits. [`scripts/pr-attribution.mjs`](../scripts/pr-attribution.mjs) removes both from the description on GitHub, and edits it only when it has one. It runs in two places:
 
 - In Claude Code, a `PostToolUse` hook in [`.claude/settings.json`](../.claude/settings.json) runs it after `gh pr create` or `gh pr edit`, so it sees what GitHub stored, however the command passed the description. A failure of the hook does not fail the command.
 - [`.github/workflows/pr-title.yml`](../.github/workflows/pr-title.yml) runs it for pull requests made any other way, such as in the desktop app or on the web. Opening or reopening starts the job only when the description has such a line. Its own edit starts no run, as no event made with `GITHUB_TOKEN` does. The workflow runs the base branch's scripts, not the pull request's, as its job has a write token; a pull request can still change the workflow file itself.

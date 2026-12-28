@@ -112,6 +112,23 @@ def answers_within(seconds: float, arguments: tuple[str, ...]) -> bool:
     return result.returncode == 0
 
 
+def image_is_old(podman: Path, image: str, label: str) -> bool:
+    labels = '{{range $name, $value := .Labels}}{{$name}}={{$value}}{{"\\n"}}{{end}}'
+    try:
+        found = subprocess.run(
+            (podman, "image", "exists", image),
+            check=False,
+            capture_output=True,
+            timeout=ANSWER_SECONDS,
+        ).returncode
+        if found != 0:
+            return found == 1
+        inspect = (str(podman), "image", "inspect", "--format", labels, image)
+        return label not in run_within(ANSWER_SECONDS, inspect).splitlines()
+    except (OSError, RuntimeError, subprocess.TimeoutExpired):
+        return False
+
+
 _answers = partial(answers_within, ANSWER_SECONDS)
 
 

@@ -245,8 +245,7 @@ test('an open dialog is drawn over the mast, the sidebar and the footer', async 
 
 test('product UI text stays readable on its background', async ({ page }) => {
   await page.goto('/');
-  const line = page.getByText('Features move here from the prototype one at a time.');
-  for (const text of [page.getByRole('heading', { name: 'Your watch' }), line]) {
+  for (const text of [page.getByRole('heading', { name: 'Agents' }), page.getByText('No live connection to Nightdokk.')]) {
     await expect(text).toBeVisible();
     const contrast = await text.evaluate((el) => {
       const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true });

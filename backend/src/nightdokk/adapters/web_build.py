@@ -2,8 +2,14 @@ from collections.abc import Callable
 from pathlib import Path
 
 from nightdokk.adapters.host import LocalHost
+from nightdokk.core.ports import PageVersionReader
 
 _FRONTEND = Path(__file__).resolve().parents[4] / "frontend"
+
+
+def newer_pages_for_devices(page_version: PageVersionReader | None) -> Path | None:
+    page = None if page_version is None else page_version()
+    return None if page is None else page.folder / "frontend" / "dist-devices"
 
 
 def build_product_pages(folder: Path, stopped: Callable[[], bool]) -> str | None:

@@ -1,15 +1,15 @@
 import argparse
 import asyncio
-import fcntl
 import logging
 import os
 import shutil
 import signal
 import sys
-from collections.abc import AsyncGenerator, Mapping
+from collections.abc import AsyncGenerator, Callable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
+from functools import partial
 from pathlib import Path
 from threading import Event, Thread
 from types import FrameType
@@ -20,11 +20,12 @@ from fastapi import FastAPI
 from starlette.types import Lifespan
 
 from nightdokk import __version__
+from nightdokk.adapters import env
+from nightdokk.adapters.clock import SystemClock
 from nightdokk.adapters.code_repository import GitCodeRepository
-from nightdokk.adapters.env import load_feature_flags_from_env, load_podman_limits_from_env
 from nightdokk.adapters.host import LocalHost
 from nightdokk.adapters.lan import LinkSocket, NoHomeNetworkError, home_address, when_stdin_closes
-from nightdokk.adapters.podman import LocalPodmanNode
+from nightdokk.adapters.podman import LocalPodmanNode, image_is_old
 from nightdokk.adapters.providers.antigravity import AntigravityProvider
 from nightdokk.adapters.providers.claude import ClaudeProvider
 from nightdokk.adapters.providers.codex import CodexProvider
@@ -33,7 +34,11 @@ from nightdokk.adapters.sqlite.catalog import (
     SqliteProjectRepository,
     SqliteSnapshotRepository,
 )
-from nightdokk.adapters.sqlite.database import Database, lock_file
+from nightdokk.adapters.sqlite.database import Database, lock_database
+from nightdokk.adapters.sqlite.known_database import (
+    UnknownMigrationsError,
+    refuse_unknown_migrations,
+)
 from nightdokk.adapters.sqlite.orchestrators import SqliteOrchestratorRepository
 from nightdokk.adapters.sqlite.retention import SqliteRetentionRepository
 from nightdokk.adapters.sqlite.runs import SqliteRunRepository
@@ -42,9 +47,11 @@ from nightdokk.adapters.sqlite.sessions import (
     SqliteEventRepository,
     SqliteSessionRepository,
 )
+from nightdokk.adapters.sqlite.update_state import UpdateState
 from nightdokk.adapters.sqlite.usage import SqliteLimitRepository, SqliteTokenUsageRepository
+from nightdokk.adapters.update_command import NodeUpdateCommand
 from nightdokk.adapters.vcs import GitVcsAdapter
-from nightdokk.adapters.web_build import build_product_pages
+from nightdokk.adapters.web_build import build_product_pages, newer_pages_for_devices
 from nightdokk.adapters.yaml_loader import load_orchestrator_yaml
 from nightdokk.api.limits import build_limits_router
 from nightdokk.api.nodes import build_nodes_router
@@ -80,25 +87,22 @@ from nightdokk.core.ports import (
     ClockPort,
     DuplicateProjectNameError,
     ExecutionNodePort,
+    PageVersionReader,
     ProviderPort,
 )
 from nightdokk.core.run_capacity import MAX_WORKING_RUNS
 from nightdokk.features.analytics import feature as analytics
 from nightdokk.features.doctor import feature as doctor
+from nightdokk.features.installation import feature as installation
 from nightdokk.features.issues import feature as issues
 from nightdokk.features.local_checks import feature as local_checks
 from nightdokk.features.prototype_link import feature as prototype_link
 from nightdokk.features.remote_access import feature as remote_access
 from nightdokk.features.settings import feature as settings
-from nightdokk.features.update_copy import feature as update_copy
+from nightdokk.features.update_try import feature as update_try
 from nightdokk.features.updates import feature as updates
 
 _CODE_FOLDER = Path(__file__).resolve().parents[3]
-
-
-class SystemClock:
-    def now(self) -> datetime:
-        return datetime.now(UTC)
 
 
 @dataclass(frozen=True)
@@ -110,6 +114,9 @@ class SessionRuntime:
     clock: ClockPort
     home: Path
     code: Path | None = None
+    update_command: installation.UpdateCommand | None = None
+    image_is_old: Callable[[], bool] = lambda: False
+    page_version: PageVersionReader | None = None
 
 
 @dataclass(frozen=True)
@@ -177,6 +184,13 @@ def _register_home(projects: ProjectService, home: Path) -> None:
         _logger.exception("Nightdokk could not register its own repository as a project")
 
 
+def _migrated(database: DatabaseFiles) -> Database:
+    db = Database(database.path)
+    db.copy_before_update(database.backups)
+    db.migrate()
+    return db
+
+
 def _compose(
     *,
     flags: FeatureFlags,
@@ -184,9 +198,7 @@ def _compose(
     git_binary: Path,
     runtime: SessionRuntime,
 ) -> tuple[FastAPI, SessionService]:
-    db = Database(database.path)
-    db.copy_before_update(database.backups)
-    db.migrate()
+    db = _migrated(database)
     clock = runtime.clock
     node_id = _register_local_node(db, clock)
     for directory in (runtime.storage.workspaces, runtime.storage.artifacts):
@@ -293,10 +305,18 @@ def _compose(
             home_address,
             lambda folder: build_product_pages(folder, lambda: service.starts.stopping),
             lambda: service.starts.stop(_STOP_WAIT.total_seconds()),
+            newer_pages=lambda: newer_pages_for_devices(runtime.page_version),
         ),
     )
     code = None if runtime.code is None else GitCodeRepository(git_binary, runtime.code)
-    updates.install(app, code, clock)
+    npm_start = updates.NpmStart(env.load_start_scripts_from_env(os.environ), runtime.page_version)
+    version = updates.install(app, code, clock, npm_start)
+    commit_of_folder = None if code is None else code.commit
+    is_checkout = runtime.home == runtime.code
+    running = installation.RunningVersion(
+        version.backend_commit, commit_of_folder, version.status, runtime.image_is_old, is_checkout
+    )
+    installation.install(app, runtime.update_command, running)
     return app, service
 
 
@@ -311,25 +331,8 @@ def build_app(
     return app
 
 
-def _lock_database(database_path: Path) -> None:
-    database_path.parent.mkdir(parents=True, exist_ok=True)
-    lock = os.open(lock_file(database_path), os.O_RDWR | os.O_CREAT, 0o600)
-    try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError as exc:
-        os.close(lock)
-        raise RuntimeError(f"Another Nightdokk is already using {database_path}") from exc
-
-
-def _required_env(name: str) -> str:
-    value = os.environ.get(name)
-    if not value:
-        raise RuntimeError(f"{name} environment variable must be set")
-    return value
-
-
 def _database_files_from_env() -> DatabaseFiles:
-    path = Path(_required_env("NIGHTDOKK_DB_PATH")).resolve()
+    path = Path(env.required("NIGHTDOKK_DB_PATH")).resolve()
     backups = os.environ.get("NIGHTDOKK_BACKUP_DIR")
     return DatabaseFiles(path, Path(backups).resolve() if backups else None)
 
@@ -344,7 +347,7 @@ def _project_folder_from_env() -> Path:
     return folder.resolve()
 
 
-def _compose_from_env() -> tuple[FastAPI, SessionService]:
+def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, SessionService]:
     home = _project_folder_from_env()
     database = _database_files_from_env()
     git_binary = shutil.which("git")
@@ -353,19 +356,22 @@ def _compose_from_env() -> tuple[FastAPI, SessionService]:
     podman_binary = shutil.which("podman")
     if podman_binary is None:
         raise RuntimeError("podman binary not found on PATH")
-    image = _required_env("NIGHTDOKK_SESSION_IMAGE")
+    podman = Path(podman_binary)
+    image = env.required("NIGHTDOKK_SESSION_IMAGE")
     database_path = database.path
-    _lock_database(database_path)
+    lock_database(database_path)
+    if only_known_database:
+        refuse_unknown_migrations(database_path)
 
     return _compose(
-        flags=load_feature_flags_from_env(),
+        flags=env.load_feature_flags_from_env(),
         database=database,
         git_binary=Path(git_binary),
         runtime=SessionRuntime(
             execution=LocalPodmanNode(
-                Path(podman_binary),
+                podman,
                 uuid5(NAMESPACE_URL, database_path.as_uri()),
-                limits=load_podman_limits_from_env(os.environ),
+                limits=env.load_podman_limits_from_env(os.environ),
             ),
             providers={
                 "claude": ClaudeProvider("claude"),
@@ -382,6 +388,11 @@ def _compose_from_env() -> tuple[FastAPI, SessionService]:
             clock=SystemClock(),
             home=home,
             code=_CODE_FOLDER,
+            update_command=NodeUpdateCommand(_CODE_FOLDER)
+            if os.environ.get("NIGHTDOKK_UPDATES") == "on"
+            else None,
+            image_is_old=partial(image_is_old, podman, image, doctor.image_label(_CODE_FOLDER)),
+            page_version=UpdateState.reader(os.environ, _CODE_FOLDER, home),
         ),
     )
 
@@ -389,6 +400,10 @@ def _compose_from_env() -> tuple[FastAPI, SessionService]:
 def build_app_from_env() -> FastAPI:
     app, _ = _compose_from_env()
     return app
+
+
+def start_headers() -> list[tuple[str, str]]:
+    return [("x-nightdokk-start", os.environ.get("NIGHTDOKK_START", ""))]
 
 
 class _DockServer(uvicorn.Server):
@@ -399,6 +414,7 @@ class _DockServer(uvicorn.Server):
                 host=address.host,
                 port=address.port,
                 timeout_graceful_shutdown=address.stop_seconds,
+                headers=start_headers(),
             )
         )
         self._sessions = sessions
@@ -429,12 +445,12 @@ def _doctor(options: list[str]) -> int:
     setup = doctor.DoctorSetup(
         database=database.path,
         backups=database.backups,
-        image=_required_env("NIGHTDOKK_SESSION_IMAGE"),
+        image=env.required("NIGHTDOKK_SESSION_IMAGE"),
         repository=_CODE_FOLDER,
         backend_port=arguments.backend_port,
         frontend_port=arguments.frontend_port,
         platform=sys.platform,
-        session_memory_mb=load_podman_limits_from_env(os.environ).memory_mb,
+        session_memory_mb=env.load_podman_limits_from_env(os.environ).memory_mb,
     )
     return doctor.run(LocalHost(), SystemClock(), setup, as_json=arguments.json)
 
@@ -461,14 +477,22 @@ def main() -> None:
         sys.exit(_doctor(sys.argv[2:]))
     if sys.argv[1:2] == ["prototype-link"]:
         sys.exit(_prototype_link(sys.argv[2:]))
-    if sys.argv[1:2] == ["update-copy"]:
-        sys.exit(update_copy.run(sys.argv[2:], _database_files_from_env().path, _lock_database))
+    if sys.argv[1:] == ["update-try"]:
+        copy = _database_files_from_env()
+        trial = update_try.Trial(copy.path, lambda: _migrated(copy).close(), build_app_from_env)
+        sys.exit(update_try.run(trial, when_stdin_closes))
+    if sys.argv[1:2] == ["update-kinds"]:
+        return updates.print_kinds_since(GitCodeRepository(Path("git"), _CODE_FOLDER), sys.argv[2])
     parser = argparse.ArgumentParser(prog="nightdokk")
     parser.add_argument("--host", required=True)
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--stop-seconds", type=int, default=int(_STOP_WAIT.total_seconds()))
+    parser.add_argument("--only-known-database", action="store_true")
     arguments = parser.parse_args()
-    app, sessions = _compose_from_env()
+    try:
+        app, sessions = _compose_from_env(only_known_database=arguments.only_known_database)
+    except UnknownMigrationsError as error:
+        sys.exit(str(error))
     server = _DockServer(app, sessions, arguments)
     signal.signal(signal.SIGUSR1, server.restart)
     server.run()

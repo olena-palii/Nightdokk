@@ -4,9 +4,10 @@ import { copyFileSync, existsSync, mkdtempSync, realpathSync, rmSync } from 'nod
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
+import { pathToFileURL } from 'node:url';
 import { AUTH_PROVIDERS, probeSignIns } from './auth-status.mjs';
 import { backendEnv } from './backend-env.mjs';
-import { IMAGE_LABEL, imageSourceHash } from './image-label.mjs';
+import { IMAGE_LABEL } from './image-label.mjs';
 import { freePort } from './ports.mjs';
 import { buildPages, Site } from './site.mjs';
 import { Supervisor } from './supervisor.mjs';
@@ -15,6 +16,7 @@ const BACKEND_PORT = 8000;
 const FRONTEND_PORT = 5173;
 const FRONTEND_URL = `http://localhost:${FRONTEND_PORT}`;
 const HERE = '--here';
+const IF_NEEDED = '--if-needed';
 const OWN_CODE = `To run the code of this checkout instead: npm start -- ${HERE}`;
 const STOP_SECONDS = 60;
 const SECOND_CTRL_C_MS = 1_000;
@@ -88,10 +90,18 @@ function ensurePodman({ start, optional = false }) {
 
 const DEFAULT_IMAGE = 'localhost/nightdokk-session:dev';
 
-function buildImage() {
-  ensurePodman({ start: true });
+function sourceOfImage(image) {
+  const format = `{{index .Labels "${IMAGE_LABEL}"}}`;
+  return spawnSync('podman', ['image', 'inspect', '--format', format, image], { encoding: 'utf8' }).stdout?.trim();
+}
+
+async function buildImage({ ifNeeded }) {
   const image = process.env.NIGHTDOKK_SESSION_IMAGE || DEFAULT_IMAGE;
-  const label = `${IMAGE_LABEL}=${imageSourceHash()}`;
+  const { imageSourceHash } = await import(pathToFileURL(path.resolve('scripts/image-label.mjs')).href);
+  const source = imageSourceHash();
+  if (!ifNeeded) ensurePodman({ start: true });
+  else if (sourceOfImage(image) === source) return;
+  const label = `${IMAGE_LABEL}=${source}`;
   runSyncOrExit('podman', ['build', '-t', image, '--label', label, '-f', 'containers/Containerfile', 'containers']);
 }
 
@@ -208,12 +218,20 @@ function sharePrototype() {
   server.on('exit', (code) => process.exit(code ?? 0));
 }
 
-async function backendCommand(mode, port, env, folder, output) {
+async function backendCommand(mode, port, env, folder, output, guarded) {
   const cwd = path.join(folder, 'backend');
   const findPython = ['--directory', cwd, 'run', '--frozen', 'python', '-c', 'import sys; print(sys.executable)'];
   const python = await output('uv', findPython, { env });
   if (!python) return null;
-  const address = ['--host', '127.0.0.1', '--port', port, '--stop-seconds', String(STOP_SECONDS)];
+  const address = [
+    '--host',
+    '127.0.0.1',
+    '--port',
+    port,
+    '--stop-seconds',
+    String(STOP_SECONDS),
+    ...(guarded ? ['--only-known-database'] : []),
+  ];
   const args = mode === 'demo' ? ['-m', 'demo.server'] : ['-m', 'nightdokk', ...address];
   return [python, args, { cwd, env, stdio: 'inherit' }];
 }
@@ -237,7 +255,7 @@ async function openVersions(env, code, { follow, own }) {
   const { VersionSwitch } = await import('./updates/switch.mjs');
   try {
     const versions = new VersionSwitch({ env, code, follow });
-    if (own) versions.dropWaiting();
+    if (own) versions.refuseAnOpenUpdate();
     versions.warnAboutOlderCode(code);
     return versions;
   } catch (error) {
@@ -259,13 +277,18 @@ async function runStack(mode, { own = false } = {}) {
 
   const folder = process.cwd();
   const settings = mode === 'demo' ? process.env : backendEnv(process.env, folder);
-  const env = { ...settings, NIGHTDOKK_BACKEND_PORT: port };
+  const updates = { NIGHTDOKK_UPDATES: mode === 'start' ? 'on' : 'off', NIGHTDOKK_STARTED_AT: new Date().toISOString() };
+  const env = { ...settings, NIGHTDOKK_BACKEND_PORT: port, ...updates };
   const versions = mode === 'demo' ? null : await openVersions(env, folder, { follow: mode === 'start', own });
+  if (versions) {
+    env.NIGHTDOKK_START_SCRIPTS = JSON.stringify(versions.loadedScripts);
+    env.NIGHTDOKK_UPDATE_STATE = versions.stateFile;
+  }
   const supervisor = new Supervisor({
-    backendCommand: (code, output) => backendCommand(mode, port, env, code, output),
+    backendCommand: (code, output) => backendCommand(mode, port, env, code, output, versions?.guards(code)),
     healthUrl: `${backendUrl}/api/health`,
     ...(mode === 'start' && { buildPages: async (code, output) => versions.pagesOf(code) ?? buildPages(code, output) }),
-    limits: { stopMs: STOP_MS },
+    limits: { stopMs: STOP_MS, ...(mode === 'demo' && { crashPausesMs: [] }) },
   });
 
   const site = mode === 'start' ? new Site(port) : null;
@@ -304,7 +327,7 @@ async function runStack(mode, { own = false } = {}) {
     }
   };
   if (mode === 'start') console.log('Preparing the site...');
-  versions?.watch(() => supervisor.restart());
+  versions?.watch({ restart: () => supervisor.restart(), showPages: (pages) => site?.showPages(pages) });
   stop(
     await supervisor.run(folder, { onHealthy: show, onRestart: () => site?.closeApi(), ...(versions && { versions: versions.hooks() }) }),
   );
@@ -342,7 +365,7 @@ if (!own && ['start', 'update', 'doctor', 'image:build'].includes(command)) awai
 if (command === 'setup') {
   runSetup();
 } else if (command === 'image:build') {
-  buildImage();
+  await buildImage({ ifNeeded: options.includes(IF_NEEDED) });
 } else if (command === 'auth') {
   runAuth(process.argv[3]);
 } else if (command === 'auth:status') {

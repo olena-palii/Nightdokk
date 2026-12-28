@@ -133,6 +133,10 @@ views {
       title 'imports types'
       line dotted
     }
+    include nightdokk.web.product.hooks -> nightdokk.web.shared.domain with {
+      title 'imports'
+      line solid
+    }
     include nightdokk.web.mockup.shell -> nightdokk.web.mockup.features with {
       title 'imports'
       line solid
@@ -622,6 +626,10 @@ views {
     include nightdokk.web.product.hooks -> nightdokk.web.shared.store with {
       title 'imports types'
       line dotted
+    }
+    include nightdokk.web.product.hooks -> nightdokk.web.shared.domain with {
+      title 'imports'
+      line solid
     }
     include nightdokk.web.product.hooks -> nightdokk.web.libraries.react with {
       title 'imports'

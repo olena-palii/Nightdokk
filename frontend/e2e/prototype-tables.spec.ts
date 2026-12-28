@@ -88,7 +88,7 @@ test('every issue takes one line of the same height on a laptop, with all its ta
   const heights = await table
     .locator('tbody tr:not(.run-day)')
     .evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().height)));
-  expect(Math.max(...heights)).toBeLessThanOrEqual(50);
+  expect(Math.max(...heights)).toBeLessThanOrEqual(44);
   expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
 });
 

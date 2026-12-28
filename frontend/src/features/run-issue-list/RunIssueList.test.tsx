@@ -179,6 +179,7 @@ describe('the issues of a run', () => {
     expect(within(form).getByRole('textbox', { name: 'Reason' })).toHaveAttribute('readonly');
     expect(within(form).getByRole('button', { name: 'Cancel' })).toBeDisabled();
     expect(sent).toHaveLength(1);
+    issues = [{ ...found, decision: { kind: 'fix_now', reason: 'It is a leak', useful: true } }];
     release();
     expect(await screen.findByText(/useful: It is a leak/)).toBeInTheDocument();
     expect(screen.queryByRole('form', { name: 'Decision for Token is logged' })).not.toBeInTheDocument();

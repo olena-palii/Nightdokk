@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-const NOTHING_YET = { project: null, current: null, previous: null, running: null, update: null };
+const NOTHING_YET = { project: null, current: null, previous: null, running: null, page: null, update: null };
 const SQLITE_BUSY = 5;
 
 function realPath(place) {
@@ -15,17 +15,19 @@ export function versionsFolder(databasePath) {
   return `${realPath(databasePath)}.versions`;
 }
 
-export function afterACut(update) {
-  const problem = 'The update was cut off';
-  const { waiting, ...cut } = update;
-  return waiting ? { ...cut, phase: 'ready', to: waiting, problem } : { ...cut, phase: 'failed', problem };
+export function stateFile(versions) {
+  return path.join(versions, 'state.db');
 }
 
-export function holdLock(folder, name, waitMs = 0) {
+export function isOpen(update) {
+  return ['ready', 'trying'].includes(update?.phase);
+}
+
+export function holdLock(folder, name, waitMs = 0, begin = 'BEGIN EXCLUSIVE') {
   mkdirSync(folder, { recursive: true });
   const lock = new DatabaseSync(path.join(folder, `${name}.lock`));
   try {
-    lock.exec(`PRAGMA busy_timeout = ${waitMs}; BEGIN EXCLUSIVE`);
+    lock.exec(`PRAGMA busy_timeout = ${waitMs}; ${begin}`);
   } catch (error) {
     lock.close();
     if (error.errcode === SQLITE_BUSY) return null;
@@ -34,12 +36,16 @@ export function holdLock(folder, name, waitMs = 0) {
   return { release: () => lock.close() };
 }
 
+export function shareLock(folder, name) {
+  return holdLock(folder, name, 0, 'BEGIN; SELECT * FROM sqlite_master');
+}
+
 export class UpdateStore {
   #database;
 
   constructor(folder) {
     mkdirSync(folder, { recursive: true });
-    this.#database = new DatabaseSync(path.join(folder, 'state.db'));
+    this.#database = new DatabaseSync(stateFile(folder));
     this.#database.exec(`
       PRAGMA busy_timeout = 5000;
       PRAGMA synchronous = FULL;
@@ -57,7 +63,7 @@ export class UpdateStore {
     this.#database.exec('BEGIN IMMEDIATE');
     try {
       const state = next(this.read());
-      if (state) this.#database.prepare('INSERT OR REPLACE INTO state (id, json) VALUES (1, ?)').run(JSON.stringify(state));
+      this.#database.prepare('INSERT OR REPLACE INTO state (id, json) VALUES (1, ?)').run(JSON.stringify(state));
       this.#database.exec('COMMIT');
       return state;
     } catch (error) {

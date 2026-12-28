@@ -113,6 +113,8 @@ ignore_names = [
     "direction",
     "size_bytes",
     "totals",
+    "brings",
+    "keeps_running",
     "session_count",
     "completion_rate",
     "median_duration_seconds",
@@ -135,6 +137,8 @@ ignore_names = [
     "on_this_computer",
     "short_commit",
     "checked_at",
+    "image_command",
+    "running_commit",
 ]
 
 [tool.pyright]

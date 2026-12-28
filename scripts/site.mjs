@@ -68,9 +68,13 @@ export class Site {
   }
 
   show(pages) {
+    this.showPages(pages);
+    this.#open = true;
+  }
+
+  showPages(pages) {
     this.#earlierPages = this.#pages;
     this.#pages = pages;
-    this.#open = true;
   }
 
   closeApi() {

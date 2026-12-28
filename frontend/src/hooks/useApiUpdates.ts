@@ -1,36 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { api } from '@/api/client';
 import type { UpdatesStore } from '@/store/updates';
+import { useLiveData } from './useLiveData';
 
-const POLL_MS = 10_000;
-const ANSWER_MS = 8_000;
+type Version = UpdatesStore['version'];
+type RunningVersion = Extract<Version, { status: 'ready' }>['value'];
+
+function versionOf(data: RunningVersion | null, problem: unknown): Version {
+  if (problem !== null)
+    return { status: 'unavailable', reason: problem instanceof Error ? problem.message : 'The version could not be loaded.' };
+  return data === null ? { status: 'loading' } : { status: 'ready', value: data };
+}
 
 export function useApiUpdates(): UpdatesStore {
-  const [version, setVersion] = useState<UpdatesStore['version']>({ status: 'loading' });
-
-  useEffect(() => {
-    let left = false;
-    const show = (next: UpdatesStore['version']) => {
-      if (!left) setVersion(next);
-    };
-    const load = () => {
-      const request = new AbortController();
-      const limit = window.setTimeout(() => request.abort(new Error('Nightdokk does not answer')), ANSWER_MS);
-      return api
-        .updates(request.signal)
-        .then(
-          (value) => show({ status: 'ready', value }),
-          (error: unknown) => show({ status: 'unavailable', reason: error instanceof Error ? error.message : String(error) }),
-        )
-        .finally(() => window.clearTimeout(limit));
-    };
-    void load();
-    const timer = window.setInterval(() => void load(), POLL_MS);
-    return () => {
-      left = true;
-      window.clearInterval(timer);
-    };
-  }, []);
-
-  return useMemo(() => ({ version }), [version]);
+  const { data, problem } = useLiveData(api.updates, { everyMs: 10_000 });
+  return useMemo(() => ({ version: versionOf(data, problem) }), [data, problem]);
 }

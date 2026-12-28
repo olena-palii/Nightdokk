@@ -144,9 +144,35 @@ describe('PrototypeApp', () => {
     expect(screen.getByLabelText('Message Session agent')).toHaveValue('');
   });
 
+  it('switches the kind of session when a session of another kind opens', () => {
+    window.location.hash = '#/sessions/active/term-91c2/chat';
+    render(<PrototypeApp />);
+    const goTo = (hash: string) =>
+      act(() => {
+        window.location.hash = hash;
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+      });
+    const kinds = () => within(screen.getByRole('group', { name: 'Kind of session' }));
+    const pressed = (name: string) => kinds().getByRole('button', { name, pressed: true });
+    fireEvent.click(kinds().getByRole('button', { name: 'Internal' }));
+    expect(pressed('Internal')).toBeVisible();
+
+    goTo('#/sessions/active/run-104/chat');
+    expect(pressed('Internal')).toBeVisible();
+    goTo('#/sessions/active/term-91c2/chat');
+    expect(pressed('External')).toBeVisible();
+    expect(screen.getByRole('row', { name: /term-91c2/, selected: true })).toBeVisible();
+
+    fireEvent.click(kinds().getByRole('button', { name: 'All' }));
+    goTo('#/sessions/active/run-104/chat');
+    expect(pressed('All')).toBeVisible();
+    expect(screen.getByRole('row', { name: /run-104/, selected: true })).toBeVisible();
+  });
+
   it('returns from the full view to the Archived tab it was opened on', () => {
     window.location.hash = '#/sessions/archived';
     render(<PrototypeApp />);
+    fireEvent.click(screen.getByRole('button', { name: 'External' }));
     fireEvent.click(screen.getByRole('row', { name: /desk-2c18/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Full view' }));
     fireEvent.click(screen.getByRole('button', { name: '← Back to Sessions' }));

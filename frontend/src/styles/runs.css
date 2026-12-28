@@ -382,6 +382,10 @@
 .issue-tags > span:first-child > span {
   min-width: 0;
 }
+.issue-tags,
+.issue-cell-edit > button {
+  margin-block: calc(var(--space-1) * -1);
+}
 @variant table-cards {
   .issue-grid,
   .issue-grid tbody {
@@ -423,6 +427,10 @@
   }
   .issue-grid tbody td.issue-cell-edit {
     margin-left: auto;
+  }
+  .issue-tags,
+  .issue-cell-edit > button {
+    margin-block: 0;
   }
 }
 .run-row-name {
