@@ -1,8 +1,8 @@
-import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { readPages } from '../site.mjs';
+import { commitOf } from '../supervisor.mjs';
 import { isInstalled, isLost, unknownMigrations } from './choice.mjs';
 import { holdLock, isOpen, UpdateStore, versionsFolder } from './store.mjs';
 
@@ -33,12 +33,6 @@ function sourcesOf(folder) {
     }
   };
   return Object.fromEntries(SUPERVISOR_FILES.map((file) => [file, hashOf(file)]));
-}
-
-function commitOf(folder) {
-  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
-  const { status, stdout } = spawnSync('git', ['rev-parse', '--verify', 'HEAD'], { cwd: folder, encoding: 'utf8', env });
-  return status === 0 ? stdout.trim() : null;
 }
 
 export class VersionSwitch {

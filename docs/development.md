@@ -217,7 +217,11 @@ NIGHTDOKK_PROJECT_DIR=/path/to/nightdokk npm start
 kill -USR1 <process id>
 ```
 
-The new process runs the code that is now in the folder Nightdokk runs from, which after [an update](#updating-nightdokk) is not the checkout, and `npm start` serves pages built from the same code. The address of the site stays open meanwhile. [`scripts/supervisor.mjs`](../scripts/supervisor.mjs) starts it, and the [specification](../SPEC.md#5-session-states) says when it gives up.
+The new process runs the code that is now in the folder Nightdokk runs from, which after [an update](#updating-nightdokk) is not the checkout, and `npm start` serves pages built from the same code. The address of the site stays open meanwhile.
+
+It also starts the backend again when the backend crashes, up to 5 times with growing pauses, so `kill -KILL <process id>` shows that. To end Nightdokk, use Ctrl+C.
+
+[`scripts/supervisor.mjs`](../scripts/supervisor.mjs) starts it, and the [specification](../SPEC.md#5-session-states) says when it gives up.
 
 ## Updating Nightdokk
 

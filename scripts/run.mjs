@@ -274,7 +274,7 @@ async function runStack(mode, { own = false } = {}) {
     backendCommand: (code, output) => backendCommand(mode, port, env, code, output, versions?.guards(code)),
     healthUrl: `${backendUrl}/api/health`,
     ...(mode === 'start' && { buildPages: async (code, output) => versions.pagesOf(code) ?? buildPages(code, output) }),
-    limits: { stopMs: STOP_MS },
+    limits: { stopMs: STOP_MS, ...(mode === 'demo' && { crashPausesMs: [] }) },
   });
 
   const site = mode === 'start' ? new Site(port) : null;

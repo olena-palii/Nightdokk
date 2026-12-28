@@ -399,6 +399,10 @@ def build_app_from_env() -> FastAPI:
     return app
 
 
+def start_headers() -> list[tuple[str, str]]:
+    return [("x-nightdokk-start", os.environ.get("NIGHTDOKK_START", ""))]
+
+
 class _DockServer(uvicorn.Server):
     def __init__(self, app: FastAPI, sessions: SessionService, address: argparse.Namespace) -> None:
         super().__init__(
@@ -407,6 +411,7 @@ class _DockServer(uvicorn.Server):
                 host=address.host,
                 port=address.port,
                 timeout_graceful_shutdown=address.stop_seconds,
+                headers=start_headers(),
             )
         )
         self._sessions = sessions

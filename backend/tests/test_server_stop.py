@@ -265,6 +265,17 @@ def _rows(tmp_path: Path) -> list[tuple[str, str, str | None]]:
         return conn.execute("SELECT id, state, container_id FROM sessions").fetchall()
 
 
+def test_the_backend_names_the_start_that_it_belongs_to(
+    start: Start, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("NIGHTDOKK_START", "this start")
+    connection = HTTPConnection("127.0.0.1", start(1).main.port, timeout=_SAFETY)
+    connection.request("GET", "/api/health")
+
+    assert connection.getresponse().headers["X-Nightdokk-Start"] == "this start"
+    connection.close()
+
+
 @pytest.mark.parametrize("on_a_device", [False, True])
 @pytest.mark.parametrize("server", [60], indirect=True)
 def test_sigterm_waits_for_a_session_being_prepared(
