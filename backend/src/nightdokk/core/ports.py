@@ -1,4 +1,4 @@
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import datetime
@@ -150,6 +150,15 @@ class BranchAdditions:
 class RunningCode:
     commit: str
     changed: bool
+
+
+@dataclass(frozen=True)
+class PageVersion:
+    commit: str
+    folder: Path
+
+
+type PageVersionReader = Callable[[], PageVersion | None]
 
 
 @dataclass(frozen=True)

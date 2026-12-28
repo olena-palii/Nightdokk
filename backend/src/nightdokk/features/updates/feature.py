@@ -8,16 +8,23 @@ from fastapi import FastAPI
 
 from nightdokk.core.ports import ClockPort
 from nightdokk.features.updates.api import build_updates_router
-from nightdokk.features.updates.service import CodeRepository, StartScripts, UpdateService
+from nightdokk.features.updates.service import (
+    CodeRepository,
+    NpmStart,
+    UpdateService,
+    print_kinds_since,
+)
+
+__all__ = ["NpmStart", "install", "print_kinds_since"]
 
 
 def install(
     app: FastAPI,
     code: CodeRepository | None,
     clock: ClockPort,
-    start_scripts: StartScripts | None,
+    npm_start: NpmStart,
 ) -> UpdateService:
-    service = UpdateService(code, clock, start_scripts)
+    service = UpdateService(code, clock, npm_start)
     app.include_router(build_updates_router(service))
     started = app.router.lifespan_context
 

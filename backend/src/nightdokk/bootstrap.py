@@ -8,7 +8,7 @@ import sys
 from collections.abc import AsyncGenerator, Callable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from functools import partial
 from pathlib import Path
 from threading import Event, Thread
@@ -21,6 +21,7 @@ from starlette.types import Lifespan
 
 from nightdokk import __version__
 from nightdokk.adapters import env
+from nightdokk.adapters.clock import SystemClock
 from nightdokk.adapters.code_repository import GitCodeRepository
 from nightdokk.adapters.host import LocalHost
 from nightdokk.adapters.lan import LinkSocket, NoHomeNetworkError, home_address, when_stdin_closes
@@ -46,10 +47,11 @@ from nightdokk.adapters.sqlite.sessions import (
     SqliteEventRepository,
     SqliteSessionRepository,
 )
+from nightdokk.adapters.sqlite.update_state import UpdateState
 from nightdokk.adapters.sqlite.usage import SqliteLimitRepository, SqliteTokenUsageRepository
 from nightdokk.adapters.update_command import NodeUpdateCommand
 from nightdokk.adapters.vcs import GitVcsAdapter
-from nightdokk.adapters.web_build import build_product_pages
+from nightdokk.adapters.web_build import build_product_pages, newer_pages_for_devices
 from nightdokk.adapters.yaml_loader import load_orchestrator_yaml
 from nightdokk.api.limits import build_limits_router
 from nightdokk.api.nodes import build_nodes_router
@@ -85,6 +87,7 @@ from nightdokk.core.ports import (
     ClockPort,
     DuplicateProjectNameError,
     ExecutionNodePort,
+    PageVersionReader,
     ProviderPort,
 )
 from nightdokk.core.run_capacity import MAX_WORKING_RUNS
@@ -102,11 +105,6 @@ from nightdokk.features.updates import feature as updates
 _CODE_FOLDER = Path(__file__).resolve().parents[3]
 
 
-class SystemClock:
-    def now(self) -> datetime:
-        return datetime.now(UTC)
-
-
 @dataclass(frozen=True)
 class SessionRuntime:
     execution: ExecutionNodePort
@@ -118,6 +116,7 @@ class SessionRuntime:
     code: Path | None = None
     update_command: installation.UpdateCommand | None = None
     image_is_old: Callable[[], bool] = lambda: False
+    page_version: PageVersionReader | None = None
 
 
 @dataclass(frozen=True)
@@ -306,13 +305,16 @@ def _compose(
             home_address,
             lambda folder: build_product_pages(folder, lambda: service.starts.stopping),
             lambda: service.starts.stop(_STOP_WAIT.total_seconds()),
+            newer_pages=lambda: newer_pages_for_devices(runtime.page_version),
         ),
     )
     code = None if runtime.code is None else GitCodeRepository(git_binary, runtime.code)
-    version = updates.install(app, code, clock, env.load_start_scripts_from_env(os.environ))
+    npm_start = updates.NpmStart(env.load_start_scripts_from_env(os.environ), runtime.page_version)
+    version = updates.install(app, code, clock, npm_start)
     commit_of_folder = None if code is None else code.commit
+    is_checkout = runtime.home == runtime.code
     running = installation.RunningVersion(
-        commit_of_folder, version.status, runtime.image_is_old, runtime.home == runtime.code
+        version.backend_commit, commit_of_folder, version.status, runtime.image_is_old, is_checkout
     )
     installation.install(app, runtime.update_command, running)
     return app, service
@@ -390,6 +392,7 @@ def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, Se
             if os.environ.get("NIGHTDOKK_UPDATES") == "on"
             else None,
             image_is_old=partial(image_is_old, podman, image, doctor.image_label(_CODE_FOLDER)),
+            page_version=UpdateState.reader(os.environ, _CODE_FOLDER, home),
         ),
     )
 
@@ -478,6 +481,8 @@ def main() -> None:
         copy = _database_files_from_env()
         trial = update_try.Trial(copy.path, lambda: _migrated(copy).close(), build_app_from_env)
         sys.exit(update_try.run(trial, when_stdin_closes))
+    if sys.argv[1:2] == ["update-kinds"]:
+        return updates.print_kinds_since(GitCodeRepository(Path("git"), _CODE_FOLDER), sys.argv[2])
     parser = argparse.ArgumentParser(prog="nightdokk")
     parser.add_argument("--host", required=True)
     parser.add_argument("--port", type=int, required=True)

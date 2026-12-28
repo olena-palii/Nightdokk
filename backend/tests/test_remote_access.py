@@ -29,6 +29,7 @@ class Computer:
         self.clock = FakeClock()
         self.network: str | None = "127.0.0.1"
         self.build_problem: str | None = None
+        self.newer_pages: Path | None = None
         self.network_after_build: str | None = None
         self.builds: list[Path] = []
         self.pauses: asyncio.Queue[float] = asyncio.Queue()
@@ -44,7 +45,13 @@ class Computer:
         self.seconds_left = 0.0
         self.answers = True
         wiring = remote_access.RemoteAccessWiring(
-            self.clock, self._address, self._build, self._stop_deadline, 0, self._pause
+            self.clock,
+            self._address,
+            self._build,
+            self._stop_deadline,
+            0,
+            self._pause,
+            lambda: self.newer_pages,
         )
         remote_access.install(self.app, self.database, wiring)
 
@@ -67,6 +74,7 @@ class Computer:
         self.builds.append(folder)
         self.network = self.network_after_build or self.network
         (folder / "index.html").write_text("the product", encoding="utf-8")
+        (folder / "own.js").write_text("own", encoding="utf-8")
         return self.build_problem
 
     def _stop_deadline(self) -> float:
@@ -149,6 +157,25 @@ async def test_a_link_connects_one_device_to_the_product(computer: Computer) -> 
     (listed,) = (await local.get(API)).json()["devices"]
     assert (listed["name"], listed["this_device"]) == ("iPad, Safari", False)
     assert code not in (await local.get(API)).text
+
+
+async def test_a_connected_device_gets_a_newer_page_without_a_restart(
+    computer: Computer, tmp_path: Path
+) -> None:
+    device = await computer.device(await computer.turn_on())
+    assert (await device.get("/")).text == "the product"
+    newer = tmp_path / "newer"
+    newer.mkdir()
+    (newer / "index.html").write_text("a newer page", encoding="utf-8")
+
+    computer.newer_pages = newer
+
+    assert (await device.get("/")).text == "a newer page"
+    assert (await device.get("/own.js")).text == "own"
+    assert (await device.get("/api/health")).json() == "healthy"
+    assert (await device.get("/other.js")).status_code == 404
+    device.cookies.clear()
+    assert (await device.get("/")).status_code == 403
 
 
 async def test_an_unused_link_expires_after_ten_minutes(computer: Computer) -> None:

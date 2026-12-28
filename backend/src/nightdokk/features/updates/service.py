@@ -1,10 +1,11 @@
 import logging
 from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from threading import Event, Lock
 from typing import Protocol
 
-from nightdokk.core.ports import ClockPort, MainComparison, RunningCode
+from nightdokk.core.ports import ClockPort, MainComparison, PageVersionReader, RunningCode
 from nightdokk.features.updates.models import (
     ChangeKind,
     MissingCommit,
@@ -23,6 +24,12 @@ _SHORT_COMMIT = 7
 type StartScripts = Mapping[str, str | None]
 
 
+@dataclass(frozen=True)
+class NpmStart:
+    scripts: StartScripts | None = None
+    page_version: PageVersionReader | None = None
+
+
 class CodeRepository(Protocol):
     def running_code(self) -> RunningCode: ...
 
@@ -33,6 +40,11 @@ class CodeRepository(Protocol):
     def compare_with_main(self, commit: str, latest: str, limit: int) -> MainComparison: ...
 
     def has_files(self, commit: str, files: StartScripts) -> bool: ...
+
+
+def print_kinds_since(code: CodeRepository, before: str) -> None:
+    changed = code.compare_with_main(before, code.running_code().commit, 0).changed_files
+    print(*kinds_of(changed, (), starts_again=False))
 
 
 def _state(comparison: MainComparison, *, changed: bool) -> UpdateState:
@@ -49,9 +61,13 @@ def _changed(status: UpdateStatus, **changes: object) -> UpdateStatus:
 
 class UpdateService:
     def __init__(
-        self, code: CodeRepository | None, clock: ClockPort, start_scripts: StartScripts | None
+        self,
+        code: CodeRepository | None,
+        clock: ClockPort,
+        npm_start: NpmStart,
     ) -> None:
-        self._start_scripts = start_scripts
+        self._page_version = npm_start.page_version
+        self._start_scripts = npm_start.scripts
         self._code = code
         self._clock = clock
         self._next_check: datetime | None = None
@@ -60,8 +76,13 @@ class UpdateService:
         self._startup = self._at_startup(code)
         self._status = self._startup
 
+    @property
+    def backend_commit(self) -> str | None:
+        return self._startup.commit
+
     def status(self) -> UpdateStatus:
-        return self._status
+        known, shown = self._status, self._not_compared()
+        return known if known.commit == shown.commit else shown
 
     def keep_checking(self) -> None:
         while not self._stopped.is_set():
@@ -74,12 +95,14 @@ class UpdateService:
             pass
 
     def check_if_due(self) -> None:
-        commit = self._startup.commit
-        if self._code is None or commit is None:
+        shown = self._not_compared()
+        if self._code is None or shown.commit is None:
             return
+        if self._status.commit != shown.commit:
+            self._status, self._next_check = shown, None
         if self._next_check is not None and self._clock.now() < self._next_check:
             return
-        succeeded = self._check(self._code, commit)
+        succeeded = self._check(self._code, shown.commit)
         interval = _CHECK_INTERVAL if succeeded else _RETRY_INTERVAL
         self._next_check = self._clock.now() + interval
 
@@ -95,7 +118,19 @@ class UpdateService:
             behind=0,
             missing=(),
             brings=(),
+            keeps_running=False,
             checked_at=None,
+        )
+
+    def _not_compared(self) -> UpdateStatus:
+        page = None if self._page_version is None else self._page_version()
+        if page is None:
+            return self._startup
+        return _changed(
+            self._startup,
+            commit=page.commit,
+            short_commit=page.commit[:_SHORT_COMMIT],
+            has_local_changes=False,
         )
 
     def _running_code(self, code: CodeRepository) -> RunningCode | None:
@@ -136,8 +171,8 @@ class UpdateService:
 
     def _compared(self, comparison: MainComparison, brings: tuple[ChangeKind, ...]) -> UpdateStatus:
         return _changed(
-            self._startup,
-            state=_state(comparison, changed=self._startup.has_local_changes),
+            self._status,
+            state=_state(comparison, changed=self._status.has_local_changes),
             ahead=comparison.ahead,
             behind=comparison.behind,
             missing=[
@@ -149,5 +184,6 @@ class UpdateService:
                 for commit in comparison.missing
             ],
             brings=brings,
+            keeps_running=brings == ("page",) and self._page_version is not None,
             checked_at=self._clock.now(),
         )
