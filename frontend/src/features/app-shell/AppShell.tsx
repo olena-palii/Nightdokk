@@ -5,10 +5,10 @@ import { DefaultDesign } from '@/features/appearance/DefaultDesign';
 import { ThemeButton } from '@/features/appearance/ThemeButton';
 import { Compass } from './Compass';
 import { SideNav } from './SideNav';
-import { FocusToggle } from './FocusToggle';
+import { FocusToggle } from '@/features/focus-mode/FocusToggle';
 import { ShellPage, type ShellPageContent } from './ShellPage';
 import { useMenuWidth } from './menuWidth';
-import { ReadingModeProvider, useReadingModeState } from './readingMode';
+import { ReadingModeProvider, useReadingModeState } from '@/features/focus-mode/readingMode';
 
 interface AppShellProps {
   groups: readonly WorkspaceNavGroup[];
@@ -17,7 +17,7 @@ interface AppShellProps {
   footerLinks?: ReactNode;
   onSettings: () => void;
   settingsActive: boolean;
-  inbox: ReactNode;
+  inbox?: ReactNode;
   tools?: ReactNode;
   pageKey: string;
   pages: readonly ShellPageContent[];
@@ -72,7 +72,7 @@ export function AppShell({
               <p>{summary}</p>
             </div>
             <div className="mast-actions">
-              <div className="mast-inbox">{inbox}</div>
+              {inbox ? <div className="mast-inbox">{inbox}</div> : null}
               <SettingsButton onClick={onSettings} active={settingsActive} />
               <ThemeButton />
               <Compass groups={groups} footer={footerLinks} project={project} />

@@ -1,7 +1,7 @@
 import { Activity, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useKeptScroll } from '@/features/page-history/useKeptScroll';
 import { PageHeadContext } from '@/ui';
-import { FocusToggle } from './FocusToggle';
+import { FocusToggle } from '@/features/focus-mode/FocusToggle';
 
 export interface ShellPageContent {
   id: string;

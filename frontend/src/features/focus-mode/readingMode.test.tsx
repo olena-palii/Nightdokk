@@ -62,6 +62,18 @@ describe('useReadingModeState', () => {
     expect(result.current.reading).toBe(false);
   });
 
+  it('leaves reading mode on Escape while a dialog of a hidden page is still in the document', () => {
+    const { result } = renderHook(() => useReadingModeState('knowledge'));
+    const backdrop = document.body.appendChild(document.createElement('div'));
+    backdrop.appendChild(document.createElement('div')).setAttribute('role', 'dialog');
+    act(() => result.current.setReading(true));
+    press('Escape');
+    expect(result.current.reading).toBe(true);
+    backdrop.style.display = 'none';
+    press('Escape');
+    expect(result.current.reading).toBe(false);
+  });
+
   it('leaves Escape to a field that is being edited', () => {
     const { result } = renderHook(() => useReadingModeState('knowledge'));
     const field = document.body.appendChild(document.createElement('input'));

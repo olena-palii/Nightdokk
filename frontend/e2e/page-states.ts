@@ -4,6 +4,7 @@ export interface PageState {
   name: string;
   route: string;
   open?: (page: Page) => Promise<unknown>;
+  modal?: boolean;
 }
 
 const press = (name: string | RegExp) => (page: Page) => page.getByRole('button', { name }).first().click();
@@ -14,7 +15,7 @@ const RUN_TABS = ['chat', 'report', 'overview', 'plan', 'decisions', 'stream', '
 export const pageStates: PageState[] = [
   { name: 'Knowledge', route: 'knowledge' },
   { name: 'Knowledge in reading mode', route: 'knowledge', open: press('Expand') },
-  { name: 'Knowledge, new note', route: 'knowledge', open: press('New note') },
+  { name: 'Knowledge, new note', route: 'knowledge', open: press('New note'), modal: true },
   { name: 'Knowledge, new tag', route: 'knowledge/note-3', open: press('Add tag') },
   { name: 'Inbox', route: 'inbox' },
   { name: 'Workspace map', route: 'inbox', open: press('Workspace map') },
@@ -23,10 +24,10 @@ export const pageStates: PageState[] = [
   { name: 'Agents, ready for review', route: 'agents/ready' },
   { name: 'Agents, running', route: 'agents/orchestrators' },
   { name: 'Agents, done', route: 'agents/done' },
-  { name: 'Agents, create new', route: 'agents/orchestrators', open: press('Create new') },
+  { name: 'Agents, create new', route: 'agents/orchestrators', open: press('Create new'), modal: true },
   { name: 'Agents, manager', route: 'agents/orchestrators', open: press(/^Open .* Manager$/) },
   { name: 'Agents, permission request', route: 'agents/requests/run-110/chat' },
-  { name: 'Agents, link a board task', route: 'agents/orchestrators/run-118/overview', open: press('No task') },
+  { name: 'Agents, link a board task', route: 'agents/orchestrators/run-118/overview', open: press('No task'), modal: true },
   ...RUN_TABS.map((name) => ({ name: `Run beside the list, ${name}`, route: `agents/orchestrators/run-104/${name}` })),
   ...RUN_TABS.map((name) => ({ name: `Run in full view, ${name}`, route: `run/run-103/${name}` })),
   { name: 'Finished run, report', route: 'agents/done/run-111/report' },
@@ -64,7 +65,7 @@ export const pageStates: PageState[] = [
   },
   { name: 'Sessions, open session', route: 'sessions/active/run-104/chat' },
   { name: 'Sessions, open archived session', route: 'sessions/archived/desk-2c18/chat' },
-  { name: 'Sessions, create new', route: 'sessions/active', open: press('Create new') },
+  { name: 'Sessions, create new', route: 'sessions/active', open: press('Create new'), modal: true },
   { name: 'Stages', route: 'stages' },
   { name: 'Stages, opened from a profile link', route: 'stages/profile/Low%20cost' },
   { name: 'Stage, coordinator', route: 'stages/orchestrator' },
@@ -84,9 +85,10 @@ export const pageStates: PageState[] = [
     name: 'Boards, task details',
     route: 'boards',
     open: (page) => page.getByRole('button', { name: 'Add Playwright visual smoke test', exact: true }).click(),
+    modal: true,
   },
   { name: 'Projects', route: 'projects' },
-  { name: 'Projects, choose an icon', route: 'projects', open: press(/^Nightdokk icon/) },
+  { name: 'Projects, choose an icon', route: 'projects', open: press(/^Nightdokk icon/), modal: true },
   { name: 'Statistics, overview', route: 'statistics/overview' },
   {
     name: 'Statistics, CI wait of one pull request',
@@ -131,9 +133,9 @@ export const pageStates: PageState[] = [
   { name: 'Blind test, result', route: 'blind-tests/bt-2' },
   { name: 'Blind test, running', route: 'blind-tests/bt-3' },
   { name: 'Issues', route: 'issues/issues' },
-  { name: 'Issues, editing one', route: 'issues/issues', open: press(/^Edit [A-Z]+-/) },
-  { name: 'Issue, create', route: 'issue/new' },
-  { name: 'Issue, edit', route: 'issue/iss-2' },
+  { name: 'Issues, editing one', route: 'issues/issues', open: press(/^Edit [A-Z]+-/), modal: true },
+  { name: 'Issue, create', route: 'issue/new', modal: true },
+  { name: 'Issue, edit', route: 'issue/iss-2', modal: true },
   { name: 'Prevention', route: 'issues/tags' },
   {
     name: 'Prevention report',
@@ -141,13 +143,13 @@ export const pageStates: PageState[] = [
     open: (page) => page.locator('main:visible tbody tr').first().getByRole('button').last().click(),
   },
   { name: 'Experiments', route: 'experiments' },
-  { name: 'Experiments, create', route: 'experiments', open: press('Create experiment') },
+  { name: 'Experiments, create', route: 'experiments', open: press('Create experiment'), modal: true },
   { name: 'Experiment report', route: 'experiments', open: press(/^Report for /) },
   { name: 'Settings', route: 'settings' },
   { name: 'Settings, run limits', route: 'settings', open: tab('Run Limits') },
   { name: 'Settings, remote access', route: 'settings/remote-access' },
   { name: 'Settings, remote access with a link', route: 'settings/remote-access', open: press('Connect device') },
-  { name: 'Settings, disconnect this device', route: 'settings/remote-access', open: press('Disconnect') },
+  { name: 'Settings, disconnect this device', route: 'settings/remote-access', open: press('Disconnect'), modal: true },
   {
     name: 'Settings, remote access off',
     route: 'settings/remote-access',

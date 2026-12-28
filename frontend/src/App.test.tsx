@@ -665,14 +665,28 @@ describe('the product Settings page', () => {
     vi.useRealTimers();
   });
 
-  it('leads back to the start page from Settings', async () => {
-    await openSettings();
+  it('starts on Agents and leads back there from Settings', async () => {
+    runs = [waitingRun];
+    render(<App />);
+    expect(await screen.findByText('Fix the build')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    await screen.findByRole('heading', { name: 'Settings' });
     fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
-    fireEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Home' }));
-    expect(await screen.findByRole('heading', { name: 'Your watch' })).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Agents' }));
+    expect(await screen.findByText('Fix the build')).toBeInTheDocument();
   });
 
-  it('says an unknown address has no page instead of showing the start page', () => {
+  it('leads to the prototype only from the Map', () => {
+    const toPrototype = () => [...document.querySelectorAll('a')].filter((link) => link.href.includes('prototype'));
+    render(<App />);
+    expect(toPrototype()).toEqual([]);
+    expect(screen.queryByText(/prototype/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
+    expect(toPrototype()).toEqual([screen.getByRole('link', { name: 'Open prototype' })]);
+    expect(screen.getByRole('link', { name: 'Open prototype' })).toHaveAttribute('href', '/prototype.html');
+  });
+
+  it('says an unknown address has no page instead of showing Agents', () => {
     window.location.hash = '#/nowhere';
     render(<App />);
     expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();

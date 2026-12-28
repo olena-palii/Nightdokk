@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type Key
 import { Badge } from './Badge';
 import { cx, focusRing } from './cx';
 import { Popover } from './Popover';
+import { shownElement } from './shownElement';
 
 export interface SelectOption<T extends string> {
   value: T;
@@ -125,7 +126,7 @@ function useSelectState<T extends string>(value: T, options: readonly SelectOpti
   useEffect(() => {
     if (!open) return undefined;
     const frame = requestAnimationFrame(() =>
-      requestAnimationFrame(() => document.querySelector('[role="listbox"] [data-active="true"]')?.scrollIntoView({ block: 'nearest' })),
+      requestAnimationFrame(() => shownElement('[role="listbox"] [data-active="true"]')?.scrollIntoView({ block: 'nearest' })),
     );
     return () => cancelAnimationFrame(frame);
   }, [active, open]);

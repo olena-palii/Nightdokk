@@ -12,6 +12,7 @@ import { Markdown } from './Markdown';
 import { cx, focusRing } from './cx';
 import { useManagerDock } from './ManagerDock';
 import { ManagerWindow } from './ManagerWindow';
+import { shownElement } from './shownElement';
 
 export interface FloatingChatMessage {
   id: string;
@@ -58,7 +59,7 @@ function useCloseOnEscape(open: boolean, close: () => void) {
   useEffect(() => {
     if (!open) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('[aria-modal="true"]')) return;
+      if (event.key !== 'Escape' || event.defaultPrevented || shownElement('[aria-modal="true"]')) return;
       close();
     };
     document.addEventListener('keydown', onKeyDown);

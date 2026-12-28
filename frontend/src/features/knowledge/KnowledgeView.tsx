@@ -6,7 +6,7 @@ import type { KnowledgeNote } from '@/domain/types';
 import { formatNoteDate, isShownNote, noteDate, noteTags } from '@/domain/vault';
 import { NOTE_LINK, linkWikiLinks, resolveLink, tagQuery } from '@/domain/vaultSearch';
 import { Button, cx, EmptyState, focusRing, Markdown, PageHeader, Panel, type RenderLink, useMediaQuery } from '@/ui';
-import { useReadingMode } from '@/features/app-shell/readingMode';
+import { useReadingMode } from '@/features/focus-mode/readingMode';
 import { NoteEnd } from '@/features/obsidian-notes/NoteActions';
 import { NoteAttachments } from '@/features/obsidian-notes/NoteAttachments';
 import { VaultActions } from '@/features/obsidian-notes/VaultActions';

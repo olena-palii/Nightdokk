@@ -4,8 +4,8 @@ import { BUILT_ALONE } from '@/domain/builtAlone';
 import { detailTabs } from '@/domain/detailTabs';
 import { formatRoute, parseRoute } from '@/domain/route';
 import { AppShell } from '@/features/app-shell/AppShell';
+import { MapLink } from '@/features/app-shell/MapLink';
 import { usePageHistory } from '@/features/page-history/usePageHistory';
-import { InboxTransfer } from '@/features/quick-capture/QuickCaptureForm';
 import { ConnectedDevicesCount } from '@/features/remote-access/ConnectedDevicesCount';
 import { RemoteAccessPanel } from '@/features/remote-access/RemoteAccessPanel';
 import { RunDetailsPage } from '@/features/run-details/RunDetailsPage';
@@ -30,7 +30,7 @@ import { provideRemoteAccess } from '@/store/remoteAccess';
 import { provideRunDetails } from '@/store/runDetails';
 import { provideRunIssues } from '@/store/runIssues';
 import { provideUpdates } from '@/store/updates';
-import { Button, EmptyState, Panel, type Destination, type WorkspaceNavGroup } from '@/ui';
+import { EmptyState, type Destination, type WorkspaceNavGroup } from '@/ui';
 
 const SETTINGS_HASH = formatRoute({ page: 'settings' });
 
@@ -56,33 +56,6 @@ function ProductSettings({ hash }: PageProps) {
         { id: 'update', label: 'Update', content: <UpdatePanel /> },
       ]}
     />,
-  );
-}
-
-function Home() {
-  return (
-    <section className="home-port">
-      <Panel className="bg-transparent">
-        <p className="text-style-overline text-accent">Control plane</p>
-        <h1 className="text-style-title">Your watch</h1>
-        <p className="text-style-body">Start a run or pick up a task that needs your review.</p>
-        <Button
-          variant="primary"
-          onClick={() => {
-            window.location.hash = AGENTS_HASH;
-          }}>
-          Open agents
-        </Button>
-      </Panel>
-      {BUILT_ALONE ? null : (
-        <div>
-          <p className="text-style-overline text-review">Explore</p>
-          <h2 className="text-style-heading">Prototype</h2>
-          <p className="text-style-caption">Features move here from the prototype one at a time.</p>
-          <Button onClick={() => window.location.assign('/prototype.html')}>Open the prototype</Button>
-        </div>
-      )}
-    </section>
   );
 }
 
@@ -133,9 +106,8 @@ function ProductAgents({ hash, goBack }: PageProps) {
 
 function pageAt(hash: string) {
   const path = hash.split('?')[0] ?? '';
-  if (path === AGENTS_HASH || path.startsWith(`${AGENTS_HASH}/`)) return 'agents';
-  if (parseRoute(path).page === 'settings') return 'settings';
-  return /^#?\/?$/.test(hash) ? 'home' : 'unknown';
+  if (/^#?\/?$/.test(path) || path === AGENTS_HASH || path.startsWith(`${AGENTS_HASH}/`)) return 'agents';
+  return parseRoute(path).page === 'settings' ? 'settings' : 'unknown';
 }
 
 function pageKind(hash: string): string {
@@ -145,7 +117,6 @@ function pageKind(hash: string): string {
 }
 
 const MAIN_CLASSES = {
-  home: 'mx-auto w-full max-w-6xl p-4 lg:p-6',
   unknown: 'mx-auto w-full max-w-6xl p-4 lg:p-6',
   settings: 'mx-auto w-full max-w-6xl p-3 lg:p-5 mb-16',
   agents: 'mx-auto h-full w-full max-w-6xl p-3 lg:p-5',
@@ -156,7 +127,7 @@ function showsUpdate(hash: string) {
   return route.page === 'settings' && route.section === 'update';
 }
 
-const PAGES = { home: Home, settings: ProductSettings, agents: ProductAgents, unknown: NotFound };
+const PAGES = { settings: ProductSettings, agents: ProductAgents, unknown: NotFound };
 
 const open = (target: string) => () => {
   window.location.hash = target;
@@ -164,14 +135,10 @@ const open = (target: string) => () => {
 
 function navGroups(page: ReturnType<typeof pageAt>): WorkspaceNavGroup[] {
   const link = (id: Destination, label: string, onClick: () => void, active = false) => ({ id, page: id, label, active, onClick });
-  const prototypeGroup = {
-    title: 'Prototype',
-    items: [link('knowledge', 'Knowledge demo', () => window.location.assign('/prototype.html#/knowledge'))],
-  };
   return [
     {
       title: 'System',
-      items: [link('home', 'Home', open(''), page === 'home'), link('agents', 'Agents', open(AGENTS_HASH), page === 'agents')],
+      items: [link('agents', 'Agents', open(AGENTS_HASH), page === 'agents')],
     },
     {
       title: 'Runs',
@@ -183,7 +150,6 @@ function navGroups(page: ReturnType<typeof pageAt>): WorkspaceNavGroup[] {
         link('newest', 'Newest', open(AGENTS_HASH + '?sort=newest')),
       ],
     },
-    ...(BUILT_ALONE ? [] : [prototypeGroup]),
   ];
 }
 
@@ -214,7 +180,6 @@ export function App() {
         pageKey={page}
         settingsActive={page === 'settings'}
         onSettings={open(SETTINGS_HASH)}
-        inbox={BUILT_ALONE ? null : <InboxTransfer />}
         summary={
           <>
             <span>
@@ -226,6 +191,7 @@ export function App() {
           </>
         }
         groups={navGroups(page)}
+        footerLinks={BUILT_ALONE ? null : <MapLink href="/prototype.html">Open prototype</MapLink>}
         pages={pages.map((open) => {
           const name = pageAt(open.address);
           const Page = PAGES[name];

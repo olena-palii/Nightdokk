@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { shownElement } from '@/ui';
 
 export interface ReadingMode {
   reading: boolean;
@@ -34,7 +35,7 @@ function writeStoredPage(page: string | null): void {
 
 function overlayOwnsEscape(event: KeyboardEvent): boolean {
   const editing = event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]') !== null;
-  return event.defaultPrevented || editing || document.querySelector('[role="dialog"], [aria-modal="true"]') !== null;
+  return event.defaultPrevented || editing || shownElement('[role="dialog"], [aria-modal="true"]') !== null;
 }
 
 export function useReadingModeState(pageKey: string): ReadingMode & { moved: boolean } {

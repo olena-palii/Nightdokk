@@ -11,9 +11,10 @@ import { PreventionManagerBot } from '@/features/prevention-manager/PreventionMa
 import { NotificationSounds } from '@/features/notification-sounds/NotificationSounds';
 import { ProjectFilterBar } from '@/features/project-filter/ProjectFilterBar';
 import { iconLabel, projectIcon } from '@/features/projects/ProjectIconPicker';
-import { QuickCaptureForm, useInboxTransfer } from '@/features/quick-capture/QuickCaptureForm';
+import { QuickCaptureForm } from '@/features/quick-capture/QuickCaptureForm';
 import { AppShell } from '@/features/app-shell/AppShell';
-import { DockMark, cx, focusRing } from '@/ui';
+import { MapLink } from '@/features/app-shell/MapLink';
+import { DockMark } from '@/ui';
 import { agentsRoute, formatRoute, type PrototypeRoute } from '@/domain/route';
 import { ActivePage } from './ActivePage';
 import { useRoutes } from './useRoutes';
@@ -71,7 +72,6 @@ function PrototypeShell() {
   const { projects, selectedProjectIds, selectOnlyProject, selectAllProjects } = useProjectsStore();
   const { limits } = useLimitsStore();
   const { captureToInbox } = useInboxStore();
-  useInboxTransfer(captureToInbox);
   const { route, navigate, replace, pages } = useRoutes();
   useFocusOnPlan(route);
   const activeProject = selectedProjectIds.length === 1 ? projects.find(({ id }) => id === selectedProjectIds[0]) : undefined;
@@ -143,22 +143,8 @@ function PrototypeLinks() {
   if (BUILT_ALONE) return null;
   return (
     <>
-      <a
-        href="/gallery.html"
-        className={cx(
-          'px-2 py-1.5 rounded-control text-left text-style-label text-text-secondary hover:bg-hover hover:text-heading',
-          focusRing,
-        )}>
-        Component gallery
-      </a>
-      <a
-        href="/"
-        className={cx(
-          'px-2 py-1.5 rounded-control text-left text-style-label text-text-muted hover:bg-hover hover:text-heading',
-          focusRing,
-        )}>
-        Exit prototype
-      </a>
+      <MapLink href="/gallery.html">Component gallery</MapLink>
+      <MapLink href="/">Open production</MapLink>
     </>
   );
 }
