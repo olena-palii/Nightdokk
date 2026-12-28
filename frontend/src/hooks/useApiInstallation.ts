@@ -36,6 +36,7 @@ export function useApiInstallation(shown: boolean, version: UpdatesStore['versio
   const firstCommit = useRef<string | null>(null);
   const [reading, setReading] = useState(NOTHING_READ);
   const source = useRef<FreshData | null>(null);
+  const presses = useRef(0);
 
   useEffect(() => {
     if (version.status === 'ready') firstCommit.current ??= version.value.commit;
@@ -67,8 +68,10 @@ export function useApiInstallation(shown: boolean, version: UpdatesStore['versio
   }, [shown, show]);
 
   const startUpdate = useCallback(async () => {
+    const press = ++presses.current;
     setReading(afterPress);
     const problem = await problemOfStart();
+    if (press !== presses.current) return;
     setReading((reading) => afterPressAnswer(reading, problem));
     source.current?.readAgain();
   }, []);

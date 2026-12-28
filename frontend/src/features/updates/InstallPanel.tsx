@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { formatAgo } from '@/domain/format';
-import { canStart, goesOn, installationStep, isSilentForLong, type InstallationView } from '@/domain/installation';
+import { canStart, installationStep, isSilentForLong, type InstallationView } from '@/domain/installation';
 import { minutesSince } from '@/domain/remoteAccess';
 import { versionNote, type RunningVersion } from '@/domain/updates';
-import { useInstallationStore } from '@/store/installation';
+import { useInstallationStore, useIsUpdating } from '@/store/installation';
 import { Button, TitledPanel, useNow } from '@/ui';
 import { Problem } from './Problem';
 import { UpdateContents } from './UpdateContents';
@@ -35,8 +35,8 @@ function Status({ version, checkButton }: { version: RunningVersion; checkButton
 }
 
 function UpdateButton() {
-  const { installation, starting, startUpdate } = useInstallationStore();
-  const isBusy = starting || goesOn(installation);
+  const { installation, startUpdate } = useInstallationStore();
+  const isBusy = useIsUpdating();
   return (
     <div className="flex flex-wrap items-center gap-3">
       <Button variant="primary" disabled={isBusy || !canStart(installation)} onClick={startUpdate}>
@@ -87,9 +87,9 @@ function InstallationProblem({ installation }: { installation: InstallationView 
 }
 
 function Installing({ version }: { version: RunningVersion | null }) {
-  const { installation, starting, startProblem } = useInstallationStore();
+  const { installation, startProblem } = useInstallationStore();
   const isBehind = version !== null && version.behind > 0;
-  const isBusy = starting || goesOn(installation);
+  const isBusy = useIsUpdating();
   const canInstall = isBusy || canStart(installation);
   return (
     <div className="space-y-3 border-t border-divider px-4 py-3 empty:hidden">
@@ -109,8 +109,7 @@ interface Props {
 }
 
 export function InstallPanel({ version, versionProblem, checkButton }: Props) {
-  const { installation, starting } = useInstallationStore();
-  const isBusy = starting || goesOn(installation);
+  const isBusy = useIsUpdating();
   return (
     <TitledPanel title="Update">
       <div className="space-y-2 px-4 py-3 empty:hidden">

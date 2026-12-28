@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { goesOn } from '@/domain/installation';
-import { useInstallationStore } from '@/store/installation';
+import { useInstallationStore, useIsUpdating } from '@/store/installation';
 import { useUpdatesStore } from '@/store/updates';
 import { Button } from '@/ui';
 import { InstallPanel } from './InstallPanel';
@@ -29,9 +28,9 @@ function useCheck() {
 
 function useShownVersion() {
   const { version, lastVersion } = useUpdatesStore();
-  const { installation } = useInstallationStore();
+  const isUpdating = useIsUpdating();
   if (version.status === 'ready') return { version: version.value, problem: null };
-  if (goesOn(installation)) return { version: lastVersion, problem: null };
+  if (isUpdating) return { version: lastVersion, problem: null };
   return { version: null, problem: version.status === 'unavailable' ? version.reason : null };
 }
 

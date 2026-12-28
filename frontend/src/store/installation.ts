@@ -1,4 +1,4 @@
-import type { InstallationView } from '@/domain/installation';
+import { goesOn, type InstallationView } from '@/domain/installation';
 import { createSlice } from './createSlice';
 
 export interface InstallationStore {
@@ -9,3 +9,8 @@ export interface InstallationStore {
 }
 
 export const [useInstallationStore, provideInstallation] = createSlice<InstallationStore>('installation');
+
+export function useIsUpdating(): boolean {
+  const { installation, starting } = useInstallationStore();
+  return starting || goesOn(installation);
+}

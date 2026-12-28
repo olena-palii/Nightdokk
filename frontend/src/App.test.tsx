@@ -366,6 +366,43 @@ describe('the product Settings page', () => {
       expect(screen.queryByText(/^At the computer:/)).not.toBeInTheDocument();
     });
 
+    it('ignores a late answer to an earlier press', async () => {
+      const answering = globalThis.fetch;
+      const lose: ((reason: Error) => void)[] = [];
+      vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+        init?.method === 'POST' ? new Promise((_, reject) => lose.push(reject)) : answering(url, init),
+      );
+      await press();
+      await answers({ phase: 'failed', problem: 'no network', run: 'one' });
+      await press();
+      expect(lose).toHaveLength(2);
+      const late = async (index: number) =>
+        act(async () => {
+          lose[index]?.(new TypeError('Failed to fetch'));
+          await vi.advanceTimersByTimeAsync(100);
+        });
+
+      await late(0);
+      expect(screen.getByRole('button', { name: 'Updating…' })).toBeDisabled();
+      expect(screen.queryByText(/^It is not known whether the update started/)).not.toBeInTheDocument();
+      await late(1);
+      expect(screen.getByText(/^It is not known whether the update started/)).toBeInTheDocument();
+    });
+
+    it('keeps the version and its commits when only the version stops answering after a press', async () => {
+      const answering = globalThis.fetch;
+      vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+        if (init?.method === 'POST') return new Promise(() => undefined);
+        return url === '/api/updates' ? Promise.reject(new TypeError('Failed to fetch')) : answering(url, init);
+      });
+      await press();
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      expect(screen.getByRole('button', { name: 'Updating…' })).toBeDisabled();
+      expect(screen.getByRole('region', { name: 'Version' })).toHaveTextContent('5d37bf2');
+      expect(screen.getByRole('region', { name: 'What this update brings' })).toHaveTextContent('Repair the list');
+      expect(screen.queryByText(/^The version is unavailable/)).not.toBeInTheDocument();
+    });
+
     it('stays on the page after a failed update and can try again', async () => {
       await answers({ phase: 'failed', problem: 'no network' });
       expect(screen.getByRole('alert')).toHaveTextContent('The last update failed: no network. The previous version keeps running.');
