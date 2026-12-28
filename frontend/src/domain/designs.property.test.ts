@@ -1,18 +1,23 @@
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
 import {
+  acceptProof,
   addIdea,
   byNewest,
   designStatuses,
   EVERY_DESIGN,
   managerOptions,
+  isClosed,
   matchesDesign,
+  mentionedIn,
+  proofOf,
   tagChoices,
   updatedAt,
   waitsForYou,
   withoutFullGroups,
   type DesignBook,
 } from './designs';
+import { criteriaOf, textOf } from './designText';
 import { INITIAL_DESIGNS, LAST_DESIGN_NUMBER } from '@/mocks/designs';
 
 const AT = '2026-12-13 23:59';
@@ -99,6 +104,29 @@ it('lists the same designs when every area is chosen as when none is, and keeps 
       const applied = withoutFullGroups({ ...EVERY_DESIGN, areas }, INITIAL_DESIGNS);
       expect(applied.areas).toEqual(areas.length === all.length ? [] : areas);
       if (areas.length === all.length) expect(INITIAL_DESIGNS.every((design) => matchesDesign(design, applied))).toBe(true);
+    }),
+  );
+});
+
+it('finds the designs that mention another one by its whole id', () => {
+  const { designs } = addIdea(BOOK, { title: 'New', projectId: 'nightdokk', text: 'Like note-123, after note-28.' }, AT);
+  const mentions = (id: string) => mentionedIn(designs, id).map((design) => design.id);
+  expect(mentions('note-28')).toEqual(['note-44']);
+  expect(mentions('note-12')).toEqual(['note-34', 'note-41']);
+});
+
+it('accepts only the chosen proof, and never in a closed design', () => {
+  fc.assert(
+    fc.property(anyDesign, fc.nat({ max: 5 }), (design, index) => {
+      const chosen = design.proofs[index]?.id ?? 'proof-99';
+      const after = acceptProof(design, chosen);
+      if (isClosed(design)) expect(after).toEqual(design);
+      expect(after.proofs.filter(({ id }) => id !== chosen)).toEqual(design.proofs.filter(({ id }) => id !== chosen));
+      for (const criterion of criteriaOf(textOf(after))) {
+        const [before, now] = [proofOf(design, criterion), proofOf(after, criterion)];
+        if (!isClosed(design) && before?.id === chosen && before.state === 'review') expect(now?.state).toBe('proven');
+        else expect(now).toEqual(before);
+      }
     }),
   );
 });

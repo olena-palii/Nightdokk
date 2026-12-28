@@ -19,6 +19,21 @@ describe('Markdown', () => {
     expect(document.querySelector('img')).toBeNull();
   });
 
+  it('links the chosen words of a text, but never inside an address, a link or code', () => {
+    const splitText = (text: string) =>
+      text.split(/(run-1)/).map((part) => ({ text: part, href: part === 'run-1' ? 'https://runs.test/1' : null }));
+    const text =
+      'See **run-1**, https://example.com/run-1, [my run-1](https://example.com/mine) and ``run-1``.\n\n```sh\necho `run-1`\n```';
+    render(<Markdown splitText={splitText}>{text}</Markdown>);
+    expect(screen.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['run-1', 'https://runs.test/1'],
+      ['https://example.com/run-1', 'https://example.com/run-1'],
+      ['my run-1', 'https://example.com/mine'],
+    ]);
+    expect(screen.getByText('run-1', { selector: 'p > code' })).toBeVisible();
+    expect(document.querySelector('pre')).toHaveTextContent('echo `run-1`');
+  });
+
   it('shows a code block with its language and copies its code', async () => {
     const writeText = vi.fn(() => Promise.resolve());
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });

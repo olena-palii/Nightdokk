@@ -35,9 +35,9 @@ describe('BoardsView', () => {
     expect(screen.getByRole('region', { name: 'Story: Visual Gallery & Theme Tokens' })).toBeInTheDocument();
 
     const meter = screen.getByRole('meter', { name: 'Prototype Refactor progress' });
-    expect(meter).toHaveAttribute('aria-valuenow', '33');
-    expect(meter).toHaveAttribute('aria-valuetext', '33% · Done: 6 · Review: 2 · Doing: 4 · Ready: 3 · Backlog: 3');
-    expect(screen.getByText('6 / 18 done')).toBeInTheDocument();
+    expect(meter).toHaveAttribute('aria-valuenow', '52');
+    expect(meter).toHaveAttribute('aria-valuetext', '52% · Done: 13 · Review: 2 · Doing: 4 · Ready: 3 · Backlog: 3');
+    expect(screen.getByText('13 / 25 done')).toBeInTheDocument();
     expect(screen.getByRole('meter', { name: 'Modular Feature Architecture progress' })).toHaveAttribute('aria-valuenow', '25');
     expect(screen.getByRole('meter', { name: 'Visual Gallery & Theme Tokens progress' })).toHaveAttribute('aria-valuenow', '50');
 
@@ -105,7 +105,7 @@ describe('BoardsView', () => {
       name: 'Modular Feature Architecture Backlog',
     });
     expect(within(backlogColumn).getByText('Verify keyboard navigation')).toBeInTheDocument();
-    expect(screen.getByText('6 / 19 done')).toBeInTheDocument();
+    expect(screen.getByText('13 / 26 done')).toBeInTheDocument();
   });
 
   it('moves a task to another column via drag and drop and updates progress', () => {
@@ -127,8 +127,8 @@ describe('BoardsView', () => {
     expect(within(doneColumn).getByText('Add Playwright visual smoke test')).toBeInTheDocument();
 
     const meter = screen.getByRole('meter', { name: 'Prototype Refactor progress' });
-    expect(meter).toHaveAttribute('aria-valuenow', '39');
-    expect(screen.getByText('7 / 18 done')).toBeInTheDocument();
+    expect(meter).toHaveAttribute('aria-valuenow', '56');
+    expect(screen.getByText('14 / 25 done')).toBeInTheDocument();
   });
 
   it('shows human/ai task speech-bubble buttons and locks drag-and-drop for AI-driven tasks', () => {

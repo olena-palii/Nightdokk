@@ -118,18 +118,83 @@ describe('the list of designs', () => {
   });
 });
 
-it('shows the text of a design as one document with its sections in order', () => {
+it('links designs that mention each other, both ways', () => {
+  open('#/designs/note-12');
+  fireEvent.click(screen.getByRole('link', { name: 'note-41' }));
+  expect(heading('Answer a run with a picture')).toBeVisible();
+  fireEvent.click(screen.getByRole('link', { name: 'note-12' }));
+  expect(heading('Reply to a run from the inbox')).toBeVisible();
+});
+
+const region = (name: string) => screen.getByRole('region', { name });
+const titles = () => screen.getAllByRole('heading', { level: 2 }).map((title) => title.textContent);
+
+it('reads as one document that ends with the criteria, and then shows the plan', () => {
   open('#/designs/note-34');
-  const titles = screen.getAllByRole('heading', { level: 2 }).map((title) => title.textContent);
-  expect(titles).toEqual(['Goal', 'Design', 'Guarantees', 'Out of scope', 'Accepted limits', 'Acceptance criteria']);
+  expect(titles()).toEqual(['Goal', 'Design', 'Guarantees', 'Out of scope', 'Accepted limits', 'Acceptance criteria', 'Wave 1']);
+  expect(within(region('Design')).getByRole('slider', { name: 'Folders, before and after' })).toBeVisible();
+  expect(within(region('Wave 1')).getByRole('img', { name: 'Not started' })).toBeVisible();
+});
+
+describe('the proofs of a design', () => {
+  const criteria = () => within(region('Acceptance criteria'));
+
+  it('shows a proof that waits under its criterion, and merges its run when it is accepted', () => {
+    open('#/designs/note-28');
+    const card = within(region('Mixed currencies'));
+    fireEvent.click(card.getByRole('button', { name: 'Accept proof-5' }));
+    expect(card.getByText('Proven')).toBeVisible();
+    const row = within(screen.getByRole('row', { name: /GC-5/ }));
+    expect(row.getByRole('img', { name: 'Done' })).toBeVisible();
+  });
+
+  it('does not merge a run with a conflict', () => {
+    open('#/designs/note-28');
+    const card = within(region('Account names in transfers'));
+    expect(card.getByRole('slider', { name: 'Transfers, before and after' })).toBeVisible();
+    expect(card.getByText('run-115 has a conflict')).toBeVisible();
+    expect(card.queryByRole('button', { name: 'Accept proof-1' })).not.toBeInTheDocument();
+    expect(row('GC-8').getByRole('img', { name: 'Needs you' })).toBeVisible();
+  });
+
+  it('keeps an accepted proof one click away', () => {
+    open('#/designs/note-28');
+    expect(screen.queryByRole('region', { name: 'Large statement' })).not.toBeInTheDocument();
+    fireEvent.click(criteria().getByRole('button', { name: /^Done:\s*A file with 10,000 rows/ }));
+    expect(region('Large statement')).toBeVisible();
+    expect(within(region('Large statement')).getByRole('link', { name: 'GC-12' })).toBeVisible();
+  });
+
+  it('folds a proof that waits for you, and lets a criterion without a proof stay plain text', () => {
+    open('#/designs/note-28');
+    const waits = criteria().getByRole('button', { name: /^Ready for your review:\s*Transfers show the names/ });
+    expect(waits).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(waits);
+    expect(screen.queryByRole('region', { name: 'Account names in transfers' })).not.toBeInTheDocument();
+    expect(criteria().queryByRole('button', { name: /The page works on a phone/ })).toBeNull();
+  });
 });
 
 it('says at the end why a design was cancelled or what turned out differently', () => {
   open('#/designs/note-17');
-  expect(screen.getByRole('region', { name: 'Why it was cancelled' })).toHaveTextContent('Banks write the same merchant in too many ways.');
+  expect(region('Why it was cancelled')).toHaveTextContent('Banks write the same merchant in too many ways.');
 });
 
 it('says so when there is no such design', () => {
   open('#/designs/note-999');
   expect(screen.getByText('There is no design note-999.')).toBeVisible();
+});
+
+it('leaves out a picture that does not exist, and shows the code of a picture as code', () => {
+  open('#/designs');
+  click('New idea');
+  const dialog = within(screen.getByRole('dialog', { name: 'New idea' }));
+  fireEvent.change(dialog.getByRole('textbox', { name: 'Title' }), { target: { value: 'Pictures' } });
+  const text = 'Before.\n\n![A picture](constructor)\n\n```md\n![Folders](folders)\n```\n\nAfter.';
+  fireEvent.change(dialog.getByRole('textbox', { name: 'A few lines' }), { target: { value: text } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Create idea' }));
+  const article = within(screen.getByRole('article', { name: 'Text of the design' }));
+  expect(article.getByText('After.')).toBeVisible();
+  expect(article.queryByRole('img')).not.toBeInTheDocument();
+  expect(article.getByText('![Folders](folders)')).toBeVisible();
 });

@@ -49,14 +49,24 @@ describe('task priority', () => {
       within(backlog)
         .getAllByRole('group')
         .map((card) => card.getAttribute('aria-label'));
-    expect(titles()).toEqual(['Fix rounding on multi-currency statement exports', 'First new task', 'Second new task']);
+    expect(titles()).toEqual([
+      'Fix rounding on multi-currency statement exports',
+      'Compare totals with the bank',
+      'First new task',
+      'Second new task',
+    ]);
     const second = within(backlog).getByRole('group', { name: 'Second new task' });
-    expect(within(second).getByText('GC-12')).toBeInTheDocument();
+    expect(within(second).getByText('GC-17')).toBeInTheDocument();
 
     const picker = within(second).getByRole('combobox', { name: 'Priority of Second new task' });
     expect(picker).toHaveAttribute('data-value', 'none');
     chooseValue(picker, 'P0');
-    expect(titles()).toEqual(['Second new task', 'Fix rounding on multi-currency statement exports', 'First new task']);
+    expect(titles()).toEqual([
+      'Second new task',
+      'Fix rounding on multi-currency statement exports',
+      'Compare totals with the bank',
+      'First new task',
+    ]);
     expect(picker).toHaveAttribute('data-value', 'P0');
   });
 });

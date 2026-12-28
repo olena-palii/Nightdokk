@@ -16,6 +16,7 @@ import { LIMIT_RUNS } from "./limitRuns";
 import { EXTERNAL_SESSIONS } from "./externalSessions";
 import { JOB_RUNS } from "./jobRuns";
 import { ORCHESTRATOR_RUNS } from "./orchestratorRuns";
+import { MANAGER_TASKS } from "./managerTasks";
 import { PAST_RUNS } from "./pastRuns";
 import { nextPlan } from "./planner";
 
@@ -151,6 +152,7 @@ export const INITIAL_TASKS: BoardTask[] = [
   { id: "tsk-29", key: "GC-6", storyId: "st-2", title: "Fix rounding on multi-currency statement exports", priority: "P1", waitsFor: ["tsk-5"], work: { kind: "human", column: "backlog" } },
   { id: "tsk-27", key: "GC-7", storyId: "st-2", title: "Fix duplicate rows after re-import", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-114" } },
   { id: "tsk-28", key: "GC-8", storyId: "st-2", title: "Show account names in transfers", priority: "P2", waitsFor: [], work: { kind: "agent", runId: "run-115" } },
+  ...MANAGER_TASKS,
 ];
 
 export const INITIAL_NOTES: KnowledgeNote[] = [

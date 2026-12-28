@@ -1,7 +1,8 @@
 import { isValidElement, useMemo, type ReactNode } from 'react';
-import ReactMarkdown, { type Components } from 'react-markdown';
+import ReactMarkdown, { type Components, type ExtraProps } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { CodeBlock } from './CodeBlock';
+import { linkedPieces, type SplitText } from './linkedPieces';
 import { MermaidDiagram } from './MermaidDiagram';
 
 function fencedCode(children: ReactNode): { code: string; language?: string } {
@@ -28,8 +29,12 @@ function ExternalLink({ href, children }: { href: string | undefined; children: 
   );
 }
 
+function Paragraph({ children }: { children: ReactNode }) {
+  return <p className="my-1.5 first:mt-0 last:mb-0">{children}</p>;
+}
+
 const COMPONENTS: Components = {
-  p: ({ children }) => <p className="my-1.5 first:mt-0 last:mb-0">{children}</p>,
+  p: ({ children }) => <Paragraph>{children}</Paragraph>,
   ul: ({ children }) => <ul className="my-1.5 list-disc space-y-0.5 pl-5">{children}</ul>,
   ol: ({ children }) => <ol className="my-1.5 list-decimal space-y-0.5 pl-5">{children}</ol>,
   h1: ({ children }) => <h3 className="mt-3 mb-1 text-style-heading">{children}</h3>,
@@ -40,7 +45,6 @@ const COMPONENTS: Components = {
       {children}
     </blockquote>
   ),
-  a: ({ href, children }) => <ExternalLink href={href}>{children}</ExternalLink>,
   code: ({ children }) => <code className="bg-surface-subtle px-1 rounded-badge py-0.5 text-style-code">{children}</code>,
   pre: ({ children }) => <FencedBlock {...fencedCode(children)} />,
   table: ({ children }) => (
@@ -52,22 +56,37 @@ const COMPONENTS: Components = {
   td: ({ children }) => <td className="border-b border-divider px-2 py-1">{children}</td>,
 };
 
+function onlyImage(node: ExtraProps['node']): string | null {
+  const [child, ...others] = node?.children ?? [];
+  if (others.length > 0 || child?.type !== 'element' || child.tagName !== 'img') return null;
+  return typeof child.properties.src === 'string' ? child.properties.src : '';
+}
+
 export type RenderLink = (href: string, children: ReactNode) => ReactNode | undefined;
 
-export function Markdown({ children, renderLink }: { children: string; renderLink?: RenderLink }) {
-  const components = useMemo<Components>(
-    () =>
-      renderLink
-        ? {
-            ...COMPONENTS,
-            a: ({ href, children: text }) => renderLink(href ?? '', text) ?? <ExternalLink href={href}>{text}</ExternalLink>,
-          }
-        : COMPONENTS,
-    [renderLink],
-  );
+interface MarkdownProps {
+  children: string;
+  renderLink?: RenderLink;
+  splitText?: SplitText;
+  renderPicture?: (src: string) => ReactNode;
+}
+
+function componentsWith(renderLink?: RenderLink, renderPicture?: MarkdownProps['renderPicture']): Components {
+  const a: Components['a'] = ({ href, children }) =>
+    renderLink?.(href ?? '', children) ?? <ExternalLink href={href}>{children}</ExternalLink>;
+  if (!renderPicture) return { ...COMPONENTS, a };
+  const p: Components['p'] = ({ node, children }) => {
+    const src = onlyImage(node);
+    return src === null ? <Paragraph>{children}</Paragraph> : renderPicture(src);
+  };
+  return { ...COMPONENTS, a, p };
+}
+
+export function Markdown({ children, renderLink, splitText, renderPicture }: MarkdownProps) {
+  const components = useMemo(() => componentsWith(renderLink, renderPicture), [renderLink, renderPicture]);
   return (
     <div className="[overflow-wrap:anywhere]">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+      <ReactMarkdown remarkPlugins={splitText ? [remarkGfm, linkedPieces(splitText)] : [remarkGfm]} components={components}>
         {children}
       </ReactMarkdown>
     </div>
