@@ -183,6 +183,11 @@ describe('the product Settings page', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Check now' }));
     expect(await screen.findByText(/could not check now: It is stopping/)).toHaveAttribute('role', 'alert');
 
+    settings['/api/updates'] = { ...currentVersion, state: 'checking', checked_at: null };
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(screen.getByText('Checking for updates')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('It is stopping');
+
     settings['/api/updates'] = { ...currentVersion, checked_at: '2026-01-01T10:30:00Z' };
     await act(() => vi.advanceTimersByTimeAsync(10_000));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();

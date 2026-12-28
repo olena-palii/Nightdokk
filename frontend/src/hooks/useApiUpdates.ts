@@ -21,7 +21,7 @@ export function useApiUpdates(): UpdatesStore {
 
   const checkedAt = data?.checked_at ?? null;
   const [seenCheck, setSeenCheck] = useState(checkedAt);
-  if (seenCheck !== checkedAt) {
+  if (checkedAt !== null && seenCheck !== checkedAt) {
     setSeenCheck(checkedAt);
     setCheckProblem(null);
   }
