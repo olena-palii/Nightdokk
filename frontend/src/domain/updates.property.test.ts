@@ -105,7 +105,7 @@ it.each<[ChangeKind[], string]>([
   [['page', 'code', 'migration'], 'The interface, the server and the database change.'],
   [['packages', 'image'], 'The installed packages and the agent image change.'],
 ])('names what changes: %j', (brings, sentence) => {
-  const restarts = brings.length === 0 ? '' : ' Nightdokk restarts by itself.';
+  const restarts = brings.length === 0 || brings[0] === 'start_scripts' ? '' : ' Nightdokk restarts by itself.';
   const slower = brings.includes('image') ? ' The update can take several minutes longer.' : '';
   const summary = updateContents({ ...RUNNING, behind: 1, brings, keeps_running: false })?.summary;
   expect(summary).toBe(`${sentence}${restarts}${slower}`);

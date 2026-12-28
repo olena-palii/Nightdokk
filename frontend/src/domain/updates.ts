@@ -103,7 +103,7 @@ function whatChanges(brings: readonly ChangeKind[]): string {
 
 function restart({ brings, keeps_running: keepsRunning }: Contents): string[] {
   if (keepsRunning) return ['Nightdokk does not restart.'];
-  return brings.length === 0 ? [] : ['Nightdokk restarts by itself.'];
+  return brings.every((kind) => kind === 'start_scripts') ? [] : ['Nightdokk restarts by itself.'];
 }
 
 export function updateContents(version: Contents): UpdateContents | null {
