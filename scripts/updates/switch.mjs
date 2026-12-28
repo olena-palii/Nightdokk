@@ -129,11 +129,15 @@ export class VersionSwitch {
     return !this.#unsaved;
   }
 
+  #keepsThisBackend(update) {
+    return this.#serving && update?.phase === 'ready' && update.keepsBackend === this.#backend && !this.#incomplete(update);
+  }
+
   #changesOnlyThePage(showPages) {
     let changes = false;
     this.#attempt(() => {
       const { update } = this.#store.read();
-      changes = update?.phase === 'ready' && update.keepsBackend === this.#backend && !this.#incomplete(update);
+      changes = this.#keepsThisBackend(update);
       if (!changes) return;
       const { id, project, to } = update;
       if (to.folder !== this.#before) showPages(this.pagesOf(to.folder));
@@ -156,12 +160,14 @@ export class VersionSwitch {
       if (!isOpen(found.update) || (found.update.phase === 'trying' && !this.#serving)) return found;
       const from = { commit: commitOf(this.#before), folder: this.#before };
       const claimed = this.#store.change(({ update, ...rest }) => {
+        if (this.#keepsThisBackend(update)) return { ...rest, update };
         const failure = this.#serving && this.#incomplete(update);
         const change = failure
           ? { ...failure, phase: 'failed', finishedAt: new Date().toISOString() }
           : { phase: 'trying', problem: null, from };
         return { ...rest, update: { ...update, ...change } };
       });
+      if (claimed.update.phase === 'ready') return claimed;
       if (claimed.update.problem) console.error(claimed.update.problem);
       else console.log(`Switching to version ${claimed.update.to.commit.slice(0, 7)}`);
       return claimed;

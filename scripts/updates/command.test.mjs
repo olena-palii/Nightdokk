@@ -170,6 +170,24 @@ test('after an update of only the page the next one is compared with the backend
   assert.ok(state().running === backend.folder && existsSync(backend.folder));
 });
 
+test('a page that main took out of its history is left only when asked', async (context) => {
+  const world = updater(context);
+  const { command, programs, remote } = world;
+  const { to: backend, supervisor, change } = await installedAndRunning(world);
+  context.after(() => supervisor.release());
+  answerKinds(programs, 'page');
+  commit(remote, { 'frontend/index.html': 'one' });
+  const { to } = await command({ claimMs: 0 }).run();
+  change(({ update, ...rest }) => ({ ...rest, current: to, page: to, update: { ...update, phase: 'done' } }));
+  git(remote, 'reset', '--quiet', '--hard', backend.commit);
+  const newest = commit(remote, { 'frontend/index.html': 'instead' });
+
+  const refused = await command({ claimMs: 0 }).run();
+  assert.equal(refused.phase, 'failed');
+  assert.ok(refused.problem.includes(`--to ${newest.slice(0, 12)}`));
+  assert.equal((await command({ claimMs: 0 }).run({ to: newest })).to.commit, newest);
+});
+
 test('a running version that is the newest is not installed again', async (context) => {
   const { command, folders, first } = updater(context);
   const update = await command().run();

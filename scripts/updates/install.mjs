@@ -74,7 +74,7 @@ export class Installer {
       '--branch=main',
       ...from,
     );
-    const commit = await this.#choose(folder, running, to);
+    const commit = await this.#choose(folder, running.shown, to);
     await this.#git(folder, 'checkout', '--quiet', '--detach', commit);
     this.#checkFits(folder, databasePath);
     if (!always && commit === running.shown.commit) return null;
@@ -100,14 +100,14 @@ export class Installer {
     return found.split('\t')[0];
   }
 
-  async #choose(folder, running, to) {
+  async #choose(folder, shown, to) {
     const newest = await this.#git(folder, 'rev-parse', '--verify', 'refs/remotes/origin/main^{commit}');
     if (to) {
       const commit = await this.#git(folder, 'rev-parse', '--verify', '--end-of-options', `${to}^{commit}`).catch(() => null);
       if (commit && (await this.#isPartOf(folder, commit, newest))) return commit;
       throw new Error(`${to} is not a commit of main`);
     }
-    if (running.commit && (await this.#isPartOf(folder, running.commit, newest))) return newest;
+    if (shown.commit && (await this.#isPartOf(folder, shown.commit, newest))) return newest;
     throw new Error(
       `The running version has commits that main does not have. To leave them: npm run update -- --to ${newest.slice(0, 12)}`,
     );

@@ -163,6 +163,23 @@ test('the backend is restarted when another one runs than the update was prepare
   assert.deepEqual([restarts(), shown, store.read().update.phase], [1, [], 'trying']);
 });
 
+test('an update of only the page that becomes ready between two reads does not restart the backend', async (context) => {
+  const { store, shown, restarts, seconds, offer } = await runningInstalled(context);
+  const read = UpdateStore.prototype.read;
+  let arrive = () => offer('c');
+  context.mock.method(UpdateStore.prototype, 'read', function () {
+    const state = read.call(this);
+    const act = arrive;
+    arrive = null;
+    act?.();
+    return state;
+  });
+  seconds(1);
+  assert.deepEqual([arrive, restarts(), store.read().update.phase], [null, 0, 'ready']);
+  seconds(1);
+  assert.deepEqual([shown, restarts(), store.read().update.phase], [['page c'], 0, 'done']);
+});
+
 for (const trouble of ['full', 'unsure']) {
   test(`a new page is shown once and its result is saved in the end, with a disk that is ${trouble}`, async (context) => {
     const { installed, store, shown, restarts, seconds, offer, disk, next } = await runningInstalled(context);
