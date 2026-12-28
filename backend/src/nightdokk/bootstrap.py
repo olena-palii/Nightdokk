@@ -20,7 +20,11 @@ from starlette.types import Lifespan
 
 from nightdokk import __version__
 from nightdokk.adapters.code_repository import GitCodeRepository
-from nightdokk.adapters.env import load_feature_flags_from_env, load_podman_limits_from_env
+from nightdokk.adapters.env import (
+    load_feature_flags_from_env,
+    load_podman_limits_from_env,
+    load_start_scripts_from_env,
+)
 from nightdokk.adapters.host import LocalHost
 from nightdokk.adapters.lan import LinkSocket, NoHomeNetworkError, home_address, when_stdin_closes
 from nightdokk.adapters.podman import LocalPodmanNode
@@ -307,7 +311,7 @@ def _compose(
         ),
     )
     code = None if runtime.code is None else GitCodeRepository(git_binary, runtime.code)
-    version = updates.install(app, code, clock)
+    version = updates.install(app, code, clock, load_start_scripts_from_env(os.environ))
     commit_of_folder = None if code is None else code.commit
     installation.install(app, runtime.update_command, commit_of_folder, version.status)
     return app, service

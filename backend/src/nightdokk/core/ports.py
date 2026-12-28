@@ -163,6 +163,7 @@ class MainComparison:
     ahead: int
     behind: int
     missing: tuple[CommitTitle, ...]
+    changed_files: tuple[str, ...]
 
 
 class VcsPort(Protocol):

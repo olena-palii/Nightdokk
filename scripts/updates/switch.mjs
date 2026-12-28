@@ -22,17 +22,16 @@ export const SUPERVISOR_FILES = [
   'scripts/updates/switch.mjs',
 ];
 
-function sourcesOf(folder) {
-  const hashOf = (file) => {
+export function sourcesOf(folder) {
+  const gitIdOf = (file) => {
     try {
-      return createHash('sha256')
-        .update(readFileSync(path.join(folder, file)))
-        .digest('hex');
+      const content = readFileSync(path.join(folder, file));
+      return createHash('sha1').update(`blob ${content.length}\0`).update(content).digest('hex');
     } catch {
       return null;
     }
   };
-  return Object.fromEntries(SUPERVISOR_FILES.map((file) => [file, hashOf(file)]));
+  return Object.fromEntries(SUPERVISOR_FILES.map((file) => [file, gitIdOf(file)]));
 }
 
 export class VersionSwitch {
@@ -60,6 +59,10 @@ export class VersionSwitch {
     this.#follow = follow;
     this.#before = code;
     this.#sources = sourcesOf(code);
+  }
+
+  get loadedScripts() {
+    return this.#sources;
   }
 
   close() {

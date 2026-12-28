@@ -20,6 +20,8 @@ from nightdokk.core.ports import VcsError
 from nightdokk.features.updates.service import UpdateService
 from support import GIT
 
+START_SCRIPTS = {"scripts/run.mjs": None}
+
 
 @pytest.fixture(autouse=True)
 def own_git_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -59,7 +61,7 @@ def installed(tmp_path: Path, origin: Path) -> Path:
 
 
 def _service(folder: Path, clock: FakeClock | None = None) -> UpdateService:
-    return UpdateService(GitCodeRepository(Path(GIT), folder), clock or FakeClock())
+    return UpdateService(GitCodeRepository(Path(GIT), folder), clock or FakeClock(), START_SCRIPTS)
 
 
 def _checked(folder: Path) -> UpdateService:
@@ -94,6 +96,74 @@ def test_missing_commits_are_listed_newest_first(origin: Path, installed: Path) 
         (third, third[:7], "fix: repair the list"),
         (second, second[:7], "feat: add  a list"),
     ]
+
+
+def test_an_update_brings_the_kinds_of_the_files_that_differ(origin: Path, installed: Path) -> None:
+    def change(name: str, text: str | None) -> None:
+        file = origin / name
+        if text is None:
+            file.unlink()
+        else:
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text(text, encoding="utf-8")
+        _git(origin, "add", "--all")
+        _commit(origin, f"Change {name}")
+
+    clock = FakeClock()
+    service = _service(installed, clock)
+
+    def brings() -> tuple[str, ...]:
+        clock.offset += timedelta(minutes=30)
+        service.check_if_due()
+        return service.status().brings
+
+    assert brings() == ()
+    change("docs/caf\u00e9.md", "text")
+    assert (service.status().state, brings()) == ("up_to_date", ())
+    assert service.status().state == "behind"
+    change("frontend/src/A page.tsx", "page")
+    assert brings() == ("page",)
+    change("scripts/run.mjs", "start")
+    assert brings() == ("page", "start_scripts")
+    change("scripts/run.mjs", None)
+    change("code.py", None)
+    assert brings() == ("page", "code")
+
+
+@pytest.mark.parametrize(
+    ("loaded", "named"), [("on main", False), ("changed here", True), (None, True)]
+)
+def test_a_new_start_is_named_when_other_scripts_run_than_main_has(
+    origin: Path, installed: Path, loaded: str | None, named: bool
+) -> None:
+    (origin / "scripts").mkdir()
+    (origin / "scripts" / "run.mjs").write_text("on main", encoding="utf-8")
+    _git(origin, "add", "scripts")
+    _commit(origin, "Scripts")
+    _git(installed, "pull")
+    (origin / "frontend").mkdir()
+    (origin / "frontend" / "index.html").write_text("page", encoding="utf-8")
+    _git(origin, "add", "frontend")
+    _commit(origin, "Page")
+    scripts = None
+    if loaded is not None:
+        file = installed / "loaded.mjs"
+        file.write_text(loaded, encoding="utf-8")
+        scripts = {"scripts/run.mjs": _git(installed, "hash-object", "loaded.mjs")}
+    service = UpdateService(GitCodeRepository(Path(GIT), installed), FakeClock(), scripts)
+
+    service.check_if_due()
+
+    assert service.status().brings == (("page", "start_scripts") if named else ("page",))
+
+
+def test_own_commits_are_nothing_that_an_update_brings(installed: Path) -> None:
+    _git(installed, "mv", "code.py", "other.py")
+    _commit(installed, "Only here")
+
+    status = _checked(installed).status()
+
+    assert (status.state, status.brings) == ("diverged", ())
 
 
 def test_the_count_is_complete_when_the_list_is_cut(origin: Path, installed: Path) -> None:
@@ -543,7 +613,7 @@ class _SlowRepository(GitCodeRepository):
 
 def test_no_fetch_starts_after_a_stop(installed: Path) -> None:
     code = _SlowRepository(installed)
-    service = UpdateService(code, FakeClock())
+    service = UpdateService(code, FakeClock(), START_SCRIPTS)
     thread = Thread(target=service.keep_checking, daemon=True)
     thread.start()
     assert code.asked.wait(20)
@@ -559,7 +629,7 @@ def test_no_fetch_starts_after_a_stop(installed: Path) -> None:
 def test_a_stop_waits_for_the_fetch_under_way_to_end(installed: Path) -> None:
     code = _SlowRepository(installed)
     code.answer.set()
-    service = UpdateService(code, FakeClock())
+    service = UpdateService(code, FakeClock(), START_SCRIPTS)
     Thread(target=service.keep_checking, daemon=True).start()
     assert code.fetching.wait(20)
 

@@ -1,10 +1,17 @@
 import logging
+from collections.abc import Mapping
 from datetime import datetime, timedelta
 from threading import Event, Lock
 from typing import Protocol
 
 from nightdokk.core.ports import ClockPort, MainComparison, RunningCode
-from nightdokk.features.updates.models import MissingCommit, UpdateState, UpdateStatus
+from nightdokk.features.updates.models import (
+    ChangeKind,
+    MissingCommit,
+    UpdateState,
+    UpdateStatus,
+    kinds_of,
+)
 
 _logger = logging.getLogger(__name__)
 _CHECK_INTERVAL = timedelta(minutes=30)
@@ -12,6 +19,8 @@ _RETRY_INTERVAL = timedelta(minutes=5)
 _TICK_SECONDS = 10
 _LISTED_COMMITS = 100
 _SHORT_COMMIT = 7
+
+type StartScripts = Mapping[str, str | None]
 
 
 class CodeRepository(Protocol):
@@ -22,6 +31,8 @@ class CodeRepository(Protocol):
     def fetch_main(self, stopped: Event) -> str: ...
 
     def compare_with_main(self, commit: str, latest: str, limit: int) -> MainComparison: ...
+
+    def has_files(self, commit: str, files: StartScripts) -> bool: ...
 
 
 def _state(comparison: MainComparison, *, changed: bool) -> UpdateState:
@@ -37,7 +48,10 @@ def _changed(status: UpdateStatus, **changes: object) -> UpdateStatus:
 
 
 class UpdateService:
-    def __init__(self, code: CodeRepository | None, clock: ClockPort) -> None:
+    def __init__(
+        self, code: CodeRepository | None, clock: ClockPort, start_scripts: StartScripts | None
+    ) -> None:
+        self._start_scripts = start_scripts
         self._code = code
         self._clock = clock
         self._next_check: datetime | None = None
@@ -80,6 +94,7 @@ class UpdateService:
             ahead=0,
             behind=0,
             missing=(),
+            brings=(),
             checked_at=None,
         )
 
@@ -100,18 +115,26 @@ class UpdateService:
                     return False
                 latest = code.fetch_main(self._stopped)
             comparison = code.compare_with_main(commit, latest, _LISTED_COMMITS)
+            brings = self._kinds(code, latest, comparison) if comparison.behind > 0 else ()
         except Exception as exc:
             self._fail(exc)
             return False
-        self._status = self._compared(comparison)
+        self._status = self._compared(comparison, brings)
         return True
+
+    def _kinds(
+        self, code: CodeRepository, latest: str, comparison: MainComparison
+    ) -> tuple[ChangeKind, ...]:
+        loaded = self._start_scripts
+        starts_again = loaded is None or not code.has_files(latest, loaded)
+        return kinds_of(comparison.changed_files, loaded or (), starts_again=starts_again)
 
     def _fail(self, error: Exception) -> None:
         if not self._stopped.is_set() and self._status.state != "check_failed":
             _logger.warning("Nightdokk could not check for updates: %s", error)
         self._status = _changed(self._status, state="check_failed")
 
-    def _compared(self, comparison: MainComparison) -> UpdateStatus:
+    def _compared(self, comparison: MainComparison, brings: tuple[ChangeKind, ...]) -> UpdateStatus:
         return _changed(
             self._startup,
             state=_state(comparison, changed=self._startup.has_local_changes),
@@ -125,5 +148,6 @@ class UpdateService:
                 )
                 for commit in comparison.missing
             ],
+            brings=brings,
             checked_at=self._clock.now(),
         )

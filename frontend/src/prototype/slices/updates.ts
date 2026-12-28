@@ -10,6 +10,7 @@ export const MOCK_UPDATES: UpdatesStore = {
       has_local_changes: false,
       ahead: 0,
       behind: 3,
+      brings: ['page', 'code', 'migration', 'packages', 'image', 'start_scripts'],
       missing: [
         {
           commit: 'c41e7a95d20b6f38e1a7c9045bd2f8630e9a7b14',

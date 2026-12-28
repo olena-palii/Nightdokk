@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from contextlib import suppress
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -7,9 +8,9 @@ from uuid import uuid4
 from nightdokk.adapters.git import OwnCheckoutGit
 from nightdokk.core.ports import CommitTitle, MainComparison, RunningCode, VcsError
 
+_NO_MONITOR = ("-c", "core.fsmonitor=false")
 _CHANGES = (
-    "-c",
-    "core.fsmonitor=false",
+    *_NO_MONITOR,
     "--no-optional-locks",
     "status",
     "--porcelain",
@@ -88,4 +89,13 @@ class GitCodeRepository:
         )
         pairs = (line.partition(" ") for line in listing.split("\n") if line)
         missing = tuple(CommitTitle(sha, title) for sha, _, title in pairs)
-        return MainComparison(ahead, behind, missing)
+        names = ("diff-tree", "-r", "-z", "--name-only", "--no-renames")
+        changed = self._run(*_NO_MONITOR, *names, commit, latest)
+        changed_files = tuple(name for name in changed.split("\0") if name)
+        return MainComparison(ahead, behind, missing, changed_files)
+
+    def has_files(self, commit: str, files: Mapping[str, str | None]) -> bool:
+        listed = self._run("ls-tree", "-z", commit, "--", *files).split("\0")
+        entries = (entry.partition("\t") for entry in listed if entry)
+        found = {path: facts.split()[2] for facts, _, path in entries}
+        return all(found.get(path) == git_id for path, git_id in files.items())

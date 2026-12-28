@@ -113,6 +113,7 @@ ignore_names = [
     "direction",
     "size_bytes",
     "totals",
+    "brings",
     "session_count",
     "completion_rate",
     "median_duration_seconds",

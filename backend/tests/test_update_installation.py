@@ -37,6 +37,7 @@ BEHIND = UpdateStatus(
     ahead=0,
     behind=1,
     missing=(),
+    brings=(),
     checked_at=FakeClock().now(),
 )
 
