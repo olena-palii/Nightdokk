@@ -35,6 +35,7 @@ async function problemOfStart(): Promise<string | null> {
 export function useApiInstallation(shown: boolean, version: UpdatesStore['version']): InstallationStore {
   const firstCommit = useRef<string | null>(null);
   const [reading, setReading] = useState(NOTHING_READ);
+  const [lastRead, setLastRead] = useState<Installation | null>(null);
   const source = useRef<FreshData | null>(null);
   const presses = useRef(0);
 
@@ -44,6 +45,7 @@ export function useApiInstallation(shown: boolean, version: UpdatesStore['versio
 
   const show = useCallback((installation: Installation) => {
     firstCommit.current ??= installation.running_commit;
+    if (installation.running_commit === firstCommit.current) setLastRead(installation);
     if (needsReload(firstCommit.current, installation)) window.location.reload();
     else setReading((reading) => afterAnswer(reading, installation));
   }, []);
@@ -79,11 +81,11 @@ export function useApiInstallation(shown: boolean, version: UpdatesStore['versio
   return useMemo(
     () => ({
       installation: viewOf(reading),
-      lastRead: reading.last,
+      lastRead,
       starting: isStarting(reading),
       startProblem: reading.press?.problem ?? null,
       startUpdate: () => void startUpdate(),
     }),
-    [reading, startUpdate],
+    [reading, lastRead, startUpdate],
   );
 }

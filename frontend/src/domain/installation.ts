@@ -29,7 +29,6 @@ export interface Press {
 
 export interface Reading {
   last: Installation | null;
-  outdated: boolean;
   problem: string | null;
   silentSince: number | null;
   press: Press | null;
@@ -41,7 +40,7 @@ export type InstallationView =
   | { status: 'restarting'; since: number }
   | { status: 'unavailable'; reason: string };
 
-export const NOTHING_READ: Reading = { last: null, outdated: false, problem: null, silentSince: null, press: null };
+export const NOTHING_READ: Reading = { last: null, problem: null, silentSince: null, press: null };
 
 const LONG_SILENCE_MS = 5 * 60_000;
 
@@ -55,7 +54,6 @@ function afterProof(press: Press | null, last: Installation): Press | null {
 
 export const afterAnswer = ({ press }: Reading, last: Installation): Reading => ({
   last,
-  outdated: false,
   problem: null,
   silentSince: null,
   press: afterProof(press, last),
@@ -83,13 +81,13 @@ export const afterPress = (reading: Reading): Reading => ({
 export function afterPressAnswer(reading: Reading, problem: string | null): Reading {
   if (reading.press === null || reading.press.proven) return { ...reading, press: null };
   const press = { ...reading.press, problem, answered: problem === null };
-  return { ...NOTHING_READ, last: reading.last, outdated: true, press };
+  return { ...NOTHING_READ, press };
 }
 
 export const isStarting = ({ press }: Reading) => press !== null && press.problem === null && !press.proven;
 
-export function viewOf({ last, outdated, problem, silentSince, press }: Reading): InstallationView {
-  if (problem === null) return last && !outdated ? { status: 'ready', value: last } : { status: 'loading' };
+export function viewOf({ last, problem, silentSince, press }: Reading): InstallationView {
+  if (problem === null) return last ? { status: 'ready', value: last } : { status: 'loading' };
   const hasBegun = press?.answered === true || (last !== null && isUnderWay(last));
   if (hasBegun && silentSince !== null) return { status: 'restarting', since: silentSince };
   return { status: 'unavailable', reason: problem };

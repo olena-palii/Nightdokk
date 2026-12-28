@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import type { RunningVersion } from '@/domain/updates';
 import { useInstallationStore, useIsUpdating } from '@/store/installation';
 import { useUpdatesStore } from '@/store/updates';
 import { Button } from '@/ui';
@@ -31,12 +30,9 @@ function useShownVersion() {
   const { version, lastVersion } = useUpdatesStore();
   const { lastRead } = useInstallationStore();
   const isUpdating = useIsUpdating();
-  const [kept, setKept] = useState<RunningVersion | null>(null);
-  const running = lastRead?.running_commit ?? null;
-  const isOfRunning = running === null || lastVersion?.commit === running;
-  if (isOfRunning && lastVersion !== kept) setKept(lastVersion);
   if (version.status === 'unavailable' && !isUpdating) return { version: null, problem: version.reason };
-  return { version: isOfRunning ? lastVersion : kept, problem: null };
+  const running = lastRead?.running_commit ?? lastVersion?.commit;
+  return { version: lastVersion?.commit === running ? lastVersion : null, problem: null };
 }
 
 export function UpdatePanel() {

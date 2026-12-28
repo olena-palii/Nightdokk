@@ -415,6 +415,35 @@ describe('the product Settings page', () => {
       expect(screen.getByText('1 commit behind main')).toBeInTheDocument();
       expect(screen.getByRole('region', { name: 'What this update brings' })).toHaveTextContent('Repair the list');
       expect(screen.queryByText('Up to date')).not.toBeInTheDocument();
+
+      settings['/api/updates'] = behindByOne;
+      await answers({ phase: 'switching', running_commit: 'c41e7a95d20b', last_update: { ...last_update, finished_at: null } });
+      expect(version).toHaveTextContent('5d37bf2Updated 1h 0m ago');
+      expect(screen.getByText('1 commit behind main')).toBeInTheDocument();
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('keeps the history after you leave the section right after a press and come back', async () => {
+      const answering = globalThis.fetch;
+      let accept = () => {};
+      vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+        if (init?.method === 'POST') return new Promise((resolve) => (accept = () => void reply(notStarted, 202).then(resolve)));
+        return url.endsWith('/installation') ? Promise.reject(new TypeError('Failed to fetch')) : answering(url, init);
+      });
+      await press();
+      await act(async () => {
+        accept();
+        await vi.advanceTimersByTimeAsync(100);
+      });
+      act(() => {
+        window.location.hash = '#/settings/general';
+      });
+      await screen.findByRole('switch', { name: 'Daily backups' });
+      act(() => {
+        window.location.hash = '#/settings/update';
+      });
+      expect(await screen.findByText('Nightdokk is restarting')).toBeInTheDocument();
+      expect(screen.getByRole('region', { name: 'Version' })).toHaveTextContent('5d37bf2Not updated yet');
     });
 
     it('keeps the history of the version when a poll fails before the press is answered', async () => {

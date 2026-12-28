@@ -14,7 +14,6 @@ import {
   NOTHING_READ,
   viewOf,
   type Installation,
-  type Reading,
 } from './installation';
 
 const UNDER_WAY = ['preparing', 'switching'];
@@ -103,21 +102,6 @@ it('counts a silence right after an accepted press as a restart, also after the 
       const silent = afterSilence(afterSilence(leaves ? afterLeaving(accepted) : accepted, 'no answer', 1), 'no answer', 2);
       expect(viewOf(silent)).toEqual({ status: 'restarting', since: 1 });
       expect(viewOf(afterAnswer(silent, before))).toEqual({ status: 'ready', value: before });
-    }),
-  );
-});
-
-it('keeps the last answer whatever happens after it while the page is open', () => {
-  const event = fc.constantFrom<(reading: Reading) => Reading>(
-    afterPress,
-    (reading) => afterPressAnswer(reading, null),
-    (reading) => afterPressAnswer(reading, 'lost'),
-    (reading) => afterRefusal(reading, 'no node'),
-    (reading) => afterSilence(reading, 'no answer', 1),
-  );
-  fc.assert(
-    fc.property(installation, fc.array(event), (last, events) => {
-      expect(events.reduce((reading, after) => after(reading), read(last)).last).toEqual(last);
     }),
   );
 });

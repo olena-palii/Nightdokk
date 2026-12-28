@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { api } from '@/api/client';
 import type { UpdatesStore } from '@/store/updates';
 import { useLiveData } from './useLiveData';
@@ -16,11 +16,14 @@ function versionOf(data: RunningVersion | null, problem: unknown): Version {
 
 export function useApiUpdates(): UpdatesStore {
   const { data, problem, refresh } = useLiveData(api.updates, { everyMs: 10_000 });
+  const [lastVersion, setLastVersion] = useState(data);
+  const isOfThisPage = lastVersion === null || data?.commit === lastVersion.commit;
+  if (data !== null && data !== lastVersion && isOfThisPage) setLastVersion(data);
 
   const checkNow = useCallback(async () => {
     await api.checkForUpdates(AbortSignal.timeout(CHECK_MS));
     await refresh();
   }, [refresh]);
 
-  return useMemo(() => ({ version: versionOf(data, problem), lastVersion: data, checkNow }), [data, problem, checkNow]);
+  return useMemo(() => ({ version: versionOf(data, problem), lastVersion, checkNow }), [data, problem, lastVersion, checkNow]);
 }
