@@ -131,11 +131,11 @@ export class UpdateCommand {
       if (!running.isSaved && (await installer.commitOf(running.folder)) !== running.commit)
         throw new Error(`${running.folder} has other code now, so a failed update could not go back. Run npm start again and then update`);
       if (!installed) {
-        const result = { phase: 'already_running', to: { commit: running.commit, folder: running.folder } };
+        const result = { phase: 'already_running', to: running.shown };
         save(result, () => ({}));
         return result;
       }
-      return save({ phase: 'ready', to: installed }, () => ({ ...started, to: installed, problem: null })).update;
+      return save({ phase: 'ready', ...installed }, () => ({ ...started, ...installed, problem: null })).update;
     } catch (error) {
       const result = { phase: 'failed', problem: this.#programs.stopReason ?? error.message };
       save(result, () => ({ problem: result.problem }));
@@ -143,10 +143,12 @@ export class UpdateCommand {
     }
   }
 
-  async #runningVersion({ running, update }, commit, installer) {
-    if (update.phase === 'trying') return { ...update.from, isSaved: true };
-    const folder = (isHeld(this.#versions, 'supervisor') && running) || this.#code;
-    return { commit: commit ?? (await installer.commitOf(folder)), folder };
+  async #runningVersion({ running, page, update }, commit, installer) {
+    if (update.phase === 'trying') return { ...update.from, shown: update.from, isSaved: true };
+    const supervised = isHeld(this.#versions, 'supervisor') && running;
+    const folder = supervised || this.#code;
+    const version = { commit: commit ?? (await installer.commitOf(folder)), folder };
+    return { ...version, shown: (supervised && page) || version };
   }
 }
 

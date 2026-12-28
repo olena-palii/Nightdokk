@@ -119,6 +119,9 @@ class Dock:
             pass
         return line
 
+    def start_of_the_backend(self) -> str:
+        return self.api.get("/api/health").headers["x-nightdokk-start"]
+
     def status(self) -> Any:
         return json.loads(self.update("--status").stdout)
 
@@ -226,6 +229,14 @@ class Versions:
             readme.write("A later version\n")
         return self._save(self._good)
 
+    def with_new_code(self) -> str:
+        return self._save(f"{self._good}\n_NEWER = True\n")
+
+    def only_a_page(self) -> str:
+        page = self._remote / "frontend" / "index.html"
+        page.write_text(page.read_text().replace("<title>", "<title>Newer "))
+        return self._save(self._good)
+
     def fails_on_a_copy(self) -> str:
         self._add_migration("299901010000_never.sql")
         return self._save(self._good.replace("    db.migrate()\n", "    db.migrate()\n    1 / 0\n"))
@@ -313,3 +324,33 @@ def test_an_agent_works_through_good_and_failed_updates(dock: Dock) -> None:
     assert agent.steps == written
     assert dock.api.get(f"/api/sessions/{agent.id}").json()["state"] == "completed"
     assert dock.checkout() == before
+
+
+def test_an_update_of_only_the_page_keeps_the_backend_and_the_next_one_restarts_it(
+    dock: Dock,
+) -> None:
+    versions = Versions(dock.remote)
+    versions.good()
+    assert dock.update().returncode == 0
+    dock.says("is running")
+    agent = RunningAgent(dock)
+    agent.follow_what_it_writes_from_now()
+
+    start = dock.start_of_the_backend()
+    assert start
+    page = versions.only_a_page()
+    updated = dock.update()
+    assert updated.returncode == 0, updated.stderr
+    dock.says(f"The page of version {page[:7]} is shown")
+    assert dock.start_of_the_backend() == start
+    assert "<title>Newer " in dock.api.get("/").text
+    assert dock.api.get("/api/updates").json()["commit"] == page
+    agent.follow_what_it_writes_from_now()
+
+    code = versions.with_new_code()
+    assert dock.update().returncode == 0
+    dock.says(f"Version {code[:7]} is running")
+    assert dock.start_of_the_backend() != start
+    assert dock.api.get("/api/updates").json()["commit"] == code
+    agent.follow_what_it_writes_from_now()
+    assert agent.finish() == agent.steps

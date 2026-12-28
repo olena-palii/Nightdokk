@@ -4,7 +4,7 @@ import path from 'node:path';
 import { readPages } from '../site.mjs';
 import { commitOf } from '../supervisor.mjs';
 import { isInstalled, isLost, unknownMigrations } from './choice.mjs';
-import { holdLock, isOpen, UpdateStore, versionsFolder } from './store.mjs';
+import { holdLock, isOpen, stateFile, UpdateStore, versionsFolder } from './store.mjs';
 
 const POLL_MS = 1_000;
 const LOCK_WAIT_MS = 1_000;
@@ -35,6 +35,7 @@ export function sourcesOf(folder) {
 }
 
 export class VersionSwitch {
+  #backend = null;
   #before;
   #complained = false;
   #databasePath;
@@ -59,6 +60,10 @@ export class VersionSwitch {
     this.#follow = follow;
     this.#before = code;
     this.#sources = sourcesOf(code);
+  }
+
+  get stateFile() {
+    return stateFile(this.#versions);
   }
 
   get loadedScripts() {
@@ -97,9 +102,10 @@ export class VersionSwitch {
       throw new Error('An update is not finished. Finish it with npm start, or install a corrected version with npm run update');
   }
 
-  watch(restart) {
+  watch({ restart, showPages }) {
     const poll = setInterval(() => {
-      if (!this.#serving || !this.#saveResult() || !this.#follow || !this.#claim()) return;
+      if (!this.#serving || !this.#saveResult() || !this.#follow) return;
+      if (this.#changesOnlyThePage(showPages) || !this.#claim()) return;
       this.#serving = false;
       restart();
     }, POLL_MS);
@@ -121,6 +127,27 @@ export class VersionSwitch {
   #saveResult() {
     if (this.#unsaved && this.#attempt(() => this.#store.change(this.#unsaved))) this.#unsaved = null;
     return !this.#unsaved;
+  }
+
+  #changesOnlyThePage(showPages) {
+    let changes = false;
+    this.#attempt(() => {
+      const { update } = this.#store.read();
+      changes = update?.phase === 'ready' && update.keepsBackend === this.#backend && !this.#incomplete(update);
+      if (!changes) return;
+      const { id, project, to } = update;
+      if (to.folder !== this.#before) showPages(this.pagesOf(to.folder));
+      this.#before = to.folder;
+      const from = { commit: commitOf(this.#backend), folder: this.#backend };
+      const result = { ...this.#resultOf(to.folder), from, finishedAt: new Date().toISOString() };
+      this.#store.change((state) =>
+        state.update.id === id
+          ? { ...state, project, current: to, previous: from, page: to, update: { ...state.update, ...result } }
+          : state,
+      );
+      console.log(`The page of version ${to.commit.slice(0, 7)} is shown. Nightdokk did not restart, because nothing else changed`);
+    });
+    return changes;
   }
 
   #claim() {
@@ -164,7 +191,7 @@ export class VersionSwitch {
       if (this.#failure) console.error('The update failed, so the version before it starts again');
       folder = (this.#failure ? update.from : update.to).folder;
     }
-    this.#attempt(() => this.#store.change((state) => ({ ...state, running: folder })));
+    this.#attempt(() => this.#store.change((state) => ({ ...state, running: folder, page: null })));
     return folder;
   }
 
@@ -196,11 +223,12 @@ export class VersionSwitch {
       this.#unsaved = (state) => {
         const change = state.update.id === id ? result : { from: healthy };
         const kept = isLost(state.current) ? { current: null } : {};
-        return { ...state, ...(versions ?? kept), running: folder, update: { ...state.update, ...change } };
+        return { ...state, ...(versions ?? kept), running: folder, page: null, update: { ...state.update, ...change } };
       };
       this.#saveResult();
       console.log(this.#failure ? 'The version before the update is running again' : `Version ${to.commit.slice(0, 7)} is running`);
     }
+    this.#backend = folder;
     this.#before = folder;
     this.#open = null;
     this.#failure = null;
