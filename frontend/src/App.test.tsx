@@ -371,14 +371,16 @@ describe('the product Settings page', () => {
         short_commit: name,
         title: `feat(ui)!: add ${name} (#1)`,
       }));
-      settings['/api/updates'] = { ...currentVersion, state: 'behind', behind: 7, brings: ['page'], missing };
+      settings['/api/updates'] = { ...currentVersion, state: 'behind', behind: 120, brings: ['page'], missing };
       await act(() => vi.advanceTimersByTimeAsync(10_000));
       const contents = within(screen.getByRole('region', { name: 'What this update brings' }));
       const shown = () => contents.getAllByRole('listitem').map((item) => item.textContent);
       const first = ['Add one (#1)', 'Add two (#1)', 'Add three (#1)', 'Add four (#1)', 'Add five (#1)'];
       expect(shown()).toEqual(first);
+      expect(contents.queryByText(/The newest/)).not.toBeInTheDocument();
 
       fireEvent.click(contents.getByRole('button', { name: 'Show more (2)' }));
+      expect(contents.getByText('The newest 7 of 120 commits.')).toBeInTheDocument();
       expect(shown()).toEqual([...first, 'Add six (#1)', 'Add seven (#1)']);
 
       fireEvent.click(contents.getByRole('button', { name: 'Show less' }));

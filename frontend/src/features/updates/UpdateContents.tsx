@@ -25,7 +25,7 @@ function Commits({ missing, behind }: Pick<RunningVersion, 'missing' | 'behind'>
       ) : null}
       {more > 0 ? (
         <Button size="sm" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-          {expanded ? 'Show less' : `Show more (${String(behind - FIRST_SHOWN)})`}
+          {expanded ? 'Show less' : `Show more (${String(more)})`}
         </Button>
       ) : null}
     </>

@@ -101,11 +101,17 @@ function whatChanges(brings: readonly ChangeKind[]): string {
   return all.charAt(0).toUpperCase() + all.slice(1);
 }
 
-export function updateContents({ behind, brings, keeps_running: keepsRunning }: Contents): UpdateContents | null {
+function restart({ brings, keeps_running: keepsRunning }: Contents): string[] {
+  if (keepsRunning) return ['Nightdokk does not restart.'];
+  return brings.length === 0 ? [] : ['Nightdokk restarts by itself.'];
+}
+
+export function updateContents(version: Contents): UpdateContents | null {
+  const { behind, brings } = version;
   if (behind === 0) return null;
   const sentences = [
     whatChanges(brings),
-    keepsRunning ? 'Nightdokk does not restart.' : 'Nightdokk restarts by itself.',
+    ...restart(version),
     ...(brings.includes('image') ? ['The update can take several minutes longer.'] : []),
   ];
   return {
