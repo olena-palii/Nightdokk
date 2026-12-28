@@ -57,14 +57,10 @@ export const pageStates: PageState[] = [
   { name: 'Run, request changes', route: 'agents/ready/run-103/overview', open: press('Request changes') },
   { name: 'Sessions, active', route: 'sessions/active' },
   { name: 'Sessions, archived', route: 'sessions/archived' },
-  { name: 'Sessions, choosing kinds', route: 'sessions/active', open: press('Filter') },
   {
     name: 'Sessions, every kind',
     route: 'sessions/active',
-    open: async (page) => {
-      await press('Filter')(page);
-      await press(/^Blind tests/)(page);
-    },
+    open: (page) => page.getByRole('group', { name: 'Kind of session' }).getByRole('button', { name: 'All' }).click(),
   },
   { name: 'Sessions, open session', route: 'sessions/active/run-104/chat' },
   { name: 'Sessions, open archived session', route: 'sessions/archived/desk-2c18/chat' },

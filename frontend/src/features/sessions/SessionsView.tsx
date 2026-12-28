@@ -1,5 +1,5 @@
-import { ListFilter, Plus } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { Plus } from 'lucide-react';
+import { useState } from 'react';
 import type { DetailTab } from '@/domain/detailTabs';
 import { byAttention, runStatus } from '@/domain/format';
 import type { SessionTab } from '@/domain/route';
@@ -8,9 +8,9 @@ import { sessionKind, sessionTab, type SessionKind } from '@/domain/sessions';
 import type { Run } from '@/domain/types';
 import { RunSplit } from '@/features/agents/RunSplit';
 import { NewRunDialog } from '@/features/new-run/NewRunDialog';
-import { useProjectsStore } from '@/store/projects';
-import { useRunsStore } from '@/store/runs';
-import { Button, Chip, Input, PageHeader, Popover, Tabs, type TabItem } from '@/ui';
+import { ChoiceChips } from '@/features/review-cost-parts/ChoiceChips';
+import { useVisibleRuns } from '@/store/visibleRuns';
+import { Button, Input, PageHeader, Tabs, type TabItem } from '@/ui';
 
 export interface SessionsViewProps {
   tab: SessionTab;
@@ -23,59 +23,34 @@ export interface SessionsViewProps {
   onCreated: (runId: string) => void;
 }
 
-const KINDS: readonly { id: SessionKind; label: string }[] = [
-  { id: 'working', label: 'Started in Nightdokk' },
-  { id: 'external', label: 'Started outside Nightdokk' },
-  { id: 'blind_test', label: 'Blind tests' },
+type SessionFilter = SessionKind | 'all';
+
+const FILTERS: readonly { value: SessionFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'working', label: 'Internal' },
+  { value: 'external', label: 'External' },
+  { value: 'blind_test', label: 'Blind tests' },
 ];
 
-type KindFilter = Record<SessionKind, boolean>;
-
-const USUAL_KINDS: KindFilter = { working: true, external: true, blind_test: false };
-
-function emptyMessage(term: string, shown: KindFilter, tab: SessionTab): string {
-  if (!Object.values(shown).some(Boolean)) return 'Choose at least one kind of session.';
+function emptyMessage(term: string, filter: SessionFilter, tab: SessionTab): string {
   if (term) return 'No matching sessions. Try another ID, branch or path.';
-  return tab === 'archived' ? 'No archived sessions of the chosen kinds.' : 'No active sessions of the chosen kinds.';
+  return `No ${tab} sessions${filter === 'all' ? '' : ' of this kind'}.`;
 }
 
 function matches(run: Run, term: string): boolean {
   return [run.id, run.title, run.branch, run.worktree, runStatus(run).label].some((value) => value.toLowerCase().includes(term));
 }
 
-interface KindFilterProps {
-  shown: KindFilter;
-  runs: readonly Run[];
-  onChange: (next: KindFilter) => void;
-}
-
-function KindMenu(props: KindFilterProps) {
-  const trigger = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
-  const changed = KINDS.some(({ id }) => props.shown[id] !== USUAL_KINDS[id]);
-  return (
-    <div className="pt-3">
-      <Chip ref={trigger} selected={changed} aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <ListFilter size={14} aria-hidden /> Filter{changed && ': changed'}
-      </Chip>
-      <Popover open={open} anchor={trigger} onClose={() => setOpen(false)} aria-label="Kinds of session" className="px-3 pb-3">
-        <KindChips {...props} />
-      </Popover>
-    </div>
-  );
-}
-
-function KindChips({ shown, runs, onChange }: KindFilterProps) {
-  return (
-    <div role="group" aria-label="Kinds of session" className="flex flex-wrap gap-2 pt-3">
-      {KINDS.map(({ id, label }) => (
-        <Chip key={id} selected={shown[id]} onClick={() => onChange({ ...shown, [id]: !shown[id] })}>
-          {label}
-          <span className="tabular-nums">{runs.filter((run) => sessionKind(run) === id).length}</span>
-        </Chip>
-      ))}
-    </div>
-  );
+function useSessionFilter(openRun: Run | null) {
+  const openKind = openRun && sessionKind(openRun);
+  const openId = openRun?.id;
+  const [filter, setFilter] = useState<SessionFilter>(openKind ?? 'working');
+  const [seenId, setSeenId] = useState(openId);
+  if (seenId !== openId) {
+    setSeenId(openId);
+    if (openKind && filter !== 'all') setFilter(openKind);
+  }
+  return [filter, setFilter] as const;
 }
 
 export function SessionsView({
@@ -88,24 +63,20 @@ export function SessionsView({
   onOpenFullPage,
   onCreated,
 }: SessionsViewProps) {
-  const { runs, startRun } = useRunsStore();
-  const { isProjectVisible } = useProjectsStore();
+  const { visibleRuns, startRun } = useVisibleRuns();
   const [query, setQuery] = useState('');
-  const [shown, setShown] = useState<KindFilter>(USUAL_KINDS);
   const [creating, setCreating] = useState(false);
   const [uncommittedRunId, setUncommittedRunId] = useState<string | null>(null);
 
-  const sessions = runs.filter((run) => isProjectVisible(run.projectId) && sessionKind(run) !== null);
-  const chosen = sessions.filter((run) => {
-    const kind = sessionKind(run);
-    return kind !== null && shown[kind];
-  });
+  const sessions = visibleRuns.filter((run) => sessionKind(run) !== null);
+  const selectedRun = sessions.find((run) => run.id === selectedRunId) ?? null;
+  const [filter, setFilter] = useSessionFilter(selectedRun);
+  const chosen = sessions.filter((run) => filter === 'all' || sessionKind(run) === filter);
   const inTab = (id: SessionTab) => chosen.filter((run) => sessionTab(run) === id);
   const term = query.trim().toLowerCase();
   const displayedRuns = inTab(tab)
     .filter((run) => matches(run, term))
     .sort(tab === 'archived' ? byFinish : byAttention);
-  const selectedRun = sessions.find((run) => run.id === selectedRunId) ?? null;
 
   const tabs: readonly TabItem<SessionTab>[] = [
     { id: 'active', label: 'Active', count: inTab('active').length },
@@ -151,12 +122,14 @@ export function SessionsView({
                 onTabChange(next);
               }}
             />
-            <KindMenu shown={shown} runs={sessions.filter((run) => sessionTab(run) === tab)} onChange={setShown} />
+            <div className="pt-3">
+              <ChoiceChips label="Kind of session" options={FILTERS} value={filter} onChange={setFilter} />
+            </div>
           </div>
         }
         listKey={tab}
         runs={displayedRuns}
-        emptyText={emptyMessage(term, shown, tab)}
+        emptyText={emptyMessage(term, filter, tab)}
         sessions
         days={tab === 'archived'}
         selectedRun={selectedRun}
@@ -176,7 +149,7 @@ export function SessionsView({
         onCreate={(input) => {
           setCreating(false);
           setQuery('');
-          setShown((previous) => ({ ...previous, working: true }));
+          if (filter !== 'all') setFilter('working');
           onCreated(startRun(input));
         }}
       />
