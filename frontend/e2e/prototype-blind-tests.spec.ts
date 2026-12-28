@@ -164,7 +164,7 @@ test('the blind option and its session show the same final report', async ({ pag
   const optionB = await reports.nth(1).innerText();
   await page.goto('/prototype.html#/sessions/active');
   await page.getByRole('button', { name: 'Filter' }).click();
-  await page.getByRole('button', { name: /^Blind tests/ }).click();
+  await page.getByRole('checkbox', { name: /^Blind tests/ }).check();
   await page.keyboard.press('Escape');
   await page.getByText('bt-1-r1-v1', { exact: true }).click();
   await page.getByRole('tab', { name: 'Report', exact: true }).click();

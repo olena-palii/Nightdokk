@@ -63,7 +63,7 @@ export const pageStates: PageState[] = [
     route: 'sessions/active',
     open: async (page) => {
       await press('Filter')(page);
-      await press(/^Blind tests/)(page);
+      await page.getByRole('checkbox', { name: /^Blind tests/ }).check();
     },
   },
   { name: 'Sessions, open session', route: 'sessions/active/run-104/chat' },

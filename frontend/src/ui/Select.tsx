@@ -18,7 +18,7 @@ export interface SelectProps<T extends string> extends Omit<ButtonHTMLAttributes
   variant?: 'field' | 'quiet';
 }
 
-const FIELD =
+export const SELECT_FIELD =
   'min-w-0 border rounded-control border-border-strong bg-surface-elevated px-field-x py-field-y text-style-body text-text transition-colors hover:border-highlight-border';
 const QUIET = 'rounded-control px-1 py-0.5 text-style-caption whitespace-nowrap text-inherit font-[inherit] hover:bg-hover';
 const TYPE_AHEAD_MS = 600;
@@ -183,7 +183,7 @@ function SelectTrigger<T extends string>({ value, current, open, listId, active,
       aria-activedescendant={open ? `${listId}-${String(active)}` : undefined}
       className={cx(
         'touch-target inline-flex w-full cursor-pointer items-center gap-1.5 text-left disabled:cursor-not-allowed disabled:border-border disabled:text-disabled',
-        quiet ? QUIET : cx(FIELD, 'pr-8'),
+        quiet ? QUIET : cx(SELECT_FIELD, 'pr-8'),
         focusRing,
       )}>
       {current?.icon}
