@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -8,6 +9,11 @@ from threading import Thread
 from nightdokk.core.ports import UpdateCommandError
 
 _SECONDS = 20
+
+
+def start_scripts(code: Path) -> list[str]:
+    files = code / "scripts" / "updates" / "start-files.json"
+    return json.loads(files.read_text(encoding="utf-8"))
 
 
 class NodeUpdateCommand:

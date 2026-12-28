@@ -9,18 +9,7 @@ import { holdLock, isOpen, UpdateStore, versionsFolder } from './store.mjs';
 const POLL_MS = 1_000;
 const LOCK_WAIT_MS = 1_000;
 const PAUSE_MS = 15_000;
-export const SUPERVISOR_FILES = [
-  'scripts/auth-status.mjs',
-  'scripts/backend-env.mjs',
-  'scripts/image-label.mjs',
-  'scripts/ports.mjs',
-  'scripts/run.mjs',
-  'scripts/site.mjs',
-  'scripts/supervisor.mjs',
-  'scripts/updates/choice.mjs',
-  'scripts/updates/store.mjs',
-  'scripts/updates/switch.mjs',
-];
+export const SUPERVISOR_FILES = JSON.parse(readFileSync(new URL('./start-files.json', import.meta.url), 'utf8'));
 
 function sourcesOf(folder) {
   const hashOf = (file) => {

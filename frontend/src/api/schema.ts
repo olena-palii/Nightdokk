@@ -925,6 +925,7 @@ export interface components {
     UpdateStatus: {
       ahead: number;
       behind: number;
+      brings: ('page' | 'code' | 'migration' | 'packages' | 'image' | 'start_scripts')[];
       checked_at: string | null;
       commit: string | null;
       has_local_changes: boolean;

@@ -46,7 +46,7 @@ from nightdokk.adapters.sqlite.sessions import (
     SqliteSessionRepository,
 )
 from nightdokk.adapters.sqlite.usage import SqliteLimitRepository, SqliteTokenUsageRepository
-from nightdokk.adapters.update_command import NodeUpdateCommand
+from nightdokk.adapters.update_command import NodeUpdateCommand, start_scripts
 from nightdokk.adapters.vcs import GitVcsAdapter
 from nightdokk.adapters.web_build import build_product_pages
 from nightdokk.adapters.yaml_loader import load_orchestrator_yaml
@@ -307,7 +307,7 @@ def _compose(
         ),
     )
     code = None if runtime.code is None else GitCodeRepository(git_binary, runtime.code)
-    version = updates.install(app, code, clock)
+    version = updates.install(app, code, clock, start_scripts(_CODE_FOLDER))
     commit_of_folder = None if code is None else code.commit
     installation.install(app, runtime.update_command, commit_of_folder, version.status)
     return app, service

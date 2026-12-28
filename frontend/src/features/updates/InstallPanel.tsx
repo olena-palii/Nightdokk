@@ -1,5 +1,7 @@
 import { canStart, isSilentForLong, type Installation, type InstallationView } from '@/domain/installation';
+import { updateContents } from '@/domain/updates';
 import { useInstallationStore } from '@/store/installation';
+import { useUpdatesStore } from '@/store/updates';
 import { Button, TitledPanel, useNow } from '@/ui';
 
 const ABOUT =
@@ -77,6 +79,27 @@ function State({ installation }: { installation: InstallationView }) {
   }
 }
 
+function Contents() {
+  const { version } = useUpdatesStore();
+  const contents = version.status === 'ready' ? updateContents(version.value) : null;
+  if (contents === null) return null;
+  return (
+    <section aria-label="What this update brings" className="space-y-2">
+      <h3 className="text-style-subheading">What this update brings</h3>
+      <p className="text-style-body">{contents.summary}</p>
+      <ul className="list-disc space-y-1 pl-5">
+        {contents.changes.map(({ name, note, atComputer }) => (
+          <li key={name}>
+            <span className="text-style-body">{name}</span>
+            {note ? <p className="text-style-caption">{note}</p> : null}
+            {atComputer ? <p className="text-style-body font-semibold">At the computer: {atComputer}</p> : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function InstallPanel() {
   const { installation, starting, startProblem, startUpdate } = useInstallationStore();
   const blocked = installation.status === 'ready' ? installation.value.blocked : null;
@@ -85,6 +108,7 @@ export function InstallPanel() {
       <div className="space-y-3 px-4 py-3">
         <State installation={installation} />
         {blocked === null ? null : <p className="text-style-caption">{blocked}</p>}
+        {installation.status === 'ready' && blocked === null ? <Contents /> : null}
         {startProblem === null ? null : <Problem>{startProblem}</Problem>}
         <Button variant="primary" disabled={starting || !canStart(installation)} onClick={startUpdate}>
           Update and reload

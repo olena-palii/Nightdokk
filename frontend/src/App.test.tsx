@@ -33,6 +33,7 @@ const currentVersion = {
   ahead: 0,
   behind: 0,
   missing: [],
+  brings: [],
   checked_at: '2026-01-01T10:00:00Z',
 };
 
@@ -235,6 +236,26 @@ describe('the product Settings page', () => {
       expect(screen.getByText(/updated to version b52a1f8. A part of it works only after .* run npm start/)).toBeInTheDocument();
       await answers({ phase: 'done', short_commit: 'b52a1f8' });
       expect(screen.queryByText(/npm start/)).not.toBeInTheDocument();
+    });
+
+    it('says before the update what must be done at the computer', async () => {
+      expect(screen.queryByRole('region', { name: 'What this update brings' })).not.toBeInTheDocument();
+      const show = (brings: string[]) => {
+        settings['/api/updates'] = { ...currentVersion, state: 'behind', behind: 2, brings };
+        return act(() => vi.advanceTimersByTimeAsync(10_000));
+      };
+
+      await show(['page', 'start_scripts']);
+      const contents = screen.getByRole('region', { name: 'What this update brings' });
+      expect(contents).toHaveTextContent('Something must be done at the computer after this update.');
+      expect(contents).toHaveTextContent('At the computer: Stop Nightdokk after the update and run npm start.');
+      expect(contents).not.toHaveTextContent('image:build');
+
+      await show(['page']);
+      expect(contents).toHaveTextContent('Only the page changes. Nothing to do at the computer.');
+
+      await answers({ blocked: 'An update is not finished.' });
+      expect(screen.queryByRole('region', { name: 'What this update brings' })).not.toBeInTheDocument();
     });
 
     it('says why an update cannot start and why a press was refused', async () => {

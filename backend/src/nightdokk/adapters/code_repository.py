@@ -7,9 +7,9 @@ from uuid import uuid4
 from nightdokk.adapters.git import OwnCheckoutGit
 from nightdokk.core.ports import CommitTitle, MainComparison, RunningCode, VcsError
 
+_NO_MONITOR = ("-c", "core.fsmonitor=false")
 _CHANGES = (
-    "-c",
-    "core.fsmonitor=false",
+    *_NO_MONITOR,
     "--no-optional-locks",
     "status",
     "--porcelain",
@@ -88,4 +88,7 @@ class GitCodeRepository:
         )
         pairs = (line.partition(" ") for line in listing.split("\n") if line)
         missing = tuple(CommitTitle(sha, title) for sha, _, title in pairs)
-        return MainComparison(ahead, behind, missing)
+        names = ("diff-tree", "-r", "-z", "--name-only", "--no-renames")
+        changed = self._run(*_NO_MONITOR, *names, commit, latest)
+        changed_files = tuple(name for name in changed.split("\0") if name)
+        return MainComparison(ahead, behind, missing, changed_files)

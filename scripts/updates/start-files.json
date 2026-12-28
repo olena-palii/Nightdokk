@@ -1,0 +1,12 @@
+[
+  "scripts/auth-status.mjs",
+  "scripts/backend-env.mjs",
+  "scripts/image-label.mjs",
+  "scripts/ports.mjs",
+  "scripts/run.mjs",
+  "scripts/site.mjs",
+  "scripts/supervisor.mjs",
+  "scripts/updates/choice.mjs",
+  "scripts/updates/store.mjs",
+  "scripts/updates/switch.mjs"
+]

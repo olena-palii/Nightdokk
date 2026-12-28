@@ -1,10 +1,11 @@
 import logging
+from collections.abc import Collection
 from datetime import datetime, timedelta
 from threading import Event, Lock
 from typing import Protocol
 
 from nightdokk.core.ports import ClockPort, MainComparison, RunningCode
-from nightdokk.features.updates.models import MissingCommit, UpdateState, UpdateStatus
+from nightdokk.features.updates.models import MissingCommit, UpdateState, UpdateStatus, kinds_of
 
 _logger = logging.getLogger(__name__)
 _CHECK_INTERVAL = timedelta(minutes=30)
@@ -37,7 +38,10 @@ def _changed(status: UpdateStatus, **changes: object) -> UpdateStatus:
 
 
 class UpdateService:
-    def __init__(self, code: CodeRepository | None, clock: ClockPort) -> None:
+    def __init__(
+        self, code: CodeRepository | None, clock: ClockPort, start_scripts: Collection[str]
+    ) -> None:
+        self._start_scripts = start_scripts
         self._code = code
         self._clock = clock
         self._next_check: datetime | None = None
@@ -80,6 +84,7 @@ class UpdateService:
             ahead=0,
             behind=0,
             missing=(),
+            brings=(),
             checked_at=None,
         )
 
@@ -125,5 +130,8 @@ class UpdateService:
                 )
                 for commit in comparison.missing
             ],
+            brings=kinds_of(comparison.changed_files, self._start_scripts)
+            if comparison.behind > 0
+            else (),
             checked_at=self._clock.now(),
         )
