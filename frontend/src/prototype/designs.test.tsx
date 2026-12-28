@@ -315,6 +315,7 @@ describe('the proofs of a design', () => {
     expect(card.getByRole('slider', { name: 'Transfers, before and after' })).toBeVisible();
     expect(card.getByText('run-115 has a conflict')).toBeVisible();
     expect(card.queryByRole('button', { name: 'Accept proof-1' })).not.toBeInTheDocument();
+    expect(row('GC-8').getByRole('img', { name: 'Needs you' })).toBeVisible();
   });
 
   it('keeps an accepted proof one click away', () => {
