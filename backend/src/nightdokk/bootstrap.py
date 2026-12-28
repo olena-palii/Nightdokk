@@ -5,10 +5,11 @@ import os
 import shutil
 import signal
 import sys
-from collections.abc import AsyncGenerator, Mapping
+from collections.abc import AsyncGenerator, Callable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from pathlib import Path
 from threading import Event, Thread
 from types import FrameType
@@ -19,15 +20,11 @@ from fastapi import FastAPI
 from starlette.types import Lifespan
 
 from nightdokk import __version__
+from nightdokk.adapters import env
 from nightdokk.adapters.code_repository import GitCodeRepository
-from nightdokk.adapters.env import (
-    load_feature_flags_from_env,
-    load_podman_limits_from_env,
-    load_start_scripts_from_env,
-)
 from nightdokk.adapters.host import LocalHost
 from nightdokk.adapters.lan import LinkSocket, NoHomeNetworkError, home_address, when_stdin_closes
-from nightdokk.adapters.podman import LocalPodmanNode
+from nightdokk.adapters.podman import LocalPodmanNode, image_is_old
 from nightdokk.adapters.providers.antigravity import AntigravityProvider
 from nightdokk.adapters.providers.claude import ClaudeProvider
 from nightdokk.adapters.providers.codex import CodexProvider
@@ -120,6 +117,7 @@ class SessionRuntime:
     home: Path
     code: Path | None = None
     update_command: installation.UpdateCommand | None = None
+    image_is_old: Callable[[], bool] = lambda: False
 
 
 @dataclass(frozen=True)
@@ -311,9 +309,12 @@ def _compose(
         ),
     )
     code = None if runtime.code is None else GitCodeRepository(git_binary, runtime.code)
-    version = updates.install(app, code, clock, load_start_scripts_from_env(os.environ))
+    version = updates.install(app, code, clock, env.load_start_scripts_from_env(os.environ))
     commit_of_folder = None if code is None else code.commit
-    installation.install(app, runtime.update_command, commit_of_folder, version.status)
+    running = installation.RunningVersion(
+        commit_of_folder, version.status, runtime.image_is_old, runtime.home == runtime.code
+    )
+    installation.install(app, runtime.update_command, running)
     return app, service
 
 
@@ -328,15 +329,8 @@ def build_app(
     return app
 
 
-def _required_env(name: str) -> str:
-    value = os.environ.get(name)
-    if not value:
-        raise RuntimeError(f"{name} environment variable must be set")
-    return value
-
-
 def _database_files_from_env() -> DatabaseFiles:
-    path = Path(_required_env("NIGHTDOKK_DB_PATH")).resolve()
+    path = Path(env.required("NIGHTDOKK_DB_PATH")).resolve()
     backups = os.environ.get("NIGHTDOKK_BACKUP_DIR")
     return DatabaseFiles(path, Path(backups).resolve() if backups else None)
 
@@ -360,21 +354,22 @@ def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, Se
     podman_binary = shutil.which("podman")
     if podman_binary is None:
         raise RuntimeError("podman binary not found on PATH")
-    image = _required_env("NIGHTDOKK_SESSION_IMAGE")
+    podman = Path(podman_binary)
+    image = env.required("NIGHTDOKK_SESSION_IMAGE")
     database_path = database.path
     lock_database(database_path)
     if only_known_database:
         refuse_unknown_migrations(database_path)
 
     return _compose(
-        flags=load_feature_flags_from_env(),
+        flags=env.load_feature_flags_from_env(),
         database=database,
         git_binary=Path(git_binary),
         runtime=SessionRuntime(
             execution=LocalPodmanNode(
-                Path(podman_binary),
+                podman,
                 uuid5(NAMESPACE_URL, database_path.as_uri()),
-                limits=load_podman_limits_from_env(os.environ),
+                limits=env.load_podman_limits_from_env(os.environ),
             ),
             providers={
                 "claude": ClaudeProvider("claude"),
@@ -394,6 +389,7 @@ def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, Se
             update_command=NodeUpdateCommand(_CODE_FOLDER)
             if os.environ.get("NIGHTDOKK_UPDATES") == "on"
             else None,
+            image_is_old=partial(image_is_old, podman, image, doctor.image_label(_CODE_FOLDER)),
         ),
     )
 
@@ -446,12 +442,12 @@ def _doctor(options: list[str]) -> int:
     setup = doctor.DoctorSetup(
         database=database.path,
         backups=database.backups,
-        image=_required_env("NIGHTDOKK_SESSION_IMAGE"),
+        image=env.required("NIGHTDOKK_SESSION_IMAGE"),
         repository=_CODE_FOLDER,
         backend_port=arguments.backend_port,
         frontend_port=arguments.frontend_port,
         platform=sys.platform,
-        session_memory_mb=load_podman_limits_from_env(os.environ).memory_mb,
+        session_memory_mb=env.load_podman_limits_from_env(os.environ).memory_mb,
     )
     return doctor.run(LocalHost(), SystemClock(), setup, as_json=arguments.json)
 

@@ -91,7 +91,7 @@ const CHANGES: Record<ChangeKind, Change> = {
   packages: { name: 'New packages', note: 'The update installs them.' },
   image: {
     name: 'A changed session image',
-    atComputer: 'Run npm run image:build after the update. Until then new agents start in the old image.',
+    note: 'The update builds it, which can take several minutes. Agents that already work keep the old one.',
   },
   start_scripts: {
     name: 'Changed scripts of npm start',

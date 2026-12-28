@@ -11,6 +11,7 @@ const NOT_STARTED: Installation = {
   running_commit: null,
   start_again: false,
   run: null,
+  image_command: null,
 };
 
 export function useMockInstallation() {

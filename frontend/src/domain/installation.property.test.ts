@@ -27,6 +27,7 @@ const installation = fc.record({
   running_commit: fc.option(commit),
   start_again: fc.boolean(),
   run: fc.option(fc.constantFrom('one', 'two')),
+  image_command: fc.constantFrom(null, 'npm run image:build'),
 }) satisfies fc.Arbitrary<Installation>;
 
 const idle = installation.filter(({ phase }) => !UNDER_WAY.includes(phase));

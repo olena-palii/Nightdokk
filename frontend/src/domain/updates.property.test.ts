@@ -64,13 +64,13 @@ it('describes the last check when main is out of reach only if a check has worke
   );
 });
 
-it('sends someone to the computer only for the session image and the scripts of npm start', () => {
+it('sends someone to the computer only for the scripts of npm start', () => {
   fc.assert(
     fc.property(version, (running) => {
       const contents = updateContents(running);
       expect(contents === null).toBe(running.behind === 0);
       if (contents === null) return;
-      const needed = running.brings.includes('image') || running.brings.includes('start_scripts');
+      const needed = running.brings.includes('start_scripts');
       expect(contents.summary.includes('Nothing to do at the computer')).toBe(!needed);
       expect(contents.summary.includes('must be done at the computer')).toBe(needed);
       expect(contents.changes).toHaveLength(running.brings.length);

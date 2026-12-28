@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Protocol
 
 from pydantic import ValidationError
@@ -21,9 +22,8 @@ _NOT_BY_NPM_START = (
     "Nightdokk cannot update itself the way it was started. "
     "Stop it on the computer and run npm start."
 )
-
-
-VersionReader = Callable[[], UpdateStatus]
+_BUILD_IMAGE = "npm run image:build"
+_BUILD_OWN_IMAGE = "npm run image:build -- --here"
 
 
 class UpdateRefusedError(RuntimeError):
@@ -36,16 +36,25 @@ class UpdateCommand(Protocol):
     def start(self, running: str) -> str | None: ...
 
 
+@dataclass(frozen=True)
+class RunningVersion:
+    commit_of_folder: Callable[[], str] | None
+    status: Callable[[], UpdateStatus]
+    image_is_old: Callable[[], bool]
+    is_the_checkout: bool
+
+
 class InstallationService:
     def __init__(
         self,
         command: UpdateCommand | None,
-        commit_of_folder: Callable[[], str] | None,
-        version: VersionReader,
+        running: RunningVersion,
     ) -> None:
         self._command = command
-        self._commit_of_folder = commit_of_folder
-        self._version = version
+        self._commit_of_folder = running.commit_of_folder
+        self._version = running.status
+        self._image_is_old = running.image_is_old
+        self._build_image = _BUILD_OWN_IMAGE if running.is_the_checkout else _BUILD_IMAGE
 
     def _checked_command(self) -> tuple[UpdateCommand, str]:
         if self._command is None:
@@ -67,7 +76,12 @@ class InstallationService:
         shown = installation_of(stored, running)
         blocked = reason_not_to_update(shown, version)
         run = None if stored.update is None else stored.update.id
-        more = {"blocked": blocked, "running_commit": running, "run": run}
+        more = {
+            "blocked": blocked,
+            "running_commit": running,
+            "run": run,
+            "image_command": self._build_image if self._image_is_old() else None,
+        }
         return Installation.model_validate({**dict(shown), **more})
 
     def start(self) -> Installation:

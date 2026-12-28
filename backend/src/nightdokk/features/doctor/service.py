@@ -55,10 +55,15 @@ _MACHINES = TypeAdapter(Annotated[list[_Machine], Field(min_length=1)])
 
 def image_source_hash(directory: Path) -> str:
     digest = hashlib.sha256()
-    for path in sorted(directory.iterdir()):
-        if path.is_file() and not path.name.startswith("."):
-            digest.update(path.name.encode() + b"\0" + path.read_bytes() + b"\0")
+    files = {path.relative_to(directory): path for path in directory.rglob("*") if path.is_file()}
+    for name, path in sorted(files.items(), key=lambda item: item[0].as_posix()):
+        if not any(part.startswith(".") for part in name.parts):
+            digest.update(name.as_posix().encode() + b"\0" + path.read_bytes() + b"\0")
     return digest.hexdigest()
+
+
+def image_label(repository: Path) -> str:
+    return f"{IMAGE_LABEL}={image_source_hash(repository / 'containers')}"
 
 
 def _last_line(result: CommandResult) -> str:

@@ -235,7 +235,7 @@ npm start -- --here
 
 This is refused while an update is not finished.
 
-- When the update changed the session image, the command asks you to run `npm run image:build`. When it changed the scripts that `npm start` runs, it asks you to stop Nightdokk and start it again.
+- The update builds the session image if it does not fit the new version. Podman must run during every update, because the update asks it for the image. When the update changed the scripts that `npm start` runs, it asks you to stop Nightdokk and start it again.
 - `npm run update -- --status` prints the versions and the progress or result of the last update.
 - The button **Update and reload** in Settings, Update, also on a connected device, starts the same update through `POST /api/updates/installation`, and `GET /api/updates/installation` reports it. It works when `npm start` runs Nightdokk.
 
@@ -380,7 +380,7 @@ To check the [container sandbox](../SPEC.md#24-the-container-sandbox) in a real 
 NIGHTDOKK_SMOKE_IMAGE=localhost/nightdokk-session:dev uv --directory backend run pytest tests/test_podman_smoke.py
 ```
 
-`npm run image:build` builds [`containers/Containerfile`](../containers/Containerfile), the image agents run in, and labels it `nightdokk.image_source` with a hash of the files in `containers/`, so [`npm run doctor`](#doctor) can tell an image built from older files. What it pins, and where a new value comes from:
+`npm run image:build` builds [`containers/Containerfile`](../containers/Containerfile), the image agents run in, and labels it `nightdokk.image_source` with a hash of the files in `containers/` and its subfolders, so [`npm run doctor`](#doctor) can tell an image built from older files. What it pins, and where a new value comes from:
 
 | What | Pinned as | Release and checksums |
 |---|---|---|

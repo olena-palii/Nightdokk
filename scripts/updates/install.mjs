@@ -6,6 +6,7 @@ import { TRY_FOLDER, tryOnACopy } from './try.mjs';
 
 const INSTALLED = /^[0-9a-f]{12}-[0-9a-f]{6}$/;
 const NEEDED_BYTES = 2 * 1024 ** 3;
+const RUN = path.resolve(import.meta.dirname, '../run.mjs');
 const SLOW_NETWORK = ['-c', 'http.lowSpeedLimit=1000', '-c', 'http.lowSpeedTime=60'];
 
 function cleanEnv(env) {
@@ -80,6 +81,8 @@ export class Installer {
     await this.#build(folder);
     this.#step('trying the new version on a copy of the database');
     await tryOnACopy({ versions: this.#versions, databasePath, project, folder, env: this.#env, run: this.#run });
+    this.#step('building the session image if it changed');
+    await this.#program(folder, process.execPath, RUN, 'image:build', '--here', '--if-needed');
     await this.#program(this.#versions, 'sync');
     return { commit, folder };
   }

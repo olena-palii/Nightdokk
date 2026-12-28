@@ -60,9 +60,9 @@ test('the newest main is installed beside, and the checkout stays as it was', as
   const before = checkoutOf(project);
   assert.notEqual(before.diff, '');
 
-  const { image, ...update } = await command().run();
+  const update = await command().run();
 
-  assert.deepEqual([update.phase, image], ['ready', false]);
+  assert.equal(update.phase, 'ready');
   assert.equal(update.to.commit, newest);
   assert.equal(versionText(update.to.folder), 'second');
   assert.equal(git(update.to.folder, 'remote', 'get-url', 'origin'), remote);
@@ -79,6 +79,7 @@ test('the newest main is installed beside, and the checkout stays as it was', as
       'npm ci',
       `${path.basename(process.execPath)} ${update.to.folder}/frontend/node_modules/vite/bin/vite.js`,
       'python -m',
+      `${path.basename(process.execPath)} ${path.resolve(import.meta.dirname, '../run.mjs')}`,
       'sync',
     ],
   );
@@ -100,6 +101,7 @@ for (const step of [
   'npm ci',
   'vite.js build',
   'nightdokk update-try',
+  'image:build --here --if-needed',
   '^sync$',
 ]) {
   test(`a failure in "${step}" leaves nothing behind but the reason`, async (context) => {
@@ -527,17 +529,6 @@ test('a command that ends during the switch says who goes on with it', () => {
   assert.match(describe(update, true).join(), /has not started yet.*running npm start goes on/);
   assert.match(describe(update, false).join(), /next npm start goes on.*npm run update/);
   assert.match(describe({ ...update, problem: 'It crashed' }, true).join(), /does not start. It crashed/);
-});
-
-test('the command that installs a version names a changed session image, and saves nothing about it', async (context) => {
-  const { command, remote, state } = updater(context);
-  commit(remote, { 'version.txt': 'second' });
-  assert.equal((await command().run()).image, false);
-  commit(remote, { 'containers/Containerfile': 'changed' });
-  const update = await command().run();
-  assert.equal('image' in state().update, false);
-  for (const phase of ['ready', 'trying', 'done']) assert.match(describe({ ...update, phase }).join(), /npm run image:build/);
-  assert.doesNotMatch(describe({ ...update, phase: 'failed' }).join(), /npm run image:build/);
 });
 
 test('a lock is free again after its release', (context) => {

@@ -10,7 +10,10 @@ import pytest
 
 import nightdokk
 from nightdokk.bootstrap import build_app_from_env, main
+from nightdokk.features.doctor.service import IMAGE_LABEL, image_label
 from support import GIT
+
+REPOSITORY = Path(__file__).parents[2]
 
 
 @pytest.fixture
@@ -52,6 +55,47 @@ def test_each_copy_only_looks_for_its_own_containers(tmp_path: Path, podman_call
     assert "label=nightdokk.instance_id=" in first
     assert first != second
     assert first == first_again
+
+
+SHOW_IMAGE = """
+from fastapi.testclient import TestClient
+from nightdokk.bootstrap import build_app_from_env
+from nightdokk.features.doctor import service
+app = build_app_from_env()
+service.image_source_hash = lambda _: "changed by a git pull"
+print(TestClient(app).get("/api/updates/installation").json()["image_command"])
+"""
+
+
+@pytest.mark.parametrize(
+    ("source", "project", "command"),
+    [
+        ("other", REPOSITORY, "npm run image:build -- --here"),
+        ("other", REPOSITORY.parent, "npm run image:build"),
+        (None, REPOSITORY, "None"),
+    ],
+)
+def test_the_page_learns_how_to_build_an_old_session_image(
+    podman_calls: Path, source: str | None, project: Path, command: str
+) -> None:
+    folder = podman_calls.parent
+    podman = folder / "bin" / "podman"
+    label = image_label(REPOSITORY) if source is None else f"{IMAGE_LABEL}={source}"
+    podman.write_text(f'#!/bin/sh\necho "$@" >> "{podman_calls}"\necho "{label}"\n')
+
+    database = str(folder / "data" / "dock.db")
+    folders = {"NIGHTDOKK_DB_PATH": database, "NIGHTDOKK_PROJECT_DIR": str(project)}
+    done = subprocess.run(
+        [sys.executable, "-c", SHOW_IMAGE],
+        env={**os.environ, **folders, "NIGHTDOKK_UPDATES": "on"},
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    assert done.stdout.splitlines()[-1] == command
+    asked = podman_calls.read_text(encoding="utf-8")
+    assert "image exists image\n" in asked
 
 
 def test_a_database_is_used_by_one_copy_at_a_time(
