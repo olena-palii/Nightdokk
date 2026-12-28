@@ -45,6 +45,7 @@
   --color-success: var(--token-success);
   --color-success-soft: var(--token-success-soft);
   --color-success-text: var(--token-success-text);
+  --color-idea: var(--token-idea);
   --color-info: var(--token-info);
   --color-info-soft: var(--token-info-soft);
   --color-info-text: var(--token-info-text);
@@ -56,6 +57,7 @@
   --color-fill-attention: var(--token-fill-attention);
   --color-fill-danger: var(--token-fill-danger);
   --color-fill-review: var(--token-fill-review);
+  --color-fill-idea: var(--token-fill-idea);
   --color-fill-info: var(--token-fill-info);
   --color-fill-neutral: var(--token-fill-neutral);
   --color-viz-1: var(--token-viz-1);

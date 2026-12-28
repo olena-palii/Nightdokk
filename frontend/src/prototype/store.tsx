@@ -13,6 +13,7 @@ import { provideChats } from '@/store/chats';
 import { StoreProviders, type Provide } from '@/store/createSlice';
 import { provideDefaultTheme } from '@/store/defaultTheme';
 import { provideDemoControls } from '@/store/demo';
+import { provideDesigns } from '@/store/designs';
 import { provideExperiments } from '@/store/experiments';
 import { provideInbox } from '@/store/inbox';
 import { provideInsights } from '@/store/insights';
@@ -35,6 +36,7 @@ import { INITIAL_BLIND_RUNS, useMockBlindTests } from './slices/blindTests';
 import { useMockBoards } from './slices/boards';
 import { useMockChats } from './slices/chats';
 import { useMockDefaultTheme } from './slices/defaultTheme';
+import { useMockDesigns } from './slices/designs';
 import { useMockDemo } from './slices/demo';
 import { useMockExperiments } from './slices/experiments';
 import { useMockInbox } from './slices/inbox';
@@ -75,6 +77,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
     profile: profiles.preselected,
     nextKey,
   });
+  const designs = useMockDesigns();
   const issues = useMockIssues({ ...boards.store, runs: runs.store.runs, nextKey });
   const inbox = useMockInbox({
     projects: projectList,
@@ -107,6 +110,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
     provideProfiles(profiles),
     provideNotes(notes.store),
     provideBoards(boards.store),
+    provideDesigns(designs.store),
     provideIssues(issues.store),
     provideInbox(inbox.store),
     provideExperiments(experiments.store),

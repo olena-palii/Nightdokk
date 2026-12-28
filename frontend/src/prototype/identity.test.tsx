@@ -16,6 +16,7 @@ const MAP_ENTRIES: Record<string, OwnedPage> = {
   Issues: 'issues',
   Statistics: 'statistics',
   Knowledge: 'knowledge',
+  Designs: 'designs',
   Experiments: 'experiments',
   Prevention: 'prevention',
   'Blind test': 'blind-tests',

@@ -1,0 +1,133 @@
+import { changesToApprove, criteriaOf, lastApproval, sectionBody, textOf, type DesignText } from './designText';
+import { matchesSearch } from './keys';
+
+export const designStatuses = ['idea', 'design', 'in_progress', 'implemented', 'cancelled'] as const;
+export type DesignStatus = (typeof designStatuses)[number];
+
+export interface Design extends DesignText {
+  id: string;
+  title: string;
+  status: DesignStatus;
+  projectId: string;
+  manager: string | null;
+  tags: readonly string[];
+  createdAt: string;
+  workedAt: string | null;
+  closing: { at: string; text: string } | null;
+}
+
+export interface DesignBook {
+  designs: readonly Design[];
+  lastNumber: number;
+}
+
+export function isClosed({ status }: Pick<Design, 'status'>): boolean {
+  return status === 'implemented' || status === 'cancelled';
+}
+
+function missingText(design: Design): string | null {
+  const text = textOf(design);
+  if (sectionBody(text, 'Goal') === '') return 'The goal is not written yet.';
+  return criteriaOf(text).length === 0 ? 'There are no acceptance criteria yet.' : null;
+}
+
+export function approvalRefusal(design: Design): string | null {
+  if (isClosed(design)) return 'A closed design does not change.';
+  if (design.status === 'idea') return 'An idea needs no approval.';
+  return missingText(design);
+}
+
+export function waitsForYou(design: Design): boolean {
+  if (isClosed(design) || design.status === 'idea') return false;
+  return lastApproval(design) ? changesToApprove(design).length > 0 : approvalRefusal(design) === null;
+}
+
+export function updatedAt({ createdAt, workedAt, versions, approvals, closing }: Design): string {
+  const times = [...versions, ...approvals, ...(closing ? [closing] : [])].map(({ at }) => at);
+  return [...times, workedAt ?? createdAt].reduce((latest, at) => (at > latest ? at : latest), createdAt);
+}
+
+export interface NewIdea {
+  title: string;
+  projectId: string;
+  text: string;
+}
+
+export function addIdea(book: DesignBook, { title, projectId, text }: NewIdea, at: string): DesignBook {
+  const lastNumber = book.lastNumber + 1;
+  const idea: Design = {
+    id: `note-${String(lastNumber)}`,
+    title: title.trim(),
+    status: 'idea',
+    projectId,
+    manager: null,
+    tags: [],
+    createdAt: at,
+    workedAt: null,
+    versions: [{ text: text.trim(), author: 'You', reason: 'The idea', at }],
+    approvals: [],
+    closing: null,
+  };
+  return { designs: [idea, ...book.designs], lastNumber };
+}
+
+export const ANY = 'any' as const;
+export const NO_MANAGER = 'none';
+const MANAGER = 'manager:';
+
+export interface DesignFilter {
+  status: DesignStatus | typeof ANY;
+  manager: string;
+  areas: readonly string[];
+  features: readonly string[];
+  query: string;
+}
+
+export const EVERY_DESIGN: DesignFilter = { status: ANY, manager: ANY, areas: [], features: [], query: '' };
+
+const managerValue = ({ manager }: Design) => (manager === null ? NO_MANAGER : `${MANAGER}${manager}`);
+
+const TAG_GROUPS = { areas: 'area/', features: 'feature/' } as const;
+type TagGroup = keyof typeof TAG_GROUPS;
+
+function tagsOf({ tags }: Pick<Design, 'tags'>, group: TagGroup): string[] {
+  const prefix = TAG_GROUPS[group];
+  return tags.filter((tag) => tag.startsWith(prefix)).map((tag) => tag.slice(prefix.length));
+}
+
+export function tagChoices(designs: readonly Design[], group: TagGroup, filter: Pick<DesignFilter, TagGroup>): string[] {
+  return [...new Set([...designs.flatMap((design) => tagsOf(design, group)), ...filter[group]])].sort();
+}
+
+export function withoutFullGroups(filter: DesignFilter, designs: readonly Design[]): DesignFilter {
+  const kept = (group: TagGroup) => {
+    const all = tagChoices(designs, group, { areas: [], features: [] });
+    return all.every((tag) => filter[group].includes(tag)) ? [] : filter[group];
+  };
+  return { ...filter, areas: kept('areas'), features: kept('features') };
+}
+
+function hasAny(design: Design, group: TagGroup, wanted: readonly string[]): boolean {
+  return wanted.length === 0 || tagsOf(design, group).some((tag) => wanted.includes(tag));
+}
+
+export function managerOptions(designs: readonly Design[], chosen: string = ANY): { value: string; label: string }[] {
+  const kept = chosen.startsWith(MANAGER) ? [chosen.slice(MANAGER.length)] : [];
+  const names = [...new Set([...designs.flatMap(({ manager }) => (manager === null ? [] : [manager])), ...kept])].sort();
+  return [
+    { value: ANY, label: 'Any manager' },
+    { value: NO_MANAGER, label: 'No manager' },
+    ...names.map((name) => ({ value: `${MANAGER}${name}`, label: name })),
+  ];
+}
+
+export function matchesDesign(design: Design, { status, manager, areas, features, query }: DesignFilter): boolean {
+  if (status !== ANY && design.status !== status) return false;
+  if (manager !== ANY && managerValue(design) !== manager) return false;
+  if (!hasAny(design, 'areas', areas) || !hasAny(design, 'features', features)) return false;
+  return matchesSearch(query, design.id, [design.title, ...design.tags, textOf(design)]);
+}
+
+export function byNewest(a: Design, b: Design): number {
+  return updatedAt(b).localeCompare(updatedAt(a));
+}

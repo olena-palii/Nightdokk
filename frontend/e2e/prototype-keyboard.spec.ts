@@ -7,6 +7,8 @@ import { tabletPortrait } from './screens';
 
 const STATES_WITH_FIELDS = [
   'Knowledge',
+  'Designs',
+  'Designs, new idea',
   'Knowledge in reading mode',
   'Knowledge, new note',
   'Knowledge, new tag',

@@ -4,6 +4,7 @@ import { pick } from './select';
 
 const PAGES = [
   'Knowledge',
+  'Designs',
   'Inbox',
   'Agents',
   'Sessions',

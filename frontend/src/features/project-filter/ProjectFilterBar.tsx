@@ -2,6 +2,7 @@ import { LayoutGrid } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { PrototypeProject } from '@/domain/types';
 import { Chip, ColorDot, Select, cx } from '@/ui';
+import { projectOption } from '@/features/projects/projectOption';
 import { projectColor } from '@/styles/theme';
 
 const ALL = 'all-projects';
@@ -65,14 +66,7 @@ export function ProjectFilterBar({
           aria-label="Project"
           className="w-44 max-w-full min-w-0"
           value={allSelected || !only ? ALL : only}
-          options={[
-            { value: ALL, label: 'All projects', icon: <LayoutGrid size={13} aria-hidden /> },
-            ...projects.map((project) => ({
-              value: project.id,
-              label: project.name,
-              icon: <ColorDot color={projectColor(project.paletteId)} />,
-            })),
-          ]}
+          options={[{ value: ALL, label: 'All projects', icon: <LayoutGrid size={13} aria-hidden /> }, ...projects.map(projectOption)]}
           onChange={(id) => (id === ALL ? onSelectAll() : onSelectProject(id))}
         />
       ) : null}
