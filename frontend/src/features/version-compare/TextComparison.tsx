@@ -25,6 +25,7 @@ function DiffRows({ lines }: { lines: readonly DiffLine[] }) {
   const [whole, setWhole] = useState(false);
   const rows = foldUnchanged(lines);
   const shown = whole || rows.length <= LONG ? rows : rows.slice(0, FIRST_ROWS);
+  const left = rows.slice(shown.length).reduce((sum, row) => sum + (row.kind === 'skipped' ? row.count : 1), 0);
   return (
     <>
       <Panel as="ol" aria-label="Changed lines" className="overflow-hidden bg-surface py-2 font-mono text-style-code">
@@ -46,9 +47,9 @@ function DiffRows({ lines }: { lines: readonly DiffLine[] }) {
           ),
         )}
       </Panel>
-      {shown.length < rows.length ? (
+      {left > 0 ? (
         <Button size="sm" onClick={() => setWhole(true)}>
-          Show {rows.length - shown.length} more lines
+          Show {left} more {left === 1 ? 'line' : 'lines'}
         </Button>
       ) : null}
     </>

@@ -30,9 +30,11 @@ export function SwipeCompare({ label, before, after }: SwipeCompareProps) {
           </button>
         ))}
       </div>
-      <Panel className="relative overflow-hidden focus-within:ring-2 focus-within:ring-focus bg-transparent">
-        <div style={{ clipPath: `inset(0 0 0 ${String(percent)}%)` }}>{after}</div>
-        <div className="pointer-events-none absolute inset-0" style={{ clipPath: `inset(0 ${String(100 - percent)}% 0 0)` }}>
+      <Panel className="relative grid grid-cols-1 overflow-hidden focus-within:ring-2 focus-within:ring-focus bg-transparent">
+        <div className="col-start-1 row-start-1 min-w-0" style={{ clipPath: `inset(0 0 0 ${String(percent)}%)` }}>
+          {after}
+        </div>
+        <div className="pointer-events-none col-start-1 row-start-1 min-w-0" style={{ clipPath: `inset(0 ${String(100 - percent)}% 0 0)` }}>
           {before}
         </div>
         <div aria-hidden className="pointer-events-none absolute inset-y-0 w-0.5 bg-primary" style={{ left: `${String(percent)}%` }}>

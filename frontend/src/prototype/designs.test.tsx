@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { pressBack } from '@/test/pressBack';
-import { chooseValue } from '@/test/select';
+import { chooseValue, openList } from '@/test/select';
 import { PrototypeApp } from './PrototypeShell';
 
 function open(hash: string) {
@@ -67,9 +67,9 @@ describe('the list of designs', () => {
     chooseValue(filter('Area'), 'ui');
     expect(listed()).toHaveLength(2);
 
-    chooseValue(filter('Area'), '');
+    fireEvent.click(openList(filter('Area')).getByRole('option', { name: 'Select all' }));
     fireEvent.keyDown(filter('Area'), { key: 'Escape' });
-    chooseValue(filter('Feature'), '');
+    fireEvent.click(openList(filter('Feature')).getByRole('option', { name: 'Select all' }));
     expect(listed()).toHaveLength(11);
   });
 
