@@ -12,15 +12,18 @@ CHANGES = st.lists(PATHS, max_size=8)
 
 @given(CHANGES, CHANGES)
 def test_more_changes_never_hide_a_kind(some: list[str], more: list[str]) -> None:
-    kinds = kinds_of([*some, *more], STARTS)
+    def kinds(paths: list[str]) -> tuple[str, ...]:
+        return kinds_of(paths, STARTS, starts_again=False)
 
-    assert set(kinds) == {*kinds_of(some, STARTS), *kinds_of(more, STARTS)}
-    assert kinds == kinds_of([*more, *some, *some], STARTS)
+    assert set(kinds([*some, *more])) == {*kinds(some), *kinds(more)}
+    assert kinds([*some, *more]) == kinds([*more, *some, *some])
 
 
-@given(CHANGES)
-def test_work_at_the_computer_is_named_exactly_when_its_files_change(paths: list[str]) -> None:
-    kinds = kinds_of(paths, STARTS)
+@given(CHANGES, st.booleans())
+def test_work_at_the_computer_is_named_exactly_when_it_is_needed(
+    paths: list[str], starts_again: bool
+) -> None:
+    kinds = kinds_of(paths, STARTS, starts_again=starts_again)
 
-    assert ("start_scripts" in kinds) == any(path in STARTS for path in paths)
+    assert ("start_scripts" in kinds) == starts_again
     assert ("image" in kinds) == any(path.startswith("containers/") for path in paths)

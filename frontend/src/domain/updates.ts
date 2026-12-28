@@ -104,19 +104,16 @@ export interface UpdateContents {
   changes: readonly Change[];
 }
 
-type Contents = Pick<RunningVersion, 'behind' | 'brings' | 'has_local_changes'>;
+type Contents = Pick<RunningVersion, 'behind' | 'brings'>;
 
 function whatChanges(brings: readonly ChangeKind[]): string {
   if (brings.length === 0) return 'Only files that Nightdokk does not run, such as documentation or tests. ';
   return brings.every((kind) => kind === 'page') ? 'Only the page changes. ' : '';
 }
 
-function summaryOf({ brings, has_local_changes: changed }: Contents): string {
+function summaryOf({ brings }: Contents): string {
   if (brings.some((kind) => CHANGES[kind].atComputer)) return 'Something must be done at the computer after this update.';
-  const work = changed
-    ? 'Files of the running version were changed on the computer, so it may need a new npm start after the update.'
-    : 'Nothing to do at the computer.';
-  return whatChanges(brings) + work;
+  return `${whatChanges(brings)}Nothing to do at the computer.`;
 }
 
 export function updateContents(version: Contents): UpdateContents | null {

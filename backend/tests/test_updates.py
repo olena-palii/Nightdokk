@@ -20,7 +20,7 @@ from nightdokk.core.ports import VcsError
 from nightdokk.features.updates.service import UpdateService
 from support import GIT
 
-START_SCRIPTS = ("scripts/run.mjs",)
+START_SCRIPTS = {"scripts/run.mjs": None}
 
 
 @pytest.fixture(autouse=True)
@@ -128,6 +128,33 @@ def test_an_update_brings_the_kinds_of_the_files_that_differ(origin: Path, insta
     change("scripts/run.mjs", None)
     change("code.py", None)
     assert brings() == ("page", "code")
+
+
+@pytest.mark.parametrize(
+    ("loaded", "named"), [("on main", False), ("changed here", True), (None, True)]
+)
+def test_a_new_start_is_named_when_other_scripts_run_than_main_has(
+    origin: Path, installed: Path, loaded: str | None, named: bool
+) -> None:
+    (origin / "scripts").mkdir()
+    (origin / "scripts" / "run.mjs").write_text("on main", encoding="utf-8")
+    _git(origin, "add", "scripts")
+    _commit(origin, "Scripts")
+    _git(installed, "pull")
+    (origin / "frontend").mkdir()
+    (origin / "frontend" / "index.html").write_text("page", encoding="utf-8")
+    _git(origin, "add", "frontend")
+    _commit(origin, "Page")
+    scripts = None
+    if loaded is not None:
+        file = installed / "loaded.mjs"
+        file.write_text(loaded, encoding="utf-8")
+        scripts = {"scripts/run.mjs": _git(installed, "hash-object", "loaded.mjs")}
+    service = UpdateService(GitCodeRepository(Path(GIT), installed), FakeClock(), scripts)
+
+    service.check_if_due()
+
+    assert service.status().brings == (("page", "start_scripts") if named else ("page",))
 
 
 def test_own_commits_are_nothing_that_an_update_brings(installed: Path) -> None:

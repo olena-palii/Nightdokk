@@ -12,8 +12,6 @@ import nightdokk
 from nightdokk.bootstrap import build_app_from_env, main
 from support import GIT
 
-_REPOSITORY = Path(__file__).parents[2]
-
 
 @pytest.fixture
 def podman_calls(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
@@ -109,9 +107,6 @@ def copy_code(folder: Path) -> Path:
     source = folder / "backend" / "src"
     shutil.copytree(Path(nightdokk.__file__).parent, source / "nightdokk")
     subprocess.run([GIT, "init", "-b", "main", folder], check=True, capture_output=True)
-    scripts = Path("scripts/updates")
-    (folder / scripts).mkdir(parents=True)
-    shutil.copy(_REPOSITORY / scripts / "start-files.json", folder / scripts)
     return source
 
 

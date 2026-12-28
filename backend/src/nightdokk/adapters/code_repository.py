@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from contextlib import suppress
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -92,3 +93,9 @@ class GitCodeRepository:
         changed = self._run(*_NO_MONITOR, *names, commit, latest)
         changed_files = tuple(name for name in changed.split("\0") if name)
         return MainComparison(ahead, behind, missing, changed_files)
+
+    def has_files(self, commit: str, files: Mapping[str, str | None]) -> bool:
+        listed = self._run("ls-tree", "-z", commit, "--", *files).split("\0")
+        entries = (entry.partition("\t") for entry in listed if entry)
+        found = {path: facts.split()[2] for facts, _, path in entries}
+        return all(found.get(path) == git_id for path, git_id in files.items())

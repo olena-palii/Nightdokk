@@ -19,8 +19,8 @@ from fastapi import FastAPI
 from starlette.types import Lifespan
 
 from nightdokk import __version__
+from nightdokk.adapters import env
 from nightdokk.adapters.code_repository import GitCodeRepository
-from nightdokk.adapters.env import load_feature_flags_from_env, load_podman_limits_from_env
 from nightdokk.adapters.host import LocalHost
 from nightdokk.adapters.lan import LinkSocket, NoHomeNetworkError, home_address, when_stdin_closes
 from nightdokk.adapters.podman import LocalPodmanNode, image_is_old
@@ -46,7 +46,7 @@ from nightdokk.adapters.sqlite.sessions import (
     SqliteSessionRepository,
 )
 from nightdokk.adapters.sqlite.usage import SqliteLimitRepository, SqliteTokenUsageRepository
-from nightdokk.adapters.update_command import NodeUpdateCommand, start_scripts
+from nightdokk.adapters.update_command import NodeUpdateCommand
 from nightdokk.adapters.vcs import GitVcsAdapter
 from nightdokk.adapters.web_build import build_product_pages
 from nightdokk.adapters.yaml_loader import load_orchestrator_yaml
@@ -308,7 +308,7 @@ def _compose(
         ),
     )
     code = None if runtime.code is None else GitCodeRepository(git_binary, runtime.code)
-    version = updates.install(app, code, clock, start_scripts(_CODE_FOLDER))
+    version = updates.install(app, code, clock, env.load_start_scripts_from_env(os.environ))
     commit_of_folder = None if code is None else code.commit
     running = installation.RunningVersion(commit_of_folder, version.status, runtime.image_is_old)
     installation.install(app, runtime.update_command, running)
@@ -366,14 +366,14 @@ def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, Se
         refuse_unknown_migrations(database_path)
 
     return _compose(
-        flags=load_feature_flags_from_env(),
+        flags=env.load_feature_flags_from_env(),
         database=database,
         git_binary=Path(git_binary),
         runtime=SessionRuntime(
             execution=LocalPodmanNode(
                 podman,
                 uuid5(NAMESPACE_URL, database_path.as_uri()),
-                limits=load_podman_limits_from_env(os.environ),
+                limits=env.load_podman_limits_from_env(os.environ),
             ),
             providers={
                 "claude": ClaudeProvider("claude"),
@@ -451,7 +451,7 @@ def _doctor(options: list[str]) -> int:
         backend_port=arguments.backend_port,
         frontend_port=arguments.frontend_port,
         platform=sys.platform,
-        session_memory_mb=load_podman_limits_from_env(os.environ).memory_mb,
+        session_memory_mb=env.load_podman_limits_from_env(os.environ).memory_mb,
     )
     return doctor.run(LocalHost(), SystemClock(), setup, as_json=arguments.json)
 

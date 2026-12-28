@@ -29,7 +29,7 @@ _PACKAGES = {"backend/uv.lock", "backend/.python-version", "frontend/package-loc
 
 def _kind_of(path: str, start_scripts: Collection[str]) -> ChangeKind | None:
     if path in start_scripts:
-        return "start_scripts"
+        return None
     if path in _PACKAGES:
         return "packages"
     if path.startswith("containers/"):
@@ -43,8 +43,12 @@ def _kind_of(path: str, start_scripts: Collection[str]) -> ChangeKind | None:
     return "code"
 
 
-def kinds_of(paths: Iterable[str], start_scripts: Collection[str]) -> tuple[ChangeKind, ...]:
+def kinds_of(
+    paths: Iterable[str], start_scripts: Collection[str], *, starts_again: bool
+) -> tuple[ChangeKind, ...]:
     found = {_kind_of(path, start_scripts) for path in paths}
+    if starts_again:
+        found.add("start_scripts")
     return tuple(kind for kind in _ORDER if kind in found)
 
 
