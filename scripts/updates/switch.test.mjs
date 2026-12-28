@@ -101,6 +101,18 @@ test('changes of the session image and of the supervisor are reported', async (c
   assert.deepEqual([update().image, update().startAgain], [true, ['scripts/run.mjs']]);
 });
 
+test('a changed session image is reported once, not again by the next update', async (context) => {
+  const { installed, project, store, update, start } = world(context, { files: { 'containers/Containerfile': 'two' } });
+  const { next, accept } = start();
+  accept(await next());
+  assert.equal(update().image, true);
+  const later = { commit: 'd'.repeat(40), folder: `${installed}-later` };
+  write(later.folder, { 'containers/Containerfile': 'two', 'frontend/dist/index.html': 'later pages' });
+  store.change((state) => ({ ...state, update: { id: 'two', project, phase: 'ready', to: later } }));
+  accept(await next());
+  assert.deepEqual([update().phase, update().image], ['done', false]);
+});
+
 test('a running version is asked to stop once, after the switch is saved', async (context) => {
   const { project, installed, update, disk, seconds, restarts, start } = world(context);
   const { next, accept } = start();

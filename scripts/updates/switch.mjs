@@ -56,7 +56,6 @@ export class VersionSwitch {
   #databasePath;
   #failure = null;
   #follow;
-  #image;
   #lock;
   #open = null;
   #serving = false;
@@ -76,7 +75,6 @@ export class VersionSwitch {
     this.#follow = follow;
     this.#before = code;
     this.#sources = sourcesOf(code);
-    this.#image = imageOf(code);
   }
 
   close() {
@@ -211,7 +209,7 @@ export class VersionSwitch {
     if (this.#failure) return { phase: 'failed', problem: this.#failure.problem };
     const now = sourcesOf(folder);
     const startAgain = SUPERVISOR_FILES.filter((file) => now[file] !== this.#sources[file]);
-    return { phase: 'done', problem: null, startAgain, image: imageOf(folder) !== this.#image };
+    return { phase: 'done', problem: null, startAgain, image: imageOf(folder) !== imageOf(this.#open.from.folder) };
   }
 
   #failed(problem) {
