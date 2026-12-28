@@ -286,20 +286,22 @@ Before an update changes the database schema, Nightdokk copies the database to `
    echo "$names" | shasum -a 256 | cut -c1-8
    ```
 
-5. Go to the database's folder (`data/` by default). That copy, such as `schema-006-1a2b3c4d.db`, must be the newest one that `ls -t backups/schema-*` shows. If a newer one is there, the database was used by a newer version after it, for example with `npm start -- --here`. Then repeat steps 3 and 4 with the commit of that version, or you lose what was saved since. Replace the database with the copy. Remove the `-wal` and `-shm` files too, or SQLite applies the newer changes to the copy:
+5. The copy must belong to the version that worked last, because what was saved after it is lost. Normally that is the version from step 2. Only if you worked in a newer version after it, for example with `npm start -- --here`, repeat steps 3 and 4 with the commit of that version. Newer copies in `backups/` can also come from versions that never started. Leave those alone.
+
+6. In the database's folder (`data/` by default), replace the database with that copy, such as `schema-006-1a2b3c4d.db`. Remove the `-wal` and `-shm` files too, or SQLite applies the newer changes to the copy:
 
    ```sh
    rm -f nightdokk.db-wal nightdokk.db-shm
    cp backups/schema-006-1a2b3c4d.db nightdokk.db
    ```
 
-6. In the same folder, remove the record of the update. Without it `npm start` runs your checkout, which now has the old version. With it Nightdokk goes on with the new one:
+7. In the same folder, remove the record of the update. Without it `npm start` runs your checkout, which now has the old version. With it Nightdokk goes on with the new one:
 
    ```sh
    rm -f nightdokk.db.versions/state.db
    ```
 
-7. Run `npm start` in the project folder. After a later `npm run update` it starts installed versions again.
+8. Run `npm start` in the project folder. After a later `npm run update` it starts installed versions again.
 
 Whatever was saved after the copy was made is lost. If the update added no migration, there is nothing to restore.
 
