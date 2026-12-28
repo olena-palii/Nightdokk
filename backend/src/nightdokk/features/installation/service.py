@@ -22,6 +22,8 @@ _NOT_BY_NPM_START = (
     "Nightdokk cannot update itself the way it was started. "
     "Stop it on the computer and run npm start."
 )
+_BUILD_IMAGE = "npm run image:build"
+_BUILD_OWN_IMAGE = "npm run image:build -- --here"
 
 
 class UpdateRefusedError(RuntimeError):
@@ -39,6 +41,7 @@ class RunningVersion:
     commit_of_folder: Callable[[], str] | None
     status: Callable[[], UpdateStatus]
     image_is_old: Callable[[], bool]
+    is_the_checkout: bool
 
 
 class InstallationService:
@@ -51,6 +54,7 @@ class InstallationService:
         self._commit_of_folder = running.commit_of_folder
         self._version = running.status
         self._image_is_old = running.image_is_old
+        self._build_image = _BUILD_OWN_IMAGE if running.is_the_checkout else _BUILD_IMAGE
 
     def _checked_command(self) -> tuple[UpdateCommand, str]:
         if self._command is None:
@@ -62,6 +66,9 @@ class InstallationService:
             raise UpdateRefusedError(_OTHER_CODE)
         return self._command, running
 
+    def _image_command(self) -> str | None:
+        return self._build_image if self._image_is_old() else None
+
     def status(self) -> Installation:
         version = self._version()
         try:
@@ -70,7 +77,7 @@ class InstallationService:
             return Installation(
                 blocked=str(refused),
                 running_commit=version.commit,
-                image_is_old=self._image_is_old(),
+                image_command=self._image_command(),
             )
         stored = _read(command)
         shown = installation_of(stored, running)
@@ -80,7 +87,7 @@ class InstallationService:
             "blocked": blocked,
             "running_commit": running,
             "run": run,
-            "image_is_old": self._image_is_old(),
+            "image_command": self._image_command(),
         }
         return Installation.model_validate({**dict(shown), **more})
 

@@ -101,11 +101,11 @@ function Contents() {
 }
 
 function OldImage({ value }: { value: Installation }) {
-  if (!value.image_is_old || isUnderWay(value)) return null;
+  if (value.image_command === null || isUnderWay(value)) return null;
   return (
     <p className="text-style-body font-semibold">
-      At the computer: Run npm run image:build, or npm run image:build -- --here if you started Nightdokk with --here. The session image is
-      missing or was not built for this version, so new agents may not work.
+      At the computer: Run {value.image_command}. The session image is missing or was not built for this version, so new agents may not
+      work.
     </p>
   );
 }

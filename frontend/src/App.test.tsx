@@ -46,7 +46,7 @@ const notStarted = {
   running_commit: currentVersion.commit,
   start_again: false,
   run: null,
-  image_is_old: false,
+  image_command: null,
 };
 
 const waitingRun = {
@@ -240,9 +240,9 @@ describe('the product Settings page', () => {
     });
 
     it('asks for a new session image until the image fits the version', async () => {
-      await answers({ phase: 'done', short_commit: 'b52a1f8', image_is_old: true });
+      await answers({ phase: 'done', short_commit: 'b52a1f8', image_command: 'npm run image:build' });
       expect(screen.getByText(/At the computer: Run npm run image:build/)).toBeInTheDocument();
-      await answers({ phase: 'preparing', step: 'downloading', image_is_old: true });
+      await answers({ phase: 'preparing', step: 'downloading', image_command: 'npm run image:build' });
       expect(screen.queryByText(/image:build/)).not.toBeInTheDocument();
       await answers({ phase: 'done', short_commit: 'b52a1f8' });
       expect(screen.queryByText(/image:build/)).not.toBeInTheDocument();

@@ -311,7 +311,9 @@ def _compose(
     code = None if runtime.code is None else GitCodeRepository(git_binary, runtime.code)
     version = updates.install(app, code, clock, env.load_start_scripts_from_env(os.environ))
     commit_of_folder = None if code is None else code.commit
-    running = installation.RunningVersion(commit_of_folder, version.status, runtime.image_is_old)
+    running = installation.RunningVersion(
+        commit_of_folder, version.status, runtime.image_is_old, runtime.home == runtime.code
+    )
     installation.install(app, runtime.update_command, running)
     return app, service
 
@@ -327,15 +329,8 @@ def build_app(
     return app
 
 
-def _required_env(name: str) -> str:
-    value = os.environ.get(name)
-    if not value:
-        raise RuntimeError(f"{name} environment variable must be set")
-    return value
-
-
 def _database_files_from_env() -> DatabaseFiles:
-    path = Path(_required_env("NIGHTDOKK_DB_PATH")).resolve()
+    path = Path(env.required("NIGHTDOKK_DB_PATH")).resolve()
     backups = os.environ.get("NIGHTDOKK_BACKUP_DIR")
     return DatabaseFiles(path, Path(backups).resolve() if backups else None)
 
@@ -360,7 +355,7 @@ def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, Se
     if podman_binary is None:
         raise RuntimeError("podman binary not found on PATH")
     podman = Path(podman_binary)
-    image = _required_env("NIGHTDOKK_SESSION_IMAGE")
+    image = env.required("NIGHTDOKK_SESSION_IMAGE")
     database_path = database.path
     lock_database(database_path)
     if only_known_database:
@@ -447,7 +442,7 @@ def _doctor(options: list[str]) -> int:
     setup = doctor.DoctorSetup(
         database=database.path,
         backups=database.backups,
-        image=_required_env("NIGHTDOKK_SESSION_IMAGE"),
+        image=env.required("NIGHTDOKK_SESSION_IMAGE"),
         repository=_CODE_FOLDER,
         backend_port=arguments.backend_port,
         frontend_port=arguments.frontend_port,

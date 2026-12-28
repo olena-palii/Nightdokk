@@ -63,27 +63,37 @@ from nightdokk.bootstrap import build_app_from_env
 from nightdokk.features.doctor import service
 app = build_app_from_env()
 service.image_source_hash = lambda _: "changed by a git pull"
-print(TestClient(app).get("/api/updates/installation").json()["image_is_old"])
+print(TestClient(app).get("/api/updates/installation").json()["image_command"])
 """
 
 
-@pytest.mark.parametrize(("source", "old"), [("other", "True"), (None, "False")])
-def test_the_page_learns_from_podman_whether_the_session_image_is_old(
-    tmp_path: Path, podman_calls: Path, source: str | None, old: str
+@pytest.mark.parametrize(
+    ("source", "project", "command"),
+    [
+        ("other", REPOSITORY, "npm run image:build -- --here"),
+        ("other", REPOSITORY.parent, "npm run image:build"),
+        (None, REPOSITORY, "None"),
+    ],
+)
+def test_the_page_learns_how_to_build_an_old_session_image(
+    podman_calls: Path, source: str | None, project: Path, command: str
 ) -> None:
-    podman = tmp_path / "bin" / "podman"
+    folder = podman_calls.parent
+    podman = folder / "bin" / "podman"
     label = image_label(REPOSITORY) if source is None else f"{IMAGE_LABEL}={source}"
     podman.write_text(f'#!/bin/sh\necho "$@" >> "{podman_calls}"\necho "{label}"\n')
 
+    database = str(folder / "data" / "dock.db")
+    folders = {"NIGHTDOKK_DB_PATH": database, "NIGHTDOKK_PROJECT_DIR": str(project)}
     done = subprocess.run(
         [sys.executable, "-c", SHOW_IMAGE],
-        env={**os.environ, "NIGHTDOKK_DB_PATH": str(tmp_path / "data" / "dock.db")},
+        env={**os.environ, **folders},
         check=True,
         capture_output=True,
         text=True,
     )
 
-    assert done.stdout.split()[-1] == old
+    assert done.stdout.splitlines()[-1] == command
     asked = podman_calls.read_text(encoding="utf-8")
     assert "image exists image\n" in asked
 

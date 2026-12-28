@@ -83,7 +83,7 @@ def _app(
     running = UpdateStatus.model_validate({**dict(BEHIND), **version})
     app = FastAPI()
     commit_of_folder = folder or (lambda: running.commit or "")
-    read = RunningVersion(commit_of_folder, lambda: running, lambda: False)
+    read = RunningVersion(commit_of_folder, lambda: running, lambda: False, False)
     installation = InstallationService(command, read)
     app.include_router(build_installation_router(installation))
     return app
@@ -145,14 +145,21 @@ def test_a_switch_that_nobody_continues_is_shown_as_stuck(
 
 
 @pytest.mark.parametrize("command", [FakeCommand(), None])
-def test_an_old_session_image_is_shown_until_it_is_built(command: FakeCommand | None) -> None:
+@pytest.mark.parametrize(
+    ("checkout", "build"),
+    [(False, "npm run image:build"), (True, "npm run image:build -- --here")],
+)
+def test_the_page_names_the_command_for_an_old_image_until_it_is_built(
+    command: FakeCommand | None, checkout: bool, build: str
+) -> None:
     is_old = Mock(side_effect=[True, False])
     app = FastAPI()
-    service = InstallationService(command, RunningVersion(lambda: OLD, lambda: BEHIND, is_old))
+    running = RunningVersion(lambda: OLD, lambda: BEHIND, is_old, checkout)
+    service = InstallationService(command, running)
     app.include_router(build_installation_router(service))
     page = _local(app)
 
-    assert [_shown(page)["image_is_old"] for _ in range(2)] == [True, False]
+    assert [_shown(page)["image_command"] for _ in range(2)] == [build, None]
 
 
 @pytest.mark.parametrize(

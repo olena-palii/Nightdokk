@@ -37,12 +37,11 @@ test('an image that cannot be built fails the command', (context) => {
   assert.equal(buildWith(context, 'old', { exit: 125 }).status, 125);
 });
 
-test('the running version builds the image of the new one, so an older new version cannot restart Podman', (context) => {
+test('the running version builds the image of the new one, with the hash of the new one', (context) => {
   const folder = mkdtempSync(path.join(tmpdir(), 'nightdokk-version-'));
   context.after(() => rmSync(folder, { recursive: true, force: true }));
-  mkdirSync(path.join(folder, 'containers'));
-  writeFileSync(path.join(folder, 'containers/Containerfile'), 'FROM scratch\n');
-  const source = imageSourceHash(path.join(folder, 'containers'));
-  assert.deepEqual(buildWith(context, source, { folder }), { status: 0, asked: null });
-  assert.ok(buildWith(context, imageSourceHash(), { folder }).asked.includes(`nightdokk.image_source=${source}`));
+  mkdirSync(path.join(folder, 'scripts'));
+  writeFileSync(path.join(folder, 'scripts/image-label.mjs'), "export const imageSourceHash = () => 'its-own-hash';\n");
+  assert.deepEqual(buildWith(context, 'its-own-hash', { folder }), { status: 0, asked: null });
+  assert.match(buildWith(context, imageSourceHash(), { folder }).asked, /^build .*nightdokk.image_source=its-own-hash /);
 });

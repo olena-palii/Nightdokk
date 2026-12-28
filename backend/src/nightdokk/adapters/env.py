@@ -10,6 +10,13 @@ _LIMIT_VARIABLES = {"cpus": "NIGHTDOKK_SESSION_CPUS", "memory_mb": "NIGHTDOKK_SE
 _START_SCRIPTS = TypeAdapter(dict[str, str | None])
 
 
+def required(name: str) -> str:
+    value = os.environ.get(name)
+    if not value:
+        raise RuntimeError(f"{name} environment variable must be set")
+    return value
+
+
 def load_feature_flags_from_env() -> FeatureFlags:
     return FeatureFlags.from_env_mapping(os.environ)
 
