@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { chosenVersion } from './choice.mjs';
 import { UpdateStore, versionsFolder } from './store.mjs';
 import { SUPERVISOR_FILES, VersionSwitch } from './switch.mjs';
-import { commit, git, projectWithRemote, saveMigrations, write } from './testing.mjs';
+import { git, projectWithRemote, saveMigrations, write } from './testing.mjs';
 
 const REPOSITORY = path.resolve(import.meta.dirname, '../..');
 
@@ -404,15 +404,6 @@ test('the versions stay in the same place once the folder of the database is mad
   assert.equal(versionsFolder(databasePath), before);
   writeFileSync(databasePath, '');
   assert.equal(versionsFolder(databasePath), before);
-});
-
-test('other code in the folder of the healthy version is noticed', async (context) => {
-  const { project, start } = world(context);
-  const { accept, isChanged } = start({ follow: false });
-  accept(project);
-  assert.equal(isChanged(project), false);
-  commit(project, { 'version.txt': 'pulled' });
-  assert.equal(isChanged(project), true);
 });
 
 test('only one Nightdokk at a time uses a database', (context) => {

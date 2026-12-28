@@ -1,8 +1,8 @@
-import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { readPages } from '../site.mjs';
+import { commitOf } from '../supervisor.mjs';
 import { isInstalled, isLost, unknownMigrations } from './choice.mjs';
 import { holdLock, isOpen, UpdateStore, versionsFolder } from './store.mjs';
 
@@ -35,15 +35,8 @@ function sourcesOf(folder) {
   return Object.fromEntries(SUPERVISOR_FILES.map((file) => [file, hashOf(file)]));
 }
 
-function commitOf(folder) {
-  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
-  const { status, stdout } = spawnSync('git', ['rev-parse', '--verify', 'HEAD'], { cwd: folder, encoding: 'utf8', env });
-  return status === 0 ? stdout.trim() : null;
-}
-
 export class VersionSwitch {
   #before;
-  #commit = null;
   #complained = false;
   #databasePath;
   #failure = null;
@@ -93,7 +86,6 @@ export class VersionSwitch {
       next: (_folder, tools) => this.#next(tools),
       accept: (folder) => this.#accept(folder),
       failed: (problem) => this.#failed(problem),
-      isChanged: (folder) => commitOf(folder) !== this.#commit,
     };
   }
 
@@ -207,7 +199,6 @@ export class VersionSwitch {
       console.log(this.#failure ? 'The version before the update is running again' : `Version ${to.commit.slice(0, 7)} is running`);
     }
     this.#before = folder;
-    this.#commit = commitOf(folder);
     this.#open = null;
     this.#failure = null;
     this.#serving = true;

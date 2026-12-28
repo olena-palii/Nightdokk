@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 
 export const RESTART_EXIT_CODE = 75;
@@ -17,6 +17,12 @@ const STOP_SIGNALS = ['SIGTERM', 'SIGINT', 'SIGHUP', 'SIGQUIT'];
 const TRY_MS = 2_000;
 const PAUSE_MS = 250;
 const GROUP_PAUSE_MS = 20;
+
+export function commitOf(folder) {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
+  const { status, stdout } = spawnSync('git', ['rev-parse', '--verify', 'HEAD'], { cwd: folder, encoding: 'utf8', env });
+  return status === 0 ? stdout.trim() : null;
+}
 
 async function answers(url, signal) {
   while (!signal.aborted) {
@@ -52,7 +58,8 @@ export async function endGroup(leader, waitMs) {
   return false;
 }
 
-const ONE_VERSION = { next: (folder) => folder, accept: () => {}, failed: () => false, isChanged: () => false };
+const versionOf = (folder) => `${commitOf(folder)} in ${folder}`;
+const ONE_VERSION = { next: (folder) => folder, accept: () => {}, failed: () => false };
 
 export class Supervisor {
   #backend = null;
@@ -73,12 +80,12 @@ export class Supervisor {
     this.#limits = { ...LIMITS, ...limits };
   }
 
-  async run(first, { onHealthy = () => {}, onRestart = () => {}, versions: given } = {}) {
-    const versions = { ...ONE_VERSION, ...given };
+  async run(first, { onHealthy = () => {}, onRestart = () => {}, versions = ONE_VERSION } = {}) {
     let restarts = [];
     let crashes = 0;
     let healthySince = null;
-    let healthyFolder = null;
+    let version = null;
+    let counted = null;
     let folder = first;
     const show = (pages) => {
       healthySince = Date.now();
@@ -93,7 +100,7 @@ export class Supervisor {
       console.error(`The backend ended with ${code}. It is started again in ${wait / 1000} seconds`);
       onRestart();
       await pause(wait);
-      if (this.#stopping || !versions.isChanged(folder)) return true;
+      if (this.#stopping || versionOf(folder) === version) return true;
       console.error(`The code in ${folder} changed since the start, so Nightdokk stops. Run npm start to use it`);
       return false;
     };
@@ -104,6 +111,7 @@ export class Supervisor {
       if (this.#stopping) return 0;
       if (folder === null) return 1;
       this.#restartAsked = false;
+      version = versionOf(folder);
       const { healthy, code, asked, problem } = await this.#start(folder, { accept: versions.accept, onHealthy: show });
       if (this.#stopping) return 0;
       if (!healthy) {
@@ -112,8 +120,8 @@ export class Supervisor {
         return code === RESTART_EXIT_CODE ? 1 : code || 1;
       }
       if (this.#left) return 1;
-      if (folder !== healthyFolder || Date.now() - healthySince >= this.#limits.stableMs) crashes = 0;
-      healthyFolder = folder;
+      if (version !== counted || Date.now() - healthySince >= this.#limits.stableMs) crashes = 0;
+      counted = version;
       if (this.#restartAsked) {
         onRestart();
         continue;

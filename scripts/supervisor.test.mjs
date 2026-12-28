@@ -8,6 +8,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { freePort } from './ports.mjs';
 import { Supervisor } from './supervisor.mjs';
+import { commit, projectWithRemote } from './updates/testing.mjs';
 
 const FAKE_BACKEND = `
 import { spawn } from 'node:child_process';
@@ -44,7 +45,10 @@ function isRunning(pid) {
   }
 }
 
-async function world(context, { orders = {}, limits = {}, command = null, buildPages, versions, onRestart = () => {} } = {}) {
+async function world(
+  context,
+  { orders = {}, limits = {}, command = null, buildPages, versions, folder = '/code', onRestart = () => {} } = {},
+) {
   const root = mkdtempSync(path.join(tmpdir(), 'nightdokk-supervisor-'));
   const script = path.join(root, 'backend.mjs');
   writeFileSync(script, FAKE_BACKEND);
@@ -91,7 +95,7 @@ async function world(context, { orders = {}, limits = {}, command = null, buildP
     rmSync(root, { recursive: true, force: true });
   });
   const run = () =>
-    supervisor.run('/code', {
+    supervisor.run(folder, {
       versions,
       onHealthy: (pages) => happens(`healthy ${++seen.healthy}`).resolve(pages),
       onRestart: () => {
@@ -257,38 +261,71 @@ test('the start after a crash waits for the pause', async (context) => {
   assert.equal(await ended, 0);
 });
 
-test('crashes of the version before do not count for a new one', async (context) => {
-  const crashes = [1, 2].map(() => Promise.withResolvers());
-  const orders = { 'serving 1': crashes[0].promise, 'serving 2': crashes[1].promise };
-  const folders = ['/old', '/new', '/new'];
-  const { supervisor, seen, run, happens } = await world(context, {
-    orders,
-    limits: { crashPausesMs: [1] },
-    versions: { next: () => folders.shift() },
+for (const [other, isOther] of [
+  ['another folder', { folders: ['/old', '/new', '/new'] }],
+  ['another commit in the same folder', { pulls: true }],
+]) {
+  test(`crashes of the version before do not count for ${other}`, async (context) => {
+    const { project } = projectWithRemote(context);
+    const crashes = [1, 2, 3].map(() => Promise.withResolvers());
+    const orders = Object.fromEntries(crashes.map(({ promise }, index) => [`serving ${index + 1}`, promise]));
+    const folders = isOther.folders ?? [project, project, project, project];
+    const { supervisor, seen, run, happens } = await world(context, {
+      orders,
+      limits: { crashPausesMs: [1] },
+      versions: { next: () => folders.shift(), accept: () => {}, failed: () => false },
+    });
+    const ended = run();
+    await happens('healthy 1');
+    crashes[0].resolve('exit 3');
+    await happens('healthy 2');
+    let last = 2;
+    if (isOther.pulls) {
+      commit(project, { 'version.txt': 'pulled' });
+      crashes[1].resolve('exit 75');
+      await happens('healthy 3');
+      last = 3;
+    }
+    crashes[last - 1].resolve('exit 3');
+    await happens(`healthy ${last + 1}`);
+    assert.equal(seen.pids.length, last + 1);
+    supervisor.stop();
+    assert.equal(await ended, 0);
   });
-  const ended = run();
-  for (const [index, { resolve }] of crashes.entries()) {
-    await happens(`healthy ${index + 1}`);
-    resolve('exit 3');
-  }
-  await happens('healthy 3');
-  assert.deepEqual(seen.folders, ['/old', '/new', '/new']);
-  supervisor.stop();
-  assert.equal(await ended, 0);
-});
+}
 
 test('a crash does not start other code that came into the folder', async (context) => {
+  const { project } = projectWithRemote(context);
   const crash = Promise.withResolvers();
   const { seen, run, happens } = await world(context, {
     orders: { 'serving 1': crash.promise },
     limits: { crashPausesMs: [1] },
-    versions: { isChanged: (folder) => folder === '/code' },
+    folder: project,
   });
   const ended = run();
   await happens('healthy 1');
+  commit(project, { 'version.txt': 'pulled' });
   crash.resolve('exit 3');
   assert.equal(await ended, 3);
   assert.equal(seen.pids.length, 1);
+});
+
+test('new code that a restart loads on purpose may fail once and is tried again', async (context) => {
+  const { project } = projectWithRemote(context);
+  const again = Promise.withResolvers();
+  const { supervisor, seen, run, happens } = await world(context, {
+    orders: { 'serving 1': again.promise, 'booted 2': 'exit 4' },
+    limits: { crashPausesMs: [1] },
+    folder: project,
+  });
+  const ended = run();
+  await happens('healthy 1');
+  commit(project, { 'version.txt': 'pulled' });
+  again.resolve('exit 75');
+  await happens('healthy 2');
+  assert.equal(seen.pids.length, 3);
+  supervisor.stop();
+  assert.equal(await ended, 0);
 });
 
 test('a stop during the pause after a crash starts nothing', { timeout: 10_000 }, async (context) => {
