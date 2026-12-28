@@ -1,7 +1,9 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { api } from '@/api/client';
 import type { UpdatesStore } from '@/store/updates';
 import { useLiveData } from './useLiveData';
+
+const CHECK_MS = 65_000;
 
 type Version = UpdatesStore['version'];
 type RunningVersion = Extract<Version, { status: 'ready' }>['value'];
@@ -13,6 +15,25 @@ function versionOf(data: RunningVersion | null, problem: unknown): Version {
 }
 
 export function useApiUpdates(): UpdatesStore {
-  const { data, problem } = useLiveData(api.updates, { everyMs: 10_000 });
-  return useMemo(() => ({ version: versionOf(data, problem) }), [data, problem]);
+  const { data, problem, change } = useLiveData(api.updates, { everyMs: 10_000 });
+  const [checking, setChecking] = useState(false);
+  const [checkProblem, setCheckProblem] = useState<string | null>(null);
+
+  const checkNow = useCallback(async () => {
+    setChecking(true);
+    setCheckProblem(null);
+    try {
+      const checked = await api.checkForUpdates(AbortSignal.timeout(CHECK_MS));
+      change(() => checked);
+    } catch (error) {
+      setCheckProblem(error instanceof Error ? error.message : String(error));
+    } finally {
+      setChecking(false);
+    }
+  }, [change]);
+
+  return useMemo(
+    () => ({ version: versionOf(data, problem), checking, checkProblem, checkNow: () => void checkNow() }),
+    [data, problem, checking, checkProblem, checkNow],
+  );
 }

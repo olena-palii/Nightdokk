@@ -16,7 +16,7 @@ from nightdokk.adapters.code_repository import GitCodeRepository
 from nightdokk.app.session_host import SessionStorage
 from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
 from nightdokk.core.flags import FeatureFlags
-from nightdokk.core.ports import VcsError
+from nightdokk.core.ports import MainComparison, VcsError
 from nightdokk.features.updates.service import NpmStart, UpdateService
 from support import GIT
 
@@ -685,3 +685,71 @@ def test_a_request_never_fetches(tmp_path: Path, installed: Path) -> None:
 
     assert states == ["checking"] * 3
     assert _git(installed, "for-each-ref", "refs/nightdokk") == ""
+
+
+def test_check_now_does_not_wait_for_the_next_check_and_moves_it(
+    origin: Path, installed: Path
+) -> None:
+    clock = FakeClock()
+    service = _service(installed, clock)
+    service.check_if_due()
+    _commit(origin, "Newer")
+    clock.offset += timedelta(minutes=20)
+    service.check_if_due()
+    assert service.status().state == "up_to_date"
+
+    checked = service.check_now()
+
+    assert (checked.state, checked.behind, checked.checked_at) == ("behind", 1, clock.now())
+    assert service.status() == checked
+    _commit(origin, "Newest")
+    clock.offset += timedelta(minutes=29)
+    service.check_if_due()
+    assert service.status().behind == 1
+    clock.offset += timedelta(minutes=1)
+    service.check_if_due()
+    assert service.status().behind == 2
+
+
+class _HeldRepository(GitCodeRepository):
+    def __init__(self, folder: Path) -> None:
+        super().__init__(Path(GIT), folder)
+        self.fetched, self.newer_shown = Event(), Event()
+        self.comparisons = 0
+
+    def compare_with_main(self, commit: str, latest: str, limit: int) -> MainComparison:
+        self.comparisons += 1
+        if self.comparisons == 1:
+            self.fetched.set()
+            self.newer_shown.wait(1)
+        return super().compare_with_main(commit, latest, limit)
+
+
+def test_a_check_under_way_never_replaces_a_newer_result(origin: Path, installed: Path) -> None:
+    code = _HeldRepository(installed)
+    service = UpdateService(code, FakeClock(), NpmStart(START_SCRIPTS))
+    background = Thread(target=service.check_if_due, daemon=True)
+    background.start()
+    assert code.fetched.wait(20)
+    _commit(origin, "Newer")
+
+    pressed = service.check_now()
+    code.newer_shown.set()
+    background.join(20)
+
+    assert (pressed.state, service.status().state, code.comparisons) == ("behind", "behind", 2)
+
+
+def test_a_page_checks_now_and_a_page_of_another_site_cannot(
+    tmp_path: Path, origin: Path, installed: Path
+) -> None:
+    here = "http://localhost:8000"
+    page = TestClient(_app(tmp_path, installed), base_url=here, client=("127.0.0.1", 50000))
+    _commit(origin, "Newer")
+
+    refused = page.post("/api/updates/check", headers={"Origin": "http://example.com"})
+    assert (refused.status_code, page.get("/api/updates").json()["state"]) == (403, "checking")
+
+    checked = page.post("/api/updates/check", headers={"Origin": here})
+    assert (checked.status_code, checked.json()["behind"]) == (200, 1)
+    assert page.get("/api/updates").json() == checked.json()

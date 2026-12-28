@@ -76,6 +76,7 @@ class UpdateService:
         self._clock = clock
         self._next_check: datetime | None = None
         self._stopped = Event()
+        self._checking = Lock()
         self._fetching = Lock()
         self._startup = self._at_startup(code)
         self._status = self._startup
@@ -99,12 +100,22 @@ class UpdateService:
             pass
 
     def check_if_due(self) -> None:
+        with self._checking:
+            self._check_main(only_if_due=True)
+
+    def check_now(self) -> UpdateStatus:
+        with self._checking:
+            self._check_main(only_if_due=False)
+        return self.status()
+
+    def _check_main(self, *, only_if_due: bool) -> None:
         shown = self._not_compared()
         if self._code is None or shown.commit is None:
             return
         if self._status.commit != shown.commit:
             self._status, self._next_check = shown, None
-        if self._next_check is not None and self._clock.now() < self._next_check:
+        due = self._next_check is None or self._clock.now() >= self._next_check
+        if only_if_due and not due:
             return
         succeeded = self._check(self._code, shown.commit)
         interval = _CHECK_INTERVAL if succeeded else _RETRY_INTERVAL

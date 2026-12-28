@@ -479,6 +479,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/updates/check': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['check_for_updates_api_updates_check_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/updates/installation': {
     parameters: {
       query?: never;
@@ -2015,6 +2031,25 @@ export interface operations {
     };
   };
   update_status_api_updates_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UpdateStatus'];
+        };
+      };
+    };
+  };
+  check_for_updates_api_updates_check_post: {
     parameters: {
       query?: never;
       header?: never;

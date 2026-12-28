@@ -603,6 +603,7 @@ model {
   control.features.doctor_database -[uses]-> control.core.ports 'uses'
   control.features.settings -[uses]-> control.services.retention 'turns backups on and off through'
   control.features.updates -[uses]-> control.core.ports 'reads the time and compares commits through'
+  control.features.updates -[uses]-> control.features.remote_access 'refuses other sites through'
   control.features.installation -[uses]-> control.features.updates 'reads the running version from'
   control.features.installation -[uses]-> control.features.remote_access 'refuses other sites through'
   control.features.installation -[uses]-> control.core.ports 'starts an update through'

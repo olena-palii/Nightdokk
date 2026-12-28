@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 import { formatAgo } from '@/domain/format';
 import { minutesSince } from '@/domain/remoteAccess';
-import { versionLabel, versionNote, type RunningVersion } from '@/domain/updates';
+import { versionNote, type RunningVersion } from '@/domain/updates';
 import { useInstallationStore } from '@/store/installation';
 import { useUpdatesStore } from '@/store/updates';
-import { TitledPanel, useNow } from '@/ui';
+import { Button, TitledPanel, useNow } from '@/ui';
 import { InstallPanel } from './InstallPanel';
+import { VersionLabel } from './VersionLabel';
 
 function Fact({ name, children }: { name: string; children: ReactNode }) {
   return (
@@ -16,8 +17,18 @@ function Fact({ name, children }: { name: string; children: ReactNode }) {
   );
 }
 
+function CheckNow() {
+  const { checking, checkNow } = useUpdatesStore();
+  return (
+    <Button disabled={checking} onClick={checkNow}>
+      {checking ? 'Checking…' : 'Check now'}
+    </Button>
+  );
+}
+
 function Version({ version }: { version: RunningVersion }) {
   const now = useNow();
+  const { checkProblem } = useUpdatesStore();
   return (
     <TitledPanel title="Version">
       <dl className="divide-y divide-divider">
@@ -25,8 +36,20 @@ function Version({ version }: { version: RunningVersion }) {
           {version.commit ? <span className="text-style-code break-all">{version.commit}</span> : 'Unknown'}
         </Fact>
         <Fact name="Status">
-          <p className="font-semibold">{versionLabel(version)}</p>
-          <p className="text-style-caption">{versionNote(version)}</p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-semibold">
+                <VersionLabel version={version} />
+              </p>
+              <p className="text-style-caption">{versionNote(version)}</p>
+            </div>
+            {version.commit ? <CheckNow /> : null}
+          </div>
+          {checkProblem === null ? null : (
+            <p role="alert" className="mt-2 text-style-body text-danger-text">
+              Nightdokk could not check now: {checkProblem}
+            </p>
+          )}
         </Fact>
         <Fact name="Last successful check">
           {version.checked_at ? formatAgo(minutesSince(version.checked_at, now)) : 'None since Nightdokk started'}
