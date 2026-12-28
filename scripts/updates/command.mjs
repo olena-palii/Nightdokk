@@ -84,15 +84,18 @@ export class UpdateCommand {
   }
 
   async #follow(store, { id }) {
-    if (isHeld(this.#versions, 'supervisor')) console.log('Update: switching');
+    if (!isHeld(this.#versions, 'supervisor')) return store.read().update;
+    console.log('Update: switching');
     const claimBy = Date.now() + this.#claimMs;
     while (true) {
       const { update } = store.read();
       if (update.id !== id || !isOpen(update) || update.problem) return update;
       const isLate = update.phase === 'ready' && Date.now() >= claimBy;
-      if (this.#programs.stopReason || isLate || !isHeld(this.#versions, 'supervisor')) return store.read().update;
+      if (this.#programs.stopReason || isLate || !isHeld(this.#versions, 'supervisor')) break;
       await delay(LOOK_MS);
     }
+    const { update } = store.read();
+    return { ...update, isUnfinished: update.id === id && update.phase === 'trying' };
   }
 
   async #prepare(store, to, runningCommit) {
@@ -189,7 +192,7 @@ export async function runUpdate(args, places) {
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => command.stop());
   process.stdout.on('error', () => {});
   const update = await command.run({ to, running }).catch((error) => ({ phase: 'failed', problem: error.message }));
-  const failed = Boolean(update.problem);
+  const failed = Boolean(update.problem || update.isUnfinished);
   for (const line of describe(update, update.phase === 'trying' && command.status().supervised))
     (failed ? console.error : console.log)(line);
   return failed ? 1 : 0;

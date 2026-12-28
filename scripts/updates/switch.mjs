@@ -138,13 +138,17 @@ export class VersionSwitch {
   #claim() {
     const state = this.#attempt(() => {
       const found = this.#store.read();
-      if (found.update?.phase !== 'ready') return found;
+      if (!isOpen(found.update) || (found.update.phase === 'trying' && !this.#serving)) return found;
       const from = { commit: commitOf(this.#before), folder: this.#before };
-      const claimed = this.#store.change(({ update, ...rest }) => ({
-        ...rest,
-        update: { ...update, phase: 'trying', problem: null, from },
-      }));
-      console.log(`Switching to version ${claimed.update.to.commit.slice(0, 7)}`);
+      const claimed = this.#store.change(({ update, ...rest }) => {
+        const failure = this.#incomplete(update);
+        const change = failure
+          ? { ...failure, phase: 'failed', finishedAt: new Date().toISOString() }
+          : { phase: 'trying', problem: null, from };
+        return { ...rest, update: { ...update, ...change } };
+      });
+      if (claimed.update.problem) console.error(claimed.update.problem);
+      else console.log(`Switching to version ${claimed.update.to.commit.slice(0, 7)}`);
       return claimed;
     });
     return state?.update?.phase === 'trying';

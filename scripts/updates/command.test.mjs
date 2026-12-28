@@ -401,7 +401,7 @@ test('the command ends when Nightdokk stops during the switch', async (context) 
     now('trying');
     supervisor.release();
   });
-  assert.equal(update.phase, 'trying');
+  assert.deepEqual([update.phase, update.isUnfinished], ['trying', true]);
   assert.equal(state().update.id, update.id);
   assert.deepEqual(folders(), [path.basename(update.to.folder)]);
 });

@@ -203,6 +203,22 @@ test('a corrected version takes the place of one that does not start', async (co
   assert.deepEqual([update().phase, store.read().current], ['done', corrected]);
 });
 
+test('a healthy version is not stopped for one whose site cannot be read', async (context) => {
+  for (const phase of ['ready', 'trying']) {
+    const { project, installed, from, to, store, update, seconds, restarts, start } = world(context);
+    store.change((state) => ({ ...state, update: null }));
+    const { next, accept } = start();
+    accept(await next());
+    rmSync(path.join(installed, 'frontend/dist'), { recursive: true });
+    store.change((state) => ({ ...state, update: { id: 'two', project, phase, to, from } }));
+    seconds(2);
+    assert.deepEqual([restarts(), update().phase, store.read().running], [0, 'failed', project]);
+    assert.match(update().problem, /not complete/);
+    context.mock.timers.reset();
+    context.mock.restoreAll();
+  }
+});
+
 test('a version whose site cannot be read is not started, so it cannot migrate the database', async (context) => {
   for (const phase of ['ready', 'trying']) {
     const { project, installed, update, start } = world(context, { phase });
