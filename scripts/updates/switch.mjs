@@ -35,7 +35,6 @@ export function sourcesOf(folder) {
 }
 
 export class VersionSwitch {
-  #backend = null;
   #before;
   #complained = false;
   #databasePath;
@@ -44,6 +43,7 @@ export class VersionSwitch {
   #lock;
   #open = null;
   #serving = false;
+  #shown = null;
   #sources;
   #store;
   #unsaved = null;
@@ -105,7 +105,7 @@ export class VersionSwitch {
   watch({ restart, showPages }) {
     const poll = setInterval(() => {
       if (!this.#serving || !this.#saveResult() || !this.#follow) return;
-      if (this.#changesOnlyThePage(showPages) || !this.#claim()) return;
+      if (!this.#claim(showPages)) return;
       this.#serving = false;
       restart();
     }, POLL_MS);
@@ -129,50 +129,41 @@ export class VersionSwitch {
     return !this.#unsaved;
   }
 
-  #keepsThisBackend(update) {
-    return this.#serving && update?.phase === 'ready' && update.keepsBackend === this.#backend && !this.#incomplete(update);
-  }
-
-  #changesOnlyThePage(showPages) {
-    let changes = false;
-    this.#attempt(() => {
-      const { update } = this.#store.read();
-      changes = this.#keepsThisBackend(update);
-      if (!changes) return;
-      const { id, project, to } = update;
-      if (to.folder !== this.#before) showPages(this.pagesOf(to.folder));
-      this.#before = to.folder;
-      const from = { commit: commitOf(this.#backend), folder: this.#backend };
-      const result = { ...this.#resultOf(to.folder), from, finishedAt: new Date().toISOString() };
-      this.#store.change((state) =>
-        state.update.id === id
-          ? { ...state, project, current: to, previous: from, page: to, update: { ...state.update, ...result } }
-          : state,
-      );
-      console.log(`The page of version ${to.commit.slice(0, 7)} is shown. Nightdokk did not restart, because nothing else changed`);
-    });
-    return changes;
-  }
-
-  #claim() {
+  #claim(showPages) {
     const state = this.#attempt(() => {
       const found = this.#store.read();
-      if (!isOpen(found.update) || (found.update.phase === 'trying' && !this.#serving)) return found;
-      const from = { commit: commitOf(this.#before), folder: this.#before };
-      const claimed = this.#store.change(({ update, ...rest }) => {
-        if (this.#keepsThisBackend(update)) return { ...rest, update };
-        const failure = this.#serving && this.#incomplete(update);
-        const change = failure
-          ? { ...failure, phase: 'failed', finishedAt: new Date().toISOString() }
-          : { phase: 'trying', problem: null, from };
-        return { ...rest, update: { ...update, ...change } };
-      });
-      if (claimed.update.phase === 'ready') return claimed;
-      if (claimed.update.problem) console.error(claimed.update.problem);
-      else console.log(`Switching to version ${claimed.update.to.commit.slice(0, 7)}`);
-      return claimed;
+      if (this.#isDecided(found)) return found;
+      const { update, ...rest } = this.#store.change((now) => (this.#isDecided(now) ? now : this.#decide(now, showPages)));
+      const version = update.to?.commit.slice(0, 7);
+      if (update.problem) console.error(update.problem);
+      else if (update.phase === 'trying') console.log(`Switching to version ${version}`);
+      else if (update.phase === 'done')
+        console.log(`The page of version ${version} is shown. Nightdokk did not restart, because nothing else changed`);
+      return { ...rest, update };
     });
     return state?.update?.phase === 'trying';
+  }
+
+  #isDecided({ update }) {
+    return !isOpen(update) || (update.phase === 'trying' && !this.#serving);
+  }
+
+  #decide(state, showPages) {
+    const { project, to, phase, keepsBackend } = state.update;
+    const folder = this.#shownFolder(state);
+    const from = { commit: commitOf(folder), folder };
+    const finishedAt = new Date().toISOString();
+    const decided = (change, versions) => ({ ...state, ...versions, update: { ...state.update, ...change } });
+    const failure = this.#serving && this.#incomplete(state.update);
+    if (failure) return decided({ ...failure, phase: 'failed', finishedAt });
+    if (!this.#serving || phase !== 'ready' || keepsBackend !== this.#before) return decided({ phase: 'trying', problem: null, from });
+    if (this.#shown !== to.folder) showPages(this.pagesOf(to.folder));
+    this.#shown = to.folder;
+    return decided({ ...this.#resultOf(to.folder), from, finishedAt }, { project, current: to, previous: from, page: to });
+  }
+
+  #shownFolder({ running, page }) {
+    return page && running === this.#before ? page.folder : this.#before;
   }
 
   async #next({ pause, stopping }) {
@@ -189,15 +180,16 @@ export class VersionSwitch {
     return null;
   }
 
-  #choose({ update }) {
-    let folder = this.#before;
+  #choose(state) {
+    const { update } = state;
+    let folder = this.#shownFolder(state);
     if (this.#follow && update?.phase === 'trying') {
       this.#open = update;
       if (this.#failure?.id !== update.id) this.#failure = this.#incomplete(update);
       if (this.#failure) console.error('The update failed, so the version before it starts again');
       folder = (this.#failure ? update.from : update.to).folder;
     }
-    this.#attempt(() => this.#store.change((state) => ({ ...state, running: folder, page: null })));
+    this.#attempt(() => this.#store.change((now) => ({ ...now, running: folder, page: null })));
     return folder;
   }
 
@@ -234,7 +226,6 @@ export class VersionSwitch {
       this.#saveResult();
       console.log(this.#failure ? 'The version before the update is running again' : `Version ${to.commit.slice(0, 7)} is running`);
     }
-    this.#backend = folder;
     this.#before = folder;
     this.#open = null;
     this.#failure = null;

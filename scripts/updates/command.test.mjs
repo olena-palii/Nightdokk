@@ -152,11 +152,11 @@ test('after an update of only the page the next one is compared with the backend
     commit(remote, { 'frontend/index.html': text });
     const { to } = await command({ claimMs: 0 }).run();
     pages.push(to);
-    change(({ update, ...rest }) => ({ ...rest, current: to, page: to, update: { ...update, phase: 'done' } }));
+    change(({ update, current, ...rest }) => ({ ...rest, previous: current, current: to, page: to, update: { ...update, phase: 'done' } }));
   }
   const again = await command().run();
   assert.deepEqual([again.phase, again.to], ['already_running', pages[1]]);
-  assert.deepEqual(folders().sort(), [backend, pages[1]].map(({ folder }) => path.basename(folder)).sort());
+  assert.deepEqual(folders().sort(), [backend, ...pages].map(({ folder }) => path.basename(folder)).sort());
 
   commit(remote, { 'frontend/index.html': '' });
   answerKinds(programs, '');

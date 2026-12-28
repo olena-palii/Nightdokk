@@ -29,6 +29,10 @@ function world(context, { phase = 'ready', files = {} } = {}) {
   const change = UpdateStore.prototype.change;
   context.mock.method(UpdateStore.prototype, 'change', function run(edit) {
     if (disk.full && this !== store) throw new Error('database or disk is full');
+    if (disk.fullAtTheEnd && this !== store) {
+      edit(this.read());
+      throw new Error('database or disk is full');
+    }
     const changed = change.call(this, edit);
     if (disk.unsure && this !== store) throw new Error('disk I/O error');
     return changed;
@@ -128,6 +132,7 @@ test('an update of only the page shows it and leaves the backend running', async
   const next = offer('d');
   seconds(1);
   assert.deepEqual([restarts(), shown, store.read().running, store.read().page], [0, ['page c', 'page d'], installed, next]);
+  assert.equal(store.read().previous.folder, page.folder);
 });
 
 test('after an update of only the page a later update of the code restarts the backend, and a failure goes back to the newer page', async (context) => {
@@ -156,6 +161,20 @@ test('a crash or a new start after an update of only the page starts its version
   assert.equal(await again.next(), page.folder);
 });
 
+test('a crash before the new page is shown starts the new version as a whole', async (context) => {
+  const { store, shown, offer, next } = await runningInstalled(context);
+  const page = offer('c');
+  assert.equal(await next(), page.folder);
+  assert.deepEqual([shown, store.read().update.phase, store.read().page], [[], 'trying', null]);
+});
+
+test('other code that is started on purpose is not replaced by a page from before', async (context) => {
+  const { project, seconds, offer, start } = await runningInstalled(context);
+  offer('c');
+  seconds(1);
+  assert.equal(await start({ code: project }).next(), project);
+});
+
 test('the backend is restarted when another one runs than the update was prepared for', async (context) => {
   const { store, shown, restarts, seconds, offer } = await runningInstalled(context);
   offer('c', '/another/version');
@@ -163,24 +182,49 @@ test('the backend is restarted when another one runs than the update was prepare
   assert.deepEqual([restarts(), shown, store.read().update.phase], [1, [], 'trying']);
 });
 
-test('an update of only the page that becomes ready between two reads does not restart the backend', async (context) => {
-  const { store, shown, restarts, seconds, offer } = await runningInstalled(context);
-  const read = UpdateStore.prototype.read;
-  let arrive = () => offer('c');
-  context.mock.method(UpdateStore.prototype, 'read', function () {
-    const state = read.call(this);
-    const act = arrive;
-    arrive = null;
-    act?.();
-    return state;
-  });
-  seconds(1);
-  assert.deepEqual([arrive, restarts(), store.read().update.phase], [null, 0, 'ready']);
-  seconds(1);
-  assert.deepEqual([shown, restarts(), store.read().update.phase], [['page c'], 0, 'done']);
+test('an update that arrives while the one before it is decided is never skipped or shown by half', async (context) => {
+  for (const [first, second] of [
+    [null, 'page'],
+    ['page', 'page'],
+    ['page', 'code'],
+    ['code', 'page'],
+  ]) {
+    const { installed, store, shown, restarts, seconds, offer } = await runningInstalled(context);
+    const bring = (name, kind) => offer(name, kind === 'page' ? installed : null);
+    if (first) bring('c', first);
+    const read = UpdateStore.prototype.read;
+    let arrive = () => bring('d', second);
+    const mock = context.mock.method(UpdateStore.prototype, 'read', function () {
+      const state = read.call(this);
+      const act = arrive;
+      arrive = null;
+      act?.();
+      return state;
+    });
+    seconds(2);
+    mock.mock.restore();
+    const { update, page } = store.read();
+    const pageOnly = second === 'page';
+    assert.deepEqual(
+      [update.id, update.phase, shown, page?.commit[0], restarts()],
+      pageOnly ? ['d', 'done', ['page d'], 'd', 0] : ['d', 'trying', [], undefined, 1],
+    );
+    context.mock.timers.reset();
+  }
 });
 
-for (const trouble of ['full', 'unsure']) {
+test('a page whose result was never saved is not the version to go back to', async (context) => {
+  const { installed, store, shown, restarts, seconds, offer, disk } = await runningInstalled(context);
+  offer('c');
+  disk.fullAtTheEnd = true;
+  seconds(2);
+  disk.fullAtTheEnd = false;
+  offer('d', null);
+  seconds(1);
+  assert.deepEqual([shown, restarts(), store.read().update.from.folder], [['page c'], 1, installed]);
+});
+
+for (const trouble of ['full', 'fullAtTheEnd', 'unsure']) {
   test(`a new page is shown once and its result is saved in the end, with a disk that is ${trouble}`, async (context) => {
     const { installed, store, shown, restarts, seconds, offer, disk, next } = await runningInstalled(context);
     const page = offer('c');
