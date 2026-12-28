@@ -96,7 +96,7 @@ function sourceOfImage(image) {
 
 function buildImage({ ifNeeded }) {
   const image = process.env.NIGHTDOKK_SESSION_IMAGE || DEFAULT_IMAGE;
-  const source = imageSourceHash();
+  const source = imageSourceHash(path.resolve('containers'));
   if (!ifNeeded) ensurePodman({ start: true });
   else if (sourceOfImage(image) === source) return;
   const label = `${IMAGE_LABEL}=${source}`;

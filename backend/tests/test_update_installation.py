@@ -156,18 +156,27 @@ def test_an_old_session_image_is_shown_until_it_is_built(command: FakeCommand | 
 
 
 @pytest.mark.parametrize(
-    ("script", "old"),
-    [("echo 341e27df541f", False), ("true", True), ("exit 125", False)],
+    ("exists", "inspect", "old"),
+    [
+        ("exit 0", "echo a=b; echo source=one", False),
+        ("exit 0", "echo source=other", True),
+        ("exit 1", "exit 125", True),
+        ("exit 125", "exit 125", False),
+        ("exit 0", "exit 125", False),
+    ],
 )
-def test_an_image_is_old_only_when_podman_says_so(tmp_path: Path, script: str, old: bool) -> None:
+def test_an_image_is_old_only_when_podman_says_so(
+    tmp_path: Path, exists: str, inspect: str, old: bool
+) -> None:
     podman = tmp_path / "podman"
-    podman.write_text(f'#!/bin/sh\necho "$@" > "{tmp_path}/asked"\n{script}\n', encoding="utf-8")
+    podman.write_text(
+        f'#!/bin/sh\n[ "$3" = "localhost/image" ] && {exists}\n'
+        f'[ "$5" = "localhost/image" ] && {{ {inspect}; exit; }}\nexit 125\n',
+        encoding="utf-8",
+    )
     podman.chmod(0o755)
 
-    assert image_is_old(podman, "localhost/image:dev", "source=one") is old
-
-    asked = (tmp_path / "asked").read_text(encoding="utf-8")
-    assert "--filter reference=localhost/image:dev --filter label=source=one" in asked
+    assert image_is_old(podman, "localhost/image", "source=one") is old
 
 
 def test_a_page_cannot_start_an_update_over_a_stuck_one() -> None:

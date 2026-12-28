@@ -79,7 +79,7 @@ test('the newest main is installed beside, and the checkout stays as it was', as
       'npm ci',
       `${path.basename(process.execPath)} ${update.to.folder}/frontend/node_modules/vite/bin/vite.js`,
       'python -m',
-      `${path.basename(process.execPath)} scripts/run.mjs`,
+      `${path.basename(process.execPath)} ${path.resolve(import.meta.dirname, '../run.mjs')}`,
       'sync',
     ],
   );

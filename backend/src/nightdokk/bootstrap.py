@@ -9,6 +9,7 @@ from collections.abc import AsyncGenerator, Callable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from pathlib import Path
 from threading import Event, Thread
 from types import FrameType
@@ -393,7 +394,7 @@ def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, Se
             update_command=NodeUpdateCommand(_CODE_FOLDER)
             if os.environ.get("NIGHTDOKK_UPDATES") == "on"
             else None,
-            image_is_old=lambda: image_is_old(podman, image, doctor.image_label(_CODE_FOLDER)),
+            image_is_old=partial(image_is_old, podman, image, doctor.image_label(_CODE_FOLDER)),
         ),
     )
 

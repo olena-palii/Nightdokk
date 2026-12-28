@@ -10,7 +10,10 @@ import pytest
 
 import nightdokk
 from nightdokk.bootstrap import build_app_from_env, main
+from nightdokk.features.doctor.service import IMAGE_LABEL, image_label
 from support import GIT
+
+REPOSITORY = Path(__file__).parents[2]
 
 
 @pytest.fixture
@@ -57,16 +60,20 @@ def test_each_copy_only_looks_for_its_own_containers(tmp_path: Path, podman_call
 SHOW_IMAGE = """
 from fastapi.testclient import TestClient
 from nightdokk.bootstrap import build_app_from_env
-print(TestClient(build_app_from_env()).get("/api/updates/installation").json()["image_is_old"])
+from nightdokk.features.doctor import service
+app = build_app_from_env()
+service.image_source_hash = lambda _: "changed by a git pull"
+print(TestClient(app).get("/api/updates/installation").json()["image_is_old"])
 """
 
 
-@pytest.mark.parametrize(("listed", "old"), [("", "True"), ("341e27df541f", "False")])
+@pytest.mark.parametrize(("source", "old"), [("other", "True"), (None, "False")])
 def test_the_page_learns_from_podman_whether_the_session_image_is_old(
-    tmp_path: Path, podman_calls: Path, listed: str, old: str
+    tmp_path: Path, podman_calls: Path, source: str | None, old: str
 ) -> None:
     podman = tmp_path / "bin" / "podman"
-    podman.write_text(f'#!/bin/sh\necho "$@" >> "{podman_calls}"\necho "{listed}"\n')
+    label = image_label(REPOSITORY) if source is None else f"{IMAGE_LABEL}={source}"
+    podman.write_text(f'#!/bin/sh\necho "$@" >> "{podman_calls}"\necho "{label}"\n')
 
     done = subprocess.run(
         [sys.executable, "-c", SHOW_IMAGE],
@@ -78,7 +85,7 @@ def test_the_page_learns_from_podman_whether_the_session_image_is_old(
 
     assert done.stdout.split()[-1] == old
     asked = podman_calls.read_text(encoding="utf-8")
-    assert "images --quiet --filter reference=image --filter label=nightdokk.image_source=" in asked
+    assert "image exists image\n" in asked
 
 
 def test_a_database_is_used_by_one_copy_at_a_time(
