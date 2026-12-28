@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { INITIAL_NOTES } from '@/mocks/mockData';
 import { PrototypeStoreProvider } from '@/prototype/store';
-import { ReadingModeProvider, useReadingModeState } from '@/features/app-shell/readingMode';
+import { ReadingModeProvider, useReadingModeState } from '@/features/focus-mode/readingMode';
 import { KnowledgeView } from './KnowledgeView';
 
 function Frame({ children }: { children: ReactNode }) {

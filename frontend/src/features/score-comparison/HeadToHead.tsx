@@ -19,8 +19,11 @@ function tally(a: Side, b: Side): string {
 
 export function HeadToHead({ a, b, onClose }: { a: Side; b: Side; onClose?: () => void }) {
   const panel = useRef<HTMLElement>(null);
+  const shownPair = useRef('');
   useEffect(() => {
-    if (!onClose) return;
+    const pair = `${a.group}\n${b.group}`;
+    if (!onClose || shownPair.current === pair) return;
+    shownPair.current = pair;
     const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     panel.current?.scrollIntoView({ block: 'nearest', behavior: smooth ? 'smooth' : 'auto' });
   }, [a.group, b.group, onClose]);

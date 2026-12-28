@@ -35,17 +35,27 @@ function CategoryFilterBar({
 
 export interface ExperimentsViewProps {
   experimentId?: string;
-  onOpenExperiment?: (experimentId: string | null) => void;
+  onOpenExperiment?: (experimentId: string) => void;
+  backLabel?: string;
+  onBack?: () => void;
 }
 
-export function ExperimentsView({ experimentId, onOpenExperiment }: ExperimentsViewProps = {}) {
+function useReport({ experimentId, onOpenExperiment, backLabel = 'Experiments', onBack }: ExperimentsViewProps) {
+  const [localId, setLocalId] = useState<string | null>(null);
+  return {
+    id: onOpenExperiment ? experimentId : localId,
+    open: onOpenExperiment ?? setLocalId,
+    backLabel,
+    close: onBack ?? (() => setLocalId(null)),
+  };
+}
+
+export function ExperimentsView(props: ExperimentsViewProps = {}) {
   const { projects, selectedProjectIds, isProjectVisible } = useProjectsStore();
   const { experiments, addExperiment, updateExperiment } = useExperimentsStore();
   const [statusTab, setStatusTab] = useState<ExperimentStatus>('active');
   const [categoryFilter, setCategoryFilter] = useState<ExperimentCategory | 'all'>('all');
-  const [localReportId, setLocalReportId] = useState<string | null>(null);
-  const reportExperimentId = onOpenExperiment ? (experimentId ?? null) : localReportId;
-  const setReportExperimentId = onOpenExperiment ?? setLocalReportId;
+  const report = useReport(props);
   const [draft, setDraft] = useState<ExperimentDraft | null>(null);
 
   const visibleExperiments = experiments.filter((exp) => exp.projectIds.length === 0 || exp.projectIds.some((id) => isProjectVisible(id)));
@@ -60,12 +70,12 @@ export function ExperimentsView({ experimentId, onOpenExperiment }: ExperimentsV
   }));
   const activeStatusLabel = EXPERIMENT_STATUSES.find((item) => item.id === statusTab)?.label.toLowerCase() ?? statusTab;
 
-  const reportExperiment = experiments.find((exp) => exp.id === reportExperimentId);
+  const reportExperiment = experiments.find((exp) => exp.id === report.id);
 
   if (reportExperiment) {
     return (
       <>
-        <ExperimentReportView experiment={reportExperiment} onBack={() => setReportExperimentId(null)} />
+        <ExperimentReportView experiment={reportExperiment} backLabel={report.backLabel} onBack={report.close} />
         <ExperimentManagerBot reportExperiment={reportExperiment} />
       </>
     );
@@ -101,12 +111,7 @@ export function ExperimentsView({ experimentId, onOpenExperiment }: ExperimentsV
         ) : (
           <div className="space-y-3">
             {displayedExperiments.map((exp) => (
-              <ExperimentCard
-                key={exp.id}
-                exp={exp}
-                onEdit={(record) => setDraft(experimentDraft(record))}
-                onReport={setReportExperimentId}
-              />
+              <ExperimentCard key={exp.id} exp={exp} onEdit={(record) => setDraft(experimentDraft(record))} onReport={report.open} />
             ))}
           </div>
         )}

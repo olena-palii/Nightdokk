@@ -202,13 +202,18 @@ const DEFAULT_BACK_ROUTE: PrototypeRoute = {
   detailTab: 'chat',
 };
 
+function definitionParent(route: RouteOf<'library'>): PrototypeRoute {
+  if (route.name === null) return DEFAULT_BACK_ROUTE;
+  return route.preventionTag ? { page: 'issues', tab: 'tags', tag: route.preventionTag } : { page: 'library', name: null };
+}
+
 export function parentRoute(route: PrototypeRoute): PrototypeRoute {
   if (route.page === 'stages')
     return route.stageKey === null ? { page: 'statistics', tab: 'profiles' } : { page: 'stages', stageKey: null };
   if (route.page === 'blind-tests' && route.view !== 'list') return { page: 'blind-tests', view: 'list' };
   if (route.page === 'experiments' && route.experimentId) return { page: 'experiments' };
-  if (route.page !== 'library' || route.name === null) return DEFAULT_BACK_ROUTE;
-  return route.preventionTag ? { page: 'issues', tab: 'tags', tag: route.preventionTag } : { page: 'library', name: null };
+  if (route.page === 'issues') return { page: 'issues', tab: route.tab };
+  return route.page === 'library' ? definitionParent(route) : DEFAULT_BACK_ROUTE;
 }
 
 const PAGE_LABELS: Record<Exclude<PrototypeRoute['page'], 'issues'>, string> = {
@@ -231,4 +236,28 @@ export function routeLabel(route: PrototypeRoute): string {
   if (route.page !== 'issues') return PAGE_LABELS[route.page];
   if (route.tab === 'issues') return 'Issues';
   return route.tag ? 'Prevention report' : 'Prevention';
+}
+
+function openedItem(route: PrototypeRoute): string | null | undefined {
+  switch (route.page) {
+    case 'run':
+      return route.runId;
+    case 'stages':
+      return route.stageKey;
+    case 'library':
+      return route.name;
+    case 'experiments':
+      return route.experimentId;
+    case 'issues':
+      return route.tab === 'tags' ? `tags/${route.tag ?? ''}` : null;
+    case 'blind-tests':
+      return route.view === 'test' ? `test/${route.testId}` : route.view;
+    default:
+      return null;
+  }
+}
+
+export function pageKind(hash: string): string {
+  const route = parseRoute(hash);
+  return `${route.page}/${openedItem(route) ?? ''}`;
 }

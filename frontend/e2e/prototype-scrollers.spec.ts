@@ -38,7 +38,7 @@ for (const { width, height } of [laptop, phone]) {
     const findings: string[] = [];
     for (const hash of PAGES) {
       await page.goto(`/prototype.html${hash}`);
-      await expect(page.locator('main')).toBeVisible();
+      await expect(page.locator('main:visible')).toBeVisible();
       const bad = await page.evaluate(() => {
         const out: string[] = [];
         const label = (el: Element) => `${el.tagName.toLowerCase()}.${(el.getAttribute('class') ?? '').split(' ').slice(0, 3).join('.')}`;

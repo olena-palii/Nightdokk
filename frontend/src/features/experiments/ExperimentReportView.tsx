@@ -1,6 +1,6 @@
 import { renderAgentTag } from '@/features/definition-link/DefinitionLink';
 import { PriorityBadge } from '@/features/priority-badge/PriorityBadge';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
 
 import type { ExperimentRecord, IssueRecord, PrototypeProject, Run } from '@/domain/types';
@@ -44,7 +44,11 @@ function useReportScope(experiment: ExperimentRecord) {
   const headerProjectId = selectedProjectIds.length === 1 ? (selectedProjectIds[0] ?? 'all') : 'all';
   const [selectedReportProjectId, setSelectedReportProjectId] = useState<string>(headerProjectId);
 
-  useEffect(() => setSelectedReportProjectId(headerProjectId), [headerProjectId]);
+  const [followedProjectId, setFollowedProjectId] = useState(headerProjectId);
+  if (followedProjectId !== headerProjectId) {
+    setFollowedProjectId(headerProjectId);
+    setSelectedReportProjectId(headerProjectId);
+  }
 
   const reportProjects =
     experiment.projectIds.length === 0 ? projects : projects.filter((project) => experiment.projectIds.includes(project.id));
@@ -172,7 +176,15 @@ function TagTrends({ experiment, issues, runs }: { experiment: ExperimentRecord;
   );
 }
 
-export function ExperimentReportView({ experiment, onBack }: { experiment: ExperimentRecord; onBack: () => void }) {
+export function ExperimentReportView({
+  experiment,
+  backLabel,
+  onBack,
+}: {
+  experiment: ExperimentRecord;
+  backLabel: string;
+  onBack: () => void;
+}) {
   const { reportProjects, selectedReportProjectId, setSelectedReportProjectId, filteredIssues, filteredRuns } = useReportScope(experiment);
   const [reportTab, setReportTab] = useState<ReportTab>('trends');
   const { openIssue, openRun } = useLoopLinks();
@@ -189,7 +201,7 @@ export function ExperimentReportView({ experiment, onBack }: { experiment: Exper
   return (
     <section aria-label={experiment.title} className="space-y-4">
       <div>
-        <BackButton destination="Experiments" onBack={onBack} />
+        <BackButton destination={backLabel} onBack={onBack} />
       </div>
 
       <PageHeader

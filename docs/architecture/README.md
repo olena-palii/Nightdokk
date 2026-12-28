@@ -26,7 +26,7 @@ In the tables, ✓: allowed and used; T: only types are allowed, and used; ○: 
 | 2 | Tests `#closed` | `frontend/src/test`<br>`frontend/src/**/*.test.ts`<br>`frontend/src/**/*.test.tsx` | Unit tests next to the code, and their setup; they may import any part of the Web UI |
 | 3 | hooks/ | `frontend/src/hooks` | Live session event stream and the product's store slices |
 | 4 | api/ | `frontend/src/api` | HTTP client and API types |
-| 5 | prototype/ | `frontend/src/prototype` | Navigation history, the pages, and the store on mock data |
+| 5 | prototype/ | `frontend/src/prototype` | The pages, their addresses, and the store on mock data |
 | 5.1 | ↳ prototype/store | `frontend/src/prototype/store.tsx` | Provides the mock store, for the gallery to show components in |
 | 6 | gallery/ | `frontend/src/gallery` | Every component and state on its own page |
 | 7 | features/ | `frontend/src/features` | One folder per feature: agents, boards, issues, library… |

@@ -1,4 +1,4 @@
-import { useState, type FocusEvent } from 'react';
+import { useEffect, useState, type FocusEvent } from 'react';
 import {
   holdOrder,
   needsYouCount,
@@ -36,6 +36,7 @@ export function RunsListPage({ query, onQueryChange }: RunsListPageProps) {
   const { connection, runs, start } = useOrchestratorRunsStore();
   const [starting, setStarting] = useState(false);
   const [held, setHeld] = useState<readonly string[] | null>(null);
+  useEffect(() => () => setHeld(null), []);
   const needYou = needsYouCount(runs);
   const sorted = visibleRuns(runs, query);
   const rows = held === null ? sorted : holdOrder(held, sorted);

@@ -144,7 +144,7 @@ export const pageStates: PageState[] = [
   {
     name: 'Prevention report',
     route: 'issues/tags',
-    open: (page) => page.locator('main tbody tr').first().getByRole('button').last().click(),
+    open: (page) => page.locator('main:visible tbody tr').first().getByRole('button').last().click(),
   },
   { name: 'Experiments', route: 'experiments' },
   { name: 'Experiments, create', route: 'experiments', open: press('Create experiment'), modal: true },

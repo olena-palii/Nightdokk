@@ -27,14 +27,14 @@ for (const { width, height } of screens) {
     await page.setViewportSize({ width, height });
     for (const hash of PAGES) {
       await page.goto(`/prototype.html${hash}`);
-      await expect(page.locator('main')).toBeVisible();
-      const headings = page.locator('.page-head-slot').getByRole('heading', { level: 1 });
+      await expect(page.locator('main:visible')).toBeVisible();
+      const headings = page.locator('.page-head-slot:visible').getByRole('heading', { level: 1 });
       await expect(headings, `${hash} head`).toHaveCount(hash === '#/run/run-104/effort' ? 0 : 1);
       const problems = await page.evaluate(() => {
         const out: string[] = [];
-        const slot = document.querySelector<HTMLElement>('.page-head-slot');
-        const body = document.querySelector<HTMLElement>('.workspace-scroll');
-        const main = document.querySelector('main');
+        const slot = document.querySelector<HTMLElement>('.workspace-page:last-child .page-head-slot');
+        const body = document.querySelector<HTMLElement>('.workspace-page:last-child .workspace-scroll');
+        const main = document.querySelector('.workspace-page:last-child main');
         if (!slot || !body || !main) return ['missing the page frame'];
         if (slot.childElementCount === 0) return out;
         const head = slot.getBoundingClientRect();
@@ -70,7 +70,7 @@ for (const { width, height } of [tabletLandscape, laptop, monitor]) {
     await page.setViewportSize({ width, height });
     await page.goto('/prototype.html#/agents/requests');
     const boxes = async () => {
-      const head = await page.locator('.page-head-slot').boundingBox();
+      const head = await page.locator('.page-head-slot:visible').boundingBox();
       const tabs = await page.getByRole('tablist', { name: 'Agents view sections' }).boundingBox();
       const rows = await page.locator('.page-head').evaluate((el) => {
         const boxes = [...el.querySelectorAll('button, input')].map((c) => c.getBoundingClientRect());
@@ -135,7 +135,7 @@ test('a phone page keeps at least 55% of the height for its content', async ({ p
   await page.setViewportSize(phone);
   for (const hash of ['#/inbox', '#/projects', '#/statistics/overview', '#/agents/orchestrators', '#/boards', '#/settings']) {
     await page.goto(`/prototype.html${hash}`);
-    const box = await page.locator('.workspace-scroll').boundingBox();
+    const box = await page.locator('.workspace-scroll:visible').boundingBox();
     expect((box?.height ?? 0) / phone.height, hash).toBeGreaterThanOrEqual(0.55);
   }
 });
@@ -171,7 +171,7 @@ test('Boards All tasks keeps the column headings in view while the page scrolls'
   await page.goto('/prototype.html#/boards');
   await page.getByRole('button', { name: 'All tasks' }).click();
   const heading = page.getByRole('region', { name: 'All tasks Backlog' }).locator('header');
-  const scroller = page.locator('.workspace-scroll');
+  const scroller = page.locator('.workspace-scroll:visible');
   await scroller.evaluate((el) => el.scrollTo(0, 400));
   const top = await scroller.boundingBox();
   const box = await heading.boundingBox();

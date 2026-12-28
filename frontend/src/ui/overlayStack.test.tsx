@@ -1,4 +1,5 @@
 import { fireEvent, render } from '@testing-library/react';
+import { Activity } from 'react';
 import { expect, it } from 'vitest';
 import { useOverlay } from './overlayStack';
 
@@ -40,6 +41,24 @@ it('puts a mode of the page under everything, also when it starts last', () => {
   render(<Overlay name="page mode" log={log} atBottom />);
   escape();
   expect(log).toEqual(['chat']);
+});
+
+it('leaves out the overlays of a hidden page, and keeps their order when the page is shown again', () => {
+  const log: string[] = [];
+  const page = (mode: 'visible' | 'hidden', openAbove = true) => (
+    <Activity mode={mode}>
+      <Overlay name="opened last" log={log} open={openAbove} />
+      <Overlay name="opened first" log={log} />
+    </Activity>
+  );
+  render(<Overlay name="other page" log={log} />);
+  const { rerender } = render(page('visible', false));
+  rerender(page('visible'));
+  rerender(page('hidden'));
+  escape();
+  rerender(page('visible'));
+  escape();
+  expect(log).toEqual(['other page', 'opened last']);
 });
 
 it('leaves out a key that a field has already used', () => {

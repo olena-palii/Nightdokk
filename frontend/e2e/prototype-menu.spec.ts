@@ -36,7 +36,7 @@ for (const screen of [tabletPortrait, phone]) {
   test(`there is no button for the menu at ${String(screen.width)}px`, async ({ page }) => {
     await page.setViewportSize(screen);
     await page.goto('/prototype.html#/agents/orchestrators');
-    await expect(page.locator('main')).toBeVisible();
+    await expect(page.locator('main:visible')).toBeVisible();
     await expect(toggle(page)).toBeHidden();
   });
 }

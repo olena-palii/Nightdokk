@@ -87,7 +87,7 @@ for (const { width, height } of [laptop, tabletLandscape, tabletPortrait, phone]
     expect(pages.length, 'pages reached from the Map').toBeGreaterThan(12);
     for (const hash of pages) {
       await page.goto(`/prototype.html${hash}`);
-      await expect(page.locator('main')).toBeVisible();
+      await expect(page.locator('main:visible')).toBeVisible();
       await page.evaluate(async () => {
         await document.fonts.ready;
         await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
@@ -96,7 +96,7 @@ for (const { width, height } of [laptop, tabletLandscape, tabletPortrait, phone]
       found.push(`${hash}: ${names.join(' | ')}`);
       expect(names.length, `${hash} openers`).toBeGreaterThanOrEqual(AT_LEAST[hash] ?? 1);
       for (const [index, name] of names.entries()) {
-        const opener = page.locator(`[data-opener="${String(index)}"]`);
+        const opener = page.locator(`[data-opener="${String(index)}"]:visible`);
         await opener.scrollIntoViewIfNeeded();
         await opener.click();
         await expect(page.locator(POPUP).last()).toBeVisible();

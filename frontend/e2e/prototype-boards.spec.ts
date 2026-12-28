@@ -18,7 +18,7 @@ async function openBoard(page: Page, size: { width: number; height: number }, la
   await page.setViewportSize(size);
   await page.goto('/prototype.html#/boards');
   await page.getByRole('button', { name: layout }).click();
-  await expect(page.locator('main [data-column]').first()).toBeVisible();
+  await expect(page.locator('main:visible [data-column]').first()).toBeVisible();
 }
 
 function doneColumnCut(page: Page) {
@@ -57,8 +57,8 @@ for (const layout of LAYOUTS) {
     const heading =
       layout === 'All tasks'
         ? page.getByRole('region', { name: 'All tasks Done' }).locator('header')
-        : page.locator('main .stick-below-head').getByText('Done', { exact: true });
-    const scroller = page.locator('.workspace-scroll');
+        : page.locator('main:visible .stick-below-head').getByText('Done', { exact: true });
+    const scroller = page.locator('.workspace-scroll:visible');
     const scrolled = await scroller.evaluate((el) => {
       el.scrollTo(0, 900);
       return el.scrollTop;

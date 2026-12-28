@@ -116,10 +116,12 @@ function RunItem({ run, onOpenRun }: { run: Run; onOpenRun: (runId: string) => v
 
 export function PreventionReportView({
   subject,
+  backLabel,
   onBack,
   onOpenRun,
 }: {
   subject: PreventionReportSubject;
+  backLabel: string;
   onBack: () => void;
   onOpenRun: (runId: string) => void;
 }) {
@@ -129,7 +131,7 @@ export function PreventionReportView({
   return (
     <section aria-label={`Prevention report: ${subject.tag}`} className="space-y-4">
       <div>
-        <BackButton destination="Prevention" onBack={onBack} />
+        <BackButton destination={backLabel} onBack={onBack} />
       </div>
 
       <PageHeader title={`Prevention report: ${subject.tag}`} />

@@ -119,7 +119,7 @@ test('every profile name on Profiles and Reviews opens that profile in Stages, a
     ['reviews', 2],
   ] as const) {
     await page.goto(`/prototype.html#/statistics/${tab}`);
-    const links = page.locator('main').getByRole('link', { name: 'Low cost', exact: true });
+    const links = page.locator('main:visible').getByRole('link', { name: 'Low cost', exact: true });
     await expect(links).toHaveCount(places);
     for (let place = 0; place < places; place += 1) {
       await links.nth(place).click();

@@ -65,7 +65,7 @@ async function holdUntilInView(page: Page, target: Locator, bottom: number) {
 }
 
 function scrollTop(page: Page) {
-  return page.locator('.workspace-scroll').evaluate((scroller) => scroller.scrollTop);
+  return page.locator('.workspace-scroll:visible').evaluate((scroller) => scroller.scrollTop);
 }
 
 test.describe('by touch', () => {

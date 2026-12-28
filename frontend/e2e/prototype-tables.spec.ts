@@ -14,7 +14,7 @@ const ROUTES = [
 
 async function open(page: Page, hash: string) {
   await page.goto(`/prototype.html${hash}`);
-  await expect(page.locator('main')).toBeVisible();
+  await expect(page.locator('main:visible')).toBeVisible();
   await page.evaluate(async () => {
     await document.fonts.ready;
   });
