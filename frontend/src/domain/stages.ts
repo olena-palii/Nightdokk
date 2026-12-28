@@ -137,7 +137,7 @@ export function returnReason(loop: StageLoop) {
   return RUN_STAGE_LABELS[loopGate(loop)].label + ': ' + loop.reason;
 }
 
-export function activitySignal(run: Run) {
+function activitySignal(run: Run) {
   const { state } = run.status;
   if (state === 'completed' && run.pr?.review === 'awaiting_you') {
     return { state: 'review_ready' as const, label: 'Review' };

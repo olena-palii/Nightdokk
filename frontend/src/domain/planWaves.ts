@@ -1,5 +1,5 @@
-import { activitySignal, type StageBoxState } from './stages';
-import { runColumn, taskRun, type RunsById } from './tasks';
+import { runSignal, type StageBoxState } from './stages';
+import { taskRun, type RunsById } from './tasks';
 import type { BoardColumn, BoardTask, Run } from './types';
 
 export interface PlannedTask {
@@ -35,16 +35,11 @@ const COLUMN_STATES: Record<BoardColumn, Pick<PlanRow, 'state' | 'label'>> = {
   done: { state: 'done', label: 'Done' },
 };
 
-function runSignalInPlan(run: Run): Pick<PlanRow, 'state' | 'label'> {
-  const finished = runColumn(run) === 'done' && run.status.state !== 'cancelled';
-  return finished ? COLUMN_STATES.done : activitySignal(run);
-}
-
 function planRow({ ticket, runId }: PlannedTask, tasks: readonly BoardTask[], runs: RunsById): PlanRow {
   const task = tasks.find((item) => item.key === ticket) ?? null;
   const run = (task && taskRun(task, runs)) ?? runs.get(runId ?? '') ?? null;
   if (run) {
-    return { ticket, task, run, ...runSignalInPlan(run) };
+    return { ticket, task, run, ...runSignal(run) };
   }
   const column = task?.work.kind === 'human' ? task.work.column : 'backlog';
   return { ticket, task, run, ...COLUMN_STATES[column] };

@@ -2,6 +2,7 @@ import { isValidElement, useMemo, type ReactNode } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { CodeBlock } from './CodeBlock';
+import { linkedPieces, type SplitText } from './linkedPieces';
 import { MermaidDiagram } from './MermaidDiagram';
 
 function fencedCode(children: ReactNode): { code: string; language?: string } {
@@ -54,7 +55,13 @@ const COMPONENTS: Components = {
 
 export type RenderLink = (href: string, children: ReactNode) => ReactNode | undefined;
 
-export function Markdown({ children, renderLink }: { children: string; renderLink?: RenderLink }) {
+interface MarkdownProps {
+  children: string;
+  renderLink?: RenderLink;
+  splitText?: SplitText;
+}
+
+export function Markdown({ children, renderLink, splitText }: MarkdownProps) {
   const components = useMemo<Components>(
     () =>
       renderLink
@@ -67,7 +74,7 @@ export function Markdown({ children, renderLink }: { children: string; renderLin
   );
   return (
     <div className="[overflow-wrap:anywhere]">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+      <ReactMarkdown remarkPlugins={splitText ? [remarkGfm, linkedPieces(splitText)] : [remarkGfm]} components={components}>
         {children}
       </ReactMarkdown>
     </div>
