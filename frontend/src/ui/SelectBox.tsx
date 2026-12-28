@@ -11,7 +11,9 @@ export interface SelectOption<T extends string> {
   tag?: string;
 }
 
-export const SELECT_ALL = '';
+export interface BoxOption<T extends string> extends SelectOption<T> {
+  all?: 'none' | 'some' | 'every';
+}
 
 export type SelectButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'value' | 'onChange' | 'type'>;
 
@@ -19,8 +21,8 @@ interface SelectBoxProps<T extends string> extends SelectButtonProps {
   shown: Omit<SelectOption<string>, 'value'> | undefined;
   value: string;
   chosen: readonly T[];
-  options: readonly SelectOption<T>[];
-  onPick: (value: T) => void;
+  options: readonly BoxOption<T>[];
+  onPick: (option: BoxOption<T>) => void;
   several?: boolean;
   quiet?: boolean;
 }
@@ -28,6 +30,7 @@ interface SelectBoxProps<T extends string> extends SelectButtonProps {
 const FIELD =
   'min-w-0 border rounded-control border-border-strong bg-surface-elevated px-field-x py-field-y text-style-body text-text transition-colors hover:border-highlight-border';
 const QUIET = 'rounded-control px-1 py-0.5 text-style-caption whitespace-nowrap text-inherit font-[inherit] hover:bg-hover';
+const isChosen = <T extends string>({ value, all }: BoxOption<T>, chosen: readonly T[]) => (all ? all === 'every' : chosen.includes(value));
 const TYPE_AHEAD_MS = 600;
 
 function useTypeAhead<T extends string>(options: readonly SelectOption<T>[]) {
@@ -66,7 +69,7 @@ function keyAction(key: string, open: boolean, cursor: number, count: number): K
 interface ListProps<T extends string> {
   id: string;
   label: string | undefined;
-  options: readonly SelectOption<T>[];
+  options: readonly BoxOption<T>[];
   chosen: readonly T[];
   several: boolean;
   active: number;
@@ -120,11 +123,11 @@ function SelectList<T extends string>(props: ListProps<T>) {
       ) : null}
       {options.map((option, index) => (
         <div
-          key={option.value}
+          key={option.all ? 'all' : `value:${option.value}`}
           id={`${id}-${String(index)}`}
           role="option"
-          data-value={option.value}
-          aria-selected={chosen.includes(option.value)}
+          data-value={option.all ? undefined : option.value}
+          aria-selected={isChosen(option, chosen)}
           data-active={index === active}
           onMouseDown={(event) => event.preventDefault()}
           onMouseMove={() => onActive(index)}
@@ -132,13 +135,9 @@ function SelectList<T extends string>(props: ListProps<T>) {
           className={cx(
             'flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-control px-3 py-1.5 text-style-body text-text sm:min-h-8',
             index === active && 'bg-hover',
-            !several && chosen.includes(option.value) && 'bg-highlight text-heading',
+            !several && isChosen(option, chosen) && 'bg-highlight text-heading',
           )}>
-          <OptionMark
-            several={several}
-            chosen={chosen.includes(option.value)}
-            partly={option.value === SELECT_ALL && chosen.length > 0 && !chosen.includes(option.value)}
-          />
+          <OptionMark several={several} chosen={isChosen(option, chosen)} partly={option.all === 'some'} />
           {option.icon}
           <span className="min-w-0 flex-1 truncate">{option.label}</span>
           <OptionTag text={option.tag} />
@@ -159,7 +158,7 @@ function useSelectState<T extends string>({
   const [active, setActive] = useState(0);
   const trigger = useRef<HTMLButtonElement>(null);
   const find = useTypeAhead(options);
-  const selected = options.findIndex((option) => chosen.includes(option.value));
+  const selected = options.findIndex((option) => isChosen(option, chosen));
   const close = () => setOpen(false);
   useEffect(() => {
     if (!open) return undefined;
@@ -174,7 +173,7 @@ function useSelectState<T extends string>({
   };
   const choose = (index: number) => {
     const option = options[index];
-    if (option) onPick(option.value);
+    if (option) onPick(option);
     if (!several) close();
   };
   const run = (action: KeyAction) => {

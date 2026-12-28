@@ -398,3 +398,14 @@ test('handles high-cardinality stress fixtures cleanly in Gallery', async ({ pag
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(tabletLandscape.height);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
+
+test('a comparison is as high as its taller side', async ({ page }) => {
+  await page.goto('/gallery.html#controls/dialogs-panels');
+  const slider = page.getByRole('slider', { name: 'Gallery comparison' });
+  await page.getByRole('group', { name: 'Show one version' }).getByRole('button', { name: 'Before' }).click();
+  await expect(slider).toHaveValue('100');
+  const last = await page.getByText('Last old line').boundingBox();
+  const frame = await slider.boundingBox();
+  if (!last || !frame) throw new Error('Not shown');
+  expect(last.y + last.height).toBeLessThanOrEqual(frame.y + frame.height);
+});
