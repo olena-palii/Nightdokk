@@ -56,6 +56,33 @@ def test_each_copy_only_looks_for_its_own_containers(tmp_path: Path, podman_call
     assert first == first_again
 
 
+SHOW_IMAGE = """
+from fastapi.testclient import TestClient
+from nightdokk.bootstrap import build_app_from_env
+print(TestClient(build_app_from_env()).get("/api/updates/installation").json()["image_is_old"])
+"""
+
+
+@pytest.mark.parametrize(("listed", "old"), [("", "True"), ("341e27df541f", "False")])
+def test_the_page_learns_from_podman_whether_the_session_image_is_old(
+    tmp_path: Path, podman_calls: Path, listed: str, old: str
+) -> None:
+    podman = tmp_path / "bin" / "podman"
+    podman.write_text(f'#!/bin/sh\necho "$@" >> "{podman_calls}"\necho "{listed}"\n')
+
+    done = subprocess.run(
+        [sys.executable, "-c", SHOW_IMAGE],
+        env={**os.environ, "NIGHTDOKK_DB_PATH": str(tmp_path / "data" / "dock.db")},
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    assert done.stdout.split()[-1] == old
+    asked = podman_calls.read_text(encoding="utf-8")
+    assert "images --quiet --filter reference=image --filter label=nightdokk.image_source=" in asked
+
+
 def test_a_database_is_used_by_one_copy_at_a_time(
     tmp_path: Path, podman_calls: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
