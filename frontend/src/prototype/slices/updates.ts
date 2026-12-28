@@ -38,12 +38,12 @@ export function useMockUpdates(): UpdatesStore {
   return useMemo(
     () => ({
       version,
-      checking: false,
-      checkProblem: null,
-      checkNow: () =>
+      checkNow: () => {
         setVersion((last) =>
           last.status === 'ready' ? { ...last, value: { ...last.value, checked_at: new Date().toISOString() } } : last,
-        ),
+        );
+        return Promise.resolve();
+      },
     }),
     [version],
   );

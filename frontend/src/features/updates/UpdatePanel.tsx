@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { formatAgo } from '@/domain/format';
 import { minutesSince } from '@/domain/remoteAccess';
 import { versionNote, type RunningVersion } from '@/domain/updates';
@@ -17,18 +17,28 @@ function Fact({ name, children }: { name: string; children: ReactNode }) {
   );
 }
 
-function CheckNow() {
-  const { checking, checkNow } = useUpdatesStore();
-  return (
-    <Button disabled={checking} onClick={checkNow}>
-      {checking ? 'Checking…' : 'Check now'}
-    </Button>
-  );
+function useCheck() {
+  const { checkNow } = useUpdatesStore();
+  const [checking, setChecking] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const check = async () => {
+    setChecking(true);
+    setProblem(null);
+    try {
+      await checkNow();
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : String(error));
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  return { checking, problem, check: () => void check() };
 }
 
-function Version({ version }: { version: RunningVersion }) {
+function Version({ version, checkButton }: { version: RunningVersion; checkButton: ReactNode }) {
   const now = useNow();
-  const { checkProblem } = useUpdatesStore();
   return (
     <TitledPanel title="Version">
       <dl className="divide-y divide-divider">
@@ -43,13 +53,8 @@ function Version({ version }: { version: RunningVersion }) {
               </p>
               <p className="text-style-caption">{versionNote(version)}</p>
             </div>
-            {version.commit ? <CheckNow /> : null}
+            {version.commit ? checkButton : null}
           </div>
-          {checkProblem === null ? null : (
-            <p role="alert" className="mt-2 text-style-body text-danger-text">
-              Nightdokk could not check now: {checkProblem}
-            </p>
-          )}
         </Fact>
         <Fact name="Last successful check">
           {version.checked_at ? formatAgo(minutesSince(version.checked_at, now)) : 'None since Nightdokk started'}
@@ -80,7 +85,7 @@ function MissingCommits({ version }: { version: RunningVersion }) {
   );
 }
 
-function VersionFacts() {
+function VersionFacts({ checkButton }: { checkButton: ReactNode }) {
   const { version } = useUpdatesStore();
   const { installation } = useInstallationStore();
   if (version.status === 'loading') return <p className="text-style-caption">Loading…</p>;
@@ -94,17 +99,29 @@ function VersionFacts() {
   }
   return (
     <>
-      <Version version={version.value} />
+      <Version version={version.value} checkButton={checkButton} />
       {version.value.missing.length > 0 ? <MissingCommits version={version.value} /> : null}
     </>
   );
 }
 
 export function UpdatePanel() {
+  const { checking, problem, check } = useCheck();
   return (
     <div className="space-y-4">
       <InstallPanel />
-      <VersionFacts />
+      {problem === null ? null : (
+        <p role="alert" className="text-style-body text-danger-text">
+          Your last check failed: {problem}
+        </p>
+      )}
+      <VersionFacts
+        checkButton={
+          <Button disabled={checking} onClick={check}>
+            {checking ? 'Checking…' : 'Check now'}
+          </Button>
+        }
+      />
     </div>
   );
 }

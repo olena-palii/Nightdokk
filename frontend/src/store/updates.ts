@@ -4,9 +4,7 @@ import type { SavedSetting } from './savedSetting';
 
 export interface UpdatesStore {
   version: SavedSetting<RunningVersion>;
-  checking: boolean;
-  checkProblem: string | null;
-  checkNow: () => void;
+  checkNow: () => Promise<void>;
 }
 
 export const [useUpdatesStore, provideUpdates] = createSlice<UpdatesStore>('updates');
