@@ -3,6 +3,8 @@ import { expect, it } from 'vitest';
 import {
   acceptProof,
   addIdea,
+  approvalRefusal,
+  approveDesign,
   byNewest,
   designStatuses,
   EVERY_DESIGN,
@@ -17,7 +19,7 @@ import {
   withoutFullGroups,
   type DesignBook,
 } from './designs';
-import { criteriaOf, textOf } from './designText';
+import { changesToApprove, criteriaOf, currentVersion, textOf } from './designText';
 import { INITIAL_DESIGNS, LAST_DESIGN_NUMBER } from '@/mocks/designs';
 
 const AT = '2026-12-13 23:59';
@@ -126,6 +128,19 @@ it('accepts only the chosen proof, and never in a closed design', () => {
         const [before, now] = [proofOf(design, criterion), proofOf(after, criterion)];
         if (!isClosed(design) && before?.id === chosen && before.state === 'review') expect(now?.state).toBe('proven');
         else expect(now).toEqual(before);
+      }
+    }),
+  );
+});
+
+it('waits for nothing after the user approves the current text', () => {
+  fc.assert(
+    fc.property(anyDesign, (design) => {
+      const after = approveDesign(design, currentVersion(design), AT);
+      if (approvalRefusal(design) !== null) expect(after).toEqual(design);
+      else {
+        expect(changesToApprove(after)).toEqual([]);
+        expect(waitsForYou(after)).toBe(false);
       }
     }),
   );

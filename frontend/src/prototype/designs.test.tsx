@@ -131,9 +131,51 @@ const titles = () => screen.getAllByRole('heading', { level: 2 }).map((title) =>
 
 it('reads as one document that ends with the criteria, and then shows the plan', () => {
   open('#/designs/note-34');
-  expect(titles()).toEqual(['Goal', 'Design', 'Guarantees', 'Out of scope', 'Accepted limits', 'Acceptance criteria', 'Wave 1']);
+  expect(titles()).toEqual([
+    'Not approved yet',
+    'Goal',
+    'Design',
+    'Guarantees',
+    'Out of scope',
+    'Accepted limits',
+    'Acceptance criteria',
+    'Wave 1',
+  ]);
   expect(within(region('Design')).getByRole('slider', { name: 'Folders, before and after' })).toBeVisible();
   expect(within(region('Wave 1')).getByRole('img', { name: 'Not started' })).toBeVisible();
+});
+
+describe('approval', () => {
+  const approval = () => within(screen.getByRole('region', { name: 'Approval' }));
+
+  it('names every change since the approval and compares the two versions like two versions of a skill', () => {
+    open('#/designs/note-28');
+    expect(approval().getByRole('heading', { name: '6 changes since your approval' })).toBeVisible();
+    expect(approval().getByText('The new test file has pounds and francs too.')).toBeVisible();
+    expect(approval().getAllByText('No approval needed')).toHaveLength(3);
+
+    click('Show changes');
+    const comparison = within(screen.getByRole('region', { name: 'Comparison' }));
+    expect(comparison.getByRole('combobox', { name: 'Compare with' })).toHaveTextContent('v2 · Approved');
+    expect(comparison.getByText('A statement in euros, dollars or crowns imports without manual fixes.')).toBeVisible();
+    expect(comparison.getByText('A statement in any of five currencies imports without manual fixes.')).toBeVisible();
+  });
+
+  it('shows the text of an earlier version', () => {
+    open('#/designs/note-28');
+    openTab(/^Versions/);
+    click(/^Version 1/);
+    click('Show the text');
+    expect(region('Goal')).toHaveTextContent('A statement in euros, dollars or crowns');
+    expect(region('Design')).not.toHaveTextContent('copied to the clipboard');
+  });
+
+  it('has nothing to show after an approval', () => {
+    open('#/designs/note-28');
+    click('Approve');
+    expect(screen.queryByRole('region', { name: 'Approval' })).not.toBeInTheDocument();
+    expect(screen.getByText(/No changes since then/)).toBeVisible();
+  });
 });
 
 describe('the proofs of a design', () => {

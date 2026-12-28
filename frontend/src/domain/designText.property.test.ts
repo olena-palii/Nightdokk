@@ -1,9 +1,11 @@
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
 import {
+  approveText,
   changesSinceApproval,
   changesToApprove,
   criteriaOf,
+  currentVersion,
   designSections,
   lastApproval,
   sectionBody,
@@ -58,6 +60,19 @@ it('has changes exactly when the text differs from the approved one', () => {
       const differs = approval !== null && textOf(item, approval.version) !== textOf(item);
       expect(changesSinceApproval(item).length > 0).toBe(differs);
       expect(changesToApprove(item)).toEqual(changesSinceApproval(item).filter(({ small }) => !small));
+    }),
+  );
+});
+
+it('moves an approval only forward, to a version that exists', () => {
+  fc.assert(
+    fc.property(design, fc.integer({ min: -1, max: 8 }), (item, wanted) => {
+      const before = lastApproval(item)?.version ?? 0;
+      const after = approveText(item, wanted, AT);
+      const possible = wanted > before && wanted <= currentVersion(item);
+      expect(lastApproval(after)?.version ?? 0).toBe(possible ? wanted : before);
+      expect(after.versions).toEqual(item.versions);
+      if (possible && wanted === currentVersion(item)) expect(changesSinceApproval(after)).toEqual([]);
     }),
   );
 });

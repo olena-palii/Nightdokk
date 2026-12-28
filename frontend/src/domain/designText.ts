@@ -72,3 +72,9 @@ export function changesSinceApproval(design: DesignText): NumberedVersion[] {
 export function changesToApprove(design: DesignText): NumberedVersion[] {
   return changesSinceApproval(design).filter(({ small }) => !small);
 }
+
+export function approveText<T extends DesignText>(design: T, version: number, at: string): T {
+  const approved = lastApproval(design)?.version ?? 0;
+  if (version <= approved || version > currentVersion(design)) return design;
+  return { ...design, approvals: [...design.approvals, { version, at }] };
+}
