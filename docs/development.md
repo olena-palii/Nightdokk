@@ -251,6 +251,8 @@ To test a good update and three failed ones while a real container works, with a
 NIGHTDOKK_SMOKE_IMAGE=localhost/nightdokk-session:dev uv --directory backend run pytest tests/test_update_podman.py
 ```
 
+CI builds no session image, so it skips this test. `tests/test_update_continuity.py` runs there instead: with a simulated container, it starts Nightdokk again with one more migration and checks that a working agent is followed to its end and that a connected device keeps its access.
+
 ## Database schema
 
 [`schema.sql`](../backend/src/nightdokk/adapters/sqlite/schema.sql) is the schema that all migrations give an empty database. After adding a migration, run this and commit the file, so the pull request shows what changes:
