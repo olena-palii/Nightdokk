@@ -1,6 +1,5 @@
 import argparse
 import asyncio
-import fcntl
 import logging
 import os
 import shutil
@@ -33,7 +32,7 @@ from nightdokk.adapters.sqlite.catalog import (
     SqliteProjectRepository,
     SqliteSnapshotRepository,
 )
-from nightdokk.adapters.sqlite.database import Database, lock_file
+from nightdokk.adapters.sqlite.database import Database, lock_database
 from nightdokk.adapters.sqlite.known_database import (
     UnknownMigrationsError,
     refuse_unknown_migrations,
@@ -184,6 +183,13 @@ def _register_home(projects: ProjectService, home: Path) -> None:
         _logger.exception("Nightdokk could not register its own repository as a project")
 
 
+def _migrated(database: DatabaseFiles) -> Database:
+    db = Database(database.path)
+    db.copy_before_update(database.backups)
+    db.migrate()
+    return db
+
+
 def _compose(
     *,
     flags: FeatureFlags,
@@ -191,9 +197,7 @@ def _compose(
     git_binary: Path,
     runtime: SessionRuntime,
 ) -> tuple[FastAPI, SessionService]:
-    db = Database(database.path)
-    db.copy_before_update(database.backups)
-    db.migrate()
+    db = _migrated(database)
     clock = runtime.clock
     node_id = _register_local_node(db, clock)
     for directory in (runtime.storage.workspaces, runtime.storage.artifacts):
@@ -320,16 +324,6 @@ def build_app(
     return app
 
 
-def _lock_database(database_path: Path) -> None:
-    database_path.parent.mkdir(parents=True, exist_ok=True)
-    lock = os.open(lock_file(database_path), os.O_RDWR | os.O_CREAT, 0o600)
-    try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError as exc:
-        os.close(lock)
-        raise RuntimeError(f"Another Nightdokk is already using {database_path}") from exc
-
-
 def _required_env(name: str) -> str:
     value = os.environ.get(name)
     if not value:
@@ -364,7 +358,7 @@ def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, Se
         raise RuntimeError("podman binary not found on PATH")
     image = _required_env("NIGHTDOKK_SESSION_IMAGE")
     database_path = database.path
-    _lock_database(database_path)
+    lock_database(database_path)
     if only_known_database:
         refuse_unknown_migrations(database_path)
 
@@ -476,7 +470,9 @@ def main() -> None:
     if sys.argv[1:2] == ["prototype-link"]:
         sys.exit(_prototype_link(sys.argv[2:]))
     if sys.argv[1:] == ["update-try"]:
-        sys.exit(update_try.run(build_app_from_env, when_stdin_closes))
+        copy = _database_files_from_env()
+        trial = update_try.Trial(copy.path, lambda: _migrated(copy).close(), build_app_from_env)
+        sys.exit(update_try.run(trial, when_stdin_closes))
     parser = argparse.ArgumentParser(prog="nightdokk")
     parser.add_argument("--host", required=True)
     parser.add_argument("--port", type=int, required=True)

@@ -25,6 +25,16 @@ def lock_file(database: Path) -> Path:
     return database.with_name(f"{database.name}.lock")
 
 
+def lock_database(database: Path) -> None:
+    database.parent.mkdir(parents=True, exist_ok=True)
+    lock = os.open(lock_file(database), os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError as exc:
+        os.close(lock)
+        raise RuntimeError(f"Another Nightdokk is already using {database}") from exc
+
+
 def is_locked(database: Path) -> bool:
     try:
         lock = os.open(lock_file(database), os.O_RDONLY)
