@@ -162,7 +162,7 @@ Nightdokk has no version numbers, so the commit is the version. `GET /api/update
 | `start_scripts` | The scripts that the running `npm start` has loaded | Stops Nightdokk after the update and runs `npm start` |
 | None | Documentation, tests, models, CI and skills | Nothing |
 
-For `start_scripts` the backend compares what is loaded, not commits. `npm start` gives it the Git ids of its scripts as it loaded them (`NIGHTDOKK_START_SCRIPTS`), and `main` must have the same ones. So local changes in these scripts and an earlier update that still waits for a new `npm start` count too. An `npm start` that does not give the ids is older than this rule, so it always counts.
+For `start_scripts` the backend compares what is loaded, not commits. `npm start` gives it the Git ids of its scripts as it loaded them (`NIGHTDOKK_START_SCRIPTS`), and `main` must have the same ones. `.gitattributes` gives these scripts the same line endings in every checkout, so the ids do not depend on the Git settings of the computer. So local changes in these scripts and an earlier update that still waits for a new `npm start` count too. An `npm start` that does not give the ids is older than this rule, so it always counts.
 
 ### 2.9 Updating Nightdokk
 
