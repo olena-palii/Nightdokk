@@ -39,7 +39,7 @@ model {
         description 'The future UI, running on mock data'
 
         shell = module 'prototype/' {
-          description 'Navigation history, the pages, and the store on mock data'
+          description 'The pages, their addresses, and the store on mock data'
           metadata {
             path 'frontend/src/prototype'
           }

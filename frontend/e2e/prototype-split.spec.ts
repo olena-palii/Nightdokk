@@ -105,7 +105,7 @@ test('a kept width changes nothing where only one side is shown', async ({ page 
     await page.setViewportSize(screen);
     await page.goto(`/prototype.html#/${route}`);
     const shown = await box(page, card);
-    const main = await box(page, 'main');
+    const main = await box(page, 'main:visible');
     expect(shown.x).toBeGreaterThanOrEqual(main.x);
     expect(shown.width).toBeGreaterThan(main.width * 0.85);
     await expect(handle(page)).toBeHidden();
@@ -116,7 +116,7 @@ test('every tab of the narrowest details fits its width on a monitor', async ({ 
   await page.setViewportSize(monitor);
   await page.goto('/prototype.html#/agents/orchestrators/run-104/overview');
   await details(page).press('Home');
-  const panel = page.locator('.run-panel');
+  const panel = page.locator('.run-panel:visible');
   const tabs = panel.getByRole('tab');
   await expect(tabs.first()).toBeVisible();
   const wide: string[] = [];

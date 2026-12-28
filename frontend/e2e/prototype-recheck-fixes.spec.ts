@@ -5,7 +5,7 @@ async function open(page: Page, hash: string, width: number, height: number) {
   await page.setViewportSize({ width, height });
   await page.goto(`/prototype.html#/${hash}`);
   await page.reload();
-  await expect(page.locator('main')).toBeVisible();
+  await expect(page.locator('main:visible')).toBeVisible();
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 }
 
@@ -51,7 +51,7 @@ for (const [hash, width, height] of [
 
 async function lowScrollers(page: Page) {
   return page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('main *')]
+    [...document.querySelectorAll<HTMLElement>('.workspace-page:last-child main *')]
       .filter(
         (element) =>
           ['auto', 'scroll'].includes(getComputedStyle(element).overflowY) &&

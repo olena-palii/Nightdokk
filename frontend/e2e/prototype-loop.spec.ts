@@ -4,7 +4,7 @@ import { laptop, phone, screens, tabletPortrait } from './screens';
 async function open(page: Page, hash: string, width: number, height: number) {
   await page.setViewportSize({ width, height });
   await page.goto(`/prototype.html${hash}`);
-  await expect(page.locator('main')).toBeVisible();
+  await expect(page.locator('main:visible')).toBeVisible();
   await page.evaluate(async () => {
     await document.fonts.ready;
   });

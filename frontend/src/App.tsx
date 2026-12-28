@@ -1,9 +1,10 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect } from 'react';
 import { formatRunsQuery, needsYouCount, parseRunsQuery, titleWithCount, type RunsQuery } from '@/domain/orchestratorRuns';
 import { BUILT_ALONE } from '@/domain/builtAlone';
 import { detailTabs } from '@/domain/detailTabs';
 import { formatRoute, parseRoute } from '@/domain/route';
 import { AppShell } from '@/features/app-shell/AppShell';
+import { usePageHistory } from '@/features/page-history/usePageHistory';
 import { InboxTransfer } from '@/features/quick-capture/QuickCaptureForm';
 import { ConnectedDevicesCount } from '@/features/remote-access/ConnectedDevicesCount';
 import { RemoteAccessPanel } from '@/features/remote-access/RemoteAccessPanel';
@@ -33,16 +34,16 @@ import { Button, EmptyState, Panel, type Destination, type WorkspaceNavGroup } f
 
 const SETTINGS_HASH = formatRoute({ page: 'settings' });
 
-function subscribeToHash(onChange: () => void) {
-  window.addEventListener('hashchange', onChange);
-  return () => window.removeEventListener('hashchange', onChange);
-}
-
 const openSettingsSection = (section: string) => {
   window.location.hash = formatRoute({ page: 'settings', section });
 };
 
-function ProductSettings({ hash }: { hash: string }) {
+interface PageProps {
+  hash: string;
+  goBack: (otherwise: string) => void;
+}
+
+function ProductSettings({ hash }: PageProps) {
   const route = parseRoute(hash);
   const backups = useApiBackups();
   return provideBackups(backups)(
@@ -107,20 +108,22 @@ function runAddress(hash: string): RunAddress {
   return RUN_ID.test(id) && DETAIL_TABS.includes(tab) && rest.length === 0 ? { kind: 'run', id } : { kind: 'invalid' };
 }
 
-function openRunId(hash: string): string | null {
-  const address = runAddress(hash);
-  return address.kind === 'run' ? address.id : null;
+function ProductRun({ id, onBack }: { id: string; onBack: () => void }) {
+  const details = useApiRunDetails(id);
+  const issues = useApiRunIssues(id);
+  return (
+    <StoreProviders slices={[provideRunDetails(details), provideRunIssues(issues)]}>
+      <RunDetailsPage onBack={onBack} notFound={<NotFound />} />
+    </StoreProviders>
+  );
 }
 
-function ProductAgents({ hash }: { hash: string }) {
+function ProductAgents({ hash, goBack }: PageProps) {
   const address = runAddress(hash);
   if (address.kind === 'invalid') return <NotFound />;
   const query = parseRunsQuery(hash.split('?')[1] ?? '');
   if (address.kind === 'run') {
-    const back = () => {
-      window.location.hash = `${AGENTS_HASH}${formatRunsQuery(query)}`;
-    };
-    return <RunDetailsPage onBack={back} notFound={<NotFound />} />;
+    return <ProductRun id={address.id} onBack={() => goBack(`${AGENTS_HASH}${formatRunsQuery(query)}`)} />;
   }
   const change = (next: RunsQuery) => {
     window.location.hash = `${AGENTS_HASH}${formatRunsQuery(next)}`;
@@ -133,6 +136,12 @@ function pageAt(hash: string) {
   if (path === AGENTS_HASH || path.startsWith(`${AGENTS_HASH}/`)) return 'agents';
   if (parseRoute(path).page === 'settings') return 'settings';
   return /^#?\/?$/.test(hash) ? 'home' : 'unknown';
+}
+
+function pageKind(hash: string): string {
+  const page = pageAt(hash);
+  const address = runAddress(hash);
+  return page === 'agents' && address.kind === 'run' ? `run/${address.id}` : page;
 }
 
 const MAIN_CLASSES = {
@@ -179,16 +188,14 @@ function navGroups(page: ReturnType<typeof pageAt>): WorkspaceNavGroup[] {
 }
 
 export function App() {
-  const hash = useSyncExternalStore(subscribeToHash, () => window.location.hash);
+  const { pages, place, goBack } = usePageHistory(pageKind);
+  const hash = place.address;
   const page = pageAt(hash);
   const runs = useApiRuns();
-  const details = useApiRunDetails(page === 'agents' ? openRunId(hash) : null);
-  const issues = useApiRunIssues(page === 'agents' ? openRunId(hash) : null);
   const remoteAccess = useApiRemoteAccess();
   const defaultTheme = useApiDefaultTheme();
   const updates = useApiUpdates();
   const installation = useApiInstallation(showsUpdate(hash), updates.version);
-  const Page = PAGES[page];
   const needYou = needsYouCount(runs.runs);
   useEffect(() => {
     document.title = titleWithCount('Nightdokk', needYou);
@@ -200,8 +207,6 @@ export function App() {
     provideUpdates(updates),
     provideInstallation(installation),
     provideOrchestratorRuns(runs),
-    provideRunDetails(details),
-    provideRunIssues(issues),
   ];
   return (
     <StoreProviders slices={stores}>
@@ -221,9 +226,12 @@ export function App() {
           </>
         }
         groups={navGroups(page)}
-        mainClassName={MAIN_CLASSES[page]}>
-        <Page hash={hash} />
-      </AppShell>
+        pages={pages.map((open) => {
+          const name = pageAt(open.address);
+          const Page = PAGES[name];
+          return { id: open.page, className: MAIN_CLASSES[name], content: <Page hash={open.address} goBack={goBack} /> };
+        })}
+      />
     </StoreProviders>
   );
 }

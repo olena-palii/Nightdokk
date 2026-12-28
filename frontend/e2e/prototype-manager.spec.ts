@@ -4,7 +4,7 @@ import { laptop, phone } from './screens';
 const OPEN = { name: 'Open Quill · Knowledge Manager' };
 
 async function pageBox(page: Page) {
-  return page.locator('.workspace-scroll').boundingBox();
+  return page.locator('.workspace-scroll:visible').boundingBox();
 }
 
 for (const { width, height } of [laptop, phone]) {
@@ -16,7 +16,7 @@ for (const { width, height } of [laptop, phone]) {
     const win = page.getByRole('dialog', { name: 'Quill · Knowledge Manager' });
     await expect(win).toBeVisible();
     expect(await pageBox(page), 'the page keeps its width and height').toEqual(before);
-    const head = await page.locator('.page-head-slot').boundingBox();
+    const head = await page.locator('.page-head-slot:visible').boundingBox();
     if (!head) throw new Error('Missing page head');
     const covered = await win.evaluate((el, headBottom) => {
       const box = el.getBoundingClientRect();

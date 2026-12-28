@@ -59,7 +59,7 @@ function remember(size: Size): void {
 
 function limits(anchor: DOMRect | undefined, touch: boolean, lastRight = EDGE_PX) {
   const area = visibleArea();
-  const topLimit = document.querySelector('.page-head-slot')?.getBoundingClientRect().bottom ?? 0;
+  const topLimit = document.querySelector('.workspace-page:last-child > .page-head-slot')?.getBoundingClientRect().bottom ?? 0;
   const anchorTop = anchor && anchor.width > 0 ? Math.min(anchor.top - GAP_PX, area.bottom - EDGE_PX) : area.bottom - EDGE_PX;
   const belowHead = anchorTop - Math.max(topLimit, area.top) - GAP_PX;
   const maxHeight = anchorTop - area.top - EDGE_PX;

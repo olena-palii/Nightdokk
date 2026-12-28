@@ -13,7 +13,7 @@ export default defineConfig({
   forbidOnly: !!env.CI,
   fullyParallel: true,
   workers: env.CI ? '100%' : undefined,
-  testMatch: 'prototype-*.spec.ts',
+  testMatch: ['prototype-*.spec.ts', 'product-*.spec.ts'],
   outputDir: './node_modules/.cache/playwright',
   use: { ...devices['Desktop Chrome'], viewport: laptop, baseURL: frontendUrl, timezoneId: 'Europe/Prague' },
   webServer: {

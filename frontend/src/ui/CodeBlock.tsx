@@ -19,13 +19,12 @@ async function highlight(code: string, language: string): Promise<Token[][]> {
 }
 
 function useHighlight(code: string, language: string) {
-  const [tokens, setTokens] = useState<Token[][] | null>(null);
+  const [colored, setColored] = useState<{ code: string; language: string; tokens: Token[][] } | null>(null);
   useEffect(() => {
     let current = true;
-    setTokens(null);
     highlight(code, language).then(
       (result) => {
-        if (current) setTokens(result);
+        if (current) setColored({ code, language, tokens: result });
       },
       () => {},
     );
@@ -33,7 +32,7 @@ function useHighlight(code: string, language: string) {
       current = false;
     };
   }, [code, language]);
-  return tokens;
+  return colored?.code === code && colored.language === language ? colored.tokens : null;
 }
 
 function CopyButton({ text }: { text: string }) {

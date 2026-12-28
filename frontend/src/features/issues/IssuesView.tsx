@@ -25,6 +25,8 @@ export interface IssuesViewProps {
   onTagChange: (tag: string | undefined) => void;
   onTabChange: (tab: IssueTab) => void;
   onOpenRun: (runId: string) => void;
+  backLabel?: string;
+  onBack?: () => void;
 }
 
 const newestFirst = (a: IssueRecord, b: IssueRecord) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`);
@@ -51,7 +53,16 @@ function TagFilter({ tag, onClear, onOpenReport }: { tag: string | undefined; on
   );
 }
 
-export function IssuesView({ tab, dialog, onDialogChange, tag, onTagChange, onOpenRun }: IssuesViewProps) {
+export function IssuesView({
+  tab,
+  dialog,
+  onDialogChange,
+  tag,
+  onTagChange,
+  onOpenRun,
+  backLabel = 'Prevention',
+  onBack = () => onTagChange(undefined),
+}: IssuesViewProps) {
   const { issues } = useIssuesStore();
   const { runs } = useRunsStore();
   const { experiments } = useExperimentsStore();
@@ -72,7 +83,7 @@ export function IssuesView({ tab, dialog, onDialogChange, tag, onTagChange, onOp
   if (tab === 'tags' && tag) {
     return (
       <PreventionOrigin.Provider value={tag}>
-        <PreventionReportView subject={preventionReport(tag, sources)} onBack={() => onTagChange(undefined)} onOpenRun={onOpenRun} />
+        <PreventionReportView subject={preventionReport(tag, sources)} backLabel={backLabel} onBack={onBack} onOpenRun={onOpenRun} />
       </PreventionOrigin.Provider>
     );
   }

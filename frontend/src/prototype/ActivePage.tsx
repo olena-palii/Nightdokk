@@ -25,7 +25,7 @@ import { useExperimentsStore } from '@/store/experiments';
 import { useProjectsStore } from '@/store/projects';
 import { useRunsStore } from '@/store/runs';
 
-interface Navigation {
+export interface Navigation {
   navigate: (route: PrototypeRoute) => void;
   replace: (route: PrototypeRoute) => void;
   backRoute: PrototypeRoute;
@@ -183,7 +183,7 @@ function KnowledgePage({ route, nav: { navigate, openRunById } }: PageProps<'kno
   return <KnowledgeView noteId={route.noteId} onSelectNote={(noteId) => navigate({ page: 'knowledge', noteId })} onOpenRun={openRunById} />;
 }
 
-function IssuesPage({ route, nav: { navigate, replace, openRunById } }: PageProps<'issues'>) {
+function IssuesPage({ route, nav: { navigate, replace, openRunById, backRoute, goBack } }: PageProps<'issues'>) {
   return (
     <IssuesView
       dialog={route.dialog ?? null}
@@ -196,6 +196,8 @@ function IssuesPage({ route, nav: { navigate, replace, openRunById } }: PageProp
       tab={route.tab}
       onTabChange={(tab) => navigate({ page: 'issues', tab })}
       onOpenRun={openRunById}
+      backLabel={routeLabel(backRoute)}
+      onBack={goBack}
     />
   );
 }
@@ -213,11 +215,13 @@ function BlindTestsPage({ route, nav: { navigate, backRoute, goBack } }: PagePro
   );
 }
 
-function ExperimentsPage({ route, nav: { navigate } }: PageProps<'experiments'>) {
+function ExperimentsPage({ route, nav: { navigate, backRoute, goBack } }: PageProps<'experiments'>) {
   return (
     <ExperimentsView
       experimentId={route.experimentId}
-      onOpenExperiment={(experimentId) => navigate({ page: 'experiments', experimentId: experimentId ?? undefined })}
+      onOpenExperiment={(experimentId) => navigate({ page: 'experiments', experimentId })}
+      backLabel={routeLabel(backRoute)}
+      onBack={goBack}
     />
   );
 }

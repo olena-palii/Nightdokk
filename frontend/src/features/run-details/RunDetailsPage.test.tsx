@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
+import { pressBack } from '@/test/pressBack';
 
 const RUN = '11111111-1111-4111-8111-111111111111';
 const UNKNOWN = '22222222-2222-4222-8222-222222222222';
@@ -143,7 +144,7 @@ describe('the run details page', () => {
     fireEvent.click(await screen.findByRole('link', { name: 'Fix the build' }));
     await screen.findByRole('region', { name: 'Overview' });
     expect(window.location.hash).toBe(`#/agents/orchestrators/${RUN}/chat?filter=needs-you&sort=newest`);
-    fireEvent.click(screen.getByRole('button', { name: /Back to runs/ }));
+    await pressBack(/Back to runs/);
     expect(window.location.hash).toBe('#/agents/orchestrators?filter=needs-you&sort=newest');
   });
 

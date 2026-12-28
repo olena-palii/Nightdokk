@@ -34,7 +34,7 @@ test.describe('Knowledge book on a landscape tablet', () => {
     expect(await leaf.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
     expect(await boxes(page)).toEqual(before);
 
-    const outer = page.locator('.workspace-scroll');
+    const outer = page.locator('.workspace-scroll:visible');
     expect(await outer.evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(tabletLandscape.height);
   });

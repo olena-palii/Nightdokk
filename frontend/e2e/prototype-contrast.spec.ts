@@ -163,7 +163,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     for (const { route, title, ready, shapes } of PAGES) {
       await page.goto(`/prototype.html#/${route}`);
       await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
-      await expect(page.locator('main').getByText(ready).first()).toBeVisible();
+      await expect(page.locator('main:visible').getByText(ready).first()).toBeVisible();
       if (route === 'statistics/definitions') {
         const boxes = page.getByRole('group', { name: 'Filter definitions' }).getByRole('checkbox');
         await boxes.first().press('Space');

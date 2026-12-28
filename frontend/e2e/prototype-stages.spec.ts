@@ -30,7 +30,7 @@ test('the four stages follow the coordinator in the order of a run', async ({ pa
 test('a stage opens at its top, also from far down the list', async ({ page }) => {
   await page.setViewportSize(phone);
   await page.goto('/prototype.html#/stages');
-  const scrolled = () => page.locator('.workspace-scroll').evaluate((area) => area.scrollTop);
+  const scrolled = () => page.locator('.workspace-scroll:visible').evaluate((area) => area.scrollTop);
   const edit = page.getByRole('button', { name: 'Edit Refactor', exact: true });
   await edit.scrollIntoViewIfNeeded();
   expect(await scrolled()).toBeGreaterThan(0);

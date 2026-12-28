@@ -1,12 +1,14 @@
-import { useMemo, useState, type ReactNode, type Ref } from 'react';
-import { Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-import { Glyph, ManagerDockContext, PageHeadContext, type ManagerDock, type WorkspaceNavGroup } from '@/ui';
+import { useMemo, useState, type ReactNode } from 'react';
+import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { Glyph, ManagerDockContext, type ManagerDock, type WorkspaceNavGroup } from '@/ui';
 import { DefaultDesign } from '@/features/appearance/DefaultDesign';
 import { ThemeButton } from '@/features/appearance/ThemeButton';
 import { Compass } from './Compass';
 import { SideNav } from './SideNav';
+import { FocusToggle } from './FocusToggle';
+import { ShellPage, type ShellPageContent } from './ShellPage';
 import { useMenuWidth } from './menuWidth';
-import { ReadingModeProvider, useReadingMode, useReadingModeState } from './readingMode';
+import { ReadingModeProvider, useReadingModeState } from './readingMode';
 
 interface AppShellProps {
   groups: readonly WorkspaceNavGroup[];
@@ -18,24 +20,8 @@ interface AppShellProps {
   inbox: ReactNode;
   tools?: ReactNode;
   pageKey: string;
-  scrollRef?: Ref<HTMLDivElement>;
-  mainClassName: string;
-  children: ReactNode;
+  pages: readonly ShellPageContent[];
   managers?: ReactNode;
-}
-
-function FocusToggle() {
-  const readingMode = useReadingMode();
-  return (
-    <button
-      type="button"
-      className="focus-toggle"
-      aria-label={readingMode.reading ? 'Exit focus mode' : 'Enter focus mode'}
-      title={readingMode.reading ? 'Exit focus mode (Esc)' : 'Focus on this page'}
-      onClick={() => readingMode.setReading(!readingMode.reading)}>
-      {readingMode.reading ? <Minimize2 size={16} aria-hidden /> : <Maximize2 size={16} aria-hidden />}
-    </button>
-  );
 }
 
 function MenuToggle({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
@@ -57,15 +43,11 @@ export function AppShell({
   settingsActive,
   inbox,
   pageKey,
-  scrollRef,
-  mainClassName,
-  children,
+  pages,
   managers,
   summary,
 }: AppShellProps) {
   const [launcher, setLauncher] = useState<HTMLElement | null>(null);
-  const [headElement, setHeadSlot] = useState<HTMLElement | null>(null);
-  const headSlot = useMemo(() => ({ element: headElement, trailing: <FocusToggle /> }), [headElement]);
   const dock = useMemo<ManagerDock>(() => ({ launcher }), [launcher]);
   const readingMode = useReadingModeState(pageKey);
   const menu = useMenuWidth();
@@ -98,14 +80,9 @@ export function AppShell({
           </header>
           <div className="workspace-body">
             <SideNav groups={groups} />
-            <div className="workspace-page">
-              <div ref={setHeadSlot} className="page-head-slot" />
-              <PageHeadContext value={headSlot}>
-                <div ref={scrollRef} className="workspace-scroll" key={pageKey}>
-                  <main className={mainClassName}>{children}</main>
-                </div>
-              </PageHeadContext>
-            </div>
+            {pages.map(({ id, ...page }, index) => (
+              <ShellPage key={id} {...page} shown={index === pages.length - 1} />
+            ))}
           </div>
           <footer className="workspace-tools">
             <FocusToggle />

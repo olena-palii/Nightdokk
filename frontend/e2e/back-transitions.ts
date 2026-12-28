@@ -1,0 +1,67 @@
+import type { Page } from '@playwright/test';
+import type { Transition } from './back';
+
+const button = (name: string | RegExp) => (page: Page) => page.getByRole('button', { name });
+const link = (name: string | RegExp) => (page: Page) => page.getByRole('link', { name });
+
+export const backTransitions: Transition[] = [
+  { from: 'agents/orchestrators', leave: button(/^#\d+$/), to: 'run', back: 'Agents' },
+  { from: 'agents/orchestrators/run-104/overview', leave: button('Full view'), to: 'run', back: 'Agents' },
+  {
+    from: 'agents/orchestrators/run-104/effort',
+    open: (page) =>
+      page
+        .getByText(/^Skills · /)
+        .first()
+        .click(),
+    leave: link('design-review v1'),
+    to: 'library',
+    back: 'Agents',
+  },
+  { from: 'sessions/active', leave: button(/^#\d+$/), to: 'run', back: 'Sessions' },
+  { from: 'sessions/archived/desk-2c18/chat', leave: button('Full view'), to: 'run', back: 'Sessions' },
+  { from: 'boards/brd-1', leave: button('REPORT.md'), to: 'run', back: 'Boards' },
+  { from: 'statistics/history', leave: button(/^Open run-/), to: 'run', back: 'Statistics' },
+  { from: 'statistics/profiles', leave: link('Low cost'), to: 'stages', back: 'Statistics' },
+  { from: 'statistics/definitions', leave: link('test-suite'), to: 'library', back: 'Statistics' },
+  { from: 'statistics/reviews', leave: link('Standard'), to: 'stages', back: 'Statistics' },
+  { from: 'issues/issues', leave: button(/^run-\d+$/), to: 'run', back: 'Issues' },
+  { from: 'issues/issues/ui-tokens', leave: button('Is it being prevented?'), to: 'issues', back: 'Issues' },
+  { from: 'issues/tags', leave: button('Report for ui-tokens'), to: 'issues', back: 'Prevention' },
+  { from: 'issues/tags/ui-tokens', leave: link('design-review'), to: 'library', back: 'Prevention report' },
+  { from: 'issues/tags/ui-tokens', leave: button(/^Strict ESLint/), to: 'experiments', back: 'Prevention report' },
+  { from: 'library', leave: link('planner'), to: 'library', back: 'Agents & Skills' },
+  {
+    from: 'library/design-review/v1',
+    open: (page) => page.getByText(/Runs using v1/).click(),
+    leave: button('run-104'),
+    to: 'run',
+    back: 'Agents & Skills',
+  },
+  { from: 'stages', leave: button(/^Coordinator/), to: 'stages', back: 'Stages' },
+  { from: 'stages', leave: link('autonomous'), to: 'library', back: 'Stages' },
+  { from: 'stages/profile/Low%20cost', leave: button(/^Coordinator/), to: 'stages', back: 'Stages' },
+  {
+    from: 'knowledge/note-1',
+    leave: (page) => page.getByRole('list', { name: 'Attached runs' }).getByRole('button').first(),
+    to: 'run',
+    back: 'Knowledge',
+  },
+  { from: 'stages/implement', leave: link(/^View agent: coder/), to: 'library', back: 'Stages' },
+  {
+    from: 'run/run-104/effort',
+    open: (page) =>
+      page
+        .getByText(/^Skills · /)
+        .first()
+        .click(),
+    leave: link('design-review v1'),
+    to: 'library',
+    back: 'Run',
+  },
+  { from: 'experiments', leave: button(/^Report for Strict ESLint/), to: 'experiments', back: 'Experiments' },
+  { from: 'experiments', leave: button('ui-tokens'), to: 'issues', back: 'Experiments' },
+  { from: 'experiments/exp-1', leave: link('coder'), to: 'library', back: 'Experiments' },
+  { from: 'blind-tests', leave: button('New blind test'), to: 'blind-tests', back: 'Blind test' },
+  { from: 'blind-tests', leave: button('Review results'), to: 'blind-tests', back: 'Blind test' },
+];

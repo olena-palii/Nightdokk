@@ -18,7 +18,7 @@ async function audit(page: Page, chat: boolean) {
   return page.evaluate(
     ({ decision, chat: onChat }) => {
       const out: string[] = [];
-      const card = document.querySelector<HTMLElement>('.run-panel');
+      const card = document.querySelector<HTMLElement>('.workspace-page:last-child .run-panel');
       if (!card) return ['no run panel'];
       const c = card.getBoundingClientRect();
       const inside = (r: DOMRect) => r.left >= c.left - 1 && r.right <= c.right + 1 && r.top >= c.top - 1 && r.bottom <= c.bottom + 1;
@@ -68,7 +68,7 @@ async function auditCollapsedDecision(page: Page): Promise<string[]> {
   const show = expander(page);
   const hidden = await page.evaluate(
     (decision) =>
-      [...document.querySelectorAll<HTMLElement>('.run-panel button')].some(
+      [...document.querySelectorAll<HTMLElement>('.workspace-page:last-child .run-panel button')].some(
         (button) => decision.test(button.textContent.trim()) && !button.checkVisibility(),
       ),
     DECISION,
@@ -92,10 +92,10 @@ for (const { width, height } of SIZES) {
     for (const id of RUNS) {
       for (const tab of ['chat', 'overview', 'changes']) {
         await page.goto(`/prototype.html#/agents/orchestrators/${id}/${tab}`);
-        await expect(page.locator('.run-panel')).toBeVisible();
+        await expect(page.locator('.run-panel:visible')).toBeVisible();
         if (tab === 'chat') {
           await page.reload();
-          await expect(page.locator('.run-panel')).toBeVisible();
+          await expect(page.locator('.run-panel:visible')).toBeVisible();
         }
         await settle(page);
         findings.push(...(await audit(page, tab === 'chat')).map((line) => `${id}/${tab}: ${line}`));
@@ -113,7 +113,7 @@ for (const { width, height } of [laptop, tabletLandscape, phone]) {
     for (const id of ['run-115', 'run-117', 'run-110']) {
       for (const tab of ['chat', 'overview']) {
         await page.goto(`/prototype.html#/run/${id}/${tab}`);
-        await expect(page.locator('.run-panel')).toBeVisible();
+        await expect(page.locator('.run-panel:visible')).toBeVisible();
         await settle(page);
         findings.push(...(await audit(page, tab === 'chat')).map((line) => `full ${id}/${tab}: ${line}`));
         findings.push(...(await auditCollapsedDecision(page)).map((line) => `full ${id}/${tab}, decision shown: ${line}`));
@@ -128,10 +128,10 @@ for (const { width, height } of [monitor, laptop] as const) {
     await page.setViewportSize({ width, height });
     for (const id of ['run-110', 'run-105', 'run-115']) {
       await page.goto(`/prototype.html#/run/${id}/chat`);
-      await expect(page.locator('.run-panel')).toBeVisible();
+      await expect(page.locator('.run-panel:visible')).toBeVisible();
       await settle(page);
       const sizes = await page.evaluate(() => {
-        const card = document.querySelector<HTMLElement>('.run-panel');
+        const card = document.querySelector<HTMLElement>('.workspace-page:last-child .run-panel');
         const log = card?.querySelector<HTMLElement>('[role="log"]');
         return { gap: window.innerHeight - (card?.getBoundingClientRect().bottom ?? 0), log: log?.clientHeight ?? 0 };
       });
@@ -149,8 +149,8 @@ async function geometry(page: Page) {
     ({ readableLog, readableLogInFlow }) => {
       const out: string[] = [];
       const find = (selector: string) => document.querySelector<HTMLElement>(selector);
-      const area = find('.workspace-scroll');
-      const card = find('.run-panel');
+      const area = find('.workspace-page:last-child .workspace-scroll');
+      const card = find('.workspace-page:last-child .run-panel');
       const body = card?.querySelector<HTMLElement>('.run-panel-body');
       const strip = card?.querySelector<HTMLElement>('[role="tablist"]');
       const title = card?.querySelector<HTMLElement>('.run-head-bar :is(h1, h2)');
@@ -240,7 +240,7 @@ for (const { width, height } of screens) {
       ]) {
         await page.goto(`/prototype.html#/${path}/${target}`);
         await page.reload();
-        await expect(page.locator('.run-panel')).toBeVisible();
+        await expect(page.locator('.run-panel:visible')).toBeVisible();
         await settle(page);
         findings.push(...(await geometry(page)).map((line) => `${target}: ${line}`));
         const show = expander(page);
@@ -301,7 +301,7 @@ for (const { width, height } of [monitor, laptop, phone]) {
 
 async function barFindings(page: Page) {
   return page.evaluate(() => {
-    const bar = document.querySelector<HTMLElement>('.run-panel-decision');
+    const bar = document.querySelector<HTMLElement>('.workspace-page:last-child .run-panel-decision');
     const text = bar?.querySelector<HTMLElement>('p');
     if (!bar || !text) return ['no decision bar'];
     const out: string[] = [];
@@ -346,7 +346,7 @@ test('an opened decision closes when another run is opened', async ({ page }) =>
   await expander(page).click();
   await expect(page.getByRole('button', { name: 'Hide', exact: true })).toBeVisible();
   await page.goto('/prototype.html#/agents/orchestrators/run-110/overview');
-  await expect(page.locator('.run-panel').getByText('run-110', { exact: true })).toBeVisible();
+  await expect(page.locator('.run-panel:visible').getByText('run-110', { exact: true })).toBeVisible();
   await page.goto('/prototype.html#/agents/orchestrators/run-115/overview');
   await expect(expander(page)).toBeVisible();
   await expect(page.getByRole('tabpanel', { name: 'Run details' })).toBeVisible();

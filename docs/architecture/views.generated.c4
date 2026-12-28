@@ -643,7 +643,7 @@ views {
 
   view rules_web_mockup_shell {
     title 'Layers · Web UI · 05 prototype∕'
-    description 'Navigation history, the pages, and the store on mock data'
+    description 'The pages, their addresses, and the store on mock data'
     include nightdokk.web.mockup.shell
     include nightdokk.web.mockup.shell -> nightdokk.web.mockup.features with {
       title 'imports'

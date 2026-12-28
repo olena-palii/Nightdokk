@@ -1,7 +1,7 @@
 import { BUILT_ALONE } from '@/domain/builtAlone';
 import { ConnectedDevicesCount } from '@/features/remote-access/ConnectedDevicesCount';
 import { LibraryProvider } from '@/features/library/Library';
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect } from 'react';
 import { AgentsManagerBot } from '@/features/agents-manager/AgentsManagerBot';
 import { AiLimitsBar } from '@/features/ai-limits/AiLimitsBar';
 import { BoardsManagerBot } from '@/features/boards-manager/BoardsManagerBot';
@@ -16,7 +16,7 @@ import { AppShell } from '@/features/app-shell/AppShell';
 import { DockMark, cx, focusRing } from '@/ui';
 import { agentsRoute, formatRoute, type PrototypeRoute } from '@/domain/route';
 import { ActivePage } from './ActivePage';
-import { useHashRoute } from './useHashRoute';
+import { useRoutes } from './useRoutes';
 import { useStartPage } from './useStartPage';
 import { useNavGroups } from './useNavGroups';
 import { PrototypeStoreProvider } from './store';
@@ -38,21 +38,17 @@ function showsRuns(route: PrototypeRoute): route is Extract<PrototypeRoute, { pa
   return route.page === 'agents' || route.page === 'sessions' || route.page === 'run';
 }
 
-function useScrollReset(route: PrototypeRoute) {
-  const scrollArea = useRef<HTMLDivElement>(null);
-  const libraryPath = route.page === 'library' ? formatRoute(route) : null;
+function scrollResetKey(route: PrototypeRoute): string {
   const selectedRunId = route.page === 'agents' || route.page === 'sessions' ? route.runId : null;
-  const stage = route.page === 'stages' ? (route.stageKey ?? 'list') : null;
-  const tab = 'tab' in route ? route.tab : null;
+  const libraryPath = route.page === 'library' ? formatRoute(route) : null;
+  return [selectedRunId, 'tab' in route ? route.tab : null, libraryPath].join(' ');
+}
+
+function useFocusOnPlan(route: PrototypeRoute) {
   const planRunId = showsRuns(route) && route.target === 'plan' ? route.runId : null;
   useLayoutEffect(() => {
-    const area = scrollArea.current;
-    if (!area) return;
-    if (selectedRunId || libraryPath || stage || tab) area.scrollTop = 0;
-    if (!planRunId) return;
-    area.querySelector<HTMLElement>('#run-plan')?.focus({ preventScroll: true });
-  }, [selectedRunId, planRunId, libraryPath, stage, tab]);
-  return scrollArea;
+    if (planRunId) document.querySelector<HTMLElement>('.workspace-page:last-child #run-plan')?.focus({ preventScroll: true });
+  }, [planRunId]);
 }
 
 function mainClass(route: PrototypeRoute): string {
@@ -76,8 +72,8 @@ function PrototypeShell() {
   const { limits } = useLimitsStore();
   const { captureToInbox } = useInboxStore();
   useInboxTransfer(captureToInbox);
-  const { route, navigate, replace, backRoute, goBack } = useHashRoute();
-  const scrollArea = useScrollReset(route);
+  const { route, navigate, replace, pages } = useRoutes();
+  useFocusOnPlan(route);
   const activeProject = selectedProjectIds.length === 1 ? projects.find(({ id }) => id === selectedProjectIds[0]) : undefined;
   const navGroups = useNavGroups(route);
   const groups = navGroups.groups.map((group) => ({
@@ -132,11 +128,14 @@ function PrototypeShell() {
         </>
       }
       pageKey={route.page}
-      scrollRef={scrollArea}
-      mainClassName={mainClass(route)}
-      managers={<ManagerBots route={route} />}>
-      <ActivePage route={route} navigate={navigate} replace={replace} backRoute={backRoute} goBack={goBack} />
-    </AppShell>
+      pages={pages.map((page) => ({
+        id: page.id,
+        className: mainClass(page.route),
+        content: <ActivePage route={page.route} {...page.navigation} />,
+        scrollResetKey: scrollResetKey(page.route),
+      }))}
+      managers={<ManagerBots route={route} />}
+    />
   );
 }
 

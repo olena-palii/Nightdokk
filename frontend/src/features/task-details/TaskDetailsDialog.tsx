@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { dependents } from '@/domain/dependencies';
 import { findByKey } from '@/domain/keys';
 import { taskColumn, taskProjectId } from '@/domain/tasks';
@@ -86,7 +86,12 @@ export function TaskDetailsDialog({ taskId, onClose }: TaskDetailsDialogProps) {
   if (!task) throw new Error(`Unknown task ${taskId}`);
 
   const [titleDraft, setTitleDraft] = useState(task.title);
-  useEffect(() => setTitleDraft(task.title), [task.id, task.title]);
+  const saved = `${task.id} ${task.title}`;
+  const [draftedFrom, setDraftedFrom] = useState(saved);
+  if (draftedFrom !== saved) {
+    setDraftedFrom(saved);
+    setTitleDraft(task.title);
+  }
   const trimmedTitle = titleDraft.trim();
 
   const runsById = new Map(runs.map((run) => [run.id, run]));

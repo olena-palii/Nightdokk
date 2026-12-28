@@ -2,6 +2,7 @@ import { chooseValue, openList } from '@/test/select';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, expect, it } from 'vitest';
 import { PrototypeApp } from '@/prototype/PrototypeShell';
+import { pressBack } from '@/test/pressBack';
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -51,7 +52,7 @@ it('links each step to its agent and expands recorded skill usage', async () => 
   expect(
     openList(screen.getByRole('combobox', { name: 'Preview version' })).getByRole('option', { name: 'v2 · Main' }),
   ).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: '← Back to Agents' }));
+  await pressBack('← Back to Agents');
   expect(window.location.hash).toBe('#/agents/orchestrators/run-104/effort');
 });
 
@@ -63,7 +64,7 @@ it('returns to the same Prevention report after inspecting an agent version', as
   fireEvent.click(within(report).getAllByRole('link', { name: 'coder' })[0] ?? screen.getByText('coder'));
   await screen.findByRole('heading', { name: 'Agent · coder' });
   chooseValue(screen.getByLabelText('Preview version'), 'v1');
-  fireEvent.click(screen.getByRole('button', { name: '← Back to Prevention report' }));
+  await pressBack('← Back to Prevention report');
   expect(screen.getByRole('region', { name: 'Prevention report: ui-tokens' })).toBeVisible();
 });
 

@@ -11,7 +11,7 @@ const painted = (page: Page) =>
 async function open(page: Page, route: string, screen: ViewportSize) {
   await page.setViewportSize(screen);
   await page.goto(`/prototype.html#/${route}`);
-  await expect(page.locator('main')).toBeVisible();
+  await expect(page.locator('main:visible')).toBeVisible();
   await painted(page);
 }
 

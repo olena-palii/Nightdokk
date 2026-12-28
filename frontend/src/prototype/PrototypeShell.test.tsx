@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PrototypeApp } from './PrototypeShell';
+import { pressBack } from '@/test/pressBack';
 
 describe('PrototypeApp', () => {
   beforeEach(() => {
@@ -9,7 +10,7 @@ describe('PrototypeApp', () => {
     window.location.hash = '';
   });
 
-  it('opens a board plan from Overview on the Plan tab and returns to the board', () => {
+  it('opens a board plan from Overview on the Plan tab and returns to the board', async () => {
     window.location.hash = '#/boards/brd-1';
     render(<PrototypeApp />);
     const card = screen.getByRole('group', { name: 'Extract AI Limits header widget' });
@@ -25,7 +26,7 @@ describe('PrototypeApp', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
     fireEvent.click(within(screen.getByRole('region', { name: 'Artifacts' })).getByRole('button', { name: 'PLAN.md' }));
     expect(screen.getByRole('tab', { name: 'Plan', selected: true })).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: '← Back to Boards' }));
+    await pressBack('← Back to Boards');
     expect(window.location.hash).toBe('#/boards/brd-1');
     expect(screen.getByRole('group', { name: 'Extract AI Limits header widget' })).toBeVisible();
   });
@@ -128,20 +129,20 @@ describe('PrototypeApp', () => {
     expect(screen.getByRole('region', { name: 'Diff of frontend/src/styles/palette.css' })).toBeVisible();
   });
 
-  it('shares the draft and sent messages between session details and Full view', () => {
+  it('shares the draft and sent messages between session details and Full view', async () => {
     window.location.hash = '#/sessions/active/run-102/chat';
     render(<PrototypeApp />);
-    fireEvent.change(screen.getByLabelText('Message Session agent'), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message Session agent' }), {
       target: { value: 'Verify the restored index' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Full view' }));
     expect(window.location.hash).toBe('#/run/run-102/chat');
-    expect(screen.getByLabelText('Message Session agent')).toHaveValue('Verify the restored index');
+    expect(screen.getByRole('textbox', { name: 'Message Session agent' })).toHaveValue('Verify the restored index');
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
-    fireEvent.click(screen.getByRole('button', { name: '← Back to Sessions' }));
+    await pressBack('← Back to Sessions');
     expect(window.location.hash).toBe('#/sessions/active/run-102/chat');
     expect(screen.getByRole('log', { name: 'Conversation' })).toHaveTextContent('Verify the restored index');
-    expect(screen.getByLabelText('Message Session agent')).toHaveValue('');
+    expect(screen.getByRole('textbox', { name: 'Message Session agent' })).toHaveValue('');
   });
 
   it('switches the kind of session when a session of another kind opens', () => {
@@ -169,13 +170,13 @@ describe('PrototypeApp', () => {
     expect(screen.getByRole('row', { name: /run-104/, selected: true })).toBeVisible();
   });
 
-  it('returns from the full view to the Archived tab it was opened on', () => {
+  it('returns from the full view to the Archived tab it was opened on', async () => {
     window.location.hash = '#/sessions/archived';
     render(<PrototypeApp />);
     fireEvent.click(screen.getByRole('button', { name: 'External' }));
     fireEvent.click(screen.getByRole('row', { name: /desk-2c18/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Full view' }));
-    fireEvent.click(screen.getByRole('button', { name: '← Back to Sessions' }));
+    await pressBack('← Back to Sessions');
     expect(screen.getByRole('tab', { name: /^Archived/, selected: true })).toBeVisible();
     expect(window.location.hash).toBe('#/sessions/archived/desk-2c18/chat');
   });
@@ -197,18 +198,18 @@ describe('PrototypeApp', () => {
     render(<PrototypeApp />);
     expect(screen.getByRole('heading', { name: 'Sessions', level: 1 })).toBeVisible();
     expect(screen.getByRole('tab', { name: /^Active/, selected: true })).toBeVisible();
-    expect(screen.getByLabelText('Message Session agent')).toBeVisible();
+    expect(screen.getByRole('textbox', { name: 'Message Session agent' })).toBeVisible();
     expect(window.location.hash).toBe('#/sessions/active/run-102/chat');
   });
 
-  it('resolves the same question from full view and returns to a running agent', () => {
+  it('resolves the same question from full view and returns to a running agent', async () => {
     window.location.hash = '#/agents/orchestrators/run-105/chat';
     render(<PrototypeApp />);
     fireEvent.click(screen.getByRole('button', { name: /Keep full 6-decimal/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Full view' }));
     expect(screen.getByRole('button', { name: /Keep full 6-decimal/ })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Reply' }));
-    fireEvent.click(screen.getByRole('button', { name: '← Back to Agents' }));
+    await pressBack('← Back to Agents');
     expect(screen.queryByLabelText('Reply to run-105')).toBeNull();
     expect(screen.getByRole('log', { name: 'Conversation' })).toHaveTextContent('B) Keep full 6-decimal');
     expect(screen.getByLabelText('Message Coordinator')).toBeVisible();
@@ -366,7 +367,7 @@ describe('PrototypeApp', () => {
     expect(within(screen.getByRole('list', { name: 'Improvement loop' })).getByText('came back')).toBeInTheDocument();
   });
 
-  it('returns to the exact previous page and board from Full-Page Review', () => {
+  it('returns to the exact previous page and board from Full-Page Review', async () => {
     render(<PrototypeApp />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Boards' }));
@@ -386,7 +387,7 @@ describe('PrototypeApp', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Effort' }));
     expect(window.location.hash).toBe('#/run/run-103/effort');
 
-    fireEvent.click(screen.getByRole('button', { name: '← Back to Boards' }));
+    await pressBack('← Back to Boards');
     expect(screen.getByRole('tab', { name: 'Statement Importer' })).toHaveAttribute('aria-selected', 'true');
   });
 

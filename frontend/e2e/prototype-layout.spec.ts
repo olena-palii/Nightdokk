@@ -32,7 +32,7 @@ test('jumping to statistics and scrolling to the bottom keeps the workspace in t
   await page.getByRole('button', { name: 'All statistics' }).click();
   await expect(page.getByRole('heading', { name: 'Statistics', level: 1 })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Issue trend' })).toBeAttached();
-  await page.locator('main').hover({ position: { x: 4, y: 4 } });
+  await page.locator('main:visible').hover({ position: { x: 4, y: 4 } });
   await page.mouse.wheel(0, 10000);
   await page.mouse.wheel(0, 10000);
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(page.viewportSize()?.height);
@@ -89,7 +89,7 @@ for (const { width, height } of [phone, tabletPortrait, laptop]) {
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       for (const hash of TOP_LEVEL_ROUTES) {
         await page.goto(`/prototype.html${hash}`);
-        const main = page.locator('main');
+        const main = page.locator('main:visible');
         await main.hover({ position: { x: 4, y: 4 } });
         await page.mouse.wheel(0, 10000);
         await expect
@@ -214,7 +214,7 @@ for (const { width, height } of [laptop, phone]) {
     const reference = await shell();
     for (const hash of MAP_ROUTES) {
       await page.goto(`/prototype.html${hash}`);
-      await expect(page.locator('main')).toBeVisible();
+      await expect(page.locator('main:visible')).toBeVisible();
       expect(await shell(), `${hash} closed`).toEqual(reference);
       await page.getByRole('button', { name: 'Workspace map' }).click();
       expect(await shell(), `${hash} with the Map`).toEqual(reference);
@@ -356,7 +356,7 @@ test('Agents and Sessions both name the Status column and open the chat of the c
     .first()
     .click();
   await page.getByRole('tab', { name: /Chat/ }).click();
-  await expect(page.getByLabel('Current agent')).toContainText('Implement');
+  await expect(page.locator('[aria-label="Current agent"]:visible')).toContainText('Implement');
 
   await page.goto('/prototype.html#/sessions/active');
   await expect(page.getByRole('columnheader', { name: 'Status' })).toHaveCount(1);
@@ -365,7 +365,7 @@ test('Agents and Sessions both name the Status column and open the chat of the c
     .first()
     .click();
   await page.getByRole('tab', { name: /Chat/ }).click();
-  await expect(page.getByLabel('Current agent')).not.toContainText('Implement');
+  await expect(page.locator('[aria-label="Current agent"]:visible')).not.toContainText('Implement');
 });
 
 test('handles high-cardinality stress fixtures cleanly in Gallery', async ({ page }) => {
