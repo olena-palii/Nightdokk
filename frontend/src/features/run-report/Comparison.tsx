@@ -1,7 +1,6 @@
-import { ChevronsLeftRight } from 'lucide-react';
 import { useState } from 'react';
 import type { ReportBlock, Run } from '@/domain/types';
-import { Badge, Button, Chip, Select, Panel, cx, focusRing } from '@/ui';
+import { Badge, Button, Chip, Select, SwipeCompare } from '@/ui';
 import { MockShot } from './MockShot';
 
 function versionLabels(run: Run): string[] {
@@ -54,58 +53,8 @@ function SideBySide({ screen, left, right }: { screen: Screen; left: Shot; right
   );
 }
 
-function Swipe({
-  screen,
-  left,
-  right,
-  swipePct,
-  onSwipe,
-}: {
-  screen: Screen;
-  left: Shot;
-  right: Shot;
-  swipePct: number;
-  onSwipe: (pct: number) => void;
-}) {
-  return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2" role="group" aria-label="Show one version">
-        {[
-          { text: 'Before', pct: 100 },
-          { text: 'After', pct: 0 },
-        ].map(({ text, pct }) => (
-          <button
-            key={text}
-            type="button"
-            aria-pressed={swipePct === pct}
-            onClick={() => onSwipe(pct)}
-            className={cx('touch-target cursor-pointer rounded-control text-style-caption hover:text-heading', focusRing)}>
-            {text}
-          </button>
-        ))}
-      </div>
-      <Panel className="relative overflow-hidden focus-within:ring-2 focus-within:ring-focus bg-transparent">
-        <MockShot kind={screen.kind} version={right.version} final={right.final} label={`${screen.title} target`} />
-        <div className="pointer-events-none absolute inset-0" style={{ clipPath: `inset(0 ${String(100 - swipePct)}% 0 0)` }}>
-          <MockShot kind={screen.kind} version={left.version} final={left.final} label={`${screen.title} baseline`} />
-        </div>
-        <div aria-hidden className="pointer-events-none absolute inset-y-0 w-0.5 bg-primary" style={{ left: String(swipePct) + '%' }}>
-          <span className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 bg-primary p-1.5 rounded-control text-on-primary">
-            <ChevronsLeftRight size={18} />
-          </span>
-        </div>
-        <input
-          type="range"
-          min={0}
-          max={100}
-          value={swipePct}
-          aria-label="Screenshot comparison slider"
-          onChange={(event) => onSwipe(event.target.valueAsNumber)}
-          className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0"
-        />
-      </Panel>
-    </div>
-  );
+function Shown({ screen, shot, label }: { screen: Screen; shot: Shot; label: string }) {
+  return <MockShot kind={screen.kind} version={shot.version} final={shot.final} label={`${screen.title} ${label}`} />;
 }
 
 export function Comparison({ run, screens }: { run: Run; screens: Screens }) {
@@ -115,7 +64,6 @@ export function Comparison({ run, screens }: { run: Run; screens: Screens }) {
   const [left, setLeft] = useState(0);
   const [right, setRight] = useState(last);
   const [compareMode, setCompareMode] = useState<CompareMode>('side');
-  const [swipePct, setSwipePct] = useState(50);
 
   const activeScreen = screens.find(({ id }) => id === screenId) ?? screens[0];
   const leftVer = Math.min(left, last);
@@ -155,7 +103,11 @@ export function Comparison({ run, screens }: { run: Run; screens: Screens }) {
       {compareMode === 'side' ? (
         <SideBySide screen={activeScreen} left={leftShot} right={rightShot} />
       ) : (
-        <Swipe screen={activeScreen} left={leftShot} right={rightShot} swipePct={swipePct} onSwipe={setSwipePct} />
+        <SwipeCompare
+          label="Screenshot comparison slider"
+          before={<Shown screen={activeScreen} shot={leftShot} label="baseline" />}
+          after={<Shown screen={activeScreen} shot={rightShot} label="target" />}
+        />
       )}
     </section>
   );

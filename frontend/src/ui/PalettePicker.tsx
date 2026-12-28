@@ -1,5 +1,6 @@
 import { PROJECT_COLORS, type ThemePaletteId } from '@/styles/theme';
-import { Select, type SelectOption } from './Select';
+import { Select } from './Select';
+import type { SelectOption } from './SelectBox';
 
 export interface PalettePickerProps {
   label: string;

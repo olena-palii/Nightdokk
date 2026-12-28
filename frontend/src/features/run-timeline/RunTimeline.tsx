@@ -5,7 +5,6 @@ import {
   CircleAlert,
   CircleCheck,
   CircleDashed,
-  CircleDot,
   CirclePause,
   CircleX,
   GitPullRequest,
@@ -19,11 +18,11 @@ import { formatMinutes, formatStepUsage, formatUsage, runTimeline, runTotals, ty
 import { ModelEffort } from '@/features/agent-identity/AgentIdentity';
 import { STAGE_LABELS } from '@/domain/stages';
 import { type Run, type StepState } from '@/domain/types';
-import { EmptyState, cx } from '@/ui';
+import { EmptyState, InProgressIcon, cx } from '@/ui';
 
 const STEPS: Record<StepState, { icon: LucideIcon; bar: string; text: string }> = {
   done: { icon: CircleCheck, bar: 'chart-good', text: 'text-success-text' },
-  running: { icon: CircleDot, bar: 'chart-work', text: 'text-accent' },
+  running: { icon: InProgressIcon, bar: 'chart-work', text: 'text-accent' },
   waiting: { icon: CirclePause, bar: 'chart-warn', text: 'text-attention-text' },
   failed: { icon: CircleX, bar: 'chart-bad', text: 'text-danger-text' },
   cancelled: { icon: Ban, bar: 'chart-rest', text: 'text-text-muted' },

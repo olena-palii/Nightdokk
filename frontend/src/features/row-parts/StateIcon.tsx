@@ -3,22 +3,21 @@ import {
   CircleCheck,
   CircleDashed,
   CircleDot,
-  CircleEllipsis,
   CircleMinus,
   CirclePause,
-  CirclePlay,
   CircleSlash,
   CircleX,
   type LucideIcon,
 } from 'lucide-react';
 import type { StageBoxState } from '@/domain/stages';
+import { InProgressIcon } from '@/ui';
 
 const ICONS: Record<StageBoxState, LucideIcon> = {
   not_started: CircleDashed,
-  working: CirclePlay,
+  working: InProgressIcon,
   needs_you: CircleAlert,
   review_ready: CircleDot,
-  waiting: CircleEllipsis,
+  waiting: CirclePause,
   paused: CirclePause,
   failed: CircleX,
   done: CircleCheck,

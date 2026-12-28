@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { PlanHistory } from './PlanHistory';
 import { versionLine } from './versionLine';
 import { PLAN_SECTIONS, planText, planVersions, type PlanVersion, type RunPlan as Plan } from '@/domain/runPlan';
 import type { Run } from '@/domain/types';
 import { PlanAnswers } from '@/features/run-artifacts/PlanDocument';
 import { TextComparison } from '@/features/version-compare/TextComparison';
+import { VersionHistory } from '@/features/version-compare/VersionHistory';
 import { useRunPlansStore } from '@/store/runPlans';
 import { Badge, Button, EmptyState, InfoHint } from '@/ui';
 
@@ -78,7 +78,13 @@ function PlanVersions({ plan }: { plan: Plan }) {
           <PlanAnswers answers={plan.answers} />
         </section>
       ) : null}
-      {others.length > 0 ? <PlanHistory versions={versions} shown={shown.number} onShow={setChosen} /> : null}
+      {others.length > 0 ? (
+        <VersionHistory
+          items={versions.map((version) => ({ number: version.number, line: versionLine(version), reason: version.change?.reason }))}
+          shown={shown.number}
+          onShow={setChosen}
+        />
+      ) : null}
     </div>
   );
 }
