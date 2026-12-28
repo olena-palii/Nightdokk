@@ -1,5 +1,6 @@
 import asyncio
 import errno
+import os
 import socket
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
@@ -27,6 +28,7 @@ class HomeNetwork:
     address: Callable[[], str]
     build_site: Callable[[Path], str | None]
     usual_port: int
+    newer_pages: Callable[[], Path | None]
 
 
 def _listen_anew(host: str, port: int) -> socket.socket:
@@ -48,8 +50,22 @@ def _listen_again(address: NetworkAddress) -> socket.socket:
         ) from exc
 
 
-def _product(app: ASGIApp, pages: Path) -> ASGIApp:
-    files = Starlette(routes=[Mount("/", StaticFiles(directory=pages, html=True))])
+class _Pages(StaticFiles):
+    def __init__(self, own: Path, newer: Callable[[], Path | None]) -> None:
+        super().__init__(directory=own, html=True)
+        self._newer = newer
+
+    def lookup_path(self, path: str) -> tuple[str, os.stat_result | None]:
+        newer = self._newer()
+        if newer is not None:
+            found = StaticFiles(directory=newer, check_dir=False).lookup_path(path)
+            if found[1] is not None:
+                return found
+        return super().lookup_path(path)
+
+
+def _product(app: ASGIApp, pages: _Pages) -> ASGIApp:
+    files = Starlette(routes=[Mount("/", pages)])
 
     async def product(scope: Scope, receive: Receive, send: Send) -> None:
         part = app if scope["path"].startswith("/api/") else files
@@ -140,7 +156,8 @@ class HomeNetworkSite:
 
     def _serve(self, listener: socket.socket, address: NetworkAddress, pages: Path) -> _Listening:
         cookie = f"nightdokk-{address.port}"
-        gate = DeviceGate(_product(self._app, pages), self._registry, cookie, _ENDS)
+        product = _product(self._app, _Pages(pages, self._network.newer_pages))
+        gate = DeviceGate(product, self._registry, cookie, _ENDS)
         server = _EmbeddedServer(network_config(gate))
         return _Listening(address, server, asyncio.create_task(server.serve([listener])))
 

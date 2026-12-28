@@ -38,6 +38,7 @@ class UpdateCommand(Protocol):
 
 @dataclass(frozen=True)
 class RunningVersion:
+    commit: str | None
     commit_of_folder: Callable[[], str] | None
     status: Callable[[], UpdateStatus]
     image_is_old: Callable[[], bool]
@@ -51,6 +52,7 @@ class InstallationService:
         running: RunningVersion,
     ) -> None:
         self._command = command
+        self._commit = running.commit
         self._commit_of_folder = running.commit_of_folder
         self._version = running.status
         self._image_is_old = running.image_is_old
@@ -59,7 +61,7 @@ class InstallationService:
     def _checked_command(self) -> tuple[UpdateCommand, str]:
         if self._command is None:
             raise UpdateRefusedError(_NOT_BY_NPM_START)
-        running = self._version().commit
+        running = self._commit
         if running is None or self._commit_of_folder is None:
             raise UpdateRefusedError(UNKNOWN_COMMIT)
         if self._commit_of_folder() != running:
@@ -67,18 +69,18 @@ class InstallationService:
         return self._command, running
 
     def status(self) -> Installation:
-        version = self._version()
         try:
-            command, running = self._checked_command()
+            command, _ = self._checked_command()
         except UpdateRefusedError as refused:
-            return Installation(blocked=str(refused), running_commit=version.commit)
+            return Installation(blocked=str(refused), running_commit=self._version().commit)
         stored = _read(command)
-        shown = installation_of(stored, running)
+        version = self._version()
+        shown = installation_of(stored, version.commit)
         blocked = reason_not_to_update(shown, version)
         run = None if stored.update is None else stored.update.id
         more = {
             "blocked": blocked,
-            "running_commit": running,
+            "running_commit": version.commit,
             "run": run,
             "image_command": self._build_image if self._image_is_old() else None,
         }

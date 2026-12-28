@@ -17,7 +17,7 @@ from nightdokk.app.session_host import SessionStorage
 from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
 from nightdokk.core.flags import FeatureFlags
 from nightdokk.core.ports import VcsError
-from nightdokk.features.updates.service import UpdateService
+from nightdokk.features.updates.service import NpmStart, UpdateService
 from support import GIT
 
 START_SCRIPTS = {"scripts/run.mjs": None}
@@ -61,7 +61,9 @@ def installed(tmp_path: Path, origin: Path) -> Path:
 
 
 def _service(folder: Path, clock: FakeClock | None = None) -> UpdateService:
-    return UpdateService(GitCodeRepository(Path(GIT), folder), clock or FakeClock(), START_SCRIPTS)
+    return UpdateService(
+        GitCodeRepository(Path(GIT), folder), clock or FakeClock(), NpmStart(START_SCRIPTS)
+    )
 
 
 def _checked(folder: Path) -> UpdateService:
@@ -150,7 +152,7 @@ def test_a_new_start_is_named_when_other_scripts_run_than_main_has(
         file = installed / "loaded.mjs"
         file.write_text(loaded, encoding="utf-8")
         scripts = {"scripts/run.mjs": _git(installed, "hash-object", "loaded.mjs")}
-    service = UpdateService(GitCodeRepository(Path(GIT), installed), FakeClock(), scripts)
+    service = UpdateService(GitCodeRepository(Path(GIT), installed), FakeClock(), NpmStart(scripts))
 
     service.check_if_due()
 
@@ -613,7 +615,7 @@ class _SlowRepository(GitCodeRepository):
 
 def test_no_fetch_starts_after_a_stop(installed: Path) -> None:
     code = _SlowRepository(installed)
-    service = UpdateService(code, FakeClock(), START_SCRIPTS)
+    service = UpdateService(code, FakeClock(), NpmStart(START_SCRIPTS))
     thread = Thread(target=service.keep_checking, daemon=True)
     thread.start()
     assert code.asked.wait(20)
@@ -629,7 +631,7 @@ def test_no_fetch_starts_after_a_stop(installed: Path) -> None:
 def test_a_stop_waits_for_the_fetch_under_way_to_end(installed: Path) -> None:
     code = _SlowRepository(installed)
     code.answer.set()
-    service = UpdateService(code, FakeClock(), START_SCRIPTS)
+    service = UpdateService(code, FakeClock(), NpmStart(START_SCRIPTS))
     Thread(target=service.keep_checking, daemon=True).start()
     assert code.fetching.wait(20)
 

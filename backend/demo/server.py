@@ -11,6 +11,7 @@ import uvicorn
 from fastapi import FastAPI
 
 from demo.fakes import FakeExecutionNode, FakeProvider
+from nightdokk.adapters.clock import SystemClock
 from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.sessions import SqliteArtifactRepository
@@ -18,7 +19,6 @@ from nightdokk.app.session_host import SessionStorage
 from nightdokk.bootstrap import (
     DatabaseFiles,
     SessionRuntime,
-    SystemClock,
     build_app,
     start_headers,
 )

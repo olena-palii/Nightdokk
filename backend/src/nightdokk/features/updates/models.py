@@ -71,4 +71,5 @@ class UpdateStatus(BaseModel):
     behind: int
     missing: tuple[MissingCommit, ...]
     brings: tuple[ChangeKind, ...]
+    keeps_running: bool
     checked_at: datetime | None

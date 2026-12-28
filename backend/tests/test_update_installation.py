@@ -43,6 +43,7 @@ BEHIND = UpdateStatus(
     behind=1,
     missing=(),
     brings=(),
+    keeps_running=False,
     checked_at=FakeClock().now(),
 )
 
@@ -83,7 +84,7 @@ def _app(
     running = UpdateStatus.model_validate({**dict(BEHIND), **version})
     app = FastAPI()
     commit_of_folder = folder or (lambda: running.commit or "")
-    read = RunningVersion(commit_of_folder, lambda: running, lambda: False, False)
+    read = RunningVersion(running.commit, commit_of_folder, lambda: running, lambda: False, False)
     installation = InstallationService(command, read)
     app.include_router(build_installation_router(installation))
     return app
@@ -153,7 +154,7 @@ def test_the_page_names_the_command_for_an_old_image_until_it_is_built(
 ) -> None:
     is_old = Mock(side_effect=[True, False])
     app = FastAPI()
-    running = RunningVersion(lambda: OLD, lambda: BEHIND, is_old, checkout)
+    running = RunningVersion(OLD, lambda: OLD, lambda: BEHIND, is_old, checkout)
     service = InstallationService(FakeCommand(), running)
     app.include_router(build_installation_router(service))
     page = _local(app)
@@ -165,7 +166,7 @@ def test_the_page_names_the_command_for_an_old_image_until_it_is_built(
 def test_a_page_that_asks_for_a_restart_does_not_ask_for_an_image_yet(
     command: FakeCommand | None, folder: str
 ) -> None:
-    running = RunningVersion(lambda: folder, lambda: BEHIND, lambda: True, True)
+    running = RunningVersion(OLD, lambda: folder, lambda: BEHIND, lambda: True, True)
 
     shown = InstallationService(command, running).status()
 
@@ -220,6 +221,39 @@ def test_success_is_shown_only_by_the_new_version() -> None:
         command.start_again = old_npm_start_or_needed
         assert _shown(_page(command, commit=NEW))["start_again"] is True
     assert _shown(_page(command, commit=OLD))["phase"] == "none"
+
+
+def test_after_an_update_of_only_the_page_the_backend_still_answers_for_its_own_folder() -> None:
+    command = FakeCommand()
+    command.now("done", to={"commit": NEW})
+    newer = UpdateStatus.model_validate({**dict(BEHIND), "commit": NEW, "short_commit": NEW[:7]})
+    running = RunningVersion(OLD, lambda: OLD, lambda: newer, lambda: False, False)
+    service = InstallationService(command, running)
+
+    shown = service.status()
+
+    assert (shown.phase, shown.running_commit, shown.blocked) == ("done", NEW, None)
+    assert service.start().phase == "preparing"
+
+
+def test_a_page_that_is_shown_while_the_state_is_read_is_not_taken_for_no_update() -> None:
+    command = FakeCommand()
+    command.now("done", to={"commit": NEW})
+    shown = [OLD]
+
+    def finish() -> str:
+        shown.append(NEW)
+        return FakeCommand.status(command)
+
+    slow = Mock(status=finish)
+    version = Mock(
+        side_effect=lambda: UpdateStatus.model_validate({**dict(BEHIND), "commit": shown[-1]})
+    )
+    running = RunningVersion(OLD, lambda: OLD, version, lambda: False, False)
+
+    installation = InstallationService(slow, running).status()
+
+    assert (installation.phase, installation.running_commit) == ("done", NEW)
 
 
 def test_an_update_with_nothing_to_install_says_so_only_for_the_running_version() -> None:

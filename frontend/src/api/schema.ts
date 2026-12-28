@@ -930,6 +930,7 @@ export interface components {
       checked_at: string | null;
       commit: string | null;
       has_local_changes: boolean;
+      keeps_running: boolean;
       missing: components['schemas']['MissingCommit'][];
       short_commit: string | null;
       state: 'checking' | 'up_to_date' | 'behind' | 'diverged' | 'local_changes' | 'no_remote' | 'check_failed' | 'unknown_version';
