@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { covers, layerOf } from './model.mjs';
+import { bySource, covers, layerOf } from './model.mjs';
 import { elementOf } from './paths.mjs';
 import {
   buildTable,
@@ -195,4 +195,13 @@ test('a file in a layer whose modules name their files needs a module, and a nam
     'a.c.services.retention: app/retention.py does not exist',
     'app/new_thing.py: no module in the model names this file',
   ]);
+});
+
+test('rules keep the order of the model file, wherever that file was read from', () => {
+  const rule = (file, line) => ({ file, line });
+  const read = [rule('docs/architecture/model.c4', 12), rule('docs/architecture/spec.c4', 1), rule('../../tmp/copy/model.c4', 3)];
+  assert.deepEqual(
+    read.sort(bySource).map(({ line }) => line),
+    [3, 12, 1],
+  );
 });
