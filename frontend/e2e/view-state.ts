@@ -46,16 +46,19 @@ export function viewState(page: Page) {
   }, CONTROLS);
 }
 
-export function scrollEverything(page: Page) {
-  return page.evaluate((shortestRange) => {
-    const parts = [...document.querySelectorAll('.workspace-page')].filter((part) => part.checkVisibility());
-    for (const element of parts.flatMap((part) => [...part.querySelectorAll('*')])) {
-      const { overflowY } = getComputedStyle(element);
-      if (!['auto', 'scroll'].includes(overflowY) || element.matches('textarea')) continue;
-      const range = element.scrollHeight - element.clientHeight;
-      if (range > shortestRange) element.scrollTop = Math.floor(range / 2);
-    }
-  }, 50);
+export function scrollEverything(page: Page, share = 0.5) {
+  return page.evaluate(
+    ({ shortestRange, share }) => {
+      const parts = [...document.querySelectorAll('.workspace-page')].filter((part) => part.checkVisibility());
+      for (const element of parts.flatMap((part) => [...part.querySelectorAll('*')])) {
+        const { overflowY } = getComputedStyle(element);
+        if (!['auto', 'scroll'].includes(overflowY) || element.matches('textarea')) continue;
+        const range = element.scrollHeight - element.clientHeight;
+        if (range > shortestRange) element.scrollTop = Math.floor(range * share);
+      }
+    },
+    { shortestRange: 50, share },
+  );
 }
 
 async function nextControl(page: Page, done: readonly string[]): Promise<Control | null> {

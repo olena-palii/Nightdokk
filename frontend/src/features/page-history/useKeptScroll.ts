@@ -6,9 +6,13 @@ interface Scrolled {
   top: number;
 }
 
-function scrolledIn(page: Element): Scrolled[] {
+function canScroll(element: Element): boolean {
+  return element.scrollHeight > element.clientHeight || element.scrollWidth > element.clientWidth;
+}
+
+function placesIn(page: Element): Scrolled[] {
   return [...page.querySelectorAll('*')]
-    .filter((element) => element.scrollTop !== 0 || element.scrollLeft !== 0)
+    .filter(canScroll)
     .map((element) => ({ element, left: element.scrollLeft, top: element.scrollTop }));
 }
 
@@ -27,7 +31,7 @@ export function useKeptScroll(page: RefObject<HTMLElement | null>) {
     if (!shown) return undefined;
     scrollBack(scrolled.current);
     return () => {
-      scrolled.current = scrolledIn(shown);
+      scrolled.current = placesIn(shown);
     };
   }, [page]);
 

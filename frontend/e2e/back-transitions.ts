@@ -20,9 +20,28 @@ export const backTransitions: Transition[] = [
   },
   { from: 'sessions/active', leave: button(/^#\d+$/), to: 'run', back: 'Sessions' },
   { from: 'sessions/archived/desk-2c18/chat', leave: button('Full view'), to: 'run', back: 'Sessions' },
+  {
+    from: 'sessions/active',
+    open: (page) => page.locator('tr[aria-selected]').last().click(),
+    leave: button('Full view'),
+    to: 'run',
+    back: 'Sessions',
+  },
   { from: 'boards/brd-1', leave: button('REPORT.md'), to: 'run', back: 'Boards' },
   { from: 'statistics/history', leave: button(/^Open run-/), to: 'run', back: 'Statistics' },
   { from: 'statistics/profiles', leave: link('Low cost'), to: 'stages', back: 'Statistics' },
+  {
+    from: 'statistics/profiles',
+    open: async (page) => {
+      const compare = page.getByRole('button', { name: 'Compare', exact: true });
+      await compare.first().click();
+      await compare.first().click();
+      await page.getByRole('region', { name: / against / }).waitFor();
+    },
+    leave: link('Low cost'),
+    to: 'stages',
+    back: 'Statistics',
+  },
   { from: 'statistics/definitions', leave: link('test-suite'), to: 'library', back: 'Statistics' },
   { from: 'statistics/reviews', leave: link('Standard'), to: 'stages', back: 'Statistics' },
   { from: 'issues/issues', leave: button(/^run-\d+$/), to: 'run', back: 'Issues' },

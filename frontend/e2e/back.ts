@@ -22,7 +22,13 @@ const address = (page: Page) => page.evaluate(() => window.location.hash);
 export function settle(page: Page) {
   return page.evaluate(async () => {
     await document.fonts.ready;
-    for (let frame = 0; frame < 4; frame += 1) await new Promise(requestAnimationFrame);
+    const places = () => [...document.querySelectorAll('.workspace-page *')].map((element) => element.scrollTop).join();
+    let last = places();
+    for (let still = 0; still < 6; still += 1) {
+      await new Promise(requestAnimationFrame);
+      if (places() !== last) still = 0;
+      last = places();
+    }
   });
 }
 
@@ -62,9 +68,13 @@ async function leaveAndReturn(page: Page, transition: Transition, target: string
 export async function checkBackButton(page: Page, app: App, transition: Transition) {
   await openStart(page, app, transition);
   const press = () => page.getByRole('button', { name: `← Back to ${transition.back}`, exact: true }).click();
+  await settle(page);
   await scrollEverything(page);
   const first = await leaveAndReturn(page, transition, null, press);
   expect.soft(first.after, 'the page as it was opened, scrolled').toEqual(first.before);
+  await scrollEverything(page, 0);
+  const top = await leaveAndReturn(page, transition, first.left, press);
+  expect.soft(top.after, 'the page as it was opened, at its top').toEqual(top.before);
 
   const done: string[] = [];
   for (let control = await changeNextControl(page, done); control; control = await changeNextControl(page, done)) {
@@ -79,6 +89,7 @@ export async function checkBrowserBack(page: Page, app: App, transition: Transit
   await openStart(page, app, transition);
   const press = () => page.goBack();
   const first = await leaveAndReturn(page, transition, null, press);
+  expect.soft(first.after, 'the page as it was opened').toEqual(first.before);
   await changeNextControl(page, []);
   await scrollEverything(page);
   const { before, after } = await leaveAndReturn(page, transition, first.left, press);
