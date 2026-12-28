@@ -9,7 +9,7 @@ from nightdokk.features.installation.models import (
 )
 
 COMMITS = st.sampled_from(["a" * 40, "b" * 40])
-PHASES = ["preparing", "ready", "claimed", "trying", "done", "failed", "already_running"]
+PHASES = ["preparing", "ready", "trying", "done", "failed", "already_running"]
 RECORDS = st.builds(
     UpdateRecord,
     phase=st.sampled_from(PHASES) | st.text(max_size=8),

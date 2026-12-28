@@ -34,6 +34,10 @@ from nightdokk.adapters.sqlite.catalog import (
     SqliteSnapshotRepository,
 )
 from nightdokk.adapters.sqlite.database import Database, lock_file
+from nightdokk.adapters.sqlite.known_database import (
+    UnknownMigrationsError,
+    refuse_unknown_migrations,
+)
 from nightdokk.adapters.sqlite.orchestrators import SqliteOrchestratorRepository
 from nightdokk.adapters.sqlite.retention import SqliteRetentionRepository
 from nightdokk.adapters.sqlite.runs import SqliteRunRepository
@@ -350,7 +354,7 @@ def _project_folder_from_env() -> Path:
     return folder.resolve()
 
 
-def _compose_from_env() -> tuple[FastAPI, SessionService]:
+def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, SessionService]:
     home = _project_folder_from_env()
     database = _database_files_from_env()
     git_binary = shutil.which("git")
@@ -362,6 +366,8 @@ def _compose_from_env() -> tuple[FastAPI, SessionService]:
     image = _required_env("NIGHTDOKK_SESSION_IMAGE")
     database_path = database.path
     _lock_database(database_path)
+    if only_known_database:
+        refuse_unknown_migrations(database_path)
 
     return _compose(
         flags=load_feature_flags_from_env(),
@@ -478,8 +484,12 @@ def main() -> None:
     parser.add_argument("--host", required=True)
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--stop-seconds", type=int, default=int(_STOP_WAIT.total_seconds()))
+    parser.add_argument("--only-known-database", action="store_true")
     arguments = parser.parse_args()
-    app, sessions = _compose_from_env()
+    try:
+        app, sessions = _compose_from_env(only_known_database=arguments.only_known_database)
+    except UnknownMigrationsError as error:
+        sys.exit(str(error))
     server = _DockServer(app, sessions, arguments)
     signal.signal(signal.SIGUSR1, server.restart)
     server.run()

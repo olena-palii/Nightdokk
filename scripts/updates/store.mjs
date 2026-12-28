@@ -15,10 +15,8 @@ export function versionsFolder(databasePath) {
   return `${realPath(databasePath)}.versions`;
 }
 
-export function afterACut(update) {
-  const problem = 'The update was cut off';
-  const { waiting, ...cut } = update;
-  return waiting ? { ...cut, phase: 'ready', to: waiting, problem } : { ...cut, phase: 'failed', problem };
+export function isOpen(update) {
+  return ['ready', 'trying'].includes(update?.phase);
 }
 
 export function holdLock(folder, name, waitMs = 0, begin = 'BEGIN EXCLUSIVE') {
@@ -61,7 +59,7 @@ export class UpdateStore {
     this.#database.exec('BEGIN IMMEDIATE');
     try {
       const state = next(this.read());
-      if (state) this.#database.prepare('INSERT OR REPLACE INTO state (id, json) VALUES (1, ?)').run(JSON.stringify(state));
+      this.#database.prepare('INSERT OR REPLACE INTO state (id, json) VALUES (1, ?)').run(JSON.stringify(state));
       this.#database.exec('COMMIT');
       return state;
     } catch (error) {

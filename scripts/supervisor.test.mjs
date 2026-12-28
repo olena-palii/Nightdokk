@@ -196,16 +196,13 @@ for (const moment of ['booted 2', 'serving 2', 'healthy 2']) {
   });
 }
 
-function twoVersions({ accept = () => true } = {}) {
+function twoVersions() {
   const chosen = ['/code', '/new', '/code'];
   const said = { accepted: [], problems: [] };
   return {
     said,
     next: () => chosen.shift() ?? null,
-    accept: (folder) => {
-      said.accepted.push(folder);
-      return accept(folder);
-    },
+    accept: (folder) => said.accepted.push(folder),
     failed: (problem) => said.accepted.length < 3 && Boolean(said.problems.push(problem)),
   };
 }
@@ -227,27 +224,38 @@ test('a restart that was asked for changes the version, however the old backend 
   assert.equal(await ended, 0);
 });
 
-for (const [problem, orders, accept] of [
-  ['crashes', { 'booted 2': 'exit 4' }, () => true],
-  ['is not accepted', {}, (folder) => folder !== '/new'],
-]) {
-  test(`a new version that ${problem} gives way to the one before it, and is never shown`, async (context) => {
-    const versions = twoVersions({ accept });
-    const { supervisor, seen, run, happens } = await world(context, { versions, orders });
-    const ended = run();
-    await happens('healthy 1');
-    supervisor.restart();
-    await happens('healthy 2');
-    assert.deepEqual(seen.folders, ['/code', '/new', '/code']);
-    assert.deepEqual(seen.aliveAtBoot, [0, 0, 0]);
-    assert.equal(versions.said.problems.length, 1);
-    supervisor.stop();
-    assert.equal(await ended, 0);
-  });
-}
+test('a new version that crashes gives way to the one before it, and is never shown', async (context) => {
+  const versions = twoVersions();
+  const { supervisor, seen, run, happens } = await world(context, { versions, orders: { 'booted 2': 'exit 4' } });
+  const ended = run();
+  await happens('healthy 1');
+  supervisor.restart();
+  await happens('healthy 2');
+  assert.deepEqual(seen.folders, ['/code', '/new', '/code']);
+  assert.deepEqual(versions.said.accepted, ['/code', '/code']);
+  assert.deepEqual(seen.aliveAtBoot, [0, 0, 0]);
+  assert.equal(versions.said.problems.length, 1);
+  supervisor.stop();
+  assert.equal(await ended, 0);
+});
+
+test('a stop ends a pause between two starts at once', { timeout: 10_000 }, async (context) => {
+  const pausing = Promise.withResolvers();
+  const next = async (_folder, { pause }) => {
+    pausing.resolve();
+    await pause(60_000);
+    return '/new';
+  };
+  const { supervisor, seen, run } = await world(context, { versions: { next, accept: () => {}, failed: () => false } });
+  const ended = run();
+  await pausing.promise;
+  supervisor.stop();
+  assert.equal(await ended, 0);
+  assert.deepEqual(seen.pids, []);
+});
 
 test('without a version to start everything ends', async (context) => {
-  const { seen, run } = await world(context, { versions: { next: () => null, accept: () => true, failed: () => false } });
+  const { seen, run } = await world(context, { versions: { next: () => null, accept: () => {}, failed: () => false } });
   assert.equal(await run(), 1);
   assert.deepEqual(seen.pids, []);
 });

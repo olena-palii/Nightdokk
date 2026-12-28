@@ -60,9 +60,9 @@ test('the newest main is installed beside, and the checkout stays as it was', as
   const before = checkoutOf(project);
   assert.notEqual(before.diff, '');
 
-  const update = await command().run();
+  const { image, ...update } = await command().run();
 
-  assert.equal(update.phase, 'ready');
+  assert.deepEqual([update.phase, image], ['ready', false]);
   assert.equal(update.to.commit, newest);
   assert.equal(versionText(update.to.folder), 'second');
   assert.equal(git(update.to.folder, 'remote', 'get-url', 'origin'), remote);
@@ -210,14 +210,14 @@ test('a failed update keeps the version that already waits, also after a killed 
   for (const killedBefore of [false, true]) {
     if (killedBefore) {
       const store = new UpdateStore(versions);
-      store.change((found) => ({ ...found, update: { phase: 'preparing', waiting } }));
+      store.change((found) => ({ ...found, update: { ...found.update, step: 'downloading' } }));
       store.close();
     }
     const failed = await command().run();
     assert.match(failed.problem, /no space left/);
-    assert.deepEqual([failed.phase, failed.to], ['ready', waiting]);
+    assert.equal(failed.phase, 'failed');
+    assert.deepEqual([state().update.phase, state().update.to], ['ready', waiting]);
     assert.deepEqual(folders(), [path.basename(waiting.folder)]);
-    assert.equal(state().update.phase, 'ready');
   }
   programs.before = {};
   const update = await command().run();
@@ -225,38 +225,51 @@ test('a failed update keeps the version that already waits, also after a killed 
   assert.deepEqual(folders(), [path.basename(update.to.folder)]);
 });
 
-test('a version that waited before a killed update does not wait again once that is settled', async (context) => {
-  const { command, remote, programs, folders, versions } = updater(context);
-  commit(remote, { 'version.txt': 'second' });
-  const { to: waiting } = await command().run();
-  programs.before['npm ci'] = () => {
-    throw new Error('no space left on device');
-  };
-  commit(remote, { 'version.txt': 'third' });
-  const store = new UpdateStore(versions);
-  context.after(() => store.close());
-  for (const phase of ['done', 'failed']) {
-    store.change((state) => ({ ...state, update: { phase, to: waiting, waiting } }));
-    assert.equal((await command().run()).phase, 'failed');
-    assert.deepEqual(folders(), []);
-  }
-});
-
-test('an update that begins while Nightdokk claims the waiting version leaves the switch alone', async (context) => {
-  const { command, remote, state } = updater(context);
+test('a new update can be prepared while one is tried, and replaces it only when it is ready', async (context) => {
+  const { project, first, command, remote, state, programs, versions, folders } = updater(context);
   commit(remote, { 'version.txt': 'second' });
   const { to } = await command().run();
-  const change = UpdateStore.prototype.change;
-  let claims = true;
-  context.mock.method(UpdateStore.prototype, 'change', function run(next) {
-    if (claims) change.call(this, (found) => ({ ...found, update: { ...found.update, phase: 'claimed' } }));
-    claims = false;
-    return change.call(this, next);
-  });
-  await assert.rejects(command().run(), /is switching to another version/);
-  assert.deepEqual([state().update.phase, state().update.to], ['claimed', to]);
-  assert.ok(existsSync(to.folder));
+  const store = new UpdateStore(versions);
+  context.after(() => store.close());
+  const from = { commit: first, folder: project };
+  store.change((found) => ({ ...found, update: { ...found.update, phase: 'trying', from } }));
+  const { id } = state().update;
+  commit(remote, { 'version.txt': 'corrected' });
+  programs.before['npm ci'] = () => {
+    assert.deepEqual([state().update.phase, state().update.to], ['trying', to]);
+    assert.equal(command().status().update.phase, 'preparing');
+    throw new Error('no space left on device');
+  };
+  assert.equal((await command().run()).phase, 'failed');
+  assert.deepEqual([state().update.id, state().update.problem, command().status().update.phase], [id, 'no space left on device', 'trying']);
+  assert.deepEqual(folders(), [path.basename(to.folder)]);
+  programs.before = {};
+  const corrected = await command().run();
+  assert.deepEqual([state().update.phase, state().update.to, state().update.from], ['trying', corrected.to, from]);
+  assert.deepEqual([state().update.problem, state().update.id === id], [null, false]);
+  assert.deepEqual(folders(), [path.basename(corrected.to.folder)]);
+
+  store.change((found) => ({ ...found, current: corrected.to, update: { ...found.update, phase: 'done' } }));
+  commit(remote, { 'version.txt': 'later' });
+  const later = await command().run();
+  assert.deepEqual([state().update.phase, state().update.from], ['ready', undefined]);
+  assert.deepEqual(folders().sort(), [corrected.to, later.to].map(({ folder }) => path.basename(folder)).sort());
 });
+
+for (const phase of ['ready', 'trying']) {
+  test(`asking for the running version takes the place of an update that is "${phase}"`, async (context) => {
+    const { project, first, command, remote, state, versions } = updater(context);
+    commit(remote, { 'version.txt': 'second' });
+    const other = await command().run();
+    const store = new UpdateStore(versions);
+    context.after(() => store.close());
+    const from = { commit: first, folder: project };
+    store.change((found) => ({ ...found, update: { ...found.update, phase, ...(phase === 'trying' && { from }) } }));
+    await command().run({ to: first });
+    assert.deepEqual([state().update.phase, state().update.to.commit], [phase, first]);
+    assert.notEqual(state().update.to.folder, other.to.folder);
+  });
+}
 
 test('a folder that no longer has the running version is not left for an update', async (context) => {
   const { command, project, remote, first, folders, programs } = updater(context);
@@ -309,14 +322,15 @@ test('an older commit is installed only when asked, and only from main', async (
 });
 
 test('a version that does not fit the database or cannot update again is refused', async (context) => {
-  const { command, remote, databasePath, programs } = updater(context);
+  const { command, first, remote, databasePath, programs } = updater(context);
   saveMigrations(databasePath, ['001_first.sql', '299901010000_later.sql']);
+  assert.match((await command().run({ to: first })).problem, /299901010000_later\.sql/);
   commit(remote, { 'version.txt': 'second' });
   assert.match((await command().run()).problem, /299901010000_later\.sql/);
   rmSync(databasePath);
-  git(remote, 'rm', '--quiet', 'backend/src/nightdokk/features/update_try/feature.py');
+  git(remote, 'rm', '--quiet', 'backend/src/nightdokk/adapters/sqlite/known_database.py');
   commit(remote, {});
-  assert.match((await command().run()).problem, /older than the try on a copy/);
+  assert.match((await command().run()).problem, /does not check that it knows the database/);
   assert.ok(!programs.asked.some((name) => name.startsWith('uv')));
 });
 
@@ -359,9 +373,14 @@ async function followed(context, act) {
   context.after(() => store.close());
   world.programs.before['^sync$'] = () => {
     const poll = setInterval(() => {
-      if (store.read().update.phase !== 'ready') return;
+      if (store.read().update?.phase !== 'ready') return;
       clearInterval(poll);
-      act({ store, supervisor, change: (change) => store.change((state) => ({ ...state, update: { ...state.update, ...change } })) });
+      const { phase: _ready, ...found } = store.read().update;
+      const update = { ...found, from: { commit: 'old', folder: '/old' } };
+      act({
+        supervisor,
+        now: (phase, more) => store.change((state) => ({ ...state, update: { ...update, phase, ...more } })),
+      });
     });
   };
   return { ...world, update: await world.command().run() };
@@ -369,24 +388,42 @@ async function followed(context, act) {
 
 for (const phase of ['done', 'failed']) {
   test(`the command waits until the running Nightdokk says "${phase}"`, async (context) => {
-    const { update, folders } = await followed(context, ({ change }) => {
-      const { update: claimed } = change({ phase: 'claimed' });
-      setImmediate(() => change({ phase, from: { commit: 'old', folder: '/old' }, to: claimed.to }));
+    const { update, folders } = await followed(context, ({ now }) => {
+      now('trying');
+      setImmediate(() => now(phase));
     });
     assert.equal(update.phase, phase);
     assert.equal(folders().length, 0);
   });
 }
 
-test('the command ends when Nightdokk stops during the switch, and no other update starts', async (context) => {
-  const { update, folders, command, state } = await followed(context, ({ change, supervisor }) => {
-    change({ phase: 'trying', from: { commit: 'old', folder: '/old' } });
+test('the command ends when Nightdokk stops during the switch', async (context) => {
+  const { update, folders, state } = await followed(context, ({ now, supervisor }) => {
+    now('trying');
     supervisor.release();
   });
-  assert.equal(update.phase, 'trying');
-  await assert.rejects(command().run(), /is switching to another version/);
-  assert.equal(state().update.phase, 'trying');
+  assert.deepEqual([update.phase, update.isUnfinished], ['trying', true]);
+  assert.equal(state().update.id, update.id);
   assert.deepEqual(folders(), [path.basename(update.to.folder)]);
+});
+
+test('the command ends when the new version does not start and the one before it cannot', { timeout: 10_000 }, async (context) => {
+  const { update } = await followed(context, ({ now }) => {
+    now('trying', { problem: 'It crashed' });
+  });
+  assert.deepEqual([update.phase, update.problem], ['trying', 'It crashed']);
+});
+
+test('a corrected version is installed also when the folder to go back to is gone', async (context) => {
+  const { command, remote, versions, first, project, state } = updater(context);
+  const store = new UpdateStore(versions);
+  context.after(() => store.close());
+  const from = { commit: first, folder: `${project}-moved` };
+  const to = { commit: 'b'.repeat(40), folder: path.join(versions, 'bbbbbbbbbbbb-bbbbbb') };
+  store.change((found) => ({ ...found, running: from.folder, update: { id: 'stuck', project, phase: 'trying', from, to } }));
+  const corrected = commit(remote, { 'version.txt': 'corrected' });
+  const update = await command().run();
+  assert.deepEqual([update.phase, update.to?.commit, state().update.from], ['trying', corrected, from]);
 });
 
 test('an update that nobody picks up waits for the next start', async (context) => {
@@ -417,7 +454,7 @@ test('what is newest is compared with the version that runs', async (context) =>
 test('the status tells a killed update from one under way', (context) => {
   const { command, versions } = updater(context);
   const store = new UpdateStore(versions);
-  store.change((state) => ({ ...state, update: { phase: 'preparing', step: 'downloading' } }));
+  store.change((state) => ({ ...state, update: { id: 'one', phase: 'preparing', step: 'downloading' } }));
   store.close();
   const lock = holdLock(versions, 'update');
   assert.equal(command().status().update.phase, 'preparing');
@@ -485,13 +522,23 @@ test('a failed write of the state gives its own error, also when SQLite has alre
   assert.equal(store.read().project, null);
 });
 
-for (const phase of ['claimed', 'trying']) {
-  test(`a command stopped at "${phase}" says whether Nightdokk still switches`, () => {
-    const update = { phase, to: { commit: 'a'.repeat(40) } };
-    assert.match(describe(update, true).join(), /running Nightdokk goes on/);
-    assert.match(describe(update, false).join(), /stopped before/);
-  });
-}
+test('a command that ends during the switch says who goes on with it', () => {
+  const update = { phase: 'trying', to: { commit: 'a'.repeat(40) } };
+  assert.match(describe(update, true).join(), /has not started yet.*running npm start goes on/);
+  assert.match(describe(update, false).join(), /next npm start goes on.*npm run update/);
+  assert.match(describe({ ...update, problem: 'It crashed' }, true).join(), /does not start. It crashed/);
+});
+
+test('the command that installs a version names a changed session image, and saves nothing about it', async (context) => {
+  const { command, remote, state } = updater(context);
+  commit(remote, { 'version.txt': 'second' });
+  assert.equal((await command().run()).image, false);
+  commit(remote, { 'containers/Containerfile': 'changed' });
+  const update = await command().run();
+  assert.equal('image' in state().update, false);
+  for (const phase of ['ready', 'trying', 'done']) assert.match(describe({ ...update, phase }).join(), /npm run image:build/);
+  assert.doesNotMatch(describe({ ...update, phase: 'failed' }).join(), /npm run image:build/);
+});
 
 test('a lock is free again after its release', (context) => {
   const { versions } = projectWithRemote(context);
@@ -509,10 +556,6 @@ test('a change that fails leaves the state as it was', (context) => {
     store.change(() => {
       throw new Error('broken');
     }),
-  );
-  assert.equal(
-    store.change(() => null),
-    null,
   );
   assert.equal(store.read().project, '/one');
   store.close();

@@ -108,7 +108,7 @@ def test_the_documented_commands_name_the_copy_of_the_old_version(tmp_path: Path
     subprocess.run([GIT, "init", "-q", str(tmp_path / "release")], check=True)
     subprocess.run([GIT, "add", "."], cwd=tmp_path / "release", check=True)
     section = GUIDE.read_text().split("## Restoring the database after an update")[1]
-    block = re.search(r"```sh\n(.*?)```", section, re.DOTALL)
+    block = re.search(r"```sh\n(\s*names=.*?)```", section, re.DOTALL)
     assert block is not None
     database = Database(tmp_path / "dock.db")
     database.migrate((release,))

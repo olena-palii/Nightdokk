@@ -49,10 +49,10 @@ export class Installer {
     return this.#git(folder, 'rev-parse', '--verify', 'HEAD^{commit}').catch(() => null);
   }
 
-  async install({ project, running, databasePath, to = null }) {
+  async install({ project, running, databasePath, to = null, always = false }) {
     this.#step('looking for the newest version');
     const remote = await this.#remote(project);
-    if (!to && running.commit === (await this.#newest(remote))) return null;
+    if (!always && !to && running.commit === (await this.#newest(remote))) return null;
     if (this.#free(this.#versions) < NEEDED_BYTES) throw new Error('An update needs 2 GB of free disk space');
 
     this.#step('downloading');
@@ -73,9 +73,9 @@ export class Installer {
       ...from,
     );
     const commit = await this.#choose(folder, running, to);
-    if (commit === running.commit) return null;
     await this.#git(folder, 'checkout', '--quiet', '--detach', commit);
     this.#checkFits(folder, databasePath);
+    if (!always && commit === running.commit) return null;
 
     await this.#build(folder);
     this.#step('trying the new version on a copy of the database');
@@ -115,8 +115,8 @@ export class Installer {
   }
 
   #checkFits(folder, databasePath) {
-    if (!existsSync(path.join(folder, 'backend/src/nightdokk/features/update_try/feature.py'))) {
-      throw new Error('That version is older than the try on a copy of the database, so it cannot be tried');
+    if (!existsSync(path.join(folder, 'backend/src/nightdokk/adapters/sqlite/known_database.py'))) {
+      throw new Error('That version is too old: it does not check that it knows the database before it starts');
     }
     const unknown = unknownMigrations(databasePath, folder);
     if (unknown.length > 0) throw new Error(`That version does not know these changes of your database: ${unknown.join(', ')}`);

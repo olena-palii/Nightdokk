@@ -8,7 +8,8 @@ from nightdokk.features.updates.models import UpdateStatus
 UNKNOWN_COMMIT = "Nightdokk cannot read which commit it runs from."
 _STUCK = (
     "The switch to the new version does not go on. If this stays so for a few minutes, "
-    "stop Nightdokk on the computer and run npm start. It finishes the switch or goes back."
+    "stop Nightdokk on the computer and run npm start. It finishes the switch or goes back. "
+    "When there is a corrected version, npm run update in a terminal installs it."
 )
 
 
@@ -54,10 +55,10 @@ class CommandStatus(BaseModel):
     supervised: bool
     start_again: bool | None
 
-    def is_stuck(self, commit: str | None, running: str | None) -> bool:
-        if self.update is not None and self.update.phase == "trying":
-            return not self.supervised or commit != running
-        return not self.supervised or not self.command_runs
+    @property
+    def is_stuck(self) -> bool:
+        waits = self.update is not None and self.update.phase == "ready"
+        return not self.supervised or (waits and not self.command_runs)
 
 
 def installation_of(status: CommandStatus, running: str | None) -> Installation:
@@ -69,11 +70,9 @@ def installation_of(status: CommandStatus, running: str | None) -> Installation:
     match update.phase:
         case "preparing":
             return Installation(phase="preparing", step=update.step)
-        case "ready" if update.problem is not None:
-            return Installation(phase="failed", problem=update.problem)
-        case "ready" | "claimed" | "trying" if status.is_stuck(commit, running):
+        case "ready" | "trying" if status.is_stuck:
             return Installation(phase="stuck", short_commit=short, problem=_STUCK)
-        case "ready" | "claimed" | "trying":
+        case "ready" | "trying":
             return Installation(phase="switching", short_commit=short)
         case "failed":
             return Installation(phase="failed", short_commit=short, problem=update.problem)
@@ -86,7 +85,11 @@ def installation_of(status: CommandStatus, running: str | None) -> Installation:
             return Installation()
 
 
-def reason_not_to_update(version: UpdateStatus) -> str | None:
+def reason_not_to_update(shown: Installation, version: UpdateStatus) -> str | None:
+    if shown.is_under_way:
+        return None
+    if shown.phase == "stuck":
+        return "An update is not finished."
     if version.commit is None:
         return UNKNOWN_COMMIT
     if version.checked_at is None:

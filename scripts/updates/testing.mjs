@@ -37,7 +37,7 @@ export function projectWithRemote(context, files = {}) {
   const first = commit(remote, {
     '.gitignore': '/data/\n',
     'version.txt': 'first',
-    'backend/src/nightdokk/features/update_try/feature.py': '',
+    'backend/src/nightdokk/adapters/sqlite/known_database.py': '',
     [`${MIGRATIONS}/001_first.sql`]: 'CREATE TABLE first (id);',
     'frontend/index.html': '',
     ...files,
@@ -52,7 +52,7 @@ export function projectWithRemote(context, files = {}) {
 export function saveMigrations(databasePath, names) {
   const database = new DatabaseSync(databasePath);
   database.exec('CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY)');
-  for (const name of names) database.prepare('INSERT INTO schema_migrations VALUES (?)').run(name);
+  for (const name of names) database.prepare('INSERT OR IGNORE INTO schema_migrations VALUES (?)').run(name);
   database.close();
 }
 
