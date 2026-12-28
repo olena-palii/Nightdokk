@@ -411,8 +411,10 @@ describe('the product Settings page', () => {
 
       settings['/api/updates'] = { ...currentVersion, commit: 'c41e7a95d20b', short_commit: 'c41e7a9' };
       await act(() => vi.advanceTimersByTimeAsync(10_000));
-      expect(screen.getByText('Up to date')).toBeInTheDocument();
       expect(version).toHaveTextContent('5d37bf2Updated 1h 0m ago');
+      expect(screen.getByText('1 commit behind main')).toBeInTheDocument();
+      expect(screen.getByRole('region', { name: 'What this update brings' })).toHaveTextContent('Repair the list');
+      expect(screen.queryByText('Up to date')).not.toBeInTheDocument();
     });
 
     it('keeps the history of the version when a poll fails before the press is answered', async () => {

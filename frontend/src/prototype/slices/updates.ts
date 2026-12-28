@@ -38,7 +38,7 @@ export function useMockUpdates(): UpdatesStore {
   return useMemo(
     () => ({
       version,
-      lastVersion: null,
+      lastVersion: version.status === 'ready' ? version.value : null,
       checkNow: () => {
         setVersion((last) =>
           last.status === 'ready' ? { ...last, value: { ...last.value, checked_at: new Date().toISOString() } } : last,
