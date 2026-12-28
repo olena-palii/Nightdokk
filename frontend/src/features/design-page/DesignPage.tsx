@@ -2,6 +2,8 @@ import { useState } from 'react';
 import type { Design } from '@/domain/designs';
 import { currentVersion, textOf } from '@/domain/designText';
 import { ClosingNote } from '@/features/design-steps/ClosingNote';
+import { DesignSteps } from '@/features/design-steps/DesignSteps';
+import { DesignTalk } from '@/features/design-talk/DesignTalk';
 import { CriteriaPanel } from '@/features/design-text/CriteriaPanel';
 import { DesignDocument } from '@/features/design-text/DesignDocument';
 import { DesignVersions } from '@/features/design-versions/DesignVersions';
@@ -18,11 +20,14 @@ interface DesignPageProps {
 
 export function DesignPage({ design, backLabel, onBack }: DesignPageProps) {
   const [tab, setTab] = useState<'overview' | 'versions'>('overview');
+  const [talking, setTalking] = useState(false);
   return (
     <section aria-label={design.title} className="space-y-4">
       <BackRow destination={backLabel} onBack={onBack} />
       <PageHeader title={design.title} />
       <DesignFacts design={design} />
+      <DesignSteps design={design} onTalk={() => setTalking(true)} />
+      <DesignTalk design={design} open={talking} onOpenChange={setTalking} />
       <ApprovalPanel design={design} onCompare={() => setTab('versions')} />
       <Tabs
         label="Parts of the design"

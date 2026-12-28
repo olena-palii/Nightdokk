@@ -49,6 +49,28 @@ export function sectionBody(text: string, section: DesignSection): string {
   return sectionsOf(text).find(({ title }) => title === section)?.body ?? '';
 }
 
+const place = ({ title }: TextSection) => {
+  const index = designSections.findIndex((section) => section === title);
+  return index < 0 ? designSections.length : index;
+};
+
+const cleanBody = (body: string) => body.replace(/^## /gm, '### ').trim();
+
+export function writeSection(text: string, section: DesignSection, body: string): string {
+  const [intro, ...rest] = sectionsOf(text).map((part) => (part.title === null ? { ...part, title: 'Design' } : part));
+  const known = intro ? [intro, ...rest] : [];
+  const merged = known.reduce<TextSection[]>((all, part) => {
+    const same = all.find(({ title }) => title === part.title);
+    if (!same) return [...all, part];
+    return all.map((item) => (item === same ? { ...item, body: `${item.body}\n\n${part.body}`.trim() } : item));
+  }, []);
+  return [...merged.filter(({ title }) => title !== section), { title: section, body: cleanBody(body) }]
+    .filter((part) => part.body !== '')
+    .sort((a, b) => place(a) - place(b))
+    .map((part) => `## ${part.title ?? ''}\n\n${part.body}`)
+    .join('\n\n');
+}
+
 export function criteriaOf(text: string): string[] {
   return sectionBody(text, 'Acceptance criteria')
     .split('\n')
@@ -77,4 +99,8 @@ export function approveText<T extends DesignText>(design: T, version: number, at
   const approved = lastApproval(design)?.version ?? 0;
   if (version <= approved || version > currentVersion(design)) return design;
   return { ...design, approvals: [...design.approvals, { version, at }] };
+}
+
+export function saveVersion<T extends DesignText>(design: T, version: DesignVersion): T {
+  return version.text === textOf(design) ? design : { ...design, versions: [...design.versions, version] };
 }

@@ -38,8 +38,10 @@ export const pageStates: PageState[] = [
   { name: 'Design, every proof open', route: 'designs/note-28', open: press(/^Done:\s*A file with 10,000 rows/) },
   { name: 'Design, changes since the approval', route: 'designs/note-28', open: press('Show changes') },
   { name: 'Idea', route: 'designs/note-43' },
+  { name: 'Idea, discussion with a manager', route: 'designs/note-43', open: press('Start discussion') },
   { name: 'Design, not approved yet', route: 'designs/note-34' },
   { name: 'Design, proofs to accept', route: 'designs/note-31' },
+  { name: 'Design, cancelling', route: 'designs/note-31', open: press('Cancel design'), modal: true },
   { name: 'Design, implemented', route: 'designs/note-12' },
   { name: 'Design, cancelled', route: 'designs/note-17' },
   {

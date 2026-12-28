@@ -29,6 +29,7 @@ export interface FloatingChatQuickAction {
 
 export interface FloatingChatProps {
   title: string;
+  author?: string;
   subtitle: string;
   member: CrewMember;
   badgeLabel?: string;
@@ -165,7 +166,7 @@ function ChatDialog({
     <>
       <ChatHeader {...view} onClose={onClose} />
       <QuickActionChips quickActions={view.quickActions} onSend={(prompt) => onSend(prompt, [])} />
-      <MessageLog title={view.title} member={view.member} welcome={view.welcome} messages={view.messages} />
+      <MessageLog author={view.author ?? view.title} member={view.member} welcome={view.welcome} messages={view.messages} />
       <div className="border-t border-divider p-2.5">
         <ChatInput
           label={view.inputLabel}
@@ -271,17 +272,22 @@ function QuickActionChips({
   );
 }
 
-function MessageLog({ title, member, welcome, messages }: Pick<FloatingChatProps, 'title' | 'member' | 'welcome' | 'messages'>) {
+function MessageLog({
+  author,
+  member,
+  welcome,
+  messages,
+}: Required<Pick<FloatingChatProps, 'author' | 'member' | 'welcome' | 'messages'>>) {
   const follow = useFollowLatest(messages.length);
   return (
     <ChatScroll follow={follow} frameClassName="min-h-0 flex-1" className="h-full px-3 py-2.5">
-      <Message author={title} member={member}>
+      <Message author={author} member={member}>
         {welcome}
       </Message>
       {messages.map((message) => (
         <Message
           key={message.id}
-          author={message.sender === 'user' ? 'You' : title}
+          author={message.sender === 'user' ? 'You' : author}
           member={message.sender === 'user' ? null : member}
           meta={message.at}>
           {message.sender === 'assistant' ? <Markdown>{message.text}</Markdown> : message.text}
@@ -316,7 +322,7 @@ function ChatLauncher({
         focusRing,
       )}>
       <CrewPortrait member={member} />
-      <span>{title}</span>
+      <span className="truncate">{title}</span>
       {unreadCount > 0 ? (
         <span aria-label={`${String(unreadCount)} waiting`}>
           <CountBadge count={unreadCount} tone="attention" ariaHidden />
