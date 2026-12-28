@@ -86,6 +86,8 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
     stories: boards.store.stories,
     nextKey,
     addNote: notes.store.addNote,
+    createIdea: designs.store.createIdea,
+    removeIdea: designs.removeIdea,
     setIssues: issues.setIssues,
     setBoards: boards.setBoards,
     setStories: boards.setStories,

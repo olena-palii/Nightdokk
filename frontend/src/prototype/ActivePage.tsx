@@ -53,6 +53,9 @@ function openConversion(conversion: InboxConversion, navigate: Navigation['navig
       return;
     case 'issue':
       navigate({ page: 'issues', tab: 'issues' });
+      return;
+    case 'idea':
+      navigate({ page: 'designs', designId: conversion.designId });
   }
 }
 

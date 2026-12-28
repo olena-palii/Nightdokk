@@ -11,6 +11,7 @@ const NOTICE_TITLES: Record<InboxTarget, string> = {
   task: 'Became a task',
   note: 'Became a note',
   issue: 'Became an issue',
+  idea: 'Became an idea',
 };
 
 function Items() {

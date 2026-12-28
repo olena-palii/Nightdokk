@@ -7,12 +7,13 @@ const TARGETS: Record<InboxTarget, { label: string; phrase: string }> = {
   task: { label: 'Task', phrase: 'a task' },
   note: { label: 'Note', phrase: 'a note' },
   issue: { label: 'Issue', phrase: 'an issue' },
+  idea: { label: 'Design idea', phrase: 'a design idea' },
 };
 
 export function InboxConvertActions({ item }: { item: InboxItem }) {
   const { convertInboxItem } = useInboxStore();
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-3">
       <span aria-hidden="true" className="text-style-caption">
         Turn into
       </span>

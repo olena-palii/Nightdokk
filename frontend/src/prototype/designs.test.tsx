@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { stubObjectUrls } from '@/test/objectUrls';
 import { pressBack } from '@/test/pressBack';
 import { chooseValue, openList } from '@/test/select';
 import { PrototypeApp } from './PrototypeShell';
@@ -31,6 +32,10 @@ const heading = (name: string) => screen.getByRole('heading', { level: 1, name }
 beforeEach(() => {
   window.localStorage.clear();
   window.sessionStorage.clear();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 describe('the list of designs', () => {
@@ -119,6 +124,27 @@ describe('the list of designs', () => {
     await pressBack('← Back to Designs');
     expect(heading('Designs')).toBeVisible();
     expect(listed()).toContain('Quiet hours');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('links to a design', () => {
+  it.each([
+    { from: 'a run', hash: '#/run/run-103/overview', design: 'note-28', back: '← Back to Run' },
+    { from: 'a board', hash: '#/boards/brd-2', design: 'note-28', back: '← Back to Boards' },
+  ])('leads from $from to its design and back', async ({ hash, design, back }) => {
+    open(hash);
+    fireEvent.click(screen.getByRole('link', { name: design }));
+    expect(heading('Import statements in several currencies')).toBeVisible();
+    await pressBack(back);
+    expect(window.location.hash).toBe(hash);
+  });
+
+  it('leads from the details of a task to its design', () => {
+    open('#/boards/brd-1');
+    click('Keyboard shortcut for inbox triage');
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('link', { name: 'note-38' }));
+    expect(heading('Sort the inbox with the keyboard')).toBeVisible();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
@@ -337,6 +363,21 @@ it('keeps the reason of a cancelled idea, and brings the idea back', () => {
   click('Reopen');
   expect(screen.queryByRole('region', { name: 'Why it was cancelled' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Start discussion' })).toBeVisible();
+});
+
+it('moves the text and the picture of an inbox note into the idea', () => {
+  stubObjectUrls();
+  open('#/inbox');
+  const capture = screen.getByRole('textbox', { name: /^Capture/ });
+  fireEvent.change(capture, { target: { value: 'Show the week as a strip' } });
+  fireEvent.paste(capture, { clipboardData: { files: [new File(['png'], 'strip.png', { type: 'image/png' })] } });
+  fireEvent.submit(capture);
+  click('Turn "Show the week as a strip" into a design idea');
+  click('Open idea');
+  expect(heading('Show the week as a strip')).toBeVisible();
+  const idea = within(screen.getByRole('article', { name: 'Text of the design' }));
+  expect(idea.getByText('Show the week as a strip')).toBeVisible();
+  expect(idea.getByRole('button', { name: 'Open strip.png' })).toBeVisible();
 });
 
 it('says so when there is no such design', () => {

@@ -320,11 +320,14 @@ export interface Run {
   review: RunReviewReport;
 }
 
-export const inboxTargets = ['task', 'note', 'issue'] as const;
+export const inboxTargets = ['task', 'note', 'issue', 'idea'] as const;
 export type InboxTarget = (typeof inboxTargets)[number];
 
 export type InboxConversion = { text: string; place: string; images: number } & (
-  { target: 'task'; boardId: string } | { target: 'note'; noteId: string } | { target: 'issue'; issueId: string }
+  | { target: 'task'; boardId: string }
+  | { target: 'note'; noteId: string }
+  | { target: 'issue'; issueId: string }
+  | { target: 'idea'; designId: string }
 );
 
 export const soundEvents = ['request', 'ready', 'limit'] as const;
