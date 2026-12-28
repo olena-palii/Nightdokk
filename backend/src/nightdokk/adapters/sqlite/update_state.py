@@ -3,6 +3,7 @@ import sqlite3
 from collections.abc import Mapping
 from contextlib import closing
 from pathlib import Path
+from threading import Lock
 
 from pydantic import BaseModel
 
@@ -27,6 +28,7 @@ class UpdateState:
         self._address = f"{file.as_uri()}?mode=ro"
         self._code = code
         self._last: PageVersion | None = None
+        self._reading = Lock()
 
     @classmethod
     def reader(
@@ -36,11 +38,12 @@ class UpdateState:
         return None if file is None or code == project else cls(Path(file), code).page_version
 
     def page_version(self) -> PageVersion | None:
-        try:
-            self._last = self._read()
-        except (sqlite3.Error, ValueError) as exc:
-            _logger.warning("The version of the page cannot be read: %s", exc)
-        return self._last
+        with self._reading:
+            try:
+                self._last = self._read()
+            except (sqlite3.Error, ValueError) as exc:
+                _logger.warning("The version of the page cannot be read: %s", exc)
+            return self._last
 
     def _read(self) -> PageVersion | None:
         with closing(sqlite3.connect(self._address, uri=True, timeout=_BUSY_SECONDS)) as conn:

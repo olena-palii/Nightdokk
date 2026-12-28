@@ -5,7 +5,9 @@ import subprocess
 import sys
 from contextlib import closing
 from datetime import timedelta
+from functools import partial
 from pathlib import Path
+from threading import Event, Thread
 
 import pytest
 
@@ -81,6 +83,38 @@ def test_a_state_that_cannot_be_read_does_not_change_the_version(npm: Npm) -> No
     assert state.page_version() == before
     npm.file.unlink()
     assert state.page_version() == before
+
+
+def test_a_slow_read_of_an_older_state_does_not_replace_a_newer_one(
+    npm: Npm, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    state = UpdateState(npm.file, npm.code)
+    has_read, newer_was_read = Event(), Event()
+
+    class SlowToClose(sqlite3.Connection):
+        def close(self) -> None:
+            super().close()
+            if not has_read.is_set():
+                has_read.set()
+                newer_was_read.wait(0.5)
+
+    def read_the_newer_one() -> None:
+        state.page_version()
+        newer_was_read.set()
+
+    monkeypatch.setattr(sqlite3, "connect", partial(sqlite3.connect, factory=SlowToClose))
+    slow, later = Thread(target=state.page_version), Thread(target=read_the_newer_one)
+    slow.start()
+    assert has_read.wait(20)
+    npm.save("b" * 40)
+    later.start()
+    for thread in (slow, later):
+        thread.join(20)
+    npm.write("half")
+
+    page = state.page_version()
+    assert page is not None
+    assert page.commit == "b" * 40
 
 
 def test_only_an_installed_version_of_npm_start_has_a_newer_page(npm: Npm, tmp_path: Path) -> None:
