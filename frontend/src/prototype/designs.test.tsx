@@ -184,3 +184,17 @@ it('says so when there is no such design', () => {
   open('#/designs/note-999');
   expect(screen.getByText('There is no design note-999.')).toBeVisible();
 });
+
+it('leaves out a picture that does not exist, and shows the code of a picture as code', () => {
+  open('#/designs');
+  click('New idea');
+  const dialog = within(screen.getByRole('dialog', { name: 'New idea' }));
+  fireEvent.change(dialog.getByRole('textbox', { name: 'Title' }), { target: { value: 'Pictures' } });
+  const text = 'Before.\n\n![A picture](constructor)\n\n```md\n![Folders](folders)\n```\n\nAfter.';
+  fireEvent.change(dialog.getByRole('textbox', { name: 'A few lines' }), { target: { value: text } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Create idea' }));
+  const article = within(screen.getByRole('article', { name: 'Text of the design' }));
+  expect(article.getByText('After.')).toBeVisible();
+  expect(article.queryByRole('img')).not.toBeInTheDocument();
+  expect(article.getByText('![Folders](folders)')).toBeVisible();
+});
