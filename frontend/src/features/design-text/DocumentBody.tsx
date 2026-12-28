@@ -8,22 +8,6 @@ import { useDesignsStore } from '@/store/designs';
 import { cx, focusRing, Markdown } from '@/ui';
 
 const PICTURE = /^!\[[^\]]*\]\(([^)]+)\)$/m;
-const MARKED = /(`[^`]*`|\[[^\]]*\]\([^)]*\))/;
-
-function withLinks(text: string, routeOf: RouteOf): string {
-  return text
-    .split(MARKED)
-    .map((piece, index) => {
-      if (index % 2 === 1) return piece;
-      return splitReferences(piece)
-        .map(({ text: part, reference }) => {
-          const route = reference ? routeOf(part) : null;
-          return route ? `[${part}](${formatRoute(route)})` : part;
-        })
-        .join('');
-    })
-    .join('');
-}
 
 const renderLink = (href: string, children: ReactNode) =>
   href.startsWith('#/') ? (
@@ -39,13 +23,18 @@ export function DocumentBody({ design, children }: { design: Design; children: s
   const known = useReference();
   const routeOf: RouteOf = (reference) =>
     designs.some(({ id }) => id === reference) ? { page: 'designs', designId: reference } : known(reference);
+  const splitText = (text: string) =>
+    splitReferences(text).map((part) => {
+      const route = part.reference ? routeOf(part.text) : null;
+      return { text: part.text, href: route ? formatRoute(route) : null };
+    });
   return (
     <div className="space-y-4 text-style-body">
       {children.split(PICTURE).map((piece, index) => {
         if (index % 2 === 0)
           return piece.trim() === '' ? null : (
-            <Markdown key={index} renderLink={renderLink}>
-              {withLinks(piece, routeOf)}
+            <Markdown key={index} renderLink={renderLink} splitText={splitText}>
+              {piece}
             </Markdown>
           );
         const picture = design.pictures[piece];
