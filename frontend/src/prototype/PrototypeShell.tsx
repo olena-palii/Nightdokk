@@ -14,7 +14,7 @@ import { iconLabel, projectIcon } from '@/features/projects/ProjectIconPicker';
 import { QuickCaptureForm } from '@/features/quick-capture/QuickCaptureForm';
 import { AppShell } from '@/features/app-shell/AppShell';
 import { MapLink } from '@/features/app-shell/MapLink';
-import { DockMark } from '@/ui';
+import { DockMark, SPLIT_ROOM, useMediaQuery } from '@/ui';
 import { agentsRoute, formatRoute, type PrototypeRoute } from '@/domain/route';
 import { ActivePage } from './ActivePage';
 import { useRoutes } from './useRoutes';
@@ -52,6 +52,14 @@ function useFocusOnPlan(route: PrototypeRoute) {
   }, [planRunId]);
 }
 
+function useFullViewWithoutRoom(route: PrototypeRoute, replace: (next: PrototypeRoute) => void) {
+  const besideList = useMediaQuery(SPLIT_ROOM);
+  useLayoutEffect(() => {
+    if (besideList || (route.page !== 'agents' && route.page !== 'sessions') || !route.runId) return;
+    replace({ page: 'run', runId: route.runId, tab: route.detailTab, target: route.target });
+  }, [besideList, route, replace]);
+}
+
 function mainClass(route: PrototypeRoute): string {
   if (showsRuns(route)) {
     return 'h-full w-full p-3 lg:px-6 lg:py-3';
@@ -74,6 +82,7 @@ function PrototypeShell() {
   const { captureToInbox } = useInboxStore();
   const { route, navigate, replace, pages } = useRoutes();
   useFocusOnPlan(route);
+  useFullViewWithoutRoom(route, replace);
   const activeProject = selectedProjectIds.length === 1 ? projects.find(({ id }) => id === selectedProjectIds[0]) : undefined;
   const navGroups = useNavGroups(route);
   const groups = navGroups.groups.map((group) => ({

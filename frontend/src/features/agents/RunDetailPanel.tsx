@@ -1,9 +1,7 @@
 import type { DetailTab } from '@/domain/detailTabs';
-import { isOwnRun } from '@/domain/format';
-import { useState } from 'react';
 
 import type { Run } from '@/domain/types';
-import { Button, Dialog } from '@/ui';
+import { Button } from '@/ui';
 import { RunReviewActions } from '@/features/pr-problems/RunReviewActions';
 import { useReviewDraft } from '@/features/pr-problems/useReviewDraft';
 import type { UncommittedFilter } from '@/features/run-changes/RunChanges';
@@ -14,8 +12,7 @@ import { decisionSummary } from '@/features/quick-decision/RunDecision';
 import { QuickDecision } from '@/features/quick-decision/QuickDecision';
 import { limitPrompt } from '@/domain/limits';
 import { RunSections } from './RunSections';
-import { useRunsStore } from '@/store/runs';
-import { canCancelRun } from '@/domain/runState';
+import { CancelRunButton } from './CancelRunButton';
 
 export interface RunDetailPanelProps {
   run: Run;
@@ -25,36 +22,6 @@ export interface RunDetailPanelProps {
   uncommittedFilter?: UncommittedFilter;
   onClose: () => void;
   onOpenFullPage: () => void;
-}
-
-function CancelRunButton({ run }: { run: Run }) {
-  const [confirming, setConfirming] = useState(false);
-  const { cancelRun } = useRunsStore();
-  const close = () => setConfirming(false);
-  return (
-    <>
-      <Button variant="secondary" size="sm" onClick={() => setConfirming(true)}>
-        Cancel
-      </Button>
-      <Dialog
-        open={confirming}
-        title="Cancel run?"
-        onClose={close}
-        footer={
-          <>
-            <Button variant="ghost" onClick={close}>
-              Keep run
-            </Button>
-            <Button variant="secondary" onClick={() => cancelRun(run.id)}>
-              Cancel run
-            </Button>
-          </>
-        }>
-        <p className="text-style-subheading">{run.title}</p>
-        <p className="mt-2 text-style-body">This will stop {run.id}. You can still view its history, but you won’t be able to resume it.</p>
-      </Dialog>
-    </>
-  );
 }
 
 export function RunDetailPanel({
@@ -74,7 +41,7 @@ export function RunDetailPanel({
       actions={
         <>
           <PauseButton run={run} />
-          {isOwnRun(run) && canCancelRun(run) && <CancelRunButton key={run.id} run={run} />}
+          <CancelRunButton key={run.id} run={run} />
           <Button variant="secondary" size="sm" onClick={onOpenFullPage}>
             Full view
           </Button>

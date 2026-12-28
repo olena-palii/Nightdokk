@@ -61,7 +61,7 @@ async function routeProblems(page: Page, hash: string, width: number) {
   await open(page, hash);
   const agents = hash.startsWith('#/agents') || hash.startsWith('#/sessions');
   const table = agents ? page.getByRole('tabpanel', { name: 'Run list' }).locator('table') : page.locator('table.issue-grid');
-  if (hash.includes('/run-') && width < 1024) return [];
+  if (hash.includes('/run-') && width < 700) return [];
   await expect(table).toBeVisible();
   return [...(await tableProblems(table)), ...(agents ? await selectedTabProblems(page) : [])];
 }

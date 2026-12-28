@@ -20,7 +20,7 @@ async function drag(page: Page, handle: ReturnType<typeof details>, distance: nu
   await page.mouse.up();
 }
 
-for (const { width, height } of [monitor, laptop, tabletLandscape]) {
+for (const { width, height } of [monitor, laptop, tabletLandscape, tabletPortrait]) {
   for (const route of ['agents/orchestrators/run-104/overview', 'sessions/active/desk-7f3a/overview']) {
     test(`dragged details of ${route} cover the list without moving it at ${String(width)}x${String(height)}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
@@ -95,21 +95,61 @@ test('the Knowledge contents and the note share the width between two limits', a
 
 test('a kept width changes nothing where only one side is shown', async ({ page }) => {
   await page.addInitScript(() => {
-    window.localStorage.setItem('nightdokk:details-width', '1');
     window.localStorage.setItem('nightdokk:knowledge-contents', '0.5');
   });
-  for (const { screen, route, card, handle } of [
-    { screen: tabletPortrait, route: 'agents/orchestrators/run-104/overview', card: '.run-panel', handle: details },
-    { screen: phone, route: 'knowledge/note-3', card: '.book-page', handle: contents },
-  ]) {
-    await page.setViewportSize(screen);
-    await page.goto(`/prototype.html#/${route}`);
-    const shown = await box(page, card);
-    const main = await box(page, 'main:visible');
-    expect(shown.x).toBeGreaterThanOrEqual(main.x);
-    expect(shown.width).toBeGreaterThan(main.width * 0.85);
-    await expect(handle(page)).toBeHidden();
+  await page.setViewportSize(phone);
+  await page.goto('/prototype.html#/knowledge/note-3');
+  const shown = await box(page, '.book-page');
+  const main = await box(page, 'main:visible');
+  expect(shown.x).toBeGreaterThanOrEqual(main.x);
+  expect(shown.width).toBeGreaterThan(main.width * 0.85);
+  await expect(contents(page)).toBeHidden();
+});
+
+test('an upright tablet switches between runs while the details stay open', async ({ page }) => {
+  await page.setViewportSize(tabletPortrait);
+  await page.goto('/prototype.html#/agents/requests');
+  const rows = page.getByRole('tabpanel', { name: 'Run list' }).locator('tr[aria-selected]');
+  for (const index of [0, 1, 2]) {
+    await rows.nth(index).click({ position: { x: 60, y: 15 } });
+    await expect(rows.nth(index)).toHaveAttribute('aria-selected', 'true');
+    await expect(details(page)).toBeVisible();
   }
+});
+
+for (const [list, back] of [
+  ['agents/done', 'Back to Agents'],
+  ['sessions/active', 'Back to Sessions'],
+] as const) {
+  test(`a phone opens a run of ${list} in Full view and goes back to the same place in the list`, async ({ page }) => {
+    await page.setViewportSize(phone);
+    await page.goto(`/prototype.html#/${list}`);
+    const panel = page.getByRole('tabpanel', { name: 'Run list' });
+    const row = panel.locator('tr[aria-selected]').nth(8);
+    await row.scrollIntoViewIfNeeded();
+    const scrolled = await panel.evaluate((element) => element.scrollTop);
+    expect(scrolled).toBeGreaterThan(0);
+    await row.click({ position: { x: 60, y: 15 } });
+    await expect(page).toHaveURL(/#\/run\//);
+    await page.getByRole('button', { name: back }).click();
+    await expect(page).toHaveURL(`/prototype.html#/${list}`);
+    expect(await panel.evaluate((element) => element.scrollTop)).toBe(scrolled);
+  });
+}
+
+test('a window made narrow with open details goes back to the list, not to the run before', async ({ page }) => {
+  await page.setViewportSize(laptop);
+  await page.goto('/prototype.html#/agents/requests');
+  const rows = page.getByRole('tabpanel', { name: 'Run list' }).locator('tr[aria-selected]');
+  for (const index of [0, 1, 2]) {
+    await rows.nth(index).click({ position: { x: 60, y: 15 } });
+    await expect(rows.nth(index)).toHaveAttribute('aria-selected', 'true');
+  }
+  await page.setViewportSize(phone);
+  await expect(page).toHaveURL(/#\/run\//);
+  await page.getByRole('button', { name: 'Back to Agents' }).click();
+  await expect(page).toHaveURL('/prototype.html#/agents/requests');
+  await expect(rows.first()).toBeVisible();
 });
 
 test('every tab of the narrowest details fits its width on a monitor', async ({ page }) => {

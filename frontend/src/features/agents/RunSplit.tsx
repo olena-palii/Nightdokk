@@ -89,7 +89,7 @@ export function RunSplit({
   };
   return (
     <div style={width.style} className="run-split grid min-h-0 flex-1 grid-cols-1 grid-rows-1">
-      <div className={cx('run-split-list isolate flex min-h-0 min-w-0 flex-col gap-3', selectedRun && cx('max-lg:hidden', coveredList))}>
+      <div className={cx('run-split-list isolate flex min-h-0 min-w-0 flex-col gap-3', selectedRun && cx('not-split:hidden', coveredList))}>
         {selectedRun ? <div className={uncoveredWidth}>{header}</div> : header}
         <Panel
           key={listKey}
