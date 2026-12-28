@@ -4,7 +4,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { chosenVersion } from './choice.mjs';
 import { UpdateStore, versionsFolder } from './store.mjs';
-import { SUPERVISOR_FILES, VersionSwitch } from './switch.mjs';
+import { sourcesOf, SUPERVISOR_FILES, VersionSwitch } from './switch.mjs';
 import { git, projectWithRemote, saveMigrations, write } from './testing.mjs';
 
 const REPOSITORY = path.resolve(import.meta.dirname, '../..');
@@ -411,6 +411,14 @@ test('only one Nightdokk at a time uses a database', (context) => {
   start();
   const env = { NIGHTDOKK_DB_PATH: databasePath };
   assert.throws(() => new VersionSwitch({ env, code: project, follow: true }), /already runs/);
+});
+
+test('the ids of the loaded scripts are those of Git', (context) => {
+  const { project } = projectWithRemote(context);
+  write(project, { 'scripts/run.mjs': 'caf\u00e9\n' });
+  const { 'scripts/run.mjs': id, ...others } = sourcesOf(project);
+  assert.equal(id, git(project, 'hash-object', 'scripts/run.mjs'));
+  assert.deepEqual(new Set(Object.values(others)), new Set([null]));
 });
 
 test('the files that are compared are all that the supervisor loads', () => {

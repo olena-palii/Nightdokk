@@ -3,12 +3,11 @@ from pathlib import Path
 
 import pytest
 
-from nightdokk.adapters.update_command import start_scripts
 from nightdokk.features.updates.models import kinds_of
 from support import GIT
 
 _REPOSITORY = Path(__file__).parents[2]
-_START_SCRIPTS = start_scripts(_REPOSITORY)
+_START_SCRIPTS = ("scripts/run.mjs",)
 _MIGRATIONS = "backend/src/nightdokk/adapters/sqlite/migrations"
 
 EXAMPLES = {
@@ -24,9 +23,6 @@ EXAMPLES = {
     "package.json": "code",
     "containers/Containerfile": "image",
     "containers/agy/hooks.json": "image",
-    "scripts/run.mjs": "start_scripts",
-    "scripts/supervisor.mjs": "start_scripts",
-    "scripts/updates/switch.mjs": "start_scripts",
 }
 NEVER_RUN = [
     "README.md",
@@ -39,6 +35,7 @@ NEVER_RUN = [
     "frontend/src/App.test.tsx",
     "frontend/src/test/setup.ts",
     "scripts/supervisor.test.mjs",
+    "scripts/run.mjs",
 ]
 
 
@@ -52,27 +49,29 @@ def _tracked() -> list[str]:
 @pytest.mark.parametrize(("path", "kind"), EXAMPLES.items())
 def test_each_file_of_nightdokk_has_the_kind_of_what_uses_it(path: str, kind: str) -> None:
     assert path in _tracked()
-    assert kinds_of([path], _START_SCRIPTS) == (kind,)
+    assert kinds_of([path], _START_SCRIPTS, starts_again=False) == (kind,)
 
 
 @pytest.mark.parametrize("path", NEVER_RUN)
-def test_files_that_nightdokk_never_runs_have_no_kind(path: str) -> None:
+def test_files_that_the_backend_never_runs_have_no_kind(path: str) -> None:
     assert path in _tracked()
-    assert kinds_of([path], _START_SCRIPTS) == ()
+    assert kinds_of([path], _START_SCRIPTS, starts_again=False) == ()
 
 
 def test_a_file_that_no_rule_knows_is_code() -> None:
-    assert kinds_of(["new/folder/file.xyz"], _START_SCRIPTS) == ("code",)
+    assert kinds_of(["new/folder/file.xyz"], _START_SCRIPTS, starts_again=False) == ("code",)
 
 
 def test_every_sql_file_that_changes_the_database_is_a_migration() -> None:
     scripts = [path for path in _tracked() if path.endswith(".sql") and "schema.sql" not in path]
     assert len(scripts) > 10
-    assert {kinds_of([path], _START_SCRIPTS) for path in scripts} == {("migration",)}
+    assert {kinds_of([path], _START_SCRIPTS, starts_again=False) for path in scripts} == {
+        ("migration",)
+    }
 
 
 def test_kinds_are_listed_once_and_in_one_order() -> None:
-    assert kinds_of([*reversed(EXAMPLES)], _START_SCRIPTS) == (
+    assert kinds_of([*reversed(EXAMPLES)], _START_SCRIPTS, starts_again=True) == (
         "page",
         "code",
         "migration",

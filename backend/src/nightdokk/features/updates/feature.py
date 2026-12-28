@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import AsyncGenerator, Collection, Mapping
+from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
 from threading import Thread
 from typing import Any
@@ -8,11 +8,14 @@ from fastapi import FastAPI
 
 from nightdokk.core.ports import ClockPort
 from nightdokk.features.updates.api import build_updates_router
-from nightdokk.features.updates.service import CodeRepository, UpdateService
+from nightdokk.features.updates.service import CodeRepository, StartScripts, UpdateService
 
 
 def install(
-    app: FastAPI, code: CodeRepository | None, clock: ClockPort, start_scripts: Collection[str]
+    app: FastAPI,
+    code: CodeRepository | None,
+    clock: ClockPort,
+    start_scripts: StartScripts | None,
 ) -> UpdateService:
     service = UpdateService(code, clock, start_scripts)
     app.include_router(build_updates_router(service))

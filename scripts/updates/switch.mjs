@@ -9,19 +9,29 @@ import { holdLock, isOpen, UpdateStore, versionsFolder } from './store.mjs';
 const POLL_MS = 1_000;
 const LOCK_WAIT_MS = 1_000;
 const PAUSE_MS = 15_000;
-export const SUPERVISOR_FILES = JSON.parse(readFileSync(new URL('./start-files.json', import.meta.url), 'utf8'));
+export const SUPERVISOR_FILES = [
+  'scripts/auth-status.mjs',
+  'scripts/backend-env.mjs',
+  'scripts/image-label.mjs',
+  'scripts/ports.mjs',
+  'scripts/run.mjs',
+  'scripts/site.mjs',
+  'scripts/supervisor.mjs',
+  'scripts/updates/choice.mjs',
+  'scripts/updates/store.mjs',
+  'scripts/updates/switch.mjs',
+];
 
-function sourcesOf(folder) {
-  const hashOf = (file) => {
+export function sourcesOf(folder) {
+  const gitIdOf = (file) => {
     try {
-      return createHash('sha256')
-        .update(readFileSync(path.join(folder, file)))
-        .digest('hex');
+      const content = readFileSync(path.join(folder, file));
+      return createHash('sha1').update(`blob ${content.length}\0`).update(content).digest('hex');
     } catch {
       return null;
     }
   };
-  return Object.fromEntries(SUPERVISOR_FILES.map((file) => [file, hashOf(file)]));
+  return Object.fromEntries(SUPERVISOR_FILES.map((file) => [file, gitIdOf(file)]));
 }
 
 export class VersionSwitch {
@@ -49,6 +59,10 @@ export class VersionSwitch {
     this.#follow = follow;
     this.#before = code;
     this.#sources = sourcesOf(code);
+  }
+
+  get loadedScripts() {
+    return this.#sources;
   }
 
   close() {

@@ -270,6 +270,7 @@ async function runStack(mode, { own = false } = {}) {
   const updates = { NIGHTDOKK_UPDATES: mode === 'start' ? 'on' : 'off', NIGHTDOKK_STARTED_AT: new Date().toISOString() };
   const env = { ...settings, NIGHTDOKK_BACKEND_PORT: port, ...updates };
   const versions = mode === 'demo' ? null : await openVersions(env, folder, { follow: mode === 'start', own });
+  if (versions) env.NIGHTDOKK_START_SCRIPTS = JSON.stringify(versions.loadedScripts);
   const supervisor = new Supervisor({
     backendCommand: (code, output) => backendCommand(mode, port, env, code, output, versions?.guards(code)),
     healthUrl: `${backendUrl}/api/health`,

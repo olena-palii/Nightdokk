@@ -71,8 +71,7 @@ it('sends someone to the computer only for the session image and the scripts of 
       expect(contents === null).toBe(running.behind === 0);
       if (contents === null) return;
       const needed = running.brings.includes('image') || running.brings.includes('start_scripts');
-      expect(contents.summary.includes('Nothing to do at the computer')).toBe(!needed && !running.has_local_changes);
-      expect(contents.summary.includes('may need a new npm start')).toBe(!needed && running.has_local_changes);
+      expect(contents.summary.includes('Nothing to do at the computer')).toBe(!needed);
       expect(contents.summary.includes('must be done at the computer')).toBe(needed);
       expect(contents.changes).toHaveLength(running.brings.length);
     }),
