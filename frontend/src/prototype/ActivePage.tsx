@@ -67,7 +67,7 @@ function useRunListProps<R extends RouteOfPage['agents' | 'sessions']>(route: R,
     onTabChange: (tab: R['tab']) => navigate({ ...route, tab, runId: null, target: undefined } as PrototypeRoute),
     onSelectRun: (runId: string | null, tab?: DetailTab) => {
       if (runId && !besideList) {
-        navigate({ page: 'run', runId, tab: tab ?? defaultTab(runId) });
+        navigate({ page: 'run', runId, tab: tab ?? null });
         return;
       }
       const previousTab = !route.runId && backRoute.page === route.page ? backRoute.detailTab : route.detailTab;
@@ -83,8 +83,13 @@ function AgentsPage({ route, nav }: PageProps<'agents'>) {
 }
 
 function SessionsPage({ route, nav }: PageProps<'sessions'>) {
+  const besideList = useMediaQuery(SPLIT_ROOM);
   return (
-    <SessionsView {...useRunListProps(route, nav)} tab={route.tab} onCreated={(runId) => nav.navigate(sessionsRoute('active', runId))} />
+    <SessionsView
+      {...useRunListProps(route, nav)}
+      tab={route.tab}
+      onCreated={(runId) => nav.navigate(besideList ? sessionsRoute('active', runId) : { page: 'run', runId, tab: null })}
+    />
   );
 }
 

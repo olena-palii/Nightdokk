@@ -95,15 +95,22 @@ test('the Knowledge contents and the note share the width between two limits', a
 
 test('a kept width changes nothing where only one side is shown', async ({ page }) => {
   await page.addInitScript(() => {
+    window.localStorage.setItem('nightdokk:details-width', '0');
     window.localStorage.setItem('nightdokk:knowledge-contents', '0.5');
   });
-  await page.setViewportSize(phone);
-  await page.goto('/prototype.html#/knowledge/note-3');
-  const shown = await box(page, '.book-page');
-  const main = await box(page, 'main:visible');
-  expect(shown.x).toBeGreaterThanOrEqual(main.x);
-  expect(shown.width).toBeGreaterThan(main.width * 0.85);
-  await expect(contents(page)).toBeHidden();
+  for (const { screen, route, card, handle } of [
+    { screen: { width: 699, height: 800 }, route: 'agents/orchestrators/run-104/overview', card: '.run-panel', handle: details },
+    { screen: { width: 800, height: 530 }, route: 'agents/orchestrators/run-104/overview', card: '.run-panel', handle: details },
+    { screen: phone, route: 'knowledge/note-3', card: '.book-page', handle: contents },
+  ]) {
+    await page.setViewportSize(screen);
+    await page.goto(`/prototype.html#/${route}`);
+    const shown = await box(page, card);
+    const main = await box(page, 'main:visible');
+    expect(shown.x).toBeGreaterThanOrEqual(main.x);
+    expect(shown.width).toBeGreaterThan(main.width * 0.85);
+    await expect(handle(page)).toBeHidden();
+  }
 });
 
 test('an upright tablet switches between runs while the details stay open', async ({ page }) => {
