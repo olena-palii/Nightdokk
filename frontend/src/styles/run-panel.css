@@ -3,6 +3,11 @@
     @slot;
   }
 }
+@custom-variant no-split {
+  @media (width < 700px), (width < 1024px) and (height < 600px) {
+    @slot;
+  }
+}
 @custom-variant panel-compact {
   @container (height < 640px) or ((width < 600px) and (height < 760px)) {
     @slot;

@@ -42,7 +42,7 @@ export function RunDetailPanel({
         <>
           <PauseButton run={run} />
           <CancelRunButton key={run.id} run={run} />
-          <Button variant="secondary" size="sm" onClick={onOpenFullPage}>
+          <Button variant="secondary" size="sm" className="no-split:hidden" onClick={onOpenFullPage}>
             Full view
           </Button>
           <Button variant="ghost" size="sm" onClick={onClose} aria-label="Close run details">

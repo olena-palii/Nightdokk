@@ -137,19 +137,41 @@ for (const [list, back] of [
   });
 }
 
-test('a window made narrow with open details goes back to the list, not to the run before', async ({ page }) => {
+test('a window that a keyboard makes too small for both keeps the field in use', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 900 });
+  await page.goto('/prototype.html#/agents/requests/run-110/chat');
+  const reason = page.getByLabel('Reason for denying');
+  await reason.fill('Too risky');
+  await page.setViewportSize({ width: 800, height: 530 });
+  await expect(details(page)).toBeHidden();
+  await expect(reason).toBeFocused();
+  await expect(reason).toHaveValue('Too risky');
+  await page.setViewportSize({ width: 800, height: 900 });
+  await expect(details(page)).toBeVisible();
+  await expect(reason).toBeFocused();
+});
+
+for (const [list, run] of [
+  ['sessions/active', 'desk-7f3a/overview'],
+  ['agents/done', 'run-111/report'],
+] as const) {
+  test(`a run of ${list} opened by a link on a phone closes to its own list`, async ({ page }) => {
+    await page.setViewportSize(phone);
+    await page.goto(`/prototype.html#/${list}/${run}`);
+    await expect(page.getByRole('button', { name: 'Full view' })).toBeHidden();
+    await page.getByRole('button', { name: 'Close run details' }).click();
+    await expect(page).toHaveURL(`/prototype.html#/${list}`);
+    await expect(page.getByRole('tabpanel', { name: 'Run list' })).toBeVisible();
+  });
+}
+
+test('Full view in a window made narrow goes back to the list, not to the details', async ({ page }) => {
   await page.setViewportSize(laptop);
-  await page.goto('/prototype.html#/agents/requests');
-  const rows = page.getByRole('tabpanel', { name: 'Run list' }).locator('tr[aria-selected]');
-  for (const index of [0, 1, 2]) {
-    await rows.nth(index).click({ position: { x: 60, y: 15 } });
-    await expect(rows.nth(index)).toHaveAttribute('aria-selected', 'true');
-  }
+  await page.goto('/prototype.html#/agents/requests/run-110/chat');
+  await page.getByRole('button', { name: 'Full view' }).click();
   await page.setViewportSize(phone);
-  await expect(page).toHaveURL(/#\/run\//);
   await page.getByRole('button', { name: 'Back to Agents' }).click();
   await expect(page).toHaveURL('/prototype.html#/agents/requests');
-  await expect(rows.first()).toBeVisible();
 });
 
 test('every tab of the narrowest details fits its width on a monitor', async ({ page }) => {

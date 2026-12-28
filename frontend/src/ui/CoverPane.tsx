@@ -49,7 +49,7 @@ export function CoverPane({ label, width: { share, setShare }, children }: Cover
         measure={measure}
         onChange={setShare}
         onReset={() => setShare(START_SHARE)}
-        className="left-0 z-10 not-split:hidden"
+        className="left-0 z-10 no-split:hidden"
       />
       {children}
     </div>
