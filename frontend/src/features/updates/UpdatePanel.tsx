@@ -64,27 +64,6 @@ function Version({ version, checkButton }: { version: RunningVersion; checkButto
   );
 }
 
-function MissingCommits({ version }: { version: RunningVersion }) {
-  const { missing, behind } = version;
-  return (
-    <TitledPanel title="Missing commits">
-      <ul className="divide-y divide-divider">
-        {missing.map(({ commit, short_commit, title }) => (
-          <li key={commit} className="flex items-baseline gap-3 px-4 py-3">
-            <span className="text-style-code shrink-0">{short_commit}</span>
-            <span className="text-style-body min-w-0 wrap-anywhere">{title}</span>
-          </li>
-        ))}
-        {behind > missing.length ? (
-          <li className="text-style-caption px-4 py-3">
-            The newest {missing.length} of {behind} commits.
-          </li>
-        ) : null}
-      </ul>
-    </TitledPanel>
-  );
-}
-
 function VersionFacts({ checkButton }: { checkButton: ReactNode }) {
   const { version } = useUpdatesStore();
   const { installation } = useInstallationStore();
@@ -97,12 +76,7 @@ function VersionFacts({ checkButton }: { checkButton: ReactNode }) {
       </p>
     );
   }
-  return (
-    <>
-      <Version version={version.value} checkButton={checkButton} />
-      {version.value.missing.length > 0 ? <MissingCommits version={version.value} /> : null}
-    </>
-  );
+  return <Version version={version.value} checkButton={checkButton} />;
 }
 
 export function UpdatePanel() {

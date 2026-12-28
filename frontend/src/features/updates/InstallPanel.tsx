@@ -1,11 +1,10 @@
 import { canStart, isUnderWay, isSilentForLong, type Installation, type InstallationView } from '@/domain/installation';
-import { updateContents } from '@/domain/updates';
 import { useInstallationStore } from '@/store/installation';
 import { useUpdatesStore } from '@/store/updates';
 import { Button, TitledPanel, useNow } from '@/ui';
+import { UpdateContents } from './UpdateContents';
 
-const ABOUT =
-  'Installs the newest main and reloads this page. Agents keep working. If the new version does not work, the previous version keeps running.';
+const ABOUT = 'Installs the newest main and reloads this page. Agents keep working.';
 
 function Progress({ children }: { children: string }) {
   return (
@@ -79,27 +78,6 @@ function State({ installation }: { installation: InstallationView }) {
   }
 }
 
-function Contents() {
-  const { version } = useUpdatesStore();
-  const contents = version.status === 'ready' ? updateContents(version.value) : null;
-  if (contents === null) return null;
-  return (
-    <section aria-label="What this update brings" className="space-y-2">
-      <h3 className="text-style-subheading">What this update brings</h3>
-      <p className="text-style-body">{contents.summary}</p>
-      <ul className="list-disc space-y-1 pl-5">
-        {contents.changes.map(({ name, note, atComputer }) => (
-          <li key={name}>
-            <span className="text-style-body">{name}</span>
-            {note ? <p className="text-style-caption">{note}</p> : null}
-            {atComputer ? <p className="text-style-body font-semibold">At the computer: {atComputer}</p> : null}
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 function OldImage({ value }: { value: Installation }) {
   if (value.image_command === null || isUnderWay(value)) return null;
   return (
@@ -121,7 +99,9 @@ export function InstallPanel() {
         <State installation={installation} />
         {installation.status === 'ready' ? <OldImage value={installation.value} /> : null}
         {blocked === null ? null : <p className="text-style-caption">{blocked}</p>}
-        {installation.status === 'ready' && blocked === null ? <Contents /> : null}
+        {version.status === 'ready' ? (
+          <UpdateContents version={version.value} canInstall={installation.status === 'ready' && blocked === null} />
+        ) : null}
         {startProblem === null ? null : <Problem>{startProblem}</Problem>}
         <Button variant="primary" disabled={starting || !isCompared || !canStart(installation)} onClick={startUpdate}>
           Update and reload
