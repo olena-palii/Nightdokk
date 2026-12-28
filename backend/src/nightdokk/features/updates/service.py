@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from threading import Event, Lock
@@ -44,7 +44,11 @@ class CodeRepository(Protocol):
 
 def print_kinds_since(code: CodeRepository, before: str) -> None:
     changed = code.compare_with_main(before, code.running_code().commit, 0).changed_files
-    print(*kinds_of(changed, (), starts_again=False))
+    print(*_changed_kinds(changed))
+
+
+def _changed_kinds(paths: Iterable[str]) -> tuple[ChangeKind, ...]:
+    return kinds_of(paths, (), starts_again=False)
 
 
 def _state(comparison: MainComparison, *, changed: bool) -> UpdateState:
@@ -164,6 +168,10 @@ class UpdateService:
         starts_again = loaded is None or not code.has_files(latest, loaded)
         return kinds_of(comparison.changed_files, loaded or (), starts_again=starts_again)
 
+    def _keeps_running(self, comparison: MainComparison) -> bool:
+        only_page = _changed_kinds(comparison.changed_files) == ("page",)
+        return comparison.behind > 0 and only_page and self._page_version is not None
+
     def _fail(self, error: Exception) -> None:
         if not self._stopped.is_set() and self._status.state != "check_failed":
             _logger.warning("Nightdokk could not check for updates: %s", error)
@@ -184,6 +192,6 @@ class UpdateService:
                 for commit in comparison.missing
             ],
             brings=brings,
-            keeps_running=brings == ("page",) and self._page_version is not None,
+            keeps_running=self._keeps_running(comparison),
             checked_at=self._clock.now(),
         )

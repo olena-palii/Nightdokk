@@ -198,3 +198,30 @@ def test_the_update_command_reads_the_kinds_between_two_commits(tmp_path: Path) 
     assert kinds() == "page"
     _commit(folder, "scripts/supervisor.mjs", "changed")
     assert kinds() == "page code"
+
+
+def test_older_scripts_of_npm_start_do_not_change_what_the_update_command_will_do(
+    tmp_path: Path,
+) -> None:
+    script = "scripts/supervisor.mjs"
+    origin = tmp_path / "origin"
+    origin.mkdir()
+    _git(origin, "init", "--quiet", "-b", "main")
+    _commit(origin, script, "loaded")
+    loaded = {script: _git(origin, "rev-parse", f"HEAD:{script}")}
+    _commit(origin, script, "installed later")
+    _git(tmp_path, "clone", "--quiet", str(origin), "installed")
+    clock = FakeClock()
+    code = GitCodeRepository(Path(GIT), tmp_path / "installed")
+    service = UpdateService(code, clock, NpmStart(loaded, lambda: None))
+
+    _commit(origin, "frontend/page.tsx", "one")
+    service.check_if_due()
+    only_page = service.status()
+    assert (only_page.brings, only_page.keeps_running) == (("page", "start_scripts"), True)
+
+    _commit(origin, script, "loaded")
+    clock.offset += timedelta(minutes=30)
+    service.check_if_due()
+    restored = service.status()
+    assert (restored.brings, restored.keeps_running) == (("page",), False)
