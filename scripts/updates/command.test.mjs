@@ -528,6 +528,14 @@ test('a command that ends during the switch says who goes on with it', () => {
   assert.match(describe({ ...update, problem: 'It crashed' }, true).join(), /does not start. It crashed/);
 });
 
+test('a changed session image is named when the update is done, and when a later one went back', () => {
+  const update = { to: { commit: 'a'.repeat(40) }, from: { commit: 'b'.repeat(40) }, problem: 'It crashed' };
+  for (const phase of ['done', 'failed']) {
+    assert.match(describe({ ...update, phase, image: true }).join(), /npm run image:build/);
+    assert.doesNotMatch(describe({ ...update, phase, image: false }).join(), /npm run image:build/);
+  }
+});
+
 test('a lock is free again after its release', (context) => {
   const { versions } = projectWithRemote(context);
   const lock = holdLock(versions, 'update');

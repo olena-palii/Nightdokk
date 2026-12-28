@@ -141,7 +141,7 @@ export class VersionSwitch {
       if (!isOpen(found.update) || (found.update.phase === 'trying' && !this.#serving)) return found;
       const from = { commit: commitOf(this.#before), folder: this.#before };
       const claimed = this.#store.change(({ update, ...rest }) => {
-        const failure = this.#incomplete(update);
+        const failure = this.#serving && this.#incomplete(update);
         const change = failure
           ? { ...failure, phase: 'failed', finishedAt: new Date().toISOString() }
           : { phase: 'trying', problem: null, from };

@@ -379,18 +379,23 @@ test('an open update can be started when the folder of the current version is go
   assert.deepEqual(chosenVersion(databasePath, project), gone);
 });
 
-test('a choice whose folder is gone ends once the checkout is healthy after a failed update', async (context) => {
-  const { project, databasePath, installed, store, update, start } = world(context);
-  const gone = { commit: 'e'.repeat(40), folder: `${installed}-gone` };
-  store.change((state) => ({ ...state, project, current: gone }));
-  const { next, accept, failed } = start();
-  await next();
-  failed('It did not become healthy');
-  assert.equal(await next(), project);
-  assert.deepEqual(store.read().current, gone);
-  accept(project);
-  assert.deepEqual([update().phase, chosenVersion(databasePath, project)], ['failed', null]);
-});
+for (const problem of ['does not start', 'cannot be read']) {
+  test(`a choice whose folder is gone ends once the checkout is healthy, because the new version ${problem}`, async (context) => {
+    const { project, databasePath, installed, store, update, start } = world(context);
+    const gone = { commit: 'e'.repeat(40), folder: `${installed}-gone` };
+    store.change((state) => ({ ...state, project, current: gone }));
+    const { next, accept, failed, versions } = start();
+    if (problem === 'cannot be read') rmSync(path.join(installed, 'frontend/dist'), { recursive: true });
+    else {
+      await next();
+      failed('It did not become healthy');
+    }
+    assert.equal(await next(), project);
+    assert.deepEqual([store.read().current, versions.guards(project)], [gone, true]);
+    accept(project);
+    assert.deepEqual([update().phase, chosenVersion(databasePath, project)], ['failed', null]);
+  });
+}
 
 test('a link to the database leads to the same versions', (context) => {
   const { databasePath } = world(context);

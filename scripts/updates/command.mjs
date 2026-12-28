@@ -157,6 +157,7 @@ function needsStart(update, startedAt) {
 
 export function describe({ phase, problem, to, from, image, startAgain = [] }, supervised) {
   const name = to?.commit?.slice(0, 7);
+  const buildImage = image ? ['The session image changed. Build it: npm run image:build'] : [];
   switch (phase) {
     case 'already_running':
       return [`Version ${name} already runs, so there is nothing to install`];
@@ -165,11 +166,11 @@ export function describe({ phase, problem, to, from, image, startAgain = [] }, s
     case 'done':
       return [
         `Nightdokk was updated to version ${name}`,
-        ...(image ? [`The session image changed. Build it: npm run image:build`] : []),
+        ...buildImage,
         ...(startAgain.length > 0 ? [`Stop Nightdokk and run npm start when you can, to use the new ${startAgain.join(', ')}`] : []),
       ];
     case 'failed':
-      return [from ? `Version ${name} was installed but is not used. ${problem}` : `Nothing was updated. ${problem}`];
+      return [from ? `Version ${name} was installed but is not used. ${problem}` : `Nothing was updated. ${problem}`, ...buildImage];
     default:
       return [
         problem ? `Version ${name} does not start. ${problem}` : `Version ${name} has not started yet`,
