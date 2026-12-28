@@ -267,6 +267,29 @@ def test_an_answer_that_is_not_ok_fails_the_try(
     assert "/api/limits with 503" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize(("page", "detail"), [("sessions", "usage"), ("runs", "issues")])
+def test_the_newest_are_chosen_by_time_also_at_a_whole_second(
+    tmp_path: Path, page: str, detail: str
+) -> None:
+    app = FastAPI()
+    opened: list[str] = []
+
+    @app.get(f"/api/{page}")
+    def items() -> list[dict[str, str]]:
+        return [
+            {"id": seconds, "created_at": f"2026-01-02T12:00:{seconds}Z", "state": "running"}
+            for seconds in ("00", "00.250000", "00.500000", "01")
+        ]
+
+    @app.get(f"/api/{page}/{{item}}/{detail}")
+    def details(item: str) -> list[str]:
+        opened.append(item)
+        return []
+
+    assert feature.run(_trial(app, tmp_path), lambda _: None) == 0
+    assert opened == ["01", "00.500000", "00.250000"]
+
+
 def test_what_starts_with_the_app_does_not_start_in_a_try(tmp_path: Path) -> None:
     started: list[FastAPI] = []
 

@@ -6,6 +6,7 @@ import traceback
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import datetime
 from http import HTTPStatus
 from pathlib import Path
 from typing import Any
@@ -102,7 +103,7 @@ def _ask(app: FastAPI, page: str, of: str = "") -> bytes:
 
 def _newest(app: FastAPI, page: str) -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = json.loads(_ask(app, page))
-    return sorted(items, key=lambda item: item["created_at"], reverse=True)
+    return sorted(items, key=lambda item: datetime.fromisoformat(item["created_at"]), reverse=True)
 
 
 def _ask_everything(app: FastAPI) -> None:
