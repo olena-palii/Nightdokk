@@ -108,7 +108,7 @@ export const SOFT_DRAWINGS = {
 
 export const SOFT_MARKS = {
   not_started: 'M1.6 6h.01M6 6h.01M10.4 6h.01',
-  working: 'M3.4 2.4v7.2L9.6 6z',
+  working: 'M6 1.2a4.8 4.8 0 1 0 0 9.6A4.8 4.8 0 1 0 6 1.2M6 4v4a2 2 0 0 0 0-4M6.8 5.4v1.2',
   needs_you: 'M6 1a5 5 0 1 0 0 10A5 5 0 1 0 6 1M6 3.7v2.6M6 8.5v.01',
   review_ready: 'M6 1.2a4.8 4.8 0 1 0 0 9.6A4.8 4.8 0 1 0 6 1.2M6 5.4a.6.6 0 1 0 0 1.2A.6.6 0 1 0 6 5.4',
   waiting: 'M4 2.4v7.2M8 2.4v7.2',

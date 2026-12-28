@@ -1,12 +1,13 @@
 import { useState } from 'react';
 
 import { diffCounts, foldUnchanged, lineDiff, type DiffLine } from '@/domain/lineDiff';
-import { cx, Select, Panel } from '@/ui';
+import { Button, cx, Select, Panel } from '@/ui';
 
 export interface TextVersion {
   number: number;
   text: string;
   main: boolean;
+  mark?: string;
 }
 
 const ROW: Record<DiffLine['kind'], string> = {
@@ -15,29 +16,42 @@ const ROW: Record<DiffLine['kind'], string> = {
   removed: 'bg-danger-soft text-danger-text',
 };
 const MARK: Record<DiffLine['kind'], string> = { same: '', added: '+', removed: '−' };
-const label = ({ number, main }: TextVersion) => `v${String(number)}${main ? ' · Main' : ''}`;
+const label = ({ number, main, mark = main ? 'Main' : undefined }: TextVersion) => `v${String(number)}${mark ? ` · ${mark}` : ''}`;
+
+const LONG = 60;
+const FIRST_ROWS = 40;
 
 function DiffRows({ lines }: { lines: readonly DiffLine[] }) {
+  const [whole, setWhole] = useState(false);
+  const rows = foldUnchanged(lines);
+  const shown = whole || rows.length <= LONG ? rows : rows.slice(0, FIRST_ROWS);
   return (
-    <Panel as="ol" aria-label="Changed lines" className="overflow-hidden bg-surface py-2 font-mono text-style-code">
-      {foldUnchanged(lines).map((row, index) =>
-        row.kind === 'skipped' ? (
-          <li key={index} className="grid grid-cols-[1.5rem_1fr] px-3 py-0.5 text-text-faint">
-            <span aria-hidden />
-            <span>
-              {row.count} unchanged {row.count === 1 ? 'line' : 'lines'}
-            </span>
-          </li>
-        ) : (
-          <li key={index} className={cx('grid grid-cols-[1.5rem_1fr] px-3 py-0.5', ROW[row.kind])}>
-            <span aria-hidden className="select-none">
-              {MARK[row.kind]}
-            </span>
-            <span className="min-w-0 whitespace-pre-wrap wrap-anywhere">{row.text || ' '}</span>
-          </li>
-        ),
-      )}
-    </Panel>
+    <>
+      <Panel as="ol" aria-label="Changed lines" className="overflow-hidden bg-surface py-2 font-mono text-style-code">
+        {shown.map((row, index) =>
+          row.kind === 'skipped' ? (
+            <li key={index} className="grid grid-cols-[1.5rem_1fr] px-3 py-0.5 text-text-faint">
+              <span aria-hidden />
+              <span>
+                {row.count} unchanged {row.count === 1 ? 'line' : 'lines'}
+              </span>
+            </li>
+          ) : (
+            <li key={index} className={cx('grid grid-cols-[1.5rem_1fr] px-3 py-0.5', ROW[row.kind])}>
+              <span aria-hidden className="select-none">
+                {MARK[row.kind]}
+              </span>
+              <span className="min-w-0 whitespace-pre-wrap wrap-anywhere">{row.text || ' '}</span>
+            </li>
+          ),
+        )}
+      </Panel>
+      {shown.length < rows.length ? (
+        <Button size="sm" onClick={() => setWhole(true)}>
+          Show {rows.length - shown.length} more lines
+        </Button>
+      ) : null}
+    </>
   );
 }
 

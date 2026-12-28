@@ -20,6 +20,8 @@ import {
   TitledPanel,
   Input,
   Meter,
+  MultiSelect,
+  SwipeCompare,
   NumberField,
   PageHeader,
   Panel,
@@ -226,6 +228,8 @@ function NumberFieldRow({
 export function FieldsPage() {
   const [text, setText] = useState('Check token contrast in dark mode');
   const [provider, setProvider] = useState<'claude' | 'codex' | 'antigravity'>('claude');
+  const [areas, setAreas] = useState(['data', 'ui']);
+  const [project, setProject] = useState('nightdokk');
   const [dictated, setDictated] = useState('');
   const [chat, setChat] = useState('');
 
@@ -245,6 +249,28 @@ export function FieldsPage() {
               { value: 'codex', label: 'Codex' },
               { value: 'antigravity', label: 'Antigravity' },
             ]}
+          />
+        </Example>
+        <Example title="Select with a dot">
+          <Select
+            aria-label="Project"
+            value={project}
+            onChange={setProject}
+            className="w-44"
+            options={[
+              { value: 'nightdokk', label: 'Nightdokk', icon: <ColorDot /> },
+              { value: 'grand-capital', label: 'GrandCapital', icon: <ColorDot color="var(--color-review)" /> },
+            ]}
+          />
+        </Example>
+        <Example title="Several values">
+          <MultiSelect
+            aria-label="Area"
+            anyLabel="Any area"
+            values={areas}
+            onChange={setAreas}
+            className="w-40"
+            options={['data', 'infra', 'ui'].map((value) => ({ value, label: value }))}
           />
         </Example>
       </Section>
@@ -409,6 +435,14 @@ export function DialogsPanelsPage() {
         <TitledPanel title="Panel with a title">
           <p className="text-style-body px-4 py-3">Content under the title.</p>
         </TitledPanel>
+      </Section>
+
+      <Section title="Before and after slider" className="flex-col items-stretch">
+        <SwipeCompare
+          label="Gallery comparison"
+          before={<div className="bg-surface-elevated p-6 text-style-body">Old text</div>}
+          after={<div className="bg-surface-elevated p-6 text-right text-style-body">New text</div>}
+        />
       </Section>
 
       <Dialog
