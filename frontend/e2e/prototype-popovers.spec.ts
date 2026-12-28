@@ -111,7 +111,6 @@ for (const { width, height } of [laptop, tabletLandscape, tabletPortrait, phone]
           await expect(page.locator('[data-popover]')).toHaveCount(0);
         }
         await page.keyboard.press('Escape');
-        if ((await page.locator(POPUP).count()) > 0) await page.mouse.click(2, height - 2);
         await expect(page.locator(POPUP), `${hash} · ${name} closes`).toHaveCount(0);
       }
     }

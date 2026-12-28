@@ -5,6 +5,7 @@ export interface PageState {
   route: string;
   open?: (page: Page) => Promise<unknown>;
   modal?: boolean;
+  closesOnEscape?: string;
 }
 
 const press = (name: string | RegExp) => (page: Page) => page.getByRole('button', { name }).first().click();
@@ -16,10 +17,10 @@ export const pageStates: PageState[] = [
   { name: 'Knowledge', route: 'knowledge' },
   { name: 'Knowledge in reading mode', route: 'knowledge', open: press('Expand') },
   { name: 'Knowledge, new note', route: 'knowledge', open: press('New note'), modal: true },
-  { name: 'Knowledge, new tag', route: 'knowledge/note-3', open: press('Add tag') },
+  { name: 'Knowledge, new tag', route: 'knowledge/note-3', open: press('Add tag'), closesOnEscape: '[aria-label="New tag"]' },
   { name: 'Inbox', route: 'inbox' },
-  { name: 'Workspace map', route: 'inbox', open: press('Workspace map') },
-  { name: 'Provider limits', route: 'inbox', open: press('Show provider limits') },
+  { name: 'Workspace map', route: 'inbox', open: press('Workspace map'), closesOnEscape: '.port-map' },
+  { name: 'Provider limits', route: 'inbox', open: press('Show provider limits'), closesOnEscape: '[data-popover]' },
   { name: 'Agents, requests', route: 'agents/requests' },
   { name: 'Agents, ready for review', route: 'agents/ready' },
   { name: 'Agents, running', route: 'agents/orchestrators' },
@@ -79,7 +80,7 @@ export const pageStates: PageState[] = [
   { name: 'Skill without an expectation', route: 'library/repo-search' },
   { name: 'Boards, grouped by story', route: 'boards', open: press('Grouped by story') },
   { name: 'Boards, all tasks', route: 'boards', open: press('All tasks') },
-  { name: 'Boards, new board', route: 'boards', open: press('New board') },
+  { name: 'Boards, new board', route: 'boards', open: press('New board'), closesOnEscape: '[aria-label="New board name"]' },
   { name: 'Boards, archived', route: 'boards', open: press(/^Archived/) },
   {
     name: 'Boards, task details',
@@ -99,6 +100,7 @@ export const pageStates: PageState[] = [
         .getByRole('button')
         .last()
         .click(),
+    closesOnEscape: '[data-popover]',
   },
   { name: 'Statistics, profiles', route: 'statistics/profiles' },
   { name: 'Statistics, history', route: 'statistics/history' },
@@ -113,6 +115,7 @@ export const pageStates: PageState[] = [
         .getByRole('button')
         .last()
         .click(),
+    closesOnEscape: '[data-popover]',
   },
   { name: 'Statistics, review comments', route: 'statistics/reviews/comments' },
   {
@@ -124,6 +127,7 @@ export const pageStates: PageState[] = [
         .getByRole('button')
         .last()
         .click(),
+    closesOnEscape: '[data-popover]',
   },
   { name: 'Statistics, definitions', route: 'statistics/definitions' },
   { name: 'Statistics, compare', route: 'statistics/compare' },

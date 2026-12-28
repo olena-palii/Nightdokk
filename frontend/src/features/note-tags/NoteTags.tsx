@@ -63,6 +63,7 @@ export function NoteTags({ noteTitle, tags, onOpenTag, onChange }: NoteTagsProps
                 add();
               }
               if (event.key === 'Escape') {
+                event.preventDefault();
                 setDraft('');
                 setAdding(false);
               }
