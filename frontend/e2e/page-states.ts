@@ -18,6 +18,26 @@ export const pageStates: PageState[] = [
   { name: 'Knowledge in reading mode', route: 'knowledge', open: press('Expand') },
   { name: 'Knowledge, new note', route: 'knowledge', open: press('New note'), modal: true },
   { name: 'Knowledge, new tag', route: 'knowledge/note-3', open: press('Add tag'), closesOnEscape: '[aria-label="New tag"]' },
+  { name: 'Designs', route: 'designs' },
+  { name: 'Designs, new idea', route: 'designs', open: press('New idea'), modal: true },
+  {
+    name: 'Designs, nothing found',
+    route: 'designs',
+    open: (page) => page.getByRole('searchbox', { name: 'Search designs' }).fill('zebra'),
+  },
+  {
+    name: 'Designs, several features',
+    route: 'designs',
+    open: async (page) => {
+      await page.getByRole('combobox', { name: 'Feature' }).click();
+      for (const name of ['containers', 'statements']) await page.getByRole('option', { name }).click();
+    },
+  },
+  { name: 'Design, unknown', route: 'designs/note-999' },
+  { name: 'Design with many details', route: 'designs/note-28' },
+  { name: 'Idea', route: 'designs/note-43' },
+  { name: 'Design, implemented', route: 'designs/note-12' },
+  { name: 'Design, cancelled', route: 'designs/note-17' },
   { name: 'Inbox', route: 'inbox' },
   { name: 'Workspace map', route: 'inbox', open: press('Workspace map'), closesOnEscape: '.port-map' },
   { name: 'Provider limits', route: 'inbox', open: press('Show provider limits'), closesOnEscape: '[data-popover]' },

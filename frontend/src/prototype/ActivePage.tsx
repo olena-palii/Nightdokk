@@ -8,6 +8,7 @@ import { AgentsView } from '@/features/agents/AgentsView';
 import { SessionsView } from '@/features/sessions/SessionsView';
 import { InboxView } from '@/features/attention/InboxView';
 import { BoardsView } from '@/features/boards/BoardsView';
+import { DesignsView } from '@/features/designs/DesignsView';
 import { ExperimentsView } from '@/features/experiments/ExperimentsView';
 import { FullPageReviewView } from '@/features/full-page-review/FullPageReviewView';
 import { IssuesView } from '@/features/issues/IssuesView';
@@ -202,6 +203,17 @@ function KnowledgePage({ route, nav: { navigate, openRunById } }: PageProps<'kno
   return <KnowledgeView noteId={route.noteId} onSelectNote={(noteId) => navigate({ page: 'knowledge', noteId })} onOpenRun={openRunById} />;
 }
 
+function DesignsPage({ route, nav: { navigate, backRoute, goBack } }: PageProps<'designs'>) {
+  return (
+    <DesignsView
+      designId={route.designId}
+      backLabel={routeLabel(backRoute)}
+      onBack={goBack}
+      onOpen={(designId) => navigate({ page: 'designs', designId })}
+    />
+  );
+}
+
 function IssuesPage({ route, nav: { navigate, replace, openRunById, backRoute, goBack } }: PageProps<'issues'>) {
   return (
     <IssuesView
@@ -256,6 +268,7 @@ const PAGES: { [P in Page]: (props: PageProps<P>) => ReactNode } = {
   statistics: StatisticsRoutePage,
   boards: BoardsPage,
   knowledge: KnowledgePage,
+  designs: DesignsPage,
   experiments: ExperimentsPage,
   issues: IssuesPage,
   'blind-tests': BlindTestsPage,

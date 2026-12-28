@@ -16,6 +16,7 @@ export const PAGE_OWNERS = {
   prevention: 'Scout',
   experiments: 'Nova',
   knowledge: 'Quill',
+  designs: 'Quill',
 } as const satisfies Record<string, CrewMember>;
 
 export type OwnedPage = keyof typeof PAGE_OWNERS;

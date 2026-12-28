@@ -45,6 +45,7 @@ export type PrototypeRoute =
   | { page: 'statistics'; tab: 'reviews'; part: ReviewsPart }
   | { page: 'boards'; boardId: string | null; taskId?: string }
   | { page: 'knowledge'; noteId: string | null }
+  | { page: 'designs'; designId: string | null }
   | { page: 'experiments'; experimentId?: string }
   | { page: 'issues'; tab: IssueTab; tag?: string; dialog?: IssueDialogMode }
   | { page: 'blind-tests'; view: 'list' | 'new' }
@@ -113,6 +114,7 @@ const routeParsers = new Map<string, (parts: RouteParts) => PrototypeRoute>([
   ['statistics', ([a, b]) => statisticsRoute(oneOf(statisticsTabs, a, 'overview'), oneOf(reviewsParts, b, 'findings'))],
   ['boards', ([a, b]) => ({ page: 'boards', boardId: a || null, taskId: b || undefined })],
   ['knowledge', ([a]) => ({ page: 'knowledge', noteId: a || null })],
+  ['designs', ([a]) => ({ page: 'designs', designId: a || null })],
   ['experiments', ([a]) => ({ page: 'experiments', experimentId: a || undefined })],
   ['issues', ([a, b]) => ({ page: 'issues', tab: oneOf(issueTabs, a, 'issues'), tag: b })],
   [
@@ -171,6 +173,7 @@ const routeFormatters: { [P in PrototypeRoute['page']]: (route: RouteOf<P>) => (
   statistics: (route) => ['statistics', route.tab, route.tab === 'reviews' && route.part !== 'findings' ? route.part : null],
   boards: (route) => ['boards', route.boardId, route.taskId ?? null],
   knowledge: (route) => ['knowledge', route.noteId],
+  designs: (route) => ['designs', route.designId],
   experiments: (route) => ['experiments', route.experimentId ?? null],
   issues: (route) => {
     if (!route.dialog) return ['issues', route.tab, route.tag ?? null];
@@ -207,12 +210,18 @@ function definitionParent(route: RouteOf<'library'>): PrototypeRoute {
   return route.preventionTag ? { page: 'issues', tab: 'tags', tag: route.preventionTag } : { page: 'library', name: null };
 }
 
+function listRoute(route: PrototypeRoute): PrototypeRoute | null {
+  if (route.page === 'designs' && route.designId !== null) return { page: 'designs', designId: null };
+  if (route.page === 'blind-tests' && route.view !== 'list') return { page: 'blind-tests', view: 'list' };
+  if (route.page === 'experiments' && route.experimentId) return { page: 'experiments' };
+  return route.page === 'issues' ? { page: 'issues', tab: route.tab } : null;
+}
+
 export function parentRoute(route: PrototypeRoute): PrototypeRoute {
   if (route.page === 'stages')
     return route.stageKey === null ? { page: 'statistics', tab: 'profiles' } : { page: 'stages', stageKey: null };
-  if (route.page === 'blind-tests' && route.view !== 'list') return { page: 'blind-tests', view: 'list' };
-  if (route.page === 'experiments' && route.experimentId) return { page: 'experiments' };
-  if (route.page === 'issues') return { page: 'issues', tab: route.tab };
+  const list = listRoute(route);
+  if (list) return list;
   return route.page === 'library' ? definitionParent(route) : DEFAULT_BACK_ROUTE;
 }
 
@@ -227,6 +236,7 @@ const PAGE_LABELS: Record<Exclude<PrototypeRoute['page'], 'issues'>, string> = {
   statistics: 'Statistics',
   boards: 'Boards',
   knowledge: 'Knowledge',
+  designs: 'Designs',
   experiments: 'Experiments',
   'blind-tests': 'Blind test',
   settings: 'Settings',
@@ -236,6 +246,10 @@ export function routeLabel(route: PrototypeRoute): string {
   if (route.page !== 'issues') return PAGE_LABELS[route.page];
   if (route.tab === 'issues') return 'Issues';
   return route.tag ? 'Prevention report' : 'Prevention';
+}
+
+function openedTag(route: RouteOf<'issues'>): string | null {
+  return route.tab === 'tags' ? `tags/${route.tag ?? ''}` : null;
 }
 
 function openedItem(route: PrototypeRoute): string | null | undefined {
@@ -248,8 +262,10 @@ function openedItem(route: PrototypeRoute): string | null | undefined {
       return route.name;
     case 'experiments':
       return route.experimentId;
+    case 'designs':
+      return route.designId;
     case 'issues':
-      return route.tab === 'tags' ? `tags/${route.tag ?? ''}` : null;
+      return openedTag(route);
     case 'blind-tests':
       return route.view === 'test' ? `test/${route.testId}` : route.view;
     default:
