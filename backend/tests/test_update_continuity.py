@@ -3,6 +3,7 @@ import sqlite3
 import subprocess
 from collections.abc import AsyncGenerator, Iterable, Iterator
 from contextlib import asynccontextmanager, closing
+from functools import partial
 from pathlib import Path
 from threading import Event, Semaphore
 
@@ -16,6 +17,7 @@ from nightdokk.app.session_host import SessionStorage
 from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
 from nightdokk.core.flags import FeatureFlags
 from nightdokk.core.ports import ContainerSpec
+from nightdokk.features.remote_access import feature as remote_access
 from nightdokk.features.remote_access.service import REOPENING
 from nightdokk.features.update_try import feature as update_try
 from support import GIT
@@ -31,13 +33,27 @@ class WorkingAgent(FakeExecutionNode):
         self.lines = ["id\n", "progress\n", "progress\n", "done\n"]
         self.followed = Semaphore(0)
         self.finishes = Event()
+        self.ended = Event()
 
     def stream_logs(self, container_id: str) -> Iterator[str]:
-        yield from self.lines[:2]
-        self.followed.release()
-        assert self.finishes.wait(60)
-        yield from self.lines[2:]
-        self.running = False
+        try:
+            yield from self.lines[:2]
+            self.followed.release()
+            assert self.finishes.wait(60)
+            yield from self.lines[2:]
+            self.running = False
+        finally:
+            self.ended.set()
+
+
+@pytest.fixture
+def agents() -> Iterator[list[WorkingAgent]]:
+    working: list[WorkingAgent] = []
+    yield working
+    for agent in working:
+        agent.finishes.set()
+    for agent in working:
+        assert agent.ended.wait(20)
 
 
 def _version(folder: Path, path: Path, node: FakeExecutionNode) -> FastAPI:
@@ -110,15 +126,18 @@ def _try_on_a_copy(folder: Path, path: Path, node: FakeExecutionNode) -> int:
 
 
 async def test_a_working_agent_and_a_device_are_kept_by_a_version_with_a_new_migration(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, agents: list[WorkingAgent]
 ) -> None:
     def build_pages(folder: Path, _: object) -> None:
         (folder / "index.html").write_text("the product", encoding="utf-8")
 
     monkeypatch.setattr("nightdokk.bootstrap.home_address", lambda: "127.0.0.1")
     monkeypatch.setattr("nightdokk.bootstrap.build_product_pages", build_pages)
+    any_port = partial(remote_access.RemoteAccessWiring, port=0)
+    monkeypatch.setattr(remote_access, "RemoteAccessWiring", any_port)
     project, path, before = tmp_path / "project", tmp_path / "dock.db", WorkingAgent()
     project.mkdir()
+    agents.append(before)
     async with _running(_version(tmp_path, path, before)) as local:
         session = await _start_the_agent(local, project)
         assert await _follows(before)
@@ -134,6 +153,7 @@ async def test_a_working_agent_and_a_device_are_kept_by_a_version_with_a_new_mig
         monkeypatch.setattr(database, "migration_directories", lambda: (*known, newer))
         assert await asyncio.to_thread(_try_on_a_copy, tmp_path, path, before) == 0
     node = WorkingAgent(before.launched)
+    agents.append(node)
 
     async with _running(_version(tmp_path, path, node)) as local:
         assert await _access_is_open(local)
@@ -148,6 +168,5 @@ async def test_a_working_agent_and_a_device_are_kept_by_a_version_with_a_new_mig
     assert (finished["state"], finished["stream_line_offset"]) == ("completed", 4)
     assert events.count("tool_call") == 2
     assert (len(node.launched), before.stopped) == (1, [])
-    before.finishes.set()
     with closing(sqlite3.connect(path)) as conn:
         assert conn.execute("SELECT newer FROM connected_devices").fetchall() == [(None,)]
