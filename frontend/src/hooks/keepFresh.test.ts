@@ -156,6 +156,24 @@ describe('keepFresh', () => {
     expect(count.reads).toBe(2);
   });
 
+  it.each<[string, (world: World) => unknown, boolean]>([
+    ['the newest read is answered', ({ settle, waiting }) => settle(waiting.at(-1), 'answer'), true],
+    ['the newest read is refused', ({ settle, waiting }) => settle(waiting.at(-1), 'refuse'), true],
+    ['the newest read has no answer in time', () => vi.advanceTimersByTimeAsync(8_000), true],
+    ['reading stops', ({ fresh }) => fresh.stop(), true],
+    ['only a dropped read is answered', ({ settle, waiting }) => settle(waiting[0], 'answer'), false],
+  ])('waiting for the next answer: %s', async (_, happens, ends) => {
+    const world = inMemoryBackend();
+    world.fresh.readAgain();
+    const ended = vi.fn();
+    void world.fresh.nextAnswer().then(ended);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ended).not.toHaveBeenCalled();
+    await happens(world);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ended).toHaveBeenCalledTimes(ends ? 1 : 0);
+  });
+
   it('shows nothing that arrives after a stop', async () => {
     const { settle, waiting, screen, fresh } = inMemoryBackend();
     const [unanswered] = waiting;

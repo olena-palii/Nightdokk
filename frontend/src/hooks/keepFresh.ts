@@ -10,6 +10,7 @@ interface Reading<T> {
 
 export interface FreshData {
   readAgain: () => void;
+  nextAnswer: () => Promise<void>;
   stop: () => void;
 }
 
@@ -19,6 +20,12 @@ export function keepFresh<T>({ read, everyMs, isFinal = () => false, onData, onP
   let nextTimer: ReturnType<typeof setTimeout> | undefined;
   let overdue = false;
   let stopped = false;
+  let waiting: (() => void)[] = [];
+
+  const tellWaiting = () => {
+    for (const tell of waiting) tell();
+    waiting = [];
+  };
 
   const drop = () => {
     clearTimeout(answerTimer);
@@ -37,6 +44,7 @@ export function keepFresh<T>({ read, everyMs, isFinal = () => false, onData, onP
       clearTimeout(answerTimer);
       current = null;
       show();
+      tellWaiting();
       if (overdue) ask();
     };
     if (everyMs !== null) {
@@ -70,9 +78,11 @@ export function keepFresh<T>({ read, everyMs, isFinal = () => false, onData, onP
       drop();
       ask();
     },
+    nextAnswer: () => (stopped ? Promise.resolve() : new Promise((resolve) => waiting.push(resolve))),
     stop: () => {
       stopped = true;
       drop();
+      tellWaiting();
     },
   };
 }

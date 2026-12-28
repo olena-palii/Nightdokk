@@ -199,7 +199,7 @@ describe('the product Settings page', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('keeps a newer result when the answer to the button comes late', async () => {
+  it('says that it is checking until the new status is shown, and keeps a newer one from a poll', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     window.location.hash = '#/settings/update';
     let answer = () => {};
@@ -210,12 +210,24 @@ describe('the product Settings page', () => {
     await act(() => vi.advanceTimersByTimeAsync(10_000));
     expect(screen.getByText('1 commit behind main')).toBeInTheDocument();
     const answering = globalThis.fetch;
-    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => (url === '/api/updates' ? new Promise(() => {}) : answering(url, init)));
+    let show = () => {};
+    const read = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          show = () => void reply({ ...currentVersion, state: 'behind', behind: 2 }).then(resolve);
+        }),
+    );
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => (url === '/api/updates' ? read() : answering(url, init)));
 
     answer();
-
-    expect(await screen.findByRole('button', { name: 'Check now' })).toBeEnabled();
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    expect(read).toHaveBeenCalledOnce();
     expect(screen.getByText('1 commit behind main')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Checking…' })).toBeDisabled();
+
+    show();
+    expect(await screen.findByRole('button', { name: 'Check now' })).toBeEnabled();
+    expect(screen.getByText('2 commits behind main')).toBeInTheDocument();
   });
 
   it('stops saying the version is up to date when Nightdokk does not answer', async () => {

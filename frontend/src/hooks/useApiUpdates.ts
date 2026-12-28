@@ -15,12 +15,12 @@ function versionOf(data: RunningVersion | null, problem: unknown): Version {
 }
 
 export function useApiUpdates(): UpdatesStore {
-  const { data, problem, readAgain } = useLiveData(api.updates, { everyMs: 10_000 });
+  const { data, problem, refresh } = useLiveData(api.updates, { everyMs: 10_000 });
 
   const checkNow = useCallback(async () => {
     await api.checkForUpdates(AbortSignal.timeout(CHECK_MS));
-    readAgain();
-  }, [readAgain]);
+    await refresh();
+  }, [refresh]);
 
   return useMemo(() => ({ version: versionOf(data, problem), checkNow }), [data, problem, checkNow]);
 }
