@@ -166,13 +166,18 @@ describe('approval', () => {
     expect(comparison.getByText('A statement in any of five currencies imports without manual fixes.')).toBeVisible();
   });
 
-  it('shows the text of an earlier version', () => {
+  it('shows the text of an earlier version, and leads back to the changes from there', () => {
     open('#/designs/note-28');
     openTab(/^Versions/);
     click(/^Version 1/);
     click('Show the text');
     expect(region('Goal')).toHaveTextContent('A statement in euros, dollars or crowns');
     expect(region('Design')).not.toHaveTextContent('copied to the clipboard');
+    expect(region('Acceptance criteria')).toHaveTextContent('Transfers show the names of both accounts');
+
+    click('Show changes');
+    expect(screen.getByRole('heading', { name: 'Version 8' })).toBeVisible();
+    expect(screen.getByRole('combobox', { name: 'Compare with' })).toHaveTextContent('v2 · Approved');
   });
 
   it('has nothing to show after an approval, until the next change', () => {
