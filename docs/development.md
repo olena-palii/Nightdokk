@@ -264,7 +264,7 @@ Before an update changes the database schema, Nightdokk copies the database to `
 `npm run update` tries the migrations on a temporary copy first, and never puts a copy back by itself. To go back by hand, in the project folder:
 
 1. Stop Nightdokk with Ctrl+C and wait until it has ended.
-2. In the database's folder (`data/` by default), list the copies with their times, newest first. Take the oldest one that was made after you last worked in Nightdokk. It holds all your work. Later copies come from versions that never started, and earlier ones miss work:
+2. In the database's folder (`data/` by default), list the copies with their times, newest first. Take the oldest one that was made after Nightdokk last ran properly, in any version, also if only agents worked in it. Usually this is the copy from the time of the failed update. It holds all the work. Later copies come from versions that never started, and earlier ones miss work:
 
    ```sh
    ls -lt backups/schema-*
@@ -284,7 +284,7 @@ Before an update changes the database schema, Nightdokk copies the database to `
    npm run setup
    ```
 
-5. Print the `<version>` and `<id>` that this commit knows. They must be the ones in the name of your copy. If they are not, a newer version had changed the database before you last worked, for example before `npm start -- --here`. Keep the copy, and repeat step 4 with the commit of that version:
+5. Print the `<version>` and `<id>` that this commit knows. They must be the ones in the name of your copy. If they are not, first check the time of your copy again. If it is right, the old version ran on a database that a newer one had changed, for example with `npm start -- --here`. Then repeat step 4 with the commit of that newer version:
 
    ```sh
    names=$(git ls-files '*/migrations/*.sql' | awk -F/ '{print $NF}' | LC_ALL=C sort)
