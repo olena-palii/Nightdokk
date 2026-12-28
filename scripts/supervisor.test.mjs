@@ -47,7 +47,7 @@ function isRunning(pid) {
 
 async function world(
   context,
-  { orders = {}, limits = {}, command = null, buildPages, versions, folder = '/code', onRestart = () => {} } = {},
+  { orders = {}, limits = {}, command = null, buildPages, versions, folder = '/code', commitOf, onRestart = () => {} } = {},
 ) {
   const root = mkdtempSync(path.join(tmpdir(), 'nightdokk-supervisor-'));
   const script = path.join(root, 'backend.mjs');
@@ -86,6 +86,7 @@ async function world(
     },
     healthUrl: `http://127.0.0.1:${port}/api/health`,
     buildPages,
+    commitOf: commitOf ?? (folder === '/code' ? () => 'one' : undefined),
     limits,
   });
   context.after(() => {
@@ -103,7 +104,7 @@ async function world(
         onRestart();
       },
     });
-  return { supervisor, seen, run, bossUrl, happens: (event) => happens(event).promise };
+  return { supervisor, seen, run, port, bossUrl, happens: (event) => happens(event).promise };
 }
 
 test('a backend that asks for it is started again, after the old one ended', async (context) => {
@@ -274,6 +275,7 @@ for (const [other, isOther] of [
       orders,
       limits: { crashPausesMs: [1] },
       versions: { next: () => folders.shift(), accept: () => {}, failed: () => false },
+      ...(isOther.pulls && { folder: project }),
     });
     const ended = run();
     await happens('healthy 1');
@@ -308,6 +310,44 @@ test('a crash does not start other code that came into the folder', async (conte
   crash.resolve('exit 3');
   assert.equal(await ended, 3);
   assert.equal(seen.pids.length, 1);
+});
+
+test('a crash starts nothing when Git cannot name the commit', async (context) => {
+  const crash = Promise.withResolvers();
+  const { seen, run, happens } = await world(context, {
+    orders: { 'serving 1': crash.promise },
+    limits: { crashPausesMs: [1] },
+    commitOf: () => null,
+  });
+  const ended = run();
+  await happens('healthy 1');
+  crash.resolve('exit 3');
+  assert.equal(await ended, 3);
+  assert.equal(seen.pids.length, 1);
+});
+
+test('another program that took the port during the pause is not shown as this backend', async (context) => {
+  const crash = Promise.withResolvers();
+  const other = createServer((_request, response) => response.end());
+  context.after(() => other.close());
+  const { seen, run, port, happens } = await world(context, {
+    orders: { 'serving 1': crash.promise },
+    limits: { crashPausesMs: [1] },
+    versions: {
+      next: async (folder) => {
+        if (seen.healthy === 0) return folder;
+        if (!other.listening) await once(other.listen(port, '127.0.0.1'), 'listening');
+        return folder;
+      },
+      accept: () => {},
+      failed: () => false,
+    },
+  });
+  const ended = run();
+  await happens('healthy 1');
+  crash.resolve('exit 3');
+  assert.equal(await ended, 1);
+  assert.deepEqual([seen.pids.length, seen.healthy], [1, 1]);
 });
 
 test('new code that a restart loads on purpose may fail once and is tried again', async (context) => {

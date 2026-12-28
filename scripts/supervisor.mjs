@@ -46,6 +46,16 @@ function signalGroup(leader, signal) {
   }
 }
 
+async function isTaken(url) {
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(TRY_MS) });
+    await response.body?.cancel();
+    return true;
+  } catch (error) {
+    return error.name === 'TimeoutError';
+  }
+}
+
 export async function endGroup(leader, waitMs) {
   for (const signal of ['SIGTERM', 'SIGKILL']) {
     if (!signalGroup(leader, signal)) return true;
@@ -58,13 +68,13 @@ export async function endGroup(leader, waitMs) {
   return false;
 }
 
-const versionOf = (folder) => `${commitOf(folder)} in ${folder}`;
 const ONE_VERSION = { next: (folder) => folder, accept: () => {}, failed: () => false };
 
 export class Supervisor {
   #backend = null;
   #backendCommand;
   #buildPages;
+  #commitOf;
   #healthUrl;
   #left = false;
   #limits;
@@ -73,7 +83,8 @@ export class Supervisor {
   #stopped = new AbortController();
   #stopping = false;
 
-  constructor({ backendCommand, healthUrl, buildPages = async () => new Map(), limits = {} }) {
+  constructor({ backendCommand, healthUrl, buildPages = async () => new Map(), commitOf: readCommit = commitOf, limits = {} }) {
+    this.#commitOf = readCommit;
     this.#backendCommand = backendCommand;
     this.#buildPages = buildPages;
     this.#healthUrl = healthUrl;
@@ -100,11 +111,16 @@ export class Supervisor {
       console.error(`The backend ended with ${code}. It is started again in ${wait / 1000} seconds`);
       onRestart();
       await pause(wait);
-      if (this.#stopping || versionOf(folder) === version) return true;
-      console.error(`The code in ${folder} changed since the start, so Nightdokk stops. Run npm start to use it`);
+      if (this.#stopping || (version && versionOf(folder) === version)) return true;
+      const reason = version ? 'changed since the start' : 'has no commit that Git can read';
+      console.error(`The code in ${folder} ${reason}, so Nightdokk stops. Run npm start to use it`);
       return false;
     };
     const pause = (milliseconds) => delay(milliseconds, undefined, { signal: this.#stopped.signal }).catch(() => {});
+    const versionOf = (name) => {
+      const commit = this.#commitOf(name);
+      return commit && `${commit} in ${name}`;
+    };
     const tools = { pause, stopping: () => this.#stopping };
     while (true) {
       folder = await versions.next(folder, tools);
@@ -184,6 +200,8 @@ export class Supervisor {
   async #startBefore(late, folder, { accept, onAnswer, onHealthy }) {
     const output = (...program) => this.#output(...program);
     const command = await this.#backendCommand(folder, output);
+    if (await isTaken(this.#healthUrl))
+      return { healthy: false, code: 1, problem: `Another program already answers at ${this.#healthUrl}` };
     const backend = command && !late.aborted && this.#launch(...command);
     if (!backend) return { healthy: false, code: 1, problem: 'The backend could not be started' };
     const building = this.#buildPages(folder, output).catch((error) => {
