@@ -1,11 +1,13 @@
 import { useBoardLists } from '@/features/board-lists/useBoardLists';
 import { getBoardNotificationCounts } from '@/features/board-tabs/boardNotifications';
+import { waitsForYou } from '@/domain/designs';
 import { isWorkingRun } from '@/domain/format';
 import { agentsRoute, INBOX_ROUTE, sessionsRoute, type PrototypeRoute } from '@/domain/route';
 import type { OwnedPage, StatusTone } from '@/ui';
 
 import { useProjectsStore } from '@/store/projects';
 import { useRunsStore } from '@/store/runs';
+import { useDesignsStore } from '@/store/designs';
 import { useBoardsStore } from '@/store/boards';
 import { useChatsStore } from '@/store/chats';
 import { useAttention } from '@/store/attention';
@@ -29,6 +31,7 @@ interface NavCounts {
   ready: number;
   waiting: number;
   inbox: number;
+  designs: number;
   running: number;
   boardNotifications: number;
 }
@@ -37,7 +40,17 @@ function families(route: PrototypeRoute, counts: NavCounts): NavGroup[] {
   return [
     {
       title: 'Knowledge',
-      items: [{ page: 'knowledge', label: 'Knowledge', route: { page: 'knowledge', noteId: null }, active: route.page === 'knowledge' }],
+      items: [
+        { page: 'knowledge', label: 'Knowledge', route: { page: 'knowledge', noteId: null }, active: route.page === 'knowledge' },
+        {
+          page: 'designs',
+          label: 'Designs',
+          route: { page: 'designs', designId: null },
+          active: route.page === 'designs',
+          count: counts.designs,
+          tone: 'attention',
+        },
+      ],
     },
     {
       title: 'Inbox',
@@ -104,6 +117,7 @@ function families(route: PrototypeRoute, counts: NavCounts): NavGroup[] {
 export function useNavGroups(route: PrototypeRoute): { groups: NavGroup[]; counts: NavCounts } {
   const { isProjectVisible } = useProjectsStore();
   const { runs } = useRunsStore();
+  const { designs } = useDesignsStore();
   const { stories, tasks } = useBoardsStore();
   const { unreadBoardChatCounts } = useChatsStore();
   const attention = useAttention();
@@ -113,6 +127,7 @@ export function useNavGroups(route: PrototypeRoute): { groups: NavGroup[]; count
     ready: attention.ready.length,
     waiting: attention.waiting,
     inbox: attention.inbox.length,
+    designs: designs.filter((design) => waitsForYou(design) && isProjectVisible(design.projectId)).length,
     running: runs.filter((run) => isWorkingRun(run) && isProjectVisible(run.projectId) && run.status.state === 'running').length,
     boardNotifications: displayedBoards.reduce(
       (sum, board) =>
