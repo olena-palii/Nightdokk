@@ -3,7 +3,7 @@ import type { StageBoxState } from './stageStates';
 
 const PATHS: Record<StageBoxState, string> = {
   not_started: 'M0 4.5h3v3H0zM4.5 4.5h3v3h-3zM9 4.5h3v3H9z',
-  working: 'M2 0l9 6-9 6z',
+  working: 'M0 0h12v12H0zM2 2v8h4V2z',
   needs_you: 'M6 0l6 6-6 6-6-6z',
   review_ready: 'M0 0h12v12H0zM3 3v6h6V3z',
   waiting: 'M2 0h3v12H2zM7 0h3v12H7z',
@@ -18,7 +18,7 @@ export function StateMark({ state, size = 12 }: { state: StageBoxState; size?: n
   return (
     <svg className="state-mark" width={size} height={size} viewBox="0 0 12 12" aria-hidden="true">
       <path className="shape-sharp" fill="currentColor" fillRule="evenodd" d={PATHS[state]} />
-      <path className="shape-soft soft-stroke" data-filled={state === 'working' || undefined} d={SOFT_MARKS[state]} />
+      <path className="shape-soft soft-stroke" d={SOFT_MARKS[state]} />
     </svg>
   );
 }

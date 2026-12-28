@@ -1,6 +1,6 @@
-import { Brain, Check, Circle, CircleDot, FilePen, FileText, Terminal } from 'lucide-react';
+import { Brain, Check, Circle, FilePen, FileText, Terminal } from 'lucide-react';
 import type { AgentTodo, SessionOrigin, StreamEvent, ToolCall, ToolKind } from '@/domain/types';
-import { Badge, cx, type StatusTone, Panel } from '@/ui';
+import { Badge, InProgressIcon, cx, type StatusTone, Panel } from '@/ui';
 import { ApprovalPrompt, type DecideCall } from './ApprovalPrompt';
 
 const TOOL_ICON = { bash: Terminal, edit: FilePen, read: FileText } satisfies Record<ToolKind, unknown>;
@@ -115,7 +115,7 @@ export function ThinkingBlock({ event }: { event: ThinkEvent }) {
   );
 }
 
-const TODO_ICON = { pending: Circle, in_progress: CircleDot, done: Check } satisfies Record<AgentTodo['status'], unknown>;
+const TODO_ICON = { pending: Circle, in_progress: InProgressIcon, done: Check } satisfies Record<AgentTodo['status'], unknown>;
 const TODO_LABEL: Record<AgentTodo['status'], string> = { pending: 'To do', in_progress: 'In progress', done: 'Done' };
 
 export function TodoList({ todos }: { todos: readonly AgentTodo[] }) {

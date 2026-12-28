@@ -1,4 +1,4 @@
-import { STAGE_BOX_LABELS, StageBar, StageTrack, stageBoxStates, type StageBoxState, type StageTrackItem } from '@/ui';
+import { InProgressIcon, STAGE_BOX_LABELS, StageBar, StageTrack, stageBoxStates, type StageBoxState, type StageTrackItem } from '@/ui';
 import { Example, Section } from '@/gallery/chrome';
 
 const STAGE_DEMO_LABELS = ['Work', 'G1 Checks', 'G2 Review', 'You'] as const;
@@ -24,6 +24,14 @@ function trackWithCurrent(state: StageBoxState): StageTrackItem[] {
 export function StageTrackPage() {
   return (
     <div className="flex flex-col gap-6">
+      <Section title="In progress">
+        <Example title="Agents, designs and steps">
+          <span className="flex text-info">
+            <InProgressIcon size={17} strokeWidth={1.5} role="img" aria-label="In progress" />
+          </span>
+        </Example>
+      </Section>
+
       <Section title="Agents table" className="flex-col items-stretch">
         {stageBoxStates.map((state) => (
           <Example key={state} title={STAGE_BOX_LABELS[state]}>

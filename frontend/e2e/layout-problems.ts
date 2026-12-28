@@ -86,6 +86,12 @@ function findProblems(scrollsSideways: string): string[] {
     if (['sticky', 'fixed'].includes(position)) layer = element;
     for (let frame = control ? element.parentElement : element; frame; frame = frame.parentElement) {
       const style = getComputedStyle(frame);
+      const inset = /^inset\(0px (\S+)% 0px 0px\)$|^inset\(0px 0px 0px (\S+)%\)$/.exec(style.clipPath);
+      if (inset) {
+        const edge = frame.getBoundingClientRect();
+        if (inset[1]) right = Math.min(right, edge.right - (edge.width * parseFloat(inset[1])) / 100);
+        if (inset[2]) left = Math.max(left, edge.left + (edge.width * parseFloat(inset[2])) / 100);
+      }
       if (position === 'fixed' && frame !== element) break;
       if (clips(style.overflowX) && !(position === 'absolute' && style.position === 'static')) {
         const edge = frame.getBoundingClientRect();

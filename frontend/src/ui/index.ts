@@ -37,7 +37,11 @@ export { useMediaQuery } from './useMediaQuery';
 export { TableScroll } from './TableScroll';
 export { InfoHint } from './InfoHint';
 export { Popover, type PopoverProps } from './Popover';
-export { Select, type SelectOption, type SelectProps } from './Select';
+export { SwipeCompare } from './SwipeCompare';
+/** @galleryOnly */
+export { MultiSelect, type MultiSelectProps } from './MultiSelect';
+export { Select, type SelectProps } from './Select';
+export { type SelectOption } from './SelectBox';
 export {
   Meter,
   SegmentedMeter,
@@ -88,6 +92,7 @@ export {
 export { CrewPortrait, type CrewMember } from './CrewPortrait';
 export { PageIcon, type Destination } from './PageIcon';
 export { Glyph } from './Glyph';
+export { InProgressIcon } from './InProgressIcon';
 export { StateMark } from './StateMark';
 export { TroubleNote } from './TroubleNote';
 export {
