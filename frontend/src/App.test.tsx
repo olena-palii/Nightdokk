@@ -458,6 +458,28 @@ describe('the product Settings page', () => {
       expect(screen.getByRole('region', { name: 'Version' })).toHaveTextContent('Not updated yet');
     });
 
+    it('shows the version again after its commit could not be read', async () => {
+      cleanup();
+      settings['/api/updates'] = { ...currentVersion, state: 'unknown_version', commit: null, short_commit: null, checked_at: null };
+      settings['/api/updates/installation'] = { ...notStarted, running_commit: null, blocked: 'No commit' };
+      render(<App />);
+      expect(await screen.findByText('Unknown version')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Check now' })).not.toBeInTheDocument();
+
+      settings['/api/updates'] = behindByOne;
+      await answers({});
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      expect(screen.getByRole('region', { name: 'Version' })).toHaveTextContent('5d37bf2');
+      expect(screen.getByRole('button', { name: 'Check now' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Update and reload' })).toBeEnabled();
+
+      settings['/api/updates'] = { ...currentVersion, state: 'unknown_version', commit: null, short_commit: null };
+      await answers({ running_commit: null, blocked: 'No commit' });
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      expect(screen.getByRole('region', { name: 'Version' })).toHaveTextContent('Unknown');
+      expect(screen.getByText('Unknown version')).toBeInTheDocument();
+    });
+
     it('stays on the page after a failed update and can try again', async () => {
       await answers({ phase: 'failed', problem: 'no network' });
       expect(screen.getByRole('alert')).toHaveTextContent('The last update failed: no network. The previous version keeps running.');

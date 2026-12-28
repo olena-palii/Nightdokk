@@ -22,6 +22,8 @@ export interface RunningVersion {
   checked_at: string | null;
 }
 
+export const isSameOrUnknown = (first: string | null, commit: string | null) => first === null || commit === null || first === commit;
+
 type Counts = Pick<RunningVersion, 'ahead' | 'behind'>;
 
 const commits = (count: number) => `${String(count)} ${count === 1 ? 'commit' : 'commits'}`;

@@ -13,6 +13,7 @@ import {
   viewOf,
   type Installation,
 } from '@/domain/installation';
+import { isSameOrUnknown } from '@/domain/updates';
 import type { InstallationStore } from '@/store/installation';
 import type { UpdatesStore } from '@/store/updates';
 import { keepFresh, type FreshData } from './keepFresh';
@@ -45,7 +46,7 @@ export function useApiInstallation(shown: boolean, version: UpdatesStore['versio
 
   const show = useCallback((installation: Installation) => {
     firstCommit.current ??= installation.running_commit;
-    if (installation.running_commit === firstCommit.current) setLastRead(installation);
+    if (isSameOrUnknown(firstCommit.current, installation.running_commit)) setLastRead(installation);
     if (needsReload(firstCommit.current, installation)) window.location.reload();
     else setReading((reading) => afterAnswer(reading, installation));
   }, []);
