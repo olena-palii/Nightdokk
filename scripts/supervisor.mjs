@@ -123,7 +123,6 @@ export class Supervisor {
       this.#restartAsked = false;
       const recovery = crashed?.folder === folder ? crashed : null;
       crashed = null;
-      if (!recovery) version = versionOf(folder);
       const refusal = () => {
         const found = versionOf(folder);
         if (!recovery) version = found;
@@ -204,8 +203,9 @@ export class Supervisor {
 
   async #startBefore(late, folder, { refusal, accept, onAnswer, onHealthy }) {
     const output = (...program) => this.#output(...program);
-    const command = await this.#backendCommand(folder, output);
-    const refused = command && refusal();
+    const early = refusal();
+    const command = early ? null : await this.#backendCommand(folder, output);
+    const refused = early ?? refusal();
     if (refused) return { healthy: false, refused: true, problem: refused };
     const id = randomUUID();
     const backend = command && !late.aborted && this.#launchAs(id, ...command);

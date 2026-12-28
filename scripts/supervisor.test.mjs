@@ -313,7 +313,7 @@ test('a crash does not start other code that came into the folder', async (conte
   assert.equal(seen.pids.length, 1);
 });
 
-test('code that changes while the next start is prepared is not started after a crash', async (context) => {
+test('code that changes before the next start is not even prepared after a crash', async (context) => {
   const { project } = projectWithRemote(context);
   const crash = Promise.withResolvers();
   const { seen, run, happens } = await world(context, {
@@ -333,8 +333,30 @@ test('code that changes while the next start is prepared is not started after a 
   await happens('healthy 1');
   crash.resolve('exit 3');
   assert.equal(await ended, 3);
-  assert.equal(seen.pids.length, 1);
+  assert.deepEqual(seen.folders, [project]);
 });
+
+for (const isPrepared of [true, false]) {
+  test(`code that changes during a preparation that ${isPrepared ? 'works' : 'fails'} is not started after a crash`, async (context) => {
+    const { project } = projectWithRemote(context);
+    const crash = Promise.withResolvers();
+    const { seen, run, happens } = await world(context, {
+      orders: { 'serving 1': crash.promise },
+      limits: { crashPausesMs: [1, 1] },
+      folder: project,
+      command: ({ fake }) => {
+        if (seen.folders.length === 1) return fake;
+        commit(project, { 'version.txt': `pulled ${seen.folders.length}` });
+        return isPrepared ? fake : null;
+      },
+    });
+    const ended = run();
+    await happens('healthy 1');
+    crash.resolve('exit 3');
+    assert.equal(await ended, 3);
+    assert.deepEqual([seen.pids.length, seen.folders.length], [1, 2]);
+  });
+}
 
 test('the commit of a repository around the folder is not the commit of the folder', (context) => {
   const { project } = projectWithRemote(context);
