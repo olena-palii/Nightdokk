@@ -5,8 +5,10 @@ const LIST_LEFT_PX = 80;
 const MIN_PX = 360;
 const START_SHARE = 0.535;
 
-export const coveredList = 'lg:col-start-1 lg:row-start-1';
-export const uncoveredWidth = 'lg:w-[max(46.5%,100%-var(--pane-width))] lg:pr-3';
+export const SPLIT_ROOM = '(min-width: 1024px), (min-width: 700px) and (min-height: 600px)';
+
+export const coveredList = 'split:col-start-1 split:row-start-1';
+export const uncoveredWidth = 'split:w-[max(46.5%,100%-var(--pane-width))] split:pr-3';
 
 export interface PaneWidth {
   share: number;
@@ -38,7 +40,7 @@ export function CoverPane({ label, width: { share, setShare }, children }: Cover
   return (
     <div
       data-covers=""
-      className="relative flex min-h-0 min-w-0 flex-col rounded-panel lg:col-start-1 lg:row-start-1 lg:w-(--pane-width) lg:justify-self-end lg:shadow-overlay">
+      className="relative flex min-h-0 min-w-0 flex-col rounded-panel split:col-start-1 split:row-start-1 split:w-(--pane-width) split:justify-self-end split:shadow-overlay">
       <SplitHandle
         label={label}
         title="Drag to resize, double-click to reset"
@@ -47,7 +49,7 @@ export function CoverPane({ label, width: { share, setShare }, children }: Cover
         measure={measure}
         onChange={setShare}
         onReset={() => setShare(START_SHARE)}
-        className="left-0 z-10 max-lg:hidden"
+        className="left-0 z-10 no-split:hidden"
       />
       {children}
     </div>

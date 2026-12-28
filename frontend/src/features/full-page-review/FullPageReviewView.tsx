@@ -7,6 +7,7 @@ import { RunHeadBar } from '@/features/run-head/RunHead';
 import { decisionSummary, type DecisionSummary } from '@/features/quick-decision/RunDecision';
 import { QuickDecision } from '@/features/quick-decision/QuickDecision';
 import { limitPrompt } from '@/domain/limits';
+import { CancelRunButton } from '@/features/agents/CancelRunButton';
 import { RunSections } from '@/features/agents/RunSections';
 import { RunReviewActions } from '@/features/pr-problems/RunReviewActions';
 import { useReviewDraft, type ReviewDraft } from '@/features/pr-problems/useReviewDraft';
@@ -47,7 +48,18 @@ export function FullPageReviewView({ runId, tab, onTabChange, backLabel = 'agent
         run={run}
         tab={tab}
         onTabChange={onTabChange}
-        head={<RunHeadBar run={run} level={1} actions={<PauseButton run={run} />} />}
+        head={
+          <RunHeadBar
+            run={run}
+            level={1}
+            actions={
+              <>
+                <PauseButton run={run} />
+                <CancelRunButton key={run.id} run={run} />
+              </>
+            }
+          />
+        }
         decision={
           summary && {
             ...summary,

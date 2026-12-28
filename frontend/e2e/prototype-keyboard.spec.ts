@@ -3,6 +3,7 @@ import { closeKeyboard, frameBoxes, keyboardScreens, keyboardWays, openKeyboard,
 import { designs, showDesign } from './designs';
 import { layoutProblems } from './layout-problems';
 import { pageStates } from './page-states';
+import { tabletPortrait } from './screens';
 
 const STATES_WITH_FIELDS = [
   'Knowledge',
@@ -105,3 +106,13 @@ for (const { screen, keyboard } of keyboardScreens) {
     });
   }
 }
+
+test('a long draft leaves the permission buttons uncovered on a narrower upright tablet', async ({ page }) => {
+  await page.setViewportSize({ ...tabletPortrait, width: 800 });
+  await page.goto('/prototype.html#/agents/requests/run-110/chat');
+  await page.locator('.run-panel textarea').last().fill(LONG_DRAFT);
+  const reason = page.getByLabel('Reason for denying').last();
+  await reason.focus();
+  await openKeyboard(page, 'covers the page', 370);
+  expect(await typingProblems(reason)).toEqual([]);
+});

@@ -20,6 +20,7 @@ import { ProjectsView } from '@/features/projects/ProjectsView';
 import { SettingsView } from '@/features/settings/SettingsView';
 import { routeLabel, sessionsRoute, statisticsRoute, type PrototypeRoute } from '@/domain/route';
 import type { InboxConversion } from '@/domain/types';
+import { SPLIT_ROOM, useMediaQuery } from '@/ui';
 
 import { useExperimentsStore } from '@/store/experiments';
 import { useProjectsStore } from '@/store/projects';
@@ -58,12 +59,17 @@ function AttentionPage({ nav: { navigate } }: PageProps<'attention'>) {
   return <InboxView onOpenConversion={(conversion) => openConversion(conversion, navigate)} />;
 }
 
-function runListProps<R extends RouteOfPage['agents' | 'sessions']>(route: R, { navigate, backRoute, defaultTab }: PageNavigation) {
+function useRunListProps<R extends RouteOfPage['agents' | 'sessions']>(route: R, { navigate, backRoute, defaultTab }: PageNavigation) {
+  const besideList = useMediaQuery(SPLIT_ROOM);
   return {
     selectedRunId: route.runId,
     detailTab: route.detailTab,
     onTabChange: (tab: R['tab']) => navigate({ ...route, tab, runId: null, target: undefined } as PrototypeRoute),
     onSelectRun: (runId: string | null, tab?: DetailTab) => {
+      if (runId && !besideList) {
+        navigate({ page: 'run', runId, tab: tab ?? null });
+        return;
+      }
       const previousTab = !route.runId && backRoute.page === route.page ? backRoute.detailTab : route.detailTab;
       navigate({ ...route, runId, detailTab: tab ?? previousTab, target: undefined });
     },
@@ -73,14 +79,27 @@ function runListProps<R extends RouteOfPage['agents' | 'sessions']>(route: R, { 
 }
 
 function AgentsPage({ route, nav }: PageProps<'agents'>) {
-  return <AgentsView {...runListProps(route, nav)} tab={route.tab} />;
+  return <AgentsView {...useRunListProps(route, nav)} tab={route.tab} />;
 }
 
 function SessionsPage({ route, nav }: PageProps<'sessions'>) {
-  return <SessionsView {...runListProps(route, nav)} tab={route.tab} onCreated={(runId) => nav.navigate(sessionsRoute('active', runId))} />;
+  const besideList = useMediaQuery(SPLIT_ROOM);
+  return (
+    <SessionsView
+      {...useRunListProps(route, nav)}
+      tab={route.tab}
+      onCreated={(runId) => nav.navigate(besideList ? sessionsRoute('active', runId) : { page: 'run', runId, tab: null })}
+    />
+  );
 }
 
 function RunPage({ route, nav: { replace, backRoute, goBack, defaultTab } }: PageProps<'run'>) {
+  const besideList = useMediaQuery(SPLIT_ROOM);
+  const backToList = () => {
+    if (!besideList && (backRoute.page === 'agents' || backRoute.page === 'sessions') && backRoute.runId)
+      replace({ ...backRoute, runId: null, target: undefined });
+    else goBack();
+  };
   return (
     <FullPageReviewView
       runId={route.runId}
@@ -88,7 +107,7 @@ function RunPage({ route, nav: { replace, backRoute, goBack, defaultTab } }: Pag
       onTabChange={(tab) => replace({ ...route, tab, target: undefined })}
       pinNavigation={route.target === 'plan'}
       backLabel={routeLabel(backRoute)}
-      onBack={goBack}
+      onBack={backToList}
     />
   );
 }

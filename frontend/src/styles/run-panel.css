@@ -1,9 +1,24 @@
+@custom-variant split {
+  @media (min-width: 1024px), (min-width: 700px) and (min-height: 600px) {
+    @slot;
+  }
+}
+@custom-variant no-split {
+  @media (width < 700px), (width < 1024px) and (height < 600px) {
+    @slot;
+  }
+}
 @custom-variant panel-compact {
   @container (height < 640px) or ((width < 600px) and (height < 760px)) {
     @slot;
   }
   @container (height < 696px) or ((width < 600px) and (height < 816px)) {
     .run-full-view & {
+      @slot;
+    }
+  }
+  @container (width < 960px) and (640px <= height < 760px) {
+    .run-split & {
       @slot;
     }
   }
