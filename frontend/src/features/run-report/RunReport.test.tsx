@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { INITIAL_RUNS } from '@/mocks/mockData';
 import { PrototypeStoreProvider } from '@/prototype/store';
@@ -27,5 +27,29 @@ describe('RunReport', () => {
       </PrototypeStoreProvider>,
     );
     expect(screen.getByRole('region', { name: 'Decided for you' })).toBeInTheDocument();
+  });
+
+  it('shows one whole version when Before or After above the swipe comparison is clicked', () => {
+    const run = INITIAL_RUNS.find((item) => item.id === 'run-103');
+    if (!run) throw new Error('Missing run-103');
+    render(
+      <PrototypeStoreProvider>
+        <RunReport run={run} />
+      </PrototypeStoreProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Swipe' }));
+    const slider = screen.getByLabelText('Screenshot comparison slider');
+    const names = within(screen.getByRole('group', { name: 'Show one version' }));
+    const before = names.getByRole('button', { name: 'Before' });
+    const after = names.getByRole('button', { name: 'After' });
+
+    fireEvent.click(before);
+    expect(slider).toHaveValue('100');
+    expect(before).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(after);
+    expect(slider).toHaveValue('0');
+    expect(after).toHaveAttribute('aria-pressed', 'true');
+    expect(before).toHaveAttribute('aria-pressed', 'false');
   });
 });
