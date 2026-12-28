@@ -1,18 +1,22 @@
+import type { Design } from '@/domain/designs';
 import { sectionsOf } from '@/domain/designText';
 import { Part } from '@/features/page-part/Part';
-import { EmptyState, Markdown, Panel } from '@/ui';
+import { EmptyState, Panel } from '@/ui';
+import { DocumentBody } from './DocumentBody';
 
-export function DesignDocument({ text }: { text: string }) {
-  const sections = sectionsOf(text);
+export function DesignDocument({ design, text }: { design: Design; text: string }) {
+  const sections = sectionsOf(text).filter(({ title }) => title !== 'Acceptance criteria');
   return (
-    <Panel as="article" aria-label="Text of the design" padding="md" className="space-y-8 text-style-body">
+    <Panel as="article" aria-label="Text of the design" padding="md" className="space-y-8">
       {sections.length === 0 ? <EmptyState>Nothing here yet.</EmptyState> : null}
       {sections.map(({ title, body }) =>
         title === null ? (
-          <Markdown key="intro">{body}</Markdown>
+          <DocumentBody key="intro" design={design}>
+            {body}
+          </DocumentBody>
         ) : (
           <Part key={title} title={title}>
-            <Markdown>{body}</Markdown>
+            <DocumentBody design={design}>{body}</DocumentBody>
           </Part>
         ),
       )}

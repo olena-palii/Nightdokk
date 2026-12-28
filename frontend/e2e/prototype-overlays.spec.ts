@@ -23,7 +23,7 @@ test('only P0 and P1 tasks show their priority in the danger colour on a board',
   await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/boards');
   const pickers = page.getByRole('combobox', { name: /^Priority of/ });
-  await expect(pickers).toHaveCount(18);
+  await expect(pickers).toHaveCount(25);
   const marked = await pickers.evaluateAll((items) =>
     items
       .filter((item) => {

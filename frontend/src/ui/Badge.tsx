@@ -14,6 +14,16 @@ export const BADGE_SURFACES: Record<StatusTone, string> = {
   quiet: 'bg-limit-soft text-limit-text',
 };
 
+export const TONE_BLOCKS: Record<StatusTone, string> = {
+  attention: 'border-attention/35 bg-attention-soft',
+  review: 'border-review/35 bg-review-soft',
+  danger: 'border-danger/35 bg-danger-soft',
+  limit: 'border-limit/35 bg-limit-soft',
+  run: 'border-info/35 bg-info-soft',
+  done: 'border-success/35 bg-success-soft',
+  quiet: 'border-border bg-surface-elevated',
+};
+
 export const BADGE_BORDERS: Record<StatusTone, string> = {
   attention: 'border-attention',
   review: 'border-review',

@@ -1,15 +1,16 @@
 import { isClosed, type Design } from '@/domain/designs';
 import { CLOSING_LABELS } from '@/features/design-parts/labels';
+import { DocumentBody } from '@/features/design-text/DocumentBody';
 import { Part } from '@/features/page-part/Part';
-import { Markdown, Panel } from '@/ui';
+import { Panel } from '@/ui';
 
 export function ClosingNote({ design }: { design: Design }) {
   if (!design.closing || !isClosed(design)) return null;
   const { text } = design.closing;
   return (
-    <Panel padding="md" className="text-style-body">
+    <Panel padding="md">
       <Part title={design.status === 'cancelled' ? CLOSING_LABELS.cancelled : CLOSING_LABELS.implemented}>
-        <Markdown>{text}</Markdown>
+        <DocumentBody design={design}>{text}</DocumentBody>
       </Part>
     </Panel>
   );

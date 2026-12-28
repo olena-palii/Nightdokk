@@ -84,4 +84,5 @@ export const backTransitions: Transition[] = [
   { from: 'blind-tests', leave: button('New blind test'), to: 'blind-tests', back: 'Blind test' },
   { from: 'blind-tests', leave: button('Review results'), to: 'blind-tests', back: 'Blind test' },
   { from: 'designs', leave: link(/^Import statements in several currencies/), to: 'designs', back: 'Designs' },
+  { from: 'designs/note-28', leave: link(/^run-\d+$/), to: 'run', back: 'Designs' },
 ];
