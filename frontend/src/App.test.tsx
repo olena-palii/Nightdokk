@@ -238,6 +238,14 @@ describe('the product Settings page', () => {
       expect(screen.queryByText(/npm start/)).not.toBeInTheDocument();
     });
 
+    it('cannot be pressed before the page knows what the update brings', async () => {
+      const button = screen.getByRole('button', { name: 'Update and reload' });
+      expect(button).toBeEnabled();
+      settings['/api/updates'] = { ...currentVersion, state: 'checking', checked_at: null };
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      expect(button).toBeDisabled();
+    });
+
     it('says before the update what must be done at the computer', async () => {
       expect(screen.queryByRole('region', { name: 'What this update brings' })).not.toBeInTheDocument();
       const show = (brings: string[]) => {

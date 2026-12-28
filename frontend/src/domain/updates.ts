@@ -104,14 +104,21 @@ export interface UpdateContents {
   changes: readonly Change[];
 }
 
-function summaryOf(changes: readonly Change[], brings: readonly ChangeKind[]): string {
-  if (changes.some(({ atComputer }) => atComputer)) return 'Something must be done at the computer after this update.';
-  if (brings.length === 0) return 'Only files that Nightdokk does not run, such as documentation or tests. Nothing to do at the computer.';
-  return `${brings.every((kind) => kind === 'page') ? 'Only the page changes. ' : ''}Nothing to do at the computer.`;
+type Contents = Pick<RunningVersion, 'behind' | 'brings' | 'has_local_changes'>;
+
+function whatChanges(brings: readonly ChangeKind[]): string {
+  if (brings.length === 0) return 'Only files that Nightdokk does not run, such as documentation or tests. ';
+  return brings.every((kind) => kind === 'page') ? 'Only the page changes. ' : '';
 }
 
-export function updateContents({ behind, brings }: Pick<RunningVersion, 'behind' | 'brings'>): UpdateContents | null {
-  if (behind === 0) return null;
-  const changes = brings.map((kind) => CHANGES[kind]);
-  return { summary: summaryOf(changes, brings), changes };
+function summaryOf({ brings, has_local_changes: changed }: Contents): string {
+  if (brings.some((kind) => CHANGES[kind].atComputer)) return 'Something must be done at the computer after this update.';
+  const work = changed
+    ? 'Files of the running version were changed on the computer, so it may need a new npm start after the update.'
+    : 'Nothing to do at the computer.';
+  return whatChanges(brings) + work;
+}
+
+export function updateContents(version: Contents): UpdateContents | null {
+  return version.behind === 0 ? null : { summary: summaryOf(version), changes: version.brings.map((kind) => CHANGES[kind]) };
 }
