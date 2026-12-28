@@ -41,6 +41,18 @@ function matches(run: Run, term: string): boolean {
   return [run.id, run.title, run.branch, run.worktree, runStatus(run).label].some((value) => value.toLowerCase().includes(term));
 }
 
+function useSessionFilter(openRun: Run | null) {
+  const openKind = openRun && sessionKind(openRun);
+  const openId = openRun?.id;
+  const [filter, setFilter] = useState<SessionFilter>(openKind ?? 'working');
+  const [seenId, setSeenId] = useState(openId);
+  if (seenId !== openId) {
+    setSeenId(openId);
+    if (openKind && filter !== 'all') setFilter(openKind);
+  }
+  return [filter, setFilter] as const;
+}
+
 export function SessionsView({
   tab,
   selectedRunId,
@@ -58,7 +70,7 @@ export function SessionsView({
 
   const sessions = visibleRuns.filter((run) => sessionKind(run) !== null);
   const selectedRun = sessions.find((run) => run.id === selectedRunId) ?? null;
-  const [filter, setFilter] = useState<SessionFilter>(() => (selectedRun && sessionKind(selectedRun)) ?? 'working');
+  const [filter, setFilter] = useSessionFilter(selectedRun);
   const chosen = sessions.filter((run) => filter === 'all' || sessionKind(run) === filter);
   const inTab = (id: SessionTab) => chosen.filter((run) => sessionTab(run) === id);
   const term = query.trim().toLowerCase();
