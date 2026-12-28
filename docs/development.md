@@ -264,13 +264,19 @@ Before an update changes the database schema, Nightdokk copies the database to `
 `npm run update` tries the migrations on a temporary copy first, and never puts a copy back by itself. To go back by hand, in the project folder:
 
 1. Stop Nightdokk with Ctrl+C and wait until it has ended.
-2. Find the commit of the old version. After `npm run update` it is `update.from.commit` in the output of this command. After a `git pull` it is the commit you had before:
+2. In the database's folder (`data/` by default), list the copies with their times, newest first. Take the oldest one that was made after you last worked in Nightdokk. It holds all your work. Later copies come from versions that never started, and earlier ones miss work:
+
+   ```sh
+   ls -lt backups/schema-*
+   ```
+
+3. Find the commit of the old version. After `npm run update` it is `update.from.commit` in the output of this command. After a `git pull` it is the commit you had before:
 
    ```sh
    npm run update -- --status
    ```
 
-3. Check out that commit and install its packages:
+4. Check out that commit and install its packages:
 
    ```sh
    git fetch origin
@@ -278,7 +284,7 @@ Before an update changes the database schema, Nightdokk copies the database to `
    npm run setup
    ```
 
-4. Print the `<version>` and `<id>` of its copy:
+5. Print the `<version>` and `<id>` that this commit knows. They must be the ones in the name of your copy. If they are not, a newer version had changed the database before you last worked, for example before `npm start -- --here`. Keep the copy, and repeat step 4 with the commit of that version:
 
    ```sh
    names=$(git ls-files '*/migrations/*.sql' | awk -F/ '{print $NF}' | LC_ALL=C sort)
@@ -286,9 +292,7 @@ Before an update changes the database schema, Nightdokk copies the database to `
    echo "$names" | shasum -a 256 | cut -c1-8
    ```
 
-5. The copy must belong to the version that worked last, because what was saved after it is lost. Normally that is the version from step 2. Only if you worked in a newer version after it, for example with `npm start -- --here`, repeat steps 3 and 4 with the commit of that version. Newer copies in `backups/` can also come from versions that never started. Leave those alone.
-
-6. In the database's folder (`data/` by default), replace the database with that copy, such as `schema-006-1a2b3c4d.db`. Remove the `-wal` and `-shm` files too, or SQLite applies the newer changes to the copy:
+6. In the database's folder, replace the database with your copy, such as `schema-006-1a2b3c4d.db`. Remove the `-wal` and `-shm` files too, or SQLite applies the newer changes to the copy:
 
    ```sh
    rm -f nightdokk.db-wal nightdokk.db-shm
