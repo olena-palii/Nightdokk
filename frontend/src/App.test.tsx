@@ -175,13 +175,20 @@ describe('the product Settings page', () => {
     expect(screen.getByRole('region', { name: 'Missing commits' })).toHaveTextContent('fix: repair the list');
   });
 
-  it('says why it could not check now, and can check again', async () => {
+  it('says why it could not check now until a later check works, and can check again', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     window.location.hash = '#/settings/update';
     answerChecks(() => reply({ detail: 'It is stopping' }, 503));
     render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: 'Check now' }));
     expect(await screen.findByText(/could not check now: It is stopping/)).toHaveAttribute('role', 'alert');
 
+    settings['/api/updates'] = { ...currentVersion, checked_at: '2026-01-01T10:30:00Z' };
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Check now' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('It is stopping');
     checkFinds(currentVersion);
     fireEvent.click(screen.getByRole('button', { name: 'Check now' }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();

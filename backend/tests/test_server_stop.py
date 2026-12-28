@@ -58,13 +58,29 @@ fi
 _START = """
 import os
 import runpy
+import time
 from pathlib import Path
 
 from nightdokk import bootstrap
 from nightdokk.adapters import web_build
+from nightdokk.core.ports import VcsError
+from nightdokk.features.updates.service import UpdateService
 
 bootstrap.home_address = lambda: "127.0.0.1"
 web_build._FRONTEND = Path(os.environ["TEST_FRONTEND"])
+
+
+def fetch(_, is_stopped):
+    Path(os.environ["TEST_FETCHING"]).write_text("fetching", encoding="utf-8")
+    while not is_stopped():
+        time.sleep(0.05)
+    raise VcsError("stopped")
+
+
+if "TEST_FETCHING" in os.environ:
+    UpdateService.keep_checking = lambda _: None
+    bootstrap.GitCodeRepository.has_remote = lambda _: True
+    bootstrap.GitCodeRepository.fetch_main = fetch
 runpy.run_module("nightdokk", run_name="__main__")
 """
 
@@ -426,3 +442,26 @@ def test_a_stop_ends_the_site_build_and_its_children(
     building.unlink()
     restarted = start(60, listeners=2)
     assert restarted.send("GET", "/", {}, device) == (200, b"the product\n")
+
+
+@pytest.mark.parametrize("sent", [signal.SIGTERM, signal.SIGUSR1])
+def test_a_stop_ends_the_fetch_that_a_request_waits_for(
+    start: Start,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    sent: signal.Signals,
+) -> None:
+    fetching = tmp_path / "fifos" / "fetching"
+    os.mkfifo(fetching)
+    monkeypatch.setenv("TEST_FETCHING", str(fetching))
+    server = start(60)
+    connection = HTTPConnection("127.0.0.1", server.main.port, timeout=_SAFETY)
+    connection.request("POST", "/api/updates/check", headers=server.main.headers)
+    assert fetching.read_text(encoding="utf-8") == "fetching"
+
+    server.process.send_signal(sent)
+
+    answer = connection.getresponse()
+    assert (answer.status, json.loads(answer.read())["checked_at"]) == (200, None)
+    connection.close()
+    assert server.process.wait(_SAFETY) == (75 if sent == signal.SIGUSR1 else -signal.SIGTERM)

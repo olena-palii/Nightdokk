@@ -1,5 +1,6 @@
 import os
 import subprocess
+from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
 from select import select
@@ -173,7 +174,7 @@ def test_the_count_is_complete_when_the_list_is_cut(origin: Path, installed: Pat
     for number in range(4):
         _commit(origin, f"Change {number}")
     code = GitCodeRepository(Path(GIT), installed)
-    latest = code.fetch_main(Event())
+    latest = code.fetch_main(lambda: False)
 
     comparison = code.compare_with_main(start, latest, limit=3)
 
@@ -538,7 +539,7 @@ def test_a_fetch_that_hangs_is_given_up_with_its_child_processes(
     began = monotonic()
 
     with pytest.raises(VcsError, match="did not finish in 2 seconds"):
-        GitCodeRepository(Path(GIT), installed).fetch_main(Event())
+        GitCodeRepository(Path(GIT), installed).fetch_main(lambda: False)
 
     os.set_blocking(reader, True)
     assert os.read(reader, 100) == b"started\n"
@@ -575,7 +576,7 @@ def test_a_fetch_does_not_start_after_a_stop(
     stopped.set()
 
     with pytest.raises(VcsError, match="was stopped"):
-        GitCodeRepository(Path(GIT), installed).fetch_main(stopped)
+        GitCodeRepository(Path(GIT), installed).fetch_main(stopped.is_set)
 
     assert os.read(reader, 100) == b""
     os.close(reader)
@@ -585,9 +586,9 @@ def test_two_copies_of_nightdokk_do_not_disturb_each_other(origin: Path, install
     first, second = (GitCodeRepository(Path(GIT), installed) for _ in range(2))
     start = _git(installed, "rev-parse", "HEAD")
     older = _commit(origin, "Older")
-    fetched_first = first.fetch_main(Event())
+    fetched_first = first.fetch_main(lambda: False)
     newer = _commit(origin, "Newer")
-    fetched_second = second.fetch_main(Event())
+    fetched_second = second.fetch_main(lambda: False)
 
     assert (fetched_first, fetched_second) == (older, newer)
     assert first.compare_with_main(start, fetched_first, 9).behind == 1
@@ -606,9 +607,11 @@ class _SlowRepository(GitCodeRepository):
         self.asked.set()
         return self.answer.wait(20)
 
-    def fetch_main(self, stopped: Event) -> str:
+    def fetch_main(self, is_stopped: Callable[[], bool]) -> str:
         self.fetching.set()
-        stopped.wait(20)
+        deadline = monotonic() + 20
+        while not is_stopped() and monotonic() < deadline:
+            Event().wait(0.01)
         self.ended = True
         raise VcsError("stopped")
 

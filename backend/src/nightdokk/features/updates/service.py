@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from threading import Event, Lock
@@ -35,7 +35,7 @@ class CodeRepository(Protocol):
 
     def has_remote(self) -> bool: ...
 
-    def fetch_main(self, stopped: Event) -> str: ...
+    def fetch_main(self, is_stopped: Callable[[], bool]) -> str: ...
 
     def compare_with_main(self, commit: str, latest: str, limit: int) -> MainComparison: ...
 
@@ -69,7 +69,9 @@ class UpdateService:
         code: CodeRepository | None,
         clock: ClockPort,
         npm_start: NpmStart,
+        stop_requested: Callable[[], bool] = lambda: False,
     ) -> None:
+        self._stop_requested = stop_requested
         self._page_version = npm_start.page_version
         self._start_scripts = npm_start.scripts
         self._code = code
@@ -98,6 +100,9 @@ class UpdateService:
         self._stopped.set()
         with self._fetching:
             pass
+
+    def _is_stopped(self) -> bool:
+        return self._stopped.is_set() or self._stop_requested()
 
     def check_if_due(self) -> None:
         with self._checking:
@@ -161,9 +166,9 @@ class UpdateService:
                 self._status = _changed(self._status, state="no_remote")
                 return True
             with self._fetching:
-                if self._stopped.is_set():
+                if self._is_stopped():
                     return False
-                latest = code.fetch_main(self._stopped)
+                latest = code.fetch_main(self._is_stopped)
             comparison = code.compare_with_main(commit, latest, _LISTED_COMMITS)
             brings = self._kinds(code, latest, comparison) if comparison.behind > 0 else ()
         except Exception as exc:
@@ -184,7 +189,7 @@ class UpdateService:
         return comparison.behind > 0 and only_page and self._page_version is not None
 
     def _fail(self, error: Exception) -> None:
-        if not self._stopped.is_set() and self._status.state != "check_failed":
+        if not self._is_stopped() and self._status.state != "check_failed":
             _logger.warning("Nightdokk could not check for updates: %s", error)
         self._status = _changed(self._status, state="check_failed")
 

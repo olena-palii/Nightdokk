@@ -1,8 +1,7 @@
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from contextlib import suppress
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from threading import Event
 from uuid import uuid4
 
 from nightdokk.adapters.git import OwnCheckoutGit
@@ -46,10 +45,10 @@ class GitCodeRepository:
     def has_remote(self) -> bool:
         return "origin" in self._run("remote").split()
 
-    def fetch_main(self, stopped: Event) -> str:
+    def fetch_main(self, is_stopped: Callable[[], bool]) -> str:
         fetched = f"refs/nightdokk/fetched/{uuid4().hex}"
         try:
-            self._fetch_main_into(fetched, stopped)
+            self._fetch_main_into(fetched, is_stopped)
             latest = self._run("rev-parse", "--verify", f"{fetched}^{{commit}}").strip()
             with suppress(VcsError):
                 self._run("update-ref", _KEPT_MAIN, latest)
@@ -58,7 +57,7 @@ class GitCodeRepository:
                 self._run("update-ref", "-d", fetched)
         return latest
 
-    def _fetch_main_into(self, ref: str, stopped: Event) -> None:
+    def _fetch_main_into(self, ref: str, is_stopped: Callable[[], bool]) -> None:
         args = [
             "fetch",
             "--quiet",
@@ -71,7 +70,7 @@ class GitCodeRepository:
             "origin",
             f"+refs/heads/main:{ref}",
         ]
-        self._git.run_over_network(args, stopped)
+        self._git.run_over_network(args, is_stopped)
 
     def compare_with_main(self, commit: str, latest: str, limit: int) -> MainComparison:
         if self._run("rev-parse", "--is-shallow-repository").strip() != "false":

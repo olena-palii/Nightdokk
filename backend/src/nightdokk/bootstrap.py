@@ -229,6 +229,7 @@ def _compose(
     branches = BranchFetcher(repositories=repositories, host=host, environment=os.environ)
     reconciler = StartupReconciler(service, runtime.execution)
     cleanup = reconciler.cleanup
+    home = runtime.home.resolve()
     runner = OrchestratorRunner(
         repositories=OrchestratorRepositories(
             runs=SqliteOrchestratorRepository(db),
@@ -241,7 +242,7 @@ def _compose(
         hooks=StepHooks(
             branches.fetch_once,
             local_checks.log_reader(host.storage.artifacts),
-            local_checks.run_is_checked(db, runtime.home.resolve()),
+            local_checks.run_is_checked(db, home),
         ),
     )
     retention = RetentionService(
@@ -253,9 +254,7 @@ def _compose(
     node = NodeWatch(runtime.execution)
     checks = local_checks.build(
         db,
-        local_checks.CheckWiring(
-            host, service.starts, runtime.image, node_id, runtime.home.resolve()
-        ),
+        local_checks.CheckWiring(host, service.starts, runtime.image, node_id, home),
     )
     jobs = BackgroundLoop(
         clock,
@@ -272,7 +271,6 @@ def _compose(
         ),
     )
     project_service = ProjectService(projects=projects, vcs=host.vcs, clock=clock)
-    home = runtime.home.resolve()
     _register_home(project_service, home)
     runs = RunService(SqliteRunRepository(db), sessions, usage, node)
     starter = RunStarter(runner, projects, home)
@@ -310,7 +308,8 @@ def _compose(
     )
     code = None if runtime.code is None else GitCodeRepository(git_binary, runtime.code)
     npm_start = updates.NpmStart(env.load_start_scripts_from_env(os.environ), runtime.page_version)
-    version = updates.install(app, code, clock, npm_start)
+    version = updates.UpdateService(code, clock, npm_start, lambda: service.starts.stopping)
+    updates.install(app, version)
     commit_of_folder = None if code is None else code.commit
     is_checkout = runtime.home == runtime.code
     running = installation.RunningVersion(

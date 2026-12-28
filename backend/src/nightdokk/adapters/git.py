@@ -6,7 +6,6 @@ from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from pathlib import Path
 from tempfile import TemporaryDirectory, TemporaryFile
-from threading import Event
 from time import monotonic
 from typing import NamedTuple
 
@@ -98,13 +97,13 @@ def _kill_group(process: subprocess.Popen[bytes]) -> None:
     process.wait()
 
 
-def _wait_for(process: subprocess.Popen[bytes], shown: str, stopped: Event) -> int:
+def _wait_for(process: subprocess.Popen[bytes], shown: str, is_stopped: Callable[[], bool]) -> int:
     deadline = monotonic() + _NETWORK_SECONDS
     while True:
         try:
             return process.wait(timeout=_STOP_CHECK_SECONDS)
         except subprocess.TimeoutExpired:
-            if stopped.is_set():
+            if is_stopped():
                 raise VcsError(f"{shown} was stopped") from None
             if monotonic() >= deadline:
                 raise VcsError(f"{shown} did not finish in {_NETWORK_SECONDS:g} seconds") from None
@@ -270,9 +269,9 @@ class OwnCheckoutGit:
         environment = self._environment | {"GIT_ALLOW_PROTOCOL": ""} | chosen
         return _run([*self._command, *args], self._folder, environment, args)
 
-    def run_over_network(self, args: Sequence[str], stopped: Event) -> None:
+    def run_over_network(self, args: Sequence[str], is_stopped: Callable[[], bool]) -> None:
         shown = f"git {' '.join(args)}"
-        if stopped.is_set():
+        if is_stopped():
             raise VcsError(f"{shown} was stopped")
         with TemporaryFile() as errors:
             try:
@@ -288,7 +287,7 @@ class OwnCheckoutGit:
             except OSError as exc:
                 raise VcsError(f"{shown} failed to execute: {exc}") from exc
             try:
-                exit_code = _wait_for(process, shown, stopped)
+                exit_code = _wait_for(process, shown, is_stopped)
             except BaseException:
                 _kill_group(process)
                 raise
