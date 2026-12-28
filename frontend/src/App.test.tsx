@@ -345,7 +345,8 @@ describe('the product Settings page', () => {
     it('says before the update what must be done at the computer', async () => {
       expect(screen.queryByRole('region', { name: 'What this update brings' })).not.toBeInTheDocument();
       const show = (brings: string[], keepsRunning = false) => {
-        settings['/api/updates'] = { ...currentVersion, state: 'behind', behind: 2, brings, keeps_running: keepsRunning };
+        const missing = [{ commit: 'c41e7a95d20b', short_commit: 'c41e7a9', title: 'fix: repair the list' }];
+        settings['/api/updates'] = { ...currentVersion, state: 'behind', behind: 1, brings, keeps_running: keepsRunning, missing };
         return act(() => vi.advanceTimersByTimeAsync(10_000));
       };
 
@@ -361,8 +362,10 @@ describe('the product Settings page', () => {
       await show(['page'], true);
       expect(contents).toHaveTextContent('Only the interface changes. Nightdokk does not restart.');
 
+      await show(['page', 'start_scripts']);
+      expect(contents).toHaveTextContent('at the computer');
       await answers({ blocked: 'An update is not finished.' });
-      expect(contents).not.toHaveTextContent('restart');
+      expect(contents).toHaveTextContent(/^What this update bringsRepair the list$/);
     });
 
     it('lists the five newest commits of the update, and all of them after a press', async () => {
