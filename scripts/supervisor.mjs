@@ -52,7 +52,7 @@ export async function endGroup(leader, waitMs) {
   return false;
 }
 
-const ONE_VERSION = { next: (folder) => folder, accept: () => {}, failed: () => false };
+const ONE_VERSION = { next: (folder) => folder, accept: () => {}, failed: () => false, isChanged: () => false };
 
 export class Supervisor {
   #backend = null;
@@ -73,10 +73,12 @@ export class Supervisor {
     this.#limits = { ...LIMITS, ...limits };
   }
 
-  async run(first, { onHealthy = () => {}, onRestart = () => {}, versions = ONE_VERSION } = {}) {
+  async run(first, { onHealthy = () => {}, onRestart = () => {}, versions: given } = {}) {
+    const versions = { ...ONE_VERSION, ...given };
     let restarts = [];
     let crashes = 0;
     let healthySince = null;
+    let healthyFolder = null;
     let folder = first;
     const show = (pages) => {
       healthySince = Date.now();
@@ -91,7 +93,9 @@ export class Supervisor {
       console.error(`The backend ended with ${code}. It is started again in ${wait / 1000} seconds`);
       onRestart();
       await pause(wait);
-      return true;
+      if (this.#stopping || !versions.isChanged(folder)) return true;
+      console.error(`The code in ${folder} changed since the start, so Nightdokk stops. Run npm start to use it`);
+      return false;
     };
     const pause = (milliseconds) => delay(milliseconds, undefined, { signal: this.#stopped.signal }).catch(() => {});
     const tools = { pause, stopping: () => this.#stopping };
@@ -108,7 +112,8 @@ export class Supervisor {
         return code === RESTART_EXIT_CODE ? 1 : code || 1;
       }
       if (this.#left) return 1;
-      if (Date.now() - healthySince >= this.#limits.stableMs) crashes = 0;
+      if (folder !== healthyFolder || Date.now() - healthySince >= this.#limits.stableMs) crashes = 0;
+      healthyFolder = folder;
       if (this.#restartAsked) {
         onRestart();
         continue;

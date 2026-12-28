@@ -5,7 +5,6 @@ from enum import Enum, auto
 
 class Phase(Enum):
     LAUNCH = auto()
-    PAUSE = auto()
     STUCK_BEFORE_LAUNCH = auto()
     WATCH = auto()
     DONE = auto()
@@ -73,7 +72,7 @@ class Model:
         if state.phase is Phase.STUCK_BEFORE_LAUNCH:
             if state.stop_requested or self._has(Protection.PREPARE_BEFORE_THE_DEADLINE):
                 yield replace(state, phase=Phase.DONE)
-        elif state.phase in (Phase.LAUNCH, Phase.PAUSE):
+        elif state.phase is Phase.LAUNCH:
             yield from self._launch(state)
         else:
             if state.build is Build.RUNNING:
@@ -159,7 +158,7 @@ class Model:
 
     def _recovering(self, state: State) -> State:
         again = self._restarting(state)
-        return replace(again, phase=Phase.PAUSE, restarts=state.restarts, crashes=state.crashes + 1)
+        return replace(again, restarts=state.restarts, crashes=state.crashes + 1)
 
     def _restarting(self, state: State) -> State:
         waits = self._has(Protection.WAIT_FOR_THE_OLD_ONE)
@@ -180,8 +179,7 @@ def broken(state: State, *, last: bool) -> set[str]:
     checks = {
         "two backends run": state.second,
         "a backend is left behind": done and state.backend is not Backend.NONE,
-        "a child of an old backend runs": state.child
-        and state.phase in (Phase.LAUNCH, Phase.PAUSE),
+        "a child of an old backend runs": state.child and state.phase is Phase.LAUNCH,
         "a build is left behind": done and state.build is Build.RUNNING,
         "old pages are shown with a new backend": state.ready and state.build is not Build.DONE,
         "it restarts without a limit": state.restarts > RESTARTS,

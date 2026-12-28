@@ -43,6 +43,7 @@ function commitOf(folder) {
 
 export class VersionSwitch {
   #before;
+  #commit = null;
   #complained = false;
   #databasePath;
   #failure = null;
@@ -92,6 +93,7 @@ export class VersionSwitch {
       next: (_folder, tools) => this.#next(tools),
       accept: (folder) => this.#accept(folder),
       failed: (problem) => this.#failed(problem),
+      isChanged: (folder) => commitOf(folder) !== this.#commit,
     };
   }
 
@@ -205,6 +207,7 @@ export class VersionSwitch {
       console.log(this.#failure ? 'The version before the update is running again' : `Version ${to.commit.slice(0, 7)} is running`);
     }
     this.#before = folder;
+    this.#commit = commitOf(folder);
     this.#open = null;
     this.#failure = null;
     this.#serving = true;

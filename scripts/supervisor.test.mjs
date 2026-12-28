@@ -223,6 +223,74 @@ test('the count of crashes starts again after a long healthy time', async (conte
   assert.equal(await ended, 0);
 });
 
+test('a crash soon after a new start counts, however long the start before it was healthy', async (context) => {
+  const crashes = [1, 2].map(() => Promise.withResolvers());
+  const orders = { 'serving 1': crashes[0].promise, 'serving 2': crashes[1].promise };
+  const { seen, run, happens } = await world(context, { orders, limits: { crashPausesMs: [1], stableMs: 3_600_000 } });
+  const now = Date.now;
+  let passed = 0;
+  context.mock.method(Date, 'now', () => now() + passed);
+  const ended = run();
+  await happens('healthy 1');
+  passed = 7_200_000;
+  crashes[0].resolve('exit 3');
+  await happens('healthy 2');
+  crashes[1].resolve('exit 5');
+  assert.equal(await ended, 5);
+  assert.equal(seen.pids.length, 2);
+});
+
+test('the start after a crash waits for the pause', async (context) => {
+  const crash = Promise.withResolvers();
+  let pausedAt = null;
+  const { supervisor, run, happens } = await world(context, {
+    orders: { 'serving 1': crash.promise },
+    limits: { crashPausesMs: [500] },
+    onRestart: () => (pausedAt = performance.now()),
+  });
+  const ended = run();
+  await happens('healthy 1');
+  crash.resolve('exit 3');
+  await happens('booted 2');
+  assert.ok(performance.now() - pausedAt >= 490);
+  supervisor.stop();
+  assert.equal(await ended, 0);
+});
+
+test('crashes of the version before do not count for a new one', async (context) => {
+  const crashes = [1, 2].map(() => Promise.withResolvers());
+  const orders = { 'serving 1': crashes[0].promise, 'serving 2': crashes[1].promise };
+  const folders = ['/old', '/new', '/new'];
+  const { supervisor, seen, run, happens } = await world(context, {
+    orders,
+    limits: { crashPausesMs: [1] },
+    versions: { next: () => folders.shift() },
+  });
+  const ended = run();
+  for (const [index, { resolve }] of crashes.entries()) {
+    await happens(`healthy ${index + 1}`);
+    resolve('exit 3');
+  }
+  await happens('healthy 3');
+  assert.deepEqual(seen.folders, ['/old', '/new', '/new']);
+  supervisor.stop();
+  assert.equal(await ended, 0);
+});
+
+test('a crash does not start other code that came into the folder', async (context) => {
+  const crash = Promise.withResolvers();
+  const { seen, run, happens } = await world(context, {
+    orders: { 'serving 1': crash.promise },
+    limits: { crashPausesMs: [1] },
+    versions: { isChanged: (folder) => folder === '/code' },
+  });
+  const ended = run();
+  await happens('healthy 1');
+  crash.resolve('exit 3');
+  assert.equal(await ended, 3);
+  assert.equal(seen.pids.length, 1);
+});
+
 test('a stop during the pause after a crash starts nothing', { timeout: 10_000 }, async (context) => {
   const crash = Promise.withResolvers();
   const { supervisor, seen, run, happens } = await world(context, {
