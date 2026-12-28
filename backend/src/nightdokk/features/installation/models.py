@@ -52,7 +52,7 @@ class Installation(BaseModel):
 class InstalledVersion(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel)
 
-    commit: str
+    commit: str | None
     folder: Path | None = None
     installed_at: datetime | None = None
 
@@ -86,7 +86,7 @@ class CommandStatus(BaseModel):
 
 @dataclass(frozen=True)
 class InstalledChange:
-    before: str
+    before: str | None
     after: str
     folder: Path
     finished_at: datetime | None
@@ -94,7 +94,9 @@ class InstalledChange:
 
 def installed_change(status: CommandStatus, running: str | None) -> InstalledChange | None:
     after, before, update = status.current, status.previous, status.update
-    if after is None or after.folder is None or before is None or after.commit != running:
+    if after is None or after.folder is None or before is None:
+        return None
+    if after.commit is None or after.commit != running:
         return None
     is_result = update is not None and update.phase == "done"
     finished_at = update.finished_at if update and is_result else after.installed_at

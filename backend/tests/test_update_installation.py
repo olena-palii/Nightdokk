@@ -292,8 +292,11 @@ def test_the_commits_of_an_update_are_read_from_git_once(updated: FakeCommand) -
     code_in.assert_called_once()
 
 
-def test_the_time_of_an_update_is_shown_also_without_its_commits(updated: FakeCommand) -> None:
-    updated.versions["previous"]["commit"] = OLD
+@pytest.mark.parametrize("not_in_git", [OLD, None])
+def test_the_time_of_an_update_is_shown_also_without_its_commits(
+    updated: FakeCommand, not_in_git: str | None
+) -> None:
+    updated.versions["previous"]["commit"] = not_in_git
     last = _last_update(updated)
     assert (last["count"], last["commits"]) == (0, [])
     assert datetime.fromisoformat(last["finished_at"]) == datetime.fromisoformat(FINISHED)
@@ -305,6 +308,9 @@ def test_the_last_update_is_unknown_for_a_version_that_no_update_installed(
     other = _shown(_page(updated, commit=NEW))
     assert (other["last_update"], other["never_updated"]) == (None, False)
     assert _shown(_page(FakeCommand()))["never_updated"] is True
+    lost = FakeCommand()
+    lost.versions = {"previous": updated.versions["previous"], "current": None}
+    assert _shown(_page(lost))["never_updated"] is False
     assert _shown(_page(None))["never_updated"] is False
     updated.versions["previous"] = None
     assert _last_update(updated) is None

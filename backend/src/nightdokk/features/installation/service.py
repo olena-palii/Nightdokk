@@ -95,7 +95,7 @@ class InstallationService:
             "running_commit": version.commit,
             "run": run,
             "last_update": self._last_update(installed_change(stored, version.commit)),
-            "never_updated": stored.current is None,
+            "never_updated": stored.current is None and stored.previous is None,
             "image_command": self._build_image if self._image_is_old() else None,
         }
         return Installation.model_validate({**dict(shown), **more})
@@ -106,11 +106,14 @@ class InstallationService:
         compared = self._compared
         if compared is not None and compared[0] == change:
             return compared[1]
+        without_commits = LastUpdate(finished_at=change.finished_at, count=0, commits=())
+        if change.before is None:
+            return without_commits
         try:
             code = self._code_in(change.folder)
             found = code.compare_with_main(change.before, change.after, _LISTED_COMMITS)
         except VcsError:
-            return LastUpdate(finished_at=change.finished_at, count=0, commits=())
+            return without_commits
         last = LastUpdate(
             finished_at=change.finished_at, count=found.behind, commits=listed(found.missing)
         )
