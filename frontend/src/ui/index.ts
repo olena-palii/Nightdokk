@@ -38,6 +38,7 @@ export { TableScroll } from './TableScroll';
 export { InfoHint } from './InfoHint';
 export { Popover, type PopoverProps } from './Popover';
 export { SwipeCompare } from './SwipeCompare';
+/** @galleryOnly */
 export { MultiSelect, type MultiSelectProps } from './MultiSelect';
 export { Select, type SelectProps } from './Select';
 export { type SelectOption } from './SelectBox';
