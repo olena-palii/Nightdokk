@@ -13,7 +13,7 @@ import {
   type StageVersionEntry,
 } from '@/features/stage-config/stageData';
 import { useStageUsage } from '@/features/stage-config/stageUsage';
-import { BackButton, Badge, Button, EmptyState, PageHeader, Panel, Select, Switch } from '@/ui';
+import { BackRow, Badge, Button, EmptyState, PageHeader, Panel, Select, Switch } from '@/ui';
 import { AgentEditor, StageStepList } from '@/features/stage-steps/StageStepList';
 import { useLinkedProfile } from '@/features/orchestrator-profiles/useLinkedProfile';
 import { useProfilesStore } from '@/store/profiles';
@@ -254,7 +254,7 @@ export function StagesView({
   if (!known || (stageKey && !selected)) {
     return (
       <div className="space-y-4">
-        <BackButton destination={backLabel} onBack={onBack} />
+        <BackRow destination={backLabel} onBack={onBack} />
         <EmptyState>{known ? 'Unknown stage.' : 'Unknown profile.'}</EmptyState>
       </div>
     );
@@ -263,7 +263,7 @@ export function StagesView({
   if (selected) {
     return (
       <div className="space-y-5">
-        <BackButton destination={backLabel} onBack={onBack} />
+        <BackRow destination={backLabel} onBack={onBack} />
         <StageDetail
           key={selected.id}
           item={selected}
@@ -282,7 +282,7 @@ export function StagesView({
 
   return (
     <div className="space-y-4">
-      {profile === undefined ? null : <BackButton destination={backLabel} onBack={onBack} />}
+      {profile === undefined ? null : <BackRow destination={backLabel} onBack={onBack} />}
       <PageHeader title="Stages" subtitle="When Work is done, Nightdokk opens the pull request. Both gates must pass before your review." />
 
       <ProfileStages onSelectStage={onSelectStage} />

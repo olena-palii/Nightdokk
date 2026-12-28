@@ -12,7 +12,8 @@ export {
   type ColorDotProps,
   type StatusTone,
 } from './Badge';
-export { BackButton, Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './Button';
+export { BackRow } from './BackRow';
+export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './Button';
 export { ChartMark, type ChartFact, type ChartMarkProps } from './ChartMark';
 export { Carousel, type CarouselProps } from './Carousel';
 export { Chip, type ChipProps } from './Chip';

@@ -5,7 +5,7 @@ import {
   AutoGrowTextArea,
   DocumentSheet,
   DocumentText,
-  BackButton,
+  BackRow,
   Badge,
   Button,
   Carousel,
@@ -62,7 +62,7 @@ export function ButtonsPage() {
 
       <Section title="Back">
         <Example title="Back to the previous page">
-          <BackButton destination="Agents" onBack={() => {}} />
+          <BackRow destination="Agents" onBack={() => {}} />
         </Example>
       </Section>
 

@@ -43,11 +43,3 @@ export function Button({ variant = 'secondary', size = 'md', type = 'button', cl
     </button>
   );
 }
-
-export function BackButton({ destination, onBack }: { destination: string; onBack: () => void }) {
-  return (
-    <Button variant="ghost" size="sm" onClick={onBack}>
-      ← Back to {destination}
-    </Button>
-  );
-}

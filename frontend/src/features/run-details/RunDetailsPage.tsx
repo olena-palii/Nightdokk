@@ -5,7 +5,7 @@ import { QuestionReplyBox } from '@/features/agent-question/QuestionReplyBox';
 import { RunIssueList } from '@/features/run-issue-list/RunIssueList';
 import { RunStateBadge } from '@/features/runs-list/RunStateBadge';
 import { useRunDetailsStore } from '@/store/runDetails';
-import { BackButton, EmptyState, Panel, StageTrack, TagList } from '@/ui';
+import { BackRow, EmptyState, PageHeader, Panel, StageTrack, TagList } from '@/ui';
 import { stageItems } from '@/domain/stages';
 import { StepApproval } from './StepApproval';
 import { useNow } from './useNow';
@@ -106,7 +106,7 @@ export function RunDetailsPage({ onBack, notFound }: { onBack: () => void; notFo
   if (load.phase === 'failed') {
     return (
       <div className="space-y-3">
-        <BackButton destination="runs" onBack={onBack} />
+        <BackRow destination="runs" onBack={onBack} />
         <p role="alert" className="text-style-body text-danger-text">
           The run could not be loaded: {load.message}
         </p>
@@ -116,8 +116,8 @@ export function RunDetailsPage({ onBack, notFound }: { onBack: () => void; notFo
   const { run, steps, offline } = load;
   return (
     <div className="space-y-4">
-      <BackButton destination="runs" onBack={onBack} />
-      <h1 className="text-style-title">{run.title}</h1>
+      <BackRow destination="runs" onBack={onBack} />
+      <PageHeader title={run.title} />
       {offline && !isFinished(run) ? (
         <Panel as="p" role="status" className="bg-surface-muted px-3 py-2 text-style-body">
           No live connection to Nightdokk. This is the last state received.

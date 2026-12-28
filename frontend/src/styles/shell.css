@@ -326,11 +326,14 @@
   flex-direction: column;
   gap: var(--head-gap-tabs);
   width: 100%;
-  max-width: 1760px;
-  margin-inline: auto;
   padding: var(--page-pad) var(--gutter) var(--head-gap-body);
   overflow-y: hidden;
   scrollbar-gutter: stable;
+}
+.page-head-slot > * {
+  width: 100%;
+  max-width: calc(1760px - 2 * var(--gutter));
+  margin-inline: auto;
 }
 .page-head-slot:empty {
   display: none;
@@ -360,14 +363,17 @@
   max-width: 1760px;
   margin-inline: auto;
 }
-.night-workspace:has(.workspace-page:last-child .page-head .focus-toggle) > .workspace-tools > .focus-toggle {
+.night-workspace:has(.workspace-page:last-child :is(.page-head, .back-row) .focus-toggle) > .workspace-tools > .focus-toggle {
   display: none;
 }
 .night-workspace[data-room='Knowledge'] .page-head > .focus-toggle {
   display: none;
 }
-.page-head > .focus-toggle {
+:is(.page-head, .back-row) > .focus-toggle {
   margin-inline-start: 0;
+}
+.back-row > .focus-toggle {
+  margin-block: calc(-1 * var(--space-1));
 }
 .workspace-tools {
   display: flex;

@@ -1,6 +1,6 @@
 import { Bot, Puzzle } from 'lucide-react';
 import { createContext, useContext, useState, type ReactNode } from 'react';
-import { BackButton, Badge, Button, EmptyState, PageHeader, Panel, Select, Switch } from '@/ui';
+import { BackRow, Badge, Button, EmptyState, PageHeader, Panel, Select, Switch } from '@/ui';
 import { DefinitionLink, PreventionOrigin } from '@/features/definition-link/DefinitionLink';
 import { DefinitionConnections, InstructionsEditor, ScopeList } from '@/features/library-meta/DefinitionMeta';
 import { ScopedPerformance } from '@/features/scoped-performance/ScopedPerformance';
@@ -79,7 +79,7 @@ export function Library({
     <PreventionOrigin.Provider value={preventionTag}>
       <div className="space-y-5">
         {name ? (
-          <BackButton destination={backLabel} onBack={onBack} />
+          <BackRow destination={backLabel} onBack={onBack} />
         ) : (
           <PageHeader
             title="Agents & Skills"

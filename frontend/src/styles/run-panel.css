@@ -367,7 +367,7 @@
   }
 }
 @media (width < 1024px) {
-  [data-short] .page-head-slot:has(+ .workspace-scroll .run-panel) {
+  [data-short] .page-head-slot:not(:has(> .back-row)):has(+ .workspace-scroll .run-panel) {
     display: none;
   }
 }

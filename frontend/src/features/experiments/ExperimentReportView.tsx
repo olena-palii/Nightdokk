@@ -6,7 +6,7 @@ import { ProjectLabel } from '@/features/projects/ProjectLabel';
 import type { ExperimentRecord, IssueRecord, PrototypeProject, Run } from '@/domain/types';
 import {
   Badge,
-  BackButton,
+  BackRow,
   CodeTag,
   EmptyState,
   PageHeader,
@@ -200,10 +200,7 @@ export function ExperimentReportView({
 
   return (
     <section aria-label={experiment.title} className="space-y-4">
-      <div>
-        <BackButton destination={backLabel} onBack={onBack} />
-      </div>
-
+      <BackRow destination={backLabel} onBack={onBack} />
       <PageHeader
         title={experiment.title}
         subtitle={`${categoryLabel(experiment.category)} · ${experiment.status === 'scheduled' ? 'Starts' : 'Started'} ${experiment.startAt.replace('T', ' ')}`}

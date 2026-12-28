@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { BlindVariantConfig, CreateBlindTestInput } from '@/features/blind-test-data/blindTestTypes';
 import { VersionsPanel, useVersions } from '@/features/blind-test-versions/VersionsPanel';
 
-import { BackButton, Button, Chip, Input, NumberField, Panel, Select, TextArea, type SelectOption } from '@/ui';
+import { BackRow, Button, Chip, Input, NumberField, Panel, Select, TextArea, type SelectOption } from '@/ui';
 import { useProjectsStore } from '@/store/projects';
 import { TestOutlook } from '@/features/blind-test-plan/TestOutlook';
 
@@ -168,7 +168,7 @@ export function BlindTestCreatePage({
 
   return (
     <section aria-label="New blind test" className="space-y-3">
-      <BackButton destination={backLabel} onBack={onCancel} />
+      <BackRow destination={backLabel} onBack={onCancel} />
 
       <form
         onSubmit={(event) => {

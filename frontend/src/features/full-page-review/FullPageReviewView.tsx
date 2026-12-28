@@ -2,7 +2,7 @@ import type { DetailTab } from '@/domain/detailTabs';
 import { PullRequestLink } from '@/features/pull-request-link/PullRequestLink';
 
 import type { Run } from '@/domain/types';
-import { Badge, BackButton, EmptyState, PageHeadTrailing, Panel } from '@/ui';
+import { Badge, BackRow, EmptyState, PageHeadTrailing, Panel } from '@/ui';
 import { RunHeadBar } from '@/features/run-head/RunHead';
 import { decisionSummary, type DecisionSummary } from '@/features/quick-decision/RunDecision';
 import { QuickDecision } from '@/features/quick-decision/QuickDecision';
@@ -31,7 +31,7 @@ export function FullPageReviewView({ runId, tab, onTabChange, backLabel = 'agent
   if (!run) {
     return (
       <div className="space-y-4">
-        <BackButton destination={backLabel} onBack={onBack} />
+        <BackRow destination={backLabel} onBack={onBack} />
         <EmptyState>Run {runId} was not found.</EmptyState>
       </div>
     );
@@ -41,10 +41,7 @@ export function FullPageReviewView({ runId, tab, onTabChange, backLabel = 'agent
 
   return (
     <div className="run-full-view flex h-full min-h-0 flex-col gap-3" data-pinned-navigation={pinNavigation ? 'true' : undefined}>
-      <div className="page-head shrink-0">
-        <BackButton destination={backLabel} onBack={onBack} />
-        <PageHeadTrailing />
-      </div>
+      <BackRow destination={backLabel} onBack={onBack} trailing={<PageHeadTrailing />} />
       <RunSections
         session={run.kind === 'job'}
         run={run}
