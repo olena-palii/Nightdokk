@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
+import { imageSourceHash } from '../image-label.mjs';
 import { Installer, removeUnused } from './install.mjs';
 import { Programs } from './programs.mjs';
 import { holdLock, isOpen, shareLock, UpdateStore, versionsFolder } from './store.mjs';
@@ -71,7 +73,8 @@ export class UpdateCommand {
     const tooLong = setTimeout(() => this.stop('The update took longer than 30 minutes'), LIMIT_MS);
     try {
       const update = await this.#prepare(store, to, running);
-      return isOpen(update) && !update.problem ? await this.#follow(store, update) : update;
+      const ended = isOpen(update) && !update.problem ? await this.#follow(store, update) : update;
+      return { ...ended, image: update.image };
     } finally {
       clearTimeout(tooLong);
       try {
@@ -135,7 +138,8 @@ export class UpdateCommand {
         save(result, () => ({}));
         return result;
       }
-      return save({ phase: 'ready', to: installed }, () => ({ ...started, to: installed, problem: null })).update;
+      const { update } = save({ phase: 'ready', to: installed }, () => ({ ...started, to: installed, problem: null }));
+      return { ...update, image: imageOf(running.folder) !== imageOf(installed.folder) };
     } catch (error) {
       const result = { phase: 'failed', problem: this.#programs.stopReason ?? error.message };
       save(result, () => ({ problem: result.problem }));
@@ -150,6 +154,14 @@ export class UpdateCommand {
   }
 }
 
+function imageOf(folder) {
+  try {
+    return imageSourceHash(path.join(folder, 'containers'));
+  } catch {
+    return null;
+  }
+}
+
 function needsStart(update, startedAt) {
   if (update?.phase !== 'done' || !update.startAgain?.length) return false;
   return startedAt === undefined ? null : update.finishedAt >= startedAt;
@@ -157,20 +169,17 @@ function needsStart(update, startedAt) {
 
 export function describe({ phase, problem, to, from, image, startAgain = [] }, supervised) {
   const name = to?.commit?.slice(0, 7);
-  const buildImage = image ? ['The session image changed. Build it: npm run image:build'] : [];
+  const buildImage = image ? [`The session image changed. Build it when version ${name} runs: npm run image:build`] : [];
+  const restart = startAgain.length > 0 ? [`Stop Nightdokk and run npm start when you can, to use the new ${startAgain.join(', ')}`] : [];
   switch (phase) {
     case 'already_running':
       return [`Version ${name} already runs, so there is nothing to install`];
     case 'ready':
-      return [`Version ${name} is installed. The running npm start, or else the next one, switches to it`];
+      return [`Version ${name} is installed. The running npm start, or else the next one, switches to it`, ...buildImage];
     case 'done':
-      return [
-        `Nightdokk was updated to version ${name}`,
-        ...buildImage,
-        ...(startAgain.length > 0 ? [`Stop Nightdokk and run npm start when you can, to use the new ${startAgain.join(', ')}`] : []),
-      ];
+      return [`Nightdokk was updated to version ${name}`, ...buildImage, ...restart];
     case 'failed':
-      return [from ? `Version ${name} was installed but is not used. ${problem}` : `Nothing was updated. ${problem}`, ...buildImage];
+      return [from ? `Version ${name} was installed but is not used. ${problem}` : `Nothing was updated. ${problem}`, ...restart];
     default:
       return [
         problem ? `Version ${name} does not start. ${problem}` : `Version ${name} has not started yet`,
@@ -178,6 +187,7 @@ export function describe({ phase, problem, to, from, image, startAgain = [] }, s
           ? 'The running npm start goes on with it. See how it ends: npm run update -- --status'
           : 'The next npm start goes on with it',
         'A corrected version takes its place: npm run update',
+        ...buildImage,
       ];
   }
 }

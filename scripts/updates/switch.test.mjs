@@ -86,31 +86,18 @@ test('a healthy new version is chosen and stays chosen', async (context) => {
   accept(installed);
   const state = store.read();
   assert.deepEqual([state.update.phase, state.current, state.previous, state.running], ['done', to, from, installed]);
-  assert.deepEqual([state.update.image, state.update.startAgain], [false, []]);
+  assert.deepEqual(state.update.startAgain, []);
   assert.equal(await next(), installed);
   assert.deepEqual(chosenVersion(databasePath, project), to);
   assert.equal(chosenVersion(databasePath, '/another/checkout'), null);
 });
 
-test('changes of the session image and of the supervisor are reported', async (context) => {
-  const files = { 'containers/Containerfile': 'two', 'scripts/run.mjs': 'two' };
-  const { installed, update, start } = world(context, { files });
+test('changes of the supervisor are reported', async (context) => {
+  const { installed, update, start } = world(context, { files: { 'scripts/run.mjs': 'two' } });
   const { next, accept } = start();
   await next();
   accept(installed);
-  assert.deepEqual([update().image, update().startAgain], [true, ['scripts/run.mjs']]);
-});
-
-test('a changed session image is reported once, not again by the next update', async (context) => {
-  const { installed, project, store, update, start } = world(context, { files: { 'containers/Containerfile': 'two' } });
-  const { next, accept } = start();
-  accept(await next());
-  assert.equal(update().image, true);
-  const later = { commit: 'd'.repeat(40), folder: `${installed}-later` };
-  write(later.folder, { 'containers/Containerfile': 'two', 'frontend/dist/index.html': 'later pages' });
-  store.change((state) => ({ ...state, update: { id: 'two', project, phase: 'ready', to: later } }));
-  accept(await next());
-  assert.deepEqual([update().phase, update().image], ['done', false]);
+  assert.deepEqual(update().startAgain, ['scripts/run.mjs']);
 });
 
 test('a running version is asked to stop once, after the switch is saved', async (context) => {
@@ -234,9 +221,9 @@ test('a version whose site cannot be read is not started, so it cannot migrate t
 });
 
 test('a version that starts after all is kept when a corrected one took its place, which is switched to next', async (context) => {
-  const files = { 'containers/Containerfile': 'two' };
+  const files = { 'scripts/run.mjs': 'two' };
   const { installed, to, store, update, seconds, restarts, start } = world(context, { files });
-  const { next, accept } = start();
+  const { next, accept, failed } = start();
   await next();
   const later = { commit: 'd'.repeat(40), folder: `${installed}-later` };
   write(later.folder, { 'containers/Containerfile': 'two', 'frontend/dist/index.html': 'later pages' });
@@ -247,8 +234,9 @@ test('a version that starts after all is kept when a corrected one took its plac
   seconds(1);
   assert.deepEqual([restarts(), update().from.folder], [1, installed]);
   assert.equal(await next(), later.folder);
-  accept(later.folder);
-  assert.deepEqual([update().phase, update().image], ['done', true]);
+  failed('It did not become healthy');
+  accept(await next());
+  assert.deepEqual([update().phase, store.read().running, update().startAgain], ['failed', installed, ['scripts/run.mjs']]);
 });
 
 test('only the code of the checkout may start on a database that it does not know, and only outside an update', async (context) => {

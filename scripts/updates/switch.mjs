@@ -2,7 +2,6 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { imageSourceHash } from '../image-label.mjs';
 import { readPages } from '../site.mjs';
 import { isInstalled, isLost, unknownMigrations } from './choice.mjs';
 import { holdLock, isOpen, UpdateStore, versionsFolder } from './store.mjs';
@@ -34,14 +33,6 @@ function sourcesOf(folder) {
     }
   };
   return Object.fromEntries(SUPERVISOR_FILES.map((file) => [file, hashOf(file)]));
-}
-
-function imageOf(folder) {
-  try {
-    return imageSourceHash(path.join(folder, 'containers'));
-  } catch {
-    return null;
-  }
 }
 
 function commitOf(folder) {
@@ -206,7 +197,7 @@ export class VersionSwitch {
       const versions = this.#failure ? null : { project, current: to, previous: from };
       const result = { ...this.#resultOf(folder), finishedAt: new Date().toISOString() };
       this.#unsaved = (state) => {
-        const change = state.update.id === id ? result : { from: healthy, image: result.image };
+        const change = state.update.id === id ? result : { from: healthy };
         const kept = isLost(state.current) ? { current: null } : {};
         return { ...state, ...(versions ?? kept), update: { ...state.update, ...change } };
       };
@@ -220,15 +211,9 @@ export class VersionSwitch {
   }
 
   #resultOf(folder) {
-    if (this.#failure) return { phase: 'failed', problem: this.#failure.problem };
     const now = sourcesOf(folder);
     const startAgain = SUPERVISOR_FILES.filter((file) => now[file] !== this.#sources[file]);
-    return {
-      phase: 'done',
-      problem: null,
-      startAgain,
-      image: Boolean(this.#open.image) || imageOf(folder) !== imageOf(this.#open.from.folder),
-    };
+    return this.#failure ? { phase: 'failed', problem: this.#failure.problem, startAgain } : { phase: 'done', problem: null, startAgain };
   }
 
   #failed(problem) {

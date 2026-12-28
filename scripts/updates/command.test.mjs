@@ -60,9 +60,9 @@ test('the newest main is installed beside, and the checkout stays as it was', as
   const before = checkoutOf(project);
   assert.notEqual(before.diff, '');
 
-  const update = await command().run();
+  const { image, ...update } = await command().run();
 
-  assert.equal(update.phase, 'ready');
+  assert.deepEqual([update.phase, image], ['ready', false]);
   assert.equal(update.to.commit, newest);
   assert.equal(versionText(update.to.folder), 'second');
   assert.equal(git(update.to.folder, 'remote', 'get-url', 'origin'), remote);
@@ -528,12 +528,15 @@ test('a command that ends during the switch says who goes on with it', () => {
   assert.match(describe({ ...update, problem: 'It crashed' }, true).join(), /does not start. It crashed/);
 });
 
-test('a changed session image is named when the update is done, and when a later one went back', () => {
-  const update = { to: { commit: 'a'.repeat(40) }, from: { commit: 'b'.repeat(40) }, problem: 'It crashed' };
-  for (const phase of ['done', 'failed']) {
-    assert.match(describe({ ...update, phase, image: true }).join(), /npm run image:build/);
-    assert.doesNotMatch(describe({ ...update, phase, image: false }).join(), /npm run image:build/);
-  }
+test('the command that installs a version names a changed session image, and saves nothing about it', async (context) => {
+  const { command, remote, state } = updater(context);
+  commit(remote, { 'version.txt': 'second' });
+  assert.equal((await command().run()).image, false);
+  commit(remote, { 'containers/Containerfile': 'changed' });
+  const update = await command().run();
+  assert.equal('image' in state().update, false);
+  for (const phase of ['ready', 'trying', 'done']) assert.match(describe({ ...update, phase }).join(), /npm run image:build/);
+  assert.doesNotMatch(describe({ ...update, phase: 'failed' }).join(), /npm run image:build/);
 });
 
 test('a lock is free again after its release', (context) => {
