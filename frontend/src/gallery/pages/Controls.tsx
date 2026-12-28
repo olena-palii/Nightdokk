@@ -20,7 +20,6 @@ import {
   TitledPanel,
   Input,
   Meter,
-  MultiSelect,
   NumberField,
   PageHeader,
   Panel,
@@ -227,7 +226,6 @@ function NumberFieldRow({
 export function FieldsPage() {
   const [text, setText] = useState('Check token contrast in dark mode');
   const [provider, setProvider] = useState<'claude' | 'codex' | 'antigravity'>('claude');
-  const [kinds, setKinds] = useState<('human' | 'agent' | 'system')[]>(['human', 'agent']);
   const [dictated, setDictated] = useState('');
   const [chat, setChat] = useState('');
 
@@ -246,18 +244,6 @@ export function FieldsPage() {
               { value: 'claude', label: 'Claude', tag: 'Default' },
               { value: 'codex', label: 'Codex' },
               { value: 'antigravity', label: 'Antigravity' },
-            ]}
-          />
-        </Example>
-        <Example title="Select several">
-          <MultiSelect
-            label="Written by"
-            values={kinds}
-            onChange={setKinds}
-            options={[
-              { value: 'human', label: 'You', count: 12 },
-              { value: 'agent', label: 'Agents', count: 48 },
-              { value: 'system', label: 'Nightdokk', count: 3 },
             ]}
           />
         </Example>

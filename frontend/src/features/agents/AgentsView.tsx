@@ -11,8 +11,7 @@ import { Button, Input, PageHeader, Tabs, type TabItem } from '@/ui';
 import { RunSplit } from './RunSplit';
 import type { DetailTab } from '@/domain/detailTabs';
 import { byFinish } from '@/domain/runDays';
-import { useRunsStore } from '@/store/runs';
-import { useProjectsStore } from '@/store/projects';
+import { useVisibleRuns } from '@/store/visibleRuns';
 import { useAttention } from '@/store/attention';
 import { initialFullTab } from './RunSections';
 
@@ -95,17 +94,15 @@ export function AgentsView({
   onDetailTabChange,
   onOpenFullPage,
 }: AgentsViewProps) {
-  const { runs, startRun } = useRunsStore();
-  const { isProjectVisible } = useProjectsStore();
+  const { visibleRuns, startRun } = useVisibleRuns();
   const attention = useAttention();
 
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
   const [uncommittedRunId, setUncommittedRunId] = useState<string | null>(null);
-  const projectRuns = runs.filter((run) => isProjectVisible(run.projectId));
   const filter = { tab, term: query.trim().toLowerCase(), selectedRunId };
-  const { displayedRuns, selectedRun } = listRuns(projectRuns, attention, filter);
-  const listedTabs = workingRuns(projectRuns).map(runTab);
+  const { displayedRuns, selectedRun } = listRuns(visibleRuns, attention, filter);
+  const listedTabs = workingRuns(visibleRuns).map(runTab);
   const countOn = (id: AgentTab) => listedTabs.filter((listed) => listed === id).length;
 
   const tabs: readonly TabItem<AgentTab>[] = [

@@ -147,6 +147,7 @@ describe('PrototypeApp', () => {
   it('returns from the full view to the Archived tab it was opened on', () => {
     window.location.hash = '#/sessions/archived';
     render(<PrototypeApp />);
+    fireEvent.click(screen.getByRole('button', { name: 'External' }));
     fireEvent.click(screen.getByRole('row', { name: /desk-2c18/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Full view' }));
     fireEvent.click(screen.getByRole('button', { name: '← Back to Sessions' }));

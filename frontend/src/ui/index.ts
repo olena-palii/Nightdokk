@@ -36,7 +36,6 @@ export { useMediaQuery } from './useMediaQuery';
 export { TableScroll } from './TableScroll';
 export { InfoHint } from './InfoHint';
 export { Popover, type PopoverProps } from './Popover';
-export { MultiSelect } from './MultiSelect';
 export { Select, type SelectOption, type SelectProps } from './Select';
 export {
   Meter,
