@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { stubObjectUrls } from '@/test/objectUrls';
+import { Dialog } from './Dialog';
 import { FloatingChat, type FloatingChatMessage } from './FloatingChat';
 import { ManagerDockContext } from './ManagerDock';
 
@@ -33,11 +34,15 @@ describe('FloatingChat', () => {
 
   it('leaves Escape to a modal dialog that is open above it', () => {
     renderChat();
-    const modal = document.body.appendChild(document.createElement('div'));
-    modal.setAttribute('aria-modal', 'true');
+    const onClose = vi.fn();
+    render(
+      <Dialog open title="Above" onClose={onClose}>
+        Body
+      </Dialog>,
+    );
     fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('dialog', { name: 'Agents Manager' })).toBeInTheDocument();
-    modal.remove();
   });
 
   it('keeps the launcher in the footer slot and floats the chat window above it', () => {

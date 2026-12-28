@@ -12,7 +12,7 @@ import { Markdown } from './Markdown';
 import { cx, focusRing } from './cx';
 import { useManagerDock } from './ManagerDock';
 import { ManagerWindow } from './ManagerWindow';
-import { shownElement } from './shownElement';
+import { useOverlay } from './overlayStack';
 
 export interface FloatingChatMessage {
   id: string;
@@ -55,18 +55,6 @@ function chatMarkdown(title: string, messages: readonly FloatingChatMessage[]): 
   return [`# ${title}`, ...lines].join('\n\n') + '\n';
 }
 
-function useCloseOnEscape(open: boolean, close: () => void) {
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented || shownElement('[aria-modal="true"]')) return;
-      close();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [open, close]);
-}
-
 function useManagerState({
   open,
   defaultOpen,
@@ -81,7 +69,7 @@ function useManagerState({
     if (open === undefined) setUncontrolledOpen(next);
     onOpenChange?.(next);
   };
-  useCloseOnEscape(isOpen && !embedded, () => setOpen(false));
+  useOverlay(isOpen && !embedded, () => setOpen(false));
   useEffect(() => {
     if (wasOpen.current && !isOpen) launcher.current?.focus();
     wasOpen.current = isOpen;

@@ -151,3 +151,21 @@ for (const layout of LAYOUTS) {
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 }
+
+test('Escape during a drag puts the card back and leaves the manager open', async ({ page }) => {
+  const [layout] = LAYOUTS;
+  await page.addInitScript(() => window.sessionStorage.setItem('nightdokk:manager-window', '{"width":320,"height":320}'));
+  await openBoard(page, laptop, layout);
+  await page.getByRole('button', { name: /^Open .* Manager$/ }).click();
+  const title = cardIn(page, layout, 'Backlog').getByRole('button', { name: TASK, exact: true });
+  await title.scrollIntoViewIfNeeded();
+  const from = await middle(title);
+  const done = await middle(column(page, layout, 'Done'));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(done.x, from.y, { steps: 10 });
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(cardIn(page, layout, 'Backlog')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: / Manager$/ })).toBeVisible();
+});

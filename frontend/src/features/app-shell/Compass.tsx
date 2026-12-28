@@ -1,7 +1,7 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { DesignPicker } from '@/features/appearance/DesignPicker';
 import { VersionStatus } from '@/features/updates/VersionStatus';
-import { Glyph, PageIcon, useDismiss, type WorkspaceNavGroup } from '@/ui';
+import { Glyph, PageIcon, useOutsidePress, useOverlay, type WorkspaceNavGroup } from '@/ui';
 
 export function Compass({
   groups,
@@ -15,11 +15,13 @@ export function Compass({
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  useDismiss(open, root, setOpen);
+  const inside = useMemo(() => [root], []);
   function close() {
     setOpen(false);
     trigger.current?.focus();
   }
+  useOverlay(open, close);
+  useOutsidePress(open, inside, () => setOpen(false));
   return (
     <div
       ref={root}
@@ -27,9 +29,6 @@ export function Compass({
       data-popover-root
       onBlur={(event) => {
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
-      }}
-      onKeyDown={(event) => {
-        if (open && event.key === 'Escape') close();
       }}>
       <button
         type="button"

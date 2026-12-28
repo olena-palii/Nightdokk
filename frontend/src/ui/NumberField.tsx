@@ -119,6 +119,7 @@ function useNumberDraft({ value, onChange, min, max, step }: DraftOptions) {
     inputRef,
     decimals,
     invalid,
+    changed: draft !== null,
     shown: draft ?? formatNumber(value, decimals),
     type,
     commit,
@@ -198,7 +199,7 @@ export function NumberField({
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     onKeyDown?.(event);
     const action = event.defaultPrevented ? null : keyAction(event.key, event.shiftKey, min, max);
-    if (!action) return;
+    if (!action || (action === 'revert' && !field.changed)) return;
     event.preventDefault();
     if (action === 'save') field.save();
     else if (action === 'revert') field.reset();

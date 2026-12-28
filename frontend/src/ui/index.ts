@@ -78,8 +78,8 @@ export { nextTabIndex, Tabs, type TabItem, type TabsProps } from './Tabs';
 
 export { managerName, ownerOf, type OwnedPage } from './crewRegistry';
 export { useNow } from './useNow';
-export { useDismiss } from './useDismiss';
-export { shownElement } from './shownElement';
+export { useOutsidePress } from './useOutsidePress';
+export { useOverlay } from './overlayStack';
 export {
   /** @galleryOnly */
   crewMembers,

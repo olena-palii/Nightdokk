@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { useOverlay } from '@/ui';
 import { useReadingModeState } from './readingMode';
 
 const STORAGE_KEY = 'nightdokk:reading-page';
@@ -49,27 +50,14 @@ describe('useReadingModeState', () => {
     expect(result.current.reading).toBe(false);
   });
 
-  it('leaves reading mode on Escape, unless the key belongs to the manager chat or a dialog', () => {
+  it('leaves reading mode on Escape, after what is open above it, even when that was opened first', () => {
+    const manager = renderHook(() => useOverlay(true, () => undefined));
     const { result } = renderHook(() => useReadingModeState('knowledge'));
-    const dialog = document.body.appendChild(document.createElement('div'));
-    dialog.setAttribute('role', 'dialog');
     act(() => result.current.setReading(true));
     press('Enter');
     press('Escape');
     expect(result.current.reading).toBe(true);
-    dialog.remove();
-    press('Escape');
-    expect(result.current.reading).toBe(false);
-  });
-
-  it('leaves reading mode on Escape while a dialog of a hidden page is still in the document', () => {
-    const { result } = renderHook(() => useReadingModeState('knowledge'));
-    const backdrop = document.body.appendChild(document.createElement('div'));
-    backdrop.appendChild(document.createElement('div')).setAttribute('role', 'dialog');
-    act(() => result.current.setReading(true));
-    press('Escape');
-    expect(result.current.reading).toBe(true);
-    backdrop.style.display = 'none';
+    manager.unmount();
     press('Escape');
     expect(result.current.reading).toBe(false);
   });

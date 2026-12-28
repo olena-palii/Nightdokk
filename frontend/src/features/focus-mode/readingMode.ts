@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { shownElement } from '@/ui';
+import { useOverlay } from '@/ui';
 
 export interface ReadingMode {
   reading: boolean;
@@ -33,9 +33,8 @@ function writeStoredPage(page: string | null): void {
   }
 }
 
-function overlayOwnsEscape(event: KeyboardEvent): boolean {
-  const editing = event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]') !== null;
-  return event.defaultPrevented || editing || shownElement('[role="dialog"], [aria-modal="true"]') !== null;
+function isEditing(event: KeyboardEvent): boolean {
+  return event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]') !== null;
 }
 
 export function useReadingModeState(pageKey: string): ReadingMode & { moved: boolean } {
@@ -59,15 +58,13 @@ export function useReadingModeState(pageKey: string): ReadingMode & { moved: boo
     [pageKey],
   );
 
-  useEffect(() => {
-    if (!reading) return undefined;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || overlayOwnsEscape(event)) return;
-      setReading(false);
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [reading, setReading]);
+  useOverlay(
+    reading,
+    (event) => {
+      if (!isEditing(event)) setReading(false);
+    },
+    { atBottom: true },
+  );
 
   return useMemo(() => ({ reading, setReading, moved }), [reading, setReading, moved]);
 }

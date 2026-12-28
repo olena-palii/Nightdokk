@@ -3,7 +3,6 @@ import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type Key
 import { Badge } from './Badge';
 import { cx, focusRing } from './cx';
 import { Popover } from './Popover';
-import { shownElement } from './shownElement';
 
 export interface SelectOption<T extends string> {
   value: T;
@@ -116,7 +115,7 @@ function SelectList<T extends string>({ id, label, options, selected, active, tr
   );
 }
 
-function useSelectState<T extends string>(value: T, options: readonly SelectOption<T>[], onChange: (value: T) => void) {
+function useSelectState<T extends string>(listId: string, value: T, options: readonly SelectOption<T>[], onChange: (value: T) => void) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -126,10 +125,10 @@ function useSelectState<T extends string>(value: T, options: readonly SelectOpti
   useEffect(() => {
     if (!open) return undefined;
     const frame = requestAnimationFrame(() =>
-      requestAnimationFrame(() => shownElement('[role="listbox"] [data-active="true"]')?.scrollIntoView({ block: 'nearest' })),
+      requestAnimationFrame(() => document.getElementById(`${listId}-${String(active)}`)?.scrollIntoView({ block: 'nearest' })),
     );
     return () => cancelAnimationFrame(frame);
-  }, [active, open]);
+  }, [listId, active, open]);
   const openList = () => {
     setActive(Math.max(selected, 0));
     setOpen(true);
@@ -200,9 +199,9 @@ function SelectTrigger<T extends string>({ value, current, open, listId, active,
 }
 
 export function Select<T extends string>({ value, onChange, options, className, variant = 'field', disabled, ...rest }: SelectProps<T>) {
-  const state = useSelectState(value, options, onChange);
-  const { open, active, selected, trigger } = state;
   const listId = useId();
+  const state = useSelectState(listId, value, options, onChange);
+  const { open, active, selected, trigger } = state;
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (disabled || event.altKey || event.ctrlKey || event.metaKey) return;
