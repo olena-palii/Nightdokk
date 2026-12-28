@@ -203,12 +203,27 @@ test('a corrected version takes the place of one that does not start', async (co
   assert.deepEqual([update().phase, store.read().current], ['done', corrected]);
 });
 
+test('a version whose site cannot be read is not started, so it cannot migrate the database', async (context) => {
+  for (const phase of ['ready', 'trying']) {
+    const { project, installed, update, start } = world(context, { phase });
+    rmSync(path.join(installed, 'frontend/dist'), { recursive: true });
+    const { next, accept } = start();
+    assert.equal(await next(), project);
+    accept(project);
+    assert.equal(update().phase, 'failed');
+    assert.match(update().problem, /not complete/);
+    context.mock.timers.reset();
+    context.mock.restoreAll();
+  }
+});
+
 test('a version that starts after all is kept when a corrected one took its place, which is switched to next', async (context) => {
-  const { project, installed, to, store, update, seconds, restarts, start } = world(context);
+  const files = { 'containers/Containerfile': 'two' };
+  const { installed, to, store, update, seconds, restarts, start } = world(context, { files });
   const { next, accept } = start();
   await next();
   const later = { commit: 'd'.repeat(40), folder: `${installed}-later` };
-  write(later.folder, { 'containers/Containerfile': 'one', 'frontend/dist/index.html': 'later pages' });
+  write(later.folder, { 'containers/Containerfile': 'two', 'frontend/dist/index.html': 'later pages' });
   assert.equal(store.read().running, installed);
   store.change((state) => ({ ...state, update: { ...state.update, id: 'two', to: later } }));
   accept(installed);
@@ -216,6 +231,8 @@ test('a version that starts after all is kept when a corrected one took its plac
   seconds(1);
   assert.deepEqual([restarts(), update().from.folder], [1, installed]);
   assert.equal(await next(), later.folder);
+  accept(later.folder);
+  assert.deepEqual([update().phase, update().image], ['done', true]);
 });
 
 test('only the code of the checkout may start on a database that it does not know, and only outside an update', async (context) => {

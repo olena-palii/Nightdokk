@@ -168,12 +168,21 @@ export class VersionSwitch {
     let folder = this.#before;
     if (this.#follow && update?.phase === 'trying') {
       this.#open = update;
-      if (this.#failure?.id !== update.id) this.#failure = null;
-      else console.error('The update failed, so the version before it starts again');
+      if (this.#failure?.id !== update.id) this.#failure = this.#incomplete(update);
+      if (this.#failure) console.error('The update failed, so the version before it starts again');
       folder = (this.#failure ? update.from : update.to).folder;
     }
     this.#attempt(() => this.#store.change((state) => ({ ...state, running: folder })));
     return folder;
+  }
+
+  #incomplete({ id, to }) {
+    try {
+      this.pagesOf(to.folder);
+      return null;
+    } catch (error) {
+      return { id, problem: `The installed version is not complete: ${error.message}` };
+    }
   }
 
   async #waitToTryAgain(pause) {
@@ -193,7 +202,7 @@ export class VersionSwitch {
       const versions = this.#failure ? null : { project, current: to, previous: from };
       const result = { ...this.#resultOf(folder), finishedAt: new Date().toISOString() };
       this.#unsaved = (state) => {
-        const change = state.update.id === id ? result : { from: healthy };
+        const change = state.update.id === id ? result : { from: healthy, image: result.image };
         const kept = isLost(state.current) ? { current: null } : {};
         return { ...state, ...(versions ?? kept), update: { ...state.update, ...change } };
       };
@@ -210,7 +219,12 @@ export class VersionSwitch {
     if (this.#failure) return { phase: 'failed', problem: this.#failure.problem };
     const now = sourcesOf(folder);
     const startAgain = SUPERVISOR_FILES.filter((file) => now[file] !== this.#sources[file]);
-    return { phase: 'done', problem: null, startAgain, image: imageOf(folder) !== imageOf(this.#open.from.folder) };
+    return {
+      phase: 'done',
+      problem: null,
+      startAgain,
+      image: Boolean(this.#open.image) || imageOf(folder) !== imageOf(this.#open.from.folder),
+    };
   }
 
   #failed(problem) {
