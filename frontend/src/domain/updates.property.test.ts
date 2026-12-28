@@ -52,16 +52,16 @@ it('counts one missing commit in the singular and every other number in the plur
 it('mentions changed files whenever there are some', () => {
   fc.assert(
     fc.property(version, (running) => {
-      expect(versionNote(running).includes('files were changed')).toBe(running.has_local_changes);
+      expect(versionNote(running)?.includes('were changed') ?? false).toBe(running.has_local_changes);
     }),
   );
 });
 
-it('describes the last check when main is out of reach only if a check has worked', () => {
+it('describes the last check without a remote only if a check has worked', () => {
   fc.assert(
-    fc.property(version, fc.constantFrom<UpdateState>('check_failed', 'no_remote'), (running, state) => {
-      const note = versionNote({ ...running, state });
-      expect(note.includes('At the last successful check')).toBe(running.checked_at !== null);
+    fc.property(version, (running) => {
+      const note = versionNote({ ...running, state: 'no_remote' });
+      expect(note?.includes('At the last successful check')).toBe(running.checked_at !== null);
     }),
   );
 });

@@ -22,5 +22,5 @@ export function useApiUpdates(): UpdatesStore {
     await refresh();
   }, [refresh]);
 
-  return useMemo(() => ({ version: versionOf(data, problem), checkNow }), [data, problem, checkNow]);
+  return useMemo(() => ({ version: versionOf(data, problem), lastVersion: data, checkNow }), [data, problem, checkNow]);
 }

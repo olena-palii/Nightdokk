@@ -27,6 +27,10 @@ function shownUpdate(update, commandRuns) {
   return update?.phase === 'preparing' ? { ...update, phase: 'failed', problem: 'The update was cut off' } : update;
 }
 
+function datedVersion(current, update) {
+  return current && update?.phase === 'done' ? { ...current, installedAt: update.finishedAt } : current;
+}
+
 export class UpdateCommand {
   #claimMs;
   #code;
@@ -103,6 +107,7 @@ export class UpdateCommand {
     const save = (closed, open) =>
       store.change(({ update, ...state }) => ({
         ...state,
+        current: datedVersion(state.current, update),
         update: isOpen(update) ? { ...update, step: null, ...open(update) } : { ...started, ...closed },
       }));
     const onStep = (step) => {

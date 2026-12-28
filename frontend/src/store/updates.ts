@@ -4,6 +4,7 @@ import type { SavedSetting } from './savedSetting';
 
 export interface UpdatesStore {
   version: SavedSetting<RunningVersion>;
+  lastVersion: RunningVersion | null;
   checkNow: () => Promise<void>;
 }
 

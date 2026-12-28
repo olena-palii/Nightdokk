@@ -304,6 +304,25 @@ test('the current, the previous and the waiting version are kept', async (contex
   assert.deepEqual(folders().sort(), [...names.slice(0, 2), path.basename(update.to.folder)].sort());
 });
 
+test('the time of the last update stays after later ones fail or find nothing', async (context) => {
+  const world = updater(context);
+  const { command, remote, programs, state } = world;
+  const { to, supervisor, change } = await installedAndRunning(world);
+  context.after(() => supervisor.release());
+  const finishedAt = '2026-01-02T10:00:00.000Z';
+  change((found) => ({ ...found, update: { ...found.update, finishedAt } }));
+
+  assert.equal((await command().run()).phase, 'already_running');
+  assert.deepEqual(state().current, { ...to, installedAt: finishedAt });
+
+  commit(remote, { 'version.txt': 'third' });
+  programs.before['npm ci'] = () => {
+    throw new Error('no space left on device');
+  };
+  assert.equal((await command().run()).phase, 'failed');
+  assert.deepEqual(state().current, { ...to, installedAt: finishedAt });
+});
+
 test('a failed update keeps the version that already waits, also after a killed one', async (context) => {
   const { command, remote, programs, folders, state, versions } = updater(context);
   commit(remote, { 'version.txt': 'second' });

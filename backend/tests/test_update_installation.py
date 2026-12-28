@@ -4,6 +4,8 @@ import shutil
 import signal
 import subprocess
 from collections.abc import Callable
+from datetime import datetime
+from functools import partial
 from pathlib import Path
 from typing import Any
 from unittest.mock import Mock
@@ -14,6 +16,7 @@ from fastapi.testclient import TestClient
 
 from demo.fakes import FakeClock
 from nightdokk.adapters import update_command
+from nightdokk.adapters.code_repository import GitCodeRepository
 from nightdokk.adapters.podman import image_is_old
 from nightdokk.adapters.update_command import NodeUpdateCommand
 from nightdokk.core.ports import UpdateCommandError, VcsError
@@ -48,6 +51,9 @@ BEHIND = UpdateStatus(
 )
 
 
+CODE_IN = partial(GitCodeRepository, Path(GIT))
+
+
 class FakeCommand:
     def __init__(self) -> None:
         self.update: dict[str, Any] | None = None
@@ -57,6 +63,7 @@ class FakeCommand:
         self.supervised = True
         self.start_again: bool | None = False
         self.refusal: str | None = None
+        self.versions: dict[str, Any] = {}
 
     def status(self) -> str:
         answer = {
@@ -64,6 +71,7 @@ class FakeCommand:
             "commandRuns": self.runs,
             "supervised": self.supervised,
             "startAgain": self.start_again,
+            **self.versions,
         }
         return self.output or json.dumps(answer)
 
@@ -85,7 +93,7 @@ def _app(
     app = FastAPI()
     commit_of_folder = folder or (lambda: running.commit or "")
     read = RunningVersion(running.commit, commit_of_folder, lambda: running, lambda: False, False)
-    installation = InstallationService(command, read)
+    installation = InstallationService(command, read, CODE_IN)
     app.include_router(build_installation_router(installation))
     return app
 
@@ -155,7 +163,7 @@ def test_the_page_names_the_command_for_an_old_image_until_it_is_built(
     is_old = Mock(side_effect=[True, False])
     app = FastAPI()
     running = RunningVersion(OLD, lambda: OLD, lambda: BEHIND, is_old, checkout)
-    service = InstallationService(FakeCommand(), running)
+    service = InstallationService(FakeCommand(), running, CODE_IN)
     app.include_router(build_installation_router(service))
     page = _local(app)
 
@@ -168,7 +176,7 @@ def test_a_page_that_asks_for_a_restart_does_not_ask_for_an_image_yet(
 ) -> None:
     running = RunningVersion(OLD, lambda: folder, lambda: BEHIND, lambda: True, True)
 
-    shown = InstallationService(command, running).status()
+    shown = InstallationService(command, running, CODE_IN).status()
 
     assert "run npm start" in (shown.blocked or "")
     assert shown.image_command is None
@@ -223,12 +231,88 @@ def test_success_is_shown_only_by_the_new_version() -> None:
     assert _shown(_page(command, commit=OLD))["phase"] == "none"
 
 
+FINISHED = "2026-01-02T10:00:00Z"
+
+
+@pytest.fixture
+def updated(tmp_path: Path) -> FakeCommand:
+    def git(*args: str) -> str:
+        author = ("-c", "user.name=Test", "-c", "user.email=test@example.com")
+        options = (*author, "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null")
+        done = subprocess.run(
+            [GIT, *options, *args], cwd=tmp_path, check=True, capture_output=True, text=True
+        )
+        return done.stdout.strip()
+
+    git("init", "--quiet", "--initial-branch=main")
+    commits: list[str] = []
+    for title in ("before", "one", "two", "not installed yet"):
+        git("commit", "--quiet", "--allow-empty", "--message", title)
+        commits.append(git("rev-parse", "HEAD"))
+    command = FakeCommand()
+    command.versions = {
+        "previous": {"commit": commits[0], "folder": "/gone"},
+        "current": {"commit": commits[2], "folder": str(tmp_path)},
+    }
+    command.now("done", to={"commit": commits[2]}, finishedAt=FINISHED)
+    return command
+
+
+def _last_update(command: FakeCommand) -> dict[str, Any]:
+    return _shown(_page(command, commit=command.versions["current"]["commit"]))["last_update"]
+
+
+def test_the_commits_of_the_last_update_stay_after_a_later_update_failed(
+    updated: FakeCommand,
+) -> None:
+    just_updated = _last_update(updated)
+    titles = [commit["title"] for commit in just_updated["commits"]]
+    assert (titles, just_updated["count"]) == (["two", "one"], 2)
+    assert datetime.fromisoformat(just_updated["finished_at"]) == datetime.fromisoformat(FINISHED)
+
+    updated.versions["current"]["installedAt"] = FINISHED
+    updated.now("failed", problem="no network", finishedAt="2026-01-05T10:00:00Z")
+    assert _last_update(updated) == just_updated
+
+    del updated.versions["current"]["installedAt"]
+    assert _last_update(updated) == {**just_updated, "finished_at": None}
+
+
+def test_the_commits_of_an_update_are_read_from_git_once(updated: FakeCommand) -> None:
+    current = updated.versions["current"]["commit"]
+    version = UpdateStatus.model_validate({**dict(BEHIND), "commit": current})
+    running = RunningVersion(current, lambda: current, lambda: version, lambda: False, False)
+    code_in = Mock(side_effect=CODE_IN)
+    service = InstallationService(updated, running, code_in)
+
+    first, second = service.status().last_update, service.status().last_update
+
+    assert first is not None
+    assert (first.count, second) == (2, first)
+    code_in.assert_called_once()
+
+
+def test_the_time_of_an_update_is_shown_also_without_its_commits(updated: FakeCommand) -> None:
+    updated.versions["previous"]["commit"] = OLD
+    last = _last_update(updated)
+    assert (last["count"], last["commits"]) == (0, [])
+    assert datetime.fromisoformat(last["finished_at"]) == datetime.fromisoformat(FINISHED)
+
+
+def test_the_last_update_is_unknown_for_a_version_that_no_update_installed(
+    updated: FakeCommand,
+) -> None:
+    assert _shown(_page(updated, commit=NEW))["last_update"] is None
+    updated.versions["previous"] = None
+    assert _last_update(updated) is None
+
+
 def test_after_an_update_of_only_the_page_the_backend_still_answers_for_its_own_folder() -> None:
     command = FakeCommand()
     command.now("done", to={"commit": NEW})
     newer = UpdateStatus.model_validate({**dict(BEHIND), "commit": NEW, "short_commit": NEW[:7]})
     running = RunningVersion(OLD, lambda: OLD, lambda: newer, lambda: False, False)
-    service = InstallationService(command, running)
+    service = InstallationService(command, running, CODE_IN)
 
     shown = service.status()
 
@@ -251,7 +335,7 @@ def test_a_page_that_is_shown_while_the_state_is_read_is_not_taken_for_no_update
     )
     running = RunningVersion(OLD, lambda: OLD, version, lambda: False, False)
 
-    installation = InstallationService(slow, running).status()
+    installation = InstallationService(slow, running, CODE_IN).status()
 
     assert (installation.phase, installation.running_commit) == ("done", NEW)
 

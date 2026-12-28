@@ -48,6 +48,15 @@ const notStarted = {
   start_again: false,
   run: null,
   image_command: null,
+  last_update: null,
+};
+
+const behindByOne = {
+  ...currentVersion,
+  state: 'behind',
+  behind: 1,
+  brings: ['page'],
+  missing: [{ commit: 'c41e7a95d20b', short_commit: 'c41e7a9', title: 'fix: repair the list' }],
 };
 
 const waitingRun = {
@@ -279,8 +288,9 @@ describe('the product Settings page', () => {
       vi.stubGlobal('location', location);
       vi.useFakeTimers({ shouldAdvanceTime: true });
       window.location.hash = '#/settings/update';
+      settings['/api/updates'] = behindByOne;
       render(<App />);
-      await screen.findByText(/^Installs the newest main/);
+      await screen.findByText('Not updated yet');
     });
 
     const press = () => act(async () => Promise.resolve(fireEvent.click(screen.getByRole('button', { name: 'Update and reload' }))));
@@ -288,15 +298,17 @@ describe('the product Settings page', () => {
     it('shows the steps, waits through the restart and reloads for the new version', async () => {
       settings['/api/updates/installation'] = { ...notStarted, phase: 'preparing', step: 'downloading' };
       await press();
-      expect(await screen.findByText(/Installing another version: downloading/)).toHaveAttribute('role', 'status');
-      expect(screen.getByRole('button', { name: 'Update and reload' })).toBeDisabled();
+      expect(await screen.findByText('Downloading')).toHaveAttribute('role', 'status');
+      expect(screen.getByRole('button', { name: 'Updating…' })).toBeDisabled();
+      expect(screen.queryByRole('button', { name: 'Check now' })).not.toBeInTheDocument();
       await answers({ phase: 'switching', short_commit: 'c41e7a9' });
       expect(screen.getByText(/Switching to version c41e7a9/)).toHaveAttribute('role', 'status');
 
       const answering = globalThis.fetch;
       vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
       await act(() => vi.advanceTimersByTimeAsync(12_000));
-      expect(screen.getByText(/Nightdokk is restarting/)).toHaveAttribute('role', 'status');
+      expect(screen.getByText('Nightdokk is restarting')).toHaveAttribute('role', 'status');
+      expect(screen.getByRole('region', { name: 'What this update brings' })).toHaveTextContent('Repair the list');
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       await act(() => vi.advanceTimersByTimeAsync(5 * 60_000));
       expect(screen.getByRole('alert')).toHaveTextContent('has not answered for more than 5 minutes');
@@ -310,17 +322,17 @@ describe('the product Settings page', () => {
 
     it('stays on the page after a failed update and can try again', async () => {
       await answers({ phase: 'failed', problem: 'no network' });
-      expect(screen.getByRole('alert')).toHaveTextContent('The last update failed, and the previous version keeps running. no network');
+      expect(screen.getByRole('alert')).toHaveTextContent('The last update failed: no network. The previous version keeps running.');
       expect(reload).not.toHaveBeenCalled();
 
       settings['/api/updates/installation'] = { ...notStarted, phase: 'preparing', step: 'starting' };
       await press();
-      expect(await screen.findByText(/starting/)).toHaveAttribute('role', 'status');
+      expect(await screen.findByText('Starting')).toHaveAttribute('role', 'status');
     });
 
     it('asks for a new npm start while a part of the new version needs it', async () => {
       await answers({ phase: 'done', short_commit: 'b52a1f8', start_again: true });
-      expect(screen.getByText(/updated to version b52a1f8. A part of it works only after .* run npm start/)).toBeInTheDocument();
+      expect(within(screen.getByRole('region', { name: 'Version' })).getByText(/Stop Nightdokk and run npm start/)).toBeInTheDocument();
       await answers({ phase: 'done', short_commit: 'b52a1f8' });
       expect(screen.queryByText(/npm start/)).not.toBeInTheDocument();
     });
@@ -334,16 +346,35 @@ describe('the product Settings page', () => {
       expect(screen.queryByText(/image:build/)).not.toBeInTheDocument();
     });
 
-    it('cannot be pressed before the page knows what the update brings', async () => {
-      const button = screen.getByRole('button', { name: 'Update and reload' });
-      expect(button).toBeEnabled();
-      settings['/api/updates'] = { ...currentVersion, state: 'checking', checked_at: null };
+    it('is shown only when there is something new', async () => {
+      expect(screen.getByRole('button', { name: 'Update and reload' })).toBeEnabled();
+      settings['/api/updates'] = currentVersion;
       await act(() => vi.advanceTimersByTimeAsync(10_000));
-      expect(button).toBeDisabled();
+      expect(screen.getByText('Up to date')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Update and reload' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Check now' })).toBeEnabled();
+    });
+
+    it('lists the commits of the last update apart from those of the next one', async () => {
+      const commits = [{ commit: '5d37bf2a6c9e', short_commit: '5d37bf2', title: 'feat: add a filter' }];
+      const last = (minutesAgo: number) => ({
+        finished_at: new Date(Date.now() - minutesAgo * 60_000).toISOString(),
+        count: 1,
+        commits,
+      });
+      await answers({ phase: 'done', last_update: last(0) });
+      const version = within(screen.getByRole('region', { name: 'Version' }));
+      expect(version.getByText('Updated just now')).toBeInTheDocument();
+      expect(version.getByText('This commit was installed.')).toBeInTheDocument();
+      expect(version.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Add a filter']);
+      expect(screen.getByRole('region', { name: 'What this update brings' })).not.toHaveTextContent('Add a filter');
+
+      await answers({ phase: 'failed', problem: 'no network', last_update: last(2 * 24 * 60) });
+      expect(version.getByText('Updated 2d ago')).toBeInTheDocument();
+      expect(version.getByText('Add a filter')).toBeInTheDocument();
     });
 
     it('says before the update what must be done at the computer', async () => {
-      expect(screen.queryByRole('region', { name: 'What this update brings' })).not.toBeInTheDocument();
       const show = (brings: string[], keepsRunning = false) => {
         const missing = [{ commit: 'c41e7a95d20b', short_commit: 'c41e7a9', title: 'fix: repair the list' }];
         settings['/api/updates'] = { ...currentVersion, state: 'behind', behind: 1, brings, keeps_running: keepsRunning, missing };
@@ -365,7 +396,7 @@ describe('the product Settings page', () => {
       await show(['page', 'start_scripts']);
       expect(contents).toHaveTextContent('at the computer');
       await answers({ blocked: 'An update is not finished.' });
-      expect(contents).toHaveTextContent(/^What this update bringsRepair the list$/);
+      expect(contents).toHaveTextContent(/^What this update bringsUpdate and reloadAn update is not finished.Repair the list$/);
     });
 
     it('lists the five newest commits of the update, and all of them after a press', async () => {
@@ -412,10 +443,10 @@ describe('the product Settings page', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent('It is not known whether the update started: Failed to fetch');
 
       await answers({ phase: 'preparing', step: 'downloading' });
-      expect(screen.getByText(/downloading/)).toBeInTheDocument();
+      expect(screen.getByText('Downloading')).toBeInTheDocument();
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       await answers({ phase: 'failed', problem: 'no network' });
-      expect(screen.getByRole('alert')).toHaveTextContent('The last update failed, and the previous version keeps running. no network');
+      expect(screen.getByRole('alert')).toHaveTextContent('The last update failed: no network. The previous version keeps running.');
     });
 
     it('says that a start is not known only until another run of the update is read', async () => {
@@ -447,7 +478,7 @@ describe('the product Settings page', () => {
         losePress(new TypeError('Failed to fetch'));
         await vi.advanceTimersByTimeAsync(100);
       });
-      expect(screen.getByRole('alert')).toHaveTextContent('The last update failed, and the previous version keeps running. no network');
+      expect(screen.getByRole('alert')).toHaveTextContent('The last update failed: no network. The previous version keeps running.');
     });
 
     it('still says that a start is not known after you left the section and came back', async () => {
@@ -519,12 +550,6 @@ describe('the product Settings page', () => {
       expect(screen.queryByText(/no network/)).not.toBeInTheDocument();
     });
 
-    it('says that nothing was installed when the version already runs', async () => {
-      await answers({ phase: 'already_running', short_commit: 'aaaaaaa' });
-      expect(screen.getByText('Nothing was installed, because version aaaaaaa already runs.')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Update and reload' })).toBeEnabled();
-    });
-
     it('reloads also when only the state of the update told the first version', async () => {
       cleanup();
       const answering = globalThis.fetch;
@@ -532,7 +557,8 @@ describe('the product Settings page', () => {
         url === '/api/updates' ? Promise.reject(new TypeError('Failed to fetch')) : answering(url, init),
       );
       render(<App />);
-      await screen.findByText(/^Installs the newest main/);
+      await screen.findByText(/^The version is unavailable/);
+      await answers({});
       vi.stubGlobal('fetch', answering);
       settings['/api/updates'] = { ...currentVersion, commit: 'c41e7a95d20b' };
       await answers({ phase: 'switching' });

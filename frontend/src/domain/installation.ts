@@ -1,3 +1,11 @@
+import type { MissingCommit } from './updates';
+
+export interface LastUpdate {
+  finished_at: string | null;
+  count: number;
+  commits: readonly MissingCommit[];
+}
+
 export interface Installation {
   phase: 'none' | 'preparing' | 'switching' | 'stuck' | 'done' | 'already_running' | 'failed';
   step: string | null;
@@ -8,6 +16,7 @@ export interface Installation {
   start_again: boolean;
   run: string | null;
   image_command: string | null;
+  last_update: LastUpdate | null;
 }
 
 export interface Press {
@@ -26,7 +35,7 @@ export interface Reading {
 export type InstallationView =
   | { status: 'loading' }
   | { status: 'ready'; value: Installation }
-  | { status: 'restarting'; since: number }
+  | { status: 'restarting'; since: number; value: Installation }
   | { status: 'unavailable'; reason: string };
 
 export const NOTHING_READ: Reading = { last: null, problem: null, silentSince: null, press: null };
@@ -75,11 +84,19 @@ export const isStarting = ({ press }: Reading) => press !== null && press.proble
 
 export function viewOf({ last, problem, silentSince }: Reading): InstallationView {
   if (problem === null) return last ? { status: 'ready', value: last } : { status: 'loading' };
-  if (last && isUnderWay(last) && silentSince !== null) return { status: 'restarting', since: silentSince };
+  if (last && isUnderWay(last) && silentSince !== null) return { status: 'restarting', since: silentSince, value: last };
   return { status: 'unavailable', reason: problem };
 }
 
-const goesOn = (view: InstallationView) => view.status === 'restarting' || (view.status === 'ready' && isUnderWay(view.value));
+export const goesOn = (view: InstallationView) => view.status === 'restarting' || (view.status === 'ready' && isUnderWay(view.value));
+
+export function installationStep(view: InstallationView): string {
+  if (view.status === 'restarting') return 'Nightdokk is restarting';
+  if (view.status !== 'ready' || !isUnderWay(view.value)) return 'Starting';
+  const { phase, step, short_commit: commit } = view.value;
+  if (phase === 'switching') return `Switching to version ${commit ?? ''}`.trim();
+  return step === null ? 'Starting' : step.charAt(0).toUpperCase() + step.slice(1);
+}
 
 export function canStart(view: InstallationView): boolean {
   return view.status === 'ready' && view.value.blocked === null && !goesOn(view);

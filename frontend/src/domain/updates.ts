@@ -46,34 +46,23 @@ function comparison({ ahead, behind }: Counts): string {
   return behind === 0 ? own : `${own} and was ${commits(behind)} behind it`;
 }
 
-function lastComparison(version: RunningVersion): string {
-  return version.checked_at === null ? '' : ` At the last successful check this version ${comparison(version)}.`;
-}
-
-function stateNote(version: RunningVersion): string {
+function stateNote(version: RunningVersion): string | null {
+  const compared = `At the last successful check this version ${comparison(version)}.`;
   switch (version.state) {
-    case 'checking':
-      return 'Nightdokk is comparing this version with main.';
-    case 'up_to_date':
-      return 'This version has every commit of main.';
-    case 'behind':
-      return 'Main has commits that this version does not.';
     case 'diverged':
-      return `At the last successful check this version ${comparison(version)}.`;
-    case 'local_changes':
-      return 'This version has every commit of main.';
+      return compared;
     case 'no_remote':
-      return `The repository Nightdokk runs from has no remote named origin.${lastComparison(version)}`;
-    case 'check_failed':
-      return `Main could not be compared with this version. Nightdokk tries again every 5 minutes.${lastComparison(version)}`;
+      return `The repository Nightdokk runs from has no remote named origin.${version.checked_at === null ? '' : ` ${compared}`}`;
     case 'unknown_version':
       return 'Nightdokk could not read which commit it runs from.';
+    default:
+      return null;
   }
 }
 
-export function versionNote(version: RunningVersion): string {
-  const note = stateNote(version);
-  return version.has_local_changes ? `${note} Its files were changed after that commit.` : note;
+export function versionNote(version: RunningVersion): string | null {
+  const changed = version.has_local_changes ? 'The files of this version were changed after its commit.' : null;
+  return [stateNote(version), changed].filter(Boolean).join(' ') || null;
 }
 
 const PARTS: Record<ChangeKind, string> = {

@@ -1,9 +1,12 @@
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 
-from nightdokk.features.updates.models import UpdateStatus
+from nightdokk.features.updates.models import MissingCommit, UpdateStatus
 
 UNKNOWN_COMMIT = "Nightdokk cannot read which commit it runs from."
 _STUCK = (
@@ -18,6 +21,14 @@ InstallationPhase = Literal[
 ]
 
 
+class LastUpdate(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    finished_at: datetime | None
+    count: int
+    commits: tuple[MissingCommit, ...]
+
+
 class Installation(BaseModel):
     model_config = ConfigDict(frozen=True, json_schema_serialization_defaults_required=True)
 
@@ -30,6 +41,7 @@ class Installation(BaseModel):
     start_again: bool = False
     run: str | None = None
     image_command: str | None = None
+    last_update: LastUpdate | None = None
 
     @property
     def is_under_way(self) -> bool:
@@ -37,15 +49,22 @@ class Installation(BaseModel):
 
 
 class InstalledVersion(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel)
+
     commit: str
+    folder: Path | None = None
+    installed_at: datetime | None = None
 
 
 class UpdateRecord(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel)
+
     id: str | None = None
     phase: str
     step: str | None = None
     to: InstalledVersion | None = None
     problem: str | None = None
+    finished_at: datetime | None = None
 
 
 class CommandStatus(BaseModel):
@@ -55,11 +74,30 @@ class CommandStatus(BaseModel):
     command_runs: bool
     supervised: bool
     start_again: bool | None
+    current: InstalledVersion | None = None
+    previous: InstalledVersion | None = None
 
     @property
     def is_stuck(self) -> bool:
         waits = self.update is not None and self.update.phase == "ready"
         return not self.supervised or (waits and not self.command_runs)
+
+
+@dataclass(frozen=True)
+class InstalledChange:
+    before: str
+    after: str
+    folder: Path
+    finished_at: datetime | None
+
+
+def installed_change(status: CommandStatus, running: str | None) -> InstalledChange | None:
+    after, before, update = status.current, status.previous, status.update
+    if after is None or after.folder is None or before is None or after.commit != running:
+        return None
+    is_result = update is not None and update.phase == "done"
+    finished_at = update.finished_at if update and is_result else after.installed_at
+    return InstalledChange(before.commit, after.commit, after.folder, finished_at)
 
 
 def installation_of(status: CommandStatus, running: str | None) -> Installation:

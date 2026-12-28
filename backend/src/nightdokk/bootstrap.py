@@ -315,7 +315,8 @@ def _compose(
     running = installation.RunningVersion(
         version.backend_commit, commit_of_folder, version.status, runtime.image_is_old, is_checkout
     )
-    installation.install(app, runtime.update_command, running)
+    code_in = partial(GitCodeRepository, git_binary)
+    installation.install(app, runtime.update_command, running, code_in)
     return app, service
 
 

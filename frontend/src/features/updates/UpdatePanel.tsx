@@ -1,21 +1,11 @@
-import { useState, type ReactNode } from 'react';
-import { formatAgo } from '@/domain/format';
-import { minutesSince } from '@/domain/remoteAccess';
-import { versionNote, type RunningVersion } from '@/domain/updates';
+import { useState } from 'react';
+import { goesOn } from '@/domain/installation';
 import { useInstallationStore } from '@/store/installation';
 import { useUpdatesStore } from '@/store/updates';
-import { Button, TitledPanel, useNow } from '@/ui';
+import { Button } from '@/ui';
 import { InstallPanel } from './InstallPanel';
-import { VersionLabel } from './VersionLabel';
-
-function Fact({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <div className="grid gap-1 px-4 py-3 sm:grid-cols-[10rem_1fr] sm:gap-4">
-      <dt className="text-style-subheading">{name}</dt>
-      <dd className="text-style-body min-w-0">{children}</dd>
-    </div>
-  );
-}
+import { Problem } from './Problem';
+import { VersionPanel } from './VersionPanel';
 
 function useCheck() {
   const { checkNow } = useUpdatesStore();
@@ -37,59 +27,31 @@ function useCheck() {
   return { checking, problem, check: () => void check() };
 }
 
-function Version({ version, checkButton }: { version: RunningVersion; checkButton: ReactNode }) {
-  const now = useNow();
-  return (
-    <TitledPanel title="Version">
-      <dl className="divide-y divide-divider">
-        <Fact name="Current version">
-          {version.commit ? <span className="text-style-code break-all">{version.commit}</span> : 'Unknown'}
-        </Fact>
-        <Fact name="Status">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="font-semibold">
-                <VersionLabel version={version} />
-              </p>
-              <p className="text-style-caption">{versionNote(version)}</p>
-            </div>
-            {version.commit ? checkButton : null}
-          </div>
-        </Fact>
-        <Fact name="Last successful check">
-          {version.checked_at ? formatAgo(minutesSince(version.checked_at, now)) : 'None since Nightdokk started'}
-        </Fact>
-      </dl>
-    </TitledPanel>
-  );
-}
-
-function VersionFacts({ checkButton }: { checkButton: ReactNode }) {
-  const { version } = useUpdatesStore();
+function useShownVersion() {
+  const { version, lastVersion } = useUpdatesStore();
   const { installation } = useInstallationStore();
-  if (version.status === 'loading') return <p className="text-style-caption">Loading…</p>;
-  if (version.status === 'unavailable') {
-    if (installation.status === 'restarting') return null;
-    return (
-      <p role="alert" className="text-style-body text-danger-text">
-        The version is unavailable: {version.reason}
-      </p>
-    );
-  }
-  return <Version version={version.value} checkButton={checkButton} />;
+  if (version.status === 'ready') return { version: version.value, problem: null };
+  if (goesOn(installation)) return { version: lastVersion, problem: null };
+  return { version: null, problem: version.status === 'unavailable' ? version.reason : null };
 }
 
 export function UpdatePanel() {
-  const { checking, problem, check } = useCheck();
+  const { checking, problem: checkProblem, check } = useCheck();
+  const { version, problem } = useShownVersion();
+  const { installation } = useInstallationStore();
+  const { version: read } = useUpdatesStore();
+  if (read.status === 'loading') return <p className="text-style-caption">Loading…</p>;
   return (
     <div className="space-y-4">
-      <InstallPanel />
-      {problem === null ? null : (
-        <p role="alert" className="text-style-body text-danger-text">
-          Your last check failed: {problem}
-        </p>
-      )}
-      <VersionFacts
+      {version === null ? null : <VersionPanel shortCommit={version.short_commit} installation={installation} />}
+      <InstallPanel
+        version={version}
+        versionProblem={
+          <>
+            {problem === null ? null : <Problem>The version is unavailable: {problem}</Problem>}
+            {checkProblem === null ? null : <Problem>Your last check failed: {checkProblem}</Problem>}
+          </>
+        }
         checkButton={
           <Button disabled={checking} onClick={check}>
             {checking ? 'Checking…' : 'Check now'}

@@ -28,6 +28,7 @@ const installation = fc.record({
   start_again: fc.boolean(),
   run: fc.option(fc.constantFrom('one', 'two')),
   image_command: fc.constantFrom(null, 'npm run image:build'),
+  last_update: fc.constant(null),
 }) satisfies fc.Arbitrary<Installation>;
 
 const idle = installation.filter(({ phase }) => !UNDER_WAY.includes(phase));
@@ -39,7 +40,9 @@ it('calls silence a restart only during an update, counted from its beginning', 
     fc.property(installation, fc.array(fc.nat(), { minLength: 1 }), (last, times) => {
       const silent = times.reduce((reading, now) => afterSilence(reading, 'no answer', now), read(last));
       expect(viewOf(silent)).toEqual(
-        UNDER_WAY.includes(last.phase) ? { status: 'restarting', since: times[0] } : { status: 'unavailable', reason: 'no answer' },
+        UNDER_WAY.includes(last.phase)
+          ? { status: 'restarting', since: times[0], value: last }
+          : { status: 'unavailable', reason: 'no answer' },
       );
     }),
   );
