@@ -322,8 +322,9 @@ test('an older commit is installed only when asked, and only from main', async (
 });
 
 test('a version that does not fit the database or cannot update again is refused', async (context) => {
-  const { command, remote, databasePath, programs } = updater(context);
+  const { command, first, remote, databasePath, programs } = updater(context);
   saveMigrations(databasePath, ['001_first.sql', '299901010000_later.sql']);
+  assert.match((await command().run({ to: first })).problem, /299901010000_later\.sql/);
   commit(remote, { 'version.txt': 'second' });
   assert.match((await command().run()).problem, /299901010000_later\.sql/);
   rmSync(databasePath);

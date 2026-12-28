@@ -73,9 +73,9 @@ export class Installer {
       ...from,
     );
     const commit = await this.#choose(folder, running, to);
-    if (!always && commit === running.commit) return null;
     await this.#git(folder, 'checkout', '--quiet', '--detach', commit);
     this.#checkFits(folder, databasePath);
+    if (!always && commit === running.commit) return null;
 
     await this.#build(folder);
     this.#step('trying the new version on a copy of the database');
