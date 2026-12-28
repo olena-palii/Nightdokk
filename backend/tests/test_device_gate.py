@@ -1,5 +1,8 @@
+import re
+from base64 import b64encode
 from collections.abc import AsyncIterator
 from datetime import timedelta
+from hashlib import sha256
 
 import pytest
 from httpx2 import ASGITransport, AsyncClient, Response
@@ -68,6 +71,18 @@ async def test_a_link_connects_one_device_and_only_when_it_is_confirmed(site: Si
     site.client.cookies.clear()
     assert _is_refused(await site.client.post(link, headers=ORIGIN))
     assert _is_refused(await site.client.get(link))
+
+
+async def test_the_browser_may_run_only_the_script_of_the_connect_page(site: Site) -> None:
+    page = await site.client.get(site.gate.new_link())
+
+    (script,) = re.findall(r"<script>(.*?)</script>", page.text, re.DOTALL)
+    allowed = b64encode(sha256(script.encode()).digest()).decode()
+    policy = page.headers["content-security-policy"].split("; ")
+    assert "default-src 'none'" in policy
+    assert [part for part in policy if part.startswith("script-src")] == [
+        f"script-src 'sha256-{allowed}'"
+    ]
 
 
 async def test_a_browser_gets_a_page_that_says_a_used_link_needs_a_new_one(site: Site) -> None:

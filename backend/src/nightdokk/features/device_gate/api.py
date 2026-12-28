@@ -1,4 +1,6 @@
 import asyncio
+from base64 import b64encode
+from hashlib import sha256
 from http import HTTPStatus
 from typing import Any
 
@@ -24,10 +26,23 @@ _READING = frozenset({"GET", "HEAD"})
 _REFUSED = (
     "Nothing to see here. If you opened a link, it was used or has expired. Ask for a new one.\n"
 )
+_CONNECTING = """
+const button = document.querySelector("button");
+document.querySelector("form").addEventListener("submit", () => {
+  button.disabled = true;
+  button.textContent = "Connecting…";
+  document.querySelector("[role=status]").textContent = "Connecting…";
+});
+addEventListener("pageshow", (event) => {
+  if (event.persisted) location.reload();
+});
+"""
+_CONNECTING_HASH = b64encode(sha256(_CONNECTING.encode()).digest()).decode()
 _OWN_HEADERS = {
     "Cache-Control": "no-store",
     "Content-Security-Policy": (
-        "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'"
+        f"default-src 'none'; script-src 'sha256-{_CONNECTING_HASH}'; style-src 'unsafe-inline'; "
+        "form-action 'self'; frame-ancestors 'none'"
     ),
 }
 _SHARED_HEADERS = {
@@ -96,6 +111,29 @@ button {
   cursor: pointer;
 }
 button:hover { background: #2444a3 }
+button:disabled { background: var(--button); cursor: progress }
+button:disabled::before {
+  content: "";
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.5em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -0.125em;
+  animation: turn 1s linear infinite;
+}
+[role=status] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@keyframes turn { to { transform: rotate(1turn) } }
+@media (prefers-reduced-motion: reduce) { button:disabled::before { animation: none } }
 button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px }
 """
 
@@ -126,7 +164,9 @@ def _connect_page(ends: str) -> str:
 <h1>Connect this device</h1>
 <p>This link works once. This browser then stays connected
 until {ends}, for 30 days at most.</p>
-<form method="post"><button>Connect</button></form>""",
+<form method="post"><button>Connect</button></form>
+<p role="status"></p>
+<script>{_CONNECTING}</script>""",
     )
 
 
