@@ -12,6 +12,11 @@
       @slot;
     }
   }
+  @container (width < 960px) and (640px <= height < 760px) {
+    .run-split & {
+      @slot;
+    }
+  }
 }
 @custom-variant panel-tight {
   @container (height < 440px) {
