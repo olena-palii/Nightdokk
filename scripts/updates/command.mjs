@@ -117,7 +117,13 @@ export class UpdateCommand {
       const state = store.read();
       removeUnused(this.#versions, keptFolders(state));
       const running = await this.#runningVersion(state, runningCommit, installer);
-      const installed = await installer.install({ project: this.#project, running, databasePath: this.#databasePath, to });
+      const installed = await installer.install({
+        project: this.#project,
+        running,
+        databasePath: this.#databasePath,
+        to,
+        always: isOpen(state.update),
+      });
       if (this.#programs.stopReason) throw new Error(this.#programs.stopReason);
       if (!running.isSaved && (await installer.commitOf(running.folder)) !== running.commit)
         throw new Error(`${running.folder} has other code now, so a failed update could not go back. Run npm start again and then update`);

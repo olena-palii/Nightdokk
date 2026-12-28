@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { imageSourceHash } from '../image-label.mjs';
 import { readPages } from '../site.mjs';
-import { isInstalled, unknownMigrations } from './choice.mjs';
+import { isInstalled, isLost, unknownMigrations } from './choice.mjs';
 import { holdLock, isOpen, UpdateStore, versionsFolder } from './store.mjs';
 
 const POLL_MS = 1_000;
@@ -190,11 +190,12 @@ export class VersionSwitch {
     if (this.#open) {
       const { id, from, project, to } = this.#open;
       const healthy = this.#failure ? from : to;
-      const versions = this.#failure ? {} : { project, current: to, previous: from };
+      const versions = this.#failure ? null : { project, current: to, previous: from };
       const result = { ...this.#resultOf(folder), finishedAt: new Date().toISOString() };
       this.#unsaved = (state) => {
         const change = state.update.id === id ? result : { from: healthy };
-        return { ...state, ...versions, update: { ...state.update, ...change } };
+        const kept = isLost(state.current) ? { current: null } : {};
+        return { ...state, ...(versions ?? kept), update: { ...state.update, ...change } };
       };
       this.#saveResult();
       console.log(this.#failure ? 'The version before the update is running again' : `Version ${to.commit.slice(0, 7)} is running`);

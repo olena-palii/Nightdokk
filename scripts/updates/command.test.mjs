@@ -256,6 +256,21 @@ test('a new update can be prepared while one is tried, and replaces it only when
   assert.deepEqual(folders().sort(), [corrected.to, later.to].map(({ folder }) => path.basename(folder)).sort());
 });
 
+for (const phase of ['ready', 'trying']) {
+  test(`asking for the running version takes the place of an update that is "${phase}"`, async (context) => {
+    const { project, first, command, remote, state, versions } = updater(context);
+    commit(remote, { 'version.txt': 'second' });
+    const other = await command().run();
+    const store = new UpdateStore(versions);
+    context.after(() => store.close());
+    const from = { commit: first, folder: project };
+    store.change((found) => ({ ...found, update: { ...found.update, phase, ...(phase === 'trying' && { from }) } }));
+    await command().run({ to: first });
+    assert.deepEqual([state().update.phase, state().update.to.commit], [phase, first]);
+    assert.notEqual(state().update.to.folder, other.to.folder);
+  });
+}
+
 test('a folder that no longer has the running version is not left for an update', async (context) => {
   const { command, project, remote, first, folders, programs } = updater(context);
   commit(remote, { 'version.txt': 'second' });

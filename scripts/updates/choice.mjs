@@ -8,6 +8,10 @@ export function isInstalled(versions, folder) {
   return path.dirname(folder) === versions;
 }
 
+export function isLost(version) {
+  return Boolean(version) && !existsSync(version.folder);
+}
+
 export function chosenVersion(databasePath, project) {
   const versions = versionsFolder(databasePath);
   if (!existsSync(path.join(versions, 'state.db'))) return null;
@@ -15,8 +19,7 @@ export function chosenVersion(databasePath, project) {
   const state = store.read();
   store.close();
   if (state.project !== project) return null;
-  const isLost = state.current && !existsSync(state.current.folder);
-  return isLost && isOpen(state.update) ? null : state.current;
+  return isLost(state.current) && isOpen(state.update) ? null : state.current;
 }
 
 export function unknownMigrations(databasePath, folder) {
