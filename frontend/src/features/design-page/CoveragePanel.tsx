@@ -14,8 +14,8 @@ export function CoveragePanel({ design }: { design: Design }) {
       <Part title="Points without a task" note={`${String(points.length - open.length)} of ${String(points.length)} points have a task.`}>
         {open.length > 0 ? (
           <ul className="list-disc space-y-1 pl-5 text-style-body">
-            {open.map(({ text }) => (
-              <li key={text}>{withoutBullet(text)}</li>
+            {open.map(({ section, text }) => (
+              <li key={`${section} ${text}`}>{withoutBullet(text)}</li>
             ))}
           </ul>
         ) : null}
