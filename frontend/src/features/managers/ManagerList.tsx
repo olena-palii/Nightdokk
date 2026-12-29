@@ -76,15 +76,16 @@ function LastChange({ manager }: { manager: Manager }) {
 
 export interface ManagerListProps {
   managers: readonly Manager[];
+  archived: boolean;
   selectedId: string | undefined;
   onSelect: (id: string) => void;
 }
 
-export function ManagerList({ managers, selectedId, onSelect }: ManagerListProps) {
+export function ManagerList({ managers, archived, selectedId, onSelect }: ManagerListProps) {
   const planOf = usePlanOf();
   const severalProjects = useShowsSeveralProjects();
   const columns: (RowColumn<Manager> | false)[] = [
-    {
+    !archived && {
       id: 'state',
       label: 'State',
       width: 'w-12',
@@ -96,8 +97,15 @@ export function ManagerList({ managers, selectedId, onSelect }: ManagerListProps
     { id: 'name', label: 'Manager', width: 'w-[25%]', cell: (manager) => <ManagerName manager={manager} onSelect={onSelect} /> },
     {
       id: 'status',
-      label: 'Status',
-      cell: (manager) => <ManagerNow manager={manager} plan={planOf(manager)} />,
+      label: archived ? 'Goal' : 'Status',
+      cell: (manager) =>
+        archived ? (
+          <span title={manager.goal} className="block truncate text-style-caption">
+            {manager.goal}
+          </span>
+        ) : (
+          <ManagerNow manager={manager} plan={planOf(manager)} />
+        ),
     },
     { id: 'stage', label: 'Progress', width: 'w-28', cell: (manager) => <DoneCount manager={manager} /> },
     severalProjects && {
@@ -110,13 +118,14 @@ export function ManagerList({ managers, selectedId, onSelect }: ManagerListProps
         </span>
       ),
     },
-    { id: 'time', label: 'Last change', width: 'w-28', align: 'right', cell: (manager) => <LastChange manager={manager} /> },
+    !archived && { id: 'time', label: 'Last change', width: 'w-28', align: 'right', cell: (manager) => <LastChange manager={manager} /> },
   ];
   const attention = (manager: Manager) => STATE_ORDER.indexOf(planOf(manager).state);
   return (
     <RowList
-      rows={[...managers].sort((a, b) => attention(a) - attention(b))}
+      rows={archived ? managers : [...managers].sort((a, b) => attention(a) - attention(b))}
       columns={columns.filter((column) => column !== false)}
+      dayOf={archived ? (manager) => manager.archivedOn ?? '' : undefined}
       selectedId={selectedId}
       onSelect={onSelect}
     />

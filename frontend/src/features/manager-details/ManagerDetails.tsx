@@ -1,10 +1,12 @@
 import type { Manager } from '@/domain/managers';
+import { dayHeading } from '@/domain/runDays';
 import type { ManagerTab } from '@/domain/route';
+import { ManagerSettingsTab } from '@/features/manager-settings/ManagerSettingsTab';
 import { ProofTab } from '@/features/manager-proof/ProofTab';
 import { RecordLink } from '@/features/linked-text/LinkedText';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
 import { useBoardsStore } from '@/store/boards';
-import { Button, Panel, Portrait, SPLIT_ROOM, Tabs, useKeptScroll, useMediaQuery, type TabItem } from '@/ui';
+import { Button, Panel, Glyph, Portrait, SPLIT_ROOM, Tabs, useKeptScroll, useMediaQuery, type TabItem } from '@/ui';
 import { LogTab } from './LogTab';
 import { ManagerOverview } from './ManagerOverview';
 import { PlanTab } from './PlanTab';
@@ -14,6 +16,7 @@ const TABS: readonly TabItem<ManagerTab>[] = [
   { id: 'plan', label: 'Plan' },
   { id: 'log', label: 'Log' },
   { id: 'proof', label: 'Proof of work' },
+  { id: 'settings', label: 'Settings', icon: <Glyph name="settings" size={16} />, atEnd: true },
 ];
 
 interface OpenTab {
@@ -32,6 +35,8 @@ function TabContent({ manager, tab, proofId }: OpenTab) {
       return <LogTab manager={manager} />;
     case 'proof':
       return <ProofTab manager={manager} proofId={proofId} />;
+    case 'settings':
+      return <ManagerSettingsTab manager={manager} />;
   }
 }
 
@@ -72,6 +77,7 @@ export function ManagerDetails({ manager, tab, proofId, onTabChange, onClose }: 
               Board {board.key} {board.name}
             </RecordLink>
           ) : null}
+          {manager.archivedOn ? <span>archived {dayHeading(manager.archivedOn).date}</span> : null}
         </p>
       </header>
       <Tabs label="Manager details" tabs={TABS} value={tab} onChange={onTabChange} className="shrink-0 px-3" />

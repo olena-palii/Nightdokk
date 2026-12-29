@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useLayoutEffect, useState, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { CountBadge } from './Badge';
 import { cx, focusRing } from './cx';
 import { InPageHead } from './PageFrame';
@@ -9,6 +9,8 @@ export interface TabItem<T extends string> {
   label: string;
   shortLabel?: string;
   count?: number;
+  icon?: ReactNode;
+  atEnd?: boolean;
 }
 
 export interface TabsProps<T extends string> {
@@ -120,8 +122,10 @@ export function Tabs<T extends string>({ label, tabs, value, onChange, className
               selected
                 ? 'tab-selected bg-tab-current font-semibold text-tab-current-text'
                 : 'border-transparent text-text-secondary hover:border-border-strong hover:text-heading',
+              tab.atEnd && 'ml-auto',
               focusRing,
             )}>
+            {tab.icon}
             {tab.shortLabel === undefined ? (
               <span>{tab.label}</span>
             ) : (

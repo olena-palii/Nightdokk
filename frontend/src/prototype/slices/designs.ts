@@ -11,6 +11,7 @@ import {
   type NewIdea,
 } from '@/domain/designs';
 import { updateById } from '@/domain/lists';
+import { renameManager } from '@/domain/managerDesigns';
 import { NOW, TODAY } from '@/domain/today';
 import { INITIAL_DESIGNS, LAST_DESIGN_NUMBER } from '@/mocks/designs';
 import type { DesignsStore } from '@/store/designs';
@@ -38,6 +39,11 @@ export function useMockDesigns() {
 
   const removeIdea = useCallback((id: string) => setBook((previous) => withdrawIdea(previous, id)), []);
 
+  const renameManagerOf = useCallback(
+    (from: string, to: string) => setBook((previous) => ({ ...previous, designs: renameManager(previous.designs, from, to) })),
+    [],
+  );
+
   const actions = useMemo<Omit<DesignsStore, 'designs' | 'createIdea'>>(
     () => ({
       write: (id, version) => change(id, (design) => writeDesign(design, { ...version, at: AT })),
@@ -49,5 +55,5 @@ export function useMockDesigns() {
   );
 
   const store = useMemo<DesignsStore>(() => ({ designs: book.designs, createIdea, ...actions }), [book.designs, createIdea, actions]);
-  return { store, removeIdea };
+  return { store, removeIdea, renameManager: renameManagerOf };
 }
