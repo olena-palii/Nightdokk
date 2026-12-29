@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { askSuggested } from '@/test/askSuggested';
 import { PrototypeApp } from './PrototypeShell';
@@ -155,6 +155,23 @@ describe('the chat with a manager', () => {
     expect(screen.getByRole('dialog', { name: 'Statement import · Manager' })).toHaveTextContent(
       'Every task gets the default orchestrator profile',
     );
+  });
+
+  it('shows what the manager recommends on the question of a run', () => {
+    open('#/run/run-105/chat');
+    const recommended = screen.getByText('Manager recommends').closest('button');
+    expect(recommended).toHaveTextContent('Keep full 6-decimal precision');
+  });
+
+  it('shows no advice of an archived manager', () => {
+    open('#/managers/statement-import/settings');
+    press('Archive the manager');
+    act(() => {
+      window.history.replaceState(null, '', '#/run/run-105/chat');
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(screen.getAllByText(/Keep full 6-decimal precision/)).not.toHaveLength(0);
+    expect(screen.queryByText('Manager recommends')).toBeNull();
   });
 
   it('writes your answers to the chat as one message', () => {

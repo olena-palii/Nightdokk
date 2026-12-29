@@ -9,6 +9,7 @@ interface QuestionOption {
 
 interface Recommendation {
   option: string;
+  by?: string;
   reason: string;
 }
 
@@ -113,7 +114,7 @@ export function QuestionPrompt({
                   {recommended?.option === option.key ? (
                     <>
                       {' '}
-                      <Badge tone="run">Recommended</Badge>
+                      <Badge tone="run">{recommended.by ? `${recommended.by} recommends` : 'Recommended'}</Badge>
                       <span className="mt-1 block text-style-caption">{recommended.reason}</span>
                     </>
                   ) : null}

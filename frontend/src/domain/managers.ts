@@ -88,6 +88,12 @@ export interface Manager {
   questions: readonly OpenQuestion[];
 }
 
+export interface RunAdvice {
+  managerId: string;
+  option: string;
+  reason: string;
+}
+
 export function currentWave(waves: readonly PlanWave[]): PlanWave | null {
   return waves.find((wave) => wave.rows.some((row) => row.state !== 'done')) ?? null;
 }
