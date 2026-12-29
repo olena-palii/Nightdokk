@@ -162,6 +162,16 @@ describe('links to a design', () => {
     expect(places.getByText(/Changed in version 7/)).toBeVisible();
   });
 
+  it('lists the points of a design that have no task, and the tasks whose line changed', () => {
+    open('#/designs/note-28');
+    const uncovered = screen.getByRole('region', { name: 'Points without a task' });
+    expect(uncovered).toHaveTextContent('The page works on a phone');
+    expect(uncovered).not.toHaveTextContent('Totals match');
+    const moved = screen.getByRole('region', { name: 'Changed after the task was made' });
+    expect(within(moved).getAllByRole('listitem')).toHaveLength(1);
+    expect(moved).toHaveTextContent('GC-8');
+  });
+
   it('leads from the details of a task to its design', () => {
     open('#/boards/brd-1');
     click('Keyboard shortcut for inbox triage');
