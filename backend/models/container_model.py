@@ -33,6 +33,7 @@ class Protection(StrEnum):
     TIME_LIMITS = "a Podman call that hangs is given up"
     CREATED_FIRST = "a container is created before it is started"
     UNSTARTED_REMOVED = "a container that never started is removed, not stopped"
+    PROXY_FIRST = "a proxy is removed before the container that leads to it"
     UNSTARTED_NOT_FOLLOWED = "a restart does not follow a container that never started"
 
 
@@ -144,6 +145,18 @@ class Model:
             return container
         return container._replace(agent=False, proxy=False, removed=True, late=False)
 
+    def half_removed(self, container: Container) -> Container:
+        if self.has(Protection.PROXY_FIRST):
+            return container._replace(proxy=False)
+        return container._replace(agent=False, removed=True, late=False)
+
+    def cannot_remove(self, s: State, number: int, who: str, left: State) -> Iterator[Step]:
+        if s.stop_failures:
+            left = left._replace(stop_failures=s.stop_failures - 1)
+            yield Step(f"{who} cannot remove {number}", left)
+            half = self.half_removed(s.container(number))
+            yield Step(f"{who} removes half of {number}", left.with_container(number, half))
+
     def work(self, s: State, actor: str, done: State, failed: State) -> Iterator[Step]:
         (number, kind), *rest = _todo(s, actor)
         container = s.container(number)
@@ -151,9 +164,7 @@ class Model:
             case "agent" if not container.started and self.has(Protection.UNSTARTED_REMOVED):
                 gone = s.with_container(number, self.without_container(container))
                 yield Step(f"{actor} removes {number}", _go_on(gone, actor, done, tuple(rest)))
-                if s.stop_failures:
-                    left = failed._replace(stop_failures=s.stop_failures - 1)
-                    yield Step(f"{actor} cannot remove {number}", left)
+                yield from self.cannot_remove(s, number, actor, failed)
             case "agent":
                 stopped = s.with_container(number, container._replace(agent=False))
                 todo: Todo = ((number, "proxy"), *rest)
@@ -233,9 +244,7 @@ class Model:
         container = s.container(number)._replace(started=False)
         gone = over.with_container(number, self.without_container(container))
         yield Step(f"the failed launch removes {number}", gone)
-        if s.stop_failures:
-            left = over._replace(stop_failures=s.stop_failures - 1)
-            yield Step(f"the failed launch cannot remove {number}", left)
+        yield from self.cannot_remove(s, number, "the failed launch", over)
 
     def _creates(self, s: State, over: State) -> Iterator[Step]:
         number = len(s.containers) + 1

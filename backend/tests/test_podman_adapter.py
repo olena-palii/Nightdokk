@@ -3,7 +3,7 @@ import itertools
 import json
 import re
 import shlex
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 from dataclasses import replace
 from functools import partial
 from pathlib import Path, PurePosixPath
@@ -88,9 +88,10 @@ def _spec(path: Path) -> ContainerSpec:
     return ContainerSpec(uuid4(), uuid4(), "image", path, path, ("codex", "exec"), "codex", EGRESS)
 
 
-def _removal(network: str) -> tuple[str, ...]:
+def _removal(network: str) -> list[tuple[str, ...]]:
+    remove = ("/configured/podman", "rm", "--force", "--time", "0")
     label = f"label=nightdokk.egress={network}"
-    return ("/configured/podman", "rm", "--force", "--time", "0", "--filter", label)
+    return [(*remove, "--ignore", "--", network), (*remove, "--filter", label)]
 
 
 def test_start_mounts_only_session_directories(tmp_path: Path) -> None:
@@ -279,6 +280,22 @@ def test_a_proxy_whose_log_hangs_is_given_up(tmp_path: Path) -> None:
     assert monotonic() - begun < 30
 
 
+def test_a_log_program_that_ignores_the_request_to_end_is_killed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("nightdokk.adapters.podman_commands.TERMINATE_SECONDS", 0.2)
+    podman = tmp_path / "podman"
+    wait = "i=0; while [ $i -lt 40 ]; do sleep 1; i=$((i + 1)); done"
+    podman.write_text(f"#!/bin/sh\ntrap '' TERM\necho ready\n{wait}\n")
+    podman.chmod(0o755)
+    begun = monotonic()
+    lines = follow_within((str(podman), "logs"), 60)
+    assert next(lines) == "ready\n"
+    assert isinstance(lines, Generator)
+    lines.close()
+    assert monotonic() - begun < 30
+
+
 @pytest.mark.parametrize("hangs", ["create", "start"])
 def test_a_launch_that_hangs_is_given_up_and_removed(tmp_path: Path, hangs: str) -> None:
     calls: list[tuple[str, ...]] = []
@@ -295,7 +312,7 @@ def test_a_launch_that_hangs_is_given_up_and_removed(tmp_path: Path, hangs: str)
     with pytest.raises(NodeTimeoutError):
         node.start_container(_spec(tmp_path))
     network = calls[0][-1]
-    assert calls[-2] == _removal(network)
+    assert calls[-3:-1] == _removal(network)
     assert "info" not in [call[1] for call in calls]
 
 
@@ -454,8 +471,8 @@ def test_failed_start_names_an_undelegated_cgroup_controller(
     with pytest.raises(RuntimeError, match=message):
         node.start_container(_spec(tmp_path))
     network = calls[0][-1]
-    assert calls[-2:] == [
-        _removal(network),
+    assert calls[-3:] == [
+        *_removal(network),
         ("/configured/podman", "network", "ls", "--quiet", "--filter", f"name=^{network}$"),
     ]
 
@@ -511,7 +528,7 @@ def test_removing_a_session_container_removes_its_proxy_and_network() -> None:
     _node(fake).remove_container("session-container")
     assert fake.calls[1:] == [
         ("/configured/podman", "rm", "--ignore", "--", "session-container"),
-        _removal("nightdokk-egress-1"),
+        *_removal("nightdokk-egress-1"),
         ("/configured/podman", "network", "ls", "--quiet", "--filter", "name=^nightdokk-egress-1$"),
         ("/configured/podman", "network", "rm", "--", "nightdokk-egress-1"),
     ]
@@ -519,13 +536,42 @@ def test_removing_a_session_container_removes_its_proxy_and_network() -> None:
 
 def test_discarding_a_container_removes_it_even_if_it_has_just_started() -> None:
     fake = FakePodman()
-    fake.responses["ps"] = json.dumps([{"Labels": {"nightdokk.egress": "nightdokk-egress-1"}}])
+    fake.responses["ps"] = "[]"
     fake.responses["rm"] = ""
     _node(fake).discard_container("one")
-    assert fake.calls[1:3] == [
-        ("/configured/podman", "rm", "--force", "--time", "0", "--ignore", "--", "one"),
-        _removal("nightdokk-egress-1"),
+    assert fake.calls[1:] == [
+        ("/configured/podman", "rm", "--force", "--time", "0", "--ignore", "--", "one")
     ]
+
+
+@pytest.mark.parametrize("failing", [1, 2])
+def test_a_discard_that_failed_halfway_can_be_repeated_until_the_proxy_is_gone(
+    failing: int,
+) -> None:
+    network = "nightdokk-egress-1"
+    left = ["one", network]
+    removals = 0
+
+    def podman(arguments: tuple[str, ...]) -> str:
+        nonlocal removals
+        if arguments[1] == "ps":
+            return json.dumps([{"Labels": {"nightdokk.egress": network}}] if "one" in left else [])
+        if arguments[1] == "rm":
+            removals += 1
+            if removals == failing:
+                raise NodeTimeoutError
+            gone = {network, "one"} if "--filter" in arguments else {arguments[-1]}
+            left[:] = [name for name in left if name not in gone]
+        return ""
+
+    node = LocalPodmanNode(
+        Path("/configured/podman"), INSTANCE, limits=NO_DISK_GUARD, commands=PodmanCommands(podman)
+    )
+    with pytest.raises(NodeTimeoutError):
+        node.discard_container("one")
+    assert "one" in left
+    node.discard_container("one")
+    assert left == []
 
 
 def test_a_proxy_that_does_not_start_fails_the_launch_and_is_removed(tmp_path: Path) -> None:
@@ -541,6 +587,7 @@ def test_a_proxy_that_does_not_start_fails_the_launch_and_is_removed(tmp_path: P
         "create",
         "start",
         "logs",
+        "rm",
         "rm",
         "network",
         "network",

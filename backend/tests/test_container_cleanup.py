@@ -532,13 +532,34 @@ def test_nothing_else_changes_the_containers_of_a_session_during_a_removal(
     assert len(changed) == 1
 
 
-def test_a_check_that_is_being_started_is_never_taken_for_a_leftover(lifecycle: Lifecycle) -> None:
+def _check_container(lifecycle: Lifecycle) -> str:
     service, session, execution, _, _ = lifecycle
     folder = service.artifact_directory(session.id)
     policy = EgressPolicy(frozenset())
-    check = execution.start_container(
+    return execution.start_container(
         ContainerSpec(UUID(int=1), session.node_id, "image", folder, folder, ("sh",), "x", policy)
     )
+
+
+def test_a_check_that_never_starts_is_discarded_after_the_next_removal(
+    lifecycle: Lifecycle,
+) -> None:
+    service, _, execution, _, _ = lifecycle
+    check = _check_container(lifecycle)
+    execution.unstarted.add(check)
+    cleanup = ContainerCleanup(service)
+    cleanup.remove_finished()
+    cleanup.stop_unneeded()
+    assert execution.discarded == []
+
+    cleanup.remove_finished()
+    cleanup.stop_unneeded()
+    assert execution.discarded == [check]
+
+
+def test_a_check_that_is_being_started_is_never_taken_for_a_leftover(lifecycle: Lifecycle) -> None:
+    service, _, execution, _, _ = lifecycle
+    check = _check_container(lifecycle)
     cleanup = ContainerCleanup(service)
     execution.unstarted.add(check)
     cleanup.remove_finished()

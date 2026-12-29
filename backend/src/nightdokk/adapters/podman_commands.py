@@ -8,6 +8,7 @@ from nightdokk.core.ports import NodeTimeoutError
 
 ANSWER_SECONDS = 5
 COMMAND_SECONDS = 30
+TERMINATE_SECONDS = 5
 _LONGER_LIMITS = {"create": 300, "start": 60}
 
 type PodmanRunner = Callable[[tuple[str, ...]], str]
@@ -77,6 +78,10 @@ def follow_within(arguments: tuple[str, ...], seconds: float | None) -> Iterator
                 timer.cancel()
             if process.poll() is None:
                 process.terminate()
+                try:
+                    process.wait(TERMINATE_SECONDS)
+                except subprocess.TimeoutExpired:
+                    process.kill()
 
 
 @dataclass(frozen=True)

@@ -35,6 +35,7 @@ class ContainerCleanup:
         self._clock = sessions.host.clock
         self._failures: dict[UUID, tuple[int, datetime]] = {}
         self._left_over: set[str] = set()
+        self._unstarted: set[str] = set()
         self._reports_missed: Counter[str] = Counter()
 
     def stop_left_over(self) -> None:
@@ -101,7 +102,10 @@ class ContainerCleanup:
             if found.id in self._left_over:
                 with _logged(found.session_id):
                     self._execution.remove_container(found.id)
-        self._left_over |= {found.id for found in others if found.started}
+        unstarted = {found.id for found in others if not found.started}
+        abandoned = unstarted & self._unstarted
+        self._left_over |= {found.id for found in others if found.started} | abandoned
+        self._unstarted = unstarted
 
     def _remove_ended(self, session: Session) -> None:
         if session.state in _READING:

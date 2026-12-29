@@ -323,8 +323,9 @@ class LocalPodmanNode:
         return next((c.Labels.get(EGRESS_LABEL) for c in _Listings.validate_json(found)), None)
 
     def _remove_egress(self, network: str) -> None:
-        label = f"label={EGRESS_LABEL}={network}"
-        self._invoke("rm", "--force", "--time", "0", "--filter", label)
+        remove = ("rm", "--force", "--time", "0")
+        self._invoke(*remove, "--ignore", "--", network)
+        self._invoke(*remove, "--filter", f"label={EGRESS_LABEL}={network}")
         if self._invoke("network", "ls", "--quiet", "--filter", f"name=^{network}$").strip():
             self._invoke("network", "rm", "--", network)
 
@@ -361,16 +362,16 @@ class LocalPodmanNode:
         self._invoke("stop", "--ignore", "--", container_id)
 
     def remove_container(self, container_id: str) -> None:
-        self._remove(container_id)
-
-    def discard_container(self, container_id: str) -> None:
-        self._remove(container_id, "--force", "--time", "0")
-
-    def _remove(self, container_id: str, *options: str) -> None:
         network = self._egress_network(container_id)
-        self._invoke("rm", *options, "--ignore", "--", container_id)
+        self._invoke("rm", "--ignore", "--", container_id)
         if network is not None:
             self._remove_egress(network)
+
+    def discard_container(self, container_id: str) -> None:
+        network = self._egress_network(container_id)
+        if network is not None:
+            self._remove_egress(network)
+        self._invoke("rm", "--force", "--time", "0", "--ignore", "--", container_id)
 
     def inspect_container(self, container_id: str) -> ContainerInfo:
         raw = self._invoke("container", "inspect", "--format", "{{json .}}", "--", container_id)
