@@ -9,7 +9,8 @@ from uuid import uuid4
 
 import pytest
 
-from nightdokk.adapters.podman import LocalPodmanNode, PodmanCommands, PodmanLimits
+from nightdokk.adapters.podman import LocalPodmanNode, PodmanLimits
+from nightdokk.adapters.podman_commands import PodmanCommands
 from nightdokk.adapters.providers.antigravity import AntigravityProvider
 from nightdokk.core.egress import EgressPolicy
 from nightdokk.core.ports import ContainerSpec, LockedPath

@@ -48,7 +48,7 @@ class ContainerCleanup:
         live = [
             container
             for container in self._execution.list_managed_containers()
-            if container.running or container.network_open
+            if container.running or container.network_open or not container.started
         ]
         owners = {container.session_id for container in live}
         self._failures = {key: value for key, value in self._failures.items() if key in owners}
@@ -58,8 +58,12 @@ class ContainerCleanup:
             self._try(session_id, partial(self._sessions.change_containers, session_id, stop))
         for container in live:
             if container.id in self._left_over and container.session_id not in known:
-                stop_it = partial(self._execution.stop_container, container.id)
-                self._try(container.session_id, stop_it)
+                stop_it = (
+                    self._execution.stop_container
+                    if container.started
+                    else self._execution.discard_container
+                )
+                self._try(container.session_id, partial(stop_it, container.id))
 
     def _knows(self, session_id: UUID) -> bool:
         try:
@@ -97,7 +101,7 @@ class ContainerCleanup:
             if found.id in self._left_over:
                 with _logged(found.session_id):
                     self._execution.remove_container(found.id)
-        self._left_over |= {found.id for found in others}
+        self._left_over |= {found.id for found in others if found.started}
 
     def _remove_ended(self, session: Session) -> None:
         if session.state in _READING:

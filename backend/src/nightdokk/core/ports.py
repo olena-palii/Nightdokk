@@ -340,6 +340,7 @@ class ContainerInfo:
     running: bool
     exit_code: int | None
     network_open: bool = False
+    started: bool = True
 
 
 class NodeTimeoutError(RuntimeError):
@@ -363,6 +364,8 @@ class ExecutionNodePort(Protocol):
     def stop_container(self, container_id: str) -> None: ...
 
     def remove_container(self, container_id: str) -> None: ...
+
+    def discard_container(self, container_id: str) -> None: ...
 
     def release_network(self, container_id: str) -> NetworkBlockedPayload | None: ...
 

@@ -6,7 +6,8 @@ from uuid import uuid4
 
 import pytest
 
-from nightdokk.adapters.podman import LocalPodmanNode, PodmanCommands, PodmanLimits
+from nightdokk.adapters.podman import LocalPodmanNode, PodmanLimits
+from nightdokk.adapters.podman_commands import PodmanCommands
 from nightdokk.core.egress import EgressPolicy
 from nightdokk.core.ports import ContainerSpec
 
@@ -67,3 +68,44 @@ def test_hardened_container_keeps_the_provider_volume_and_no_self_update(tmp_pat
         for container in containers:
             node.remove_container(container)
         _podman(PODMAN, "volume", "rm", "--force", volume)
+
+
+def test_a_container_that_never_started_is_recognised_and_cannot_start_later(
+    tmp_path: Path,
+) -> None:
+    assert PODMAN is not None
+    podman = PODMAN
+
+    def without_the_last_start(arguments: tuple[str, ...]) -> str:
+        if arguments[1] == "start" and "--userns=keep-id:uid=1000,gid=1000" in last_created:
+            raise KeyboardInterrupt
+        if arguments[1] == "create":
+            last_created[:] = arguments
+        if not cleaning and (arguments[1] == "rm" or arguments[1:3] == ("network", "ls")):
+            return ""
+        return _podman(*arguments)
+
+    last_created: list[str] = []
+    cleaning: list[bool] = []
+    node = LocalPodmanNode(
+        Path(podman),
+        uuid4(),
+        limits=PodmanLimits(min_free_bytes=0),
+        commands=PodmanCommands(without_the_last_start),
+    )
+    egress = EgressPolicy(frozenset())
+    command = ("/bin/sh", "-c", "sleep 60")
+    spec = ContainerSpec(uuid4(), uuid4(), IMAGE, tmp_path, tmp_path, command, None, egress=egress)
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            node.start_container(spec)
+        (left,) = node.list_managed_containers()
+        assert (left.started, left.running, left.exit_code) == (False, False, 0)
+        assert not node.inspect_container(left.id).started
+    finally:
+        cleaning.append(True)
+        for found in node.list_managed_containers():
+            node.discard_container(found.id)
+    assert node.list_managed_containers() == []
+    with pytest.raises(subprocess.CalledProcessError):
+        _podman(podman, "start", left.id)

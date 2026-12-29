@@ -30,6 +30,10 @@ class Protection(StrEnum):
     SAVING_AGAIN_YIELDS = "saving a failed start again yields to a cancel"
     RUN_WAITS_FOR_THE_SAVE = "a workflow run does not fail before its step is saved as failed"
     ONLY_ENDED_STARTS_FAIL = "only a start that is over is saved again as failed"
+    TIME_LIMITS = "a Podman call that hangs is given up"
+    CREATED_FIRST = "a container is created before it is started"
+    UNSTARTED_REMOVED = "a container that never started is removed, not stopped"
+    UNSTARTED_NOT_FOLLOWED = "a restart does not follow a container that never started"
 
 
 class Container(NamedTuple):
@@ -37,6 +41,8 @@ class Container(NamedTuple):
     proxy: bool = True
     reports: int = 0
     removed: bool = False
+    started: bool = True
+    late: bool = False
 
 
 class Place(NamedTuple):
@@ -55,7 +61,7 @@ class State(NamedTuple):
     containers: tuple[Container, ...] = ()
     turn: str = "launch"
     cancels: int = 0
-    launch: Place = Place("start")
+    launch: Place = Place("create")
     attach: Place = IDLE
     check: Place = IDLE
     checks: int = 0
@@ -76,6 +82,7 @@ class State(NamedTuple):
     save_failures: int = 0
     report_failures: int = 0
     thread_failures: int = 0
+    slow_starts: int = 0
     stopped_unread: bool = False
     unsaved_start: bool = False
     failed_under_way: bool = False
@@ -132,10 +139,21 @@ class Model:
             (number, "agent") for number in numbers if number and not s.container(number).removed
         )
 
+    def without_container(self, container: Container) -> Container:
+        if container.late and not self.has(Protection.CREATED_FIRST):
+            return container
+        return container._replace(agent=False, proxy=False, removed=True, late=False)
+
     def work(self, s: State, actor: str, done: State, failed: State) -> Iterator[Step]:
         (number, kind), *rest = _todo(s, actor)
         container = s.container(number)
         match kind:
+            case "agent" if not container.started and self.has(Protection.UNSTARTED_REMOVED):
+                gone = s.with_container(number, self.without_container(container))
+                yield Step(f"{actor} removes {number}", _go_on(gone, actor, done, tuple(rest)))
+                if s.stop_failures:
+                    left = failed._replace(stop_failures=s.stop_failures - 1)
+                    yield Step(f"{actor} cannot remove {number}", left)
             case "agent":
                 stopped = s.with_container(number, container._replace(agent=False))
                 todo: Todo = ((number, "proxy"), *rest)
@@ -147,8 +165,10 @@ class Model:
                 yield from self._closes_proxy(s, actor, done)
             case "report":
                 yield from self._reports(s, actor, done)
+            case "remove" if container.agent:
+                yield Step(f"{number} runs, so it stays", _go_on(s, actor, done, tuple(rest)))
             case "remove":
-                gone = s.with_container(number, container._replace(removed=True))
+                gone = s.with_container(number, self.without_container(container))
                 yield Step(f"{number} is removed", _go_on(gone, actor, done, tuple(rest)))
 
     def _closes_proxy(self, s: State, actor: str, done: State) -> Iterator[Step]:
@@ -184,15 +204,13 @@ class Model:
             case "idle":
                 yield from self._resumes(s)
             case "stop old":
-                yield from self.work(s, "launch", s._replace(launch=Place("start")), free)
-            case "start":
-                number = len(s.containers) + 1
-                started = (*s.containers, Container())
-                save = Place("save", container=number)
-                yield Step(f"{number} starts", s._replace(containers=started, launch=save))
-                yield Step("no start", free._replace(launch=after_failure))
-                unknown = free._replace(containers=started, launch=after_failure)
-                yield Step(f"{number} starts, but Podman reports a failure", unknown)
+                yield from self.work(s, "launch", s._replace(launch=Place("create")), free)
+            case "create":
+                yield from self._creates(s, free._replace(launch=after_failure))
+            case "begin":
+                yield from self._begins(s)
+            case "tidy":
+                yield from self._tidies(s, free._replace(launch=after_failure))
             case "save":
                 saved = _runs(free._replace(saved=place.container))
                 yield Step(
@@ -205,8 +223,49 @@ class Model:
             case "undo":
                 ended = free._replace(launch=after_failure)
                 yield from self.work(s, "launch", ended, ended)
-            case _:
+            case "fail":
                 yield from self._fails_to_start(s)
+            case _:
+                return
+
+    def _tidies(self, s: State, over: State) -> Iterator[Step]:
+        number = s.launch.container
+        container = s.container(number)._replace(started=False)
+        gone = over.with_container(number, self.without_container(container))
+        yield Step(f"the failed launch removes {number}", gone)
+        if s.stop_failures:
+            left = over._replace(stop_failures=s.stop_failures - 1)
+            yield Step(f"the failed launch cannot remove {number}", left)
+
+    def _creates(self, s: State, over: State) -> Iterator[Step]:
+        number = len(s.containers) + 1
+        created = (*s.containers, Container(agent=False, started=False))
+        begin = Place("begin", container=number)
+        yield Step(f"{number} is created", s._replace(containers=created, launch=begin))
+        yield Step("no container", over)
+        unknown = s._replace(containers=created, launch=begin._replace(at="tidy"))
+        yield Step(f"{number} is created, but Podman reports a failure", unknown)
+
+    def _begins(self, s: State) -> Iterator[Step]:
+        number = s.launch.container
+        container = s.container(number)
+        runs = s.with_container(number, container._replace(agent=True, started=True))
+        tidy = s.launch._replace(at="tidy")
+        yield Step(f"{number} starts", runs._replace(launch=s.launch._replace(at="save")))
+        yield Step(f"{number} does not start", s._replace(launch=tidy))
+        yield Step(f"{number} starts, but Podman reports a failure", runs._replace(launch=tidy))
+        if s.slow_starts:
+            slow = s.with_container(number, container._replace(late=True))
+            place = tidy if self.has(Protection.TIME_LIMITS) else Place("hung")
+            fewer = slow._replace(launch=place, slow_starts=s.slow_starts - 1)
+            yield Step(f"the start of {number} hangs", fewer)
+
+    def starts_late(self, s: State) -> Iterator[Step]:
+        for number in s.numbers():
+            container = s.container(number)
+            if container.late:
+                runs = container._replace(agent=True, started=True, late=False)
+                yield Step(f"{number} starts late", s.with_container(number, runs))
 
     def _resumes(self, s: State) -> Iterator[Step]:
         if s.session not in {"waiting", "paused"} or s.turn or s.cancels:
@@ -215,7 +274,7 @@ class Model:
             yield Step("retries run out", s._replace(session="failed"), optional=True)
         if len(s.containers) < self.most_containers:
             todo = self.all_of_session(s)
-            place = Place("stop old", todo) if todo else Place("start")
+            place = Place("stop old", todo) if todo else Place("create")
             yield Step("a resume begins", s._replace(launch=place, turn="launch"), optional=True)
 
     def _fails_to_start(self, s: State) -> Iterator[Step]:
@@ -376,7 +435,12 @@ class Model:
             (number, "agent")
             for number in s.numbers()
             if not s.needs(number)
-            and (s.container(number).agent or (proxies and s.container(number).proxy))
+            and not s.container(number).removed
+            and (
+                s.container(number).agent
+                or not s.container(number).started
+                or (proxies and s.container(number).proxy)
+            )
         )
 
     def cleans(self, s: State) -> Iterator[Step]:
@@ -443,13 +507,21 @@ class Model:
             if not s.cancels:
                 yield Step("an outage fails", left._replace(session="failed"), optional=True)
         if s.restarts:
-            restarted = _restarted(s)
-            if restarted.session == "running":
-                restarted = _runs(restarted)
-            yield Step("Nightdokk restarts", restarted, optional=True)
+            yield Step("Nightdokk restarts", self.recovers(s), optional=True)
+            if s.launch.at == "begin":
+                container = s.container(s.launch.container)
+                late = s.with_container(s.launch.container, container._replace(late=True))
+                label = "Nightdokk restarts, and the start goes on"
+                yield Step(label, self.recovers(late), optional=True)
+
+    def recovers(self, s: State) -> State:
+        follows_all = not self.has(Protection.UNSTARTED_NOT_FOLLOWED)
+        restarted = _restarted(s, follows_all=follows_all)
+        return _runs(restarted) if restarted.session == "running" else restarted
 
     def steps(self, s: State) -> Iterator[Step]:
         yield from self.launches(s)
+        yield from self.starts_late(s)
         yield from self.saves_failed_start(s)
         yield from self.attaches(s)
         yield from self.checks_readers(s)
@@ -480,10 +552,11 @@ def _runs(s: State) -> State:
     return running._replace(attach=Place("start", container=s.saved))
 
 
-def _restarted(s: State) -> State:
+def _restarted(s: State, *, follows_all: bool) -> State:
     session, saved = s.session, s.saved
     if session == "provisioning":
-        found = bool(s.containers) and s.containers[-1].agent
+        last = s.containers[-1] if s.containers else None
+        found = last is not None and (last.agent or (follows_all and not last.started))
         session, saved = ("running", len(s.containers)) if found else ("failed", saved)
     gone = {
         actor: DONE if getattr(s, actor) != IDLE else IDLE for actor in ("first", "second", "stop")
@@ -502,6 +575,8 @@ def broken_guarantees(s: State, *, settled: bool) -> Iterator[str]:
         yield "after a successful cancel no container runs"
     if "lost" in s.answers:
         yield "a cancel never loses"
+    if any(s.needs(number) and not s.container(number).started for number in s.numbers()):
+        yield "a session never follows a container that never started"
     if any(s.needs(number) for number, _ in s.cleanup.todo):
         yield "the cleanup never stops a container that is needed"
     if any(s.needs(number) and s.container(number).removed for number in s.numbers()):
@@ -528,12 +603,16 @@ def _broken_in_the_end(s: State) -> Iterator[str]:
     unneeded = [number for number in s.numbers() if not s.needs(number)]
     if any(s.container(number)[:2] != (False, False) for number in unneeded):
         yield "in the end no unneeded container or proxy runs"
-    if s.session != "running" and any(container[2:] != (1, True) for container in s.containers):
+    if s.session != "running" and any(_left_over(container) for container in s.containers):
         yield "in the end each container is reported and removed"
     if s.session == "running" and s.reader == IDLE:
         yield "in the end a running session has a log reader"
     if s.turn or s.cancels or s.session == "provisioning":
         yield "nothing waits for ever"
+
+
+def _left_over(container: Container) -> bool:
+    return not container.removed or (container.started and container.reports != 1)
 
 
 class Explored(NamedTuple):

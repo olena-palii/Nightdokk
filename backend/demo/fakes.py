@@ -55,6 +55,8 @@ class FakeExecutionNode:
         self.launched: list[ContainerSpec] = []
         self.stopped: list[str] = []
         self.removed: list[str] = []
+        self.discarded: list[str] = []
+        self.unstarted: set[str] = set()
         self.released: list[str] = []
         self.blocked: NetworkBlockedPayload | None = None
         self.disk_full = False
@@ -89,6 +91,10 @@ class FakeExecutionNode:
         else:
             self.removed.append(container_id)
 
+    def discard_container(self, container_id: str) -> None:
+        self._require_podman()
+        self.discarded.append(container_id)
+
     def release_network(self, container_id: str) -> NetworkBlockedPayload | None:
         self.released.append(container_id)
         return self.blocked
@@ -113,10 +119,14 @@ class FakeExecutionNode:
         return [
             self._listed(str(number), spec)
             for number, spec in enumerate(self.launched, 1)
-            if str(number) not in self.removed
+            if str(number) not in (*self.removed, *self.discarded)
         ]
 
     def _listed(self, container_id: str, spec: ContainerSpec) -> ContainerInfo:
+        if container_id in self.unstarted:
+            return ContainerInfo(
+                container_id, spec.session_id, spec.node_id, False, 0, started=False
+            )
         exited = container_id in self.exited if self.running is None else not self.running
         running = not exited and container_id not in self.stopped
         return ContainerInfo(

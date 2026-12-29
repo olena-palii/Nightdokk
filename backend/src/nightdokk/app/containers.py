@@ -59,7 +59,9 @@ class SessionContainers:
 
     def stop_all(self, session_id: UUID) -> None:
         for container in _asked_twice(self._execution, lambda: self.of_session(session_id)):
-            if container.running:
+            if not container.started:
+                self._discard(container.id)
+            elif container.running:
                 self.stop(session_id, container.id)
             elif container.network_open:
                 self.close_network(session_id, container.id)
@@ -67,6 +69,9 @@ class SessionContainers:
     def stop(self, session_id: UUID, container_id: str) -> None:
         _asked_twice(self._execution, lambda: self._execution.stop_container(container_id))
         self.close_network(session_id, container_id)
+
+    def _discard(self, container_id: str) -> None:
+        _asked_twice(self._execution, lambda: self._execution.discard_container(container_id))
 
     def stop_unneeded(self, session: Session) -> None:
         needed = session.container_id if session.state == SessionState.RUNNING else None
@@ -81,6 +86,9 @@ class SessionContainers:
             raise ExceptionGroup("Not every container stopped", failures)
 
     def _stop_once(self, container: ContainerInfo) -> None:
+        if not container.started:
+            self._execution.discard_container(container.id)
+            return
         if container.running:
             self._execution.stop_container(container.id)
         if container.running or container.network_open:
