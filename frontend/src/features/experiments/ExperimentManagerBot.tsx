@@ -1,5 +1,5 @@
 import type { ExperimentRecord } from '@/domain/types';
-import { FloatingChat, managerName, ownerOf } from '@/ui';
+import { FloatingChat, managerName } from '@/ui';
 import { experimentReply } from '@/features/experiment-manager/experimentReplies';
 import { useChatLog } from '@/features/manager-chat/useChatLog';
 import { useProjectsStore } from '@/store/projects';
@@ -34,7 +34,6 @@ export function ExperimentManagerBot({ reportExperiment = null, defaultOpen = fa
     <FloatingChat
       title={managerName('experiments')}
       subtitle={`${String(visibleExperiments.length)} experiments`}
-      member={ownerOf('experiments')}
       badgeLabel={`${String(visibleExperiments.filter((experiment) => experiment.status === 'active').length)} active`}
       badgeTone="run"
       defaultOpen={defaultOpen}

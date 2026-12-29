@@ -118,7 +118,7 @@ test('an upright tablet switches between runs while the details stay open', asyn
   await page.goto('/prototype.html#/agents/requests');
   const rows = page.getByRole('tabpanel', { name: 'Run list' }).locator('tr[aria-selected]');
   for (const index of [0, 1, 2]) {
-    await rows.nth(index).click({ position: { x: 60, y: 15 } });
+    await rows.nth(index).click({ position: { x: 24, y: 15 } });
     await expect(rows.nth(index)).toHaveAttribute('aria-selected', 'true');
     await expect(details(page)).toBeVisible();
   }

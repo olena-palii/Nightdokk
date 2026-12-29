@@ -1,7 +1,6 @@
 import { Crown } from 'lucide-react';
 import { useState } from 'react';
 import { MIN_COMPARED_RUNS } from '@/domain/groupComparison';
-import { coordinators } from '@/domain/runAgents';
 import { scoreCards, verdict, type ScoredCard, type Verdict } from '@/domain/scoreCards';
 import type { Run } from '@/domain/types';
 import { ProfileLink } from '@/features/orchestrator-profiles/ProfileLink';
@@ -55,13 +54,7 @@ export function ProfileCards({ runs }: { runs: readonly Run[] }) {
       <ol className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 sm:grid sm:snap-none sm:grid-cols-[repeat(auto-fit,minmax(16rem,1fr))] sm:overflow-visible">
         {cards.map((card) => (
           <li key={card.group} className="w-64 shrink-0 snap-start sm:w-auto">
-            <ProfileCard
-              card={card}
-              colour={colourOf(card.group)}
-              coordinators={coordinators(runs.filter((run) => run.profile === card.group))}
-              comparing={picked.includes(card.group)}
-              onCompare={toggle}
-            />
+            <ProfileCard card={card} colour={colourOf(card.group)} comparing={picked.includes(card.group)} onCompare={toggle} />
           </li>
         ))}
       </ol>

@@ -5,7 +5,7 @@ import type { InboxItem } from '@/domain/types';
 import { ImageThumbnails } from '@/features/image-thumbnails/ImageThumbnails';
 import { InboxConvertActions } from '@/features/inbox-convert/InboxConvertActions';
 
-import { Button, Panel, Select, CrewPortrait, ownerOf } from '@/ui';
+import { Button, Panel, Select } from '@/ui';
 import { useProjectsStore } from '@/store/projects';
 import { projectColor } from '@/styles/theme';
 import { useInboxStore } from '@/store/inbox';
@@ -33,7 +33,6 @@ function PostAddress({ item }: { item: InboxItem }) {
   const [captured] = useState(() => new Date(Date.now() - item.createdMinAgo * 60_000));
   return (
     <div className="post-address">
-      <CrewPortrait member={ownerOf('inbox')} />
       <strong style={project && { color: `color-mix(in oklab, ${projectColor(project.paletteId)} 62%, var(--color-heading))` }}>
         To {project?.name ?? 'myself'}
       </strong>

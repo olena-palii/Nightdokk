@@ -46,7 +46,7 @@ describe('changeSizes', () => {
           { path: 'a', added: 5, removed: 1, uncommitted: false },
           { path: 'b', added: 2, removed: 3, uncommitted: false },
         ],
-        findings: [issue('Moss', ['tests'])],
+        findings: [issue('reviewer', ['tests'])],
       }),
       run('old', { pr, updatedMinAgo: 3000, files: [{ path: 'a', added: 1, removed: 0, uncommitted: false }] }),
       run('no-pr', { files: [{ path: 'a', added: 9, removed: 9, uncommitted: false }] }),
@@ -65,8 +65,11 @@ describe('changeSizes', () => {
 
 describe('issuesByProfile', () => {
   const runs = [
-    run('a', { profile: 'careful', findings: [issue('Moss', ['tests']), issue('Dusk', ['types'], 'dismissed'), issue(null, ['tests'])] }),
-    run('b', { profile: 'careful', findings: [issue('Moss', ['types'], 'open')] }),
+    run('a', {
+      profile: 'careful',
+      findings: [issue('reviewer', ['tests']), issue('security-audit', ['types'], 'dismissed'), issue(null, ['tests'])],
+    }),
+    run('b', { profile: 'careful', findings: [issue('reviewer', ['types'], 'open')] }),
     run('c', { profile: 'quick' }),
   ];
   const [careful, quick] = issuesByProfile(runs);
@@ -86,8 +89,8 @@ describe('issuesByProfile', () => {
 
 describe('issueHeat', () => {
   const runs = [
-    run('a', { profile: 'careful', findings: [issue('Moss', ['tests', 'types']), issue('Dusk', ['tests'])] }),
-    run('b', { profile: 'quick', findings: [issue('Moss', ['tests'], 'dismissed'), issue(null, ['ui-tokens'])] }),
+    run('a', { profile: 'careful', findings: [issue('reviewer', ['tests', 'types']), issue('security-audit', ['tests'])] }),
+    run('b', { profile: 'quick', findings: [issue('reviewer', ['tests'], 'dismissed'), issue(null, ['ui-tokens'])] }),
   ];
   const heat = issueHeat(runs);
   const sum = (totals: ReadonlyMap<string, number>) => [...totals.values()].reduce((all, value) => all + value, 0);
@@ -108,10 +111,10 @@ describe('issueHeat', () => {
 
   it(`keeps only the ${String(TOP_TAGS)} most frequent tags, and totals that count only those`, () => {
     const names = Array.from({ length: TOP_TAGS + 2 }, (_, index) => `tag-${String(index).padStart(2, '0')}`);
-    const often = names.slice(2).flatMap((tag) => [issue('Moss', [tag]), issue('Dusk', [tag])]);
+    const often = names.slice(2).flatMap((tag) => [issue('reviewer', [tag]), issue('security-audit', [tag])]);
     const cut = issueHeat([
-      run('a', { profile: 'careful', findings: [...often, issue('Moss', [names[0] ?? ''])] }),
-      run('b', { profile: 'quick', findings: [issue('Moss', [names[1] ?? ''])] }),
+      run('a', { profile: 'careful', findings: [...often, issue('reviewer', [names[0] ?? ''])] }),
+      run('b', { profile: 'quick', findings: [issue('reviewer', [names[1] ?? ''])] }),
     ]);
     expect(cut.tags).toEqual(names.slice(2));
     expect(cut.allTags).toBe(names.length);

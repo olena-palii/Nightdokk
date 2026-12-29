@@ -1,11 +1,10 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { managerName, ownerOf, type OwnedPage } from '@/ui';
-import { runAgent } from '@/domain/runAgents';
-import { PAGE_OWNERS } from '@/ui/crewRegistry';
+import { managerName, type WorkspacePage } from '@/ui';
+import { WORKSPACE_PAGES } from '@/ui/pageRegistry';
 import { PrototypeApp } from './PrototypeShell';
 
-const MAP_ENTRIES: Record<string, OwnedPage> = {
+const MAP_ENTRIES: Record<string, WorkspacePage> = {
   Inbox: 'inbox',
   Projects: 'projects',
   Agents: 'agents',
@@ -23,19 +22,19 @@ const MAP_ENTRIES: Record<string, OwnedPage> = {
 };
 
 const MANAGERS = [
-  { hash: '#/knowledge', page: 'knowledge', name: 'Quill · Knowledge Manager' },
-  { hash: '#/inbox', page: 'inbox', name: 'Pip · Inbox Manager' },
-  { hash: '#/agents/orchestrators', page: 'agents', name: 'Byte · Agents Manager' },
-  { hash: '#/boards', page: 'boards', name: 'Ember · Boards Manager' },
-  { hash: '#/issues/tags', page: 'prevention', name: 'Scout · Prevention Manager' },
-  { hash: '#/experiments', page: 'experiments', name: 'Nova · Experiment Manager' },
+  { hash: '#/knowledge', name: 'Knowledge Manager' },
+  { hash: '#/inbox', name: 'Inbox Manager' },
+  { hash: '#/agents/orchestrators', name: 'Agents Manager' },
+  { hash: '#/boards', name: 'Boards Manager' },
+  { hash: '#/issues/tags', name: 'Prevention Manager' },
+  { hash: '#/experiments', name: 'Experiment Manager' },
 ] as const;
 
-const memberOf = (element: HTMLElement) => element.querySelector('svg[data-member]')?.getAttribute('data-member');
+const agentIcons = (element: HTMLElement) => element.querySelectorAll('.agent-icon').length;
 
 const pageOf = (element: HTMLElement) => element.querySelector('svg[data-page]')?.getAttribute('data-page');
 
-describe('page icons and manager portraits', () => {
+describe('page icons and the agent icon', () => {
   beforeEach(() => {
     window.localStorage.clear();
     window.sessionStorage.clear();
@@ -49,7 +48,7 @@ describe('page icons and manager portraits', () => {
     for (const [label, page] of Object.entries(MAP_ENTRIES)) {
       const button = map.getByRole('button', { name: label });
       expect(pageOf(button), label).toBe(page);
-      expect(memberOf(button)).toBeUndefined();
+      expect(agentIcons(button)).toBe(0);
       expect(button).toHaveTextContent(label);
     }
   });
@@ -61,7 +60,7 @@ describe('page icons and manager portraits', () => {
     for (const [label, page] of Object.entries(MAP_ENTRIES)) {
       const button = pages.getByRole('button', { name: label });
       expect(pageOf(button), label).toBe(page);
-      expect(memberOf(button)).toBeUndefined();
+      expect(agentIcons(button)).toBe(0);
     }
     expect(pages.getByRole('button', { name: 'Knowledge' })).toHaveAttribute('aria-current', 'page');
     fireEvent.click(pages.getByRole('button', { name: 'Statistics' }));
@@ -73,24 +72,21 @@ describe('page icons and manager portraits', () => {
     const banner = screen.getByRole('banner', { name: 'Nightdokk' });
     expect(banner).toHaveTextContent('Nightdokk');
     expect(banner).not.toHaveTextContent('Knowledge');
-    expect(memberOf(banner)).toBeUndefined();
+    expect(agentIcons(banner)).toBe(0);
   });
 
-  it.each(MANAGERS)('gives the $name the portrait of its page in the footer, the drawer head and its messages', ({ hash, page, name }) => {
+  it.each(MANAGERS)('shows the agent icon of the $name in the footer, the drawer head and its messages', ({ hash, name }) => {
     window.location.hash = hash;
     render(<PrototypeApp />);
-    const owner = ownerOf(page);
     const launcher = screen.getByRole('button', { name: `Open ${name}` });
-    expect(memberOf(launcher)).toBe(owner);
+    expect(agentIcons(launcher)).toBe(1);
     fireEvent.click(launcher);
     const drawer = screen.getByRole('dialog', { name });
-    const portraits = [...drawer.querySelectorAll('svg[data-member]')].map((svg) => svg.getAttribute('data-member'));
-    expect(portraits.length).toBeGreaterThanOrEqual(2);
-    expect(new Set(portraits)).toEqual(new Set([owner]));
+    expect(agentIcons(drawer)).toBeGreaterThanOrEqual(2);
   });
 
-  it('keeps one owner for every page of the registry', () => {
-    expect(Object.keys(PAGE_OWNERS).sort()).toEqual([...new Set([...Object.values(MAP_ENTRIES), 'prevention'])].sort());
+  it('lists every page of the registry in the Map', () => {
+    expect([...WORKSPACE_PAGES].sort()).toEqual([...new Set([...Object.values(MAP_ENTRIES), 'prevention'])].sort());
   });
 
   it('shows no manager button on a page without a manager', () => {
@@ -101,10 +97,10 @@ describe('page icons and manager portraits', () => {
     expect(document.querySelector('.manager-launcher')?.childElementCount).toBe(0);
   });
 
-  it('gives every run one agent from the roster, and shows the reviewer as the lead during Agent review', () => {
-    const run = { agent: 'Nori', stage: 'implement', status: { state: 'running' } } as const;
-    expect(runAgent(run).name).toBe('Nori');
-    expect(runAgent({ ...run, stage: 'review' }).name).toBe('Dusk');
-    expect(runAgent({ ...run, stage: 'review', status: { state: 'completed' } }).name).toBe('Nori');
+  it('shows the agent icon in the chat of a run and none in the table', () => {
+    window.location.hash = '#/agents/requests/run-105/chat';
+    render(<PrototypeApp />);
+    expect(agentIcons(screen.getByRole('region', { name: 'Session chat' }))).toBeGreaterThan(0);
+    expect(agentIcons(screen.getByRole('table'))).toBe(0);
   });
 });

@@ -3,7 +3,7 @@ import { getBoardNotificationCounts } from '@/features/board-tabs/boardNotificat
 import { waitsForYou } from '@/domain/designs';
 import { isWorkingRun } from '@/domain/format';
 import { agentsRoute, INBOX_ROUTE, sessionsRoute, type PrototypeRoute } from '@/domain/route';
-import type { OwnedPage, StatusTone } from '@/ui';
+import type { WorkspacePage, StatusTone } from '@/ui';
 
 import { useProjectsStore } from '@/store/projects';
 import { useRunsStore } from '@/store/runs';
@@ -13,7 +13,7 @@ import { useChatsStore } from '@/store/chats';
 import { useAttention } from '@/store/attention';
 
 export interface NavItem {
-  page: OwnedPage;
+  page: WorkspacePage;
   label: string;
   route: PrototypeRoute;
   active: boolean;

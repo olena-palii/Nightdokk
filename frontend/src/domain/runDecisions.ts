@@ -1,6 +1,6 @@
 import type { DetailTab } from './detailTabs';
 import { STAGE_LABELS } from './stages';
-import { stageIds, type IssueRecord, type Run, type RunAgentName, type RunEvent, type StageId } from './types';
+import { stageIds, type IssueRecord, type Run, type RunEvent, type StageId } from './types';
 
 export type JournalRole = 'Coordinator' | 'Reproduce' | 'Implement' | 'Refactor' | 'Reviewer';
 export type JournalTab = Extract<DetailTab, 'issues' | 'plan' | 'chat' | 'stream'>;
@@ -13,7 +13,7 @@ export interface JournalLink {
 interface EntryBase {
   id: string;
   atMin: number;
-  who: { name: RunAgentName; role: JournalRole };
+  who: JournalRole;
   what: string;
   result: string;
   link: JournalLink | null;
@@ -21,7 +21,7 @@ interface EntryBase {
 
 export type JournalEntry = EntryBase & ({ kind: 'decision'; why: string } | { kind: 'blocker' | 'action' });
 export type JournalKind = JournalEntry['kind'];
-export type JournalRun = Pick<Run, 'id' | 'agent' | 'skippedStages' | 'events' | 'loops' | 'elapsedSec' | 'now' | 'status'>;
+export type JournalRun = Pick<Run, 'id' | 'skippedStages' | 'events' | 'loops' | 'elapsedSec' | 'now' | 'status'>;
 
 const SKIP_REASONS: Record<StageId, string> = {
   reproduce: 'The task is not a bug, so there is nothing to reproduce.',
@@ -46,8 +46,8 @@ const EVENT_ENTRIES: Record<RunEvent['kind'], { kind: 'blocker' | 'action'; resu
 
 const sentence = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`);
 const label = (stage: StageId) => STAGE_LABELS[stage].label;
+const COORDINATOR: JournalRole = 'Coordinator';
 const minutesIn = (run: JournalRun) => Math.floor(run.elapsedSec / 60);
-const coordinator = (run: JournalRun) => ({ name: run.agent, role: 'Coordinator' as const });
 
 function routeEntry(run: JournalRun): JournalEntry[] {
   if (run.skippedStages.length === 0) return [];
@@ -56,7 +56,7 @@ function routeEntry(run: JournalRun): JournalEntry[] {
     {
       id: 'route',
       atMin: 0,
-      who: coordinator(run),
+      who: COORDINATOR,
       kind: 'decision',
       what: `Route: skipped ${run.skippedStages.map(label).join(' and ')}`,
       why: run.skippedStages.map((stage) => SKIP_REASONS[stage]).join(' '),
@@ -76,7 +76,7 @@ function eventEntries(run: JournalRun): JournalEntry[] {
       {
         id: `event-${String(index)}`,
         atMin: event.atMin,
-        who: coordinator(run),
+        who: COORDINATOR,
         kind: shape.kind,
         what: event.label,
         result,
@@ -89,7 +89,7 @@ function eventEntries(run: JournalRun): JournalEntry[] {
 function loopEntries(run: JournalRun): JournalEntry[] {
   return run.loops.map((loop, index) => {
     const path = `the work back from ${label(loop.from)} to ${label(loop.to)}`;
-    const base = { id: `loop-${String(index)}`, atMin: loop.atMin, who: coordinator(run), link: null };
+    const base = { id: `loop-${String(index)}`, atMin: loop.atMin, who: COORDINATOR, link: null };
     const result = `Round ${String(index + 2)} started.`;
     return loop.byOwner
       ? { ...base, kind: 'action', what: `You sent ${path}`, result: sentence(loop.reason) }
@@ -100,9 +100,7 @@ function loopEntries(run: JournalRun): JournalEntry[] {
 function waitingEntry(run: JournalRun): JournalEntry[] {
   if (run.status.state !== 'waiting_input' || run.events.at(-1)?.kind === 'ask') return [];
   const link = run.status.reason === 'permission' ? { tab: 'chat' as const, label: 'Chat' } : null;
-  return [
-    { id: 'waiting', atMin: minutesIn(run), who: coordinator(run), kind: 'blocker', what: run.now, result: 'Waiting for you.', link },
-  ];
+  return [{ id: 'waiting', atMin: minutesIn(run), who: COORDINATOR, kind: 'blocker', what: run.now, result: 'Waiting for you.', link }];
 }
 
 export function derivedJournal(run: JournalRun): JournalEntry[] {
@@ -116,7 +114,7 @@ export function issueEntries(run: JournalRun, issues: readonly IssueRecord[], en
     .map((issue) => ({
       id: `issue-${issue.id}`,
       atMin: minutesIn(run),
-      who: coordinator(run),
+      who: COORDINATOR,
       kind: 'action',
       what: issue.source === 'review' ? `Recorded your feedback as ${issue.key}` : `Filed ${issue.key}`,
       result: `${sentence(issue.title)} ${issue.state === 'resolved' ? 'Resolved' : 'Open'}.`,

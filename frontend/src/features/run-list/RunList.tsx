@@ -1,8 +1,7 @@
 import { useRef, type ReactNode } from 'react';
-import { runAgent } from '@/domain/runAgents';
 import { groupByDay, runDay } from '@/domain/runDays';
 import type { Run } from '@/domain/types';
-import { CrewPortrait, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, cx, focusRing } from '@/ui';
+import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, cx, focusRing } from '@/ui';
 import { DayHead } from '@/features/row-parts/DayHead';
 import { LIST_HEAD } from '@/features/row-parts/listHead';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
@@ -42,9 +41,6 @@ const HIDDEN_WITHOUT_ROOM = ['id', 'project', 'ai'];
 function RunName({ run, actions }: { run: Run; actions: RowActions }) {
   return (
     <div className="run-row-name">
-      <span className="run-row-portrait">
-        <CrewPortrait member={runAgent(run).name} />
-      </span>
       <span className="run-row-task">
         <TaskLink runId={run.id} />
       </span>

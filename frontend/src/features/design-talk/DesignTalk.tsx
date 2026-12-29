@@ -3,7 +3,7 @@ import { STATUS_LABELS } from '@/features/design-parts/labels';
 import { useChatLog } from '@/features/manager-chat/useChatLog';
 import { useChatsStore } from '@/store/chats';
 import { useDesignsStore } from '@/store/designs';
-import { FloatingChat, ownerOf } from '@/ui';
+import { FloatingChat } from '@/ui';
 import { designReply, greeting, waitsForReason } from './designReplies';
 
 interface DesignTalkProps {
@@ -35,7 +35,6 @@ export function DesignTalk({ design, open, onOpenChange }: DesignTalkProps) {
       title={title}
       author={MANAGER}
       subtitle={`Manager, ${design.id}`}
-      member={ownerOf('designs')}
       badgeLabel={STATUS_LABELS[design.status]}
       badgeTone="quiet"
       open={open}

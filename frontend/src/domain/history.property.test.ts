@@ -9,7 +9,7 @@ if (!seed) throw new Error('No seed entry');
 
 const contribution = fc.record({
   provider: fc.constantFrom('claude' as const, 'codex' as const, 'antigravity' as const),
-  agent: fc.constantFrom('Cove', 'Fern', 'Nori'),
+  agent: fc.constantFrom('architect', 'coder', 'tester'),
   tokens: fc.nat(1_000_000),
 });
 const entry: fc.Arbitrary<HistoryEntry> = fc
