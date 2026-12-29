@@ -80,8 +80,13 @@ class LogReaders:
         for container_id in noted:
             if container_id not in running:
                 self._started.pop(container_id, None)
-        for container_id, session_id in running.items():
-            if container_id is not None:
+        missing = {
+            container_id: session_id
+            for container_id, session_id in running.items()
+            if container_id is not None and self._started.get(container_id) is None
+        }
+        if missing and self._sessions.host.execution.is_available():
+            for container_id, session_id in missing.items():
                 self.start(session_id, container_id)
 
     def quiet_from(self, session: Session, checked_from: datetime) -> datetime:

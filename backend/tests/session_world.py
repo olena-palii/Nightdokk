@@ -312,6 +312,9 @@ class World:
         else:
             self._readers.append(job)
 
+    def has_reader_jobs(self) -> bool:
+        return bool(self._readers)
+
     def read_logs(self) -> None:
         while self._readers:
             self._readers.pop(0)()

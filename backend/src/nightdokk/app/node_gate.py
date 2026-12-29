@@ -42,7 +42,6 @@ class NodeGate:
         try:
             require_node(self._node)
             work()
-            require_node(self._node)
             self._recovered = True
         finally:
             self._pass.held = False

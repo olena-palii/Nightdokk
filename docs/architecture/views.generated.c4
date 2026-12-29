@@ -37,6 +37,7 @@ model {
   nightdokk.control.services.limits -[importsModule]-> nightdokk.control.services.nodeWatch 'require_node'
   nightdokk.control.services.reconciler -[importsModule]-> nightdokk.control.services.sessions 'SessionService'
   nightdokk.control.services.reconciler -[importsModule]-> nightdokk.control.services.containerCleanup 'ContainerCleanup'
+  nightdokk.control.services.reconciler -[importsModule]-> nightdokk.control.services.nodeWatch 'require_node'
   nightdokk.control.services.containers -[importsModule]-> nightdokk.control.services.streamFiles 'LogReader, OutputLine'
   nightdokk.control.services.containers -[importsModule]-> nightdokk.control.services.sessionRepositories 'SessionRepositories'
   nightdokk.control.services.containers -[importsModule]-> nightdokk.control.services.nodeWatch 'require_node'

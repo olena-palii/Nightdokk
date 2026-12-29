@@ -390,12 +390,18 @@ def _recovers_until_podman_goes_away(answers: int, empty_database: Path) -> bool
             _start(world)
             running = world.service.get_session(world.session.id)
             world.sessions.update_session(running.validated_copy(state=SessionState.FAILED))
+            log = world.service.artifact_directory(world.session.id) / "stream.jsonl"
+            log.write_text("id\n", encoding="utf-8")
             world.start_nightdokk()
             world.podman.answers_left = answers
             try:
                 world.recover()
             except (NodeUnavailableError, RuntimeError):
+                assert not world.has_reader_jobs(), (
+                    "a log is compressed before the recovery is over"
+                )
                 return False
+            assert world.has_reader_jobs(), "the leftover log is not compressed"
             assert world.podman.answers_left >= 0, "the recovery ended without Podman"
             assert not world.podman.running(), "the leftover container still runs"
             return True
@@ -407,6 +413,30 @@ def test_a_recovery_is_over_only_if_podman_answered_to_its_end(empty_database: P
     recovered = [_recovers_until_podman_goes_away(n, empty_database) for n in range(20)]
     assert not recovered[0]
     assert recovered[-1]
+
+
+def test_a_recovered_session_is_read_only_once_podman_answers(
+    empty_database: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shutil.copy(empty_database, tmp_path / "world.db")
+    world = World(tmp_path, Turns(lambda _: None), monkeypatch)
+    try:
+        _start(world)
+        world.start_nightdokk()
+        world.recover()
+        world.podman.answers_left = 0
+        for _ in range(3):
+            world.work_in_background()
+            world.read_logs()
+            world.pass_time(timedelta(minutes=1))
+        assert world.state() == "running"
+
+        world.podman.answers_left = None
+        world.work_in_background()
+        world.read_logs()
+        assert world.state() == "completed"
+    finally:
+        world.close()
 
 
 @dataclass(frozen=True)
@@ -562,7 +592,7 @@ BREAKS = {
         lambda *_: True,
         _try_every_crash,
         Case("running", ("background work",)),
-        "changed before the recovery",
+        "stays running for ever",
     ),
     "a leftover container is not stopped": Break(
         ContainerCleanup,
