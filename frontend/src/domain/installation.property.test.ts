@@ -28,6 +28,8 @@ const installation = fc.record({
   start_again: fc.boolean(),
   run: fc.option(fc.constantFrom('one', 'two')),
   image_command: fc.constantFrom(null, 'npm run image:build'),
+  last_update: fc.constant(null),
+  never_updated: fc.boolean(),
 }) satisfies fc.Arbitrary<Installation>;
 
 const idle = installation.filter(({ phase }) => !UNDER_WAY.includes(phase));
@@ -81,13 +83,38 @@ it('keeps what was read after a press when it shows a new run, and otherwise wai
     fc.property(idle, installation, fc.option(fc.constant('lost')), fc.boolean(), (before, during, problem, leaves) => {
       const seen = afterAnswer(afterPress(read(before)), during);
       const pressed = leaves ? afterLeaving(seen) : seen;
-      expect(isStarting(pressed)).toBe(true);
+      expect(isStarting(pressed)).toBe(!isNewRun(before, during));
       const answered = afterPressAnswer(pressed, problem);
-      expect(isStarting(answered)).toBe(false);
+      expect(isStarting(answered)).toBe(!isNewRun(before, during) && problem === null);
+      expect(isStarting(afterAnswer(answered, before))).toBe(false);
       expect(viewOf(answered)).toEqual(
         isNewRun(before, during) ? viewOf(leaves ? afterLeaving(read(during)) : read(during)) : { status: 'loading' },
       );
       expect(answered.press?.problem ?? null).toBe(isNewRun(before, during) ? null : problem);
+    }),
+  );
+});
+
+it('counts a silence right after an accepted press as a restart, also after the page was left', () => {
+  fc.assert(
+    fc.property(idle, fc.boolean(), (before, leaves) => {
+      const accepted = afterPressAnswer(afterPress(read(before)), null);
+      const silent = afterSilence(afterSilence(leaves ? afterLeaving(accepted) : accepted, 'no answer', 1), 'no answer', 2);
+      expect(viewOf(silent)).toEqual({ status: 'restarting', since: 1 });
+      expect(viewOf(afterAnswer(silent, before))).toEqual({ status: 'ready', value: before });
+    }),
+  );
+});
+
+it('stops saying that an accepted update starts once its state is refused', () => {
+  fc.assert(
+    fc.property(idle, (before) => {
+      const pressed = afterPress(read(before));
+      expect(isStarting(afterRefusal(pressed, 'no node'))).toBe(true);
+      const refused = afterRefusal(afterPressAnswer(pressed, null), 'no node');
+      expect(isStarting(refused)).toBe(false);
+      expect(viewOf(refused)).toEqual({ status: 'unavailable', reason: 'no node' });
+      expect(afterRefusal(afterPressAnswer(pressed, 'lost'), 'no node').press?.problem).toBe('lost');
     }),
   );
 });

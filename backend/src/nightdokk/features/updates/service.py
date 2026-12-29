@@ -8,10 +8,10 @@ from typing import Protocol
 from nightdokk.core.ports import ClockPort, MainComparison, PageVersionReader, RunningCode
 from nightdokk.features.updates.models import (
     ChangeKind,
-    MissingCommit,
     UpdateState,
     UpdateStatus,
     kinds_of,
+    listed,
 )
 
 _logger = logging.getLogger(__name__)
@@ -206,14 +206,7 @@ class UpdateService:
             state=_state(comparison, changed=self._status.has_local_changes),
             ahead=comparison.ahead,
             behind=comparison.behind,
-            missing=[
-                MissingCommit(
-                    commit=commit.commit,
-                    short_commit=commit.commit[:_SHORT_COMMIT],
-                    title=commit.title,
-                )
-                for commit in comparison.missing
-            ],
+            missing=listed(comparison.missing),
             brings=brings,
             keeps_running=self._keeps_running(comparison),
             checked_at=self._clock.now(),

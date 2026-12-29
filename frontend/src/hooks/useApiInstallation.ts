@@ -13,6 +13,7 @@ import {
   viewOf,
   type Installation,
 } from '@/domain/installation';
+import { isSameOrUnknown } from '@/domain/updates';
 import type { InstallationStore } from '@/store/installation';
 import type { UpdatesStore } from '@/store/updates';
 import { keepFresh, type FreshData } from './keepFresh';
@@ -35,7 +36,9 @@ async function problemOfStart(): Promise<string | null> {
 export function useApiInstallation(shown: boolean, version: UpdatesStore['version']): InstallationStore {
   const firstCommit = useRef<string | null>(null);
   const [reading, setReading] = useState(NOTHING_READ);
+  const [lastRead, setLastRead] = useState<Installation | null>(null);
   const source = useRef<FreshData | null>(null);
+  const presses = useRef(0);
 
   useEffect(() => {
     if (version.status === 'ready') firstCommit.current ??= version.value.commit;
@@ -43,6 +46,7 @@ export function useApiInstallation(shown: boolean, version: UpdatesStore['versio
 
   const show = useCallback((installation: Installation) => {
     firstCommit.current ??= installation.running_commit;
+    if (isSameOrUnknown(firstCommit.current, installation.running_commit)) setLastRead(installation);
     if (needsReload(firstCommit.current, installation)) window.location.reload();
     else setReading((reading) => afterAnswer(reading, installation));
   }, []);
@@ -67,8 +71,10 @@ export function useApiInstallation(shown: boolean, version: UpdatesStore['versio
   }, [shown, show]);
 
   const startUpdate = useCallback(async () => {
+    const press = ++presses.current;
     setReading(afterPress);
     const problem = await problemOfStart();
+    if (press !== presses.current) return;
     setReading((reading) => afterPressAnswer(reading, problem));
     source.current?.readAgain();
   }, []);
@@ -76,10 +82,11 @@ export function useApiInstallation(shown: boolean, version: UpdatesStore['versio
   return useMemo(
     () => ({
       installation: viewOf(reading),
+      lastRead,
       starting: isStarting(reading),
       startProblem: reading.press?.problem ?? null,
       startUpdate: () => void startUpdate(),
     }),
-    [reading, startUpdate],
+    [reading, lastRead, startUpdate],
   );
 }

@@ -1,30 +1,66 @@
-import { canStart, isUnderWay, isSilentForLong, type Installation, type InstallationView } from '@/domain/installation';
-import { useInstallationStore } from '@/store/installation';
-import { useUpdatesStore } from '@/store/updates';
+import type { ReactNode } from 'react';
+import { LoaderCircle } from 'lucide-react';
+import { formatAgo } from '@/domain/format';
+import { canStart, installationStep, isSilentForLong } from '@/domain/installation';
+import { minutesSince } from '@/domain/remoteAccess';
+import { versionNote, type RunningVersion } from '@/domain/updates';
+import { useInstallationStore, useIsUpdating } from '@/store/installation';
 import { Button, TitledPanel, useNow } from '@/ui';
+import { Problem } from './Problem';
 import { UpdateContents } from './UpdateContents';
+import { VersionLabel } from './VersionLabel';
 
-const ABOUT = 'Installs the newest main and reloads this page. Agents keep working.';
-
-function Progress({ children }: { children: string }) {
-  return (
-    <p role="status" className="text-style-body">
-      {children}
-    </p>
-  );
-}
-
-function Problem({ children }: { children: string }) {
-  return (
-    <p role="alert" className="text-style-body whitespace-pre-wrap wrap-anywhere text-danger-text">
-      {children}
-    </p>
-  );
-}
-
-function Restarting({ since }: { since: number }) {
+function LastCheck({ version }: { version: RunningVersion }) {
   const now = useNow();
-  if (!isSilentForLong(since, now)) return <Progress>Nightdokk is restarting. This page continues when it answers.</Progress>;
+  if (version.checked_at === null)
+    return version.state === 'check_failed' ? <p className="text-style-caption">No successful check since Nightdokk started</p> : null;
+  const minutes = minutesSince(version.checked_at, now);
+  return <p className="text-style-caption">Last successful check {minutes === 0 ? 'just now' : formatAgo(minutes)}</p>;
+}
+
+function Status({ version, checkButton }: { version: RunningVersion; checkButton: ReactNode }) {
+  const note = versionNote(version);
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <div className="min-w-0">
+        <p className="text-style-body font-semibold">
+          <VersionLabel version={version} />
+        </p>
+        {note === null ? null : <p className="text-style-caption">{note}</p>}
+        <LastCheck version={version} />
+      </div>
+      {version.commit === null ? null : checkButton}
+    </div>
+  );
+}
+
+function UpdateButton() {
+  const { installation, startUpdate } = useInstallationStore();
+  const isBusy = useIsUpdating();
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <Button variant="primary" disabled={isBusy || !canStart(installation)} onClick={startUpdate}>
+        {isBusy ? (
+          <>
+            <LoaderCircle aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" />
+            Updating…
+          </>
+        ) : (
+          'Update and reload'
+        )}
+      </Button>
+      {isBusy ? (
+        <span role="status" className="text-style-body min-w-0">
+          {installationStep(installation)}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+function LongSilence({ since }: { since: number }) {
+  const now = useNow();
+  if (!isSilentForLong(since, now)) return null;
   return (
     <Problem>
       Nightdokk has not answered for more than 5 minutes. Look at its terminal on the computer. If it does not run there, start it with npm
@@ -33,80 +69,55 @@ function Restarting({ since }: { since: number }) {
   );
 }
 
-const nameOf = (commit: string | null) => (commit === null ? '' : ` ${commit}`);
-
-function Updated({ value }: { value: Installation }) {
+function InstallationProblem() {
+  const { installation, starting } = useInstallationStore();
+  if (installation.status === 'restarting') return <LongSilence since={installation.since} />;
+  if (installation.status === 'unavailable') return <Problem>The state of the update is unavailable: {installation.reason}</Problem>;
+  if (installation.status === 'loading' || starting) return null;
+  const { phase, problem, blocked } = installation.value;
+  const reason = problem ?? 'The reason is unknown.';
   return (
-    <p className="text-style-body">
-      Nightdokk was updated to version{nameOf(value.short_commit)}.
-      {value.start_again ? ' A part of it works only after you stop Nightdokk on the computer and run npm start.' : null}
-    </p>
+    <>
+      {phase === 'stuck' ? <Problem>{reason}</Problem> : null}
+      {phase === 'failed' ? (
+        <Problem>The last update failed: {reason.replace(/\.?\s*$/, '.')} The previous version keeps running.</Problem>
+      ) : null}
+      {blocked === null ? null : <p className="text-style-caption">{blocked}</p>}
+    </>
   );
 }
 
-function Phase({ value }: { value: Installation }) {
-  const { phase, short_commit: commit, blocked } = value;
-  const problem = value.problem ?? 'the reason is unknown';
-  switch (phase) {
-    case 'preparing':
-      return <Progress>{`Installing another version: ${String(value.step)}. This takes a few minutes.`}</Progress>;
-    case 'switching':
-      return <Progress>{`Switching to version${nameOf(commit)}. Nightdokk may not answer for a moment.`}</Progress>;
-    case 'stuck':
-      return <Problem>{problem}</Problem>;
-    case 'failed':
-      return <Problem>{`The last update failed, and the previous version keeps running. ${problem}`}</Problem>;
-    case 'done':
-      return <Updated value={value} />;
-    case 'already_running':
-      return <p className="text-style-body">Nothing was installed, because version{nameOf(commit)} already runs.</p>;
-    case 'none':
-      return blocked === null ? <p className="text-style-caption">{ABOUT}</p> : null;
-  }
-}
-
-function State({ installation }: { installation: InstallationView }) {
-  switch (installation.status) {
-    case 'loading':
-      return <p className="text-style-caption">Loading…</p>;
-    case 'unavailable':
-      return <Problem>{`The state of the update is unavailable: ${installation.reason}`}</Problem>;
-    case 'restarting':
-      return <Restarting since={installation.since} />;
-    case 'ready':
-      return <Phase value={installation.value} />;
-  }
-}
-
-function OldImage({ value }: { value: Installation }) {
-  if (value.image_command === null || isUnderWay(value)) return null;
+function Installing({ version }: { version: RunningVersion | null }) {
+  const { installation, startProblem } = useInstallationStore();
+  const isBehind = version !== null && version.behind > 0;
+  const isBusy = useIsUpdating();
+  const canInstall = isBusy || canStart(installation);
   return (
-    <p className="text-style-body font-semibold">
-      At the computer: Run {value.image_command}. The session image is missing or was not built for this version, so new agents may not
-      work.
-    </p>
+    <div className="space-y-3 border-t border-divider px-4 py-3 empty:hidden">
+      <UpdateContents version={version} canInstall={canInstall}>
+        {isBehind || isBusy ? <UpdateButton /> : null}
+        {startProblem === null ? null : <Problem>{startProblem}</Problem>}
+        <InstallationProblem />
+      </UpdateContents>
+    </div>
   );
 }
 
-export function InstallPanel() {
-  const { installation, starting, startProblem, startUpdate } = useInstallationStore();
-  const { version } = useUpdatesStore();
-  const isCompared = version.status === 'ready' && version.value.checked_at !== null;
-  const blocked = installation.status === 'ready' ? installation.value.blocked : null;
+interface Props {
+  version: RunningVersion | null;
+  versionProblem: ReactNode;
+  checkButton: ReactNode;
+}
+
+export function InstallPanel({ version, versionProblem, checkButton }: Props) {
+  const isBusy = useIsUpdating();
   return (
     <TitledPanel title="Update">
-      <div className="space-y-3 px-4 py-3">
-        <State installation={installation} />
-        {installation.status === 'ready' ? <OldImage value={installation.value} /> : null}
-        {blocked === null ? null : <p className="text-style-caption">{blocked}</p>}
-        {version.status === 'ready' ? (
-          <UpdateContents version={version.value} canInstall={installation.status === 'ready' && blocked === null} />
-        ) : null}
-        {startProblem === null ? null : <Problem>{startProblem}</Problem>}
-        <Button variant="primary" disabled={starting || !isCompared || !canStart(installation)} onClick={startUpdate}>
-          Update and reload
-        </Button>
+      <div className="space-y-2 px-4 py-3 empty:hidden">
+        {version === null ? null : <Status version={version} checkButton={isBusy ? null : checkButton} />}
+        {versionProblem}
       </div>
+      <Installing version={version} />
     </TitledPanel>
   );
 }

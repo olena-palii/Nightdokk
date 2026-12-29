@@ -5,6 +5,8 @@ from typing import Literal, get_args
 
 from pydantic import BaseModel, ConfigDict
 
+from nightdokk.core.ports import CommitTitle
+
 UpdateState = Literal[
     "checking",
     "up_to_date",
@@ -58,6 +60,13 @@ class MissingCommit(BaseModel):
     commit: str
     short_commit: str
     title: str
+
+
+def listed(commits: Iterable[CommitTitle]) -> tuple[MissingCommit, ...]:
+    return tuple(
+        MissingCommit(commit=one.commit, short_commit=one.commit[:7], title=one.title)
+        for one in commits
+    )
 
 
 class UpdateStatus(BaseModel):

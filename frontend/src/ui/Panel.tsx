@@ -52,14 +52,17 @@ export function PageHeader({ title, subtitle, actions, actionsClassName }: PageH
   );
 }
 
-export function TitledPanel({ title, children }: { title: string; children: ReactNode }) {
+export function TitledPanel({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   const headingId = useId();
   return (
     <section aria-labelledby={headingId}>
       <Panel>
-        <h2 id={headingId} className="text-style-heading border-b border-divider px-4 py-3">
-          {title}
-        </h2>
+        <div className="flex items-baseline justify-between gap-3 border-b border-divider px-4 py-3">
+          <h2 id={headingId} className="text-style-heading">
+            {title}
+          </h2>
+          {aside}
+        </div>
         {children}
       </Panel>
     </section>

@@ -52,17 +52,33 @@ it('counts one missing commit in the singular and every other number in the plur
 it('mentions changed files whenever there are some', () => {
   fc.assert(
     fc.property(version, (running) => {
-      expect(versionNote(running).includes('files were changed')).toBe(running.has_local_changes);
+      expect(versionNote(running)?.includes('were changed') ?? false).toBe(running.has_local_changes);
     }),
   );
 });
 
-it('describes the last check when main is out of reach only if a check has worked', () => {
+it('describes the last check without a remote only if a check has worked', () => {
   fc.assert(
-    fc.property(version, fc.constantFrom<UpdateState>('check_failed', 'no_remote'), (running, state) => {
-      const note = versionNote({ ...running, state });
-      expect(note.includes('At the last successful check')).toBe(running.checked_at !== null);
+    fc.property(version, (running) => {
+      const note = versionNote({ ...running, state: 'no_remote' });
+      expect(note?.includes('At the last successful check')).toBe(running.checked_at !== null);
     }),
+  );
+});
+
+it('says that a version with changed files has every commit of main', () => {
+  expect(versionNote({ ...RUNNING, state: 'local_changes', behind: 0, has_local_changes: true })).toBe(
+    'This version has every commit of main. The files of this version were changed after its commit.',
+  );
+});
+
+it('still names the own commits of this version after a failed check', () => {
+  fc.assert(
+    fc.property(version, (running) => {
+      const note = versionNote({ ...running, state: 'check_failed' }) ?? '';
+      expect(note.includes('that main does not have')).toBe(running.checked_at !== null && running.ahead > 0);
+    }),
+    { examples: [[{ ...RUNNING, ahead: 2, checked_at: '2026-01-01T10:00:00Z' }], [{ ...RUNNING, ahead: 2 }], [RUNNING]] },
   );
 });
 
