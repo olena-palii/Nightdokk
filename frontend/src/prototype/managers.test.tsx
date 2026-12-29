@@ -61,4 +61,12 @@ describe('managers', () => {
     fireEvent.click(within(screen.getByRole('group', { name: 'Project filter' })).getByRole('button', { name: 'OrbitAudio' }));
     expect(names()).toEqual(['Notification chimes']);
   });
+
+  it('puts the emoji of the manager before the name of its board, and nothing before a board without one', () => {
+    open('#/boards/brd-2');
+    const emojiOf = (name: string) => screen.getByRole('tab', { name }).querySelector('[data-emoji]')?.getAttribute('data-emoji');
+    expect(emojiOf('Statement Importer')).toBe('🏦');
+    expect(emojiOf('Release v0.2')).toBeUndefined();
+    expect(screen.getByRole('heading', { name: 'Statement Importer' }).parentElement).toHaveTextContent('🏦');
+  });
 });

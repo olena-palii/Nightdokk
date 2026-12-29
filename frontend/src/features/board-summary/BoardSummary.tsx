@@ -1,3 +1,4 @@
+import { BoardEmoji } from '@/features/board-manager/BoardEmoji';
 import type { Board, BoardColumn, BoardTask } from '@/domain/types';
 import { buildProgressSegments } from '@/features/board-columns/columns';
 import { ItemKey } from '@/features/item-keys/ItemKey';
@@ -33,6 +34,7 @@ export function BoardSummary({
     <Panel padding="md" className="space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-3">
+          <BoardEmoji boardId={board.id} />
           <h2 className="text-style-heading">{board.name}</h2>
           <ItemKey value={board.key} />
           <ProjectLabel projectId={board.projectId} />
