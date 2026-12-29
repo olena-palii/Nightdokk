@@ -120,12 +120,16 @@ function RunPage({ route, nav: { replace, backRoute, goBack, defaultTab } }: Pag
   );
 }
 
+function backTo(page: Page, origin: PageNavigation['origin']): ReactNode {
+  return origin?.route.page === page ? <BackRow destination={routeLabel(origin.route)} onBack={origin.goBack} /> : null;
+}
+
 function StagesPage({ route, nav: { navigate, replace, backRoute, goBack, origin } }: PageProps<'stages'>) {
   const { addExperiment } = useExperimentsStore();
   const { selectedProjectIds } = useProjectsStore();
   return (
     <StagesView
-      back={origin?.route.page === 'agents' ? <BackRow destination={routeLabel(origin.route)} onBack={origin.goBack} /> : null}
+      back={backTo('agents', origin)}
       stageKey={route.stageKey}
       version={route.stageKey === null ? undefined : route.version}
       profile={route.stageKey === null ? route.profile : undefined}
@@ -193,9 +197,10 @@ function StatisticsRoutePage({ route, nav: { navigate, openRunById } }: PageProp
   );
 }
 
-function BoardsPage({ route, nav: { navigate, defaultTab } }: PageProps<'boards'>) {
+function BoardsPage({ route, nav: { navigate, defaultTab, origin } }: PageProps<'boards'>) {
   return (
     <BoardsView
+      back={backTo('managers', origin)}
       boardId={route.boardId}
       taskId={route.taskId}
       onSelectBoard={(boardId) => navigate({ page: 'boards', boardId })}
@@ -271,8 +276,13 @@ const PAGES: { [P in Page]: (props: PageProps<P>) => ReactNode } = {
   sessions: SessionsPage,
   run: RunPage,
   stages: StagesPage,
-  managers: ({ route, nav }) => (
-    <ManagersView managerId={route.managerId} onOpen={(managerId) => nav.navigate({ page: 'managers', managerId })} />
+  managers: ({ route: { managerId, tab, proofId }, nav }) => (
+    <ManagersView
+      managerId={managerId}
+      tab={tab}
+      proofId={proofId}
+      onOpen={(id, next) => nav.navigate({ page: 'managers', managerId: id, tab: next })}
+    />
   ),
   library: LibraryPage,
   projects: () => <ProjectsView />,

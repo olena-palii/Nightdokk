@@ -10,6 +10,7 @@ function open(hash: string) {
 const STATES: readonly (string | null)[] = ['Needs you', 'Blocked', 'Working', 'Sleeping'];
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const list = () => within(screen.getByRole('tabpanel', { name: 'List of managers' }));
+const details = () => screen.getByRole('tabpanel', { name: /^(overview|plan|proof)$/ });
 const names = () =>
   list()
     .getAllByRole('button')
@@ -60,6 +61,58 @@ describe('managers', () => {
     expect(names()).toContain('Documentation');
     fireEvent.click(within(screen.getByRole('group', { name: 'Project filter' })).getByRole('button', { name: 'OrbitAudio' }));
     expect(names()).toEqual(['Notification chimes']);
+  });
+
+  it('marks a part of the goal as done after its proof is accepted', () => {
+    open('#/managers/statement-import/proof');
+    press('Accept proof-5');
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+    expect(screen.getByText(/A row with two currencies/).closest('li')).toHaveTextContent(/^Done:/);
+    expect(screen.getByText(/Totals match the bank/).closest('li')).toHaveTextContent(/^Not done:/);
+  });
+
+  it('merges the run behind a proof when you accept it', () => {
+    open('#/managers/statement-import/proof');
+    expect(screen.getByRole('button', { name: 'Accept proof-5' })).toHaveTextContent('Accept and merge');
+    expect(screen.getByText('run-115 has a conflict')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Accept proof-1' })).toBeNull();
+    press('Accept proof-5');
+    fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
+    const status = (ticket: string) =>
+      within(within(details()).getByRole('row', { name: (name) => name.includes(ticket) })).queryByRole('img', { name: 'Done' });
+    expect(status('GC-5')).toBeVisible();
+    expect(status('GC-8')).toBeNull();
+  });
+
+  it('shows only proofs of the chosen state', () => {
+    open('#/managers/statement-import/proof');
+    press('No proof yet');
+    expect(screen.getByRole('region', { name: 'Totals match the bank' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Large statement' })).toBeNull();
+  });
+
+  it('shows every proof when a link opens one of them, and then filters from there', () => {
+    open('#/managers/statement-import/proof');
+    press('Ready for your review');
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+    fireEvent.click(within(details()).getByRole('link', { name: 'proof-3' }));
+    expect(details().querySelector('#proof-3')).toBeInTheDocument();
+    press('Ready for your review');
+    expect(details().querySelector('#proof-3')).toBeNull();
+    press('Accept proof-5');
+    expect(details().querySelector('#proof-3')).toBeNull();
+  });
+
+  it('keeps the open tab when you choose another manager, and shows the regular work of a permanent one', () => {
+    open('#/managers/statement-import/plan');
+    press('Documentation');
+    expect(screen.getByRole('tab', { name: 'Plan' })).toHaveAttribute('aria-selected', 'true');
+    expect(details()).toHaveTextContent('Every Friday');
+  });
+
+  it('opens the proof behind a part of the goal', () => {
+    open('#/managers/statement-import');
+    expect(within(details()).getByRole('link', { name: 'proof-3' })).toHaveAttribute('href', '#/managers/statement-import/proof/proof-3');
   });
 
   it('puts the emoji of the manager before the name of its board, and nothing before a board without one', () => {
