@@ -45,7 +45,7 @@ export type PrototypeRoute =
   | { page: 'statistics'; tab: 'reviews'; part: ReviewsPart }
   | { page: 'boards'; boardId: string | null; taskId?: string }
   | { page: 'knowledge'; noteId: string | null }
-  | { page: 'designs'; designId: string | null }
+  | { page: 'designs'; designId: string | null; place?: { version: number; lines: readonly number[] } }
   | { page: 'experiments'; experimentId?: string }
   | { page: 'issues'; tab: IssueTab; tag?: string; dialog?: IssueDialogMode }
   | { page: 'blind-tests'; view: 'list' | 'new' }
@@ -72,6 +72,13 @@ function openedRun([runId, detailTab, section]: RouteParts, fallback: DetailTab)
 
 function parseSessions(tab: SessionTab, parts: RouteParts): PrototypeRoute {
   return { page: 'sessions', tab, ...openedRun(parts, 'chat') };
+}
+
+const wholeNumber = (value: string) => (/^[1-9]\d{0,8}$/.test(value) ? [Number(value)] : []);
+
+function openedPlace(version = '', lines = '') {
+  const [number] = wholeNumber(version);
+  return number === undefined ? {} : { place: { version: number, lines: lines.split(',').flatMap(wholeNumber) } };
 }
 
 const routeParsers = new Map<string, (parts: RouteParts) => PrototypeRoute>([
@@ -114,7 +121,7 @@ const routeParsers = new Map<string, (parts: RouteParts) => PrototypeRoute>([
   ['statistics', ([a, b]) => statisticsRoute(oneOf(statisticsTabs, a, 'overview'), oneOf(reviewsParts, b, 'findings'))],
   ['boards', ([a, b]) => ({ page: 'boards', boardId: a || null, taskId: b || undefined })],
   ['knowledge', ([a]) => ({ page: 'knowledge', noteId: a || null })],
-  ['designs', ([a]) => ({ page: 'designs', designId: a || null })],
+  ['designs', ([a, b, c]) => ({ page: 'designs', designId: a || null, ...openedPlace(b, c) })],
   ['experiments', ([a]) => ({ page: 'experiments', experimentId: a || undefined })],
   ['issues', ([a, b]) => ({ page: 'issues', tab: oneOf(issueTabs, a, 'issues'), tag: b })],
   [
@@ -173,7 +180,7 @@ const routeFormatters: { [P in PrototypeRoute['page']]: (route: RouteOf<P>) => (
   statistics: (route) => ['statistics', route.tab, route.tab === 'reviews' && route.part !== 'findings' ? route.part : null],
   boards: (route) => ['boards', route.boardId, route.taskId ?? null],
   knowledge: (route) => ['knowledge', route.noteId],
-  designs: (route) => ['designs', route.designId],
+  designs: ({ designId, place }) => ['designs', designId, ...(place ? [String(place.version), place.lines.join(',')] : [])],
   experiments: (route) => ['experiments', route.experimentId ?? null],
   issues: (route) => {
     if (!route.dialog) return ['issues', route.tab, route.tag ?? null];

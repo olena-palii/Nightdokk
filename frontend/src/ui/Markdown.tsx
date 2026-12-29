@@ -3,6 +3,7 @@ import ReactMarkdown, { type Components, type ExtraProps } from 'react-markdown'
 import remarkGfm from 'remark-gfm';
 import { CodeBlock } from './CodeBlock';
 import { linkedPieces, type SplitText } from './linkedPieces';
+import { markedLines } from './markedLines';
 import { MermaidDiagram } from './MermaidDiagram';
 
 function fencedCode(children: ReactNode): { code: string; language?: string } {
@@ -68,6 +69,7 @@ interface MarkdownProps {
   children: string;
   renderLink?: RenderLink;
   splitText?: SplitText;
+  marked?: readonly string[];
   renderPicture?: (src: string) => ReactNode;
 }
 
@@ -82,11 +84,13 @@ function componentsWith(renderLink?: RenderLink, renderPicture?: MarkdownProps['
   return { ...COMPONENTS, a, p };
 }
 
-export function Markdown({ children, renderLink, splitText, renderPicture }: MarkdownProps) {
+export function Markdown({ children, renderLink, splitText, marked = [], renderPicture }: MarkdownProps) {
   const components = useMemo(() => componentsWith(renderLink, renderPicture), [renderLink, renderPicture]);
   return (
     <div className="[overflow-wrap:anywhere]">
-      <ReactMarkdown remarkPlugins={splitText ? [remarkGfm, linkedPieces(splitText)] : [remarkGfm]} components={components}>
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm, markedLines(marked), ...(splitText ? [linkedPieces(splitText)] : [])]}
+        components={components}>
         {children}
       </ReactMarkdown>
     </div>

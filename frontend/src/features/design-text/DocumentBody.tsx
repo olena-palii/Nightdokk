@@ -16,7 +16,7 @@ const renderLink = (href: string, children: ReactNode) =>
     </a>
   ) : undefined;
 
-export function DocumentBody({ design, children }: { design: Design; children: string }) {
+export function DocumentBody({ design, marked, children }: { design: Design; marked?: readonly string[]; children: string }) {
   const { designs } = useDesignsStore();
   const known = useReference();
   const routeOf: RouteOf = (reference) =>
@@ -40,7 +40,7 @@ export function DocumentBody({ design, children }: { design: Design; children: s
   );
   return (
     <div className="text-style-body">
-      <Markdown renderLink={renderLink} splitText={splitText} renderPicture={renderPicture}>
+      <Markdown renderLink={renderLink} splitText={splitText} marked={marked} renderPicture={renderPicture}>
         {children}
       </Markdown>
     </div>

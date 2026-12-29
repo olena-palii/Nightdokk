@@ -6,7 +6,7 @@ import { DesignSteps } from '@/features/design-steps/DesignSteps';
 import { DesignTalk } from '@/features/design-talk/DesignTalk';
 import { CriteriaPanel } from '@/features/design-text/CriteriaPanel';
 import { DesignDocument } from '@/features/design-text/DesignDocument';
-import { DesignVersions } from '@/features/design-versions/DesignVersions';
+import { DesignVersions, type OpenedPlace } from '@/features/design-versions/DesignVersions';
 import { BackRow, PageHeader, Tabs } from '@/ui';
 import { ApprovalPanel } from './ApprovalPanel';
 import { DesignFacts } from './DesignFacts';
@@ -14,15 +14,18 @@ import { PlanPanel } from './PlanPanel';
 
 interface DesignPageProps {
   design: Design;
+  place?: OpenedPlace;
   backLabel: string;
   onBack: () => void;
 }
 
-export function DesignPage({ design, backLabel, onBack }: DesignPageProps) {
-  const [tab, setTab] = useState<'overview' | 'versions'>('overview');
+export function DesignPage({ design, place, backLabel, onBack }: DesignPageProps) {
+  const [tab, setTab] = useState<'overview' | 'versions'>(place ? 'versions' : 'overview');
   const [talking, setTalking] = useState(false);
   const [comparisons, setComparisons] = useState(0);
+  const [shownPlace, setShownPlace] = useState(place);
   const showChanges = () => {
+    setShownPlace(undefined);
     setTab('versions');
     setComparisons(comparisons + 1);
   };
@@ -44,7 +47,7 @@ export function DesignPage({ design, backLabel, onBack }: DesignPageProps) {
         ]}
       />
       {tab === 'versions' ? (
-        <DesignVersions key={`${String(currentVersion(design))}-${String(comparisons)}`} design={design} />
+        <DesignVersions key={`${String(currentVersion(design))}-${String(comparisons)}`} design={design} place={shownPlace} />
       ) : (
         <>
           <DesignDocument design={design} text={textOf(design)} />

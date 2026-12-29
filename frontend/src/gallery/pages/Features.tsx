@@ -244,6 +244,7 @@ export function TaskCardsGalleryPage() {
             .map((card) => (
               <div key={card.task.id} className="w-56">
                 <TaskCard
+                  designs={[]}
                   {...card}
                   isDragging={false}
                   onDragPress={() => {}}
