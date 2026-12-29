@@ -10,7 +10,7 @@ function open(hash: string) {
 const STATES: readonly (string | null)[] = ['Needs you', 'Blocked', 'Working', 'Sleeping'];
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const list = () => within(screen.getByRole('tabpanel', { name: 'List of managers' }));
-const details = () => screen.getByRole('tabpanel', { name: /^(overview|plan|proof)$/ });
+const details = () => screen.getByRole('tabpanel', { name: /^(overview|plan|log|proof)$/ });
 const names = () =>
   list()
     .getAllByRole('button')
@@ -121,5 +121,38 @@ describe('managers', () => {
     expect(emojiOf('Statement Importer')).toBe('🏦');
     expect(emojiOf('Release v0.2')).toBeUndefined();
     expect(screen.getByRole('heading', { name: 'Statement Importer' }).parentElement).toHaveTextContent('🏦');
+  });
+
+  it('shows only the chosen kind in the log', () => {
+    open('#/managers/statement-import/log');
+    expect(details()).toHaveTextContent('Started wave 3.');
+    press('Your decision');
+    expect(details()).toHaveTextContent('PDF statements stay out of scope.');
+    expect(details()).not.toHaveTextContent('Started wave 3.');
+  });
+
+  it('keeps the log filter while you look at another tab', () => {
+    open('#/managers/statement-import/log');
+    press('Blocker');
+    fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Log' }));
+    expect(screen.getByRole('button', { name: 'Blocker' })).toHaveAttribute('aria-pressed', 'true');
+    expect(details()).not.toHaveTextContent('Started wave 3.');
+  });
+
+  it('writes an accepted proof to the log', () => {
+    open('#/managers/statement-import/proof');
+    press('Accept proof-5');
+    fireEvent.click(screen.getByRole('tab', { name: 'Log' }));
+    expect(details()).toHaveTextContent('Accepted proof-5.');
+  });
+
+  it('lists the designs of a manager with their status, and each design leads back to its manager', () => {
+    open('#/managers/statement-import');
+    const designs = within(within(details()).getByRole('region', { name: 'Designs' }));
+    expect(designs.getAllByRole('img').map((icon) => icon.getAttribute('aria-label'))).toEqual(['Implemented', 'In progress', 'Cancelled']);
+    fireEvent.click(designs.getByRole('link', { name: 'Import statements in several currencies' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Statement import' }));
+    expect(window.location.hash).toBe('#/managers/statement-import/overview');
   });
 });

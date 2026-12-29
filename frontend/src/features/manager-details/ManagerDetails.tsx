@@ -5,12 +5,14 @@ import { RecordLink } from '@/features/linked-text/LinkedText';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
 import { useBoardsStore } from '@/store/boards';
 import { Button, Panel, Portrait, SPLIT_ROOM, Tabs, useKeptScroll, useMediaQuery, type TabItem } from '@/ui';
+import { LogTab } from './LogTab';
 import { ManagerOverview } from './ManagerOverview';
 import { PlanTab } from './PlanTab';
 
 const TABS: readonly TabItem<ManagerTab>[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'plan', label: 'Plan' },
+  { id: 'log', label: 'Log' },
   { id: 'proof', label: 'Proof of work' },
 ];
 
@@ -26,6 +28,8 @@ function TabContent({ manager, tab, proofId }: OpenTab) {
       return <ManagerOverview manager={manager} />;
     case 'plan':
       return <PlanTab manager={manager} />;
+    case 'log':
+      return <LogTab manager={manager} />;
     case 'proof':
       return <ProofTab manager={manager} proofId={proofId} />;
   }
