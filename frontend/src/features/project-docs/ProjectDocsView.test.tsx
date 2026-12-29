@@ -9,7 +9,7 @@ it('says that a project has no documents, instead of missing one that nobody ask
   render(
     <PrototypeStoreProvider>
       <StoreProviders slices={[provideProjectDocs({ projectDocs: [] })]}>
-        <ProjectDocsView address={{ projectId: 'nightdokk', path: null }} onOpen={() => {}} />
+        <ProjectDocsView address={{ projectId: 'nightdokk', branch: null, path: null }} onOpen={() => {}} />
       </StoreProviders>
     </PrototypeStoreProvider>,
   );

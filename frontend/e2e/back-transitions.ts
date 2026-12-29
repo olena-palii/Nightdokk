@@ -93,6 +93,7 @@ export const backTransitions: Transition[] = [
     to: 'run',
     back: 'Managers',
   },
+  { from: 'docs/grand-capital/fix%2Fstatement-rounding', leave: link('run-105'), to: 'run', back: 'Project docs' },
   { from: 'designs', leave: link(/^Import statements in several currencies/), to: 'designs', back: 'Designs' },
   {
     from: 'boards/brd-2',

@@ -9,8 +9,8 @@ const routes: fc.Arbitrary<PrototypeRoute> = fc.oneof(
   fc.constant<PrototypeRoute>({ page: 'settings', section: 'remote-access' }),
   fc.constant<PrototypeRoute>({ page: 'projects' }),
   fc
-    .tuple(id, fc.option(fc.constantFrom('README.md', 'docs/a b.md', 'docs/deep/c.md')))
-    .map(([projectId, path]): PrototypeRoute => ({ page: 'docs', projectId, path })),
+    .tuple(id, fc.option(id.filter((name) => name !== 'main')), fc.option(fc.constantFrom('README.md', 'docs/a b.md', 'docs/deep/c.md')))
+    .map(([projectId, branch, path]): PrototypeRoute => ({ page: 'docs', projectId, branch, path })),
   fc.tuple(id, fc.constantFrom(...managerTabs)).map(([managerId, tab]): PrototypeRoute => ({ page: 'managers', managerId, tab })),
   id.map((proofId): PrototypeRoute => ({ page: 'managers', managerId: 'm', tab: 'proof', proofId })),
   id.map((runId): PrototypeRoute => ({ page: 'run', runId, tab: null, target: undefined })),

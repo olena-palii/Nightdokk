@@ -1,12 +1,23 @@
 import type { VaultEntry } from './vaultSearch';
 
+export interface DocBranch {
+  name: string;
+  runId: string;
+  changes: Readonly<Record<string, string | null>>;
+}
+
 export interface ProjectDocs {
   projectId: string;
   main: Readonly<Record<string, string>>;
+  branches: readonly DocBranch[];
 }
 
+export type DocState = 'same' | 'changed' | 'new' | 'deleted';
+
 export interface ProjectDoc extends VaultEntry {
+  before: string;
   text: string;
+  state: DocState;
 }
 
 export function docTitle(path: string, text: string): string {
@@ -14,8 +25,24 @@ export function docTitle(path: string, text: string): string {
   return heading || (path.split('/').at(-1) ?? path);
 }
 
-export function docsOf({ main }: Pick<ProjectDocs, 'main'>): ProjectDoc[] {
-  return Object.entries(main).map(([path, text]) => ({ id: path, path, title: docTitle(path, text), properties: {}, text }));
+function stateOf(before: string | undefined, text: string | null): DocState {
+  if (text === null) return 'deleted';
+  if (before === undefined) return 'new';
+  return before === text ? 'same' : 'changed';
+}
+
+export function docsOn({ main, branches }: Pick<ProjectDocs, 'main' | 'branches'>, branchName: string | null): ProjectDoc[] {
+  const branch = branches.find(({ name }) => name === branchName);
+  const before = new Map(Object.entries(main));
+  const after = new Map<string, string | null>([...before, ...Object.entries(branch?.changes ?? {})]);
+  return [...after].flatMap(([path, text]) => {
+    const old = before.get(path);
+    if (old === undefined && text === null) return [];
+    const shown = text ?? old ?? '';
+    return [
+      { id: path, path, title: docTitle(path, shown), properties: {}, before: old ?? '', text: text ?? '', state: stateOf(old, text) },
+    ];
+  });
 }
 
 export function openedDoc(docs: readonly ProjectDoc[], path: string | null): ProjectDoc | null {
