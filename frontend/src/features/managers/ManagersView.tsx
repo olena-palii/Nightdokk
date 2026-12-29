@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { ManagerTab } from '@/domain/route';
 import { ListSplit } from '@/features/list-split/ListSplit';
 import { ManagerDetails } from '@/features/manager-details/ManagerDetails';
@@ -7,13 +7,14 @@ import { BackRow, Input, PageHeader, useMediaQuery, SPLIT_ROOM } from '@/ui';
 import { ManagerList } from './ManagerList';
 
 export interface ManagersViewProps {
+  back?: ReactNode;
   managerId: string | null;
   tab: ManagerTab;
   proofId?: string;
   onOpen: (managerId: string | null, tab: ManagerTab) => void;
 }
 
-export function ManagersView({ managerId, tab, proofId, onOpen }: ManagersViewProps) {
+export function ManagersView({ back, managerId, tab, proofId, onOpen }: ManagersViewProps) {
   const [query, setQuery] = useState('');
   const managers = useShownManagers();
   const shown = managers.find(({ id }) => id === managerId);
@@ -25,21 +26,24 @@ export function ManagersView({ managerId, tab, proofId, onOpen }: ManagersViewPr
   return (
     <section aria-label="Managers" className="flex h-full min-h-0 flex-col">
       {shown && !besideList ? (
-        <BackRow destination="Managers" onBack={showList} />
+        (back ?? <BackRow destination="Managers" onBack={showList} />)
       ) : (
-        <PageHeader
-          title="Managers"
-          actions={
-            <Input
-              type="search"
-              className="w-60 max-w-full"
-              aria-label="Search managers"
-              placeholder="Search by name or goal…"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          }
-        />
+        <>
+          {back}
+          <PageHeader
+            title="Managers"
+            actions={
+              <Input
+                type="search"
+                className="w-60 max-w-full"
+                aria-label="Search managers"
+                placeholder="Search by name or goal…"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            }
+          />
+        </>
       )}
       <ListSplit
         listKey="managers"

@@ -3,7 +3,7 @@ import { detailTabs, type DetailTab } from './detailTabs';
 const agentTabs = ['requests', 'ready', 'orchestrators', 'done'] as const;
 const sessionTabs = ['active', 'archived'] as const;
 const issueTabs = ['issues', 'tags'] as const;
-export const managerTabs = ['overview', 'plan', 'proof'] as const;
+export const managerTabs = ['overview', 'plan', 'log', 'proof'] as const;
 const statisticsTabs = ['overview', 'profiles', 'definitions', 'reviews', 'compare', 'history'] as const;
 
 export type AgentTab = (typeof agentTabs)[number];

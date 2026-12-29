@@ -6,7 +6,9 @@ import { pageStates } from './page-states';
 import { laptop, monitor, phone, tabletPortrait } from './screens';
 import { scrollEverything } from './view-state';
 
-const routes = new Set([...pageStates.map(({ route }) => route), ...backTransitions.map(({ from }) => from)].map((route) => `#/${route}`));
+const FROM_DESIGN_TO_MANAGER = ['designs/note-34', 'managers/run-reliability/overview'];
+const visited = new Set([...pageStates.map(({ route }) => route), ...backTransitions.map(({ from }) => from)]);
+const routes = [...visited, ...FROM_DESIGN_TO_MANAGER].map((route) => `#/${route}`);
 
 for (const screen of [monitor, laptop, tabletPortrait, phone]) {
   test(`Back is above the title, in one place on every page, also after scrolling, at ${String(screen.width)}px`, async ({ page }) => {
