@@ -33,6 +33,15 @@ describe('AgentsManagerBot', () => {
     expect(screen.getByText('14 need you')).toBeInTheDocument();
   });
 
+  it('leaves a plan to approve in the chat of its run', () => {
+    renderBot(null);
+    ask('reply run-123: skip dark mode');
+    expect(screen.getByText(/run-123 has a plan to approve/)).toBeInTheDocument();
+    expect(screen.getByText('15 need you')).toBeInTheDocument();
+    ask('reply run-122: B');
+    expect(screen.getByText('Sent your answer to run-122. It goes on with the plan.')).toBeInTheDocument();
+  });
+
   it('focuses on the open run and leaves merging to you', () => {
     renderBot('run-103');
     fireEvent.click(screen.getByRole('button', { name: 'Why sent back?' }));

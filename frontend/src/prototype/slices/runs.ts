@@ -17,7 +17,8 @@ import type { Setter } from './setter';
 
 function answered(run: Run, answer: string, at: string): Run {
   const { planning } = run;
-  if (planning?.state !== 'question') return reported(withReply(run, answer, at), 'reply');
+  if (!planning) return reported(withReply(run, answer, at), 'reply');
+  if (planning.state !== 'question') return run;
   const replied: Run = { ...run, stream: [...run.stream, { stage: run.stage, minutesAgo: 0, at, kind: 'reply', text: answer }] };
   return withPlan(replied, nextPlan([...planning.answers, { question: planning.question, answer }]), at);
 }

@@ -43,6 +43,7 @@ export function withPlan(run: Run, plan: TaskPlan, at: string): Run {
     ...run,
     ...planningStatus(plan),
     planning: plan,
+    updatedMinAgo: 0,
     artifacts: plans.length > 0 ? [...run.artifacts.filter(({ kind }) => kind !== 'plan'), ...plans] : run.artifacts,
     stream: [...run.stream, ...planningMessage(plan).map((message) => ({ ...stamp, ...message }))],
   };

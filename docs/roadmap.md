@@ -612,7 +612,7 @@ flowchart LR
 
 ### Boards
 
-A task gets its plan before a run exists, is delegated to an orchestrator with it, and its card moves by itself.
+You start an agent's task, its coordinator plans it with you in the chat of the run, and the card moves by itself.
 
 | Feature | What you get | Milestone | Needs | Touches |
 |---|---|---|---|---|
@@ -623,7 +623,7 @@ A task gets its plan before a run exists, is delegated to an orchestrator with i
 | `task-dependencies` | A task can wait for other tasks, and shows which ones it waits for | next | `boards` | `boards-ui` |
 | `roadmap-import` | The features of this roadmap become tasks on a board, with keys, priorities, and what they wait for | next | `item-keys`, `task-priority`, `task-dependencies` | – |
 | `task-run-link` | Link a task to a run, and its card follows the run | next | `boards`, `runs-list` | `boards-ui` |
-| `delegate-task` | Each task that nobody has started says who does it: you or an agent. The boards manager sets it when it creates the task, and you can change it on the card. A task of an agent goes to an orchestrator with its plan and the profile you pick. The run's coordinator checks that the task is clear and starts | next | `task-run-link`, `run-plan` | `boards-ui` |
+| `delegate-task` | Each task that nobody has started says who does it: you or an agent. The boards manager sets it when it creates the task, and you can change it on the card. Starting an agent's task opens a run with the profile you pick, and its coordinator plans the task with you before the work | next | `task-run-link`, `run-plan` | `boards-ui` |
 | `task-planning` | Starting an agent's task opens its run. The coordinator asks its questions in the run's chat and writes the plan: what to do and what is out of scope. The work starts after you approve the plan | next | `delegate-task` | `boards-ui` |
 | `plan-in-run` | The task's card shows the plan's current version, as the run's coordinator changed it, with the reasons | next | `task-planning` | `runs-ui` |
 | `board-badges` | Boards show how many agents wait for you | next | `task-run-link` | `boards-ui`, `shell` |

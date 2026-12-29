@@ -17,10 +17,12 @@ import { canCancelRun } from '@/domain/runState';
 import { useChatDraft } from '@/store/chatDrafts';
 
 export function chatTab(run: Run, selected: boolean): TabItem<'chat'> {
+  const { status, question } = run;
+  const waits = status.state === 'waiting_input' && (question !== null || status.reason === 'plan_approval');
   return {
     id: 'chat',
     label: 'Chat',
-    count: run.status.state === 'waiting_input' && run.question && !selected ? 1 : undefined,
+    count: waits && !selected ? 1 : undefined,
   };
 }
 
