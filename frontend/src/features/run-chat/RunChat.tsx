@@ -4,7 +4,7 @@ import { useId, useRef, type ReactNode } from 'react';
 import { formatElapsed, formatUsage, runTotals } from '@/domain/format';
 import { STAGE_LABELS } from '@/domain/stages';
 import type { Run } from '@/domain/types';
-import { runAgent } from '@/domain/runAgents';
+import { runRole } from '@/domain/runReports';
 import { Message, useFollowLatest, type TabItem } from '@/ui';
 import { QuestionPrompt } from '@/features/agent-question/QuestionPrompt';
 import { AgentIdentity } from '@/features/agent-identity/AgentIdentity';
@@ -85,8 +85,7 @@ export function RunChat({ run, session, onChanges }: { run: Run; session: boolea
   const { draft, files, answer, correction, update } = chat;
   const follow = useFollowLatest(run.stream.length);
   const author = run.kind === 'job' ? 'Session agent' : 'Coordinator';
-  const agent = runAgent(run);
-  const speaker = agent.role ?? author;
+  const speaker = runRole(run) ?? author;
   const running = run.status.state === 'running';
   const input = useRef<HTMLTextAreaElement>(null);
   const promptId = useId();
@@ -110,7 +109,7 @@ export function RunChat({ run, session, onChanges }: { run: Run; session: boolea
   }
 
   const question = pending && (
-    <Message author={speaker} member={agent.name} meta="Needs your answer">
+    <Message author={speaker} meta="Needs your answer">
       <QuestionPrompt
         question={pending}
         targetId={run.id}
@@ -128,7 +127,7 @@ export function RunChat({ run, session, onChanges }: { run: Run; session: boolea
       <ChatLog
         run={run}
         author={speaker}
-        member={agent.name}
+
         header={<ChatHeader run={run} session={session} author={author} />}
         follow={follow}
         question={question}

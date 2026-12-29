@@ -6,6 +6,7 @@ export interface PageState {
   open?: (page: Page) => Promise<unknown>;
   modal?: boolean;
   closesOnEscape?: string;
+  closesOnResize?: boolean;
 }
 
 const press = (name: string | RegExp) => (page: Page) => page.getByRole('button', { name }).first().click();
@@ -149,6 +150,7 @@ export const pageStates: PageState[] = [
         .last()
         .click(),
     closesOnEscape: '[data-popover]',
+    closesOnResize: true,
   },
   { name: 'Statistics, profiles', route: 'statistics/profiles' },
   { name: 'Statistics, history', route: 'statistics/history' },
@@ -164,6 +166,7 @@ export const pageStates: PageState[] = [
         .last()
         .click(),
     closesOnEscape: '[data-popover]',
+    closesOnResize: true,
   },
   { name: 'Statistics, review comments', route: 'statistics/reviews/comments' },
   {

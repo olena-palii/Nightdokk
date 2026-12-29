@@ -28,33 +28,33 @@ const scored = (cards: readonly ScoreCard<string>[]) =>
 
 describe('scoreCards', () => {
   it('scores a group as the plain mean of its shares, out of 100', () => {
-    const [card] = scoreCards(three('Moss', backFromChecks), groupOf);
+    const [card] = scoreCards(three('Lime', backFromChecks), groupOf);
     expect(card?.kind === 'scored' && overallScore(card.comparison)).toBe(card?.kind === 'scored' ? card.score : -1);
     expect(card).toMatchObject({ kind: 'scored', score: 60, finished: 3, ends: { firstRound: 0, sentBack: 3, failed: 0 } });
   });
 
   it('ranks by score and gives equal scores the same rank', () => {
-    const cards = scoreCards([...three('Dusk'), ...three('Fern'), ...three('Bolt', backFromChecks)], groupOf);
+    const cards = scoreCards([...three('Coral'), ...three('Gold'), ...three('Aqua', backFromChecks)], groupOf);
     expect(scored(cards)).toEqual([
-      ['Dusk', 1, 100],
-      ['Fern', 1, 100],
-      ['Bolt', 3, 60],
+      ['Coral', 1, 100],
+      ['Gold', 1, 100],
+      ['Aqua', 3, 60],
     ]);
   });
 
   it('gives a group with fewer than 3 finished runs a card without a score', () => {
-    const cards = scoreCards([run('Peach'), run('Peach', { status: { state: 'running' } })], groupOf, ['Peach', 'Cove']);
+    const cards = scoreCards([run('Plum'), run('Plum', { status: { state: 'running' } })], groupOf, ['Plum', 'Beige']);
     expect(cards.map((card) => [card.group, card.kind, card.finished])).toEqual([
-      ['Peach', 'too_few', 1],
-      ['Cove', 'too_few', 0],
+      ['Plum', 'too_few', 1],
+      ['Beige', 'too_few', 0],
     ]);
   });
 
   it('shows a trend only when the group had enough finished runs a week ago', () => {
     const old = { updatedMinAgo: 9 * 1440 };
-    const cards = scoreCards([...three('Nori', { ...old, ...backFromChecks }), run('Nori'), ...three('Rune')], groupOf);
-    expect(cards.find((card) => card.group === 'Nori')).toMatchObject({ score: 70, trend: 10 });
-    expect(cards.find((card) => card.group === 'Rune')).toMatchObject({ trend: null });
+    const cards = scoreCards([...three('Mint', { ...old, ...backFromChecks }), run('Mint'), ...three('Teal')], groupOf);
+    expect(cards.find((card) => card.group === 'Mint')).toMatchObject({ score: 70, trend: 10 });
+    expect(cards.find((card) => card.group === 'Teal')).toMatchObject({ trend: null });
   });
 
   it('has no cards without runs', () => {
@@ -64,21 +64,21 @@ describe('scoreCards', () => {
 
 describe('verdict', () => {
   it('names the leader and its margin over the next group', () => {
-    expect(verdict(scoreCards([...three('Dusk'), ...three('Bolt', backFromChecks)], groupOf))).toEqual({
+    expect(verdict(scoreCards([...three('Coral'), ...three('Aqua', backFromChecks)], groupOf))).toEqual({
       kind: 'leader',
-      group: 'Dusk',
+      group: 'Coral',
       score: 100,
       margin: 40,
-      runnersUp: ['Bolt'],
+      runnersUp: ['Aqua'],
     });
   });
 
   it('calls a shared top score a tie, and names no one without scores', () => {
-    expect(verdict(scoreCards([...three('Dusk'), ...three('Fern')], groupOf))).toEqual({
+    expect(verdict(scoreCards([...three('Coral'), ...three('Gold')], groupOf))).toEqual({
       kind: 'tie',
-      groups: ['Dusk', 'Fern'],
+      groups: ['Coral', 'Gold'],
       score: 100,
     });
-    expect(verdict(scoreCards([run('Peach')], groupOf))).toEqual({ kind: 'none' });
+    expect(verdict(scoreCards([run('Plum')], groupOf))).toEqual({ kind: 'none' });
   });
 });

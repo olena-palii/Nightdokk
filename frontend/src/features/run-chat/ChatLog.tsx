@@ -2,7 +2,7 @@ import { modelEffortText } from '@/features/agent-identity/AgentIdentity';
 import type { ReactNode } from 'react';
 import { eventTrouble } from '@/domain/runTrouble';
 import { type Run, type StreamEvent } from '@/domain/types';
-import { Attachment, ChatScroll, Message, TroubleNote, type CrewMember, type FollowLatest } from '@/ui';
+import { Attachment, ChatScroll, Message, TroubleNote, type FollowLatest } from '@/ui';
 import { ActivityBlock, type ActivityAnswers } from '@/features/agent-activity/AgentActivity';
 import { ChatArtifacts } from '@/features/chat-artifacts/ChatArtifacts';
 
@@ -11,13 +11,11 @@ const deliveryLabel = { queued: 'Queued', sent: 'Sent', interrupt: 'Interrupted 
 function ChatEvent({
   event,
   author,
-  member,
   question,
   answers,
 }: {
   event: StreamEvent;
   author: string;
-  member: CrewMember;
   question: ReactNode;
   answers: ActivityAnswers;
 }) {
@@ -25,7 +23,7 @@ function ChatEvent({
   switch (event.kind) {
     case 'message':
       return (
-        <Message author="You" member={null} meta={time + ' · ' + deliveryLabel[event.delivery]}>
+        <Message author="You" mine meta={time + ' · ' + deliveryLabel[event.delivery]}>
           {event.text}
           {event.files.map((file, i) => (
             <Attachment key={i} file={file} />
@@ -34,28 +32,28 @@ function ChatEvent({
       );
     case 'reply':
       return (
-        <Message author="You" member={null} meta={time + ' · Answer'}>
+        <Message author="You" mine meta={time + ' · Answer'}>
           {event.text}
         </Message>
       );
     case 'ask':
       if (question) return <div>{question}</div>;
       return (
-        <Message author={author} member={member} meta={time + ' · Question'}>
+        <Message author={author} meta={time + ' · Question'}>
           {event.text}
         </Message>
       );
     case 'text':
     case 'done':
       return (
-        <Message author={author} member={member} meta={time}>
+        <Message author={author} meta={time}>
           {event.text}
         </Message>
       );
     case 'warn':
     case 'error':
       return (
-        <Message author={author} member={member} meta={time}>
+        <Message author={author} meta={time}>
           <TroubleNote tone={eventTrouble(event) ?? 'quiet'}>{event.text}</TroubleNote>
         </Message>
       );
@@ -71,7 +69,6 @@ function ChatEvent({
 export function ChatLog({
   run,
   author,
-  member,
   follow,
   header,
   question,
@@ -82,7 +79,6 @@ export function ChatLog({
   answers: ActivityAnswers;
   run: Run;
   author: string;
-  member: CrewMember;
   follow: FollowLatest;
   header: ReactNode;
   question: ReactNode;
@@ -93,15 +89,15 @@ export function ChatLog({
   return (
     <ChatScroll follow={follow} frameClassName="chat-log-frame min-h-0 flex-[1_1_0]" className="chat-log h-full">
       {header}
-      <Message author="You" member={null} meta="Task">
+      <Message author="You" mine meta="Task">
         {run.title}
       </Message>
-      <Message author={author} member={member} meta={modelEffortText(run)}>
+      <Message author={author} meta={modelEffortText(run)}>
         {run.review.summary}
         {run.artifacts.length > 0 && <ChatArtifacts run={run} onChanges={onChanges} />}
       </Message>
       {run.stream.map((event, index) => (
-        <ChatEvent key={index} event={event} author={author} member={member} question={index === lastAsk && question} answers={answers} />
+        <ChatEvent key={index} event={event} author={author} question={index === lastAsk && question} answers={answers} />
       ))}
       {lastAsk === -1 && question}
       {approval}

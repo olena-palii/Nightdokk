@@ -1,4 +1,4 @@
-import { FloatingChat, managerName, ownerOf } from '@/ui';
+import { FloatingChat, managerName } from '@/ui';
 import { useChatLog } from '@/features/manager-chat/useChatLog';
 import { preventionReply } from './preventionReplies';
 import { useProjectsStore } from '@/store/projects';
@@ -32,7 +32,6 @@ export function PreventionManagerBot({ defaultOpen = false, embedded = false }: 
     <FloatingChat
       title={managerName('prevention')}
       subtitle={`${String(tagSet.length)} tags · ${String(visibleIssues.length)} issues`}
-      member={ownerOf('prevention')}
       badgeLabel={`${String(tagSet.length)} tags`}
       badgeTone="review"
       defaultOpen={defaultOpen}

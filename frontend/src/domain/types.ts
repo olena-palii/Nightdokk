@@ -272,12 +272,8 @@ export interface RunReviewReport {
   blocks: readonly ReportBlock[];
 }
 
-export const runAgentNames = ['Cove', 'Fern', 'Nori', 'Orbit', 'Sunny', 'Dusk', 'Rune', 'Moss', 'Pip', 'Ember'] as const;
-export type RunAgentName = (typeof runAgentNames)[number];
-
 export interface Run {
   id: string;
-  agent: RunAgentName;
   profile: string;
   report: string;
   kind: 'orchestrator' | 'job';

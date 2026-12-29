@@ -35,13 +35,13 @@ export function StageTrackPage() {
       <Section title="Agents table" className="flex-col items-stretch">
         {stageBoxStates.map((state) => (
           <Example key={state} title={STAGE_BOX_LABELS[state]}>
-            <div className="w-56">
+            <div className="w-64">
               <StageBar items={trackWithCurrent(state)} />
             </div>
           </Example>
         ))}
         <Example title="third attempt">
-          <div className="w-56">
+          <div className="w-64">
             <StageBar items={repeatedTrack(3)} />
           </div>
         </Example>

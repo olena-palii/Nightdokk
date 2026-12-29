@@ -3,7 +3,6 @@ import { useEffect, useRef, type PointerEvent } from 'react';
 import { runStatus } from '@/domain/format';
 import type { BoardColumn, BoardTask, Run, TaskAssignee, TaskPlan } from '@/domain/types';
 import { AssigneePicker, type AssigneePickerProps } from '@/features/task-assignee/AssigneePicker';
-import { runAgent } from '@/domain/runAgents';
 import { HumanLabel, RobotBubble, cx, focusRing, type StatusTone, Panel } from '@/ui';
 import { DesignLink, type TaskDesign } from '@/features/design-parts/DesignLinks';
 import { ItemKey, KeyList } from '@/features/item-keys/ItemKey';
@@ -49,7 +48,7 @@ function bubbleOf(run: Run, column: BoardColumn): { label: string; tone: StatusT
 }
 
 function TaskAgent({ task, run, column, onOpenRun, onStart }: OwnerProps) {
-  if (run) return <RobotBubble member={runAgent(run).name} {...bubbleOf(run, column)} onClick={() => onOpenRun(run.id)} />;
+  if (run) return <RobotBubble {...bubbleOf(run, column)} onClick={() => onOpenRun(run.id)} />;
   if (task.work.kind !== 'to_start' || column !== 'ready') return null;
   return <RobotBubble label="Let's start?" tone="attention" onClick={onStart} />;
 }

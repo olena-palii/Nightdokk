@@ -10,7 +10,6 @@ const text = fc.string({ minLength: 1, maxLength: 40 });
 
 const run: fc.Arbitrary<JournalRun> = fc.record({
   id: fc.constant('run-1'),
-  agent: fc.constantFrom('Nori', 'Fern', 'Orbit'),
   skippedStages: fc.uniqueArray(stage, { maxLength: 5 }),
   events: fc.array(fc.record({ atMin: minute, kind: fc.constantFrom('ask', 'reply', 'limit', 'pr', 'fail', 'cancel'), label: text }), {
     maxLength: 8,
@@ -25,7 +24,7 @@ const run: fc.Arbitrary<JournalRun> = fc.record({
   ),
 });
 
-const who = { name: 'Nori', role: 'Coordinator' } as const;
+const who = 'Coordinator' as const;
 const journal: fc.Arbitrary<JournalEntry[]> = fc
   .array(fc.record({ atMin: minute, kind: fc.constantFrom('decision', 'blocker', 'action'), what: text }), { maxLength: 20 })
   .map((items) =>
@@ -43,7 +42,7 @@ describe('derivedJournal', () => {
         expect(journalGaps(input, entries)).toEqual([]);
         expect(new Set(entries.map(({ id }) => id)).size).toBe(entries.length);
         for (const item of entries) {
-          expect(item.who).toEqual({ name: input.agent, role: 'Coordinator' });
+          expect(item.who).toBe('Coordinator');
           if (item.kind === 'decision') expect(item.why.trim()).not.toBe('');
         }
       }),

@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { reported, type ReportEvent } from '@/domain/runAgents';
+import { reported, type ReportEvent } from '@/domain/runReports';
 import { INITIAL_RUNS } from '@/mocks/mockData';
 import { finishBlindRun } from './blindRuns';
 import { decideToolCall } from './decideToolCall';

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import { FloatingChat, managerName, ownerOf } from '@/ui';
+import { FloatingChat, managerName } from '@/ui';
 import { boardChatTitle, boardContext, boardReply, boardThreadKey } from './boardReplies';
 import { useProjectsStore } from '@/store/projects';
 import { useBoardsStore } from '@/store/boards';
@@ -50,7 +50,6 @@ export function BoardsManagerBot({ activeBoardId, defaultOpen = false, embedded 
     <FloatingChat
       title={managerName('boards')}
       subtitle={contextTitle}
-      member={ownerOf('boards')}
       badgeLabel={`${String(ctx.todo.length)} todo · ${String(ctx.doing.length)} doing`}
       badgeTone="run"
       unreadCount={unreadCount}

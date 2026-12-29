@@ -1,5 +1,5 @@
 import { isShownNote, noteDate } from '@/domain/vault';
-import { FloatingChat, managerName, ownerOf } from '@/ui';
+import { FloatingChat, managerName } from '@/ui';
 import { useChatLog } from '@/features/manager-chat/useChatLog';
 import { knowledgeReply } from './knowledgeReplies';
 import { KNOWLEDGE_MANAGER_ROLE } from './role';
@@ -24,7 +24,6 @@ export function KnowledgeManagerBot({ activeNoteId, defaultOpen = false, embedde
     <FloatingChat
       title={managerName('knowledge')}
       subtitle={note ? note.title : `${String(shown.length)} notes`}
-      member={ownerOf('knowledge')}
       defaultOpen={defaultOpen}
       embedded={embedded}
       quickActions={[

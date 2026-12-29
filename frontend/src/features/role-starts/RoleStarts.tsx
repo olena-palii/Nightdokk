@@ -1,5 +1,4 @@
 import { roleStarts, type RoleStarts as RoleStartCount } from '@/domain/roleStarts';
-import { coordinators } from '@/domain/runAgents';
 import { scoreCards, type ScoreCard } from '@/domain/scoreCards';
 import { STAGE_LABELS } from '@/domain/stages';
 import type { Run } from '@/domain/types';
@@ -31,7 +30,7 @@ function ProfileRoles({ card, runs }: { card: ScoreCard<string>; runs: readonly 
       aria-label={`Agents of ${card.group}`}
       className="space-y-3"
       style={{ borderTop: `var(--token-line-width-metric) solid ${colour}` }}>
-      <ProfileHead card={card} coordinators={coordinators(runs)} />
+      <ProfileHead card={card} />
       <ul className="space-y-3">
         {roleStarts(runs).map((starts) => (
           <Role key={starts.role} starts={starts} finished={card.finished} />

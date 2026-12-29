@@ -339,15 +339,15 @@ describe('PrototypeApp', () => {
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
   });
 
-  it('shows Ember · Boards Manager only on the Boards page', () => {
+  it('shows Boards Manager only on the Boards page', () => {
     render(<PrototypeApp />);
 
-    expect(screen.queryByRole('button', { name: 'Open Ember · Boards Manager' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Open Boards Manager' })).not.toBeInTheDocument();
 
     const boardsNav = screen.getByRole('button', { name: 'Boards' });
     expect(boardsNav).toHaveTextContent('9');
     fireEvent.click(boardsNav);
-    expect(screen.getByRole('button', { name: 'Open Ember · Boards Manager' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open Boards Manager' })).toBeInTheDocument();
 
     expect(screen.getByRole('tab', { name: 'Prototype Refactor' })).toHaveTextContent('1');
     const releaseTab = screen.getByRole('tab', { name: 'Release v0.2' });
@@ -355,13 +355,13 @@ describe('PrototypeApp', () => {
     expect(screen.getByRole('tab', { name: 'Statement Importer' })).toHaveTextContent('3');
     fireEvent.click(releaseTab);
 
-    fireEvent.click(screen.getByRole('button', { name: /Open Ember · Boards Manager/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Open Boards Manager/i }));
     expect(screen.getByRole('tab', { name: 'Release v0.2' })).not.toHaveTextContent('1');
     expect(screen.getByRole('button', { name: 'Boards' })).toHaveTextContent('8');
 
     fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Settings' }));
-    expect(screen.queryByRole('button', { name: 'Open Ember · Boards Manager' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Open Boards Manager' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Prevention' }));

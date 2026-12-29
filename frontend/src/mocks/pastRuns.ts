@@ -27,13 +27,13 @@ const SEEDS = PAST_SEEDS;
 const VERSIONS: Readonly<Record<RunModelId, string>> = { ...CURRENT_VERSIONS, "claude-opus": "5.5", "claude-sonnet": "5.5" };
 
 function findings(seed: PastSeed): ReviewFinding[] {
-  return (seed.issues ?? []).map(([foundBy, priority, title, tags, status], index) => ({
+  return (seed.issues ?? []).map(([priority, title, tags, status], index) => ({
     id: `${seed.id}-f${String(index + 1)}`,
     priority,
     title,
     location: seed.file[0],
     status,
-    foundBy,
+    foundBy: "reviewer",
     tags,
   }));
 }
@@ -87,12 +87,11 @@ function events(seed: PastSeed): Run["events"] {
 }
 
 function pastRun(seed: PastSeed): Run {
-  const { id, agent, profile, report, projectId, title, model, effort, failed, pr } = seed;
+  const { id, profile, report, projectId, title, model, effort, failed, pr } = seed;
   const [path, added, removed] = seed.file;
   const loops = (seed.back ?? []).map(([gate, reason], index) => ({ ...LOOP_FROM[gate], to: "implement" as const, reason, atMin: 12 * (index + 1) }));
   return createRun({
     id,
-    agent,
     profile,
     report,
     projectId,

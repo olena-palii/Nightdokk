@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { isReadyForYou } from '@/domain/attention';
 import { continuePastLimit } from '@/domain/limits';
-import { reported } from '@/domain/runAgents';
+import { reported } from '@/domain/runReports';
 import { withApprovedPlan, withPlan } from '@/domain/planning';
 import { PLAN_CHANGE_QUESTION, nextPlan, planSkippedStages } from '@/mocks/planner';
 import { addToListOf, removeFromListOf } from '@/domain/lists';

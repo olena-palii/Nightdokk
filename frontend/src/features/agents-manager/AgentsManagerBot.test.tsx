@@ -12,7 +12,7 @@ function renderBot(activeRunId: string | null) {
 }
 
 function ask(text: string) {
-  fireEvent.change(screen.getByLabelText('Ask Byte · Agents Manager'), { target: { value: text } });
+  fireEvent.change(screen.getByLabelText('Ask Agents Manager'), { target: { value: text } });
   fireEvent.click(screen.getByRole('button', { name: 'Send' }));
 }
 

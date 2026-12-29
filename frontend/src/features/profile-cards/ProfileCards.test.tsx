@@ -41,14 +41,6 @@ it('gives a profile with too few finished runs a card without a score', () => {
   expect(within(screen.getByRole('article', { name: 'Low cost' })).getByText(/needs 3 to get a score/)).toBeVisible();
 });
 
-it('shows three coordinators of a profile and counts the rest', () => {
-  const [run] = INITIAL_RUNS;
-  if (!run) throw new Error('No seed run');
-  show((['Nori', 'Fern', 'Cove', 'Orbit', 'Sunny'] as const).map((agent) => ({ ...run, id: agent, agent, profile: 'Standard' })));
-  const card = within(screen.getByRole('article', { name: 'Standard' }));
-  expect(card.getByRole('img', { name: '5 coordinators' })).toHaveTextContent('+2');
-});
-
 it('keeps the headline to the leader and its score, and counts the score in a hint', () => {
   show(workingRuns(INITIAL_RUNS));
   expect(screen.getByText(/leads with/)).not.toHaveTextContent('ahead of');
