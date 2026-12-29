@@ -8,6 +8,7 @@ const routes: fc.Arbitrary<PrototypeRoute> = fc.oneof(
   fc.constant<PrototypeRoute>({ page: 'settings' }),
   fc.constant<PrototypeRoute>({ page: 'settings', section: 'remote-access' }),
   fc.constant<PrototypeRoute>({ page: 'projects' }),
+  id.map((managerId): PrototypeRoute => ({ page: 'managers', managerId })),
   fc
     .tuple(id, fc.option(fc.constantFrom('README.md', 'docs/a b.md', 'docs/deep/c.md')))
     .map(([projectId, path]): PrototypeRoute => ({ page: 'docs', projectId, path })),

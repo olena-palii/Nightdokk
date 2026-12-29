@@ -4,6 +4,7 @@ export const WORKSPACE_PAGES = [
   'sessions',
   'stages',
   'library',
+  'managers',
   'boards',
   'projects',
   'statistics',

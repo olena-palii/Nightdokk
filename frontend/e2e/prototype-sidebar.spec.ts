@@ -8,6 +8,7 @@ const PAGES = [
   'Knowledge',
   'Agents',
   'Sessions',
+  'Managers',
   'Boards',
   'Projects',
   'Project docs',

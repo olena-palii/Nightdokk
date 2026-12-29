@@ -81,6 +81,7 @@ export {
 export { QrCode } from './QrCode';
 export { nextTabIndex, Tabs, type TabItem, type TabsProps } from './Tabs';
 
+export { Portrait } from './Portrait';
 export { managerName, type WorkspacePage } from './pageRegistry';
 export { useNow } from './useNow';
 export { useOutsidePress } from './useOutsidePress';

@@ -10,6 +10,7 @@ const MAP_ENTRIES: Record<string, WorkspacePage> = {
   'Project docs': 'docs',
   Agents: 'agents',
   Sessions: 'sessions',
+  Managers: 'managers',
   'Agents & Skills': 'library',
   Boards: 'boards',
   Issues: 'issues',

@@ -1,0 +1,34 @@
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { criterionDone, managerState } from './managers';
+import { planWaves } from './planWaves';
+import type { BoardColumn, BoardTask } from './types';
+
+const task = (key: string, column: BoardColumn) => ({ key, work: { kind: 'human', column } }) as BoardTask;
+const columns = fc.array(fc.constantFrom<BoardColumn>('backlog', 'doing', 'review', 'done'), { maxLength: 6 });
+
+describe('the state of a manager', () => {
+  it('needs you when any task is in review, and works only while none is', () => {
+    fc.assert(
+      fc.property(columns, (all) => {
+        const tasks = all.map((column, index) => task(`A-${String(index)}`, column));
+        const waves = planWaves([{ tasks: tasks.map(({ key }) => ({ ticket: key })) }], tasks, new Map());
+        const state = managerState(waves);
+        expect(state === 'needs_you').toBe(all.includes('review'));
+        expect(state === 'working').toBe(all.includes('doing') && !all.includes('review'));
+      }),
+    );
+  });
+});
+
+describe('a part of Done when', () => {
+  it('is done when it is marked, or when its own proof is accepted', () => {
+    const proof = { id: 'a', title: '', refs: '', claim: '', evidence: null };
+    fc.assert(
+      fc.property(fc.constantFrom('proven', 'review', 'missing'), fc.constantFrom('a', 'b'), (state, proofId) => {
+        expect(criterionDone({ text: '', proofId }, [{ ...proof, state }])).toBe(proofId === 'a' && state === 'proven');
+        expect(criterionDone({ text: '', done: true, proofId }, [{ ...proof, state }])).toBe(true);
+      }),
+    );
+  });
+});

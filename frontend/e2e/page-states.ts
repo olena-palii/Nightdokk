@@ -125,6 +125,8 @@ export const pageStates: PageState[] = [
     open: (page) => page.getByRole('button', { name: 'Add Playwright visual smoke test', exact: true }).click(),
     modal: true,
   },
+  { name: 'Managers', route: 'managers' },
+  { name: 'Manager', route: 'managers/statement-import' },
   { name: 'Projects', route: 'projects' },
   { name: 'Project docs', route: 'docs' },
   { name: 'Project docs, a document', route: 'docs/grand-capital/main/docs%2Fimport.md' },

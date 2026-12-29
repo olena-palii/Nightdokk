@@ -474,6 +474,9 @@
   .run-row-pr {
     order: 1;
   }
+  .run-row-emoji {
+    order: 3;
+  }
   .run-row-name > .run-row-title {
     order: 4;
     flex: 1 1 calc(100% - 2rem);
