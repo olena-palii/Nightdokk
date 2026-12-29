@@ -4,7 +4,7 @@ import { runStatus } from '@/domain/format';
 import type { ProjectArea } from '@/domain/projectAreas';
 import { AreaLabels } from '@/features/area-labels/AreaLabels';
 import type { BoardColumn, BoardTask, Run, TaskAssignee, TaskPlan } from '@/domain/types';
-import { isStartColumn } from '@/domain/tasks';
+import { isStartColumn, openChecks } from '@/domain/tasks';
 import { AssigneePicker, type AssigneePickerProps } from '@/features/task-assignee/AssigneePicker';
 import { Badge, HumanLabel, RobotBubble, cx, focusRing, type StatusTone, Panel } from '@/ui';
 import { TypeIcon } from '@/features/task-type/TypeIcon';
@@ -97,15 +97,17 @@ function RunFileButton({ run, column, onOpenRun }: { run: Run | null; column: Bo
   );
 }
 
-type TaskLabelsProps = Pick<TaskCardProps, 'areas' | 'blocksCount' | 'waitsFor' | 'column'>;
+type TaskLabelsProps = Pick<TaskCardProps, 'task' | 'areas' | 'blocksCount' | 'waitsFor' | 'column'>;
 
-export function TaskLabels({ areas, blocksCount, waitsFor, column }: TaskLabelsProps) {
+export function TaskLabels({ task, areas, blocksCount, waitsFor, column }: TaskLabelsProps) {
+  const toCheck = openChecks(task).length;
   const blocked = waitsFor.length > 0 && column !== 'done';
-  if (areas.length === 0 && blocksCount <= 0 && !blocked) return null;
+  if (areas.length === 0 && blocksCount <= 0 && toCheck === 0 && !blocked) return null;
   return (
     <div className="flex flex-wrap items-center gap-1">
       <AreaLabels areas={areas} />
       {blocked ? <Badge tone="danger">Blocked</Badge> : null}
+      {toCheck > 0 ? <Badge tone="attention">{`${String(toCheck)} to check`}</Badge> : null}
       <BottleneckBadge count={blocksCount} />
     </div>
   );
@@ -173,7 +175,7 @@ export function TaskCard({
           {task.title}
         </button>
         <StoryName title={storyTitle} />
-        <TaskLabels {...{ areas, blocksCount, waitsFor, column }} />
+        <TaskLabels {...{ task, areas, blocksCount, waitsFor, column }} />
         <KeyList label="waits for" keys={waitsFor} />
         <KeyList label="fixes" keys={fixes} />
       </div>

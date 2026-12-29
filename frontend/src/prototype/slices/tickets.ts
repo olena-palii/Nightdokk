@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
 import { relationRefusal } from '@/domain/dependencies';
 import { findByKey } from '@/domain/keys';
+import { newId } from '@/domain/newId';
 import { patchById, updateById, withMember } from '@/domain/lists';
 import { described, storyRefusal } from '@/domain/tickets';
 import { NOW, TODAY } from '@/domain/today';
-import type { Board, BoardTask, Story, Ticket } from '@/domain/types';
+import type { Board, BoardTask, Story, TaskCommentKind, Ticket } from '@/domain/types';
 import type { Setter } from './setter';
 import { useProjectOfTask } from './useProjectOfTask';
 
@@ -35,6 +36,14 @@ function detailActions(setters: TicketSetters) {
     describeTicket: (id: string, description: string) =>
       edit(id, (ticket) => ({ versions: described(ticket, { text: description, author: 'You', at: `${TODAY} ${NOW}` }) })),
     setTicketFiles: (id: string, files: readonly File[]) => edit(id, () => ({ files })),
+    addTicketComment: (id: string, kind: TaskCommentKind, text: string) => {
+      const comment = { id: newId(), kind, author: 'You', text: text.trim(), createdMinAgo: 0 };
+      edit(id, ({ comments = [] }) => ({ comments: [comment, ...comments] }));
+    },
+    removeTicketComment: (id: string, commentId: string) =>
+      edit(id, ({ comments = [] }) => ({ comments: comments.filter((comment) => comment.id !== commentId) })),
+    setCommentChecked: (id: string, commentId: string, checked: boolean) =>
+      edit(id, ({ comments = [] }) => ({ comments: patchById(comments, commentId, { checked }) })),
   };
 }
 

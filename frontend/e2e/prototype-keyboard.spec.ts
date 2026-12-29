@@ -34,6 +34,7 @@ const STATES_WITH_FIELDS = [
   'Boards, new board',
   'Boards, archived',
   'Boards, task details',
+  'Boards, task comments',
   'Projects',
   'Project docs',
   'Projects, choose an icon',

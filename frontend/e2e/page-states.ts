@@ -175,6 +175,15 @@ export const pageStates: PageState[] = [
     open: openTask,
   },
   {
+    name: 'Boards, task comments',
+    route: 'boards',
+    open: async (page: Page) => {
+      await openTask(page);
+      await page.getByRole('tab', { name: /^Comments/ }).click();
+      await page.getByRole('textbox', { name: 'Comment text' }).focus();
+    },
+  },
+  {
     name: 'Boards, task relations',
     route: 'boards',
     open: async (page: Page) => {

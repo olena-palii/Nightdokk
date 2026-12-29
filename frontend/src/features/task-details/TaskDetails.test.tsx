@@ -184,6 +184,29 @@ describe('task details', () => {
     expect(within(within(details).getByRole('region', { name: 'Version' })).getByText('Use the full name.')).toBeVisible();
   });
 
+  it('shows a comment that must be checked on the card until it is checked', () => {
+    renderBoard('brd-2');
+    const title = 'Show account names in transfers';
+    const details = openDetails(title);
+    const card = screen.getByRole('group', { name: title });
+    fireEvent.click(within(details).getByRole('tab', { name: /^Comments/ }));
+    const comment = (kind: string, text: string) => {
+      fireEvent.focus(within(details).getByRole('textbox', { name: 'Comment text' }));
+      fireEvent.click(within(details).getByRole('button', { name: kind }));
+      fireEvent.change(within(details).getByRole('textbox', { name: 'Comment text' }), { target: { value: text } });
+      fireEvent.click(within(details).getByRole('button', { name: 'Add comment' }));
+    };
+
+    comment('Learned', 'Names can repeat.');
+    expect(within(details).getByText('Names can repeat.')).toBeInTheDocument();
+    expect(within(card).queryByText(/to check/)).not.toBeInTheDocument();
+
+    comment('Must check', 'Closed accounts.');
+    expect(within(card).getByText('1 to check')).toBeInTheDocument();
+    fireEvent.click(within(details).getByRole('button', { name: 'Mark as checked' }));
+    expect(within(card).queryByText(/to check/)).not.toBeInTheDocument();
+  });
+
   it('moves a task between a story and no story, from the task and from the story', () => {
     renderBoard('brd-2');
     const title = 'Show account names in transfers';

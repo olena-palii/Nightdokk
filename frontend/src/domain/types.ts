@@ -375,6 +375,7 @@ export interface Ticket {
   versions?: readonly DescriptionVersion[];
   files?: readonly File[];
   images?: readonly InboxImage[];
+  comments?: readonly TaskComment[];
   relatedTo?: readonly string[];
 }
 
@@ -395,6 +396,17 @@ type UnlinkedTaskWork = { kind: 'human'; column: BoardColumn } | { kind: 'to_sta
 export type TaskWork = UnlinkedTaskWork | { kind: 'agent'; runId: string; previousWork?: UnlinkedTaskWork };
 
 export type TaskAssignee = 'you' | 'agent';
+
+export type TaskCommentKind = 'note' | 'learned' | 'must_check';
+
+export interface TaskComment {
+  id: string;
+  kind: TaskCommentKind;
+  author: string;
+  text: string;
+  createdMinAgo: number;
+  checked?: boolean;
+}
 
 export type TaskType = 'task' | 'bug';
 

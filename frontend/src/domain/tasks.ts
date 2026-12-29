@@ -1,5 +1,5 @@
 import { openDependencies } from './dependencies';
-import type { Board, BoardColumn, BoardTask, Run, Ticket } from './types';
+import type { Board, BoardColumn, BoardTask, Run, TaskComment, Ticket } from './types';
 
 export type RunsById = ReadonlyMap<string, Run>;
 
@@ -43,4 +43,8 @@ export function ticketProjectId(ticket: Ticket, boards: readonly Board[]): strin
   const board = boards.find((item) => item.id === ticket.boardId);
   if (!board) throw new Error(`Ticket ${ticket.id} has no board`);
   return board.projectId;
+}
+
+export function openChecks(task: Ticket): TaskComment[] {
+  return (task.comments ?? []).filter(({ kind, checked }) => kind === 'must_check' && !checked);
 }
