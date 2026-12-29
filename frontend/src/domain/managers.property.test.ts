@@ -64,7 +64,7 @@ describe('proofs', () => {
 });
 
 describe('logByDay', () => {
-  it('keeps every entry once, newest first', () => {
+  it('keeps every entry once, newest first, in one group for each day', () => {
     const entry = fc.record({
       day: fc.constantFrom('2026-12-11', '2026-12-12', '2026-12-13'),
       time: fc.constantFrom('08:00', '09:30', '17:45'),
@@ -79,10 +79,13 @@ describe('logByDay', () => {
           what: '',
           result: '',
         }));
-        const shown = logByDay(log).flatMap(({ entries }) => entries);
+        const groups = logByDay(log);
+        const shown = groups.flatMap(({ entries }) => entries);
         expect(shown.map(({ id }) => id).sort()).toEqual(log.map(({ id }) => id).sort());
         const order = shown.map(({ day, time }) => `${day} ${time}`);
         expect(order).toEqual([...order].sort().reverse());
+        expect(groups.map(({ day }) => day)).toEqual([...new Set(shown.map(({ day }) => day))]);
+        for (const { day, entries } of groups) expect(entries.every((item) => item.day === day)).toBe(true);
       }),
     );
   });
