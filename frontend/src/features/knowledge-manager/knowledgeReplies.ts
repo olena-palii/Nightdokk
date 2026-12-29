@@ -12,7 +12,7 @@ const link = (note: KnowledgeNote) => `[[${note.title}]]`;
 const plain = (text: string) => text.toLowerCase().replace(/-/g, ' ');
 const words = (note: KnowledgeNote) => plain(`${note.title}\n${note.body}`);
 
-function keyPoints(note: KnowledgeNote): string[] {
+export function keyPoints(note: Pick<KnowledgeNote, 'body'>): string[] {
   const items = note.body
     .split('\n')
     .map((line) => line.trim())

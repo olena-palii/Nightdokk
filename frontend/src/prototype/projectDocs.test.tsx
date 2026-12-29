@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { askSuggested } from '@/test/askSuggested';
 import { chooseValue } from '@/test/select';
 import { PrototypeApp } from './PrototypeShell';
 
@@ -68,5 +69,17 @@ describe('project docs', () => {
   it('counts every line of a deleted document as removed', () => {
     open('#/docs/grand-capital/fix%2Fstatement-rounding/docs%2Fmanual-fixes.md');
     expect(screen.getByText(/^main to fix\/statement-rounding/)).toHaveTextContent('3 removed');
+  });
+
+  it('talks about the open document and the changes of the branch', () => {
+    open(IMPORT);
+    fireEvent.click(screen.getByRole('button', { name: 'Open Statement import · Manager' }));
+    askSuggested('What changed?');
+    const chat = screen.getByRole('dialog', { name: 'Statement import · Manager' });
+    expect(chat).toHaveTextContent('docs/import.md: changed, 2 added and 2 removed');
+    expect(chat).toHaveTextContent('docs/rounding.md: new');
+    fireEvent.change(screen.getByLabelText('Ask Statement import · Manager'), { target: { value: 'Change this document: add CZK' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(chat).toHaveTextContent('You get it back as a pull request');
   });
 });
