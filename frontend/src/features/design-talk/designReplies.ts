@@ -1,5 +1,13 @@
 import { moveRefusal, reopenStatus, type Design, type DesignStatus } from '@/domain/designs';
-import { changesSinceApproval, sectionBody, textOf, writeSection, type DesignSection, type DesignVersion } from '@/domain/designText';
+import {
+  changesSinceApproval,
+  criteriaOf,
+  sectionBody,
+  textOf,
+  writeSection,
+  type DesignSection,
+  type DesignVersion,
+} from '@/domain/designText';
 import { firstReply, mentions, readPrompt, type Prompt } from '@/features/manager-chat/replyRules';
 
 export interface TalkContext {
@@ -15,9 +23,8 @@ interface Question {
   ask: string;
 }
 
-const GOAL: Question = { section: 'Goal', ask: 'What should be different for you when this is done?' };
 const QUESTIONS: readonly Question[] = [
-  GOAL,
+  { section: 'Goal', ask: 'What should be different for you when this is done?' },
   { section: 'Design', ask: 'What do you see and do, step by step?' },
   { section: 'Acceptance criteria', ask: 'How will we know that it works? Name what I should prove to you.' },
   { section: 'Out of scope', ask: 'What should we leave out for now?' },
@@ -53,11 +60,13 @@ const ASK_WHY = 'All right. Why do we not need it? I will write the reason on th
 
 export const waitsForReason = (lastReply: string | undefined) => lastReply === ASK_WHY;
 
-const openQuestions = (design: Design) => {
+function isAnswered(design: Design, section: DesignSection): boolean {
   const text = textOf(design);
-  const answered = QUESTIONS.findIndex(({ section }) => sectionBody(text, section) === '' || (section === 'Design' && !hasLook(design)));
-  return answered < 0 ? [] : QUESTIONS.slice(answered);
-};
+  if (section === 'Acceptance criteria') return criteriaOf(text).length > 0;
+  return sectionBody(text, section) !== '' && (section !== 'Design' || hasLook(design));
+}
+
+const openQuestions = (design: Design) => QUESTIONS.filter(({ section }) => !isAnswered(design, section));
 
 function hasLook(design: Design): boolean {
   return design.versions.some(({ reason }) => reason === reasonFor('Design')) || design.status !== 'idea';
@@ -67,10 +76,13 @@ function reasonFor(section: DesignSection): string {
   return `Your answer about: ${section}`;
 }
 
-export function greeting({ title, status, versions }: Design): string {
-  return status === 'idea' && versions.length === 1
-    ? `I read your idea. I will ask a few questions, write the design from your answers and show it to you. ${GOAL.ask}`
-    : `We talk about “${title}” here. Tell me what to change, and I will write it into the design.`;
+export function greeting(design: Design): string {
+  const [idea, ...later] = design.versions;
+  const asks = idea?.reason === 'The idea' && (design.status === 'idea' || later.length > 0);
+  const [first] = asks ? openQuestions({ ...design, status: 'idea', versions: [idea] }) : [];
+  return first
+    ? `I read your idea. I will ask a few questions, write the design from your answers and show it to you. ${first.ask}`
+    : `We talk about “${design.title}” here. Tell me what to change, and I will write it into the design.`;
 }
 
 const asList = (text: string) =>

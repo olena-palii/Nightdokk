@@ -295,6 +295,41 @@ describe('the discussion of an idea', () => {
     expect(screen.getByRole('region', { name: 'Goal' })).toHaveTextContent('I never miss a month.');
   });
 
+  const TALK = {
+    Goal: { ask: /What should be different for you/, answer: 'Keep imports fast.' },
+    Design: { ask: /What do you see and do/, answer: 'I see a list.' },
+    'Acceptance criteria': { ask: /How will we know that it works/, answer: 'It opens quickly.' },
+    'Out of scope': { ask: /What should we leave out/, answer: 'Old files.' },
+  };
+
+  it.each<{ has: string; text: string; missing: (keyof typeof TALK)[] }>([
+    { has: 'a goal', text: '## Goal\n\nFast', missing: ['Design', 'Acceptance criteria', 'Out of scope'] },
+    { has: 'criteria', text: '## Acceptance criteria\n\n- Fast', missing: ['Goal', 'Design', 'Out of scope'] },
+    {
+      has: 'criteria that are not a list',
+      text: '## Acceptance criteria\n\nFast',
+      missing: ['Goal', 'Design', 'Acceptance criteria', 'Out of scope'],
+    },
+  ])('asks only for what is missing when an idea already has $has, and writes every answer into its place', ({ text, missing }) => {
+    open('#/designs');
+    click('New idea');
+    const dialog = within(screen.getByRole('dialog', { name: 'New idea' }));
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Title' }), { target: { value: 'Fast imports' } });
+    fireEvent.change(dialog.getByRole('textbox', { name: 'A few lines' }), { target: { value: text } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Create idea' }));
+    click('Start discussion');
+    const asked = () =>
+      Object.values(TALK).map(({ ask }) => within(screen.getByRole('dialog', { name: 'Fast imports' })).queryAllByText(ask).length);
+    for (const [index, section] of missing.entries()) {
+      const { ask, answer } = TALK[section];
+      expect(screen.getByText(ask)).toBeVisible();
+      expect(asked().reduce((sum, times) => sum + times)).toBe(index + 1);
+      tell(answer);
+      expect(region(section)).toHaveTextContent(answer);
+    }
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
+  });
+
   it('writes nothing after a message without words, and asks again', () => {
     open('#/designs/note-43');
     click('Start discussion');
