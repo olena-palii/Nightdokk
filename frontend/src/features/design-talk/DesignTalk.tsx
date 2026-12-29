@@ -13,6 +13,7 @@ interface DesignTalkProps {
 }
 
 const CANCEL = { label: 'We do not need it', prompt: 'We do not need it' };
+const MANAGER = 'Manager';
 const KEEP = { label: 'Keep it', prompt: 'Keep it' };
 
 export function DesignTalk({ design, open, onOpenChange }: DesignTalkProps) {
@@ -23,7 +24,7 @@ export function DesignTalk({ design, open, onOpenChange }: DesignTalkProps) {
   const { messages, send } = useChatLog(thread, (prompt) =>
     designReply(prompt, {
       design,
-      manager: title,
+      manager: design.manager ?? MANAGER,
       lastReply,
       write: (version) => write(design.id, version),
       moveTo: (status, text) => moveTo(design.id, status, text),
@@ -32,7 +33,7 @@ export function DesignTalk({ design, open, onOpenChange }: DesignTalkProps) {
   return (
     <FloatingChat
       title={title}
-      author="Manager"
+      author={MANAGER}
       subtitle={`Manager, ${design.id}`}
       member={ownerOf('designs')}
       badgeLabel={STATUS_LABELS[design.status]}
