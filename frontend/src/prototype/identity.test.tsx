@@ -8,6 +8,7 @@ import { PrototypeApp } from './PrototypeShell';
 const MAP_ENTRIES: Record<string, NavPage> = {
   Inbox: 'inbox',
   Projects: 'projects',
+  'Project docs': 'docs',
   Agents: 'agents',
   Sessions: 'sessions',
   'Agents & Skills': 'library',

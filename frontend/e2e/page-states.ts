@@ -125,6 +125,8 @@ export const pageStates: PageState[] = [
     modal: true,
   },
   { name: 'Projects', route: 'projects' },
+  { name: 'Project docs', route: 'docs' },
+  { name: 'Project docs, a document', route: 'docs/grand-capital/main/docs%2Fimport.md' },
   { name: 'Projects, choose an icon', route: 'projects', open: press(/^Nightdokk icon/), modal: true },
   { name: 'Statistics, overview', route: 'statistics/overview' },
   {
