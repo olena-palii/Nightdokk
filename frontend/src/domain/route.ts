@@ -230,7 +230,7 @@ const PAGE_LABELS: Record<Exclude<PrototypeRoute['page'], 'issues'>, string> = {
   agents: 'Agents',
   sessions: 'Sessions',
   run: 'Run',
-  stages: 'Stages',
+  stages: 'Agent setup',
   library: 'Agents & Skills',
   projects: 'Projects',
   statistics: 'Statistics',

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { STEP_STAGE } from '@/domain/stages';
 import { RUN_STAGE_LABELS } from '@/domain/orchestratorRuns';
 
@@ -223,6 +224,7 @@ function StageDetail({
 }
 
 export interface StagesViewProps {
+  back?: ReactNode;
   stageKey: string | null;
   version?: string;
   profile?: string;
@@ -234,6 +236,7 @@ export interface StagesViewProps {
 }
 
 export function StagesView({
+  back,
   stageKey,
   version,
   profile,
@@ -282,8 +285,11 @@ export function StagesView({
 
   return (
     <div className="space-y-4">
-      {profile === undefined ? null : <BackRow destination={backLabel} onBack={onBack} />}
-      <PageHeader title="Stages" subtitle="When Work is done, Nightdokk opens the pull request. Both gates must pass before your review." />
+      {profile === undefined ? back : <BackRow destination={backLabel} onBack={onBack} />}
+      <PageHeader
+        title="Agent setup"
+        subtitle="When Work is done, Nightdokk opens the pull request. Both gates must pass before your review."
+      />
 
       <ProfileStages onSelectStage={onSelectStage} />
     </div>

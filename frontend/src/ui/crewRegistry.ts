@@ -20,6 +20,7 @@ export const PAGE_OWNERS = {
 } as const satisfies Record<string, CrewMember>;
 
 export type OwnedPage = keyof typeof PAGE_OWNERS;
+export type NavPage = OwnedPage | 'settings';
 
 export function ownerOf(page: OwnedPage): CrewMember {
   return PAGE_OWNERS[page];

@@ -110,8 +110,6 @@ function PrototypeShell() {
         }
       }
       footerLinks={<PrototypeLinks />}
-      settingsActive={route.page === 'settings'}
-      onSettings={() => navigate({ page: 'settings' })}
       inbox={<QuickCaptureForm onCapture={captureToInbox} />}
       tools={
         <>

@@ -51,11 +51,24 @@ function placeAt(place: Place, index: number): Place | null {
   return visit ? { ...visit, before: place.before.slice(0, index) } : null;
 }
 
-export function placeBefore(place: Place): { steps: number; place: Place } | null {
+export interface EarlierPlace {
+  steps: number;
+  place: Place;
+}
+
+function lastVisit(place: Place, wanted: (visit: Visit) => boolean): EarlierPlace | null {
   let index = place.before.length - 1;
-  while (place.before[index]?.address === place.address) index -= 1;
+  for (let visit = place.before[index]; visit && !wanted(visit); visit = place.before[index]) index -= 1;
   const earlier = placeAt(place, index);
   return earlier && { steps: place.before.length - index, place: earlier };
+}
+
+export function placeBefore(place: Place): EarlierPlace | null {
+  return lastVisit(place, ({ address }) => address !== place.address);
+}
+
+export function pageBefore(place: Place): EarlierPlace | null {
+  return lastVisit(place, ({ page }) => page !== place.page);
 }
 
 export function keptPlaces(place: Place, open: readonly string[]): Place[] {
