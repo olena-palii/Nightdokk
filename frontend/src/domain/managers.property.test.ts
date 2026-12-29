@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { criterionDone, currentWave, logByDay, managerState, reviewFirst, type LogEntry } from './managers';
+import { criterionDone, currentWave, logByDay, managerState, nameProblem, reviewFirst, type LogEntry } from './managers';
 import { planWaves } from './planWaves';
 import type { BoardColumn, BoardTask } from './types';
 
@@ -86,6 +86,19 @@ describe('logByDay', () => {
         expect(order).toEqual([...order].sort().reverse());
         expect(groups.map(({ day }) => day)).toEqual([...new Set(shown.map(({ day }) => day))]);
         for (const { day, entries } of groups) expect(entries.every((item) => item.day === day)).toBe(true);
+      }),
+    );
+  });
+});
+
+describe('the name of a manager', () => {
+  it('is refused when it is empty or belongs to another manager, however it is written', () => {
+    const names = fc.uniqueArray(fc.stringMatching(/^[a-z]{1,6}$/), { minLength: 2 });
+    fc.assert(
+      fc.property(names, fc.stringMatching(/^ {0,3}$/), ([own = '', ...others], space) => {
+        expect(nameProblem(`${space}${own}`, others)).toBeNull();
+        expect(nameProblem(space, others)).not.toBeNull();
+        for (const other of others) expect(nameProblem(`${space}${other.toUpperCase()}${space}`, others)).not.toBeNull();
       }),
     );
   });

@@ -4,7 +4,7 @@ import { laptop } from './screens';
 
 const DIALOG = '[aria-modal="true"]';
 const FIELD = /^\[aria-label=/;
-const WITHOUT_MANAGER = /^(designs|projects|settings|statistics)/;
+const WITHOUT_MANAGER = /^(designs|managers|projects|settings|statistics)/;
 
 const closing = pageStates.flatMap(({ name, route, open, modal, closesOnEscape = modal ? DIALOG : undefined }) =>
   closesOnEscape ? [{ name, route, open, closes: closesOnEscape }] : [],

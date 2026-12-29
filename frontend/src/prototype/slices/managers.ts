@@ -4,7 +4,7 @@ import { patchById, updateById } from '@/domain/lists';
 import { newId } from '@/domain/newId';
 import { TODAY } from '@/domain/today';
 import { INITIAL_MANAGERS } from '@/mocks/managers';
-import type { ManagersStore } from '@/store/managers';
+import type { ManagersStore, NewManager } from '@/store/managers';
 
 const logged = (entry: Pick<LogEntry, 'by' | 'kind' | 'what' | 'result'>): LogEntry => ({
   id: newId(),
@@ -13,11 +13,38 @@ const logged = (entry: Pick<LogEntry, 'by' | 'kind' | 'what' | 'result'>): LogEn
   ...entry,
 });
 
-export function useMockManagers() {
+const NEW_MANAGER_EMOJI = '🧭';
+
+const startManager = (input: NewManager): Manager => ({
+  ...input,
+  id: newId(),
+  emoji: NEW_MANAGER_EMOJI,
+  criteria: [],
+  outOfScope: [],
+  waves: [],
+  regularWork: [],
+  log: [logged({ by: 'You', kind: 'event', what: 'Created the manager.', result: 'It has no plan yet.' })],
+  proofs: [],
+});
+
+export function useMockManagers(onRename: (from: string, to: string) => void) {
   const [managers, setManagers] = useState<readonly Manager[]>(INITIAL_MANAGERS);
   const store = useMemo<ManagersStore>(
     () => ({
       managers,
+      addManager: (input) => {
+        const manager = startManager(input);
+        setManagers((current) => [...current, manager]);
+        return manager.id;
+      },
+      renameManager: (id, name) => {
+        const renamed = managers.find((item) => item.id === id);
+        if (!renamed) return;
+        onRename(renamed.name, name);
+        setManagers((current) => patchById(current, id, { name }));
+      },
+      archiveManager: (id) => setManagers((current) => patchById(current, id, { archivedOn: TODAY })),
+      restoreManager: (id) => setManagers((current) => patchById(current, id, { archivedOn: undefined })),
       acceptProof: (id, proofId) =>
         setManagers((current) =>
           updateById(current, id, (manager) => ({
@@ -35,7 +62,7 @@ export function useMockManagers() {
           })),
         ),
     }),
-    [managers],
+    [managers, onRename],
   );
   return { store };
 }
