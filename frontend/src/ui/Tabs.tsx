@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLayoutEffect, useState, type KeyboardEvent } from 'react';
 import { CountBadge } from './Badge';
 import { cx, focusRing } from './cx';
@@ -41,16 +42,39 @@ function centerSelected(row: HTMLElement) {
   row.scrollLeft += inner.left - outer.left - (outer.width - inner.width) / 2;
 }
 
+function hiddenSides(row: HTMLElement): string {
+  const rest = row.scrollWidth - row.clientWidth - row.scrollLeft;
+  return [row.scrollLeft > 1 && 'start', rest > 1 && 'end'].filter(Boolean).join(' ');
+}
+
 function useSelectedInView(value: string) {
   const [row, setRow] = useState<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     if (!row) return undefined;
-    centerSelected(row);
-    const observer = new ResizeObserver(() => centerSelected(row));
+    const mark = () => (row.dataset.more = hiddenSides(row));
+    const show = () => {
+      centerSelected(row);
+      mark();
+    };
+    show();
+    row.addEventListener('scroll', mark, { passive: true });
+    const observer = new ResizeObserver(show);
     for (const element of [row, ...row.children]) observer.observe(element);
-    return () => observer.disconnect();
+    return () => {
+      row.removeEventListener('scroll', mark);
+      observer.disconnect();
+    };
   }, [row, value]);
   return setRow;
+}
+
+function MoreMark({ side }: { side: 'start' | 'end' }) {
+  const Icon = side === 'start' ? ChevronLeft : ChevronRight;
+  return (
+    <span aria-hidden data-side={side} className="tab-more rounded-control border border-border bg-surface-elevated text-heading">
+      <Icon size={16} />
+    </span>
+  );
 }
 
 export function Tabs<T extends string>({ label, tabs, value, onChange, className, placement = 'page' }: TabsProps<T>) {
@@ -80,6 +104,7 @@ export function Tabs<T extends string>({ label, tabs, value, onChange, className
         'tab-strip scroll-surface flex items-center gap-tab-gap @max-[42rem]:gap-tab-gap-narrow overflow-x-auto overflow-y-hidden',
         className,
       )}>
+      <MoreMark side="start" />
       {tabs.map((tab) => {
         const selected = tab.id === value;
         return (
@@ -111,6 +136,7 @@ export function Tabs<T extends string>({ label, tabs, value, onChange, className
           </button>
         );
       })}
+      <MoreMark side="end" />
     </div>
   );
   return placement === 'head' ? <InPageHead>{strip}</InPageHead> : strip;

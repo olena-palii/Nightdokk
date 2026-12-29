@@ -114,6 +114,37 @@
   .tab-strip {
     box-shadow: var(--token-tab-strip-edge);
   }
+  [data-more~='start'] {
+    --fade-start: var(--space-2);
+  }
+  [data-more~='end'] {
+    --fade-end: var(--space-2);
+  }
+  [data-more]:not([data-more='']) {
+    mask-image: linear-gradient(to right, transparent, black var(--fade-start, 0%), black calc(100% - var(--fade-end, 0%)), transparent);
+  }
+  .tab-more {
+    position: sticky;
+    z-index: 1;
+    display: none;
+    flex: none;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    pointer-events: none;
+  }
+  .tab-more[data-side='start'] {
+    left: 0;
+    margin-inline-end: -1.5rem;
+  }
+  .tab-more[data-side='end'] {
+    right: 0;
+    margin-inline-start: -1.5rem;
+  }
+  [data-more~='start'] > .tab-more[data-side='start'],
+  [data-more~='end'] > .tab-more[data-side='end'] {
+    display: grid;
+  }
   .shape-sharp {
     display: var(--token-icon-sharp);
   }
