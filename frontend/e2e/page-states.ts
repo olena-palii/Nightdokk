@@ -13,6 +13,11 @@ const tab = (name: string | RegExp) => (page: Page) => page.getByRole('tab', { n
 
 const RUN_TABS = ['chat', 'report', 'overview', 'plan', 'decisions', 'stream', 'changes', 'effort', 'issues'];
 
+const boardAction = (name: string | RegExp) => async (page: Page) => {
+  await press('Board actions')(page);
+  await page.getByRole('menuitem', { name }).click();
+};
+
 export const pageStates: PageState[] = [
   { name: 'Knowledge', route: 'knowledge' },
   { name: 'Knowledge in reading mode', route: 'knowledge', open: press('Expand') },
@@ -117,8 +122,9 @@ export const pageStates: PageState[] = [
   { name: 'Skill without an expectation', route: 'library/repo-search' },
   { name: 'Boards, grouped by story', route: 'boards', open: press('Grouped by story') },
   { name: 'Boards, all tasks', route: 'boards', open: press('All tasks') },
-  { name: 'Boards, new board', route: 'boards', open: press('New board'), closesOnEscape: '[aria-label="New board name"]' },
-  { name: 'Boards, archived', route: 'boards', open: press(/^Archived/) },
+  { name: 'Boards, board actions', route: 'boards', open: press('Board actions'), closesOnEscape: '[data-popover]' },
+  { name: 'Boards, new board', route: 'boards', open: boardAction('New board'), closesOnEscape: '[aria-label="New board name"]' },
+  { name: 'Boards, archived', route: 'boards', open: boardAction(/^Archived boards/) },
   {
     name: 'Boards, task details',
     route: 'boards',

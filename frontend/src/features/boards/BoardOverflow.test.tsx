@@ -5,6 +5,11 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { BoardsView } from './BoardsView';
 
+function chooseAction(name: string) {
+  fireEvent.click(screen.getByRole('button', { name: 'Board actions' }));
+  fireEvent.click(screen.getByRole('menuitem', { name }));
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -64,13 +69,12 @@ it('pins the selected board first and remembers it across navigation', () => {
     </PrototypeStoreProvider>
   );
   const { unmount } = render(view);
-  fireEvent.click(screen.getByRole('button', { name: 'Pin current board' }));
+  chooseAction('Pin board');
   expect(screen.getAllByRole('tab')[0]).toHaveTextContent('Statement Importer');
-  expect(screen.getByRole('button', { name: 'Unpin current board' })).toHaveAttribute('aria-pressed', 'true');
   unmount();
   render(view);
   expect(screen.getAllByRole('tab')[0]).toHaveTextContent('Statement Importer');
-  fireEvent.click(screen.getByRole('button', { name: 'Unpin current board' }));
+  chooseAction('Unpin board');
   expect(screen.getAllByRole('tab')[0]).toHaveTextContent('Prototype Refactor');
   sessionStorage.removeItem('nightdokk:pinned-boards');
 });
