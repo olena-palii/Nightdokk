@@ -1,5 +1,15 @@
 import { useCallback, useMemo, useState } from 'react';
-import { acceptProof, addIdea, approveDesign, moveDesign, writeDesign, type Design, type DesignBook, type NewIdea } from '@/domain/designs';
+import {
+  acceptProof,
+  addIdea,
+  approveDesign,
+  moveDesign,
+  withdrawIdea,
+  writeDesign,
+  type Design,
+  type DesignBook,
+  type NewIdea,
+} from '@/domain/designs';
 import { updateById } from '@/domain/lists';
 import { NOW, TODAY } from '@/domain/today';
 import { INITIAL_DESIGNS, LAST_DESIGN_NUMBER } from '@/mocks/designs';
@@ -26,6 +36,8 @@ export function useMockDesigns() {
     [book],
   );
 
+  const removeIdea = useCallback((id: string) => setBook((previous) => withdrawIdea(previous, id)), []);
+
   const actions = useMemo<Omit<DesignsStore, 'designs' | 'createIdea'>>(
     () => ({
       write: (id, version) => change(id, (design) => writeDesign(design, { ...version, at: AT })),
@@ -37,5 +49,5 @@ export function useMockDesigns() {
   );
 
   const store = useMemo<DesignsStore>(() => ({ designs: book.designs, createIdea, ...actions }), [book.designs, createIdea, actions]);
-  return { store };
+  return { store, removeIdea };
 }

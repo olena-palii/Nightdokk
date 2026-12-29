@@ -5,6 +5,7 @@ import { runTrouble } from '@/domain/runTrouble';
 import { pipelineTrack, roundSummary } from '@/domain/stages';
 import { CrewPortrait, StageBar, TroubleNote } from '@/ui';
 import type { Run } from '@/domain/types';
+import { DesignOf } from '@/features/design-parts/DesignLinks';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
 import { OriginBadge } from '@/features/row-parts/OriginBadge';
 import { RunBottleneckBadge } from '@/features/task-bottlenecks/BottleneckBadge';
@@ -32,6 +33,7 @@ export function RunHeadBar({ run, actions, level = 2 }: { run: Run; actions: Rea
           <ProjectLabel projectId={run.projectId} />
           <span className="text-style-code text-text-faint">{run.id}</span>
           <OriginBadge run={run} />
+          <DesignOf runId={run.id} />
           <RunBottleneckBadge runId={run.id} />
           {run.pr ? <PullRequestLink run={run} label={`Pull request #${String(run.pr.number)} on GitHub`} /> : null}
         </div>

@@ -14,7 +14,7 @@ export function InboxView({ onOpenConversion }: InboxViewProps) {
   const { dismissInboxItem } = useInboxStore();
   return (
     <section aria-label="Inbox" className="space-y-3">
-      <PageHeader title="Inbox" subtitle="Letters to yourself. File one as a task, a note, or an issue." />
+      <PageHeader title="Inbox" subtitle="Letters to yourself. File one as a task, a note, an issue, or an idea." />
       <InboxConversionNotice onOpen={onOpenConversion} />
       {inbox.length === 0 ? (
         <Panel>

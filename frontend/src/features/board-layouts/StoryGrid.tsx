@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { boardColumns, type BoardTask, type Story } from '@/domain/types';
 import { COLUMN_LABELS, ColumnName, buildProgressSegments } from '@/features/board-columns/columns';
+import { DesignOf } from '@/features/design-parts/DesignLinks';
 import { ItemKey } from '@/features/item-keys/ItemKey';
 import { Badge, Button, Input, Panel, SegmentedMeter, cx } from '@/ui';
 import type { BoardLayoutProps } from './layout';
@@ -163,6 +164,7 @@ function StoryRow({ story, ...props }: Omit<StoryGridProps, 'stories'> & { story
           <CollapseButton story={story} collapsed={collapsed} onToggle={() => onToggleStory(story.id)} />
           <ItemKey value={story.key} />
           <h3 className="text-style-subheading min-w-40 flex-1 wrap-break-word">{story.title}</h3>
+          <DesignOf taskIds={storyTasks.map(({ id }) => id)} />
           {waiting > 0 && <Badge tone="quiet">{waiting} for you</Badge>}
           <StoryProgress story={story} storyTasks={storyTasks} columnOf={columnOf} />
         </div>

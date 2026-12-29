@@ -13,6 +13,7 @@ import { matchesSearch } from './keys';
 import type { Wave } from './planWaves';
 import type { Proof, ProofEvidence } from './proofs';
 import { splitReferences } from './references';
+import type { InboxImage } from './types';
 
 export const designStatuses = ['idea', 'design', 'in_progress', 'implemented', 'cancelled'] as const;
 export type DesignStatus = (typeof designStatuses)[number];
@@ -31,6 +32,7 @@ export interface Design extends DesignText {
   createdAt: string;
   workedAt: string | null;
   proofs: readonly DesignProof[];
+  images: readonly InboxImage[];
   pictures: Readonly<Record<string, ProofEvidence>>;
   waves: readonly Wave[];
   closing: { at: string; text: string } | null;
@@ -133,9 +135,10 @@ export interface NewIdea {
   title: string;
   projectId: string;
   text: string;
+  images?: readonly InboxImage[];
 }
 
-export function addIdea(book: DesignBook, { title, projectId, text }: NewIdea, at: string): DesignBook {
+export function addIdea(book: DesignBook, { title, projectId, text, images = [] }: NewIdea, at: string): DesignBook {
   const lastNumber = book.lastNumber + 1;
   const idea: Design = {
     id: `note-${String(lastNumber)}`,
@@ -149,11 +152,18 @@ export function addIdea(book: DesignBook, { title, projectId, text }: NewIdea, a
     versions: [{ text: text.trim(), author: 'You', reason: 'The idea', at }],
     approvals: [],
     proofs: [],
+    images,
     pictures: {},
     waves: [],
     closing: null,
   };
   return { designs: [idea, ...book.designs], lastNumber };
+}
+
+export function withdrawIdea(book: DesignBook, id: string): DesignBook {
+  const idea = book.designs.find((design) => design.id === id);
+  if (idea?.status !== 'idea' || idea.versions.length > 1) return book;
+  return { ...book, designs: book.designs.filter((design) => design !== idea) };
 }
 
 export const ANY = 'any' as const;

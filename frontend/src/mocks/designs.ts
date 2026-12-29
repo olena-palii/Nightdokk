@@ -19,6 +19,7 @@ const design = ({ text, ...seed }: Seed): Design => ({
   versions: [{ text, author: seed.manager ?? "You", reason: seed.status === "idea" ? "The idea" : "The first text", at: seed.createdAt }],
   approvals: [],
   proofs: [],
+  images: [],
   pictures: {},
   waves: [],
   closing: null,

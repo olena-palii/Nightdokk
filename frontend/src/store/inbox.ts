@@ -9,6 +9,7 @@ export interface InboxStore {
   convertInboxItem: (id: string, target: InboxTarget) => void;
   lastInboxConversion: InboxConversion | null;
   clearInboxConversion: () => void;
+  undoInboxIdea: () => void;
 }
 
 export const [useInboxStore, provideInbox] = createSlice<InboxStore>('inbox');

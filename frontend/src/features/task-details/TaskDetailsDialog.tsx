@@ -5,6 +5,7 @@ import { taskColumn, taskProjectId } from '@/domain/tasks';
 import type { BoardTask } from '@/domain/types';
 
 import { Button, Dialog, Input } from '@/ui';
+import { DesignOf } from '@/features/design-parts/DesignLinks';
 import { ItemKey } from '@/features/item-keys/ItemKey';
 import { KeyForm } from '@/features/item-keys/KeyForm';
 import { KeyedRows } from '@/features/item-keys/KeyedRows';
@@ -127,6 +128,7 @@ export function TaskDetailsDialog({ taskId, onClose }: TaskDetailsDialogProps) {
           <ItemKey value={task.key} />
           <ProjectLabel projectId={taskProjectId(task, stories, boards)} />
           <PriorityPicker priority={task.priority} taskTitle={task.title} onChange={(priority) => setTaskPriority(task.id, priority)} />
+          <DesignOf taskIds={[task.id]} />
         </div>
         <TaskNameField value={titleDraft} onChange={setTitleDraft} onEnter={handleSave} />
         <DependencyEditor

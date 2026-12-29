@@ -67,7 +67,7 @@ const CRITERIA: Readonly<Record<string, string>> = {
 
 export const MULTI_CURRENCY: Design = {
   id: "note-28", title: "Import statements in several currencies", status: "in_progress", projectId: "grand-capital", manager: "Statement import",
-  tags: ["area/data", "area/ui", "feature/statements"], createdAt: "2026-12-01 09:00", workedAt: "2026-12-13 12:00", pictures: {}, closing: null,
+  tags: ["area/data", "area/ui", "feature/statements"], createdAt: "2026-12-01 09:00", workedAt: "2026-12-13 12:00", images: [], pictures: {}, closing: null,
   versions: [
     { text: FIRST, author: "Statement import", reason: "The first text", at: "2026-12-01 09:00" },
     { text: WITH_COPY, author: "Statement import", reason: "You asked in the chat to copy a rejected row.", at: "2026-12-02 10:15" },

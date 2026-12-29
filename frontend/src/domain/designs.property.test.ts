@@ -19,11 +19,13 @@ import {
   tagChoices,
   updatedAt,
   waitsForYou,
+  withdrawIdea,
   withoutFullGroups,
   writeDesign,
   type Design,
   type DesignBook,
 } from './designs';
+import { updateById } from './lists';
 import { changesToApprove, criteriaOf, currentVersion, designSections, lastApproval, textOf, writeSection } from './designText';
 import { INITIAL_DESIGNS, LAST_DESIGN_NUMBER } from '@/mocks/designs';
 
@@ -201,6 +203,28 @@ it('waits for the user only while the design is open and has a goal and criteria
   );
 });
 
+const bookStep = fc.oneof(
+  fc.record({ text: fc.constantFrom('Text', 'Like note-12.', 'More than note-1 and note-28') }),
+  fc.record({ number: fc.integer({ min: 12, max: 60 }) }),
+);
+
+it('never gives an id twice, whatever is added and withdrawn', () => {
+  fc.assert(
+    fc.property(fc.array(bookStep, { maxLength: 12 }), (steps) => {
+      const given = INITIAL_DESIGNS.map(({ id }) => id);
+      let book = BOOK;
+      for (const next of steps) {
+        if ('text' in next) {
+          book = addIdea(book, { title: 'New', projectId: 'nightdokk', text: next.text }, AT);
+          given.push(`note-${String(book.lastNumber)}`);
+        } else book = withdrawIdea(book, `note-${String(next.number)}`);
+      }
+      expect(new Set(given).size).toBe(given.length);
+      expect(new Set(book.designs.map(({ id }) => id)).size).toBe(book.designs.length);
+    }),
+  );
+});
+
 it('gives every new idea an id of its own and puts it first', () => {
   fc.assert(
     fc.property(fc.array(fc.constantFrom('Text', ' Like note-12. '), { maxLength: 8 }), (texts) => {
@@ -219,6 +243,16 @@ it('finds the designs that mention another one by its whole id', () => {
   const mentions = (id: string) => mentionedIn(designs, id).map((design) => design.id);
   expect(mentions('note-28')).toEqual(['note-44']);
   expect(mentions('note-12')).toEqual(['note-34', 'note-41']);
+});
+
+it('withdraws only an idea nobody has worked on', () => {
+  fc.assert(
+    fc.property(anyDesign, (design) => {
+      const book = { designs: updateById(INITIAL_DESIGNS, design.id, () => design), lastNumber: LAST_DESIGN_NUMBER };
+      const left = withdrawIdea(book, design.id).designs.length;
+      expect(left).toBe(design.status === 'idea' && design.versions.length === 1 ? INITIAL_DESIGNS.length - 1 : INITIAL_DESIGNS.length);
+    }),
+  );
 });
 
 it('puts every design under exactly one status and one manager filter', () => {
