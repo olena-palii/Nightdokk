@@ -1,7 +1,7 @@
-import { ChevronLeft, ChevronRight, List, Pin } from 'lucide-react';
+import { Archive, ArchiveRestore, ChevronLeft, ChevronRight, List, Pin, PinOff, Plus } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { Board } from '@/domain/types';
-import { Button, CountBadge, Input, Select, cx, focusRing } from '@/ui';
+import { ActionMenu, Button, CountBadge, Input, Select, cx, focusRing, type ActionMenuItem } from '@/ui';
 import { BoardEmoji } from '@/features/board-manager/BoardEmoji';
 import { formatBoardNotificationTitle, type BoardNotificationCounts } from './boardNotifications';
 import { navigateTabs, usePinnedBoards, useSelectedTabInView, useTabOverflow } from './useBoardTabs';
@@ -35,7 +35,7 @@ function BoardTab({
         focusRing,
       )}>
       <span className="inline-flex items-center gap-1.5">
-        {pinned && <Pin size={12} aria-hidden />}
+        {pinned && <Pin size={13} aria-hidden className="shrink-0 fill-current text-highlight-border" />}
         <BoardEmoji boardId={board.id} />
         <span>{board.name}</span>
         {counts && waitingTotal > 0 ? <CountBadge count={waitingTotal} ariaHidden title={formatBoardNotificationTitle(counts)} /> : null}
@@ -70,30 +70,8 @@ function AllBoardsSelect({
   );
 }
 
-function PinButton({ pinned, onToggle }: { pinned: boolean; onToggle: () => void }) {
-  const label = pinned ? 'Unpin current board' : 'Pin current board';
-  return (
-    <Button size="sm" variant="ghost" aria-label={label} title={label} aria-pressed={pinned} onClick={onToggle}>
-      <Pin size={14} fill={pinned ? 'currentColor' : 'none'} aria-hidden />
-    </Button>
-  );
-}
-
-function NewBoardForm({ onAdd }: { onAdd: (name: string) => void }) {
-  const [creating, setCreating] = useState(false);
+function NewBoardForm({ onAdd, onClose }: { onAdd: (name: string) => void; onClose: () => void }) {
   const [draft, setDraft] = useState('');
-  const cancel = () => {
-    setCreating(false);
-    setDraft('');
-  };
-
-  if (!creating) {
-    return (
-      <Button size="sm" variant="ghost" aria-label="New board" title="New board" onClick={() => setCreating(true)}>
-        +
-      </Button>
-    );
-  }
   return (
     <form
       className="flex shrink-0 items-center gap-1.5 px-2 py-1"
@@ -102,8 +80,7 @@ function NewBoardForm({ onAdd }: { onAdd: (name: string) => void }) {
         const trimmed = draft.trim();
         if (!trimmed) return;
         onAdd(trimmed);
-        setDraft('');
-        setCreating(false);
+        onClose();
       }}>
       <Input
         aria-label="New board name"
@@ -114,18 +91,48 @@ function NewBoardForm({ onAdd }: { onAdd: (name: string) => void }) {
         onKeyDown={(event) => {
           if (event.key !== 'Escape') return;
           event.preventDefault();
-          cancel();
+          onClose();
         }}
         className="w-36 py-1 text-style-caption"
       />
       <Button type="submit" size="sm" variant="primary" disabled={!draft.trim()}>
         Add
       </Button>
-      <Button type="button" size="sm" variant="ghost" onClick={cancel}>
+      <Button type="button" size="sm" variant="ghost" onClick={onClose}>
         Cancel
       </Button>
     </form>
   );
+}
+
+interface BoardMenuProps {
+  pinned: boolean | null;
+  archivedCount: number;
+  showArchived: boolean;
+  canArchive: boolean;
+  onTogglePin: () => void;
+  onCreate: () => void;
+  onArchive: () => void;
+  onToggleArchived: () => void;
+}
+
+function BoardMenu(props: BoardMenuProps) {
+  const { pinned, archivedCount, showArchived, canArchive, onTogglePin, onCreate, onArchive, onToggleArchived } = props;
+  const items: ActionMenuItem[] = [
+    ...(pinned === null
+      ? []
+      : [{ id: 'pin', label: pinned ? 'Unpin board' : 'Pin board', icon: pinned ? PinOff : Pin, onSelect: onTogglePin }]),
+    { id: 'new', label: 'New board', icon: Plus, onSelect: onCreate },
+    ...(canArchive ? [{ id: 'archive', label: 'Archive board', icon: Archive, onSelect: onArchive }] : []),
+    {
+      id: 'archived',
+      label: showArchived ? 'Hide archived boards' : 'Archived boards',
+      icon: ArchiveRestore,
+      count: archivedCount,
+      onSelect: onToggleArchived,
+    },
+  ];
+  return <ActionMenu label="Board actions" items={items} />;
 }
 
 export function BoardTabsBar({
@@ -152,13 +159,13 @@ export function BoardTabsBar({
   onToggleArchived: () => void;
 }) {
   const { pinnedIds, togglePin } = usePinnedBoards();
+  const [creating, setCreating] = useState(false);
   const orderedBoards = [...boards].sort((a, b) => Number(pinnedIds.includes(b.id)) - Number(pinnedIds.includes(a.id)));
   const tabList = useRef<HTMLDivElement>(null);
   const { overflow, atStart, atEnd, updateEdges, scrollTabs } = useTabOverflow(tabList, boards);
   useSelectedTabInView(tabList, { activeBoardId, boards, overflow, pinnedIds });
 
-  const activeIsPinned = activeBoardId !== null && pinnedIds.includes(activeBoardId);
-  const activeIsDisplayed = orderedBoards.some((board) => board.id === activeBoardId);
+  const pinnableId = orderedBoards.find((board) => board.id === activeBoardId)?.id;
 
   return (
     <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1 border-b border-divider pointer-coarse:gap-y-2">
@@ -201,16 +208,17 @@ export function BoardTabsBar({
         {overflow && <AllBoardsSelect boards={orderedBoards} activeBoardId={activeBoardId} onSelect={onSelect} />}
       </div>
       <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-1.5 pb-1 pl-2">
-        {activeIsDisplayed && activeBoardId && <PinButton pinned={activeIsPinned} onToggle={() => togglePin(activeBoardId)} />}
-        <NewBoardForm onAdd={onAdd} />
-        {canArchiveActive ? (
-          <Button size="sm" variant="secondary" onClick={onArchiveActive}>
-            Archive
-          </Button>
-        ) : null}
-        <Button size="sm" variant={showArchived ? 'primary' : 'secondary'} aria-expanded={showArchived} onClick={onToggleArchived}>
-          Archived ({archivedCount})
-        </Button>
+        {creating ? <NewBoardForm onAdd={onAdd} onClose={() => setCreating(false)} /> : null}
+        <BoardMenu
+          pinned={pinnableId === undefined ? null : pinnedIds.includes(pinnableId)}
+          archivedCount={archivedCount}
+          showArchived={showArchived}
+          canArchive={canArchiveActive}
+          onTogglePin={() => pinnableId && togglePin(pinnableId)}
+          onCreate={() => setCreating(true)}
+          onArchive={onArchiveActive}
+          onToggleArchived={onToggleArchived}
+        />
       </div>
     </div>
   );

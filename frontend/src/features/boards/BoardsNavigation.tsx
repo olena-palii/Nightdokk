@@ -74,7 +74,7 @@ export function NoActiveBoard({
         <EmptyState>
           {visibleBoards.length === 0
             ? 'No boards match the active project filter.'
-            : 'All boards are archived. Open Archived to restore one.'}
+            : 'All boards are archived. Open Archived boards in the board menu to restore one.'}
         </EmptyState>
       </Panel>
     </div>

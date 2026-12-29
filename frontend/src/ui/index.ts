@@ -26,6 +26,7 @@ export { addAttachments } from './attachments';
 export { Attachment, Message } from './ChatMessage';
 export { ChatInput, type ChatInputFiles, type ChatInputProps } from './ChatInput';
 export { ChatScroll, scrollerOf, useFollowLatest, type FollowLatest } from './ChatScroll';
+export { ActionMenu, type ActionMenuItem } from './ActionMenu';
 export { AutoGrowTextArea, type AutoGrowTextAreaProps } from './AutoGrowTextArea';
 export { Dialog, type DialogProps } from './Dialog';
 export { DocumentSheet, DocumentText } from './DocumentSheet';

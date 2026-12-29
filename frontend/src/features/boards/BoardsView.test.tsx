@@ -20,6 +20,11 @@ afterEach(() => {
   Reflect.deleteProperty(HTMLElement.prototype, 'setPointerCapture');
 });
 
+function chooseAction(name: string | RegExp) {
+  fireEvent.click(screen.getByRole('button', { name: 'Board actions' }));
+  fireEvent.click(screen.getByRole('menuitem', { name }));
+}
+
 describe('BoardsView', () => {
   it('renders Jira-style story swimlanes by default and switches to flat All tasks view', () => {
     const onSelectBoard = vi.fn();
@@ -241,8 +246,9 @@ describe('BoardsView', () => {
     );
 
     expect(screen.getByRole('tab', { name: 'Release v0.2' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'New board' }));
+    chooseAction('New board');
     const input = screen.getByLabelText('New board name');
+    expect(input).toHaveFocus();
     fireEvent.change(input, { target: { value: 'Q1 Roadmap' } });
     fireEvent.submit(input);
 
@@ -262,12 +268,10 @@ describe('BoardsView', () => {
       </PrototypeStoreProvider>,
     );
 
-    expect(screen.getByRole('button', { name: 'Archived (2)' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    chooseAction('Archive board');
 
     expect(screen.queryByRole('tab', { name: 'Prototype Refactor' })).not.toBeInTheDocument();
-    const archivedToggle = screen.getByRole('button', { name: 'Archived (3)' });
-    fireEvent.click(archivedToggle);
+    chooseAction(/^Archived boards\s*3$/);
 
     const filterInput = screen.getByLabelText('Filter archived boards');
     fireEvent.change(filterInput, { target: { value: 'Prototype Refactor' } });
