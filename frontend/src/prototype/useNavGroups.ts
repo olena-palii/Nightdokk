@@ -1,5 +1,7 @@
 import { useBoardLists } from '@/features/board-lists/useBoardLists';
 import { getBoardNotificationCounts } from '@/features/board-tabs/boardNotifications';
+import { usePlanOf } from '@/features/manager-plan/usePlan';
+import { useShownManagers } from '@/features/manager-plan/useShownManagers';
 import { waitsForYou } from '@/domain/designs';
 import { isWorkingRun } from '@/domain/format';
 import { agentsRoute, INBOX_ROUTE, sessionsRoute, type PrototypeRoute } from '@/domain/route';
@@ -32,6 +34,7 @@ interface NavCounts {
   ready: number;
   waiting: number;
   inbox: number;
+  managers: number;
   designs: number;
   running: number;
   boardNotifications: number;
@@ -88,6 +91,8 @@ function families(route: PrototypeRoute, counts: NavCounts): NavGroup[] {
           label: 'Managers',
           route: { page: 'managers', managerId: null, tab: 'overview' },
           active: route.page === 'managers',
+          count: counts.managers,
+          tone: 'attention',
         },
       ],
     },
@@ -147,12 +152,15 @@ export function useNavGroups(route: PrototypeRoute): { groups: NavGroup[]; count
   const { stories, tasks } = useBoardsStore();
   const { unreadBoardChatCounts } = useChatsStore();
   const attention = useAttention();
+  const managers = useShownManagers();
+  const planOf = usePlanOf();
   const { displayedBoards } = useBoardLists();
   const counts: NavCounts = {
     requests: attention.requests.length,
     ready: attention.ready.length,
     waiting: attention.waiting,
     inbox: attention.inbox.length,
+    managers: managers.filter((item) => !item.archivedOn && ['needs_you', 'failed'].includes(planOf(item).state)).length,
     designs: designs.filter((design) => waitsForYou(design) && isProjectVisible(design.projectId)).length,
     running: runs.filter((run) => isWorkingRun(run) && isProjectVisible(run.projectId) && run.status.state === 'running').length,
     boardNotifications: displayedBoards.reduce(

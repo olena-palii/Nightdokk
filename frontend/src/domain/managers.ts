@@ -25,6 +25,19 @@ export interface DoneCriterion {
   proofId?: string;
 }
 
+export interface OpenQuestion {
+  question: string;
+  reason: string;
+  options: readonly string[];
+  recommended?: { option: string; reason: string };
+  draft?: string;
+}
+
+export interface Answer {
+  question: string;
+  answer: string;
+}
+
 export interface Manager {
   id: string;
   name: string;
@@ -39,6 +52,7 @@ export interface Manager {
   log: readonly LogEntry[];
   proofs: readonly Proof[];
   archivedOn?: string;
+  questions: readonly OpenQuestion[];
 }
 
 export function currentWave(waves: readonly PlanWave[]): PlanWave | null {
@@ -74,4 +88,20 @@ export function nameProblem(name: string, others: readonly string[]): string | n
   const wanted = name.trim().toLowerCase();
   if (!wanted) return 'A manager needs a name.';
   return others.some((other) => other.trim().toLowerCase() === wanted) ? 'Another manager has this name.' : null;
+}
+
+export function questionText({ question, options }: OpenQuestion): string {
+  return [question, ...options.map((option, index) => `${String.fromCharCode(65 + index)}) ${option}`)].join('\n');
+}
+
+export function withDraft(questions: readonly OpenQuestion[], question: string, draft: string): OpenQuestion[] {
+  return questions.map((item) => (item.question === question ? { ...item, draft } : item));
+}
+
+export function splitAnswers(questions: readonly OpenQuestion[]): { answers: Answer[]; open: OpenQuestion[] } {
+  const answerTo = ({ draft = '' }: OpenQuestion) => draft.trim();
+  return {
+    answers: questions.flatMap((item) => (answerTo(item) ? [{ question: item.question, answer: answerTo(item) }] : [])),
+    open: questions.filter((item) => !answerTo(item)),
+  };
 }

@@ -15,7 +15,7 @@ const pick = (label: string, option: string | RegExp) => {
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const list = () => within(screen.getByRole('tabpanel', { name: 'List of managers' }));
 const pages = () => within(screen.getByRole('navigation', { name: 'Pages' }));
-const details = () => screen.getByRole('tabpanel', { name: /^(overview|plan|log|proof|settings)$/ });
+const details = () => screen.getByRole('tabpanel', { name: /^(overview|plan|log|proof|questions|settings)$/ });
 const names = () =>
   list()
     .getAllByRole('button')
@@ -243,5 +243,38 @@ describe('managers', () => {
     press('Create new');
     fireEvent.click(screen.getByRole('combobox', { name: 'Project' }));
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['GrandCapital']);
+  });
+
+  it('sends all answers together, and keeps the questions that have none', () => {
+    open('#/managers/statement-import/questions');
+    const send = () => within(details()).getByRole('button', { name: /^Send/ });
+    expect(send()).toBeDisabled();
+    expect(within(details()).getAllByText('Recommended')).toHaveLength(3);
+    fireEvent.click(within(details()).getByRole('button', { name: /New ones, and the last three months/ }));
+    fireEvent.change(screen.getByRole('textbox', { name: /^Answer to: What do we show/ }), { target: { value: 'Show the bank' } });
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Questions/ }));
+    expect(send()).toHaveTextContent('Send 2 answers');
+    fireEvent.click(send());
+    expect(within(details()).getAllByRole('heading')).toHaveLength(1);
+    expect(details()).toHaveTextContent('Which bank should the next statement come from?');
+    fireEvent.click(screen.getByRole('tab', { name: 'Log' }));
+    expect(details()).toHaveTextContent('B) New ones, and the last three months');
+    expect(details()).toHaveTextContent('Show the bank');
+  });
+
+  it('counts the managers that need you in the menu, without archived ones', () => {
+    open('#/managers/statement-import/settings');
+    const inMenu = () => pages().getByRole('button', { name: /^Managers/ });
+    expect(inMenu()).toHaveTextContent('2');
+    press('Archive the manager');
+    expect(inMenu()).toHaveTextContent('1');
+  });
+
+  it('asks nothing for an archived manager', () => {
+    open('#/managers/statement-import/settings');
+    press('Archive the manager');
+    fireEvent.click(screen.getByRole('tab', { name: 'Questions' }));
+    expect(details()).toHaveTextContent('An archived manager waits for no answers.');
   });
 });
