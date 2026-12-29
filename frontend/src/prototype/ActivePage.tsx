@@ -300,7 +300,7 @@ export function ActivePage({ route, ...navigation }: Navigation & { route: Proto
   const { runs } = useRunsStore();
   const defaultTab = (runId: string): DetailTab => {
     const run = runs.find((item) => item.id === runId);
-    return run ? initialFullTab(run) : 'overview';
+    return run ? initialFullTab(run) : 'chat';
   };
   const openRunById = (runId: string) => navigation.navigate({ page: 'run', runId, tab: defaultTab(runId) });
   const { navigate } = navigation;

@@ -1,4 +1,5 @@
 import { STATE_LABEL, RUN_STAGE_LABELS, RUN_STAGES, type RunStageId } from './orchestratorRuns';
+import { isBeforeWork } from './runState';
 import { stageIds, type PullRequestSummary, type Run, type StageId, type StageLoop } from './types';
 
 export const STAGE_LABELS: Record<StageId, { label: string; shortLabel: string }> = {
@@ -92,7 +93,7 @@ function lastRoundMark(run: Run): Pick<RoundSummary, 'mark' | 'tone'> {
 
 export function roundSummary(run: Run): RoundSummary {
   const atRoundLimit = run.status.state === 'waiting_input' && run.status.reason === 'round_limit';
-  const current = run.status.state === 'queued' ? 0 : run.loops.length + (atRoundLimit ? 0 : 1);
+  const current = isBeforeWork(run) ? 0 : run.loops.length + (atRoundLimit ? 0 : 1);
   const lastLoop = run.loops.at(-1);
   const head = `Round ${String(current)} of ${String(run.maxRounds)}.`;
   const description = lastLoop ? `${head} Round ${String(run.loops.length)} was sent back by ${returnReason(lastLoop)}` : head;

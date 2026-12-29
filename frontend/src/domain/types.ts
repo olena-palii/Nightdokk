@@ -9,6 +9,7 @@ export type ProviderId = 'claude' | 'codex' | 'antigravity';
 
 export const waitingReasons = [
   'question',
+  'plan_approval',
   'permission',
   'auth',
   'rate_limit',
@@ -288,6 +289,7 @@ export interface Run {
   effort: EffortLevel;
   status: RunStatus;
   origin?: SessionOrigin;
+  planning?: TaskPlan | undefined;
   category?: RunCategory;
   stage: StageId;
   skippedStages: readonly StageId[];
@@ -376,14 +378,15 @@ export interface PlanAnswer {
 }
 
 export type TaskPlan =
-  | { state: 'not_started' }
   | { state: 'thinking'; answers: readonly PlanAnswer[] }
   | { state: 'question'; question: string; answers: readonly PlanAnswer[] }
   | { state: 'awaiting_approval'; steps: readonly string[]; answers: readonly PlanAnswer[] };
 
-type UnlinkedTaskWork = { kind: 'human'; column: BoardColumn } | { kind: 'planning'; plan: TaskPlan };
+type UnlinkedTaskWork = { kind: 'human'; column: BoardColumn } | { kind: 'to_start' };
 
 export type TaskWork = UnlinkedTaskWork | { kind: 'agent'; runId: string; previousWork?: UnlinkedTaskWork };
+
+export type TaskAssignee = 'you' | 'agent';
 
 export interface BoardTask {
   images?: readonly InboxImage[];

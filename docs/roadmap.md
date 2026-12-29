@@ -45,7 +45,7 @@ One calm browser workspace for everything that happens around CLI agents:
 - **Loop** — a gate or your feedback sent the run back to Work, with a reason. **Round** — one pass of the work; a run has `loops + 1` rounds and a maximum.
 - **Priority** — one scale for tasks and issues: P0 is the highest and P4 the lowest. A task may have none. Only P0 is shown in a bright colour.
 - **Proof** — what a stage left behind as evidence: the command that reproduced the bug, what was checked, not checked, and skipped.
-- **Plan** — what to do, when it is done, and what is out of scope. It belongs to the task and exists before the run. It has versions: the first is kept, and only the coordinator changes it, with a reason. Until boards exist, the plan lives in the run.
+- **Plan** — what to do, when it is done, and what is out of scope. It belongs to the task, and you approve it before the work starts. It has versions: the first is kept, and only the coordinator changes it, with a reason. Until boards exist, the plan lives in the run.
 - **Request** — a run that needs you. **Ready** — a run in Review whose PR can be merged.
 - **Board → Story → Task** — a board is an epic. A task is driven by you or by an agent. An agent's task has no column of its own; it follows the run.
 - **Key** — the project's prefix and a number, such as `GC-123`. Boards, stories, and tasks of one project share one sequence, and a number is never reused.
@@ -623,8 +623,8 @@ A task gets its plan before a run exists, is delegated to an orchestrator with i
 | `task-dependencies` | A task can wait for other tasks, and shows which ones it waits for | next | `boards` | `boards-ui` |
 | `roadmap-import` | The features of this roadmap become tasks on a board, with keys, priorities, and what they wait for | next | `item-keys`, `task-priority`, `task-dependencies` | – |
 | `task-run-link` | Link a task to a run, and its card follows the run | next | `boards`, `runs-list` | `boards-ui` |
-| `delegate-task` | Give a task to an orchestrator from its card, with its plan and the profile you pick. The run's coordinator checks that the task is clear and starts | next | `task-run-link`, `run-plan` | `boards-ui` |
-| `task-planning` | A task has a plan before it is delegated: questions, what to do, and what is out of scope, approved by you | next | `delegate-task` | `boards-ui` |
+| `delegate-task` | Each task that nobody has started says who does it: you or an agent. The boards manager sets it when it creates the task, and you can change it on the card. A task of an agent goes to an orchestrator with its plan and the profile you pick. The run's coordinator checks that the task is clear and starts | next | `task-run-link`, `run-plan` | `boards-ui` |
+| `task-planning` | Starting an agent's task opens its run. The coordinator asks its questions in the run's chat and writes the plan: what to do and what is out of scope. The work starts after you approve the plan | next | `delegate-task` | `boards-ui` |
 | `plan-in-run` | The task's card shows the plan's current version, as the run's coordinator changed it, with the reasons | next | `task-planning` | `runs-ui` |
 | `board-badges` | Boards show how many agents wait for you | next | `task-run-link` | `boards-ui`, `shell` |
 

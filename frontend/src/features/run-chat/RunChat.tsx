@@ -6,8 +6,9 @@ import { STAGE_LABELS } from '@/domain/stages';
 import type { Run } from '@/domain/types';
 import { runAgent } from '@/domain/runAgents';
 import { Message, useFollowLatest, type TabItem } from '@/ui';
-import { QuestionPrompt } from '@/features/agent-question/QuestionReplyBox';
+import { QuestionPrompt } from '@/features/agent-question/QuestionPrompt';
 import { AgentIdentity } from '@/features/agent-identity/AgentIdentity';
+import { PlanApproval } from '@/features/task-planning/PlanApproval';
 import { ChatComposer } from './ChatComposer';
 import { ChatLog } from './ChatLog';
 import { conversationMarkdown } from '@/features/chat-export/exportChat';
@@ -59,7 +60,7 @@ function ChatHeader({ run, session, author }: { run: Run; session: boolean; auth
       className="run-chat-head flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-divider pb-3 @max-[30rem]:[&>span]:text-(length:--token-size-tiny)">
       <AgentIdentity run={run} understated />
       <span className="text-style-caption text-text-muted">
-        {showStage && <>{STAGE_LABELS[run.stage].label} · </>}
+        {showStage && <>{run.planning ? 'Planning' : STAGE_LABELS[run.stage].label} · </>}
         {run.contextPercent === null ? 'Context unavailable' : `${String(run.contextPercent)}% context`}
       </span>
       <span className="ml-auto text-style-caption text-text-faint tabular-nums">
@@ -67,6 +68,14 @@ function ChatHeader({ run, session, author }: { run: Run; session: boolean; auth
       </span>
       <ExportLink run={run} author={author} />
     </div>
+  );
+}
+
+function PlanDecision({ run }: { run: Run }) {
+  const { approvePlan, requestPlanChange } = useRunsStore();
+  if (run.planning?.state !== 'awaiting_approval') return null;
+  return (
+    <PlanApproval steps={run.planning.steps} onApprove={() => approvePlan(run.id)} onRequestChange={() => requestPlanChange(run.id)} />
   );
 }
 
@@ -123,6 +132,7 @@ export function RunChat({ run, session, onChanges }: { run: Run; session: boolea
         header={<ChatHeader run={run} session={session} author={author} />}
         follow={follow}
         question={question}
+        approval={<PlanDecision run={run} />}
         onChanges={onChanges}
         answers={{ origin: run.origin, onDecide: (callId, approved, reason) => decideToolCall(run.id, callId, approved, reason) }}
       />

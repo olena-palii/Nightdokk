@@ -2,6 +2,8 @@ import { useCallback, useMemo, useState } from 'react';
 import { isReadyForYou } from '@/domain/attention';
 import { continuePastLimit } from '@/domain/limits';
 import { reported } from '@/domain/runAgents';
+import { withApprovedPlan, withPlan } from '@/domain/planning';
+import { PLAN_CHANGE_QUESTION, nextPlan, planSkippedStages } from '@/mocks/planner';
 import { addToListOf, removeFromListOf } from '@/domain/lists';
 import type { ChoiceKey, Run } from '@/domain/types';
 import type { NewRunInput } from '@/features/new-run/newRunTypes';
@@ -12,6 +14,45 @@ import { elapsedMinutes, settleMessages } from '@/prototype/runHelpers';
 import { canCancelRun } from '@/domain/runState';
 import type { PrDecision, RunsStore } from '@/store/runs';
 import type { Setter } from './setter';
+
+function answered(run: Run, answer: string, at: string): Run {
+  const { planning } = run;
+  if (planning?.state !== 'question') return reported(withReply(run, answer, at), 'reply');
+  const replied: Run = { ...run, stream: [...run.stream, { stage: run.stage, minutesAgo: 0, at, kind: 'reply', text: answer }] };
+  return withPlan(replied, nextPlan([...planning.answers, { question: planning.question, answer }]), at);
+}
+
+function usePlanDecisions(setRuns: Setter<Run[]>) {
+  const approvePlan = useCallback(
+    (runId: string) =>
+      setRuns((previous) =>
+        previous.map((run) =>
+          run.id === runId && run.planning?.state === 'awaiting_approval'
+            ? withApprovedPlan(run, planSkippedStages(run.planning.answers))
+            : run,
+        ),
+      ),
+    [setRuns],
+  );
+
+  const requestPlanChange = useCallback(
+    (runId: string) =>
+      setRuns((previous) =>
+        previous.map((run) =>
+          run.id === runId && run.planning?.state === 'awaiting_approval'
+            ? withPlan(
+                run,
+                { state: 'question', question: PLAN_CHANGE_QUESTION, answers: run.planning.answers },
+                new Date().toTimeString().slice(0, 8),
+              )
+            : run,
+        ),
+      ),
+    [setRuns],
+  );
+
+  return useMemo(() => ({ approvePlan, requestPlanChange }), [approvePlan, requestPlanChange]);
+}
 
 function useRunConversation(setRuns: Setter<Run[]>) {
   const messageRun = useCallback(
@@ -31,9 +72,7 @@ function useRunConversation(setRuns: Setter<Run[]>) {
       if (!trimmed) return;
       const at = new Date().toTimeString().slice(0, 8);
       setRuns((previous) =>
-        previous.map((run) =>
-          run.id === runId && run.status.state === 'waiting_input' ? reported(withReply(run, trimmed, at), 'reply') : run,
-        ),
+        previous.map((run) => (run.id === runId && run.status.state === 'waiting_input' ? answered(run, trimmed, at) : run)),
       );
     },
     [setRuns],
@@ -83,6 +122,7 @@ function useRunControls(setRuns: Setter<Run[]>) {
           return {
             ...reported(run, 'cancel'),
             status: { state: 'cancelled' },
+            planning: undefined,
             stream: settleMessages(run, 'cancelled'),
             now,
             question: null,
@@ -170,6 +210,7 @@ export function useMockRuns(initialRuns: Run[]) {
   const [runs, setRuns] = useState<Run[]>(initialRuns);
   const conversation = useRunConversation(setRuns);
   const controls = useRunControls(setRuns);
-  const store = useMemo<RunsStore>(() => ({ runs, ...conversation, ...controls }), [runs, conversation, controls]);
+  const plans = usePlanDecisions(setRuns);
+  const store = useMemo<RunsStore>(() => ({ runs, ...conversation, ...controls, ...plans }), [runs, conversation, controls, plans]);
   return { store, setRuns };
 }

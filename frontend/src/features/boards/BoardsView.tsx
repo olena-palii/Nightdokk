@@ -9,7 +9,7 @@ import { TaskCard, type RunFileTarget } from '@/features/task-card/TaskCard';
 import { BoardSummary } from '@/features/board-summary/BoardSummary';
 import { ActiveBoardTabs, BoardsArchive, NoActiveBoard } from './BoardsNavigation';
 import { useBoardCards } from '@/features/board-cards/useBoardCards';
-import { BoardGroupingButtons, BoardPlanDialog, BoardTasks, type BoardGrouping } from './BoardParts';
+import { BoardGroupingButtons, BoardTasks, type BoardGrouping } from './BoardParts';
 import { useBoardsStore } from '@/store/boards';
 
 export interface BoardsViewProps {
@@ -46,7 +46,6 @@ function useStoryCollapse(boardStories: readonly Story[]) {
 
 export function BoardsView({ boardId, taskId, onSelectBoard, onOpenRun }: BoardsViewProps) {
   const { stories, tasks, unarchiveBoard } = useBoardsStore();
-  const [planTaskId, setPlanTaskId] = useState<string | null>(null);
   const [detailsTaskId, setDetailsTaskId] = useState<string | null>(null);
   const [groupBy, setGroupBy] = useState<BoardGrouping>('stories');
   const [showArchived, setShowArchived] = useState(false);
@@ -54,7 +53,6 @@ export function BoardsView({ boardId, taskId, onSelectBoard, onOpenRun }: Boards
   const { columnOf, columnDropProps, getCardProps, needsYou, tasksInColumn } = useBoardCards({
     taskId,
     onOpenRun,
-    onOpenPlan: setPlanTaskId,
     onOpenDetails: setDetailsTaskId,
   });
 
@@ -123,7 +121,6 @@ export function BoardsView({ boardId, taskId, onSelectBoard, onOpenRun }: Boards
         renderCard={(task, storyTitle) => <TaskCard key={task.id} storyTitle={storyTitle} {...getCardProps(task)} />}
       />
 
-      <BoardPlanDialog planTaskId={planTaskId} onClose={() => setPlanTaskId(null)} />
       {detailsTaskId ? <TaskDetailsDialog taskId={detailsTaskId} onClose={() => setDetailsTaskId(null)} /> : null}
     </div>
   );

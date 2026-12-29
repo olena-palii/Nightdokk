@@ -11,6 +11,7 @@ import type {
 } from "@/domain/types";
 import { NIGHTDOKK_FOLDER, projectPath } from "@/domain/newProject";
 import { CREATED_RUNS } from "./createdRuns";
+import { PLANNING_RUNS } from "./planningRuns";
 import { CONFLICT_RUNS } from "./conflictRuns";
 import { LIMIT_RUNS } from "./limitRuns";
 import { EXTERNAL_SESSIONS } from "./externalSessions";
@@ -18,7 +19,6 @@ import { JOB_RUNS } from "./jobRuns";
 import { ORCHESTRATOR_RUNS } from "./orchestratorRuns";
 import { MANAGER_TASKS } from "./managerTasks";
 import { PAST_RUNS } from "./pastRuns";
-import { nextPlan } from "./planner";
 
 export const VAULT_NAME = "Nightdokk-Vault";
 
@@ -76,7 +76,7 @@ export const INITIAL_LIMITS: ProviderLimit[] = [
   },
 ];
 
-export const INITIAL_RUNS: Run[] = [...ORCHESTRATOR_RUNS, ...JOB_RUNS, ...CREATED_RUNS, ...CONFLICT_RUNS, ...LIMIT_RUNS, ...EXTERNAL_SESSIONS, ...PAST_RUNS];
+export const INITIAL_RUNS: Run[] = [...ORCHESTRATOR_RUNS, ...JOB_RUNS, ...CREATED_RUNS, ...PLANNING_RUNS, ...CONFLICT_RUNS, ...LIMIT_RUNS, ...EXTERNAL_SESSIONS, ...PAST_RUNS];
 
 export const INITIAL_INBOX: InboxItem[] = [
   { id: "inb-1", text: "Add keyboard shortcut (Cmd+K) for quick feature-flag toggle in dev mode", projectId: "nightdokk", createdMinAgo: 25 },
@@ -111,7 +111,7 @@ export const INITIAL_TASKS: BoardTask[] = [
   { id: "tsk-3", key: "ND-7", storyId: "st-1", title: "Build standalone component gallery", priority: "P1", waitsFor: [], work: { kind: "human", column: "review" } },
   { id: "tsk-4", key: "ND-8", storyId: "st-1", title: "Add Playwright visual smoke test", priority: "P3", waitsFor: ["tsk-3"], work: { kind: "human", column: "backlog" } },
   { id: "tsk-6", key: "ND-10", storyId: "st-3", title: "Add Switch contrast in dark mode", priority: null, waitsFor: [], work: { kind: "human", column: "done" } },
-  { id: "tsk-7", key: "ND-11", storyId: "st-3", title: "Add Full-Page Review gallery page", priority: "P2", waitsFor: [], work: { kind: "planning", plan: { state: "not_started" } } },
+  { id: "tsk-7", key: "ND-11", storyId: "st-3", title: "Add Full-Page Review gallery page", priority: "P2", waitsFor: [], work: { kind: "to_start" } },
   { id: "tsk-8", key: "ND-13", storyId: "st-4", title: "Render acceptance criteria checklist", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-112" } },
   { id: "tsk-9", key: "ND-14", storyId: "st-4", title: "Add swipe comparison slider for MockShot", priority: "P3", waitsFor: [], work: { kind: "human", column: "done" } },
   { id: "tsk-10", key: "ND-15", storyId: "st-4", title: "Highlight P0/P1 findings in decision rail", priority: "P0", waitsFor: [], work: { kind: "agent", runId: "run-107" } },
@@ -129,8 +129,8 @@ export const INITIAL_TASKS: BoardTask[] = [
   { id: "tsk-21", key: "OA-3", storyId: "st-8", title: "Tune chime envelope to prevent clipping", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-101" } },
   { id: "tsk-22", key: "OA-4", storyId: "st-8", title: "Debounce rapid notification bursts", priority: "P2", waitsFor: [], work: { kind: "agent", runId: "run-108" } },
   { id: "tsk-23", key: "OA-5", storyId: "st-8", title: "Add volume slider to chime settings", priority: "P3", waitsFor: [], work: { kind: "agent", runId: "run-109" } },
-  { id: "tsk-24", key: "OA-6", storyId: "st-8", title: "Fade out long chimes", priority: null, waitsFor: [], work: { kind: "planning", plan: { state: "thinking", answers: [] } } },
-  { id: "tsk-25", key: "OA-7", storyId: "st-8", title: "Fix chime playing twice on wake", priority: "P0", waitsFor: [], work: { kind: "planning", plan: nextPlan([]) } },
+  { id: "tsk-24", key: "OA-6", storyId: "st-8", title: "Fade out long chimes", priority: null, waitsFor: [], work: { kind: "agent", runId: "run-121" } },
+  { id: "tsk-25", key: "OA-7", storyId: "st-8", title: "Fix chime playing twice on wake", priority: "P0", waitsFor: [], work: { kind: "agent", runId: "run-122" } },
   {
     id: "tsk-26",
     key: "OA-8",
@@ -138,16 +138,7 @@ export const INITIAL_TASKS: BoardTask[] = [
     title: "Mute chimes during screen sharing",
     priority: "P2",
     waitsFor: ["tsk-22"],
-    work: {
-      kind: "planning",
-      plan: nextPlan([
-        { question: "What kind of task is this?", answer: "B) Feature: there is nothing to reproduce" },
-        {
-          question: "How should the result be checked before your review?",
-          answer: "B) Automated tests and screenshots",
-        },
-      ]),
-    },
+    work: { kind: "agent", runId: "run-123" },
   },
   { id: "tsk-29", key: "GC-6", storyId: "st-2", title: "Fix rounding on multi-currency statement exports", priority: "P1", waitsFor: ["tsk-5"], work: { kind: "human", column: "backlog" } },
   { id: "tsk-27", key: "GC-7", storyId: "st-2", title: "Fix duplicate rows after re-import", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-114" } },

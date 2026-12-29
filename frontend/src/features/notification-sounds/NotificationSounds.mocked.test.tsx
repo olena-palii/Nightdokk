@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { StrictMode, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { INITIAL_RUNS } from '@/mocks/mockData';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import type { Run } from '@/domain/types';
 import { StoreProviders } from '@/store/createSlice';
@@ -12,6 +13,8 @@ import { NotificationSounds } from './NotificationSounds';
 import { playSound } from './playSound';
 
 vi.mock('./playSound', () => ({ playSound: vi.fn(() => Promise.resolve(true)) }));
+
+const RUNS = INITIAL_RUNS.filter((run) => !run.planning);
 
 const played = () => vi.mocked(playSound).mock.calls.map(([event]) => event);
 
@@ -94,7 +97,7 @@ describe('NotificationSounds', () => {
     vi.mocked(playSound).mockClear();
     render(
       <StrictMode>
-        <PrototypeStoreProvider>
+        <PrototypeStoreProvider initialRuns={RUNS}>
           <SoundsWithChanges />
         </PrototypeStoreProvider>
       </StrictMode>,

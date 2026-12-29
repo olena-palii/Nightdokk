@@ -1,5 +1,5 @@
 import { isReadyForYou, isRequest } from '@/domain/attention';
-import { planNeedsYou, taskRun } from '@/domain/tasks';
+import { taskRun } from '@/domain/tasks';
 import type { BoardTask, Run, Story } from '@/domain/types';
 
 export interface BoardNotificationCounts {
@@ -37,8 +37,8 @@ export function getBoardNotificationCounts({
     const run = taskRun(task, runsById);
     if (run && isRunWaitingForUser(run)) waitingRunIds.add(run.id);
   }
-  const waitingPlans = boardTasks.filter((task) => task.work.kind === 'planning' && planNeedsYou(task.work.plan)).length;
-  const waitingAgents = waitingRunIds.size;
+  const waitingPlans = runs.filter((run) => run.planning && waitingRunIds.has(run.id)).length;
+  const waitingAgents = waitingRunIds.size - waitingPlans;
 
   return {
     waitingManagers,
