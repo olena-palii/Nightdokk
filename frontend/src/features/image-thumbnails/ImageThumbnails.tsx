@@ -25,7 +25,7 @@ export function ImageThumbnails({ images }: { images: readonly InboxImage[] }) {
           </li>
         ))}
       </ul>
-      <Dialog open={open !== null} title={open?.name ?? ''} onClose={() => setOpen(null)} className="max-w-4xl">
+      <Dialog open={open !== null} title={open?.name ?? ''} onClose={() => setOpen(null)} className="max-w-4xl!">
         {open?.url ? <img src={open.url} alt={open.name} className="max-h-[75vh] w-full object-contain" /> : null}
       </Dialog>
     </>

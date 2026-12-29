@@ -8,7 +8,7 @@ export function addAttachments(current: readonly File[], incoming: readonly File
   const added = fitting.slice(0, room);
   const problems = [
     ...tooLarge.map((file) => `${file.name} is larger than ${String(MAX_FILE_MB)} MB.`),
-    ...(fitting.length > room ? [`A message takes at most ${String(MAX_FILES)} files.`] : []),
+    ...(fitting.length > room ? [`You can attach at most ${String(MAX_FILES)} files.`] : []),
   ];
   return { files: [...current, ...added], problem: problems.length > 0 ? problems.join(' ') : null };
 }

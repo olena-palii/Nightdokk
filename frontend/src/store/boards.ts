@@ -14,6 +14,7 @@ export interface BoardsStore {
   addTask: (storyId: string, title: string) => void;
   renameTicket: (id: string, title: string) => void;
   describeTicket: (id: string, description: string) => void;
+  setTicketFiles: (id: string, files: readonly File[]) => void;
   relateTicket: (id: string, otherKey: string) => string | null;
   unrelateTicket: (id: string, otherId: string) => void;
   putInStory: (taskKey: string, storyKey: string) => string | null;

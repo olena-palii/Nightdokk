@@ -16,6 +16,7 @@ import {
   ComparisonBars,
   Dialog,
   EmptyState,
+  FileDropZone,
   TitledPanel,
   Input,
   Meter,
@@ -450,6 +451,11 @@ export function DialogsPanelsPage() {
         <TitledPanel title="Panel with a value" aside={<span className="text-style-code">a91b893</span>}>
           <p className="text-style-body px-4 py-3">The value is on the right of the title.</p>
         </TitledPanel>
+      </Section>
+
+      <Section title="Drop zone for files" className="flex-col items-stretch">
+        <FileDropZone inputLabel="Example files" onFiles={() => undefined} />
+        <FileDropZone compact inputLabel="More example files" onFiles={() => undefined} />
       </Section>
 
       <Section title="Before and after slider" className="flex-col items-stretch">

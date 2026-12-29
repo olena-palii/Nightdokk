@@ -6,6 +6,7 @@ import { DesignOf } from '@/features/design-parts/DesignLinks';
 import { ItemKey } from '@/features/item-keys/ItemKey';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
 import { TaskDescription } from '@/features/task-description/TaskDescription';
+import { TaskFiles } from '@/features/task-files/TaskFiles';
 import { TaskRelations } from '@/features/task-relations/TaskRelations';
 import { TaskTitle } from '@/features/task-title/TaskTitle';
 import { TicketVersions } from '@/features/ticket-versions/TicketVersions';
@@ -69,6 +70,7 @@ export function TaskDetails({ ticket, facts, onOpenTicket, onClose }: TaskDetail
           <>
             <TaskDescription ticket={ticket} />
             <DesignPlaces ticket={ticket.key} />
+            <TaskFiles ticket={ticket} />
           </>
         ) : null}
         {tab === 'relations' ? <TaskRelations ticket={ticket} onOpenTicket={onOpenTicket} /> : null}

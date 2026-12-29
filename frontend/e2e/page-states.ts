@@ -14,6 +14,17 @@ const tab = (name: string | RegExp) => (page: Page) => page.getByRole('tab', { n
 
 const RUN_TABS = ['chat', 'report', 'overview', 'plan', 'decisions', 'stream', 'changes', 'effort', 'issues'];
 
+const PICTURE =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#345"/><circle cx="200" cy="150" r="90" fill="#8ac"/></svg>';
+const attachFiles = async (page: Page) => {
+  await page.getByLabel('Files to attach').evaluate((input: HTMLInputElement, picture) => {
+    const files = new DataTransfer();
+    files.items.add(new File([picture], 'A screenshot with a long name 2026-12-21 at 16.11.29.svg', { type: 'image/svg+xml' }));
+    files.items.add(new File(['GET /api/tasks\nPOST /api/runs\n'], 'requests.txt', { type: 'text/plain' }));
+    input.files = files.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }, PICTURE);
+};
 const openTask = (page: Page) => page.getByRole('button', { name: 'Add Playwright visual smoke test', exact: true }).click();
 const boardView = (name: string) => (page: Page) => page.getByRole('group', { name: 'Board view' }).getByRole('button', { name }).click();
 const boardAction = (name: string | RegExp) => async (page: Page) => {
@@ -169,6 +180,14 @@ export const pageStates: PageState[] = [
     open: async (page: Page) => {
       await openTask(page);
       await page.getByRole('tab', { name: 'Relations' }).click();
+    },
+  },
+  {
+    name: 'Boards, attached files',
+    route: 'boards',
+    open: async (page: Page) => {
+      await openTask(page);
+      await attachFiles(page);
     },
   },
   {
