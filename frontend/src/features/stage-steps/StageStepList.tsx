@@ -2,11 +2,12 @@ import { ArrowDown, ArrowUp, Plus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { effortLabel, type EffortLevel } from '@/domain/effort';
 import { withMember } from '@/domain/lists';
-import { runModelIds, runModels } from '@/domain/types';
-import { ProviderIcon, ProviderLabel } from '@/features/ai-limits/ProviderLabel';
+import { runModels } from '@/domain/types';
+import { ProviderLabel } from '@/features/ai-limits/ProviderLabel';
 import { DefinitionLink } from '@/features/definition-link/DefinitionLink';
 import { SkillLinks } from '@/features/definition-link/SkillLinks';
 import { agents, skills } from '@/features/definition-link/definitions';
+import { useModelOptions } from '@/features/model-options/useModelOptions';
 import { EffortSelect, effortOptions, withModel } from '@/features/stage-config/stepEffort';
 import { formatStageLimits, type StageModelId, type StageStepConfig } from '@/features/stage-config/stageData';
 import { LimitsEditor } from '@/features/stage-config/LimitsEditor';
@@ -17,11 +18,6 @@ import { Button, InfoHint, Input, Select, Switch, type SelectOption, Panel } fro
 const AGENT_OPTIONS: readonly SelectOption<string>[] = Object.keys(agents)
   .sort()
   .map((name) => ({ value: name, label: name }));
-const MODEL_OPTIONS: readonly SelectOption<StageModelId>[] = runModelIds.map((id) => ({
-  value: id,
-  label: runModels[id].name,
-  icon: <ProviderIcon provider={runModels[id].provider} />,
-}));
 const SKILL_NAMES = Object.keys(skills).sort();
 
 const LIMIT_FIELDS = {
@@ -113,6 +109,7 @@ export function AgentEditor({
   action?: ReactNode;
   onChange: (next: StageStepConfig) => void;
 }) {
+  const modelOptions = useModelOptions();
   const toggleSkill = (skillName: string) => onChange(withSkillToggled(step, skillName));
 
   return (
@@ -127,7 +124,7 @@ export function AgentEditor({
           <Select
             aria-label={`${name} model`}
             value={step.model}
-            options={MODEL_OPTIONS}
+            options={modelOptions}
             onChange={(model) => onChange(withModel(step, model))}
           />
         </label>
@@ -169,10 +166,11 @@ export function StepEditorRow<T extends StepSettings>({
   action: ReactNode;
   onChange: (next: T) => void;
 } & ({ mode: 'stage'; description: string; conditions: ReactNode } | { mode: 'version'; providerField: ReactNode })) {
+  const modelOptions = useModelOptions();
   const models =
     editor.mode === 'version'
-      ? MODEL_OPTIONS.filter(({ value }) => runModels[value].provider === runModels[step.model].provider)
-      : MODEL_OPTIONS;
+      ? modelOptions.filter(({ value }) => runModels[value].provider === runModels[step.model].provider)
+      : modelOptions;
   const toggleSkill = (skillName: string) => onChange(withSkillToggled(step, skillName));
 
   return (
@@ -239,6 +237,7 @@ function moved<T>(items: readonly T[], from: number, to: number): T[] {
 }
 
 function AddStepForm({ onAdd, onClose }: { onAdd: (step: StageStepConfig) => void; onClose: () => void }) {
+  const modelOptions = useModelOptions();
   const [name, setName] = useState('');
   const [model, setModel] = useState<StageModelId>('claude-sonnet');
   const [effort, setEffort] = useState<EffortLevel>(runModels['claude-sonnet'].defaultEffort);
@@ -257,7 +256,7 @@ function AddStepForm({ onAdd, onClose }: { onAdd: (step: StageStepConfig) => voi
       <Select
         aria-label="New step model"
         value={model}
-        options={MODEL_OPTIONS}
+        options={modelOptions}
         onChange={(next) => {
           const updated = withModel({ model, effort }, next);
           setModel(updated.model);
