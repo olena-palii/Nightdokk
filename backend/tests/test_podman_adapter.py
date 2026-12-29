@@ -3,6 +3,7 @@ import itertools
 import json
 import re
 import shlex
+import tracemalloc
 from collections.abc import Generator, Iterator
 from dataclasses import replace
 from functools import partial
@@ -273,15 +274,15 @@ def test_a_stop_that_hangs_times_out(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("script", "error"),
+    ("script", "limit", "error"),
     [
-        ("echo id; echo 'Cannot connect to Podman' >&2; exit 125", CalledProcessError),
-        ("echo id; exec sleep 40", NodeTimeoutError),
+        ("echo id; echo 'Cannot connect to Podman' >&2; exit 125", 60, CalledProcessError),
+        ("echo id; exec sleep 40", 0.2, NodeTimeoutError),
     ],
     ids=["refuses", "hangs"],
 )
 def test_the_log_of_an_ended_container_is_read_whole_or_not_at_all(
-    tmp_path: Path, script: str, error: type[Exception]
+    tmp_path: Path, script: str, limit: float, error: type[Exception]
 ) -> None:
     podman = tmp_path / "podman"
     podman.write_text(f"#!/bin/sh\n{script}\n")
@@ -290,16 +291,34 @@ def test_the_log_of_an_ended_container_is_read_whole_or_not_at_all(
 
     def follow(arguments: tuple[str, ...], seconds: float | None) -> Iterator[str]:
         limits.append(seconds)
-        return follow_within(arguments, 0.5)
+        return follow_within(arguments, limit)
 
     commands = PodmanCommands(follow=follow)
     node = LocalPodmanNode(podman, INSTANCE, limits=NO_DISK_GUARD, commands=commands)
     with pytest.raises(error):
-        node.read_ended_log("one")
+        next(iter(node.read_ended_log("one")))
 
+    limit = 60
     podman.write_text('#!/bin/sh\necho "$@"; echo warning >&2\n')
-    assert node.read_ended_log("one") == ["logs -- one\n", "warning\n"]
+    assert list(node.read_ended_log("one")) == ["logs -- one\n", "warning\n"]
     assert limits == [30, 30]
+
+
+def test_a_long_log_of_an_ended_container_is_not_kept_in_memory() -> None:
+    def follow(_: tuple[str, ...], __: float | None) -> Iterator[str]:
+        return (f"{number:0>999}\n" for number in range(20_000))
+
+    commands = PodmanCommands(follow=follow)
+    node = LocalPodmanNode(Path("/podman"), INSTANCE, limits=NO_DISK_GUARD, commands=commands)
+    tracemalloc.start()
+    try:
+        read = sum(len(line) for line in node.read_ended_log("one"))
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+
+    assert read == 20_000_000
+    assert peak < 2_000_000
 
 
 def test_a_proxy_whose_log_hangs_is_given_up(tmp_path: Path) -> None:

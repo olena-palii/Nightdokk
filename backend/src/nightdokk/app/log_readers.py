@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterator
 from datetime import datetime, timedelta
 from functools import partial
 from threading import Lock
@@ -76,7 +76,7 @@ class LogReaders:
     def note_ended(self, container_id: str) -> None:
         self._ended.add(container_id)
 
-    def open_log(self, container_id: str) -> Iterable[str]:
+    def open_log(self, container_id: str) -> Iterator[str]:
         execution = self._sessions.host.execution
         if container_id in self._ended:
             return execution.read_ended_log(container_id)
@@ -107,9 +107,10 @@ class LogReaders:
             for container_id, session_id in running.items()
             if container_id is not None and self._started.get(container_id) is None
         }
-        if missing and self._sessions.host.execution.is_available():
-            for container_id, session_id in missing.items():
-                self.start(session_id, container_id)
+        for container_id, session_id in missing.items():
+            if not self._sessions.host.execution.is_available():
+                return
+            self.start(session_id, container_id)
 
     def quiet_from(self, session: Session, checked_from: datetime) -> datetime:
         started = self._started.get(session.container_id or "")

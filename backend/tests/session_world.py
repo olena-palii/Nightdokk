@@ -152,8 +152,8 @@ class TurnPodman:
         self._call("read log")
         self._exit(container_id, output.exit_code)
 
-    def read_ended_log(self, container_id: str) -> list[str]:
-        return list(self.stream_logs(container_id))
+    def read_ended_log(self, container_id: str) -> Iterator[str]:
+        yield from list(self.stream_logs(container_id))
 
     def check_disk_space_bytes(self, path: Path) -> int:
         self._call(f"disk of {path.name}")

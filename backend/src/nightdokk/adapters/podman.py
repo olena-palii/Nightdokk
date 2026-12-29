@@ -5,6 +5,7 @@ import subprocess
 from collections.abc import Generator, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import TemporaryFile
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, TypeAdapter, ValidationError
@@ -457,9 +458,12 @@ class LocalPodmanNode:
     def stream_logs(self, container_id: str) -> Iterator[str]:
         return self._commands.follow((self._binary, "logs", "--follow", "--", container_id), None)
 
-    def read_ended_log(self, container_id: str) -> list[str]:
+    def read_ended_log(self, container_id: str) -> Iterator[str]:
         command = (self._binary, "logs", "--", container_id)
-        return list(self._commands.follow(command, COMMAND_SECONDS))
+        with TemporaryFile("w+", encoding="utf-8", newline="\n") as whole_log:
+            whole_log.writelines(self._commands.follow(command, COMMAND_SECONDS))
+            whole_log.seek(0)
+            yield from whole_log
 
     def check_disk_space_bytes(self, path: Path) -> int:
         free_bytes = shutil.disk_usage(path).free

@@ -20,6 +20,7 @@ from support import (
     log_readers,
     open_question,
     session_repositories,
+    younger,
 )
 from test_orchestrator_runner import TWO_STEP_PIPELINE, LoggingNode, start_direct_run
 
@@ -61,6 +62,25 @@ def test_a_restart_starts_one_reader_for_a_container_that_still_runs(
     LimitScheduler(restarted, lifecycle[3]).tick()
 
     assert _run_reader(lifecycle, ["id\n", "done\n"]) is SessionState.COMPLETED
+
+
+def test_each_reader_starts_only_if_podman_still_answers(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    service.start(younger(session), "hello")
+    log_readers(service).clear()
+    restarted = after_a_restart(service, stored_session[0])
+    answers = iter([True, False])
+
+    with monkeypatch.context() as patch:
+        patch.setattr(execution, "is_available", lambda: next(answers))
+        restarted.readers.start_missing()
+    assert len(log_readers(restarted)) == 1
+
+    restarted.readers.start_missing()
+    assert len(log_readers(restarted)) == 2
 
 
 def _refuse(*_: object) -> None:
