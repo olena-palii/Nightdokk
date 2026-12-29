@@ -81,6 +81,8 @@ export {
 export { QrCode } from './QrCode';
 export { nextTabIndex, Tabs, type TabItem, type TabsProps } from './Tabs';
 
+export { FilterChips } from './FilterChips';
+export { useKeptChoice, useKeptScroll } from './keptView';
 export { Portrait } from './Portrait';
 export { managerName, ownerOf, type NavPage, type OwnedPage } from './crewRegistry';
 export { useNow } from './useNow';

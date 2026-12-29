@@ -1,5 +1,6 @@
 import { criterionDone, type DoneCriterion, type Manager } from '@/domain/managers';
 import { CriterionMark, type CriterionState } from '@/features/proof-card/CriterionMark';
+import { RecordText } from '@/features/record-text/RecordText';
 import { Part } from '@/features/page-part/Part';
 
 function criterionState(criterion: DoneCriterion, { proofs }: Manager): CriterionState {
@@ -32,7 +33,9 @@ export function ManagerOverview({ manager }: { manager: Manager }) {
               return (
                 <li key={criterion.text} className="flex items-start gap-2.5 text-style-body">
                   <CriterionMark state={criterionState(criterion, manager)} />
-                  <span>{criterion.text}</span>
+                  <span>
+                    {criterion.text} {criterion.proofId ? <RecordText manager={manager}>{criterion.proofId}</RecordText> : null}
+                  </span>
                 </li>
               );
             })}

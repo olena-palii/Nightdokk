@@ -3,11 +3,13 @@ import { detailTabs, type DetailTab } from './detailTabs';
 const agentTabs = ['requests', 'ready', 'orchestrators', 'done'] as const;
 const sessionTabs = ['active', 'archived'] as const;
 const issueTabs = ['issues', 'tags'] as const;
+export const managerTabs = ['overview', 'plan', 'proof'] as const;
 const statisticsTabs = ['overview', 'profiles', 'definitions', 'reviews', 'compare', 'history'] as const;
 
 export type AgentTab = (typeof agentTabs)[number];
 export type SessionTab = (typeof sessionTabs)[number];
 export type IssueTab = (typeof issueTabs)[number];
+export type ManagerTab = (typeof managerTabs)[number];
 export type StatisticsTab = (typeof statisticsTabs)[number];
 const reviewsParts = ['findings', 'cost', 'comments'] as const;
 export type ReviewsPart = (typeof reviewsParts)[number];
@@ -38,7 +40,7 @@ export type PrototypeRoute =
   | { page: 'run'; runId: string; tab: DetailTab | null; target?: 'plan' }
   | { page: 'stages'; stageKey: null; profile?: string }
   | { page: 'stages'; stageKey: string; version?: string }
-  | { page: 'managers'; managerId: string | null }
+  | { page: 'managers'; managerId: string | null; tab: ManagerTab; proofId?: string }
   | { page: 'library'; name: null }
   | { page: 'library'; name: string; version?: string; preventionTag?: string }
   | { page: 'projects' }
@@ -83,6 +85,11 @@ function openedPlace(version = '', lines = '') {
   return number === undefined ? {} : { place: { version: number, lines: lines.split(',').flatMap(wholeNumber) } };
 }
 
+function openedManager([tab, proofId]: RouteParts): { tab: ManagerTab; proofId?: string } {
+  const opened = oneOf(managerTabs, tab, 'overview');
+  return { tab: opened, proofId: opened === 'proof' && proofId ? proofId : undefined };
+}
+
 const routeParsers = new Map<string, (parts: RouteParts) => PrototypeRoute>([
   ['inbox', () => INBOX_ROUTE],
   [
@@ -119,7 +126,7 @@ const routeParsers = new Map<string, (parts: RouteParts) => PrototypeRoute>([
     ([a, b, c]) =>
       a ? { page: 'library', name: a, version: b === 'main' ? undefined : b, preventionTag: c } : { page: 'library', name: null },
   ],
-  ['managers', ([a]) => ({ page: 'managers', managerId: a || null })],
+  ['managers', ([a, ...rest]) => ({ page: 'managers', managerId: a || null, ...openedManager(rest) })],
   ['projects', () => ({ page: 'projects' })],
   ['docs', ([a, , ...path]) => ({ page: 'docs', projectId: a || null, path: path.filter(Boolean).join('/') || null })],
   ['statistics', ([a, b]) => statisticsRoute(oneOf(statisticsTabs, a, 'overview'), oneOf(reviewsParts, b, 'findings'))],
@@ -180,7 +187,7 @@ const routeFormatters: { [P in PrototypeRoute['page']]: (route: RouteOf<P>) => (
     route.name === null
       ? ['library']
       : ['library', route.name, route.version ?? (route.preventionTag ? 'main' : null), route.preventionTag ?? null],
-  managers: (route) => ['managers', route.managerId],
+  managers: (route) => (route.managerId === null ? ['managers'] : ['managers', route.managerId, route.tab, route.proofId ?? null]),
   projects: () => ['projects'],
   docs: ({ projectId, path }) => (projectId !== null && path !== null ? ['docs', projectId, 'main', path] : ['docs', projectId]),
   statistics: (route) => ['statistics', route.tab, route.tab === 'reviews' && route.part !== 'findings' ? route.part : null],

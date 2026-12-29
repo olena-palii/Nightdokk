@@ -17,6 +17,7 @@ import {
   DictationButton,
   appendDictation,
   EmptyState,
+  FilterChips,
   TitledPanel,
   Input,
   Meter,
@@ -325,6 +326,23 @@ export function FieldsPage() {
   );
 }
 
+function FilterChipsSection() {
+  const [only, setOnly] = useState<'decision' | 'blocker' | 'proof' | null>('blocker');
+  return (
+    <Section title="Filter by kind">
+      <FilterChips
+        only={only}
+        onToggle={(id) => setOnly(id === only ? null : id)}
+        options={[
+          { id: 'decision', label: 'Decision', tone: 'attention' },
+          { id: 'blocker', label: 'Blocker', tone: 'danger' },
+          { id: 'proof', label: 'Proof', tone: 'done' },
+        ]}
+      />
+    </Section>
+  );
+}
+
 export function TabsMetersPage() {
   const [tab, setTab] = useState<'requests' | 'ready' | 'inbox'>('requests');
   return (
@@ -346,6 +364,8 @@ export function TabsMetersPage() {
           <div className="p-4 text-style-body">Active tab: {tab}</div>
         </Panel>
       </Section>
+
+      <FilterChipsSection />
 
       <Section title="Carousel" className="flex-col items-stretch">
         <Carousel

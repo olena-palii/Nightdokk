@@ -17,7 +17,7 @@ for (const { width, height } of [laptop, phone]) {
 
 test('an upright tablet switches between managers while the details stay open', async ({ page }) => {
   await page.setViewportSize(tabletPortrait);
-  await page.goto('/prototype.html#/managers/statement-import');
+  await page.goto('/prototype.html#/managers/statement-import/plan');
   const list = page.getByRole('tabpanel', { name: 'List of managers' });
   await expect(page.getByRole('region', { name: 'Statement import' })).toBeVisible();
   await list.getByRole('button', { name: 'Run reliability', exact: true }).click({ position: { x: 5, y: 5 } });
