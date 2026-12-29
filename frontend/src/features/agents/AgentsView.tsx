@@ -69,7 +69,7 @@ function AgentsHeader({
   return (
     <PageHeader
       title="Agents"
-      actionsClassName={runOpen ? 'max-sm:hidden flex-nowrap' : 'flex-nowrap'}
+      actionsClassName={runOpen ? 'max-sm:hidden flex-nowrap' : 'min-[400px]:flex-nowrap'}
       actions={
         <>
           <SetupButton onClick={onOpenSetup} />
