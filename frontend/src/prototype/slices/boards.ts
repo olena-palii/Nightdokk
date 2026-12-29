@@ -23,6 +23,7 @@ import {
 } from '@/domain/types';
 import type { BoardsStore } from '@/store/boards';
 import type { Setter } from './setter';
+import { useTickets } from './tickets';
 import { useProjectOfTask } from './useProjectOfTask';
 
 interface BoardSources {
@@ -84,6 +85,11 @@ function useBoardActions({ boards, stories, nextKey, setBoards, setStories, setT
     [setTasks],
   );
 
+  const setTaskPriority = useCallback(
+    (taskId: string, priority: Priority | null) => setTasks((previous) => patchById(previous, taskId, { priority })),
+    [setTasks],
+  );
+
   const addTask = useCallback(
     (storyId: string, title: string) => {
       const trimmed = title.trim();
@@ -108,23 +114,9 @@ function useBoardActions({ boards, stories, nextKey, setBoards, setStories, setT
     [nextKey, projectOfBoard, setTasks, stories],
   );
 
-  const renameTask = useCallback(
-    (taskId: string, title: string) => {
-      const trimmed = title.trim();
-      if (!trimmed) return;
-      setTasks((previous) => patchById(previous, taskId, { title: trimmed }));
-    },
-    [setTasks],
-  );
-
-  const setTaskPriority = useCallback(
-    (taskId: string, priority: Priority | null) => setTasks((previous) => patchById(previous, taskId, { priority })),
-    [setTasks],
-  );
-
   return useMemo(
-    () => ({ addBoard, archiveBoard, unarchiveBoard, addStory, moveTask, addTask, renameTask, setTaskPriority }),
-    [addBoard, archiveBoard, unarchiveBoard, addStory, moveTask, addTask, renameTask, setTaskPriority],
+    () => ({ addBoard, archiveBoard, unarchiveBoard, addStory, moveTask, addTask, setTaskPriority }),
+    [addBoard, archiveBoard, unarchiveBoard, addStory, moveTask, addTask, setTaskPriority],
   );
 }
 
@@ -240,9 +232,10 @@ export function useMockBoards(
   const actions = useBoardActions({ boards, stories, nextKey, setBoards, setStories, setTasks });
   const dependencies = useTaskDependencies({ boards, tasks, setTasks });
   const work = useTaskWork({ runs, boards, tasks, runLimits, setRuns, setTasks }, profile);
+  const tickets = useTickets(setStories, setTasks);
   const store = useMemo<BoardsStore>(
-    () => ({ boards, stories, tasks, ...actions, ...dependencies, ...work }),
-    [boards, stories, tasks, actions, dependencies, work],
+    () => ({ boards, stories, tasks, ...actions, ...dependencies, ...work, ...tickets }),
+    [boards, stories, tasks, actions, dependencies, work, tickets],
   );
   return { store, setBoards, setStories, setTasks };
 }

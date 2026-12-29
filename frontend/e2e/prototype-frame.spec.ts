@@ -113,7 +113,6 @@ for (const { route, opener, title } of [
   { route: 'experiments', opener: 'Create experiment', title: 'Create Experiment' },
   { route: 'knowledge', opener: 'New note', title: 'New note' },
   { route: 'issues/issues', opener: 'Edit OA-10', title: 'Edit OA-10' },
-  { route: 'boards', opener: 'Add Playwright visual smoke test', title: 'Add Playwright visual smoke test' },
 ]) {
   test(`the ${title} dialog shows its whole title and close button on a phone`, async ({ page }) => {
     await page.setViewportSize(phone);

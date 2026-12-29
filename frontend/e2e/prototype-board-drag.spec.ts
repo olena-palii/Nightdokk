@@ -84,7 +84,7 @@ test.describe('by touch', () => {
       await touch.slide({ x: done.x, y: from.y });
       await touch.up();
       await expect(cardIn(page, layout, 'Done')).toBeVisible();
-      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Close task details' })).toHaveCount(0);
     });
 
     for (const size of [tabletPortrait, phone]) {
@@ -129,8 +129,7 @@ test.describe('by touch', () => {
     await openBoard(page, tabletPortrait, layout);
     const card = cardIn(page, layout, 'Waiting');
     await card.getByRole('button', { name: TASK, exact: true }).tap();
-    await expect(page.getByRole('dialog')).toBeVisible();
-    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Close task details' }).tap();
     const ready = page.getByRole('group', { name: 'Audit container mount exclusions' });
     await ready.getByRole('combobox', { name: /^Assignee of / }).tap();
     await page.getByRole('option', { name: 'Agent' }).tap();
@@ -150,7 +149,7 @@ for (const layout of LAYOUTS) {
     await page.mouse.move(done.x, from.y, { steps: 10 });
     await page.mouse.up();
     await expect(cardIn(page, layout, 'Done')).toBeVisible();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Close task details' })).toHaveCount(0);
   });
 }
 

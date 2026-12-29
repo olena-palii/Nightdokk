@@ -12,8 +12,8 @@ function renderBoard(boardId: string) {
 }
 
 function openDetails(title: string) {
-  fireEvent.click(screen.getByRole('button', { name: title }));
-  return screen.getByRole('dialog', { name: title });
+  fireEvent.click(within(screen.getByRole('group', { name: title })).getByRole('button', { name: title }));
+  return screen.getByRole('region', { name: `Details of ${title}` });
 }
 
 function waitFor(dialog: HTMLElement, key: string) {
@@ -21,7 +21,7 @@ function waitFor(dialog: HTMLElement, key: string) {
   fireEvent.click(within(dialog).getByRole('button', { name: 'Wait for it' }));
 }
 
-describe('task dependencies', () => {
+describe('task details', () => {
   it("shows what a task waits for on its card while it is not done, and on both tasks' details", () => {
     renderBoard('brd-2');
     const card = screen.getByRole('group', { name: 'Fix rounding on multi-currency statement exports' });
@@ -29,7 +29,7 @@ describe('task dependencies', () => {
 
     const dialog = openDetails('Fix rounding on multi-currency statement exports');
     expect(within(within(dialog).getByRole('region', { name: 'Waits for' })).getByText('GC-5')).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Close dialog' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close task details' }));
 
     const dependency = openDetails('Reject mixed-currency CSV rows');
     expect(within(within(dependency).getByRole('region', { name: 'Waited for by' })).getByText('GC-6')).toBeInTheDocument();
@@ -54,7 +54,7 @@ describe('task dependencies', () => {
     const dialog = openDetails('Show account names in transfers');
     waitFor(dialog, 'GC-6');
     expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Close dialog' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close task details' }));
 
     const card = screen.getByRole('group', { name: 'Show account names in transfers' });
     expect(within(card).getByText(/waits for/)).toHaveTextContent('waits for GC-6');
@@ -78,10 +78,27 @@ describe('task dependencies', () => {
     fireEvent.click(within(waitedSection).getByRole('button', { name: 'Stop GC-7 waiting for GC-5' }));
     expect(within(waitedSection).queryByText('GC-7')).not.toBeInTheDocument();
 
-    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Task name' }), {
-      target: { value: 'Reject mixed-currency CSV imports' },
-    });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    const rename = (value: string, key: string) => {
+      fireEvent.click(within(within(dialog).getByRole('heading', { level: 2 })).getByRole('button'));
+      const name = within(dialog).getByRole('textbox', { name: 'Name' });
+      fireEvent.change(name, { target: { value } });
+      fireEvent.keyDown(name, { key });
+    };
+    rename('Not this', 'Escape');
+    expect(screen.queryByText('Not this')).not.toBeInTheDocument();
+    rename('Reject mixed-currency CSV imports', 'Enter');
     expect(screen.getByRole('group', { name: 'Reject mixed-currency CSV imports' })).toBeInTheDocument();
+  });
+
+  it('changes the status from the details, and never offers Ready to a task that waits', () => {
+    renderBoard('brd-2');
+    const title = 'Fix rounding on multi-currency statement exports';
+    const status = () => within(openDetails(title)).getByRole('combobox', { name: `Status of ${title}` });
+    fireEvent.click(status());
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Waiting', 'Doing', 'Review', 'Done']);
+    fireEvent.click(screen.getByRole('option', { name: 'Review' }));
+    expect(
+      within(screen.getByRole('region', { name: 'Multi-currency Validation Review' })).getByRole('group', { name: title }),
+    ).toBeVisible();
   });
 });

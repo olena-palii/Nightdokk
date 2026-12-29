@@ -12,7 +12,7 @@ export interface BoardsStore {
   addStory: (boardId: string, title: string) => string;
   moveTask: (taskId: string, column: BoardColumn) => void;
   addTask: (storyId: string, title: string) => void;
-  renameTask: (taskId: string, title: string) => void;
+  renameTicket: (id: string, title: string) => void;
   setTaskPriority: (taskId: string, priority: Priority | null) => void;
   addTaskDependency: (taskId: string, dependencyKey: string) => string | null;
   removeTaskDependency: (taskId: string, dependencyId: string) => void;

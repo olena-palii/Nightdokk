@@ -158,7 +158,7 @@ describe('links to a design', () => {
   it('names every line of the design in the details of its task', () => {
     open('#/boards/brd-2');
     click('Show account names in transfers');
-    const places = within(within(screen.getByRole('dialog')).getByRole('region', { name: 'From the design' }));
+    const places = within(screen.getByRole('region', { name: 'From the design' }));
     expect(places.getAllByRole('link', { name: /^note-28, version 1, line \d+$/ })).toHaveLength(2);
     expect(places.getByText(/Changed in version 7/)).toBeVisible();
   });
@@ -176,9 +176,9 @@ describe('links to a design', () => {
   it('leads from the details of a task to its design', () => {
     open('#/boards/brd-1');
     click('Keyboard shortcut for inbox triage');
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('link', { name: 'note-38' }));
+    fireEvent.click(within(screen.getByRole('region', { name: /^Details of/ })).getByRole('link', { name: 'note-38' }));
     expect(heading('Sort the inbox with the keyboard')).toBeVisible();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: /^Details of/ })).not.toBeInTheDocument();
   });
 });
 

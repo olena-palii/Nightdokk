@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { cx } from './cx';
 import { SplitHandle, useStoredShare, type SplitRange } from './SplitHandle';
 
 const LIST_LEFT_PX = 80;
@@ -28,6 +29,7 @@ export interface CoverPaneProps {
   label: string;
   width: PaneWidth;
   children: ReactNode;
+  className?: string;
 }
 
 function measure(handle: HTMLElement): SplitRange {
@@ -36,11 +38,14 @@ function measure(handle: HTMLElement): SplitRange {
   return { now: pane?.offsetWidth ?? 0, min: MIN_PX, max: whole - LIST_LEFT_PX, whole };
 }
 
-export function CoverPane({ label, width: { share, setShare }, children }: CoverPaneProps) {
+export function CoverPane({ label, width: { share, setShare }, children, className }: CoverPaneProps) {
   return (
     <div
       data-covers=""
-      className="relative flex min-h-0 min-w-0 flex-col rounded-panel split:col-start-1 split:row-start-1 split:w-(--pane-width) split:justify-self-end split:shadow-overlay">
+      className={cx(
+        'relative flex min-h-0 min-w-0 flex-col rounded-panel split:col-start-1 split:row-start-1 split:w-(--pane-width) split:justify-self-end split:shadow-overlay',
+        className,
+      )}>
       <SplitHandle
         label={label}
         title="Drag to resize, double-click to reset"
