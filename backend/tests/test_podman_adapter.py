@@ -7,6 +7,7 @@ from collections.abc import Generator, Iterator
 from dataclasses import replace
 from functools import partial
 from pathlib import Path, PurePosixPath
+from subprocess import CalledProcessError
 from threading import Timer
 from time import monotonic
 from uuid import UUID, uuid4
@@ -269,6 +270,36 @@ def test_a_stop_that_hangs_times_out(tmp_path: Path) -> None:
     node = LocalPodmanNode(podman, INSTANCE, limits=NO_DISK_GUARD, commands=commands)
     with pytest.raises(NodeTimeoutError):
         node.stop_container("container")
+
+
+@pytest.mark.parametrize(
+    ("script", "error"),
+    [
+        ("echo id; echo 'Cannot connect to Podman' >&2; exit 125", CalledProcessError),
+        ("echo id; exec sleep 40", NodeTimeoutError),
+    ],
+    ids=["refuses", "hangs"],
+)
+def test_the_log_of_an_ended_container_is_read_whole_or_not_at_all(
+    tmp_path: Path, script: str, error: type[Exception]
+) -> None:
+    podman = tmp_path / "podman"
+    podman.write_text(f"#!/bin/sh\n{script}\n")
+    podman.chmod(0o755)
+    limits: list[float | None] = []
+
+    def follow(arguments: tuple[str, ...], seconds: float | None) -> Iterator[str]:
+        limits.append(seconds)
+        return follow_within(arguments, 0.5)
+
+    commands = PodmanCommands(follow=follow)
+    node = LocalPodmanNode(podman, INSTANCE, limits=NO_DISK_GUARD, commands=commands)
+    with pytest.raises(error):
+        node.read_ended_log("one")
+
+    podman.write_text('#!/bin/sh\necho "$@"; echo warning >&2\n')
+    assert node.read_ended_log("one") == ["logs -- one\n", "warning\n"]
+    assert limits == [30, 30]
 
 
 def test_a_proxy_whose_log_hangs_is_given_up(tmp_path: Path) -> None:

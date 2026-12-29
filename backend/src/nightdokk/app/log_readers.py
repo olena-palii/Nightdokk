@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta
 from functools import partial
 from threading import Lock
@@ -75,6 +75,12 @@ class LogReaders:
 
     def note_ended(self, container_id: str) -> None:
         self._ended.add(container_id)
+
+    def open_log(self, container_id: str) -> Iterable[str]:
+        execution = self._sessions.host.execution
+        if container_id in self._ended:
+            return execution.read_ended_log(container_id)
+        return execution.stream_logs(container_id)
 
     def keep_for_later(self, container_id: str) -> None:
         if container_id in self._ended:

@@ -407,7 +407,7 @@ class SessionService:
         with self._sessions.stream_transaction():
             session = self._sessions.get_session(session_id)
             recover_pending_line(self.logs.pending_path(session.id), reader.stream, session)
-        lines = self._execution.stream_logs(container_id)
+        lines = self.readers.open_log(container_id)
         try:
             for index, line in enumerate(lines):
                 if index < session.stream_line_offset:

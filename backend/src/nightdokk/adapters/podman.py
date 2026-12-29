@@ -10,7 +10,12 @@ from uuid import UUID, uuid4
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from nightdokk.adapters import egress_proxy
-from nightdokk.adapters.podman_commands import ANSWER_SECONDS, PodmanCommands, run_within
+from nightdokk.adapters.podman_commands import (
+    ANSWER_SECONDS,
+    COMMAND_SECONDS,
+    PodmanCommands,
+    run_within,
+)
 from nightdokk.core.models import BlockedHost, NetworkBlockedPayload
 from nightdokk.core.ports import ContainerInfo, ContainerSpec, EmptyFolder, NodeTimeoutError
 
@@ -451,6 +456,10 @@ class LocalPodmanNode:
 
     def stream_logs(self, container_id: str) -> Iterator[str]:
         return self._commands.follow((self._binary, "logs", "--follow", "--", container_id), None)
+
+    def read_ended_log(self, container_id: str) -> list[str]:
+        command = (self._binary, "logs", "--", container_id)
+        return list(self._commands.follow(command, COMMAND_SECONDS))
 
     def check_disk_space_bytes(self, path: Path) -> int:
         free_bytes = shutil.disk_usage(path).free

@@ -153,6 +153,9 @@ class FakeExecutionNode:
         if self.interrupt:
             raise ConnectionError("log connection interrupted")
 
+    def read_ended_log(self, container_id: str) -> list[str]:
+        return list(self.stream_logs(container_id))
+
     def check_disk_space_bytes(self, path: Path) -> int:
         if self.disk_full:
             raise OSError("disk full")

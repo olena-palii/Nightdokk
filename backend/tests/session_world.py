@@ -139,6 +139,8 @@ class TurnPodman:
     def stream_logs(self, container_id: str) -> Iterator[str]:
         output = self._outputs.get(container_id, NOTHING)
         for number, line in enumerate(output.lines, 1):
+            if self.answers_left == 0:
+                yield "Cannot connect to Podman\n"
             self._call("read log")
             if container_id not in self._containers:
                 raise RuntimeError("no such container")
@@ -149,6 +151,9 @@ class TurnPodman:
             yield line
         self._call("read log")
         self._exit(container_id, output.exit_code)
+
+    def read_ended_log(self, container_id: str) -> list[str]:
+        return list(self.stream_logs(container_id))
 
     def check_disk_space_bytes(self, path: Path) -> int:
         self._call(f"disk of {path.name}")
