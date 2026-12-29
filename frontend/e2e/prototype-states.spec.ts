@@ -18,7 +18,7 @@ const nextFrames = (page: Page) =>
     for (let frame = 0; frame < 3; frame += 1) await new Promise(requestAnimationFrame);
   });
 
-for (const { name, route, open, modal = false } of pageStates) {
+for (const { name, route, open, modal = false, closesOnResize = false } of pageStates) {
   test(`${name}: everything fits on every screen`, async ({ page }) => {
     await page.setViewportSize(phone);
     await page.goto(`/prototype.html#/${route}`);
@@ -34,8 +34,7 @@ for (const { name, route, open, modal = false } of pageStates) {
       if (collapsed && (await shell.count()) === 0) await collapseMenuBehindDialogs(page);
       await expect(shell, size).toHaveCount(collapsed ? 1 : 0);
       await nextFrames(page);
-      const closedByResize = (await overlays.count()) < opened;
-      if (closedByResize) await open?.(page);
+      if (closesOnResize && (await overlays.count()) < opened) await open?.(page);
       for (const design of designs) {
         await showDesign(page, design);
         expect.soft(await layoutProblems(page), `${size}, ${design}`).toEqual([]);
