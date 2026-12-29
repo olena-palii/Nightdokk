@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ProjectDoc } from '@/domain/projectDocs';
 import { VaultTree } from '@/features/vault-tree/VaultTree';
 import { Panel } from '@/ui';
+import { DocStateBadge } from './DocText';
 import type { ListedDocs } from './useOpenDocs';
 
 interface DocsListProps {
@@ -42,6 +43,7 @@ export function DocsList({ listed, openProjectId, shown, onOpen }: DocsListProps
           const entry = entryOf(id);
           if (entry) onOpen(entry.projectId, entry.file);
         }}
+        markOf={(id) => <DocStateBadge state={entryOf(id)?.state ?? 'same'} />}
       />
     </Panel>
   );

@@ -42,7 +42,7 @@ export type PrototypeRoute =
   | { page: 'library'; name: null }
   | { page: 'library'; name: string; version?: string; preventionTag?: string }
   | { page: 'projects' }
-  | { page: 'docs'; projectId: string | null; path: string | null }
+  | { page: 'docs'; projectId: string | null; branch: string | null; path: string | null }
   | { page: 'statistics'; tab: Exclude<StatisticsTab, 'reviews'> }
   | { page: 'statistics'; tab: 'reviews'; part: ReviewsPart }
   | { page: 'boards'; boardId: string | null; taskId?: string }
@@ -61,6 +61,8 @@ export function statisticsRoute(tab: StatisticsTab, part: ReviewsPart = 'finding
 function oneOf<T extends string>(options: readonly T[], value: string | undefined, fallback: T): T {
   return options.find((option) => option === value) ?? fallback;
 }
+
+const MAIN_BRANCH = 'main';
 
 type RouteParts = readonly (string | undefined)[];
 
@@ -121,7 +123,15 @@ const routeParsers = new Map<string, (parts: RouteParts) => PrototypeRoute>([
   ],
   ['managers', ([a]) => ({ page: 'managers', managerId: a || null })],
   ['projects', () => ({ page: 'projects' })],
-  ['docs', ([a, , ...path]) => ({ page: 'docs', projectId: a || null, path: path.filter(Boolean).join('/') || null })],
+  [
+    'docs',
+    ([a, b, ...path]) => ({
+      page: 'docs',
+      projectId: a || null,
+      branch: !b || b === MAIN_BRANCH ? null : b,
+      path: path.filter(Boolean).join('/') || null,
+    }),
+  ],
   ['statistics', ([a, b]) => statisticsRoute(oneOf(statisticsTabs, a, 'overview'), oneOf(reviewsParts, b, 'findings'))],
   ['boards', ([a, b]) => ({ page: 'boards', boardId: a || null, taskId: b || undefined })],
   ['knowledge', ([a]) => ({ page: 'knowledge', noteId: a || null })],
@@ -182,7 +192,10 @@ const routeFormatters: { [P in PrototypeRoute['page']]: (route: RouteOf<P>) => (
       : ['library', route.name, route.version ?? (route.preventionTag ? 'main' : null), route.preventionTag ?? null],
   managers: (route) => ['managers', route.managerId],
   projects: () => ['projects'],
-  docs: ({ projectId, path }) => (projectId !== null && path !== null ? ['docs', projectId, 'main', path] : ['docs', projectId]),
+  docs: ({ projectId, branch, path }) => {
+    if (projectId === null) return ['docs'];
+    return ['docs', projectId, branch ?? (path === null ? null : MAIN_BRANCH), path];
+  },
   statistics: (route) => ['statistics', route.tab, route.tab === 'reviews' && route.part !== 'findings' ? route.part : null],
   boards: (route) => ['boards', route.boardId, route.taskId ?? null],
   knowledge: (route) => ['knowledge', route.noteId],

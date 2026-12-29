@@ -103,7 +103,12 @@ function families(route: PrototypeRoute, counts: NavCounts): NavGroup[] {
           tone: 'attention',
         },
         { page: 'projects', label: 'Projects', route: { page: 'projects' }, active: route.page === 'projects' },
-        { page: 'docs', label: 'Project docs', route: { page: 'docs', projectId: null, path: null }, active: route.page === 'docs' },
+        {
+          page: 'docs',
+          label: 'Project docs',
+          route: { page: 'docs', projectId: null, branch: null, path: null },
+          active: route.page === 'docs',
+        },
       ],
     },
     {

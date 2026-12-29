@@ -81,6 +81,14 @@ A run goes through four stages: Work, Checks, Agent review and your review.
 
 One person uses Nightdokk on one computer. A single file is easy to copy and to restore, and there is no server to look after.`,
     },
+    branches: [
+      {
+        name: "feat/last-backup-time", runId: "run-119",
+        changes: {
+          "docs/backups.md": NIGHTDOKK_BACKUPS.replace("once a day.", "once a day. Settings show when the last copy was made."),
+        },
+      },
+    ],
   },
   {
     projectId: "grand-capital",
@@ -97,6 +105,30 @@ GrandCapital reads bank statements and shows where the money goes.
 
 How to correct a rounding difference by hand after an import.`,
     },
+    branches: [
+      {
+        name: "fix/statement-rounding", runId: "run-105",
+        changes: {
+          "docs/import.md": GRAND_CAPITAL_IMPORT.replace(
+            "- Every line is rounded to 2 decimals.\n- The total is the sum of the rounded lines.",
+            "- Every line keeps 6 decimals.\n- Only the total is rounded, to match the total of the bank.",
+          ),
+          "docs/rounding.md": `# Rounding
+
+The bank rounds the total, not the lines. We do the same, so a total never differs by a cent.`,
+          "docs/manual-fixes.md": null,
+        },
+      },
+      {
+        name: "fix/split-transfers", runId: "run-117",
+        changes: {
+          "docs/import.md": GRAND_CAPITAL_IMPORT.replace(
+            "- A row without a date is rejected.",
+            "- A row without a date is rejected.\n- The parts of a split transfer are matched together.",
+          ),
+        },
+      },
+    ],
   },
   {
     projectId: "orbit-audio",
@@ -105,5 +137,6 @@ How to correct a rounding difference by hand after an import.`,
 
 OrbitAudio plays short sounds for the apps on your computer. Many notifications at once play one chime.`,
     },
+    branches: [],
   },
 ];

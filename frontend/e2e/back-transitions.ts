@@ -85,6 +85,7 @@ export const backTransitions: Transition[] = [
   { from: 'blind-tests', leave: button('New blind test'), to: 'blind-tests', back: 'Blind test' },
   { from: 'blind-tests', leave: button('Review results'), to: 'blind-tests', back: 'Blind test' },
   { from: 'agents/orchestrators', leave: exactButton('Setup'), to: 'stages', back: 'Agents' },
+  { from: 'docs/grand-capital/fix%2Fstatement-rounding', leave: link('run-105'), to: 'run', back: 'Project docs' },
   { from: 'designs', leave: link(/^Import statements in several currencies/), to: 'designs', back: 'Designs' },
   {
     from: 'boards/brd-2',

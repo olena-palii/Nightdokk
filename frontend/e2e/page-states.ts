@@ -129,6 +129,12 @@ export const pageStates: PageState[] = [
   { name: 'Manager', route: 'managers/statement-import' },
   { name: 'Projects', route: 'projects' },
   { name: 'Project docs', route: 'docs' },
+  { name: 'Project docs, a branch', route: 'docs/grand-capital/fix%2Fstatement-rounding' },
+  {
+    name: 'Project docs, changes of a branch',
+    route: 'docs/grand-capital/fix%2Fstatement-rounding/docs%2Fimport.md',
+    open: press('Compare with main'),
+  },
   { name: 'Project docs, a document', route: 'docs/grand-capital/main/docs%2Fimport.md' },
   { name: 'Projects, choose an icon', route: 'projects', open: press(/^Nightdokk icon/), modal: true },
   { name: 'Statistics, overview', route: 'statistics/overview' },

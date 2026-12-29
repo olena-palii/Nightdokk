@@ -1,5 +1,5 @@
 import { ChevronRight, FileText, Search, X } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { foldersOf, searchNotes, vaultTree, type VaultEntry, type VaultFolder } from '@/domain/vaultSearch';
 import { cx, focusRing, Input } from '@/ui';
 
@@ -8,6 +8,7 @@ export interface VaultTreeProps {
   noun: string;
   top: string;
   searchTitle: string;
+  markOf?: (id: string) => ReactNode;
   startsOpen?: (note: VaultEntry) => boolean;
   notes: readonly VaultEntry[];
   selectedId: string | null;
@@ -29,12 +30,14 @@ function NoteRow({
   depth,
   active,
   detail,
+  mark,
   onSelect,
 }: {
   note: VaultEntry;
   depth: number;
   active: boolean;
   detail?: string;
+  mark?: ReactNode;
   onSelect: () => void;
 }) {
   return (
@@ -51,6 +54,7 @@ function NoteRow({
           <span className="block truncate">{note.title}</span>
           {detail ? <span className="block truncate text-style-caption text-text-muted">{detail}</span> : null}
         </span>
+        {mark ? <span className="ml-auto shrink-0">{mark}</span> : null}
       </button>
     </li>
   );
@@ -62,6 +66,7 @@ function FolderRows({
   open,
   onToggle,
   selectedId,
+  markOf,
   onSelectNote,
 }: {
   folder: VaultFolder<VaultEntry>;
@@ -69,6 +74,7 @@ function FolderRows({
   open: ReadonlySet<string>;
   onToggle: (path: string) => void;
   selectedId: string | null;
+  markOf?: (id: string) => ReactNode;
   onSelectNote: (id: string) => void;
 }) {
   return (
@@ -99,6 +105,7 @@ function FolderRows({
                   open={open}
                   onToggle={onToggle}
                   selectedId={selectedId}
+                  markOf={markOf}
                   onSelectNote={onSelectNote}
                 />
               </ul>
@@ -107,7 +114,14 @@ function FolderRows({
         );
       })}
       {folder.notes.map((note) => (
-        <NoteRow key={note.id} note={note} depth={depth} active={note.id === selectedId} onSelect={() => onSelectNote(note.id)} />
+        <NoteRow
+          key={note.id}
+          note={note}
+          depth={depth}
+          active={note.id === selectedId}
+          mark={markOf?.(note.id)}
+          onSelect={() => onSelectNote(note.id)}
+        />
       ))}
     </>
   );
@@ -118,6 +132,7 @@ export function VaultTree({
   noun,
   top,
   searchTitle,
+  markOf,
   startsOpen = () => false,
   notes,
   selectedId,
@@ -186,6 +201,7 @@ export function VaultTree({
                 note={note}
                 depth={0}
                 active={note.id === selectedId}
+                mark={markOf?.(note.id)}
                 detail={foldersOf(note.path).at(-1) ?? top}
                 onSelect={() => onSelectNote(note.id)}
               />
@@ -200,6 +216,7 @@ export function VaultTree({
             open={open}
             onToggle={toggle}
             selectedId={selectedId}
+            markOf={markOf}
             onSelectNote={onSelectNote}
           />
         </ul>
