@@ -148,6 +148,11 @@ export const pageStates: PageState[] = [
     name: `Manager, ${name}`,
     route: `managers/statement-import/${name}`,
   })),
+  ...['overview', 'plan', 'log', 'proof', 'questions', 'settings'].map((name) => ({
+    name: `Manager in full view, ${name}`,
+    route: `manager/statement-import/${name}`,
+  })),
+  { name: 'Manager in full view, unknown', route: 'manager/unknown' },
   { name: 'Manager with regular work, plan', route: 'managers/documentation/plan' },
   { name: 'Projects', route: 'projects' },
   { name: 'Project docs', route: 'docs' },

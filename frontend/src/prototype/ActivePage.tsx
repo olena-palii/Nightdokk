@@ -17,15 +17,17 @@ import { experimentStartingToday } from '@/domain/experiment';
 import { agents } from '@/features/definition-link/definitions';
 import { KnowledgeView } from '@/features/knowledge/KnowledgeView';
 import { StatisticsView } from '@/features/statistics/StatisticsView';
+import { ManagerFullView } from '@/features/manager-details/ManagerDetails';
 import { ManagersView } from '@/features/managers/ManagersView';
 import { ProjectDocsView } from '@/features/project-docs/ProjectDocsView';
 import { ProjectsView } from '@/features/projects/ProjectsView';
 import { SettingsView } from '@/features/settings/SettingsView';
 import { routeLabel, sessionsRoute, statisticsRoute, type PrototypeRoute } from '@/domain/route';
 import type { InboxConversion } from '@/domain/types';
-import { BackRow, SPLIT_ROOM, useMediaQuery } from '@/ui';
+import { BackRow, EmptyState, PageHeader, SPLIT_ROOM, useMediaQuery } from '@/ui';
 
 import { useExperimentsStore } from '@/store/experiments';
+import { useManagersStore } from '@/store/managers';
 import { useProjectsStore } from '@/store/projects';
 import { useRunsStore } from '@/store/runs';
 
@@ -120,8 +122,46 @@ function RunPage({ route, nav: { replace, backRoute, goBack, defaultTab } }: Pag
   );
 }
 
-function backTo(page: Page, origin: PageNavigation['origin']): ReactNode {
-  return origin?.route.page === page ? <BackRow destination={routeLabel(origin.route)} onBack={origin.goBack} /> : null;
+const MANAGER_PAGES: readonly Page[] = ['managers', 'manager'];
+
+function backTo(pages: readonly Page[], origin: PageNavigation['origin']): ReactNode {
+  return origin && pages.includes(origin.route.page) ? <BackRow destination={routeLabel(origin.route)} onBack={origin.goBack} /> : null;
+}
+
+function ManagersPage({ route, nav: { navigate, origin } }: PageProps<'managers'>) {
+  return (
+    <ManagersView
+      back={backTo(['designs'], origin)}
+      managerId={route.managerId}
+      tab={route.tab}
+      proofId={route.proofId}
+      onOpen={(managerId, tab) => navigate({ page: 'managers', managerId, tab })}
+      onOpenFullView={(managerId, tab) => navigate({ page: 'manager', managerId, tab })}
+    />
+  );
+}
+
+function ManagerPage({ route, nav: { replace, backRoute, goBack } }: PageProps<'manager'>) {
+  const manager = useManagersStore().managers.find(({ id }) => id === route.managerId);
+  if (!manager) {
+    return (
+      <>
+        <BackRow destination={routeLabel(backRoute)} onBack={goBack} />
+        <PageHeader title="Manager" />
+        <EmptyState>There is no such manager.</EmptyState>
+      </>
+    );
+  }
+  return (
+    <ManagerFullView
+      manager={manager}
+      tab={route.tab}
+      proofId={route.proofId}
+      onTabChange={(tab) => replace({ page: 'manager', managerId: manager.id, tab })}
+      backLabel={routeLabel(backRoute)}
+      onBack={goBack}
+    />
+  );
 }
 
 function StagesPage({ route, nav: { navigate, replace, backRoute, goBack, origin } }: PageProps<'stages'>) {
@@ -129,7 +169,7 @@ function StagesPage({ route, nav: { navigate, replace, backRoute, goBack, origin
   const { selectedProjectIds } = useProjectsStore();
   return (
     <StagesView
-      back={backTo('agents', origin)}
+      back={backTo(['agents'], origin)}
       stageKey={route.stageKey}
       version={route.stageKey === null ? undefined : route.version}
       profile={route.stageKey === null ? route.profile : undefined}
@@ -200,7 +240,7 @@ function StatisticsRoutePage({ route, nav: { navigate, openRunById } }: PageProp
 function BoardsPage({ route, nav: { navigate, defaultTab, origin } }: PageProps<'boards'>) {
   return (
     <BoardsView
-      back={backTo('managers', origin)}
+      back={backTo(MANAGER_PAGES, origin)}
       boardId={route.boardId}
       taskId={route.taskId}
       onSelectBoard={(boardId) => navigate({ page: 'boards', boardId })}
@@ -276,15 +316,8 @@ const PAGES: { [P in Page]: (props: PageProps<P>) => ReactNode } = {
   sessions: SessionsPage,
   run: RunPage,
   stages: StagesPage,
-  managers: ({ route: { managerId, tab, proofId }, nav }) => (
-    <ManagersView
-      back={backTo('designs', nav.origin)}
-      managerId={managerId}
-      tab={tab}
-      proofId={proofId}
-      onOpen={(id, next) => nav.navigate({ page: 'managers', managerId: id, tab: next })}
-    />
-  ),
+  managers: ManagersPage,
+  manager: ManagerPage,
   library: LibraryPage,
   projects: () => <ProjectsView />,
   docs: ({ route, nav }) => <ProjectDocsView address={route} onOpen={(address) => nav.navigate({ page: 'docs', ...address })} />,

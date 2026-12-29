@@ -12,6 +12,7 @@ const routes: fc.Arbitrary<PrototypeRoute> = fc.oneof(
     .tuple(id, fc.option(id.filter((name) => name !== 'main')), fc.option(fc.constantFrom('README.md', 'docs/a b.md', 'docs/deep/c.md')))
     .map(([projectId, branch, path]): PrototypeRoute => ({ page: 'docs', projectId, branch, path })),
   fc.tuple(id, fc.constantFrom(...managerTabs)).map(([managerId, tab]): PrototypeRoute => ({ page: 'managers', managerId, tab })),
+  fc.tuple(id, fc.constantFrom(...managerTabs)).map(([managerId, tab]): PrototypeRoute => ({ page: 'manager', managerId, tab })),
   id.map((proofId): PrototypeRoute => ({ page: 'managers', managerId: 'm', tab: 'proof', proofId })),
   id.map((runId): PrototypeRoute => ({ page: 'run', runId, tab: null })),
   id.map((boardId): PrototypeRoute => ({ page: 'boards', boardId, taskId: undefined })),

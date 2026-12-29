@@ -90,7 +90,7 @@ function families(route: PrototypeRoute, counts: NavCounts): NavGroup[] {
           page: 'managers',
           label: 'Managers',
           route: { page: 'managers', managerId: null, tab: 'overview' },
-          active: route.page === 'managers',
+          active: route.page === 'managers' || route.page === 'manager',
           count: counts.managers,
           tone: 'attention',
         },
