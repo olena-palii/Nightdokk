@@ -1,4 +1,4 @@
-import { Columns3, Layers, List, SignalHigh, type LucideIcon } from 'lucide-react';
+import { ChartNoAxesGantt, Columns3, Layers, List, SignalHigh, type LucideIcon } from 'lucide-react';
 import { Button, cx } from '@/ui';
 
 const BOARD_VIEWS = [
@@ -6,6 +6,7 @@ const BOARD_VIEWS = [
   { id: 'priority', label: 'Priority', icon: SignalHigh },
   { id: 'status', label: 'Status', icon: Columns3 },
   { id: 'list', label: 'List', icon: List },
+  { id: 'timeline', label: 'Timeline', icon: ChartNoAxesGantt },
 ] as const satisfies readonly { id: string; label: string; icon: LucideIcon }[];
 
 export type BoardView = (typeof BOARD_VIEWS)[number]['id'];

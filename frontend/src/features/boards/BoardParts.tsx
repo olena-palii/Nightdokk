@@ -7,6 +7,7 @@ import { StoryGrid } from '@/features/board-layouts/StoryGrid';
 import type { LanesProps } from '@/features/board-layouts/layout';
 import { BoardList } from '@/features/board-list/BoardList';
 import { PriorityGrid } from '@/features/board-priorities/PriorityGrid';
+import { BoardTimeline } from '@/features/board-timeline/BoardTimeline';
 import type { BoardView } from '@/features/board-views/BoardViewButtons';
 import { TaskCard } from '@/features/task-card/TaskCard';
 
@@ -40,6 +41,7 @@ export function BoardTasks({ board, view, stories, storyById, getCardProps, ...p
     priority: () => <PriorityGrid storyById={storyById} renderCard={renderCard} {...props} />,
     status: () => <FlatColumns {...{ visibleTasks, storyById, tasksInColumn, columnDropProps, renderCard }} />,
     list: () => <BoardList {...{ visibleTasks, storyById, tasksInColumn, getCardProps }} />,
+    timeline: () => <BoardTimeline items={visibleTasks.map(getCardProps)} columnOf={props.columnOf} />,
   };
   return views[view]();
 }

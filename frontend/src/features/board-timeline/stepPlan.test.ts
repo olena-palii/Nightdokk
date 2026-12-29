@@ -1,0 +1,70 @@
+import { expect, it } from 'vitest';
+import type { BoardColumn, BoardTask } from '@/domain/types';
+import { buildStepPlan, pathTo, plannedSteps } from './stepPlan';
+
+const task = (id: string, column: BoardColumn, waitsFor: string[] = []): BoardTask => ({
+  id,
+  key: id,
+  boardId: 'board',
+  storyId: null,
+  title: id,
+  priority: null,
+  waitsFor,
+  work: { kind: 'human', column },
+});
+
+it('puts a task one step after the latest task it waits for', () => {
+  const tasks = [
+    task('last', 'backlog', ['ready', 'middle']),
+    task('middle', 'backlog', ['doing']),
+    task('doing', 'doing'),
+    task('ready', 'ready', ['done']),
+    task('done', 'done'),
+  ];
+  const steps = plannedSteps(tasks, ({ work }) => (work.kind === 'human' ? work.column : 'doing'));
+  expect(Object.fromEntries(steps)).toEqual({ ready: 1, middle: 2, last: 3 });
+});
+
+const columnOf = ({ work }: BoardTask) => (work.kind === 'human' ? work.column : 'doing');
+
+function planOf(tasks: readonly BoardTask[]) {
+  const items = tasks.map((item) => ({ task: item, column: columnOf(item) }));
+  return buildStepPlan(items, plannedSteps(tasks, columnOf));
+}
+
+it('keeps a chain of twenty tasks in one row, one column for each step', () => {
+  const chain = Array.from({ length: 20 }, (_, index) =>
+    task(`t${String(index)}`, index === 0 ? 'doing' : 'backlog', index === 0 ? [] : [`t${String(index - 1)}`]),
+  );
+  const { columns, links } = planOf([task('alone', 'doing'), ...[...chain].reverse()]);
+  expect(columns).toHaveLength(20);
+  expect(columns.map(({ cells }) => cells.find(({ item }) => item.task.id !== 'alone')?.row)).toEqual(Array(20).fill(0));
+  expect(links).toHaveLength(19);
+  expect(links.every(({ adjacent }) => adjacent)).toBe(true);
+});
+
+it('puts work in progress above what can start, and never two tasks in one place', () => {
+  const { columns, readyRow, links } = planOf([
+    task('ready', 'ready'),
+    task('now', 'doing'),
+    task('a', 'backlog', ['now']),
+    task('b', 'backlog', ['now']),
+    task('last', 'backlog', ['a', 'ready']),
+    task('done', 'done'),
+  ]);
+  const places = columns.map(({ step, cells }) => [step, ...cells.map(({ item, row }) => `${item.task.id}:${String(row)}`)]);
+  expect(readyRow).toBe(1);
+  expect(places).toEqual([
+    [1, 'now:0', 'ready:1'],
+    [2, 'a:0', 'b:1'],
+    [3, 'last:0'],
+  ]);
+  expect(links).toContainEqual({ from: 'ready', to: 'last', adjacent: false });
+});
+
+it('follows every task that a task waits for back to the start, and nothing beside it', () => {
+  const link = (from: string, to: string) => ({ from, to, adjacent: true });
+  const links = [link('a', 'b'), link('b', 'd'), link('c', 'd'), link('a', 'aside'), link('d', 'after')];
+  expect([...pathTo('d', links)].sort()).toEqual(['a', 'b', 'c', 'd']);
+  expect([...pathTo('a', links)]).toEqual(['a']);
+});

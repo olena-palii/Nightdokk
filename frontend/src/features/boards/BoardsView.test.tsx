@@ -213,6 +213,30 @@ describe('BoardsView', () => {
     expect(column('Ready').queryByRole('button', { name: "Let's start?" })).not.toBeInTheDocument();
   });
 
+  it('shows the whole order of the work in steps, with done tasks folded', () => {
+    const onOpenRun = vi.fn();
+    render(
+      <PrototypeStoreProvider>
+        <BoardsView boardId="brd-1" onSelectBoard={vi.fn()} onOpenRun={onOpenRun} />
+      </PrototypeStoreProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Timeline' }));
+    const timeline = within(screen.getByRole('region', { name: 'Timeline' }));
+    const keys = (step: string) =>
+      within(timeline.getByRole('region', { name: step }))
+        .getAllByRole('listitem')
+        .map((card) => /ND-\d+/.exec(card.textContent)?.[0]);
+    expect(keys('Now')).toEqual(['ND-15', 'ND-7', 'ND-19', 'ND-26', 'ND-6', 'ND-23']);
+    expect(keys('Can start')).toEqual(['ND-27', 'ND-11', 'ND-24']);
+    expect(keys('Step 2')).toEqual(['ND-16', 'ND-8', 'ND-20']);
+
+    expect(timeline.queryByRole('list', { name: 'Done tasks' })).not.toBeInTheDocument();
+    fireEvent.click(timeline.getByRole('button', { name: 'Show 13 done' }));
+    expect(within(timeline.getByRole('list', { name: 'Done tasks' })).getAllByRole('listitem')).toHaveLength(13);
+    fireEvent.click(timeline.getByRole('button', { name: 'Agent · Needs you' }));
+    expect(onOpenRun).toHaveBeenCalledWith('run-104');
+  });
+
   it('moves a task to another column via drag and drop and updates progress', () => {
     render(
       <PrototypeStoreProvider>

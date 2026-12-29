@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-const SCROLLS_SIDEWAYS = '[role="tablist"], [data-table-scroll], [role="img"], pre, .snap-x';
+const SCROLLS_SIDEWAYS = '[role="tablist"], [data-table-scroll], [data-steps-scroll], [role="img"], pre, .snap-x';
 
 function findProblems(scrollsSideways: string): string[] {
   const popup = [...document.querySelectorAll<HTMLElement>('[data-popover], [role="dialog"], .port-map')]
