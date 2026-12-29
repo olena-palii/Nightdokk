@@ -4,8 +4,8 @@ import { Part } from '@/features/page-part/Part';
 import { EmptyState, Panel } from '@/ui';
 import { DocumentBody } from './DocumentBody';
 
-export function DesignDocument({ design, text }: { design: Design; text: string }) {
-  const sections = sectionsOf(text).filter(({ title }) => title !== 'Acceptance criteria');
+export function DesignDocument({ design, text, whole = false }: { design: Design; text: string; whole?: boolean }) {
+  const sections = sectionsOf(text).filter(({ title }) => whole || title !== 'Acceptance criteria');
   return (
     <Panel as="article" aria-label="Text of the design" padding="md" className="space-y-8">
       {sections.length === 0 ? <EmptyState>Nothing here yet.</EmptyState> : null}

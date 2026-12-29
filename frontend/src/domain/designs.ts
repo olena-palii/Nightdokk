@@ -1,4 +1,4 @@
-import { changesToApprove, criteriaOf, lastApproval, sectionBody, textOf, type DesignText } from './designText';
+import { approveText, changesToApprove, criteriaOf, lastApproval, sectionBody, textOf, type DesignText } from './designText';
 import { matchesSearch } from './keys';
 import type { Wave } from './planWaves';
 import type { Proof, ProofEvidence } from './proofs';
@@ -49,6 +49,10 @@ export function approvalRefusal(design: Design): string | null {
   if (isClosed(design)) return 'A closed design does not change.';
   if (design.status === 'idea') return 'An idea needs no approval.';
   return missingText(design);
+}
+
+export function approveDesign(design: Design, version: number, at: string): Design {
+  return approvalRefusal(design) === null ? approveText(design, version, at) : design;
 }
 
 export function acceptProof(design: Design, proofId: string): Design {

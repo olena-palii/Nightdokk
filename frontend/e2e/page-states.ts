@@ -36,11 +36,20 @@ export const pageStates: PageState[] = [
   { name: 'Design, unknown', route: 'designs/note-999' },
   { name: 'Design with many details', route: 'designs/note-28' },
   { name: 'Design, every proof open', route: 'designs/note-28', open: press(/^Done:\s*A file with 10,000 rows/) },
+  { name: 'Design, changes since the approval', route: 'designs/note-28', open: press('Show changes') },
   { name: 'Idea', route: 'designs/note-43' },
-  { name: 'Design, before and after in the text', route: 'designs/note-34' },
+  { name: 'Design, not approved yet', route: 'designs/note-34' },
   { name: 'Design, proofs to accept', route: 'designs/note-31' },
   { name: 'Design, implemented', route: 'designs/note-12' },
   { name: 'Design, cancelled', route: 'designs/note-17' },
+  {
+    name: 'Design, text of a version',
+    route: 'designs/note-28',
+    open: async (page) => {
+      await press('Show changes')(page);
+      await press('Show the text')(page);
+    },
+  },
   { name: 'Design, idea that mentions another design', route: 'designs/note-41' },
   { name: 'Inbox', route: 'inbox' },
   { name: 'Workspace map', route: 'inbox', open: press('Workspace map'), closesOnEscape: '.port-map' },

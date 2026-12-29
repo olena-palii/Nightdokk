@@ -1,9 +1,12 @@
+import { useState } from 'react';
 import type { Design } from '@/domain/designs';
-import { textOf } from '@/domain/designText';
+import { currentVersion, textOf } from '@/domain/designText';
 import { ClosingNote } from '@/features/design-steps/ClosingNote';
 import { CriteriaPanel } from '@/features/design-text/CriteriaPanel';
 import { DesignDocument } from '@/features/design-text/DesignDocument';
-import { BackRow, PageHeader } from '@/ui';
+import { DesignVersions } from '@/features/design-versions/DesignVersions';
+import { BackRow, PageHeader, Tabs } from '@/ui';
+import { ApprovalPanel } from './ApprovalPanel';
 import { DesignFacts } from './DesignFacts';
 import { PlanPanel } from './PlanPanel';
 
@@ -14,15 +17,37 @@ interface DesignPageProps {
 }
 
 export function DesignPage({ design, backLabel, onBack }: DesignPageProps) {
+  const [tab, setTab] = useState<'overview' | 'versions'>('overview');
+  const [comparisons, setComparisons] = useState(0);
+  const showChanges = () => {
+    setTab('versions');
+    setComparisons(comparisons + 1);
+  };
   return (
     <section aria-label={design.title} className="space-y-4">
       <BackRow destination={backLabel} onBack={onBack} />
       <PageHeader title={design.title} />
       <DesignFacts design={design} />
-      <DesignDocument design={design} text={textOf(design)} />
-      <CriteriaPanel design={design} />
-      <ClosingNote design={design} />
-      <PlanPanel design={design} />
+      <ApprovalPanel design={design} onCompare={showChanges} />
+      <Tabs
+        label="Parts of the design"
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { id: 'overview', label: 'Overview' },
+          { id: 'versions', label: 'Versions', count: currentVersion(design) },
+        ]}
+      />
+      {tab === 'versions' ? (
+        <DesignVersions key={`${String(currentVersion(design))}-${String(comparisons)}`} design={design} />
+      ) : (
+        <>
+          <DesignDocument design={design} text={textOf(design)} />
+          <CriteriaPanel design={design} />
+          <ClosingNote design={design} />
+          <PlanPanel design={design} />
+        </>
+      )}
     </section>
   );
 }
