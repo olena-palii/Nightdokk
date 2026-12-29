@@ -34,3 +34,12 @@ test('a phone opens a manager alone and goes back to the list', async ({ page })
   await expect(page).toHaveURL('/prototype.html#/managers');
   await expect(page.getByRole('heading', { level: 1, name: 'Managers' })).toBeVisible();
 });
+
+test('on a low screen the list and the details scroll apart, and the header of the details stays', async ({ page }) => {
+  await page.setViewportSize({ width: laptop.width, height: 420 });
+  await page.goto('/prototype.html#/managers/statement-import');
+  const close = page.getByRole('button', { name: 'Close manager details' });
+  await page.getByRole('region', { name: 'Statement import' }).getByRole('listitem').last().scrollIntoViewIfNeeded();
+  await expect(close).toBeInViewport();
+  await expect(page.getByRole('heading', { level: 1, name: 'Managers' })).toBeInViewport();
+});

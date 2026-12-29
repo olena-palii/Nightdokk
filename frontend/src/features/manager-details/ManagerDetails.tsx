@@ -30,7 +30,7 @@ export function ManagerDetails({ manager, onClose }: { manager: Manager; onClose
           ) : null}
         </p>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto border-t border-divider px-5 py-5">
+      <div className="relative min-h-0 flex-1 overflow-y-auto border-t border-divider px-5 py-5">
         <ManagerOverview manager={manager} />
       </div>
     </Panel>
