@@ -8,6 +8,7 @@ const PAGES = [
   'Inbox',
   'Agents',
   'Sessions',
+  'Managers',
   'Stages',
   'Agents & Skills',
   'Boards',

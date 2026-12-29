@@ -38,6 +38,7 @@ export type PrototypeRoute =
   | { page: 'run'; runId: string; tab: DetailTab | null; target?: 'plan' }
   | { page: 'stages'; stageKey: null; profile?: string }
   | { page: 'stages'; stageKey: string; version?: string }
+  | { page: 'managers'; managerId: string | null }
   | { page: 'library'; name: null }
   | { page: 'library'; name: string; version?: string; preventionTag?: string }
   | { page: 'projects' }
@@ -110,6 +111,7 @@ const routeParsers = new Map<string, (parts: RouteParts) => PrototypeRoute>([
     ([a, b, c]) =>
       a ? { page: 'library', name: a, version: b === 'main' ? undefined : b, preventionTag: c } : { page: 'library', name: null },
   ],
+  ['managers', ([a]) => ({ page: 'managers', managerId: a || null })],
   ['projects', () => ({ page: 'projects' })],
   ['statistics', ([a, b]) => statisticsRoute(oneOf(statisticsTabs, a, 'overview'), oneOf(reviewsParts, b, 'findings'))],
   ['boards', ([a, b]) => ({ page: 'boards', boardId: a || null, taskId: b || undefined })],
@@ -169,6 +171,7 @@ const routeFormatters: { [P in PrototypeRoute['page']]: (route: RouteOf<P>) => (
     route.name === null
       ? ['library']
       : ['library', route.name, route.version ?? (route.preventionTag ? 'main' : null), route.preventionTag ?? null],
+  managers: (route) => ['managers', route.managerId],
   projects: () => ['projects'],
   statistics: (route) => ['statistics', route.tab, route.tab === 'reviews' && route.part !== 'findings' ? route.part : null],
   boards: (route) => ['boards', route.boardId, route.taskId ?? null],
@@ -231,6 +234,7 @@ const PAGE_LABELS: Record<Exclude<PrototypeRoute['page'], 'issues'>, string> = {
   sessions: 'Sessions',
   run: 'Run',
   stages: 'Stages',
+  managers: 'Managers',
   library: 'Agents & Skills',
   projects: 'Projects',
   statistics: 'Statistics',

@@ -17,6 +17,7 @@ import { experimentStartingToday } from '@/domain/experiment';
 import { agents } from '@/features/definition-link/definitions';
 import { KnowledgeView } from '@/features/knowledge/KnowledgeView';
 import { StatisticsView } from '@/features/statistics/StatisticsView';
+import { ManagersView } from '@/features/managers/ManagersView';
 import { ProjectsView } from '@/features/projects/ProjectsView';
 import { SettingsView } from '@/features/settings/SettingsView';
 import { routeLabel, sessionsRoute, statisticsRoute, type PrototypeRoute } from '@/domain/route';
@@ -266,6 +267,9 @@ const PAGES: { [P in Page]: (props: PageProps<P>) => ReactNode } = {
   sessions: SessionsPage,
   run: RunPage,
   stages: StagesPage,
+  managers: ({ route, nav }) => (
+    <ManagersView managerId={route.managerId} onOpen={(managerId) => nav.navigate({ page: 'managers', managerId })} />
+  ),
   library: LibraryPage,
   projects: () => <ProjectsView />,
   statistics: StatisticsRoutePage,

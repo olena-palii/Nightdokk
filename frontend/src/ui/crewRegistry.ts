@@ -8,6 +8,7 @@ export const PAGE_OWNERS = {
   sessions: 'Byte',
   stages: 'Byte',
   library: 'Byte',
+  managers: 'Byte',
   boards: 'Ember',
   projects: 'Ember',
   statistics: 'Mochi',

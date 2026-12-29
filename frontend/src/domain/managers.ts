@@ -1,0 +1,54 @@
+import type { PlanWave, Wave } from './planWaves';
+import type { Proof } from './proofs';
+
+type LogKind = 'decision' | 'yours' | 'blocker' | 'proof' | 'event';
+
+export interface LogEntry {
+  id: string;
+  day: string;
+  time: string;
+  by: string;
+  kind: LogKind;
+  what: string;
+  result: string;
+}
+
+interface RegularWork {
+  work: string;
+  when: string;
+  lastDone: string;
+}
+
+export interface DoneCriterion {
+  text: string;
+  done?: true;
+  proofId?: string;
+}
+
+export interface Manager {
+  id: string;
+  name: string;
+  emoji: string;
+  projectId: string | null;
+  boardId: string | null;
+  goal: string;
+  criteria: readonly DoneCriterion[];
+  outOfScope: readonly string[];
+  waves: readonly Wave[];
+  regularWork: readonly RegularWork[];
+  log: readonly LogEntry[];
+  proofs: readonly Proof[];
+}
+
+export type ManagerState = 'needs_you' | 'failed' | 'working' | 'waiting';
+
+export function managerState(waves: readonly PlanWave[]): ManagerState {
+  const states = new Set(waves.flatMap((wave) => wave.rows.map((row) => row.state)));
+  if (states.has('needs_you') || states.has('review_ready')) return 'needs_you';
+  if (states.has('failed')) return 'failed';
+  return states.has('working') ? 'working' : 'waiting';
+}
+
+export function criterionDone(criterion: DoneCriterion, proofs: readonly Proof[]): boolean {
+  return criterion.done === true || proofs.some((proof) => proof.id === criterion.proofId && proof.state === 'proven');
+}

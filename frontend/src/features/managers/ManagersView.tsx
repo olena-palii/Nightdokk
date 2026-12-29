@@ -1,0 +1,51 @@
+import { useState } from 'react';
+import { ListSplit } from '@/features/list-split/ListSplit';
+import { ManagerDetails } from '@/features/manager-details/ManagerDetails';
+import { useShownManagers } from '@/features/manager-plan/useShownManagers';
+import { BackRow, Input, PageHeader, useMediaQuery, SPLIT_ROOM } from '@/ui';
+import { ManagerList } from './ManagerList';
+
+export interface ManagersViewProps {
+  managerId: string | null;
+  onOpen: (managerId: string | null) => void;
+}
+
+export function ManagersView({ managerId, onOpen }: ManagersViewProps) {
+  const [query, setQuery] = useState('');
+  const managers = useShownManagers();
+  const shown = managers.find(({ id }) => id === managerId);
+  const besideList = useMediaQuery(SPLIT_ROOM);
+  const term = query.trim().toLowerCase();
+  const listed = managers.filter(({ name, goal }) => [name, goal].some((text) => text.toLowerCase().includes(term)));
+  const showList = () => onOpen(null);
+
+  return (
+    <section aria-label="Managers" className="flex h-full min-h-0 flex-col">
+      {shown && !besideList ? (
+        <BackRow destination="Managers" onBack={showList} />
+      ) : (
+        <PageHeader
+          title="Managers"
+          actions={
+            <Input
+              type="search"
+              className="w-60 max-w-full"
+              aria-label="Search managers"
+              placeholder="Search by name or goal…"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          }
+        />
+      )}
+      <ListSplit
+        listKey="managers"
+        listLabel="List of managers"
+        emptyText={listed.length > 0 ? null : term ? 'No matching managers. Try another name or goal.' : 'No managers in this project yet.'}
+        list={<ManagerList managers={listed} selectedId={shown?.id} onSelect={onOpen} />}
+        resizeLabel="Resize manager details"
+        details={shown ? <ManagerDetails key={shown.id} manager={shown} onClose={showList} /> : null}
+      />
+    </section>
+  );
+}
