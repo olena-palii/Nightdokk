@@ -26,6 +26,14 @@ describe('stageTrack', () => {
       new Set(['not_started']),
     ));
 
+  it('shows every stage empty while the plan is made, and starts the track once the work does', () => {
+    const working = run({ status: { state: 'running' }, stage: 'reproduce' });
+    const planning: Run = { ...working, planning: { state: 'thinking', answers: [] } };
+    const tracks = (value: Run) => [states(value)[0], pipelineTrack(value)[0]?.state];
+    expect(tracks(planning)).toEqual(['not_started', 'not_started']);
+    expect(tracks(working)).toEqual(['working', 'working']);
+  });
+
   it('empties later stages and counts attempts after verify sends the run back', () => {
     const sentBack = run({
       status: { state: 'running' },
@@ -85,12 +93,13 @@ describe('roundSummary', () => {
   });
 });
 
-it('the Status column and the current stage cell show the same state for every prototype run', () => {
+it('the Status column and the current stage cell show the same state, and no stage has started while a plan is made', () => {
+  expect(INITIAL_RUNS.some((item) => item.planning)).toBe(true);
   for (const item of INITIAL_RUNS) {
     const track = pipelineTrack(item);
     const cell = track[RUN_STAGES.indexOf(flowStage(item))];
     const cellState = cell?.problem?.tone === 'danger' ? 'failed' : cell?.state;
-    expect({ id: item.id, state: runSignal(item).state }).toEqual({ id: item.id, state: cellState });
+    expect({ id: item.id, state: cellState }).toEqual({ id: item.id, state: item.planning ? 'not_started' : runSignal(item).state });
   }
 });
 

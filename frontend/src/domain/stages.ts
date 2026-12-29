@@ -64,7 +64,7 @@ export function stageTrack(run: Run): StageBox[] {
   const currentIndex = stageIds.indexOf(run.stage);
   return stageIds.map((id, index) => {
     const base = { id, ...STAGE_LABELS[id] };
-    if (run.status.state === 'queued' || index > currentIndex) {
+    if (isBeforeWork(run) || index > currentIndex) {
       return { ...base, state: 'not_started', attempt: 1 };
     }
     if (run.skippedStages.includes(id)) return { ...base, state: 'skipped', attempt: 1 };
@@ -117,7 +117,7 @@ export function pipelineTrack(run: Run) {
   return RUN_STAGES.map((id, index) => {
     const returns = run.loops.filter((loop) => loopGate(loop) === id).length;
     const base = { id, ...RUN_STAGE_LABELS[id], attempt: 1, returns };
-    if (index > current || run.status.state === 'queued') return { ...base, state: 'not_started' as const };
+    if (index > current || isBeforeWork(run)) return { ...base, state: 'not_started' as const };
     if (index === current) return { ...base, ...currentStage(run), attempt: id === 'review' ? 1 : loopsThrough(run, run.stage).length + 1 };
     const skipped = stageIds.filter((step) => STEP_STAGE[step] === id).every((step) => run.skippedStages.includes(step));
     return { ...base, state: skipped ? ('skipped' as const) : ('done' as const) };

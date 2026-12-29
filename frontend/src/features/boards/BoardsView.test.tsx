@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { useBoardsStore } from '@/store/boards';
+import { useRunsStore } from '@/store/runs';
 import { chooseValue } from '@/test/select';
 import { BoardsView } from './BoardsView';
 
@@ -225,6 +226,23 @@ describe('BoardsView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Approve plan' }));
     expect(onOpenRun.mock.calls).toEqual([['run-122'], ['run-123']]);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('shows on its card that you paused a run while it plans', () => {
+    function PauseRun() {
+      const { pauseRun } = useRunsStore();
+      return <button onClick={() => pauseRun('run-121')}>Pause the planning run</button>;
+    }
+    render(
+      <PrototypeStoreProvider>
+        <PauseRun />
+        <BoardsView boardId="brd-5" onSelectBoard={vi.fn()} onOpenRun={vi.fn()} />
+      </PrototypeStoreProvider>,
+    );
+    expect(screen.getByRole('button', { name: 'Planning' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Pause the planning run' }));
+    expect(screen.getByRole('button', { name: 'Paused' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Planning' })).not.toBeInTheDocument();
   });
 
   it('creates another board in the same project', () => {

@@ -42,7 +42,7 @@ function openAssignee({ work }: BoardTask, column: BoardColumn): TaskAssignee | 
 }
 
 function bubbleOf(run: Run, column: BoardColumn): { label: string; tone: StatusTone } {
-  if (run.planning) return PLAN_BUBBLES[run.planning.state];
+  if (run.planning && run.status.state !== 'paused_user') return PLAN_BUBBLES[run.planning.state];
   const { label, tone } = runStatus(run);
   return { label, tone: column === 'done' ? 'quiet' : tone };
 }
