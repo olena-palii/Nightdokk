@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
-import { BadgesChipsPage, ButtonsPage, DialogsPanelsPage, FieldsPage, TabsMetersPage } from './pages/Controls';
+import { BadgesChipsPage, ButtonsPage, DialogsPanelsPage, TabsMetersPage } from './pages/Controls';
+import { FieldsPage } from './pages/Fields';
 import { StageTrackPage } from './pages/StageTracks';
 import { AgentDetailGalleryPage, AgentsSkillsGalleryPage } from './pages/AgentsSkills';
 import { BotManagersPage } from './pages/BotManagers';
