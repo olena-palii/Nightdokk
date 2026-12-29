@@ -1,5 +1,5 @@
 import type { Run } from "@/domain/types";
-import { RUN_AGENT_SEEDS, fallbackAgent } from "./runAgents";
+import { RUN_REPORT_SEEDS, fallbackReport } from "./runReports";
 
 type RunSeed = Pick<
   Run,
@@ -36,7 +36,7 @@ export function createRun(seed: RunSeed): Run {
     files: [],
     artifacts: [],
     review: { summary: seed.now, criteria: [], blocks: [] },
-    ...(RUN_AGENT_SEEDS[seed.id] ?? fallbackAgent(seed)),
+    ...(RUN_REPORT_SEEDS[seed.id] ?? fallbackReport(seed)),
     ...seed,
   };
 }

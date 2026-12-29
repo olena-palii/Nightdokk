@@ -10,7 +10,6 @@ function renderChat(messages: FloatingChatMessage[] = [], onSend = vi.fn()) {
     <FloatingChat
       title="Agents Manager"
       subtitle="19 agents"
-      member="Byte"
       quickActions={[]}
       welcome="Hi"
       messages={messages}
@@ -50,7 +49,6 @@ describe('FloatingChat', () => {
     const props = {
       title: 'Agents Manager',
       subtitle: '19 agents',
-      member: 'Byte',
       quickActions: [],
       welcome: 'Hi',
       messages: [],

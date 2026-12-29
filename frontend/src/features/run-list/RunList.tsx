@@ -1,7 +1,6 @@
-import { runAgent } from '@/domain/runAgents';
 import { runDay } from '@/domain/runDays';
 import type { Run } from '@/domain/types';
-import { CrewPortrait, cx } from '@/ui';
+import { cx } from '@/ui';
 import { RowList, type RowColumn } from '@/features/row-list/RowList';
 import { RowTitle } from '@/features/row-list/RowTitle';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
@@ -31,9 +30,6 @@ export interface RunListProps {
 function RunName({ run, actions }: { run: Run; actions: RowActions }) {
   return (
     <div className="run-row-name">
-      <span className="run-row-portrait">
-        <CrewPortrait member={runAgent(run).name} />
-      </span>
       <span className="run-row-task">
         <TaskLink runId={run.id} />
       </span>

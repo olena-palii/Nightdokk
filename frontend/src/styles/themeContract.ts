@@ -395,29 +395,6 @@ export const PALETTE_SECTIONS: readonly ThemeSection[] = [
     },
   },
   {
-    section: 'crew',
-    tokens: {
-      'crew-fern': 'color',
-      'crew-orbit': 'color',
-      'crew-nori': 'color',
-      'crew-bolt': 'color',
-      'crew-peach': 'color',
-      'crew-cove': 'color',
-      'crew-dusk': 'color',
-      'crew-sunny': 'color',
-      'crew-rune': 'color',
-      'crew-moss': 'color',
-      'crew-finn': 'color',
-      'crew-quill': 'color',
-      'crew-pip': 'color',
-      'crew-byte': 'color',
-      'crew-ember': 'color',
-      'crew-scout': 'color',
-      'crew-experiments': 'color',
-      'crew-mochi': 'color',
-    },
-  },
-  {
     section: 'projects',
     tokens: {
       'project-sky': 'color',
@@ -438,8 +415,6 @@ export const PALETTE_SECTIONS: readonly ThemeSection[] = [
     tokens: {
       'code-paper': 'color',
       'code-ink': 'color',
-      screen: 'color',
-      glass: 'color',
     },
   },
   {

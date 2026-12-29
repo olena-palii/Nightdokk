@@ -70,7 +70,7 @@ test('a long dropdown reopens with the chosen option in view', async ({ page }) 
 test('the Workspace map is drawn above the open manager window', async ({ page }) => {
   await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/knowledge');
-  await page.getByRole('button', { name: 'Open Quill · Knowledge Manager' }).click();
+  await page.getByRole('button', { name: 'Open Knowledge Manager' }).click();
   await page.getByRole('button', { name: 'Workspace map' }).click();
   expect(await topAt(page, '.port-map')).toEqual([]);
 });
@@ -78,13 +78,11 @@ test('the Workspace map is drawn above the open manager window', async ({ page }
 test('a widened manager window keeps its resize handle on screen, also after the viewport shrinks', async ({ page }) => {
   await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/knowledge');
-  await page.getByRole('button', { name: 'Open Quill · Knowledge Manager' }).click();
-  const handle = page.getByRole('button', { name: 'Resize Quill · Knowledge Manager' });
+  await page.getByRole('button', { name: 'Open Knowledge Manager' }).click();
+  const handle = page.getByRole('button', { name: 'Resize Knowledge Manager' });
   await handle.focus();
   for (let step = 0; step < 40; step += 1) await page.keyboard.press('ArrowLeft');
-  expect((await page.getByRole('dialog', { name: 'Quill · Knowledge Manager' }).boundingBox())?.width).toBeGreaterThan(
-    tabletLandscape.width,
-  );
+  expect((await page.getByRole('dialog', { name: 'Knowledge Manager' }).boundingBox())?.width).toBeGreaterThan(tabletLandscape.width);
   expect((await handle.boundingBox())?.x ?? -1).toBeGreaterThanOrEqual(0);
   await page.setViewportSize(tabletLandscape);
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));

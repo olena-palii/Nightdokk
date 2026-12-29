@@ -1,5 +1,4 @@
-import { ownerOf } from './crewRegistry';
-import { CrewPortrait, type CrewMember } from './CrewPortrait';
+import { AgentIcon } from './AgentIcon';
 import { BADGE_BORDERS, BADGE_SURFACES, type StatusTone } from './Badge';
 import { cx, focusRing } from './cx';
 import { Panel } from './Panel';
@@ -8,15 +7,12 @@ export interface RobotBubbleProps {
   label: string;
   tone: StatusTone;
   onClick: () => void;
-  member?: CrewMember;
 }
 
-export function RobotBubble({ label, tone, onClick, member = ownerOf('boards') }: RobotBubbleProps) {
+export function RobotBubble({ label, tone, onClick }: RobotBubbleProps) {
   return (
     <button type="button" onClick={onClick} data-signal={tone} className={cx('worker-call', focusRing)}>
-      <div className="grid justify-items-center" data-member={member}>
-        <CrewPortrait member={member} />
-      </div>
+      <AgentIcon />
       <Panel as="span" className={cx('relative min-w-0 px-2.5 py-1 text-left', BADGE_SURFACES[tone], BADGE_BORDERS[tone])}>
         <span
           aria-hidden="true"

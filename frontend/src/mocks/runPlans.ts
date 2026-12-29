@@ -115,5 +115,5 @@ export function mockPlanOf(run: Run): RunPlan | null {
     outOfScope: history?.outOfScope ?? [],
     minutesAgo: run.updatedMinAgo + Math.round(run.elapsedSec / 60),
   });
-  return (history?.changes ?? []).reduce((plan, change) => changePlan(plan, { ...change, by: run.agent }), first);
+  return (history?.changes ?? []).reduce((plan, change) => changePlan(plan, { ...change, by: "coordinator" }), first);
 }

@@ -74,7 +74,6 @@ export function BotManagersPage() {
           <FloatingChat
             title="Boards Manager"
             subtitle="Prototype Refactor"
-            member="Ember"
             quickActions={quickActions}
             welcome="Ask Boards Manager to summarize blockers or draft tasks."
             inputLabel="Ask Boards Manager"
@@ -89,7 +88,6 @@ export function BotManagersPage() {
           <FloatingChat
             title="Prevention Manager"
             subtitle="Issues & prevention"
-            member="Scout"
             quickActions={quickActions}
             welcome="Ask Prevention Manager to review recurring tags."
             inputLabel="Ask Prevention Manager"
@@ -105,7 +103,6 @@ export function BotManagersPage() {
         <FloatingChat
           title="Boards Manager"
           subtitle="Prototype Refactor · 2 waiting"
-          member="Ember"
           badgeLabel="2 waiting"
           badgeTone="attention"
           quickActions={quickActions}

@@ -2,10 +2,9 @@ import { Crown } from 'lucide-react';
 import type { RunEnds, ScoreCard } from '@/domain/scoreCards';
 import { MIN_COMPARED_RUNS } from '@/domain/groupComparison';
 import { count } from '@/domain/usageMetrics';
-import { cx, type CrewMember, Panel } from '@/ui';
+import { cx, Panel } from '@/ui';
 import { ProfileLink } from '@/features/orchestrator-profiles/ProfileLink';
 import { ScoreRadar } from '@/features/score-comparison/ScoreRadar';
-import { Coordinators } from './Coordinators';
 import { ProfileHead } from './ProfileHead';
 
 const ENDS: readonly { key: keyof RunEnds; label: string; colour: string }[] = [
@@ -49,20 +48,17 @@ function Trend({ trend }: { trend: number | null }) {
 export function ProfileCard({
   card,
   colour,
-  coordinators,
   comparing,
   onCompare,
 }: {
   card: ScoreCard<string>;
   colour: string;
-  coordinators: readonly CrewMember[];
   comparing: boolean;
   onCompare: (profile: string) => void;
 }) {
   if (card.kind === 'too_few') {
     return (
       <Panel as="article" padding="md" aria-label={card.group} className="space-y-2 text-center">
-        <Coordinators names={coordinators} dim />
         <h3 className="text-style-heading">
           <ProfileLink profile={card.group} />
         </h3>
@@ -101,7 +97,7 @@ export function ProfileCard({
           <span className="text-style-caption"> / 100</span>
         </p>
       </div>
-      <ProfileHead card={card} coordinators={coordinators}>
+      <ProfileHead card={card}>
         <Trend trend={card.trend} />
       </ProfileHead>
       <ScoreRadar series={[{ key: card.group, colour, shares: card.comparison.shares }]} label={`${card.group}'s shares, in percent`} />

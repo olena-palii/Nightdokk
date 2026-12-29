@@ -88,7 +88,6 @@ describe('FloatingChat dictation', () =>
       <FloatingChat
         title="Boards Manager"
         subtitle="Organises boards"
-        member="Ember"
         quickActions={[]}
         welcome="Hi"
         messages={[]}

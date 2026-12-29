@@ -129,9 +129,6 @@
   font: var(--font-weight-medium) var(--token-size-fine) / 1.125rem var(--font-sans);
   color: var(--color-text-secondary);
 }
-.post-address .crew-face {
-  width: 2rem;
-}
 @media (max-width: 767px) {
   .book {
     grid-template-columns: minmax(0, 1fr);
