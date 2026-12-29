@@ -1,15 +1,17 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ticketProjectId } from '@/domain/tasks';
 import { isTask, ticketType } from '@/domain/tickets';
 import type { BoardTask, Story } from '@/domain/types';
 import { DesignOf } from '@/features/design-parts/DesignLinks';
 import { ItemKey } from '@/features/item-keys/ItemKey';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
+import { TaskDescription } from '@/features/task-description/TaskDescription';
 import { TaskRelations } from '@/features/task-relations/TaskRelations';
 import { TaskTitle } from '@/features/task-title/TaskTitle';
+import { TicketVersions } from '@/features/ticket-versions/TicketVersions';
 import { TypeIcon } from '@/features/task-type/TypeIcon';
 import { useBoardsStore } from '@/store/boards';
-import { Button, Panel } from '@/ui';
+import { Button, Panel, Tabs } from '@/ui';
 import { DesignPlaces } from './DesignPlaces';
 
 export interface TaskDetailsProps {
@@ -19,8 +21,13 @@ export interface TaskDetailsProps {
   onClose: () => void;
 }
 
+type DetailsTab = 'overview' | 'relations' | 'versions';
+
+const TAB_LABELS: Record<DetailsTab, string> = { overview: 'Overview', relations: 'Relations', versions: 'Versions' };
+
 export function TaskDetails({ ticket, facts, onOpenTicket, onClose }: TaskDetailsProps) {
   const { boards } = useBoardsStore();
+  const [tab, setTab] = useState<DetailsTab>('overview');
   return (
     <Panel
       as="section"
@@ -43,9 +50,29 @@ export function TaskDetails({ ticket, facts, onOpenTicket, onClose }: TaskDetail
         <TaskTitle ticket={ticket} level={2} />
         <div className="flex flex-wrap items-center gap-3">{facts}</div>
       </div>
-      <div className="scroll-surface min-h-0 flex-1 space-y-5 overflow-y-auto p-4 in-data-short:flex-none in-data-short:overflow-visible">
-        <DesignPlaces ticket={ticket.key} />
-        <TaskRelations ticket={ticket} onOpenTicket={onOpenTicket} />
+      <Tabs
+        label="Task details sections"
+        tabs={[
+          { id: 'overview', label: TAB_LABELS.overview },
+          { id: 'relations', label: TAB_LABELS.relations },
+          { id: 'versions', label: TAB_LABELS.versions, count: ticket.versions?.length ?? 0 },
+        ]}
+        value={tab}
+        onChange={setTab}
+        className="shrink-0 px-4 pt-1"
+      />
+      <div
+        role="tabpanel"
+        aria-label={TAB_LABELS[tab]}
+        className="scroll-surface min-h-0 flex-1 space-y-5 overflow-y-auto p-4 in-data-short:flex-none in-data-short:overflow-visible">
+        {tab === 'overview' ? (
+          <>
+            <TaskDescription ticket={ticket} />
+            <DesignPlaces ticket={ticket.key} />
+          </>
+        ) : null}
+        {tab === 'relations' ? <TaskRelations ticket={ticket} onOpenTicket={onOpenTicket} /> : null}
+        {tab === 'versions' ? <TicketVersions ticket={ticket} /> : null}
       </div>
     </Panel>
   );

@@ -95,7 +95,16 @@ export const INITIAL_BOARDS: Board[] = [
 ];
 
 export const INITIAL_STORIES: Story[] = [
-  { id: "st-1", key: "ND-4", boardId: "brd-1", title: "Modular Feature Architecture", relatedTo: ["st-3"] },
+  {
+    id: "st-1",
+    key: "ND-4",
+    boardId: "brd-1",
+    title: "Modular Feature Architecture",
+    versions: [
+      { text: "Split the prototype into small features, so that one change touches one folder.", author: "You", at: "2026-12-02 10:15" },
+    ],
+    relatedTo: ["st-3"],
+  },
   { id: "st-3", key: "ND-9", boardId: "brd-1", title: "Visual Gallery & Theme Tokens" },
   { id: "st-4", key: "ND-12", boardId: "brd-1", title: "Full-Page Review & Screenshot Diff" },
   { id: "st-5", key: "ND-17", boardId: "brd-1", title: "Attention Center & Quick Capture" },
@@ -111,7 +120,13 @@ const STORY_TASKS: readonly Omit<BoardTask, "boardId">[] = [
   { id: "tsk-1", key: "ND-5", storyId: "st-1", title: "Centralize light/dark palette tokens", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-111" } },
   { id: "tsk-2", key: "ND-6", storyId: "st-1", title: "Extract AI Limits header widget", priority: "P2", waitsFor: [], work: { kind: "agent", runId: "run-104" } },
   { id: "tsk-3", key: "ND-7", storyId: "st-1", title: "Build standalone component gallery", priority: "P1", waitsFor: [], work: { kind: "human", column: "review" } },
-  { id: "tsk-4", key: "ND-8", storyId: "st-1", title: "Add Playwright visual smoke test", priority: "P3", waitsFor: ["tsk-3"], relatedTo: ["tsk-7"], work: { kind: "human", column: "backlog" } },
+  { id: "tsk-4", key: "ND-8", storyId: "st-1", title: "Add Playwright visual smoke test", priority: "P3", waitsFor: ["tsk-3"], relatedTo: ["tsk-7"], work: { kind: "human", column: "backlog" },
+    versions: [
+      { text: "Open the Boards page in a browser and compare it with a saved screenshot.", author: "You", at: "2026-12-08 09:40" },
+      { text: "Open every page of the prototype in a browser and compare it with a saved screenshot.\n\n## Done when\n\n- Every page has a screenshot", author: "Coordinator", at: "2026-12-10 16:05" },
+      { text: "Open every page of the prototype in a browser and compare it with a saved screenshot.\n\n## Done when\n\n- Every page has a screenshot in light and dark\n- A change of one pixel does not fail the test", author: "You", at: "2026-12-12 11:20" },
+    ],
+  },
   { id: "tsk-6", key: "ND-10", storyId: "st-3", title: "Add Switch contrast in dark mode", priority: null, waitsFor: [], work: { kind: "human", column: "done" } },
   { id: "tsk-7", key: "ND-11", storyId: "st-3", title: "Add Full-Page Review gallery page", priority: "P2", waitsFor: [], work: { kind: "to_start" } },
   { id: "tsk-8", key: "ND-13", storyId: "st-4", title: "Render acceptance criteria checklist", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-112" } },

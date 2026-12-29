@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
 import { relatedTickets, relationRefusal } from './dependencies';
-import { isTask, storyRefusal, ticketType } from './tickets';
+import { described, descriptionOf, isTask, storyRefusal, ticketType } from './tickets';
 import type { BoardTask, Story, Ticket } from './types';
 
 const task: BoardTask = {
@@ -45,6 +45,18 @@ it('finds every relation from both tickets, and refuses only those that exist', 
       const related = (id: string) => relatedTickets(ticket(id), tickets).map((other) => other.id);
       if (from !== to) expect([related(from).includes(to), related(to).includes(from)]).toEqual([linked, linked]);
       expect(relationRefusal(ticket(from), ticket(to), tickets) === null).toBe(from !== to && !linked);
+    }),
+  );
+});
+
+it('keeps every changed text of a description, and none that repeats the text before it', () => {
+  fc.assert(
+    fc.property(fc.array(fc.constantFrom('', 'a', 'b', ' b ')), (texts) => {
+      const ticket = texts.reduce<BoardTask>((all, text) => ({ ...all, versions: described(all, { text, author: 'You', at: '' }) }), task);
+      const kept = (ticket.versions ?? []).map(({ text }) => text);
+      const changed = texts.map((text) => text.trim()).filter((text, index, all) => text !== (all[index - 1] ?? ''));
+      expect(kept).toEqual(changed);
+      expect(descriptionOf(ticket)).toBe((texts.at(-1) ?? '').trim());
     }),
   );
 });
