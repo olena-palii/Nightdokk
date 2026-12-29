@@ -36,12 +36,22 @@ export function textOf(design: Pick<DesignText, 'versions'>, version = currentVe
   return design.versions[version - 1]?.text ?? '';
 }
 
+function mergeSame(sections: readonly TextSection[]): TextSection[] {
+  return sections.reduce<TextSection[]>((all, part) => {
+    const same = all.find(({ title }) => title === part.title);
+    if (!same) return [...all, part];
+    return all.map((item) => (item === same ? { ...item, body: `${item.body}\n\n${part.body}`.trim() } : item));
+  }, []);
+}
+
 export function sectionsOf(text: string): TextSection[] {
   const [intro = '', ...parts] = text.split(/^## /m);
-  const sections = parts.map((part): TextSection => {
-    const [title = '', ...lines] = part.split('\n');
-    return { title: title.trim(), body: lines.join('\n').trim() };
-  });
+  const sections = mergeSame(
+    parts.map((part): TextSection => {
+      const [title = '', ...lines] = part.split('\n');
+      return { title: title.trim(), body: lines.join('\n').trim() };
+    }),
+  );
   return intro.trim() === '' ? sections : [{ title: null, body: intro.trim() }, ...sections];
 }
 
@@ -58,12 +68,7 @@ const cleanBody = (body: string) => body.replace(/^## /gm, '### ').trim();
 
 export function writeSection(text: string, section: DesignSection, body: string): string {
   const [intro, ...rest] = sectionsOf(text).map((part) => (part.title === null ? { ...part, title: 'Design' } : part));
-  const known = intro ? [intro, ...rest] : [];
-  const merged = known.reduce<TextSection[]>((all, part) => {
-    const same = all.find(({ title }) => title === part.title);
-    if (!same) return [...all, part];
-    return all.map((item) => (item === same ? { ...item, body: `${item.body}\n\n${part.body}`.trim() } : item));
-  }, []);
+  const merged = mergeSame(intro ? [intro, ...rest] : []);
   return [...merged.filter(({ title }) => title !== section), { title: section, body: cleanBody(body) }]
     .filter((part) => part.body !== '')
     .sort((a, b) => place(a) - place(b))

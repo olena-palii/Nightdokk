@@ -134,3 +134,20 @@ it('moves an approval only forward, to a version that exists', () => {
     }),
   );
 });
+
+it('keeps the words of sections with the same title, also when another section is written', () => {
+  const parts = fc.array(fc.record({ title: fc.constantFrom(...designSections), word: fc.constantFrom('red', 'green', 'blue') }), {
+    maxLength: 6,
+  });
+  fc.assert(
+    fc.property(parts, fc.constantFrom(...designSections), (all, section) => {
+      const text = all.map(({ title, word }) => `## ${title}\n\n${word}`).join('\n\n');
+      const wordsOf = (title: string) => all.filter((part) => part.title === title).map(({ word }) => word);
+      const after = writeSection(text, section, 'new');
+      for (const title of designSections) {
+        expect(sectionBody(text, title)).toBe(wordsOf(title).join('\n\n'));
+        expect(sectionBody(after, title)).toBe(title === section ? 'new' : wordsOf(title).join('\n\n'));
+      }
+    }),
+  );
+});

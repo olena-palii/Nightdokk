@@ -13,6 +13,7 @@ import {
   matchesDesign,
   mentionedIn,
   moveDesign,
+  moveRefusal,
   proofOf,
   reopenStatus,
   tagChoices,
@@ -23,7 +24,7 @@ import {
   type Design,
   type DesignBook,
 } from './designs';
-import { changesToApprove, criteriaOf, currentVersion, designSections, textOf, writeSection } from './designText';
+import { changesToApprove, criteriaOf, currentVersion, designSections, lastApproval, textOf, writeSection } from './designText';
 import { INITIAL_DESIGNS, LAST_DESIGN_NUMBER } from '@/mocks/designs';
 
 const AT = '2026-12-13 23:59';
@@ -134,8 +135,25 @@ it('is implemented only with an accepted proof of every criterion, approved text
       const criteria = criteriaOf(textOf(design));
       expect(criteria.length).toBeGreaterThan(0);
       expect(criteria.filter((criterion) => proofOf(design, criterion)?.state !== 'proven')).toEqual([]);
+      expect(lastApproval(design)).not.toBeNull();
       expect(changesToApprove(design)).toEqual([]);
       expect(design.closing?.text.trim()).toBeTruthy();
+    }),
+  );
+});
+
+it('neither starts nor finishes a design that was never approved', () => {
+  const steps = fc.constantFrom(
+    { from: 'design' as const, to: 'in_progress' as const },
+    { from: 'in_progress' as const, to: 'implemented' as const },
+  );
+  fc.assert(
+    fc.property(fc.constantFrom(...INITIAL_DESIGNS), steps, (design, { from, to }) => {
+      const written = writeSection(writeSection(textOf(design), 'Goal', 'A goal'), 'Acceptance criteria', '- One');
+      const open = withProofs({ ...design, status: from, approvals: [], versions: [{ text: written, author: 'You', reason: '', at: AT }] });
+      const proven = act(open, { do: 'accept' });
+      expect(moveRefusal(proven, to)).toBe('Approve the design first.');
+      expect(moveRefusal(act(proven, { do: 'approve' }), to)).toBeNull();
     }),
   );
 });
