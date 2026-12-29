@@ -3,7 +3,7 @@ import { findByKey } from '@/domain/keys';
 import { issueLinkRefusal } from '@/domain/issueLinks';
 import { addToListOf, removeFromListOf } from '@/domain/lists';
 import { NOW, TODAY } from '@/domain/today';
-import type { Board, BoardTask, IssueRecord, Run, Story } from '@/domain/types';
+import type { Board, BoardTask, IssueRecord, Run } from '@/domain/types';
 import { INITIAL_ISSUES } from '@/mocks/issues';
 import type { IssuesStore } from '@/store/issues';
 import type { Setter } from './setter';
@@ -12,7 +12,6 @@ import { useProjectOfTask } from './useProjectOfTask';
 interface IssueSources {
   runs: readonly Run[];
   boards: readonly Board[];
-  stories: readonly Story[];
   tasks: readonly BoardTask[];
   nextKey: (projectId: string) => string;
 }
@@ -20,13 +19,12 @@ interface IssueSources {
 function useIssueActions({
   runs,
   boards,
-  stories,
   tasks,
   issues,
   nextKey,
   setIssues,
 }: IssueSources & { issues: readonly IssueRecord[]; setIssues: Setter<IssueRecord[]> }) {
-  const projectOfTask = useProjectOfTask(stories, boards);
+  const projectOfTask = useProjectOfTask(boards);
 
   const linkIssueTask = useCallback(
     (issueId: string, taskKey: string): string | null => {

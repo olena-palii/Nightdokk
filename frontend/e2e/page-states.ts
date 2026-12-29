@@ -131,6 +131,7 @@ export const pageStates: PageState[] = [
   { name: 'Skill without an expectation', route: 'library/repo-search' },
   { name: 'Boards, grouped by story', route: 'boards', open: press('Grouped by story') },
   { name: 'Boards, all tasks', route: 'boards', open: press('All tasks') },
+  { name: 'Boards, tasks without a story', route: 'boards/brd-3' },
   { name: 'Boards, board actions', route: 'boards', open: press('Board actions'), closesOnEscape: '[data-popover]' },
   { name: 'Boards, new board', route: 'boards', open: boardAction('New board'), closesOnEscape: '[aria-label="New board name"]' },
   { name: 'Boards, archived', route: 'boards', open: boardAction(/^Archived boards/) },

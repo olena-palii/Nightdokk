@@ -212,7 +212,16 @@ const SCENARIOS_BY_ID = new Map(RUN_SCENARIOS.map((run) => [run.id, run]));
 export function TaskCardsGalleryPage() {
   const cards = CARD_DEMOS.map(({ title, work }, index) => {
     const priority = [...priorities, null][index % (priorities.length + 1)] ?? null;
-    const task: BoardTask = { id: title, key: `GC-${String(index + 12)}`, storyId: 'demo', title, work, priority, waitsFor: [] };
+    const task: BoardTask = {
+      id: title,
+      key: `GC-${String(index + 12)}`,
+      boardId: 'demo',
+      storyId: null,
+      title,
+      work,
+      priority,
+      waitsFor: [],
+    };
     return {
       task,
       column: taskColumn(task, SCENARIOS_BY_ID),

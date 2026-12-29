@@ -18,6 +18,7 @@ import { EXTERNAL_SESSIONS } from "./externalSessions";
 import { JOB_RUNS } from "./jobRuns";
 import { ORCHESTRATOR_RUNS } from "./orchestratorRuns";
 import { MANAGER_TASKS } from "./managerTasks";
+import { RELEASE_STORY, RELEASE_TASKS } from "./releaseTasks";
 import { PAST_RUNS } from "./pastRuns";
 
 export const VAULT_NAME = "Nightdokk-Vault";
@@ -103,9 +104,10 @@ export const INITIAL_STORIES: Story[] = [
   { id: "st-2", key: "GC-4", boardId: "brd-2", title: "Multi-currency Validation" },
   { id: "st-8", key: "OA-2", boardId: "brd-5", title: "Notification Chimes" },
   { id: "st-9", key: "ND-32", boardId: "brd-4", title: "Secondary Buttons" },
+  RELEASE_STORY,
 ];
 
-export const INITIAL_TASKS: BoardTask[] = [
+const STORY_TASKS: readonly Omit<BoardTask, "boardId">[] = [
   { id: "tsk-1", key: "ND-5", storyId: "st-1", title: "Centralize light/dark palette tokens", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-111" } },
   { id: "tsk-2", key: "ND-6", storyId: "st-1", title: "Extract AI Limits header widget", priority: "P2", waitsFor: [], work: { kind: "agent", runId: "run-104" } },
   { id: "tsk-3", key: "ND-7", storyId: "st-1", title: "Build standalone component gallery", priority: "P1", waitsFor: [], work: { kind: "human", column: "review" } },
@@ -140,10 +142,21 @@ export const INITIAL_TASKS: BoardTask[] = [
     waitsFor: ["tsk-22"],
     work: { kind: "agent", runId: "run-123" },
   },
-  { id: "tsk-29", key: "GC-6", storyId: "st-2", title: "Fix rounding on multi-currency statement exports", priority: "P1", waitsFor: ["tsk-5"], work: { kind: "human", column: "backlog" } },
-  { id: "tsk-27", key: "GC-7", storyId: "st-2", title: "Fix duplicate rows after re-import", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-114" } },
+  { id: "tsk-29", key: "GC-6", type: "bug", storyId: "st-2", title: "Fix rounding on multi-currency statement exports", priority: "P1", waitsFor: ["tsk-5"], work: { kind: "human", column: "backlog" } },
+  { id: "tsk-27", key: "GC-7", type: "bug", storyId: "st-2", title: "Fix duplicate rows after re-import", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-114" } },
   { id: "tsk-28", key: "GC-8", storyId: "st-2", title: "Show account names in transfers", priority: "P2", waitsFor: [], work: { kind: "agent", runId: "run-115" } },
   ...MANAGER_TASKS,
+];
+
+const BOARD_OF_STORY = new Map(INITIAL_STORIES.map(({ id, boardId }) => [id, boardId]));
+
+export const INITIAL_TASKS: BoardTask[] = [
+  ...STORY_TASKS.map((task) => {
+    const boardId = task.storyId ? BOARD_OF_STORY.get(task.storyId) : undefined;
+    if (!boardId) throw new Error(`Task ${task.id} has no board`);
+    return { ...task, boardId };
+  }),
+  ...RELEASE_TASKS,
 ];
 
 export const INITIAL_NOTES: KnowledgeNote[] = [

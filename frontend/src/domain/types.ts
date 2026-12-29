@@ -361,12 +361,14 @@ export interface Board {
   archived?: boolean;
 }
 
-export interface Story {
+export interface Ticket {
   id: string;
   key: string;
   boardId: string;
   title: string;
 }
+
+export type Story = Ticket;
 
 export interface PlanAnswer {
   question: string;
@@ -384,12 +386,14 @@ export type TaskWork = UnlinkedTaskWork | { kind: 'agent'; runId: string; previo
 
 export type TaskAssignee = 'you' | 'agent';
 
-export interface BoardTask {
+export type TaskType = 'task' | 'bug';
+
+export type TicketType = TaskType | 'story';
+
+export interface BoardTask extends Ticket {
   images?: readonly InboxImage[];
-  id: string;
-  key: string;
-  storyId: string;
-  title: string;
+  type?: TaskType;
+  storyId: string | null;
   work: TaskWork;
   priority: Priority | null;
   waitsFor: readonly string[];

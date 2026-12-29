@@ -13,7 +13,7 @@ export function BoardSummary({
   onTaskQueryChange,
   showCollapseAll,
   allCollapsed,
-  onToggleAllStories,
+  onToggleAll,
   onRestore,
 }: {
   board: Board;
@@ -23,7 +23,7 @@ export function BoardSummary({
   onTaskQueryChange: (query: string) => void;
   showCollapseAll: boolean;
   allCollapsed: boolean;
-  onToggleAllStories: () => void;
+  onToggleAll: () => void;
   onRestore: () => void;
 }) {
   const totalTasks = tasks.length;
@@ -59,7 +59,7 @@ export function BoardSummary({
             ) : null}
           </div>
           {showCollapseAll ? (
-            <Button size="sm" variant="secondary" onClick={onToggleAllStories}>
+            <Button size="sm" variant="secondary" onClick={onToggleAll}>
               {allCollapsed ? 'Expand all' : 'Collapse all'}
             </Button>
           ) : null}

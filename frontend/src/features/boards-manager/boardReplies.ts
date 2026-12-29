@@ -38,8 +38,7 @@ export function boardContext(sources: BoardSources): BoardContext {
   const board = pickBoard(sources);
   const project = pickProject(board, sources);
   const boardStories = board ? sources.stories.filter((story) => story.boardId === board.id) : [];
-  const storyIds = new Set(boardStories.map((story) => story.id));
-  const boardTasks = sources.tasks.filter((task) => storyIds.has(task.storyId));
+  const boardTasks = sources.tasks.filter((task) => task.boardId === board?.id);
 
   const runsById = new Map(sources.runs.map((run) => [run.id, run]));
   const inColumns = (...columns: BoardColumn[]) => boardTasks.filter((task) => columns.includes(taskColumn(task, runsById)));

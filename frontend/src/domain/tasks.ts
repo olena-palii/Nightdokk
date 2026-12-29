@@ -1,4 +1,4 @@
-import type { Board, BoardColumn, BoardTask, Run, Story } from './types';
+import type { Board, BoardColumn, BoardTask, Run, Ticket } from './types';
 
 export type RunsById = ReadonlyMap<string, Run>;
 
@@ -24,9 +24,8 @@ export function taskColumn(task: BoardTask, runsById: RunsById): BoardColumn {
   return run ? runColumn(run) : 'ready';
 }
 
-export function taskProjectId(task: BoardTask, stories: readonly Story[], boards: readonly Board[]): string {
-  const boardId = stories.find((story) => story.id === task.storyId)?.boardId;
-  const board = boards.find((item) => item.id === boardId);
-  if (!board) throw new Error(`Task ${task.id} has no board`);
+export function ticketProjectId(ticket: Ticket, boards: readonly Board[]): string {
+  const board = boards.find((item) => item.id === ticket.boardId);
+  if (!board) throw new Error(`Ticket ${ticket.id} has no board`);
   return board.projectId;
 }

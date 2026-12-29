@@ -9,7 +9,7 @@ export function FlatColumns({
   tasksInColumn,
   columnDropProps,
   renderCard,
-}: Omit<BoardLayoutProps, 'columnOf'> & { storyById: ReadonlyMap<string, Story> }) {
+}: Omit<BoardLayoutProps, 'columnOf'> & { storyById: ReadonlyMap<string | null, Story> }) {
   return (
     <div className="grid grid-cols-1 gap-3 @min-[56rem]:grid-cols-5 @min-[56rem]:gap-1.5 xl:gap-3">
       {boardColumns.map((column) => {

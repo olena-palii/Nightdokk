@@ -1,6 +1,6 @@
 import { isReadyForYou, isRequest } from '@/domain/attention';
 import { taskRun } from '@/domain/tasks';
-import type { BoardTask, Run, Story } from '@/domain/types';
+import type { BoardTask, Run } from '@/domain/types';
 
 export interface BoardNotificationCounts {
   waitingManagers: number;
@@ -15,21 +15,18 @@ function isRunWaitingForUser(run: Run): boolean {
 
 export function getBoardNotificationCounts({
   boardId,
-  stories,
   tasks,
   runs,
   unreadBoardChatCounts,
 }: {
   boardId: string;
-  stories: readonly Story[];
   tasks: readonly BoardTask[];
   runs: readonly Run[];
   unreadBoardChatCounts: Record<string, number>;
 }): BoardNotificationCounts {
   const waitingManagers = (unreadBoardChatCounts[boardId] ?? 0) > 0 ? 1 : 0;
 
-  const storyIds = new Set(stories.filter((story) => story.boardId === boardId).map((story) => story.id));
-  const boardTasks = tasks.filter((task) => storyIds.has(task.storyId));
+  const boardTasks = tasks.filter((task) => task.boardId === boardId);
 
   const runsById = new Map(runs.map((run) => [run.id, run]));
   const waitingRunIds = new Set<string>();

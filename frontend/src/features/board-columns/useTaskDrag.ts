@@ -2,20 +2,25 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { boardColumns, type BoardColumn, type BoardTask } from '@/domain/types';
 import { startPointerDrag, type PointerDrag } from './pointerDrag';
 
+export interface DropLane {
+  id: string;
+  holds: (task: BoardTask) => boolean;
+}
+
 interface DropTarget {
-  storyId?: string;
+  laneId?: string;
   column: BoardColumn;
 }
 
 export interface ColumnDropProps {
   isDropTarget: boolean;
-  attributes: { 'data-drop-column': BoardColumn; 'data-drop-story': string | undefined };
+  attributes: { 'data-drop-column': BoardColumn; 'data-drop-lane': string | undefined };
 }
 
 function dropTargetAt(element: Element | null): DropTarget | null {
   const region = element?.closest<HTMLElement>('[data-drop-column]');
   const column = boardColumns.find((name) => name === region?.dataset.dropColumn);
-  return region && column ? { column, storyId: region.dataset.dropStory } : null;
+  return region && column ? { column, laneId: region.dataset.dropLane } : null;
 }
 
 function useDragInProgress() {
@@ -36,11 +41,11 @@ function useDragInProgress() {
 
 export function useTaskDrag({
   tasks,
-  columnOf,
+  canMove,
   onMove,
 }: {
   tasks: readonly BoardTask[];
-  columnOf: (task: BoardTask) => BoardColumn;
+  canMove: (task: BoardTask, column: BoardColumn) => boolean;
   onMove: (taskId: string, column: BoardColumn) => void;
 }) {
   const drag = useDragInProgress();
@@ -60,7 +65,7 @@ export function useTaskDrag({
         onOver: (element) => setDropTarget(dropTargetAt(element)),
         onDrop: (element) => {
           const target = dropTargetAt(element);
-          if (target) onMove(task.id, target.column);
+          if (target && canMove(task, target.column)) onMove(task.id, target.column);
         },
         onEnd: () => {
           setDraggedTaskId(null);
@@ -70,15 +75,15 @@ export function useTaskDrag({
     },
   });
 
-  const columnDropProps = (column: BoardColumn, storyId?: string): ColumnDropProps => ({
+  const columnDropProps = (column: BoardColumn, lane?: DropLane): ColumnDropProps => ({
     isDropTarget:
       dropTarget !== null &&
       dropTarget.column === column &&
-      dropTarget.storyId === storyId &&
+      dropTarget.laneId === lane?.id &&
       draggedTask !== null &&
-      columnOf(draggedTask) !== column &&
-      (storyId === undefined || draggedTask.storyId === storyId),
-    attributes: { 'data-drop-column': column, 'data-drop-story': storyId },
+      canMove(draggedTask, column) &&
+      (lane === undefined || lane.holds(draggedTask)),
+    attributes: { 'data-drop-column': column, 'data-drop-lane': lane?.id },
   });
 
   return { cardDragProps, columnDropProps };

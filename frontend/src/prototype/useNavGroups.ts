@@ -149,7 +149,7 @@ export function useNavGroups(route: PrototypeRoute): { groups: NavGroup[]; count
   const { isProjectVisible } = useProjectsStore();
   const { runs } = useRunsStore();
   const { designs } = useDesignsStore();
-  const { stories, tasks } = useBoardsStore();
+  const { tasks } = useBoardsStore();
   const { unreadBoardChatCounts } = useChatsStore();
   const attention = useAttention();
   const managers = useShownManagers();
@@ -168,7 +168,6 @@ export function useNavGroups(route: PrototypeRoute): { groups: NavGroup[]; count
         sum +
         getBoardNotificationCounts({
           boardId: board.id,
-          stories,
           tasks,
           runs,
           unreadBoardChatCounts,

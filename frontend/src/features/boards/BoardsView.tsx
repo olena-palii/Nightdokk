@@ -9,6 +9,7 @@ import { TaskCard, type RunFileTarget } from '@/features/task-card/TaskCard';
 import { BoardSummary } from '@/features/board-summary/BoardSummary';
 import { ActiveBoardTabs, BoardsArchive, NoActiveBoard } from './BoardsNavigation';
 import { useBoardCards } from '@/features/board-cards/useBoardCards';
+import { storyLaneIds } from '@/features/board-layouts/StoryGrid';
 import { BoardGroupingButtons, BoardTasks, type BoardGrouping } from './BoardParts';
 import { useBoardsStore } from '@/store/boards';
 
@@ -24,25 +25,24 @@ function pickActiveBoard(boardId: string | null, displayed: Board[], archived: B
   return archived.find((board) => board.id === boardId) ?? displayed.find((board) => board.id === boardId) ?? displayed[0] ?? null;
 }
 
-function searchTasks(tasks: readonly BoardTask[], storyById: ReadonlyMap<string, Story>, query: string) {
+function searchTasks(tasks: readonly BoardTask[], storyById: ReadonlyMap<string | null, Story>, query: string) {
   return tasks.filter((task) => {
     const story = storyById.get(task.storyId);
     return matchesSearch(query, task.key, [task.title]) || (story ? matchesSearch(query, story.key, [story.title]) : false);
   });
 }
 
-function useStoryCollapse(boardStories: readonly Story[]) {
-  const [collapsedStories, setCollapsedStories] = useState<Record<string, boolean>>({});
-  const allCollapsed = boardStories.length > 0 && boardStories.every((story) => Boolean(collapsedStories[story.id]));
+function useLaneCollapse(laneIds: readonly string[]) {
+  const [collapsedLanes, setCollapsedLanes] = useState<Record<string, boolean>>({});
+  const allCollapsed = laneIds.length > 0 && laneIds.every((id) => Boolean(collapsedLanes[id]));
 
-  const toggleStory = (storyId: string) => setCollapsedStories((prev) => ({ ...prev, [storyId]: !prev[storyId] }));
+  const toggleLane = (id: string) => setCollapsedLanes((prev) => ({ ...prev, [id]: !prev[id] }));
 
-  const toggleAllStories = () => {
-    const nextCollapsed = !allCollapsed;
-    setCollapsedStories(Object.fromEntries(boardStories.map((story) => [story.id, nextCollapsed])));
+  const toggleAllLanes = () => {
+    setCollapsedLanes((prev) => ({ ...prev, ...Object.fromEntries(laneIds.map((id) => [id, !allCollapsed])) }));
   };
 
-  return { collapsedStories, allCollapsed, toggleStory, toggleAllStories };
+  return { collapsedLanes, allCollapsed, toggleLane, toggleAllLanes };
 }
 
 export function BoardsView({ back, boardId, taskId, onSelectBoard, onOpenRun }: BoardsViewProps) {
@@ -60,7 +60,10 @@ export function BoardsView({ back, boardId, taskId, onSelectBoard, onOpenRun }: 
   const { displayedBoards, archivedBoards } = useBoardLists();
   const activeBoard = pickActiveBoard(boardId, displayedBoards, archivedBoards);
   const boardStories = stories.filter((story) => story.boardId === activeBoard?.id);
-  const { collapsedStories, allCollapsed, toggleStory, toggleAllStories } = useStoryCollapse(boardStories);
+  const storyById = new Map<string | null, Story>(boardStories.map((story) => [story.id, story]));
+  const boardTasks = tasks.filter((task) => task.boardId === activeBoard?.id);
+  const laneIds = groupBy === 'stories' ? storyLaneIds(boardStories, boardTasks) : [];
+  const { collapsedLanes, allCollapsed, toggleLane, toggleAllLanes } = useLaneCollapse(laneIds);
   const toggleArchived = () => setShowArchived((prev) => !prev);
   const closeArchived = () => setShowArchived(false);
 
@@ -75,8 +78,6 @@ export function BoardsView({ back, boardId, taskId, onSelectBoard, onOpenRun }: 
     );
   }
 
-  const storyById = new Map(boardStories.map((story) => [story.id, story]));
-  const boardTasks = tasks.filter((task) => storyById.has(task.storyId));
   const normalizedQuery = taskQuery.trim().toLowerCase();
   const visibleBoardTasks = searchTasks(boardTasks, storyById, taskQuery);
 
@@ -100,9 +101,9 @@ export function BoardsView({ back, boardId, taskId, onSelectBoard, onOpenRun }: 
         columnOf={columnOf}
         taskQuery={taskQuery}
         onTaskQueryChange={setTaskQuery}
-        showCollapseAll={groupBy === 'stories' && boardStories.length > 1}
+        showCollapseAll={laneIds.length > 1}
         allCollapsed={allCollapsed}
-        onToggleAllStories={toggleAllStories}
+        onToggleAll={toggleAllLanes}
         onRestore={() => unarchiveBoard(activeBoard.id)}
       />
 
@@ -114,8 +115,8 @@ export function BoardsView({ back, boardId, taskId, onSelectBoard, onOpenRun }: 
         tasks={boardTasks}
         visibleTasks={visibleBoardTasks}
         filtering={Boolean(normalizedQuery)}
-        collapsedStories={collapsedStories}
-        onToggleStory={toggleStory}
+        collapsedLanes={collapsedLanes}
+        onToggleLane={toggleLane}
         needsYou={needsYou}
         columnOf={columnOf}
         tasksInColumn={tasksInColumn}

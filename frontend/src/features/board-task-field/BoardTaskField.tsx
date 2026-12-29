@@ -20,10 +20,9 @@ function TaskPicker({ run, onClose }: { run: Run; onClose: () => void }) {
   const options = tasks.flatMap((task) => {
     if (task.work.kind === 'agent') return [];
     const story = stories.find((item) => item.id === task.storyId);
-    if (!story) throw new Error(`Task ${task.id} links to unknown story ${task.storyId}`);
-    const board = displayedBoards.find((item) => item.id === story.boardId);
+    const board = displayedBoards.find((item) => item.id === task.boardId);
     if (board?.projectId !== run.projectId) return [];
-    const fields = [task.id, task.title, story.title, board.name];
+    const fields = [task.id, task.title, story?.title ?? '', board.name];
     if (!fields.some((field) => field.toLowerCase().includes(term))) return [];
     return [{ task, board, story }];
   });
@@ -56,7 +55,7 @@ function TaskPicker({ run, onClose }: { run: Run; onClose: () => void }) {
                 onClick={() => link(task.id)}>
                 <span className="block text-style-label text-heading wrap-anywhere">{task.title}</span>
                 <span className="text-style-caption text-text-muted">
-                  {task.id} · {board.name} / {story.title}
+                  {task.id} · {[board.name, ...(story ? [story.title] : [])].join(' / ')}
                 </span>
               </button>
             </li>
@@ -72,7 +71,7 @@ function TaskPicker({ run, onClose }: { run: Run; onClose: () => void }) {
 }
 
 export function BoardTaskField({ run }: { run: Run }) {
-  const { tasks, stories, setRunTask } = useBoardsStore();
+  const { tasks, setRunTask } = useBoardsStore();
   const { displayedBoards, archivedBoards } = useBoardLists();
   const [picking, setPicking] = useState(false);
   const task = tasks.find(({ work }) => work.kind === 'agent' && work.runId === run.id);
@@ -93,9 +92,7 @@ export function BoardTaskField({ run }: { run: Run }) {
     );
   }
 
-  const story = stories.find(({ id }) => id === task.storyId);
-  if (!story) throw new Error(`Task ${task.id} links to unknown story ${task.storyId}`);
-  const board = [...displayedBoards, ...archivedBoards].find(({ id }) => id === story.boardId);
+  const board = [...displayedBoards, ...archivedBoards].find(({ id }) => id === task.boardId);
   return (
     <div className="flex items-center gap-1">
       {board ? (

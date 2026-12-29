@@ -9,7 +9,7 @@ function useBoardChat() {
       {
         id: 'm-init-brd-3',
         sender: 'assistant',
-        text: 'Release v0.2 has 0 stories scheduled yet. Ask me for blockers or type add task: <title> when ready.',
+        text: 'Release v0.2 has one story, and its tasks wait for each other. Ask me for blockers or type add task: <title> when ready.',
       },
     ],
     'brd-2': [

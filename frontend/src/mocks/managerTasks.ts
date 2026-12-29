@@ -1,6 +1,6 @@
 import type { BoardTask } from "@/domain/types";
 
-export const MANAGER_TASKS: readonly BoardTask[] = [
+export const MANAGER_TASKS: readonly Omit<BoardTask, "boardId">[] = [
   { id: "tsk-30", key: "GC-11", storyId: "st-2", title: "Trim payee names on import", priority: "P2", waitsFor: [], work: { kind: "agent", runId: "run-065" } },
   { id: "tsk-31", key: "GC-12", storyId: "st-2", title: "Parse statements in a worker", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-082" } },
   { id: "tsk-32", key: "GC-13", storyId: "st-2", title: "Match refunds with their purchases", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-070" } },

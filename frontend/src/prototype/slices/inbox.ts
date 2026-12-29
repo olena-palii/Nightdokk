@@ -106,6 +106,7 @@ function useConvertInboxItem({
           {
             id: `tsk-${stamp}`,
             key,
+            boardId: board.id,
             storyId: story.id,
             title: text,
             work: { kind: 'human', column: 'backlog' },
