@@ -106,6 +106,19 @@ it('counts a silence right after an accepted press as a restart, also after the 
   );
 });
 
+it('stops saying that an accepted update starts once its state is refused', () => {
+  fc.assert(
+    fc.property(idle, (before) => {
+      const pressed = afterPress(read(before));
+      expect(isStarting(afterRefusal(pressed, 'no node'))).toBe(true);
+      const refused = afterRefusal(afterPressAnswer(pressed, null), 'no node');
+      expect(isStarting(refused)).toBe(false);
+      expect(viewOf(refused)).toEqual({ status: 'unavailable', reason: 'no node' });
+      expect(afterRefusal(afterPressAnswer(pressed, 'lost'), 'no node').press?.problem).toBe('lost');
+    }),
+  );
+});
+
 it('says that a start is not known until a new run is read, also after the page was left', () => {
   fc.assert(
     fc.property(idle, fc.array(installation), fc.boolean(), (before, reads, leaves) => {

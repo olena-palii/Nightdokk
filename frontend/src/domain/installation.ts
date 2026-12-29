@@ -59,7 +59,12 @@ export const afterAnswer = ({ press }: Reading, last: Installation): Reading => 
   press: afterProof(press, last),
 });
 
-export const afterRefusal = (reading: Reading, problem: string): Reading => ({ ...reading, problem, silentSince: null });
+export const afterRefusal = (reading: Reading, problem: string): Reading => ({
+  ...reading,
+  problem,
+  silentSince: null,
+  press: reading.press?.answered ? null : reading.press,
+});
 
 export const afterSilence = (reading: Reading, problem: string, now: number): Reading => ({
   ...reading,
