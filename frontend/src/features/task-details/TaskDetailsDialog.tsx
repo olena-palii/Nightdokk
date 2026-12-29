@@ -5,6 +5,7 @@ import { taskColumn, taskProjectId } from '@/domain/tasks';
 import type { BoardTask } from '@/domain/types';
 
 import { Button, Dialog, Input } from '@/ui';
+import { DesignPlaces } from './DesignPlaces';
 import { DesignOf } from '@/features/design-parts/DesignLinks';
 import { ItemKey } from '@/features/item-keys/ItemKey';
 import { KeyForm } from '@/features/item-keys/KeyForm';
@@ -131,6 +132,7 @@ export function TaskDetailsDialog({ taskId, onClose }: TaskDetailsDialogProps) {
           <DesignOf taskIds={[task.id]} />
         </div>
         <TaskNameField value={titleDraft} onChange={setTitleDraft} onEnter={handleSave} />
+        <DesignPlaces ticket={task.key} />
         <DependencyEditor
           taskKey={task.key}
           waitsFor={waitsFor}

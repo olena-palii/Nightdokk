@@ -215,6 +215,7 @@ function DesignsPage({ route, nav: { navigate, backRoute, goBack } }: PageProps<
   return (
     <DesignsView
       designId={route.designId}
+      place={route.place}
       backLabel={routeLabel(backRoute)}
       onBack={goBack}
       onOpen={(designId) => navigate({ page: 'designs', designId })}

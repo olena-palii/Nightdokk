@@ -4,6 +4,7 @@ import { runStatus } from '@/domain/format';
 import type { BoardColumn, BoardTask, Run, TaskPlan } from '@/domain/types';
 import { runAgent } from '@/domain/runAgents';
 import { Button, HumanLabel, RobotBubble, cx, focusRing, type StatusTone, Panel } from '@/ui';
+import { DesignLink, type TaskDesign } from '@/features/design-parts/DesignLinks';
 import { ItemKey, KeyList } from '@/features/item-keys/ItemKey';
 import { BottleneckBadge } from '@/features/task-bottlenecks/BottleneckBadge';
 import { PriorityPicker, type PriorityPickerProps } from '@/features/task-priority/PriorityPicker';
@@ -23,6 +24,7 @@ export interface TaskCardProps {
   waitsFor: readonly string[];
   blocksCount: number;
   fixes: readonly string[];
+  designs: readonly TaskDesign[];
   targeted?: boolean;
   isDragging: boolean;
   onDragPress: (event: PointerEvent<HTMLDivElement>) => void;
@@ -87,7 +89,7 @@ function RunFileButton({ run, column, onOpenRun }: { run: Run | null; column: Bo
 function DelegateButton({ task, column, onDelegate }: { task: BoardTask; column: BoardColumn; onDelegate: () => void }) {
   if (task.work.kind !== 'human' || column !== 'backlog') return null;
   return (
-    <Button size="sm" variant="secondary" onClick={onDelegate}>
+    <Button size="sm" variant="secondary" className="ml-auto" onClick={onDelegate}>
       Delegate
     </Button>
   );
@@ -125,6 +127,7 @@ export function TaskCard({
   waitsFor,
   blocksCount,
   fixes,
+  designs,
   targeted,
   isDragging,
   onDragPress,
@@ -171,8 +174,13 @@ export function TaskCard({
 
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 border-t border-divider bg-surface-subtle px-2 xl:px-3 py-2">
         <CardBubble run={run} planBubble={planBubble} column={column} onOpenRun={onOpenRun} onOpenPlan={onOpenPlan} />
-        <RunFileButton run={run} column={column} onOpenRun={onOpenRun} />
-        <DelegateButton task={task} column={column} onDelegate={onDelegate} />
+        <div className="flex min-w-0 flex-auto flex-wrap items-center gap-2 empty:hidden">
+          {designs.map(({ design, place }) => (
+            <DesignLink key={design.id} design={design} place={place} />
+          ))}
+          <RunFileButton run={run} column={column} onOpenRun={onOpenRun} />
+          <DelegateButton task={task} column={column} onDelegate={onDelegate} />
+        </div>
       </div>
     </Panel>
   );
