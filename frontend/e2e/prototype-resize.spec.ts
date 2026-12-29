@@ -15,7 +15,7 @@ test('a board column is never squeezed on any screen', async ({ page }) => {
 });
 
 for (const { route, title } of [
-  { route: 'stages', title: 'Stages' },
+  { route: 'stages', title: 'Agent setup' },
   { route: 'library', title: 'Agents & Skills' },
   { route: 'experiments', title: 'Experiments' },
   { route: 'blind-tests', title: 'Blind test' },

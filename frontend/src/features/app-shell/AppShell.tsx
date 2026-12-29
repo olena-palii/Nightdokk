@@ -15,8 +15,7 @@ interface AppShellProps {
   summary: ReactNode;
   project?: { name: string; icon: ReactNode };
   footerLinks?: ReactNode;
-  onSettings: () => void;
-  settingsActive: boolean;
+  settings?: { active: boolean; onOpen: () => void };
   inbox?: ReactNode;
   tools?: ReactNode;
   pageKey: string;
@@ -34,19 +33,7 @@ function MenuToggle({ collapsed, onToggle }: { collapsed: boolean; onToggle: () 
   );
 }
 
-export function AppShell({
-  groups,
-  project,
-  footerLinks,
-  tools,
-  onSettings,
-  settingsActive,
-  inbox,
-  pageKey,
-  pages,
-  managers,
-  summary,
-}: AppShellProps) {
+export function AppShell({ groups, project, footerLinks, tools, settings, inbox, pageKey, pages, managers, summary }: AppShellProps) {
   const [launcher, setLauncher] = useState<HTMLElement | null>(null);
   const dock = useMemo<ManagerDock>(() => ({ launcher }), [launcher]);
   const readingMode = useReadingModeState(pageKey);
@@ -57,7 +44,7 @@ export function AppShell({
       <ReadingModeProvider value={readingMode}>
         <div
           className="night-workspace"
-          data-room={settingsActive ? 'Settings' : active?.label}
+          data-room={settings?.active ? 'Settings' : active?.label}
           data-menu={menu.collapsed ? 'icons' : undefined}
           data-reading={readingMode.reading ? (pageKey === 'knowledge' ? 'book' : 'focus') : undefined}
           data-reading-moved={readingMode.moved ? 'true' : undefined}>
@@ -73,7 +60,7 @@ export function AppShell({
             </div>
             <div className="mast-actions">
               {inbox ? <div className="mast-inbox">{inbox}</div> : null}
-              <SettingsButton onClick={onSettings} active={settingsActive} />
+              {settings ? <SettingsButton onClick={settings.onOpen} active={settings.active} /> : null}
               <ThemeButton />
               <Compass groups={groups} footer={footerLinks} project={project} />
             </div>

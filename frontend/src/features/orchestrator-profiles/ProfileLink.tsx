@@ -6,7 +6,7 @@ export function ProfileLink({ profile, className }: { profile: string; className
     <a
       className={cx('underline decoration-border-strong underline-offset-3 hover:text-heading', focusRing, className)}
       href={formatRoute({ page: 'stages', stageKey: null, profile })}
-      title={`Open ${profile} in Stages`}>
+      title={`Open ${profile} in Agent setup`}>
       {profile}
     </a>
   );

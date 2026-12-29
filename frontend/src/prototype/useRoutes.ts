@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { formatRoute, pageKind, parentRoute, parseRoute, type PrototypeRoute } from '@/domain/route';
-import { placeBefore, type Place } from '@/domain/pageTrail';
+import { pageBefore, placeBefore, type Place } from '@/domain/pageTrail';
 import { usePageHistory } from '@/features/page-history/usePageHistory';
 import type { Navigation } from './ActivePage';
 
@@ -8,6 +8,11 @@ export interface OpenPage {
   id: string;
   route: PrototypeRoute;
   navigation: Navigation;
+}
+
+function cameFrom(place: Place): PrototypeRoute | null {
+  const earlier = pageBefore(place);
+  return earlier && parseRoute(earlier.place.address);
 }
 
 function backRouteOf(place: Place): PrototypeRoute {
@@ -23,10 +28,17 @@ export function useRoutes() {
   const replace = (next: PrototypeRoute) => history.replace(formatRoute(next));
   const pages = history.pages.map((open): OpenPage => {
     const backRoute = backRouteOf(open);
+    const origin = cameFrom(open);
     return {
       id: open.page,
       route: parseRoute(open.address),
-      navigation: { navigate, replace, backRoute, goBack: () => history.goBack(formatRoute(backRoute)) },
+      navigation: {
+        navigate,
+        replace,
+        backRoute,
+        goBack: () => history.goBack(formatRoute(backRoute)),
+        origin: origin && { route: origin, goBack: () => history.leavePage(formatRoute(origin)) },
+      },
     };
   });
   return { route, navigate, replace, pages };

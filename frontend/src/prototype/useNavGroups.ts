@@ -3,7 +3,7 @@ import { getBoardNotificationCounts } from '@/features/board-tabs/boardNotificat
 import { waitsForYou } from '@/domain/designs';
 import { isWorkingRun } from '@/domain/format';
 import { agentsRoute, INBOX_ROUTE, sessionsRoute, type PrototypeRoute } from '@/domain/route';
-import type { OwnedPage, StatusTone } from '@/ui';
+import type { NavPage, StatusTone } from '@/ui';
 
 import { useProjectsStore } from '@/store/projects';
 import { useRunsStore } from '@/store/runs';
@@ -13,12 +13,13 @@ import { useChatsStore } from '@/store/chats';
 import { useAttention } from '@/store/attention';
 
 export interface NavItem {
-  page: OwnedPage;
+  page: NavPage;
   label: string;
   route: PrototypeRoute;
   active: boolean;
   count?: number;
   tone?: StatusTone;
+  under?: NavPage | null;
 }
 
 export interface NavGroup {
@@ -36,12 +37,29 @@ interface NavCounts {
   boardNotifications: number;
 }
 
+function setupFamily(route: PrototypeRoute): NavGroup {
+  return {
+    title: 'Setup',
+    items: [
+      {
+        page: 'stages',
+        label: 'Agent setup',
+        route: { page: 'stages', stageKey: null },
+        active: route.page === 'stages',
+        under: 'agents',
+      },
+      { page: 'library', label: 'Agents & Skills', route: { page: 'library', name: null }, active: route.page === 'library' },
+      { page: 'settings', label: 'Settings', route: { page: 'settings' }, active: route.page === 'settings', under: null },
+    ],
+  };
+}
+
 function families(route: PrototypeRoute, counts: NavCounts): NavGroup[] {
   return [
     {
       title: 'Knowledge',
       items: [
-        { page: 'knowledge', label: 'Knowledge', route: { page: 'knowledge', noteId: null }, active: route.page === 'knowledge' },
+        { page: 'inbox', label: 'Inbox', route: INBOX_ROUTE, active: route.page === 'attention', count: counts.inbox },
         {
           page: 'designs',
           label: 'Designs',
@@ -50,11 +68,8 @@ function families(route: PrototypeRoute, counts: NavCounts): NavGroup[] {
           count: counts.designs,
           tone: 'attention',
         },
+        { page: 'knowledge', label: 'Knowledge', route: { page: 'knowledge', noteId: null }, active: route.page === 'knowledge' },
       ],
-    },
-    {
-      title: 'Inbox',
-      items: [{ page: 'inbox', label: 'Inbox', route: INBOX_ROUTE, active: route.page === 'attention', count: counts.inbox }],
     },
     {
       title: 'Agents',
@@ -68,12 +83,10 @@ function families(route: PrototypeRoute, counts: NavCounts): NavGroup[] {
           tone: 'attention',
         },
         { page: 'sessions', label: 'Sessions', route: sessionsRoute('active'), active: route.page === 'sessions' },
-        { page: 'stages', label: 'Stages', route: { page: 'stages', stageKey: null }, active: route.page === 'stages' },
-        { page: 'library', label: 'Agents & Skills', route: { page: 'library', name: null }, active: route.page === 'library' },
       ],
     },
     {
-      title: 'Boards',
+      title: 'Projects',
       items: [
         {
           page: 'boards',
@@ -111,6 +124,7 @@ function families(route: PrototypeRoute, counts: NavCounts): NavGroup[] {
         { page: 'experiments', label: 'Experiments', route: { page: 'experiments' }, active: route.page === 'experiments' },
       ],
     },
+    setupFamily(route),
   ];
 }
 

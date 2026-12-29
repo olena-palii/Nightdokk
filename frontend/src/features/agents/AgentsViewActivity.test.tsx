@@ -7,6 +7,7 @@ function renderView(tab: 'orchestrators', selectedRunId: string | null) {
   render(
     <PrototypeStoreProvider>
       <AgentsView
+        onOpenSetup={() => {}}
         tab={tab}
         selectedRunId={selectedRunId}
         detailTab="chat"

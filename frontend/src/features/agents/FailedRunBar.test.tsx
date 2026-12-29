@@ -10,6 +10,7 @@ function failedRun(detailTab: DetailTab, onDetailTabChange = vi.fn()) {
   render(
     <PrototypeStoreProvider>
       <AgentsView
+        onOpenSetup={() => {}}
         tab="requests"
         selectedRunId="run-108"
         detailTab={detailTab}

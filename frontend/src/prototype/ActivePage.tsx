@@ -21,7 +21,7 @@ import { ProjectsView } from '@/features/projects/ProjectsView';
 import { SettingsView } from '@/features/settings/SettingsView';
 import { routeLabel, sessionsRoute, statisticsRoute, type PrototypeRoute } from '@/domain/route';
 import type { InboxConversion } from '@/domain/types';
-import { SPLIT_ROOM, useMediaQuery } from '@/ui';
+import { BackRow, SPLIT_ROOM, useMediaQuery } from '@/ui';
 
 import { useExperimentsStore } from '@/store/experiments';
 import { useProjectsStore } from '@/store/projects';
@@ -32,6 +32,7 @@ export interface Navigation {
   replace: (route: PrototypeRoute) => void;
   backRoute: PrototypeRoute;
   goBack: () => void;
+  origin: { route: PrototypeRoute; goBack: () => void } | null;
 }
 
 interface PageNavigation extends Navigation {
@@ -83,7 +84,9 @@ function useRunListProps<R extends RouteOfPage['agents' | 'sessions']>(route: R,
 }
 
 function AgentsPage({ route, nav }: PageProps<'agents'>) {
-  return <AgentsView {...useRunListProps(route, nav)} tab={route.tab} />;
+  return (
+    <AgentsView {...useRunListProps(route, nav)} tab={route.tab} onOpenSetup={() => nav.navigate({ page: 'stages', stageKey: null })} />
+  );
 }
 
 function SessionsPage({ route, nav }: PageProps<'sessions'>) {
@@ -116,11 +119,12 @@ function RunPage({ route, nav: { replace, backRoute, goBack, defaultTab } }: Pag
   );
 }
 
-function StagesPage({ route, nav: { navigate, replace, backRoute, goBack } }: PageProps<'stages'>) {
+function StagesPage({ route, nav: { navigate, replace, backRoute, goBack, origin } }: PageProps<'stages'>) {
   const { addExperiment } = useExperimentsStore();
   const { selectedProjectIds } = useProjectsStore();
   return (
     <StagesView
+      back={origin?.route.page === 'agents' ? <BackRow destination={routeLabel(origin.route)} onBack={origin.goBack} /> : null}
       stageKey={route.stageKey}
       version={route.stageKey === null ? undefined : route.version}
       profile={route.stageKey === null ? route.profile : undefined}
