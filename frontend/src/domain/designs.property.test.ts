@@ -174,11 +174,13 @@ it('has no proof for a criterion once its words changed', () => {
   );
 });
 
-it('waits for the user only while the design is open', () => {
+it('waits for the user only while the design is open and has a goal and criteria', () => {
   fc.assert(
     fc.property(anyDesign, (design) => {
       if (waitsForYou(design)) expect(['design', 'in_progress']).toContain(design.status);
-      if (approvalRefusal(design) === null) expect(waitsForYou(approveDesign(design, currentVersion(design), AT))).toBe(false);
+      for (const text of ['Only words', '## Goal\n\nA goal', '## Acceptance criteria\n\n- One']) {
+        expect(waitsForYou({ ...design, approvals: [], versions: [{ text, author: 'You', reason: '', at: AT }] })).toBe(false);
+      }
     }),
   );
 });

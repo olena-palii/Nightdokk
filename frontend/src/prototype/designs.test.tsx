@@ -295,6 +295,35 @@ describe('the discussion of an idea', () => {
     expect(screen.getByRole('region', { name: 'Goal' })).toHaveTextContent('I never miss a month.');
   });
 
+  it('writes nothing after a message without words, and asks again', () => {
+    open('#/designs/note-43');
+    click('Start discussion');
+    const chat = within(screen.getByRole('dialog'));
+    tell('I never miss a month.');
+    tell('A note in the inbox.');
+    tell('- ');
+    expect(chat.getByText(/^I can read only words here.*How will we know that it works/)).toBeVisible();
+    tell('The note comes on the third day.');
+    expect(region('Acceptance criteria')).toHaveTextContent('The note comes on the third day.');
+
+    tell('We do not need it');
+    tell('...');
+    expect(screen.queryByRole('region', { name: 'Why it was cancelled' })).not.toBeInTheDocument();
+    tell('The bank reminds me.');
+    expect(region('Why it was cancelled')).toHaveTextContent('The bank reminds me.');
+  });
+
+  it('names the manager, and not the idea, as the author in the exported chat', () => {
+    open('#/designs/note-43');
+    click('Start discussion');
+    tell('I never miss a month.');
+    const link = screen.getByRole('link', { name: 'Export the conversation as Markdown' });
+    const exported = decodeURIComponent(link.getAttribute('href') ?? '');
+    expect(exported).toContain('# Remind me about a statement I have not imported');
+    expect(exported).toContain('**Manager** ·');
+    expect(exported).not.toContain('**Remind me');
+  });
+
   it('opens the chat of the manager that already leads the design', () => {
     open('#/designs/note-28');
     click('Continue discussion');

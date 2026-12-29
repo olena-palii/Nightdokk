@@ -47,9 +47,9 @@ export interface FloatingChatProps {
   onSend: (prompt: string, files: File[]) => void;
 }
 
-function chatMarkdown(title: string, messages: readonly FloatingChatMessage[]): string {
+function chatMarkdown(title: string, author: string, messages: readonly FloatingChatMessage[]): string {
   const lines = messages.map((message) => {
-    const who = message.sender === 'user' ? 'You' : title;
+    const who = message.sender === 'user' ? 'You' : author;
     const files = (message.files ?? []).map((file) => `\n- Attached: ${file.name}`).join('');
     return `**${who}**${message.at ? ` · ${message.at}` : ''}\n\n${message.text}${files}`;
   });
@@ -209,13 +209,14 @@ function ChatDialog({
 
 function ChatHeader({
   title,
+  author = title,
   subtitle,
   member,
   badgeLabel,
   badgeTone = 'run',
   messages,
   onClose,
-}: Pick<FloatingChatProps, 'title' | 'subtitle' | 'member' | 'badgeLabel' | 'badgeTone' | 'messages'> & {
+}: Pick<FloatingChatProps, 'title' | 'author' | 'subtitle' | 'member' | 'badgeLabel' | 'badgeTone' | 'messages'> & {
   onClose: () => void;
 }) {
   return (
@@ -240,7 +241,7 @@ function ChatHeader({
             download={`${title.toLowerCase().replaceAll(' ', '-')}-chat.md`}
             aria-label="Export the conversation as Markdown"
             title="Export the conversation as Markdown"
-            href={`data:text/markdown;charset=utf-8,${encodeURIComponent(chatMarkdown(title, messages))}`}
+            href={`data:text/markdown;charset=utf-8,${encodeURIComponent(chatMarkdown(title, author, messages))}`}
             className={cx('p-1 rounded-control text-text-muted hover:bg-hover hover:text-heading', focusRing)}>
             <Download size={14} aria-hidden />
           </a>
