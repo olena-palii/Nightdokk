@@ -24,6 +24,7 @@ import { PrototypeStoreProvider } from '@/prototype/store';
 import { taskColumn, taskRun } from '@/domain/tasks';
 import { boardColumns, type BoardTask, type TaskWork } from '@/domain/types';
 import { priorities } from '@/domain/priority';
+import { PROJECT_AREA_NAMES } from '@/domain/projectAreas';
 import { Chip, Panel } from '@/ui';
 import { Example, Section } from '@/gallery/chrome';
 import { RUN_SCENARIOS } from '@/gallery/runScenarios';
@@ -229,6 +230,7 @@ export function TaskCardsGalleryPage() {
       waitsFor: index % 3 === 0 ? ['GC-10', 'GC-11'] : [],
       fixes: index % 4 === 1 ? ['GC-9'] : [],
       blocksCount: index % 5 === 2 ? 3 : 0,
+      areas: PROJECT_AREA_NAMES.slice(0, index % 4),
     };
   });
 

@@ -27,7 +27,7 @@ function chooseAction(name: string | RegExp) {
 }
 
 describe('BoardsView', () => {
-  it('renders Jira-style story swimlanes by default and switches to flat All tasks view', () => {
+  it('renders Jira-style story swimlanes by default and switches to the Status view', () => {
     const onSelectBoard = vi.fn();
     const onOpenRun = vi.fn();
 
@@ -37,7 +37,7 @@ describe('BoardsView', () => {
       </PrototypeStoreProvider>,
     );
 
-    expect(screen.getByRole('button', { name: 'Grouped by story' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Story' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('region', { name: 'Story: Modular Feature Architecture' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Story: Visual Gallery & Theme Tokens' })).toBeInTheDocument();
 
@@ -48,8 +48,8 @@ describe('BoardsView', () => {
     expect(screen.getByRole('meter', { name: 'Modular Feature Architecture progress' })).toHaveAttribute('aria-valuenow', '25');
     expect(screen.getByRole('meter', { name: 'Visual Gallery & Theme Tokens progress' })).toHaveAttribute('aria-valuenow', '50');
 
-    fireEvent.click(screen.getByRole('button', { name: 'All tasks' }));
-    expect(screen.getByRole('button', { name: 'All tasks' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Status' }));
+    expect(screen.getByRole('button', { name: 'Status' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('region', { name: 'All tasks Done' })).toBeInTheDocument();
     expect(
       within(screen.getByRole('region', { name: 'All tasks Done' })).getByText('Add Switch contrast in dark mode'),
@@ -96,6 +96,58 @@ describe('BoardsView', () => {
     expect(first).toHaveFocus();
   });
 
+  it('shows the key, title, story and area of a card in this order', () => {
+    render(
+      <PrototypeStoreProvider>
+        <BoardsView boardId="brd-1" onSelectBoard={vi.fn()} onOpenRun={vi.fn()} />
+      </PrototypeStoreProvider>,
+    );
+    const textOf = (title: string) => screen.getByRole('group', { name: title }).textContent;
+
+    expect(textOf('Extract AI Limits header widget')).toMatch(/^ND-6P2Extract AI Limits header widgetui/);
+    fireEvent.click(screen.getByRole('button', { name: 'Status' }));
+    expect(textOf('Extract AI Limits header widget')).toMatch(/^ND-6P2Extract AI Limits header widgetModular Feature Architectureui/);
+    expect(textOf('Build standalone component gallery')).toMatch(
+      /^ND-7P1Build standalone component galleryModular Feature ArchitectureBlocks 1 task/,
+    );
+  });
+
+  it('groups tasks by priority, and moves a task to its new priority', () => {
+    render(
+      <PrototypeStoreProvider>
+        <BoardsView boardId="brd-1" onSelectBoard={vi.fn()} onOpenRun={vi.fn()} />
+      </PrototypeStoreProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Priority' }));
+    const lanes = screen.getAllByRole('region', { name: /^Priority: / }).map((lane) => lane.getAttribute('aria-label'));
+    expect(lanes).toEqual(['Priority: P0', 'Priority: P1', 'Priority: P2', 'Priority: P3', 'Priority: No priority']);
+
+    const title = 'Quick capture form in top bar';
+    expect(within(screen.getByRole('region', { name: 'P2 Doing' })).getByText(title)).toBeInTheDocument();
+    chooseValue(screen.getByRole('combobox', { name: `Priority of ${title}` }), 'P0');
+    expect(within(screen.getByRole('region', { name: 'P0 Doing' })).getByText(title)).toBeInTheDocument();
+  });
+
+  it('lists tasks by status, and by priority inside a status', () => {
+    render(
+      <PrototypeStoreProvider>
+        <BoardsView boardId="brd-1" onSelectBoard={vi.fn()} onOpenRun={vi.fn()} />
+      </PrototypeStoreProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'List' }));
+    const table = within(screen.getByRole('table', { name: 'Tasks of the board' }));
+    expect(table.getAllByRole('rowheader').map((group) => group.textContent)).toEqual([
+      'Review2',
+      'Doing4',
+      'Ready3',
+      'Waiting3',
+      'Done13',
+    ]);
+    const priorities = table.getAllByRole('combobox', { name: /^Priority of / }).map((picker) => picker.getAttribute('data-value'));
+    expect(priorities).toHaveLength(25);
+    expect(priorities.slice(0, 12)).toEqual(['P0', 'P1', 'P1', 'P2', 'P2', 'P2', 'P1', 'P2', 'none', 'P2', 'P3', 'P3']);
+  });
+
   it('puts tasks without a story in their own row, and shows the story on a card only when the row does not', () => {
     render(
       <PrototypeStoreProvider>
@@ -118,7 +170,7 @@ describe('BoardsView', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }));
     expect(screen.queryByRole('group', { name: 'Remove the old image' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'All tasks' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Status' }));
     expect(card('Freeze the list of changes').getByText('Ship v0.2')).toBeInTheDocument();
     expect(card('Remove the old image').queryByRole('img', { name: 'Story' })).not.toBeInTheDocument();
   });
@@ -145,6 +197,7 @@ describe('BoardsView', () => {
     dragWithMouse(column('Waiting').getByText(waiting), screen.getByRole('region', { name: 'Modular Feature Architecture Ready' }));
     fireEvent.click(column('Waiting').getByText(waiting));
     expect(column('Waiting').getByText(waiting)).toBeInTheDocument();
+    expect(column('Waiting').getByText('Blocked')).toBeInTheDocument();
     chooseValue(column('Waiting').getByRole('combobox', { name: `Assignee of ${waiting}` }), 'agent');
     expect(column('Waiting').queryByRole('button', { name: "Let's start?" })).not.toBeInTheDocument();
 
@@ -154,6 +207,7 @@ describe('BoardsView', () => {
     );
     fireEvent.click(column('Done').getByText('Build standalone component gallery'));
     expect(column('Ready').getByText(waiting)).toBeInTheDocument();
+    expect(column('Ready').queryByText('Blocked')).not.toBeInTheDocument();
     expect(column('Ready').getByRole('button', { name: "Let's start?" })).toBeInTheDocument();
     chooseValue(column('Ready').getByRole('combobox', { name: `Assignee of ${waiting}` }), 'you');
     expect(column('Ready').queryByRole('button', { name: "Let's start?" })).not.toBeInTheDocument();

@@ -14,6 +14,7 @@ const tab = (name: string | RegExp) => (page: Page) => page.getByRole('tab', { n
 
 const RUN_TABS = ['chat', 'report', 'overview', 'plan', 'decisions', 'stream', 'changes', 'effort', 'issues'];
 
+const boardView = (name: string) => (page: Page) => page.getByRole('group', { name: 'Board view' }).getByRole('button', { name }).click();
 const boardAction = (name: string | RegExp) => async (page: Page) => {
   await press('Board actions')(page);
   await page.getByRole('menuitem', { name }).click();
@@ -129,8 +130,11 @@ export const pageStates: PageState[] = [
   { name: 'Skill, expected agents', route: 'library/code-review', open: press('Change agents') },
   { name: 'Skill, expected areas', route: 'library/design-review', open: press('Change areas') },
   { name: 'Skill without an expectation', route: 'library/repo-search' },
-  { name: 'Boards, grouped by story', route: 'boards', open: press('Grouped by story') },
-  { name: 'Boards, all tasks', route: 'boards', open: press('All tasks') },
+  ...['Story', 'Priority', 'Status', 'List'].map((name) => ({
+    name: `Boards, ${name}`,
+    route: 'boards',
+    open: boardView(name),
+  })),
   { name: 'Boards, tasks without a story', route: 'boards/brd-3' },
   { name: 'Boards, board actions', route: 'boards', open: press('Board actions'), closesOnEscape: '[data-popover]' },
   { name: 'Boards, new board', route: 'boards', open: boardAction('New board'), closesOnEscape: '[aria-label="New board name"]' },

@@ -28,7 +28,7 @@ const STATES_WITH_FIELDS = [
   'Run, request changes',
   'Stages',
   'Stage, implement',
-  'Boards, grouped by story',
+  'Boards, Story',
   'Boards, new board',
   'Boards, archived',
   'Boards, task details',

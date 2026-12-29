@@ -169,7 +169,7 @@ test('in reading mode the floating launcher leaves the book frame alone on a lap
 test('Boards All tasks keeps the column headings in view while the page scrolls', async ({ page }) => {
   await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/boards');
-  await page.getByRole('button', { name: 'All tasks' }).click();
+  await page.getByRole('button', { name: 'Status', exact: true }).click();
   const heading = page.getByRole('region', { name: 'All tasks Waiting' }).locator('header');
   const scroller = page.locator('.workspace-scroll:visible');
   await scroller.evaluate((el) => el.scrollTo(0, 400));

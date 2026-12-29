@@ -4,8 +4,8 @@ import { laptop, phone, tabletLandscape, tabletPortrait } from './screens';
 const STORY = 'Modular Feature Architecture';
 const TASK = 'Add Playwright visual smoke test';
 const LAYOUTS = [
-  { button: 'Grouped by story', regions: STORY },
-  { button: 'All tasks', regions: 'All tasks' },
+  { button: 'Story', regions: STORY },
+  { button: 'Status', regions: 'All tasks' },
 ] as const;
 const HOLD_MS = 600;
 
@@ -19,7 +19,7 @@ async function openBoard(page: Page, size: { width: number; height: number }, la
   await page.setViewportSize(size);
   await page.clock.install({ time: 0 });
   await page.goto('/prototype.html#/boards');
-  await page.getByRole('button', { name: layout.button }).click();
+  await page.getByRole('button', { name: layout.button, exact: true }).click();
   await expect(cardIn(page, layout, 'Waiting')).toBeVisible();
   await page.clock.pauseAt(60_000);
 }

@@ -5,12 +5,14 @@ import { TaskDetailsDialog } from '@/features/task-details/TaskDetailsDialog';
 import type { Board, BoardTask, Story } from '@/domain/types';
 import { PageHeader } from '@/ui';
 import { useBoardLists } from '@/features/board-lists/useBoardLists';
-import { TaskCard, type RunFileTarget } from '@/features/task-card/TaskCard';
+import type { RunFileTarget } from '@/features/task-card/TaskCard';
 import { BoardSummary } from '@/features/board-summary/BoardSummary';
 import { ActiveBoardTabs, BoardsArchive, NoActiveBoard } from './BoardsNavigation';
 import { useBoardCards } from '@/features/board-cards/useBoardCards';
 import { storyLaneIds } from '@/features/board-layouts/StoryGrid';
-import { BoardGroupingButtons, BoardTasks, type BoardGrouping } from './BoardParts';
+import { priorityLaneIds } from '@/features/board-priorities/PriorityGrid';
+import { BoardViewButtons, type BoardView } from '@/features/board-views/BoardViewButtons';
+import { BoardTasks } from './BoardParts';
 import { useBoardsStore } from '@/store/boards';
 
 export interface BoardsViewProps {
@@ -45,10 +47,15 @@ function useLaneCollapse(laneIds: readonly string[]) {
   return { collapsedLanes, allCollapsed, toggleLane, toggleAllLanes };
 }
 
+function laneIdsOf(view: BoardView, stories: readonly Story[], tasks: readonly BoardTask[]): string[] {
+  if (view === 'story') return storyLaneIds(stories, tasks);
+  return view === 'priority' ? priorityLaneIds(tasks) : [];
+}
+
 export function BoardsView({ back, boardId, taskId, onSelectBoard, onOpenRun }: BoardsViewProps) {
   const { stories, tasks, unarchiveBoard } = useBoardsStore();
   const [detailsTaskId, setDetailsTaskId] = useState<string | null>(null);
-  const [groupBy, setGroupBy] = useState<BoardGrouping>('stories');
+  const [view, setView] = useState<BoardView>('story');
   const [showArchived, setShowArchived] = useState(false);
   const [taskQuery, setTaskQuery] = useState('');
   const { columnOf, columnDropProps, getCardProps, needsYou, tasksInColumn } = useBoardCards({
@@ -62,7 +69,7 @@ export function BoardsView({ back, boardId, taskId, onSelectBoard, onOpenRun }: 
   const boardStories = stories.filter((story) => story.boardId === activeBoard?.id);
   const storyById = new Map<string | null, Story>(boardStories.map((story) => [story.id, story]));
   const boardTasks = tasks.filter((task) => task.boardId === activeBoard?.id);
-  const laneIds = groupBy === 'stories' ? storyLaneIds(boardStories, boardTasks) : [];
+  const laneIds = laneIdsOf(view, boardStories, boardTasks);
   const { collapsedLanes, allCollapsed, toggleLane, toggleAllLanes } = useLaneCollapse(laneIds);
   const toggleArchived = () => setShowArchived((prev) => !prev);
   const closeArchived = () => setShowArchived(false);
@@ -84,7 +91,7 @@ export function BoardsView({ back, boardId, taskId, onSelectBoard, onOpenRun }: 
   return (
     <div className="space-y-4">
       {back}
-      <PageHeader title="Boards" actions={<BoardGroupingButtons groupBy={groupBy} onChange={setGroupBy} />} />
+      <PageHeader title="Boards" actions={<BoardViewButtons view={view} onChange={setView} />} />
 
       <ActiveBoardTabs
         activeBoard={activeBoard}
@@ -109,7 +116,7 @@ export function BoardsView({ back, boardId, taskId, onSelectBoard, onOpenRun }: 
 
       <BoardTasks
         board={activeBoard}
-        groupBy={groupBy}
+        view={view}
         stories={boardStories}
         storyById={storyById}
         tasks={boardTasks}
@@ -121,7 +128,7 @@ export function BoardsView({ back, boardId, taskId, onSelectBoard, onOpenRun }: 
         columnOf={columnOf}
         tasksInColumn={tasksInColumn}
         columnDropProps={columnDropProps}
-        renderCard={(task, storyTitle) => <TaskCard key={task.id} storyTitle={storyTitle} {...getCardProps(task)} />}
+        getCardProps={getCardProps}
       />
 
       {detailsTaskId ? <TaskDetailsDialog taskId={detailsTaskId} onClose={() => setDetailsTaskId(null)} /> : null}

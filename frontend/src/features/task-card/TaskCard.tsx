@@ -1,10 +1,12 @@
 import { FileText } from 'lucide-react';
 import { useEffect, useRef, type PointerEvent } from 'react';
 import { runStatus } from '@/domain/format';
+import type { ProjectArea } from '@/domain/projectAreas';
+import { AreaLabels } from '@/features/area-labels/AreaLabels';
 import type { BoardColumn, BoardTask, Run, TaskAssignee, TaskPlan } from '@/domain/types';
 import { isStartColumn } from '@/domain/tasks';
 import { AssigneePicker, type AssigneePickerProps } from '@/features/task-assignee/AssigneePicker';
-import { HumanLabel, RobotBubble, cx, focusRing, type StatusTone, Panel } from '@/ui';
+import { Badge, HumanLabel, RobotBubble, cx, focusRing, type StatusTone, Panel } from '@/ui';
 import { TypeIcon } from '@/features/task-type/TypeIcon';
 import { StoryName } from '@/features/task-type/StoryName';
 import { DesignLink, type TaskDesign } from '@/features/design-parts/DesignLinks';
@@ -25,6 +27,7 @@ export interface TaskCardProps {
   storyTitle?: string;
   waitsFor: readonly string[];
   blocksCount: number;
+  areas: readonly ProjectArea[];
   fixes: readonly string[];
   designs: readonly TaskDesign[];
   targeted?: boolean;
@@ -62,7 +65,7 @@ function TaskAssigneeField({ task, column, onAssign }: OwnerProps) {
   return task.work.kind === 'human' ? <HumanLabel /> : null;
 }
 
-function TaskOwner(props: OwnerProps) {
+export function TaskOwner(props: OwnerProps) {
   return (
     <>
       <TaskAssigneeField {...props} />
@@ -94,6 +97,20 @@ function RunFileButton({ run, column, onOpenRun }: { run: Run | null; column: Bo
   );
 }
 
+type TaskLabelsProps = Pick<TaskCardProps, 'areas' | 'blocksCount' | 'waitsFor' | 'column'>;
+
+export function TaskLabels({ areas, blocksCount, waitsFor, column }: TaskLabelsProps) {
+  const blocked = waitsFor.length > 0 && column !== 'done';
+  if (areas.length === 0 && blocksCount <= 0 && !blocked) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      <AreaLabels areas={areas} />
+      {blocked ? <Badge tone="danger">Blocked</Badge> : null}
+      <BottleneckBadge count={blocksCount} />
+    </div>
+  );
+}
+
 function useFocusWhenTargeted(targeted: boolean | undefined) {
   const card = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -109,6 +126,7 @@ export function TaskCard({
   storyTitle,
   waitsFor,
   blocksCount,
+  areas,
   fixes,
   designs,
   targeted,
@@ -155,9 +173,7 @@ export function TaskCard({
           {task.title}
         </button>
         <StoryName title={storyTitle} />
-        <div className="self-start empty:hidden">
-          <BottleneckBadge count={blocksCount} />
-        </div>
+        <TaskLabels {...{ areas, blocksCount, waitsFor, column }} />
         <KeyList label="waits for" keys={waitsFor} />
         <KeyList label="fixes" keys={fixes} />
       </div>

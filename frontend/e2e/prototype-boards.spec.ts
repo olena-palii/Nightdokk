@@ -3,7 +3,7 @@ import { phone, tabletLandscape, tabletPortrait } from './screens';
 
 const TABLETS = [tabletPortrait, tabletLandscape] as const;
 
-const LAYOUTS = ['Grouped by story', 'All tasks'] as const;
+const LAYOUTS = ['Story', 'Status'] as const;
 
 const STORIES = [
   'Modular Feature Architecture',
@@ -17,7 +17,7 @@ const STORIES = [
 async function openBoard(page: Page, size: { width: number; height: number }, layout: (typeof LAYOUTS)[number]) {
   await page.setViewportSize(size);
   await page.goto('/prototype.html#/boards');
-  await page.getByRole('button', { name: layout }).click();
+  await page.getByRole('button', { name: layout, exact: true }).click();
   await expect(page.locator('main:visible [data-column]').first()).toBeVisible();
 }
 
@@ -55,7 +55,7 @@ for (const layout of LAYOUTS) {
   test(`the Done heading stays in view while the page scrolls in ${layout}`, async ({ page }) => {
     await openBoard(page, tabletLandscape, layout);
     const heading =
-      layout === 'All tasks'
+      layout === 'Status'
         ? page.getByRole('region', { name: 'All tasks Done' }).locator('header')
         : page.locator('main:visible .stick-below-head').getByText('Done', { exact: true });
     const scroller = page.locator('.workspace-scroll:visible');
@@ -69,7 +69,7 @@ for (const layout of LAYOUTS) {
 }
 
 test('story titles are not cut off on a phone', async ({ page }) => {
-  await openBoard(page, phone, 'Grouped by story');
+  await openBoard(page, phone, 'Story');
   const titles = page
     .getByRole('region', { name: /^Story: / })
     .getByText(
