@@ -7,6 +7,7 @@ function overview(runId: string) {
   render(
     <PrototypeStoreProvider>
       <AgentsView
+        onOpenSetup={() => {}}
         tab="orchestrators"
         selectedRunId={runId}
         detailTab="overview"

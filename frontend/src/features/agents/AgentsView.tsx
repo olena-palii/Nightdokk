@@ -6,6 +6,7 @@ import { workingRuns } from '@/domain/runCounts';
 
 import type { Run } from '@/domain/types';
 import { Plus } from 'lucide-react';
+import { SetupButton } from '@/features/agent-setup/SetupButton';
 import { NewRunDialog } from '@/features/new-run/NewRunDialog';
 import { Button, Input, PageHeader, Tabs, type TabItem } from '@/ui';
 import { RunSplit } from './RunSplit';
@@ -23,6 +24,7 @@ export interface AgentsViewProps {
   onSelectRun: (runId: string | null, tab?: DetailTab) => void;
   onDetailTabChange: (tab: DetailTab) => void;
   onOpenFullPage: (runId: string) => void;
+  onOpenSetup: () => void;
 }
 
 type AttentionLists = Record<'requests' | 'ready', readonly Run[]>;
@@ -52,11 +54,13 @@ function emptyMessage({ tab, term }: RunFilter): string {
 }
 
 function AgentsHeader({
+  onOpenSetup,
   onCreate,
   runOpen,
   query,
   onQuery,
 }: {
+  onOpenSetup: () => void;
   onCreate: () => void;
   runOpen: boolean;
   query: string;
@@ -65,9 +69,10 @@ function AgentsHeader({
   return (
     <PageHeader
       title="Agents"
-      actionsClassName={runOpen ? 'max-sm:hidden lg:flex-nowrap' : 'lg:flex-nowrap'}
+      actionsClassName={runOpen ? 'max-sm:hidden flex-nowrap' : 'min-[400px]:flex-nowrap'}
       actions={
         <>
+          <SetupButton onClick={onOpenSetup} />
           <Button variant="primary" size="sm" aria-haspopup="dialog" onClick={onCreate}>
             <Plus size={14} aria-hidden="true" /> Create new
           </Button>
@@ -93,6 +98,7 @@ export function AgentsView({
   onSelectRun,
   onDetailTabChange,
   onOpenFullPage,
+  onOpenSetup,
 }: AgentsViewProps) {
   const { visibleRuns, startRun } = useVisibleRuns();
   const attention = useAttention();
@@ -122,7 +128,13 @@ export function AgentsView({
 
   return (
     <section aria-label="Agents" className="flex h-full min-h-0 flex-col">
-      <AgentsHeader onCreate={() => setCreating(true)} runOpen={selectedRun !== null} query={query} onQuery={setQuery} />
+      <AgentsHeader
+        onOpenSetup={onOpenSetup}
+        onCreate={() => setCreating(true)}
+        runOpen={selectedRun !== null}
+        query={query}
+        onQuery={setQuery}
+      />
 
       <RunSplit
         header={

@@ -1,6 +1,6 @@
 import { Glyph } from './Glyph';
-import type { OwnedPage } from './crewRegistry';
+import type { NavPage } from './crewRegistry';
 
-export function PageIcon({ page }: { page: OwnedPage }) {
+export function PageIcon({ page }: { page: NavPage }) {
   return <Glyph name={page} size={20} page={page} />;
 }

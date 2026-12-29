@@ -105,8 +105,7 @@ export function App() {
     <StoreProviders slices={stores}>
       <AppShell
         pageKey={page}
-        settingsActive={page === 'settings'}
-        onSettings={open(SETTINGS_HASH)}
+        settings={{ active: page === 'settings', onOpen: open(SETTINGS_HASH) }}
         summary={<ConnectedDevicesCount onOpen={() => openSettingsSection('remote-access')} />}
         groups={navGroups(page)}
         footerLinks={<MapLink href="/prototype.html">Open prototype</MapLink>}

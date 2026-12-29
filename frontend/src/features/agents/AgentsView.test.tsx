@@ -22,6 +22,7 @@ function AgentsViewHarness({
 
   return (
     <AgentsView
+      onOpenSetup={() => {}}
       tab={tab}
       selectedRunId={selectedRunId}
       detailTab={detailTab}
