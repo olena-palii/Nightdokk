@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { changedIn, lineAt } from '@/domain/designLines';
 import type { Design } from '@/domain/designs';
 import { currentVersion, lastApproval, numberedVersions, type NumberedVersion } from '@/domain/designText';
@@ -23,15 +23,6 @@ function baseOf({ number, comparedFrom }: OpenVersion, latest: number, approved:
 }
 
 export type OpenedPlace = NonNullable<Extract<PrototypeRoute, { page: 'designs' }>['place']>;
-
-function useMarkedInView(marked: readonly string[]) {
-  const text = useRef<HTMLElement>(null);
-  const wanted = marked.length > 0;
-  useEffect(() => {
-    if (wanted) text.current?.querySelector('.marked-line')?.scrollIntoView({ block: 'center' });
-  }, [wanted]);
-  return text;
-}
 
 function linesOf(design: Design, place: OpenedPlace | undefined, shown: number): string[] {
   return place?.version === shown ? place.lines.map((line) => lineAt(design, { version: shown, line })).filter(Boolean) : [];
@@ -72,7 +63,6 @@ export function DesignVersions({ design, place }: { design: Design; place?: Open
   const [opened, setOpened] = useState<OpenVersion>({ number: firstShown(latest, place), comparedFrom: null });
   const [comparing, setComparing] = useState(place === undefined);
   const marked = linesOf(design, place, opened.number);
-  const section = useMarkedInView(marked);
   const shown = versions.find(({ number }) => number === opened.number);
   if (!shown) return null;
   const others = versions.filter((version) => version !== shown);
@@ -84,7 +74,7 @@ export function DesignVersions({ design, place }: { design: Design; place?: Open
   const mark = ({ number }: NumberedVersion) => (number === approved ? 'Approved' : undefined);
   return (
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
-      <section ref={section} aria-label="Version" className="min-w-0 space-y-3">
+      <section aria-label="Version" className="min-w-0 space-y-3">
         <VersionHead
           number={shown.number}
           latest={latest}
