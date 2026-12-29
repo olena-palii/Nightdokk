@@ -11,6 +11,7 @@ const MAP_ENTRIES: Record<string, NavPage> = {
   'Project docs': 'docs',
   Agents: 'agents',
   Sessions: 'sessions',
+  Managers: 'managers',
   'Agents & Skills': 'library',
   Boards: 'boards',
   Issues: 'issues',

@@ -83,6 +83,12 @@ function families(route: PrototypeRoute, counts: NavCounts): NavGroup[] {
           tone: 'attention',
         },
         { page: 'sessions', label: 'Sessions', route: sessionsRoute('active'), active: route.page === 'sessions' },
+        {
+          page: 'managers',
+          label: 'Managers',
+          route: { page: 'managers', managerId: null },
+          active: route.page === 'managers',
+        },
       ],
     },
     {
