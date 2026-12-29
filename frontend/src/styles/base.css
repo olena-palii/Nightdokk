@@ -147,9 +147,6 @@
     --color-text-muted: var(--token-text-secondary);
     --color-text-faint: var(--token-text-secondary);
   }
-  .stage-skipped {
-    background-image: repeating-linear-gradient(130deg, transparent 0 4px, var(--color-border) 4px 5px);
-  }
 }
 @media (max-width: 640px) {
   .page-head h1 {

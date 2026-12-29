@@ -61,11 +61,10 @@ export { RobotBubble, type RobotBubbleProps } from './RobotBubble';
 export { DockMark, type WorkspaceNavGroup, type WorkspaceNavItem } from './DockMark';
 export {
   STAGE_BOX_LABELS,
-  StageTrack,
   /** @galleryOnly */
   type StageTrackItem,
 } from './StageTrack';
-export { StageBar, StageNames, RunSignal } from './StageBar';
+export { StageBar } from './StageBar';
 export { Switch, type SwitchProps } from './Switch';
 export {
   Table,

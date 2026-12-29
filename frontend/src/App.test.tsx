@@ -5,7 +5,6 @@ import { chooseDesign, startDesign } from '@/features/appearance/design';
 import { App } from './App';
 
 let settings: Record<string, unknown>;
-let runs: unknown[];
 let remoteAccess: {
   enabled: boolean;
   available: boolean;
@@ -60,21 +59,6 @@ const behindByOne = {
   missing: [{ commit: 'c41e7a95d20b', short_commit: 'c41e7a9', title: 'fix: repair the list' }],
 };
 
-const waitingRun = {
-  kind: 'workflow',
-  id: '1',
-  title: 'Fix the build',
-  state: 'waiting_input',
-  reason: null,
-  stage: 'work',
-  current_step_id: 'plan',
-  usage: { input_tokens: 10, output_tokens: 5, cache_read_tokens: 0, cache_write_tokens: 0 },
-  created_at: '2026-01-01T10:00:00Z',
-  started_at: '2026-01-01T10:00:00Z',
-  finished_at: null,
-  updated_at: '2026-01-01T10:05:00Z',
-};
-
 function reply(body: unknown, status = 200) {
   return Promise.resolve(new Response(JSON.stringify(body), { status }));
 }
@@ -105,12 +89,10 @@ describe('the product Settings page', () => {
       '/api/updates': currentVersion,
       '/api/updates/installation': notStarted,
     };
-    runs = [];
     remoteAccess = { enabled: false, available: false, problem: null, unused_link: null, on_this_computer: true, devices: [] };
     window.localStorage.clear();
     window.location.hash = '';
     vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
-      if (url.startsWith('/api/runs')) return reply(runs);
       if (url === '/api/remote-access/links') {
         remoteAccess = { ...remoteAccess, unused_link: tablet.id };
         return reply({ device_id: tablet.id, url: LINK, expires_at: new Date(Date.now() + 600_000).toISOString() }, 201);
@@ -869,8 +851,7 @@ describe('the product Settings page', () => {
     };
     const removals = vi.fn();
     vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
-      if (init?.method !== 'DELETE')
-        return reply(url.startsWith('/api/remote-access') ? remoteAccess : url.startsWith('/api/runs') ? runs : settings[url]);
+      if (init?.method !== 'DELETE') return reply(url.startsWith('/api/remote-access') ? remoteAccess : settings[url]);
       removals(url);
       return new Promise(() => {});
     });
@@ -992,18 +973,31 @@ describe('the product Settings page', () => {
     vi.useRealTimers();
   });
 
-  it('starts on Agents and leads back there from Settings', async () => {
-    runs = [waitingRun];
+  it('starts on Agents, says that it is not implemented yet, and leads back there from Settings', async () => {
+    const notImplemented = () => screen.getByText('This page is not implemented yet.');
     render(<App />);
-    expect(await screen.findByText('Fix the build')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Agents' })).toBeInTheDocument();
+    expect(notImplemented()).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start a run' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     await screen.findByRole('heading', { name: 'Settings' });
+    expect(notImplemented()).not.toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Agents' }));
-    expect(await screen.findByText('Fix the build')).toBeInTheDocument();
+    expect(window.location.hash).toBe('#/agents');
+    expect(await screen.findByRole('heading', { name: 'Agents' })).toBeVisible();
   });
 
-  it('lists only the pages that work, each once', () => {
+  it.each(['#/agents', '#/agents/orchestrators?filter=finished', '#/agents/orchestrators/an-old-run/chat'])(
+    'opens the same page from the older address %s',
+    (address) => {
+      window.location.hash = address;
+      render(<App />);
+      expect(screen.getByText('This page is not implemented yet.')).toBeInTheDocument();
+    },
+  );
+
+  it('lists Agents once in the menu', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
     for (const name of ['Pages', 'Main']) {
@@ -1026,24 +1020,5 @@ describe('the product Settings page', () => {
     window.location.hash = '#/nowhere';
     render(<App />);
     expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
-  });
-
-  it('lists the runs, counts those that need you in the page title, and keeps the filter in the address', async () => {
-    runs = [waitingRun];
-    window.location.hash = '#/agents/orchestrators?filter=needs-you';
-    render(<App />);
-    expect(await screen.findByText('Waiting for your approval of step plan')).toBeInTheDocument();
-    await act(async () => {});
-    expect(document.title).toBe('(1) Nightdokk');
-    expect(screen.getByRole('button', { name: 'Needs you', pressed: true })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Finished', pressed: false }));
-    expect(window.location.hash).toBe('#/agents/orchestrators?filter=finished');
-  });
-
-  it('says there is no live connection when the runs cannot be read', async () => {
-    window.location.hash = '#/agents/orchestrators';
-    vi.stubGlobal('fetch', () => reply({ detail: 'down' }, 503));
-    render(<App />);
-    expect(await screen.findByText(/No live connection/)).toBeInTheDocument();
   });
 });

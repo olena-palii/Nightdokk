@@ -1,4 +1,4 @@
-import { InProgressIcon, STAGE_BOX_LABELS, StageBar, StageTrack, stageBoxStates, type StageBoxState, type StageTrackItem } from '@/ui';
+import { InProgressIcon, STAGE_BOX_LABELS, StageBar, stageBoxStates, type StageBoxState, type StageTrackItem } from '@/ui';
 import { Example, Section } from '@/gallery/chrome';
 
 const STAGE_DEMO_LABELS = ['Work', 'G1 Checks', 'G2 Review', 'You'] as const;
@@ -44,17 +44,6 @@ export function StageTrackPage() {
           <div className="w-56">
             <StageBar items={repeatedTrack(3)} />
           </div>
-        </Example>
-      </Section>
-
-      <Section title="Run details" className="flex-col items-stretch">
-        {stageBoxStates.map((state) => (
-          <Example key={state} title={STAGE_BOX_LABELS[state]}>
-            <StageTrack items={trackWithCurrent(state)} />
-          </Example>
-        ))}
-        <Example title="Third attempt">
-          <StageTrack items={repeatedTrack(3)} />
         </Example>
       </Section>
     </div>

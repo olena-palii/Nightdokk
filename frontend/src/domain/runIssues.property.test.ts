@@ -1,25 +1,21 @@
 import fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
-import { ISSUE_LIMITS, tagProblem } from './runIssues';
+import { describe, it } from 'vitest';
+import { originLine } from './runIssues';
 
-describe('tagProblem', () => {
-  it('accepts any list within the limits', () => {
-    fc.assert(
-      fc.property(fc.array(fc.string({ maxLength: ISSUE_LIMITS.tag }), { maxLength: ISSUE_LIMITS.tags }), (tags) => {
-        expect(tagProblem(tags)).toBeNull();
-      }),
-    );
-  });
+const origin = fc.record({ stage: fc.string(), step: fc.string(), agent: fc.uuid(), version: fc.integer({ min: 1 }) });
 
-  it('names the tags in its message when there are too many or one is too long', () => {
+describe('originLine', () => {
+  it('names the stage, the step and the version in this order, and leaves the agent out', () => {
     fc.assert(
-      fc.property(fc.array(fc.string({ maxLength: 5 }), { minLength: ISSUE_LIMITS.tags + 1, maxLength: ISSUE_LIMITS.tags + 5 }), (tags) => {
-        expect(tagProblem(tags)).toMatch(/^Tags:/);
-      }),
-    );
-    fc.assert(
-      fc.property(fc.string({ minLength: ISSUE_LIMITS.tag + 1, maxLength: ISSUE_LIMITS.tag + 20 }), (tag) => {
-        expect(tagProblem([tag])).toMatch(/^Tags:/);
+      fc.property(origin, (given) => {
+        const line = originLine(given);
+        const rest = line.slice(given.stage.length);
+        return (
+          line.startsWith(given.stage) &&
+          rest.includes(given.step) &&
+          line.endsWith(`v${String(given.version)}`) &&
+          !line.includes(given.agent)
+        );
       }),
     );
   });
