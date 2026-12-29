@@ -15,7 +15,7 @@ function OpenedText({ open: { doc, docs, project } }: { open: OpenDocs }) {
   if (doc && project) return <DocText key={`${project.id} ${doc.path}`} doc={doc} docs={docs} projectId={project.id} />;
   return (
     <Panel>
-      <EmptyState>There is no such document.</EmptyState>
+      <EmptyState>{docs.length === 0 ? 'This project has no documents yet.' : 'There is no such document.'}</EmptyState>
     </Panel>
   );
 }
