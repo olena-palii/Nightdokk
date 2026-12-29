@@ -108,6 +108,9 @@ class TurnPodman:
             self._containers[container_id] = replace(found, network_open=False)
         return None
 
+    def remove_abandoned_networks(self) -> None:
+        return
+
     def inspect_container(self, container_id: str) -> ContainerInfo:
         self._call("inspect")
         if container_id not in self._containers:

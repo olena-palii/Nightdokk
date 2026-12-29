@@ -6,10 +6,10 @@ from uuid import uuid4
 
 import pytest
 
-from nightdokk.adapters.podman import LocalPodmanNode, PodmanLimits
+from nightdokk.adapters.podman import SESSION_LABEL, LocalPodmanNode, PodmanLimits
 from nightdokk.adapters.podman_commands import PodmanCommands
 from nightdokk.core.egress import EgressPolicy
-from nightdokk.core.ports import ContainerSpec
+from nightdokk.core.ports import ContainerSpec, NodeTimeoutError
 
 IMAGE = os.environ.get("NIGHTDOKK_SMOKE_IMAGE", "")
 PODMAN = shutil.which("podman")
@@ -109,3 +109,42 @@ def test_a_container_that_never_started_is_recognised_and_cannot_start_later(
     assert node.list_managed_containers() == []
     with pytest.raises(subprocess.CalledProcessError):
         _podman(podman, "start", left.id)
+
+
+def test_what_a_cut_off_launch_left_is_found_and_removed(tmp_path: Path) -> None:
+    assert PODMAN is not None
+    podman = PODMAN
+    instance, agents = uuid4(), list[str]()
+
+    def cut_off(arguments: tuple[str, ...]) -> str:
+        if arguments[1] == "rm" or f"{SESSION_LABEL}={cut.session_id}" in arguments:
+            raise NodeTimeoutError
+        return _podman(*arguments)
+
+    def left(kind: tuple[str, ...]) -> list[str]:
+        label = f"label=nightdokk.instance_id={instance}"
+        return _podman(podman, *kind, "--quiet", "--filter", label).split()
+
+    command, policy = ("/bin/sh", "-c", "sleep 60"), EgressPolicy(frozenset())
+    cut, kept = (
+        ContainerSpec(uuid4(), uuid4(), IMAGE, tmp_path, tmp_path, command, None, policy)
+        for _ in range(2)
+    )
+    limits = PodmanLimits(min_free_bytes=0)
+    node = LocalPodmanNode(Path(podman), instance, limits=limits)
+    broken = LocalPodmanNode(
+        Path(podman), instance, limits=limits, commands=PodmanCommands(cut_off)
+    )
+    try:
+        agents.append(node.start_container(kept))
+        with pytest.raises(NodeTimeoutError):
+            broken.start_container(cut)
+        assert (len(left(("network", "ls"))), len(left(("ps", "--all")))) == (2, 3)
+        node.remove_abandoned_networks()
+        assert (len(left(("network", "ls"))), len(left(("ps", "--all")))) == (1, 2)
+        assert node.inspect_container(agents[0]).running
+    finally:
+        for agent in agents:
+            node.discard_container(agent)
+        node.remove_abandoned_networks()
+    assert (left(("network", "ls")), left(("ps", "--all"))) == ([], [])

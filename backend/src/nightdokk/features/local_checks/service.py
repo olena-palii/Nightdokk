@@ -10,6 +10,7 @@ from threading import Event, Lock, Timer
 from typing import Protocol
 from uuid import UUID, uuid4
 
+from nightdokk.app.containers_in_use import ContainersInUse
 from nightdokk.app.egress import manifest_names
 from nightdokk.app.session_host import SessionStorage, Spawn
 from nightdokk.core.egress import egress_policy
@@ -38,6 +39,9 @@ class CheckHost(Protocol):
 
     @property
     def spawn(self) -> Spawn: ...
+
+    @property
+    def in_use(self) -> ContainersInUse: ...
 
 
 class StartGatePort(Protocol):
@@ -166,7 +170,8 @@ class LocalChecks:
                 provider=None,
                 egress=egress,
             )
-            finished = self._container(spec)
+            with self._host.in_use.using(check_id):
+                finished = self._container(spec)
         finally:
             if folder.exists():
                 shutil.rmtree(folder)

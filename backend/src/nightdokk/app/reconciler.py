@@ -32,7 +32,7 @@ class StartupReconciler:
             self._sessions.reattach(session, container)
         for missing in active.values():
             self._sessions.fail_missing_container(missing)
-        self.cleanup.stop_left_over()
+        self.cleanup.stop_unneeded()
         if stopped := ended - self.cleanup.sessions_not_stopped():
             self._sessions.logs.archive_left_over(stopped)
 

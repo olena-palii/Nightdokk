@@ -191,7 +191,7 @@ def test_a_report_that_could_not_be_saved_is_saved_before_the_container_is_remov
     assert _reports(service, session) == 1
 
 
-def test_only_a_check_container_left_from_before_a_restart_is_stopped(
+def test_a_check_container_left_from_before_a_restart_is_discarded(
     lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     service, session, execution, clock, _ = lifecycle
@@ -203,16 +203,13 @@ def test_only_a_check_container_left_from_before_a_restart_is_stopped(
         ContainerSpec(check, session.node_id, "image", folder, folder, ("sh",), "x", egress=egress)
     )
 
-    ContainerCleanup(service).stop_unneeded()
-    assert execution.stopped == []
-
     reconciler = StartupReconciler(service, execution)
     with monkeypatch.context() as patch:
-        patch.setattr(execution, "stop_container", _refuse)
+        patch.setattr(execution, "discard_container", _refuse)
         reconciler.reconcile()
     clock.offset += timedelta(seconds=10)
     reconciler.cleanup.stop_unneeded()
-    assert execution.stopped == ["2"]
+    assert (execution.discarded, execution.stopped) == (["2"], [])
 
 
 def test_a_container_that_is_being_started_is_left_alone(
@@ -530,40 +527,3 @@ def test_nothing_else_changes_the_containers_of_a_session_during_a_removal(
     assert changed == []
     service.change_containers(session.id, changed.append)
     assert len(changed) == 1
-
-
-def _check_container(lifecycle: Lifecycle) -> str:
-    service, session, execution, _, _ = lifecycle
-    folder = service.artifact_directory(session.id)
-    policy = EgressPolicy(frozenset())
-    return execution.start_container(
-        ContainerSpec(UUID(int=1), session.node_id, "image", folder, folder, ("sh",), "x", policy)
-    )
-
-
-def test_a_check_that_never_starts_is_discarded_after_the_next_removal(
-    lifecycle: Lifecycle,
-) -> None:
-    service, _, execution, _, _ = lifecycle
-    check = _check_container(lifecycle)
-    execution.unstarted.add(check)
-    cleanup = ContainerCleanup(service)
-    cleanup.remove_finished()
-    cleanup.stop_unneeded()
-    assert execution.discarded == []
-
-    cleanup.remove_finished()
-    cleanup.stop_unneeded()
-    assert execution.discarded == [check]
-
-
-def test_a_check_that_is_being_started_is_never_taken_for_a_leftover(lifecycle: Lifecycle) -> None:
-    service, _, execution, _, _ = lifecycle
-    check = _check_container(lifecycle)
-    cleanup = ContainerCleanup(service)
-    execution.unstarted.add(check)
-    cleanup.remove_finished()
-    cleanup.stop_unneeded()
-    execution.unstarted.clear()
-    cleanup.stop_unneeded()
-    assert (execution.discarded, execution.stopped, execution.removed) == ([], [], [])

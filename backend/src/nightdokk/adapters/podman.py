@@ -119,6 +119,10 @@ class _Listed(BaseModel):
     def started(self) -> bool:
         return self.State not in _UNSTARTED_STATES
 
+    @property
+    def is_proxy(self) -> bool:
+        return EGRESS_LABEL in self.Labels and SESSION_LABEL not in self.Labels
+
 
 _Listings = TypeAdapter(list[_Listed])
 
@@ -205,6 +209,7 @@ class LocalPodmanNode:
         self._instance_label = f"{INSTANCE_LABEL}={instance_id}"
         self._limits = limits
         self._commands = commands
+        self._launching: set[str] = set()
 
     def _invoke(self, *arguments: str) -> str:
         return self._commands.run((self._binary, *arguments))
@@ -224,6 +229,7 @@ class LocalPodmanNode:
                 *command,
             )
         network = f"nightdokk-egress-{uuid4()}"
+        self._launching.add(network)
         try:
             proxy = self._start_proxy(network, spec)
             graphics = {"DISPLAY": ":99"} if spec.needs_graphics else {}
@@ -257,6 +263,8 @@ class LocalPodmanNode:
             except (RuntimeError, OSError) as cleanup:
                 exc.add_note(f"Removing {network} failed too: {cleanup}")
             raise
+        finally:
+            self._launching.discard(network)
 
     def _mounts(self, spec: ContainerSpec, workspace: Path, artifacts: Path) -> tuple[str, ...]:
         provider_mount = (
@@ -326,8 +334,34 @@ class LocalPodmanNode:
         remove = ("rm", "--force", "--time", "0")
         self._invoke(*remove, "--ignore", "--", network)
         self._invoke(*remove, "--filter", f"label={EGRESS_LABEL}={network}")
-        if self._invoke("network", "ls", "--quiet", "--filter", f"name=^{network}$").strip():
-            self._invoke("network", "rm", "--", network)
+        if self._network_exists(network):
+            try:
+                self._invoke("network", "rm", "--", network)
+            except RuntimeError:
+                if self._network_exists(network):
+                    raise
+
+    def _network_exists(self, network: str) -> bool:
+        found = self._invoke("network", "ls", "--quiet", "--filter", f"name=^{network}$")
+        return bool(found.strip())
+
+    def remove_abandoned_networks(self) -> None:
+        label = f"label={self._instance_label}"
+        networks = set(self._invoke("network", "ls", "--quiet", "--filter", label).split())
+        networks |= {found.Labels[EGRESS_LABEL] for found in self._listed() if found.is_proxy}
+        networks -= self._launching
+        if networks:
+            networks -= {
+                found.Labels.get(EGRESS_LABEL) for found in self._listed() if not found.is_proxy
+            }
+        failures: list[Exception] = []
+        for network in networks:
+            try:
+                self._remove_egress(network)
+            except (RuntimeError, OSError) as exc:
+                failures.append(exc)
+        if failures:
+            raise ExceptionGroup("Not every abandoned network is removed", failures)
 
     def release_network(self, container_id: str) -> NetworkBlockedPayload | None:
         network = self._egress_network(container_id)
@@ -388,16 +422,18 @@ class LocalPodmanNode:
     def is_available(self) -> bool:
         return self._commands.answers((self._binary, "ps", "--quiet", "--last", "1"))
 
-    def list_managed_containers(self) -> list[ContainerInfo]:
-        listed = _Listings.validate_json(
-            self._invoke(
-                "ps", "--all", "--filter", f"label={self._instance_label}", "--format", "json"
-            )
+    def _listed(self) -> list[_Listed]:
+        label = f"label={self._instance_label}"
+        return _Listings.validate_json(
+            self._invoke("ps", "--all", "--filter", label, "--format", "json")
         )
+
+    def list_managed_containers(self) -> list[ContainerInfo]:
+        listed = self._listed()
         proxies = {
             container.Labels.get(EGRESS_LABEL)
             for container in listed
-            if container.running and SESSION_LABEL not in container.Labels
+            if container.running and container.is_proxy
         }
         return [
             ContainerInfo(

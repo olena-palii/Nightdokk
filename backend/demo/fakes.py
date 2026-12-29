@@ -58,6 +58,7 @@ class FakeExecutionNode:
         self.discarded: list[str] = []
         self.unstarted: set[str] = set()
         self.released: list[str] = []
+        self.networks_swept = 0
         self.blocked: NetworkBlockedPayload | None = None
         self.disk_full = False
         self.available = True
@@ -98,6 +99,10 @@ class FakeExecutionNode:
     def release_network(self, container_id: str) -> NetworkBlockedPayload | None:
         self.released.append(container_id)
         return self.blocked
+
+    def remove_abandoned_networks(self) -> None:
+        self._require_podman()
+        self.networks_swept += 1
 
     def inspect_container(self, container_id: str) -> ContainerInfo:
         self._require_podman()

@@ -17,7 +17,7 @@ from nightdokk.adapters.sqlite.runs import SqliteRunRepository
 from nightdokk.app.session_host import SessionHost
 from nightdokk.app.stopping import StartGate
 from nightdokk.core.models import OrchestratorRun, OrchestratorRunState, Session
-from nightdokk.core.ports import ContainerSpec
+from nightdokk.core.ports import ContainerSpec, NodeTimeoutError
 from nightdokk.core.runs import WorkflowRun, build_runs
 from nightdokk.features.local_checks.models import NIGHTDOKK_CHECKS, CheckSet
 from nightdokk.features.local_checks.service import (
@@ -261,6 +261,37 @@ def test_checks_that_do_not_finish_in_time_are_red(checked: Checked, exit_code: 
 
     assert checked.verdicts() == [(commit, 0)]
     assert checked.log(commit).endswith("did not finish within 0:00:00.\n")
+
+
+@pytest.mark.parametrize("start_fails", [True, False])
+def test_a_check_container_is_in_use_until_it_is_removed_or_its_start_failed(
+    checked: Checked, monkeypatch: pytest.MonkeyPatch, *, start_fails: bool
+) -> None:
+    checked.hand_over(checked.commit("implemented"))
+    node, seen = checked.node, list[bool]()
+    node.check_exit_code = 0
+    start, remove = node.start_container, node.remove_container
+
+    def in_use() -> bool:
+        return node.checks[0].session_id in checked.host.in_use
+
+    def start_and_look(spec: ContainerSpec) -> str:
+        container = start(spec)
+        seen.append(in_use())
+        if start_fails:
+            raise NodeTimeoutError
+        return container
+
+    def look_and_remove(container_id: str) -> None:
+        seen.append(in_use())
+        remove(container_id)
+
+    monkeypatch.setattr(node, "start_container", start_and_look)
+    monkeypatch.setattr(node, "remove_container", look_and_remove)
+    checked.checks().tick()
+
+    assert seen == ([True] if start_fails else [True, True])
+    assert not in_use()
 
 
 class StuckNode(RecordingNode):

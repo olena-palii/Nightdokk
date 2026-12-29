@@ -171,13 +171,13 @@ def test_podman_that_goes_away_after_the_cleanup_does_not_stop_the_start(
 ) -> None:
     execution = lifecycle[2]
     stream = _end_uncompressed(lifecycle, lifecycle[1])
-    clean_up = ContainerCleanup.stop_left_over
+    clean_up = ContainerCleanup.stop_unneeded
 
     def clean_up_and_go_away(cleanup: ContainerCleanup) -> None:
         clean_up(cleanup)
         execution.available = False
 
-    monkeypatch.setattr(ContainerCleanup, "stop_left_over", clean_up_and_go_away)
+    monkeypatch.setattr(ContainerCleanup, "stop_unneeded", clean_up_and_go_away)
 
     [compress] = _start_again(lifecycle, stored_session)
     compress()

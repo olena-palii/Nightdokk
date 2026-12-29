@@ -74,7 +74,7 @@ def test_reconciler_stops_running_orphan(lifecycle: Lifecycle) -> None:
     readers = log_readers(service)
     readers.clear()
     StartupReconciler(service, execution).reconcile()
-    assert execution.stopped == ["1"]
+    assert (execution.discarded, execution.stopped) == (["1"], [])
     assert readers == []
 
 
