@@ -91,6 +91,18 @@ describe('managers', () => {
     expect(screen.queryByRole('region', { name: 'Large statement' })).toBeNull();
   });
 
+  it('shows every proof when a link opens one of them, and then filters from there', () => {
+    open('#/managers/statement-import/proof');
+    press('Ready for your review');
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+    fireEvent.click(within(details()).getByRole('link', { name: 'proof-3' }));
+    expect(details().querySelector('#proof-3')).toBeInTheDocument();
+    press('Ready for your review');
+    expect(details().querySelector('#proof-3')).toBeNull();
+    press('Accept proof-5');
+    expect(details().querySelector('#proof-3')).toBeNull();
+  });
+
   it('keeps the open tab when you choose another manager, and shows the regular work of a permanent one', () => {
     open('#/managers/statement-import/plan');
     press('Documentation');
@@ -101,5 +113,13 @@ describe('managers', () => {
   it('opens the proof behind a part of the goal', () => {
     open('#/managers/statement-import');
     expect(within(details()).getByRole('link', { name: 'proof-3' })).toHaveAttribute('href', '#/managers/statement-import/proof/proof-3');
+  });
+
+  it('puts the emoji of the manager before the name of its board, and nothing before a board without one', () => {
+    open('#/boards/brd-2');
+    const emojiOf = (name: string) => screen.getByRole('tab', { name }).querySelector('[data-emoji]')?.getAttribute('data-emoji');
+    expect(emojiOf('Statement Importer')).toBe('🏦');
+    expect(emojiOf('Release v0.2')).toBeUndefined();
+    expect(screen.getByRole('heading', { name: 'Statement Importer' }).parentElement).toHaveTextContent('🏦');
   });
 });

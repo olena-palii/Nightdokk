@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, List, Pin } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { Board } from '@/domain/types';
 import { Button, CountBadge, Input, Select, cx, focusRing } from '@/ui';
+import { BoardEmoji } from '@/features/board-manager/BoardEmoji';
 import { formatBoardNotificationTitle, type BoardNotificationCounts } from './boardNotifications';
 import { navigateTabs, usePinnedBoards, useSelectedTabInView, useTabOverflow } from './useBoardTabs';
 
@@ -35,6 +36,7 @@ function BoardTab({
       )}>
       <span className="inline-flex items-center gap-1.5">
         {pinned && <Pin size={12} aria-hidden />}
+        <BoardEmoji boardId={board.id} />
         <span>{board.name}</span>
         {counts && waitingTotal > 0 ? <CountBadge count={waitingTotal} ariaHidden title={formatBoardNotificationTitle(counts)} /> : null}
       </span>
@@ -60,7 +62,7 @@ function AllBoardsSelect({
           title="All boards"
           value={activeBoardId ?? ''}
           onChange={onSelect}
-          options={boards.map(({ id, name }) => ({ value: id, label: name }))}
+          options={boards.map(({ id, name }) => ({ value: id, label: name, icon: <BoardEmoji boardId={id} /> }))}
           className="h-full w-full"
         />
       </div>

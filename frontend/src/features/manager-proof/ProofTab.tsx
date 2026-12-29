@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { reviewFirst, type Manager } from '@/domain/managers';
 import type { Proof } from '@/domain/proofs';
 import { ProofCard } from '@/features/proof-card/ProofCard';
@@ -12,9 +12,13 @@ const STATE_FILTERS = STATE_IDS.map((id) => ({ id, ...PROOF_STATES[id] }));
 export function ProofTab({ manager, proofId }: { manager: Manager; proofId?: string }) {
   const { acceptProof } = useManagersStore();
   const list = useRef<HTMLDivElement>(null);
-  const [kept, toggleOnly] = useKeptChoice(`${manager.id}-proof`, STATE_IDS);
-  const linked = manager.proofs.find((proof) => proof.id === proofId);
-  const only = linked && kept !== linked.state ? null : kept;
+  const [kept, setKept] = useKeptChoice(`${manager.id}-proof`, STATE_IDS);
+  const [filteredAt, setFilteredAt] = useState<string>();
+  const only = proofId && filteredAt !== proofId ? null : kept;
+  const filter = (state: Proof['state'] | null) => {
+    setKept(state);
+    setFilteredAt(proofId);
+  };
   useLayoutEffect(() => {
     if (proofId) list.current?.querySelector(`#${CSS.escape(proofId)}`)?.scrollIntoView({ block: 'start' });
   }, [proofId]);
@@ -22,7 +26,7 @@ export function ProofTab({ manager, proofId }: { manager: Manager; proofId?: str
   const shown = reviewFirst(manager.proofs).filter((proof) => only === null || proof.state === only);
   return (
     <div ref={list} className="space-y-4">
-      <FilterChips options={STATE_FILTERS} only={only} onToggle={toggleOnly} />
+      <FilterChips options={STATE_FILTERS} only={only} onChange={filter} />
       {shown.length === 0 ? <EmptyState>Nothing of this kind yet.</EmptyState> : null}
       {shown.map((proof) => (
         <ProofCard key={proof.id} proof={proof} onAccept={() => acceptProof(manager.id, proof.id)} />

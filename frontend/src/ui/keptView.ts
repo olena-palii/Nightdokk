@@ -18,10 +18,9 @@ export function useKeptScroll(key: string, skip = false) {
 export function useKeptChoice<T extends string>(key: string, options: readonly T[]) {
   const address = `${STORAGE_KEY}:choice:${key}`;
   const [choice, setChoice] = useState<T | null>(() => options.find((option) => option === sessionStorage.getItem(address)) ?? null);
-  const toggle = (option: T) => {
-    const next = option === choice ? null : option;
+  const choose = (next: T | null) => {
     setChoice(next);
     sessionStorage.setItem(address, next ?? '');
   };
-  return [choice, toggle] as const;
+  return [choice, choose] as const;
 }

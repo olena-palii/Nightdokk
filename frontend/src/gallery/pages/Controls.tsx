@@ -332,7 +332,7 @@ function FilterChipsSection() {
     <Section title="Filter by kind">
       <FilterChips
         only={only}
-        onToggle={(id) => setOnly(id === only ? null : id)}
+        onChange={setOnly}
         options={[
           { id: 'decision', label: 'Decision', tone: 'attention' },
           { id: 'blocker', label: 'Blocker', tone: 'danger' },
