@@ -55,6 +55,11 @@ function chatMarkdown(title: string, author: string, messages: readonly Floating
   return [`# ${title}`, ...lines].join('\n\n') + '\n';
 }
 
+function withSuggestion(draft: string, prompt: string, actions: readonly FloatingChatQuickAction[]): string {
+  const own = draft.trim();
+  return own === '' || actions.some((action) => action.prompt === own) ? prompt : `${own}\n${prompt}`;
+}
+
 function useManagerState({
   open,
   defaultOpen,
@@ -160,13 +165,19 @@ function ChatDialog({
   onSend: (text: string, files: File[]) => void;
   onClose: () => void;
 }) {
+  const input = useRef<HTMLTextAreaElement>(null);
+  const suggest = (prompt: string) => {
+    onDraftChange(withSuggestion(draft, prompt, view.quickActions));
+    input.current?.focus();
+  };
   const content = (
     <>
       <ChatHeader {...view} onClose={onClose} />
-      <QuickActionChips quickActions={view.quickActions} onSend={(prompt) => onSend(prompt, [])} />
+      <QuickActionChips quickActions={view.quickActions} onChoose={suggest} />
       <MessageLog author={view.author ?? view.title} welcome={view.welcome} messages={view.messages} />
       <div className="border-t border-divider p-2.5">
         <ChatInput
+          inputRef={input}
           label={view.inputLabel}
           placeholder={view.inputPlaceholder}
           value={draft}
@@ -253,16 +264,16 @@ function ChatHeader({
 
 function QuickActionChips({
   quickActions,
-  onSend,
+  onChoose,
 }: {
   quickActions: readonly FloatingChatQuickAction[];
-  onSend: (prompt: string) => void;
+  onChoose: (prompt: string) => void;
 }) {
   if (quickActions.length === 0) return null;
   return (
     <div className="manager-chips flex flex-wrap gap-1.5 border-b border-divider px-3 py-2 select-none">
       {quickActions.map((action) => (
-        <Chip key={action.label} onClick={() => onSend(action.prompt)}>
+        <Chip key={action.label} onClick={() => onChoose(action.prompt)}>
           {action.label}
         </Chip>
       ))}

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { KnowledgeManagerBot } from './KnowledgeManagerBot';
+import { askSuggested } from '@/test/askSuggested';
 
 function renderBot(activeNoteId: string | null) {
   render(
@@ -19,7 +20,7 @@ describe('KnowledgeManagerBot', () => {
         <KnowledgeManagerBot activeNoteId="note-3" defaultOpen />
       </PrototypeStoreProvider>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Summarize' }));
+    askSuggested('Summarize');
     rerender(<PrototypeStoreProvider>{null}</PrototypeStoreProvider>);
     rerender(
       <PrototypeStoreProvider>
@@ -32,7 +33,7 @@ describe('KnowledgeManagerBot', () => {
   it('takes the open note as its context and summarizes it', () => {
     const log = renderBot('note-5');
     expect(screen.getByRole('dialog', { name: 'Knowledge Manager' })).toHaveTextContent('Hill climbing');
-    fireEvent.click(screen.getByRole('button', { name: 'Summarize' }));
+    askSuggested('Summarize');
     expect(within(log).getByText(/Improving a system step by step against a fixed score/)).toBeInTheDocument();
     expect(log).toHaveTextContent('Say yes to confirm');
     expect(within(log).getByText('yes').tagName).toBe('STRONG');
@@ -40,7 +41,7 @@ describe('KnowledgeManagerBot', () => {
 
   it('suggests links to notes that share a tag, and Dictionary terms the note mentions', () => {
     const log = renderBot('note-3');
-    fireEvent.click(screen.getByRole('button', { name: 'Suggest links' }));
+    askSuggested('Suggest links');
     expect(log).toHaveTextContent('[[Hill climbing]] · Dictionary');
     expect(log).toHaveTextContent('[[Context engineering for coding agents]] · Discovery');
     expect(log).toHaveTextContent('I add them only when you confirm.');
@@ -48,7 +49,7 @@ describe('KnowledgeManagerBot', () => {
 
   it('says what it is for, what it does after you confirm, and what it never does', () => {
     const log = renderBot(null);
-    fireEvent.click(screen.getByRole('button', { name: 'What can you do?' }));
+    askSuggested('What can you do?');
     expect(log).toHaveTextContent('Keeps your Obsidian vault connected');
     expect(log).toHaveTextContent('Creating a Dictionary entry');
     expect(log).toHaveTextContent('Deleting a note');

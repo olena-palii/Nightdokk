@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { INITIAL_EXPERIMENTS } from '@/mocks/mockData';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { ExperimentManagerBot } from './ExperimentManagerBot';
+import { askSuggested } from '@/test/askSuggested';
 
 describe('ExperimentManagerBot', () =>
   it('adapts the single Summarize button to list vs report context and creates/edits experiments', () => {
@@ -16,7 +17,7 @@ describe('ExperimentManagerBot', () =>
     expect(screen.getByRole('dialog', { name: 'Experiment Manager' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Summarize report' })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Summarize' }));
+    askSuggested('Summarize');
     expect(screen.getByText(/6 experiments active\./)).toBeInTheDocument();
 
     rerender(
@@ -24,7 +25,7 @@ describe('ExperimentManagerBot', () =>
         <ExperimentManagerBot reportExperiment={INITIAL_EXPERIMENTS[0]} />
       </PrototypeStoreProvider>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Summarize' }));
+    askSuggested('Summarize');
     expect(screen.getByText(/Report "Strict ESLint \+ palette token lint before reviewer handoff":/)).toBeInTheDocument();
 
     const input = screen.getByLabelText('Ask Experiment Manager');

@@ -86,7 +86,7 @@ function families(route: PrototypeRoute, counts: NavCounts): NavGroup[] {
         {
           page: 'managers',
           label: 'Managers',
-          route: { page: 'managers', managerId: null },
+          route: { page: 'managers', managerId: null, tab: 'overview' },
           active: route.page === 'managers',
         },
       ],

@@ -41,6 +41,7 @@ import { priorities } from '@/domain/priority';
 import { PriorityBadge } from '@/features/priority-badge/PriorityBadge';
 import { Example, Section } from '@/gallery/chrome';
 import { DetailsOverList } from './DetailsOverList';
+import { FilterChipsSection } from './FilterChips';
 
 export function ButtonsPage() {
   return (
@@ -356,6 +357,8 @@ export function TabsMetersPage() {
           <div className="p-4 text-style-body">Active tab: {tab}</div>
         </Panel>
       </Section>
+
+      <FilterChipsSection />
 
       <Section title="Carousel" className="flex-col items-stretch">
         <Carousel

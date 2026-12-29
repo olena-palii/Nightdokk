@@ -2,15 +2,15 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { stubObjectUrls } from '@/test/objectUrls';
 import { Dialog } from './Dialog';
-import { FloatingChat, type FloatingChatMessage } from './FloatingChat';
+import { FloatingChat, type FloatingChatMessage, type FloatingChatQuickAction } from './FloatingChat';
 import { ManagerDockContext } from './ManagerDock';
 
-function renderChat(messages: FloatingChatMessage[] = [], onSend = vi.fn()) {
+function renderChat(messages: FloatingChatMessage[] = [], onSend = vi.fn(), quickActions: FloatingChatQuickAction[] = []) {
   render(
     <FloatingChat
       title="Agents Manager"
       subtitle="19 agents"
-      quickActions={[]}
+      quickActions={quickActions}
       welcome="Hi"
       messages={messages}
       inputLabel="Ask Agents Manager"
@@ -23,6 +23,24 @@ function renderChat(messages: FloatingChatMessage[] = [], onSend = vi.fn()) {
 }
 
 describe('FloatingChat', () => {
+  it('puts a suggestion into the field, so you can change it before you send it', () => {
+    const onSend = renderChat([], vi.fn(), [
+      { label: 'Plan', prompt: 'Where are we?' },
+      { label: 'Costs', prompt: 'What does it cost?' },
+    ]);
+    const field = screen.getByRole('textbox', { name: 'Ask Agents Manager' });
+    fireEvent.click(screen.getByRole('button', { name: 'Plan' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Costs' }));
+    expect(field).toHaveValue('What does it cost?');
+    expect(field).toHaveFocus();
+    expect(onSend).not.toHaveBeenCalled();
+    fireEvent.change(field, { target: { value: 'In euros' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Plan' }));
+    expect(field).toHaveValue('In euros\nWhere are we?');
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(onSend).toHaveBeenCalledWith('In euros\nWhere are we?', []);
+  });
+
   it('closes on Escape and gives the focus back to its launcher', () => {
     renderChat();
     expect(screen.getByRole('dialog', { name: 'Agents Manager' })).toBeInTheDocument();

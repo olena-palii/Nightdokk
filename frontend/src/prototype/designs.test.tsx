@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { askSuggested } from '@/test/askSuggested';
 import { stubObjectUrls } from '@/test/objectUrls';
 import { pressBack } from '@/test/pressBack';
 import { chooseValue, openList } from '@/test/select';
@@ -321,8 +322,8 @@ describe('the discussion of an idea', () => {
   it('goes on with the questions when the user decides to keep the idea', () => {
     open('#/designs/note-43');
     click('Start discussion');
-    click('We do not need it');
-    click('Keep it');
+    askSuggested('We do not need it');
+    askSuggested('Keep it');
     tell('I never miss a month.');
     expect(screen.getByRole('region', { name: 'Goal' })).toHaveTextContent('I never miss a month.');
   });
