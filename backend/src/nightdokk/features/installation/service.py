@@ -1,18 +1,22 @@
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Protocol
 
 from pydantic import ValidationError
 
-from nightdokk.core.ports import UpdateCommandError
+from nightdokk.core.ports import MainComparison, UpdateCommandError, VcsError
 from nightdokk.features.installation.models import (
     UNKNOWN_COMMIT,
     CommandStatus,
     Installation,
+    InstalledChange,
+    LastUpdate,
     installation_of,
+    installed_change,
     reason_not_to_update,
 )
-from nightdokk.features.updates.models import UpdateStatus
+from nightdokk.features.updates.models import UpdateStatus, listed
 
 _OTHER_CODE = (
     "The folder of Nightdokk has other code than the version that runs, so a failed update "
@@ -22,6 +26,7 @@ _NOT_BY_NPM_START = (
     "Nightdokk cannot update itself the way it was started. "
     "Stop it on the computer and run npm start."
 )
+_LISTED_COMMITS = 100
 _BUILD_IMAGE = "npm run image:build"
 _BUILD_OWN_IMAGE = "npm run image:build -- --here"
 
@@ -34,6 +39,10 @@ class UpdateCommand(Protocol):
     def status(self) -> str: ...
 
     def start(self, running: str) -> str | None: ...
+
+
+class InstalledCode(Protocol):
+    def compare_with_main(self, commit: str, latest: str, limit: int) -> MainComparison: ...
 
 
 @dataclass(frozen=True)
@@ -50,7 +59,10 @@ class InstallationService:
         self,
         command: UpdateCommand | None,
         running: RunningVersion,
+        code_in: Callable[[Path], InstalledCode],
     ) -> None:
+        self._code_in = code_in
+        self._compared: tuple[InstalledChange, LastUpdate] | None = None
         self._command = command
         self._commit = running.commit
         self._commit_of_folder = running.commit_of_folder
@@ -82,9 +94,31 @@ class InstallationService:
             "blocked": blocked,
             "running_commit": version.commit,
             "run": run,
+            "last_update": self._last_update(installed_change(stored, version.commit)),
+            "never_updated": stored.current is None and stored.previous is None,
             "image_command": self._build_image if self._image_is_old() else None,
         }
         return Installation.model_validate({**dict(shown), **more})
+
+    def _last_update(self, change: InstalledChange | None) -> LastUpdate | None:
+        if change is None:
+            return None
+        compared = self._compared
+        if compared is not None and compared[0] == change:
+            return compared[1]
+        without_commits = LastUpdate(finished_at=change.finished_at, count=0, commits=())
+        if change.before is None:
+            return without_commits
+        try:
+            code = self._code_in(change.folder)
+            found = code.compare_with_main(change.before, change.after, _LISTED_COMMITS)
+        except VcsError:
+            return without_commits
+        last = LastUpdate(
+            finished_at=change.finished_at, count=found.behind, commits=listed(found.missing)
+        )
+        self._compared = change, last
+        return last
 
     def start(self) -> Installation:
         before = self.status()

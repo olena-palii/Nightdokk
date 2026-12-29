@@ -639,6 +639,8 @@ export interface components {
     Installation: {
       blocked: string | null;
       image_command: string | null;
+      last_update: components['schemas']['LastUpdate'] | null;
+      never_updated: boolean;
       phase: 'none' | 'preparing' | 'switching' | 'stuck' | 'done' | 'already_running' | 'failed';
       problem: string | null;
       run: string | null;
@@ -659,6 +661,11 @@ export interface components {
       source: 'user' | 'review' | 'check' | 'coordinator';
       tags: string[];
       title: string;
+    };
+    LastUpdate: {
+      commits: components['schemas']['MissingCommit'][];
+      count: number;
+      finished_at: string | null;
     };
     LaunchFailedReason: {
       error: string;

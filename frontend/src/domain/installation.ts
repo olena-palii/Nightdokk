@@ -1,3 +1,11 @@
+import type { MissingCommit } from './updates';
+
+export interface LastUpdate {
+  finished_at: string | null;
+  count: number;
+  commits: readonly MissingCommit[];
+}
+
 export interface Installation {
   phase: 'none' | 'preparing' | 'switching' | 'stuck' | 'done' | 'already_running' | 'failed';
   step: string | null;
@@ -8,12 +16,15 @@ export interface Installation {
   start_again: boolean;
   run: string | null;
   image_command: string | null;
+  never_updated: boolean;
+  last_update: LastUpdate | null;
 }
 
 export interface Press {
   runBefore: string | null;
   problem: string | null;
   proven: boolean;
+  answered: boolean;
 }
 
 export interface Reading {
@@ -36,6 +47,7 @@ const LONG_SILENCE_MS = 5 * 60_000;
 export const isUnderWay = ({ phase }: Installation) => phase === 'preparing' || phase === 'switching';
 
 function afterProof(press: Press | null, last: Installation): Press | null {
+  if (press?.answered) return null;
   if (press === null || !(isUnderWay(last) || ![null, press.runBefore].includes(last.run))) return press;
   return press.problem === null ? { ...press, proven: true } : null;
 }
@@ -47,7 +59,12 @@ export const afterAnswer = ({ press }: Reading, last: Installation): Reading => 
   press: afterProof(press, last),
 });
 
-export const afterRefusal = (reading: Reading, problem: string): Reading => ({ ...reading, problem, silentSince: null });
+export const afterRefusal = (reading: Reading, problem: string): Reading => ({
+  ...reading,
+  problem,
+  silentSince: null,
+  press: reading.press?.answered ? null : reading.press,
+});
 
 export const afterSilence = (reading: Reading, problem: string, now: number): Reading => ({
   ...reading,
@@ -63,23 +80,33 @@ export const afterLeaving = ({ last, press }: Reading): Reading => ({
 
 export const afterPress = (reading: Reading): Reading => ({
   ...reading,
-  press: { runBefore: reading.last?.run ?? null, problem: null, proven: false },
+  press: { runBefore: reading.last?.run ?? null, problem: null, proven: false, answered: false },
 });
 
 export function afterPressAnswer(reading: Reading, problem: string | null): Reading {
   if (reading.press === null || reading.press.proven) return { ...reading, press: null };
-  return { ...NOTHING_READ, press: problem === null ? null : { ...reading.press, problem } };
+  const press = { ...reading.press, problem, answered: problem === null };
+  return { ...NOTHING_READ, press };
 }
 
-export const isStarting = ({ press }: Reading) => press !== null && press.problem === null;
+export const isStarting = ({ press }: Reading) => press !== null && press.problem === null && !press.proven;
 
-export function viewOf({ last, problem, silentSince }: Reading): InstallationView {
+export function viewOf({ last, problem, silentSince, press }: Reading): InstallationView {
   if (problem === null) return last ? { status: 'ready', value: last } : { status: 'loading' };
-  if (last && isUnderWay(last) && silentSince !== null) return { status: 'restarting', since: silentSince };
+  const hasBegun = press?.answered === true || (last !== null && isUnderWay(last));
+  if (hasBegun && silentSince !== null) return { status: 'restarting', since: silentSince };
   return { status: 'unavailable', reason: problem };
 }
 
-const goesOn = (view: InstallationView) => view.status === 'restarting' || (view.status === 'ready' && isUnderWay(view.value));
+export const goesOn = (view: InstallationView) => view.status === 'restarting' || (view.status === 'ready' && isUnderWay(view.value));
+
+export function installationStep(view: InstallationView): string {
+  if (view.status === 'restarting') return 'Nightdokk is restarting';
+  if (view.status !== 'ready' || !isUnderWay(view.value)) return 'Starting';
+  const { phase, step, short_commit: commit } = view.value;
+  if (phase === 'switching') return `Switching to version ${commit ?? ''}`.trim();
+  return step === null ? 'Starting' : step.charAt(0).toUpperCase() + step.slice(1);
+}
 
 export function canStart(view: InstallationView): boolean {
   return view.status === 'ready' && view.value.blocked === null && !goesOn(view);

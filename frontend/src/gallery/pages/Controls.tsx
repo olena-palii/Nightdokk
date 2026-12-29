@@ -435,6 +435,9 @@ export function DialogsPanelsPage() {
         <TitledPanel title="Panel with a title">
           <p className="text-style-body px-4 py-3">Content under the title.</p>
         </TitledPanel>
+        <TitledPanel title="Panel with a value" aside={<span className="text-style-code">a91b893</span>}>
+          <p className="text-style-body px-4 py-3">The value is on the right of the title.</p>
+        </TitledPanel>
       </Section>
 
       <Section title="Before and after slider" className="flex-col items-stretch">
