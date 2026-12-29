@@ -130,25 +130,26 @@ function cancelReply(prompt: Prompt, { design, lastReply, moveTo }: TalkContext)
   return `I cancelled ${design.id}. The reason is on its page.`;
 }
 
-function answerReply({ text }: Prompt, { design, manager, write, moveTo }: TalkContext): string | null {
-  if (design.status !== 'idea') return null;
-  const [asked, next] = openQuestions(design);
-  if (!asked) {
-    moveTo('design');
-    return null;
-  }
-  write({ text: withAnswer(textOf(design), asked.section, text), author: manager, reason: reasonFor(asked.section) });
-  if (next) return `I wrote that down. ${next.ask}`;
-  moveTo('design');
-  return `I have what I need, so ${design.id} is a design now. Read it and approve it, or tell me what to change.`;
-}
-
 function startReply(prompt: Prompt, { design, moveTo }: TalkContext): string | null {
   if (design.status !== 'design' || !mentions(prompt, ...START)) return null;
   const refusal = moveRefusal(design, 'in_progress');
   if (refusal) return `Not yet. ${refusal}`;
   moveTo('in_progress');
   return `I started the work on ${design.id}.`;
+}
+
+function answerReply(prompt: Prompt, context: TalkContext): string | null {
+  const { design, manager, write, moveTo } = context;
+  if (design.status !== 'idea') return null;
+  const [asked, next] = openQuestions(design);
+  if (!asked) {
+    moveTo('design');
+    return startReply(prompt, { ...context, design: { ...design, status: 'design' } });
+  }
+  write({ text: withAnswer(textOf(design), asked.section, prompt.text), author: manager, reason: reasonFor(asked.section) });
+  if (next) return `I wrote that down. ${next.ask}`;
+  moveTo('design');
+  return `I have what I need, so ${design.id} is a design now. Read it and approve it, or tell me what to change.`;
 }
 
 function finishReply(prompt: Prompt, { design, moveTo }: TalkContext): string | null {

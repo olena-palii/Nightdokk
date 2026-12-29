@@ -338,11 +338,23 @@ describe('the discussion of an idea', () => {
     expect(history.getAllByText(/^Manager ·/)).toHaveLength(missing.length);
   });
 
-  it('writes the first message as a change when an idea already has every section', () => {
-    discuss('## Goal\n\nFast\n\n## Design\n\nA list\n\n## Out of scope\n\n- Old files\n\n## Acceptance criteria\n\n- Fast');
-    tell('Leave out Excel statements');
-    expect(region('Out of scope')).toHaveTextContent('Leave out Excel statements');
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
+  describe('of an idea that already has every section', () => {
+    const FULL = '## Goal\n\nFast\n\n## Design\n\nA list\n\n## Out of scope\n\n- Old files\n\n## Acceptance criteria\n\n- Fast';
+
+    it('writes the first message as a change', () => {
+      discuss(FULL);
+      tell('Leave out Excel statements');
+      expect(region('Out of scope')).toHaveTextContent('Leave out Excel statements');
+      expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
+    });
+
+    it('does not start the work before the approval, and does not write the request into the text', () => {
+      discuss(FULL);
+      tell('Start work');
+      expect(screen.getByText('Not yet. Approve the design first.')).toBeVisible();
+      expect(region('Design')).not.toHaveTextContent('Start work');
+      expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
+    });
   });
 
   it('writes nothing after a message without words, and asks again', () => {
