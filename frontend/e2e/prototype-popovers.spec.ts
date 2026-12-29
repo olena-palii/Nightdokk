@@ -54,7 +54,7 @@ async function openersOf(page: Page): Promise<string[]> {
 
 async function coveredPoints(page: Page): Promise<string[]> {
   return page.evaluate((selector) => {
-    const popups = [...document.querySelectorAll<HTMLElement>(selector)];
+    const popups = [...document.querySelectorAll<HTMLElement>(selector)].filter((element) => element.checkVisibility());
     const popup = popups.at(-1);
     if (!popup) return ['no popup opened'];
     const box = popup.getBoundingClientRect();
@@ -78,6 +78,8 @@ async function coveredPoints(page: Page): Promise<string[]> {
   }, POPUP);
 }
 
+const visiblePopups = (page: Page) => page.locator(POPUP).filter({ visible: true });
+
 for (const { width, height } of [laptop, tabletLandscape, tabletPortrait, phone]) {
   test(`every opener on every page opens a popup that is on top and inside the viewport at ${String(width)}px`, async ({ page }) => {
     test.setTimeout(300_000);
@@ -99,10 +101,10 @@ for (const { width, height } of [laptop, tabletLandscape, tabletPortrait, phone]
         const opener = page.locator(`[data-opener="${String(index)}"]:visible`);
         await opener.scrollIntoViewIfNeeded();
         await opener.click();
-        await expect(page.locator(POPUP).last()).toBeVisible();
+        await expect(visiblePopups(page).last()).toBeVisible();
         await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
         expect(await coveredPoints(page), `${hash} · ${name}`).toEqual([]);
-        const inner = page.locator('[role="dialog"] [aria-haspopup]:not([aria-haspopup="false"]):not([aria-haspopup="dialog"])');
+        const inner = page.locator('[role="dialog"] [aria-haspopup]:not([aria-haspopup="false"]):not([aria-haspopup="dialog"]):visible');
         for (let item = 0; item < (await inner.count()); item += 1) {
           await inner.nth(item).click();
           await expect(page.locator('[data-popover]').last()).toBeVisible();
@@ -111,7 +113,7 @@ for (const { width, height } of [laptop, tabletLandscape, tabletPortrait, phone]
           await expect(page.locator('[data-popover]')).toHaveCount(0);
         }
         await page.keyboard.press('Escape');
-        await expect(page.locator(POPUP), `${hash} · ${name} closes`).toHaveCount(0);
+        await expect(visiblePopups(page), `${hash} · ${name} closes`).toHaveCount(0);
       }
     }
     console.log(`openers at ${String(width)}px\n${found.join('\n')}`);

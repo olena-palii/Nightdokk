@@ -7,6 +7,7 @@ import { ListSplit } from '@/features/list-split/ListSplit';
 import { ManagerDetails } from '@/features/manager-details/ManagerDetails';
 import { useShownManagers } from '@/features/manager-plan/useShownManagers';
 import { NewManagerDialog } from '@/features/new-manager/NewManagerDialog';
+import { useManagersStore } from '@/store/managers';
 import { BackRow, Button, Input, PageHeader, Tabs, useMediaQuery, SPLIT_ROOM, type TabItem } from '@/ui';
 import { ManagerList } from './ManagerList';
 
@@ -36,6 +37,7 @@ function emptyMessage(listTab: ListTab, term: string): string {
 }
 
 export function ManagersView({ back, managerId, tab, proofId, onOpen, onOpenSetup, onOpenFullView }: ManagersViewProps) {
+  const { managers, chooseManager } = useManagersStore();
   const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState('');
   const [chosenTab, setChosenTab] = useState<ListTab>('active');
@@ -51,6 +53,10 @@ export function ManagersView({ back, managerId, tab, proofId, onOpen, onOpenSetu
     { id: 'archived', label: 'Archived', count: countOf('archived') },
   ];
 
+  const open = (id: string) => {
+    if (managers.some((item) => item.id === id && !item.archivedOn)) chooseManager(id);
+    onOpen(id, tab);
+  };
   const showList = (next: ListTab) => {
     setChosenTab(next);
     onOpen(null, 'overview');
@@ -94,7 +100,7 @@ export function ManagersView({ back, managerId, tab, proofId, onOpen, onOpenSetu
         listKey={listTab}
         listLabel="List of managers"
         emptyText={listed.length === 0 ? emptyMessage(listTab, term) : null}
-        list={<ManagerList managers={listed} archived={listTab === 'archived'} selectedId={shown?.id} onSelect={(id) => onOpen(id, tab)} />}
+        list={<ManagerList managers={listed} archived={listTab === 'archived'} selectedId={shown?.id} onSelect={open} />}
         resizeLabel="Resize manager details"
         details={
           shown ? (

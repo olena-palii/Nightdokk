@@ -17,17 +17,25 @@ export function withModel<T extends { model: StageModelId; effort?: EffortLevel 
 export function EffortSelect({
   label,
   step,
+  compact = false,
   onChange,
 }: {
   label: string;
   step: { model: StageModelId; effort?: EffortLevel };
+  compact?: boolean;
   onChange: (effort: EffortLevel) => void;
 }) {
   if (!step.effort) return null;
   return (
     <label className="inline-flex items-center gap-1.5 text-style-caption">
       <span className="text-text-muted">Effort</span>
-      <Select aria-label={label} value={step.effort} options={effortOptions(step.model)} onChange={onChange} />
+      <Select
+        variant={compact ? 'quiet' : 'field'}
+        aria-label={label}
+        value={step.effort}
+        options={effortOptions(step.model)}
+        onChange={onChange}
+      />
     </label>
   );
 }

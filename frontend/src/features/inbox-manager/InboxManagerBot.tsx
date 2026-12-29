@@ -1,5 +1,5 @@
-import { FloatingChat, managerName } from '@/ui';
-import { useChatLog } from '@/features/manager-chat/useChatLog';
+import { FloatingChat } from '@/ui';
+import { useManagerChat } from '@/features/manager-chat/useManagerChat';
 import { inboxReply } from './inboxReplies';
 import { useProjectsStore } from '@/store/projects';
 import { useBoardsStore } from '@/store/boards';
@@ -16,7 +16,7 @@ export function InboxManagerBot({ defaultOpen = false, embedded = false }: Inbox
   const { projects, selectedProjectIds } = useProjectsStore();
   const { boards, stories, addBoard, addStory, addTask } = useBoardsStore();
   const { dismissInboxItem } = useInboxStore();
-  const { messages, send } = useChatLog('inbox', (prompt) =>
+  const chat = useManagerChat(defaultOpen, (prompt) =>
     inboxReply(prompt, {
       inbox,
       projects,
@@ -32,13 +32,12 @@ export function InboxManagerBot({ defaultOpen = false, embedded = false }: Inbox
 
   return (
     <FloatingChat
-      title={managerName('inbox')}
-      subtitle={`${String(inbox.length)} items to triage`}
+      {...chat}
       badgeLabel={`${String(inbox.length)} inbox`}
       badgeTone={inbox.length > 0 ? 'attention' : 'quiet'}
-      defaultOpen={defaultOpen}
       embedded={embedded}
       quickActions={[
+        ...chat.quickActions,
         { label: 'Summarize inbox', prompt: 'Summarize inbox' },
         { label: 'Suggest next', prompt: 'Suggest what to do with top item' },
         { label: 'Auto-triage top', prompt: 'Auto-triage top inbox item' },
@@ -50,10 +49,7 @@ export function InboxManagerBot({ defaultOpen = false, embedded = false }: Inbox
           <span className="text-style-code">auto-triage</span>.
         </>
       }
-      messages={messages}
-      inputLabel={`Ask ${managerName('inbox')}`}
       inputPlaceholder="Route inbox or type create story: …"
-      onSend={send}
     />
   );
 }

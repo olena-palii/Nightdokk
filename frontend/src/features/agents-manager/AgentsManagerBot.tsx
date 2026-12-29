@@ -1,5 +1,5 @@
-import { FloatingChat, managerName } from '@/ui';
-import { useChatLog } from '@/features/manager-chat/useChatLog';
+import { FloatingChat } from '@/ui';
+import { useManagerChat } from '@/features/manager-chat/useManagerChat';
 import { agentsReply } from './agentCommands';
 import { runCounts } from '@/domain/runCounts';
 import { useRunsStore } from '@/store/runs';
@@ -20,7 +20,7 @@ export function AgentsManagerBot({ activeRunId, defaultOpen = false, embedded = 
   const visibleRuns = runs.filter((run) => isProjectVisible(run.projectId));
   const activeRun = runs.find((run) => run.id === activeRunId) ?? null;
   const counts = runCounts(visibleRuns);
-  const { messages, send } = useChatLog('agents', (prompt) =>
+  const chat = useManagerChat(defaultOpen, (prompt) =>
     agentsReply(prompt, {
       visibleRuns,
       activeRun,
@@ -30,22 +30,20 @@ export function AgentsManagerBot({ activeRunId, defaultOpen = false, embedded = 
 
   return (
     <FloatingChat
-      title={managerName('agents')}
-      subtitle={
-        activeRun ? `${activeRun.id} · ${activeRun.title}` : `${String(counts.running)} running · ${String(counts.needYou)} need you`
-      }
+      {...chat}
       badgeLabel={activeRun || counts.needYou === 0 ? undefined : `${String(counts.needYou)} need you`}
       badgeTone="attention"
-      defaultOpen={defaultOpen}
       embedded={embedded}
       quickActions={
         activeRun
           ? [
+              ...chat.quickActions,
               { label: 'Summarize', prompt: 'Summarize this run' },
               { label: 'Why sent back?', prompt: 'Why was it sent back?' },
               { label: 'Ready to merge?', prompt: 'Is it ready to merge?' },
             ]
           : [
+              ...chat.quickActions,
               { label: 'What needs me?', prompt: 'What needs me?' },
               { label: 'Stuck agents', prompt: 'Which agents are stuck?' },
               { label: 'Costs', prompt: 'What do my agents cost?' },
@@ -64,10 +62,7 @@ export function AgentsManagerBot({ activeRunId, defaultOpen = false, embedded = 
           </>
         )
       }
-      messages={messages}
-      inputLabel={`Ask ${managerName('agents')}`}
       inputPlaceholder={activeRun ? `Ask about ${activeRun.id}…` : 'Ask about your agents…'}
-      onSend={send}
     />
   );
 }

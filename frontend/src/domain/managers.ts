@@ -56,10 +56,13 @@ export interface ManagerAction {
   rule: ActionRule;
 }
 
+export type OwnPage = 'Prevention' | 'Experiments';
+
 export interface ManagerProfile extends ManagerSettings {
   name: string;
   about: string;
   wakes: string;
+  opensOn: readonly OwnPage[];
   agent: string;
   skills: string[];
   routingSkill: string | null;

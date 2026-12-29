@@ -21,6 +21,9 @@
     min-width: 40px;
     justify-content: center;
   }
+  .manager-window .manager-head {
+    padding-block-start: 0.875rem;
+  }
   .page-head-slot:not(:empty) + .workspace-scroll > main {
     padding-block-start: var(--space-2);
   }

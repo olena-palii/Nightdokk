@@ -1,4 +1,5 @@
 import { AgentIcon } from './AgentIcon';
+import { Portrait } from './Portrait';
 import { Download, Send, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
@@ -27,10 +28,19 @@ export interface FloatingChatQuickAction {
   prompt: string;
 }
 
+export interface FloatingChatDraft {
+  draft: string;
+  files: File[];
+  update: (patch: { draft?: string; files?: File[] }) => void;
+}
+
 export interface FloatingChatProps {
   title: string;
+  picker?: ReactNode;
+  kept?: FloatingChatDraft;
   author?: string;
-  subtitle: string;
+  subtitle?: string;
+  emoji?: string;
   badgeLabel?: string;
   badgeTone?: StatusTone;
   unreadCount?: number;
@@ -39,6 +49,7 @@ export interface FloatingChatProps {
   messages: readonly FloatingChatMessage[];
   inputLabel: string;
   inputPlaceholder: string;
+  inputNote?: ReactNode;
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -94,9 +105,14 @@ function Placed({ embedded, chat, opener }: { embedded: boolean; chat: ReactNode
   );
 }
 
-export function FloatingChat({ open, defaultOpen, onOpenChange, embedded = false, onSend, ...view }: FloatingChatProps) {
-  const [draft, setDraft] = useState('');
-  const [files, setFiles] = useState<File[]>([]);
+function useOwnDraft(): FloatingChatDraft {
+  const [own, setOwn] = useState<{ draft: string; files: File[] }>({ draft: '', files: [] });
+  return { ...own, update: (patch) => setOwn((current) => ({ ...current, ...patch })) };
+}
+
+export function FloatingChat({ open, defaultOpen, onOpenChange, embedded = false, onSend, kept, ...view }: FloatingChatProps) {
+  const own = useOwnDraft();
+  const { draft, files, update } = kept ?? own;
   const { isOpen, setOpen, launcher } = useManagerState({ open, defaultOpen, onOpenChange, embedded });
 
   const send = (text: string, attached: File[]) => {
@@ -104,8 +120,7 @@ export function FloatingChat({ open, defaultOpen, onOpenChange, embedded = false
     if (!trimmed && attached.length === 0) return;
     onSend(trimmed, attached);
     if (text === draft) {
-      setDraft('');
-      setFiles([]);
+      update({ draft: '', files: [] });
     }
   };
 
@@ -120,8 +135,8 @@ export function FloatingChat({ open, defaultOpen, onOpenChange, embedded = false
             anchor={launcher}
             draft={draft}
             files={files}
-            onDraftChange={setDraft}
-            onFilesChange={setFiles}
+            onDraftChange={(next) => update({ draft: next })}
+            onFilesChange={(next) => update({ files: next })}
             onSend={send}
             onClose={() => setOpen(false)}
           />
@@ -131,6 +146,7 @@ export function FloatingChat({ open, defaultOpen, onOpenChange, embedded = false
         embedded && isOpen ? null : (
           <ChatLauncher
             ref={launcher}
+            emoji={view.emoji}
             title={view.title}
             unreadCount={view.unreadCount}
             expanded={isOpen}
@@ -142,7 +158,7 @@ export function FloatingChat({ open, defaultOpen, onOpenChange, embedded = false
   );
 }
 
-type ChatView = Omit<FloatingChatProps, 'open' | 'defaultOpen' | 'onOpenChange' | 'embedded' | 'onSend'>;
+type ChatView = Omit<FloatingChatProps, 'open' | 'defaultOpen' | 'onOpenChange' | 'embedded' | 'onSend' | 'kept'>;
 
 function ChatDialog({
   view,
@@ -174,7 +190,7 @@ function ChatDialog({
     <>
       <ChatHeader {...view} onClose={onClose} />
       <QuickActionChips quickActions={view.quickActions} onChoose={suggest} />
-      <MessageLog author={view.author ?? view.title} welcome={view.welcome} messages={view.messages} />
+      <MessageLog author={view.author ?? view.title} emoji={view.emoji} welcome={view.welcome} messages={view.messages} />
       <div className="border-t border-divider p-2.5">
         <ChatInput
           inputRef={input}
@@ -184,6 +200,7 @@ function ChatDialog({
           onChange={onDraftChange}
           onSubmit={() => onSend(draft, files)}
           attachments={{ files, onChange: onFilesChange }}
+          note={view.inputNote}
           actions={
             <Button
               type="button"
@@ -218,25 +235,31 @@ function ChatDialog({
 
 function ChatHeader({
   title,
+  picker,
   author = title,
   subtitle,
+  emoji,
   badgeLabel,
   badgeTone = 'run',
   messages,
   onClose,
-}: Pick<FloatingChatProps, 'title' | 'author' | 'subtitle' | 'badgeLabel' | 'badgeTone' | 'messages'> & {
+}: Pick<FloatingChatProps, 'title' | 'author' | 'picker' | 'subtitle' | 'emoji' | 'badgeLabel' | 'badgeTone' | 'messages'> & {
   onClose: () => void;
 }) {
   return (
     <div className="manager-head flex items-center justify-between gap-2 border-b border-divider bg-surface-subtle px-3.5 py-2.5 select-none">
       <div className="flex min-w-0 items-center gap-2">
-        <AgentIcon />
-        <div className="min-w-0">
-          <div className="text-style-label truncate">{title}</div>
-          <div className="manager-subtitle text-style-caption">
-            <span>{subtitle}</span>
-          </div>
-        </div>
+        {picker ?? (
+          <>
+            {emoji ? <Portrait emoji={emoji} /> : <AgentIcon />}
+            <div className="min-w-0">
+              <div className="text-style-label truncate">{title}</div>
+              <div className="manager-subtitle text-style-caption">
+                <span>{subtitle}</span>
+              </div>
+            </div>
+          </>
+        )}
       </div>
       <div className="flex items-center gap-1">
         {badgeLabel ? (
@@ -281,13 +304,20 @@ function QuickActionChips({
   );
 }
 
-function MessageLog({ author, welcome, messages }: Required<Pick<FloatingChatProps, 'author' | 'welcome' | 'messages'>>) {
+function MessageLog({ author, emoji, welcome, messages }: Pick<FloatingChatProps, 'emoji' | 'welcome' | 'messages'> & { author: string }) {
   const follow = useFollowLatest(messages.length);
   return (
     <ChatScroll follow={follow} frameClassName="min-h-0 flex-1" className="h-full px-3 py-2.5">
-      <Message author={author}>{welcome}</Message>
+      <Message author={author} emoji={emoji}>
+        {welcome}
+      </Message>
       {messages.map((message) => (
-        <Message key={message.id} author={message.sender === 'user' ? 'You' : author} mine={message.sender === 'user'} meta={message.at}>
+        <Message
+          key={message.id}
+          author={message.sender === 'user' ? 'You' : author}
+          mine={message.sender === 'user'}
+          emoji={emoji}
+          meta={message.at}>
           {message.sender === 'assistant' ? <Markdown>{message.text}</Markdown> : message.text}
           {(message.files ?? []).map((file, index) => (
             <Attachment key={index} file={file} />
@@ -301,10 +331,11 @@ function MessageLog({ author, welcome, messages }: Required<Pick<FloatingChatPro
 function ChatLauncher({
   ref,
   title,
+  emoji,
   unreadCount = 0,
   expanded,
   onOpen,
-}: Pick<FloatingChatProps, 'title' | 'unreadCount'> & { expanded: boolean; onOpen: () => void; ref: Ref<HTMLButtonElement> }) {
+}: Pick<FloatingChatProps, 'title' | 'emoji' | 'unreadCount'> & { expanded: boolean; onOpen: () => void; ref: Ref<HTMLButtonElement> }) {
   return (
     <button
       type="button"
@@ -317,7 +348,7 @@ function ChatLauncher({
         'chat-launcher inline-flex items-center gap-2 border rounded-control border-(--token-button-edge) bg-surface-elevated px-3 py-1.5 text-style-label text-heading transition-colors hover:bg-hover cursor-pointer',
         focusRing,
       )}>
-      <AgentIcon frame="plain" />
+      {emoji ? <Portrait emoji={emoji} small /> : <AgentIcon frame="plain" />}
       <span className="truncate">{title}</span>
       {unreadCount > 0 ? (
         <span aria-label={`${String(unreadCount)} waiting`}>

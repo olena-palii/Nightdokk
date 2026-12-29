@@ -9,6 +9,7 @@ export interface SelectOption<T extends string> {
   label: string;
   icon?: ReactNode;
   tag?: string;
+  note?: string;
 }
 
 export interface BoxOption<T extends string> extends SelectOption<T> {
@@ -79,6 +80,16 @@ interface ListProps<T extends string> {
   onClose: () => void;
 }
 
+function OptionText({ label, note }: { label: string; note: string | undefined }) {
+  if (note === undefined) return <span className="min-w-0 flex-1 truncate">{label}</span>;
+  return (
+    <span className="min-w-0 flex-1">
+      <span className="block truncate text-style-label">{label}</span>
+      <span className="block truncate text-style-caption">{note}</span>
+    </span>
+  );
+}
+
 function OptionTag({ text }: { text: string | undefined }) {
   return text ? <Badge className="shrink-0">{text}</Badge> : null;
 }
@@ -139,7 +150,7 @@ function SelectList<T extends string>(props: ListProps<T>) {
           )}>
           <OptionMark several={several} chosen={isChosen(option, chosen)} partly={option.all === 'some'} />
           {option.icon}
-          <span className="min-w-0 flex-1 truncate">{option.label}</span>
+          <OptionText label={option.label} note={option.note} />
           <OptionTag text={option.tag} />
         </div>
       ))}
@@ -208,6 +219,7 @@ interface TriggerProps extends SelectButtonProps {
 }
 
 function SelectTrigger({ value, shown, open, listId, active, quiet, triggerRef, ...rest }: TriggerProps) {
+  const { icon, label, note, tag } = shown ?? { label: '' };
   return (
     <button
       {...rest}
@@ -224,9 +236,9 @@ function SelectTrigger({ value, shown, open, listId, active, quiet, triggerRef, 
         quiet ? QUIET : cx(FIELD, 'pr-8'),
         focusRing,
       )}>
-      {shown?.icon}
-      <span className="min-w-0 flex-1 truncate">{shown?.label ?? ''}</span>
-      <OptionTag text={shown?.tag} />
+      {icon}
+      <OptionText label={label} note={note} />
+      <OptionTag text={tag} />
       <ChevronDown
         size={quiet ? 12 : 14}
         aria-hidden="true"

@@ -1,9 +1,11 @@
+import { useEffect } from 'react';
 import { BUILT_ALONE } from '@/domain/builtAlone';
 import { ConnectedDevicesCount } from '@/features/remote-access/ConnectedDevicesCount';
 import { LibraryProvider } from '@/features/library/Library';
 import { AgentsManagerBot } from '@/features/agents-manager/AgentsManagerBot';
 import { AiLimitsBar } from '@/features/ai-limits/AiLimitsBar';
 import { BoardsManagerBot } from '@/features/boards-manager/BoardsManagerBot';
+import { GeneralManagerBot } from '@/features/general-manager/GeneralManagerBot';
 import { InboxManagerBot } from '@/features/inbox-manager/InboxManagerBot';
 import { KnowledgeManagerBot } from '@/features/knowledge-manager/KnowledgeManagerBot';
 import { PreventionManagerBot } from '@/features/prevention-manager/PreventionManagerBot';
@@ -20,6 +22,8 @@ import { useRoutes } from './useRoutes';
 import { useStartPage } from './useStartPage';
 import { useNavGroups } from './useNavGroups';
 import { PrototypeStoreProvider } from './store';
+import type { OwnPage } from '@/domain/managers';
+import { useManagersStore } from '@/store/managers';
 import { useProjectsStore } from '@/store/projects';
 import { useLimitsStore } from '@/store/limits';
 import { useInboxStore } from '@/store/inbox';
@@ -138,15 +142,50 @@ function PrototypeLinks() {
   );
 }
 
+function hasOwnChat(route: PrototypeRoute): boolean {
+  return route.page === 'experiments' || (route.page === 'designs' && route.designId !== null);
+}
+
+function PageManagerBot({ route }: { route: PrototypeRoute }) {
+  switch (route.page) {
+    case 'agents':
+    case 'sessions':
+    case 'run':
+      return <AgentsManagerBot activeRunId={route.runId} />;
+    case 'boards':
+      return <BoardsManagerBot activeBoardId={route.boardId} />;
+    case 'attention':
+      return <InboxManagerBot />;
+    case 'issues':
+      return <PreventionManagerBot />;
+    case 'knowledge':
+      return <KnowledgeManagerBot activeNoteId={route.noteId} />;
+    default:
+      return hasOwnChat(route) ? null : <GeneralManagerBot />;
+  }
+}
+
+function ownPage(route: PrototypeRoute): OwnPage | null {
+  if (route.page === 'experiments') return 'Experiments';
+  return route.page === 'issues' && route.tab === 'tags' ? 'Prevention' : null;
+}
+
+function useManagerOfPage(page: OwnPage | null) {
+  const { managers, profiles, chooseManager } = useManagersStore();
+  const profile = page && profiles.find(({ opensOn }) => opensOn.includes(page));
+  const owner = profile && managers.find((item) => !item.archivedOn && item.profile === profile.name);
+  const ownerId = owner?.id;
+  useEffect(() => {
+    if (ownerId) chooseManager(ownerId);
+  }, [ownerId, chooseManager]);
+}
+
 function ManagerBots({ route }: { route: PrototypeRoute }) {
+  useManagerOfPage(ownPage(route));
   return (
     <>
-      {showsRuns(route) ? <AgentsManagerBot activeRunId={route.runId} /> : null}
+      <PageManagerBot route={route} />
       <NotificationSounds />
-      {route.page === 'boards' ? <BoardsManagerBot activeBoardId={route.boardId} /> : null}
-      {route.page === 'attention' ? <InboxManagerBot /> : null}
-      {route.page === 'issues' ? <PreventionManagerBot /> : null}
-      {route.page === 'knowledge' ? <KnowledgeManagerBot activeNoteId={route.noteId} /> : null}
     </>
   );
 }

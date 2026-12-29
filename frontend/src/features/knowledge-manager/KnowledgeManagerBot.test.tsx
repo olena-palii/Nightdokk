@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { askSuggested } from '@/test/askSuggested';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { KnowledgeManagerBot } from './KnowledgeManagerBot';
-import { askSuggested } from '@/test/askSuggested';
 
 function renderBot(activeNoteId: string | null) {
   render(
@@ -32,7 +32,7 @@ describe('KnowledgeManagerBot', () => {
 
   it('takes the open note as its context and summarizes it', () => {
     const log = renderBot('note-5');
-    expect(screen.getByRole('dialog', { name: 'Knowledge Manager' })).toHaveTextContent('Hill climbing');
+    expect(screen.getByPlaceholderText('Ask about Hill climbing…')).toBeInTheDocument();
     askSuggested('Summarize');
     expect(within(log).getByText(/Improving a system step by step against a fixed score/)).toBeInTheDocument();
     expect(log).toHaveTextContent('Say yes to confirm');
@@ -57,7 +57,7 @@ describe('KnowledgeManagerBot', () => {
 
   it('drafts a Dictionary entry instead of writing it', () => {
     const log = renderBot('note-3');
-    const input = screen.getByRole('textbox', { name: 'Ask Knowledge Manager' });
+    const input = screen.getByRole('textbox', { name: 'Ask Statement import · Manager' });
     fireEvent.change(input, { target: { value: 'dictionary: scorecard' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(log).toHaveTextContent('Draft for Dictionary/scorecard.md');

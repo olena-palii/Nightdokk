@@ -84,7 +84,7 @@ export { nextTabIndex, Tabs, type TabItem, type TabsProps } from './Tabs';
 export { FilterChips } from './FilterChips';
 export { useKeptChoice, useKeptScroll } from './keptView';
 export { Portrait } from './Portrait';
-export { managerName, type WorkspacePage } from './pageRegistry';
+export type { WorkspacePage } from './pageRegistry';
 export { useNow } from './useNow';
 export { useOutsidePress } from './useOutsidePress';
 export { useOverlay } from './overlayStack';

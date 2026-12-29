@@ -41,18 +41,33 @@ function withAnswers(manager: Manager): Manager {
   return { ...manager, questions: open, log: [...manager.log, ...entries] };
 }
 
+function withGoal(manager: Manager, goal: string): Manager {
+  const entry = logged({ by: 'You', kind: 'yours', what: `Changed the goal: ${goal}`, result: 'The manager looks at the plan again.' });
+  return { ...manager, goal, log: [...manager.log, entry] };
+}
+
 export function useMockManagers(onRename: (from: string, to: string) => void) {
   const [managers, setManagers] = useState<readonly Manager[]>(() =>
     INITIAL_MANAGERS.map((manager) => withOwnModel(manager, MANAGER_PROFILES)),
   );
   const [profiles, setProfiles] = useState<readonly ManagerProfile[]>(MANAGER_PROFILES);
+  const [chosenId, setChosenId] = useState(INITIAL_MANAGERS[0]?.id);
+  const [chatOpen, setChatOpen] = useState(false);
+  const active = managers.filter((manager) => !manager.archivedOn);
+  const chosen = active.find(({ id }) => id === chosenId) ?? active[0];
+  if (!chosen) throw new Error('The last manager cannot be archived');
   const store = useMemo<ManagersStore>(
     () => ({
       managers,
       profiles,
+      chosen,
+      chatOpen,
+      chooseManager: setChosenId,
+      setChatOpen,
       addManager: (input) => {
         const manager = withOwnModel(startManager(input, managers), profiles);
         setManagers((current) => [...current, manager]);
+        setChosenId(manager.id);
         return manager.id;
       },
       renameManager: (id, name) => {
@@ -66,6 +81,7 @@ export function useMockManagers(onRename: (from: string, to: string) => void) {
         setManagers((current) => updateById(current, id, (manager) => ({ ...manager, overrides: { ...manager.overrides, ...patch } }))),
       updateProfile: (name, patch) =>
         setProfiles((current) => current.map((profile) => (profile.name === name ? { ...profile, ...patch } : profile))),
+      changeGoal: (id, goal) => setManagers((current) => updateById(current, id, (manager) => withGoal(manager, goal))),
       archiveManager: (id) => setManagers((current) => patchById(current, id, { archivedOn: TODAY })),
       restoreManager: (id) => setManagers((current) => patchById(current, id, { archivedOn: undefined })),
       draftAnswer: (id, question, draft) =>
@@ -90,7 +106,7 @@ export function useMockManagers(onRename: (from: string, to: string) => void) {
           })),
         ),
     }),
-    [managers, profiles, onRename],
+    [managers, profiles, chosen, chatOpen, onRename],
   );
   return { store };
 }

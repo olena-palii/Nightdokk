@@ -66,13 +66,15 @@ test('Back after a reload still leads to the earlier page', async ({ page }) => 
   await expect(page.getByRole('heading', { name: 'Experiments', level: 1 })).toBeVisible();
 });
 
-test('Escape leaves focus mode after a page with an open manager chat was left', async ({ page }) => {
+test('Escape leaves focus mode after the chat that stayed open on the next page was closed', async ({ page }) => {
   await page.goto('/prototype.html#/experiments');
-  await page.getByRole('button', { name: /^Open .*Experiment/ }).click();
+  await page.getByRole('button', { name: /^Open .* Manager$/ }).click();
   const chat = page.getByRole('dialog');
   await expect(chat).toBeVisible();
   await page.getByRole('button', { name: 'ui-tokens' }).first().click();
   await expect(page.getByRole('heading', { name: 'Prevention report: ui-tokens' })).toBeVisible();
+  await expect(chat).toBeVisible();
+  await page.keyboard.press('Escape');
   await expect(chat).toBeHidden();
   await page.getByRole('button', { name: 'Enter focus mode' }).click();
   await expect(page.getByRole('button', { name: 'Exit focus mode' })).toBeVisible();
