@@ -15,6 +15,36 @@ test('reports the HTTP status and validation messages', async () => {
   });
 });
 
+const issue = { title: 'Slow test', details: '', priority: 'P1', tags: ['ci'], process_cause: null } as const;
+const decision = { kind: 'fix_now', reason: 'Quick', useful: true } as const;
+
+test.each([
+  ['POST', '/api/runs', { task: 'Fix it', tags: ['ci'] }, () => api.startRun('Fix it', ['ci'])],
+  ['POST', '/api/orchestrators/run/approve', { session_id: 'step' }, () => api.approve('run', 'step')],
+  ['POST', '/api/runs/run/issues', issue, () => api.addIssue('run', { ...issue, tags: [...issue.tags] })],
+  ['PUT', '/api/issues/issue/decision', decision, () => api.decideIssue('issue', decision)],
+])('sends %s %s with the fields that the server reads', async (method, path, body, send) => {
+  const fetched = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(() => Promise.resolve(new Response('{}')));
+  vi.stubGlobal('fetch', fetched);
+  await send();
+  const [url, init] = fetched.mock.calls[0] ?? [];
+  expect([init?.method, url, JSON.parse(init?.body as string)]).toEqual([method, path, body]);
+});
+
+test('sends a reply with the number of its question and its files', async () => {
+  const fetched = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(() => Promise.resolve(new Response('{}')));
+  vi.stubGlobal('fetch', fetched);
+  const file = new File(['log'], 'build.log');
+  await api.reply('step', 7, 'Use main', [file]);
+  const [url, init] = fetched.mock.calls[0] ?? [];
+  expect(url).toBe('/api/sessions/step/reply');
+  expect([...(init?.body as FormData).entries()]).toEqual([
+    ['question', '7'],
+    ['text', 'Use main'],
+    ['files', file],
+  ]);
+});
+
 const frame = (id: number, kind: string, payload: unknown) =>
   JSON.stringify({ id, session_id: 'session', kind, payload_json: JSON.stringify(payload), created_at: '2026-01-01T00:00:00Z' });
 

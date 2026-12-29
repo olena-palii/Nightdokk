@@ -50,6 +50,45 @@ describe('useApiRunDetails', () => {
     expect(result.current.load).toMatchObject({ phase: 'found', run: { finished_at: '2026-01-01T10:00:00Z' } });
   });
 
+  it('reads each step with the reason why it waits or failed', async () => {
+    const usage = { input_tokens: 1200, output_tokens: 300 };
+    const steps = ['limit', 'podman', 'retry', 'broken', 'works'].map((id) => ({ session_id: id, models: ['claude-opus-5'], usage }));
+    const resume_at = '2026-01-01T12:00:00Z';
+    const sessions: Record<string, object> = {
+      limit: { paused_limit: { resume_at }, recovery: { problem: null } },
+      podman: { paused_limit: { resume_at }, recovery: { problem: { kind: 'node_unavailable' } } },
+      retry: { paused_limit: { resume_at }, recovery: { problem: { kind: 'retrying', error: 'no such image' } } },
+      broken: { state: 'failed', error_message: 'exit 1', paused_limit: null },
+      works: { state: 'running', paused_limit: null, orchestrator: { step_id: 'plan' } },
+    };
+    vi.spyOn(api, 'run').mockResolvedValue({ ...run('a'), steps } as unknown as Run);
+    vi.spyOn(api, 'session').mockImplementation((id) =>
+      Promise.resolve({ id, title: `Step ${id}`, agent: 'coder', ...sessions[id] } as unknown as Awaited<ReturnType<typeof api.session>>),
+    );
+    const { result } = openRun('a');
+    await seconds(0);
+    const { load } = result.current;
+    const found = load.phase === 'found' ? load.steps : [];
+    expect(found.map(({ id, reason }) => [id, reason])).toEqual([
+      ['limit', { kind: 'usage_limit', resume_at }],
+      ['podman', { kind: 'node_unavailable' }],
+      ['retry', { kind: 'retrying', resume_at, error: 'no such image' }],
+      ['broken', { kind: 'session_failed', error: 'exit 1' }],
+      ['works', null],
+    ]);
+    expect(found[4]).toMatchObject({ title: 'Step works', agent: 'coder', step_id: 'plan', models: ['claude-opus-5'], usage });
+  });
+
+  it('sends your answer to the step that asked, and reads the run again', async () => {
+    const read = vi.spyOn(api, 'run').mockResolvedValue(run('a'));
+    const reply = vi.spyOn(api, 'reply').mockResolvedValue({} as Awaited<ReturnType<typeof api.reply>>);
+    const { result } = openRun('a');
+    await seconds(0);
+    await act(() => result.current.answer('step', 7, 'Use main'));
+    expect(reply).toHaveBeenCalledExactlyOnceWith('step', 7, 'Use main', []);
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps the run on the screen while there is no connection', async () => {
     vi.spyOn(api, 'run').mockResolvedValueOnce(run('a')).mockRejectedValueOnce(new Error('down')).mockResolvedValue(run('a'));
     const { result } = openRun('a');

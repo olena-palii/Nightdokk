@@ -14,7 +14,6 @@ const lowScreen = { width: 1436, height: 600 };
 
 interface App {
   start: string;
-  prepare?: (page: Page) => Promise<unknown>;
 }
 
 const address = (page: Page) => page.evaluate(() => window.location.hash);
@@ -32,10 +31,9 @@ export function settle(page: Page) {
   });
 }
 
-async function openStart(page: Page, { start, prepare }: App, { from, leave, open }: Transition) {
+async function openStart(page: Page, { start }: App, { from, leave, open }: Transition) {
   await page.setViewportSize(lowScreen);
   await page.clock.setFixedTime(new Date('2026-07-20T10:00:00Z'));
-  await prepare?.(page);
   await page.goto(`${start}#/${from}`);
   await open?.(page);
   await expect(leave(page).first()).toBeVisible();
