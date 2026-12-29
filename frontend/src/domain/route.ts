@@ -42,6 +42,7 @@ export type PrototypeRoute =
   | { page: 'library'; name: null }
   | { page: 'library'; name: string; version?: string; preventionTag?: string }
   | { page: 'projects' }
+  | { page: 'docs'; projectId: string | null; path: string | null }
   | { page: 'statistics'; tab: Exclude<StatisticsTab, 'reviews'> }
   | { page: 'statistics'; tab: 'reviews'; part: ReviewsPart }
   | { page: 'boards'; boardId: string | null; taskId?: string }
@@ -113,6 +114,7 @@ const routeParsers = new Map<string, (parts: RouteParts) => PrototypeRoute>([
   ],
   ['managers', ([a]) => ({ page: 'managers', managerId: a || null })],
   ['projects', () => ({ page: 'projects' })],
+  ['docs', ([a, , ...path]) => ({ page: 'docs', projectId: a || null, path: path.filter(Boolean).join('/') || null })],
   ['statistics', ([a, b]) => statisticsRoute(oneOf(statisticsTabs, a, 'overview'), oneOf(reviewsParts, b, 'findings'))],
   ['boards', ([a, b]) => ({ page: 'boards', boardId: a || null, taskId: b || undefined })],
   ['knowledge', ([a]) => ({ page: 'knowledge', noteId: a || null })],
@@ -173,6 +175,7 @@ const routeFormatters: { [P in PrototypeRoute['page']]: (route: RouteOf<P>) => (
       : ['library', route.name, route.version ?? (route.preventionTag ? 'main' : null), route.preventionTag ?? null],
   managers: (route) => ['managers', route.managerId],
   projects: () => ['projects'],
+  docs: ({ projectId, path }) => (projectId !== null && path !== null ? ['docs', projectId, 'main', path] : ['docs', projectId]),
   statistics: (route) => ['statistics', route.tab, route.tab === 'reviews' && route.part !== 'findings' ? route.part : null],
   boards: (route) => ['boards', route.boardId, route.taskId ?? null],
   knowledge: (route) => ['knowledge', route.noteId],
@@ -237,6 +240,7 @@ const PAGE_LABELS: Record<Exclude<PrototypeRoute['page'], 'issues'>, string> = {
   managers: 'Managers',
   library: 'Agents & Skills',
   projects: 'Projects',
+  docs: 'Project docs',
   statistics: 'Statistics',
   boards: 'Boards',
   knowledge: 'Knowledge',

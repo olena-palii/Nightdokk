@@ -11,6 +11,7 @@ export const PAGE_OWNERS = {
   managers: 'Byte',
   boards: 'Ember',
   projects: 'Ember',
+  docs: 'Quill',
   statistics: 'Mochi',
   'blind-tests': 'Mochi',
   issues: 'Scout',

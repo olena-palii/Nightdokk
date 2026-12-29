@@ -18,6 +18,7 @@ import { agents } from '@/features/definition-link/definitions';
 import { KnowledgeView } from '@/features/knowledge/KnowledgeView';
 import { StatisticsView } from '@/features/statistics/StatisticsView';
 import { ManagersView } from '@/features/managers/ManagersView';
+import { ProjectDocsView } from '@/features/project-docs/ProjectDocsView';
 import { ProjectsView } from '@/features/projects/ProjectsView';
 import { SettingsView } from '@/features/settings/SettingsView';
 import { routeLabel, sessionsRoute, statisticsRoute, type PrototypeRoute } from '@/domain/route';
@@ -276,6 +277,7 @@ const PAGES: { [P in Page]: (props: PageProps<P>) => ReactNode } = {
   ),
   library: LibraryPage,
   projects: () => <ProjectsView />,
+  docs: ({ route, nav }) => <ProjectDocsView address={route} onOpen={(address) => nav.navigate({ page: 'docs', ...address })} />,
   statistics: StatisticsRoutePage,
   boards: BoardsPage,
   knowledge: KnowledgePage,

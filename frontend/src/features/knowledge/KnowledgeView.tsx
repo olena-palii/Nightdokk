@@ -170,6 +170,10 @@ export function KnowledgeView({ noteId, onSelectNote, onOpenRun }: KnowledgeView
             <div className="book-title">Contents</div>
             <ReadingToggle className="" />
             <VaultTree
+              label="Knowledge contents"
+              noun="note"
+              top="Knowledge"
+              searchTitle="Words find titles; tag:name finds a tag"
               notes={shown}
               selectedId={selectedNote?.id ?? null}
               query={query}
