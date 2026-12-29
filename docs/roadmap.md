@@ -619,7 +619,7 @@ You start an agent's task, its coordinator plans it with you in the chat of the 
 | `boards` | A board per project with stories and tasks that you move. `boards/` is split under 400 lines first | next | – | `boards-ui` |
 | `many-boards` | Several boards per project, with an archive | next | `boards` | `boards-ui` |
 | `item-keys` | Every board, story, and task has a key such as `GC-123` from the project's prefix, shown on it and found by search | next | `boards` | `boards-ui` |
-| `task-priority` | Each task has a priority from P0 to P4, or none. A column lists the tasks that need you first, then the rest by priority | next | `boards` | `boards-ui` |
+| `task-priority` | Each task has a priority from P0 to P4, or none. A column lists its tasks by priority, and among equals the ones that need you first | next | `boards` | `boards-ui` |
 | `task-dependencies` | A task can wait for other tasks, and shows which ones it waits for | next | `boards` | `boards-ui` |
 | `roadmap-import` | The features of this roadmap become tasks on a board, with keys, priorities, and what they wait for | next | `item-keys`, `task-priority`, `task-dependencies` | – |
 | `task-run-link` | Link a task to a run, and its card follows the run | next | `boards`, `runs-list` | `boards-ui` |
@@ -1115,7 +1115,8 @@ Open-source projects that solve a part of the same problem, compared with this p
 - Only P0 is red; an open P1 is amber, and the rest is grey.
 - A project's key prefix never changes after the project is created, because its keys are quoted in pull requests and notes.
 - A task may wait for a task on another board of the same project, but never for one of another project.
-- Inside a board column, a task whose agent needs you always comes first, whatever its priority: that work is already running and waits for you.
+- Inside a board column, tasks go by priority. Among tasks of the same priority, one whose agent needs you comes first.
+- Ready fills itself: a task that nobody has started is in Ready when every task it waits for is done, and in Waiting otherwise. You cannot drag a task between the two.
 - The Control Plane stays in Python. A program on a remote node may be written in Rust or Go, because the protocol between them, the API and event types, and the SQL migrations do not depend on a language.
 - SQLite stays until `load-test` shows a limit. Storage is behind repository ports, so it can be replaced.
 - The sidebar shows the pages of daily work and Agents & Skills in one flat list without groups. The Map groups all pages into families: Knowledge with Inbox and Designs; Agents with Sessions; Projects with Boards; Statistics with Blind test; Issues with Prevention and Experiments; Setup with Agent setup, Agents & Skills and Settings.

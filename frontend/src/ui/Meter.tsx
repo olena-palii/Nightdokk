@@ -63,7 +63,7 @@ const SEGMENT_CLASSES: Record<SegmentTone, string> = {
   danger: 'bar-danger',
 };
 
-export function SegmentedMeter({ segments, total, label, valueNow, remainderLabel = 'Backlog', className }: SegmentedMeterProps) {
+export function SegmentedMeter({ segments, total, label, valueNow, remainderLabel = 'Waiting', className }: SegmentedMeterProps) {
   const clamped = Math.max(0, Math.min(100, valueNow));
   const filledCount = segments.reduce((sum, segment) => sum + segment.count, 0);
   const whole = Math.max(total, filledCount);
@@ -82,7 +82,7 @@ export function SegmentedMeter({ segments, total, label, valueNow, remainderLabe
       aria-valuenow={clamped}
       aria-valuetext={summary ? `${String(clamped)}% · ${summary}` : 'No items'}
       title={summary || 'No items'}
-      className={cx('level flex! w-full', className)}>
+      className={cx('level flex! w-full [--shape-radius:0px]', className)}>
       {parts.map(({ id, count, tone }) => (
         <span key={id} data-segment={id} className={SEGMENT_CLASSES[tone]} style={{ width: `${String((100 * count) / whole)}%` }} />
       ))}

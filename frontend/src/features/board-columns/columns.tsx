@@ -2,7 +2,7 @@ import type { BoardColumn, BoardTask } from '@/domain/types';
 import { cx, type MeterSegment } from '@/ui';
 
 export const COLUMN_LABELS: Record<BoardColumn, string> = {
-  backlog: 'Backlog',
+  backlog: 'Waiting',
   ready: 'Ready',
   doing: 'Doing',
   review: 'Review',
