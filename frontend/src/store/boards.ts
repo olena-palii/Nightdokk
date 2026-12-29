@@ -1,5 +1,5 @@
 import type { Priority } from '@/domain/priority';
-import type { Board, BoardColumn, BoardTask, Story, TaskAssignee, TaskCommentKind } from '@/domain/types';
+import type { Board, BoardColumn, BoardTask, Story, TaskAssignee, TaskCommentKind, TicketType } from '@/domain/types';
 import { createSlice } from './createSlice';
 
 export interface BoardsStore {
@@ -12,6 +12,9 @@ export interface BoardsStore {
   addStory: (boardId: string, title: string) => string;
   moveTask: (taskId: string, column: BoardColumn) => void;
   addTask: (storyId: string, title: string) => void;
+  setTaskPriority: (taskId: string, priority: Priority | null) => void;
+  addTaskDependency: (taskId: string, dependencyKey: string) => string | null;
+  removeTaskDependency: (taskId: string, dependencyId: string) => void;
   renameTicket: (id: string, title: string) => void;
   describeTicket: (id: string, description: string) => void;
   setTicketFiles: (id: string, files: readonly File[]) => void;
@@ -20,11 +23,9 @@ export interface BoardsStore {
   removeTicketComment: (id: string, commentId: string) => void;
   relateTicket: (id: string, otherKey: string) => string | null;
   unrelateTicket: (id: string, otherId: string) => void;
+  setTicketType: (id: string, type: TicketType) => void;
   putInStory: (taskKey: string, storyKey: string) => string | null;
   takeOutOfStory: (taskId: string) => void;
-  setTaskPriority: (taskId: string, priority: Priority | null) => void;
-  addTaskDependency: (taskId: string, dependencyKey: string) => string | null;
-  removeTaskDependency: (taskId: string, dependencyId: string) => void;
   setRunTask: (runId: string, taskId: string | null) => void;
   assignTask: (taskId: string, assignee: TaskAssignee) => void;
   startPlanning: (taskId: string) => string;
