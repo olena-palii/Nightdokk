@@ -1,9 +1,9 @@
 import { Layers, type LucideIcon } from 'lucide-react';
 import type { StatusTone } from './Badge';
-import type { Destination } from './PageIcon';
+import type { OwnedPage } from './crewRegistry';
 export interface WorkspaceNavItem {
   icon?: LucideIcon;
-  page?: Destination;
+  page?: OwnedPage;
   id: string;
   label: string;
   active: boolean;

@@ -91,7 +91,7 @@ export {
   crewMembers,
 } from './crewRegistry';
 export { CrewPortrait, type CrewMember } from './CrewPortrait';
-export { PageIcon, type Destination } from './PageIcon';
+export { PageIcon } from './PageIcon';
 export { Glyph } from './Glyph';
 export { InProgressIcon } from './InProgressIcon';
 export { StateMark } from './StateMark';

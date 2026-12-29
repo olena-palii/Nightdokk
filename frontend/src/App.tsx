@@ -30,7 +30,7 @@ import { provideRemoteAccess } from '@/store/remoteAccess';
 import { provideRunDetails } from '@/store/runDetails';
 import { provideRunIssues } from '@/store/runIssues';
 import { provideUpdates } from '@/store/updates';
-import { EmptyState, type Destination, type WorkspaceNavGroup } from '@/ui';
+import { EmptyState, type WorkspaceNavGroup } from '@/ui';
 
 const SETTINGS_HASH = formatRoute({ page: 'settings' });
 
@@ -134,23 +134,8 @@ const open = (target: string) => () => {
 };
 
 function navGroups(page: ReturnType<typeof pageAt>): WorkspaceNavGroup[] {
-  const link = (id: Destination, label: string, onClick: () => void, active = false) => ({ id, page: id, label, active, onClick });
-  return [
-    {
-      title: 'System',
-      items: [link('agents', 'Agents', open(AGENTS_HASH), page === 'agents')],
-    },
-    {
-      title: 'Runs',
-      items: [
-        link('needs-you', 'Needs you', open(AGENTS_HASH + '?filter=needs-you')),
-        link('running', 'In progress', open(AGENTS_HASH + '?filter=running')),
-        link('runs', 'All runs', open(AGENTS_HASH)),
-        link('finished', 'Finished', open(AGENTS_HASH + '?filter=finished')),
-        link('newest', 'Newest', open(AGENTS_HASH + '?sort=newest')),
-      ],
-    },
-  ];
+  const agents = { id: 'agents', page: 'agents', label: 'Agents', active: page === 'agents', onClick: open(AGENTS_HASH) } as const;
+  return [{ title: 'System', items: [agents] }];
 }
 
 export function App() {
