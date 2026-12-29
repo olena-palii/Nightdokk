@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { priorities, type Priority } from '@/domain/priority';
+import { StatusPicker } from '@/features/task-status/StatusPicker';
 import { ItemKey, KeyList } from '@/features/item-keys/ItemKey';
 import { IssueTaskLinker } from '@/features/issue-task-link/IssueTaskLinker';
-import { DependencyEditor } from '@/features/task-dependencies/DependencyEditor';
 import { TaskDetails } from '@/features/task-details/TaskDetails';
 import { PriorityPicker } from '@/features/task-priority/PriorityPicker';
 import { PriorityBadge } from '@/features/priority-badge/PriorityBadge';
@@ -26,10 +26,10 @@ function PriorityDemo({ initial }: { initial: Priority | null }) {
   return <PriorityPicker priority={priority} taskTitle={`Demo ${initial ?? 'none'}`} onChange={setPriority} />;
 }
 
-function OpenTaskDemo() {
-  const { tasks } = useBoardsStore();
+function OpenTicketDemo() {
+  const { tasks, stories } = useBoardsStore();
   const [taskId, setTaskId] = useState<string | null>(null);
-  const task = tasks.find(({ id }) => id === taskId);
+  const ticket = [...tasks, ...stories].find(({ id }) => id === taskId);
   return (
     <>
       <div className="flex flex-wrap gap-2">
@@ -39,8 +39,13 @@ function OpenTaskDemo() {
         <Button variant="secondary" onClick={() => setTaskId('tsk-22')}>
           Task waited for, fixing an issue
         </Button>
+        <Button variant="secondary" onClick={() => setTaskId('st-1')}>
+          Story
+        </Button>
       </div>
-      {task ? <TaskDetails key={task.id} task={task} facts={<HumanLabel />} onClose={() => setTaskId(null)} /> : null}
+      {ticket ? (
+        <TaskDetails key={ticket.id} ticket={ticket} facts={<HumanLabel />} onOpenTicket={setTaskId} onClose={() => setTaskId(null)} />
+      ) : null}
     </>
   );
 }
@@ -66,38 +71,18 @@ export function TaskKeysGalleryPage() {
           </Example>
         ))}
       </Section>
+      <Section title="Status">
+        <Example title="Can move">
+          <StatusPicker column="doing" moveTargets={['ready', 'review', 'done']} taskTitle="Demo" onMove={noop} />
+        </Example>
+        <Example title="Follows its agent">
+          <StatusPicker column="review" moveTargets={[]} taskTitle="Demo" onMove={noop} />
+        </Example>
+      </Section>
       <Section title="Issue severity">
         {priorities.map((priority) => (
           <Example key={priority} title={priority}>
             <PriorityBadge priority={priority} />
-          </Example>
-        ))}
-      </Section>
-      <Section title="Dependencies" className="items-stretch">
-        {[
-          { title: 'Waits for nothing', waitsFor: [], waitedForBy: [], refusal: null },
-          { title: 'Waits for two, one done', waitsFor: ROWS, waitedForBy: [], refusal: null },
-          {
-            title: 'Circle refused',
-            waitsFor: [],
-            waitedForBy: ROWS.slice(1),
-            refusal: 'GC-15 already waits for GC-18 (GC-15 → GC-18), so this would make a circle.',
-          },
-        ].map(({ title, ...props }) => (
-          <Example key={title} title={title} className="w-full max-w-md">
-            <Panel padding="md">
-              <DependencyEditor
-                taskKey="GC-18"
-                {...props}
-                waitedForByRefusal={null}
-                onAdd={accept}
-                onDraftChange={noop}
-                onRemove={noop}
-                onAddWaitedForBy={accept}
-                onWaitedForByDraftChange={noop}
-                onRemoveWaitedForBy={noop}
-              />
-            </Panel>
           </Example>
         ))}
       </Section>
@@ -116,7 +101,7 @@ export function TaskKeysGalleryPage() {
       </Section>
       <Section title="Task details">
         <PrototypeStoreProvider>
-          <OpenTaskDemo />
+          <OpenTicketDemo />
         </PrototypeStoreProvider>
       </Section>
     </div>

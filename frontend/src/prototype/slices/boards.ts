@@ -232,7 +232,7 @@ export function useMockBoards(
   const actions = useBoardActions({ boards, stories, nextKey, setBoards, setStories, setTasks });
   const dependencies = useTaskDependencies({ boards, tasks, setTasks });
   const work = useTaskWork({ runs, boards, tasks, runLimits, setRuns, setTasks }, profile);
-  const tickets = useTickets(setStories, setTasks);
+  const tickets = useTickets({ boards, stories, tasks, setStories, setTasks });
   const store = useMemo<BoardsStore>(
     () => ({ boards, stories, tasks, ...actions, ...dependencies, ...work, ...tickets }),
     [boards, stories, tasks, actions, dependencies, work, tickets],

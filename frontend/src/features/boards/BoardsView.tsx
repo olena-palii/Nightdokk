@@ -12,7 +12,7 @@ import { useBoardCards } from '@/features/board-cards/useBoardCards';
 import { storyLaneIds } from '@/features/board-layouts/StoryGrid';
 import { priorityLaneIds } from '@/features/board-priorities/PriorityGrid';
 import { BoardViewButtons, type BoardView } from '@/features/board-views/BoardViewButtons';
-import { BoardTasks, TaskFacts } from './BoardParts';
+import { BoardTasks, TicketFacts } from './BoardParts';
 import { useBoardsStore } from '@/store/boards';
 
 export interface BoardsViewProps {
@@ -97,7 +97,7 @@ export function BoardsView({ back, boardId, taskId, onSelectBoard, onOpenRun }: 
   const boardStories = stories.filter((story) => story.boardId === activeBoard?.id);
   const storyById = new Map<string | null, Story>(boardStories.map((story) => [story.id, story]));
   const boardTasks = tasks.filter((task) => task.boardId === activeBoard?.id);
-  const shownTask = tasks.find(({ id }) => id === openTask.taskId);
+  const openTicket = [...tasks, ...stories].find(({ id }) => id === openTask.taskId);
   const laneIds = laneIdsOf(view, boardStories, boardTasks);
   const { collapsedLanes, allCollapsed, toggleLane, toggleAllLanes } = useLaneCollapse(laneIds);
   const toggleArchived = () => setShowArchived((prev) => !prev);
@@ -120,8 +120,8 @@ export function BoardsView({ back, boardId, taskId, onSelectBoard, onOpenRun }: 
   return (
     <div ref={openTask.page} style={width.style} className="grid grid-cols-1 grid-rows-1">
       <PageHeader title="Boards" actions={<BoardViewButtons view={view} onChange={setView} />} />
-      <div className={cx('isolate min-w-0 space-y-4', shownTask && cx('no-split:hidden', coveredList))}>
-        <div className={cx('space-y-4', shownTask && uncoveredWidth)}>
+      <div className={cx('isolate min-w-0 space-y-4', openTicket && cx('no-split:hidden', coveredList))}>
+        <div className={cx('space-y-4', openTicket && uncoveredWidth)}>
           {back}
           <ActiveBoardTabs
             activeBoard={activeBoard}
@@ -159,17 +159,19 @@ export function BoardsView({ back, boardId, taskId, onSelectBoard, onOpenRun }: 
           tasksInColumn={tasksInColumn}
           columnDropProps={columnDropProps}
           getCardProps={getCardProps}
+          onOpenStory={openTask.open}
         />
       </div>
-      {shownTask ? (
+      {openTicket ? (
         <CoverPane
           label="Resize task details"
           width={width}
           className="split:sticky split:top-0 split:-mb-24 split:h-[calc(100cqh-var(--space-3))] split:self-start">
           <TaskDetails
-            key={shownTask.id}
-            task={shownTask}
-            facts={<TaskFacts task={shownTask} getCardProps={getCardProps} />}
+            key={openTicket.id}
+            ticket={openTicket}
+            facts={<TicketFacts ticket={openTicket} getCardProps={getCardProps} columnOf={columnOf} />}
+            onOpenTicket={openTask.open}
             onClose={openTask.close}
           />
         </CoverPane>

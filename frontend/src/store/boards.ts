@@ -13,6 +13,10 @@ export interface BoardsStore {
   moveTask: (taskId: string, column: BoardColumn) => void;
   addTask: (storyId: string, title: string) => void;
   renameTicket: (id: string, title: string) => void;
+  relateTicket: (id: string, otherKey: string) => string | null;
+  unrelateTicket: (id: string, otherId: string) => void;
+  putInStory: (taskKey: string, storyKey: string) => string | null;
+  takeOutOfStory: (taskId: string) => void;
   setTaskPriority: (taskId: string, priority: Priority | null) => void;
   addTaskDependency: (taskId: string, dependencyKey: string) => string | null;
   removeTaskDependency: (taskId: string, dependencyId: string) => void;

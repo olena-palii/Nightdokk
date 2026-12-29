@@ -366,6 +366,7 @@ export interface Ticket {
   key: string;
   boardId: string;
   title: string;
+  relatedTo?: readonly string[];
 }
 
 export type Story = Ticket;
