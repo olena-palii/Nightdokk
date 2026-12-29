@@ -114,6 +114,9 @@
   .tab-strip {
     box-shadow: var(--token-tab-strip-edge);
   }
+  .marked-line {
+    background: var(--color-highlight);
+  }
   [data-more~='start'] {
     --fade-start: var(--space-2);
   }

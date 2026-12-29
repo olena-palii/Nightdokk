@@ -3,6 +3,7 @@ import { byNewest, EVERY_DESIGN, matchesDesign, withoutFullGroups } from '@/doma
 import { DesignFilters } from '@/features/design-list/DesignFilters';
 import { DesignList } from '@/features/design-list/DesignList';
 import { DesignTabs } from '@/features/design-list/DesignTabs';
+import type { OpenedPlace } from '@/features/design-versions/DesignVersions';
 import { DesignPage } from '@/features/design-page/DesignPage';
 import { NewIdeaButton } from '@/features/new-idea/NewIdeaButton';
 import { useDesignsStore } from '@/store/designs';
@@ -11,19 +12,23 @@ import { BackRow, EmptyState, Input, PageHeader, Panel } from '@/ui';
 
 export interface DesignsViewProps {
   designId: string | null;
+  place?: OpenedPlace;
   backLabel: string;
   onBack: () => void;
   onOpen: (designId: string) => void;
 }
 
-export function DesignsView({ designId, backLabel, onBack, onOpen }: DesignsViewProps) {
+export function DesignsView({ designId, place, backLabel, onBack, onOpen }: DesignsViewProps) {
   const { designs } = useDesignsStore();
   const { isProjectVisible } = useProjectsStore();
   const [filter, setFilter] = useState(EVERY_DESIGN);
 
   if (designId !== null) {
     const design = designs.find(({ id }) => id === designId);
-    if (design) return <DesignPage key={design.id} design={design} backLabel={backLabel} onBack={onBack} />;
+    if (design)
+      return (
+        <DesignPage key={`${design.id} ${JSON.stringify(place)}`} design={design} place={place} backLabel={backLabel} onBack={onBack} />
+      );
     return (
       <div className="space-y-4">
         <BackRow destination={backLabel} onBack={onBack} />

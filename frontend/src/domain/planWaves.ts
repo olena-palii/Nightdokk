@@ -4,6 +4,7 @@ import type { BoardColumn, BoardTask, Run } from './types';
 
 export interface PlannedTask {
   ticket: string;
+  source?: { version: number; lines: readonly number[] };
   runId?: string;
 }
 

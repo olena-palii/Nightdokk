@@ -13,6 +13,7 @@ export const WORKSPACE_PAGES = [
   'experiments',
   'knowledge',
   'designs',
+  'docs',
   'settings',
 ] as const;
 

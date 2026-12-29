@@ -1,3 +1,4 @@
+import { useDesignsOfTask } from '@/features/design-parts/DesignLinks';
 import { needsAttention } from '@/domain/format';
 import { planNeedsYou, taskColumn, taskRun } from '@/domain/tasks';
 import { byPriority } from '@/domain/priority';
@@ -34,6 +35,7 @@ export function useBoardCards({
     onOpenPlan(task.id);
   };
 
+  const designsOf = useDesignsOfTask();
   const getCardProps = (task: BoardTask) => ({
     task,
     column: columnOf(task),
@@ -41,6 +43,7 @@ export function useBoardCards({
     waitsFor: openDependencies(task, tasksById, (other) => columnOf(other) === 'done').map(({ key }) => key),
     blocksCount: columnOf(task) === 'done' ? 0 : blockedTaskCount(task.id, tasks, (other) => columnOf(other) === 'done'),
     fixes: issues.filter((issue) => issue.taskIds.includes(task.id)).map(({ key }) => key),
+    designs: designsOf(task.key),
     targeted: task.id === taskId,
     ...cardDragProps(task),
     onDelegate: () => delegateTask(task.id),

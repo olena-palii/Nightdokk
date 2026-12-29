@@ -86,7 +86,12 @@ export const backTransitions: Transition[] = [
   { from: 'blind-tests', leave: button('Review results'), to: 'blind-tests', back: 'Blind test' },
   { from: 'agents/orchestrators', leave: exactButton('Setup'), to: 'stages', back: 'Agents' },
   { from: 'designs', leave: link(/^Import statements in several currencies/), to: 'designs', back: 'Designs' },
-  { from: 'boards/brd-2', leave: link('note-28'), to: 'designs', back: 'Boards' },
+  {
+    from: 'boards/brd-2',
+    leave: (page) => page.getByRole('group', { name: 'Show account names in transfers' }).getByRole('link', { name: 'note-28' }),
+    to: 'designs',
+    back: 'Boards',
+  },
   { from: 'run/run-103/overview', leave: link('note-28'), to: 'designs', back: 'Run' },
   { from: 'designs/note-28', leave: link(/^run-\d+$/), to: 'run', back: 'Designs' },
 ];

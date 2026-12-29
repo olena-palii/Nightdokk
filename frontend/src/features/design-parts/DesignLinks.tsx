@@ -1,13 +1,16 @@
 import type { Design } from '@/domain/designs';
+import type { PlannedTask } from '@/domain/planWaves';
 import { formatRoute } from '@/domain/route';
 import { useBoardsStore } from '@/store/boards';
 import { useDesignsStore } from '@/store/designs';
 import { cx, focusRing } from '@/ui';
 
-export function DesignLink({ design }: { design: Pick<Design, 'id' | 'title'> }) {
+type Place = PlannedTask['source'];
+
+export function DesignLink({ design, place }: { design: Pick<Design, 'id' | 'title'>; place?: Place }) {
   return (
     <a
-      href={formatRoute({ page: 'designs', designId: design.id })}
+      href={formatRoute({ page: 'designs', designId: design.id, place })}
       title={design.title}
       className={cx('shrink-0 text-style-caption whitespace-nowrap text-accent-text! hover:underline', focusRing)}>
       {design.id}
@@ -38,4 +41,18 @@ export function DesignOf({ runId, taskIds = [] }: DesignOfProps) {
       ))}
     </span>
   );
+}
+
+export interface TaskDesign {
+  design: Design;
+  place: Place;
+}
+
+export function useDesignsOfTask(): (ticket: string) => TaskDesign[] {
+  const { designs } = useDesignsStore();
+  return (ticket) =>
+    designs.flatMap((design) => {
+      const planned = design.waves.flatMap(({ tasks }) => tasks).find((item) => item.ticket === ticket);
+      return planned ? [{ design, place: planned.source }] : [];
+    });
 }

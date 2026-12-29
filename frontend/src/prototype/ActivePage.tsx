@@ -17,6 +17,7 @@ import { experimentStartingToday } from '@/domain/experiment';
 import { agents } from '@/features/definition-link/definitions';
 import { KnowledgeView } from '@/features/knowledge/KnowledgeView';
 import { StatisticsView } from '@/features/statistics/StatisticsView';
+import { ProjectDocsView } from '@/features/project-docs/ProjectDocsView';
 import { ProjectsView } from '@/features/projects/ProjectsView';
 import { SettingsView } from '@/features/settings/SettingsView';
 import { routeLabel, sessionsRoute, statisticsRoute, type PrototypeRoute } from '@/domain/route';
@@ -214,6 +215,7 @@ function DesignsPage({ route, nav: { navigate, backRoute, goBack } }: PageProps<
   return (
     <DesignsView
       designId={route.designId}
+      place={route.place}
       backLabel={routeLabel(backRoute)}
       onBack={goBack}
       onOpen={(designId) => navigate({ page: 'designs', designId })}
@@ -272,6 +274,7 @@ const PAGES: { [P in Page]: (props: PageProps<P>) => ReactNode } = {
   stages: StagesPage,
   library: LibraryPage,
   projects: () => <ProjectsView />,
+  docs: ({ route, nav }) => <ProjectDocsView address={route} onOpen={(address) => nav.navigate({ page: 'docs', ...address })} />,
   statistics: StatisticsRoutePage,
   boards: BoardsPage,
   knowledge: KnowledgePage,
