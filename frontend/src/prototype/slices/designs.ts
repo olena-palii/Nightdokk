@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { acceptProof, addIdea, approveDesign, type Design, type DesignBook, type NewIdea } from '@/domain/designs';
+import { acceptProof, addIdea, approveDesign, moveDesign, writeDesign, type Design, type DesignBook, type NewIdea } from '@/domain/designs';
 import { updateById } from '@/domain/lists';
 import { NOW, TODAY } from '@/domain/today';
 import { INITIAL_DESIGNS, LAST_DESIGN_NUMBER } from '@/mocks/designs';
@@ -11,6 +11,12 @@ const INITIAL_BOOK: DesignBook = { designs: INITIAL_DESIGNS, lastNumber: LAST_DE
 export function useMockDesigns() {
   const [book, setBook] = useState(INITIAL_BOOK);
 
+  const change = useCallback(
+    (id: string, next: (design: Design) => Design) =>
+      setBook((previous) => ({ ...previous, designs: updateById(previous.designs, id, next) })),
+    [],
+  );
+
   const createIdea = useCallback(
     (input: NewIdea): string => {
       const next = addIdea(book, input, AT);
@@ -20,16 +26,12 @@ export function useMockDesigns() {
     [book],
   );
 
-  const change = useCallback(
-    (id: string, next: (design: Design) => Design) =>
-      setBook((previous) => ({ ...previous, designs: updateById(previous.designs, id, next) })),
-    [],
-  );
-
   const actions = useMemo<Omit<DesignsStore, 'designs' | 'createIdea'>>(
     () => ({
+      write: (id, version) => change(id, (design) => writeDesign(design, { ...version, at: AT })),
       approveVersion: (id, version) => change(id, (design) => approveDesign(design, version, AT)),
       acceptProof: (id, proofId) => change(id, (design) => acceptProof(design, proofId)),
+      moveTo: (id, status, text = '') => change(id, (design) => moveDesign(design, status, text, AT)),
     }),
     [change],
   );

@@ -9,6 +9,8 @@ const STATES_WITH_FIELDS = [
   'Knowledge',
   'Designs',
   'Designs, new idea',
+  'Idea, discussion with a manager',
+  'Design, cancelling',
   'Knowledge in reading mode',
   'Knowledge, new note',
   'Knowledge, new tag',

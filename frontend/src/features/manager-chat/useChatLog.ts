@@ -1,6 +1,6 @@
 import { useChatsStore } from '@/store/chats';
 
-const timeNow = () => new Date().toTimeString().slice(0, 5);
+export const timeNow = () => new Date().toTimeString().slice(0, 5);
 
 export function useChatLog(threadKey: string, buildReply: (prompt: string) => string) {
   const { managerChatThreads, appendManagerChat } = useChatsStore();

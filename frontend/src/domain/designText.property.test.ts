@@ -8,13 +8,90 @@ import {
   currentVersion,
   designSections,
   lastApproval,
+  saveVersion,
   sectionBody,
   sectionsOf,
   textOf,
+  writeSection,
   type DesignText,
 } from './designText';
 
 const AT = '2026-12-13 23:59';
+const body = fc
+  .array(fc.constantFrom('one', '- two', '', '### three', '## four', 'note-12'), { maxLength: 4 })
+  .map((lines) => lines.join('\n').trim());
+const write = fc.record({ section: fc.constantFrom(...designSections), body });
+const intro = fc.constantFrom('', 'An idea in one line.', 'Two lines\n\nof an idea.');
+const document = fc
+  .tuple(intro, fc.array(write, { maxLength: 6 }))
+  .map(([start, writes]) => writes.reduce<string>((text, next) => writeSection(text, next.section, next.body), start));
+
+it('writes one section and leaves every other one as it is', () => {
+  fc.assert(
+    fc.property(document, write, (text, next) => {
+      fc.pre(sectionsOf(text).every(({ title }) => title !== null));
+      const after = writeSection(text, next.section, next.body);
+      expect(sectionBody(after, next.section)).toBe(next.body.replace(/^## /gm, '### '));
+      for (const other of designSections.filter((section) => section !== next.section)) {
+        expect(sectionBody(after, other)).toBe(sectionBody(text, other));
+      }
+    }),
+  );
+});
+
+it('keeps the words of an idea as the start of its design', () => {
+  fc.assert(
+    fc.property(intro, fc.array(write, { minLength: 1, maxLength: 5 }), (start, writes) => {
+      const others = writes.filter(({ section }) => section !== 'Design');
+      fc.pre(others.length > 0);
+      const text = others.reduce<string>((all, next) => writeSection(all, next.section, next.body), start);
+      expect(sectionBody(text, 'Design')).toBe(start);
+    }),
+  );
+});
+
+it('always has the sections in the same order, each once', () => {
+  fc.assert(
+    fc.property(document, (text) => {
+      const titles = sectionsOf(text).flatMap(({ title }) => (title === null ? [] : [title]));
+      expect(titles).toEqual(designSections.filter((section) => titles.includes(section)));
+    }),
+  );
+});
+
+const step = fc.oneof(
+  fc.record({ do: fc.constant('save' as const), text: fc.constantFrom('one', 'two', 'three'), small: fc.boolean() }),
+  fc.constant({ do: 'approve' as const }),
+);
+type Step = typeof step extends fc.Arbitrary<infer T> ? T : never;
+const START: DesignText = { versions: [{ text: 'one', author: 'You', reason: '', at: AT }], approvals: [] };
+const take = (design: DesignText, next: Step): DesignText =>
+  next.do === 'approve'
+    ? approveText(design, currentVersion(design), AT)
+    : saveVersion(design, { text: next.text, author: 'Manager', reason: '', at: AT, ...(next.small ? { small: true } : {}) });
+const history = fc.array(step, { maxLength: 12 }).map((steps) => steps.reduce(take, START));
+
+it('never changes the text of an earlier version', () => {
+  fc.assert(
+    fc.property(history, step, (before, next) => {
+      const after = take(before, next);
+      for (let version = 1; version <= currentVersion(before); version += 1) expect(textOf(after, version)).toBe(textOf(before, version));
+    }),
+  );
+});
+
+it('has changes exactly when the text differs from the approved one', () => {
+  fc.assert(
+    fc.property(history, (design) => {
+      const approval = lastApproval(design);
+      const differs = approval !== null && textOf(design, approval.version) !== textOf(design);
+      expect(changesSinceApproval(design).length > 0).toBe(differs);
+      expect(changesToApprove(design)).toEqual(changesSinceApproval(design).filter(({ small }) => !small));
+      expect(changesSinceApproval(approveText(design, currentVersion(design), AT))).toEqual([]);
+    }),
+  );
+});
+
 const lines = fc
   .array(fc.constantFrom('one', '- two', '### three', 'note-12'), { minLength: 1, maxLength: 4 })
   .map((all) => all.join('\n'));
@@ -45,34 +122,32 @@ it('takes only the lines of a list as criteria', () => {
   );
 });
 
-const version = fc.record({ text: fc.constantFrom('one', 'two', 'three'), small: fc.boolean() });
-const design: fc.Arbitrary<DesignText> = fc
-  .tuple(fc.array(version, { minLength: 1, maxLength: 6 }), fc.nat({ max: 6 }))
-  .map(([versions, approved]) => ({
-    versions: versions.map(({ text, small }) => ({ text, author: 'Manager', reason: '', at: AT, ...(small ? { small: true } : {}) })),
-    approvals: approved > 0 && approved <= versions.length ? [{ version: approved, at: AT }] : [],
-  }));
-
-it('has changes exactly when the text differs from the approved one', () => {
-  fc.assert(
-    fc.property(design, (item) => {
-      const approval = lastApproval(item);
-      const differs = approval !== null && textOf(item, approval.version) !== textOf(item);
-      expect(changesSinceApproval(item).length > 0).toBe(differs);
-      expect(changesToApprove(item)).toEqual(changesSinceApproval(item).filter(({ small }) => !small));
-    }),
-  );
-});
-
 it('moves an approval only forward, to a version that exists', () => {
   fc.assert(
-    fc.property(design, fc.integer({ min: -1, max: 8 }), (item, wanted) => {
+    fc.property(history, fc.integer({ min: -1, max: 8 }), (item, wanted) => {
       const before = lastApproval(item)?.version ?? 0;
       const after = approveText(item, wanted, AT);
       const possible = wanted > before && wanted <= currentVersion(item);
       expect(lastApproval(after)?.version ?? 0).toBe(possible ? wanted : before);
       expect(after.versions).toEqual(item.versions);
       if (possible && wanted === currentVersion(item)) expect(changesSinceApproval(after)).toEqual([]);
+    }),
+  );
+});
+
+it('keeps the words of sections with the same title, also when another section is written', () => {
+  const parts = fc.array(fc.record({ title: fc.constantFrom(...designSections), word: fc.constantFrom('red', 'green', 'blue') }), {
+    maxLength: 6,
+  });
+  fc.assert(
+    fc.property(parts, fc.constantFrom(...designSections), (all, section) => {
+      const text = all.map(({ title, word }) => `## ${title}\n\n${word}`).join('\n\n');
+      const wordsOf = (title: string) => all.filter((part) => part.title === title).map(({ word }) => word);
+      const after = writeSection(text, section, 'new');
+      for (const title of designSections) {
+        expect(sectionBody(text, title)).toBe(wordsOf(title).join('\n\n'));
+        expect(sectionBody(after, title)).toBe(title === section ? 'new' : wordsOf(title).join('\n\n'));
+      }
     }),
   );
 });

@@ -29,6 +29,7 @@ export interface FloatingChatQuickAction {
 
 export interface FloatingChatProps {
   title: string;
+  author?: string;
   subtitle: string;
   member: CrewMember;
   badgeLabel?: string;
@@ -46,9 +47,9 @@ export interface FloatingChatProps {
   onSend: (prompt: string, files: File[]) => void;
 }
 
-function chatMarkdown(title: string, messages: readonly FloatingChatMessage[]): string {
+function chatMarkdown(title: string, author: string, messages: readonly FloatingChatMessage[]): string {
   const lines = messages.map((message) => {
-    const who = message.sender === 'user' ? 'You' : title;
+    const who = message.sender === 'user' ? 'You' : author;
     const files = (message.files ?? []).map((file) => `\n- Attached: ${file.name}`).join('');
     return `**${who}**${message.at ? ` · ${message.at}` : ''}\n\n${message.text}${files}`;
   });
@@ -165,7 +166,7 @@ function ChatDialog({
     <>
       <ChatHeader {...view} onClose={onClose} />
       <QuickActionChips quickActions={view.quickActions} onSend={(prompt) => onSend(prompt, [])} />
-      <MessageLog title={view.title} member={view.member} welcome={view.welcome} messages={view.messages} />
+      <MessageLog author={view.author ?? view.title} member={view.member} welcome={view.welcome} messages={view.messages} />
       <div className="border-t border-divider p-2.5">
         <ChatInput
           label={view.inputLabel}
@@ -208,13 +209,14 @@ function ChatDialog({
 
 function ChatHeader({
   title,
+  author = title,
   subtitle,
   member,
   badgeLabel,
   badgeTone = 'run',
   messages,
   onClose,
-}: Pick<FloatingChatProps, 'title' | 'subtitle' | 'member' | 'badgeLabel' | 'badgeTone' | 'messages'> & {
+}: Pick<FloatingChatProps, 'title' | 'author' | 'subtitle' | 'member' | 'badgeLabel' | 'badgeTone' | 'messages'> & {
   onClose: () => void;
 }) {
   return (
@@ -239,7 +241,7 @@ function ChatHeader({
             download={`${title.toLowerCase().replaceAll(' ', '-')}-chat.md`}
             aria-label="Export the conversation as Markdown"
             title="Export the conversation as Markdown"
-            href={`data:text/markdown;charset=utf-8,${encodeURIComponent(chatMarkdown(title, messages))}`}
+            href={`data:text/markdown;charset=utf-8,${encodeURIComponent(chatMarkdown(title, author, messages))}`}
             className={cx('p-1 rounded-control text-text-muted hover:bg-hover hover:text-heading', focusRing)}>
             <Download size={14} aria-hidden />
           </a>
@@ -271,17 +273,22 @@ function QuickActionChips({
   );
 }
 
-function MessageLog({ title, member, welcome, messages }: Pick<FloatingChatProps, 'title' | 'member' | 'welcome' | 'messages'>) {
+function MessageLog({
+  author,
+  member,
+  welcome,
+  messages,
+}: Required<Pick<FloatingChatProps, 'author' | 'member' | 'welcome' | 'messages'>>) {
   const follow = useFollowLatest(messages.length);
   return (
     <ChatScroll follow={follow} frameClassName="min-h-0 flex-1" className="h-full px-3 py-2.5">
-      <Message author={title} member={member}>
+      <Message author={author} member={member}>
         {welcome}
       </Message>
       {messages.map((message) => (
         <Message
           key={message.id}
-          author={message.sender === 'user' ? 'You' : title}
+          author={message.sender === 'user' ? 'You' : author}
           member={message.sender === 'user' ? null : member}
           meta={message.at}>
           {message.sender === 'assistant' ? <Markdown>{message.text}</Markdown> : message.text}
@@ -316,7 +323,7 @@ function ChatLauncher({
         focusRing,
       )}>
       <CrewPortrait member={member} />
-      <span>{title}</span>
+      <span className="truncate">{title}</span>
       {unreadCount > 0 ? (
         <span aria-label={`${String(unreadCount)} waiting`}>
           <CountBadge count={unreadCount} tone="attention" ariaHidden />

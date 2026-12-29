@@ -1,4 +1,14 @@
-import { approveText, changesToApprove, criteriaOf, lastApproval, sectionBody, textOf, type DesignText } from './designText';
+import {
+  approveText,
+  changesToApprove,
+  criteriaOf,
+  lastApproval,
+  saveVersion,
+  sectionBody,
+  textOf,
+  type DesignText,
+  type DesignVersion,
+} from './designText';
 import { matchesSearch } from './keys';
 import type { Wave } from './planWaves';
 import type { Proof, ProofEvidence } from './proofs';
@@ -31,8 +41,22 @@ export interface DesignBook {
   lastNumber: number;
 }
 
+const NEXT_STATUSES: Record<DesignStatus, readonly DesignStatus[]> = {
+  idea: ['design', 'cancelled'],
+  design: ['in_progress', 'cancelled'],
+  in_progress: ['implemented', 'cancelled'],
+  implemented: ['in_progress'],
+  cancelled: ['idea', 'design'],
+};
+
 export function isClosed({ status }: Pick<Design, 'status'>): boolean {
   return status === 'implemented' || status === 'cancelled';
+}
+
+export function reopenStatus(design: Design): DesignStatus | null {
+  if (design.status === 'implemented') return 'in_progress';
+  if (design.status !== 'cancelled') return null;
+  return missingText(design) === null ? 'design' : 'idea';
 }
 
 export function proofOf({ proofs }: Pick<Design, 'proofs'>, criterion: string): DesignProof | null {
@@ -51,8 +75,36 @@ export function approvalRefusal(design: Design): string | null {
   return missingText(design);
 }
 
+function unapproved(design: Design): string | null {
+  if (!lastApproval(design)) return 'Approve the design first.';
+  return changesToApprove(design).length > 0 ? 'Approve the changes that wait for you first.' : null;
+}
+
+function unproven(design: Design): string | null {
+  const left = criteriaOf(textOf(design)).filter((criterion) => proofOf(design, criterion)?.state !== 'proven').length;
+  return left === 0 ? null : `${String(left)} ${left === 1 ? 'criterion has' : 'criteria have'} no accepted proof.`;
+}
+
+export function moveRefusal(design: Design, status: DesignStatus): string | null {
+  if (!NEXT_STATUSES[design.status].includes(status)) return 'This step is not possible now.';
+  if (isClosed(design)) return status === reopenStatus(design) ? null : 'This step is not possible now.';
+  if (status === 'in_progress') return approvalRefusal(design) ?? unapproved(design);
+  if (status === 'implemented') return missingText(design) ?? unproven(design) ?? unapproved(design);
+  return null;
+}
+
+export function moveDesign(design: Design, status: DesignStatus, text: string, at: string): Design {
+  const closes = isClosed({ status });
+  if (moveRefusal(design, status) !== null || (closes && text.trim() === '')) return design;
+  return { ...design, status, workedAt: at, closing: closes ? { at, text: text.trim() } : design.closing };
+}
+
 export function approveDesign(design: Design, version: number, at: string): Design {
   return approvalRefusal(design) === null ? approveText(design, version, at) : design;
+}
+
+export function writeDesign(design: Design, version: DesignVersion): Design {
+  return isClosed(design) ? design : saveVersion(design, version);
 }
 
 export function acceptProof(design: Design, proofId: string): Design {
