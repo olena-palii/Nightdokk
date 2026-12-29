@@ -1,4 +1,4 @@
-import { FloatingChat, managerName, ownerOf } from '@/ui';
+import { FloatingChat, managerName } from '@/ui';
 import { useChatLog } from '@/features/manager-chat/useChatLog';
 import { inboxReply } from './inboxReplies';
 import { useProjectsStore } from '@/store/projects';
@@ -34,7 +34,6 @@ export function InboxManagerBot({ defaultOpen = false, embedded = false }: Inbox
     <FloatingChat
       title={managerName('inbox')}
       subtitle={`${String(inbox.length)} items to triage`}
-      member={ownerOf('inbox')}
       badgeLabel={`${String(inbox.length)} inbox`}
       badgeTone={inbox.length > 0 ? 'attention' : 'quiet'}
       defaultOpen={defaultOpen}

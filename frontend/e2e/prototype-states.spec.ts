@@ -1,31 +1,47 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { designs, showDesign } from './designs';
 import { layoutProblems } from './layout-problems';
 import { pageStates } from './page-states';
 import { laptop, phone, screens, wideScreens } from './screens';
-import { collapseMenu } from './menu';
+import { collapseMenuBehindDialogs } from './menu';
 
+const OVERLAY = '[role="dialog"]:visible, [data-popover]:visible, .port-map:visible';
+
+const phoneFirst = [...screens].reverse();
 const LAYOUTS = [
-  ...screens.map((screen) => ({ ...screen, collapsed: false })),
+  ...phoneFirst.map((screen) => ({ ...screen, collapsed: false })),
   ...wideScreens.map((screen) => ({ ...screen, collapsed: true })),
 ];
 
-for (const { width, height, collapsed } of LAYOUTS) {
-  const size = `${String(width)}x${String(height)}${collapsed ? ' with the menu collapsed' : ''}`;
-  for (const { name, route, open, modal = false } of pageStates) {
-    test(`${name}: everything fits at ${size}`, async ({ page }) => {
+const nextFrames = (page: Page) =>
+  page.evaluate(async () => {
+    for (let frame = 0; frame < 3; frame += 1) await new Promise(requestAnimationFrame);
+  });
+
+for (const { name, route, open, modal = false, closesOnResize = false } of pageStates) {
+  test(`${name}: everything fits on every screen`, async ({ page }) => {
+    await page.setViewportSize(phone);
+    await page.goto(`/prototype.html#/${route}`);
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+    await open?.(page);
+    await expect(page.locator('[aria-modal="true"]'), 'the list marks the states with a dialog').toHaveCount(modal ? 1 : 0);
+    const overlays = page.locator(OVERLAY);
+    const opened = await overlays.count();
+    const shell = page.locator('[data-menu="icons"]');
+    for (const { width, height, collapsed } of LAYOUTS) {
+      const size = `${String(width)}x${String(height)}${collapsed ? ' with the menu collapsed' : ''}`;
       await page.setViewportSize({ width, height });
-      if (collapsed) await collapseMenu(page);
-      await page.goto(`/prototype.html#/${route}`);
-      await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
-      await open?.(page);
-      await expect(page.locator('[aria-modal="true"]'), 'the list marks the states with a dialog').toHaveCount(modal ? 1 : 0);
+      if (collapsed && (await shell.count()) === 0) await collapseMenuBehindDialogs(page);
+      await expect(shell, size).toHaveCount(collapsed ? 1 : 0);
+      await nextFrames(page);
+      if (closesOnResize && (await overlays.count()) < opened) await open?.(page);
       for (const design of designs) {
         await showDesign(page, design);
-        expect(await layoutProblems(page), design).toEqual([]);
+        expect.soft(await layoutProblems(page), `${size}, ${design}`).toEqual([]);
       }
-    });
-  }
+      await expect(overlays, `what was opened is still open at ${size}`).toHaveCount(opened);
+    }
+  });
 }
 
 for (const { fault, route, screen, css, found } of [

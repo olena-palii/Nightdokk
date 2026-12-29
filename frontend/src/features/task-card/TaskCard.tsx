@@ -2,7 +2,6 @@ import { FileText } from 'lucide-react';
 import { useEffect, useRef, type PointerEvent } from 'react';
 import { runStatus } from '@/domain/format';
 import type { BoardColumn, BoardTask, Run, TaskPlan } from '@/domain/types';
-import { runAgent } from '@/domain/runAgents';
 import { Button, HumanLabel, RobotBubble, cx, focusRing, type StatusTone, Panel } from '@/ui';
 import { DesignLink, type TaskDesign } from '@/features/design-parts/DesignLinks';
 import { ItemKey, KeyList } from '@/features/item-keys/ItemKey';
@@ -50,14 +49,7 @@ function CardBubble({
 }) {
   if (run) {
     const runBubble = runStatus(run);
-    return (
-      <RobotBubble
-        member={runAgent(run).name}
-        label={runBubble.label}
-        tone={column === 'done' ? 'quiet' : runBubble.tone}
-        onClick={() => onOpenRun(run.id)}
-      />
-    );
+    return <RobotBubble label={runBubble.label} tone={column === 'done' ? 'quiet' : runBubble.tone} onClick={() => onOpenRun(run.id)} />;
   }
   if (planBubble) return <RobotBubble {...planBubble} onClick={onOpenPlan} />;
   return <HumanLabel />;

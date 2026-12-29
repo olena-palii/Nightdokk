@@ -1,4 +1,4 @@
-import { CrewPortrait, type CrewMember } from './CrewPortrait';
+import { AgentIcon } from './AgentIcon';
 import { Download, Send, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
@@ -31,7 +31,6 @@ export interface FloatingChatProps {
   title: string;
   author?: string;
   subtitle: string;
-  member: CrewMember;
   badgeLabel?: string;
   badgeTone?: StatusTone;
   unreadCount?: number;
@@ -127,7 +126,6 @@ export function FloatingChat({ open, defaultOpen, onOpenChange, embedded = false
         embedded && isOpen ? null : (
           <ChatLauncher
             ref={launcher}
-            member={view.member}
             title={view.title}
             unreadCount={view.unreadCount}
             expanded={isOpen}
@@ -166,7 +164,7 @@ function ChatDialog({
     <>
       <ChatHeader {...view} onClose={onClose} />
       <QuickActionChips quickActions={view.quickActions} onSend={(prompt) => onSend(prompt, [])} />
-      <MessageLog author={view.author ?? view.title} member={view.member} welcome={view.welcome} messages={view.messages} />
+      <MessageLog author={view.author ?? view.title} welcome={view.welcome} messages={view.messages} />
       <div className="border-t border-divider p-2.5">
         <ChatInput
           label={view.inputLabel}
@@ -211,18 +209,17 @@ function ChatHeader({
   title,
   author = title,
   subtitle,
-  member,
   badgeLabel,
   badgeTone = 'run',
   messages,
   onClose,
-}: Pick<FloatingChatProps, 'title' | 'author' | 'subtitle' | 'member' | 'badgeLabel' | 'badgeTone' | 'messages'> & {
+}: Pick<FloatingChatProps, 'title' | 'author' | 'subtitle' | 'badgeLabel' | 'badgeTone' | 'messages'> & {
   onClose: () => void;
 }) {
   return (
     <div className="manager-head flex items-center justify-between gap-2 border-b border-divider bg-surface-subtle px-3.5 py-2.5 select-none">
       <div className="flex min-w-0 items-center gap-2">
-        <CrewPortrait member={member} />
+        <AgentIcon />
         <div className="min-w-0">
           <div className="text-style-label truncate">{title}</div>
           <div className="manager-subtitle text-style-caption">
@@ -273,24 +270,13 @@ function QuickActionChips({
   );
 }
 
-function MessageLog({
-  author,
-  member,
-  welcome,
-  messages,
-}: Required<Pick<FloatingChatProps, 'author' | 'member' | 'welcome' | 'messages'>>) {
+function MessageLog({ author, welcome, messages }: Required<Pick<FloatingChatProps, 'author' | 'welcome' | 'messages'>>) {
   const follow = useFollowLatest(messages.length);
   return (
     <ChatScroll follow={follow} frameClassName="min-h-0 flex-1" className="h-full px-3 py-2.5">
-      <Message author={author} member={member}>
-        {welcome}
-      </Message>
+      <Message author={author}>{welcome}</Message>
       {messages.map((message) => (
-        <Message
-          key={message.id}
-          author={message.sender === 'user' ? 'You' : author}
-          member={message.sender === 'user' ? null : member}
-          meta={message.at}>
+        <Message key={message.id} author={message.sender === 'user' ? 'You' : author} mine={message.sender === 'user'} meta={message.at}>
           {message.sender === 'assistant' ? <Markdown>{message.text}</Markdown> : message.text}
           {(message.files ?? []).map((file, index) => (
             <Attachment key={index} file={file} />
@@ -304,16 +290,14 @@ function MessageLog({
 function ChatLauncher({
   ref,
   title,
-  member,
   unreadCount = 0,
   expanded,
   onOpen,
-}: Pick<FloatingChatProps, 'title' | 'member' | 'unreadCount'> & { expanded: boolean; onOpen: () => void; ref: Ref<HTMLButtonElement> }) {
+}: Pick<FloatingChatProps, 'title' | 'unreadCount'> & { expanded: boolean; onOpen: () => void; ref: Ref<HTMLButtonElement> }) {
   return (
     <button
       type="button"
       ref={ref}
-      data-member={member}
       aria-haspopup="dialog"
       aria-expanded={expanded}
       aria-label={`Open ${title}`}
@@ -322,7 +306,7 @@ function ChatLauncher({
         'chat-launcher inline-flex items-center gap-2 border rounded-control border-(--token-button-edge) bg-surface-elevated px-3 py-1.5 text-style-label text-heading transition-colors hover:bg-hover cursor-pointer',
         focusRing,
       )}>
-      <CrewPortrait member={member} />
+      <AgentIcon frame="plain" />
       <span className="truncate">{title}</span>
       {unreadCount > 0 ? (
         <span aria-label={`${String(unreadCount)} waiting`}>

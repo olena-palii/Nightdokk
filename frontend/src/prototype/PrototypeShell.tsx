@@ -1,7 +1,6 @@
 import { BUILT_ALONE } from '@/domain/builtAlone';
 import { ConnectedDevicesCount } from '@/features/remote-access/ConnectedDevicesCount';
 import { LibraryProvider } from '@/features/library/Library';
-import { useLayoutEffect } from 'react';
 import { AgentsManagerBot } from '@/features/agents-manager/AgentsManagerBot';
 import { AiLimitsBar } from '@/features/ai-limits/AiLimitsBar';
 import { BoardsManagerBot } from '@/features/boards-manager/BoardsManagerBot';
@@ -45,13 +44,6 @@ function scrollResetKey(route: PrototypeRoute): string {
   return [selectedRunId, 'tab' in route ? route.tab : null, libraryPath].join(' ');
 }
 
-function useFocusOnPlan(route: PrototypeRoute) {
-  const planRunId = showsRuns(route) && route.target === 'plan' ? route.runId : null;
-  useLayoutEffect(() => {
-    if (planRunId) document.querySelector<HTMLElement>('.workspace-page:last-child #run-plan')?.focus({ preventScroll: true });
-  }, [planRunId]);
-}
-
 function mainClass(route: PrototypeRoute): string {
   if (showsRuns(route) || route.page === 'managers') {
     return 'h-full w-full p-3 lg:px-6 lg:py-3';
@@ -73,7 +65,6 @@ function PrototypeShell() {
   const { limits } = useLimitsStore();
   const { captureToInbox } = useInboxStore();
   const { route, navigate, replace, pages } = useRoutes();
-  useFocusOnPlan(route);
   const activeProject = selectedProjectIds.length === 1 ? projects.find(({ id }) => id === selectedProjectIds[0]) : undefined;
   const navGroups = useNavGroups(route);
   const groups = navGroups.groups.map((group) => ({

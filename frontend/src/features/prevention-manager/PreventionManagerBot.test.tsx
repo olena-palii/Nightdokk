@@ -18,13 +18,13 @@ describe('PreventionManagerBot', () =>
       </PrototypeStoreProvider>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open Scout · Prevention Manager' }));
-    expect(screen.getByRole('dialog', { name: 'Scout · Prevention Manager' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Open Prevention Manager' }));
+    expect(screen.getByRole('dialog', { name: 'Prevention Manager' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Top recurring' }));
     expect(screen.getByText(/Recurring tags needing stronger prevention:/)).toHaveTextContent(/: contrast, ui-tokens\.$/);
 
-    const input = screen.getByLabelText('Ask Scout · Prevention Manager');
+    const input = screen.getByLabelText('Ask Prevention Manager');
     fireEvent.change(input, {
       target: { value: 'add measure: Enforce contrast check | tag: contrast' },
     });

@@ -1,7 +1,7 @@
 import { ArrowRight } from 'lucide-react';
 import { formatMinutes } from '@/domain/format';
 import type { JournalEntry, JournalKind, JournalTab } from '@/domain/runDecisions';
-import { Badge, CrewPortrait, cx, focusRing, type StatusTone, Panel } from '@/ui';
+import { Badge, cx, focusRing, type StatusTone, Panel } from '@/ui';
 
 const KINDS: Record<JournalKind, { row: string; badge: { tone: StatusTone; label: string } | null }> = {
   decision: { row: 'border-attention bg-attention-soft', badge: { tone: 'attention', label: 'Decision' } },
@@ -23,9 +23,8 @@ export function JournalRow({ entry, onOpen }: { entry: JournalEntry; onOpen: (ta
   const { link, who } = entry;
   return (
     <Panel as="li" data-kind={entry.kind} className={cx('min-w-0 space-y-1.5 px-3 py-2', row)}>
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-style-caption" data-member={who.name}>
-        <CrewPortrait member={who.name} />
-        <span>{who.role}</span>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-style-caption">
+        <span>{who}</span>
         <span className="tabular-nums" title="Minutes into the run">
           {formatMinutes(entry.atMin)}
         </span>

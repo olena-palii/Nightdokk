@@ -1,16 +1,16 @@
 import { Layers, type LucideIcon } from 'lucide-react';
 import type { StatusTone } from './Badge';
-import type { NavPage } from './crewRegistry';
+import type { WorkspacePage } from './pageRegistry';
 export interface WorkspaceNavItem {
   icon?: LucideIcon;
-  page?: NavPage;
+  page?: WorkspacePage;
   id: string;
   label: string;
   active: boolean;
   onClick: () => void;
   count?: number;
   tone?: StatusTone;
-  under?: NavPage | null;
+  under?: WorkspacePage | null;
 }
 
 export interface WorkspaceNavGroup {

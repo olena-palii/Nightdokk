@@ -3,7 +3,7 @@ name: Cache frontend dependencies
 # Saves frontend/node_modules and the Playwright browsers on main, keyed by the hash of the
 # lock file. GitHub lets a pull request read the caches of its base branch, not those of other
 # pull requests, so they are made here. Nothing starts it on a schedule or after a merge: the
-# Repository checks job of a pull request starts it when main has no cache for its lock file,
+# Changed files job of a pull request starts it when main has no cache for its lock file,
 # and waits for it. Each run also deletes the caches that nothing will read again.
 
 on:

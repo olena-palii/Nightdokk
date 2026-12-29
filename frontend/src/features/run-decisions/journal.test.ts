@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { RUN_AGENTS } from '@/domain/runAgents';
 import { runJournal } from '@/domain/runDecisions';
 import { INITIAL_ISSUES } from '@/mocks/issues';
 import { INITIAL_RUNS } from '@/mocks/mockData';
@@ -24,15 +23,6 @@ describe('the written journals', () => {
       const run = seed(id);
       expect(journalGaps(run, entries), id).toEqual([]);
       expect(Math.max(...entries.map(({ atMin }) => atMin)) * 60, id).toBeLessThanOrEqual(run.elapsedSec);
-    }
-  });
-
-  it('name the coordinator of the run as Coordinator and only reviewers as Reviewer', () => {
-    for (const [id, entries] of Object.entries(RUN_JOURNALS)) {
-      for (const { who } of entries) {
-        expect(who.role === 'Coordinator', `${id} ${who.name}`).toBe(who.name === seed(id).agent);
-        expect(who.role === 'Reviewer', `${id} ${who.name}`).toBe(RUN_AGENTS[who.name].role === 'Reviewer');
-      }
     }
   });
 
