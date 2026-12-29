@@ -7,7 +7,6 @@ import { configDefaults, defineConfig } from 'vitest/config';
 import { productBundleHasNoPrototype } from './vite.productBundle';
 
 const PROTOTYPE_ONLY = 'prototype';
-const PRODUCT_ONLY = 'product';
 
 function prototypeAtRoot(): Plugin {
   return {
@@ -19,7 +18,6 @@ function prototypeAtRoot(): Plugin {
 
 function pagesOf(mode: string): Record<string, string> {
   if (mode === PROTOTYPE_ONLY) return { prototype: 'prototype.html' };
-  if (mode === PRODUCT_ONLY) return { app: 'index.html' };
   return { app: 'index.html', prototype: 'prototype.html', gallery: 'gallery.html' };
 }
 

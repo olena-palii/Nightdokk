@@ -1,4 +1,3 @@
-import { BUILT_ALONE } from '@/domain/builtAlone';
 import { formatRoute, parseRoute } from '@/domain/route';
 import { AppShell } from '@/features/app-shell/AppShell';
 import { MapLink } from '@/features/app-shell/MapLink';
@@ -110,7 +109,7 @@ export function App() {
         onSettings={open(SETTINGS_HASH)}
         summary={<ConnectedDevicesCount onOpen={() => openSettingsSection('remote-access')} />}
         groups={navGroups(page)}
-        footerLinks={BUILT_ALONE ? null : <MapLink href="/prototype.html">Open prototype</MapLink>}
+        footerLinks={<MapLink href="/prototype.html">Open prototype</MapLink>}
         pages={pages.map((open) => {
           const name = pageAt(open.address);
           const Page = PAGES[name];

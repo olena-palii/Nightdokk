@@ -372,7 +372,7 @@ model {
           description 'Runs a run\'s checks on its handed-over commit in a container, with no agent, and records the verdict'
         }
         network_site = module 'network_site/' {
-          description 'Builds the product and serves it on the computer\'s home network address'
+          description 'Builds the site and serves it on the computer\'s home network address'
         }
         prototype_link = module 'prototype_link/' {
           description 'Serves the built prototype, and nothing else, to devices of the home network'
@@ -481,7 +481,7 @@ model {
           description 'Starts npm run update as a process of its own and reads its state'
         }
         web_build = module 'Web build' {
-          description 'Builds the product pages for devices of the home network'
+          description 'Builds the pages for devices of the home network'
         }
         env = module 'Environment' {
           description 'Reads the feature flags from environment variables'

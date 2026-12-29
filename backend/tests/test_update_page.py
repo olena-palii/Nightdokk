@@ -14,6 +14,7 @@ import pytest
 from demo.fakes import FakeClock
 from nightdokk.adapters.code_repository import GitCodeRepository
 from nightdokk.adapters.sqlite.update_state import UpdateState
+from nightdokk.adapters.web_build import newer_pages_for_devices
 from nightdokk.features.updates.service import NpmStart, UpdateService
 from support import GIT
 
@@ -69,8 +70,11 @@ def test_the_page_is_newer_only_while_the_backend_that_it_was_made_for_runs(npm:
     assert page is not None
     assert (page.commit, page.folder) == ("b" * 40, npm.page)
 
+    assert newer_pages_for_devices(state.page_version) == npm.page / "frontend/dist"
+
     npm.save("c" * 40, running=npm.page)
     assert state.page_version() is None
+    assert newer_pages_for_devices(state.page_version) is None
 
 
 def test_a_state_that_cannot_be_read_does_not_change_the_version(npm: Npm) -> None:
