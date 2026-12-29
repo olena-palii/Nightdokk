@@ -41,6 +41,7 @@ export const SCOPE_OPTIONS: readonly ScopeOption[] = [
     stageId: 'review',
     description: 'Active during final review & UI checks',
   },
+  { value: 'manager:every', label: 'Manager', kind: 'manager', description: 'Used by managers in all their work' },
   { value: 'manager:inbox', label: 'Manager · Inbox', kind: 'manager', description: 'Specialized session for Inbox triage' },
   { value: 'manager:boards', label: 'Manager · Boards', kind: 'manager', description: 'Specialized session for Boards & planning' },
   { value: 'session', label: 'Session', kind: 'session', description: 'Standalone session jobs outside orchestrators' },

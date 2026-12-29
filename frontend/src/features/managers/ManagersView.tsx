@@ -2,6 +2,7 @@ import { Plus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import type { Manager } from '@/domain/managers';
 import type { ManagerTab } from '@/domain/route';
+import { SetupButton } from '@/features/agent-setup/SetupButton';
 import { ListSplit } from '@/features/list-split/ListSplit';
 import { ManagerDetails } from '@/features/manager-details/ManagerDetails';
 import { useShownManagers } from '@/features/manager-plan/useShownManagers';
@@ -15,6 +16,7 @@ export interface ManagersViewProps {
   tab: ManagerTab;
   proofId?: string;
   onOpen: (managerId: string | null, tab: ManagerTab) => void;
+  onOpenSetup: () => void;
   onOpenFullView: (managerId: string, tab: ManagerTab, proofId: string | undefined) => void;
 }
 
@@ -33,7 +35,7 @@ function emptyMessage(listTab: ListTab, term: string): string {
   return listTab === 'archived' ? 'No archived managers in this project.' : 'No managers in this project yet.';
 }
 
-export function ManagersView({ back, managerId, tab, proofId, onOpen, onOpenFullView }: ManagersViewProps) {
+export function ManagersView({ back, managerId, tab, proofId, onOpen, onOpenSetup, onOpenFullView }: ManagersViewProps) {
   const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState('');
   const [chosenTab, setChosenTab] = useState<ListTab>('active');
@@ -66,6 +68,7 @@ export function ManagersView({ back, managerId, tab, proofId, onOpen, onOpenFull
             actionsClassName="flex-nowrap"
             actions={
               <>
+                <SetupButton onClick={onOpenSetup} />
                 <Button size="sm" variant="primary" aria-haspopup="dialog" onClick={() => setCreating(true)}>
                   <Plus size={14} aria-hidden /> Create new
                 </Button>

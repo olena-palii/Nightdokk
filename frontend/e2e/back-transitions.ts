@@ -5,6 +5,8 @@ const button = (name: string | RegExp) => (page: Page) => page.getByRole('button
 const link = (name: string | RegExp) => (page: Page) => page.getByRole('link', { name });
 const exactButton = (name: string) => (page: Page) => page.getByRole('button', { name, exact: true });
 
+const SETUP = /^← Back to (Agent|Manager) setup$/;
+
 export const backTransitions: Transition[] = [
   { from: 'agents/orchestrators', leave: button(/^#\d+$/), to: 'run', back: 'Agents' },
   { from: 'agents/orchestrators/run-104/overview', leave: button('Full view'), to: 'run', back: 'Agents' },
@@ -58,9 +60,9 @@ export const backTransitions: Transition[] = [
     to: 'run',
     back: 'Agents & Skills',
   },
-  { from: 'stages', leave: button(/^Coordinator/), to: 'stages', back: 'Agent setup' },
-  { from: 'stages', leave: link('autonomous'), to: 'library', back: 'Agent setup' },
-  { from: 'stages/profile/Low%20cost', leave: button(/^Coordinator/), to: 'stages', back: 'Agent setup' },
+  { from: 'stages', leave: button(/^Coordinator/), to: 'stages', back: SETUP },
+  { from: 'stages', leave: link('autonomous'), to: 'library', back: SETUP },
+  { from: 'stages/profile/Low%20cost', leave: button(/^Coordinator/), to: 'stages', back: SETUP },
   {
     from: 'knowledge/note-1',
     leave: (page) => page.getByRole('list', { name: 'Attached runs' }).getByRole('button').first(),
@@ -87,6 +89,8 @@ export const backTransitions: Transition[] = [
   { from: 'agents/orchestrators', leave: exactButton('Setup'), to: 'stages', back: 'Agents' },
   { from: 'managers/run-reliability/overview', leave: link(/^A container sees only/), to: 'designs', back: 'Managers' },
   { from: 'designs/note-34', leave: link('Run reliability'), to: 'managers', back: 'Designs' },
+  { from: 'managers', leave: exactButton('Setup'), to: 'manager-setup', back: 'Managers' },
+  { from: 'managers/run-reliability/settings', leave: link('Feature lead'), to: 'manager-setup', back: 'Managers' },
   { from: 'managers/run-reliability/plan', leave: link('ND-26'), to: 'boards', back: 'Managers' },
   { from: 'managers/statement-import/questions', leave: button('Full view'), to: 'manager', back: 'Managers' },
   { from: 'manager/statement-import/plan', leave: link('GC-6'), to: 'boards', back: 'Manager' },

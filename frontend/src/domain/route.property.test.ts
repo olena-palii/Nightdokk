@@ -17,6 +17,7 @@ const routes: fc.Arbitrary<PrototypeRoute> = fc.oneof(
   id.map((runId): PrototypeRoute => ({ page: 'run', runId, tab: null })),
   id.map((boardId): PrototypeRoute => ({ page: 'boards', boardId, taskId: undefined })),
   id.map((profile): PrototypeRoute => ({ page: 'stages', stageKey: null, profile })),
+  id.map((profile): PrototypeRoute => ({ page: 'manager-setup', profile })),
   id.map((noteId): PrototypeRoute => ({ page: 'knowledge', noteId })),
   id.map((designId): PrototypeRoute => ({ page: 'designs', designId })),
   fc

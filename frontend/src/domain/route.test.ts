@@ -9,6 +9,7 @@ const ROUTES: readonly [address: string, route: PrototypeRoute][] = [
   ['#/sessions/archived/run-102/chat', sessionsRoute('archived', 'run-102')],
   ['#/inbox', INBOX_ROUTE],
   ['#/stages', { page: 'stages', stageKey: null }],
+  ['#/manager-setup', { page: 'manager-setup', profile: null }],
   ['#/stages/profile/Low%20cost', { page: 'stages', stageKey: null, profile: 'Low cost' }],
   ['#/stages/verify/v1', { page: 'stages', stageKey: 'verify', version: 'v1' }],
   ['#/statistics/compare', { page: 'statistics', tab: 'compare' }],

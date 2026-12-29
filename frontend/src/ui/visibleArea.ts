@@ -41,7 +41,7 @@ export function startVisibleArea(): void {
     const { top, bottom, height } = visibleArea();
     const key = `${String(top)} ${String(height)} ${String(layoutHeight())}`;
     if (key === last) return;
-    const lower = Number(last.split(' ')[1]) > height;
+    const changed = last !== '';
     last = key;
     root.toggleAttribute('data-short', height <= SHORT_PX);
     const covered = height < layoutHeight();
@@ -54,7 +54,7 @@ export function startVisibleArea(): void {
       if (covered) root.style.setProperty(name, `${String(value)}px`);
       else root.style.removeProperty(name);
     }
-    if (lower) requestAnimationFrame(showFocusedField);
+    if (changed) requestAnimationFrame(showFocusedField);
   };
   update();
   startKeyboardRoom(update, showFocusedField);

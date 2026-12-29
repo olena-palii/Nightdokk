@@ -49,9 +49,21 @@ export interface ManagerSettings {
   whenRunAsks: RunQuestionRule;
 }
 
+export type ActionRule = 'itself' | 'asks';
+
+export interface ManagerAction {
+  what: string;
+  rule: ActionRule;
+}
+
 export interface ManagerProfile extends ManagerSettings {
   name: string;
   about: string;
+  wakes: string;
+  agent: string;
+  skills: string[];
+  routingSkill: string | null;
+  actions: readonly ManagerAction[];
 }
 
 export interface Manager {
@@ -93,6 +105,13 @@ export function criterionDone(criterion: DoneCriterion, proofs: readonly Proof[]
 export function settingsOf(manager: Pick<Manager, 'overrides'>, profile: ManagerSettings): ManagerSettings {
   const { model, effort, maxRuns, whenRunAsks } = profile;
   return { model, effort, maxRuns, whenRunAsks, ...manager.overrides };
+}
+
+export function withOwnModel(manager: Manager, profiles: readonly ManagerProfile[]): Manager {
+  const profile = profiles.find(({ name }) => name === manager.profile);
+  if (!profile) throw new Error(`Manager ${manager.name} has an unknown profile`);
+  const { model, effort } = profile;
+  return { ...manager, overrides: { model, effort, ...manager.overrides } };
 }
 
 const PROOF_ORDER: Record<Proof['state'], number> = { review: 0, missing: 1, proven: 2 };

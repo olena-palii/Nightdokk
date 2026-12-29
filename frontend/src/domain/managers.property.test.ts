@@ -11,7 +11,10 @@ import {
   settingsOf,
   splitAnswers,
   withDraft,
+  withOwnModel,
   type LogEntry,
+  type Manager,
+  type ManagerProfile,
   type OpenQuestion,
 } from './managers';
 import { planWaves } from './planWaves';
@@ -47,6 +50,19 @@ describe('a part of Done when', () => {
 });
 
 describe('the settings of a manager', () => {
+  it('keep the model and effort that its profile had when it started, and follow the profile in the rest', () => {
+    const models = fc.constantFrom('claude-opus' as const, 'claude-sonnet' as const);
+    const runs = fc.integer({ min: 1, max: 20 });
+    fc.assert(
+      fc.property(models, models, runs, runs, (before, after, fewRuns, manyRuns) => {
+        const profile = { name: 'Lead', effort: 'low', whenRunAsks: 'answer', model: before, maxRuns: fewRuns } as ManagerProfile;
+        const manager = withOwnModel({ profile: 'Lead', overrides: {} } as Manager, [profile]);
+        const changed: ManagerProfile = { ...profile, model: after, effort: 'high', maxRuns: manyRuns };
+        expect(settingsOf(manager, changed)).toEqual({ model: before, effort: 'low', maxRuns: manyRuns, whenRunAsks: 'answer' });
+      }),
+    );
+  });
+
   it('are its own where it has them, and those of its profile in the rest', () => {
     const settings = fc.record({
       model: fc.constantFrom('claude-opus' as const, 'claude-sonnet' as const),

@@ -215,6 +215,29 @@ describe('managers', () => {
     expect(mostRuns()).toHaveValue('2');
   });
 
+  it('gives the model of a profile only to new managers, and its other settings to every manager', () => {
+    open('#/managers');
+    press('Setup');
+    chooseValue(screen.getByRole('combobox', { name: 'Manager model' }), 'claude-sonnet');
+    chooseValue(screen.getByRole('combobox', { name: 'When a run asks' }), 'leave');
+    fireEvent.click(pages().getByRole('button', { name: /^Managers/ }));
+    press('Run reliability');
+    fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
+    expect(screen.getByRole('combobox', { name: 'Model' })).toHaveAttribute('data-value', 'claude-opus');
+    expect(screen.getByRole('combobox', { name: 'When a run asks' })).toHaveAttribute('data-value', 'leave');
+  });
+
+  it('shows the setup of managers beside that of orchestrators, and says when there is no such profile', () => {
+    open('#/stages');
+    fireEvent.click(screen.getByRole('tab', { name: 'Managers' }));
+    expect(screen.getByRole('heading', { name: 'Manager setup', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Manager profile' })).toHaveTextContent('Feature lead');
+    chooseValue(screen.getByRole('combobox', { name: 'Manager profile' }), 'Prevention');
+    expect(screen.getByRole('combobox', { name: 'Start an experiment' })).toHaveTextContent('Asks you first');
+    chooseValue(screen.getByRole('combobox', { name: 'Skill with the rules' }), '');
+    expect(screen.getByText('Every task gets')).toBeInTheDocument();
+  });
+
   it('archives the board together with its manager', () => {
     open('#/managers/statement-import/settings');
     press('Archive the manager');

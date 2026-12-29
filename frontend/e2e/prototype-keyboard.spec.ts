@@ -26,6 +26,8 @@ const STATES_WITH_FIELDS = [
   'Run in full view, chat',
   'Run in full view, issues',
   'Run, request changes',
+  'Manager, settings',
+  'Manager setup',
   'Stages',
   'Stage, implement',
   'Boards, grouped by story',

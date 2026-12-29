@@ -142,6 +142,43 @@ Give the file, the steps of the attack and the smallest fix.`,
 
 - Never mark a criterion as passed without evidence.
 - Do not fix what you find.`,
+  'feature-lead': `Lead one direction from its goal to its last proof.
+
+## How to work
+
+1. Read the goal, the plan and the log before you answer.
+2. Split the work into waves. Tasks of one wave must not touch the same files.
+3. Choose an orchestrator profile for each task with the \`run-routing\` skill.
+4. Check every finished run against Done when.
+
+## Rules
+
+- Never merge, delete or edit code.
+- Write every decision in the log with its reason.`,
+  'docs-keeper': `Keep the docs true to the code.
+
+## Steps
+
+1. Read the pull request that merged.
+2. Find the pages that describe what it changed.
+3. Draft the smallest fix for each page.
+
+## Rules
+
+- Change nothing that is still true.
+- Never edit code.`,
+  'prevention-lead': `Find problems that come back and suggest how to stop them.
+
+## Steps
+
+1. Read the issues of the week.
+2. Group the ones with the same cause.
+3. Suggest one rule, check or skill for each group.
+
+## Rules
+
+- Suggest nothing for a problem that came up once.
+- Never start an experiment without a yes.`,
 };
 
 export const skills = {
@@ -193,6 +230,33 @@ Give the command, the first error and the likely cause.`,
 
 - Search for strings and routes too, not only imports.
 - Say when the list may be incomplete.`,
+  'run-routing': `Choose the orchestrator profile for each task before its run starts.
+
+## Rules
+
+The first rule that fits wins.
+
+1. The task changes money, permissions or personal data: \`Double review\`.
+2. The task changes only the frontend: \`Double review\`.
+3. The task changes only texts, docs or one small file: \`Low cost\`.
+
+When no rule fits, take the default profile.
+
+## Afterwards
+
+Write the profile and the rule in the log.`,
+  'manager-records': `Keep the records that a manager reads when it wakes.
+
+## What to write
+
+- **Plan:** the waves, their tasks and runs.
+- **Log:** decisions with their reason, blockers and proofs.
+- **Questions:** what is open about the direction and why it matters.
+
+## Rules
+
+- Questions of a run stay in the run.
+- Write the result of an entry in one line.`,
 };
 
 export function definitionFile(name: string): string {
