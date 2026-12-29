@@ -8,6 +8,9 @@ RESTART = State(second=DONE, stop=DONE, stop_failures=1, report_failures=1, rest
 NO_READER = State(second=DONE, stop=DONE, thread_failures=1, checks=1)
 UNSAVED_START = State(second=DONE, stop=DONE, stop_failures=2, save_failures=3, restarts=1)
 CUT_OFF_RECOVERY = State(second=DONE, stop=DONE, stop_failures=1, save_failures=1, restarts=2)
+UNSTARTED = State(
+    second=DONE, stop=DONE, stop_failures=1, save_failures=1, slow_starts=1, restarts=1
+)
 NO_FAILURE = State(first=DONE, second=DONE, stop=DONE)
 
 EVERY_FAILURE = State(
@@ -24,8 +27,16 @@ EVERY_FAILURE = State(
 
 @pytest.mark.parametrize(
     "start",
-    [TWO_CANCELS, FAILURES, RESTART, NO_READER, UNSAVED_START, CUT_OFF_RECOVERY],
-    ids=["cancels", "failures", "restart", "no reader", "unsaved start", "cut off recovery"],
+    [TWO_CANCELS, FAILURES, RESTART, NO_READER, UNSAVED_START, UNSTARTED, CUT_OFF_RECOVERY],
+    ids=[
+        "cancels",
+        "failures",
+        "restart",
+        "no reader",
+        "unsaved start",
+        "unstarted",
+        "cut off recovery",
+    ],
 )
 def test_every_order_of_steps_keeps_every_guarantee(start: State) -> None:
     explored = explore(Model(), start)
@@ -37,6 +48,5 @@ def test_every_order_of_steps_keeps_every_guarantee(start: State) -> None:
 @pytest.mark.parametrize("protection", list(Protection))
 def test_the_model_notices_a_missing_protection(protection: Protection) -> None:
     model = Model(without=protection)
-    assert any(
-        explore(model, start).broken for start in (NO_FAILURE, CUT_OFF_RECOVERY, EVERY_FAILURE)
-    )
+    starts = (NO_FAILURE, CUT_OFF_RECOVERY, UNSTARTED, EVERY_FAILURE)
+    assert any(explore(model, start).broken for start in starts)

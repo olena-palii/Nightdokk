@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { isReadyForYou } from '@/domain/attention';
 import { continuePastLimit } from '@/domain/limits';
-import { reported } from '@/domain/runAgents';
+import { reported } from '@/domain/runReports';
 import { addToListOf, removeFromListOf } from '@/domain/lists';
 import type { ChoiceKey, Run } from '@/domain/types';
 import type { NewRunInput } from '@/features/new-run/newRunTypes';

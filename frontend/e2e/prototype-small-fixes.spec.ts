@@ -158,3 +158,13 @@ for (const design of designs) {
     expect(mark.height).toBeGreaterThanOrEqual(mark.chart);
   });
 }
+
+for (const width of [320, 360, 412]) {
+  test(`the actions of Agents fit beside the edges at ${String(width)}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/prototype.html#/agents/orchestrators');
+    await expect(page.getByRole('button', { name: 'Setup', exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('searchbox').first()).toBeInViewport({ ratio: 1 });
+    expect(await page.locator('.page-head-slot:visible').evaluate((head) => head.scrollWidth - head.clientWidth)).toBeLessThanOrEqual(0);
+  });
+}

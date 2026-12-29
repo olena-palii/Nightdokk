@@ -1,4 +1,5 @@
 import gzip
+from collections.abc import Callable
 from datetime import timedelta
 from uuid import uuid4
 
@@ -11,7 +12,7 @@ from nightdokk.core.egress import EgressPolicy
 from nightdokk.core.models import Session
 from nightdokk.core.ports import ContainerSpec, TokenCounts
 from nightdokk.core.state_machine import SessionState
-from support import Lifecycle, after_a_restart, log_readers
+from support import Lifecycle, after_a_restart, log_readers, open_question
 
 
 @pytest.mark.parametrize("running", [True, False])
@@ -71,7 +72,7 @@ def test_reconciler_stops_running_orphan(lifecycle: Lifecycle) -> None:
     readers = log_readers(service)
     readers.clear()
     StartupReconciler(service, execution).reconcile()
-    assert execution.stopped == ["1"]
+    assert (execution.discarded, execution.stopped) == (["1"], [])
     assert readers == []
 
 
@@ -109,3 +110,52 @@ def test_a_log_that_cannot_be_archived_does_not_stop_the_start(lifecycle: Lifecy
     StartupReconciler(service, execution).reconcile()
 
     assert service.get_session(session.id).state is SessionState.FAILED
+
+
+def test_a_first_start_cut_off_before_its_container_started_fails(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    _cut_off_the_start(lifecycle, monkeypatch, lambda: service.start(session, "hello"))
+    service = after_a_restart(service, stored_session[0])
+
+    StartupReconciler(service, execution).reconcile()
+
+    failed = service.get_session(session.id)
+    assert (failed.state, failed.error_message) == (
+        SessionState.FAILED,
+        "Managed container is missing",
+    )
+    assert execution.discarded == ["1"]
+
+
+def test_a_cancel_removes_a_container_that_a_cut_off_resume_left(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    execution.lines = ["id\n", "wait\n"]
+    service.consume_logs(session.id)
+    question = open_question(service, session.id)
+    _cut_off_the_start(lifecycle, monkeypatch, lambda: service.reply(session.id, question, "go on"))
+    service = after_a_restart(service, stored_session[0])
+
+    assert service.cancel(session.id).state is SessionState.CANCELLED
+
+    assert execution.discarded == ["2"]
+
+
+def _cut_off_the_start(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, launch: Callable[[], object]
+) -> None:
+    execution = lifecycle[2]
+    start = execution.start_container
+
+    def create_only(spec: ContainerSpec) -> str:
+        execution.unstarted.add(start(spec))
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        patch.setattr(execution, "start_container", create_only)
+        with pytest.raises(KeyboardInterrupt):
+            launch()

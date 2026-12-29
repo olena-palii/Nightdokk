@@ -18,9 +18,11 @@ function commonLengths(before: readonly string[], after: readonly string[]): num
 
 const cell = (table: number[][], i: number, j: number) => table[i]?.[j] ?? 0;
 
+const linesOf = (text: string) => (text === '' ? [] : text.split('\n'));
+
 export function lineDiff(previous: string, current: string): DiffLine[] {
-  const before = previous.split('\n');
-  const after = current.split('\n');
+  const before = linesOf(previous);
+  const after = linesOf(current);
   const table = commonLengths(before, after);
   const lines: DiffLine[] = [];
   let i = 0;

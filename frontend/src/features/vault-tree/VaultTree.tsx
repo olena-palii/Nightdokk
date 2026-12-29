@@ -1,11 +1,16 @@
 import { ChevronRight, FileText, Search, X } from 'lucide-react';
-import { useState } from 'react';
-import type { KnowledgeNote } from '@/domain/types';
-import { foldersOf, searchNotes, vaultTree, type VaultFolder } from '@/domain/vaultSearch';
+import { useState, type ReactNode } from 'react';
+import { foldersOf, searchNotes, vaultTree, type VaultEntry, type VaultFolder } from '@/domain/vaultSearch';
 import { cx, focusRing, Input } from '@/ui';
 
 export interface VaultTreeProps {
-  notes: readonly KnowledgeNote[];
+  label: string;
+  noun: string;
+  top: string;
+  searchTitle: string;
+  markOf?: (id: string) => ReactNode;
+  startsOpen?: (note: VaultEntry) => boolean;
+  notes: readonly VaultEntry[];
   selectedId: string | null;
   query: string;
   onQueryChange: (query: string) => void;
@@ -25,12 +30,14 @@ function NoteRow({
   depth,
   active,
   detail,
+  mark,
   onSelect,
 }: {
-  note: KnowledgeNote;
+  note: VaultEntry;
   depth: number;
   active: boolean;
   detail?: string;
+  mark?: ReactNode;
   onSelect: () => void;
 }) {
   return (
@@ -47,6 +54,7 @@ function NoteRow({
           <span className="block truncate">{note.title}</span>
           {detail ? <span className="block truncate text-style-caption text-text-muted">{detail}</span> : null}
         </span>
+        {mark ? <span className="ml-auto shrink-0">{mark}</span> : null}
       </button>
     </li>
   );
@@ -58,13 +66,15 @@ function FolderRows({
   open,
   onToggle,
   selectedId,
+  markOf,
   onSelectNote,
 }: {
-  folder: VaultFolder<KnowledgeNote>;
+  folder: VaultFolder<VaultEntry>;
   depth: number;
   open: ReadonlySet<string>;
   onToggle: (path: string) => void;
   selectedId: string | null;
+  markOf?: (id: string) => ReactNode;
   onSelectNote: (id: string) => void;
 }) {
   return (
@@ -95,6 +105,7 @@ function FolderRows({
                   open={open}
                   onToggle={onToggle}
                   selectedId={selectedId}
+                  markOf={markOf}
                   onSelectNote={onSelectNote}
                 />
               </ul>
@@ -103,15 +114,36 @@ function FolderRows({
         );
       })}
       {folder.notes.map((note) => (
-        <NoteRow key={note.id} note={note} depth={depth} active={note.id === selectedId} onSelect={() => onSelectNote(note.id)} />
+        <NoteRow
+          key={note.id}
+          note={note}
+          depth={depth}
+          active={note.id === selectedId}
+          mark={markOf?.(note.id)}
+          onSelect={() => onSelectNote(note.id)}
+        />
       ))}
     </>
   );
 }
 
-export function VaultTree({ notes, selectedId, query, onQueryChange, onSelectNote }: VaultTreeProps) {
+export function VaultTree({
+  label,
+  noun,
+  top,
+  searchTitle,
+  markOf,
+  startsOpen = () => false,
+  notes,
+  selectedId,
+  query,
+  onQueryChange,
+  onSelectNote,
+}: VaultTreeProps) {
   const selected = notes.find((note) => note.id === selectedId);
-  const [open, setOpen] = useState<Set<string>>(() => new Set(selected ? foldersOf(selected.path) : []));
+  const [open, setOpen] = useState<Set<string>>(
+    () => new Set(notes.filter((note) => note === selected || startsOpen(note)).flatMap(({ path }) => foldersOf(path))),
+  );
   const [revealed, setRevealed] = useState(selected?.path);
   if (selected && selected.path !== revealed) {
     setRevealed(selected.path);
@@ -127,7 +159,7 @@ export function VaultTree({ notes, selectedId, query, onQueryChange, onSelectNot
   const results = query.trim() ? searchNotes(notes, query) : null;
 
   return (
-    <nav aria-label="Knowledge contents" className="flex min-h-0 flex-col gap-3">
+    <nav aria-label={label} className="flex min-h-0 flex-col gap-3">
       <div className="relative">
         <Search
           size={16}
@@ -137,9 +169,9 @@ export function VaultTree({ notes, selectedId, query, onQueryChange, onSelectNot
         />
         <Input
           type="search"
-          aria-label="Search notes"
+          aria-label={`Search ${noun}s`}
           placeholder="Search"
-          title="Words find titles; tag:name finds a tag"
+          title={searchTitle}
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
           className="w-full py-2! pl-8 pr-8 [&::-webkit-search-cancel-button]:hidden"
@@ -160,7 +192,7 @@ export function VaultTree({ notes, selectedId, query, onQueryChange, onSelectNot
       {results ? (
         <>
           <p role="status" className="px-2 text-style-caption">
-            {results.length} {results.length === 1 ? 'note' : 'notes'}
+            {results.length} {results.length === 1 ? noun : `${noun}s`}
           </p>
           <ul aria-label="Search results" className="min-h-0 space-y-0.5 overflow-y-auto">
             {results.map((note) => (
@@ -169,7 +201,8 @@ export function VaultTree({ notes, selectedId, query, onQueryChange, onSelectNot
                 note={note}
                 depth={0}
                 active={note.id === selectedId}
-                detail={foldersOf(note.path).at(-1) ?? 'Knowledge'}
+                mark={markOf?.(note.id)}
+                detail={foldersOf(note.path).at(-1) ?? top}
                 onSelect={() => onSelectNote(note.id)}
               />
             ))}
@@ -183,6 +216,7 @@ export function VaultTree({ notes, selectedId, query, onQueryChange, onSelectNot
             open={open}
             onToggle={toggle}
             selectedId={selectedId}
+            markOf={markOf}
             onSelectNote={onSelectNote}
           />
         </ul>

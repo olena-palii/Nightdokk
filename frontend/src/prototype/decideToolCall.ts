@@ -1,4 +1,4 @@
-import { reported } from '@/domain/runAgents';
+import { reported } from '@/domain/runReports';
 import type { Run, StreamEvent } from '@/domain/types';
 
 const SIMULATED_OUTPUT = 'Done (simulated in the prototype).';

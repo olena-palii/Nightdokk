@@ -6,12 +6,18 @@ export interface PageState {
   open?: (page: Page) => Promise<unknown>;
   modal?: boolean;
   closesOnEscape?: string;
+  closesOnResize?: boolean;
 }
 
 const press = (name: string | RegExp) => (page: Page) => page.getByRole('button', { name }).first().click();
 const tab = (name: string | RegExp) => (page: Page) => page.getByRole('tab', { name }).first().click();
 
 const RUN_TABS = ['chat', 'report', 'overview', 'plan', 'decisions', 'stream', 'changes', 'effort', 'issues'];
+
+const boardAction = (name: string | RegExp) => async (page: Page) => {
+  await press('Board actions')(page);
+  await page.getByRole('menuitem', { name }).click();
+};
 
 export const pageStates: PageState[] = [
   { name: 'Knowledge', route: 'knowledge' },
@@ -33,6 +39,7 @@ export const pageStates: PageState[] = [
       for (const name of ['containers', 'statements']) await page.getByRole('option', { name }).click();
     },
   },
+  { name: 'Design, the lines of a task', route: 'designs/note-28/1/12%2C44' },
   { name: 'Design, unknown', route: 'designs/note-999' },
   { name: 'Design with many details', route: 'designs/note-28' },
   { name: 'Design, every proof open', route: 'designs/note-28', open: press(/^Done:\s*A file with 10,000 rows/) },
@@ -116,15 +123,26 @@ export const pageStates: PageState[] = [
   { name: 'Skill without an expectation', route: 'library/repo-search' },
   { name: 'Boards, grouped by story', route: 'boards', open: press('Grouped by story') },
   { name: 'Boards, all tasks', route: 'boards', open: press('All tasks') },
-  { name: 'Boards, new board', route: 'boards', open: press('New board'), closesOnEscape: '[aria-label="New board name"]' },
-  { name: 'Boards, archived', route: 'boards', open: press(/^Archived/) },
+  { name: 'Boards, board actions', route: 'boards', open: press('Board actions'), closesOnEscape: '[data-popover]' },
+  { name: 'Boards, new board', route: 'boards', open: boardAction('New board'), closesOnEscape: '[aria-label="New board name"]' },
+  { name: 'Boards, archived', route: 'boards', open: boardAction(/^Archived boards/) },
   {
     name: 'Boards, task details',
     route: 'boards',
     open: (page) => page.getByRole('button', { name: 'Add Playwright visual smoke test', exact: true }).click(),
     modal: true,
   },
+  { name: 'Managers', route: 'managers' },
+  { name: 'Manager', route: 'managers/statement-import' },
   { name: 'Projects', route: 'projects' },
+  { name: 'Project docs', route: 'docs' },
+  { name: 'Project docs, a branch', route: 'docs/grand-capital/fix%2Fstatement-rounding' },
+  {
+    name: 'Project docs, changes of a branch',
+    route: 'docs/grand-capital/fix%2Fstatement-rounding/docs%2Fimport.md',
+    open: press('Compare with main'),
+  },
+  { name: 'Project docs, a document', route: 'docs/grand-capital/main/docs%2Fimport.md' },
   { name: 'Projects, choose an icon', route: 'projects', open: press(/^Nightdokk icon/), modal: true },
   { name: 'Statistics, overview', route: 'statistics/overview' },
   {
@@ -137,6 +155,7 @@ export const pageStates: PageState[] = [
         .last()
         .click(),
     closesOnEscape: '[data-popover]',
+    closesOnResize: true,
   },
   { name: 'Statistics, profiles', route: 'statistics/profiles' },
   { name: 'Statistics, history', route: 'statistics/history' },
@@ -152,6 +171,7 @@ export const pageStates: PageState[] = [
         .last()
         .click(),
     closesOnEscape: '[data-popover]',
+    closesOnResize: true,
   },
   { name: 'Statistics, review comments', route: 'statistics/reviews/comments' },
   {

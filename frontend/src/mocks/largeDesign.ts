@@ -65,6 +65,11 @@ const CRITERIA: Readonly<Record<string, string>> = {
   "proof-5": "A row with two currencies is rejected with its row number",
 };
 
+function fromFirst(...starts: string[]) {
+  const lines = FIRST.split("\n");
+  return { version: 1, lines: starts.map((start) => (lines.indexOf(start) >= 0 ? lines.indexOf(start) : lines.findIndex((line) => line.startsWith(start))) + 1) };
+}
+
 export const MULTI_CURRENCY: Design = {
   id: "note-28", title: "Import statements in several currencies", status: "in_progress", projectId: "grand-capital", manager: "Statement import",
   tags: ["area/data", "area/ui", "feature/statements"], createdAt: "2026-12-01 09:00", workedAt: "2026-12-13 12:00", images: [], pictures: {}, closing: null,
@@ -83,5 +88,10 @@ export const MULTI_CURRENCY: Design = {
     const criterion = CRITERIA[proof.id];
     return criterion ? [{ ...proof, criterion }] : [];
   }),
-  waves: [{ from: "12 Dec, 18:40", tasks: [{ ticket: "GC-5" }, { ticket: "GC-6", runId: "run-105" }, { ticket: "GC-7" }, { ticket: "GC-8" }] }],
+  waves: [{ from: "12 Dec, 18:40", tasks: [
+    { ticket: "GC-5", source: fromFirst("- Rows with a problem", "- A row with two currencies") },
+    { ticket: "GC-6", runId: "run-105", source: fromFirst("- Totals match") },
+    { ticket: "GC-7", source: fromFirst("- Rows that were already there", "- A second import") },
+    { ticket: "GC-8", source: fromFirst("- Transfers show the names of both accounts.", "- Transfers show the names of both accounts") },
+  ] }],
 };

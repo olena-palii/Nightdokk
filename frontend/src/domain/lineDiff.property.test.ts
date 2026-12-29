@@ -2,9 +2,11 @@ import fc from 'fast-check';
 import { expect, it } from 'vitest';
 import { diffCounts, foldUnchanged, lineDiff } from './lineDiff';
 
-const lines = fc.array(fc.constantFrom('read', 'plan', 'write', 'test', ''), { minLength: 1, maxLength: 12 });
+const lines = fc
+  .array(fc.constantFrom('read', 'plan', 'write', 'test', ''), { maxLength: 12 })
+  .filter((all) => all.length !== 1 || all[0] !== '');
 
-it('rebuilds both texts from the diff and loses no line when folding', () => {
+it('rebuilds both texts from the diff, also when one is empty, and loses no line when folding', () => {
   fc.assert(
     fc.property(lines, lines, (before, after) => {
       const diff = lineDiff(before.join('\n'), after.join('\n'));

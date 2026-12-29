@@ -1,6 +1,7 @@
-import { Ban, Check } from 'lucide-react';
+import { Archive, Ban, Check, Pin } from 'lucide-react';
 import { useState } from 'react';
 import {
+  ActionMenu,
   ChartMark,
   AutoGrowTextArea,
   DocumentSheet,
@@ -56,6 +57,15 @@ export function ButtonsPage() {
         </Example>
         <Example title="Ghost">
           <Button variant="ghost">Dismiss</Button>
+        </Example>
+        <Example title="Action menu">
+          <ActionMenu
+            label="Example actions"
+            items={[
+              { id: 'pin', label: 'Pin', icon: Pin, onSelect: () => {} },
+              { id: 'archived', label: 'Archived', icon: Archive, count: 2, onSelect: () => {} },
+            ]}
+          />
         </Example>
         <Example title="Danger">
           <Button variant="danger">Remove all devices</Button>

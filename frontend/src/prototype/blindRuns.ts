@@ -1,4 +1,4 @@
-import { reported } from '@/domain/runAgents';
+import { reported } from '@/domain/runReports';
 import { DEFAULT_RUN_LIMITS } from '@/domain/limits';
 import type { Run } from '@/domain/types';
 import type { BlindOptionResult, BlindRound, BlindTest } from '@/features/blind-test-data/blindTestTypes';

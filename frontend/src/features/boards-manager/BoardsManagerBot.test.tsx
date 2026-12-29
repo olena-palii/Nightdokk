@@ -17,10 +17,10 @@ describe('BoardsManagerBot', () => {
       </PrototypeStoreProvider>,
     );
 
-    const launcher = screen.getByRole('button', { name: 'Open Ember · Boards Manager' });
+    const launcher = screen.getByRole('button', { name: 'Open Boards Manager' });
     fireEvent.click(launcher);
 
-    const dialog = screen.getByRole('dialog', { name: 'Ember · Boards Manager' });
+    const dialog = screen.getByRole('dialog', { name: 'Boards Manager' });
     expect(dialog).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Summarize board' }));
@@ -29,8 +29,8 @@ describe('BoardsManagerBot', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Blockers' }));
     expect(screen.getByText(/Blockers on Prototype Refactor \(Nightdokk\)/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Close Ember · Boards Manager' }));
-    expect(screen.queryByRole('dialog', { name: 'Ember · Boards Manager' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close Boards Manager' }));
+    expect(screen.queryByRole('dialog', { name: 'Boards Manager' })).not.toBeInTheDocument();
   });
 
   it('creates a task on the current board when instructed via text', () => {
@@ -41,7 +41,7 @@ describe('BoardsManagerBot', () => {
       </PrototypeStoreProvider>,
     );
 
-    const input = screen.getByLabelText('Ask Ember · Boards Manager');
+    const input = screen.getByLabelText('Ask Boards Manager');
     fireEvent.change(input, { target: { value: 'add task: Audit contrast tokens' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
 

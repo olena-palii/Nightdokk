@@ -1,4 +1,4 @@
-import { seedAgent } from "./runAgents";
+import { seedReport } from "./runReports";
 import type { Run } from "@/domain/types";
 import { planArtifact } from "@/domain/planning";
 import { REPORT_ARTIFACTS, STREAM_ARTIFACTS } from "./runArtifacts";
@@ -6,7 +6,7 @@ import { REPORT_ARTIFACTS, STREAM_ARTIFACTS } from "./runArtifacts";
 export const ORCHESTRATOR_RUNS: Run[] = [
   {
     id: "run-105",
-    ...seedAgent("run-105"),
+    ...seedReport("run-105"),
     kind: "orchestrator",
     projectId: "grand-capital",
     title: "Resolve multi-currency rounding discrepancy on statement export",
@@ -90,7 +90,7 @@ export const ORCHESTRATOR_RUNS: Run[] = [
       { stage: "implement", minutesAgo: 5, at: "09:16:46", kind: "ask", text: "Which rounding strategy should I use for the CSV export?" },
     ],
     findings: [
-      { id: "f5", priority: "P1", title: "Line-item sum drifts from bank footer on >40 converted rows", location: "src/export/currency.ts:84", status: "open", foundBy: "Moss", tags: ["edge-case"] },
+      { id: "f5", priority: "P1", title: "Line-item sum drifts from bank footer on >40 converted rows", location: "src/export/currency.ts:84", status: "open", foundBy: "reviewer", tags: ["edge-case"] },
     ],
     files: [
       { path: "src/export/currency.ts", added: 27, removed: 11, uncommitted: true },
@@ -116,7 +116,7 @@ export const ORCHESTRATOR_RUNS: Run[] = [
   },
   {
     id: "run-106",
-    ...seedAgent("run-106"),
+    ...seedReport("run-106"),
     kind: "orchestrator",
     projectId: "nightdokk",
     title: "Choose container workspace cleanup policy for idle worktrees",
@@ -186,7 +186,7 @@ export const ORCHESTRATOR_RUNS: Run[] = [
   },
   {
     id: "run-104",
-    ...seedAgent("run-104"),
+    ...seedReport("run-104"),
     kind: "orchestrator",
     projectId: "nightdokk",
     title: "Refactor prototype into feature-flagged modules",
@@ -243,7 +243,7 @@ export const ORCHESTRATOR_RUNS: Run[] = [
       { stage: "refactor", minutesAgo: 3, at: "02:36:12", kind: "ask", text: "Should the component gallery open at /gallery.html or inside the main app sidebar?" },
     ],
     findings: [
-      { id: "f1", priority: "P1", title: "Ensure all components avoid hardcoded hex colors", location: "frontend/src/ui/Badge.tsx", status: "fixed", foundBy: "Dusk", tags: ["ui-tokens"] },
+      { id: "f1", priority: "P1", title: "Ensure all components avoid hardcoded hex colors", location: "frontend/src/ui/Badge.tsx", status: "fixed", foundBy: "reviewer", tags: ["ui-tokens"] },
     ],
     files: [
       { path: "frontend/src/styles/palette.css", added: 112, removed: 0, uncommitted: true },
@@ -331,7 +331,7 @@ export const ORCHESTRATOR_RUNS: Run[] = [
   },
   {
     id: "run-103",
-    ...seedAgent("run-103"),
+    ...seedReport("run-103"),
     kind: "orchestrator",
     projectId: "grand-capital",
     title: "Add CSV import validation for multi-currency statements",
@@ -405,8 +405,8 @@ export const ORCHESTRATOR_RUNS: Run[] = [
       { stage: "review", minutesAgo: 18, at: "02:14:37", kind: "done", text: "14/14 checks passing; opened PR #218" },
     ],
     findings: [
-      { id: "f3", priority: "P1", title: "Malformed currency codes fail with a generic error", location: "src/csv/validate.ts:31", status: "fixed", foundBy: "Rune", tags: ["error-messages"] },
-      { id: "f2", priority: "P2", title: "Include row number in validation error message", location: "src/csv/validate.ts:48", status: "open", foundBy: "Rune", tags: ["error-messages"] },
+      { id: "f3", priority: "P1", title: "Malformed currency codes fail with a generic error", location: "src/csv/validate.ts:31", status: "fixed", foundBy: "reviewer", tags: ["error-messages"] },
+      { id: "f2", priority: "P2", title: "Include row number in validation error message", location: "src/csv/validate.ts:48", status: "open", foundBy: "reviewer", tags: ["error-messages"] },
     ],
     files: [
       { path: "src/csv/validate.ts", added: 38, removed: 9, uncommitted: false },

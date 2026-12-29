@@ -59,6 +59,12 @@ class NodeGate:
     def remove_container(self, container_id: str) -> None:
         self._reached.remove_container(container_id)
 
+    def discard_container(self, container_id: str) -> None:
+        self._reached.discard_container(container_id)
+
+    def remove_abandoned_networks(self) -> None:
+        self._reached.remove_abandoned_networks()
+
     def release_network(self, container_id: str) -> NetworkBlockedPayload | None:
         return self._reached.release_network(container_id)
 

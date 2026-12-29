@@ -27,7 +27,7 @@ const tell = (text: string) => {
   fireEvent.change(chat.getByRole('textbox'), { target: { value: text } });
   fireEvent.click(chat.getByRole('button', { name: 'Send' }));
 };
-const heading = (name: string) => screen.getByRole('heading', { level: 1, name });
+const heading = (name: string, level = 1) => screen.getByRole('heading', { level, name });
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -129,15 +129,47 @@ describe('the list of designs', () => {
 });
 
 describe('links to a design', () => {
-  it.each([
-    { from: 'a run', hash: '#/run/run-103/overview', design: 'note-28', back: '← Back to Run' },
-    { from: 'a board', hash: '#/boards/brd-2', design: 'note-28', back: '← Back to Boards' },
-  ])('leads from $from to its design and back', async ({ hash, design, back }) => {
-    open(hash);
-    fireEvent.click(screen.getByRole('link', { name: design }));
+  it('leads from a run to its design and back', async () => {
+    open('#/run/run-103/overview');
+    fireEvent.click(screen.getByRole('link', { name: 'note-28' }));
     expect(heading('Import statements in several currencies')).toBeVisible();
-    await pressBack(back);
-    expect(window.location.hash).toBe(hash);
+    await pressBack('← Back to Run');
+    expect(window.location.hash).toBe('#/run/run-103/overview');
+  });
+
+  it('opens the version a task was made from, with its lines marked, shows what changed since then, and goes back', async () => {
+    open('#/boards/brd-2');
+    const card = within(screen.getByRole('group', { name: 'Show account names in transfers' }));
+    fireEvent.click(card.getByRole('link', { name: 'note-28' }));
+    expect(heading('Version 1', 2)).toBeVisible();
+    const marked = [...screen.getByRole('article', { name: 'Text of the design' }).querySelectorAll('.marked-line')];
+    expect(marked.map((line) => line.textContent)).toEqual([
+      'Transfers show the names of both accounts.',
+      'Transfers show the names of both accounts',
+    ]);
+    click('Show the change');
+    expect(heading('Version 7', 2)).toBeVisible();
+    expect(screen.getByRole('list', { name: 'Changed lines' })).toHaveTextContent('or the IBAN when there is no name');
+    await pressBack('← Back to Boards');
+    expect(window.location.hash).toBe('#/boards/brd-2');
+  });
+
+  it('names every line of the design in the details of its task', () => {
+    open('#/boards/brd-2');
+    click('Show account names in transfers');
+    const places = within(within(screen.getByRole('dialog')).getByRole('region', { name: 'From the design' }));
+    expect(places.getAllByRole('link', { name: /^note-28, version 1, line \d+$/ })).toHaveLength(2);
+    expect(places.getByText(/Changed in version 7/)).toBeVisible();
+  });
+
+  it('lists the points of a design that have no task, and the tasks whose line changed', () => {
+    open('#/designs/note-28');
+    const uncovered = screen.getByRole('region', { name: 'Points without a task' });
+    expect(uncovered).toHaveTextContent('The page works on a phone');
+    expect(uncovered).not.toHaveTextContent('Totals match');
+    const moved = screen.getByRole('region', { name: 'Changed after the task was made' });
+    expect(within(moved).getAllByRole('listitem')).toHaveLength(1);
+    expect(moved).toHaveTextContent('GC-8');
   });
 
   it('leads from the details of a task to its design', () => {

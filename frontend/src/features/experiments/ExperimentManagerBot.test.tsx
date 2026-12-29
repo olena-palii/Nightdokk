@@ -12,8 +12,8 @@ describe('ExperimentManagerBot', () =>
       </PrototypeStoreProvider>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open Nova · Experiment Manager' }));
-    expect(screen.getByRole('dialog', { name: 'Nova · Experiment Manager' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Open Experiment Manager' }));
+    expect(screen.getByRole('dialog', { name: 'Experiment Manager' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Summarize report' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Summarize' }));
@@ -27,7 +27,7 @@ describe('ExperimentManagerBot', () =>
     fireEvent.click(screen.getByRole('button', { name: 'Summarize' }));
     expect(screen.getByText(/Report "Strict ESLint \+ palette token lint before reviewer handoff":/)).toBeInTheDocument();
 
-    const input = screen.getByLabelText('Ask Nova · Experiment Manager');
+    const input = screen.getByLabelText('Ask Experiment Manager');
     fireEvent.change(input, {
       target: { value: 'create experiment: Guard SQLite WAL | tags: sqlite-lock' },
     });

@@ -105,7 +105,7 @@
 .rail-marks {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-2);
+  gap: calc(var(--space-1) / 2);
 }
 .rail-names {
   font: var(--font-weight-medium) var(--token-size-fine) / 1.125rem var(--font-sans);
@@ -171,7 +171,12 @@
   --phase: var(--color-review);
   --phase-fill: var(--color-fill-review);
 }
-.rail-marks > :is([data-phase='not_started'], [data-phase='skipped'], [data-phase='cancelled']) > i {
+.rail-marks > [data-phase='not_started'] > i {
+  border-radius: 0;
+  background: linear-gradient(90deg, var(--phase) 50%, transparent 50%) 0 0 / 6px 100% round;
+  box-shadow: none;
+}
+.rail-marks > :is([data-phase='skipped'], [data-phase='cancelled']) > i {
   background: linear-gradient(var(--token-bar-track), var(--token-bar-track)) center / 100% var(--token-bar-track-height) no-repeat;
   box-shadow: none;
 }
@@ -409,9 +414,6 @@
 .run-row-name > span:empty {
   display: none;
 }
-.run-row-portrait .crew-face {
-  width: 1.25rem;
-}
 .run-row-name > .run-row-title {
   flex: 0 1 auto;
   min-width: 0;
@@ -472,7 +474,7 @@
   .run-row-pr {
     order: 1;
   }
-  .run-row-portrait {
+  .run-row-emoji {
     order: 3;
   }
   .run-row-name > .run-row-title {

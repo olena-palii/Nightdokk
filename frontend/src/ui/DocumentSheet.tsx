@@ -1,6 +1,6 @@
 import { FileText } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Markdown } from './Markdown';
+import { Markdown, type RenderLink } from './Markdown';
 import { Panel } from './Panel';
 
 export interface DocumentSheetProps {
@@ -26,11 +26,11 @@ export function DocumentSheet({ fileName, note, actions, children }: DocumentShe
   );
 }
 
-export function DocumentText({ children }: { children: string }) {
+export function DocumentText({ children, renderLink }: { children: string; renderLink?: RenderLink }) {
   return (
     <div className="px-5 py-6 sm:px-8 sm:py-8">
       <div className="document-text text-style-body">
-        <Markdown>{children}</Markdown>
+        <Markdown renderLink={renderLink}>{children}</Markdown>
       </div>
     </div>
   );

@@ -26,13 +26,14 @@ from nightdokk.app.reconciler import StartupReconciler
 from nightdokk.app.sessions import SessionService
 from nightdokk.core.models import Recovery, Session
 from nightdokk.core.ports import (
+    ContainerInfo,
     ContainerNotStoppedError,
     NodeUnavailableError,
     ProviderEvent,
     RateLimitEvent,
 )
 from nightdokk.core.state_machine import InvalidTransitionError, SessionState, transition
-from session_world import FINISHED, Output, World
+from session_world import FINISHED, Output, TurnPodman, World
 from support import create_session
 from turns import Failure, StuckError, TurnLock, Turns, Worker
 
@@ -170,6 +171,8 @@ class Trial:
     def _check_now(self) -> None:
         before, self._state = self._state, self.world.state()
         running = self.world.podman.running()
+        ran = self.world.podman.launched()
+        assert self._state != "completed" or ran, "a session completed that never ran"
         assert self._state in (before, *MOVES[before]), f"moved from {before} to {self._state}"
         assert len(running) <= 1, "two containers of one session run at once"
         assert self._state != "cancelled" or not running, "a cancelled session still runs"
@@ -432,6 +435,13 @@ def _miss_the_limit(provider: FakeProvider, line: str) -> tuple[ProviderEvent, .
     return tuple(event for event in events if not isinstance(event, RateLimitEvent))
 
 
+_list = TurnPodman.list_managed_containers
+
+
+def _call_every_container_started(podman: TurnPodman) -> list[ContainerInfo]:
+    return [replace(found, started=True) for found in _list(podman)]
+
+
 def _refuse(*_: object, **__: object) -> None:
     raise RuntimeError("refused")
 
@@ -562,6 +572,14 @@ BREAKS = {
         Case("waiting", ("reply",)),
         "a container is left while waiting_input",
     ),
+    "a restart follows a container that never started": Break(
+        TurnPodman,
+        "list_managed_containers",
+        _call_every_container_started,
+        _try_every_crash,
+        Case("new", ("start",)),
+        "a session completed that never ran",
+    ),
 }
 
 
@@ -575,6 +593,8 @@ def test_broken_code_breaks_a_rule(
 
 
 CALLS = (
+    "create",
+    "discard",
     "start",
     "report the start",
     "start a reader",
@@ -583,6 +603,7 @@ CALLS = (
     "list",
     "ask podman",
     "release",
+    "networks",
     "read log",
     "inspect",
     "clone",

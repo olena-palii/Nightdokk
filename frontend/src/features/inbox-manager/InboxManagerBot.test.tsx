@@ -36,14 +36,14 @@ describe('InboxManagerBot', () => {
       </PrototypeStoreProvider>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open Pip · Inbox Manager' }));
-    expect(screen.getByRole('dialog', { name: 'Pip · Inbox Manager' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Open Inbox Manager' }));
+    expect(screen.getByRole('dialog', { name: 'Inbox Manager' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Summarize inbox' }));
     expect(screen.getByText(/2 inbox items waiting:/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Close Pip · Inbox Manager' }));
-    expect(screen.queryByRole('dialog', { name: 'Pip · Inbox Manager' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close Inbox Manager' }));
+    expect(screen.queryByRole('dialog', { name: 'Inbox Manager' })).not.toBeInTheDocument();
   });
 
   it('auto-triages the top inbox item and creates boards or stories on command', () => {
@@ -59,7 +59,7 @@ describe('InboxManagerBot', () => {
     expect(stored('Inbox')).toEqual(['inb-2']);
     expect(stored('Tasks')).toContain('Add keyboard shortcut (Cmd+K) for quick feature-flag toggle in dev mode');
 
-    const input = screen.getByLabelText('Ask Pip · Inbox Manager');
+    const input = screen.getByLabelText('Ask Inbox Manager');
     fireEvent.change(input, { target: { value: 'create board: Security Audit' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
 

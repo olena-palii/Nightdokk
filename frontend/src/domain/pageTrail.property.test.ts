@@ -1,6 +1,16 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { firstPlace, keptPlaces, openedFrom, placeBefore, readPlace, replacedWith, type Place, type TrailRules } from './pageTrail';
+import {
+  firstPlace,
+  keptPlaces,
+  openedFrom,
+  pageBefore,
+  placeBefore,
+  readPlace,
+  replacedWith,
+  type Place,
+  type TrailRules,
+} from './pageTrail';
 
 const addresses = fc.tuple(fc.constantFrom('list', 'report', 'run'), fc.nat(2)).map(([kind, view]) => `#/${kind}/${String(view)}`);
 const moves = fc.array(
@@ -98,6 +108,20 @@ describe('the trail of visited pages', () => {
     expect(keptPlaces(again, [list.page, run.page])).toEqual([list, run, again]);
     expect(again.page).not.toBe(list.page);
     expect(keptPlaces(run, [list.page, run.page, again.page])).toEqual([list, run]);
+  });
+
+  it('leaves a page for the last place on another page', () => {
+    fc.assert(
+      fc.property(moves, (steps) => {
+        walk(steps, (_, to) => {
+          const earlier = pageBefore(to);
+          const kept = to.before.length - (earlier?.steps ?? to.before.length + 1);
+          expect(to.before.slice(kept + 1).every(({ page }) => page === to.page)).toBe(true);
+          expect(earlier?.place.page).not.toBe(to.page);
+          if (earlier) expect(to.before[kept]).toEqual({ page: earlier.place.page, address: earlier.place.address });
+        });
+      }),
+    );
   });
 
   it('does not open pages that were visited before a reload', () => {

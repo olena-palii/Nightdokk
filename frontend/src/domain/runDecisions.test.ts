@@ -5,7 +5,6 @@ import { journalGaps } from '@/test/journalGaps';
 
 const run: JournalRun = {
   id: 'run-1',
-  agent: 'Nori',
   skippedStages: [],
   events: [],
   loops: [],
@@ -13,7 +12,7 @@ const run: JournalRun = {
   now: 'Working',
   status: { state: 'running' },
 };
-const who = { name: 'Nori', role: 'Coordinator' } as const;
+const who = 'Coordinator' as const;
 
 const issue: IssueRecord = {
   id: 'iss-9',

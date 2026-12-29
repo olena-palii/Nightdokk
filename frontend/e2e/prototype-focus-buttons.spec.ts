@@ -20,6 +20,7 @@ const headedRoutes = [
   'library',
   'boards',
   'projects',
+  'docs',
   'statistics/history',
   'blind-tests',
   'issues/issues',

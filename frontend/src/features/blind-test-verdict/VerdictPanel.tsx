@@ -139,7 +139,7 @@ function UseWinner({ winner, sure, onOpenStages }: { winner: Standing['variant']
   if (winner.kind === 'job') {
     return (
       <Button size="sm" variant={sure ? 'primary' : 'secondary'} onClick={onOpenStages}>
-        Set it on a step in Stages
+        Set it on a step in Agent setup
       </Button>
     );
   }

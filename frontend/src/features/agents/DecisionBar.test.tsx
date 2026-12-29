@@ -9,6 +9,7 @@ function Harness({ runId }: { runId: string }) {
   const [detailTab, setDetailTab] = useState<DetailTab>('overview');
   return (
     <AgentsView
+      onOpenSetup={() => {}}
       tab="orchestrators"
       selectedRunId={runId}
       detailTab={detailTab}

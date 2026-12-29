@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import { runStatus } from '@/domain/format';
-import { runAgent, runAgentCaption } from '@/domain/runAgents';
+import { runCaption } from '@/domain/runReports';
 import { runTrouble } from '@/domain/runTrouble';
 import { pipelineTrack, roundSummary } from '@/domain/stages';
-import { CrewPortrait, StageBar, TroubleNote } from '@/ui';
+import { AgentIcon, StageBar, TroubleNote } from '@/ui';
 import type { Run } from '@/domain/types';
 import { DesignOf } from '@/features/design-parts/DesignLinks';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
@@ -13,7 +13,6 @@ import { PullRequestLink } from '@/features/pull-request-link/PullRequestLink';
 
 export function RunHeadBar({ run, actions, level = 2 }: { run: Run; actions: ReactNode; level?: 1 | 2 }) {
   const Title = level === 1 ? 'h1' : 'h2';
-  const agent = runAgent(run);
   const rounds = roundSummary(run);
   const trouble = runTrouble(run);
   return (
@@ -25,9 +24,8 @@ export function RunHeadBar({ run, actions, level = 2 }: { run: Run; actions: Rea
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">{actions}</div>
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
-        <div data-member={agent.name} role="group" aria-label="Run agent" className="flex min-w-0 items-center gap-1.5 text-style-caption">
-          <CrewPortrait member={agent.name} />
-          <span className="text-text-secondary">{runAgentCaption(run)}</span>
+        <div role="group" aria-label="Run agent" className="flex min-w-0 items-center gap-1.5 text-style-caption">
+          <span className="text-text-secondary">{runCaption(run)}</span>
         </div>
         <div className="run-meta mt-0!">
           <ProjectLabel projectId={run.projectId} />
@@ -61,14 +59,11 @@ export function RunHeadBar({ run, actions, level = 2 }: { run: Run; actions: Rea
 }
 
 export function RunAgentCard({ run }: { run: Run }) {
-  const agent = runAgent(run);
   return (
-    <div data-member={agent.name} role="group" aria-label="Agent report" className="flex items-start gap-4">
-      <span className="agent-portrait-large shrink-0">
-        <CrewPortrait member={agent.name} />
-      </span>
+    <div role="group" aria-label="Agent report" className="flex items-start gap-4">
+      <AgentIcon frame="large" />
       <div className="min-w-0 space-y-1">
-        <p className="text-style-label">{runAgentCaption(run)}</p>
+        <p className="text-style-label">{runCaption(run)}</p>
         <p className="text-style-body text-text-secondary">{run.report}</p>
       </div>
     </div>
