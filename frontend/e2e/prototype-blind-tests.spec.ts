@@ -53,7 +53,7 @@ test('the next steps of a result are fully on screen on a laptop', async ({ page
   await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/blind-tests/bt-2');
   await expectAboveBottomBar(page, page.getByRole('button', { name: 'Repeat with 5 rounds' }));
-  await expectAboveBottomBar(page, page.getByRole('button', { name: 'Set it on a step in Stages' }));
+  await expectAboveBottomBar(page, page.getByRole('button', { name: 'Set it on a step in Agent setup' }));
 });
 
 test('the outlook of a test shows while creating it and not on a finished one', async ({ page }) => {
@@ -97,7 +97,7 @@ test('saved profiles restore the manager and stages and remain blind through jud
   await page.goto('/prototype.html#/stages');
   await page.getByRole('button', { name: 'Coordinator', exact: true }).click();
   await pick(page.getByLabel('Coordinator model'), 'gpt-sol');
-  await page.getByRole('button', { name: /Back to Stages/ }).click();
+  await page.getByRole('button', { name: /Back to Agent setup/ }).click();
   const step = page.getByRole('switch', { name: 'Enable Implement' });
   await step.click();
   await page.getByLabel('Profile name').fill('Compact');

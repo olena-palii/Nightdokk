@@ -33,6 +33,7 @@ export const pageStates: PageState[] = [
       for (const name of ['containers', 'statements']) await page.getByRole('option', { name }).click();
     },
   },
+  { name: 'Design, the lines of a task', route: 'designs/note-28/1/12%2C44' },
   { name: 'Design, unknown', route: 'designs/note-999' },
   { name: 'Design with many details', route: 'designs/note-28' },
   { name: 'Design, every proof open', route: 'designs/note-28', open: press(/^Done:\s*A file with 10,000 rows/) },
@@ -124,7 +125,17 @@ export const pageStates: PageState[] = [
     open: (page) => page.getByRole('button', { name: 'Add Playwright visual smoke test', exact: true }).click(),
     modal: true,
   },
+  { name: 'Managers', route: 'managers' },
+  { name: 'Manager', route: 'managers/statement-import' },
   { name: 'Projects', route: 'projects' },
+  { name: 'Project docs', route: 'docs' },
+  { name: 'Project docs, a branch', route: 'docs/grand-capital/fix%2Fstatement-rounding' },
+  {
+    name: 'Project docs, changes of a branch',
+    route: 'docs/grand-capital/fix%2Fstatement-rounding/docs%2Fimport.md',
+    open: press('Compare with main'),
+  },
+  { name: 'Project docs, a document', route: 'docs/grand-capital/main/docs%2Fimport.md' },
   { name: 'Projects, choose an icon', route: 'projects', open: press(/^Nightdokk icon/), modal: true },
   { name: 'Statistics, overview', route: 'statistics/overview' },
   {

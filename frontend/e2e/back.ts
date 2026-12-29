@@ -23,7 +23,7 @@ export function settle(page: Page) {
     await document.fonts.ready;
     const places = () => [...document.querySelectorAll('.workspace-page *')].map((element) => element.scrollTop).join();
     let last = places();
-    for (let still = 0; still < 6; still += 1) {
+    for (let still = 0; still < 4; still += 1) {
       await new Promise(requestAnimationFrame);
       if (places() !== last || document.querySelector('pre[data-highlighted="false"]')) still = 0;
       last = places();

@@ -33,7 +33,7 @@ async function mapPages(page: Page): Promise<string[]> {
       .click();
     hashes.push(await page.evaluate(() => window.location.hash));
   }
-  return [...new Set([...hashes, '#/settings'])];
+  return [...new Set(hashes)];
 }
 
 const OPENER = '[aria-haspopup]:not([aria-haspopup="false"])';

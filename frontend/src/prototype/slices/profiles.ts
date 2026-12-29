@@ -6,6 +6,7 @@ import { isProjectArea } from '@/domain/projectAreas';
 import { runModels } from '@/domain/types';
 import type { OrchestratorProfile } from '@/features/orchestrator-profiles/profiles';
 import { hasOneAgent, type StageDefinition } from '@/features/stage-config/stageData';
+import { CURRENT_VERSIONS } from '@/mocks/modelVersions';
 import { INITIAL_MARKS, INITIAL_PROFILES } from '@/mocks/profiles';
 import { INITIAL_STAGE_DEFINITIONS } from '@/mocks/stageDefinitions';
 import { migrateLibrary } from '@/prototype/profileMigration';
@@ -187,6 +188,7 @@ export function useMockProfiles(): ProfilesStore {
     commit({ ...library, saved, draft: editing === DRAFT ? null : library.draft }, name.trim());
   };
   return {
+    modelVersions: CURRENT_VERSIONS,
     preselected,
     marks,
     offered,

@@ -1,4 +1,4 @@
-import { FloatingChat, managerName, ownerOf } from '@/ui';
+import { FloatingChat, managerName } from '@/ui';
 import { useChatLog } from '@/features/manager-chat/useChatLog';
 import { agentsReply } from './agentCommands';
 import { runCounts } from '@/domain/runCounts';
@@ -34,7 +34,6 @@ export function AgentsManagerBot({ activeRunId, defaultOpen = false, embedded = 
       subtitle={
         activeRun ? `${activeRun.id} · ${activeRun.title}` : `${String(counts.running)} running · ${String(counts.needYou)} need you`
       }
-      member={ownerOf('agents')}
       badgeLabel={activeRun || counts.needYou === 0 ? undefined : `${String(counts.needYou)} need you`}
       badgeTone="attention"
       defaultOpen={defaultOpen}

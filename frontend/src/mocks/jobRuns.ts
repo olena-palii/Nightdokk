@@ -1,4 +1,4 @@
-import { seedAgent } from "./runAgents";
+import { seedReport } from "./runReports";
 import type { Run } from "@/domain/types";
 import { planArtifact } from "@/domain/planning";
 import { STREAM_ARTIFACTS } from "./runArtifacts";
@@ -6,7 +6,7 @@ import { STREAM_ARTIFACTS } from "./runArtifacts";
 export const JOB_RUNS: Run[] = [
   {
     id: "run-102",
-    ...seedAgent("run-102"),
+    ...seedReport("run-102"),
     kind: "job",
     projectId: "nightdokk",
     title: "SQLite WAL backup verification under concurrent writes",
@@ -73,7 +73,7 @@ export const JOB_RUNS: Run[] = [
   },
   {
     id: "run-101",
-    ...seedAgent("run-101"),
+    ...seedReport("run-101"),
     kind: "job",
     projectId: "orbit-audio",
     title: "Tune notification chime envelope to prevent clipping",

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { BoardTabsBar } from '@/features/board-tabs/BoardTabsBar';
 import { DefinitionFilter } from '@/features/definition-filter/DefinitionFilter';
 import { VersionInsight } from '@/features/usage-comparison/VersionInsight';
+import { PrototypeStoreProvider } from '@/prototype/store';
 import type { DefinitionUsage } from '@/domain/usageMetrics';
 import type { Usage } from '@/domain/usage';
 import type { Board } from '@/domain/types';
@@ -68,18 +69,20 @@ export function StressGalleryPage() {
     <div className="flex flex-col gap-6">
       <Section title="50 Boards Overflow Tabs" className="flex-col flex-nowrap items-stretch">
         <Panel padding="sm" className="min-w-0">
-          <BoardTabsBar
-            boards={STRESS_BOARDS}
-            activeBoardId={activeBoardId}
-            archivedCount={0}
-            showArchived={false}
-            canArchiveActive={false}
-            notifications={{}}
-            onSelect={setActiveBoardId}
-            onAdd={() => {}}
-            onArchiveActive={() => {}}
-            onToggleArchived={() => {}}
-          />
+          <PrototypeStoreProvider>
+            <BoardTabsBar
+              boards={STRESS_BOARDS}
+              activeBoardId={activeBoardId}
+              archivedCount={0}
+              showArchived={false}
+              canArchiveActive={false}
+              notifications={{}}
+              onSelect={setActiveBoardId}
+              onAdd={() => {}}
+              onArchiveActive={() => {}}
+              onToggleArchived={() => {}}
+            />
+          </PrototypeStoreProvider>
         </Panel>
       </Section>
 

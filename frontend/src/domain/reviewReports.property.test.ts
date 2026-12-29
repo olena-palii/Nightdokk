@@ -14,7 +14,7 @@ const finding = fc.record({
   title: fc.constant('Issue'),
   location: fc.constant('a.ts:1'),
   status: fc.constantFrom('open' as const, 'fixed' as const, 'dismissed' as const),
-  foundBy: fc.option(fc.constantFrom('Nori', 'Fern')),
+  foundBy: fc.option(fc.constantFrom('reviewer', 'security-audit')),
   tags: fc.array(fc.constantFrom('a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm'), { maxLength: 5 }),
 });
 const run: fc.Arbitrary<Run> = fc

@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { compareGroups, COMPARISON_AXIS_IDS, gateSkipped, isFinishedRun, MIN_COMPARED_RUNS, passedGate } from './groupComparison';
 import { RUN_STAGES } from './orchestratorRuns';
-import { stageIds, type Run, type RunAgentName } from './types';
+import { stageIds, type Run } from './types';
 import { INITIAL_RUNS } from '@/mocks/mockData';
 
 const [seed] = INITIAL_RUNS;
@@ -10,10 +10,10 @@ if (!seed) throw new Error('No seed run');
 
 const stage = fc.constantFrom(...stageIds);
 const gate = fc.constantFrom('work' as const, 'checks' as const, 'agent_review' as const);
-const names: RunAgentName[] = ['Cove', 'Fern', 'Nori'];
+const names = ['Double review', 'Low cost', 'Standard'];
 const run: fc.Arbitrary<Run> = fc
   .record({
-    agent: fc.constantFrom(...names),
+    profile: fc.constantFrom(...names),
     status: fc.constantFrom<Run['status']>({ state: 'completed' }, { state: 'failed' }, { state: 'running' }, { state: 'cancelled' }),
     stage,
     skippedStages: fc.subarray([...stageIds]),
@@ -33,7 +33,7 @@ describe('group comparison', () => {
   it('counts every finished run in exactly one group, split by sample size and ordered by it', () => {
     fc.assert(
       fc.property(runs, fc.subarray(names), (given, listed) => {
-        const { compared, tooFew } = compareGroups(given, (item) => item.agent, listed);
+        const { compared, tooFew } = compareGroups(given, (item) => item.profile, listed);
         const all = [...compared, ...tooFew];
         expect(all.reduce((total, item) => total + item.finished, 0)).toBe(given.filter(isFinishedRun).length);
         expect(new Set(all.map((item) => item.group)).size).toBe(all.length);
@@ -51,7 +51,7 @@ describe('group comparison', () => {
   it('keeps each share between nothing and all of the runs judged', () => {
     fc.assert(
       fc.property(runs, (given) => {
-        for (const group of compareGroups(given, (item) => item.agent).compared) {
+        for (const group of compareGroups(given, (item) => item.profile).compared) {
           expect(group.shares.map((share) => share.axis)).toEqual(COMPARISON_AXIS_IDS);
           for (const { good, of, share } of group.shares) {
             expect(good).toBeGreaterThanOrEqual(0);

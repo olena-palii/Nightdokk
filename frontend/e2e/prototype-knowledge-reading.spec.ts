@@ -123,8 +123,8 @@ for (const { width, height } of [laptop, tabletPortrait, phone]) {
       if (box) expect(box.y + box.height).toBeLessThanOrEqual(floating.y);
     }
     await manager.click();
-    await expect(page.getByRole('dialog', { name: 'Quill · Knowledge Manager' })).toBeVisible();
-    await page.getByRole('button', { name: 'Close Quill · Knowledge Manager' }).click();
+    await expect(page.getByRole('dialog', { name: 'Knowledge Manager' })).toBeVisible();
+    await page.getByRole('button', { name: 'Close Knowledge Manager' }).click();
     await page.getByRole('button', { name: 'Collapse' }).last().click();
     await expect(page.getByRole('group', { name: 'Provider limits' })).toBeVisible();
     expect(await manager.boundingBox()).toEqual(inFooter);

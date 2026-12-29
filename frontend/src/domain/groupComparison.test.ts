@@ -50,10 +50,10 @@ const sentBack = (from: 'verify' | 'review', byOwner?: true) => ({
 describe('compareAgents', () => {
   it('gives each axis as the runs that did well over the finished runs judged on it', () => {
     const runs = [
-      run('Cove'),
-      run('Cove', { loops: [sentBack('verify')] }),
-      run('Cove', { loops: [sentBack('review')], events: [{ atMin: 2, kind: 'ask', label: 'Which colour?' }] }),
-      run('Cove', { loops: [sentBack('review', true)], budget: { unit: 'usd', max: 0.5 } }),
+      run('Beige'),
+      run('Beige', { loops: [sentBack('verify')] }),
+      run('Beige', { loops: [sentBack('review')], events: [{ atMin: 2, kind: 'ask', label: 'Which colour?' }] }),
+      run('Beige', { loops: [sentBack('review', true)], budget: { unit: 'usd', max: 0.5 } }),
     ];
     const [cove] = compareGroups(runs, groupOf).compared;
     expect(cove?.finished).toBe(4);
@@ -65,7 +65,7 @@ describe('compareAgents', () => {
   });
 
   it('counts a failed run as not passing the gate it failed in, nor any after it', () => {
-    const runs = [run('Fern'), run('Fern'), run('Fern', { status: { state: 'failed' }, stage: 'verify' })];
+    const runs = [run('Gold'), run('Gold'), run('Gold', { status: { state: 'failed' }, stage: 'verify' })];
     const [fern] = compareGroups(runs, groupOf).compared;
     expect(share(fern, 'checks')).toMatchObject({ good: 2, of: 3 });
     expect(share(fern, 'agent_review')).toMatchObject({ good: 2, of: 3 });
@@ -74,7 +74,7 @@ describe('compareAgents', () => {
 
   it('leaves out of an axis the runs it cannot judge: waiting for you, without a budget, or skipping the gate', () => {
     const runs = [
-      run('Nori', {
+      run('Mint', {
         pr: {
           number: 1,
           title: 'Paint',
@@ -86,8 +86,8 @@ describe('compareAgents', () => {
           unavailableReason: null,
         },
       }),
-      run('Nori', { budget: null }),
-      run('Nori', { skippedStages: ['review'] }),
+      run('Mint', { budget: null }),
+      run('Mint', { skippedStages: ['review'] }),
     ];
     const [nori] = compareGroups(runs, groupOf).compared;
     expect(share(nori, 'owner')?.of).toBe(2);
@@ -97,22 +97,22 @@ describe('compareAgents', () => {
 
   it('only counts runs that ended on their own', () => {
     const runs = [
-      run('Orbit'),
-      run('Orbit'),
-      run('Orbit'),
-      run('Orbit', { status: { state: 'running' } }),
-      run('Orbit', { status: { state: 'cancelled' } }),
+      run('Navy'),
+      run('Navy'),
+      run('Navy'),
+      run('Navy', { status: { state: 'running' } }),
+      run('Navy', { status: { state: 'cancelled' } }),
     ];
     expect(compareGroups(runs, groupOf).compared[0]?.finished).toBe(3);
   });
 
   it(`lists a group with fewer than ${String(MIN_COMPARED_RUNS)} finished runs without comparing it`, () => {
-    const runs = [run('Bolt'), run('Bolt'), run('Moss'), run('Moss'), run('Moss')];
-    const { compared, tooFew } = compareGroups(runs, groupOf, ['Bolt', 'Moss', 'Dusk']);
-    expect(compared.map((item) => item.group)).toEqual(['Moss']);
+    const runs = [run('Aqua'), run('Aqua'), run('Lime'), run('Lime'), run('Lime')];
+    const { compared, tooFew } = compareGroups(runs, groupOf, ['Aqua', 'Lime', 'Coral']);
+    expect(compared.map((item) => item.group)).toEqual(['Lime']);
     expect(tooFew).toEqual([
-      { group: 'Bolt', finished: 2 },
-      { group: 'Dusk', finished: 0 },
+      { group: 'Aqua', finished: 2 },
+      { group: 'Coral', finished: 0 },
     ]);
   });
 
@@ -121,7 +121,7 @@ describe('compareAgents', () => {
   });
 
   it('has no share on an axis no run could be judged on', () => {
-    const runs = [run('Rune', { budget: null }), run('Rune', { budget: null }), run('Rune', { budget: null })];
+    const runs = [run('Teal', { budget: null }), run('Teal', { budget: null }), run('Teal', { budget: null })];
     expect(share(compareGroups(runs, groupOf).compared[0], 'budget')).toEqual({ axis: 'budget', good: 0, of: 0, share: null });
   });
 });

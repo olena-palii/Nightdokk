@@ -1,4 +1,4 @@
-import { CrewPortrait, type CrewMember } from './CrewPortrait';
+import { AgentIcon } from './AgentIcon';
 import type { ReactNode } from 'react';
 import { cx } from './cx';
 import { Markdown } from './Markdown';
@@ -23,18 +23,7 @@ export function Attachment({ file }: { file: File }) {
   );
 }
 
-export function Message({
-  author,
-  member,
-  meta,
-  children,
-}: {
-  author: string;
-  member: CrewMember | null;
-  meta?: string;
-  children: ReactNode;
-}) {
-  const mine = member === null;
+export function Message({ author, mine = false, meta, children }: { author: string; mine?: boolean; meta?: string; children: ReactNode }) {
   const content = (
     <>
       <div className="flex flex-wrap items-center gap-x-2 text-style-caption">
@@ -56,7 +45,7 @@ export function Message({
     );
   return (
     <div className="flex items-start gap-2.5">
-      <CrewPortrait member={member} />
+      <AgentIcon />
       <div className="min-w-0 space-y-1">{content}</div>
     </div>
   );

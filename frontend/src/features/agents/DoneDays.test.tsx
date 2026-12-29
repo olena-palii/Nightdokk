@@ -10,6 +10,7 @@ function Harness() {
   const [selected, setSelected] = useState<string | null>(null);
   return (
     <AgentsView
+      onOpenSetup={() => {}}
       tab={tab}
       selectedRunId={selected}
       detailTab="overview"

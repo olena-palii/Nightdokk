@@ -81,15 +81,12 @@ export {
 export { QrCode } from './QrCode';
 export { nextTabIndex, Tabs, type TabItem, type TabsProps } from './Tabs';
 
-export { managerName, ownerOf, type OwnedPage } from './crewRegistry';
+export { Portrait } from './Portrait';
+export { managerName, type WorkspacePage } from './pageRegistry';
 export { useNow } from './useNow';
 export { useOutsidePress } from './useOutsidePress';
 export { useOverlay } from './overlayStack';
-export {
-  /** @galleryOnly */
-  crewMembers,
-} from './crewRegistry';
-export { CrewPortrait, type CrewMember } from './CrewPortrait';
+export { AgentIcon } from './AgentIcon';
 export { PageIcon } from './PageIcon';
 export { Glyph } from './Glyph';
 export { InProgressIcon } from './InProgressIcon';

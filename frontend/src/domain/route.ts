@@ -38,14 +38,16 @@ export type PrototypeRoute =
   | { page: 'run'; runId: string; tab: DetailTab | null; target?: 'plan' }
   | { page: 'stages'; stageKey: null; profile?: string }
   | { page: 'stages'; stageKey: string; version?: string }
+  | { page: 'managers'; managerId: string | null }
   | { page: 'library'; name: null }
   | { page: 'library'; name: string; version?: string; preventionTag?: string }
   | { page: 'projects' }
+  | { page: 'docs'; projectId: string | null; branch: string | null; path: string | null }
   | { page: 'statistics'; tab: Exclude<StatisticsTab, 'reviews'> }
   | { page: 'statistics'; tab: 'reviews'; part: ReviewsPart }
   | { page: 'boards'; boardId: string | null; taskId?: string }
   | { page: 'knowledge'; noteId: string | null }
-  | { page: 'designs'; designId: string | null }
+  | { page: 'designs'; designId: string | null; place?: { version: number; lines: readonly number[] } }
   | { page: 'experiments'; experimentId?: string }
   | { page: 'issues'; tab: IssueTab; tag?: string; dialog?: IssueDialogMode }
   | { page: 'blind-tests'; view: 'list' | 'new' }
@@ -60,6 +62,8 @@ function oneOf<T extends string>(options: readonly T[], value: string | undefine
   return options.find((option) => option === value) ?? fallback;
 }
 
+const MAIN_BRANCH = 'main';
+
 type RouteParts = readonly (string | undefined)[];
 
 function openedRun([runId, detailTab, section]: RouteParts, fallback: DetailTab) {
@@ -72,6 +76,13 @@ function openedRun([runId, detailTab, section]: RouteParts, fallback: DetailTab)
 
 function parseSessions(tab: SessionTab, parts: RouteParts): PrototypeRoute {
   return { page: 'sessions', tab, ...openedRun(parts, 'chat') };
+}
+
+const wholeNumber = (value: string) => (/^[1-9]\d{0,8}$/.test(value) ? [Number(value)] : []);
+
+function openedPlace(version = '', lines = '') {
+  const [number] = wholeNumber(version);
+  return number === undefined ? {} : { place: { version: number, lines: lines.split(',').flatMap(wholeNumber) } };
 }
 
 const routeParsers = new Map<string, (parts: RouteParts) => PrototypeRoute>([
@@ -110,11 +121,21 @@ const routeParsers = new Map<string, (parts: RouteParts) => PrototypeRoute>([
     ([a, b, c]) =>
       a ? { page: 'library', name: a, version: b === 'main' ? undefined : b, preventionTag: c } : { page: 'library', name: null },
   ],
+  ['managers', ([a]) => ({ page: 'managers', managerId: a || null })],
   ['projects', () => ({ page: 'projects' })],
+  [
+    'docs',
+    ([a, b, ...path]) => ({
+      page: 'docs',
+      projectId: a || null,
+      branch: !b || b === MAIN_BRANCH ? null : b,
+      path: path.filter(Boolean).join('/') || null,
+    }),
+  ],
   ['statistics', ([a, b]) => statisticsRoute(oneOf(statisticsTabs, a, 'overview'), oneOf(reviewsParts, b, 'findings'))],
   ['boards', ([a, b]) => ({ page: 'boards', boardId: a || null, taskId: b || undefined })],
   ['knowledge', ([a]) => ({ page: 'knowledge', noteId: a || null })],
-  ['designs', ([a]) => ({ page: 'designs', designId: a || null })],
+  ['designs', ([a, b, c]) => ({ page: 'designs', designId: a || null, ...openedPlace(b, c) })],
   ['experiments', ([a]) => ({ page: 'experiments', experimentId: a || undefined })],
   ['issues', ([a, b]) => ({ page: 'issues', tab: oneOf(issueTabs, a, 'issues'), tag: b })],
   [
@@ -169,11 +190,16 @@ const routeFormatters: { [P in PrototypeRoute['page']]: (route: RouteOf<P>) => (
     route.name === null
       ? ['library']
       : ['library', route.name, route.version ?? (route.preventionTag ? 'main' : null), route.preventionTag ?? null],
+  managers: (route) => ['managers', route.managerId],
   projects: () => ['projects'],
+  docs: ({ projectId, branch, path }) => {
+    if (projectId === null) return ['docs'];
+    return ['docs', projectId, branch ?? (path === null ? null : MAIN_BRANCH), path];
+  },
   statistics: (route) => ['statistics', route.tab, route.tab === 'reviews' && route.part !== 'findings' ? route.part : null],
   boards: (route) => ['boards', route.boardId, route.taskId ?? null],
   knowledge: (route) => ['knowledge', route.noteId],
-  designs: (route) => ['designs', route.designId],
+  designs: ({ designId, place }) => ['designs', designId, ...(place ? [String(place.version), place.lines.join(',')] : [])],
   experiments: (route) => ['experiments', route.experimentId ?? null],
   issues: (route) => {
     if (!route.dialog) return ['issues', route.tab, route.tag ?? null];
@@ -230,9 +256,11 @@ const PAGE_LABELS: Record<Exclude<PrototypeRoute['page'], 'issues'>, string> = {
   agents: 'Agents',
   sessions: 'Sessions',
   run: 'Run',
-  stages: 'Stages',
+  stages: 'Agent setup',
+  managers: 'Managers',
   library: 'Agents & Skills',
   projects: 'Projects',
+  docs: 'Project docs',
   statistics: 'Statistics',
   boards: 'Boards',
   knowledge: 'Knowledge',

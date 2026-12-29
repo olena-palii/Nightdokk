@@ -3,21 +3,23 @@ import { laptop, monitor, phone, tabletPortrait } from './screens';
 import { pick } from './select';
 
 const PAGES = [
-  'Knowledge',
-  'Designs',
   'Inbox',
+  'Designs',
+  'Knowledge',
   'Agents',
   'Sessions',
-  'Stages',
-  'Agents & Skills',
+  'Managers',
   'Boards',
   'Projects',
+  'Project docs',
   'Statistics',
   'Blind test',
   'Issues',
   'Prevention',
   'Experiments',
+  'Agents & Skills',
 ];
+const ONLY_ON_MAP = ['Agent setup', 'Settings'];
 
 for (const { width, height } of [monitor, laptop, tabletPortrait]) {
   test(`the sidebar shows every page at once at ${String(width)}px and opens each one`, async ({ page }) => {
@@ -41,7 +43,7 @@ test('on a phone the Map alone opens every page and shows the counts', async ({ 
   await expect(page.getByRole('heading', { name: 'Inbox', level: 1 })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Pages' })).toHaveCount(0);
   const map = page.getByRole('navigation', { name: 'Main' });
-  for (const name of PAGES) {
+  for (const name of [...PAGES, ...ONLY_ON_MAP]) {
     await page.getByRole('button', { name: 'Workspace map' }).click();
     await expect(map.getByRole('button', { name: 'Agents', exact: true })).toHaveText(/\d+$/);
     await map.getByRole('button', { name, exact: true }).click();

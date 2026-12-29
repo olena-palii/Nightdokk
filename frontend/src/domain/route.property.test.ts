@@ -8,11 +8,18 @@ const routes: fc.Arbitrary<PrototypeRoute> = fc.oneof(
   fc.constant<PrototypeRoute>({ page: 'settings' }),
   fc.constant<PrototypeRoute>({ page: 'settings', section: 'remote-access' }),
   fc.constant<PrototypeRoute>({ page: 'projects' }),
+  id.map((managerId): PrototypeRoute => ({ page: 'managers', managerId })),
+  fc
+    .tuple(id, fc.option(id.filter((name) => name !== 'main')), fc.option(fc.constantFrom('README.md', 'docs/a b.md', 'docs/deep/c.md')))
+    .map(([projectId, branch, path]): PrototypeRoute => ({ page: 'docs', projectId, branch, path })),
   id.map((runId): PrototypeRoute => ({ page: 'run', runId, tab: null, target: undefined })),
   id.map((boardId): PrototypeRoute => ({ page: 'boards', boardId, taskId: undefined })),
   id.map((profile): PrototypeRoute => ({ page: 'stages', stageKey: null, profile })),
   id.map((noteId): PrototypeRoute => ({ page: 'knowledge', noteId })),
   id.map((designId): PrototypeRoute => ({ page: 'designs', designId })),
+  fc
+    .record({ version: fc.integer({ min: 1, max: 999 }), lines: fc.array(fc.integer({ min: 1, max: 999 }), { minLength: 1 }) })
+    .map((place): PrototypeRoute => ({ page: 'designs', designId: 'note-1', place })),
   id.map((experimentId): PrototypeRoute => ({ page: 'experiments', experimentId })),
 );
 
