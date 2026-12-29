@@ -250,7 +250,7 @@ class Versions:
         return self._save(self._with_a_start("os._exit(1)"))
 
     def _with_a_start(self, code: str) -> str:
-        start = "        reconciler.reconcile()\n"
+        start = "        jobs.refresh_quotas()\n"
         assert start in self._good
         return self._good.replace(start, f"        {code}\n{start}")
 

@@ -15,6 +15,7 @@ from hypothesis import strategies as st
 from demo.fakes import FakeProvider
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.app import sessions
+from nightdokk.app.background import BackgroundLoop
 from nightdokk.app.container_cleanup import ContainerCleanup
 from nightdokk.app.containers import SessionContainers
 from nightdokk.app.endings import Endings
@@ -194,9 +195,22 @@ class Trial:
         for worker in self._workers:
             self._check_answer(worker)
         if self.turns.crashed:
-            self.world.restart_nightdokk()
-            self._check_now()
+            self._restart_while_podman_goes_away(answers=((self._case.crash or 1) - 1) % 6)
         self._check_nothing_waits_for_ever()
+
+    def _restart_while_podman_goes_away(self, answers: int) -> None:
+        before, kept = self._state, self.world.podman.kept()
+        self.world.podman.answers_left = answers
+        self.world.restart_nightdokk()
+        self._check_now()
+        if answers == 0:
+            for _ in range(3):
+                self.world.pass_time(timedelta(minutes=1))
+                self.world.work_in_background()
+                self.world.read_logs()
+            assert self._state == self.world.state() == before, "changed before the recovery"
+            assert self.world.podman.kept() == kept, "cleaned up before the recovery"
+        self.world.podman.answers_left = None
 
     def _race(self) -> None:
         self._workers.extend(
@@ -504,6 +518,14 @@ BREAKS = {
         _try_every_crash,
         Case("new", ("start",)),
         "stays provisioning for ever",
+    ),
+    "nothing waits for the recovery": Break(
+        BackgroundLoop,
+        "_recovers",
+        lambda *_: True,
+        _try_every_crash,
+        Case("running", ("background work",)),
+        "changed before the recovery",
     ),
     "a leftover container is not stopped": Break(
         ContainerCleanup,

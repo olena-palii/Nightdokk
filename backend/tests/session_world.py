@@ -4,6 +4,7 @@ from collections.abc import Callable, Generator, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import timedelta
+from functools import partial
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -17,6 +18,7 @@ from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.container_cleanup import ContainerCleanup
 from nightdokk.app.limits import LimitScheduler
 from nightdokk.app.log_readers import LogReaders
+from nightdokk.app.node_gate import NodeGate
 from nightdokk.app.node_watch import NodeWatch
 from nightdokk.app.reconciler import StartupReconciler
 from nightdokk.app.session_host import SessionHost, SessionStorage
@@ -50,14 +52,25 @@ class TurnPodman:
         self._outputs: dict[str, Output] = {}
         self._printed: Counter[str] = Counter()
         self._containers: dict[str, ContainerInfo] = {}
+        self.answers_left: int | None = None
+
+    def _is_gone(self) -> bool:
+        if self.answers_left is None:
+            return False
+        self.answers_left -= 1
+        return self.answers_left < 0
 
     def _call(self, name: str) -> None:
         self._turns.pause(name)
+        if self._is_gone():
+            raise RuntimeError("Cannot connect to Podman")
         if self._turns.fails(name):
             raise RuntimeError(f"podman {name} failed")
 
     def is_available(self) -> bool:
         self._turns.pause("ask podman")
+        if self._is_gone():
+            return False
         return not self._turns.fails("ask podman")
 
     def start_container(self, spec: ContainerSpec) -> str:
@@ -222,6 +235,7 @@ class World:
         self.clock, self.podman = FakeClock(), TurnPodman(turns)
         self.racing = False
         self.start_nightdokk()
+        self.gate.recover(lambda: None)
 
     def start_nightdokk(self) -> None:
         self._patch.setattr("nightdokk.app.endings.Condition", lambda: TurnCondition(self._turns))
@@ -230,9 +244,8 @@ class World:
         self.sessions = TurnSessions(self._database, self._turns)
         repositories = replace(session_repositories(self._database), sessions=self.sessions)
         storage = SessionStorage(self._folder / "workspaces", self._folder / "artifacts", 30, 64)
-        host = SessionHost(
-            self.podman, TurnVcs(self._turns), self.clock, storage, self._start_reader
-        )
+        self.gate = NodeGate(self.podman)
+        host = SessionHost(self.gate, TurnVcs(self._turns), self.clock, storage, self._start_reader)
         self.service = SessionService(
             repositories=repositories,
             host=host,
@@ -240,15 +253,16 @@ class World:
             image="test-image",
         )
         self.service.readers = LogReaders(self.service, self._start_reader, self._turns.sleep)
-        self._reconciler = StartupReconciler(self.service, self.podman)
+        reconciler = StartupReconciler(self.service, self.gate)
         self.scheduler = LimitScheduler(self.service, self.clock)
-        cleanup: ContainerCleanup = self._reconciler.cleanup
+        cleanup: ContainerCleanup = reconciler.cleanup
         branches = BranchFetcher(repositories=repositories, host=host, environment={})
         self._background = BackgroundLoop(
             self.clock,
             Jobs(
+                recover=partial(self.gate.recover, reconciler.reconcile),
                 scheduler=self.scheduler,
-                node=NodeWatch(self.podman),
+                node=NodeWatch(self.gate),
                 refresh_quotas=lambda: None,
                 keep_database=lambda: None,
                 fetch_branches=branches.tick,
@@ -261,7 +275,7 @@ class World:
 
     def restart_nightdokk(self) -> None:
         self.start_nightdokk()
-        self._reconciler.reconcile()
+        self.work_in_background()
 
     def _start_reader(self, job: Callable[[], None]) -> None:
         if self.racing:

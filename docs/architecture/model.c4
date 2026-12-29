@@ -237,6 +237,12 @@ model {
             file 'backend/src/nightdokk/app/reply_question.py'
           }
         }
+        nodeGate = module 'NodeGate' {
+          description 'Keeps everything but the recovery away from Podman after a start, until the sessions are recovered'
+          metadata {
+            file 'backend/src/nightdokk/app/node_gate.py'
+          }
+        }
         nodeWatch = module 'NodeWatch' {
           description 'Knows whether Podman answers, for the reason a run shows and before new work is accepted'
           metadata {
@@ -574,6 +580,7 @@ model {
   control.services.sessions -[uses]-> control.core.ports 'uses'
   control.services.runner -[uses]-> control.core.ports 'uses'
   control.services.reconciler -[uses]-> control.core.ports 'uses'
+  control.services.nodeGate -[uses]-> control.core.ports 'uses'
   control.services.containers -[uses]-> control.core.ports 'uses'
   control.services.limits -[uses]-> control.core.ports 'uses'
   control.services.retention -[uses]-> control.core.ports 'uses'

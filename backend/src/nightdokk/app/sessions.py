@@ -385,10 +385,6 @@ class SessionService:
             self._sessions.update_session(session)
         if session.state == SessionState.PROVISIONING:
             self._move(session, SessionState.RUNNING)
-        if container.running:
-            self.readers.start(session.id, container.id)
-        else:
-            self.consume_logs(session.id)
 
     def fail_missing_container(self, session: Session) -> Session:
         updated = self._move(session, SessionState.FAILED, error="Managed container is missing")

@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from nightdokk.app.node_watch import require_node
 from nightdokk.app.sessions import SessionService
+from nightdokk.app.stops import can_cancel
 from nightdokk.app.stream_files import ReplyFile
 from nightdokk.app.workspaces import UnknownSourceRefError
 from nightdokk.core.models import Artifact, ConfigSnapshot, Session
@@ -129,6 +130,11 @@ class SessionRequests:
     ) -> Session:
         require_node(self._service.host.execution)
         return self._service.reply(session_id, question, text, files)
+
+    def cancel(self, session_id: UUID) -> Session:
+        can_cancel(self._service.get_session(session_id))
+        require_node(self._service.host.execution)
+        return self._service.cancel(session_id)
 
     def open_artifact(self, session_id: UUID, artifact_id: UUID) -> ArtifactFile:
         artifacts = self._service.list_artifacts(session_id)

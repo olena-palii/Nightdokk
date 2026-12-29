@@ -26,6 +26,7 @@ def _loop(lifecycle: Lifecycle, ran: list[str], broken: frozenset[str]) -> Backg
     return BackgroundLoop(
         clock,
         Jobs(
+            recover=lambda: None,
             scheduler=LimitScheduler(service, clock),
             node=NodeWatch(execution),
             refresh_quotas=job("quotas"),

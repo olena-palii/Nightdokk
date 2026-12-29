@@ -60,6 +60,7 @@ model {
   nightdokk.control.services.runs -[importsModule]-> nightdokk.control.services.nodeWatch 'NodeWatch'
   nightdokk.control.services.requests -[importsModule]-> nightdokk.control.services.sessions 'SessionService'
   nightdokk.control.services.requests -[importsModule]-> nightdokk.control.services.streamFiles 'ReplyFile'
+  nightdokk.control.services.requests -[importsModule]-> nightdokk.control.services.stops 'can_cancel'
   nightdokk.control.services.requests -[importsModule]-> nightdokk.control.services.nodeWatch 'require_node'
   nightdokk.control.services.requests -[importsModule]-> nightdokk.control.services.workspaces 'UnknownSourceRefError'
   nightdokk.control.services.workflows -[importsModule]-> nightdokk.control.services.runner 'OrchestratorRunner'

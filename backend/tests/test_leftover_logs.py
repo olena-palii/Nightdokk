@@ -212,7 +212,8 @@ def test_a_session_that_ends_during_the_start_is_left_to_the_next_start(
     execution.running = False
 
     assert _start_again(lifecycle, stored_session) == []
-    assert service.get_session(session.id).state is SessionState.COMPLETED
+    assert service.consume_logs(session.id).state is SessionState.COMPLETED
+    assert stream.exists()
 
     blocker.rmdir()
     assert len(_start_again(lifecycle, stored_session)) == 1

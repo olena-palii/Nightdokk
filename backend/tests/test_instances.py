@@ -49,7 +49,8 @@ def test_each_copy_only_looks_for_its_own_containers(tmp_path: Path, podman_call
     asked: list[set[str]] = []
     for name in ("first", "second", "first"):
         start_copy(tmp_path / name / "dock.db")
-        asked.append(set(podman_calls.read_text(encoding="utf-8").splitlines()))
+        calls = podman_calls.read_text(encoding="utf-8").splitlines()
+        asked.append({call for call in calls if "--all" in call})
         podman_calls.unlink()
     (first,), (second,), (first_again,) = asked
     assert "label=nightdokk.instance_id=" in first
@@ -150,12 +151,14 @@ def test_a_second_code_folder_keeps_the_project_and_the_containers(
 
     (project,) = projects_seen_by(other_code, {**database, "NIGHTDOKK_PROJECT_DIR": str(home)})
     assert (project["name"], project["repo_path"]) == ("Nightdokk", str(home))
-    (asked,) = set(podman_calls.read_text(encoding="utf-8").splitlines())
+    calls = podman_calls.read_text(encoding="utf-8").splitlines()
+    (asked,) = {call for call in calls if "--all" in call}
     assert "label=nightdokk.instance_id=" in asked
     podman_calls.unlink()
 
     assert projects_seen_by(own_code, database) == [project]
-    assert set(podman_calls.read_text(encoding="utf-8").splitlines()) == {asked}
+    calls = podman_calls.read_text(encoding="utf-8").splitlines()
+    assert {call for call in calls if "--all" in call} == {asked}
 
 
 @pytest.mark.usefixtures("podman_calls")

@@ -18,7 +18,7 @@ from support import Lifecycle, after_a_restart, log_readers
 def test_container_replay_is_idempotent(
     lifecycle: Lifecycle, stored_session: tuple[Database, Session], running: bool
 ) -> None:
-    service, session, execution, _, usage = lifecycle
+    service, session, execution, clock, usage = lifecycle
     service.start(session, "hello")
     execution.lines = ["id\n", "progress\n"]
     execution.interrupt = True
@@ -41,11 +41,9 @@ def test_container_replay_is_idempotent(
     readers.clear()
     service = after_a_restart(service, stored_session[0])
     StartupReconciler(service, execution).reconcile()
-    if running:
-        assert len(readers) == 1
-        service.consume_logs(session.id)
-    else:
-        assert readers == []
+    LimitScheduler(service, clock).tick()
+    (read,) = readers
+    read()
 
     final = service.get_session(session.id)
     assert final.state is SessionState.COMPLETED
