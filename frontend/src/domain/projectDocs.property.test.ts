@@ -30,7 +30,8 @@ describe('the documents of a project', () => {
       fc.property(project, (docs) => {
         const all = { ...docs.main, ...docs.branches[0]?.changes };
         const shown = docsOn(docs, 'feat/a');
-        expect(new Set(shown.map((doc) => doc.path)).size).toBe(shown.length);
+        const expected = Object.entries(all).flatMap(([file, next]) => (file in docs.main || next !== null ? [file] : []));
+        expect(shown.map((doc) => doc.path).sort()).toEqual(expected.sort());
         for (const doc of shown) {
           const old = docs.main[doc.path];
           const next = all[doc.path];
@@ -38,7 +39,6 @@ describe('the documents of a project', () => {
           expect(doc.before).toBe(old ?? '');
           expect(doc.text).toBe(next ?? '');
         }
-        for (const known of Object.keys(docs.main)) expect(shown.some((doc) => doc.path === known)).toBe(true);
       }),
     );
   });

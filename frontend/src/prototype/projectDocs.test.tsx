@@ -64,4 +64,9 @@ describe('project docs', () => {
     open('#/docs/grand-capital/main/docs%2Frounding.md');
     expect(screen.getByText('There is no such document on main.')).toBeVisible();
   });
+
+  it('counts every line of a deleted document as removed', () => {
+    open('#/docs/grand-capital/fix%2Fstatement-rounding/docs%2Fmanual-fixes.md');
+    expect(screen.getByText(/^main to fix\/statement-rounding/)).toHaveTextContent('3 removed');
+  });
 });
