@@ -13,6 +13,7 @@ const tasks = (...pairs: readonly (string | readonly [ticket: string, runId: str
 const STATEMENT_IMPORT: Manager = {
   id: "statement-import", name: "Statement import", emoji: "🏦", projectId: "grand-capital", boardId: "brd-2",
   goal: "A bank statement in any of three currencies imports without manual fixes.",
+  profile: "Feature lead", overrides: { maxRuns: 3 },
   criteria: [
     { text: "A large statement imports without freezing the page", proofId: "proof-3" },
     { text: "A refund is matched with its purchase", proofId: "proof-2" },
@@ -66,6 +67,7 @@ const STATEMENT_IMPORT: Manager = {
 const RUN_RELIABILITY: Manager = {
   id: "run-reliability", name: "Run reliability", emoji: "🛟", projectId: "nightdokk", boardId: "brd-1",
   goal: "A run survives a crash, a slow provider or a full disk without losing work.",
+  profile: "Feature lead", overrides: {},
   criteria: [
     { text: "A provider that does not answer does not stop a run", done: true },
     { text: "Every event is in the log before the API replies", done: true },
@@ -100,6 +102,7 @@ const RUN_RELIABILITY: Manager = {
 const NOTIFICATION_CHIMES: Manager = {
   id: "notification-chimes", name: "Notification chimes", emoji: "🔔", projectId: "orbit-audio", boardId: "brd-5",
   goal: "A burst of notifications plays one chime that never clips.",
+  profile: "Feature lead", overrides: {},
   criteria: [{ text: "A chime never clips" }, { text: "A burst plays one chime" }, { text: "The volume follows the settings" }],
   outOfScope: ["New sounds"],
   waves: [
@@ -131,7 +134,7 @@ interface Permanent {
 
 const permanent = ({ log: lines, ...rest }: Permanent): Manager => ({
   ...rest,
-  projectId: null, boardId: null,
+  projectId: null, boardId: null, profile: rest.name, overrides: {},
   waves: [], log: log(lines),
 });
 

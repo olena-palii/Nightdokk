@@ -5,6 +5,7 @@ import { Part } from '@/features/page-part/Part';
 import { useBoardsStore } from '@/store/boards';
 import { useManagersStore } from '@/store/managers';
 import { Button } from '@/ui';
+import { WorkSettings } from './WorkSettings';
 
 function useArchive({ id, boardId }: Manager) {
   const { archiveManager, restoreManager } = useManagersStore();
@@ -62,6 +63,7 @@ export function ManagerSettingsTab({ manager }: { manager: Manager }) {
   return (
     <div className="space-y-8">
       <ManagerName manager={manager} />
+      <WorkSettings manager={manager} />
       <ArchivePart manager={manager} />
     </div>
   );
