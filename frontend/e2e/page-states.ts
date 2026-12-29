@@ -60,7 +60,14 @@ export const pageStates: PageState[] = [
     },
   },
   { name: 'Design, idea that mentions another design', route: 'designs/note-41' },
-  { name: 'Manager, opened from a design', route: 'managers/run-reliability/overview' },
+  {
+    name: 'Manager, opened from a design',
+    route: 'designs/note-34',
+    open: async (page) => {
+      await page.getByRole('link', { name: 'Run reliability' }).click();
+      await page.getByRole('button', { name: '← Back to Designs' }).waitFor();
+    },
+  },
   { name: 'Inbox', route: 'inbox' },
   { name: 'Inbox, note became an idea', route: 'inbox', open: press(/into a design idea$/) },
   { name: 'Workspace map', route: 'inbox', open: press('Workspace map'), closesOnEscape: '.port-map' },
