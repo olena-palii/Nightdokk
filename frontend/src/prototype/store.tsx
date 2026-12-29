@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { ProjectClone } from '@/domain/newProject';
 import type { Run } from '@/domain/types';
+import { PROJECT_DOCS } from '@/mocks/projectDocs';
 import { MANAGER_BOT_RUNS } from '@/mocks/hiddenRuns';
 import { INITIAL_RUNS } from '@/mocks/mockData';
 import { mockPlanOf } from '@/mocks/runPlans';
@@ -22,6 +23,7 @@ import { provideLibrary } from '@/store/library';
 import { provideLimits } from '@/store/limits';
 import { provideNotes } from '@/store/notes';
 import { provideProfiles } from '@/store/profiles';
+import { provideProjectDocs } from '@/store/projectDocs';
 import { provideProjects } from '@/store/projects';
 import { provideRemoteAccess } from '@/store/remoteAccess';
 import { provideRunLoad } from '@/store/runLoad';
@@ -107,6 +109,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
 
   return [
     provideProjects(projects.store),
+    provideProjectDocs(MOCK_PROJECT_DOCS),
     provideRuns(runs.store),
     provideLimits(limits.store),
     provideProfiles(profiles),
@@ -133,6 +136,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
   ];
 }
 
+const MOCK_PROJECT_DOCS = { projectDocs: PROJECT_DOCS };
 const MOCK_RUN_PLANS = { planOf: mockPlanOf };
 const RUN_DECISIONS = { journals: RUN_JOURNALS };
 

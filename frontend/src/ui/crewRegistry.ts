@@ -10,6 +10,7 @@ export const PAGE_OWNERS = {
   library: 'Byte',
   boards: 'Ember',
   projects: 'Ember',
+  docs: 'Quill',
   statistics: 'Mochi',
   'blind-tests': 'Mochi',
   issues: 'Scout',

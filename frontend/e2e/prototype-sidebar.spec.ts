@@ -12,6 +12,7 @@ const PAGES = [
   'Agents & Skills',
   'Boards',
   'Projects',
+  'Project docs',
   'Statistics',
   'Blind test',
   'Issues',
