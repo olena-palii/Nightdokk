@@ -112,6 +112,12 @@ export function flowStage(run: Run): RunStageId {
   if (run.status.state === 'completed' && run.pr && (run.pr.review !== 'none' || run.pr.state === 'merged')) return 'review';
   return STEP_STAGE[run.stage];
 }
+export function stepName(run: Run): string {
+  return run.planning ? 'Planning' : STAGE_LABELS[run.stage].label;
+}
+export function stageName(run: Run): string {
+  return run.planning ? 'Planning' : RUN_STAGE_LABELS[flowStage(run)].label;
+}
 export function pipelineTrack(run: Run) {
   const current = RUN_STAGES.indexOf(flowStage(run));
   return RUN_STAGES.map((id, index) => {

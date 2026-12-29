@@ -36,6 +36,8 @@ describe('AgentsManagerBot', () => {
 
   it('leaves a plan to approve in the chat of its run', () => {
     renderBot(null);
+    ask('summarize run-123');
+    expect(screen.getByText(/is in Planning:/)).toBeInTheDocument();
     ask('reply run-123: skip dark mode');
     expect(screen.getByText(/run-123 has a plan to approve/)).toBeInTheDocument();
     expect(screen.getByText('15 need you')).toBeInTheDocument();

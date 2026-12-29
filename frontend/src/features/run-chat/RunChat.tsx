@@ -2,7 +2,7 @@ import { Download } from 'lucide-react';
 import { useId, useRef, type ReactNode } from 'react';
 
 import { formatElapsed, formatUsage, runTotals } from '@/domain/format';
-import { STAGE_LABELS } from '@/domain/stages';
+import { stepName } from '@/domain/stages';
 import type { Run } from '@/domain/types';
 import { runRole } from '@/domain/runReports';
 import { Message, useFollowLatest, type TabItem } from '@/ui';
@@ -62,7 +62,7 @@ function ChatHeader({ run, session, author }: { run: Run; session: boolean; auth
       className="run-chat-head flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-divider pb-3 @max-[30rem]:[&>span]:text-(length:--token-size-tiny)">
       <AgentIdentity run={run} understated />
       <span className="text-style-caption text-text-muted">
-        {showStage && <>{run.planning ? 'Planning' : STAGE_LABELS[run.stage].label} · </>}
+        {showStage && <>{stepName(run)} · </>}
         {run.contextPercent === null ? 'Context unavailable' : `${String(run.contextPercent)}% context`}
       </span>
       <span className="ml-auto text-style-caption text-text-faint tabular-nums">

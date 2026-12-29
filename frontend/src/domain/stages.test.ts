@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRun } from '@/mocks/createRun';
 import { INITIAL_RUNS } from '@/mocks/mockData';
 import { RUN_STAGES } from './orchestratorRuns';
-import { flowStage, roundSummary, pipelineTrack, runSignal, stageTrack } from './stages';
+import { flowStage, roundSummary, pipelineTrack, runSignal, stageName, stageTrack, stepName } from './stages';
 import type { Run } from './types';
 
 function run(seed: Pick<Run, 'status' | 'stage'> & Partial<Run>): Run {
@@ -32,6 +32,8 @@ describe('stageTrack', () => {
     const tracks = (value: Run) => [states(value)[0], pipelineTrack(value)[0]?.state];
     expect(tracks(planning)).toEqual(['not_started', 'not_started']);
     expect(tracks(working)).toEqual(['working', 'working']);
+    expect([stageName(planning), stepName(planning)]).toEqual(['Planning', 'Planning']);
+    expect([stageName(working), stepName(working)]).toEqual(['Work', 'Reproduce']);
   });
 
   it('empties later stages and counts attempts after verify sends the run back', () => {

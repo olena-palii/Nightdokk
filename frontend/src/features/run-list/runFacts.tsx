@@ -1,7 +1,6 @@
 import { ownerMove } from '@/domain/ownerMove';
-import { flowStage, pipelineTrack, reviewStatus, roundSummary, runSignal } from '@/domain/stages';
+import { pipelineTrack, reviewStatus, roundSummary, runSignal, stageName } from '@/domain/stages';
 import { formatElapsed, formatMinutes, formatTokens, formatUsd, hasWorktree, runStatus, runTotals } from '@/domain/format';
-import { RUN_STAGE_LABELS } from '@/domain/orchestratorRuns';
 import { runProvider, type Run } from '@/domain/types';
 import { modelEffortText } from '@/features/agent-identity/AgentIdentity';
 import { ProviderIcon } from '@/features/ai-limits/ProviderLabel';
@@ -20,7 +19,7 @@ function reasonVerb(run: Run): string | null {
   const { state } = run.status;
   if (state === 'waiting_input') return ownerMove(run)?.label ?? null;
   if (state === 'paused_limit') return runStatus(run).label;
-  if (state === 'running') return RUN_STAGE_LABELS[flowStage(run)].label;
+  if (state === 'running') return stageName(run);
   return run.pr?.review === 'awaiting_you' ? reviewStatus(run.pr).label : null;
 }
 
