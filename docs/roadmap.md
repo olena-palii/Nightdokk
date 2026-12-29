@@ -1118,7 +1118,7 @@ Open-source projects that solve a part of the same problem, compared with this p
 - Inside a board column, a task whose agent needs you always comes first, whatever its priority: that work is already running and waits for you.
 - The Control Plane stays in Python. A program on a remote node may be written in Rust or Go, because the protocol between them, the API and event types, and the SQL migrations do not depend on a language.
 - SQLite stays until `load-test` shows a limit. Storage is behind repository ports, so it can be replaced.
-- The sidebar shows every page at once, in one flat list without groups. The Map groups the same pages into families: Knowledge; Inbox; Agents with Stages and Agents & Skills; Boards with Projects; Statistics with Blind test; Issues with Prevention and Experiments.
+- The sidebar shows the pages of daily work and Agents & Skills in one flat list without groups. The Map groups all pages into families: Knowledge with Inbox and Designs; Agents with Sessions; Projects with Boards; Statistics with Blind test; Issues with Prevention and Experiments; Setup with Agent setup, Agents & Skills and Settings.
 - Sessions Nightdokk started can ask for permission before a tool call; you allow or deny that one call in Nightdokk, by its id, and a denial can carry a reason the agent reads. Orchestrator steps in containers run without asking by default, because the container is the boundary.
 - Sessions Nightdokk did not start, such as Claude Desktop's, are shown read-only: Nightdokk never writes to them or answers their permissions. Taking one over is not planned.
 - Agents get rules and skills mounted read-only from a copy taken at one commit, not copied into their worktree and not passed as prompt flags (`agent-rules`).
