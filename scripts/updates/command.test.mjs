@@ -130,7 +130,7 @@ for (const [kinds, keeps] of [
     assert.equal(update.phase, 'ready');
     assert.equal(update.keepsBackend, keeps ? to.folder : null);
     assert.ok(programs.asked.includes(`python -m nightdokk update-kinds ${to.commit}`));
-    assert.equal(programs.asked.filter((name) => name.includes('--mode product --outDir dist-devices')).length, keeps ? 1 : 0);
+    assert.equal(programs.asked.filter((name) => name.includes('vite.js build --outDir dist ')).length, 1);
   });
 }
 

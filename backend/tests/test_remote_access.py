@@ -74,6 +74,7 @@ class Computer:
         self.builds.append(folder)
         self.network = self.network_after_build or self.network
         (folder / "index.html").write_text("the product", encoding="utf-8")
+        (folder / "prototype.html").write_text("the prototype", encoding="utf-8")
         (folder / "own.js").write_text("own", encoding="utf-8")
         return self.build_problem
 
@@ -150,9 +151,11 @@ async def test_a_link_connects_one_device_to_the_product(computer: Computer) -> 
 
         assert (await device.get("/")).text == "the product"
         assert (await device.get("/api/health")).json() == "healthy"
-        for path in ("/docs", "/openapi.json", "/prototype.html"):
+        assert (await device.get("/prototype.html")).text == "the prototype"
+        for path in ("/docs", "/openapi.json", "/other.html"):
             assert (await device.get(path)).status_code == 404
         device.cookies.clear()
+        assert (await device.get("/prototype.html")).status_code == 403
         assert (await device.post(url)).status_code == 403
     (listed,) = (await local.get(API)).json()["devices"]
     assert (listed["name"], listed["this_device"]) == ("iPad, Safari", False)

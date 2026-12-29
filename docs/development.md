@@ -119,7 +119,7 @@ The rules for links and devices are in `backend/src/nightdokk/features/connected
 
 `npm start`, then open **Settings → Remote access** on the computer, turn it on and press **Connect device**. Scan the QR code with a tablet or phone on the same network, or open the link there, and press **Connect**. How it is protected is in the [specification](../SPEC.md#26-remote-access).
 
-- Turning it on builds the product, which takes several seconds. The build does not follow later changes in the code. Restarting Nightdokk builds it again and keeps the devices.
+- Turning it on builds the same pages as on the computer, which takes several seconds. The build does not follow later changes in the code. Restarting Nightdokk builds it again and keeps the devices.
 - It stays on after a restart of Nightdokk, and connected devices keep working. Turn it off in Settings when you no longer need it.
 - The macOS firewall may ask whether Python may accept incoming connections: allow it.
 - The limits of plain HTTP are the same as for [the prototype](#the-prototype-on-another-device).

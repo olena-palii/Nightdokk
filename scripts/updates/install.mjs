@@ -81,7 +81,6 @@ export class Installer {
 
     await this.#build(folder);
     const keepsBackend = (await this.#changesOnlyThePage(folder, running)) ? running.folder : null;
-    if (keepsBackend) await this.#buildSite(folder, 'dist-devices', '--mode', 'product');
     this.#step('trying the new version on a copy of the database');
     await tryOnACopy({ versions: this.#versions, databasePath, project, folder, env: this.#env, run: this.#run });
     this.#step('building the session image if it changed');
@@ -135,13 +134,8 @@ export class Installer {
     await this.#program(backend, 'uv', 'sync', '--frozen');
     await this.#program(frontend, 'npm', 'ci', '--include=dev', '--no-audit', '--no-fund');
     this.#step('building the site');
-    await this.#buildSite(folder, 'dist');
-  }
-
-  async #buildSite(folder, name, ...mode) {
-    const frontend = path.join(folder, 'frontend');
     const vite = path.join(frontend, 'node_modules/vite/bin/vite.js');
-    await this.#program(frontend, process.execPath, vite, 'build', ...mode, '--outDir', name, '--emptyOutDir', '--logLevel', 'error');
+    await this.#program(frontend, process.execPath, vite, 'build', '--outDir', 'dist', '--emptyOutDir', '--logLevel', 'error');
   }
 
   async #changesOnlyThePage(folder, running) {
