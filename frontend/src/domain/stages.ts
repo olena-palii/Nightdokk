@@ -1,4 +1,4 @@
-import { STATE_LABEL, RUN_STAGE_LABELS, RUN_STAGES, type RunStageId, type ListedRun } from './orchestratorRuns';
+import { STATE_LABEL, RUN_STAGE_LABELS, RUN_STAGES, type RunStageId } from './orchestratorRuns';
 import { stageIds, type PullRequestSummary, type Run, type StageId, type StageLoop } from './types';
 
 export const STAGE_LABELS: Record<StageId, { label: string; shortLabel: string }> = {
@@ -120,14 +120,6 @@ export function pipelineTrack(run: Run) {
     if (index === current) return { ...base, ...currentStage(run), attempt: id === 'review' ? 1 : loopsThrough(run, run.stage).length + 1 };
     const skipped = stageIds.filter((step) => STEP_STAGE[step] === id).every((step) => run.skippedStages.includes(step));
     return { ...base, state: skipped ? ('skipped' as const) : ('done' as const) };
-  });
-}
-export function stageItems(run: Pick<ListedRun, 'stage' | 'state'>) {
-  const current = RUN_STAGES.indexOf(run.stage);
-  const active = run.state === 'completed' ? 'not_started' : STAGE_STATES[run.state].state;
-  return RUN_STAGES.map((id, index) => {
-    const state: StageBoxState = index < current ? 'done' : index === current ? active : 'not_started';
-    return { id, ...RUN_STAGE_LABELS[id], state, attempt: 1 };
   });
 }
 export function loopGate(loop: StageLoop): RunStageId {

@@ -1,51 +1,62 @@
 import fc from 'fast-check';
 import { describe, it } from 'vitest';
-import { RUN_STAGES, type ListedState } from './orchestratorRuns';
-import { stageItems } from './stages';
+import { createRun } from '@/mocks/createRun';
+import { pipelineTrack } from './stages';
 
-const states: ListedState[] = [
-  'queued',
-  'provisioning',
-  'running',
-  'waiting_input',
-  'paused_limit',
-  'paused_user',
-  'completed',
-  'failed',
-  'cancelled',
-];
+const ORDER = ['work', 'checks', 'agent_review', 'review'];
+const AT = { reproduce: 0, implement: 0, refactor: 0, verify: 1, ci: 1, review: 2 } as const;
 
-const run = fc.record({ stage: fc.constantFrom(...RUN_STAGES), state: fc.constantFrom(...states) });
+const step = fc.constantFrom('reproduce', 'implement', 'refactor', 'verify', 'ci', 'review');
+const loop = fc.record({
+  from: fc.constantFrom('verify', 'ci', 'review'),
+  to: fc.constant('implement' as const),
+  reason: fc.string(),
+  atMin: fc.nat(),
+});
+const run = fc
+  .record({ stage: step, state: fc.constantFrom('queued', 'running', 'failed'), loops: fc.array(loop, { maxLength: 6 }) })
+  .map(({ stage, state, loops }) =>
+    createRun({
+      id: 'run-1',
+      projectId: 'nightdokk',
+      title: 'Example',
+      model: 'claude-sonnet',
+      effort: 'medium',
+      branch: 'fix/example',
+      now: '',
+      stage,
+      status: { state },
+      loops,
+    }),
+  );
 
-describe('stageItems', () => {
+describe('pipelineTrack', () => {
   it('lists every stage once, in order', () => {
     fc.assert(
       fc.property(run, (given) => {
-        return (
-          stageItems(given)
-            .map((item) => item.id)
-            .join() === RUN_STAGES.join()
-        );
+        const ids = pipelineTrack(given).map((item) => item.id);
+        return ids.join() === ORDER.join();
       }),
     );
   });
 
-  it('never draws the current stage as done', () => {
+  it('shows only the stages before the current one as passed, and none while the run is queued', () => {
     fc.assert(
       fc.property(run, (given) => {
-        const at = RUN_STAGES.indexOf(given.stage);
-        return stageItems(given)[at]?.state !== 'done';
+        const queued = given.status.state === 'queued';
+        return pipelineTrack(given).every(({ state }, index) => {
+          if (queued || index > AT[given.stage]) return state === 'not_started';
+          return index === AT[given.stage] ? state !== 'done' && state !== 'not_started' : state === 'done' || state === 'skipped';
+        });
       }),
     );
   });
 
-  it('shows the stages before the current one as done and the ones after it as not started', () => {
+  it('counts every return of the work at one stage', () => {
     fc.assert(
       fc.property(run, (given) => {
-        const at = RUN_STAGES.indexOf(given.stage);
-        return stageItems(given).every((item, index) =>
-          index < at ? item.state === 'done' : index > at ? item.state === 'not_started' : true,
-        );
+        const returns = pipelineTrack(given).map((item) => item.returns);
+        return returns.reduce((sum, count) => sum + count, 0) === given.loops.length;
       }),
     );
   });

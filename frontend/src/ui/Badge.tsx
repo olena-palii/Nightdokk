@@ -101,10 +101,6 @@ export function CountBadge({ count, tone = 'quiet', ariaHidden, title, className
   );
 }
 
-export function PulsingDot() {
-  return <span aria-hidden="true" className="size-1.5 shrink-0 rounded-dot bg-current animate-breathe" />;
-}
-
 export interface ColorDotProps {
   color?: string | null;
   className?: string;

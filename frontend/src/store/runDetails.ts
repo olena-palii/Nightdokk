@@ -1,5 +1,4 @@
 import type { RunDetail, RunStep } from '@/domain/runDetails';
-import { createSlice } from './createSlice';
 
 export type RunDetailsLoad =
   | { phase: 'loading' }
@@ -12,5 +11,3 @@ export interface RunDetailsStore {
   approve: (runId: string, sessionId: string) => Promise<void>;
   answer: (sessionId: string, question: number, text: string) => Promise<void>;
 }
-
-export const [useRunDetailsStore, provideRunDetails] = createSlice<RunDetailsStore>('run details');

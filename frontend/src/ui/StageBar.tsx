@@ -1,22 +1,11 @@
 import { Glyph, isGlyphName } from './Glyph';
-import { StateMark } from './StateMark';
 import { describeStage, stageTone, type StageTrackItem } from './StageTrack';
-import type { StageBoxState } from './stageStates';
-
-export function RunSignal({ state, label }: { state: StageBoxState; label: string }) {
-  return (
-    <span className="run-signal" data-phase={state}>
-      <StateMark state={state} />
-      <span>{label}</span>
-    </span>
-  );
-}
 
 function StageGlyph({ id, size }: { id: string; size: number }) {
   return isGlyphName(id) ? <Glyph name={id} size={size} /> : null;
 }
 
-export function StageNames({ items }: { items: readonly { id: string; shortLabel: string }[] }) {
+function StageNames({ items }: { items: readonly { id: string; shortLabel: string }[] }) {
   return (
     <div className="rail-names">
       <span className="sr-only">{items.map((item) => item.shortLabel).join(' ')}</span>

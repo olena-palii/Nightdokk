@@ -11,22 +11,7 @@ export const DECISION_LABELS = {
 
 export type DecisionKind = keyof typeof DECISION_LABELS;
 
-export const SOURCE_LABELS = {
-  user: 'You',
-  review: 'Review step',
-  check: 'Check',
-  coordinator: 'Coordinator',
-} as const;
-
-export type IssueSource = keyof typeof SOURCE_LABELS;
-
-export const ISSUE_LIMITS = { title: 200, text: 4000, tags: 20, tag: 50 } as const;
-
-export function tagProblem(tags: readonly string[]): string | null {
-  if (tags.length > ISSUE_LIMITS.tags) return `Tags: at most ${String(ISSUE_LIMITS.tags)} tags.`;
-  if (tags.some((tag) => tag.length > ISSUE_LIMITS.tag)) return `Tags: each tag is at most ${String(ISSUE_LIMITS.tag)} characters.`;
-  return null;
-}
+export type IssueSource = 'user' | 'review' | 'check' | 'coordinator';
 
 export interface IssueOrigin {
   stage: string;

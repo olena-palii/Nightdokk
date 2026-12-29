@@ -1,15 +1,10 @@
-import { useEffect } from 'react';
-import { formatRunsQuery, needsYouCount, parseRunsQuery, titleWithCount, type RunsQuery } from '@/domain/orchestratorRuns';
 import { BUILT_ALONE } from '@/domain/builtAlone';
-import { detailTabs } from '@/domain/detailTabs';
 import { formatRoute, parseRoute } from '@/domain/route';
 import { AppShell } from '@/features/app-shell/AppShell';
 import { MapLink } from '@/features/app-shell/MapLink';
 import { usePageHistory } from '@/features/page-history/usePageHistory';
 import { ConnectedDevicesCount } from '@/features/remote-access/ConnectedDevicesCount';
 import { RemoteAccessPanel } from '@/features/remote-access/RemoteAccessPanel';
-import { RunDetailsPage } from '@/features/run-details/RunDetailsPage';
-import { RunsListPage } from '@/features/runs-list/RunsListPage';
 import { GeneralSettings } from '@/features/settings/GeneralSettings';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import { UpdatePanel } from '@/features/updates/UpdatePanel';
@@ -17,20 +12,14 @@ import { useApiBackups } from '@/hooks/useApiBackups';
 import { useApiDefaultTheme } from '@/hooks/useApiDefaultTheme';
 import { useApiInstallation } from '@/hooks/useApiInstallation';
 import { useApiRemoteAccess } from '@/hooks/useApiRemoteAccess';
-import { useApiRunDetails } from '@/hooks/useApiRunDetails';
-import { useApiRunIssues } from '@/hooks/useApiRunIssues';
-import { useApiRuns } from '@/hooks/useApiRuns';
 import { useApiUpdates } from '@/hooks/useApiUpdates';
 import { provideBackups } from '@/store/backups';
 import { StoreProviders } from '@/store/createSlice';
 import { provideDefaultTheme } from '@/store/defaultTheme';
 import { provideInstallation } from '@/store/installation';
-import { provideOrchestratorRuns } from '@/store/orchestratorRuns';
 import { provideRemoteAccess } from '@/store/remoteAccess';
-import { provideRunDetails } from '@/store/runDetails';
-import { provideRunIssues } from '@/store/runIssues';
 import { provideUpdates } from '@/store/updates';
-import { EmptyState, type WorkspaceNavGroup } from '@/ui';
+import { EmptyState, PageHeader, type WorkspaceNavGroup } from '@/ui';
 
 const SETTINGS_HASH = formatRoute({ page: 'settings' });
 
@@ -38,12 +27,7 @@ const openSettingsSection = (section: string) => {
   window.location.hash = formatRoute({ page: 'settings', section });
 };
 
-interface PageProps {
-  hash: string;
-  goBack: (otherwise: string) => void;
-}
-
-function ProductSettings({ hash }: PageProps) {
+function ProductSettings({ hash }: { hash: string }) {
   const route = parseRoute(hash);
   const backups = useApiBackups();
   return provideBackups(backups)(
@@ -68,52 +52,18 @@ function NotFound() {
   );
 }
 
-const AGENTS_HASH = formatRoute({ page: 'agents', tab: 'orchestrators', runId: null, detailTab: 'chat' });
-
-const RUN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const DETAIL_TABS: readonly (string | undefined)[] = [undefined, ...detailTabs];
-
-type RunAddress = { kind: 'list' } | { kind: 'run'; id: string } | { kind: 'invalid' };
-
-function runAddress(hash: string): RunAddress {
-  const [, , id, tab, ...rest] = (hash.split('?')[0] ?? '').replace(/^#\/?/, '').split('/');
-  if (id === undefined || id === '') return { kind: 'list' };
-  return RUN_ID.test(id) && DETAIL_TABS.includes(tab) && rest.length === 0 ? { kind: 'run', id } : { kind: 'invalid' };
-}
-
-function ProductRun({ id, onBack }: { id: string; onBack: () => void }) {
-  const details = useApiRunDetails(id);
-  const issues = useApiRunIssues(id);
+function ProductAgents() {
   return (
-    <StoreProviders slices={[provideRunDetails(details), provideRunIssues(issues)]}>
-      <RunDetailsPage onBack={onBack} notFound={<NotFound />} />
-    </StoreProviders>
+    <>
+      <PageHeader title="Agents" />
+      <EmptyState>This page is not implemented yet.</EmptyState>
+    </>
   );
 }
 
-function ProductAgents({ hash, goBack }: PageProps) {
-  const address = runAddress(hash);
-  if (address.kind === 'invalid') return <NotFound />;
-  const query = parseRunsQuery(hash.split('?')[1] ?? '');
-  if (address.kind === 'run') {
-    return <ProductRun id={address.id} onBack={() => goBack(`${AGENTS_HASH}${formatRunsQuery(query)}`)} />;
-  }
-  const change = (next: RunsQuery) => {
-    window.location.hash = `${AGENTS_HASH}${formatRunsQuery(next)}`;
-  };
-  return <RunsListPage query={query} onQueryChange={change} />;
-}
-
 function pageAt(hash: string) {
-  const path = hash.split('?')[0] ?? '';
-  if (/^#?\/?$/.test(path) || path === AGENTS_HASH || path.startsWith(`${AGENTS_HASH}/`)) return 'agents';
-  return parseRoute(path).page === 'settings' ? 'settings' : 'unknown';
-}
-
-function pageKind(hash: string): string {
-  const page = pageAt(hash);
-  const address = runAddress(hash);
-  return page === 'agents' && address.kind === 'run' ? `run/${address.id}` : page;
+  if (/^#?\/?$/.test(hash) || /^#\/agents(\/|\?|$)/.test(hash)) return 'agents';
+  return parseRoute(hash.split('?')[0] ?? '').page === 'settings' ? 'settings' : 'unknown';
 }
 
 const MAIN_CLASSES = {
@@ -134,30 +84,23 @@ const open = (target: string) => () => {
 };
 
 function navGroups(page: ReturnType<typeof pageAt>): WorkspaceNavGroup[] {
-  const agents = { id: 'agents', page: 'agents', label: 'Agents', active: page === 'agents', onClick: open(AGENTS_HASH) } as const;
+  const agents = { id: 'agents', page: 'agents', label: 'Agents', active: page === 'agents', onClick: open('#/agents') } as const;
   return [{ title: 'System', items: [agents] }];
 }
 
 export function App() {
-  const { pages, place, goBack } = usePageHistory(pageKind);
+  const { pages, place } = usePageHistory(pageAt);
   const hash = place.address;
   const page = pageAt(hash);
-  const runs = useApiRuns();
   const remoteAccess = useApiRemoteAccess();
   const defaultTheme = useApiDefaultTheme();
   const updates = useApiUpdates();
   const installation = useApiInstallation(showsUpdate(hash), updates.version);
-  const needYou = needsYouCount(runs.runs);
-  useEffect(() => {
-    document.title = titleWithCount('Nightdokk', needYou);
-  }, [needYou]);
-
   const stores = [
     provideRemoteAccess(remoteAccess),
     provideDefaultTheme(defaultTheme),
     provideUpdates(updates),
     provideInstallation(installation),
-    provideOrchestratorRuns(runs),
   ];
   return (
     <StoreProviders slices={stores}>
@@ -165,22 +108,13 @@ export function App() {
         pageKey={page}
         settingsActive={page === 'settings'}
         onSettings={open(SETTINGS_HASH)}
-        summary={
-          <>
-            <span>
-              {runs.connection === 'live'
-                ? String(runs.runs.filter((run) => run.state === 'running').length) + ' running  /  ' + String(needYou) + ' need you'
-                : 'Control plane · ' + runs.connection}
-            </span>
-            <ConnectedDevicesCount onOpen={() => openSettingsSection('remote-access')} />
-          </>
-        }
+        summary={<ConnectedDevicesCount onOpen={() => openSettingsSection('remote-access')} />}
         groups={navGroups(page)}
         footerLinks={BUILT_ALONE ? null : <MapLink href="/prototype.html">Open prototype</MapLink>}
         pages={pages.map((open) => {
           const name = pageAt(open.address);
           const Page = PAGES[name];
-          return { id: open.page, className: MAIN_CLASSES[name], content: <Page hash={open.address} goBack={goBack} /> };
+          return { id: open.page, className: MAIN_CLASSES[name], content: <Page hash={open.address} /> };
         })}
       />
     </StoreProviders>
