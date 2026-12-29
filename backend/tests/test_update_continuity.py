@@ -134,7 +134,7 @@ async def test_a_working_agent_and_a_device_are_kept_by_a_version_with_a_new_mig
         (folder / "index.html").write_text("the product", encoding="utf-8")
 
     monkeypatch.setattr("nightdokk.bootstrap.home_address", lambda: "127.0.0.1")
-    monkeypatch.setattr("nightdokk.bootstrap.build_product_pages", build_pages)
+    monkeypatch.setattr("nightdokk.bootstrap.build_pages", build_pages)
     any_port = partial(remote_access.RemoteAccessWiring, port=0)
     monkeypatch.setattr(remote_access, "RemoteAccessWiring", any_port)
     project, path, before = tmp_path / "project", tmp_path / "dock.db", WorkingAgent()

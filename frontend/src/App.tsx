@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { formatRunsQuery, needsYouCount, parseRunsQuery, titleWithCount, type RunsQuery } from '@/domain/orchestratorRuns';
-import { BUILT_ALONE } from '@/domain/builtAlone';
 import { detailTabs } from '@/domain/detailTabs';
 import { formatRoute, parseRoute } from '@/domain/route';
 import { AppShell } from '@/features/app-shell/AppShell';
@@ -191,7 +190,7 @@ export function App() {
           </>
         }
         groups={navGroups(page)}
-        footerLinks={BUILT_ALONE ? null : <MapLink href="/prototype.html">Open prototype</MapLink>}
+        footerLinks={<MapLink href="/prototype.html">Open prototype</MapLink>}
         pages={pages.map((open) => {
           const name = pageAt(open.address);
           const Page = PAGES[name];
