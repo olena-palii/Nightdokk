@@ -8,9 +8,9 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from nightdokk.app.node_gate import NodeGate
 from nightdokk.app.node_watch import require_node
 from nightdokk.app.sessions import SessionService
-from nightdokk.app.stops import can_cancel
 from nightdokk.app.stream_files import ReplyFile
 from nightdokk.app.workspaces import UnknownSourceRefError
 from nightdokk.core.models import Artifact, ConfigSnapshot, Session
@@ -83,9 +83,14 @@ def _open_artifact(directory: Path, relative_path: str) -> BinaryIO:
 
 class SessionRequests:
     def __init__(
-        self, service: SessionService, repositories: RequestRepositories, node_id: UUID
+        self,
+        service: SessionService,
+        repositories: RequestRepositories,
+        node_id: UUID,
+        gate: NodeGate,
     ) -> None:
         self._service = service
+        self._gate = gate
         self._projects = repositories.projects
         self._snapshots = repositories.snapshots
         self._node_id = node_id
@@ -132,9 +137,12 @@ class SessionRequests:
         return self._service.reply(session_id, question, text, files)
 
     def cancel(self, session_id: UUID) -> Session:
-        can_cancel(self._service.get_session(session_id))
-        require_node(self._service.host.execution)
+        self._gate.require_recovered()
         return self._service.cancel(session_id)
+
+    def acknowledge_stop(self, session_id: UUID, number: int) -> Session:
+        self._gate.require_recovered()
+        return self._service.acknowledge_stop(session_id, number)
 
     def open_artifact(self, session_id: UUID, artifact_id: UUID) -> ArtifactFile:
         artifacts = self._service.list_artifacts(session_id)

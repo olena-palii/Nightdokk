@@ -26,7 +26,7 @@ from nightdokk.adapters.sqlite.database import Database
 from nightdokk.app.session_host import SessionStorage
 from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
 from nightdokk.core.flags import FeatureFlags
-from nightdokk.core.models import Session
+from nightdokk.core.models import Session, SessionStop, StopKind
 from nightdokk.core.ports import ContainerInfo, ExecutionNodePort
 from nightdokk.core.state_machine import SessionState
 from support import GIT, session_repositories
@@ -122,6 +122,20 @@ def _sessions(dock: Dock) -> tuple[Session, Session, Session]:
     return waiting, lost, kept
 
 
+def _stopped(dock: Dock, like: Session) -> Session:
+    identifier = uuid4()
+    stopped = like.validated_copy(
+        id=identifier,
+        branch_name=f"nightdokk/{identifier}",
+        state=SessionState.FAILED,
+        container_id=None,
+        stop=SessionStop(number=1, kind=StopKind.SIGN_IN),
+        stop_count=1,
+    )
+    dock.store(stopped)
+    return stopped
+
+
 def _listed(session: Session, instance: UUID) -> str:
     labels = {
         SESSION_LABEL: str(session.id),
@@ -186,6 +200,26 @@ def test_nightdokk_starts_without_podman_and_recovers_when_it_answers(
             str(lost.id): "failed",
             str(kept.id): "completed",
         }
+
+
+def test_a_stop_can_be_acknowledged_only_after_the_recovery(dock: Dock) -> None:
+    _, lost, _ = _sessions(dock)
+    stopped = _stopped(dock, lost)
+    node = FakeExecutionNode()
+    node.available = False
+    url = f"/api/sessions/{stopped.id}"
+
+    with TestClient(dock.app(node)) as client:
+        refused = client.post(f"{url}/stop/acknowledge", json={"number": 1})
+        assert refused.status_code == 503
+        assert client.get(url).json()["stop"]["acknowledged"] is False
+
+    node.available = True
+    with TestClient(dock.app(node)) as client:
+        node.available = False
+        accepted = client.post(f"{url}/stop/acknowledge", json={"number": 1})
+        assert accepted.status_code == 200, accepted.text
+        assert client.get(url).json()["stop"]["acknowledged"] is True
 
 
 class ListingNode(FakeExecutionNode):

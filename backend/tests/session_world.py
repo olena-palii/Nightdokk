@@ -11,6 +11,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from demo.fakes import FakeClock, FakeProvider
+from nightdokk.adapters.sqlite.catalog import SqliteSnapshotRepository
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
 from nightdokk.app.background import BackgroundLoop, Jobs
@@ -22,6 +23,7 @@ from nightdokk.app.node_gate import NodeGate
 from nightdokk.app.node_watch import NodeWatch
 from nightdokk.app.reconciler import StartupReconciler
 from nightdokk.app.session_host import SessionHost, SessionStorage
+from nightdokk.app.session_requests import RequestRepositories, SessionRequests
 from nightdokk.app.sessions import SessionService
 from nightdokk.core.models import (
     NetworkBlockedPayload,
@@ -252,15 +254,20 @@ class World:
             providers={"codex": FakeProvider()},
             image="test-image",
         )
+        catalog = RequestRepositories(
+            repositories.projects, SqliteSnapshotRepository(self._database)
+        )
+        self.requests = SessionRequests(self.service, catalog, self.session.node_id, self.gate)
         self.service.readers = LogReaders(self.service, self._start_reader, self._turns.sleep)
         reconciler = StartupReconciler(self.service, self.gate)
         self.scheduler = LimitScheduler(self.service, self.clock)
         cleanup: ContainerCleanup = reconciler.cleanup
         branches = BranchFetcher(repositories=repositories, host=host, environment={})
+        self.recover = partial(self.gate.recover, reconciler.reconcile)
         self._background = BackgroundLoop(
             self.clock,
             Jobs(
-                recover=partial(self.gate.recover, reconciler.reconcile),
+                recover=self.recover,
                 scheduler=self.scheduler,
                 node=NodeWatch(self.gate),
                 refresh_quotas=lambda: None,

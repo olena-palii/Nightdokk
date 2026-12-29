@@ -2,6 +2,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from threading import local
 
+from nightdokk.app.node_watch import require_node
 from nightdokk.core.models import NetworkBlockedPayload
 from nightdokk.core.ports import (
     ContainerInfo,
@@ -25,10 +26,13 @@ class NodeGate:
     def _is_open(self) -> bool:
         return self._recovered or self._pass.held
 
-    @property
-    def _reached(self) -> ExecutionNodePort:
+    def require_recovered(self) -> None:
         if not self._is_open:
             raise NodeUnavailableError
+
+    @property
+    def _reached(self) -> ExecutionNodePort:
+        self.require_recovered()
         return self._node
 
     def recover(self, work: Callable[[], None]) -> None:
@@ -36,9 +40,9 @@ class NodeGate:
             return
         self._pass.held = True
         try:
-            if not self._node.is_available():
-                raise NodeUnavailableError
+            require_node(self._node)
             work()
+            require_node(self._node)
             self._recovered = True
         finally:
             self._pass.held = False

@@ -64,7 +64,7 @@ def _reply(world: World) -> None:
 
 
 def _cancel(world: World) -> None:
-    cancelled = world.service.cancel(world.session.id)
+    cancelled = world.requests.cancel(world.session.id)
     assert cancelled.state == "cancelled", "a cancel answered before the session was cancelled"
 
 
@@ -377,6 +377,33 @@ def test_a_stop_of_nightdokk_loses_no_question_or_pause(
     output: Output, empty_database: Path
 ) -> None:
     _try_every_crash(Case("new", ("start",), output=output), empty_database)
+
+
+def _recovers_until_podman_goes_away(answers: int, empty_database: Path) -> bool:
+    with TemporaryDirectory() as folder, pytest.MonkeyPatch.context() as patch:
+        shutil.copy(empty_database, Path(folder) / "world.db")
+        world = World(Path(folder), Turns(lambda _: None), patch)
+        try:
+            _start(world)
+            running = world.service.get_session(world.session.id)
+            world.sessions.update_session(running.validated_copy(state=SessionState.FAILED))
+            world.start_nightdokk()
+            world.podman.answers_left = answers
+            try:
+                world.recover()
+            except (NodeUnavailableError, RuntimeError):
+                return False
+            assert world.podman.answers_left >= 0, "the recovery ended without Podman"
+            assert not world.podman.running(), "the leftover container still runs"
+            return True
+        finally:
+            world.close()
+
+
+def test_a_recovery_is_over_only_if_podman_answered_to_its_end(empty_database: Path) -> None:
+    recovered = [_recovers_until_podman_goes_away(n, empty_database) for n in range(20)]
+    assert not recovered[0]
+    assert recovered[-1]
 
 
 @dataclass(frozen=True)

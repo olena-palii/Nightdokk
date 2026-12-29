@@ -273,7 +273,8 @@ def _compose(
     _register_home(project_service, home)
     runs = RunService(SqliteRunRepository(db), sessions, usage, node)
     starter = RunStarter(runner, projects, home)
-    requests = SessionRequests(service, RequestRepositories(projects, snapshots), node_id)
+    stored = RequestRepositories(projects, snapshots)
+    requests = SessionRequests(service, stored, node_id, execution)
     catalog = CatalogService(nodes, limits)
     routers = [
         build_api_router(HealthService(version=__version__, flags=flags)),
