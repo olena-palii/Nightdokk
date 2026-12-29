@@ -13,6 +13,7 @@ export const WORKSPACE_PAGES = [
   'experiments',
   'knowledge',
   'designs',
+  'settings',
 ] as const;
 
 export type WorkspacePage = (typeof WORKSPACE_PAGES)[number];

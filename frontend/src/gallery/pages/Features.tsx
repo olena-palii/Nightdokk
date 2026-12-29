@@ -171,6 +171,7 @@ function useAgentsViewProps(): AgentsViewProps {
     },
     onDetailTabChange: setDetailTab,
     onOpenFullPage: () => {},
+    onOpenSetup: () => {},
   };
 }
 

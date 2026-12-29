@@ -334,7 +334,8 @@ describe('PrototypeApp', () => {
     fireEvent.click(screen.getByRole('button', { name: 'All projects' }));
     expect(document.documentElement).not.toHaveAttribute('data-palette');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Settings' }));
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
   });
 
@@ -358,7 +359,8 @@ describe('PrototypeApp', () => {
     expect(screen.getByRole('tab', { name: 'Release v0.2' })).not.toHaveTextContent('1');
     expect(screen.getByRole('button', { name: 'Boards' })).toHaveTextContent('8');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Settings' }));
     expect(screen.queryByRole('button', { name: 'Open Boards Manager' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));

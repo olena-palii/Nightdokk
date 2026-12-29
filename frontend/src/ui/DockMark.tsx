@@ -10,6 +10,7 @@ export interface WorkspaceNavItem {
   onClick: () => void;
   count?: number;
   tone?: StatusTone;
+  under?: WorkspacePage | null;
 }
 
 export interface WorkspaceNavGroup {

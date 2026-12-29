@@ -152,7 +152,7 @@
   gap: var(--space-2) var(--space-1);
   padding: var(--space-3) var(--space-3) 0;
 }
-.port-families > section:only-child {
+.port-families > section:last-child:nth-child(odd) {
   grid-column: 1 / -1;
 }
 .port-map h2 {
@@ -167,7 +167,7 @@
   display: grid;
   gap: var(--space-1);
 }
-.port-families > section:only-child > div {
+.port-families > section:last-child:nth-child(odd) > div {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .port-families button,

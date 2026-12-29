@@ -3,6 +3,7 @@ import type { Transition } from './back';
 
 const button = (name: string | RegExp) => (page: Page) => page.getByRole('button', { name });
 const link = (name: string | RegExp) => (page: Page) => page.getByRole('link', { name });
+const exactButton = (name: string) => (page: Page) => page.getByRole('button', { name, exact: true });
 
 export const backTransitions: Transition[] = [
   { from: 'agents/orchestrators', leave: button(/^#\d+$/), to: 'run', back: 'Agents' },
@@ -57,16 +58,16 @@ export const backTransitions: Transition[] = [
     to: 'run',
     back: 'Agents & Skills',
   },
-  { from: 'stages', leave: button(/^Coordinator/), to: 'stages', back: 'Stages' },
-  { from: 'stages', leave: link('autonomous'), to: 'library', back: 'Stages' },
-  { from: 'stages/profile/Low%20cost', leave: button(/^Coordinator/), to: 'stages', back: 'Stages' },
+  { from: 'stages', leave: button(/^Coordinator/), to: 'stages', back: 'Agent setup' },
+  { from: 'stages', leave: link('autonomous'), to: 'library', back: 'Agent setup' },
+  { from: 'stages/profile/Low%20cost', leave: button(/^Coordinator/), to: 'stages', back: 'Agent setup' },
   {
     from: 'knowledge/note-1',
     leave: (page) => page.getByRole('list', { name: 'Attached runs' }).getByRole('button').first(),
     to: 'run',
     back: 'Knowledge',
   },
-  { from: 'stages/implement', leave: link(/^View agent: coder/), to: 'library', back: 'Stages' },
+  { from: 'stages/implement', leave: link(/^View agent: coder/), to: 'library', back: 'Agent setup' },
   {
     from: 'run/run-104/effort',
     open: (page) =>
@@ -83,6 +84,7 @@ export const backTransitions: Transition[] = [
   { from: 'experiments/exp-1', leave: link('coder'), to: 'library', back: 'Experiments' },
   { from: 'blind-tests', leave: button('New blind test'), to: 'blind-tests', back: 'Blind test' },
   { from: 'blind-tests', leave: button('Review results'), to: 'blind-tests', back: 'Blind test' },
+  { from: 'agents/orchestrators', leave: exactButton('Setup'), to: 'stages', back: 'Agents' },
   { from: 'designs', leave: link(/^Import statements in several currencies/), to: 'designs', back: 'Designs' },
   { from: 'boards/brd-2', leave: link('note-28'), to: 'designs', back: 'Boards' },
   { from: 'run/run-103/overview', leave: link('note-28'), to: 'designs', back: 'Run' },

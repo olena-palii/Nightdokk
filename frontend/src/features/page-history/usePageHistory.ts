@@ -1,6 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { newId } from '@/domain/newId';
-import { firstPlace, keptPlaces, openedFrom, placeBefore, readPlace, replacedWith, type Place, type TrailRules } from '@/domain/pageTrail';
+import {
+  firstPlace,
+  keptPlaces,
+  openedFrom,
+  pageBefore,
+  placeBefore,
+  readPlace,
+  replacedWith,
+  type EarlierPlace,
+  type Place,
+  type TrailRules,
+} from '@/domain/pageTrail';
 
 export interface PageHistory {
   pages: readonly Place[];
@@ -8,6 +19,7 @@ export interface PageHistory {
   navigate: (address: string) => void;
   replace: (address: string) => void;
   goBack: (otherwise: string) => void;
+  leavePage: (otherwise: string) => void;
 }
 
 interface NavigationApi {
@@ -72,15 +84,16 @@ export function usePageHistory(kindOf: (address: string) => string): PageHistory
 
   const replace = useCallback((address: string) => show(store(replacedWith(current.current, address, rules))), [rules, show]);
 
-  const goBack = useCallback(
-    (otherwise: string) => {
-      const earlier = placeBefore(current.current);
+  const returnTo = useCallback(
+    (earlier: EarlierPlace | null, otherwise: string) => {
       if (!earlier) replace(otherwise);
       else if (browserRemembers(earlier.steps)) window.history.go(-earlier.steps);
       else show(store(earlier.place));
     },
     [replace, show],
   );
+  const goBack = useCallback((otherwise: string) => returnTo(placeBefore(current.current), otherwise), [returnTo]);
+  const leavePage = useCallback((otherwise: string) => returnTo(pageBefore(current.current), otherwise), [returnTo]);
 
   useEffect(() => {
     const onMove = () => show(movedTo(current.current, rules));
@@ -100,5 +113,5 @@ export function usePageHistory(kindOf: (address: string) => string): PageHistory
     };
   }, [rules, show, navigate]);
 
-  return { pages, place, navigate, replace, goBack };
+  return { pages, place, navigate, replace, goBack, leavePage };
 }

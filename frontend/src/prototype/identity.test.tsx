@@ -9,7 +9,6 @@ const MAP_ENTRIES: Record<string, WorkspacePage> = {
   Projects: 'projects',
   Agents: 'agents',
   Sessions: 'sessions',
-  Stages: 'stages',
   'Agents & Skills': 'library',
   Boards: 'boards',
   Issues: 'issues',
@@ -20,6 +19,8 @@ const MAP_ENTRIES: Record<string, WorkspacePage> = {
   Prevention: 'prevention',
   'Blind test': 'blind-tests',
 };
+
+const ONLY_ON_MAP: Record<string, WorkspacePage> = { 'Agent setup': 'stages', Settings: 'settings' };
 
 const MANAGERS = [
   { hash: '#/knowledge', name: 'Knowledge Manager' },
@@ -45,7 +46,7 @@ describe('page icons and the agent icon', () => {
     render(<PrototypeApp />);
     fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
     const map = within(screen.getByRole('navigation', { name: 'Main' }));
-    for (const [label, page] of Object.entries(MAP_ENTRIES)) {
+    for (const [label, page] of Object.entries({ ...MAP_ENTRIES, ...ONLY_ON_MAP })) {
       const button = map.getByRole('button', { name: label });
       expect(pageOf(button), label).toBe(page);
       expect(agentIcons(button)).toBe(0);
@@ -67,6 +68,34 @@ describe('page icons and the agent icon', () => {
     expect(pages.getByRole('button', { name: 'Statistics' })).toHaveAttribute('aria-current', 'page');
   });
 
+  it('gathers the setup pages in one section of the Map and marks their place in the sidebar', () => {
+    render(<PrototypeApp />);
+    const current = () =>
+      within(screen.getByRole('navigation', { name: 'Pages' }))
+        .getAllByRole('button')
+        .filter((button) => button.getAttribute('aria-current') === 'page')
+        .map((button) => button.getAttribute('aria-label'));
+    const setup = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
+      return within(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('region', { name: 'Setup' }));
+    };
+    const start = () =>
+      within(screen.getByRole('navigation', { name: 'Pages' }))
+        .getAllByRole('button')
+        .slice(0, 3);
+    expect(start().map((button) => button.getAttribute('aria-label'))).toEqual(['Inbox', 'Designs', 'Knowledge']);
+    const labels = setup()
+      .getAllByRole('button')
+      .map((button) => button.textContent);
+    expect(labels).toEqual(['Agent setup', 'Agents & Skills', 'Settings']);
+    fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
+    for (const [label, places] of Object.entries({ 'Agent setup': ['Agents'], Settings: [] })) {
+      fireEvent.click(setup().getByRole('button', { name: label }));
+      expect(screen.getByRole('heading', { name: label, level: 1 })).toBeVisible();
+      expect(current(), label).toEqual(places);
+    }
+  });
+
   it('keeps the active page name out of the banner', () => {
     render(<PrototypeApp />);
     const banner = screen.getByRole('banner', { name: 'Nightdokk' });
@@ -86,7 +115,7 @@ describe('page icons and the agent icon', () => {
   });
 
   it('lists every page of the registry in the Map', () => {
-    expect([...WORKSPACE_PAGES].sort()).toEqual([...new Set([...Object.values(MAP_ENTRIES), 'prevention'])].sort());
+    expect([...WORKSPACE_PAGES].sort()).toEqual(Object.values({ ...MAP_ENTRIES, ...ONLY_ON_MAP }).sort());
   });
 
   it('shows no manager button on a page without a manager', () => {
