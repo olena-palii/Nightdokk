@@ -19,7 +19,7 @@ class StartupReconciler:
             for state in (SessionState.PROVISIONING, SessionState.RUNNING)
             for session in self._sessions.list_sessions(state=state)
         }
-        containers = self._execution.list_managed_containers()
+        containers = [found for found in self._execution.list_managed_containers() if found.started]
         for container in containers:
             session = active.get(container.session_id)
             if (
@@ -32,7 +32,7 @@ class StartupReconciler:
             self._sessions.reattach(session, container)
         for missing in active.values():
             self._sessions.fail_missing_container(missing)
-        self.cleanup.stop_left_over()
+        self.cleanup.stop_unneeded()
         if stopped := ended - self.cleanup.sessions_not_stopped():
             self._sessions.logs.archive_left_over(stopped)
 

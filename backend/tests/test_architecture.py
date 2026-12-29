@@ -21,6 +21,7 @@ _MAY_START_PROCESSES = {
     "adapters/git.py",
     "adapters/host.py",
     "adapters/podman.py",
+    "adapters/podman_commands.py",
     "adapters/update_command.py",
 }
 _PROCESS_MODULES = {"multiprocessing", "pty", "subprocess"}
@@ -137,6 +138,7 @@ def test_tests_use_the_git_on_path() -> None:
     assert offenders == [], f"Use GIT from support.py, /usr/bin/git is slow on macOS: {offenders}"
 
 
-def test_the_podman_adapter_never_starts_git() -> None:
-    source = (BACKEND / "src" / "nightdokk" / "adapters" / "podman.py").read_text(encoding="utf-8")
+@pytest.mark.parametrize("file", ["podman.py", "podman_commands.py"])
+def test_the_podman_adapter_never_starts_git(file: str) -> None:
+    source = (BACKEND / "src" / "nightdokk" / "adapters" / file).read_text(encoding="utf-8")
     assert not _names_git(source), "Run git through nightdokk.adapters.git"

@@ -2,16 +2,15 @@ import inspect
 import json
 import shutil
 import subprocess
-import threading
-from collections.abc import Callable, Generator, Iterator, Mapping
+from collections.abc import Generator, Iterator, Mapping
 from dataclasses import dataclass
-from functools import partial
 from pathlib import Path
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from nightdokk.adapters import egress_proxy
+from nightdokk.adapters.podman_commands import ANSWER_SECONDS, PodmanCommands, run_within
 from nightdokk.core.models import BlockedHost, NetworkBlockedPayload
 from nightdokk.core.ports import ContainerInfo, ContainerSpec, EmptyFolder, NodeTimeoutError
 
@@ -23,9 +22,6 @@ EGRESS_NETWORK = "podman"
 PROXY_PORT = 3128
 PROXY_START_SECONDS = 30
 PROXY_STOP_SECONDS = 5
-ANSWER_SECONDS = 5
-STOP_SECONDS = 30
-_LIMITS = {"stop": STOP_SECONDS, "ps": STOP_SECONDS, "logs": STOP_SECONDS}
 MIN_SESSION_MEMORY_MB = 512
 _PROVIDER_STATE_MOUNTS: dict[str, tuple[str, str]] = {
     "claude": ("nightdokk-claude-state", "/home/agent/.claude"),
@@ -50,13 +46,13 @@ _PROXY_READY = json.dumps({"listening": PROXY_PORT})
 _NO_PROXY = "localhost,127.0.0.1,::1"
 _CGROUP_CONTROLLERS = frozenset({"cpu", "memory", "pids"})
 _LIVE_STATES = frozenset({"running", "paused", "stopping"})
+_UNSTARTED_STATES = frozenset({"configured", "created", "initialized"})
 _Controllers = TypeAdapter(list[str])
-
-type PodmanRunner = Callable[[tuple[str, ...]], str]
-type PodmanFollower = Callable[[tuple[str, ...]], Iterator[str]]
+_COMMANDS = PodmanCommands()
 
 
 class _State(BaseModel):
+    Status: str
     Running: bool
     ExitCode: int
 
@@ -79,39 +75,6 @@ _START_WITH_XVFB = (
 )
 
 
-def run_within(seconds: float | None, arguments: tuple[str, ...]) -> str:
-    try:
-        result = subprocess.run(
-            arguments, check=False, capture_output=True, text=True, timeout=seconds
-        )
-    except subprocess.TimeoutExpired as exc:
-        raise NodeTimeoutError from exc
-    if result.returncode != 0:
-        detail = (
-            result.stderr.strip() or result.stdout.strip() or f"exit status {result.returncode}"
-        )
-        raise RuntimeError(f"Podman command failed ({' '.join(arguments)}): {detail}")
-    return result.stdout
-
-
-def _run(arguments: tuple[str, ...]) -> str:
-    return run_within(_LIMITS.get(arguments[1]), arguments)
-
-
-def answers_within(seconds: float, arguments: tuple[str, ...]) -> bool:
-    try:
-        result = subprocess.run(
-            arguments,
-            check=False,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            timeout=seconds,
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-    return result.returncode == 0
-
-
 def image_is_old(podman: Path, image: str, label: str) -> bool:
     labels = '{{range $name, $value := .Labels}}{{$name}}={{$value}}{{"\\n"}}{{end}}'
     try:
@@ -127,24 +90,6 @@ def image_is_old(podman: Path, image: str, label: str) -> bool:
         return label not in run_within(ANSWER_SECONDS, inspect).splitlines()
     except (OSError, RuntimeError, subprocess.TimeoutExpired):
         return False
-
-
-_answers = partial(answers_within, ANSWER_SECONDS)
-
-
-def _follow(arguments: tuple[str, ...]) -> Iterator[str]:
-    with subprocess.Popen(
-        arguments, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8"
-    ) as process:
-        if process.stdout is None:
-            raise RuntimeError("podman logs started without a stdout pipe")
-        try:
-            yield from process.stdout
-            if status := process.wait():
-                raise subprocess.CalledProcessError(status, arguments)
-        finally:
-            if process.poll() is None:
-                process.terminate()
 
 
 def _proxy_variables(address: str) -> dict[str, str]:
@@ -169,6 +114,14 @@ class _Listed(BaseModel):
     @property
     def running(self) -> bool:
         return self.State in _LIVE_STATES
+
+    @property
+    def started(self) -> bool:
+        return self.State not in _UNSTARTED_STATES
+
+    @property
+    def is_proxy(self) -> bool:
+        return EGRESS_LABEL in self.Labels and SESSION_LABEL not in self.Labels
 
 
 _Listings = TypeAdapter(list[_Listed])
@@ -200,13 +153,6 @@ def _locked_paths(spec: ContainerSpec, directory: Path) -> tuple[str, ...]:
             source.write_text(locked.content, encoding="utf-8")
         options.extend(("--mount", f"type=bind,src={source},dst={locked.path},ro"))
     return tuple(options)
-
-
-@dataclass(frozen=True)
-class PodmanCommands:
-    run: PodmanRunner = _run
-    follow: PodmanFollower = _follow
-    answers: Callable[[tuple[str, ...]], bool] = _answers
 
 
 @dataclass(frozen=True)
@@ -257,12 +203,13 @@ class LocalPodmanNode:
         instance_id: UUID,
         *,
         limits: PodmanLimits = PodmanLimits(),
-        commands: PodmanCommands = PodmanCommands(),
+        commands: PodmanCommands = _COMMANDS,
     ) -> None:
         self._binary = str(binary)
         self._instance_label = f"{INSTANCE_LABEL}={instance_id}"
         self._limits = limits
         self._commands = commands
+        self._launching: set[str] = set()
 
     def _invoke(self, *arguments: str) -> str:
         return self._commands.run((self._binary, *arguments))
@@ -282,12 +229,11 @@ class LocalPodmanNode:
                 *command,
             )
         network = f"nightdokk-egress-{uuid4()}"
+        self._launching.add(network)
         try:
             proxy = self._start_proxy(network, spec)
             graphics = {"DISPLAY": ":99"} if spec.needs_graphics else {}
-            return self._run_container(
-                "run",
-                "-d",
+            return self._start(
                 "--userns=keep-id:uid=1000,gid=1000",
                 *_ISOLATION_OPTIONS,
                 *self._limits.tmpfs_options(),
@@ -317,6 +263,8 @@ class LocalPodmanNode:
             except (RuntimeError, OSError) as cleanup:
                 exc.add_note(f"Removing {network} failed too: {cleanup}")
             raise
+        finally:
+            self._launching.discard(network)
 
     def _mounts(self, spec: ContainerSpec, workspace: Path, artifacts: Path) -> tuple[str, ...]:
         provider_mount = (
@@ -338,9 +286,7 @@ class LocalPodmanNode:
     def _start_proxy(self, network: str, spec: ContainerSpec) -> str:
         labels = ("--label", self._instance_label, "--label", f"{EGRESS_LABEL}={network}")
         self._invoke("network", "create", "--internal", "--disable-dns", *labels, "--", network)
-        self._run_container(
-            "run",
-            "-d",
+        self._start(
             "--name",
             network,
             *labels,
@@ -367,15 +313,13 @@ class LocalPodmanNode:
         return ip
 
     def _await_proxy(self, network: str) -> None:
-        give_up = threading.Timer(
-            PROXY_START_SECONDS, self._invoke, ("rm", "--force", "--ignore", "--", network)
-        )
-        give_up.start()
-        lines = self._commands.follow((self._binary, "logs", "--follow", "--", network))
+        follow = (self._binary, "logs", "--follow", "--", network)
+        lines = self._commands.follow(follow, PROXY_START_SECONDS)
         try:
             first = next(iter(lines), "").strip()
+        except NodeTimeoutError:
+            first = ""
         finally:
-            give_up.cancel()
             if isinstance(lines, Generator):
                 lines.close()
         if first != _PROXY_READY:
@@ -387,9 +331,37 @@ class LocalPodmanNode:
         return next((c.Labels.get(EGRESS_LABEL) for c in _Listings.validate_json(found)), None)
 
     def _remove_egress(self, network: str) -> None:
-        self._invoke("rm", "--force", "--ignore", "--", network)
-        if self._invoke("network", "ls", "--quiet", "--filter", f"name=^{network}$").strip():
-            self._invoke("network", "rm", "--", network)
+        remove = ("rm", "--force", "--time", "0")
+        self._invoke(*remove, "--ignore", "--", network)
+        self._invoke(*remove, "--filter", f"label={EGRESS_LABEL}={network}")
+        if self._network_exists(network):
+            try:
+                self._invoke("network", "rm", "--", network)
+            except RuntimeError:
+                if self._network_exists(network):
+                    raise
+
+    def _network_exists(self, network: str) -> bool:
+        found = self._invoke("network", "ls", "--quiet", "--filter", f"name=^{network}$")
+        return bool(found.strip())
+
+    def remove_abandoned_networks(self) -> None:
+        label = f"label={self._instance_label}"
+        networks = set(self._invoke("network", "ls", "--quiet", "--filter", label).split())
+        networks |= {found.Labels[EGRESS_LABEL] for found in self._listed() if found.is_proxy}
+        networks -= self._launching
+        if networks:
+            networks -= {
+                found.Labels.get(EGRESS_LABEL) for found in self._listed() if not found.is_proxy
+            }
+        failures: list[Exception] = []
+        for network in networks:
+            try:
+                self._remove_egress(network)
+            except (RuntimeError, OSError) as exc:
+                failures.append(exc)
+        if failures:
+            raise ExceptionGroup("Not every abandoned network is removed", failures)
 
     def release_network(self, container_id: str) -> NetworkBlockedPayload | None:
         network = self._egress_network(container_id)
@@ -398,9 +370,13 @@ class LocalPodmanNode:
         self._invoke("stop", "--ignore", "--time", str(PROXY_STOP_SECONDS), "--", network)
         return _summary(network, self._invoke("logs", "--tail", "1", "--", network).strip())
 
-    def _run_container(self, *arguments: str) -> str:
+    def _start(self, *arguments: str) -> str:
         try:
-            return self._invoke(*arguments).strip()
+            container_id = self._invoke("create", *arguments).strip()
+            self._invoke("start", "--", container_id)
+            return container_id
+        except NodeTimeoutError:
+            raise
         except RuntimeError as exc:
             self._require_cgroup_controllers(exc)
             raise
@@ -425,6 +401,12 @@ class LocalPodmanNode:
         if network is not None:
             self._remove_egress(network)
 
+    def discard_container(self, container_id: str) -> None:
+        network = self._egress_network(container_id)
+        if network is not None:
+            self._remove_egress(network)
+        self._invoke("rm", "--force", "--time", "0", "--ignore", "--", container_id)
+
     def inspect_container(self, container_id: str) -> ContainerInfo:
         raw = self._invoke("container", "inspect", "--format", "{{json .}}", "--", container_id)
         inspected = _Inspection.model_validate_json(raw, strict=True)
@@ -434,21 +416,24 @@ class LocalPodmanNode:
             node_id=UUID(inspected.Config.Labels[NODE_LABEL]),
             running=inspected.State.Running,
             exit_code=None if inspected.State.Running else inspected.State.ExitCode,
+            started=inspected.State.Status not in _UNSTARTED_STATES,
         )
 
     def is_available(self) -> bool:
         return self._commands.answers((self._binary, "ps", "--quiet", "--last", "1"))
 
-    def list_managed_containers(self) -> list[ContainerInfo]:
-        listed = _Listings.validate_json(
-            self._invoke(
-                "ps", "--all", "--filter", f"label={self._instance_label}", "--format", "json"
-            )
+    def _listed(self) -> list[_Listed]:
+        label = f"label={self._instance_label}"
+        return _Listings.validate_json(
+            self._invoke("ps", "--all", "--filter", label, "--format", "json")
         )
+
+    def list_managed_containers(self) -> list[ContainerInfo]:
+        listed = self._listed()
         proxies = {
             container.Labels.get(EGRESS_LABEL)
             for container in listed
-            if container.running and SESSION_LABEL not in container.Labels
+            if container.running and container.is_proxy
         }
         return [
             ContainerInfo(
@@ -458,13 +443,14 @@ class LocalPodmanNode:
                 running=container.running,
                 exit_code=None if container.running else container.ExitCode,
                 network_open=container.Labels.get(EGRESS_LABEL, "") in proxies,
+                started=container.started,
             )
             for container in listed
             if SESSION_LABEL in container.Labels
         ]
 
     def stream_logs(self, container_id: str) -> Iterator[str]:
-        return self._commands.follow((self._binary, "logs", "--follow", "--", container_id))
+        return self._commands.follow((self._binary, "logs", "--follow", "--", container_id), None)
 
     def check_disk_space_bytes(self, path: Path) -> int:
         free_bytes = shutil.disk_usage(path).free

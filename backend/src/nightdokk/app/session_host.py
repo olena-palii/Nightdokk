@@ -1,8 +1,9 @@
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from threading import Thread
 
+from nightdokk.app.containers_in_use import ContainersInUse
 from nightdokk.core.models import Session
 from nightdokk.core.ports import ClockPort, ExecutionNodePort, VcsPort
 
@@ -31,3 +32,4 @@ class SessionHost:
     clock: ClockPort
     storage: SessionStorage
     spawn: Spawn
+    in_use: ContainersInUse = field(default_factory=ContainersInUse)

@@ -191,7 +191,7 @@ def test_a_report_that_could_not_be_saved_is_saved_before_the_container_is_remov
     assert _reports(service, session) == 1
 
 
-def test_only_a_check_container_left_from_before_a_restart_is_stopped(
+def test_a_check_container_left_from_before_a_restart_is_discarded(
     lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     service, session, execution, clock, _ = lifecycle
@@ -203,16 +203,13 @@ def test_only_a_check_container_left_from_before_a_restart_is_stopped(
         ContainerSpec(check, session.node_id, "image", folder, folder, ("sh",), "x", egress=egress)
     )
 
-    ContainerCleanup(service).stop_unneeded()
-    assert execution.stopped == []
-
     reconciler = StartupReconciler(service, execution)
     with monkeypatch.context() as patch:
-        patch.setattr(execution, "stop_container", _refuse)
+        patch.setattr(execution, "discard_container", _refuse)
         reconciler.reconcile()
     clock.offset += timedelta(seconds=10)
     reconciler.cleanup.stop_unneeded()
-    assert execution.stopped == ["2"]
+    assert (execution.discarded, execution.stopped) == (["2"], [])
 
 
 def test_a_container_that_is_being_started_is_left_alone(

@@ -23,7 +23,7 @@ _SAFETY = 20
 
 _PODMAN = """#!/bin/sh
 case "$1 $3 $4" in
-  "run --name "*)
+  "create nightdokk-egress-"*)
     echo proxy
     ;;
   "logs -- nightdokk-egress-"*)
@@ -35,10 +35,12 @@ case "$1 $3 $4" in
   "container "*)
     echo 10.89.0.2
     ;;
-  run*)
+  create*)
+    echo container-1
+    ;;
+  "start container-1 "*)
     echo started > "{fifos}/preparing"
     read -r released < "{fifos}/release"
-    echo container-1
     ;;
   logs*)
     cat "{fifos}/logs"
