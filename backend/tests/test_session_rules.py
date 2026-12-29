@@ -415,6 +415,55 @@ def test_a_recovery_is_over_only_if_podman_answered_to_its_end(empty_database: P
     assert recovered[-1]
 
 
+def _reads_an_ended_container(
+    output: Output, answers: int | None, empty_database: Path
+) -> tuple[str | None, str | None, int]:
+    with TemporaryDirectory() as folder, pytest.MonkeyPatch.context() as patch:
+        shutil.copy(empty_database, Path(folder) / "world.db")
+        turns = Turns(lambda _: None)
+        world = World(Path(folder), turns, patch)
+
+        def podman_returns(_: float) -> None:
+            world.podman.answers_left = None
+
+        try:
+            world.podman.next_outputs = [output]
+            _start(world)
+            world.podman.finish("1")
+            patch.setattr(turns, "sleep", podman_returns)
+            world.start_nightdokk()
+            world.recover()
+            world.podman.answers_left = answers
+            world.work_in_background()
+            world.read_logs()
+            world.podman.answers_left = None
+            world.work_in_background()
+            world.read_logs()
+            error = world.service.get_session(world.session.id).error_message
+            return world.state(), error, world.podman.launched()
+        finally:
+            world.close()
+
+
+@pytest.mark.parametrize(
+    ("output", "state"),
+    [
+        (FINISHED, "completed"),
+        (ASKS, "waiting_input"),
+        (Output(("id\n",), exit_code=1), "failed"),
+        (Output((), exit_code=1), "failed"),
+    ],
+    ids=["finished", "asks", "failed", "says nothing"],
+)
+def test_an_outage_loses_no_output_of_a_container_that_ended_before_the_recovery(
+    output: Output, state: str, empty_database: Path
+) -> None:
+    undisturbed = _reads_an_ended_container(output, None, empty_database)
+    assert (undisturbed[0], undisturbed[2]) == (state, 1)
+    for answers in range(16):
+        assert _reads_an_ended_container(output, answers, empty_database) == undisturbed, answers
+
+
 def test_a_recovered_session_is_read_only_once_podman_answers(
     empty_database: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

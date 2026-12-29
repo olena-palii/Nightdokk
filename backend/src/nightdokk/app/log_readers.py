@@ -9,6 +9,7 @@ from uuid import UUID
 
 from nightdokk.app.session_host import SessionHost, Spawn
 from nightdokk.core.models import Session
+from nightdokk.core.ports import NodeUnavailableError
 from nightdokk.core.state_machine import SessionState
 
 _logger = logging.getLogger(__name__)
@@ -47,6 +48,7 @@ class LogReaders:
         self._sessions = sessions
         self._spawn = spawn
         self._started: dict[str, datetime | None] = {}
+        self._ended: set[str] = set()
         self._claim = Lock()
         self._clock = sessions.host.clock
         self._wait = wait
@@ -71,6 +73,19 @@ class LogReaders:
             self._started[container_id] = None
             _logger.exception("The log reader of session %s ended unexpectedly", session_id)
 
+    def note_ended(self, container_id: str) -> None:
+        self._ended.add(container_id)
+
+    def keep_for_later(self, container_id: str) -> None:
+        if container_id in self._ended:
+            raise NodeUnavailableError
+
+    def _waits_for_node(self, container_id: str, error: Exception) -> bool:
+        return container_id in self._ended and (
+            isinstance(error, NodeUnavailableError)
+            or not self._sessions.host.execution.is_available()
+        )
+
     def start_missing(self) -> None:
         noted = tuple(self._started)
         running = {
@@ -80,6 +95,7 @@ class LogReaders:
         for container_id in noted:
             if container_id not in running:
                 self._started.pop(container_id, None)
+        self._ended.intersection_update(running)
         missing = {
             container_id: session_id
             for container_id, session_id in running.items()
@@ -100,7 +116,7 @@ class LogReaders:
             error = self._read(session_id, container_id)
             if error is None:
                 return
-            if isinstance(error, _CancelPendingError):
+            if isinstance(error, _CancelPendingError) or self._waits_for_node(container_id, error):
                 self._wait(READ_AGAIN_SECONDS[0])
                 continue
             offset = self._offset_to_continue(session_id, error, (container_id, reached))
@@ -131,7 +147,8 @@ class LogReaders:
         try:
             if not _reads(self._sessions.get_session(session_id), container_id):
                 return None
-            self._sessions.hold_for_problem(session_id, SessionState.RUNNING, error)
+            if container_id not in self._ended:
+                self._sessions.hold_for_problem(session_id, SessionState.RUNNING, error)
             session = self._sessions.get_session(session_id)
         except Exception:
             _logger.exception("The failed log reader of %s could not be recorded", session_id)

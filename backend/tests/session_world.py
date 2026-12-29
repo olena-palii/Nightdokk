@@ -154,6 +154,11 @@ class TurnPodman:
         self._call(f"disk of {path.name}")
         return 10**10
 
+    def finish(self, container_id: str) -> None:
+        output = self._outputs[container_id]
+        self._printed[container_id] = len(output.lines)
+        self._exit(container_id, output.exit_code)
+
     def running(self) -> list[str]:
         return [found.id for found in self._containers.values() if found.running]
 

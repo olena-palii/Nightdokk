@@ -380,6 +380,8 @@ class SessionService:
         return held
 
     def reattach(self, session: Session, container: ContainerInfo) -> None:
+        if not container.running:
+            self.readers.note_ended(container.id)
         if session.container_id != container.id:
             session = session.validated_copy(container_id=container.id, stream_line_offset=0)
             self._sessions.update_session(session)
@@ -473,6 +475,8 @@ class SessionService:
             return session
         code = self._execution.inspect_container(reader.container_id).exit_code
         available = code == 0 or self._execution.is_available()
+        if not available:
+            self.readers.keep_for_later(reader.container_id)
         self.containers.close_network(session.id, reader.container_id)
         with self._sessions.stream_transaction():
             session = self._sessions.get_session(reader.session_id)
