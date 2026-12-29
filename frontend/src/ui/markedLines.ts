@@ -5,12 +5,22 @@ interface MarkedNode {
   children?: MarkedNode[];
 }
 
-function markItems(node: MarkedNode, source: string, lines: readonly string[]): void {
-  if (node.type === 'listItem' && lines.includes(source.slice(node.position?.start.offset, node.position?.end.offset).trim()))
-    node.data = { ...node.data, hProperties: { ...node.data?.hProperties, className: 'marked-line' } };
-  node.children?.forEach((child) => markItems(child, source, lines));
+const FIRST_LINE = ['listItem', 'heading', 'tableRow'];
+
+function isMarked({ type, position }: MarkedNode, source: string, wanted: readonly string[]): boolean {
+  const lines = source
+    .slice(position?.start.offset, position?.end.offset)
+    .split('\n')
+    .map((line) => line.trim());
+  if (type === 'paragraph') return lines.some((line) => wanted.includes(line));
+  return FIRST_LINE.includes(type) && wanted.includes(lines[0] ?? '');
+}
+
+function markNodes(node: MarkedNode, source: string, wanted: readonly string[]): void {
+  if (isMarked(node, source, wanted)) node.data = { ...node.data, hProperties: { ...node.data?.hProperties, className: 'marked-line' } };
+  node.children?.forEach((child) => markNodes(child, source, wanted));
 }
 
 export function markedLines(lines: readonly string[]) {
-  return () => (tree: MarkedNode, file: { value: unknown }) => markItems(tree, String(file.value), lines);
+  return () => (tree: MarkedNode, file: { value: unknown }) => markNodes(tree, String(file.value), lines);
 }

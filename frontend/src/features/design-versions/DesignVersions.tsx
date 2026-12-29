@@ -11,9 +11,15 @@ import { Badge, Button } from '@/ui';
 
 const versionLine = ({ author, at, small }: NumberedVersion) => `${author} · ${momentLabel(at)}${small ? ' · No approval needed' : ''}`;
 
-function baseOf(shown: number, latest: number, approved: number | null): number {
-  if (shown === latest && approved !== null && approved < latest) return approved;
-  return shown === 1 ? latest : shown - 1;
+interface OpenVersion {
+  number: number;
+  comparedFrom: number | null;
+}
+
+function baseOf({ number, comparedFrom }: OpenVersion, latest: number, approved: number | null): number {
+  if (comparedFrom !== null) return comparedFrom;
+  if (number === latest && approved !== null && approved < latest) return approved;
+  return number === 1 ? latest : number - 1;
 }
 
 export type OpenedPlace = NonNullable<Extract<PrototypeRoute, { page: 'designs' }>['place']>;
@@ -47,11 +53,11 @@ function VersionHead({ number, latest, action }: { number: number; latest: numbe
 
 function PlaceNote({ design, place, onShow }: { design: Design; place: OpenedPlace; onShow: (version: number) => void }) {
   const changes = place.lines.flatMap((line) => changedIn(design, { version: place.version, line }) ?? []);
-  if (changes.length === 0) return <p className="text-style-caption">The marked text is the same in the current version.</p>;
+  if (changes.length === 0) return <p className="text-style-caption">The text of the task is the same in the current version.</p>;
   const first = Math.min(...changes);
   return (
     <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-style-caption">
-      The marked text changed in version {first}.
+      The text of the task changed in version {first}.
       <Button size="sm" onClick={() => onShow(first)}>
         Show the change
       </Button>
@@ -63,16 +69,16 @@ export function DesignVersions({ design, place }: { design: Design; place?: Open
   const versions = numberedVersions(design);
   const latest = currentVersion(design);
   const approved = lastApproval(design)?.version ?? null;
-  const [chosen, setChosen] = useState(firstShown(latest, place));
+  const [opened, setOpened] = useState<OpenVersion>({ number: firstShown(latest, place), comparedFrom: null });
   const [comparing, setComparing] = useState(place === undefined);
-  const marked = linesOf(design, place, chosen);
+  const marked = linesOf(design, place, opened.number);
   const section = useMarkedInView(marked);
-  const shown = versions.find(({ number }) => number === chosen);
+  const shown = versions.find(({ number }) => number === opened.number);
   if (!shown) return null;
   const others = versions.filter((version) => version !== shown);
   const compares = comparing && others.length > 0;
   const showChange = (version: number) => {
-    setChosen(version);
+    setOpened({ number: version, comparedFrom: version - 1 });
     setComparing(true);
   };
   const mark = ({ number }: NumberedVersion) => (number === approved ? 'Approved' : undefined);
@@ -92,9 +98,9 @@ export function DesignVersions({ design, place }: { design: Design; place?: Open
         />
         {compares ? (
           <TextComparison
-            key={shown.number}
+            key={`${String(opened.number)} ${String(opened.comparedFrom)}`}
             versions={others.map((version) => ({ number: version.number, text: version.text, main: false, mark: mark(version) }))}
-            initial={baseOf(shown.number, latest, approved)}
+            initial={baseOf(opened, latest, approved)}
             text={shown.text}
             shown={shown.number}
           />
@@ -113,7 +119,7 @@ export function DesignVersions({ design, place }: { design: Design; place?: Open
           mark: mark(version),
         }))}
         shown={shown.number}
-        onShow={setChosen}
+        onShow={(number) => setOpened({ number, comparedFrom: null })}
       />
     </div>
   );

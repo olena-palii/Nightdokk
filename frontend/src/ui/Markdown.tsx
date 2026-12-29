@@ -2,6 +2,7 @@ import { isValidElement, useMemo, type ReactNode } from 'react';
 import ReactMarkdown, { type Components, type ExtraProps } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { CodeBlock } from './CodeBlock';
+import { cx } from './cx';
 import { linkedPieces, type SplitText } from './linkedPieces';
 import { markedLines } from './markedLines';
 import { MermaidDiagram } from './MermaidDiagram';
@@ -30,17 +31,17 @@ function ExternalLink({ href, children }: { href: string | undefined; children: 
   );
 }
 
-function Paragraph({ children }: { children: ReactNode }) {
-  return <p className="my-1.5 first:mt-0 last:mb-0">{children}</p>;
+function Paragraph({ className, children }: { className?: string; children: ReactNode }) {
+  return <p className={cx('my-1.5 first:mt-0 last:mb-0', className)}>{children}</p>;
 }
 
 const COMPONENTS: Components = {
-  p: ({ children }) => <Paragraph>{children}</Paragraph>,
+  p: ({ className, children }) => <Paragraph className={className}>{children}</Paragraph>,
   ul: ({ children }) => <ul className="my-1.5 list-disc space-y-0.5 pl-5">{children}</ul>,
   ol: ({ children }) => <ol className="my-1.5 list-decimal space-y-0.5 pl-5">{children}</ol>,
-  h1: ({ children }) => <h3 className="mt-3 mb-1 text-style-heading">{children}</h3>,
-  h2: ({ children }) => <h3 className="mt-3 mb-1 text-style-heading">{children}</h3>,
-  h3: ({ children }) => <h4 className="mt-2 mb-1 text-style-subheading">{children}</h4>,
+  h1: ({ className, children }) => <h3 className={cx('mt-3 mb-1 text-style-heading', className)}>{children}</h3>,
+  h2: ({ className, children }) => <h3 className={cx('mt-3 mb-1 text-style-heading', className)}>{children}</h3>,
+  h3: ({ className, children }) => <h4 className={cx('mt-2 mb-1 text-style-subheading', className)}>{children}</h4>,
   blockquote: ({ children }) => (
     <blockquote className="my-1.5 border-l-(length:--token-line-width-quote) border-border-strong pl-3 text-text-secondary">
       {children}
@@ -77,9 +78,9 @@ function componentsWith(renderLink?: RenderLink, renderPicture?: MarkdownProps['
   const a: Components['a'] = ({ href, children }) =>
     renderLink?.(href ?? '', children) ?? <ExternalLink href={href}>{children}</ExternalLink>;
   if (!renderPicture) return { ...COMPONENTS, a };
-  const p: Components['p'] = ({ node, children }) => {
+  const p: Components['p'] = ({ node, className, children }) => {
     const src = onlyImage(node);
-    return src === null ? <Paragraph>{children}</Paragraph> : renderPicture(src);
+    return src === null ? <Paragraph className={className}>{children}</Paragraph> : renderPicture(src);
   };
   return { ...COMPONENTS, a, p };
 }

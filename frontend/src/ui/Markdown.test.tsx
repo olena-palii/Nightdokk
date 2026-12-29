@@ -7,6 +7,13 @@ afterEach(() => {
 });
 
 describe('Markdown', () => {
+  it('marks the chosen lines, whether they are points, headings, table rows or text, and nothing else', () => {
+    const text = '### Limits\n\nOne line\nand the next.\n\n- Point\n- Other point\n\n| Bank | Rate |\n| --- | --- |\n| A | 1 |\n| B | 2 |';
+    const { container } = render(<Markdown marked={['### Limits', 'and the next.', '- Point', '| B | 2 |']}>{text}</Markdown>);
+    const marked = [...container.querySelectorAll('.marked-line')].map((line) => line.textContent.trim());
+    expect(marked).toEqual(['Limits', 'One line\nand the next.', 'Point', 'B2']);
+  });
+
   it('shows lists, emphasis, inline code and links, and keeps raw HTML as text', () => {
     render(<Markdown>{'Keep **six** places:\n\n- `a.csv`\n- [docs](https://example.com)\n\n<img src=x onerror=alert(1)>'}</Markdown>);
     expect(screen.getByText('six').tagName).toBe('STRONG');
