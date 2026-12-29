@@ -1,6 +1,16 @@
-import type { ManagerProfile, RunAdvice } from "@/domain/managers";
+import type { ManagerProfile, PageSkill, RunAdvice } from "@/domain/managers";
 
 export const DEFAULT_MANAGER_PROFILE = "Feature lead";
+
+const PAGE_SKILLS: readonly PageSkill[] = [
+  { page: "Inbox", skill: "inbox-triage", help: "Finds the items of its direction and suggests tasks" },
+  { page: "Boards", skill: "wave-planning", help: "Splits work into tasks and waves" },
+  { page: "Agents", skill: "run-follow-up", help: "Reads runs, answers them or sends them back" },
+  { page: "Issues", skill: "issue-patterns", help: "Finds problems that come back" },
+  { page: "Knowledge", skill: "note-linking", help: "Writes down what was learned and links it" },
+];
+
+const onPages = (...pages: readonly string[]) => PAGE_SKILLS.filter(({ page }) => pages.includes(page));
 
 export const MANAGER_PROFILES: readonly ManagerProfile[] = [
   {
@@ -15,7 +25,8 @@ export const MANAGER_PROFILES: readonly ManagerProfile[] = [
       { what: "Send a run back", rule: "itself" },
     ],
     wakes: "You write, a run asks a question, or a run ends",
-    opensOn: [],
+    opensOn: ["Its own board"],
+    pageSkills: PAGE_SKILLS,
   },
   {
     name: "Documentation",
@@ -25,6 +36,7 @@ export const MANAGER_PROFILES: readonly ManagerProfile[] = [
     actions: [{ what: "Start a run that fixes the docs", rule: "itself" }],
     wakes: "A pull request merges, and every Friday",
     opensOn: [],
+    pageSkills: onPages("Agents", "Knowledge"),
   },
   {
     name: "Prevention",
@@ -34,6 +46,7 @@ export const MANAGER_PROFILES: readonly ManagerProfile[] = [
     actions: [{ what: "Start an experiment", rule: "asks" }],
     wakes: "Every Monday",
     opensOn: ["Prevention", "Experiments"],
+    pageSkills: onPages("Agents", "Issues"),
   },
 ];
 

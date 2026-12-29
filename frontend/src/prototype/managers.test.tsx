@@ -270,6 +270,17 @@ describe('managers', () => {
     expect(screen.getByText('Every task gets')).toBeInTheDocument();
   });
 
+  it('adds a skill on some pages, and leads to what the skill says', () => {
+    open('#/manager-setup');
+    const row = () => within(screen.getByRole('region', { name: 'Skills by page' })).getByRole('row', { name: /^Boards/ });
+    fireEvent.click(within(row()).getByRole('combobox', { name: 'Skill for Boards' }));
+    fireEvent.click(screen.getByRole('option', { name: 'repo-search' }));
+    expect(within(row()).getByRole('link', { name: 'View skill: repo-search' })).toBeInTheDocument();
+    pick('Manager profile', 'Prevention');
+    expect(screen.queryByRole('row', { name: /^Boards/ })).toBeNull();
+    expect(screen.getByRole('region', { name: 'What it may do' })).toHaveTextContent('Chat opens with it onPrevention, Experiments');
+  });
+
   it('archives the board together with its manager', () => {
     open('#/managers/statement-import/settings');
     press('Archive the manager');

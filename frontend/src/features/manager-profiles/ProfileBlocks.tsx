@@ -1,30 +1,15 @@
 import type { ReactNode } from 'react';
-import type { ActionRule, ManagerProfile } from '@/domain/managers';
+import type { ActionRule } from '@/domain/managers';
 import { DefinitionLink } from '@/features/definition-link/DefinitionLink';
 import { ActionRuleField, MAX_RUNS, MaxRunsField, RUN_ASKS, RunAsksField, SkillField } from '@/features/manager-settings/SettingField';
 import { ProfileLink } from '@/features/orchestrator-profiles/ProfileLink';
 import { AgentEditor } from '@/features/stage-steps/StageStepList';
 import { useProfilesStore } from '@/store/profiles';
 import { Panel } from '@/ui';
-
-interface BlockProps {
-  profile: ManagerProfile;
-  update: (patch: Partial<Omit<ManagerProfile, 'name'>>) => void;
-}
+import { PageSkillsBlock } from './PageSkillsBlock';
+import { Block, type BlockProps } from './ProfileBlock';
 
 const ROUTING_SKILL = 'Skill with the rules';
-
-function Block({ title, note, children }: { title: string; note: string; children: ReactNode }) {
-  return (
-    <Panel as="section" padding="md" aria-label={title} className="space-y-4 bg-surface-muted">
-      <div className="space-y-0.5">
-        <h2 className="text-style-title">{title}</h2>
-        <p className="text-style-caption">{note}</p>
-      </div>
-      {children}
-    </Panel>
-  );
-}
 
 function Rows({ rows }: { rows: readonly { label: string; value: ReactNode }[] }) {
   return (
@@ -95,6 +80,7 @@ function PermissionsBlock({ profile, update }: BlockProps) {
       <Rows
         rows={[
           { label: 'Wakes when', value: profile.wakes },
+          { label: 'Chat opens with it on', value: profile.opensOn.join(', ') || 'No page. You choose it in the chat.' },
           ...profile.actions.map(({ what, rule }) => ({
             label: what,
             value: <ActionRuleField what={what} value={rule} onChange={(next) => setRule(what, next)} />,
@@ -111,6 +97,7 @@ export function ProfileBlocks(props: BlockProps) {
   return (
     <>
       <AgentBlock {...props} />
+      <PageSkillsBlock {...props} />
       <RoutingBlock {...props} />
       <PermissionsBlock {...props} />
     </>

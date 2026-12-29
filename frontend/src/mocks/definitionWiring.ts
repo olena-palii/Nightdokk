@@ -22,6 +22,11 @@ export const DEFINITION_SCOPES: Record<string, readonly string[]> = {
   "prevention-lead": ["manager:every"],
   "run-routing": ["manager:every"],
   "manager-records": ["manager:every"],
+  "inbox-triage": ["manager:inbox"],
+  "wave-planning": ["manager:boards"],
+  "run-follow-up": ["manager:every"],
+  "issue-patterns": ["manager:every"],
+  "note-linking": ["manager:every"],
 };
 
 export const AGENT_SKILLS: Record<string, readonly string[]> = {
