@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { splitAnswers, withDraft, type LogEntry, type Manager } from '@/domain/managers';
+import { emojiFor } from '@/domain/emojis';
 import { patchById, updateById } from '@/domain/lists';
 import { newId } from '@/domain/newId';
 import { TODAY } from '@/domain/today';
@@ -13,12 +14,13 @@ const logged = (entry: Pick<LogEntry, 'by' | 'kind' | 'what' | 'result'>): LogEn
   ...entry,
 });
 
-const NEW_MANAGER_EMOJI = '🧭';
-
-const startManager = (input: NewManager): Manager => ({
+const startManager = (input: NewManager, managers: readonly Manager[]): Manager => ({
   ...input,
   id: newId(),
-  emoji: NEW_MANAGER_EMOJI,
+  emoji: emojiFor(
+    input.name,
+    managers.map(({ emoji }) => emoji),
+  ),
   criteria: [],
   outOfScope: [],
   waves: [],
@@ -42,7 +44,7 @@ export function useMockManagers(onRename: (from: string, to: string) => void) {
     () => ({
       managers,
       addManager: (input) => {
-        const manager = startManager(input);
+        const manager = startManager(input, managers);
         setManagers((current) => [...current, manager]);
         return manager.id;
       },
@@ -52,6 +54,7 @@ export function useMockManagers(onRename: (from: string, to: string) => void) {
         onRename(renamed.name, name);
         setManagers((current) => patchById(current, id, { name }));
       },
+      changeEmoji: (id, emoji) => setManagers((current) => patchById(current, id, { emoji })),
       archiveManager: (id) => setManagers((current) => patchById(current, id, { archivedOn: TODAY })),
       restoreManager: (id) => setManagers((current) => patchById(current, id, { archivedOn: undefined })),
       draftAnswer: (id, question, draft) =>

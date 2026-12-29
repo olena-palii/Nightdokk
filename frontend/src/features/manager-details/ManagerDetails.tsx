@@ -2,12 +2,14 @@ import type { ReactNode } from 'react';
 import type { Manager } from '@/domain/managers';
 import { dayHeading } from '@/domain/runDays';
 import type { ManagerTab } from '@/domain/route';
+import { EmojiPicker } from '@/features/emoji-picker/EmojiPicker';
 import { FullViewContext } from '@/features/record-text/fullView';
 import { QuestionsTab } from '@/features/manager-questions/QuestionsTab';
 import { ManagerSettingsTab } from '@/features/manager-settings/ManagerSettingsTab';
 import { ProofTab } from '@/features/manager-proof/ProofTab';
 import { RecordLink } from '@/features/linked-text/LinkedText';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
+import { useManagersStore } from '@/store/managers';
 import { useBoardsStore } from '@/store/boards';
 import { BackRow, Button, Panel, Glyph, Portrait, SPLIT_ROOM, Tabs, useKeptScroll, useMediaQuery, type TabItem } from '@/ui';
 import { LogTab } from './LogTab';
@@ -69,6 +71,7 @@ interface ManagerCardProps extends OpenManager {
 }
 
 function ManagerCard({ manager, tab, proofId, onTabChange, titleTag: Title, actions }: ManagerCardProps) {
+  const { changeEmoji } = useManagersStore();
   const { boards } = useBoardsStore();
   const board = boards.find((item) => item.id === manager.boardId);
   return (
@@ -76,7 +79,15 @@ function ManagerCard({ manager, tab, proofId, onTabChange, titleTag: Title, acti
       <header className="space-y-0.5 px-5 pt-4 pb-2">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
-            <Portrait emoji={manager.emoji} />
+            {manager.archivedOn ? (
+              <Portrait emoji={manager.emoji} />
+            ) : (
+              <EmojiPicker
+                label={`Change the emoji of ${manager.name}`}
+                value={manager.emoji}
+                onChange={(emoji) => changeEmoji(manager.id, emoji)}
+              />
+            )}
             <Title className="text-style-title">{manager.name}</Title>
           </div>
           {actions}

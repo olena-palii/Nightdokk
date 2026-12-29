@@ -10,6 +10,7 @@ export interface ManagersStore {
   acceptProof: (id: string, proofId: string) => void;
   addManager: (input: NewManager) => string;
   renameManager: (id: string, name: string) => void;
+  changeEmoji: (id: string, emoji: string) => void;
   archiveManager: (id: string) => void;
   restoreManager: (id: string) => void;
 }

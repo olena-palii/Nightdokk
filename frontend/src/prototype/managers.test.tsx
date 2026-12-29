@@ -188,6 +188,7 @@ describe('managers', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'Phone layout' } });
     pick('Project', 'OrbitAudio');
     fireEvent.click(create);
+    expect(screen.getByRole('button', { name: 'Change the emoji of Phone layout' })).toHaveTextContent('📱');
     expect(screen.getByRole('region', { name: 'Phone layout' })).toHaveTextContent('Every page fits a phone.');
     expect(screen.getByRole('region', { name: 'Phone layout' })).toHaveTextContent('OrbitAudio');
     fireEvent.click(screen.getByRole('link', { name: /^Board .* Phone layout$/ }));
@@ -306,5 +307,20 @@ describe('managers', () => {
     expect(screen.getByText('There is no such manager.')).toBeInTheDocument();
     press('← Back to Managers');
     expect(list().getByRole('button', { name: 'Statement import' })).toBeInTheDocument();
+  });
+
+  it('changes the emoji to a found one, or to any emoji you type', () => {
+    open('#/managers/run-reliability/overview');
+    const choose = (query: string, name: string) => {
+      press('Change the emoji of Run reliability');
+      fireEvent.change(screen.getByRole('searchbox', { name: 'Search emojis' }), { target: { value: query } });
+      press(name);
+    };
+    const shown = () => screen.getByRole('button', { name: 'Change the emoji of Run reliability' });
+    choose('rocket', 'rocket launch start');
+    expect(shown()).toHaveTextContent('🚀');
+    expect(list().getByText('🚀')).toBeInTheDocument();
+    choose('🇺🇦', 'Use 🇺🇦');
+    expect(shown()).toHaveTextContent('🇺🇦');
   });
 });
