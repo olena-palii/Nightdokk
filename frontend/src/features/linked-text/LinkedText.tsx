@@ -20,7 +20,7 @@ export function RecordLink({ to, children }: { to: PrototypeRoute; children: Rea
 }
 
 export function useReference(): RouteOf {
-  const { tasks } = useBoardsStore();
+  const { tasks, stories } = useBoardsStore();
   const { runs } = useRunsStore();
   const { designs } = useDesignsStore();
   return (reference) => {
@@ -28,7 +28,9 @@ export function useReference(): RouteOf {
     if (designs.some((design) => design.id === reference)) return { page: 'designs', designId: reference };
     if (Object.hasOwn(skills, reference) || Object.hasOwn(agents, reference)) return { page: 'library', name: reference };
     const task = tasks.find((item) => item.key === reference);
-    return task ? { page: 'boards', boardId: task.boardId, taskId: task.id } : null;
+    if (task) return { page: 'boards', boardId: task.boardId, taskId: task.id };
+    const story = stories.find((item) => item.key === reference);
+    return story ? { page: 'task', taskId: story.id } : null;
   };
 }
 

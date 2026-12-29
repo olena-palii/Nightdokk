@@ -1,8 +1,11 @@
 import { useState, type ReactNode } from 'react';
+import { formatRoute } from '@/domain/route';
 import { ticketProjectId } from '@/domain/tasks';
 import { isTask } from '@/domain/tickets';
-import type { BoardTask, Story } from '@/domain/types';
 import { DesignOf } from '@/features/design-parts/DesignLinks';
+import { TypePicker } from '@/features/ticket-type/TypePicker';
+import { useTicketType } from '@/features/ticket-type/useTicketType';
+import type { BoardTask, Story } from '@/domain/types';
 import { ItemKey } from '@/features/item-keys/ItemKey';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
 import { TaskComments } from '@/features/task-comments/TaskComments';
@@ -11,11 +14,9 @@ import { TaskFiles } from '@/features/task-files/TaskFiles';
 import { TaskRelations } from '@/features/task-relations/TaskRelations';
 import { TaskTitle } from '@/features/task-title/TaskTitle';
 import { TicketVersions } from '@/features/ticket-versions/TicketVersions';
-import { TypePicker } from '@/features/ticket-type/TypePicker';
-import { useTicketType } from '@/features/ticket-type/useTicketType';
 import { useBoardsStore } from '@/store/boards';
-import { Button, Panel, Tabs } from '@/ui';
 import { DesignPlaces } from './DesignPlaces';
+import { Button, Panel, Tabs, cx, focusRing } from '@/ui';
 
 export interface TaskDetailsProps {
   ticket: BoardTask | Story;
@@ -32,6 +33,7 @@ export function TaskDetails({ ticket, facts, onOpenTicket, onClose }: TaskDetail
   const { boards } = useBoardsStore();
   const [tab, setTab] = useState<DetailsTab>('overview');
   const typing = useTicketType(ticket);
+
   return (
     <Panel
       as="section"
@@ -47,9 +49,16 @@ export function TaskDetails({ ticket, facts, onOpenTicket, onClose }: TaskDetail
             <ProjectLabel projectId={ticketProjectId(ticket, boards)} />
             {isTask(ticket) ? <DesignOf taskIds={[ticket.id]} /> : null}
           </div>
-          <Button variant="ghost" size="sm" aria-label="Close task details" onClick={onClose}>
-            Close
-          </Button>
+          <div className="flex shrink-0 items-center gap-1">
+            <a
+              href={formatRoute({ page: 'task', taskId: ticket.id })}
+              className={cx('touch-target px-2 text-style-label text-accent-text! hover:underline', focusRing)}>
+              Full view
+            </a>
+            <Button variant="ghost" size="sm" aria-label="Close task details" onClick={onClose}>
+              Close
+            </Button>
+          </div>
         </div>
         <TaskTitle ticket={ticket} level={2} />
         <div className="flex flex-wrap items-center gap-3">{facts}</div>

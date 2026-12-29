@@ -26,6 +26,8 @@ import { ProjectsView } from '@/features/projects/ProjectsView';
 import { SettingsView } from '@/features/settings/SettingsView';
 import { routeLabel, sessionsRoute, statisticsRoute, type PrototypeRoute } from '@/domain/route';
 import type { InboxConversion } from '@/domain/types';
+import { TaskPage } from '@/features/task-page/TaskPage';
+import type { RunFileTarget } from '@/features/task-card/TaskCard';
 import { BackRow, EmptyState, PageHeader, SPLIT_ROOM, useMediaQuery } from '@/ui';
 
 import { useExperimentsStore } from '@/store/experiments';
@@ -261,18 +263,26 @@ function StatisticsRoutePage({ route, nav: { navigate, openRunById } }: PageProp
   );
 }
 
-function BoardsPage({ route, nav: { navigate, defaultTab, origin } }: PageProps<'boards'>) {
+function openTaskRun({ navigate, defaultTab }: PageNavigation) {
+  return (runId: string, target?: RunFileTarget) => {
+    navigate({ page: 'run', runId, tab: target ?? defaultTab(runId) });
+  };
+}
+
+function BoardsPage({ route, nav }: PageProps<'boards'>) {
   return (
     <BoardsView
-      back={backTo(MANAGER_PAGES, origin)}
+      back={backTo(MANAGER_PAGES, nav.origin)}
       boardId={route.boardId}
       taskId={route.taskId}
-      onSelectBoard={(boardId) => navigate({ page: 'boards', boardId })}
-      onOpenRun={(runId, target) => {
-        navigate({ page: 'run', runId, tab: target ?? defaultTab(runId) });
-      }}
+      onSelectBoard={(boardId) => nav.navigate({ page: 'boards', boardId })}
+      onOpenRun={openTaskRun(nav)}
     />
   );
+}
+
+function BoardTaskPage({ route, nav }: PageProps<'task'>) {
+  return <TaskPage taskId={route.taskId} backLabel={routeLabel(nav.backRoute)} onBack={nav.goBack} onOpenRun={openTaskRun(nav)} />;
 }
 
 function KnowledgePage({ route, nav: { navigate, openRunById } }: PageProps<'knowledge'>) {
@@ -348,6 +358,7 @@ const PAGES: { [P in Page]: (props: PageProps<P>) => ReactNode } = {
   docs: ({ route, nav }) => <ProjectDocsView address={route} onOpen={(address) => nav.navigate({ page: 'docs', ...address })} />,
   statistics: StatisticsRoutePage,
   boards: BoardsPage,
+  task: BoardTaskPage,
   knowledge: KnowledgePage,
   designs: DesignsPage,
   experiments: ExperimentsPage,
