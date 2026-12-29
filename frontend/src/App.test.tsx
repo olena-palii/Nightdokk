@@ -1003,6 +1003,15 @@ describe('the product Settings page', () => {
     expect(await screen.findByText('Fix the build')).toBeInTheDocument();
   });
 
+  it('lists only the pages that work, each once', () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
+    for (const name of ['Pages', 'Main']) {
+      const items = within(screen.getByRole('navigation', { name })).getAllByRole('button');
+      expect(items.map((item) => item.textContent)).toEqual(['Agents']);
+    }
+  });
+
   it('leads to the prototype only from the Map', () => {
     const toPrototype = () => [...document.querySelectorAll('a')].filter((link) => link.href.includes('prototype'));
     render(<App />);

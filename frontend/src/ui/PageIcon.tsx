@@ -1,8 +1,6 @@
 import { Glyph } from './Glyph';
 import type { OwnedPage } from './crewRegistry';
 
-export type Destination = OwnedPage | 'needs-you' | 'running' | 'runs' | 'finished' | 'newest';
-
-export function PageIcon({ page }: { page: Destination }) {
+export function PageIcon({ page }: { page: OwnedPage }) {
   return <Glyph name={page} size={20} page={page} />;
 }
