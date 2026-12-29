@@ -33,7 +33,7 @@ it('brings the marked line into view again after a look at the change', () => {
   open(MULTI_CURRENCY, 44);
   expect(scrolled).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole('button', { name: 'Show the change' }));
-  fireEvent.click(screen.getByRole('button', { name: /^version 1\b/i }));
+  fireEvent.click(screen.getByRole('button', { name: /^version 1/i }));
   scrolled.mockClear();
   fireEvent.click(screen.getByRole('button', { name: 'Show the text' }));
   expect(scrolled.mock.contexts).toEqual([document.querySelector('.marked-line')]);
