@@ -1,9 +1,11 @@
 import type { ProfileMarks } from '@/domain/profileMarks';
+import type { RunModelId } from '@/domain/types';
 import type { OrchestratorProfile } from '@/features/orchestrator-profiles/profiles';
 import type { StageDefinition } from '@/features/stage-config/stageData';
 import { createSlice } from './createSlice';
 
 export interface ProfilesStore {
+  modelVersions: Readonly<Record<RunModelId, string>>;
   preselected: OrchestratorProfile;
   marks: ProfileMarks;
   offered: OrchestratorProfile[];

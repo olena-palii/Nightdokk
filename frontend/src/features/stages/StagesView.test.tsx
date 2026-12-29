@@ -210,6 +210,11 @@ describe('StagesView', () => {
     expect(screen.getByRole('heading', { name: 'Performance for Implement' })).toBeVisible();
   });
 
+  it('shows the version in use beside the name of a model', () => {
+    renderStages('implement');
+    expect(screen.getByRole('combobox', { name: 'Implement model' })).toHaveTextContent(/5\.6/);
+  });
+
   it('sets the effort of a role from the levels its model supports and resets it when the model drops it', () => {
     renderStages('implement');
     const effort = screen.getByRole('combobox', { name: 'Implement effort' });
