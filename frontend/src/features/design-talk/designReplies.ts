@@ -3,6 +3,7 @@ import {
   changesSinceApproval,
   criteriaOf,
   sectionBody,
+  sectionsOf,
   textOf,
   writeSection,
   type DesignSection,
@@ -68,8 +69,9 @@ function isAnswered(design: Design, section: DesignSection): boolean {
 
 const openQuestions = (design: Design) => QUESTIONS.filter(({ section }) => !isAnswered(design, section));
 
-function hasLook(design: Design): boolean {
-  return design.versions.some(({ reason }) => reason === reasonFor('Design')) || design.status !== 'idea';
+function hasLook({ status, versions }: Design): boolean {
+  const written = sectionsOf(versions[0]?.text ?? '').some(({ title, body }) => title === 'Design' && body !== '');
+  return written || status !== 'idea' || versions.some(({ reason }) => reason === reasonFor('Design'));
 }
 
 function reasonFor(section: DesignSection): string {
@@ -131,7 +133,11 @@ function cancelReply(prompt: Prompt, { design, lastReply, moveTo }: TalkContext)
 function answerReply({ text }: Prompt, { design, manager, write, moveTo }: TalkContext): string | null {
   if (design.status !== 'idea') return null;
   const [asked, next] = openQuestions(design);
-  if (asked) write({ text: withAnswer(textOf(design), asked.section, text), author: manager, reason: reasonFor(asked.section) });
+  if (!asked) {
+    moveTo('design');
+    return null;
+  }
+  write({ text: withAnswer(textOf(design), asked.section, text), author: manager, reason: reasonFor(asked.section) });
   if (next) return `I wrote that down. ${next.ask}`;
   moveTo('design');
   return `I have what I need, so ${design.id} is a design now. Read it and approve it, or tell me what to change.`;

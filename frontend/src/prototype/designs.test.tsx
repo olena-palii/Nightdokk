@@ -269,6 +269,16 @@ describe('the discussion of an idea', () => {
     expect(screen.getByRole('region', { name: 'Goal' })).toHaveTextContent('I never miss a month.');
   });
 
+  const discuss = (text: string) => {
+    open('#/designs');
+    click('New idea');
+    const dialog = within(screen.getByRole('dialog', { name: 'New idea' }));
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Title' }), { target: { value: 'Fast imports' } });
+    fireEvent.change(dialog.getByRole('textbox', { name: 'A few lines' }), { target: { value: text } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Create idea' }));
+    click('Start discussion');
+  };
+
   const TALK = {
     Goal: { ask: /What should be different for you/, answer: 'Keep imports fast.' },
     Design: { ask: /What do you see and do/, answer: 'I see a list.' },
@@ -278,6 +288,7 @@ describe('the discussion of an idea', () => {
 
   it.each<{ has: string; text: string; missing: (keyof typeof TALK)[] }>([
     { has: 'a goal', text: '## Goal\n\nFast', missing: ['Design', 'Acceptance criteria', 'Out of scope'] },
+    { has: 'a goal and a design', text: '## Goal\n\nFast\n\n## Design\n\nA list', missing: ['Acceptance criteria', 'Out of scope'] },
     { has: 'criteria', text: '## Acceptance criteria\n\n- Fast', missing: ['Goal', 'Design', 'Out of scope'] },
     {
       has: 'criteria that are not a list',
@@ -285,13 +296,7 @@ describe('the discussion of an idea', () => {
       missing: ['Goal', 'Design', 'Acceptance criteria', 'Out of scope'],
     },
   ])('asks only for what is missing when an idea already has $has, and writes every answer into its place', ({ text, missing }) => {
-    open('#/designs');
-    click('New idea');
-    const dialog = within(screen.getByRole('dialog', { name: 'New idea' }));
-    fireEvent.change(dialog.getByRole('textbox', { name: 'Title' }), { target: { value: 'Fast imports' } });
-    fireEvent.change(dialog.getByRole('textbox', { name: 'A few lines' }), { target: { value: text } });
-    fireEvent.click(dialog.getByRole('button', { name: 'Create idea' }));
-    click('Start discussion');
+    discuss(text);
     const asked = () =>
       Object.values(TALK).map(({ ask }) => within(screen.getByRole('dialog', { name: 'Fast imports' })).queryAllByText(ask).length);
     for (const [index, section] of missing.entries()) {
@@ -301,6 +306,16 @@ describe('the discussion of an idea', () => {
       tell(answer);
       expect(region(section)).toHaveTextContent(answer);
     }
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
+    openTab(/^Versions/);
+    const history = within(screen.getByRole('region', { name: 'History' }));
+    expect(history.getAllByText(/^Manager ·/)).toHaveLength(missing.length);
+  });
+
+  it('writes the first message as a change when an idea already has every section', () => {
+    discuss('## Goal\n\nFast\n\n## Design\n\nA list\n\n## Out of scope\n\n- Old files\n\n## Acceptance criteria\n\n- Fast');
+    tell('Leave out Excel statements');
+    expect(region('Out of scope')).toHaveTextContent('Leave out Excel statements');
     expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
   });
 
