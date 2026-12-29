@@ -9,6 +9,7 @@ import { DesignDocument } from '@/features/design-text/DesignDocument';
 import { DesignVersions, type OpenedPlace } from '@/features/design-versions/DesignVersions';
 import { BackRow, PageHeader, Tabs } from '@/ui';
 import { ApprovalPanel } from './ApprovalPanel';
+import { CoveragePanel } from './CoveragePanel';
 import { DesignFacts } from './DesignFacts';
 import { PlanPanel } from './PlanPanel';
 
@@ -53,6 +54,7 @@ export function DesignPage({ design, place, backLabel, onBack }: DesignPageProps
           <DesignDocument design={design} text={textOf(design)} />
           <CriteriaPanel design={design} />
           <ClosingNote design={design} />
+          <CoveragePanel design={design} />
           <PlanPanel design={design} />
         </>
       )}
