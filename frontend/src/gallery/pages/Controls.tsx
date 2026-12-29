@@ -18,7 +18,6 @@ import {
   DictationButton,
   appendDictation,
   EmptyState,
-  FilterChips,
   TitledPanel,
   Input,
   Meter,
@@ -42,6 +41,7 @@ import { priorities } from '@/domain/priority';
 import { PriorityBadge } from '@/features/priority-badge/PriorityBadge';
 import { Example, Section } from '@/gallery/chrome';
 import { DetailsOverList } from './DetailsOverList';
+import { FilterChipsSection } from './FilterChips';
 
 export function ButtonsPage() {
   return (
@@ -333,23 +333,6 @@ export function FieldsPage() {
         </Example>
       </Section>
     </div>
-  );
-}
-
-function FilterChipsSection() {
-  const [only, setOnly] = useState<'decision' | 'blocker' | 'proof' | null>('blocker');
-  return (
-    <Section title="Filter by kind">
-      <FilterChips
-        only={only}
-        onChange={setOnly}
-        options={[
-          { id: 'decision', label: 'Decision', tone: 'attention' },
-          { id: 'blocker', label: 'Blocker', tone: 'danger' },
-          { id: 'proof', label: 'Proof', tone: 'done' },
-        ]}
-      />
-    </Section>
   );
 }
 
