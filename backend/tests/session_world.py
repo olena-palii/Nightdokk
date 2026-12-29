@@ -1,7 +1,7 @@
 import sqlite3
 from collections import Counter
 from collections.abc import Callable, Generator, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, replace
 from datetime import timedelta
 from pathlib import Path
@@ -41,12 +41,14 @@ class Output:
 
 STOPPED = 137
 FINISHED = Output(("id\n", "done\n"))
+NOTHING = Output(())
 
 
 class TurnPodman:
     def __init__(self, turns: Turns) -> None:
         self._turns = turns
         self.next_outputs: list[Output] = []
+        self._created = 0
         self._outputs: dict[str, Output] = {}
         self._printed: Counter[str] = Counter()
         self._containers: dict[str, ContainerInfo] = {}
@@ -61,14 +63,29 @@ class TurnPodman:
         return not self._turns.fails("ask podman")
 
     def start_container(self, spec: ContainerSpec) -> str:
-        self._call("start")
-        identifier = str(len(self._outputs) + 1)
-        self._outputs[identifier] = self.next_outputs.pop(0) if self.next_outputs else FINISHED
-        self._containers[identifier] = ContainerInfo(
-            identifier, spec.session_id, spec.node_id, True, None, network_open=True
+        self._call("create")
+        self._created += 1
+        identifier = str(self._created)
+        created = ContainerInfo(
+            identifier, spec.session_id, spec.node_id, False, 0, network_open=True, started=False
         )
-        self._call("report the start")
+        self._containers[identifier] = created
+        try:
+            self._call("start")
+            self._outputs[identifier] = self.next_outputs.pop(0) if self.next_outputs else FINISHED
+            self._containers[identifier] = replace(
+                created, running=True, exit_code=None, started=True
+            )
+            self._call("report the start")
+        except RuntimeError:
+            with suppress(RuntimeError):
+                self.discard_container(identifier)
+            raise
         return identifier
+
+    def discard_container(self, container_id: str) -> None:
+        self._call("discard")
+        self._containers.pop(container_id, None)
 
     def _exit(self, container_id: str, code: int) -> None:
         found = self._containers.get(container_id)
@@ -91,6 +108,9 @@ class TurnPodman:
             self._containers[container_id] = replace(found, network_open=False)
         return None
 
+    def remove_abandoned_networks(self) -> None:
+        return
+
     def inspect_container(self, container_id: str) -> ContainerInfo:
         self._call("inspect")
         if container_id not in self._containers:
@@ -102,7 +122,7 @@ class TurnPodman:
         return list(self._containers.values())
 
     def stream_logs(self, container_id: str) -> Iterator[str]:
-        output = self._outputs[container_id]
+        output = self._outputs.get(container_id, NOTHING)
         for number, line in enumerate(output.lines, 1):
             self._call("read log")
             if container_id not in self._containers:

@@ -196,9 +196,15 @@ model {
           }
         }
         containerCleanup = module 'ContainerCleanup' {
-          description 'Stops containers that no session needs until they stop, and removes those of finished turns'
+          description 'Stops containers that no session needs, and removes finished ones and what a launch left behind'
           metadata {
             file 'backend/src/nightdokk/app/container_cleanup.py'
+          }
+        }
+        containersInUse = module 'ContainersInUse' {
+          description 'Notes the checks that still use their container, so the cleanup leaves it alone'
+          metadata {
+            file 'backend/src/nightdokk/app/containers_in_use.py'
           }
         }
         branches = module 'BranchFetcher' {

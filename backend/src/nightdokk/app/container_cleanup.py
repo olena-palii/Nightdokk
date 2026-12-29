@@ -33,33 +33,33 @@ class ContainerCleanup:
         self._sessions = sessions
         self._execution = sessions.host.execution
         self._clock = sessions.host.clock
-        self._failures: dict[UUID, tuple[int, datetime]] = {}
-        self._left_over: set[str] = set()
+        self._failures: dict[UUID | None, tuple[int, datetime]] = {}
         self._reports_missed: Counter[str] = Counter()
 
-    def stop_left_over(self) -> None:
-        self._left_over = {found.id for found in self._execution.list_managed_containers()}
-        self.stop_unneeded()
-
     def sessions_not_stopped(self) -> frozenset[UUID]:
-        return frozenset(self._failures)
+        return frozenset(owner for owner in self._failures if owner is not None)
 
     def stop_unneeded(self) -> None:
-        live = [
-            container
-            for container in self._execution.list_managed_containers()
-            if container.running or container.network_open
-        ]
-        owners = {container.session_id for container in live}
-        self._failures = {key: value for key, value in self._failures.items() if key in owners}
+        containers = self._execution.list_managed_containers()
+        in_use = self._sessions.host.in_use
+        unused = [found for found in containers if found.session_id not in in_use]
+        owners = {found.session_id for found in unused}
         known = {session_id for session_id in owners if self._knows(session_id)}
+        live = {
+            found.session_id
+            for found in unused
+            if found.running or found.network_open or not found.started
+        }
+        waiting = {None, *live, *(owners - known)}
+        self._failures = {key: value for key, value in self._failures.items() if key in waiting}
         stop = self._sessions.containers.stop_unneeded
-        for session_id in known:
+        for session_id in known & live:
             self._try(session_id, partial(self._sessions.change_containers, session_id, stop))
-        for container in live:
-            if container.id in self._left_over and container.session_id not in known:
-                stop_it = partial(self._execution.stop_container, container.id)
-                self._try(container.session_id, stop_it)
+        for container in unused:
+            if container.session_id not in known:
+                discard = partial(self._execution.discard_container, container.id)
+                self._try(container.session_id, discard)
+        self._try(None, self._execution.remove_abandoned_networks)
 
     def _knows(self, session_id: UUID) -> bool:
         try:
@@ -68,8 +68,8 @@ class ContainerCleanup:
             return False
         return True
 
-    def _try(self, session_id: UUID, stop: Callable[[], None]) -> None:
-        failures, not_before = self._failures.get(session_id, (0, self._clock.now()))
+    def _try(self, owner: UUID | None, stop: Callable[[], None]) -> None:
+        failures, not_before = self._failures.get(owner, (0, self._clock.now()))
         if self._clock.now() < not_before:
             return
         try:
@@ -78,10 +78,11 @@ class ContainerCleanup:
             raise
         except Exception:
             wait = _TRY_AGAIN[min(failures, len(_TRY_AGAIN) - 1)]
-            self._failures[session_id] = (failures + 1, self._clock.now() + wait)
-            _logger.exception("Session %s keeps a container, next try in %s", session_id, wait)
+            self._failures[owner] = (failures + 1, self._clock.now() + wait)
+            what = "An abandoned network" if owner is None else f"A container of {owner}"
+            _logger.exception("%s is not removed yet, next try in %s", what, wait)
         else:
-            self._failures.pop(session_id, None)
+            self._failures.pop(owner, None)
 
     def remove_finished(self) -> None:
         ended = [found for found in self._execution.list_managed_containers() if not found.running]
@@ -92,12 +93,6 @@ class ContainerCleanup:
         for session_id in known:
             with _logged(session_id):
                 self._sessions.change_containers(session_id, self._remove_ended)
-        others = [found for found in ended if found.session_id not in known]
-        for found in others:
-            if found.id in self._left_over:
-                with _logged(found.session_id):
-                    self._execution.remove_container(found.id)
-        self._left_over |= {found.id for found in others}
 
     def _remove_ended(self, session: Session) -> None:
         if session.state in _READING:

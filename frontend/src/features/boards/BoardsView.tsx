@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { matchesSearch } from '@/domain/keys';
 import { TaskDetailsDialog } from '@/features/task-details/TaskDetailsDialog';
@@ -13,6 +13,7 @@ import { BoardGroupingButtons, BoardTasks, type BoardGrouping } from './BoardPar
 import { useBoardsStore } from '@/store/boards';
 
 export interface BoardsViewProps {
+  back?: ReactNode;
   boardId: string | null;
   taskId?: string;
   onSelectBoard: (id: string) => void;
@@ -44,7 +45,7 @@ function useStoryCollapse(boardStories: readonly Story[]) {
   return { collapsedStories, allCollapsed, toggleStory, toggleAllStories };
 }
 
-export function BoardsView({ boardId, taskId, onSelectBoard, onOpenRun }: BoardsViewProps) {
+export function BoardsView({ back, boardId, taskId, onSelectBoard, onOpenRun }: BoardsViewProps) {
   const { stories, tasks, unarchiveBoard } = useBoardsStore();
   const [detailsTaskId, setDetailsTaskId] = useState<string | null>(null);
   const [groupBy, setGroupBy] = useState<BoardGrouping>('stories');
@@ -81,6 +82,7 @@ export function BoardsView({ boardId, taskId, onSelectBoard, onOpenRun }: Boards
 
   return (
     <div className="space-y-4">
+      {back}
       <PageHeader title="Boards" actions={<BoardGroupingButtons groupBy={groupBy} onChange={setGroupBy} />} />
 
       <ActiveBoardTabs

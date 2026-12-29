@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import type { ProjectClone } from '@/domain/newProject';
 import type { Run } from '@/domain/types';
-import { INITIAL_MANAGERS } from '@/mocks/managers';
 import { PROJECT_DOCS } from '@/mocks/projectDocs';
 import { MANAGER_BOT_RUNS } from '@/mocks/hiddenRuns';
 import { INITIAL_RUNS } from '@/mocks/mockData';
@@ -48,6 +47,7 @@ import { MOCK_INSIGHTS } from './slices/insights';
 import { useMockIssues } from './slices/issues';
 import { useMockLibrary } from './slices/library';
 import { useMockLimits } from './slices/limits';
+import { useMockManagers } from './slices/managers';
 import { useMockNotes } from './slices/notes';
 import { useMockProfiles } from './slices/profiles';
 import { useMockProjects } from './slices/projects';
@@ -82,6 +82,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
     nextKey,
   });
   const designs = useMockDesigns();
+  const managers = useMockManagers();
   const issues = useMockIssues({ ...boards.store, runs: runs.store.runs, nextKey });
   const inbox = useMockInbox({
     projects: projectList,
@@ -113,7 +114,6 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
     provideProjects(projects.store),
     provideProjectDocs(MOCK_PROJECT_DOCS),
     provideRuns(runs.store),
-    provideManagers(MOCK_MANAGERS),
     provideLimits(limits.store),
     provideProfiles(profiles),
     provideNotes(notes.store),
@@ -136,10 +136,10 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
     provideRunPlans(MOCK_RUN_PLANS),
     provideDemoControls(demo.store),
     provideRunDecisions(RUN_DECISIONS),
+    provideManagers(managers.store),
   ];
 }
 
-const MOCK_MANAGERS = { managers: INITIAL_MANAGERS };
 const MOCK_PROJECT_DOCS = { projectDocs: PROJECT_DOCS };
 const MOCK_RUN_PLANS = { planOf: mockPlanOf };
 const RUN_DECISIONS = { journals: RUN_JOURNALS };

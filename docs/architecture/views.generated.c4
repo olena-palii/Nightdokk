@@ -50,6 +50,7 @@ model {
   nightdokk.control.services.background -[importsModule]-> nightdokk.control.services.limits 'LimitScheduler'
   nightdokk.control.services.background -[importsModule]-> nightdokk.control.services.stopping 'StoppingError'
   nightdokk.control.services.background -[importsModule]-> nightdokk.control.services.nodeWatch 'NodeWatch'
+  nightdokk.control.services.sessionHost -[importsModule]-> nightdokk.control.services.containersInUse 'ContainersInUse'
   nightdokk.control.services.logReaders -[importsModule]-> nightdokk.control.services.sessionHost 'SessionHost, Spawn'
   nightdokk.control.services.logArchive -[importsModule]-> nightdokk.control.services.streamFiles 'archive_stream'
   nightdokk.control.services.logArchive -[importsModule]-> nightdokk.control.services.sessionHost 'SessionHost'

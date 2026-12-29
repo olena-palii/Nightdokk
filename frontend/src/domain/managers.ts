@@ -40,6 +40,10 @@ export interface Manager {
   proofs: readonly Proof[];
 }
 
+export function currentWave(waves: readonly PlanWave[]): PlanWave | null {
+  return waves.find((wave) => wave.rows.some((row) => row.state !== 'done')) ?? null;
+}
+
 export type ManagerState = 'needs_you' | 'failed' | 'working' | 'waiting';
 
 export function managerState(waves: readonly PlanWave[]): ManagerState {
@@ -51,4 +55,10 @@ export function managerState(waves: readonly PlanWave[]): ManagerState {
 
 export function criterionDone(criterion: DoneCriterion, proofs: readonly Proof[]): boolean {
   return criterion.done === true || proofs.some((proof) => proof.id === criterion.proofId && proof.state === 'proven');
+}
+
+const PROOF_ORDER: Record<Proof['state'], number> = { review: 0, missing: 1, proven: 2 };
+
+export function reviewFirst(proofs: readonly Proof[]): Proof[] {
+  return [...proofs].sort((a, b) => PROOF_ORDER[a.state] - PROOF_ORDER[b.state]);
 }

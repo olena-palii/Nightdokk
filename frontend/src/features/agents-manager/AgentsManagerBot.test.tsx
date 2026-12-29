@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { AgentsManagerBot } from './AgentsManagerBot';
+import { askSuggested } from '@/test/askSuggested';
 
 function renderBot(activeRunId: string | null) {
   render(
@@ -22,7 +23,7 @@ describe('AgentsManagerBot', () => {
     expect(screen.getByText('15 need you')).toBeInTheDocument();
     expect(screen.getByText('4 running · 15 need you')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Costs' }));
+    askSuggested('Costs');
     expect(screen.getByText(/Close to its limit: run-102/)).toBeInTheDocument();
 
     ask('pause');
@@ -44,10 +45,10 @@ describe('AgentsManagerBot', () => {
 
   it('focuses on the open run and leaves merging to you', () => {
     renderBot('run-103');
-    fireEvent.click(screen.getByRole('button', { name: 'Why sent back?' }));
+    askSuggested('Why sent back?');
     expect(screen.getByText(/Two parser tests failed on empty rows/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Ready to merge?' }));
+    askSuggested('Ready to merge?');
     expect(screen.getByText(/Nothing blocks PR #218.*Merging is your decision/)).toBeInTheDocument();
 
     ask('request changes: Name the column in the error');
@@ -62,7 +63,7 @@ describe('AgentsManagerBot', () => {
   ])('resolves a conflict of %s in the same round as the changes you ask for', (runId, reason) => {
     renderBot(runId);
     ask('request changes: Rename the column');
-    fireEvent.click(screen.getByRole('button', { name: 'Why sent back?' }));
+    askSuggested('Why sent back?');
     const answer = screen.getAllByText(/Rename the column/).at(-1);
     expect(answer).toHaveTextContent(reason);
   });

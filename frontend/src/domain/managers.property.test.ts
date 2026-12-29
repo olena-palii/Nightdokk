@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { criterionDone, managerState } from './managers';
+import { criterionDone, currentWave, managerState, reviewFirst } from './managers';
 import { planWaves } from './planWaves';
 import type { BoardColumn, BoardTask } from './types';
 
@@ -28,6 +28,36 @@ describe('a part of Done when', () => {
       fc.property(fc.constantFrom('proven', 'review', 'missing'), fc.constantFrom('a', 'b'), (state, proofId) => {
         expect(criterionDone({ text: '', proofId }, [{ ...proof, state }])).toBe(proofId === 'a' && state === 'proven');
         expect(criterionDone({ text: '', done: true, proofId }, [{ ...proof, state }])).toBe(true);
+      }),
+    );
+  });
+});
+
+describe('the current wave', () => {
+  it('is the first one with unfinished work', () => {
+    fc.assert(
+      fc.property(fc.array(columns, { maxLength: 4 }), (all) => {
+        const tasks = all.flatMap((wave, number) => wave.map((column, index) => task(`A-${String(number)}-${String(index)}`, column)));
+        const planned = all.map((wave, number) => ({
+          tasks: wave.map((_, index) => ({ ticket: `A-${String(number)}-${String(index)}` })),
+        }));
+        const first = all.findIndex((wave) => wave.some((column) => column !== 'done'));
+        expect(currentWave(planWaves(planned, tasks, new Map()))?.number).toBe(first < 0 ? undefined : first + 1);
+      }),
+    );
+  });
+});
+
+describe('proofs', () => {
+  it('stand with the ones that wait for you first, and none is lost', () => {
+    const states = ['review', 'missing', 'proven'] as const;
+    fc.assert(
+      fc.property(fc.array(fc.constantFrom(...states)), (all) => {
+        const proofs = all.map((state, index) => ({ id: String(index), state, title: '', refs: '', claim: '', evidence: null }));
+        const shown = reviewFirst(proofs);
+        expect(shown.map(({ id }) => id).sort()).toEqual(proofs.map(({ id }) => id).sort());
+        const order = shown.map(({ state }) => states.indexOf(state));
+        expect(order).toEqual([...order].sort((a, b) => a - b));
       }),
     );
   });

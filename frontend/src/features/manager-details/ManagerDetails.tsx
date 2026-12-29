@@ -1,11 +1,51 @@
 import type { Manager } from '@/domain/managers';
+import type { ManagerTab } from '@/domain/route';
+import { ProofTab } from '@/features/manager-proof/ProofTab';
 import { RecordLink } from '@/features/linked-text/LinkedText';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
 import { useBoardsStore } from '@/store/boards';
-import { Button, Panel, Portrait, SPLIT_ROOM, useMediaQuery } from '@/ui';
+import { Button, Panel, Portrait, SPLIT_ROOM, Tabs, useKeptScroll, useMediaQuery, type TabItem } from '@/ui';
 import { ManagerOverview } from './ManagerOverview';
+import { PlanTab } from './PlanTab';
 
-export function ManagerDetails({ manager, onClose }: { manager: Manager; onClose: () => void }) {
+const TABS: readonly TabItem<ManagerTab>[] = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'plan', label: 'Plan' },
+  { id: 'proof', label: 'Proof of work' },
+];
+
+interface OpenTab {
+  manager: Manager;
+  tab: ManagerTab;
+  proofId?: string;
+}
+
+function TabContent({ manager, tab, proofId }: OpenTab) {
+  switch (tab) {
+    case 'overview':
+      return <ManagerOverview manager={manager} />;
+    case 'plan':
+      return <PlanTab manager={manager} />;
+    case 'proof':
+      return <ProofTab manager={manager} proofId={proofId} />;
+  }
+}
+
+function TabPanel(open: OpenTab) {
+  const scroll = useKeptScroll(`${open.manager.id}-${open.tab}`, open.proofId !== undefined);
+  return (
+    <div {...scroll} role="tabpanel" aria-label={open.tab} className="relative min-h-0 flex-1 overflow-y-auto px-5 py-5">
+      <TabContent {...open} />
+    </div>
+  );
+}
+
+interface ManagerDetailsProps extends OpenTab {
+  onTabChange: (tab: ManagerTab) => void;
+  onClose: () => void;
+}
+
+export function ManagerDetails({ manager, tab, proofId, onTabChange, onClose }: ManagerDetailsProps) {
   const { boards } = useBoardsStore();
   const board = boards.find((item) => item.id === manager.boardId);
   const Title = useMediaQuery(SPLIT_ROOM) ? 'h2' : 'h1';
@@ -30,9 +70,8 @@ export function ManagerDetails({ manager, onClose }: { manager: Manager; onClose
           ) : null}
         </p>
       </header>
-      <div className="relative min-h-0 flex-1 overflow-y-auto border-t border-divider px-5 py-5">
-        <ManagerOverview manager={manager} />
-      </div>
+      <Tabs label="Manager details" tabs={TABS} value={tab} onChange={onTabChange} className="shrink-0 px-3" />
+      <TabPanel key={`${manager.id}-${tab}`} manager={manager} tab={tab} proofId={proofId} />
     </Panel>
   );
 }

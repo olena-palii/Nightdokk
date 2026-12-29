@@ -21,7 +21,8 @@ def podman_calls(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     calls = tmp_path / "podman-calls"
     binary = tmp_path / "bin" / "podman"
     binary.parent.mkdir()
-    binary.write_text(f'#!/bin/sh\necho "$@" >> "{calls}"\necho "[]"\n', encoding="utf-8")
+    listing = '[ "$1" = network ] || echo "[]"'
+    binary.write_text(f'#!/bin/sh\necho "$@" >> "{calls}"\n{listing}\n', encoding="utf-8")
     binary.chmod(0o755)
     monkeypatch.setenv("PATH", f"{binary.parent}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setenv("NIGHTDOKK_SESSION_IMAGE", "image")
@@ -51,9 +52,10 @@ def test_each_copy_only_looks_for_its_own_containers(tmp_path: Path, podman_call
         start_copy(tmp_path / name / "dock.db")
         asked.append(set(podman_calls.read_text(encoding="utf-8").splitlines()))
         podman_calls.unlink()
-    (first,), (second,), (first_again,) = asked
-    assert "label=nightdokk.instance_id=" in first
-    assert first != second
+    first, second, first_again = asked
+    assert {call.split()[0] for call in first} == {"ps", "network"}
+    assert all("label=nightdokk.instance_id=" in call for call in first | second)
+    assert first.isdisjoint(second)
     assert first == first_again
 
 
@@ -150,12 +152,13 @@ def test_a_second_code_folder_keeps_the_project_and_the_containers(
 
     (project,) = projects_seen_by(other_code, {**database, "NIGHTDOKK_PROJECT_DIR": str(home)})
     assert (project["name"], project["repo_path"]) == ("Nightdokk", str(home))
-    (asked,) = set(podman_calls.read_text(encoding="utf-8").splitlines())
-    assert "label=nightdokk.instance_id=" in asked
+    asked = set(podman_calls.read_text(encoding="utf-8").splitlines())
+    assert asked
+    assert all("label=nightdokk.instance_id=" in call for call in asked)
     podman_calls.unlink()
 
     assert projects_seen_by(own_code, database) == [project]
-    assert set(podman_calls.read_text(encoding="utf-8").splitlines()) == {asked}
+    assert set(podman_calls.read_text(encoding="utf-8").splitlines()) == asked
 
 
 @pytest.mark.usefixtures("podman_calls")
