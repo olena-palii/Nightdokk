@@ -33,9 +33,9 @@ export function sessionsRoute(tab: SessionTab, runId: string | null = null): Ext
 
 export type PrototypeRoute =
   | AttentionRoute
-  | { page: 'agents'; tab: AgentTab; runId: string | null; detailTab: DetailTab; target?: 'plan' }
-  | { page: 'sessions'; tab: SessionTab; runId: string | null; detailTab: DetailTab; target?: 'plan' }
-  | { page: 'run'; runId: string; tab: DetailTab | null; target?: 'plan' }
+  | { page: 'agents'; tab: AgentTab; runId: string | null; detailTab: DetailTab }
+  | { page: 'sessions'; tab: SessionTab; runId: string | null; detailTab: DetailTab }
+  | { page: 'run'; runId: string; tab: DetailTab | null }
   | { page: 'stages'; stageKey: null; profile?: string }
   | { page: 'stages'; stageKey: string; version?: string }
   | { page: 'managers'; managerId: string | null }
@@ -66,11 +66,12 @@ const MAIN_BRANCH = 'main';
 
 type RouteParts = readonly (string | undefined)[];
 
+const planAware = (tab: string | undefined, section: string | undefined) => (tab === 'overview' && section === 'plan' ? 'plan' : tab);
+
 function openedRun([runId, detailTab, section]: RouteParts, fallback: DetailTab) {
   return {
     runId: runId || null,
-    detailTab: oneOf(detailTabs, detailTab, fallback),
-    target: detailTab === 'overview' && section === 'plan' ? ('plan' as const) : undefined,
+    detailTab: oneOf(detailTabs, planAware(detailTab, section), fallback),
   };
 }
 
@@ -103,8 +104,7 @@ const routeParsers = new Map<string, (parts: RouteParts) => PrototypeRoute>([
         ? {
             page: 'run',
             runId: a,
-            tab: detailTabs.find((id) => id === b) ?? null,
-            target: b === 'overview' && c === 'plan' ? 'plan' : undefined,
+            tab: detailTabs.find((id) => id === planAware(b, c)) ?? null,
           }
         : { page: 'agents', tab: 'orchestrators', runId: null, detailTab: 'chat' },
   ],
@@ -174,14 +174,14 @@ export function parseRoute(hash: string): PrototypeRoute {
 type RouteOf<P extends PrototypeRoute['page']> = Extract<PrototypeRoute, { page: P }>;
 
 function runListParts(route: RouteOf<'agents' | 'sessions'>): (string | null)[] {
-  return [route.tab, route.runId, route.runId ? route.detailTab : null, route.target ?? null];
+  return [route.tab, route.runId, route.runId ? route.detailTab : null];
 }
 
 const routeFormatters: { [P in PrototypeRoute['page']]: (route: RouteOf<P>) => (string | null)[] } = {
   attention: () => ['inbox'],
   agents: (route) => ['agents', ...runListParts(route)],
   sessions: (route) => ['sessions', ...runListParts(route)],
-  run: (route) => ['run', route.runId, route.tab, route.target ?? null],
+  run: (route) => ['run', route.runId, route.tab],
   stages: (route) => {
     if (route.stageKey !== null) return ['stages', route.stageKey, route.version ?? null];
     return route.profile ? ['stages', 'profile', route.profile] : ['stages'];

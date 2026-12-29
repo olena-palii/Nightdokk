@@ -20,11 +20,10 @@ export interface FullPageReviewViewProps {
   tab: DetailTab;
   onTabChange: (tab: DetailTab) => void;
   backLabel?: string;
-  pinNavigation?: boolean;
   onBack: () => void;
 }
 
-export function FullPageReviewView({ runId, tab, onTabChange, backLabel = 'agents', pinNavigation, onBack }: FullPageReviewViewProps) {
+export function FullPageReviewView({ runId, tab, onTabChange, backLabel = 'agents', onBack }: FullPageReviewViewProps) {
   const { runs } = useRunsStore();
   const review = useReviewDraft(runId);
   const run = runs.find(({ id }) => id === runId);
@@ -41,7 +40,7 @@ export function FullPageReviewView({ runId, tab, onTabChange, backLabel = 'agent
   const summary = decisionSummary(run, tab) ?? finishedNote(run);
 
   return (
-    <div className="run-full-view flex h-full min-h-0 flex-col gap-3" data-pinned-navigation={pinNavigation ? 'true' : undefined}>
+    <div className="run-full-view flex h-full min-h-0 flex-col gap-3">
       <BackRow destination={backLabel} onBack={onBack} trailing={<PageHeadTrailing />} />
       <RunSections
         session={run.kind === 'job'}

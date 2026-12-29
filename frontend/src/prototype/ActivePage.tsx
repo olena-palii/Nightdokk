@@ -71,16 +71,16 @@ function useRunListProps<R extends RouteOfPage['agents' | 'sessions']>(route: R,
   return {
     selectedRunId: route.runId,
     detailTab: route.detailTab,
-    onTabChange: (tab: R['tab']) => navigate({ ...route, tab, runId: null, target: undefined } as PrototypeRoute),
+    onTabChange: (tab: R['tab']) => navigate({ ...route, tab, runId: null } as PrototypeRoute),
     onSelectRun: (runId: string | null, tab?: DetailTab) => {
       if (runId && !besideList) {
         navigate({ page: 'run', runId, tab: tab ?? null });
         return;
       }
       const previousTab = !route.runId && backRoute.page === route.page ? backRoute.detailTab : route.detailTab;
-      navigate({ ...route, runId, detailTab: tab ?? previousTab, target: undefined });
+      navigate({ ...route, runId, detailTab: tab ?? previousTab });
     },
-    onDetailTabChange: (detailTab: DetailTab) => navigate({ ...route, detailTab, target: undefined }),
+    onDetailTabChange: (detailTab: DetailTab) => navigate({ ...route, detailTab }),
     onOpenFullPage: (runId: string) => navigate({ page: 'run', runId, tab: defaultTab(runId) }),
   };
 }
@@ -106,15 +106,14 @@ function RunPage({ route, nav: { replace, backRoute, goBack, defaultTab } }: Pag
   const besideList = useMediaQuery(SPLIT_ROOM);
   const backToList = () => {
     if (!besideList && (backRoute.page === 'agents' || backRoute.page === 'sessions') && backRoute.runId)
-      replace({ ...backRoute, runId: null, target: undefined });
+      replace({ ...backRoute, runId: null });
     else goBack();
   };
   return (
     <FullPageReviewView
       runId={route.runId}
       tab={route.tab ?? defaultTab(route.runId)}
-      onTabChange={(tab) => replace({ ...route, tab, target: undefined })}
-      pinNavigation={route.target === 'plan'}
+      onTabChange={(tab) => replace({ ...route, tab })}
       backLabel={routeLabel(backRoute)}
       onBack={backToList}
     />
@@ -201,8 +200,7 @@ function BoardsPage({ route, nav: { navigate, defaultTab } }: PageProps<'boards'
       taskId={route.taskId}
       onSelectBoard={(boardId) => navigate({ page: 'boards', boardId })}
       onOpenRun={(runId, target) => {
-        if (target === 'report') navigate({ page: 'run', runId, tab: 'report' });
-        else navigate({ page: 'run', runId, tab: target === 'plan' ? 'overview' : defaultTab(runId), target });
+        navigate({ page: 'run', runId, tab: target ?? defaultTab(runId) });
       }}
     />
   );

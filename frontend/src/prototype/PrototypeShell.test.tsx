@@ -10,20 +10,16 @@ describe('PrototypeApp', () => {
     window.location.hash = '';
   });
 
-  it('opens a board plan from Overview on the Plan tab and returns to the board', async () => {
+  it('opens a board plan at once on the Plan tab and returns to the board', async () => {
     window.location.hash = '#/boards/brd-1';
     render(<PrototypeApp />);
     const card = screen.getByRole('group', { name: 'Extract AI Limits header widget' });
     expect(within(card).queryByRole('link', { name: /Download/ })).toBeNull();
     fireEvent.click(within(card).getByRole('button', { name: 'PLAN.md' }));
-    expect(screen.getByRole('tab', { name: 'Overview', selected: true })).toBeVisible();
-    const plan = screen.getByRole('region', { name: 'Plan' });
-    expect(plan).toHaveFocus();
-    expect(plan).not.toHaveTextContent('Extract the AI Limits widget from the header');
-    fireEvent.click(within(plan).getByRole('button', { name: 'Open plan' }));
     expect(screen.getByRole('tab', { name: 'Plan', selected: true })).toBeVisible();
     expect(screen.getByRole('list', { name: 'What to do' })).toHaveTextContent('Extract the AI Limits widget from the header');
     fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+    expect(screen.queryByRole('region', { name: 'Plan' })).not.toBeInTheDocument();
     fireEvent.click(within(screen.getByRole('region', { name: 'Artifacts' })).getByRole('button', { name: 'PLAN.md' }));
     expect(screen.getByRole('tab', { name: 'Plan', selected: true })).toBeVisible();
     await pressBack('← Back to Boards');
@@ -57,7 +53,6 @@ describe('PrototypeApp', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Approve plan' }));
     const queued = screen.getByRole('group', { name: 'Add Full-Page Review gallery page' });
     fireEvent.click(within(queued).getByRole('button', { name: 'PLAN.md' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Open plan' }));
     const todo = within(screen.getByRole('list', { name: 'What to do' }));
     expect(todo.getAllByRole('listitem').map((step) => step.textContent)).toEqual(steps);
     const answers = within(screen.getByRole('region', { name: 'Planning answers' }));
