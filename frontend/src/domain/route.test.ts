@@ -37,8 +37,9 @@ describe('routes', () => {
   it.each([
     ['#/agents/sessions', '#/sessions/active'],
     ['#/agents/sessions/run-104/effort', '#/sessions/active/run-104/effort'],
-    ['#/agents/sessions/run-104/overview/plan', '#/sessions/active/run-104/overview/plan'],
-  ])('reads the old address %s as the Sessions page', (old, now) => {
+    ['#/agents/sessions/run-104/overview/plan', '#/sessions/active/run-104/plan'],
+    ['#/run/run-104/overview/plan', '#/run/run-104/plan'],
+  ])('reads the old address %s as %s', (old, now) => {
     expect(formatRoute(parseRoute(old))).toBe(now);
   });
 
