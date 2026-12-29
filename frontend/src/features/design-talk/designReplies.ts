@@ -91,6 +91,13 @@ function withAnswer(text: string, section: DesignSection, answer: string): strin
 
 export const reopenedReply = ({ id }: Design) => `I reopened ${id}. What should I change?`;
 
+function wordlessReply({ text }: Prompt, { design, lastReply }: TalkContext): string | null {
+  if (/[\p{L}\p{N}]/u.test(text)) return null;
+  if (waitsForReason(lastReply)) return ASK_WHY;
+  const [next] = design.status === 'idea' ? openQuestions(design) : [];
+  return `I can read only words here, so I changed nothing. ${next ? next.ask : 'What should I change?'}`;
+}
+
 function reopenReply(prompt: Prompt, { design, moveTo }: TalkContext): string | null {
   const status = reopenStatus(design);
   if (!status) return null;
@@ -143,5 +150,7 @@ function changeReply(prompt: Prompt, { design, manager, write }: TalkContext): s
 
 export function designReply(prompt: string, context: TalkContext): string {
   const read = readPrompt(prompt);
-  return firstReply(read, context, [reopenReply, cancelReply, answerReply, startReply, finishReply], (talk) => changeReply(read, talk));
+  return firstReply(read, context, [wordlessReply, reopenReply, cancelReply, answerReply, startReply, finishReply], (talk) =>
+    changeReply(read, talk),
+  );
 }
