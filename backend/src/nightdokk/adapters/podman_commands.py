@@ -64,9 +64,9 @@ def follow_within(arguments: tuple[str, ...], seconds: float | None) -> Iterator
             process.kill()
 
         timer = None if seconds is None else threading.Timer(seconds, give_up)
-        if timer is not None:
-            timer.start()
         try:
+            if timer is not None:
+                timer.start()
             yield from process.stdout
             status = process.wait()
             if expired.is_set():

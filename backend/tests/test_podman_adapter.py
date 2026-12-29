@@ -7,6 +7,7 @@ from collections.abc import Generator, Iterator
 from dataclasses import replace
 from functools import partial
 from pathlib import Path, PurePosixPath
+from threading import Timer
 from time import monotonic
 from uuid import UUID, uuid4
 
@@ -277,6 +278,22 @@ def test_a_proxy_whose_log_hangs_is_given_up(tmp_path: Path) -> None:
     begun = monotonic()
     with pytest.raises(NodeTimeoutError):
         list(follow_within((str(podman), "logs"), 0.2))
+    assert monotonic() - begun < 30
+
+
+def test_a_log_program_ends_when_its_time_limit_cannot_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(_: Timer) -> None:
+        raise RuntimeError("can't start new thread")
+
+    monkeypatch.setattr(Timer, "start", refuse)
+    podman = tmp_path / "podman"
+    podman.write_text("#!/bin/sh\nexec sleep 40\n")
+    podman.chmod(0o755)
+    begun = monotonic()
+    with pytest.raises(RuntimeError, match="can't start new thread"):
+        list(follow_within((str(podman), "logs"), 60))
     assert monotonic() - begun < 30
 
 
