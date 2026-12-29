@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { useExperimentsStore } from '@/store/experiments';
 import { PreventionManagerBot } from './PreventionManagerBot';
+import { askSuggested } from '@/test/askSuggested';
 
 function Measures() {
   const added = useExperimentsStore().experiments.filter((item) => item.title === 'Enforce contrast check');
@@ -21,7 +22,7 @@ describe('PreventionManagerBot', () =>
     fireEvent.click(screen.getByRole('button', { name: 'Open Prevention Manager' }));
     expect(screen.getByRole('dialog', { name: 'Prevention Manager' })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Top recurring' }));
+    askSuggested('Top recurring');
     expect(screen.getByText(/Recurring tags needing stronger prevention:/)).toHaveTextContent(/: contrast, ui-tokens\.$/);
 
     const input = screen.getByLabelText('Ask Prevention Manager');

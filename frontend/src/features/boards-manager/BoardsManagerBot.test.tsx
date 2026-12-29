@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { useBoardsStore } from '@/store/boards';
 import { BoardsManagerBot } from './BoardsManagerBot';
+import { askSuggested } from '@/test/askSuggested';
 
 function AddedTasks() {
   const added = useBoardsStore().tasks.filter((task) => task.title === 'Audit contrast tokens');
@@ -23,10 +24,10 @@ describe('BoardsManagerBot', () => {
     const dialog = screen.getByRole('dialog', { name: 'Boards Manager' });
     expect(dialog).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Summarize board' }));
+    askSuggested('Summarize board');
     expect(screen.getByText(/Prototype Refactor \(Nightdokk\): \d+ stories/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Blockers' }));
+    askSuggested('Blockers');
     expect(screen.getByText(/Blockers on Prototype Refactor \(Nightdokk\)/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Close Boards Manager' }));
@@ -56,7 +57,7 @@ describe('BoardsManagerBot', () => {
       </PrototypeStoreProvider>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Summarize board' }));
+    askSuggested('Summarize board');
     expect(screen.getByText(/Prototype Refactor \(Nightdokk\): \d+ stories/)).toBeInTheDocument();
 
     rerender(

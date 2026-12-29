@@ -4,6 +4,7 @@ import { PrototypeStoreProvider } from '@/prototype/store';
 import { useBoardsStore } from '@/store/boards';
 import { useInboxStore } from '@/store/inbox';
 import { InboxManagerBot } from './InboxManagerBot';
+import { askSuggested } from '@/test/askSuggested';
 
 function Stored() {
   const { boards, stories, tasks } = useBoardsStore();
@@ -39,7 +40,7 @@ describe('InboxManagerBot', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open Inbox Manager' }));
     expect(screen.getByRole('dialog', { name: 'Inbox Manager' })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Summarize inbox' }));
+    askSuggested('Summarize inbox');
     expect(screen.getByText(/2 inbox items waiting:/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Close Inbox Manager' }));
@@ -54,7 +55,7 @@ describe('InboxManagerBot', () => {
       </PrototypeStoreProvider>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Auto-triage top' }));
+    askSuggested('Auto-triage top');
     expect(screen.getByText(/Triaged "Add keyboard shortcut/)).toBeInTheDocument();
     expect(stored('Inbox')).toEqual(['inb-2']);
     expect(stored('Tasks')).toContain('Add keyboard shortcut (Cmd+K) for quick feature-flag toggle in dev mode');
