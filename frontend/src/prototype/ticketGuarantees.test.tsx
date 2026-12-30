@@ -5,7 +5,7 @@ import { canCancelRun } from '@/domain/runState';
 import { runIdsOf, taskRun } from '@/domain/tasks';
 import { groupParts, parentsOf } from '@/domain/tickets';
 import { ticketBook } from '@/domain/ticketBook';
-import { boardColumns, type BoardColumn, type BoardTask, type Run } from '@/domain/types';
+import { boardColumns, type BoardColumn, type BoardTask, type Run, type StatusChange } from '@/domain/types';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { useBoardsStore } from '@/store/boards';
 import { useRunsStore } from '@/store/runs';
@@ -125,6 +125,21 @@ function checkRun(key: string, run: Run, column: BoardColumn): void {
   if (column === 'done') expect(run.pr?.state, `${key} is Done`).toBe('merged');
 }
 
+const checkedHistories = new WeakSet<readonly StatusChange[]>();
+
+function checkHistory({ key, history = [] }: BoardTask, column: BoardColumn): void {
+  expect(history.at(-1)?.to, `the history of ${key} ends in another status`).toBe(column);
+  if (checkedHistories.has(history)) return;
+  checkedHistories.add(history);
+  expect(history.map(({ from }) => from)).toEqual([null, ...history.slice(0, -1).map(({ to }) => to)]);
+  for (const { at, by, reason } of history) {
+    expect(at).toMatch(/^\d{4}-\d\d-\d\d \d\d:\d\d$/);
+    expect(by, `${key} has a change without an author`).not.toBe('');
+    expect(reason.trim(), `${key} has a change without a reason`).not.toBe('');
+    expect(reason.trim()).not.toMatch(/^(was|is|done|can)\b|Waits for$/);
+  }
+}
+
 function checkGuarantees(stores: Stores): void {
   const { tickets, runs } = stores;
   checkLinks(stores);
@@ -144,6 +159,7 @@ function checkGuarantees(stores: Stores): void {
       parts: parts.map(columnOf),
       blocked: [ticket, ...parentsOf(ticket, byId)].some(({ waitsFor }) => waitsFor.some((id) => open.has(id))),
     });
+    checkHistory(ticket, column);
     const run = taskRun(ticket, runsById);
     if (run) checkRun(key, run, column);
     if (run && canCancelRun(run)) expect(parts.length, `${key} has parts and an active run`).toBe(0);
