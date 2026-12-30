@@ -50,7 +50,7 @@ it('opens a related task in full view from full view, and in the pane from the p
   goTo('#/boards/brd-1');
   fireEvent.click(screen.getByRole('button', { name: 'Add Full-Page Review gallery page' }));
   const pane = within(screen.getByRole('region', { name: 'Details of Add Full-Page Review gallery page' }));
-  fireEvent.click(pane.getByRole('tab', { name: 'Relations' }));
+  fireEvent.click(pane.getByRole('tab', { name: /^Relations/ }));
   fireEvent.click(pane.getByRole('button', { name: 'Add Playwright visual smoke test' }));
   expect(screen.getByRole('region', { name: 'Details of Add Playwright visual smoke test' })).toBeVisible();
   expect(window.location.hash).toMatch(/^#\/boards/);

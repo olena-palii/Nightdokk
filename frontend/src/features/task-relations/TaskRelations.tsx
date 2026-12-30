@@ -23,7 +23,8 @@ function AddRelation({ relations }: { relations: readonly Relation[] }) {
   const relation = options.find(({ id }) => id === chosen) ?? options.find(({ id }) => id === 'depends-on') ?? options[0];
   if (!relation) return null;
   return (
-    <div className="space-y-1.5 border-t border-divider pt-4">
+    <section aria-label="Add a relation" className="space-y-1.5">
+      <h3 className="text-style-subheading">Add a relation</h3>
       <KeyForm
         label="Key of the ticket"
         submitLabel="Add"
@@ -44,7 +45,7 @@ function AddRelation({ relations }: { relations: readonly Relation[] }) {
         }
       />
       <p className="text-style-caption">{relation.hint}</p>
-    </div>
+    </section>
   );
 }
 

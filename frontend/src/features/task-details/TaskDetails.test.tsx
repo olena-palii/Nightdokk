@@ -29,7 +29,7 @@ const KINDS: Record<Relation, string> = {
 
 function openRelations(title: string) {
   const details = openDetails(title);
-  fireEvent.click(within(details).getByRole('tab', { name: 'Relations' }));
+  fireEvent.click(within(details).getByRole('tab', { name: /^Relations/ }));
   return details;
 }
 
@@ -53,6 +53,52 @@ describe('task details', () => {
 
     const dependency = openRelations('Reject mixed-currency CSV rows');
     expect(within(within(dependency).getByRole('region', { name: 'Blocks' })).getByText('GC-6')).toBeInTheDocument();
+  });
+
+  it('shows the status of each related task as on the board, and follows its changes', () => {
+    renderBoard('brd-2');
+    const title = 'Fix rounding on multi-currency statement exports';
+    const blocked = () => within(within(openRelations('Reject mixed-currency CSV rows')).getByRole('region', { name: 'Blocks' }));
+    expect(blocked().getByRole('listitem')).toHaveTextContent('Waiting');
+    chooseValue(within(openDetails(title)).getByRole('combobox', { name: `Status of ${title}` }), 'review');
+    expect(blocked().getByRole('listitem')).toHaveTextContent('Review');
+  });
+
+  it.each([
+    { state: 'waiting while another task blocks it', opened: 'Highlight P0/P1 findings in decision rail', shown: /ND-16.*Waiting$/ },
+    { state: 'ready once nothing blocks it', opened: 'Status filter chips for Obsidian notes', shown: /ND-24.*Ready$/ },
+  ])('shows a related task as $state', ({ opened, shown }) => {
+    renderBoard('brd-1');
+    const blocks = within(openRelations(opened)).getByRole('region', { name: 'Blocks' });
+    expect(within(blocks).getByRole('listitem')).toHaveTextContent(shown);
+  });
+
+  it('shows an issue as open or resolved, not with the status of the task that fixes it', () => {
+    renderBoard('brd-1');
+    const found = within(within(openRelations('Extract AI Limits header widget')).getByRole('region', { name: 'Issues found' }));
+    const [open, resolved] = found.getAllByRole('listitem');
+    expect(resolved).toHaveTextContent(/ND-35.*Resolved$/);
+    expect(open).toHaveTextContent(/ND-36.*Open$/);
+  });
+
+  it('lists stories first, then tasks from the nearest to done to the furthest, then done ones, each by number', () => {
+    renderBoard('brd-1');
+    const details = openRelations('Extract AI Limits header widget');
+    for (const key of ['ND-10', 'ND-8', 'ND-27', 'ND-33', 'ND-7', 'ND-5', 'ND-9']) relate(details, 'Related to', key);
+    const rows = within(within(details).getByRole('region', { name: 'Related to' })).getAllByRole('listitem');
+    expect(rows.map((row) => /ND-\d+/.exec(row.textContent)?.[0])).toEqual(['ND-9', 'ND-7', 'ND-33', 'ND-27', 'ND-8', 'ND-5', 'ND-10']);
+  });
+
+  it('counts the relations of every kind on the tab, and follows what is added and removed', () => {
+    renderBoard('brd-2');
+    const details = openRelations('Show account names in transfers');
+    const tab = within(details).getByRole('tab', { name: /^Relations/ });
+    expect(tab).toHaveTextContent(/^Relations1$/);
+    relate(details, 'Depends on', 'GC-6');
+    relate(details, 'Related to', 'GC-5');
+    expect(tab).toHaveTextContent(/^Relations3$/);
+    fireEvent.click(within(details).getByRole('button', { name: 'Stop waiting for GC-6' }));
+    expect(tab).toHaveTextContent(/^Relations2$/);
   });
 
   it('refuses a task that waits for itself and a dependency that makes a circle', () => {
@@ -131,7 +177,7 @@ describe('task details', () => {
 
     const second = screen.getByRole('region', { name: 'Details of Unify hover colors on secondary buttons' });
     expect(screen.queryByRole('region', { name: 'Details of Add Playwright visual smoke test' })).not.toBeInTheDocument();
-    fireEvent.click(within(second).getByRole('tab', { name: 'Relations' }));
+    fireEvent.click(within(second).getByRole('tab', { name: /^Relations/ }));
     expect(screen.getByRole('tab', { name: /^Prototype Refactor/, selected: true })).toBeInTheDocument();
     fireEvent.click(within(second).getByRole('button', { name: 'Add Playwright visual smoke test' }));
     expect(screen.getByRole('region', { name: 'Details of Add Playwright visual smoke test' })).toBeInTheDocument();
@@ -234,7 +280,7 @@ describe('task details', () => {
 
     fireEvent.click(within(screen.getByRole('region', { name: `Story: ${story}` })).getByRole('button', { name: story }));
     const pane = screen.getByRole('region', { name: `Details of ${story}` });
-    fireEvent.click(within(pane).getByRole('tab', { name: 'Relations' }));
+    fireEvent.click(within(pane).getByRole('tab', { name: /^Relations/ }));
     const add = (key: string) => {
       fireEvent.change(within(pane).getByRole('textbox', { name: 'Key of the ticket' }), { target: { value: key } });
       fireEvent.click(within(pane).getByRole('button', { name: 'Add' }));
