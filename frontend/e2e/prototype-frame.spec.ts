@@ -148,6 +148,7 @@ test('the limits and the node status keep their place from page to page, with or
     const node = footer.getByText('Online', { exact: true });
     await expect(limits).toBeVisible();
     await expect(node).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
     return { limits: await limits.boundingBox(), node: await node.boundingBox() };
   };
   const withManager = await place('#/issues/issues');
