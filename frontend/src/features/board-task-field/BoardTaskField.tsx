@@ -12,7 +12,7 @@ import { useTicketBook } from '@/features/ticket-book/useTicketBook';
 
 function TaskPicker({ run, onClose }: { run: Run; onClose: () => void }) {
   const { tickets, setRunTask } = useBoardsStore();
-  const { columnOf, partsOf } = useTicketBook();
+  const { columnOf, canTakeRun } = useTicketBook();
   const { displayedBoards } = useBoardLists();
   const [query, setQuery] = useState('');
   function link(taskId: string) {
@@ -23,7 +23,7 @@ function TaskPicker({ run, onClose }: { run: Run; onClose: () => void }) {
   const term = query.trim().toLowerCase();
   const ticketsById = new Map(tickets.map((ticket) => [ticket.id, ticket]));
   const options = tickets.flatMap((task) => {
-    if (task.work.kind === 'agent' || columnOf(task) === 'backlog' || partsOf(task).length > 0) return [];
+    if (!canTakeRun(task) || columnOf(task) === 'backlog') return [];
     const above = parentsOf(task, ticketsById);
     const board = displayedBoards.find((item) => item.id === task.boardId);
     if (board?.projectId !== run.projectId) return [];
@@ -49,7 +49,7 @@ function TaskPicker({ run, onClose }: { run: Run; onClose: () => void }) {
           }
         }}
       />
-      <p className="my-2 text-style-caption text-text-muted">Showing tasks in this project that have no agent and wait for nothing.</p>
+      <p className="my-2 text-style-caption text-text-muted">Showing open tasks in this project that have no agent and wait for nothing.</p>
       {options.length ? (
         <ul className="max-h-[calc(var(--visible-height,100vh)*0.45)] divide-y divide-divider overflow-y-auto">
           {options.map(({ task, board, parent }) => (
