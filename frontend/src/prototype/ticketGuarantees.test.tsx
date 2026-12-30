@@ -3,7 +3,7 @@ import fc from 'fast-check';
 import { expect, it } from 'vitest';
 import { circleRefusal } from '@/domain/dependencies';
 import { canCancelRun } from '@/domain/runState';
-import { taskRun } from '@/domain/tasks';
+import { runIdsOf, taskRun } from '@/domain/tasks';
 import { ticketBook } from '@/domain/ticketBook';
 import { boardColumns, type BoardColumn, type BoardTask, type Run } from '@/domain/types';
 import { PrototypeStoreProvider } from '@/prototype/store';
@@ -149,6 +149,8 @@ it('keeps the guarantees of tickets after any sequence of actions', () => {
           const wasWaiting = boardColumnOf(stores(), before) === 'backlog';
           act(() => actions[name]?.(stores(), before, pick(name === 'wait' || name === 'putInside' ? tickets : tasks, other), choice));
           checkGuarantees(stores());
+          const linked = stores().tickets.flatMap(runIdsOf);
+          expect(linked, `${name} on ${before.key} lost a run`).toEqual(expect.arrayContaining(tickets.flatMap(runIdsOf)));
           const after = stores().tickets.find(({ id }) => id === before.id) as BoardTask;
           if (wasWaiting && !CAN_UNBLOCK.has(name)) expect(boardColumnOf(stores(), after), `${name} started ${before.key}`).toBe('backlog');
         }

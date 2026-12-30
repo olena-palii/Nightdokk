@@ -1,10 +1,10 @@
 import { useCallback, useMemo, useState } from 'react';
-import { runColumn } from '@/domain/tasks';
+import { runColumn, runIdsOf, withoutAgent } from '@/domain/tasks';
 import { ticketBook, withStatusFromParts } from '@/domain/ticketBook';
 import { findByKey } from '@/domain/keys';
 import { newId } from '@/domain/newId';
 import { dependencyRefusal } from '@/domain/dependencies';
-import { addToListOf, removeFromListOf, patchById } from '@/domain/lists';
+import { addToListOf, removeFromListOf, patchById, updateById } from '@/domain/lists';
 import { isTask, newTicket } from '@/domain/tickets';
 import { INITIAL_BOARDS, INITIAL_TICKETS } from '@/mocks/mockData';
 import type { Priority } from '@/domain/priority';
@@ -72,7 +72,7 @@ function useBoardActions({ runs, boards, tickets, nextKey, setBoards, setTickets
       setTickets((previous) => {
         const task = previous.find(({ id }) => id === taskId);
         if (!task || ticketBook(previous, runs).moveRefusal(task, column) !== null) return previous;
-        return patchById(previous, taskId, { work: { kind: 'human', column } });
+        return updateById(previous, taskId, (ticket) => withoutAgent(ticket, { kind: 'human', column }));
       }),
     [runs, setTickets],
   );
@@ -145,9 +145,15 @@ function refuseAgent(target: BoardTask, tasks: readonly BoardTask[], runs: reado
   if (columnOf(target) === 'backlog') throw new Error(`${target.key} still waits for other tasks`);
 }
 
+function unlinkedFrom(task: Ticket, run: Run): Ticket {
+  const { work } = task;
+  if (work.kind !== 'agent' || work.runId !== run.id) return { ...task, pastRunIds: task.pastRunIds?.filter((id) => id !== run.id) };
+  return { ...task, work: work.previousWork ?? { kind: 'human', column: runColumn(run) } };
+}
+
 function useTaskWork({ runs, boards, setTickets }: WorkSources) {
   const setTaskWork = useCallback(
-    (taskId: string, work: TaskWork) => setTickets((previous) => patchById(previous, taskId, { work })),
+    (taskId: string, work: TaskWork) => setTickets((previous) => updateById(previous, taskId, (ticket) => withoutAgent(ticket, work))),
     [setTickets],
   );
 
@@ -156,11 +162,10 @@ function useTaskWork({ runs, boards, setTickets }: WorkSources) {
       const run = runs.find((item) => item.id === runId);
       if (!run) throw new Error(`Unknown run ${runId}`);
       setTickets((previous) => {
-        const linked = previous.find(({ work }) => work.kind === 'agent' && work.runId === runId);
+        const linked = previous.find((task) => runIdsOf(task).includes(runId));
         if (taskId === null) {
-          if (!linked || linked.work.kind !== 'agent') throw new Error(`No task linked to ${runId}`);
-          const work: TaskWork = linked.work.previousWork ?? { kind: 'human', column: runColumn(run) };
-          return previous.map((task) => (task === linked ? { ...task, work } : task));
+          if (!linked) throw new Error(`No task linked to ${runId}`);
+          return updateById(previous, linked.id, (task) => unlinkedFrom(task, run));
         }
 
         const target = previous.find((item) => item.id === taskId);

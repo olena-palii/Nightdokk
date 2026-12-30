@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { dependents, relatedTickets } from '@/domain/dependencies';
 import { findByKey } from '@/domain/keys';
+import { runIdsOf } from '@/domain/tasks';
 import { formatRoute } from '@/domain/route';
 import { ticketType } from '@/domain/tickets';
 import type { BoardColumn, IssueRecord, Ticket } from '@/domain/types';
@@ -105,7 +106,6 @@ function useParts(ticket: Ticket, { ofTickets }: Rows): Relation[] {
 
 function useIssueRelations(task: Ticket, { ofIssues }: Rows): Relation[] {
   const { issues, linkIssueTask, unlinkIssueTask } = useIssuesStore();
-  const { work } = task;
   const linkIssue = (key: string) => {
     const issue = findByKey(issues, key);
     return issue ? linkIssueTask(issue.id, task.key) : unknown('issue', key);
@@ -125,7 +125,7 @@ function useIssueRelations(task: Ticket, { ofIssues }: Rows): Relation[] {
       label: 'Issues found',
       about: 'Issues logged while the agent worked on this task. To close one, open it.',
       hint: '',
-      rows: work.kind === 'agent' ? ofIssues(issues.filter(({ runId }) => runId === work.runId)) : [],
+      rows: ofIssues(issues.filter(({ runId }) => runId && runIdsOf(task).includes(runId))),
     },
   ];
 }
