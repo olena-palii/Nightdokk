@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { formatRoute } from '@/domain/route';
 import { ticketProjectId } from '@/domain/tasks';
-import { isTask } from '@/domain/tickets';
 import { DesignOf } from '@/features/design-parts/DesignLinks';
 import { TypePicker } from '@/features/ticket-type/TypePicker';
 import { useTicketType } from '@/features/ticket-type/useTicketType';
@@ -52,7 +51,7 @@ export function TaskDetails({ ticket, facts, onOpenTicket, onClose }: TaskDetail
               <ItemKey value={ticket.key} />
             </span>
             <ProjectLabel projectId={ticketProjectId(ticket, boards)} />
-            {isTask(ticket) ? <DesignOf taskIds={[ticket.id]} /> : null}
+            <DesignOf taskIds={[ticket.id]} />
           </div>
           <div className="flex shrink-0 items-center gap-1">
             <Button variant="secondary" size="sm" onClick={openFullView}>

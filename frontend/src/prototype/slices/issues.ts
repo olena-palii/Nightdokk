@@ -12,14 +12,14 @@ import { useProjectOfTask } from './useProjectOfTask';
 interface IssueSources {
   runs: readonly Run[];
   boards: readonly Board[];
-  tasks: readonly BoardTask[];
+  tickets: readonly BoardTask[];
   nextKey: (projectId: string) => string;
 }
 
 function useIssueActions({
   runs,
   boards,
-  tasks,
+  tickets,
   issues,
   nextKey,
   setIssues,
@@ -30,13 +30,13 @@ function useIssueActions({
     (issueId: string, taskKey: string): string | null => {
       const issue = issues.find((item) => item.id === issueId);
       if (!issue) throw new Error(`Unknown issue ${issueId}`);
-      const task = findByKey(tasks, taskKey);
+      const task = findByKey(tickets, taskKey);
       const refusal = issueLinkRefusal(issue, taskKey, task, projectOfTask);
       if (refusal || !task) return refusal;
       setIssues((previous) => addToListOf(previous, issueId, 'taskIds', task.id));
       return null;
     },
-    [issues, projectOfTask, setIssues, tasks],
+    [issues, projectOfTask, setIssues, tickets],
   );
 
   const unlinkIssueTask = useCallback(

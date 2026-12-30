@@ -11,7 +11,7 @@ import { useBoardsStore } from '@/store/boards';
 import { useTicketBook } from '@/features/ticket-book/useTicketBook';
 
 function TaskPicker({ run, onClose }: { run: Run; onClose: () => void }) {
-  const { tickets, tasks, setRunTask } = useBoardsStore();
+  const { tickets, setRunTask } = useBoardsStore();
   const { columnOf, partsOf } = useTicketBook();
   const { displayedBoards } = useBoardLists();
   const [query, setQuery] = useState('');
@@ -22,7 +22,7 @@ function TaskPicker({ run, onClose }: { run: Run; onClose: () => void }) {
 
   const term = query.trim().toLowerCase();
   const ticketsById = new Map(tickets.map((ticket) => [ticket.id, ticket]));
-  const options = tasks.flatMap((task) => {
+  const options = tickets.flatMap((task) => {
     if (task.work.kind === 'agent' || columnOf(task) === 'backlog' || partsOf(task).length > 0) return [];
     const above = parentsOf(task, ticketsById);
     const board = displayedBoards.find((item) => item.id === task.boardId);

@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from 'react';
 import { ticketProjectId } from '@/domain/tasks';
-import { isTask } from '@/domain/tickets';
 import type { BoardTask } from '@/domain/types';
 import { useBoardCards } from '@/features/board-cards/useBoardCards';
 import { DesignOf } from '@/features/design-parts/DesignLinks';
@@ -17,7 +16,6 @@ import { TaskRelations } from '@/features/task-relations/TaskRelations';
 import { StatusPicker } from '@/features/task-status/StatusPicker';
 import { TaskTitle } from '@/features/task-title/TaskTitle';
 import { ParentLink } from '@/features/task-type/ParentName';
-import { PartsProgress } from '@/features/ticket-type/PartsProgress';
 import { TypePicker } from '@/features/ticket-type/TypePicker';
 import { useTicketType } from '@/features/ticket-type/useTicketType';
 import { TicketVersions } from '@/features/ticket-versions/TicketVersions';
@@ -53,20 +51,12 @@ function TicketSummary({ card, typeField }: { card: CardProps; typeField: ReactN
       <Fact label="Status">
         <StatusPicker {...card} taskTitle={ticket.title} />
       </Fact>
-      {isTask(ticket) ? (
-        <>
-          <Fact label={card.hasParts ? 'Progress' : 'Assignee'}>
-            <TaskOwner {...card} />
-          </Fact>
-          <Fact label="Priority">
-            <PriorityPicker priority={ticket.priority} taskTitle={ticket.title} onChange={card.onPriorityChange} />
-          </Fact>
-        </>
-      ) : (
-        <Fact label="Progress">
-          <PartsProgress ticket={ticket} />
-        </Fact>
-      )}
+      <Fact label={card.hasParts ? 'Progress' : 'Assignee'}>
+        <TaskOwner {...card} />
+      </Fact>
+      <Fact label="Priority">
+        <PriorityPicker priority={ticket.priority} taskTitle={ticket.title} onChange={card.onPriorityChange} />
+      </Fact>
       <Fact label="Project">
         <ProjectLabel projectId={ticketProjectId(ticket, boards)} />
       </Fact>
@@ -90,7 +80,6 @@ function OpenTicketPage({ ticket, onOpenRun }: { ticket: BoardTask; onOpenRun: T
   const typing = useTicketType(ticket);
   const typeField = <TypePicker {...typing} />;
   const card = getCardProps(ticket);
-  const isStory = !isTask(ticket);
 
   const overview = (
     <div className="@container">
@@ -99,7 +88,7 @@ function OpenTicketPage({ ticket, onOpenRun }: { ticket: BoardTask; onOpenRun: T
           <dl className="space-y-1">
             <TicketSummary card={card} typeField={typeField} />
           </dl>
-          {isStory ? null : <DesignOf taskIds={[ticket.id]} />}
+          <DesignOf taskIds={[ticket.id]} />
         </Panel>
         <div className="min-w-0 space-y-4 @min-[52rem]:col-start-1 @min-[52rem]:row-start-1">
           <Panel padding="md" className="space-y-6">
@@ -126,7 +115,7 @@ function OpenTicketPage({ ticket, onOpenRun }: { ticket: BoardTask; onOpenRun: T
           <ItemKey value={ticket.key} />
         </span>
         <TaskTitle ticket={ticket} level={1} />
-        {isStory ? null : <TaskLabels {...card} />}
+        <TaskLabels {...card} />
       </div>
       <Tabs
         label="Parts of the ticket"

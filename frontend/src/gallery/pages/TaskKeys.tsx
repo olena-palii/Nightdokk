@@ -28,16 +28,7 @@ function PriorityDemo({ initial }: { initial: Priority | null }) {
 
 function TypeDemo({ initial, iconOnly = false }: { initial: TicketType; iconOnly?: boolean }) {
   const [type, setType] = useState(initial);
-  return (
-    <TypePicker
-      iconOnly={iconOnly}
-      type={type}
-      types={['task', 'bug', 'story']}
-      fixedBecause={null}
-      title={`Demo ${initial}`}
-      onChange={setType}
-    />
-  );
+  return <TypePicker iconOnly={iconOnly} type={type} title={`Demo ${initial}`} onChange={setType} />;
 }
 
 function OpenTicketDemo() {

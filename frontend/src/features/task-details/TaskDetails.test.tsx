@@ -312,20 +312,24 @@ describe('task details', () => {
     expect(screen.queryByRole('region', { name: 'Tasks: Without a story' })).not.toBeInTheDocument();
   });
 
-  it('turns a task into a story only after it leaves its own story', () => {
+  it('turns a task into a story in its place, with its agent, status and priority', () => {
     renderBoard('brd-1');
-    const title = 'Audit container mount exclusions';
+    const title = 'Extract AI Limits header widget';
     const pane = () => within(screen.getByRole('region', { name: `Details of ${title}` }));
-    const toStory = () => chooseValue(pane().getByRole('combobox', { name: `Type of ${title}` }), 'story');
+    const card = () => within(screen.getByRole('group', { name: title }));
     openRelations(title);
-    fireEvent.click(pane().getByRole('combobox', { name: `Type of ${title}` }));
-    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Task', 'Bug']);
-    fireEvent.keyDown(pane().getByRole('combobox', { name: `Type of ${title}` }), { key: 'Escape' });
-    fireEvent.click(pane().getByRole('button', { name: 'Take ND-27 out of ND-25' }));
-    toStory();
-    expect(screen.getByRole('region', { name: `Story: ${title}` })).toBeInTheDocument();
-    expect(screen.queryByRole('group', { name: title })).not.toBeInTheDocument();
-    expect(pane().getByText('No parts yet')).toBeInTheDocument();
+    const priority = card().getByRole('combobox', { name: `Priority of ${title}` }).textContent;
+    chooseValue(pane().getByRole('combobox', { name: `Type of ${title}` }), 'story');
+
+    const lane = within(screen.getByRole('region', { name: `Story: ${title}` }));
+    expect(lane.getByTitle('Modular Feature Architecture')).toBeVisible();
+    expect(within(lane.getByRole('region', { name: `${title} Doing` })).getByRole('group', { name: title })).toBeVisible();
+    expect(card().getByRole('button', { name: /Answer/ })).toBeVisible();
+    expect(card().getByRole('combobox', { name: `Priority of ${title}` })).toHaveTextContent(priority);
+
+    chooseValue(pane().getByRole('combobox', { name: `Type of ${title}` }), 'bug');
+    expect(screen.queryByRole('region', { name: `Story: ${title}` })).toBeNull();
+    expect(card().getByRole('button', { name: /Answer/ })).toBeVisible();
   });
 
   it('offers to link an issue on a bug, not on a task', () => {
