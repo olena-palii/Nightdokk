@@ -293,7 +293,7 @@ def test_the_log_of_an_ended_container_is_read_whole_or_not_at_all(
         limits.append(seconds)
         return follow_within(arguments, limit)
 
-    commands = PodmanCommands(follow=follow)
+    commands = PodmanCommands(read=follow)
     node = LocalPodmanNode(podman, INSTANCE, limits=NO_DISK_GUARD, commands=commands)
     with pytest.raises(error):
         next(iter(node.read_ended_log("one", 1000)))
@@ -308,7 +308,7 @@ def test_a_long_log_of_an_ended_container_is_not_kept_in_memory() -> None:
     def follow(_: tuple[str, ...], __: float | None) -> Iterator[str]:
         return (f"{number:0>999}\n" for number in range(20_000))
 
-    commands = PodmanCommands(follow=follow)
+    commands = PodmanCommands(read=follow)
     node = LocalPodmanNode(Path("/podman"), INSTANCE, limits=NO_DISK_GUARD, commands=commands)
     tracemalloc.start()
     try:
@@ -334,11 +334,27 @@ def test_the_copy_of_a_log_ends_one_byte_past_the_limit(long_line: str, kept: st
             given.append(line)
             yield line
 
-    commands = PodmanCommands(follow=follow)
+    commands = PodmanCommands(read=follow)
     node = LocalPodmanNode(Path("/podman"), INSTANCE, limits=NO_DISK_GUARD, commands=commands)
 
     assert list(node.read_ended_log("one", 10)) == ["four\n", "éé\n", kept]
     assert len(given) == 4
+
+
+def test_an_endless_line_of_an_ended_container_is_not_kept_in_memory(tmp_path: Path) -> None:
+    podman = tmp_path / "podman"
+    podman.write_text("#!/bin/sh\necho id\nhead -c 30000000 /dev/zero | tr '\\0' x\n")
+    podman.chmod(0o755)
+    node = LocalPodmanNode(podman, INSTANCE, limits=NO_DISK_GUARD)
+    tracemalloc.start()
+    try:
+        lines = list(node.read_ended_log("one", 1000))
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+
+    assert lines == ["id\n", "x" * 998]
+    assert peak < 2_000_000
 
 
 def test_a_proxy_whose_log_hangs_is_given_up(tmp_path: Path) -> None:

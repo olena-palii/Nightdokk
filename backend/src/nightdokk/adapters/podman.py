@@ -462,8 +462,8 @@ class LocalPodmanNode:
         command = (self._binary, "logs", "--", container_id)
         with TemporaryFile() as whole_log:
             size = 0
-            for line in self._commands.follow(command, COMMAND_SECONDS):
-                encoded = line.encode()
+            for piece in self._commands.read(command, COMMAND_SECONDS):
+                encoded = piece.encode()
                 if size <= max_bytes:
                     whole_log.write(encoded[: max_bytes + 1 - size])
                 size += len(encoded)
