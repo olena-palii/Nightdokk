@@ -1,19 +1,5 @@
 export type ThemeValue =
-  | 'color'
-  | 'length'
-  | 'percent'
-  | 'number'
-  | 'weight'
-  | 'font'
-  | 'tracking'
-  | 'case'
-  | 'cap'
-  | 'join'
-  | 'shadow'
-  | 'edge'
-  | 'line'
-  | 'shown'
-  | 'motion';
+  'color' | 'length' | 'percent' | 'number' | 'weight' | 'font' | 'tracking' | 'case' | 'shadow' | 'edge' | 'line' | 'motion';
 
 export interface ThemeSection {
   section: string;
@@ -221,13 +207,7 @@ export const SHARED_SECTIONS: readonly ThemeSection[] = [
   {
     section: 'icons',
     tokens: {
-      'icon-stroke': 'length',
-      'icon-stroke-lucide': 'number',
-      'icon-tone': 'number',
-      'icon-cap': 'cap',
-      'icon-join': 'join',
-      'icon-sharp': 'shown',
-      'icon-soft': 'shown',
+      'icon-stroke': 'number',
     },
   },
   {
