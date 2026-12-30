@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { runColumn } from '@/domain/tasks';
+import { boardColumn, moveRefusal, runColumn } from '@/domain/tasks';
 import { findByKey } from '@/domain/keys';
 import { dependencyRefusal } from '@/domain/dependencies';
 import { addToListOf, removeFromListOf, patchById } from '@/domain/lists';
@@ -12,6 +12,7 @@ import { useTickets } from './tickets';
 import { useProjectOfTask } from './useProjectOfTask';
 
 interface BoardSources {
+  runs: readonly Run[];
   boards: readonly Board[];
   stories: readonly Story[];
   nextKey: (projectId: string) => string;
@@ -20,7 +21,7 @@ interface BoardSources {
   setTasks: Setter<BoardTask[]>;
 }
 
-function useBoardActions({ boards, stories, nextKey, setBoards, setStories, setTasks }: BoardSources) {
+function useBoardActions({ runs, boards, stories, nextKey, setBoards, setStories, setTasks }: BoardSources) {
   const projectOfBoard = useCallback(
     (boardId: string): string => {
       const board = boards.find((item) => item.id === boardId);
@@ -66,8 +67,14 @@ function useBoardActions({ boards, stories, nextKey, setBoards, setStories, setT
 
   const moveTask = useCallback(
     (taskId: string, column: BoardColumn) =>
-      setTasks((previous) => previous.map((task) => (task.id === taskId ? { ...task, work: { kind: 'human', column } } : task))),
-    [setTasks],
+      setTasks((previous) => {
+        const tasksById = new Map(previous.map((task) => [task.id, task]));
+        const task = tasksById.get(taskId);
+        const runsById = new Map(runs.map((run) => [run.id, run]));
+        if (!task || moveRefusal(task, column, tasksById, runsById) !== null) return previous;
+        return patchById(previous, taskId, { work: { kind: 'human', column } });
+      }),
+    [runs, setTasks],
   );
 
   const setTaskPriority = useCallback(
@@ -140,6 +147,12 @@ interface WorkSources {
   setTasks: Setter<BoardTask[]>;
 }
 
+function refuseWaiting(target: BoardTask, tasks: readonly BoardTask[], runs: readonly Run[]): void {
+  const tasksById = new Map(tasks.map((task) => [task.id, task]));
+  const runsById = new Map(runs.map((run) => [run.id, run]));
+  if (boardColumn(target, tasksById, runsById) === 'backlog') throw new Error(`${target.key} still waits for other tasks`);
+}
+
 function useTaskWork({ runs, boards, setTasks }: WorkSources) {
   const setTaskWork = useCallback(
     (taskId: string, work: TaskWork) => setTasks((previous) => patchById(previous, taskId, { work })),
@@ -163,6 +176,7 @@ function useTaskWork({ runs, boards, setTasks }: WorkSources) {
         if (linked || !target || target.work.kind === 'agent' || board?.projectId !== run.projectId) {
           throw new Error(`Cannot link task ${taskId} to run ${runId}`);
         }
+        refuseWaiting(target, previous, runs);
         const work: TaskWork = { kind: 'agent', runId, previousWork: target.work };
         return previous.map((task) => (task === target ? { ...task, work } : task));
       });
@@ -183,7 +197,7 @@ export function useMockBoards({ runs, nextKey }: Pick<WorkSources, 'runs'> & { n
   const [boards, setBoards] = useState<Board[]>(INITIAL_BOARDS);
   const [stories, setStories] = useState<Story[]>(INITIAL_STORIES);
   const [tasks, setTasks] = useState<BoardTask[]>(INITIAL_TASKS);
-  const actions = useBoardActions({ boards, stories, nextKey, setBoards, setStories, setTasks });
+  const actions = useBoardActions({ runs, boards, stories, nextKey, setBoards, setStories, setTasks });
   const dependencies = useTaskDependencies({ boards, tasks, setTasks });
   const work = useTaskWork({ runs, boards, setTasks });
   const tickets = useTickets({ boards, stories, tasks, setStories, setTasks });

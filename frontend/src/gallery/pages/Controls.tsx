@@ -232,6 +232,9 @@ function NumberFieldRow({
           className="w-40"
         />
       </Example>
+      <Example title="A refused change">
+        <Button onClick={() => notifySaved({ key: 'refused', message: 'ND-8 waits for ND-7.', refused: true })}>Move a blocked task</Button>
+      </Example>
     </Section>
   );
 }

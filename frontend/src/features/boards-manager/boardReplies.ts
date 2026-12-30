@@ -1,4 +1,4 @@
-import { taskColumn, taskRun } from '@/domain/tasks';
+import { boardColumn, taskRun } from '@/domain/tasks';
 import type { Board, BoardColumn, BoardTask, PrototypeProject, Run, Story } from '@/domain/types';
 import { firstReply, mentions, readPrompt, type Prompt } from '@/features/manager-chat/replyRules';
 
@@ -8,6 +8,7 @@ export interface BoardContext {
   stories: Story[];
   tasks: BoardTask[];
   todo: BoardTask[];
+  ready: BoardTask[];
   doing: BoardTask[];
   done: BoardTask[];
   runsById: Map<string, Run>;
@@ -41,7 +42,8 @@ export function boardContext(sources: BoardSources): BoardContext {
   const boardTasks = sources.tasks.filter((task) => task.boardId === board?.id);
 
   const runsById = new Map(sources.runs.map((run) => [run.id, run]));
-  const inColumns = (...columns: BoardColumn[]) => boardTasks.filter((task) => columns.includes(taskColumn(task, runsById)));
+  const tasksById = new Map(sources.tasks.map((task) => [task.id, task]));
+  const inColumns = (...columns: BoardColumn[]) => boardTasks.filter((task) => columns.includes(boardColumn(task, tasksById, runsById)));
 
   return {
     board,
@@ -49,6 +51,7 @@ export function boardContext(sources: BoardSources): BoardContext {
     stories: boardStories,
     tasks: boardTasks,
     todo: inColumns('backlog', 'ready'),
+    ready: inColumns('ready').filter(({ work }) => work.kind !== 'agent'),
     doing: inColumns('doing', 'review'),
     done: inColumns('done'),
     runsById,
@@ -112,7 +115,9 @@ function addTaskReply(prompt: Prompt, ctx: BoardReplyContext): string | null {
 
 function nextTaskReply(prompt: Prompt, ctx: BoardReplyContext): string | null {
   if (!mentions(prompt, 'next', 'priority', 'do next')) return null;
-  const nextTask = ctx.todo[0];
+  const nextTask = ctx.ready[0];
+  if (!nextTask && ctx.todo.length > 0)
+    return `No task on ${scopeLabel(ctx)} can start now. Each one waits for another task or has an agent already.`;
   if (!nextTask) {
     return ctx.doing.length > 0
       ? `No todo items left on ${scopeLabel(ctx)}. Focus on finishing "${ctx.doing[0]?.title ?? 'in-progress work'}".`

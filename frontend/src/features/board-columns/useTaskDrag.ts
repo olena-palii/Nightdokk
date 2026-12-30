@@ -42,11 +42,11 @@ function useDragInProgress() {
 export function useTaskDrag({
   tasks,
   canMove,
-  onMove,
+  onDrop,
 }: {
   tasks: readonly BoardTask[];
   canMove: (task: BoardTask, column: BoardColumn) => boolean;
-  onMove: (taskId: string, column: BoardColumn) => void;
+  onDrop: (task: BoardTask, column: BoardColumn) => void;
 }) {
   const drag = useDragInProgress();
   const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
@@ -65,7 +65,7 @@ export function useTaskDrag({
         onOver: (element) => setDropTarget(dropTargetAt(element)),
         onDrop: (element) => {
           const target = dropTargetAt(element);
-          if (target && canMove(task, target.column)) onMove(task.id, target.column);
+          if (target) onDrop(task, target.column);
         },
         onEnd: () => {
           setDraggedTaskId(null);

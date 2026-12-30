@@ -91,7 +91,7 @@ describe('AgentsView', () => {
   it("links an unassigned task in the run's project and lets the user unlink it", () => {
     render(
       <PrototypeStoreProvider>
-        <AgentsViewHarness initialSelectedRunId="run-105" />
+        <AgentsViewHarness initialSelectedRunId="run-106" />
       </PrototypeStoreProvider>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'No task' }));
@@ -101,13 +101,13 @@ describe('AgentsView', () => {
     const search = picker.getByRole('searchbox', { name: 'Search board tasks' });
     fireEvent.change(search, { target: { value: 'nonexistent' } });
     expect(picker.getByText('No matching tasks.')).toBeVisible();
-    fireEvent.change(search, { target: { value: 'ROUNDING' } });
-    fireEvent.click(picker.getByRole('button', { name: /Fix rounding/ }));
+    fireEvent.change(search, { target: { value: 'MOUNT' } });
+    fireEvent.click(picker.getByRole('button', { name: /Audit container/ }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Fix rounding/ })).toHaveAttribute('href', '#/boards/brd-2/tsk-29');
+    expect(screen.getByRole('link', { name: /Audit container/ })).toHaveAttribute('href', '#/boards/brd-1/tsk-19');
     fireEvent.click(screen.getByRole('button', { name: 'Unlink board task' }));
     expect(screen.getByRole('button', { name: 'No task' })).toBeVisible();
-    expect(screen.queryByRole('link', { name: /Fix rounding/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Audit container/ })).not.toBeInTheDocument();
   });
 
   it('keeps every column and the failure reason in the list while details are open', () => {

@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { matchesSearch } from '@/domain/keys';
 import { TaskDetails } from '@/features/task-details/TaskDetails';
 import type { Board, BoardTask, Story } from '@/domain/types';
-import { CoverPane, PageHeader, SPLIT_ROOM, coveredList, cx, uncoveredWidth, useMediaQuery, usePaneWidth } from '@/ui';
+import { CoverPane, PageHeader, SPLIT_ROOM, SaveNoticeProvider, coveredList, cx, uncoveredWidth, useMediaQuery, usePaneWidth } from '@/ui';
 import { useBoardLists } from '@/features/board-lists/useBoardLists';
 import type { RunFileTarget } from '@/features/task-card/TaskCard';
 import { BoardSummary } from '@/features/board-summary/BoardSummary';
@@ -79,7 +79,15 @@ function laneIdsOf(view: BoardView, stories: readonly Story[], tasks: readonly B
   return view === 'priority' ? priorityLaneIds(tasks) : [];
 }
 
-export function BoardsView({ back, boardId, taskId, onSelectBoard, onOpenRun }: BoardsViewProps) {
+export function BoardsView(props: BoardsViewProps) {
+  return (
+    <SaveNoticeProvider>
+      <OpenBoards {...props} />
+    </SaveNoticeProvider>
+  );
+}
+
+function OpenBoards({ back, boardId, taskId, onSelectBoard, onOpenRun }: BoardsViewProps) {
   const { stories, tasks, unarchiveBoard } = useBoardsStore();
   const { displayedBoards, archivedBoards } = useBoardLists();
   const activeBoard = pickActiveBoard(boardId, displayedBoards, archivedBoards);

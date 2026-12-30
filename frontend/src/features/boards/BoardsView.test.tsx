@@ -163,9 +163,11 @@ describe('BoardsView', () => {
     ).toEqual(['Announce the release', 'Measure the start time', 'Remove the old image', 'Update the screenshots in the README']);
     expect(card('Freeze the list of changes').queryByText('Ship v0.2')).not.toBeInTheDocument();
 
-    dragWithMouse(loose.getByText('Announce the release'), screen.getByRole('region', { name: 'Ship v0.2 Done' }));
-    fireEvent.click(screen.getByText('Announce the release'));
-    expect(within(screen.getByRole('region', { name: 'Without a story Done' })).getByText('Announce the release')).toBeInTheDocument();
+    const free = 'Update the screenshots in the README';
+    chooseValue(loose.getByRole('combobox', { name: `Assignee of ${free}` }), 'you');
+    dragWithMouse(loose.getByText(free), screen.getByRole('region', { name: 'Ship v0.2 Done' }));
+    fireEvent.click(screen.getByText(free));
+    expect(within(screen.getByRole('region', { name: 'Without a story Done' })).getByText(free)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }));
     expect(screen.queryByRole('group', { name: 'Remove the old image' })).not.toBeInTheDocument();
@@ -242,20 +244,38 @@ describe('BoardsView', () => {
       </PrototypeStoreProvider>,
     );
 
-    expect(screen.queryByLabelText('Column for Add Playwright visual smoke test')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Column for Audit container mount exclusions')).not.toBeInTheDocument();
 
     const doneColumn = screen.getByRole('region', {
-      name: 'Modular Feature Architecture Done',
+      name: 'Container Security & SQLite Hygiene Done',
     });
-    dragWithMouse(screen.getByText('Add Playwright visual smoke test'), doneColumn);
-    fireEvent.click(within(doneColumn).getByText('Add Playwright visual smoke test'));
+    dragWithMouse(screen.getByText('Audit container mount exclusions'), doneColumn);
+    fireEvent.click(within(doneColumn).getByText('Audit container mount exclusions'));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
-    expect(within(doneColumn).getByText('Add Playwright visual smoke test')).toBeInTheDocument();
+    expect(within(doneColumn).getByText('Audit container mount exclusions')).toBeInTheDocument();
 
     const meter = screen.getByRole('meter', { name: 'Prototype Refactor progress' });
     expect(meter).toHaveAttribute('aria-valuenow', '56');
     expect(screen.getByText('14 / 25 done')).toBeInTheDocument();
+  });
+
+  it('keeps a blocked task where it is, and says what it waits for', () => {
+    render(
+      <PrototypeStoreProvider>
+        <BoardsView boardId="brd-1" onSelectBoard={vi.fn()} onOpenRun={vi.fn()} />
+      </PrototypeStoreProvider>,
+    );
+    const waiting = within(screen.getByRole('region', { name: 'Modular Feature Architecture Waiting' }));
+    for (const column of ['Ready', 'Doing', 'Review', 'Done']) {
+      dragWithMouse(
+        waiting.getByText('Add Playwright visual smoke test'),
+        screen.getByRole('region', { name: `Modular Feature Architecture ${column}` }),
+      );
+      fireEvent.click(waiting.getByText('Add Playwright visual smoke test'));
+      expect(screen.getByRole('status')).toHaveTextContent('ND-8 waits for ND-7.');
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    }
   });
 
   it('shows human/ai task speech-bubble buttons and locks drag-and-drop for AI-driven tasks', () => {
@@ -328,7 +348,17 @@ describe('BoardsView', () => {
     const buttons = within(doing)
       .getAllByRole('button')
       .filter((button) => !titles.includes(button.textContent));
-    expect(buttons.map((button) => button.textContent)).toEqual(['Agent', 'PLAN.md', 'Failed', 'PLAN.md', 'Agent']);
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      'Answer',
+      'Agent',
+      'PLAN.md',
+      'Approve plan',
+      'PLAN.md',
+      'Agent',
+      'Agent',
+    ]);
+    const ready = within(screen.getByRole('region', { name: 'Notification Chimes Ready' }));
+    expect(within(ready.getByRole('group', { name: 'Debounce rapid notification bursts' })).getByText('Failed')).toBeVisible();
   });
 
   it('opens the run of a task from its agent, whether the run is new, asks a question or has a plan to approve', () => {

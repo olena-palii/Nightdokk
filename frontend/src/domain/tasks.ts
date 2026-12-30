@@ -11,12 +11,10 @@ export function taskRun(task: BoardTask, runsById: RunsById): Run | null {
 }
 
 export function runColumn(run: Run): BoardColumn {
-  if (run.status.state === 'cancelled') return 'done';
-  if (run.planning) return 'ready';
-  if (run.status.state === 'completed') {
-    return run.pr?.review === 'awaiting_you' ? 'review' : 'done';
-  }
-  return run.stage === 'review' ? 'review' : 'doing';
+  const { state } = run.status;
+  if (state === 'cancelled' || state === 'failed') return 'ready';
+  if (state === 'completed') return run.pr?.state === 'merged' ? 'done' : 'review';
+  return run.stage === 'review' && !run.planning ? 'review' : 'doing';
 }
 
 export function taskColumn(task: BoardTask, runsById: RunsById): BoardColumn {
@@ -36,7 +34,27 @@ export function isStartColumn(column: BoardColumn): boolean {
 
 export function boardColumn(task: BoardTask, tasksById: ReadonlyMap<string, BoardTask>, runsById: RunsById): BoardColumn {
   const column = taskColumn(task, runsById);
-  return task.work.kind !== 'agent' && isStartColumn(column) ? startColumn(task, tasksById, runsById) : column;
+  return isStartColumn(column) ? startColumn(task, tasksById, runsById) : column;
+}
+
+function blockersText(task: BoardTask, tasksById: ReadonlyMap<string, BoardTask>, runsById: RunsById): string {
+  const isDone = (other: BoardTask) => taskColumn(other, runsById) === 'done';
+  const keys = openDependencies(task, tasksById, isDone).map(({ key }) => key);
+  return `${task.key} waits for ${keys.join(', ')}.`;
+}
+
+export function moveRefusal(
+  task: BoardTask,
+  column: BoardColumn,
+  tasksById: ReadonlyMap<string, BoardTask>,
+  runsById: RunsById,
+): string | null {
+  if (task.work.kind !== 'human') return `${task.key} is assigned to an agent, so its status follows the run.`;
+  const current = boardColumn(task, tasksById, runsById);
+  if (current === column) return null;
+  if (current === 'backlog') return blockersText(task, tasksById, runsById);
+  if (!isStartColumn(column) || startColumn(task, tasksById, runsById) === column) return null;
+  return column === 'ready' ? blockersText(task, tasksById, runsById) : `Nothing blocks ${task.key}, so it goes to Ready.`;
 }
 
 export function ticketProjectId(ticket: Ticket, boards: readonly Board[]): string {

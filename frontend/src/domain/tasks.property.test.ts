@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { PAST_RUNS } from '@/mocks/pastRuns';
-import { boardColumn, taskColumn, ticketProjectId, taskRun } from './tasks';
+import { boardColumn, moveRefusal, taskColumn, ticketProjectId, taskRun } from './tasks';
 import { boardColumns, stageIds, type Board, type BoardTask, type Run, type RunStatus } from './types';
 
 const [seed] = PAST_RUNS as [Run, ...Run[]];
@@ -28,15 +28,20 @@ const status = fc.constantFrom<RunStatus>(
   { state: 'cancelled' },
 );
 const run = fc
-  .record({ status, stage: fc.constantFrom(...stageIds), review: fc.constantFrom('awaiting_you' as const, 'approved' as const, null) })
-  .map(({ status: state, stage, review }): Run => ({
+  .record({
+    status,
+    stage: fc.constantFrom(...stageIds),
+    prState: fc.constantFrom('open' as const, 'merged' as const, 'closed' as const),
+    review: fc.constantFrom('awaiting_you' as const, 'approved' as const, null),
+  })
+  .map(({ status: state, stage, review, prState }): Run => ({
     ...seed,
     status: state,
     stage,
     pr: review && {
       number: 1,
       title: 'Change',
-      state: 'open',
+      state: prState,
       checks: { passed: 1, failed: 0, pending: 0 },
       review,
       conflict: false,
@@ -46,19 +51,18 @@ const run = fc
   }));
 
 describe('board tasks', () => {
-  it('puts a task with a run in doing, review or done, and in review only when someone has to look', () => {
+  it('puts a task in done only when its run succeeded and its pull request is merged, and back when the run stopped', () => {
     fc.assert(
       fc.property(run, (linked) => {
         const agentTask: BoardTask = { ...task, work: { kind: 'agent', runId: linked.id } };
-        const planning: Run = { ...linked, planning: { state: 'thinking', answers: [] } };
-        const planned = linked.status.state === 'cancelled' ? 'done' : 'ready';
-        expect(taskColumn(agentTask, new Map([[linked.id, planning]]))).toBe(planned);
         const runsById = new Map([[linked.id, linked]]);
         const column = taskColumn(agentTask, runsById);
         expect(taskRun(agentTask, runsById)).toBe(linked);
-        expect(['doing', 'review', 'done']).toContain(column);
-        if (linked.status.state === 'cancelled') expect(column).toBe('done');
-        if (column === 'review') expect(linked.stage === 'review' || linked.pr?.review === 'awaiting_you').toBe(true);
+        const { state } = linked.status;
+        const merged = linked.pr?.state === 'merged';
+        expect(column === 'done').toBe(state === 'completed' && merged);
+        expect(column === 'ready').toBe(state === 'cancelled' || state === 'failed');
+        if (column === 'review') expect(linked.stage === 'review' || state === 'completed').toBe(true);
       }),
     );
   });
@@ -96,15 +100,40 @@ describe('board tasks', () => {
     );
   });
 
-  it('keeps a task whose agent already plans in ready, also when it waits for another task', () => {
+  it('puts a task whose agent already plans in doing, also when it waits for another task', () => {
     fc.assert(
       fc.property(fc.constantFrom(...boardColumns), (column) => {
         const other: BoardTask = { ...task, id: 'other', work: { kind: 'human', column } };
         const planned: BoardTask = { ...task, work: { kind: 'agent', runId: seed.id }, waitsFor: ['other'] };
         const planning: Run = { ...seed, status: { state: 'running' }, planning: { state: 'thinking', answers: [] } };
         const byId = new Map([planned, other].map((item) => [item.id, item]));
-        expect(boardColumn(planned, byId, new Map([[seed.id, planning]]))).toBe('ready');
+        expect(boardColumn(planned, byId, new Map([[seed.id, planning]]))).toBe('doing');
       }),
+    );
+  });
+
+  it('moves a waiting task nowhere, and a task between Waiting and Ready never by hand', () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom(...boardColumns),
+        fc.constantFrom(...boardColumns),
+        fc.constantFrom(...boardColumns),
+        (from, to, blocker) => {
+          const other: BoardTask = { ...task, id: 'other', key: 'T-2', work: { kind: 'human', column: blocker } };
+          const moved: BoardTask = { ...task, work: { kind: 'human', column: from }, waitsFor: ['other'] };
+          const byId = new Map([moved, other].map((item) => [item.id, item]));
+          const now = boardColumn(moved, byId, new Map());
+          const refusal = moveRefusal(moved, to, byId, new Map());
+          if (now === to) expect(refusal).toBeNull();
+          else if (now === 'backlog') expect(refusal).toBe('T-1 waits for T-2.');
+          else {
+            const after = boardColumn({ ...moved, work: { kind: 'human', column: to } }, byId, new Map());
+            expect(refusal === null).toBe(after === to);
+          }
+          const agents: BoardTask = { ...moved, work: { kind: 'to_start' } };
+          expect(moveRefusal(agents, to, byId, new Map())).toContain('assigned to an agent');
+        },
+      ),
     );
   });
 
