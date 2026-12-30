@@ -1,8 +1,10 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { blockedTaskCount } from '@/domain/dependencies';
 import type { BoardTask } from '@/domain/types';
-import { BottleneckBadge } from './BottleneckBadge';
+import { PrototypeStoreProvider } from '@/prototype/store';
+import { useBoardsStore } from '@/store/boards';
+import { BottleneckBadge, RunBottleneckBadge } from './BottleneckBadge';
 
 function makeTask(id: string, waitsFor: string[] = []): BoardTask {
   return {
@@ -17,7 +19,27 @@ function makeTask(id: string, waitsFor: string[] = []): BoardTask {
   };
 }
 
+function CancelledRun() {
+  const { addTaskDependency, closeAsWontDo } = useBoardsStore();
+  return (
+    <>
+      <button onClick={() => addTaskDependency('tsk-29', 'GC-16')}>Wait</button>
+      <button onClick={() => closeAsWontDo('tsk-120')}>Won't do</button>
+      <RunBottleneckBadge runId="run-120" />
+    </>
+  );
+}
+
 describe('task-bottlenecks', () => {
+  it('still says on the run what a ticket that you will not do blocks', () => {
+    render(<CancelledRun />, { wrapper: PrototypeStoreProvider });
+    expect(screen.queryByText(/^Blocks/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Wait' }));
+    const blocked = screen.getByText(/^Blocks/).textContent;
+    fireEvent.click(screen.getByRole('button', { name: "Won't do" }));
+    expect(screen.getByText(/^Blocks/)).toHaveTextContent(blocked);
+  });
+
   it('counts direct and transitive blocked tasks', () => {
     const tasks = [makeTask('1'), makeTask('2', ['1']), makeTask('3', ['2']), makeTask('4', ['1'])];
     expect(blockedTaskCount('1', tasks, () => false)).toBe(3);

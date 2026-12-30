@@ -379,10 +379,10 @@ describe('task details', () => {
     const details = within(openDetails(title));
     const reason = details.getByRole('group', { name: 'Why it has this status' });
     const card = () => within(screen.getByRole('region', { name: 'Multi-currency Validation Ready' })).getByRole('group', { name: title });
-    expect(reason).toHaveTextContent('Cancelled by you');
+    expect(reason).toHaveTextContent(/^Cancelled by you · Today/);
     expect(card()).toHaveTextContent('Cancelled by you');
     fireEvent.click(details.getByRole('button', { name: 'Allow a new run' }));
-    expect(reason).toHaveTextContent('You allowed a new run');
+    expect(reason).toHaveTextContent(/^You allowed a new run$/);
     expect(card()).not.toHaveTextContent('Cancelled by you');
     expect(details.queryByRole('button', { name: 'Allow a new run' })).not.toBeInTheDocument();
   });
