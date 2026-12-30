@@ -10,7 +10,7 @@ function When({ finishedAt }: { finishedAt: string | null }) {
   const now = useNow();
   if (finishedAt === null) return 'Updated';
   const minutes = minutesSince(finishedAt, now);
-  return minutes === 0 ? <Good>Updated just now</Good> : `Updated ${formatAgo(minutes)}`;
+  return minutes === 0 ? <Good>Updated just now</Good> : `Updated ${formatAgo(minutes, now)}`;
 }
 
 function Installed({ last }: { last: LastUpdate }) {

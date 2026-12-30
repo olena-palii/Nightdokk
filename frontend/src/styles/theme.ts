@@ -138,7 +138,7 @@ export const TYPOGRAPHY_SPECIMENS: TypographySpecimen[] = [
   { name: 'Subheading', className: 'text-style-subheading', sample: 'Waiting for your reply' },
   { name: 'Body', className: 'text-style-body', sample: 'Each session runs in an isolated Podman container with its own git worktree.' },
   { name: 'Label', className: 'text-style-label', sample: 'Provider quota (5h / 7d)' },
-  { name: 'Caption', className: 'text-style-caption', sample: 'Updated 4m ago · branch feat/auth-refresh' },
+  { name: 'Caption', className: 'text-style-caption', sample: 'Updated 4 minutes ago · branch feat/auth-refresh' },
   { name: 'Overline', className: 'text-style-overline', sample: 'Attention · Work · System' },
   { name: 'Code', className: 'text-style-code', sample: 'git clone --local /repo /worktrees/run-42' },
 ];

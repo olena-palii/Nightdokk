@@ -14,8 +14,7 @@ function LastCheck({ version }: { version: RunningVersion }) {
   const now = useNow();
   if (version.checked_at === null)
     return version.state === 'check_failed' ? <p className="text-style-caption">No successful check since Nightdokk started</p> : null;
-  const minutes = minutesSince(version.checked_at, now);
-  return <p className="text-style-caption">Last successful check {minutes === 0 ? 'just now' : formatAgo(minutes)}</p>;
+  return <p className="text-style-caption">Last successful check {formatAgo(minutesSince(version.checked_at, now), now)}</p>;
 }
 
 function Status({ version, checkButton }: { version: RunningVersion; checkButton: ReactNode }) {

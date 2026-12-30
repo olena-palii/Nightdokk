@@ -1,7 +1,11 @@
+import dayjs from 'dayjs';
+import relativeTime from 'dayjs/plugin/relativeTime';
 import { STATE_LABEL } from './orchestratorRuns';
 import { reviewStatus, STAGE_LABELS } from './stages';
 import { isBeforeWork } from './runState';
 import type { PullRequestSummary, Run, RunCategory, RunEvent, RunStep, WaitingReason } from './types';
+
+dayjs.extend(relativeTime);
 
 export type StatusTone = 'attention' | 'review' | 'danger' | 'limit' | 'run' | 'done' | 'quiet';
 
@@ -101,8 +105,15 @@ export function formatMinutes(minutes: number): string {
   return `${String(Math.floor(minutes / 1440))}d`;
 }
 
-export function formatAgo(minutes: number): string {
-  return minutes === 0 ? 'now' : `${formatMinutes(minutes)} ago`;
+const AGO_LIMIT_MINUTES = 6.5 * 24 * 60;
+const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
+const DAY_AND_YEAR = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
+export function formatAgo(minutes: number, now = Date.now()): string {
+  if (minutes === 0) return 'just now';
+  const moment = dayjs(now).subtract(minutes, 'minute');
+  if (minutes < AGO_LIMIT_MINUTES) return moment.from(now);
+  return (moment.year() === dayjs(now).year() ? DAY : DAY_AND_YEAR).format(moment.toDate());
 }
 
 const MOMENT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
