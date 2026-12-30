@@ -82,7 +82,10 @@ export function useMockManagers(onRename: (from: string, to: string) => void) {
       updateProfile: (name, patch) =>
         setProfiles((current) => current.map((profile) => (profile.name === name ? { ...profile, ...patch } : profile))),
       changeGoal: (id, goal) => setManagers((current) => updateById(current, id, (manager) => withGoal(manager, goal))),
-      archiveManager: (id) => setManagers((current) => patchById(current, id, { archivedOn: TODAY })),
+      archiveManager: (id) => {
+        setManagers((current) => patchById(current, id, { archivedOn: TODAY }));
+        if (chosen.id === id) setChosenId(managers.find((manager) => manager.id !== id && !manager.archivedOn)?.id);
+      },
       restoreManager: (id) => setManagers((current) => patchById(current, id, { archivedOn: undefined })),
       draftAnswer: (id, question, draft) =>
         setManagers((current) =>

@@ -41,13 +41,15 @@ const RULES: readonly ReplyRule<DirectionContext>[] = [
   (prompt, { routingSkill }) => (mentions(prompt, 'which profile', 'what profile') ? profileText(routingSkill) : null),
 ];
 
+const beforeColon = (text: string) => text.split(':', 1)[0] ?? text;
+
 export function directionReply(text: string, context: DirectionContext): string | null {
   const goal = /^\s*new goal:\s*(\S.*)$/is.exec(text)?.[1]?.trim();
   if (goal) {
     context.changeGoal(goal);
     return `The goal is now: ${goal}`;
   }
-  const prompt = readPrompt(text);
+  const prompt = readPrompt(beforeColon(text));
   for (const rule of RULES) {
     const reply = rule(prompt, context);
     if (reply !== null) return reply;

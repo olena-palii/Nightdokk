@@ -75,6 +75,24 @@ describe('the chat with a manager', () => {
     expect(screen.getByRole('button', { name: 'Open Run reliability · Manager' })).toBeInTheDocument();
   });
 
+  it('stays with the manager you talk to when an archived one is restored', () => {
+    open('#/managers/statement-import/settings');
+    press('Archive the manager');
+    press('Restore the manager');
+    expect(screen.getByRole('region', { name: 'Statement import' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open Run reliability · Manager' })).toBeInTheDocument();
+  });
+
+  it('does what a command of the page says, whatever words it has', () => {
+    open('#/boards/brd-5');
+    press('Open Notification chimes · Manager');
+    fireEvent.change(screen.getByLabelText('Ask Notification chimes · Manager'), {
+      target: { value: 'add task: Write the plan and what is out of scope' },
+    });
+    press('Send');
+    expect(screen.getAllByRole('button', { name: /Write the plan and what is out of scope/ })).not.toHaveLength(0);
+  });
+
   it('uses a changed skill of the profile in every manager that did not change it', () => {
     open('#/manager-setup');
     pick('Skill with the rules', 'repo-search');
