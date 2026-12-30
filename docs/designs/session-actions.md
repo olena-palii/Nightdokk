@@ -18,7 +18,7 @@ A session is changed from several places: your buttons, the reader of the agent'
 - **A restart forgets a cancel.** That a cancel is under way is known only in memory. If Nightdokk stops at that moment, the session goes on after the restart.
 - **A slow answer holds up the others.** Replies are handled one at a time across all sessions.
 - **An answer is refused while Podman does not answer.** You have to send it again yourself.
-- **An agent ends its own session.** When it stops without a question, the session is completed for good and you cannot write to it again. A coordinator could not lead a run this way, and a work agent could not continue after your feedback.
+- **An agent ends its own session.** When it stops without a question, the session is closed for good and you cannot write to it again. A coordinator could not lead a run this way, and a work agent could not continue after your feedback.
 
 ### Why now
 
@@ -28,12 +28,12 @@ Pausing a run and writing to a working agent add two more ways to stop and start
 
 ### Words
 
-- An **action** is what should happen to a session: start, reply, resume, wait, pause, finish, fail, or cancel. It comes from you, from the orchestrator, or from Nightdokk itself, for example when an agent has ended its answer.
+- An **action** is what should happen to a session: start, reply, resume, pause, end of an answer, failure, cancel, or archive. It comes from you, from the orchestrator, or from Nightdokk itself, for example when an agent has ended its answer.
 - A **message** is the text an agent gets. Only a start, a reply, and a resume carry one.
-- A **state** is how things are with the session now: Starting, Running, Waiting, Paused, Completed, Failed, or Cancelled. The last three are **final**: nothing can change them any more.
+- A **state** is how things are with the session now. The [table below](#states) lists them.
 - The **executor** is the part of Nightdokk's code that carries out actions. It is not an agent.
 
-For example, you send the action "reply" with the message "use the second option". When it is carried out, the state is Running.
+For example, you send the action "reply" with the message "use the second option". When it is carried out, the state is Working.
 
 ### How it works
 
@@ -50,16 +50,30 @@ There is no long queue. A session has at most one waiting action, and there are 
 
 Example: you cancel while Podman does not answer. The cancel is saved, and the session shows that it is being cancelled. When Podman answers, the executor stops the container and saves the state Cancelled. If you restart Nightdokk in between, the result is the same.
 
-### Who ends a session
+### States
 
-An agent never completes its own session. When it ends its answer, the session is Waiting, and shows whether the agent asked a question or is done with what it was told. The next message continues the same conversation.
+These are the words you already see on the screen. No new one is added.
 
-A session becomes Completed only when the one who started it finishes it:
+| State | What it means | Can it go on? |
+|---|---|---|
+| Working | The agent works, or its container is starting | Yes |
+| Needs you | The agent asked a question or needs a permission | Yes, with your reply |
+| Paused | You paused it, or it waits for a limit | Yes, with a resume |
+| Done | The agent ended its answer and asked nothing | Yes, with your next message |
+| Failed | An error that cannot be repeated, or too many tries | No, final |
+| Cancelled | You cancelled it | No, final |
+| Archived | You or the orchestrator closed it | No, final |
+
+This is the state of one agent's session, not of a run. A run has a stage as well: a run in Review waits for your decision, and the sessions of its agents are Done at that time.
+
+### Who closes a session
+
+An agent never closes its own session. When it ends its answer, the session is Done or Needs you, and the next message continues the same conversation. Only the one who started a session archives it:
 
 - **You**, for a session in which you talk to an agent directly.
-- **The orchestrator**, for the sessions of a run. It finishes them when the run is over, for example after you approved it in Review. Until then your feedback can send a work agent back into the same conversation.
+- **The orchestrator**, for the sessions of a run. It archives them when the run is over, for example after you approved it in Review. Until then your feedback can send a work agent back into the same conversation.
 
-Only a session that is Waiting or Paused can be finished. A running one is cancelled instead.
+A session that is Working cannot be archived. Cancel it, or wait until it is Done.
 
 ### Containers
 
@@ -71,10 +85,10 @@ What is kept when no agent works:
 
 | State | Container | Conversation and files |
 |---|---|---|
-| Paused, or Waiting | Stopped, and removed later | Kept. A resume or a reply starts a new container that continues with both |
-| Completed, Failed, or Cancelled | Stopped, and removed later | Not needed for this session any more. The files are deleted after some days |
+| Needs you, Paused, or Done | Stopped, and removed later | Kept. A message or a resume starts a new container that continues with both |
+| Failed, Cancelled, or Archived | Stopped, and removed later | Not needed for this session any more, so the files can be deleted |
 
-Paused and Waiting are not final: the next action can bring the session back to Running. What an agent had only inside the container, such as a program it installed or a server it started, is gone after a pause.
+What an agent had only inside the container, such as a program it installed or a server it started, is gone when the container stops.
 
 ### Rules
 
@@ -85,7 +99,7 @@ Paused and Waiting are not final: the next action can bring the session back to 
 | An action about a running agent names the container it was decided on | A late report about an old container would otherwise end the new one |
 | Before it saves a state, the executor checks that the same action still waits | You may have cancelled while it was starting a container |
 | Containers are stopped before a final state is saved | An agent could otherwise go on working in a session that is shown as over |
-| Only the one who started a session finishes it | An agent does not know whether you or a review will ask for more |
+| Only the one who started a session archives it | An agent does not know whether you or a review will ask for more |
 | After a restart, the executor first looks for a container with the number of the waiting action | That agent already has the message, so it must not be sent again |
 | A container is created first and started in a second step | A start that Podman finishes late can still be prevented |
 | Every call to Podman has a time limit | A call that never answers would stop the executor for ever |
@@ -99,7 +113,7 @@ The last two are already built.
 | Save every action in the database, and let one executor per session carry it out | A saved action survives a restart. Containers are changed in one place, so a new action, such as a pause, only has to be saved |
 | Accept a cancel at once and finish it as soon as Podman allows | You press once and do not have to watch whether Podman is back |
 | Handle replies one at a time for each session | Sessions do not depend on each other, so a slow one holds up no other |
-| Let only you or the orchestrator finish a session | A run waits in Review until you approve it or ask for changes, so its agents must still be reachable |
+| Let only you or the orchestrator close a session | A run waits in Review until you approve it or ask for changes, so its agents must still be reachable |
 | Save a reply also while Podman does not answer, and give it to the agent when Podman is back | Your text is not lost, and you do not have to send it again |
 
 ### What you see
@@ -113,7 +127,7 @@ The last two are already built.
 After every step, in the database and in Podman's list of labelled containers:
 
 1. A session has at most one running container.
-2. Each running container belongs to a session that is Running or has a waiting action.
+2. Each running container belongs to a session that is Working or has a waiting action.
 3. A session has at most one waiting action.
 4. A session in a final state has no waiting action.
 5. If you cancelled a session, it is Cancelled or its cancel is waiting.
@@ -122,13 +136,13 @@ At every call to Podman:
 
 6. A message is given to at most one container that starts.
 7. While one call changes the containers of a session, no other call does.
-8. Nightdokk stops the container of a Running session only if that session has a waiting action.
+8. Nightdokk stops the container of a Working session only if that session has a waiting action.
 
 At every change of state:
 
 9. A final state never changes.
-10. A session becomes Waiting only if its container was started.
-11. A session becomes Completed only from Waiting or Paused, by an action of the one who started it.
+10. A session becomes Done only if its container was started.
+11. A session becomes Archived only from Needs you, Paused, or Done, by an action of the one who started it.
 
 When Podman and the database answer again and every executor has stopped working:
 
@@ -142,6 +156,7 @@ Other tests do not repeat these checks. When the property test fails, it prints 
 
 ## Out of scope
 
+- When the files of a closed session are deleted, and what happens to changes that were not committed.
 - The run of an orchestrator as a whole: its queue, which step comes next, and approvals. The orchestrator still decides which session starts.
 - A new session or a new run while Podman does not answer. It is still refused.
 - How often and how long a session tries again after an error of the provider.
@@ -152,7 +167,7 @@ Other tests do not repeat these checks. When the property test fails, it prints 
 
 - "At most once" also means that a message can get lost: if a container stops right after it started, the message is not sent again by itself, because nobody knows how much the agent did with it.
 - A cancel cannot be taken back.
-- A session that nobody finishes keeps its files. There is no reminder yet.
+- A session that nobody archives keeps its files. There is no reminder yet.
 - Containers may still run for a while after a cancel is accepted, as long as Podman does not answer. The session shows this.
 - The model covers one session with at most two starts. It leaves out the preparation of the clone, the network, attachments, and a container that somebody removes by hand.
 

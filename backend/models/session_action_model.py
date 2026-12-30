@@ -4,14 +4,14 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import NamedTuple
 
-FINAL = frozenset({"completed", "failed", "cancelled"})
+FINAL = frozenset({"archived", "failed", "cancelled"})
 LIVE = frozenset({"running", "created", "starting"})
 RAN = frozenset({"running", "stopped"})
 CHANGING = frozenset({"stop", "create", "start", "remove"})
 EXECUTORS = ("executor", "other")
-DECIDERS = ("reader", "stop", "pause", "message", "finish")
-ONCE = frozenset({"stop", "pause", "finish"})
-FROM_PAUSED = frozenset({"run", "completed"})
+DECIDERS = ("reader", "stop", "pause", "message", "archive")
+ONCE = frozenset({"stop", "pause", "archive"})
+FROM_PAUSED = frozenset({"run", "archived"})
 
 AT_ONCE = "two actions never change the containers at once"
 TWO_AGENTS = "two agents never work at once"
@@ -23,7 +23,7 @@ KEEPS = "a live session keeps its container"
 NEVER_RAN = "a session never ends or waits by a container that never ran"
 WAITS = "nothing waits for ever"
 OWNED = "a running container belongs to a running session or to one with a waiting action"
-OVER_IS_OVER = "a finished session has no waiting action"
+OVER_IS_OVER = "a session in a final state has no waiting action"
 CANCEL_WAITS = "an accepted cancel waits until the session is cancelled"
 LEFT = "in the end no unneeded container is left"
 
@@ -83,7 +83,7 @@ class State(NamedTuple):
     stop: Decision = NOTHING
     pause: Decision = NOTHING
     message: Decision = NOTHING
-    finish: Decision = NOTHING
+    archive: Decision = NOTHING
     accepted: bool = False
     faults: int = 0
     restarts: int = 0
@@ -306,9 +306,9 @@ class Model:
         if s.message == NOTHING and s.session == "paused" and s.launch < self.most_launches:
             decided = s.decides("message", Decision("write", "run", s.saved))
             yield Step("a reply or a resume is decided", decided, optional=True)
-        if s.finish == NOTHING and s.session == "paused":
-            decided = s.decides("finish", Decision("write", "completed", s.saved))
-            yield Step("the one who started the session finishes it", decided, optional=True)
+        if s.archive == NOTHING and s.session == "paused":
+            decided = s.decides("archive", Decision("write", "archived", s.saved))
+            yield Step("the one who started the session archives it", decided, optional=True)
         for name in DECIDERS:
             if getattr(s, name).at == "write":
                 yield from self._writes_action(s, name)
@@ -384,7 +384,7 @@ def _broken_by_the_session(s: State) -> Iterator[str]:
     running = [n for n in s.numbers() if s.status(n) == "running"]
     if s.session == "cancelled" and running:
         yield CANCELLED_STAYS
-    if s.accepted and s.session in {"completed", "failed"}:
+    if s.accepted and s.session in {"archived", "failed"}:
         yield CANCEL_KEPT
     if s.accepted and not_cancelled(s) and s.action != "cancelled":
         yield CANCEL_WAITS
