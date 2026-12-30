@@ -92,12 +92,15 @@ export function ActiveBoardTabs({
   onToggleArchived: () => void;
   onSelectBoard: (id: string) => void;
 }) {
-  const { tasks, addBoard, archiveBoard } = useBoardsStore();
+  const { tickets, addBoard, archiveBoard } = useBoardsStore();
   const { runs } = useRunsStore();
   const { unreadBoardChatCounts } = useChatsStore();
   const { displayedBoards, archivedBoards } = useBoardLists();
   const notificationsByBoardId = Object.fromEntries(
-    displayedBoards.map((board) => [board.id, getBoardNotificationCounts({ boardId: board.id, tasks, runs, unreadBoardChatCounts })]),
+    displayedBoards.map((board) => [
+      board.id,
+      getBoardNotificationCounts({ boardId: board.id, tasks: tickets, runs, unreadBoardChatCounts }),
+    ]),
   );
 
   return (

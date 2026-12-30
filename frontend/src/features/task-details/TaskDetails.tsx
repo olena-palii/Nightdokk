@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { formatRoute } from '@/domain/route';
 import { ticketProjectId } from '@/domain/tasks';
-import { isTask } from '@/domain/tickets';
 import { DesignOf } from '@/features/design-parts/DesignLinks';
 import { TypePicker } from '@/features/ticket-type/TypePicker';
 import { useTicketType } from '@/features/ticket-type/useTicketType';
@@ -14,6 +13,7 @@ import { TaskFiles } from '@/features/task-files/TaskFiles';
 import { TaskRelations } from '@/features/task-relations/TaskRelations';
 import { useRelations } from '@/features/task-relations/useRelations';
 import { TaskTitle } from '@/features/task-title/TaskTitle';
+import { TicketHistory } from '@/features/status-history/TicketHistory';
 import { TicketVersions } from '@/features/ticket-versions/TicketVersions';
 import { useBoardsStore } from '@/store/boards';
 import { DesignPlaces } from './DesignPlaces';
@@ -26,9 +26,15 @@ export interface TaskDetailsProps {
   onClose: () => void;
 }
 
-type DetailsTab = 'overview' | 'relations' | 'comments' | 'versions';
+type DetailsTab = 'overview' | 'relations' | 'comments' | 'history' | 'versions';
 
-const TAB_LABELS: Record<DetailsTab, string> = { overview: 'Overview', relations: 'Relations', comments: 'Comments', versions: 'Versions' };
+const TAB_LABELS: Record<DetailsTab, string> = {
+  overview: 'Overview',
+  relations: 'Relations',
+  comments: 'Comments',
+  history: 'History',
+  versions: 'Versions',
+};
 
 export function TaskDetails({ ticket, facts, onOpenTicket, onClose }: TaskDetailsProps) {
   const { boards } = useBoardsStore();
@@ -38,6 +44,20 @@ export function TaskDetails({ ticket, facts, onOpenTicket, onClose }: TaskDetail
     window.location.hash = formatRoute({ page: 'task', taskId: ticket.id });
   };
   const relationCount = useRelations(ticket, onOpenTicket).reduce((sum, { rows }) => sum + rows.length, 0);
+
+  const sections: Record<DetailsTab, () => ReactNode> = {
+    overview: () => (
+      <>
+        <TaskDescription ticket={ticket} />
+        <DesignPlaces ticket={ticket.key} />
+        <TaskFiles ticket={ticket} />
+      </>
+    ),
+    relations: () => <TaskRelations ticket={ticket} onOpenTicket={onOpenTicket} />,
+    comments: () => <TaskComments ticket={ticket} />,
+    history: () => <TicketHistory ticket={ticket} />,
+    versions: () => <TicketVersions ticket={ticket} />,
+  };
 
   return (
     <Panel
@@ -52,7 +72,7 @@ export function TaskDetails({ ticket, facts, onOpenTicket, onClose }: TaskDetail
               <ItemKey value={ticket.key} />
             </span>
             <ProjectLabel projectId={ticketProjectId(ticket, boards)} />
-            {isTask(ticket) ? <DesignOf taskIds={[ticket.id]} /> : null}
+            <DesignOf taskIds={[ticket.id]} />
           </div>
           <div className="flex shrink-0 items-center gap-1">
             <Button variant="secondary" size="sm" onClick={openFullView}>
@@ -72,6 +92,7 @@ export function TaskDetails({ ticket, facts, onOpenTicket, onClose }: TaskDetail
           { id: 'overview', label: TAB_LABELS.overview },
           { id: 'relations', label: TAB_LABELS.relations, count: relationCount },
           { id: 'comments', label: TAB_LABELS.comments, count: ticket.comments?.length ?? 0 },
+          { id: 'history', label: TAB_LABELS.history, count: ticket.history?.length ?? 0 },
           { id: 'versions', label: TAB_LABELS.versions, count: ticket.versions?.length ?? 0 },
         ]}
         value={tab}
@@ -82,16 +103,7 @@ export function TaskDetails({ ticket, facts, onOpenTicket, onClose }: TaskDetail
         role="tabpanel"
         aria-label={TAB_LABELS[tab]}
         className="scroll-surface min-h-0 flex-1 space-y-5 overflow-y-auto p-4 in-data-short:flex-none in-data-short:overflow-visible">
-        {tab === 'overview' ? (
-          <>
-            <TaskDescription ticket={ticket} />
-            <DesignPlaces ticket={ticket.key} />
-            <TaskFiles ticket={ticket} />
-          </>
-        ) : null}
-        {tab === 'relations' ? <TaskRelations ticket={ticket} onOpenTicket={onOpenTicket} /> : null}
-        {tab === 'comments' ? <TaskComments ticket={ticket} /> : null}
-        {tab === 'versions' ? <TicketVersions ticket={ticket} /> : null}
+        {sections[tab]()}
       </div>
     </Panel>
   );

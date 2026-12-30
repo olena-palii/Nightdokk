@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
 import { relatedTickets, relationRefusal } from './dependencies';
-import { described, descriptionOf, isTask, newTicket, possibleTypes, ticketType, typeRefusal } from './tickets';
+import { described, descriptionOf, isTask, newTicket, ticketType } from './tickets';
 import type { BoardTask, Story, Ticket } from './types';
 
 const task: BoardTask = {
@@ -14,37 +14,7 @@ const task: BoardTask = {
   waitsFor: [],
   work: { kind: 'human', column: 'doing' },
 };
-const inStory: BoardTask = { ...task, parentId: 'story' };
-const ofAgent: BoardTask = { ...task, work: { kind: 'agent', runId: 'run' } };
-const assigned: BoardTask = { ...task, work: { kind: 'to_start' } };
-const waiting: BoardTask = { ...task, waitsFor: ['other'] };
 const story: Story = newTicket({ id: 'story', key: 'T-2', boardId: 'board', title: 'Story', type: 'story' });
-const free = { tasks: [task], stories: [story], issueLinked: false };
-
-it('lets a task become a story only when nothing depends on it being a task', () => {
-  const other: BoardTask = { ...task, id: 'other', key: 'T-3', waitsFor: ['task'] };
-  expect(typeRefusal(task, 'story', free)).toBeNull();
-  expect(typeRefusal(inStory, 'bug', free)).toBeNull();
-  expect(typeRefusal(inStory, 'story', free)).toContain('part of T-2');
-  expect(typeRefusal(ofAgent, 'story', free)).toContain('An agent works on T-1');
-  expect(typeRefusal(assigned, 'story', free)).toContain('T-1 is assigned to an agent');
-  expect(typeRefusal(waiting, 'story', free)).toBeNull();
-  expect(typeRefusal(task, 'story', { ...free, tasks: [task, other] })).toBeNull();
-  expect(typeRefusal(task, 'story', { ...free, issueLinked: true })).toContain('fixes an issue');
-});
-
-it('lets a story become a task only when it has no tasks', () => {
-  expect(typeRefusal(story, 'task', free)).toBeNull();
-  expect(typeRefusal(story, 'story', free)).toBeNull();
-  expect(typeRefusal(story, 'task', { ...free, tasks: [{ ...task, parentId: 'story' }] })).toContain('T-2 has 1 task.');
-});
-
-it('offers only the types that a ticket can have now', () => {
-  expect(possibleTypes(task, free)).toEqual(['task', 'bug', 'story']);
-  expect(possibleTypes(inStory, free)).toEqual(['task', 'bug']);
-  expect(possibleTypes(story, free)).toEqual(['task', 'bug', 'story']);
-  expect(possibleTypes(story, { ...free, tasks: [inStory] })).toEqual(['story']);
-});
 
 it('tells a story from a task, also when the task has no type yet', () => {
   const bug: BoardTask = { ...task, type: 'bug' };

@@ -6,6 +6,9 @@ import { newId } from '@/domain/newId';
 import { dependencyRefusal } from '@/domain/dependencies';
 import { addToListOf, removeFromListOf, patchById, updateById } from '@/domain/lists';
 import { isTask, newTicket } from '@/domain/tickets';
+import { withHistory, type TicketsAndRuns } from '@/domain/ticketHistory';
+import { NOW, TODAY } from '@/domain/today';
+import { withMockHistory } from '@/mocks/ticketHistory';
 import { INITIAL_BOARDS, INITIAL_TICKETS } from '@/mocks/mockData';
 import type { Priority } from '@/domain/priority';
 import { type Board, type BoardColumn, type BoardTask, type Run, type Ticket, type TaskAssignee, type TaskWork } from '@/domain/types';
@@ -56,12 +59,16 @@ function useBoardActions({ runs, boards, tickets, nextKey, setBoards, setTickets
   );
 
   const addStory = useCallback(
-    (boardId: string, title: string): string => {
+    (boardId: string, title: string, firstTask?: string): string => {
       const trimmed = title.trim();
       const id = `st-${String(Date.now())}`;
       if (!trimmed) return id;
-      const key = nextKey(projectOfBoard(boardId));
-      setTickets((previous) => [...previous, newTicket({ id, key, boardId, title: trimmed, type: 'story' })]);
+      const projectId = projectOfBoard(boardId);
+      const story = newTicket({ id, key: nextKey(projectId), boardId, title: trimmed, type: 'story' });
+      const parts = firstTask
+        ? [newTicket({ id: `tsk-${newId()}`, key: nextKey(projectId), boardId, parentId: id, title: firstTask })]
+        : [];
+      setTickets((previous) => [...previous, story, ...parts]);
       return id;
     },
     [nextKey, projectOfBoard, setTickets],
@@ -190,19 +197,39 @@ function useTaskWork({ runs, boards, setTickets }: WorkSources) {
   return useMemo(() => ({ setRunTask, assignTask }), [setRunTask, assignTask]);
 }
 
-export function useMockBoards({ runs, nextKey }: Pick<WorkSources, 'runs'> & { nextKey: (projectId: string) => string }) {
+function initialTickets(runs: readonly Run[]): TicketsAndRuns {
+  const runIds = new Set(runs.map(({ id }) => id));
+  const tickets = INITIAL_TICKETS.map((ticket): Ticket => {
+    const { work } = ticket;
+    return work.kind !== 'agent' || runIds.has(work.runId) ? ticket : { ...ticket, work: { kind: 'human', column: 'ready' } };
+  });
+  return { tickets: withMockHistory({ tickets, runs }), runs };
+}
+
+function useRecordedTickets(runs: readonly Run[]): [Ticket[], Setter<Ticket[]>] {
+  const [recorded, setRecorded] = useState(() => initialTickets(runs));
+  const [tickets, setTickets] = useState<readonly Ticket[]>(recorded.tickets);
+  if (tickets !== recorded.tickets || runs !== recorded.runs) {
+    const next = withHistory(recorded, { tickets: withStatusFromParts(tickets, runs), runs }, `${TODAY} ${NOW}`);
+    setTickets(next);
+    setRecorded({ tickets: next, runs });
+  }
+  return [tickets as Ticket[], setTickets as Setter<Ticket[]>];
+}
+
+export function useMockBoards({
+  runs,
+  cancelRun,
+  nextKey,
+}: Pick<WorkSources, 'runs'> & { cancelRun: (runId: string) => void; nextKey: (projectId: string) => string }) {
   const [boards, setBoards] = useState<Board[]>(INITIAL_BOARDS);
-  const [tickets, saveTickets] = useState<Ticket[]>(INITIAL_TICKETS);
-  const setTickets: Setter<Ticket[]> = useCallback(
-    (change) => saveTickets((previous) => withStatusFromParts(typeof change === 'function' ? change(previous) : change, runs)),
-    [runs],
-  );
+  const [tickets, setTickets] = useRecordedTickets(runs);
   const stories = useMemo(() => tickets.filter((ticket) => !isTask(ticket)), [tickets]);
   const tasks = useMemo(() => tickets.filter(isTask), [tickets]);
   const actions = useBoardActions({ runs, boards, tickets, nextKey, setBoards, setTickets });
   const dependencies = useTaskDependencies({ boards, tickets, setTickets });
   const work = useTaskWork({ runs, boards, setTickets });
-  const details = useTickets({ runs, boards, tickets, setTickets });
+  const details = useTickets({ runs, cancelRun, boards, tickets, setTickets });
   const store = useMemo<BoardsStore>(
     () => ({ boards, tickets, stories, tasks, ...actions, ...dependencies, ...work, ...details }),
     [boards, tickets, stories, tasks, actions, dependencies, work, details],

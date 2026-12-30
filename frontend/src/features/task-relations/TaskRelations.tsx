@@ -4,7 +4,7 @@ import type { BoardTask } from '@/domain/types';
 import { KeyForm } from '@/features/item-keys/KeyForm';
 import { KeyedRows } from '@/features/item-keys/KeyedRows';
 import { useRefusal } from '@/features/item-keys/useRefusal';
-import { EmptyState, Select } from '@/ui';
+import { Button, EmptyState, Select } from '@/ui';
 import { useRelations, type OpenTicket, type Relation } from './useRelations';
 
 function RelationGroup({ relation: { label, about, rows, remove } }: { relation: Relation }) {
@@ -21,17 +21,24 @@ function AddRelation({ relations, usual }: { relations: readonly Relation[]; usu
   const options = relations.filter(({ add }) => add);
   const [chosen, setChosen] = useState('');
   const { refusal, attempt, clear } = useRefusal();
+  const [refusedKey, setRefusedKey] = useState('');
+  const [added, setAdded] = useState(0);
   const relation = options.find(({ id }) => id === chosen) ?? options.find(({ id }) => id === usual);
   if (!relation) return null;
+  const ways = refusal === null ? [] : (relation.waysToAdd?.(refusedKey, refusal) ?? []);
   return (
     <section aria-label="Add a relation" className="space-y-1.5">
       <h3 className="text-style-subheading">Add a relation</h3>
       <KeyForm
+        key={added}
         label="Key of the ticket"
         submitLabel="Add"
         refusal={refusal}
         onDraftChange={clear}
-        onSubmit={(key) => attempt(relation.add?.(key) ?? null)}
+        onSubmit={(key) => {
+          setRefusedKey(key);
+          return attempt(relation.add?.(key) ?? null);
+        }}
         before={
           <Select
             aria-label="Kind of relation"
@@ -45,6 +52,15 @@ function AddRelation({ relations, usual }: { relations: readonly Relation[]; usu
           />
         }
       />
+      {ways.length > 0 ? (
+        <div className="flex flex-wrap gap-2">
+          {ways.map(({ label, add }) => (
+            <Button key={label} size="sm" variant="secondary" onClick={() => attempt(add()) && setAdded((count) => count + 1)}>
+              {label}
+            </Button>
+          ))}
+        </div>
+      ) : null}
       <p className="text-style-caption">{relation.hint}</p>
     </section>
   );

@@ -66,6 +66,7 @@ export const pageStates: PageState[] = [
   { name: 'Design, proofs to accept', route: 'designs/note-31' },
   { name: 'Design, cancelling', route: 'designs/note-31', open: press('Cancel design'), modal: true },
   { name: 'Design, implemented', route: 'designs/note-12' },
+  { name: 'Design, history', route: 'designs/note-12', open: tab(/^History/) },
   { name: 'Design, cancelled', route: 'designs/note-17' },
   {
     name: 'Design, text of a version',
@@ -210,6 +211,14 @@ export const pageStates: PageState[] = [
       await page.getByRole('tab', { name: /^Versions/ }).click();
     },
   },
+  {
+    name: 'Boards, history of a task',
+    route: 'boards',
+    open: async (page: Page) => {
+      await openTask(page);
+      await page.getByRole('tab', { name: /^History/ }).click();
+    },
+  },
   { name: 'Run with a plan to approve', route: 'run/run-123/chat' },
   { name: 'Task in full view', route: 'task/tsk-4' },
   { name: 'Task in full view, editing the description', route: 'task/tsk-4', open: editDescription },
@@ -231,6 +240,7 @@ export const pageStates: PageState[] = [
       await page.getByRole('tab', { name: /^Versions/ }).click();
     },
   },
+  { name: 'Task in full view, history', route: 'task/tsk-1', open: tab(/^History/) },
   { name: 'Story in full view', route: 'task/st-1' },
   { name: 'Task of an agent in full view', route: 'task/tsk-10' },
   { name: 'Managers', route: 'managers' },

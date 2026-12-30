@@ -1,4 +1,4 @@
-import type { Design, DesignProof } from "@/domain/designs";
+import { designChange, type Design, type DesignProof, type DesignStatus } from "@/domain/designs";
 import { MULTI_CURRENCY } from "./largeDesign";
 
 type Texts = Partial<Record<"Goal" | "Design" | "Guarantees" | "Out of scope" | "Accepted limits" | "Acceptance criteria", string>>;
@@ -23,6 +23,7 @@ const design = ({ text, ...seed }: Seed): Design => ({
   pictures: {},
   waves: [],
   closing: null,
+  history: [],
   ...seed,
 });
 
@@ -42,7 +43,16 @@ const CHECKLIST = document({
   "Acceptance criteria": list("Every criterion shows its mark and its proof", "The most serious findings are at the top", "The report reads well on a phone"),
 });
 
-export const INITIAL_DESIGNS: readonly Design[] = [
+function withHistory(design: Design): Design {
+  const { status, createdAt, approvals, closing } = design;
+  const discussed: readonly [DesignStatus, string][] = status === "idea" || (closing && approvals.length === 0) ? [] : [["design", createdAt]];
+  const worked: readonly [DesignStatus, string][] = status === "design" ? [] : approvals.slice(0, 1).map(({ at }) => ["in_progress", at]);
+  const closed: readonly [DesignStatus, string][] = closing ? [[status, closing.at]] : [];
+  const steps: readonly [DesignStatus, string][] = [["idea", createdAt], ...discussed, ...worked, ...closed];
+  return { ...design, history: steps.map(([to, at], index) => designChange(steps[index - 1]?.[0] ?? null, to, at)) };
+}
+
+const DESIGNS: readonly Design[] = [
   MULTI_CURRENCY,
   design({
     id: "note-12", title: "Reply to a run from the inbox", status: "implemented", projectId: "nightdokk",
@@ -197,3 +207,5 @@ export const INITIAL_DESIGNS: readonly Design[] = [
 ];
 
 export const LAST_DESIGN_NUMBER = 43;
+
+export const INITIAL_DESIGNS: readonly Design[] = DESIGNS.map(withHistory);

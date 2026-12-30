@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { matchesSearch } from '@/domain/keys';
-import { laneOf, parentsOf, type TicketsById } from '@/domain/tickets';
+import { isTask, laneOf, parentsOf, type TicketsById } from '@/domain/tickets';
 import { TaskDetails } from '@/features/task-details/TaskDetails';
 import type { Board, BoardTask, Story } from '@/domain/types';
 import { CoverPane, PageHeader, SPLIT_ROOM, SaveNoticeProvider, coveredList, cx, uncoveredWidth, useMediaQuery, usePaneWidth } from '@/ui';
@@ -15,6 +15,7 @@ import type { ParentOf } from '@/features/board-layouts/layout';
 import { priorityLaneIds } from '@/features/board-priorities/PriorityGrid';
 import { BoardViewButtons, type BoardView } from '@/features/board-views/BoardViewButtons';
 import { BoardTasks, TicketFacts } from './BoardParts';
+import { useTicketBook } from '@/features/ticket-book/useTicketBook';
 import { useBoardsStore } from '@/store/boards';
 
 export interface BoardsViewProps {
@@ -87,7 +88,8 @@ export function BoardsView(props: BoardsViewProps) {
 }
 
 function OpenBoards({ back, boardId, taskId, onSelectBoard, onOpenRun }: BoardsViewProps) {
-  const { tickets, stories, tasks, unarchiveBoard } = useBoardsStore();
+  const { tickets, stories, unarchiveBoard } = useBoardsStore();
+  const { partsOf } = useTicketBook();
   const { displayedBoards, archivedBoards } = useBoardLists();
   const activeBoard = pickActiveBoard(boardId, displayedBoards, archivedBoards);
   const openTask = useOpenTask(activeBoard?.id);
@@ -104,8 +106,8 @@ function OpenBoards({ back, boardId, taskId, onSelectBoard, onOpenRun }: BoardsV
   const boardStories = stories.filter((story) => story.boardId === activeBoard?.id);
   const ticketsById = new Map(tickets.map((ticket) => [ticket.id, ticket]));
   const parentOf: ParentOf = (ticket) => parentsOf(ticket, ticketsById)[0];
-  const laneOfTask: ParentOf = (ticket) => laneOf(ticket, ticketsById);
-  const boardTasks = tasks.filter((task) => task.boardId === activeBoard?.id);
+  const laneOfTask: ParentOf = (ticket) => (isTask(ticket) ? laneOf(ticket, ticketsById) : ticket);
+  const boardTasks = tickets.filter((ticket) => ticket.boardId === activeBoard?.id && (isTask(ticket) || partsOf(ticket).length === 0));
   const openTicket = tickets.find(({ id }) => id === openTask.taskId);
   const laneIds = laneIdsOf(view, boardStories, boardTasks, laneOfTask);
   const { collapsedLanes, allCollapsed, toggleLane, toggleAllLanes } = useLaneCollapse(laneIds);

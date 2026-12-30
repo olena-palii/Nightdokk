@@ -40,10 +40,11 @@ export function boardContext(sources: BoardSources): BoardContext {
   const board = pickBoard(sources);
   const project = pickProject(board, sources);
   const boardStories = board ? sources.stories.filter((story) => story.boardId === board.id) : [];
-  const boardTasks = sources.tasks.filter((task) => task.boardId === board?.id);
 
   const runsById = new Map(sources.runs.map((run) => [run.id, run]));
   const { columnOf, partsOf } = ticketBook([...sources.stories, ...sources.tasks], sources.runs);
+  const storiesToDo = boardStories.filter((story) => partsOf(story).length === 0);
+  const boardTasks = [...sources.tasks.filter((task) => task.boardId === board?.id), ...storiesToDo];
   const inColumns = (...columns: BoardColumn[]) => boardTasks.filter((task) => columns.includes(columnOf(task)));
 
   return {
@@ -105,7 +106,7 @@ interface BoardReplyContext extends BoardContext {
 function addTaskReply(prompt: Prompt, ctx: BoardReplyContext): string | null {
   const addMatch = /^add task:\s*(.+)$/i.exec(prompt.text);
   if (!addMatch?.[1]) return null;
-  const targetStory = ctx.stories[0];
+  const targetStory = ctx.stories.find(({ work }) => work.kind !== 'agent');
   if (!targetStory) {
     return `There are no stories on ${scopeLabel(ctx)} yet to attach a task to.`;
   }

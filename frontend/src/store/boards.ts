@@ -2,6 +2,8 @@ import type { Priority } from '@/domain/priority';
 import type { Board, BoardColumn, BoardTask, Story, TaskAssignee, TaskCommentKind, TicketType } from '@/domain/types';
 import { createSlice } from './createSlice';
 
+export type ParentRun = 'move' | 'cancel';
+
 export interface BoardsStore {
   boards: Board[];
   tickets: BoardTask[];
@@ -10,7 +12,7 @@ export interface BoardsStore {
   addBoard: (projectId: string, name: string) => string;
   archiveBoard: (boardId: string) => void;
   unarchiveBoard: (boardId: string) => void;
-  addStory: (boardId: string, title: string) => string;
+  addStory: (boardId: string, title: string, firstTask?: string) => string;
   moveTask: (taskId: string, column: BoardColumn) => void;
   addTask: (parentId: string, title: string) => void;
   setTaskPriority: (taskId: string, priority: Priority | null) => void;
@@ -25,7 +27,7 @@ export interface BoardsStore {
   relateTicket: (id: string, otherKey: string) => string | null;
   unrelateTicket: (id: string, otherId: string) => void;
   setTicketType: (id: string, type: TicketType) => void;
-  putInside: (key: string, parentKey: string) => string | null;
+  putInside: (key: string, parentKey: string, parentRun?: ParentRun) => string | null;
   takeOut: (id: string) => void;
   setRunTask: (runId: string, taskId: string | null) => void;
   assignTask: (taskId: string, assignee: TaskAssignee) => void;

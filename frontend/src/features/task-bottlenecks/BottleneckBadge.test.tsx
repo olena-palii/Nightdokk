@@ -25,7 +25,7 @@ describe('task-bottlenecks', () => {
     expect(blockedTaskCount('3', tasks, () => false)).toBe(0);
   });
 
-  it('counts the tasks held through a story, and not the story itself', () => {
+  it('counts the tickets held through a story, and not a story with parts', () => {
     const story = (id: string, waitsFor: string[] = []): BoardTask => ({ ...makeTask(id, waitsFor), parentId: null, type: 'story' });
     const tickets = [
       story('st-1'),
@@ -38,7 +38,7 @@ describe('task-bottlenecks', () => {
     expect(blockedTaskCount('1', tickets, ({ id }) => id === '2')).toBe(1);
     expect(blockedTaskCount('2', tickets, () => false)).toBe(0);
     expect(blockedTaskCount('1', tickets, ({ id }) => id === '2' || id === '3')).toBe(0);
-    expect(blockedTaskCount('1', [...tickets, story('st-3', ['1'])], () => false)).toBe(2);
+    expect(blockedTaskCount('1', [...tickets, story('st-3', ['1'])], () => false)).toBe(3);
   });
 
   it('renders badge only when blocking downstream tasks', () => {
