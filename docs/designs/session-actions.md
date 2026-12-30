@@ -146,22 +146,23 @@ After every step, in the database and in Podman's list of labelled containers:
 At every call to Podman:
 
 8. No message is given to an agent a second time.
-9. The containers of one session are changed one at a time.
-10. The container of a Working session is stopped only if that session has a waiting action.
+9. If a session already has a conversation, each new container continues that conversation.
+10. The containers of one session are changed one at a time.
+11. The container of a Working session is stopped only if that session has a waiting action.
 
 At every change of a session:
 
-11. An archived session does not change.
-12. A session becomes Done only if its container was started.
-13. A session is archived only by the one who started it.
+12. An archived session does not change.
+13. A session becomes Done only if its container was started.
+14. A session is archived only by the one who started it.
 
 When Podman and the database answer again and every executor has stopped working:
 
-14. No session has a waiting action.
+15. No session has a waiting action.
 
 ### How they are checked
 
-One property test runs the real code with a real database, a fake Podman, and a fake agent. It does random actions in a random order, lets calls fail or answer late, and restarts the system in between. The fake Podman writes down every call. After every step the test checks 1 to 13. At the end it stops the failures, lets the executors finish, and checks 14.
+One property test runs the real code with a real database, a fake Podman, and a fake agent. It does random actions in a random order, lets calls fail or answer late, and restarts the system in between. The fake Podman writes down every call, with the conversation that the container was told to continue. After every step the test checks 1 to 14. At the end it stops the failures, lets the executors finish, and checks 15.
 
 Other tests do not repeat these checks. When the property test fails, it prints a short list of steps that breaks a guarantee.
 
