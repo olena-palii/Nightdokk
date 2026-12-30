@@ -143,10 +143,16 @@ function ManagersPage({ route, nav: { navigate, origin } }: PageProps<'managers'
 
 function ManagerPage({ route, nav: { replace, backRoute, goBack } }: PageProps<'manager'>) {
   const manager = useManagersStore().managers.find(({ id }) => id === route.managerId);
+  const besideList = useMediaQuery(SPLIT_ROOM);
+  const backToList = () => {
+    if (!besideList && backRoute.page === 'managers' && backRoute.managerId)
+      replace({ page: 'managers', managerId: null, tab: 'overview' });
+    else goBack();
+  };
   if (!manager) {
     return (
       <>
-        <BackRow destination={routeLabel(backRoute)} onBack={goBack} />
+        <BackRow destination={routeLabel(backRoute)} onBack={backToList} />
         <PageHeader title="Manager" />
         <EmptyState>There is no such manager.</EmptyState>
       </>
@@ -159,7 +165,7 @@ function ManagerPage({ route, nav: { replace, backRoute, goBack } }: PageProps<'
       proofId={route.proofId}
       onTabChange={(tab) => replace({ page: 'manager', managerId: manager.id, tab })}
       backLabel={routeLabel(backRoute)}
-      onBack={goBack}
+      onBack={backToList}
     />
   );
 }
