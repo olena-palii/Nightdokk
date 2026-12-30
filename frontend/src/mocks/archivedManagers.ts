@@ -28,18 +28,18 @@ const FINISHED: readonly (readonly [emoji: string, name: string, projectId: stri
 ];
 
 const BOARDS: Readonly<Record<string, readonly BoardLead[]>> = {
-  "Prototype refactor": [{ boardId: "brd-1", from: "2026-11-16", to: "2026-12-09" }],
-  "Inbox images": [{ boardId: "brd-4", from: "2026-11-12", to: "2026-11-20" }],
-  "CSV parser": [{ boardId: "brd-arch-2", from: "2026-11-24", to: null }],
+  "Prototype refactor": [{ boardId: "brd-1", from: "2026-11-16 09:00", to: "2026-12-09 17:30" }],
+  "Inbox images": [{ boardId: "brd-4", from: "2026-11-12 09:00", to: "2026-11-20 17:30" }],
+  "CSV parser": [{ boardId: "brd-arch-2", from: "2026-11-24 09:00", to: null }],
 };
 
 export const ARCHIVED_MANAGERS: readonly Manager[] = FINISHED.map(([emoji, name, projectId, archivedOn, goal]) => ({
   id: name.toLowerCase().replaceAll(" ", "-"),
-  name, projectId, archivedOn, goal,
+  name, projectId, goal, archivedOn: `${archivedOn} 17:30`,
   emoji,
   boards: BOARDS[name] ?? [], profile: "Feature lead", overrides: {},
   criteria: [{ text: goal, done: true }],
-  outOfScope: [], waves: [], regularWork: [],
+  outOfScope: [], regularWork: [],
   log: [{ id: "log-0", day: archivedOn, time: "17:30", by: "You", kind: "yours", what: "Archived the manager.", result: "The goal is reached." }],
   proofs: [], questions: [],
 }));

@@ -1,4 +1,4 @@
-import { dayBefore } from './today';
+import { dayBefore, dayOf } from './today';
 import type { Run } from './types';
 
 const MINUTES_PER_DAY = 1440;
@@ -29,7 +29,7 @@ export function dayHeading(day: string): { name: string; date: string } {
 }
 
 export function periodLabel(from: string, to: string): string {
-  const [first, last] = [dayHeading(from).date, dayHeading(to).date];
+  const [first, last] = [dayHeading(dayOf(from)).date, dayHeading(dayOf(to)).date];
   return first === last ? first : `${first} – ${last}`;
 }
 

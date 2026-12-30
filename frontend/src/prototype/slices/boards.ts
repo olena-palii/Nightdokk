@@ -7,7 +7,7 @@ import { dependencyRefusal } from '@/domain/dependencies';
 import { addToListOf, removeFromListOf, patchById, updateById } from '@/domain/lists';
 import { isTask, newTicket } from '@/domain/tickets';
 import { withHistory, type TicketsAndRuns } from '@/domain/ticketHistory';
-import { NOW, TODAY } from '@/domain/today';
+import { momentNow } from '@/prototype/clock';
 import { withMockHistory } from '@/mocks/ticketHistory';
 import { INITIAL_BOARDS, INITIAL_TICKETS } from '@/mocks/mockData';
 import type { Priority } from '@/domain/priority';
@@ -222,7 +222,7 @@ function useRecordedTickets(runs: readonly Run[]): [Ticket[], Setter<Ticket[]>] 
   const [recorded, setRecorded] = useState(() => initialTickets(runs));
   const [tickets, setTickets] = useState<readonly Ticket[]>(recorded.tickets);
   if (tickets !== recorded.tickets || runs !== recorded.runs) {
-    const next = withHistory(recorded, { tickets: withStatusFromParts(tickets, runs), runs }, `${TODAY} ${NOW}`);
+    const next = withHistory(recorded, { tickets: withStatusFromParts(tickets, runs), runs }, momentNow());
     setTickets(next);
     setRecorded({ tickets: next, runs });
   }

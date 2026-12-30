@@ -1,16 +1,10 @@
-import { useLayoutEffect, useRef } from 'react';
-import type { Manager } from '@/domain/managers';
-import type { PlanWave } from '@/domain/planWaves';
+import { settingsOf, type Manager } from '@/domain/managers';
+import { count } from '@/features/design-parts/labels';
 import { usePlanOf } from '@/features/manager-plan/usePlan';
-import { PlanTable } from '@/features/plan-table/PlanTable';
-import { RecordText } from '@/features/record-text/RecordText';
+import { WorkPlanView } from '@/features/work-plan/WorkPlanView';
+import { useManagersStore } from '@/store/managers';
 import { EmptyState, Panel, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, TableScroll } from '@/ui';
 import { Part } from '@/features/page-part/Part';
-
-function waveNote(wave: PlanWave): string {
-  if (!wave.from) return `Waits for ${wave.waitsFor ?? 'the wave before it'}`;
-  return wave.to ? `${wave.from} – ${wave.to}` : wave.from;
-}
 
 function RegularWork({ items }: { items: Manager['regularWork'] }) {
   return (
@@ -40,25 +34,19 @@ function RegularWork({ items }: { items: Manager['regularWork'] }) {
 }
 
 export function PlanTab({ manager }: { manager: Manager }) {
-  const { waves, current } = usePlanOf()(manager);
-  const inWork = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    inWork.current?.scrollIntoView({ block: 'start' });
-  }, []);
+  const { profiles } = useManagersStore();
+  const { work, isEmpty } = usePlanOf()(manager);
   const { regularWork } = manager;
-  if (waves.length + regularWork.length === 0) return <EmptyState>No plan yet.</EmptyState>;
+  const profile = profiles.find(({ name }) => name === manager.profile);
+  const limit = profile ? settingsOf(manager, profile).maxRuns : 1;
+  if (isEmpty && regularWork.length === 0) return <EmptyState>No plan yet.</EmptyState>;
   return (
     <div className="space-y-8">
       {regularWork.length > 0 ? <RegularWork items={regularWork} /> : null}
-      {waves.map((wave) => (
-        <Part
-          key={wave.number}
-          ref={wave === current && wave.number > 1 ? inWork : undefined}
-          title={`Wave ${String(wave.number)}`}
-          note={<RecordText manager={manager}>{waveNote(wave)}</RecordText>}>
-          <PlanTable label="Tasks of the wave" rows={wave.rows} />
-        </Part>
-      ))}
+      <WorkPlanView
+        plan={work}
+        startNote={`The manager starts these from the top, up to ${count(limit, 'run')} at once. It skips the ones cancelled by you.`}
+      />
     </div>
   );
 }

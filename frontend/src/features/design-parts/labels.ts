@@ -21,5 +21,5 @@ export function count(number: number, one: string, many = `${one}s`): string {
 export function momentLabel(at: string): string {
   const [day = '', time = ''] = at.split(' ');
   const { name, date } = dayHeading(day);
-  return `${['Today', 'Yesterday'].includes(name) ? name : date}, ${time}`;
+  return `${['Today', 'Yesterday'].includes(name) ? name : date}, ${time.slice(0, 5)}`;
 }

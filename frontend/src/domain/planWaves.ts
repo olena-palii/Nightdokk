@@ -1,6 +1,6 @@
-import { runSignal, type StageBoxState } from './stages';
 import { taskRun, type RunsById } from './tasks';
-import type { BoardColumn, BoardTask, Run } from './types';
+import { ticketSignal, type TicketSignal } from './ticketSignal';
+import type { BoardTask, Run } from './types';
 
 export interface PlannedTask {
   ticket: string;
@@ -15,12 +15,10 @@ export interface Wave {
   tasks: readonly PlannedTask[];
 }
 
-export interface PlanRow {
+export interface PlanRow extends TicketSignal {
   ticket: string;
   task: BoardTask | null;
   run: Run | null;
-  state: StageBoxState;
-  label: string;
 }
 
 export interface PlanWave extends Omit<Wave, 'tasks'> {
@@ -28,22 +26,11 @@ export interface PlanWave extends Omit<Wave, 'tasks'> {
   rows: readonly PlanRow[];
 }
 
-const COLUMN_STATES: Record<BoardColumn, Pick<PlanRow, 'state' | 'label'>> = {
-  backlog: { state: 'not_started', label: 'Not started' },
-  ready: { state: 'not_started', label: 'Not started' },
-  doing: { state: 'working', label: 'Working' },
-  review: { state: 'review_ready', label: 'Review' },
-  done: { state: 'done', label: 'Done' },
-};
-
 function planRow({ ticket, runId }: PlannedTask, tasks: readonly BoardTask[], runs: RunsById): PlanRow {
   const task = tasks.find((item) => item.key === ticket) ?? null;
   const run = (task && taskRun(task, runs)) ?? runs.get(runId ?? '') ?? null;
-  if (run) {
-    return { ticket, task, run, ...runSignal(run) };
-  }
   const column = task?.work.kind === 'human' ? task.work.column : 'backlog';
-  return { ticket, task, run, ...COLUMN_STATES[column] };
+  return { ticket, task, run, ...ticketSignal(column, run) };
 }
 
 export function planWaves(waves: readonly Wave[], tasks: readonly BoardTask[], runs: RunsById): PlanWave[] {

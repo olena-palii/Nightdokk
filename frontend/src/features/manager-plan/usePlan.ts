@@ -1,23 +1,36 @@
 import { useMemo } from 'react';
-import { currentWave, managerState, type Manager, type ManagerState } from '@/domain/managers';
-import { planWaves, type PlanWave, type Wave } from '@/domain/planWaves';
+import { managerState, type Manager, type ManagerState } from '@/domain/managers';
+import { planOfManager } from '@/domain/managerPlan';
+import { taskRun } from '@/domain/tasks';
+import { ticketSignal, type TicketSignal } from '@/domain/ticketSignal';
+import type { Ticket } from '@/domain/types';
+import type { WorkPlan } from '@/domain/workPlan';
+import { useTicketBook } from '@/features/ticket-book/useTicketBook';
 import { useBoardsStore } from '@/store/boards';
+import { useDesignsStore } from '@/store/designs';
 import { useRunsStore } from '@/store/runs';
 
 export interface Plan {
-  waves: PlanWave[];
-  current: PlanWave | null;
+  work: WorkPlan;
+  open: readonly (TicketSignal & { ticket: Ticket })[];
+  isEmpty: boolean;
   state: ManagerState;
 }
 
-export function usePlanOf(): (manager: Pick<Manager, 'waves'>) => Plan {
+export function usePlanOf(): (manager: Manager) => Plan {
   const { tickets } = useBoardsStore();
+  const { designs } = useDesignsStore();
   const { runs } = useRunsStore();
+  const book = useTicketBook();
   return useMemo(() => {
-    const byId = new Map(runs.map((run) => [run.id, run]));
-    return ({ waves: planned }: { waves: readonly Wave[] }) => {
-      const waves = planWaves(planned, tickets, byId);
-      return { waves, current: currentWave(waves), state: managerState(waves) };
+    const runsById = new Map(runs.map((run) => [run.id, run]));
+    return (manager) => {
+      const work = planOfManager(manager, { designs, tickets }, book);
+      const open = [...work.inProgress, ...work.canStart, ...work.next.flat(), ...work.stuck].map((ticket) => ({
+        ticket,
+        ...ticketSignal(book.columnOf(ticket), taskRun(ticket, runsById)),
+      }));
+      return { work, open, isEmpty: open.length + work.done.length === 0, state: managerState(open) };
     };
-  }, [tickets, runs]);
+  }, [book, designs, runs, tickets]);
 }

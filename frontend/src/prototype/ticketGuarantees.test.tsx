@@ -152,7 +152,7 @@ function checkHistory({ key, history = [] }: BoardTask, column: BoardColumn): vo
   checkedHistories.add(history);
   expect(history.map(({ from }) => from)).toEqual([null, ...history.slice(0, -1).map(({ to }) => to)]);
   for (const { at, by, reason } of history) {
-    expect(at).toMatch(/^\d{4}-\d\d-\d\d \d\d:\d\d$/);
+    expect(at).toMatch(/^\d{4}-\d\d-\d\d \d\d:\d\d(:\d\d\.\d{3})?$/);
     expect(by, `${key} has a change without an author`).not.toBe('');
     expect(reason.trim(), `${key} has a change without a reason`).not.toBe('');
     expect(reason.trim()).not.toMatch(/^(was|is|done|can)\b|Waits for$/);
@@ -179,6 +179,15 @@ function checkReasons(ticket: BoardTask, run: Run | null, book: TicketBook): voi
   must(isStartColumn(column) || !['Run failed', 'Cancelled by you'].some((reason) => reasons.includes(reason)), shown);
 }
 
+function checkProgress({ tickets, boards }: Stores, { columnOf, blockersOf }: TicketBook): void {
+  const projectOf = new Map(boards.map(({ id, projectId }) => [id, projectId]));
+  for (const projectId of new Set(projectOf.values())) {
+    const open = tickets.filter((ticket) => projectOf.get(ticket.boardId) === projectId && columnOf(ticket) !== 'done');
+    const moves = open.some((ticket) => columnOf(ticket) !== 'backlog' || blockersOf(ticket).some(isWontDo));
+    must(open.length === 0 || moves, `nothing in ${projectId} can start, and nothing waits for a decision`);
+  }
+}
+
 function checkGuarantees(stores: Stores): void {
   const { tickets, runs } = stores;
   checkLinks(stores);
@@ -189,6 +198,7 @@ function checkGuarantees(stores: Stores): void {
   const partsById = groupParts(tickets);
   const blocking = new Set(tickets.filter((ticket) => columnOf(ticket) !== 'done' || isWontDo(ticket)).map(({ id }) => id));
   must(byId.size === tickets.length, 'two tickets have one id');
+  checkProgress(stores, book);
   for (const ticket of tickets) {
     const { key } = ticket;
     const column = columnOf(ticket);

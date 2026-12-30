@@ -28,25 +28,26 @@ export function leadRefusal(managers: readonly Manager[], manager: Manager, boar
   return leader ? `${board.key} already has the manager ${leader.name}.` : null;
 }
 
-export function withLeader(managers: readonly Manager[], id: string, boardId: string, today: string): Manager[] {
+export function withLeader(managers: readonly Manager[], id: string, boardId: string, at: string): Manager[] {
   return managers.map((manager) =>
-    manager.id === id
-      ? { ...manager, boards: [...manager.boards, { boardId, from: today, to: null }] }
-      : withoutBoard(manager, boardId, manager.archivedOn ?? today),
+    manager.id === id ? { ...manager, boards: [...manager.boards, { boardId, from: at, to: null }] } : withoutBoard(manager, boardId, at),
   );
 }
 
-export function withoutBoard(manager: Manager, boardId: string, day: string): Manager {
+export function withoutBoard(manager: Manager, boardId: string, at: string): Manager {
   if (!boardIdsOf(manager).includes(boardId)) return manager;
-  return { ...manager, boards: manager.boards.map((lead) => (lead.to === null && lead.boardId === boardId ? { ...lead, to: day } : lead)) };
+  return {
+    ...manager,
+    boards: manager.boards.map((lead) => (lead.to === null && lead.boardId === boardId ? { ...lead, to: manager.archivedOn ?? at } : lead)),
+  };
 }
 
-export function restored(manager: Manager, today: string): Manager {
+export function restored(manager: Manager, at: string): Manager {
   const { archivedOn, boards } = manager;
   const active = { ...manager, archivedOn: undefined };
-  if (!archivedOn || archivedOn === today) return active;
+  if (!archivedOn) return active;
   const ended = boards.map((lead) => (lead.to === null ? { ...lead, to: archivedOn } : lead));
-  return { ...active, boards: [...ended, ...boardIdsOf(manager).map((boardId) => ({ boardId, from: today, to: null }))] };
+  return { ...active, boards: [...ended, ...boardIdsOf(manager).map((boardId) => ({ boardId, from: at, to: null }))] };
 }
 
 export interface PastLead {
