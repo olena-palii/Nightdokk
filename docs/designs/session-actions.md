@@ -157,7 +157,7 @@ What an agent had only inside the container, such as a program it installed or a
 | A reply to a question names that question, and the question is open until the next action of its session is saved | A second tab could otherwise answer the same question again, or answer a new one by mistake |
 | Before it creates or starts a container, the executor checks that the same action is still Waiting | You may have cancelled while Podman was away, and the agent must not get the message after that |
 | In a run, the next agent that can write starts only when the container of the previous one has stopped | Two agents could otherwise change the same files at the same time |
-| Every call to Podman has a time limit | A call that never answers would stop the executor forever |
+| Every call of the executor to Podman has a time limit. Reading the log of an agent has none, and happens outside the executor | A call that never answers would stop the executor forever |
 
 The last two are already built.
 

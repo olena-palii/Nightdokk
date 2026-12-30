@@ -460,7 +460,7 @@ def _broken_at_the_end(s: State) -> Iterator[str]:
         yield CANCEL_KEPT
     if s.action or s.session == "provisioning" or s.executor.at == "hung":
         yield WAITS
-    if any(s.status(n) in LIVE and not s.needs(n) for n in s.numbers()):
+    if any(s.status(n) != "gone" and not s.needs(n) for n in s.numbers()):
         yield LEFT
     if s.session in WORKING and _no_agent_runs(s):
         yield REALLY_WORKS
