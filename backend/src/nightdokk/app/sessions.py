@@ -483,7 +483,7 @@ class SessionService:
         code = self._execution.inspect_container(reader.container_id).exit_code
         available = code == 0 or self._execution.is_available()
         if not available:
-            self.readers.keep_for_later(reader.container_id)
+            self.readers.keep_for_later(session)
         self.containers.close_network(session.id, reader.container_id)
         with self._sessions.stream_transaction():
             session = self._sessions.get_session(reader.session_id)

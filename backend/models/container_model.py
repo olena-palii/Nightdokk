@@ -518,8 +518,10 @@ class Model:
         if s.outages and s.session == "running" and not s.turn:
             left = s._replace(outages=s.outages - 1)
             yield Step("an outage pauses", left._replace(session="paused"), optional=True)
-            if not s.cancels:
-                yield Step("an outage fails", left._replace(session="failed"), optional=True)
+            if s.reader.at == "follow":
+                unread = left._replace(reader=IDLE, started=s.started - {s.reader.container})
+                label = "an outage before the agent reports a session ends the reader"
+                yield Step(label, unread, optional=True)
         if s.restarts:
             yield from self.restarts(s)
 
@@ -568,8 +570,8 @@ class Model:
 
     def refuses_reader(self, s: State) -> Iterator[Step]:
         if s.reader.at == "follow" and s.session == "running":
-            failed = s._replace(session="failed", reader=IDLE, changed_early=True)
-            yield Step("the reader finds no Podman and fails the session", failed)
+            paused = s._replace(session="paused", reader=IDLE, changed_early=True)
+            yield Step("the reader finds no Podman and pauses the session", paused)
 
     def steps(self, s: State) -> Iterator[Step]:
         if s.recovery == IDLE:

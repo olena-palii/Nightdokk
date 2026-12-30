@@ -439,6 +439,46 @@ def test_a_recovery_is_over_only_if_podman_answered_to_its_end(empty_database: P
     assert recovered[-1]
 
 
+def _reads_a_live_container(
+    output: Output, answers: int | None, empty_database: Path
+) -> tuple[str | None, int]:
+    with TemporaryDirectory() as folder, pytest.MonkeyPatch.context() as patch:
+        shutil.copy(empty_database, Path(folder) / "world.db")
+        world = World(Path(folder), Turns(lambda _: None), patch)
+        try:
+            world.podman.next_outputs = [output]
+            _start(world)
+            world.podman.answers_left = answers
+            world.read_logs()
+            world.podman.answers_left = None
+            world.pass_time(timedelta(minutes=1))
+            world.work_in_background()
+            world.read_logs()
+            return world.state(), world.podman.launched()
+        finally:
+            world.close()
+
+
+@pytest.mark.parametrize(
+    ("output", "state"),
+    [
+        (FINISHED, "completed"),
+        (ASKS, "waiting_input"),
+        (Output(("a warning\n", "id\n", "wait\n")), "waiting_input"),
+        (Output(()), "completed"),
+        (Output((), exit_code=1), "failed"),
+    ],
+    ids=["finished", "asks", "prints other text", "says nothing", "fails"],
+)
+def test_an_outage_before_the_agent_reports_a_session_changes_nothing(
+    output: Output, state: str, empty_database: Path
+) -> None:
+    assert _reads_a_live_container(output, None, empty_database) == (state, 1)
+    before_the_id = output.lines.index("id\n") + 1 if "id\n" in output.lines else 5
+    for answers in range(before_the_id):
+        assert _reads_a_live_container(output, answers, empty_database) == (state, 1), answers
+
+
 def _reads_an_ended_container(
     output: Output, answers: int | None, empty_database: Path
 ) -> tuple[str | None, str | None, int]:

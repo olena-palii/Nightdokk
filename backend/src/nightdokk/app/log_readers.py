@@ -82,12 +82,15 @@ class LogReaders:
             return host.execution.read_ended_log(container_id, host.storage.max_stream_bytes)
         return host.execution.stream_logs(container_id)
 
-    def keep_for_later(self, container_id: str) -> None:
-        if container_id in self._ended:
+    def _reads_on_after_an_outage(self, session: Session) -> bool:
+        return session.container_id in self._ended or session.provider_session_id is None
+
+    def keep_for_later(self, session: Session) -> None:
+        if self._reads_on_after_an_outage(session):
             raise NodeUnavailableError
 
-    def _waits_for_node(self, container_id: str, error: Exception) -> bool:
-        return container_id in self._ended and (
+    def _node_is_down(self, error: Exception) -> bool:
+        return (
             isinstance(error, NodeUnavailableError)
             or not self._sessions.host.execution.is_available()
         )
@@ -126,9 +129,6 @@ class LogReaders:
             if isinstance(error, _CancelPendingError):
                 self._wait(READ_AGAIN_SECONDS[0])
                 continue
-            if self._waits_for_node(container_id, error):
-                self._started[container_id] = None
-                return
             offset = self._offset_to_continue(session_id, error, (container_id, reached))
             if offset is None:
                 return
@@ -157,10 +157,14 @@ class LogReaders:
     ) -> int | None:
         container_id, reached = place
         try:
-            if not _reads(self._sessions.get_session(session_id), container_id):
+            session = self._sessions.get_session(session_id)
+            if not _reads(session, container_id):
                 return None
-            if container_id not in self._ended:
+            if not self._reads_on_after_an_outage(session):
                 self._sessions.hold_for_problem(session_id, SessionState.RUNNING, error)
+            elif self._node_is_down(error):
+                self._started[container_id] = None
+                return None
             session = self._sessions.get_session(session_id)
         except Exception:
             _logger.exception("The failed log reader of %s could not be recorded", session_id)
