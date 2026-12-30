@@ -147,7 +147,7 @@ Give the file, the steps of the attack and the smallest fix.`,
 ## How to work
 
 1. Read the goal, the plan and the log before you answer.
-2. Split the work into waves. Tasks of one wave must not touch the same files.
+2. Split the work into tickets. When two of them touch the same files, make one wait for the other.
 3. Choose an orchestrator profile for each task with the \`run-routing\` skill.
 4. Check every finished run against Done when.
 
@@ -249,7 +249,7 @@ Write the profile and the rule in the log.`,
 
 ## What to write
 
-- **Plan:** the waves, their tasks and runs.
+- **Tickets:** what each one waits for. The plan follows from this.
 - **Log:** decisions with their reason, blockers and proofs.
 - **Questions:** what is open about the direction and why it matters.
 
@@ -267,13 +267,13 @@ Write the profile and the rule in the log.`,
 ## Rules
 
 - Leave items of other directions alone.`,
-  'wave-planning': `Split a direction into tasks and waves.
+  'task-planning': `Split a direction into tasks and dependencies.
 
 ## Steps
 
 1. Write each task so that one check can prove it.
-2. Put tasks that can run at the same time in one wave.
-3. Name what each later wave waits for.`,
+2. Make a task wait for another only when it needs its result or changes the same files.
+3. Give each task a priority. The manager starts the most urgent one first.`,
   'run-follow-up': `Read the runs of the direction and move them on.
 
 ## Steps

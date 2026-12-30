@@ -171,6 +171,11 @@ const STORY_TASKS: readonly Omit<BoardTask, "boardId">[] = [
   ...MANAGER_TASKS,
 ];
 
+const CSV_PARSER_TASKS: readonly BoardTask[] = [
+  { id: "tsk-121", key: "GC-17", boardId: "brd-arch-2", parentId: null, title: "Make the transfer import idempotent", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-061" } },
+  { id: "tsk-122", key: "GC-18", boardId: "brd-arch-2", parentId: null, title: "Store amounts in minor units", priority: "P1", waitsFor: ["tsk-121"], work: { kind: "agent", runId: "run-064" } },
+];
+
 const BOARD_OF_STORY = new Map(INITIAL_STORIES.map(({ id, boardId }) => [id, boardId]));
 
 export const INITIAL_TASKS: BoardTask[] = [
@@ -180,6 +185,7 @@ export const INITIAL_TASKS: BoardTask[] = [
     return { ...task, boardId };
   }),
   ...RELEASE_TASKS,
+  ...CSV_PARSER_TASKS,
 ];
 
 export const INITIAL_TICKETS: Ticket[] = [...INITIAL_STORIES, ...INITIAL_TASKS];

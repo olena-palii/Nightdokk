@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { designStatuses, isClosed } from '@/domain/designs';
 import { changesSinceApproval, criteriaOf, designSections, sectionsOf, textOf } from '@/domain/designText';
 import { INITIAL_DESIGNS, LAST_DESIGN_NUMBER } from './designs';
-import { INITIAL_NOTES, INITIAL_RUNS, INITIAL_TASKS } from './mockData';
+import { INITIAL_NOTES, INITIAL_TASKS } from './mockData';
 
 const repeated = (ids: readonly string[]) => ids.filter((id, index) => ids.indexOf(id) !== index);
 
@@ -12,13 +12,10 @@ it('shows every status, a design without a manager, and one that changed after i
   expect(INITIAL_DESIGNS.some((design) => changesSinceApproval(design).length > 0)).toBe(true);
 });
 
-it('names only runs and tasks that exist, each in one design', () => {
-  const planned = INITIAL_DESIGNS.flatMap(({ waves }) => waves.flatMap(({ tasks }) => tasks));
-  const runIds = planned.flatMap(({ runId }) => (runId ? [runId] : []));
-  const tickets = planned.flatMap(({ ticket }) => (ticket ? [ticket] : []));
-  expect(runIds.filter((id) => !INITIAL_RUNS.some((run) => run.id === id))).toEqual([]);
+it('names only tickets that exist, each once', () => {
+  const tickets = INITIAL_DESIGNS.flatMap(({ sources }) => sources.map(({ ticket }) => ticket));
   expect(tickets.filter((ticket) => !INITIAL_TASKS.some((task) => task.key === ticket))).toEqual([]);
-  expect([...repeated(runIds), ...repeated(tickets)]).toEqual([]);
+  expect(repeated(tickets)).toEqual([]);
 });
 
 it('shares its numbers with the notes in Knowledge without repeating one', () => {
