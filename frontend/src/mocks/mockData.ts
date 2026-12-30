@@ -168,6 +168,7 @@ const STORY_TASKS: readonly Omit<BoardTask, "boardId">[] = [
   { id: "tsk-27", key: "GC-7", type: "bug", parentId: "st-2", title: "Fix duplicate rows after re-import", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-114" } },
   { id: "tsk-28", key: "GC-8", parentId: "st-2", title: "Show account names in transfers", priority: "P2", waitsFor: [], work: { kind: "agent", runId: "run-115" } },
   { id: "tsk-120", key: "GC-16", parentId: "st-2", title: "Group statement lines by merchant", priority: "P3", waitsFor: [], work: { kind: "agent", runId: "run-120" } },
+  { id: "tsk-123", key: "GC-19", type: "bug", parentId: "st-2", title: "Choose how to round converted amounts", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-105" } },
   ...MANAGER_TASKS,
 ];
 

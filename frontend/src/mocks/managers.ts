@@ -21,7 +21,7 @@ const STATEMENT_IMPORT: Manager = {
   outOfScope: ["PDF statements", "Automatic categories", "Changes to old imports"],
   regularWork: [],
   log: log([
-    ["2026-12-13", "09:21", "run-105", "blocker", "Does not know how to round converted amounts in GC-6.", "Waits for your answer. The manager recommends B."],
+    ["2026-12-13", "09:21", "run-105", "blocker", "Does not know how to round converted amounts in GC-19.", "Waits for your answer. The manager recommends B."],
     ["2026-12-13", "09:02", "Manager", "proof", "Account names show in transfers.", "14 of 14 test transfers, see proof-1."],
     ["2026-12-13", "08:47", "run-114", "event", "Got the answer.", "Works on GC-7 again."],
     ["2026-12-13", "08:45", "Manager", "decision", "Answered run-114: rows with the same bank reference are one transfer.", "The rule was already in the task GC-7."],
