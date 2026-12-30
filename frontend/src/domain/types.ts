@@ -407,9 +407,9 @@ export type TaskPlan =
   | { state: 'question'; question: string; answers: readonly PlanAnswer[] }
   | { state: 'awaiting_approval'; steps: readonly string[]; answers: readonly PlanAnswer[] };
 
-type UnlinkedTaskWork = { kind: 'human'; column: BoardColumn } | { kind: 'to_start' };
+type UnlinkedTaskWork = { kind: 'human'; column: BoardColumn; wontDo?: true } | { kind: 'to_start' };
 
-export type TaskWork = UnlinkedTaskWork | { kind: 'agent'; runId: string; previousWork?: UnlinkedTaskWork };
+export type TaskWork = UnlinkedTaskWork | { kind: 'agent'; runId: string; previousWork?: UnlinkedTaskWork; allowed?: true };
 
 export type TaskAssignee = 'you' | 'agent';
 

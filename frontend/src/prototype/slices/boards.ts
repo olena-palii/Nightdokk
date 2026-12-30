@@ -61,7 +61,7 @@ function useBoardActions({ runs, boards, tickets, nextKey, setBoards, setTickets
   const addStory = useCallback(
     (boardId: string, title: string): string => {
       const trimmed = title.trim();
-      const id = `st-${String(Date.now())}`;
+      const id = `st-${newId()}`;
       if (!trimmed) return id;
       const key = nextKey(projectOfBoard(boardId));
       setTickets((previous) => [...previous, newTicket({ id, key, boardId, title: trimmed, type: 'story' })]);
@@ -76,6 +76,16 @@ function useBoardActions({ runs, boards, tickets, nextKey, setBoards, setTickets
         const task = previous.find(({ id }) => id === taskId);
         if (!task || ticketBook(previous, runs).moveRefusal(task, column) !== null) return previous;
         return patchById(previous, taskId, { work: { kind: 'human', column } });
+      }),
+    [runs, setTickets],
+  );
+
+  const closeAsWontDo = useCallback(
+    (id: string) =>
+      setTickets((previous) => {
+        const ticket = previous.find((item) => item.id === id);
+        if (!ticket || ticketBook(previous, runs).wontDoRefusal(ticket) !== null) return previous;
+        return patchById(previous, id, { work: { kind: 'human', column: 'done', wontDo: true } });
       }),
     [runs, setTickets],
   );
@@ -102,8 +112,8 @@ function useBoardActions({ runs, boards, tickets, nextKey, setBoards, setTickets
   );
 
   return useMemo(
-    () => ({ addBoard, archiveBoard, unarchiveBoard, addStory, moveTask, addTask, setTaskPriority }),
-    [addBoard, archiveBoard, unarchiveBoard, addStory, moveTask, addTask, setTaskPriority],
+    () => ({ addBoard, archiveBoard, unarchiveBoard, addStory, moveTask, closeAsWontDo, addTask, setTaskPriority }),
+    [addBoard, archiveBoard, unarchiveBoard, addStory, moveTask, closeAsWontDo, addTask, setTaskPriority],
   );
 }
 

@@ -1,5 +1,6 @@
 import { isStartColumn, runColumn, taskRun } from './tasks';
 import { ticketBook, type TicketBook } from './ticketBook';
+import { isWontDo } from './tickets';
 import type { BoardColumn, Run, StatusChange, Ticket } from './types';
 
 export interface TicketsAndRuns {
@@ -54,10 +55,12 @@ function causeFromRun({ was, ticket, from, before, now }: Change): Cause | null 
   return runCause(run, !isStartColumn(from));
 }
 
+const closedCause = (ticket: Ticket) => you(isWontDo(ticket) ? "Won't do" : 'Closed by you');
+
 function causeFromParts({ ticket, from, to, before, now }: Change): Cause {
   const { partsOf, columnOf, isDone } = now.book;
   const parts = partsOf(ticket);
-  if (to === 'done') return you('Closed by you');
+  if (to === 'done') return closedCause(ticket);
   if (to === 'review') return from === 'done' ? you('Opened again') : computed('All parts done');
   if (from === 'done' || from === 'review') {
     const open = parts.filter((part) => !isDone(part));
@@ -74,7 +77,7 @@ function causeOfReady({ was, ticket, from, before, now }: Change): Cause {
   if (from !== 'backlog') return was.work.kind === 'agent' && ticket.work.kind !== 'agent' ? you('Run unlinked') : you('Moved by you');
   const finished = before.book.blockersOf(was).filter(({ id }) => {
     const blocker = now.ticketsById.get(id);
-    return blocker !== undefined && now.book.isDone(blocker);
+    return blocker !== undefined && now.book.blocksNobody(blocker);
   });
   return computed(finished.length > 0 ? `${keysOf(finished)} done` : 'Nothing blocks it now');
 }
@@ -87,7 +90,7 @@ function causeOf(change: Change): Cause {
   if (to === 'backlog') return computed(`Waits for ${keysOf(now.book.blockersOf(ticket))}`);
   if (before.book.partsOf(was).length > 0) return computed('It has no parts now');
   if (to === 'ready') return causeOfReady(change);
-  if (to === 'done') return you('Closed by you');
+  if (to === 'done') return closedCause(ticket);
   return you(to === 'doing' ? 'Started by you' : 'Moved by you');
 }
 

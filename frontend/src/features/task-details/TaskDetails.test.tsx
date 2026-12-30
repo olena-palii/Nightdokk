@@ -203,7 +203,7 @@ describe('task details', () => {
   it('keeps a description and the attached files of a task', async () => {
     stubObjectUrls();
     renderBoard('brd-2');
-    const title = 'Show account names in transfers';
+    const title = 'Group statement lines by merchant';
     const details = openDetails(title);
     fireEvent.click(within(details).getByRole('button', { name: 'Add description' }));
     fireEvent.change(within(details).getByRole('textbox', { name: 'Description text' }), { target: { value: 'Use the **short** name.' } });
@@ -249,7 +249,7 @@ describe('task details', () => {
 
   it('shows a comment that must be checked on the card until it is checked', () => {
     renderBoard('brd-2');
-    const title = 'Show account names in transfers';
+    const title = 'Group statement lines by merchant';
     const details = openDetails(title);
     const card = screen.getByRole('group', { name: title });
     fireEvent.click(within(details).getByRole('tab', { name: /^Comments/ }));
@@ -357,12 +357,30 @@ describe('task details', () => {
     expect(kinds('Fix rounding on multi-currency statement exports')).toContain('Fixes issue');
   });
 
-  it('offers no status for a task that waits', () => {
+  it('offers a task that waits no other status than "Won\'t do", and says what it waits for', () => {
     renderBoard('brd-2');
     const title = 'Fix rounding on multi-currency statement exports';
     const details = within(openDetails(title));
     expect(details.getByRole('combobox', { name: `Assignee of ${title}` })).toBeVisible();
-    expect(details.queryByRole('combobox', { name: `Status of ${title}` })).not.toBeInTheDocument();
+    expect(details.getByRole('group', { name: 'Why it has this status' })).toHaveTextContent(/^Waits for GC-\d+/);
+    fireEvent.click(details.getByRole('combobox', { name: `Status of ${title}` }));
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Waiting', "Won't do"]);
+    fireEvent.click(screen.getByRole('option', { name: "Won't do" }));
+    expect(details.getByRole('group', { name: 'Why it has this status' })).toHaveTextContent(/^Won't do · Today/);
+  });
+
+  it('marks a ticket whose run you cancelled until you allow a new run', () => {
+    renderBoard('brd-2');
+    const title = 'Group statement lines by merchant';
+    const details = within(openDetails(title));
+    const reason = details.getByRole('group', { name: 'Why it has this status' });
+    const card = () => within(screen.getByRole('region', { name: 'Multi-currency Validation Ready' })).getByRole('group', { name: title });
+    expect(reason).toHaveTextContent('Cancelled by you');
+    expect(card()).toHaveTextContent('Cancelled by you');
+    fireEvent.click(details.getByRole('button', { name: 'Allow a new run' }));
+    expect(reason).toHaveTextContent('You allowed a new run');
+    expect(card()).not.toHaveTextContent('Cancelled by you');
+    expect(details.queryByRole('button', { name: 'Allow a new run' })).not.toBeInTheDocument();
   });
 
   it('changes the status from the details, and never offers Waiting to a task that nothing blocks', () => {
@@ -370,7 +388,7 @@ describe('task details', () => {
     const title = 'Audit container mount exclusions';
     const status = () => within(openDetails(title)).getByRole('combobox', { name: `Status of ${title}` });
     fireEvent.click(status());
-    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Ready', 'Doing', 'Review', 'Done']);
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Ready', 'Doing', 'Review', 'Done', "Won't do"]);
     fireEvent.click(screen.getByRole('option', { name: 'Review' }));
     expect(
       within(screen.getByRole('region', { name: 'Container Security & SQLite Hygiene Review' })).getByRole('group', { name: title }),

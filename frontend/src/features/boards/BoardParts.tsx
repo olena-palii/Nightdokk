@@ -11,6 +11,7 @@ import { BoardTimeline } from '@/features/board-timeline/BoardTimeline';
 import type { BoardView } from '@/features/board-views/BoardViewButtons';
 import { TaskCard, TaskOwner } from '@/features/task-card/TaskCard';
 import { PriorityPicker } from '@/features/task-priority/PriorityPicker';
+import { StatusReason } from '@/features/status-reason/StatusReason';
 import { StatusPicker } from '@/features/task-status/StatusPicker';
 
 export interface BoardTasksProps extends Omit<LanesProps, 'renderCard'> {
@@ -62,6 +63,7 @@ export function TicketFacts({ ticket, getCardProps }: Pick<BoardTasksProps, 'get
       <StatusPicker {...card} taskTitle={ticket.title} />
       <PriorityPicker priority={ticket.priority} taskTitle={ticket.title} onChange={card.onPriorityChange} />
       <TaskOwner {...card} />
+      <StatusReason ticket={ticket} run={card.run} />
     </>
   );
 }

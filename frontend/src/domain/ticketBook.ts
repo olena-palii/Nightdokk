@@ -1,17 +1,20 @@
 import { openDependencies } from './dependencies';
+import { canCancelRun } from './runState';
 import { isStartColumn, runColumn, taskRun } from './tasks';
-import { groupParts } from './tickets';
+import { groupParts, isWontDo } from './tickets';
 import type { BoardColumn, Run, Ticket } from './types';
 
 export interface TicketBook {
   partsOf: (ticket: Ticket) => readonly Ticket[];
   columnOf: (ticket: Ticket) => BoardColumn;
   isDone: (ticket: Ticket) => boolean;
+  blocksNobody: (ticket: Ticket) => boolean;
   blockersOf: (ticket: Ticket) => readonly Ticket[];
   workBefore: (ticket: Ticket) => readonly Ticket[];
   splitRefusal: (ticket: Ticket) => string | null;
   canTakeRun: (ticket: Ticket) => boolean;
   moveRefusal: (ticket: Ticket, column: BoardColumn) => string | null;
+  wontDoRefusal: (ticket: Ticket) => string | null;
 }
 
 function remembered<T>(compute: (ticket: Ticket) => T): (ticket: Ticket) => T {
@@ -38,9 +41,10 @@ export function ticketBook(tickets: readonly Ticket[], runs: readonly Run[]): Ti
   const isDone = remembered((ticket): boolean => {
     return ownColumn(ticket) === 'done' && partsOf(ticket).every(isDone);
   });
+  const blocksNobody = (ticket: Ticket) => isDone(ticket) && !isWontDo(ticket);
   const blockersOf = remembered((ticket): readonly Ticket[] => {
     const parent = ticket.parentId === null ? undefined : ticketsById.get(ticket.parentId);
-    return [...new Set([...openDependencies(ticket, ticketsById, isDone), ...(parent ? blockersOf(parent) : [])])];
+    return [...new Set([...openDependencies(ticket, ticketsById, blocksNobody), ...(parent ? blockersOf(parent) : [])])];
   });
   const unfinishedParts = (ticket: Ticket): readonly Ticket[] => {
     const open = partsOf(ticket).filter((part) => !isDone(part));
@@ -80,7 +84,8 @@ export function ticketBook(tickets: readonly Ticket[], runs: readonly Run[]): Ti
 
   const startRefusal = (ticket: Ticket, column: BoardColumn): string | null => {
     const blocked = blockersOf(ticket).length > 0;
-    if (columnOf(ticket) === 'backlog') return waitsText(ticket);
+    const neverStarted = columnOf(ticket) === 'backlog' || (isWontDo(ticket) && !isStartColumn(column));
+    if (blocked && neverStarted) return waitsText(ticket);
     if (!isStartColumn(column) || column === (blocked ? 'backlog' : 'ready')) return null;
     return blocked ? waitsText(ticket) : `Nothing blocks ${ticket.key}, so it cannot go to Waiting.`;
   };
@@ -91,7 +96,15 @@ export function ticketBook(tickets: readonly Ticket[], runs: readonly Run[]): Ti
     return partsOf(ticket).length > 0 ? closingRefusal(ticket, column) : startRefusal(ticket, column);
   };
 
-  return { partsOf, columnOf, isDone, blockersOf, workBefore, splitRefusal, canTakeRun, moveRefusal };
+  const wontDoRefusal = (ticket: Ticket): string | null => {
+    if (isDone(ticket)) return `${ticket.key} is already done.`;
+    const open = partsOf(ticket).filter((part) => !isDone(part));
+    if (open.length > 0) return `${ticket.key} has open parts: ${open.map(({ key }) => key).join(', ')}.`;
+    const run = taskRun(ticket, runsById);
+    return run && canCancelRun(run) ? `An agent works on ${ticket.key}. Cancel its run first.` : null;
+  };
+
+  return { partsOf, columnOf, isDone, blocksNobody, blockersOf, workBefore, splitRefusal, canTakeRun, moveRefusal, wontDoRefusal };
 }
 
 export function withStatusFromParts(tickets: readonly Ticket[], runs: readonly Run[]): Ticket[] {

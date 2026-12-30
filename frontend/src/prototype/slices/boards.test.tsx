@@ -189,3 +189,32 @@ it('moves the run of a split ticket to its first part, or cancels it', () => {
   expect(ticket('ND-27')?.work.kind).toBe('human');
   expect(ticket('ND-11')?.parentId).toBe(ticket('ND-27')?.id);
 });
+
+it('closes a waiting ticket as "Won\'t do", keeps the tickets behind it blocked, and starts nothing that still waits', () => {
+  const store = renderStore();
+  const byKey = (key: string) => {
+    const ticket = store().tickets.find((item) => item.key === key);
+    if (!ticket) throw new Error(`No ${key}`);
+    return ticket;
+  };
+  const columnOf = (key: string) => ticketBook(store().tickets, store().runs).columnOf(byKey(key));
+  const keys = ['First', 'Second', 'Third'].map((title) => {
+    act(() => void store().addStory('brd-1', title));
+    const key = store().tickets.at(-1)?.key ?? '';
+    act(() => store().setTicketType(byKey(key).id, 'task'));
+    return key;
+  }) as [string, string, string];
+  const [first, second, third] = keys;
+  act(() => void store().addTaskDependency(byKey(second).id, first));
+  act(() => void store().addTaskDependency(byKey(third).id, second));
+  act(() => store().closeAsWontDo(byKey(second).id));
+  expect([columnOf(second), columnOf(third)]).toEqual(['done', 'backlog']);
+  act(() => store().moveTask(byKey(second).id, 'doing'));
+  expect(columnOf(second)).toBe('done');
+  act(() => store().moveTask(byKey(second).id, 'backlog'));
+  expect(columnOf(second)).toBe('backlog');
+  act(() => store().closeAsWontDo(byKey(second).id));
+  act(() => store().removeTaskDependency(byKey(third).id, byKey(second).id));
+  expect(columnOf(third)).toBe('ready');
+  expect(byKey(third).history?.at(-1)?.reason).toBe('Nothing blocks it now');
+});

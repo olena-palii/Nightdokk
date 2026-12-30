@@ -68,6 +68,7 @@ function relationActions({ tickets, setTickets }: Omit<TicketSources, 'boards' |
       edit(id, ({ relatedTo = [] }) => ({ relatedTo: withMember(relatedTo, otherId, false) }));
       edit(otherId, ({ relatedTo = [] }) => ({ relatedTo: withMember(relatedTo, id, false) }));
     },
+    allowRun: (id: string) => edit(id, ({ work }) => ({ work: work.kind === 'agent' ? { ...work, allowed: true } : work })),
     setTicketType: (id: string, type: TicketType) => edit(id, () => ({ type })),
   };
 }
