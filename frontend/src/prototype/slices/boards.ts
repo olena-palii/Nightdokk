@@ -158,7 +158,8 @@ interface WorkSources {
 }
 
 function refuseAgent(target: BoardTask, tasks: readonly BoardTask[], runs: readonly Run[]): void {
-  const { columnOf, partsOf } = ticketBook(tasks, runs);
+  const { columnOf, isDone, partsOf } = ticketBook(tasks, runs);
+  if (isDone(target)) throw new Error(`${target.key} is done, and only an open ticket can have an agent`);
   if (partsOf(target).length > 0) throw new Error(`${target.key} has parts, and only they can have an agent`);
   if (columnOf(target) === 'backlog') throw new Error(`${target.key} still waits for other tasks`);
 }
