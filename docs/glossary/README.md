@@ -13,7 +13,8 @@ One name for each concept, used in the interface, the code and the documents. A 
 | **Run** | The work on one task, from your words to the merge, on one branch. It consists of several sessions. |
 | **Step** | One agent's part of a run. |
 | **Coordinator** | The agent that leads one run and answers for its result. |
-| **Helper** | An agent that changes the code in a run, in the role of Reproduce, Implement or Refactor. The interface shows the role, not this word. |
+| **Work agent** | An agent that changes the code in the stage Work, in the role of Reproduce, Implement or Refactor. |
+| **Review agent** | An agent that examines the change in the stage Agent review, such as one that looks for security problems. |
 | **Manager** | An agent you talk to about one page or one direction of work, not about a single run. |
 | **Orchestrator profile** | The saved settings of a run: its agents with their models and skills, its review steps, and its limits. |
 | **Skill** | Written instructions an agent follows for one kind of work. |
@@ -23,10 +24,10 @@ One name for each concept, used in the interface, the code and the documents. A 
 | Term | Meaning |
 |---|---|
 | **Stage** | The part of the way a run is in: Work, Checks, Agent review or Review. |
-| **Work** | The stage in which helpers change the code. |
+| **Work** | The stage in which work agents change the code. |
 | **Checks** | The stage in which Nightdokk waits until the pull request is ready to be reviewed. |
 | **CI** | The automatic checks a project has on GitHub. |
-| **Agent review** | The stage in which other agents examine the change. |
+| **Agent review** | The stage in which review agents examine the change. |
 | **Review** | The stage in which you decide. |
 | **Gate** | A condition in code that a run must meet to go on, and that no agent can skip. |
 | **State** | What a run is doing in its stage, such as queued, working or paused by you. |
