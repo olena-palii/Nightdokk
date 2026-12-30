@@ -124,8 +124,8 @@ function nextTaskReply(prompt: Prompt, ctx: BoardReplyContext): string | null {
       ? `No todo items left on ${scopeLabel(ctx)}. Focus on finishing "${ctx.doing[0]?.title ?? 'in-progress work'}".`
       : `All tasks on ${scopeLabel(ctx)} are done!`;
   }
-  const parentStory = ctx.stories.find((story) => story.id === nextTask.parentId);
-  return `Next suggested task on ${scopeLabel(ctx)}: "${nextTask.title}"${parentStory ? ` (under "${parentStory.title}")` : ''}. You can drag or move it to Doing, or assign it to an agent.`;
+  const parent = [...ctx.stories, ...ctx.tasks].find(({ id }) => id === nextTask.parentId);
+  return `Next suggested task on ${scopeLabel(ctx)}: "${nextTask.title}"${parent ? ` (under "${parent.title}")` : ''}. You can drag or move it to Doing, or assign it to an agent.`;
 }
 
 function blockersReply(prompt: Prompt, ctx: BoardReplyContext): string | null {
