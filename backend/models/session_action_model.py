@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import NamedTuple
 
+WORKING = frozenset({"provisioning", "running"})
 REST = frozenset({"paused", "failed", "cancelled"})
 LIVE = frozenset({"running", "created", "starting"})
 RAN = frozenset({"running", "stopped"})
@@ -21,7 +22,8 @@ CHANGED = "nobody acts on a session that changed meanwhile"
 KEEPS = "a live session keeps its container"
 NEVER_RAN = "a session never ends or waits by a container that never ran"
 WAITS = "nothing waits for ever"
-OWNED = "a running container belongs to a running session or to one with a waiting action"
+ONLY_WORKING = "a container runs only in a session that is working"
+OWNED = "without a waiting action only the container that the session needs runs"
 OVER_IS_OVER = "an archived session has no waiting action"
 ARCHIVE_WAITS = "an accepted archive waits until the session is archived"
 CANCEL_WAITS = "an accepted cancel waits until the session is cancelled"
@@ -284,7 +286,7 @@ class Model:
         else:
             archived = s._replace(action="archived", accepted=False, closing=True)
             yield Step("an archive is accepted", archived, optional=True)
-            may_cancel = s.session != "cancelled" or s.action == "run"
+            may_cancel = s.session != "cancelled"
         if may_cancel and not s.accepted:
             sent = s._replace(action="cancelled", accepted=True)
             yield Step("a cancel is accepted", sent, optional=True)
@@ -331,7 +333,7 @@ class Model:
         launch = s.launch + (decision.action == "run")
         written = over._replace(action=decision.action, launch=launch)
         if decision.action == "run":
-            written = written._replace(accepted=False)
+            written = written._replace(session="running", accepted=False)
         if not right_state or not right_container:
             written = written.breaks(CHANGED)
         yield Step(f"the {name} saves the action {decision.action}", written)
@@ -388,7 +390,7 @@ def broken_guarantees(s: State, *, settled: bool) -> Iterator[str]:
 
 def _broken_by_the_session(s: State) -> Iterator[str]:
     running = [n for n in s.numbers() if s.status(n) == "running"]
-    if s.accepted and s.session == "cancelled" and not s.action and running:
+    if s.accepted and s.session == "cancelled" and running:
         yield CANCELLED_STAYS
     if s.accepted and not_cancelled(s) and s.action != "cancelled":
         yield CANCEL_WAITS
@@ -396,6 +398,8 @@ def _broken_by_the_session(s: State) -> Iterator[str]:
         yield ARCHIVE_WAITS
     if s.session == "archived" and s.action:
         yield OVER_IS_OVER
+    if running and s.session not in WORKING:
+        yield ONLY_WORKING
     if not s.action and any(not s.needs(n) for n in running):
         yield OWNED
 

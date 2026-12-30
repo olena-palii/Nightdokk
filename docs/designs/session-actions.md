@@ -33,11 +33,11 @@ Pausing a run and writing to a working agent add two more ways to stop and start
 - A **state** is how things are with the session now. The [table below](#states) lists them.
 - The **executor** is the part of the system that carries out actions. It is not an agent.
 
-For example, you send the action "reply" with the message "use the second option". When it is carried out, the state is Working.
+For example, you send the action "reply" with the message "use the second option". The state is Working as soon as the action is accepted.
 
 ### How it works
 
-1. An action is saved in the database and is **waiting**. Nothing else happens yet.
+1. An action is saved in the database and is **waiting**. If it carries a message, the session is Working from then on. No container has changed yet.
 2. The executor of that session carries it out: it stops the containers that are not needed, starts one if the action needs it, and saves the new state.
 3. The action then has a **result**, saved together with the state: done, failed, or replaced. It is no longer waiting.
 
@@ -49,7 +49,7 @@ A session has at most one waiting action, so nothing has to be sorted. There are
 - A cancel replaces any action that waits, except an archive.
 - Anything else is refused, and the sender is told why. The text of a refused message stays in the box, so that you can send it later.
 
-The database keeps every action that was accepted, in its order, with its time and result.
+The database keeps every action that was accepted, in its order. This is a history, not a queue: each action in it has a result, except the one that waits. A replaced action stays in the history with the result "replaced" and is not carried out.
 
 Each session has its own executor. Sessions work at the same time and do not wait for each other. Only inside one session is everything done one after another.
 
@@ -111,6 +111,7 @@ What an agent had only inside the container, such as a program it installed or a
 | A resume after a limit names the state it was decided on | You may have cancelled just before, and the agent must not start again by itself |
 | An action about a running agent names the container it was decided on | A late report about an old container would otherwise end the new one |
 | Before it saves a state, the executor checks that the same action still waits | You may have cancelled while it was starting a container |
+| A session is Working from the moment a message is accepted, before a container starts | An agent could otherwise work in a session that is shown as over |
 | Containers are stopped before the end of an answer, a failure, or a cancel is saved | An agent could otherwise go on working in a session that is shown as over |
 | Only the one who started a session archives it | An agent does not know whether you or a review will ask for more |
 | After a restart, the executor first looks for a container with the number of the waiting action | That agent already has the message, so it must not be sent again |
@@ -141,8 +142,8 @@ The last two are already built.
 After every step, in the database and in Podman's list of labelled containers:
 
 1. A session has at most one running container.
-2. Each running container belongs to a session that is Working or has a waiting action.
-3. A session has at most one waiting action.
+2. A container runs only in a session that is Working.
+3. Of all saved actions of a session, at most one is waiting.
 4. Once the archive of a session is carried out, no action of that session is waiting.
 5. If the latest action of a session is a cancel, it is waiting or the session is Cancelled.
 6. An accepted archive is waiting until it is carried out, and then the session is archived.
@@ -163,14 +164,16 @@ At every change of a session:
 15. An archived session does not change.
 16. A session becomes Done only if its container was started.
 17. A session is archived only by the one who started it.
+18. An archive is never replaced.
+19. A cancel is replaced only by an archive.
 
 When Podman and the database answer again and every executor has stopped working:
 
-18. No session has a waiting action.
+20. No session has a waiting action.
 
 ### How they are checked
 
-One property test runs the real code with a real database, a fake Podman, and a fake agent. It does random actions in a random order, lets calls fail or answer late, and restarts the system in between. The fake Podman writes down every call, with the conversation that the container was told to continue, its folder, and whether it can write there. After every step the test checks 1 to 17. At the end it stops the failures, lets the executors finish, and checks 18.
+One property test runs the real code with a real database, a fake Podman, and a fake agent. It does random actions in a random order, lets calls fail or answer late, and restarts the system in between. The fake Podman writes down every call, with the conversation that the container was told to continue, its folder, and whether it can write there. After every step the test checks 1 to 19. At the end it stops the failures, lets the executors finish, and checks 20.
 
 Other tests do not repeat these checks. When the property test fails, it prints a short list of steps that breaks a guarantee.
 
