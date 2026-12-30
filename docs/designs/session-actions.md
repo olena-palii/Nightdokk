@@ -31,6 +31,7 @@ Pausing a run and writing to a working agent add two more ways to stop and start
 - An **action** is what should happen to a session: start, reply, resume, pause, end of an answer, failure, cancel, or archive. It comes from you, from the orchestrator, or from the system itself, for example when an agent has ended its answer.
 - A **message** is the text an agent gets. Only a start, a reply, and a resume carry one.
 - A **state** is how things are with the session now. The [table below](#states) lists them.
+- A **status** is how things are with one action. The [table below](#statuses-of-an-action) lists them. States of a session start with a capital letter, statuses of an action do not.
 - The **executor** is the part of the system that carries out actions. It is not an agent.
 
 For example, you send the action "reply" with the message "use the second option". The state is Working as soon as the action is accepted.
@@ -39,9 +40,9 @@ For example, you send the action "reply" with the message "use the second option
 
 1. An action is saved in the database and is **waiting**. If it carries a message, the session is Working from then on. No container has changed yet.
 2. The executor of that session carries it out: it stops the containers that are not needed, starts one if the action needs it, and saves the new state.
-3. The action then has a **result**, saved together with the state: done, failed, or replaced. It is no longer waiting.
+3. The action gets the status **carried out**, saved together with the state. It is no longer waiting.
 
-If Podman fails or the system restarts before step 3, the action is still waiting, and the executor tries again. If a start, a reply, or a resume keeps failing, its result is failed, and the session shows the error. Every other action is tried until it is done or replaced.
+If Podman fails or the system restarts before step 3, the action is still waiting, and the executor tries again. If a start, a reply, or a resume keeps failing, the executor gives it up, and the session shows the error. Every other action is tried until it is carried out or replaced.
 
 A session has at most one waiting action, so nothing has to be sorted. There are four rules for the next one:
 
@@ -50,11 +51,22 @@ A session has at most one waiting action, so nothing has to be sorted. There are
 - A second cancel or a second archive changes nothing and is not saved. You see that the first one is still being carried out, not an error.
 - Anything else is refused, and the sender is told why. A refused action is not saved in the history, and the one that waits goes on waiting. The text of a refused message stays in the box, so that you can send it later.
 
-The database keeps every action that was accepted, in its order. This is a history, not a queue: each action in it has a result, except the one that waits. A replaced action stays in the history with the result "replaced" and is not carried out.
+The database keeps every action that was accepted, in its order. This is a history, not a queue: at most one action in it is waiting, and the others are over.
 
 Each session has its own executor. Sessions work at the same time and do not wait for each other. Only inside one session is everything done one after another.
 
 Example: you cancel while Podman does not answer. The cancel is saved, and the session shows that it is being cancelled. When Podman answers, the executor stops the container and saves the state Cancelled. If you restart the system in between, the result is the same.
+
+### Statuses of an action
+
+| Status | What it means | Can it change? |
+|---|---|---|
+| waiting | It is accepted and not finished yet | Yes, to one of the others |
+| carried out | The executor finished it | No |
+| given up | A start, a reply, or a resume failed too often | No |
+| replaced | A cancel or an archive came before it was finished | No |
+
+A refused action has no status, because it is not saved.
 
 ### States
 
@@ -75,7 +87,7 @@ This is the state of one agent's session, not of a run. A run has a stage as wel
 
 ### Where each action leads
 
-When an action gets the result "done", the session is saved like this in the same moment:
+When an action is carried out, the session is saved like this in the same moment:
 
 | Action | The session after it |
 |---|---|
@@ -159,9 +171,9 @@ After every step, in the database and in Podman's list of labelled containers:
 2. A container runs only in a session that is Working.
 3. Of all saved actions of a session, at most one is waiting.
 4. Once the archive of a session is carried out, no action of that session is waiting.
-5. Every accepted action is waiting or has a result.
-6. When an action gets the result "done", the session is saved as the table [Where each action leads](#where-each-action-leads) says.
-7. Only a start, a reply, or a resume can have the result "failed".
+5. Every accepted action is waiting, carried out, given up, or replaced.
+6. When an action is carried out, the session is saved as the table [Where each action leads](#where-each-action-leads) says.
+7. Only a start, a reply, or a resume can be given up.
 8. If a run is Done or Cancelled, each of its sessions got an archive.
 9. A folder with project files belongs to one session, or to the sessions of one run.
 10. At most one running container can write to such a folder.
