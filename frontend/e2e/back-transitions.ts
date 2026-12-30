@@ -106,7 +106,7 @@ export const backTransitions: Transition[] = [
   {
     from: 'boards/brd-1',
     open: (page) => page.getByRole('button', { name: 'Add Playwright visual smoke test', exact: true }).click(),
-    leave: link('Full view'),
+    leave: button('Full view'),
     to: 'task',
     back: 'Boards',
   },

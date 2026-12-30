@@ -17,7 +17,7 @@ import { TaskTitle } from '@/features/task-title/TaskTitle';
 import { TicketVersions } from '@/features/ticket-versions/TicketVersions';
 import { useBoardsStore } from '@/store/boards';
 import { DesignPlaces } from './DesignPlaces';
-import { Button, Panel, Tabs, cx, focusRing } from '@/ui';
+import { Button, Panel, Tabs } from '@/ui';
 
 export interface TaskDetailsProps {
   ticket: BoardTask | Story;
@@ -34,6 +34,9 @@ export function TaskDetails({ ticket, facts, onOpenTicket, onClose }: TaskDetail
   const { boards } = useBoardsStore();
   const [tab, setTab] = useState<DetailsTab>('overview');
   const typing = useTicketType(ticket);
+  const openFullView = () => {
+    window.location.hash = formatRoute({ page: 'task', taskId: ticket.id });
+  };
   const relationCount = useRelations(ticket, onOpenTicket).reduce((sum, { rows }) => sum + rows.length, 0);
 
   return (
@@ -52,11 +55,9 @@ export function TaskDetails({ ticket, facts, onOpenTicket, onClose }: TaskDetail
             {isTask(ticket) ? <DesignOf taskIds={[ticket.id]} /> : null}
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            <a
-              href={formatRoute({ page: 'task', taskId: ticket.id })}
-              className={cx('touch-target px-2 text-style-label text-accent-text! hover:underline', focusRing)}>
+            <Button variant="secondary" size="sm" onClick={openFullView}>
               Full view
-            </a>
+            </Button>
             <Button variant="ghost" size="sm" aria-label="Close task details" onClick={onClose}>
               Close
             </Button>
