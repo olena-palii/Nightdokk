@@ -28,6 +28,7 @@ OVER_IS_OVER = "an archived session has no waiting action"
 ARCHIVE_WAITS = "an accepted archive waits until the session is archived"
 CANCEL_WAITS = "an accepted cancel waits until the session is cancelled"
 LEFT = "in the end no unneeded container is left"
+REALLY_WORKS = "in the end a session that is working has a running container"
 
 
 class Rule(StrEnum):
@@ -419,6 +420,12 @@ def _broken_at_the_end(s: State) -> Iterator[str]:
         yield WAITS
     if any(s.status(n) in LIVE and not s.needs(n) for n in s.numbers()):
         yield LEFT
+    if s.session in WORKING and _no_agent_runs(s):
+        yield REALLY_WORKS
+
+
+def _no_agent_runs(s: State) -> bool:
+    return all(s.status(n) != "running" for n in s.numbers())
 
 
 def not_cancelled(s: State) -> bool:

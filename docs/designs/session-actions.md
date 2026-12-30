@@ -177,7 +177,7 @@ After every step, in the database and in Podman's list of labelled containers:
 2. A container runs only in a session that is Working.
 3. Of all saved actions of a session, at most one is Waiting.
 4. When the archive of a session is Carried out, no action of that session is Waiting.
-5. When an action becomes Carried out or Given up, the session gets the state from the table [Session state after each action](#session-state-after-each-action).
+5. While no action of a session is Waiting, the session state matches the latest action.
 6. Only a start, a reply, or a resume can be Given up.
 7. If a run is Done or Cancelled, each of its sessions got an archive.
 8. A folder with project files belongs to one session, or to the sessions of one run.
@@ -200,15 +200,16 @@ At every change of a session or an action:
 19. An archive never becomes Replaced.
 20. A cancel becomes Replaced only when an archive is accepted.
 
-When Podman and the database answer again and every executor has stopped working:
+When Podman and the database answer again and the system has nothing left to do:
 
 21. Every action that was accepted is over: it is no longer Waiting.
+22. Every session that is Working has a running container.
 
 ### How they are checked
 
-One property test runs the real code with a real database, a fake Podman, and a fake agent. It does random actions in a random order, lets calls fail or answer late, and restarts the system in between. The fake Podman writes down every call, with the conversation that the container was told to continue, its folder, and whether it can write there. After every step the test checks 1 to 20. At the end it stops the failures, lets the executors finish, and checks 21. For that it keeps its own list of the actions that were accepted, so it also notices one that disappeared.
+One property test runs the real code with a real database, a fake Podman, and a fake agent. It does random actions in a random order, lets calls fail or answer late, and restarts the system in between. The fake Podman writes down every call, with the conversation that the container was told to continue, its folder, and whether it can write there. After every step the test checks 1 to 20. At the end it stops the failures, lets the system finish what is left, and checks 21 and 22. For 21 it keeps its own list of the actions that were accepted, so it also notices one that disappeared.
 
-Other tests do not repeat these checks. When the property test fails, it prints a short list of steps that breaks a guarantee.
+What "matches" means in 5 is in the table [Session state after each action](#session-state-after-each-action). The table describes behavior, so each of its rows also has an ordinary test. Other tests do not repeat the checks of the guarantees. When the property test fails, it prints a short list of steps that breaks a guarantee.
 
 ## Out of scope
 
