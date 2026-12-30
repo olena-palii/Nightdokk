@@ -1,8 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { askSuggested } from '@/test/askSuggested';
 import { PrototypeStoreProvider } from '@/prototype/store';
-import { useBoardsStore } from '@/store/boards';
+import { useBoardsStore, type BoardsStore } from '@/store/boards';
 import { BoardsManagerBot } from './BoardsManagerBot';
 
 function AddedTasks() {
@@ -66,5 +66,23 @@ describe('BoardsManagerBot', () => {
 
     rerender(board('brd-1'));
     expect(screen.getByText(/Prototype Refactor \(Nightdokk\): \d+ stories/)).toBeInTheDocument();
+  });
+
+  it('suggests a story without parts like any other ticket', () => {
+    const current: { boards?: BoardsStore } = {};
+    function Boards() {
+      current.boards = useBoardsStore();
+      return null;
+    }
+    render(
+      <PrototypeStoreProvider>
+        <BoardsManagerBot activeBoardId="brd-4" defaultOpen />
+        <Boards />
+      </PrototypeStoreProvider>,
+    );
+    act(() => void current.boards?.addStory('brd-4', 'Round every corner'));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'What is next?' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(screen.getByText(/^Next suggested task on UI Polish/)).toHaveTextContent('Round every corner');
   });
 });

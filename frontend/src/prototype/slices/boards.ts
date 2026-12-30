@@ -59,12 +59,16 @@ function useBoardActions({ runs, boards, tickets, nextKey, setBoards, setTickets
   );
 
   const addStory = useCallback(
-    (boardId: string, title: string): string => {
+    (boardId: string, title: string, firstTask?: string): string => {
       const trimmed = title.trim();
       const id = `st-${String(Date.now())}`;
       if (!trimmed) return id;
-      const key = nextKey(projectOfBoard(boardId));
-      setTickets((previous) => [...previous, newTicket({ id, key, boardId, title: trimmed, type: 'story' })]);
+      const projectId = projectOfBoard(boardId);
+      const story = newTicket({ id, key: nextKey(projectId), boardId, title: trimmed, type: 'story' });
+      const parts = firstTask
+        ? [newTicket({ id: `tsk-${newId()}`, key: nextKey(projectId), boardId, parentId: id, title: firstTask })]
+        : [];
+      setTickets((previous) => [...previous, story, ...parts]);
       return id;
     },
     [nextKey, projectOfBoard, setTickets],
