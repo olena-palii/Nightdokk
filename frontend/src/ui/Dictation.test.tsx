@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DictationButton, appendDictation } from './Dictation';
 import { FloatingChat } from './FloatingChat';
@@ -20,9 +21,23 @@ class FakeRecognition {
   }
 
   say(transcript: string, isFinal = true) {
-    const result = Object.assign([{ transcript }], { isFinal });
-    this.onresult?.({ resultIndex: 0, results: [result] });
+    this.sayAtOnce([transcript], isFinal);
   }
+
+  sayAtOnce(transcripts: readonly string[], isFinal = true) {
+    const results = transcripts.map((transcript) => Object.assign([{ transcript }], { isFinal }));
+    this.onresult?.({ resultIndex: 0, results });
+  }
+}
+
+function DictatedField() {
+  const [value, setValue] = useState('');
+  return (
+    <>
+      <input value={value} readOnly />
+      <DictationButton onText={(text) => setValue(appendDictation(value, text))} />
+    </>
+  );
 }
 
 function withSpeech() {
@@ -68,6 +83,17 @@ describe('DictationButton', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Stop dictation' }));
     expect(recognition?.stop).toHaveBeenCalledOnce();
     expect(screen.getByRole('button', { name: 'Start dictation' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('keeps every phrase when several come before the field is drawn again', () => {
+    withSpeech();
+    render(<DictatedField />);
+    fireEvent.click(screen.getByRole('button', { name: 'Start dictation' }));
+    act(() => {
+      FakeRecognition.last?.sayAtOnce(['use option B', 'for last quarter']);
+      FakeRecognition.last?.say('and tell me');
+    });
+    expect(screen.getByRole('textbox')).toHaveValue('use option B for last quarter and tell me');
   });
 
   it('shows that it stopped when the browser ends dictation by itself', () => {

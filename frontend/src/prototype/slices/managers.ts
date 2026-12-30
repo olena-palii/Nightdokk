@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { LogEntry, Manager } from '@/domain/managers';
+import { splitAnswers, withDraft, type LogEntry, type Manager } from '@/domain/managers';
 import { patchById, updateById } from '@/domain/lists';
 import { newId } from '@/domain/newId';
 import { TODAY } from '@/domain/today';
@@ -25,7 +25,16 @@ const startManager = (input: NewManager): Manager => ({
   regularWork: [],
   log: [logged({ by: 'You', kind: 'event', what: 'Created the manager.', result: 'It has no plan yet.' })],
   proofs: [],
+  questions: [],
 });
+
+function withAnswers(manager: Manager): Manager {
+  const { answers, open } = splitAnswers(manager.questions);
+  const entries = answers.map(({ question, answer }) =>
+    logged({ by: 'You', kind: 'yours', what: `${question} ${answer}`, result: 'The manager looks at the plan again.' }),
+  );
+  return { ...manager, questions: open, log: [...manager.log, ...entries] };
+}
 
 export function useMockManagers(onRename: (from: string, to: string) => void) {
   const [managers, setManagers] = useState<readonly Manager[]>(INITIAL_MANAGERS);
@@ -45,6 +54,11 @@ export function useMockManagers(onRename: (from: string, to: string) => void) {
       },
       archiveManager: (id) => setManagers((current) => patchById(current, id, { archivedOn: TODAY })),
       restoreManager: (id) => setManagers((current) => patchById(current, id, { archivedOn: undefined })),
+      draftAnswer: (id, question, draft) =>
+        setManagers((current) =>
+          updateById(current, id, (manager) => ({ ...manager, questions: withDraft(manager.questions, question, draft) })),
+        ),
+      answerQuestions: (id) => setManagers((current) => updateById(current, id, withAnswers)),
       acceptProof: (id, proofId) =>
         setManagers((current) =>
           updateById(current, id, (manager) => ({

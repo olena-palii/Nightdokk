@@ -1,6 +1,18 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { criterionDone, currentWave, logByDay, managerState, nameProblem, reviewFirst, type LogEntry } from './managers';
+import {
+  criterionDone,
+  currentWave,
+  logByDay,
+  managerState,
+  nameProblem,
+  questionText,
+  reviewFirst,
+  splitAnswers,
+  withDraft,
+  type LogEntry,
+  type OpenQuestion,
+} from './managers';
 import { planWaves } from './planWaves';
 import type { BoardColumn, BoardTask } from './types';
 
@@ -101,5 +113,41 @@ describe('the name of a manager', () => {
         for (const other of others) expect(nameProblem(`${space}${other.toUpperCase()}${space}`, others)).not.toBeNull();
       }),
     );
+  });
+});
+
+describe('questions', () => {
+  const questions = fc
+    .array(fc.option(fc.constantFrom('A) One', ' Two ', '   ', ''), { nil: undefined }), { maxLength: 6 })
+    .map((drafts) =>
+      drafts.map((draft, index): OpenQuestion => ({ question: `Question ${String(index)}`, reason: '', options: [], draft })),
+    );
+
+  it('are either answered or still open, never both or lost', () => {
+    fc.assert(
+      fc.property(questions, (all) => {
+        const { answers, open } = splitAnswers(all);
+        expect([...answers, ...open].map(({ question }) => question).sort()).toEqual(all.map(({ question }) => question).sort());
+        expect(open.every(({ draft = '' }) => draft.trim() === '')).toBe(true);
+        for (const { question, answer } of answers) {
+          expect(answer).toBe(all.find((item) => item.question === question)?.draft?.trim());
+        }
+      }),
+    );
+  });
+
+  it('keep the drafts of the others when you write one answer', () => {
+    fc.assert(
+      fc.property(questions, fc.nat({ max: 5 }), (all, index) => {
+        const name = `Question ${String(index)}`;
+        const next = withDraft(all, name, 'New');
+        expect(next.filter(({ question }) => question !== name)).toEqual(all.filter(({ question }) => question !== name));
+        expect(next.filter(({ question }) => question === name).every(({ draft }) => draft === 'New')).toBe(true);
+      }),
+    );
+  });
+
+  it('name the options by letters', () => {
+    expect(questionText({ question: 'Which?', reason: '', options: ['This', 'That'] })).toBe('Which?\nA) This\nB) That');
   });
 });
