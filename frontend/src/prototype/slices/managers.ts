@@ -4,6 +4,7 @@ import { emojiFor } from '@/domain/emojis';
 import { patchById, updateById } from '@/domain/lists';
 import { newId } from '@/domain/newId';
 import { TODAY } from '@/domain/today';
+import { DEFAULT_MANAGER_PROFILE, MANAGER_PROFILES } from '@/mocks/managerProfiles';
 import { INITIAL_MANAGERS } from '@/mocks/managers';
 import type { ManagersStore, NewManager } from '@/store/managers';
 
@@ -21,6 +22,8 @@ const startManager = (input: NewManager, managers: readonly Manager[]): Manager 
     input.name,
     managers.map(({ emoji }) => emoji),
   ),
+  profile: DEFAULT_MANAGER_PROFILE,
+  overrides: {},
   criteria: [],
   outOfScope: [],
   waves: [],
@@ -43,6 +46,7 @@ export function useMockManagers(onRename: (from: string, to: string) => void) {
   const store = useMemo<ManagersStore>(
     () => ({
       managers,
+      profiles: MANAGER_PROFILES,
       addManager: (input) => {
         const manager = startManager(input, managers);
         setManagers((current) => [...current, manager]);
@@ -55,6 +59,8 @@ export function useMockManagers(onRename: (from: string, to: string) => void) {
         setManagers((current) => patchById(current, id, { name }));
       },
       changeEmoji: (id, emoji) => setManagers((current) => patchById(current, id, { emoji })),
+      changeSettings: (id, patch) =>
+        setManagers((current) => updateById(current, id, (manager) => ({ ...manager, overrides: { ...manager.overrides, ...patch } }))),
       archiveManager: (id) => setManagers((current) => patchById(current, id, { archivedOn: TODAY })),
       restoreManager: (id) => setManagers((current) => patchById(current, id, { archivedOn: undefined })),
       draftAnswer: (id, question, draft) =>

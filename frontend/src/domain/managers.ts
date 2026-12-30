@@ -1,5 +1,7 @@
 import type { PlanWave, Wave } from './planWaves';
+import type { EffortLevel } from './effort';
 import type { Proof } from './proofs';
+import type { RunModelId } from './types';
 
 export type LogKind = 'decision' | 'yours' | 'blocker' | 'proof' | 'event';
 
@@ -38,6 +40,20 @@ export interface Answer {
   answer: string;
 }
 
+export type RunQuestionRule = 'answer' | 'leave';
+
+export interface ManagerSettings {
+  model: RunModelId;
+  effort: EffortLevel;
+  maxRuns: number;
+  whenRunAsks: RunQuestionRule;
+}
+
+export interface ManagerProfile extends ManagerSettings {
+  name: string;
+  about: string;
+}
+
 export interface Manager {
   id: string;
   name: string;
@@ -45,6 +61,8 @@ export interface Manager {
   projectId: string | null;
   boardId: string | null;
   goal: string;
+  profile: string;
+  overrides: Partial<ManagerSettings>;
   criteria: readonly DoneCriterion[];
   outOfScope: readonly string[];
   waves: readonly Wave[];
@@ -70,6 +88,11 @@ export function managerState(waves: readonly PlanWave[]): ManagerState {
 
 export function criterionDone(criterion: DoneCriterion, proofs: readonly Proof[]): boolean {
   return criterion.done === true || proofs.some((proof) => proof.id === criterion.proofId && proof.state === 'proven');
+}
+
+export function settingsOf(manager: Pick<Manager, 'overrides'>, profile: ManagerSettings): ManagerSettings {
+  const { model, effort, maxRuns, whenRunAsks } = profile;
+  return { model, effort, maxRuns, whenRunAsks, ...manager.overrides };
 }
 
 const PROOF_ORDER: Record<Proof['state'], number> = { review: 0, missing: 1, proven: 2 };

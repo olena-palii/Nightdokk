@@ -8,6 +8,7 @@ import {
   nameProblem,
   questionText,
   reviewFirst,
+  settingsOf,
   splitAnswers,
   withDraft,
   type LogEntry,
@@ -40,6 +41,28 @@ describe('a part of Done when', () => {
       fc.property(fc.constantFrom('proven', 'review', 'missing'), fc.constantFrom('a', 'b'), (state, proofId) => {
         expect(criterionDone({ text: '', proofId }, [{ ...proof, state }])).toBe(proofId === 'a' && state === 'proven');
         expect(criterionDone({ text: '', done: true, proofId }, [{ ...proof, state }])).toBe(true);
+      }),
+    );
+  });
+});
+
+describe('the settings of a manager', () => {
+  it('are its own where it has them, and those of its profile in the rest', () => {
+    const settings = fc.record({
+      model: fc.constantFrom('claude-opus' as const, 'claude-sonnet' as const),
+      effort: fc.constantFrom('low' as const, 'high' as const),
+      maxRuns: fc.integer({ min: 1, max: 20 }),
+      whenRunAsks: fc.constantFrom('answer' as const, 'leave' as const),
+    });
+    const keys = fc.uniqueArray(fc.constantFrom('model' as const, 'effort' as const, 'maxRuns' as const, 'whenRunAsks' as const));
+    fc.assert(
+      fc.property(settings, settings, keys, (profile, own, chosen) => {
+        const overrides = Object.fromEntries(chosen.map((key) => [key, own[key]]));
+        const result = settingsOf({ overrides }, profile);
+        expect(Object.keys(result).sort()).toEqual(Object.keys(profile).sort());
+        for (const key of Object.keys(profile) as (keyof typeof profile)[]) {
+          expect(result[key]).toBe(chosen.includes(key) ? own[key] : profile[key]);
+        }
       }),
     );
   });

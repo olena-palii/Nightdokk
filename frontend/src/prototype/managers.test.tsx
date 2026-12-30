@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { pressBack } from '@/test/pressBack';
 import { PrototypeApp } from './PrototypeShell';
+import { chooseValue } from '@/test/select';
 
 function open(hash: string) {
   window.history.replaceState(null, '', hash);
@@ -193,6 +194,25 @@ describe('managers', () => {
     expect(screen.getByRole('region', { name: 'Phone layout' })).toHaveTextContent('OrbitAudio');
     fireEvent.click(screen.getByRole('link', { name: /^Board .* Phone layout$/ }));
     expect(screen.getByRole('tab', { name: 'Phone layout' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('lets one manager differ from its profile, and keeps the others as they were', () => {
+    open('#/managers/run-reliability/settings');
+    const list = (name: string) => screen.getByRole('combobox', { name });
+    expect(list('Model')).toHaveTextContent(/Opus.*5\.6/);
+    chooseValue(list('Model'), 'claude-sonnet');
+    chooseValue(list('When a run asks'), 'leave');
+    const mostRuns = () => screen.getByRole('spinbutton', { name: 'Most runs at once' });
+    fireEvent.change(mostRuns(), { target: { value: '2' } });
+    fireEvent.blur(mostRuns());
+    press('Notification chimes');
+    expect(mostRuns()).toHaveValue('5');
+    expect(list('Model')).toHaveAttribute('data-value', 'claude-opus');
+    expect(list('When a run asks')).toHaveAttribute('data-value', 'answer');
+    press('Run reliability');
+    expect(list('Model')).toHaveAttribute('data-value', 'claude-sonnet');
+    expect(list('When a run asks')).toHaveAttribute('data-value', 'leave');
+    expect(mostRuns()).toHaveValue('2');
   });
 
   it('archives the board together with its manager', () => {
