@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { isTask } from '@/domain/tickets';
 import type { Board, BoardColumn, BoardTask, Story, Ticket } from '@/domain/types';
 import { EmptyState, Panel } from '@/ui';
 import type { useBoardCards } from '@/features/board-cards/useBoardCards';
@@ -13,7 +12,6 @@ import type { BoardView } from '@/features/board-views/BoardViewButtons';
 import { TaskCard, TaskOwner } from '@/features/task-card/TaskCard';
 import { PriorityPicker } from '@/features/task-priority/PriorityPicker';
 import { StatusPicker } from '@/features/task-status/StatusPicker';
-import { PartsProgress } from '@/features/ticket-type/PartsProgress';
 
 export interface BoardTasksProps extends Omit<LanesProps, 'renderCard'> {
   board: Board;
@@ -62,14 +60,8 @@ export function TicketFacts({ ticket, getCardProps }: Pick<BoardTasksProps, 'get
   return (
     <>
       <StatusPicker {...card} taskTitle={ticket.title} />
-      {isTask(ticket) ? (
-        <>
-          <PriorityPicker priority={ticket.priority} taskTitle={ticket.title} onChange={card.onPriorityChange} />
-          <TaskOwner {...card} />
-        </>
-      ) : (
-        <PartsProgress ticket={ticket} />
-      )}
+      <PriorityPicker priority={ticket.priority} taskTitle={ticket.title} onChange={card.onPriorityChange} />
+      <TaskOwner {...card} />
     </>
   );
 }

@@ -9,7 +9,7 @@ import { useBoardsStore } from '@/store/boards';
 import { useTicketBook } from '@/features/ticket-book/useTicketBook';
 
 function TaskPicker({ run, onClose }: { run: Run; onClose: () => void }) {
-  const { stories, tasks, setRunTask } = useBoardsStore();
+  const { tickets, setRunTask } = useBoardsStore();
   const { columnOf, partsOf } = useTicketBook();
   const { displayedBoards } = useBoardLists();
   const [query, setQuery] = useState('');
@@ -19,9 +19,9 @@ function TaskPicker({ run, onClose }: { run: Run; onClose: () => void }) {
   }
 
   const term = query.trim().toLowerCase();
-  const options = tasks.flatMap((task) => {
+  const options = tickets.flatMap((task) => {
     if (task.work.kind === 'agent' || columnOf(task) === 'backlog' || partsOf(task).length > 0) return [];
-    const story = stories.find((item) => item.id === task.parentId);
+    const story = tickets.find((item) => item.id === task.parentId);
     const board = displayedBoards.find((item) => item.id === task.boardId);
     if (board?.projectId !== run.projectId) return [];
     const fields = [task.id, task.title, story?.title ?? '', board.name];
@@ -73,10 +73,10 @@ function TaskPicker({ run, onClose }: { run: Run; onClose: () => void }) {
 }
 
 export function BoardTaskField({ run }: { run: Run }) {
-  const { tasks, setRunTask } = useBoardsStore();
+  const { tickets, setRunTask } = useBoardsStore();
   const { displayedBoards, archivedBoards } = useBoardLists();
   const [picking, setPicking] = useState(false);
-  const task = tasks.find(({ work }) => work.kind === 'agent' && work.runId === run.id);
+  const task = tickets.find(({ work }) => work.kind === 'agent' && work.runId === run.id);
   if (!task) {
     return (
       <>

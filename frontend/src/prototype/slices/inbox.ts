@@ -41,7 +41,7 @@ function homeForTask(
     name: `${project.name} Board`,
   };
   const story =
-    stories.find((entry) => entry.boardId === board.id) ??
+    stories.find((entry) => entry.boardId === board.id && entry.work.kind !== 'agent') ??
     newTicket({ id: `st-${stamp}`, key: nextKey(project.id), boardId: board.id, title: 'Inbox', type: 'story' });
   return { board, story };
 }

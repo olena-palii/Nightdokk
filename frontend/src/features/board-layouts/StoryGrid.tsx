@@ -38,7 +38,7 @@ export function StoryGrid({
       kind: 'Story',
       title: story.title,
       holds,
-      parentOf: (task) => (task.parentId === story.id ? undefined : parentOf(task)),
+      parentOf: (task) => (task === story || task.parentId === story.id ? undefined : parentOf(task)),
       heading: (
         <>
           <span className="flex items-center gap-1.5">

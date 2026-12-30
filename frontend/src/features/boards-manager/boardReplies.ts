@@ -105,7 +105,7 @@ interface BoardReplyContext extends BoardContext {
 function addTaskReply(prompt: Prompt, ctx: BoardReplyContext): string | null {
   const addMatch = /^add task:\s*(.+)$/i.exec(prompt.text);
   if (!addMatch?.[1]) return null;
-  const targetStory = ctx.stories[0];
+  const targetStory = ctx.stories.find(({ work }) => work.kind !== 'agent');
   if (!targetStory) {
     return `There are no stories on ${scopeLabel(ctx)} yet to attach a task to.`;
   }

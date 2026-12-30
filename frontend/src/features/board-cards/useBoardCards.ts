@@ -24,7 +24,7 @@ export function useBoardCards({
   onOpenRun: (runId: string, target?: RunFileTarget) => void;
   onOpenDetails: (taskId: string) => void;
 }) {
-  const { tickets, tasks, moveTask, assignTask, setTaskPriority } = useBoardsStore();
+  const { tickets, moveTask, assignTask, setTaskPriority } = useBoardsStore();
   const { runs } = useRunsStore();
   const { issues } = useIssuesStore();
   const { areasOf } = useLibraryStore();
@@ -37,7 +37,7 @@ export function useBoardCards({
     if (refusal) showNotice({ key: 'move', message: refusal, refused: true });
     else moveTask(task.id, column);
   };
-  const { cardDragProps, columnDropProps } = useTaskDrag({ tasks, canMove, onDrop: dropTask });
+  const { cardDragProps, columnDropProps } = useTaskDrag({ tasks: tickets, canMove, onDrop: dropTask });
 
   const areasOfTask = (task: BoardTask) => {
     const run = taskRun(task, runsById);

@@ -31,7 +31,7 @@ const pick = <T,>(items: readonly T[], index: number): T => items[index % items.
 
 type Action = (stores: Stores, task: BoardTask, other: BoardTask, choice: number) => void;
 
-const ANY_TICKET = new Set(['move', 'wait', 'stopWaiting', 'putInside', 'takeOut']);
+const ANY_TICKET = new Set(['move', 'wait', 'stopWaiting', 'putInside', 'takeOut', 'retype']);
 const CAN_UNBLOCK = new Set(['stopWaiting', 'finishParts', 'putInside', 'takeOut']);
 
 const runOf = ({ runs }: Stores, task: BoardTask): Run | undefined =>
@@ -61,7 +61,11 @@ const actions: Record<string, Action> = {
     for (const { id, parentId } of stores.tasks) if (parentId === story.id) stores.moveTask(id, 'done');
     stores.moveTask(story.id, 'done');
   },
-  addPart: (stores, _, __, choice) => stores.addTask(storyOf(stores, choice).id, 'New task'),
+  addPart: (stores, _, __, choice) => {
+    const story = storyOf(stores, choice);
+    if (story.work.kind !== 'agent') stores.addTask(story.id, 'New task');
+  },
+  retype: ({ setTicketType }, task, _, choice) => setTicketType(task.id, pick(['task', 'bug', 'story'] as const, choice)),
   merge: (stores, task) => stores.decidePr(runOf(stores, task)?.id ?? '', { kind: 'approved' }),
 };
 

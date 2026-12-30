@@ -25,12 +25,12 @@ interface DesignOfProps {
 
 export function DesignOf({ runId, taskIds = [] }: DesignOfProps) {
   const { designs } = useDesignsStore();
-  const { tasks } = useBoardsStore();
-  const tickets = tasks
+  const { tickets } = useBoardsStore();
+  const keys = tickets
     .filter(({ id, work }) => taskIds.includes(id) || (runId !== undefined && work.kind === 'agent' && work.runId === runId))
     .map(({ key }) => key);
   const found = designs.filter(({ waves }) =>
-    waves.some((wave) => wave.tasks.some((item) => tickets.includes(item.ticket) || (runId !== undefined && item.runId === runId))),
+    waves.some((wave) => wave.tasks.some((item) => keys.includes(item.ticket) || (runId !== undefined && item.runId === runId))),
   );
   if (found.length === 0) return null;
   return (
