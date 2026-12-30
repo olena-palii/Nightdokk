@@ -95,7 +95,7 @@ function useWaysToSplit() {
     if (!part || !parent || refusal !== splitRefusal(parent)) return [];
     const run = runs.find(({ id }) => parent.work.kind === 'agent' && id === parent.work.runId);
     const move: WayToAdd = { label: `Give the agent to ${part.key}`, add: () => putInside(part.key, parent.key, 'move') };
-    const label = run && canCancelRun(run) ? 'Cancel its run' : 'Unlink its run';
+    const label = run && canCancelRun(run) ? 'Cancel its run' : 'Split without its run';
     return [...(canTakeRun(part) ? [move] : []), { label, add: () => putInside(part.key, parent.key, 'cancel') }];
   };
 }

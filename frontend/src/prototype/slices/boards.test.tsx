@@ -217,3 +217,12 @@ it('opens a merged ticket again when all its parts are done, and keeps its run',
   expect(parent?.work).toEqual({ kind: 'human', column: 'backlog' });
   expect(parent?.pastRunIds).toEqual(['run-111']);
 });
+
+it('gives a moved run to the part without the status that the parent had before the run', () => {
+  const store = renderStore();
+  const ticket = (key: string) => store().tickets.find((item) => item.key === key);
+  act(() => store().setRunTask('run-106', 'tsk-7'));
+  expect(ticket('ND-11')?.work).toMatchObject({ previousWork: { kind: 'to_start' } });
+  act(() => void store().putInside('ND-27', 'ND-11', 'move'));
+  expect(ticket('ND-27')?.work).toEqual({ kind: 'agent', runId: 'run-106' });
+});
