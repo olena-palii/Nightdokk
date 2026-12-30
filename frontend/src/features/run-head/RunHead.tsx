@@ -3,7 +3,7 @@ import { runStatus } from '@/domain/format';
 import { runCaption } from '@/domain/runReports';
 import { runTrouble } from '@/domain/runTrouble';
 import { pipelineTrack, roundSummary } from '@/domain/stages';
-import { AgentIcon, StageBar, TroubleNote } from '@/ui';
+import { AgentIcon, SpeechBubble, StageBar, TroubleNote } from '@/ui';
 import type { Run } from '@/domain/types';
 import { DesignOf } from '@/features/design-parts/DesignLinks';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
@@ -60,12 +60,14 @@ export function RunHeadBar({ run, actions, level = 2 }: { run: Run; actions: Rea
 
 export function RunAgentCard({ run }: { run: Run }) {
   return (
-    <div role="group" aria-label="Agent report" className="flex items-start gap-4">
-      <AgentIcon frame="large" />
-      <div className="min-w-0 space-y-1">
-        <p className="text-style-label">{runCaption(run)}</p>
-        <p className="text-style-body text-text-secondary">{run.report}</p>
-      </div>
+    <div role="group" aria-label="Agent report" className="flex items-start gap-3">
+      <AgentIcon />
+      <SpeechBubble large>
+        <div className="space-y-1">
+          <p className="text-style-label">{runCaption(run)}</p>
+          <p className="text-style-body wrap-anywhere text-text">{run.report}</p>
+        </div>
+      </SpeechBubble>
     </div>
   );
 }

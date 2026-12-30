@@ -3,24 +3,9 @@ import { runColumn } from '@/domain/tasks';
 import { findByKey } from '@/domain/keys';
 import { dependencyRefusal } from '@/domain/dependencies';
 import { addToListOf, removeFromListOf, patchById } from '@/domain/lists';
-import { createRun } from '@/mocks/createRun';
 import { INITIAL_BOARDS, INITIAL_STORIES, INITIAL_TASKS } from '@/mocks/mockData';
-import { profilePlan, managerSettings, type OrchestratorProfile } from '@/features/orchestrator-profiles/profiles';
-import { withPlan } from '@/domain/planning';
-import { nextPlan } from '@/mocks/planner';
-import { startingBudget } from '@/domain/limits';
 import type { Priority } from '@/domain/priority';
-import {
-  runProvider,
-  type Board,
-  type BoardColumn,
-  type BoardTask,
-  type Run,
-  type RunLimits,
-  type Story,
-  type TaskAssignee,
-  type TaskWork,
-} from '@/domain/types';
+import { type Board, type BoardColumn, type BoardTask, type Run, type Story, type TaskAssignee, type TaskWork } from '@/domain/types';
 import type { BoardsStore } from '@/store/boards';
 import type { Setter } from './setter';
 import { useTickets } from './tickets';
@@ -152,13 +137,10 @@ function useTaskDependencies({ boards, tasks, setTasks }: DependencySources) {
 interface WorkSources {
   runs: readonly Run[];
   boards: readonly Board[];
-  tasks: readonly BoardTask[];
-  runLimits: RunLimits;
-  setRuns: Setter<Run[]>;
   setTasks: Setter<BoardTask[]>;
 }
 
-function useTaskWork({ runs, boards, tasks, runLimits, setRuns, setTasks }: WorkSources, profile: OrchestratorProfile) {
+function useTaskWork({ runs, boards, setTasks }: WorkSources) {
   const setTaskWork = useCallback(
     (taskId: string, work: TaskWork) => setTasks((previous) => patchById(previous, taskId, { work })),
     [setTasks],
@@ -194,44 +176,16 @@ function useTaskWork({ runs, boards, tasks, runLimits, setRuns, setTasks }: Work
     [setTaskWork],
   );
 
-  const startPlanning = useCallback(
-    (taskId: string): string => {
-      const task = tasks.find((item) => item.id === taskId);
-      const board = boards.find((item) => item.id === task?.boardId);
-      if (!task || !board || task.work.kind !== 'to_start') throw new Error(`Cannot start task ${taskId}`);
-      const runId = `run-${String(Date.now())}`;
-      const pipeline = profilePlan(profile, []);
-      const run = createRun({
-        id: runId,
-        projectId: board.projectId,
-        title: task.title,
-        ...pipeline,
-        status: { state: 'running' },
-        now: 'Preparing the plan',
-        branch: `task/${task.id}`,
-        maxRounds: Math.min(runLimits.maxRounds, managerSettings(profile).limits?.maxRounds ?? runLimits.maxRounds),
-        budget: startingBudget(runLimits, runProvider(pipeline)),
-      });
-      setRuns((previous) => [...previous, withPlan(run, nextPlan([]), new Date().toTimeString().slice(0, 8))]);
-      setTaskWork(taskId, { kind: 'agent', runId, previousWork: { kind: 'to_start' } });
-      return runId;
-    },
-    [boards, profile, runLimits, setRuns, setTaskWork, tasks],
-  );
-
-  return useMemo(() => ({ setRunTask, assignTask, startPlanning }), [setRunTask, assignTask, startPlanning]);
+  return useMemo(() => ({ setRunTask, assignTask }), [setRunTask, assignTask]);
 }
 
-export function useMockBoards(
-  sources: Pick<WorkSources, 'runs' | 'runLimits' | 'setRuns'> & { profile: OrchestratorProfile; nextKey: (projectId: string) => string },
-) {
-  const { runs, runLimits, setRuns, profile, nextKey } = sources;
+export function useMockBoards({ runs, nextKey }: Pick<WorkSources, 'runs'> & { nextKey: (projectId: string) => string }) {
   const [boards, setBoards] = useState<Board[]>(INITIAL_BOARDS);
   const [stories, setStories] = useState<Story[]>(INITIAL_STORIES);
   const [tasks, setTasks] = useState<BoardTask[]>(INITIAL_TASKS);
   const actions = useBoardActions({ boards, stories, nextKey, setBoards, setStories, setTasks });
   const dependencies = useTaskDependencies({ boards, tasks, setTasks });
-  const work = useTaskWork({ runs, boards, tasks, runLimits, setRuns, setTasks }, profile);
+  const work = useTaskWork({ runs, boards, setTasks });
   const tickets = useTickets({ boards, stories, tasks, setStories, setTasks });
   const store = useMemo<BoardsStore>(
     () => ({ boards, stories, tasks, ...actions, ...dependencies, ...work, ...tickets }),

@@ -43,6 +43,7 @@ export { CodeBlock } from './CodeBlock';
 export { SwipeCompare } from './SwipeCompare';
 export { MultiSelect, type MultiSelectProps } from './MultiSelect';
 export { Select, type SelectProps } from './Select';
+export { QuietValue } from './SelectBox';
 export { type SelectOption } from './SelectBox';
 export {
   Meter,
@@ -57,7 +58,8 @@ export { NumberField, formatNumber, type NumberFieldProps } from './NumberField'
 export { SaveNoticeProvider, useSaveNotice, type SavedChange } from './SaveNotice';
 export { PalettePicker, type PalettePickerProps } from './PalettePicker';
 export { EmptyState, PageHeader, Panel, TitledPanel, type PageHeaderProps, type PanelProps } from './Panel';
-export { HumanLabel } from './HumanLabel';
+export { HumanIcon, HumanLabel } from './HumanLabel';
+export { SpeechBubble } from './SpeechBubble';
 export { RobotBubble, type RobotBubbleProps } from './RobotBubble';
 export { DockMark, type WorkspaceNavGroup, type WorkspaceNavItem } from './DockMark';
 export {

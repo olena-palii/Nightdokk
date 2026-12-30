@@ -15,5 +15,4 @@ export interface LanesProps extends BoardLayoutProps {
   filtering: boolean;
   collapsedLanes: Record<string, boolean>;
   onToggleLane: (laneId: string) => void;
-  needsYou: (task: BoardTask) => boolean;
 }

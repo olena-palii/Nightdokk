@@ -28,7 +28,7 @@ const PAGES_WITH_CHAT = ['#/knowledge', '#/inbox', '#/agents/orchestrators', '#/
 
 const emojisOf = (element: HTMLElement) => [...element.querySelectorAll('[data-emoji]')].map((face) => face.getAttribute('data-emoji'));
 
-const agentIcons = (element: HTMLElement) => element.querySelectorAll('.agent-icon').length;
+const agentIcons = (element: HTMLElement) => element.querySelectorAll('.worker-icon').length;
 
 const pageOf = (element: HTMLElement) => element.querySelector('svg[data-page]')?.getAttribute('data-page');
 

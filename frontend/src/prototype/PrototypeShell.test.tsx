@@ -37,10 +37,10 @@ describe('PrototypeApp', () => {
   });
 
   it('keeps the approved steps and decisions with a newly queued agent', () => {
-    window.location.hash = '#/boards/brd-1';
+    window.location.hash = '#/boards/brd-5';
     render(<PrototypeApp />);
-    const card = screen.getByRole('group', { name: 'Add Full-Page Review gallery page' });
-    fireEvent.click(within(card).getByRole('button', { name: "Let's start?" }));
+    const card = screen.getByRole('group', { name: 'Fix chime playing twice on wake' });
+    fireEvent.click(within(card).getByRole('button', { name: 'Answer' }));
     const answer = (text: string) => {
       fireEvent.change(screen.getByRole('textbox', { name: /^Reply to/ }), { target: { value: text } });
       fireEvent.click(screen.getByRole('button', { name: 'Reply' }));

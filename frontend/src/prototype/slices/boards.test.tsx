@@ -46,36 +46,33 @@ it('approves no plan while the agent still thinks or waits for an answer', () =>
   expect(runOfTask(store(), 'tsk-25')?.planning?.state).toBe('question');
 });
 
-it('starts a run that plans with you, and queues it without the skipped stage once you approve', () => {
+it('queues a planned run without the skipped stage once you approve its plan', () => {
   const store = renderStore();
-  act(() => void store().startPlanning('tsk-7'));
-  const started = runOfTask(store(), 'tsk-7');
+  const started = runOfTask(store(), 'tsk-25');
   if (!started) throw new Error('The task has no run');
   expect(started.status).toEqual({ state: 'waiting_input', reason: 'question' });
-  expect(started.budget?.unit).toBe('usd');
+  expect(started.stage).toBe('reproduce');
   act(() => store().replyToRun(started.id, 'B) Feature'));
   act(() => store().replyToRun(started.id, 'A) Automated tests only'));
   act(() => store().approvePlan(started.id));
-  const approved = runOfTask(store(), 'tsk-7');
+  const approved = runOfTask(store(), 'tsk-25');
   expect(approved?.planning).toBeUndefined();
   expect(approved?.status.state).toBe('queued');
   expect(approved?.stage).toBe('implement');
-  expect(approved?.steps.map(({ stage }) => stage)).toContain('implement');
-  expect(approved?.steps.map(({ stage }) => stage)).not.toContain('reproduce');
+  expect(approved?.skippedStages).toEqual(['reproduce']);
 });
 
 it('reports every step of the plan and keeps its questions and your replies in the history of the run', () => {
   const store = renderStore();
-  let runId = '';
-  act(() => void (runId = store().startPlanning('tsk-7')));
-  const report = () => runOfTask(store(), 'tsk-7')?.report;
+  const runId = runOfTask(store(), 'tsk-25')?.id ?? '';
+  const report = () => runOfTask(store(), 'tsk-25')?.report;
   expect(report()).toBe('I need an answer from you before I can write the plan.');
   act(() => store().replyToRun(runId, 'B) Feature'));
   act(() => store().replyToRun(runId, 'A) Automated tests only'));
   expect(report()).toBe('The plan is ready. I start when you approve it.');
   act(() => store().approvePlan(runId));
   expect(report()).toBe('You approved the plan. I start as soon as an agent is free.');
-  expect(runOfTask(store(), 'tsk-7')?.events.map(({ kind }) => kind)).toEqual(['ask', 'reply', 'ask', 'reply']);
+  expect(runOfTask(store(), 'tsk-25')?.events.map(({ kind }) => kind)).toEqual(['ask', 'reply', 'ask', 'reply']);
 });
 
 it("gives an issue moved to another project that project's key and drops its task links", () => {

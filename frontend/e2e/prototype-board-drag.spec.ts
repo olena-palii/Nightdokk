@@ -133,7 +133,7 @@ test.describe('by touch', () => {
     const ready = page.getByRole('group', { name: 'Audit container mount exclusions' });
     await ready.getByRole('combobox', { name: /^Assignee of / }).tap();
     await page.getByRole('option', { name: 'Agent' }).tap();
-    await expect(ready.getByRole('button', { name: "Let's start?" })).toBeAttached();
+    await expect(ready.getByRole('combobox', { name: /^Assignee of / })).toHaveAttribute('data-value', 'agent');
   });
 });
 

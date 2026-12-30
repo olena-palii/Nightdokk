@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { boardColumns, type BoardTask } from '@/domain/types';
 import { COLUMN_LABELS, ColumnName, buildProgressSegments } from '@/features/board-columns/columns';
 import type { DropLane } from '@/features/board-columns/useTaskDrag';
-import { Badge, Button, Panel, SegmentedMeter, cx } from '@/ui';
+import { Button, Panel, SegmentedMeter, cx } from '@/ui';
 import type { BoardLayoutProps, LanesProps } from './layout';
 
 export interface Lane extends DropLane {
@@ -111,11 +111,10 @@ function LaneColumns({
 }
 
 function LaneRow({ lane, ...props }: LanesProps & { lane: Lane }) {
-  const { tasks, visibleTasks, filtering, collapsedLanes, onToggleLane, needsYou, columnOf } = props;
+  const { tasks, visibleTasks, filtering, collapsedLanes, onToggleLane, columnOf } = props;
   const laneTasks = tasks.filter(lane.holds);
   const visibleLaneTasks = visibleTasks.filter(lane.holds);
   if (filtering && !visibleLaneTasks.length) return null;
-  const waiting = visibleLaneTasks.filter(needsYou).length;
   const collapsed = Boolean(collapsedLanes[lane.id]);
 
   return (
@@ -123,7 +122,6 @@ function LaneRow({ lane, ...props }: LanesProps & { lane: Lane }) {
       <div className="relative z-(--layer-page) flex min-h-10 flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-divider bg-surface-muted px-3 py-1">
         <CollapseButton title={lane.title} collapsed={collapsed} onToggle={() => onToggleLane(lane.id)} />
         {lane.heading}
-        {waiting > 0 && <Badge tone="quiet">{waiting} for you</Badge>}
         <LaneProgress title={lane.title} tasks={laneTasks} columnOf={columnOf} />
       </div>
 

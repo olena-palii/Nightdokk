@@ -201,7 +201,7 @@ export function AgentsGalleryPage() {
 const CARD_DEMOS: readonly { title: string; work: TaskWork }[] = [
   { title: 'Human task in Ready', work: { kind: 'human', column: 'ready' } },
   { title: 'Human task in Doing', work: { kind: 'human', column: 'doing' } },
-  { title: "Let's start?", work: { kind: 'to_start' } },
+  { title: 'Agent task in Ready', work: { kind: 'to_start' } },
   ...RUN_SCENARIOS.map((run) => ({
     title: run.title,
     work: { kind: 'agent' as const, runId: run.id },
@@ -248,7 +248,6 @@ export function TaskCardsGalleryPage() {
                   isDragging={false}
                   onDragPress={() => {}}
                   onAssign={() => {}}
-                  onStart={() => {}}
                   onOpenRun={() => {}}
                   onOpenDetails={() => {}}
                   onPriorityChange={() => {}}

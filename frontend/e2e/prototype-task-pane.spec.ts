@@ -1,5 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { laptop, phone } from './screens';
+import { pick } from './select';
 
 const TASK = 'Quick capture form in top bar';
 const scroller = (page: Page) => page.locator('.workspace-scroll:visible');
@@ -28,4 +29,32 @@ test('closing a task on a phone returns to the same place on the board', async (
   await page.getByRole('button', { name: 'Close task details' }).click();
   await expect(title).toBeVisible();
   expect(await scrollTop(page)).toBe(before);
+});
+
+const READY_TASK = 'Audit container mount exclusions';
+
+async function expectStatusStays(facts: Locator) {
+  const status = facts.getByRole('combobox', { name: `Status of ${READY_TASK}` });
+  const places = async () => ({
+    status: await facts.getByText('Ready', { exact: true }).boundingBox(),
+    priority: await facts.getByRole('combobox', { name: `Priority of ${READY_TASK}` }).boundingBox(),
+  });
+  await expect(status).toBeVisible();
+  const before = await places();
+  await pick(facts.getByRole('combobox', { name: `Assignee of ${READY_TASK}` }), 'agent');
+  await expect(status).toHaveCount(0);
+  expect(await places()).toEqual(before);
+}
+
+test('giving a task to an agent leaves its status and priority in place in the details', async ({ page }) => {
+  await page.setViewportSize(laptop);
+  await page.goto('/prototype.html#/boards/brd-1');
+  await page.getByRole('button', { name: READY_TASK, exact: true }).click();
+  await expectStatusStays(page.getByRole('region', { name: `Details of ${READY_TASK}` }));
+});
+
+test('giving a task to an agent leaves its status and priority in place in Full view', async ({ page }) => {
+  await page.setViewportSize(laptop);
+  await page.goto('/prototype.html#/task/tsk-19');
+  await expectStatusStays(page.getByRole('main'));
 });

@@ -235,25 +235,3 @@ test('two copies of the same orchestrator are judged as separate versions', asyn
   await expect(rows.filter({ hasText: 'Standard · Version 1' })).toHaveCount(1);
   await expect(rows.filter({ hasText: 'Standard · Version 2' })).toHaveCount(1);
 });
-
-test('new board orchestrators use the default profile even while another is edited', async ({ page }) => {
-  await page.goto('/prototype.html#/stages');
-  await page.getByText('Copy Standard under a new name').click();
-  await page.getByLabel('Profile name').fill('Board pipeline');
-  await page.getByRole('button', { name: 'Save as profile' }).click();
-  await page.getByRole('button', { name: 'Set as default' }).click();
-  await pick(profile(page), 'Standard');
-  await page.getByRole('switch', { name: 'Enable Implement' }).click();
-  await expect(page.getByRole('region', { name: 'Unsaved edits', exact: true })).toContainText('Unsaved edits to Standard');
-  await expect(profile(page)).toHaveText('StandardUnsaved edits');
-  await page.goto('/prototype.html#/boards/brd-1');
-  const ready = page.getByRole('region', { name: 'Visual Gallery & Theme Tokens Ready' });
-  await ready.getByRole('button', { name: "Let's start?" }).click();
-  for (const answer of ['B) Feature', 'A) Automated tests only']) {
-    await page.getByRole('textbox', { name: /^Reply to/ }).fill(answer);
-    await page.getByRole('button', { name: 'Reply', exact: true }).click();
-  }
-  await page.getByRole('button', { name: 'Approve plan' }).click();
-  await page.getByRole('tab', { name: 'Overview' }).click();
-  await expect(page.getByRole('definition').filter({ hasText: /^Board pipeline$/ })).toBeVisible();
-});

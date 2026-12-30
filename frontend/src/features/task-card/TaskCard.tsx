@@ -1,12 +1,13 @@
 import { FileText } from 'lucide-react';
 import { useEffect, useRef, type PointerEvent } from 'react';
-import { runStatus } from '@/domain/format';
+import { needsAttention, runStatus } from '@/domain/format';
+import { OWNER_MOVE_LABELS } from '@/domain/ownerMove';
 import type { ProjectArea } from '@/domain/projectAreas';
 import { AreaLabels } from '@/features/area-labels/AreaLabels';
-import type { BoardColumn, BoardTask, Run, TaskAssignee, TaskPlan } from '@/domain/types';
+import type { BoardColumn, BoardTask, Run, TaskAssignee } from '@/domain/types';
 import { isStartColumn, openChecks } from '@/domain/tasks';
 import { AssigneePicker, type AssigneePickerProps } from '@/features/task-assignee/AssigneePicker';
-import { Badge, HumanLabel, RobotBubble, cx, focusRing, type StatusTone, Panel } from '@/ui';
+import { Badge, HumanLabel, RobotBubble, cx, focusRing, Panel } from '@/ui';
 import { ToCheckBadge } from '@/features/task-comments/ToCheckBadge';
 import { TypeIcon } from '@/features/task-type/TypeIcon';
 import { StoryName } from '@/features/task-type/StoryName';
@@ -14,12 +15,6 @@ import { DesignLink, type TaskDesign } from '@/features/design-parts/DesignLinks
 import { ItemKey, KeyList } from '@/features/item-keys/ItemKey';
 import { BottleneckBadge } from '@/features/task-bottlenecks/BottleneckBadge';
 import { PriorityPicker, type PriorityPickerProps } from '@/features/task-priority/PriorityPicker';
-
-const PLAN_BUBBLES: Record<TaskPlan['state'], { label: string; tone: StatusTone }> = {
-  thinking: { label: 'Planning', tone: 'quiet' },
-  question: { label: 'Answer question', tone: 'attention' },
-  awaiting_approval: { label: 'Approve plan', tone: 'attention' },
-};
 
 export interface TaskCardProps {
   task: BoardTask;
@@ -35,32 +30,29 @@ export interface TaskCardProps {
   isDragging: boolean;
   onDragPress: (event: PointerEvent<HTMLDivElement>) => void;
   onAssign: AssigneePickerProps['onChange'];
-  onStart: () => void;
   onOpenRun: (runId: string, target?: RunFileTarget) => void;
   onOpenDetails: () => void;
   onPriorityChange: PriorityPickerProps['onChange'];
 }
 
-type OwnerProps = Pick<TaskCardProps, 'task' | 'run' | 'column' | 'onAssign' | 'onOpenRun' | 'onStart'>;
+type OwnerProps = Pick<TaskCardProps, 'task' | 'run' | 'column' | 'onAssign' | 'onOpenRun'>;
 
 function openAssignee({ work }: BoardTask, column: BoardColumn): TaskAssignee | null {
   if (work.kind === 'to_start') return 'agent';
   return work.kind === 'human' && isStartColumn(column) ? 'you' : null;
 }
 
-function bubbleOf(run: Run, column: BoardColumn): { label: string; tone: StatusTone } {
-  if (run.planning && run.status.state !== 'paused_user') return PLAN_BUBBLES[run.planning.state];
-  const { label, tone } = runStatus(run);
-  return { label, tone: column === 'done' ? 'quiet' : tone };
+function agentAsk(run: Run): string | null {
+  if (!needsAttention(run)) return null;
+  return run.status.state === 'waiting_input' ? OWNER_MOVE_LABELS[run.status.reason] : runStatus(run).label;
 }
 
-export function TaskAgent({ task, run, column, onOpenRun, onStart }: OwnerProps) {
-  if (run) return <RobotBubble {...bubbleOf(run, column)} onClick={() => onOpenRun(run.id)} />;
-  if (task.work.kind !== 'to_start' || column !== 'ready') return null;
-  return <RobotBubble label="Let's start?" tone="attention" onClick={onStart} />;
+function TaskAgent({ run, onOpenRun }: Pick<OwnerProps, 'run' | 'onOpenRun'>) {
+  if (!run) return null;
+  return <RobotBubble ask={agentAsk(run)} onClick={() => onOpenRun(run.id)} />;
 }
 
-export function TaskAssigneeField({ task, column, onAssign }: OwnerProps) {
+function TaskAssigneeField({ task, column, onAssign }: OwnerProps) {
   const assignee = openAssignee(task, column);
   if (assignee) return <AssigneePicker assignee={assignee} taskTitle={task.title} onChange={onAssign} />;
   return task.work.kind === 'human' ? <HumanLabel /> : null;
@@ -136,7 +128,6 @@ export function TaskCard({
   isDragging,
   onDragPress,
   onAssign,
-  onStart,
   onOpenRun,
   onOpenDetails,
   onPriorityChange,
@@ -182,7 +173,7 @@ export function TaskCard({
       </div>
 
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 border-t border-divider bg-surface-subtle px-2 xl:px-3 py-2">
-        <TaskOwner {...{ task, run, column, onAssign, onOpenRun, onStart }} />
+        <TaskOwner {...{ task, run, column, onAssign, onOpenRun }} />
         <div className="flex min-w-0 flex-auto flex-wrap items-center gap-2 empty:hidden">
           {designs.map(({ design, place }) => (
             <DesignLink key={design.id} design={design} place={place} />

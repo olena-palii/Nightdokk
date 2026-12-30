@@ -1,5 +1,5 @@
 import { PALETTE_TOKEN_GROUPS, TYPOGRAPHY_SPECIMENS } from '@/styles/theme';
-import { AgentIcon, Panel } from '@/ui';
+import { AgentIcon, HumanIcon, Panel } from '@/ui';
 import { Section } from '@/gallery/chrome';
 
 const CONTRAST_PAIRS: readonly {
@@ -31,10 +31,10 @@ const CONTRAST_PAIRS: readonly {
 export function ColorsPage() {
   return (
     <div className="flex flex-col gap-6">
-      <Section title="Agent icon">
+      <Section title="Agent and human icons">
         <AgentIcon frame="plain" />
         <AgentIcon />
-        <AgentIcon frame="large" />
+        <HumanIcon />
       </Section>
       {PALETTE_TOKEN_GROUPS.map((group) => (
         <Section key={group.group} title={group.group} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">

@@ -3,7 +3,6 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { useBoardsStore } from '@/store/boards';
-import { useRunsStore } from '@/store/runs';
 import { chooseValue } from '@/test/select';
 import { BoardsView } from './BoardsView';
 
@@ -186,7 +185,7 @@ describe('BoardsView', () => {
     expect(icon('Show account names in transfers', 'Task')).toBeInTheDocument();
   });
 
-  it('moves a waiting task to Ready when the task it waits for is done, and lets its agent start only then', () => {
+  it('moves a waiting task to Ready when the task it waits for is done, and its agent asks nothing there', () => {
     render(
       <PrototypeStoreProvider>
         <BoardsView boardId="brd-1" onSelectBoard={vi.fn()} onOpenRun={vi.fn()} />
@@ -199,7 +198,6 @@ describe('BoardsView', () => {
     expect(column('Waiting').getByText(waiting)).toBeInTheDocument();
     expect(column('Waiting').getByText('Blocked')).toBeInTheDocument();
     chooseValue(column('Waiting').getByRole('combobox', { name: `Assignee of ${waiting}` }), 'agent');
-    expect(column('Waiting').queryByRole('button', { name: "Let's start?" })).not.toBeInTheDocument();
 
     dragWithMouse(
       column('Review').getByText('Build standalone component gallery'),
@@ -208,9 +206,9 @@ describe('BoardsView', () => {
     fireEvent.click(column('Done').getByText('Build standalone component gallery'));
     expect(column('Ready').getByText(waiting)).toBeInTheDocument();
     expect(column('Ready').queryByText('Blocked')).not.toBeInTheDocument();
-    expect(column('Ready').getByRole('button', { name: "Let's start?" })).toBeInTheDocument();
-    chooseValue(column('Ready').getByRole('combobox', { name: `Assignee of ${waiting}` }), 'you');
-    expect(column('Ready').queryByRole('button', { name: "Let's start?" })).not.toBeInTheDocument();
+    const card = within(column('Ready').getByRole('group', { name: waiting }));
+    expect(card.getByRole('combobox', { name: `Assignee of ${waiting}` })).toHaveAttribute('data-value', 'agent');
+    expect(card.getAllByRole('button').map((button) => button.textContent)).toEqual([waiting]);
   });
 
   it('shows the whole order of the work in steps, with done tasks folded', () => {
@@ -278,7 +276,7 @@ describe('BoardsView', () => {
       screen.getByRole('region', { name: 'Container Security & SQLite Hygiene Done' }),
     );
     expect(within(readyColumn).getByText(assigned)).toBeInTheDocument();
-    expect(within(readyColumn).getByRole('button', { name: "Let's start?" })).toBeInTheDocument();
+    expect(within(readyColumn).getByRole('combobox', { name: `Assignee of ${assigned}` })).toHaveAttribute('data-value', 'agent');
 
     const doingColumn = screen.getByRole('region', {
       name: 'Modular Feature Architecture Doing',
@@ -286,13 +284,13 @@ describe('BoardsView', () => {
     expect(within(doingColumn).queryByText('Review ready')).not.toBeInTheDocument();
     dragWithMouse(within(doingColumn).getByText('Extract AI Limits header widget'), backlogColumn);
     expect(within(doingColumn).getByText('Extract AI Limits header widget')).toBeInTheDocument();
-    fireEvent.click(within(doingColumn).getByRole('button', { name: 'Needs you' }));
+    fireEvent.click(within(doingColumn).getByRole('button', { name: 'Answer' }));
     expect(onOpenRun).toHaveBeenCalledWith('run-104');
 
     const runningDoingColumn = screen.getByRole('region', {
       name: 'Container Security & SQLite Hygiene Doing',
     });
-    fireEvent.click(within(runningDoingColumn).getByRole('button', { name: 'Working' }));
+    fireEvent.click(within(runningDoingColumn).getByRole('button', { name: 'Agent' }));
     expect(onOpenRun).toHaveBeenCalledWith('run-102');
 
     const humanReviewColumn = screen.getByRole('region', {
@@ -303,20 +301,20 @@ describe('BoardsView', () => {
     const aiReviewColumn = screen.getByRole('region', {
       name: 'Full-Page Review & Screenshot Diff Review',
     });
-    expect(within(aiReviewColumn).queryByText('Needs you')).not.toBeInTheDocument();
-    fireEvent.click(within(aiReviewColumn).getByRole('button', { name: 'Working' }));
+    expect(within(aiReviewColumn).queryByText('Answer')).not.toBeInTheDocument();
+    fireEvent.click(within(aiReviewColumn).getByRole('button', { name: 'Agent' }));
     expect(onOpenRun).toHaveBeenCalledWith('run-107');
 
     const doneColumn = screen.getByRole('region', {
       name: 'Modular Feature Architecture Done',
     });
-    expect(within(doneColumn).queryByText('Needs you')).not.toBeInTheDocument();
+    expect(within(doneColumn).queryByText('Answer')).not.toBeInTheDocument();
     expect(within(doneColumn).queryByText('Review ready')).not.toBeInTheDocument();
-    fireEvent.click(within(doneColumn).getByRole('button', { name: 'Done' }));
+    fireEvent.click(within(doneColumn).getByRole('button', { name: 'Agent' }));
     expect(onOpenRun).toHaveBeenCalledWith('run-111');
   });
 
-  it('shows why stopped agents stopped', () => {
+  it('says only what an agent asks for, and names the others Agent', () => {
     render(
       <PrototypeStoreProvider>
         <BoardsView boardId="brd-5" onSelectBoard={vi.fn()} onOpenRun={vi.fn()} />
@@ -330,7 +328,7 @@ describe('BoardsView', () => {
     const buttons = within(doing)
       .getAllByRole('button')
       .filter((button) => !titles.includes(button.textContent));
-    expect(buttons.map((button) => button.textContent)).toEqual(['Resumes 03:18', 'PLAN.md', 'Failed', 'PLAN.md', 'Queued']);
+    expect(buttons.map((button) => button.textContent)).toEqual(['Agent', 'PLAN.md', 'Failed', 'PLAN.md', 'Agent']);
   });
 
   it('opens the run of a task from its agent, whether the run is new, asks a question or has a plan to approve', () => {
@@ -340,27 +338,10 @@ describe('BoardsView', () => {
         <BoardsView boardId="brd-5" onSelectBoard={vi.fn()} onOpenRun={onOpenRun} />
       </PrototypeStoreProvider>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Answer question' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
     fireEvent.click(screen.getByRole('button', { name: 'Approve plan' }));
     expect(onOpenRun.mock.calls).toEqual([['run-122'], ['run-123']]);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-
-  it('shows on its card that you paused a run while it plans', () => {
-    function PauseRun() {
-      const { pauseRun } = useRunsStore();
-      return <button onClick={() => pauseRun('run-121')}>Pause the planning run</button>;
-    }
-    render(
-      <PrototypeStoreProvider>
-        <PauseRun />
-        <BoardsView boardId="brd-5" onSelectBoard={vi.fn()} onOpenRun={vi.fn()} />
-      </PrototypeStoreProvider>,
-    );
-    expect(screen.getByRole('button', { name: 'Planning' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Pause the planning run' }));
-    expect(screen.getByRole('button', { name: 'Paused' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Planning' })).not.toBeInTheDocument();
   });
 
   it('closes the open task when you go to another board, and does not open it again when you come back', () => {
