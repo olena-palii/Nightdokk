@@ -29,6 +29,7 @@ Pausing a run and writing to a working agent add two more ways to stop and start
 ### Words
 
 - An **action** is what should happen to a session: start, reply, resume, pause, end of an answer, failure, cancel, or archive. It comes from you, from the orchestrator, or from the system itself, for example when an agent has ended its answer.
+- An action is **accepted** when it is saved in the database, and **refused** when it is not saved. For example, a second cancel is not saved, because the first one already does the work.
 - A **message** is the text an agent gets. Only a start, a reply, and a resume carry one.
 - A **state** says how things are now. A session has a state, and each action has one too, so the text always says which of them it means.
   - A [session state](#session-states) is what you see on the screen, such as Working or Done.
@@ -49,7 +50,7 @@ A session has at most one action that is Waiting, so nothing has to be sorted. T
 
 - An archive replaces any other action that waits.
 - A cancel replaces any other action that waits, except an archive.
-- A second cancel or a second archive changes nothing and is not saved. You see that the first one is still being carried out, not an error.
+- A second cancel or a second archive changes nothing and is not saved. You see that the first one is still being carried out, and no error.
 - Anything else is refused, and the sender is told why. A refused action is not saved in the history, and the one that waits goes on waiting. The text of a refused message stays in the box, so that you can send it later.
 
 The database keeps every action that was accepted, in its order. This is a history, not a queue: at most one action in it is Waiting, and the others are over.
@@ -176,7 +177,7 @@ After every step, in the database and in Podman's list of labelled containers:
 1. A session has at most one running container.
 2. A container runs only in a session that is Working.
 3. Of all saved actions of a session, at most one is Waiting.
-4. While no action of a session is Waiting, the session state matches the latest accepted action.
+4. While no action of a session is Waiting, the session state matches the latest saved action.
 5. If a run is over, each of its sessions got an archive.
 6. A folder with project files belongs to one session, or to the sessions of one run.
 7. At most one running container can write to such a folder.
@@ -193,21 +194,21 @@ At every change of a session or an action:
 
 13. An action that is no longer Waiting does not change.
 14. An archived session and its history do not change.
-15. The end of an answer is accepted only from a container that was started.
+15. The end of an answer is saved only for a container that was started.
 16. A session is archived only by the one who started it.
 
 When Podman and the database answer again and the system has nothing left to do:
 
-17. No accepted action is Waiting or missing.
-18. Every accepted archive is Carried out.
-19. Every accepted cancel is Carried out, or Replaced by an archive.
+17. No saved action is Waiting.
+18. Every saved archive is Carried out.
+19. Every saved cancel is Carried out, or Replaced by an archive.
 20. Every session that is Working has a running container.
 
 ### How they are checked
 
-One property test runs the real code with a real database, a fake Podman, and a fake agent. It does random actions in a random order, lets calls fail or answer late, and restarts the system in between. The fake Podman writes down every call, with the conversation that the container was told to continue, its folder, and whether it can write there. After every step the test checks 1 to 16. At the end it stops the failures, lets the system finish what is left, and checks 17 to 20. For that it keeps its own list of the actions that were accepted.
+One property test runs the real code with a real database, a fake Podman, and a fake agent. It does random actions in a random order, lets calls fail or answer late, and restarts the system in between. The fake Podman writes down every call, with the conversation that the container was told to continue, its folder, and whether it can write there. After every step the test checks 1 to 16. At the end it stops the failures, lets the system finish what is left, and checks 17 to 20. For that it keeps its own list of the actions that were saved, so it also notices one that is missing.
 
-What "matches" means in 4 is in the table [Session state after each action](#session-state-after-each-action). The table describes behavior, so each of its rows also has an ordinary test. Other tests do not repeat the checks of the guarantees. When the property test fails, it prints a short list of steps that breaks a guarantee.
+What "matches" means in 4 is in the table [Session state after each action](#session-state-after-each-action). The table describes behavior, so each of its rows also has a test of its own. Other tests do not repeat the checks of the guarantees. When the property test fails, it prints a short list of steps that breaks a guarantee.
 
 ## Out of scope
 
