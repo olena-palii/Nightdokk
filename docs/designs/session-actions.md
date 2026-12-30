@@ -197,16 +197,22 @@ At every change of a session or an action:
 15. The end of an answer is saved only for a container that was started.
 16. A session is archived only by the one who started it.
 
+At every refused action:
+
+17. A cancel of a Working session is refused only if a cancel or an archive is Waiting.
+18. An archive is refused only if the session already got one.
+19. A message to a session that is not Working is refused only if the session is archived, an action is Waiting, or the message is too large.
+
 When Podman and the database answer again and the system has nothing left to do:
 
-17. No saved action is Waiting.
-18. Every saved archive is Carried out.
-19. Every saved cancel is Carried out, or Replaced by an archive.
-20. Every session that is Working has a running container.
+20. No saved action is Waiting.
+21. Every saved archive is Carried out.
+22. Every saved cancel is Carried out, or Replaced by an archive.
+23. Every session that is Working has a running container.
 
 ### How they are checked
 
-One property test runs the real code with a real database, a fake Podman, and a fake agent. It does random actions in a random order, lets calls fail or answer late, and restarts the system in between. The fake Podman writes down every call, with the conversation that the container was told to continue, its folder, and whether it can write there. After every step the test checks 1 to 16. At the end it stops the failures, lets the system finish what is left, and checks 17 to 20. For that it keeps its own list of the actions that were saved, so it also notices one that is missing.
+One property test runs the real code with a real database, a fake Podman, and a fake agent. It does random actions in a random order, lets calls fail or answer late, and restarts the system in between. The fake Podman writes down every call, with the conversation that the container was told to continue, its folder, and whether it can write there. After every step the test checks 1 to 19. At the end it stops the failures, lets the system finish what is left, and checks 20 to 23. For that it keeps its own list of the actions that were saved, so it also notices one that is missing.
 
 What "matches" means in 4 is in the table [Session state after each action](#session-state-after-each-action). The table describes behavior, so each of its rows also has a test of its own. Other tests do not repeat the checks of the guarantees. When the property test fails, it prints a short list of steps that breaks a guarantee.
 
