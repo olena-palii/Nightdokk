@@ -23,7 +23,7 @@ function ReviewerRow({ cost, peak, perLine }: { cost: ReviewerCost; peak: number
           ]}
           className="chart-stack flex bar-height-6 min-w-1 shrink-0 overflow-hidden"
           style={{ width: `calc((100% - 5rem) * ${String(cost.tokens / peak)})` }}>
-          {TOKEN_PARTS.map((part) => (
+          {TOKEN_PARTS.filter((part) => cost[part] > 0).map((part) => (
             <span key={part} className={`h-full ${PART_LOOK[part].className}`} style={{ flexGrow: cost[part] }} />
           ))}
         </ChartMark>

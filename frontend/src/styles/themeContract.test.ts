@@ -84,7 +84,7 @@ describe('the theme contract', () => {
     ['an unknown value', '  --token-radius-panel:', '  --token-made-up: 1px;\n  --token-radius-panel:'],
     ['a value in the wrong section', '\n\n  --token-shadow-control:', '\n  --token-shadow-control:'],
     ['a word for a length', /--token-radius-panel: [^;]+/, '--token-radius-panel: banana'],
-    ['a length without a unit', '--token-bar-edge: 1px', '--token-bar-edge: 1'],
+    ['a length without a unit', '--token-focus-width: 2px', '--token-focus-width: 2'],
     ['a color for a length', /--token-radius-panel: [^;]+/, '--token-radius-panel: var(--token-surface)'],
     ['no shadow where a layer is needed', /--token-shadow-panel: [^;]+/, '--token-shadow-panel: none'],
     ['a color for the kind of a line', '--token-question-line: solid', '--token-question-line: red'],

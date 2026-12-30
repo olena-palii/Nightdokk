@@ -42,9 +42,11 @@ const COST_LOOK: Omit<HistoryLook<CostBar>, 'factsOf'> = {
   format: formatAmount,
   headerOf: changeOf,
   fillOf: (bar) =>
-    bar.parts.map(({ part, value }) => (
-      <span key={part} className={`w-full ${PART_LOOK[part].className}`} style={{ height: `${String((100 * value) / bar.value)}%` }} />
-    )),
+    bar.parts
+      .filter(({ value }) => value > 0)
+      .map(({ part, value }) => (
+        <span key={part} className={`w-full ${PART_LOOK[part].className}`} style={{ height: `${String((100 * value) / bar.value)}%` }} />
+      )),
   footOf: (bar) => (
     <span className="flex justify-center gap-1 pt-1 pb-2">
       {bar.reviewers.map((reviewer) => (

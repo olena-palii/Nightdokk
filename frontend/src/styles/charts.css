@@ -1,6 +1,6 @@
 @utility drawn-shape {
   background-color: var(--shape-fill);
-  box-shadow: inset 0 0 0 var(--token-bar-edge) var(--shape-edge);
+  box-shadow: var(--shape-outline, inset 0 0 0 var(--token-bar-edge) var(--shape-edge));
   border-radius: var(--shape-radius, var(--token-bar-radius));
   fill: var(--shape-fill);
   stroke: var(--shape-edge);
@@ -49,6 +49,7 @@
 @utility bar-empty {
   --shape-fill: var(--color-surface);
   --shape-edge: var(--color-border-strong);
+  --shape-outline: inset 0 0 0 var(--token-line-width) var(--shape-edge);
   @apply drawn-shape;
 }
 @utility chart-work {
@@ -128,6 +129,24 @@
     --shape-radius: var(--token-chart-segment-radius);
     gap: var(--token-chart-stack-gap);
     border-radius: var(--token-chart-stack-radius);
+  }
+  :is(.chart-stack, .level[data-segmented]) > * {
+    --edge-first: 0px;
+    --edge-last: 0px;
+    --shape-outline:
+      inset 0 var(--token-bar-edge) var(--shape-edge), inset 0 calc(-1 * var(--token-bar-edge)) var(--shape-edge),
+      inset var(--edge-first) 0 var(--shape-edge), inset calc(-1 * var(--edge-last)) 0 var(--shape-edge);
+  }
+  .chart-stack[data-upright] > * {
+    --shape-outline:
+      inset var(--token-bar-edge) 0 var(--shape-edge), inset calc(-1 * var(--token-bar-edge)) 0 var(--shape-edge),
+      inset 0 calc(-1 * var(--edge-first)) var(--shape-edge), inset 0 var(--edge-last) var(--shape-edge);
+  }
+  :is(.chart-stack, .level[data-segmented]) > :first-child {
+    --edge-first: var(--token-bar-edge);
+  }
+  :is(.chart-stack, .level[data-segmented]) > :nth-last-child(1 of :not([data-cut])) {
+    --edge-last: var(--token-bar-edge);
   }
   .chart-swatch {
     --shape-radius: var(--token-chart-swatch-radius);

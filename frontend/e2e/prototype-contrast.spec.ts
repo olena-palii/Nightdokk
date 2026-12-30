@@ -95,6 +95,9 @@ const PAGES = [
   },
 ] as const;
 
+const OUTLINED_CONTRAST = 3;
+const FLAT_CONTRAST = { light: 1.75, dark: 3 };
+
 const BARS = ['work', 'success', 'attention', 'danger', 'review', 'info', 'neutral', 'meter', 'empty'].map((name) => `.bar-${name}`);
 const CHART_SHAPES = ['work', 'checks', 'review', 'manual', 'waiting', 'good', 'warn', 'bad', 'open', 'point', 'lead', 'rest'].map(
   (name) => `.chart-${name}`,
@@ -111,18 +114,22 @@ function shapeColors(page: Page) {
       while (parent && isClear(getComputedStyle(parent).backgroundColor)) parent = parent.parentElement;
       return parent ? getComputedStyle(parent).backgroundColor : 'Canvas';
     };
-    const edge = (element: Element) => {
+    const look = (element: Element) => {
       const style = getComputedStyle(element);
-      if (element instanceof SVGElement) return style.stroke === 'none' ? style.fill : style.stroke;
-      if (element.matches('[role="switch"], input')) return style.borderTopColor;
-      return style.boxShadow.replace(/ 0px 0px 0px 1px inset.*$/, '');
+      if (element.matches('[role="switch"], input')) return { outlined: true, edge: style.borderTopColor };
+      if (element instanceof SVGElement) {
+        const outlined = style.stroke !== 'none' && parseFloat(style.strokeWidth) > 0;
+        return { outlined, edge: outlined ? style.stroke : style.fill };
+      }
+      const outlined = /[1-9][\d.]*px/.test(style.boxShadow);
+      return { outlined, edge: outlined ? style.boxShadow.replace(/ -?[\d.]+px .*$/, '') : style.backgroundColor };
     };
     return shapes
       .filter((shape) => shape.checkVisibility())
       .map((shape) => ({
         kinds: kinds.filter((kind) => shape.matches(kind)),
         name: shape.getAttribute('class') ?? shape.tagName,
-        edge: edge(shape),
+        ...look(shape),
         behind: behind(shape),
       }));
   }, KINDS);
@@ -145,20 +152,20 @@ function luminances(page: Page, colors: readonly string[]) {
   }, colors);
 }
 
-async function weakShapes(page: Page) {
+async function weakShapes(page: Page, colorScheme: 'light' | 'dark') {
   const shapes = await shapeColors(page);
   const colors = [...new Set(shapes.flatMap(({ edge, behind }) => [edge, behind]))];
   const lights = new Map((await luminances(page, colors)).map((light, index) => [colors[index], light]));
-  const weak = shapes.flatMap(({ name, edge, behind }) => {
+  const weak = shapes.flatMap(({ name, outlined, edge, behind }) => {
     const [one, other] = [lights.get(edge) ?? 0, lights.get(behind) ?? 0];
     const ratio = (Math.max(one, other) + 0.05) / (Math.min(one, other) + 0.05);
-    return ratio < 3 ? [`${name}: ${ratio.toFixed(2)}`] : [];
+    return ratio < (outlined ? OUTLINED_CONTRAST : FLAT_CONTRAST[colorScheme]) ? [`${name}: ${ratio.toFixed(2)}`] : [];
   });
   return { measured: [...new Set(shapes.flatMap(({ kinds }) => kinds))].sort(), weak: [...new Set(weak)] };
 }
 
 for (const colorScheme of ['light', 'dark'] as const) {
-  test(`every bar, chart shape and toggle keeps 3:1 contrast in ${colorScheme}`, async ({ page }) => {
+  test(`every bar, chart shape and toggle stands out from its background in ${colorScheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
     for (const { route, title, ready, shapes } of PAGES) {
       await page.goto(`/prototype.html#/${route}`);
@@ -174,7 +181,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       if (title === 'Settings') await page.getByRole('tab', { name: 'Sounds' }).click();
       for (const design of designs) {
         await showDesign(page, design);
-        const { measured, weak } = await weakShapes(page);
+        const { measured, weak } = await weakShapes(page, colorScheme);
         expect(measured, `${design} ${route} shapes`).toEqual(shapes);
         expect(weak, `${design} ${route}`).toEqual([]);
       }

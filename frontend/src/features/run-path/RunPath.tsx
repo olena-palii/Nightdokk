@@ -53,7 +53,10 @@ export function RunPath({ runs, period, onPeriodChange }: PeriodProps & { runs: 
               title={words}
               className="flex h-full flex-col justify-end text-style-caption font-bold">
               {total > 0 && <span className="column-figure text-center">{total}</span>}
-              <div className="chart-stack flex flex-col-reverse overflow-hidden" style={{ height: `${String((85 * total) / peak)}%` }}>
+              <div
+                data-upright
+                className="chart-stack flex flex-col-reverse overflow-hidden"
+                style={{ height: `${String((85 * total) / peak)}%` }}>
                 {PARTS.filter(({ key }) => bucket[key] > 0).map(({ key, colour }) => (
                   <div key={key} className={colour} style={{ flexGrow: bucket[key] }} />
                 ))}
