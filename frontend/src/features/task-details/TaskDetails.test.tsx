@@ -56,12 +56,12 @@ describe('task details', () => {
   });
 
   it('shows the status of each related task as on the board, and follows its changes', () => {
-    renderBoard('brd-2');
-    const title = 'Fix rounding on multi-currency statement exports';
-    const blocked = () => within(within(openRelations('Reject mixed-currency CSV rows')).getByRole('region', { name: 'Blocks' }));
-    expect(blocked().getByRole('listitem')).toHaveTextContent('Waiting');
-    chooseValue(within(openDetails(title)).getByRole('combobox', { name: `Status of ${title}` }), 'review');
-    expect(blocked().getByRole('listitem')).toHaveTextContent('Review');
+    renderBoard('brd-1');
+    const title = 'Build standalone component gallery';
+    const blocker = () => within(within(openRelations('Add Playwright visual smoke test')).getByRole('region', { name: 'Depends on' }));
+    expect(blocker().getByRole('listitem')).toHaveTextContent('Review');
+    chooseValue(within(openDetails(title)).getByRole('combobox', { name: `Status of ${title}` }), 'doing');
+    expect(blocker().getByRole('listitem')).toHaveTextContent('Doing');
   });
 
   it.each([
@@ -319,15 +319,23 @@ describe('task details', () => {
     expect(kinds('Fix rounding on multi-currency statement exports')).toContain('Fixes issue');
   });
 
-  it('changes the status from the details, and never offers Ready to a task that waits', () => {
+  it('offers no status for a task that waits', () => {
     renderBoard('brd-2');
     const title = 'Fix rounding on multi-currency statement exports';
+    const details = within(openDetails(title));
+    expect(details.getByRole('combobox', { name: `Assignee of ${title}` })).toBeVisible();
+    expect(details.queryByRole('combobox', { name: `Status of ${title}` })).not.toBeInTheDocument();
+  });
+
+  it('changes the status from the details, and never offers Waiting to a task that nothing blocks', () => {
+    renderBoard('brd-1');
+    const title = 'Audit container mount exclusions';
     const status = () => within(openDetails(title)).getByRole('combobox', { name: `Status of ${title}` });
     fireEvent.click(status());
-    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Waiting', 'Doing', 'Review', 'Done']);
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Ready', 'Doing', 'Review', 'Done']);
     fireEvent.click(screen.getByRole('option', { name: 'Review' }));
     expect(
-      within(screen.getByRole('region', { name: 'Multi-currency Validation Review' })).getByRole('group', { name: title }),
+      within(screen.getByRole('region', { name: 'Container Security & SQLite Hygiene Review' })).getByRole('group', { name: title }),
     ).toBeVisible();
   });
 });

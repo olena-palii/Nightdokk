@@ -1,8 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { laptop, phone, tabletLandscape, tabletPortrait } from './screens';
 
-const STORY = 'Modular Feature Architecture';
-const TASK = 'Add Playwright visual smoke test';
+const STORY = 'Container Security & SQLite Hygiene';
+const TASK = 'Audit container mount exclusions';
 const LAYOUTS = [
   { button: 'Story', regions: STORY },
   { button: 'Status', regions: 'All tasks' },
@@ -20,7 +20,7 @@ async function openBoard(page: Page, size: { width: number; height: number }, la
   await page.clock.install({ time: 0 });
   await page.goto('/prototype.html#/boards');
   await page.getByRole('button', { name: layout.button, exact: true }).click();
-  await expect(cardIn(page, layout, 'Waiting')).toBeVisible();
+  await expect(cardIn(page, layout, 'Ready')).toBeVisible();
   await page.clock.pauseAt(60_000);
 }
 
@@ -74,7 +74,7 @@ test.describe('by touch', () => {
   for (const layout of LAYOUTS) {
     test(`a card moves to a column beside it in ${layout.button}`, async ({ page }) => {
       await openBoard(page, tabletLandscape, layout);
-      const title = cardIn(page, layout, 'Waiting').getByRole('button', { name: TASK, exact: true });
+      const title = cardIn(page, layout, 'Ready').getByRole('button', { name: TASK, exact: true });
       await title.scrollIntoViewIfNeeded();
       const touch = await finger(page);
       await touch.down(await middle(title));
@@ -90,7 +90,7 @@ test.describe('by touch', () => {
     for (const size of [tabletPortrait, phone]) {
       test(`a card reaches a stacked column while the page scrolls in ${layout.button} at ${String(size.width)}px`, async ({ page }) => {
         await openBoard(page, size, layout);
-        const card = cardIn(page, layout, 'Waiting');
+        const card = cardIn(page, layout, 'Ready');
         await card.evaluate((element) => element.scrollIntoView({ block: 'center' }));
         const done = column(page, layout, 'Done');
         const heading = done.getByText('Done', { exact: true }).first();
@@ -112,7 +112,7 @@ test.describe('by touch', () => {
   test('a quick swipe over a card scrolls the page and moves nothing', async ({ page }) => {
     const [layout] = LAYOUTS;
     await openBoard(page, tabletPortrait, layout);
-    const card = cardIn(page, layout, 'Waiting');
+    const card = cardIn(page, layout, 'Ready');
     await card.evaluate((element) => element.scrollIntoView({ block: 'center' }));
     const before = await scrollTop(page);
     const start = await middle(card);
@@ -127,7 +127,7 @@ test.describe('by touch', () => {
   test('taps on a card still press its buttons', async ({ page }) => {
     const [layout] = LAYOUTS;
     await openBoard(page, tabletPortrait, layout);
-    const card = cardIn(page, layout, 'Waiting');
+    const card = cardIn(page, layout, 'Ready');
     await card.getByRole('button', { name: TASK, exact: true }).tap();
     await page.getByRole('button', { name: 'Close task details' }).tap();
     const ready = page.getByRole('group', { name: 'Audit container mount exclusions' });
@@ -140,7 +140,7 @@ test.describe('by touch', () => {
 for (const layout of LAYOUTS) {
   test(`a mouse moves a card in ${layout.button}`, async ({ page }) => {
     await openBoard(page, laptop, layout);
-    const title = cardIn(page, layout, 'Waiting').getByRole('button', { name: TASK, exact: true });
+    const title = cardIn(page, layout, 'Ready').getByRole('button', { name: TASK, exact: true });
     await title.scrollIntoViewIfNeeded();
     const from = await middle(title);
     const done = await middle(column(page, layout, 'Done'));
@@ -158,7 +158,7 @@ test('Escape during a drag puts the card back and leaves the manager open', asyn
   await page.addInitScript(() => window.sessionStorage.setItem('nightdokk:manager-window', '{"width":320,"height":320}'));
   await openBoard(page, laptop, layout);
   await page.getByRole('button', { name: /^Open .* Manager$/ }).click();
-  const title = cardIn(page, layout, 'Waiting').getByRole('button', { name: TASK, exact: true });
+  const title = cardIn(page, layout, 'Ready').getByRole('button', { name: TASK, exact: true });
   await title.scrollIntoViewIfNeeded();
   const from = await middle(title);
   const done = await middle(column(page, layout, 'Done'));
@@ -167,6 +167,6 @@ test('Escape during a drag puts the card back and leaves the manager open', asyn
   await page.mouse.move(done.x, from.y, { steps: 10 });
   await page.keyboard.press('Escape');
   await page.mouse.up();
-  await expect(cardIn(page, layout, 'Waiting')).toBeVisible();
+  await expect(cardIn(page, layout, 'Ready')).toBeVisible();
   await expect(page.getByRole('dialog', { name: / Manager$/ })).toBeVisible();
 });

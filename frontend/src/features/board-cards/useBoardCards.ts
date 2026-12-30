@@ -1,6 +1,6 @@
 import { useDesignsOfTask } from '@/features/design-parts/DesignLinks';
 import { needsAttention } from '@/domain/format';
-import { boardColumn, isStartColumn, startColumn, taskRun } from '@/domain/tasks';
+import { boardColumn, moveRefusal, taskRun } from '@/domain/tasks';
 import { byPriority } from '@/domain/priority';
 import { blockedTaskCount, openDependencies } from '@/domain/dependencies';
 import type { BoardColumn, BoardTask, TaskAssignee } from '@/domain/types';
@@ -10,6 +10,7 @@ import { useBoardsStore } from '@/store/boards';
 import { useRunsStore } from '@/store/runs';
 import { useIssuesStore } from '@/store/issues';
 import { useLibraryStore } from '@/store/library';
+import { useSaveNotice } from '@/ui';
 
 const COLUMNS: readonly BoardColumn[] = ['backlog', 'ready', 'doing', 'review', 'done'];
 
@@ -29,9 +30,15 @@ export function useBoardCards({
   const runsById = new Map(runs.map((run) => [run.id, run]));
   const tasksById = new Map(tasks.map((task) => [task.id, task]));
   const columnOf = (task: BoardTask) => boardColumn(task, tasksById, runsById);
-  const canMove = (task: BoardTask, column: BoardColumn) =>
-    columnOf(task) !== column && (!isStartColumn(column) || startColumn(task, tasksById, runsById) === column);
-  const { cardDragProps, columnDropProps } = useTaskDrag({ tasks, canMove, onMove: moveTask });
+  const refusalOf = (task: BoardTask, column: BoardColumn) => moveRefusal(task, column, tasksById, runsById);
+  const canMove = (task: BoardTask, column: BoardColumn) => columnOf(task) !== column && refusalOf(task, column) === null;
+  const showNotice = useSaveNotice();
+  const dropTask = (task: BoardTask, column: BoardColumn) => {
+    const refusal = refusalOf(task, column);
+    if (refusal) showNotice({ key: 'move', message: refusal, refused: true });
+    else moveTask(task.id, column);
+  };
+  const { cardDragProps, columnDropProps } = useTaskDrag({ tasks, canMove, onDrop: dropTask });
 
   const areasOfTask = (task: BoardTask) => {
     const run = taskRun(task, runsById);

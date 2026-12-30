@@ -2,13 +2,16 @@ import { ArrowUpRight, Link2, X } from 'lucide-react';
 import { useState } from 'react';
 import { formatRoute } from '@/domain/route';
 
+import { boardColumn } from '@/domain/tasks';
 import type { Run } from '@/domain/types';
 import { Dialog, Input, cx, focusRing } from '@/ui';
 import { useBoardLists } from '@/features/board-lists/useBoardLists';
 import { useBoardsStore } from '@/store/boards';
+import { useRunsStore } from '@/store/runs';
 
 function TaskPicker({ run, onClose }: { run: Run; onClose: () => void }) {
   const { stories, tasks, setRunTask } = useBoardsStore();
+  const { runs } = useRunsStore();
   const { displayedBoards } = useBoardLists();
   const [query, setQuery] = useState('');
   function link(taskId: string) {
@@ -17,8 +20,10 @@ function TaskPicker({ run, onClose }: { run: Run; onClose: () => void }) {
   }
 
   const term = query.trim().toLowerCase();
+  const tasksById = new Map(tasks.map((task) => [task.id, task]));
+  const runsById = new Map(runs.map((item) => [item.id, item]));
   const options = tasks.flatMap((task) => {
-    if (task.work.kind === 'agent') return [];
+    if (task.work.kind === 'agent' || boardColumn(task, tasksById, runsById) === 'backlog') return [];
     const story = stories.find((item) => item.id === task.storyId);
     const board = displayedBoards.find((item) => item.id === task.boardId);
     if (board?.projectId !== run.projectId) return [];
@@ -44,7 +49,7 @@ function TaskPicker({ run, onClose }: { run: Run; onClose: () => void }) {
           }
         }}
       />
-      <p className="my-2 text-style-caption text-text-muted">Showing tasks in this project without a linked agent.</p>
+      <p className="my-2 text-style-caption text-text-muted">Showing tasks in this project that have no agent and wait for nothing.</p>
       {options.length ? (
         <ul className="max-h-[calc(var(--visible-height,100vh)*0.45)] divide-y divide-divider overflow-y-auto">
           {options.map(({ task, board, story }) => (
