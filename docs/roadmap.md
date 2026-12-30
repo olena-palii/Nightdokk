@@ -26,35 +26,34 @@ One calm browser workspace for everything that happens around CLI agents:
 
 **State today.** The prototype covers every area with mocked data. The product UI has the prototype's layout and Shift log design, and a Settings page; features move to it from the prototype one at a time. The backend knows sessions, orchestrator runs, usage, tags, and artifacts; it does not know stages, coordinators, plans, pull requests, boards, issues, experiments, or notes. Its orchestrator is a YAML graph of steps, which the features under [Stages](#stages) replace.
 
-## 2. Vocabulary (one name per concept)
+## 2. Rules of the concepts
 
-- **Project** — a repo plus marker color and worktrees root.
-- **Run** — the work on one task, from your words to the merge, on one branch. Every run is an orchestrator run with its own coordinator. Nightdokk starts no single agent: for that you use the provider's own app.
-- **Stage** — where a run is: **Work → Checks → Agent review → Review**. A run can go back to Work from any later stage.
-  - **Work** — the coordinator's helpers change the code, one at a time. There are three fixed roles: Reproduce, Implement, and Refactor. The profile sets one agent for each, and the coordinator chooses which of them run and in what order.
-  - **Checks** — Nightdokk waits, with no agent, until the run's pull request has green CI, no merge conflict, and no unresolved comment. The threads of Agent review do not count here, because the next gate answers for them. **CI** is the checks each project already has on GitHub, not a stage. Nightdokk runs no tests on your machine, because it could not carry them for many agents at once.
-  - **Agent review** — the review steps of the profile, each an agent with its own skills and limits: a review of the diff, a security audit, mutation testing. They report and never edit.
-  - **Review** — your decision.
-- **Gate** — a rule in code that no agent can pass around. Checks always follow Work. Agent review starts only after Checks pass. Review opens only when, for the run's current commit, the checks are green, the agent review has run, every issue has a decision, and every issue decided as fix now is fixed. A new commit cancels the checks and the agent review.
-- **Coordinator** — the agent that answers for one run. It asks you until the task is clear, chooses the route through Work, decides what to do with each issue, writes the report, and reads your feedback. It is also the run's chat. It never changes code or commits: it writes the plan and the report, and does the rest through commands of Nightdokk.
-- **Helper** — an agent the coordinator calls to change the code, in the role of Reproduce, Implement, or Refactor. The interface shows the role, not this word.
-- **Decision** — something the coordinator decided, kept with its reason: a route, a change of the plan, what happens to an issue, a question to you.
-- **Orchestrator profile** — the saved settings of a run: the coordinator, the helpers, the review steps in their order, and the limits, each agent with its provider, model, effort, and skills. You pick one when you start or delegate a task.
-- **State** — what the run is doing in its stage: queued, working, needs you, resumes by itself, paused by you, failed, done, cancelled.
-- **Reason** — why a run needs you: question, permission, sign-in, rate limit, cost or token limit, time limit, round limit, stalled, blocked.
-- **Loop** — a gate or your feedback sent the run back to Work, with a reason. **Round** — one pass of the work; a run has `loops + 1` rounds and a maximum.
-- **Priority** — one scale for tasks and issues: P0 is the highest and P4 the lowest. A task may have none. Only P0 is shown in a bright colour.
-- **Proof** — what a stage left behind as evidence: the command that reproduced the bug, what was checked, not checked, and skipped.
-- **Plan** — what to do, when it is done, and what is out of scope. It belongs to the run, and the card of its task links to it. The coordinator writes it with you in the chat of the run, and you approve it before the work starts. It has versions: the first is kept, and only the coordinator changes it, with a reason.
-- **Request** — a run that needs you. **Ready** — a run in Review whose PR can be merged.
-- **Board → Story → Task** — a board is an epic. A task may be in one story or in none. A story opens like a task, with its own description, files, comments, and relations, and shows how many of its tasks are done. A task is driven by you or by an agent. An agent's task has no column of its own; it follows the run.
-- **Key** — the project's prefix and a number, such as `GC-123`. Boards, stories, and tasks of one project share one sequence, and a number is never reused.
-- **Issue** — a problem in a run: something a review step found, a failed check, your feedback, or something the coordinator noticed. It keeps where it came from, the step that found it, a priority, tags, a decision (fix now, out of plan, not a problem, duplicate, deferred, needs you) with its reason, whether it was useful, and, if known, why the process let it happen. An issue decided as fix now is fixed once the coordinator names the commit that fixes it. An issue without a decision, or one that still has to be fixed, keeps Review closed. **Tag** — label on runs and issues.
-- **Experiment** — a dated change to how agents work, with the issue tags it should reduce.
-- **Manager** — a chat assistant for one page (Inbox, Boards, Agents, Knowledge, Experiments, Prevention). It is the same chat everywhere: the page gives it its context, and a role in Agents & Skills says what it is for, what it does, what only after you confirm, and what never. It never merges. The Boards manager matters most, because it prepares the tasks. A run is led by its coordinator, not by a manager.
-- **Note** — a Markdown file in your one Obsidian vault, kept for good. Nightdokk adds no status: it shows the note's YAML properties as written. The vault has three folders: `Dictionary` (professional terms), `Discoveries` (things found outside, with a summary and what to try), and `Knowledge` (your own conclusions).
-- **Project docs** — the Markdown documentation of a project (`README.md` and `docs/`), shown read only from its repository, never copied into the vault.
-- **Inbox item** — something caught quickly and not sorted yet. It leaves the Inbox as a task, an issue, or a note, or it is deleted.
+What each word means is in the [glossary](./glossary/README.md). This is what applies to them.
+
+- **Project:** it has a marker color and a worktrees root.
+- **Run:** every run is an orchestrator run with its own coordinator. Nightdokk starts no single agent: for that you use the provider's own app.
+- **Stage:** the order is **Work → Checks → Agent review → Review**. A run can go back to Work from any later stage.
+  - **Work:** the helpers change the code one at a time. There are three fixed roles: Reproduce, Implement, and Refactor. The profile sets one agent for each, and the coordinator chooses which of them run and in what order.
+  - **Checks:** Nightdokk waits, with no agent, until the run's pull request has green CI, no merge conflict, and no unresolved comment. The threads of Agent review do not count here, because the next gate answers for them. Nightdokk runs no tests on your machine, because it could not carry them for many agents at once.
+  - **Agent review:** the profile sets the review steps, each an agent with its own skills and limits: a review of the diff, a security audit, mutation testing. They report and never edit.
+- **Gate:** Checks always follow Work. Agent review starts only after Checks pass. Review opens only when, for the run's current commit, the checks are green, the agent review has run, every issue has a decision, and every issue decided as fix now is fixed. A new commit cancels the checks and the agent review.
+- **Coordinator:** it asks you until the task is clear, chooses the route through Work, decides what to do with each issue, writes the report, and reads your feedback. It is also the run's chat. It never changes code or commits: it writes the plan and the report, and does the rest through commands of Nightdokk.
+- **Decision:** the coordinator records a route, a change of the plan, what happens to an issue, and a question to you.
+- **Orchestrator profile:** it holds the coordinator, the helpers, the review steps in their order, and the limits, each agent with its provider, model, effort, and skills. You pick one when you start or delegate a task.
+- **State:** queued, working, needs you, resumes by itself, paused by you, failed, done, cancelled.
+- **Reason:** question, permission, sign-in, rate limit, cost or token limit, time limit, round limit, stalled, blocked.
+- **Loop and round:** a gate or your feedback causes a loop. A run has `loops + 1` rounds and a maximum.
+- **Priority:** tasks and issues share one scale. A task may have none. Only P0 is shown in a bright colour.
+- **Proof:** a stage leaves behind the command that reproduced the bug, what was checked, not checked, and skipped.
+- **Plan:** it belongs to the run, and the card of its task links to it. The coordinator writes it with you in the chat of the run, and you approve it before the work starts. It has versions: the first is kept, and only the coordinator changes it, with a reason.
+- **Board, story, and task:** a board is an epic. A task may be in one story or in none. A story opens like a task, with its own description, files, comments, and relations, and shows how many of its tasks are done. A task is driven by you or by an agent. An agent's task has no column of its own; it follows the run.
+- **Key:** it is the project's prefix and a number. Boards, stories, and tasks of one project share one sequence, and a number is never reused.
+- **Issue:** it can come from a review step, a failed check, your feedback, or the coordinator. It keeps where it came from, the step that found it, a priority, tags, a decision (fix now, out of plan, not a problem, duplicate, deferred, needs you) with its reason, whether it was useful, and, if known, why the process let it happen. An issue decided as fix now is fixed once the coordinator names the commit that fixes it. An issue without a decision, or one that still has to be fixed, keeps Review closed.
+- **Experiment:** it names the issue tags it should reduce.
+- **Manager:** there is one for each of these pages: Inbox, Boards, Agents, Knowledge, Experiments, Prevention. It is the same chat everywhere: the page gives it its context, and a role in Agents & Skills says what it is for, what it does, what only after you confirm, and what never. It never merges. The Boards manager matters most, because it prepares the tasks. A run is led by its coordinator, not by a manager.
+- **Note:** you have one vault, and notes are kept for good. Nightdokk adds no status: it shows the note's YAML properties as written. The vault has three folders: `Dictionary` (professional terms), `Discoveries` (things found outside, with a summary and what to try), and `Knowledge` (your own conclusions).
+- **Project docs:** `README.md` and `docs/` are shown read only from the project's repository and never copied into the vault.
+- **Inbox item:** it leaves the Inbox as a task, an issue, or a note, or it is deleted.
 
 ## 3. Principles
 
