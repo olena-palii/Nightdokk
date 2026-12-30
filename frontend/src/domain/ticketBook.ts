@@ -1,5 +1,5 @@
 import { openDependencies } from './dependencies';
-import { isStartColumn, runColumn, taskRun } from './tasks';
+import { isStartColumn, runColumn, taskRun, withoutAgent } from './tasks';
 import { groupParts } from './tickets';
 import type { BoardColumn, Run, Ticket } from './types';
 
@@ -83,9 +83,10 @@ export function ticketBook(tickets: readonly Ticket[], runs: readonly Run[]): Ti
   };
 
   const moveRefusal = (ticket: Ticket, column: BoardColumn): string | null => {
-    if (ticket.work.kind !== 'human') return `${ticket.key} is assigned to an agent, so its status follows the run.`;
+    const hasParts = partsOf(ticket).length > 0;
+    if (ticket.work.kind !== 'human' && !hasParts) return `${ticket.key} is assigned to an agent, so its status follows the run.`;
     if (columnOf(ticket) === column) return null;
-    return partsOf(ticket).length > 0 ? closingRefusal(ticket, column) : startRefusal(ticket, column);
+    return hasParts ? closingRefusal(ticket, column) : startRefusal(ticket, column);
   };
 
   return { partsOf, columnOf, isDone, blockersOf, workBefore, splitRefusal, moveRefusal };
@@ -96,6 +97,6 @@ export function withStatusFromParts(tickets: readonly Ticket[], runs: readonly R
   return tickets.map((ticket) => {
     const { work } = ticket;
     if (partsOf(ticket).length === 0 || isDone(ticket) || (work.kind === 'human' && work.column === 'backlog')) return ticket;
-    return { ...ticket, work: { kind: 'human', column: 'backlog' } };
+    return withoutAgent(ticket, { kind: 'human', column: 'backlog' });
   });
 }

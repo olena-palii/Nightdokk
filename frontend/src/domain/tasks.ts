@@ -1,4 +1,4 @@
-import type { Board, BoardColumn, BoardTask, Run, TaskComment, Ticket } from './types';
+import type { Board, BoardColumn, BoardTask, Run, TaskComment, TaskWork, Ticket } from './types';
 
 export type RunsById = ReadonlyMap<string, Run>;
 
@@ -7,6 +7,14 @@ export function taskRun(task: BoardTask, runsById: RunsById): Run | null {
   const run = runsById.get(task.work.runId);
   if (!run) throw new Error(`Task ${task.id} links to unknown run ${task.work.runId}`);
   return run;
+}
+
+export function runIdsOf({ work, pastRunIds = [] }: Pick<Ticket, 'work' | 'pastRunIds'>): readonly string[] {
+  return work.kind === 'agent' ? [...pastRunIds, work.runId] : pastRunIds;
+}
+
+export function withoutAgent(ticket: Ticket, work: TaskWork): Ticket {
+  return { ...ticket, work, pastRunIds: runIdsOf(ticket) };
 }
 
 export function runColumn(run: Run): BoardColumn {

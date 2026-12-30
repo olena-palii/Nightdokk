@@ -1,5 +1,6 @@
 import { ArrowUpRight, Link2, X } from 'lucide-react';
 import { useState } from 'react';
+import { runIdsOf } from '@/domain/tasks';
 import { formatRoute } from '@/domain/route';
 
 import type { Run } from '@/domain/types';
@@ -76,7 +77,7 @@ export function BoardTaskField({ run }: { run: Run }) {
   const { tasks, setRunTask } = useBoardsStore();
   const { displayedBoards, archivedBoards } = useBoardLists();
   const [picking, setPicking] = useState(false);
-  const task = tasks.find(({ work }) => work.kind === 'agent' && work.runId === run.id);
+  const task = tasks.find((item) => runIdsOf(item).includes(run.id));
   if (!task) {
     return (
       <>

@@ -1,3 +1,4 @@
+import { runIdsOf } from '@/domain/tasks';
 import { ownerMove } from '@/domain/ownerMove';
 import { pipelineTrack, reviewStatus, roundSummary, runSignal, stageName } from '@/domain/stages';
 import { formatElapsed, formatMinutes, formatTokens, formatUsd, hasWorktree, runStatus, runTotals } from '@/domain/format';
@@ -93,7 +94,7 @@ export function RunTimeCost({ run }: { run: Run }) {
 }
 
 export function TaskLink({ runId }: { runId: string }) {
-  const task = useBoardsStore().tasks.find(({ work }) => work.kind === 'agent' && work.runId === runId);
+  const task = useBoardsStore().tasks.find((item) => runIdsOf(item).includes(runId));
   return task ? <TaskKeyLink taskId={task.id} /> : null;
 }
 

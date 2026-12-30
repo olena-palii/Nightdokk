@@ -1,3 +1,4 @@
+import { runIdsOf } from '@/domain/tasks';
 import { act, render } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { ticketBook } from '@/domain/ticketBook';
@@ -171,4 +172,29 @@ it('gives no parts to a ticket that an agent works on, and no agent to a ticket 
   expect(() => {
     act(() => store().setRunTask('run-106', 'tsk-7'));
   }).toThrow('ND-11 has parts');
+});
+
+it('keeps the finished run of a ticket that opens again because of a new part, and lets you close it and unlink the run', () => {
+  const store = renderStore();
+  const parent = () => {
+    const found = store().tickets.find(({ key }) => key === 'ND-5');
+    if (!found) throw new Error('ND-5 is missing');
+    return { runs: runIdsOf(found), work: found.work };
+  };
+  act(() => void store().putInside('ND-27', 'ND-5'));
+  expect(parent()).toEqual({ runs: ['run-111'], work: { kind: 'human', column: 'backlog' } });
+  act(() => store().moveTask('tsk-19', 'done'));
+  act(() => store().moveTask('tsk-1', 'done'));
+  expect(parent()).toEqual({ runs: ['run-111'], work: { kind: 'human', column: 'done' } });
+  act(() => store().setRunTask('run-111', null));
+  expect(parent().runs).toEqual([]);
+});
+
+it('opens a merged ticket again when all its parts are done, and keeps its run', () => {
+  const store = renderStore();
+  act(() => void store().putInside('ND-10', 'ND-5'));
+  act(() => store().moveTask('tsk-1', 'review'));
+  const parent = store().tickets.find(({ key }) => key === 'ND-5');
+  expect(parent?.work).toEqual({ kind: 'human', column: 'backlog' });
+  expect(parent?.pastRunIds).toEqual(['run-111']);
 });
