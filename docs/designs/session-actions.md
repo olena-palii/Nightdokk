@@ -1,4 +1,4 @@
-# One rule for every action on a session
+# One rule forevery action on a session
 
 Draft of 2026-12-30, waits for approval. Nothing of it is built yet.
 
@@ -150,7 +150,7 @@ What an agent had only inside the container, such as a program it installed or a
 | After a restart, the executor first looks for a container with the number of the action that is Waiting | That agent already has the message, so it must not be sent again |
 | A container is created first and started in a second step | A start that Podman finishes late can still be prevented |
 | In a run, the next agent that can write starts only when the container of the previous one has stopped | Two agents could otherwise change the same files at the same time |
-| Every call to Podman has a time limit | A call that never answers would stop the executor for ever |
+| Every call to Podman has a time limit | A call that never answers would stop the executor forever |
 
 The last three are already built.
 
