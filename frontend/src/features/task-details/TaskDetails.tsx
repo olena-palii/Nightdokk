@@ -12,6 +12,7 @@ import { TaskComments } from '@/features/task-comments/TaskComments';
 import { TaskDescription } from '@/features/task-description/TaskDescription';
 import { TaskFiles } from '@/features/task-files/TaskFiles';
 import { TaskRelations } from '@/features/task-relations/TaskRelations';
+import { useRelations } from '@/features/task-relations/useRelations';
 import { TaskTitle } from '@/features/task-title/TaskTitle';
 import { TicketVersions } from '@/features/ticket-versions/TicketVersions';
 import { useBoardsStore } from '@/store/boards';
@@ -33,6 +34,7 @@ export function TaskDetails({ ticket, facts, onOpenTicket, onClose }: TaskDetail
   const { boards } = useBoardsStore();
   const [tab, setTab] = useState<DetailsTab>('overview');
   const typing = useTicketType(ticket);
+  const relationCount = useRelations(ticket, onOpenTicket).reduce((sum, { rows }) => sum + rows.length, 0);
 
   return (
     <Panel
@@ -67,7 +69,7 @@ export function TaskDetails({ ticket, facts, onOpenTicket, onClose }: TaskDetail
         label="Task details sections"
         tabs={[
           { id: 'overview', label: TAB_LABELS.overview },
-          { id: 'relations', label: TAB_LABELS.relations },
+          { id: 'relations', label: TAB_LABELS.relations, count: relationCount },
           { id: 'comments', label: TAB_LABELS.comments, count: ticket.comments?.length ?? 0 },
           { id: 'versions', label: TAB_LABELS.versions, count: ticket.versions?.length ?? 0 },
         ]}
