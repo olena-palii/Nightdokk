@@ -4,6 +4,9 @@ import { pressBack } from '@/test/pressBack';
 import { PrototypeApp } from './PrototypeShell';
 import { chooseValue } from '@/test/select';
 
+const emojisOf = (element: HTMLElement | null) =>
+  [...(element?.querySelectorAll('[data-emoji]') ?? [])].map((face) => face.getAttribute('data-emoji'));
+
 function open(hash: string) {
   window.history.replaceState(null, '', hash);
   render(<PrototypeApp />);
@@ -128,7 +131,7 @@ describe('managers', () => {
     const emojiOf = (name: string) => screen.getByRole('tab', { name }).querySelector('[data-emoji]')?.getAttribute('data-emoji');
     expect(emojiOf('Statement Importer')).toBe('🏦');
     expect(emojiOf('Release v0.2')).toBeUndefined();
-    expect(screen.getByRole('heading', { name: 'Statement Importer' }).parentElement).toHaveTextContent('🏦');
+    expect(emojisOf(screen.getByRole('heading', { name: 'Statement Importer' }).parentElement)).toEqual(['🏦']);
   });
 
   it('shows only the chosen kind in the log', () => {
@@ -190,7 +193,7 @@ describe('managers', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'Phone layout' } });
     pick('Project', 'OrbitAudio');
     fireEvent.click(create);
-    expect(screen.getByRole('button', { name: 'Change the emoji of Phone layout' })).toHaveTextContent('📱');
+    expect(emojisOf(screen.getByRole('button', { name: 'Change the emoji of Phone layout' }))).toEqual(['📱']);
     expect(screen.getByRole('region', { name: 'Phone layout' })).toHaveTextContent('Every page fits a phone.');
     expect(screen.getByRole('region', { name: 'Phone layout' })).toHaveTextContent('OrbitAudio');
     fireEvent.click(screen.getByRole('link', { name: /^Board .* Phone layout$/ }));
@@ -407,10 +410,10 @@ describe('managers', () => {
     };
     const shown = () => screen.getByRole('button', { name: 'Change the emoji of Run reliability' });
     choose('rocket', 'rocket launch start');
-    expect(shown()).toHaveTextContent('🚀');
-    expect(list().getByText('🚀')).toBeInTheDocument();
+    expect(emojisOf(shown())).toEqual(['🚀']);
+    expect(emojisOf(screen.getByRole('tabpanel', { name: 'List of managers' }))).toContain('🚀');
     choose('🇺🇦', 'Use 🇺🇦');
-    expect(shown()).toHaveTextContent('🇺🇦');
+    expect(emojisOf(shown())).toEqual(['🇺🇦']);
   });
 });
 

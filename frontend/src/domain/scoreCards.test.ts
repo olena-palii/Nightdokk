@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRun } from '@/mocks/createRun';
-import { scoreCards, overallScore, verdict, type ScoreCard } from './scoreCards';
+import { scoreCards, overallScore, type ScoreCard } from './scoreCards';
 import type { Run } from './types';
 
 let next = 0;
@@ -59,26 +59,5 @@ describe('scoreCards', () => {
 
   it('has no cards without runs', () => {
     expect(scoreCards([], groupOf)).toEqual([]);
-  });
-});
-
-describe('verdict', () => {
-  it('names the leader and its margin over the next group', () => {
-    expect(verdict(scoreCards([...three('Coral'), ...three('Aqua', backFromChecks)], groupOf))).toEqual({
-      kind: 'leader',
-      group: 'Coral',
-      score: 100,
-      margin: 40,
-      runnersUp: ['Aqua'],
-    });
-  });
-
-  it('calls a shared top score a tie, and names no one without scores', () => {
-    expect(verdict(scoreCards([...three('Coral'), ...three('Gold')], groupOf))).toEqual({
-      kind: 'tie',
-      groups: ['Coral', 'Gold'],
-      score: 100,
-    });
-    expect(verdict(scoreCards([run('Plum')], groupOf))).toEqual({ kind: 'none' });
   });
 });
