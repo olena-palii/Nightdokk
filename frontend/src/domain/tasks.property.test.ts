@@ -93,6 +93,18 @@ describe('board tasks', () => {
     );
   });
 
+  it('keeps a task whose agent already plans in ready, also when it waits for another task', () => {
+    fc.assert(
+      fc.property(fc.constantFrom(...boardColumns), (column) => {
+        const other: BoardTask = { ...task, id: 'other', work: { kind: 'human', column } };
+        const planned: BoardTask = { ...task, work: { kind: 'agent', runId: seed.id }, waitsFor: ['other'] };
+        const planning: Run = { ...seed, status: { state: 'running' }, planning: { state: 'thinking', answers: [] } };
+        const byId = new Map([planned, other].map((item) => [item.id, item]));
+        expect(boardColumn(planned, byId, new Map([[seed.id, planning]]))).toBe('ready');
+      }),
+    );
+  });
+
   it('finds the project of the board of a ticket, in any order of boards', () => {
     const projects = fc.uniqueArray(fc.uuid(), { minLength: 1, maxLength: 5 });
     fc.assert(

@@ -36,7 +36,7 @@ export function isStartColumn(column: BoardColumn): boolean {
 
 export function boardColumn(task: BoardTask, tasksById: ReadonlyMap<string, BoardTask>, runsById: RunsById): BoardColumn {
   const column = taskColumn(task, runsById);
-  return isStartColumn(column) ? startColumn(task, tasksById, runsById) : column;
+  return task.work.kind !== 'agent' && isStartColumn(column) ? startColumn(task, tasksById, runsById) : column;
 }
 
 export function ticketProjectId(ticket: Ticket, boards: readonly Board[]): string {
