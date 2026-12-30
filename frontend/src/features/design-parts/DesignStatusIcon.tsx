@@ -4,7 +4,7 @@ import { InProgressIcon } from '@/ui';
 import { STATUS_LABELS } from './labels';
 
 const LOOKS: Record<DesignStatus, { Icon: LucideIcon; phase: string; fill?: string }> = {
-  idea: { Icon: Lightbulb, phase: 'idea', fill: '[&>path:first-of-type]:fill-(--phase-fill)' },
+  idea: { Icon: Lightbulb, phase: 'idea', fill: '[&_path:first-of-type]:fill-(--phase-fill)' },
   design: { Icon: PencilRuler, phase: 'review_ready' },
   in_progress: { Icon: InProgressIcon, phase: 'working' },
   implemented: { Icon: CircleCheck, phase: 'done' },

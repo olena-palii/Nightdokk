@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
 import { configDefaults, defineConfig } from 'vitest/config';
 import { productBundleHasNoPrototype } from './vite.productBundle';
+import { sharpLibraryIcons } from './vite.sharpIcons';
 
 const PROTOTYPE_ONLY = 'prototype';
 
@@ -25,7 +26,7 @@ const MOCKS_MODULES = 'src/**/*.mocked.test.tsx';
 const notInSharedWorkers = [...configDefaults.exclude, 'e2e/**', MOCKS_MODULES];
 
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), tailwindcss(), mode !== PROTOTYPE_ONLY && productBundleHasNoPrototype(), prototypeAtRoot()],
+  plugins: [react(), tailwindcss(), sharpLibraryIcons(), mode !== PROTOTYPE_ONLY && productBundleHasNoPrototype(), prototypeAtRoot()],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },

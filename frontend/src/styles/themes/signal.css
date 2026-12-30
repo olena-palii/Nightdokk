@@ -147,8 +147,8 @@
   --token-icon-stroke: 1.5px;
   --token-icon-stroke-lucide: 1.75;
   --token-icon-tone: 0;
-  --token-icon-cap: round;
-  --token-icon-join: round;
+  --token-icon-cap: butt;
+  --token-icon-join: miter;
   --token-icon-sharp: inline;
   --token-icon-soft: none;
 

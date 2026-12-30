@@ -9,6 +9,11 @@ interface Rule {
 
 const COMPONENT_RULES: readonly Rule[] = [
   {
+    name: 'a style for the direct lines of an icon, which lie one level deeper',
+    pattern: /\[&>(?:path|circle|ellipse|line|polygon|polyline|rect)\b/,
+    caught: ["'[&>path:first-of-type]:fill-current'", "'[&>circle]:fill-current'"],
+  },
+  {
     name: 'a color of its own',
     pattern: /#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b(?=["'`\]])|\b(?:rgba?|hsla?|hwb|oklch|oklab|lch|lab)\(/i,
     caught: ['className="bg-[#fff]"', "color: '#ff0000'", "color: 'rgb(1 2 3)'", 'fill="oklch(0.5 0.1 20)"'],

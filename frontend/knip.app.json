@@ -6,7 +6,9 @@
     "src/prototype/main.tsx",
     "src/hooks/useApiRuns.ts",
     "src/hooks/useApiRunDetails.ts",
-    "src/hooks/useApiRunIssues.ts"
+    "src/hooks/useApiRunIssues.ts",
+    // vite.sharpIcons.ts puts it into the icon library.
+    "src/ui/bothIconShapes.ts"
   ],
   "project": ["src/**/*.{ts,tsx}", "!src/gallery/**", "!src/test/**", "!src/**/*.test.{ts,tsx}"],
   "include": ["files", "exports", "types"],
