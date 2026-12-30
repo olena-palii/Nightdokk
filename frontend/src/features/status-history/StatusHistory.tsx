@@ -1,31 +1,29 @@
 import { ArrowRight } from 'lucide-react';
 import type { ReactNode } from 'react';
+import type { StatusChange } from '@/domain/types';
 import { momentLabel } from '@/features/design-parts/labels';
 import { EmptyState } from '@/ui';
 
-export interface HistoryRow {
-  at: string;
-  from: ReactNode;
-  to: ReactNode;
-  by: string;
-  reason: string;
+interface StatusHistoryProps<Status> {
+  entries: readonly StatusChange<Status>[];
+  renderStatus: (status: Status) => ReactNode;
 }
 
-export function StatusHistory({ rows }: { rows: readonly HistoryRow[] }) {
-  if (rows.length === 0) return <EmptyState>The status has not changed yet.</EmptyState>;
+export function StatusHistory<Status>({ entries, renderStatus }: StatusHistoryProps<Status>) {
+  if (entries.length === 0) return <EmptyState>The status has not changed yet.</EmptyState>;
   return (
     <ol aria-label="History of the status" className="divide-y divide-divider">
-      {[...rows].reverse().map(({ at, from, to, by, reason }, index) => (
-        <li key={rows.length - index} className="space-y-1 py-2.5 first:pt-0">
+      {[...entries].reverse().map(({ at, from, to, by, reason }, index) => (
+        <li key={entries.length - index} className="space-y-1 py-2.5 first:pt-0">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
             <span className="flex flex-wrap items-center gap-1.5 text-style-body">
-              {from ? (
+              {from === null ? null : (
                 <>
-                  {from}
+                  {renderStatus(from)}
                   <ArrowRight size={15} aria-label="to" className="text-text-faint" />
                 </>
-              ) : null}
-              {to}
+              )}
+              {renderStatus(to)}
             </span>
             <time dateTime={at.replace(' ', 'T')} className="text-style-caption whitespace-nowrap">
               {momentLabel(at)}

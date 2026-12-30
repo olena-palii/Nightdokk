@@ -13,7 +13,7 @@ import { matchesSearch } from './keys';
 import type { Wave } from './planWaves';
 import type { Proof, ProofEvidence } from './proofs';
 import { splitReferences } from './references';
-import type { InboxImage } from './types';
+import type { InboxImage, StatusChange } from './types';
 
 export const designStatuses = ['idea', 'design', 'in_progress', 'implemented', 'cancelled'] as const;
 export type DesignStatus = (typeof designStatuses)[number];
@@ -36,6 +36,7 @@ export interface Design extends DesignText {
   pictures: Readonly<Record<string, ProofEvidence>>;
   waves: readonly Wave[];
   closing: { at: string; text: string } | null;
+  history: readonly StatusChange<DesignStatus>[];
 }
 
 export interface DesignBook {
@@ -95,10 +96,28 @@ export function moveRefusal(design: Design, status: DesignStatus): string | null
   return null;
 }
 
+const REASONS: Record<DesignStatus, string> = {
+  idea: 'Created',
+  design: 'Discussion started',
+  in_progress: 'Work started',
+  implemented: 'Closed by you',
+  cancelled: 'Cancelled by you',
+};
+
+export function designChange(from: DesignStatus | null, to: DesignStatus, at: string): StatusChange<DesignStatus> {
+  return { at, from, to, by: 'You', reason: from !== null && isClosed({ status: from }) ? 'Opened again' : REASONS[to] };
+}
+
 export function moveDesign(design: Design, status: DesignStatus, text: string, at: string): Design {
   const closes = isClosed({ status });
   if (moveRefusal(design, status) !== null || (closes && text.trim() === '')) return design;
-  return { ...design, status, workedAt: at, closing: closes ? { at, text: text.trim() } : design.closing };
+  return {
+    ...design,
+    status,
+    workedAt: at,
+    closing: closes ? { at, text: text.trim() } : design.closing,
+    history: [...design.history, designChange(design.status, status, at)],
+  };
 }
 
 export function approveDesign(design: Design, version: number, at: string): Design {
@@ -156,6 +175,7 @@ export function addIdea(book: DesignBook, { title, projectId, text, images = [] 
     pictures: {},
     waves: [],
     closing: null,
+    history: [designChange(null, 'idea', at)],
   };
   return { designs: [idea, ...book.designs], lastNumber };
 }

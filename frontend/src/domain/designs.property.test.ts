@@ -168,6 +168,16 @@ it('says why whenever a design is closed', () => {
   );
 });
 
+it('ends its history in its status, and starts every entry where the one before it ended', () => {
+  fc.assert(
+    fc.property(anyDesign, ({ status, history }) => {
+      expect(history.at(-1)?.to).toBe(status);
+      expect(history.map(({ from }) => from)).toEqual([null, ...history.slice(0, -1).map(({ to }) => to)]);
+      expect(history.every(({ at, by, reason }) => [at, by, reason].every(Boolean))).toBe(true);
+    }),
+  );
+});
+
 it('goes back to work with its text and its reason when it is reopened', () => {
   fc.assert(
     fc.property(anyDesign, (design) => {
@@ -175,7 +185,8 @@ it('goes back to work with its text and its reason when it is reopened', () => {
       expect(status !== null).toBe(isClosed(design));
       if (status === null) return;
       const reopened = moveDesign(design, status, '', AT);
-      expect(reopened).toEqual({ ...design, status, workedAt: AT });
+      expect(reopened).toEqual({ ...design, status, workedAt: AT, history: reopened.history });
+      expect(reopened.history.at(-1)).toEqual({ at: AT, from: design.status, to: status, by: 'You', reason: 'Opened again' });
       expect(isClosed(reopened)).toBe(false);
     }),
   );

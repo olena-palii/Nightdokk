@@ -12,9 +12,5 @@ function Status({ column }: { column: BoardColumn }) {
 }
 
 export function TicketHistory({ ticket: { history = [] } }: { ticket: Ticket }) {
-  return (
-    <StatusHistory
-      rows={history.map((entry) => ({ ...entry, from: entry.from && <Status column={entry.from} />, to: <Status column={entry.to} /> }))}
-    />
-  );
+  return <StatusHistory entries={history} renderStatus={(column) => <Status column={column} />} />;
 }

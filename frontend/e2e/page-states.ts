@@ -66,6 +66,7 @@ export const pageStates: PageState[] = [
   { name: 'Design, proofs to accept', route: 'designs/note-31' },
   { name: 'Design, cancelling', route: 'designs/note-31', open: press('Cancel design'), modal: true },
   { name: 'Design, implemented', route: 'designs/note-12' },
+  { name: 'Design, history', route: 'designs/note-12', open: tab(/^History/) },
   { name: 'Design, cancelled', route: 'designs/note-17' },
   {
     name: 'Design, text of a version',
