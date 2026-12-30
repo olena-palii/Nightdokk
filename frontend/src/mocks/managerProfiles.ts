@@ -21,7 +21,7 @@ export const MANAGER_PROFILES: readonly ManagerProfile[] = [
     actions: [
       { what: "Create tasks", rule: "itself" },
       { what: "Change the status of a task", rule: "itself" },
-      { what: "Start a wave of runs", rule: "itself" },
+      { what: "Start runs", rule: "itself" },
       { what: "Send a run back", rule: "itself" },
     ],
     wakes: "You write, a run asks a question, or a run ends",
