@@ -1,7 +1,5 @@
-import { Crown } from 'lucide-react';
 import { useState } from 'react';
-import { MIN_COMPARED_RUNS } from '@/domain/groupComparison';
-import { scoreCards, verdict, type ScoredCard, type Verdict } from '@/domain/scoreCards';
+import { scoreCards, type ScoredCard } from '@/domain/scoreCards';
 import type { Run } from '@/domain/types';
 import { ProfileLink } from '@/features/orchestrator-profiles/ProfileLink';
 import { useProfileColour } from '@/features/orchestrator-profiles/useProfileColour';
@@ -11,26 +9,6 @@ import { Panel } from '@/ui';
 import { ProfileCard } from './ProfileCard';
 
 const profileOf = (run: Run) => run.profile;
-
-function Headline({ result }: { result: Verdict<string> }) {
-  if (result.kind === 'none')
-    return <p className="text-style-body">No profile has {MIN_COMPARED_RUNS} finished runs yet, so none leads.</p>;
-  if (result.kind === 'tie') {
-    return (
-      <p className="text-style-body">
-        <b>{result.groups.join(' and ')}</b> share the lead at {result.score}.
-      </p>
-    );
-  }
-  return (
-    <div className="flex items-center gap-2">
-      <Crown aria-hidden className="size-5 shrink-0 text-accent-text" />
-      <p className="text-style-body">
-        <b className="text-style-title">{result.group}</b> leads with {result.score}.
-      </p>
-    </div>
-  );
-}
 
 export function ProfileCards({ runs }: { runs: readonly Run[] }) {
   const colourOf = useProfileColour();
@@ -44,12 +22,9 @@ export function ProfileCards({ runs }: { runs: readonly Run[] }) {
 
   return (
     <Panel padding="md" className="min-w-0 space-y-3">
-      <div className="space-y-1">
-        <div className="flex items-center gap-1">
-          <h2 className="text-style-heading">Which profile is winning the night shift?</h2>
-          <ScoreRules />
-        </div>
-        <Headline result={verdict(cards)} />
+      <div className="flex items-center gap-1">
+        <h2 className="text-style-heading">Which profile is winning the night shift?</h2>
+        <ScoreRules />
       </div>
       <ol className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 sm:grid sm:snap-none sm:grid-cols-[repeat(auto-fit,minmax(16rem,1fr))] sm:overflow-visible">
         {cards.map((card) => (

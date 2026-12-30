@@ -1,9 +1,8 @@
-import { User } from 'lucide-react';
 import { useState } from 'react';
 import { formatAgo } from '@/domain/format';
 import type { TaskComment, TaskCommentKind, Ticket } from '@/domain/types';
 import { useBoardsStore } from '@/store/boards';
-import { AgentIcon, AutoGrowTextArea, Badge, Button, Chip, EmptyState, Markdown, cx, focusRing, type StatusTone } from '@/ui';
+import { AgentIcon, AutoGrowTextArea, Badge, Button, Chip, EmptyState, HumanIcon, Markdown, cx, focusRing, type StatusTone } from '@/ui';
 
 const KINDS: Record<TaskCommentKind, { label: string; hint: string; tone: StatusTone }> = {
   note: { label: 'Comment', hint: 'Anything about it.', tone: 'quiet' },
@@ -15,12 +14,7 @@ const KIND_ORDER: readonly TaskCommentKind[] = ['note', 'learned', 'must_check']
 const ME = 'You';
 
 function AuthorFace({ author }: { author: string }) {
-  if (author !== ME) return <AgentIcon />;
-  return (
-    <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-control bg-info-soft text-info-text">
-      <User size={16} />
-    </span>
-  );
+  return author === ME ? <HumanIcon /> : <AgentIcon />;
 }
 
 function CommentForm({ ticketId }: { ticketId: string }) {

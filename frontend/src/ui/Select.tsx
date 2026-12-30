@@ -6,10 +6,12 @@ export interface SelectProps<T extends string> extends SelectButtonProps {
   options: readonly SelectOption<T>[];
   variant?: 'field' | 'quiet';
   iconOnly?: boolean;
+  iconInListOnly?: boolean;
 }
 
-export function Select<T extends string>({ value, onChange, options, variant = 'field', ...rest }: SelectProps<T>) {
-  const shown = options.find((option) => option.value === value);
+export function Select<T extends string>({ value, onChange, options, variant = 'field', iconInListOnly = false, ...rest }: SelectProps<T>) {
+  const picked = options.find((option) => option.value === value);
+  const shown = picked && iconInListOnly ? { ...picked, icon: null } : picked;
   return (
     <SelectBox
       {...rest}
