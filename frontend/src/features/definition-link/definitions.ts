@@ -257,6 +257,42 @@ Write the profile and the rule in the log.`,
 
 - Questions of a run stay in the run.
 - Write the result of an entry in one line.`,
+  'inbox-triage': `Find the inbox items that belong to the direction.
+
+## Steps
+
+1. Compare each item with the goal and Out of scope.
+2. Suggest a task, a note or an issue for it.
+
+## Rules
+
+- Leave items of other directions alone.`,
+  'wave-planning': `Split a direction into tasks and waves.
+
+## Steps
+
+1. Write each task so that one check can prove it.
+2. Put tasks that can run at the same time in one wave.
+3. Name what each later wave waits for.`,
+  'run-follow-up': `Read the runs of the direction and move them on.
+
+## Steps
+
+1. Answer a run when the answer is in the task, the plan or a decision.
+2. Otherwise mark the option you recommend and leave the answer to the owner.
+3. Send a run back when its proof does not cover the task.`,
+  'issue-patterns': `Find issues that share a cause.
+
+## Steps
+
+1. Group issues by tag and by the file they touch.
+2. Say how often each group came back.`,
+  'note-linking': `Write down what was learned and link it.
+
+## Rules
+
+- Suggest links to notes that already exist.
+- Write a note only after a yes.`,
 };
 
 export function definitionFile(name: string): string {

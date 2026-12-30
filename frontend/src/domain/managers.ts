@@ -58,11 +58,18 @@ export interface ManagerAction {
 
 export type OwnPage = 'Prevention' | 'Experiments';
 
+export interface PageSkill {
+  page: string;
+  skill: string | null;
+  help: string;
+}
+
 export interface ManagerProfile extends ManagerSettings {
   name: string;
   about: string;
   wakes: string;
-  opensOn: readonly OwnPage[];
+  opensOn: readonly (OwnPage | 'Its own board')[];
+  pageSkills: readonly PageSkill[];
   agent: string;
   skills: string[];
   routingSkill: string | null;
