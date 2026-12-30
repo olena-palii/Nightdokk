@@ -381,6 +381,7 @@ export interface Ticket {
   type?: TicketType;
   parentId: string | null;
   work: TaskWork;
+  pastRunIds?: readonly string[];
   priority: Priority | null;
   waitsFor: readonly string[];
 }
