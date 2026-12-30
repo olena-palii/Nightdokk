@@ -64,6 +64,15 @@ describe('task details', () => {
     expect(blocked().getByRole('listitem')).toHaveTextContent('Review');
   });
 
+  it.each([
+    { state: 'waiting while another task blocks it', opened: 'Highlight P0/P1 findings in decision rail', shown: /ND-16.*Waiting$/ },
+    { state: 'ready once nothing blocks it', opened: 'Status filter chips for Obsidian notes', shown: /ND-24.*Ready$/ },
+  ])('shows a related task as $state', ({ opened, shown }) => {
+    renderBoard('brd-1');
+    const blocks = within(openRelations(opened)).getByRole('region', { name: 'Blocks' });
+    expect(within(blocks).getByRole('listitem')).toHaveTextContent(shown);
+  });
+
   it('shows an issue as open or resolved, not with the status of the task that fixes it', () => {
     renderBoard('brd-1');
     const found = within(within(openRelations('Extract AI Limits header widget')).getByRole('region', { name: 'Issues found' }));
