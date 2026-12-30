@@ -1,6 +1,7 @@
 import type { Design } from '@/domain/designs';
 import { designOfTicket } from '@/domain/designPlaces';
 import type { PlannedTask } from '@/domain/planWaves';
+import { runIdsOf } from '@/domain/tasks';
 import { formatRoute } from '@/domain/route';
 import type { Ticket } from '@/domain/types';
 import { useBoardsStore } from '@/store/boards';
@@ -29,7 +30,7 @@ export function DesignOf({ runId, taskIds = [] }: DesignOfProps) {
   const { designs } = useDesignsStore();
   const { tickets } = useBoardsStore();
   const ofTickets = tickets
-    .filter(({ id, work }) => taskIds.includes(id) || (runId !== undefined && work.kind === 'agent' && work.runId === runId))
+    .filter((task) => taskIds.includes(task.id) || (runId !== undefined && runIdsOf(task).includes(runId)))
     .map((ticket) => designOfTicket(ticket, { designs, tickets }));
   const found = designs.filter(
     (design) =>
