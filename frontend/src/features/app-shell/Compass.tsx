@@ -5,11 +5,11 @@ import { Glyph, PageIcon, useOutsidePress, useOverlay, type WorkspaceNavGroup } 
 
 export function Compass({
   groups,
-  footer,
+  links,
   project,
 }: {
   groups: readonly WorkspaceNavGroup[];
-  footer?: ReactNode;
+  links?: ReactNode;
   project?: { icon: ReactNode; name: string };
 }) {
   const [open, setOpen] = useState(false);
@@ -73,14 +73,12 @@ export function Compass({
               </section>
             ))}
           </div>
+          {links && <div className="port-links">{links}</div>}
           <footer>
-            {footer}
-            <div className="flex w-full items-center gap-2">
-              <VersionStatus onOpen={close} />
-              <div className="map-theme">
-                <span aria-hidden>Theme</span>
-                <DesignPicker />
-              </div>
+            <VersionStatus onOpen={close} />
+            <div className="map-theme">
+              <span aria-hidden>Theme</span>
+              <DesignPicker />
             </div>
           </footer>
         </nav>

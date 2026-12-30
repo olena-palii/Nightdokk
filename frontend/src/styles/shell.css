@@ -152,6 +152,12 @@
   gap: var(--space-2) var(--space-1);
   padding: var(--space-3) var(--space-3) 0;
 }
+.port-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3) 0;
+}
 .port-families > section:last-child:nth-child(odd) {
   grid-column: 1 / -1;
 }
@@ -170,8 +176,7 @@
 .port-families > section:last-child:nth-child(odd) > div {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.port-families button,
-.port-map footer {
+:is(.port-families button, .port-links a) {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -182,11 +187,13 @@
   cursor: pointer;
 }
 .port-map footer {
-  flex-wrap: wrap;
-  cursor: default;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--token-size-body);
   border-top: var(--token-line-width) solid var(--color-border);
   margin-top: var(--space-3);
-  padding-bottom: 0;
+  padding: var(--space-3) var(--space-3) 0;
 }
 .map-theme {
   display: flex;
@@ -195,10 +202,10 @@
   margin-inline-start: auto;
   color: var(--color-text-secondary);
 }
-.port-families button {
+:is(.port-families button, .port-links a) {
   color: var(--token-menu-item-text);
 }
-.port-families button:hover {
+:is(.port-families button, .port-links a):hover {
   background: var(--color-hover);
 }
 .port-families button[aria-current] {

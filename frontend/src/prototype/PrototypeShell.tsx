@@ -109,7 +109,7 @@ function PrototypeShell() {
             icon: <DockMark icon={projectIcon(activeProject.icon)} label={iconLabel(activeProject.icon)} />,
           }
         }
-        footerLinks={<PrototypeLinks />}
+        mapLinks={BUILT_ALONE ? undefined : <PrototypeLinks />}
         inbox={<QuickCaptureForm onCapture={captureToInbox} />}
         tools={
           <>
@@ -139,7 +139,6 @@ function PrototypeShell() {
 }
 
 function PrototypeLinks() {
-  if (BUILT_ALONE) return null;
   return (
     <>
       <MapLink href="/gallery.html">Component gallery</MapLink>
