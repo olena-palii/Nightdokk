@@ -53,7 +53,7 @@ const run = fc
 
 function expectedFromParts(inside: readonly BoardColumn[], closed: boolean, nested: boolean): BoardColumn {
   const started = inside.some((column) => column !== 'backlog' && column !== 'ready');
-  if (!inside.every((column) => column === 'done')) return started ? 'doing' : 'ready';
+  if (!inside.every((column) => column === 'done')) return started ? 'doing' : inside.includes('ready') ? 'ready' : 'backlog';
   if (closed) return 'done';
   return nested ? 'doing' : 'review';
 }
@@ -151,13 +151,15 @@ describe('the status of a ticket', () => {
         const top: BoardTask = { ...task, id: 'top', type: 'story', work: { kind: 'human', column: closed ? 'done' : 'backlog' } };
         const middle: BoardTask = { ...top, id: 'middle', parentId: 'top' };
         const parent = nested ? middle : top;
+        const blocker: BoardTask = { ...task, id: 'blocker' };
         const parts = inside.map((column, index): BoardTask => ({
           ...task,
           id: `part-${String(index)}`,
           parentId: parent.id,
+          waitsFor: column === 'backlog' ? ['blocker'] : [],
           work: { kind: 'human', column },
         }));
-        const all = [top, ...(nested ? [middle] : []), ...parts];
+        const all = [top, ...(nested ? [middle] : []), ...parts, blocker];
         const expected = expectedFromParts(inside, closed, nested);
         expect(ticketBook(all, []).columnOf(top)).toBe(expected);
         const saved = withStatusFromParts(all, []);
