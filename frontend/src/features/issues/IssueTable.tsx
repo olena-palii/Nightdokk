@@ -1,3 +1,4 @@
+import { CircleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { groupByDay } from '@/domain/runDays';
 import type { IssueRecord } from '@/domain/types';
@@ -85,7 +86,11 @@ const COLUMNS: readonly IssueColumn[] = [
     label: 'State',
     width: 'w-12',
     cell: ({ issue }) =>
-      issue.state === 'open' ? <StateIcon state="needs_you" label="Open" /> : <StateIcon state="done" label="Resolved" />,
+      issue.state === 'open' ? (
+        <StateIcon state="needs_you" label="Open" icon={CircleAlert} />
+      ) : (
+        <StateIcon state="done" label="Resolved" />
+      ),
   },
   { id: 'key', label: 'Key', width: 'w-18', cell: ({ issue }) => <ItemKey value={issue.key} /> },
   { id: 'title', label: 'Issue', cell: IssueTitle },
