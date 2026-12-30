@@ -30,15 +30,16 @@ export function leadRefusal(managers: readonly Manager[], manager: Manager, boar
 
 export function withLeader(managers: readonly Manager[], id: string, boardId: string, at: string): Manager[] {
   return managers.map((manager) =>
-    manager.id === id
-      ? { ...manager, boards: [...manager.boards, { boardId, from: at, to: null }] }
-      : withoutBoard(manager, boardId, manager.archivedOn ?? at),
+    manager.id === id ? { ...manager, boards: [...manager.boards, { boardId, from: at, to: null }] } : withoutBoard(manager, boardId, at),
   );
 }
 
 export function withoutBoard(manager: Manager, boardId: string, at: string): Manager {
   if (!boardIdsOf(manager).includes(boardId)) return manager;
-  return { ...manager, boards: manager.boards.map((lead) => (lead.to === null && lead.boardId === boardId ? { ...lead, to: at } : lead)) };
+  return {
+    ...manager,
+    boards: manager.boards.map((lead) => (lead.to === null && lead.boardId === boardId ? { ...lead, to: manager.archivedOn ?? at } : lead)),
+  };
 }
 
 export function restored(manager: Manager, at: string): Manager {
