@@ -1,9 +1,9 @@
-import { Glyph } from './Glyph';
+import { Face } from './Face';
 
 export function HumanIcon() {
   return (
     <span aria-hidden="true" className="worker-icon worker-tile">
-      <Glyph name="review" size={20} />
+      <Face of="human" size={22} />
     </span>
   );
 }
