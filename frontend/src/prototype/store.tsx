@@ -92,8 +92,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
     removeIdea: designs.removeIdea,
     setIssues: issues.setIssues,
     setBoards: boards.setBoards,
-    setStories: boards.setStories,
-    setTasks: boards.setTasks,
+    setTickets: boards.setTickets,
   });
   const experiments = useMockExperiments();
   const chats = useMockChats();

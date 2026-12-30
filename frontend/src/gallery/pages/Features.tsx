@@ -217,7 +217,7 @@ export function TaskCardsGalleryPage() {
       id: title,
       key: `GC-${String(index + 12)}`,
       boardId: 'demo',
-      storyId: null,
+      parentId: null,
       title,
       work,
       priority,

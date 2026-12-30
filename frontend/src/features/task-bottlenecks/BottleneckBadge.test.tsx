@@ -9,7 +9,7 @@ function makeTask(id: string, waitsFor: string[] = []): BoardTask {
     id,
     key: `AI-${id}`,
     boardId: 'brd-1',
-    storyId: 'st-1',
+    parentId: 'st-1',
     title: `Task ${id}`,
     work: { kind: 'human', column: 'backlog' },
     priority: null,

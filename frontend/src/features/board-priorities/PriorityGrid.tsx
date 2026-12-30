@@ -22,7 +22,7 @@ export function PriorityGrid({ storyById, ...props }: LanesProps & { storyById: 
     kind: 'Priority',
     title: priorityLabel(priority),
     holds: (task) => task.priority === priority,
-    storyTitleOf: (task) => storyById.get(task.storyId)?.title,
+    storyTitleOf: (task) => storyById.get(task.parentId)?.title,
     heading: (
       <h3 className="flex min-w-24 flex-1 items-center text-style-subheading">
         {priority ? <PriorityBadge priority={priority} /> : priorityLabel(null)}

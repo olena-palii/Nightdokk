@@ -29,7 +29,7 @@ function pickActiveBoard(boardId: string | null, displayed: Board[], archived: B
 
 function searchTasks(tasks: readonly BoardTask[], storyById: ReadonlyMap<string | null, Story>, query: string) {
   return tasks.filter((task) => {
-    const story = storyById.get(task.storyId);
+    const story = storyById.get(task.parentId);
     return matchesSearch(query, task.key, [task.title]) || (story ? matchesSearch(query, story.key, [story.title]) : false);
   });
 }

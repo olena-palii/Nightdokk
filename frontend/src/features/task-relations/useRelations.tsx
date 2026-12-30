@@ -4,7 +4,7 @@ import { findByKey } from '@/domain/keys';
 import { formatRoute } from '@/domain/route';
 import { boardColumn } from '@/domain/tasks';
 import { isTask, ticketType } from '@/domain/tickets';
-import type { BoardColumn, BoardTask, IssueRecord, Story, Ticket } from '@/domain/types';
+import type { BoardColumn, BoardTask, IssueRecord, Ticket } from '@/domain/types';
 import type { KeyedRow } from '@/features/item-keys/KeyedRows';
 import { StatusLabel } from '@/features/task-status/StatusLabel';
 import { TypeIcon } from '@/features/task-type/TypeIcon';
@@ -44,7 +44,7 @@ function useRows(onOpen: OpenTicket | undefined) {
       const column = columnOf(ticket);
       return { status: <StatusLabel status={column} />, done: column === 'done' };
     }
-    const inside = tasks.filter(({ storyId }) => storyId === ticket.id);
+    const inside = tasks.filter(({ parentId }) => parentId === ticket.id);
     const done = inside.filter((task) => columnOf(task) === 'done').length;
     return {
       status: (
@@ -92,7 +92,7 @@ function useTaskOnlyRelations({ ofTickets, ofIssues }: Rows) {
       label: 'Part of',
       about: `The story that ${task.key} belongs to.`,
       hint: 'A task is in one story at most. Another story replaces it.',
-      rows: ofTickets(stories.filter(({ id }) => id === task.storyId)),
+      rows: ofTickets(stories.filter(({ id }) => id === task.parentId)),
       add: (key) => putInStory(task.key, key),
       remove: { label: (key) => `Take ${task.key} out of ${key}`, run: () => takeOutOfStory(task.id) },
     },
@@ -147,7 +147,7 @@ function useTaskOnlyRelations({ ofTickets, ofIssues }: Rows) {
   return { order, problems };
 }
 
-export function useRelations(ticket: BoardTask | Story, onOpen: OpenTicket | undefined): Relation[] {
+export function useRelations(ticket: BoardTask, onOpen: OpenTicket | undefined): Relation[] {
   const { tasks, stories, relateTicket, unrelateTicket, putInStory, takeOutOfStory } = useBoardsStore();
   const rows = useRows(onOpen);
   const { order, problems } = useTaskOnlyRelations(rows);
@@ -167,7 +167,7 @@ export function useRelations(ticket: BoardTask | Story, onOpen: OpenTicket | und
       label: 'Tasks',
       about: `What ${ticket.key} consists of.`,
       hint: `Puts that task in ${ticket.key}, also when it is in another story now.`,
-      rows: rows.ofTickets(tasks.filter(({ storyId }) => storyId === ticket.id)),
+      rows: rows.ofTickets(tasks.filter(({ parentId }) => parentId === ticket.id)),
       add: (key) => putInStory(key, ticket.key),
       remove: { label: (key) => `Take ${key} out of ${ticket.key}`, run: takeOutOfStory },
     },

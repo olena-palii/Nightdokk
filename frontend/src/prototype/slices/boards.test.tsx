@@ -75,6 +75,22 @@ it('reports every step of the plan and keeps its questions and your replies in t
   expect(runOfTask(store(), 'tsk-25')?.events.map(({ kind }) => kind)).toEqual(['ask', 'reply', 'ask', 'reply']);
 });
 
+it('keeps everything about a ticket when its type changes there and back', () => {
+  const store = renderStore();
+  const ticket = (id: string) => [...store().tasks, ...store().stories].find((item) => item.id === id);
+  for (const [id, type, back] of [
+    ['tsk-4', 'story', 'task'],
+    ['st-1', 'bug', 'story'],
+  ] as const) {
+    const before = ticket(id);
+    act(() => store().setTicketType(id, type));
+    expect(ticket(id)).toEqual({ ...before, type });
+    act(() => store().setTicketType(id, back));
+    expect(ticket(id)).toEqual({ ...before, type: back });
+  }
+  expect(ticket('tsk-4')).toMatchObject({ key: 'ND-8', priority: 'P3', waitsFor: ['tsk-3'], relatedTo: ['tsk-7'] });
+});
+
 it("gives an issue moved to another project that project's key and drops its task links", () => {
   const store = renderStore();
   const issue = store().issues.find((item) => item.projectId === 'nightdokk' && item.taskIds.length > 0);
