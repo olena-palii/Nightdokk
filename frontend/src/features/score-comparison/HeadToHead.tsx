@@ -2,7 +2,7 @@ import { inkOf } from '@/styles/theme';
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { ScoredCard } from '@/domain/scoreCards';
 import { COMPARISON_AXES, COMPARISON_AXIS_IDS } from '@/domain/groupComparison';
-import { Button, Panel } from '@/ui';
+import { Button, Panel, useMediaQuery } from '@/ui';
 import { ScoreRules } from './ScoreRules';
 import { ScoreRadar } from './ScoreRadar';
 
@@ -20,13 +20,13 @@ function tally(a: Side, b: Side): string {
 export function HeadToHead({ a, b, onClose }: { a: Side; b: Side; onClose?: () => void }) {
   const panel = useRef<HTMLElement>(null);
   const shownPair = useRef('');
+  const still = useMediaQuery('(prefers-reduced-motion: reduce)');
   useEffect(() => {
     const pair = `${a.group}\n${b.group}`;
     if (!onClose || shownPair.current === pair) return;
     shownPair.current = pair;
-    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    panel.current?.scrollIntoView({ block: 'nearest', behavior: smooth ? 'smooth' : 'auto' });
-  }, [a.group, b.group, onClose]);
+    panel.current?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
+  }, [a.group, b.group, onClose, still]);
   const series = [
     { key: a.group, colour: a.colour, shares: a.comparison.shares },
     { key: b.group, colour: b.colour, shares: b.comparison.shares, dashed: true },

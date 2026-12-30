@@ -10,21 +10,21 @@ function see(view: { height: number; offsetTop?: number; scale?: number }) {
 afterEach(() => vi.unstubAllGlobals());
 
 it('is the whole window without a keyboard', () => {
-  expect(visibleArea()).toEqual({ top: 0, bottom: SCREEN, height: SCREEN });
+  expect(visibleArea()).toEqual({ top: 0, bottom: SCREEN, height: SCREEN, width: 1440 });
   see({ height: SCREEN - 15 });
-  expect(visibleArea()).toEqual({ top: 0, bottom: SCREEN, height: SCREEN });
+  expect(visibleArea()).toEqual({ top: 0, bottom: SCREEN, height: SCREEN, width: 1440 });
 });
 
 it('is the part above the keyboard, where the browser moved it', () => {
   see({ height: SCREEN - 400, offsetTop: 150 });
-  expect(visibleArea()).toEqual({ top: 150, bottom: SCREEN - 250, height: SCREEN - 400 });
+  expect(visibleArea()).toEqual({ top: 150, bottom: SCREEN - 250, height: SCREEN - 400, width: 1440 });
   see({ height: SCREEN - 400, offsetTop: 900 });
   expect(visibleArea().bottom).toBe(SCREEN);
 });
 
 it('does not take a pinch zoom for a keyboard', () => {
   see({ height: SCREEN / 2, offsetTop: 100, scale: 2 });
-  expect(visibleArea()).toEqual({ top: 0, bottom: SCREEN, height: SCREEN });
+  expect(visibleArea()).toEqual({ top: 0, bottom: SCREEN, height: SCREEN, width: 1440 });
 });
 
 it('limits a long draft only while the keyboard covers the page', () => {

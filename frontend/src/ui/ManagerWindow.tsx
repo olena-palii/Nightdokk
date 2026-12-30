@@ -26,8 +26,8 @@ const MIN_SIZE: Size = { width: 320, height: 320 };
 const EDGE_PX = 8;
 const GAP_PX = 8;
 const KEY_STEP = 32;
-const PHONE_PX = 700;
-const SHORT_PX = 500;
+const PHONE = '(max-width: 699px)';
+const SHORT = '(max-height: 499px)';
 const ROOMY_PX = 400;
 
 function stored(): Size | null {
@@ -63,11 +63,11 @@ function limits(anchor: DOMRect | undefined, touch: boolean, lastRight = EDGE_PX
   const anchorTop = anchor && anchor.width > 0 ? Math.min(anchor.top - GAP_PX, area.bottom - EDGE_PX) : area.bottom - EDGE_PX;
   const belowHead = anchorTop - Math.max(topLimit, area.top) - GAP_PX;
   const maxHeight = anchorTop - area.top - EDGE_PX;
-  const right = anchor && anchor.width > 0 ? Math.max(EDGE_PX, window.innerWidth - anchor.right) : lastRight;
+  const right = anchor && anchor.width > 0 ? Math.max(EDGE_PX, area.width - anchor.right) : lastRight;
   return {
     initialHeight: Math.min(DEFAULT_SIZE.height, touch && belowHead < ROOMY_PX ? maxHeight : belowHead),
     max: {
-      width: window.innerWidth - right - EDGE_PX,
+      width: area.width - right - EDGE_PX,
       height: maxHeight,
     },
     right,
@@ -138,8 +138,9 @@ export function ManagerWindow({ anchor, label, children }: ManagerWindowProps) {
   const dragged = useRef(false);
   const touch = useMediaQuery('(pointer: coarse)');
   const box = useAnchorBox(anchor, touch);
-  const phone = window.innerWidth < PHONE_PX;
-  const width = window.innerHeight < SHORT_PX && !touch ? MIN_SIZE.width : DEFAULT_SIZE.width;
+  const phone = useMediaQuery(PHONE);
+  const short = useMediaQuery(SHORT);
+  const width = short && !touch ? MIN_SIZE.width : DEFAULT_SIZE.width;
   const size = preferred ?? { width, height: box.initialHeight };
   const shown = clamp(phone ? { ...size, width: box.max.width } : size, box.max);
   const update = (next: Size) => {

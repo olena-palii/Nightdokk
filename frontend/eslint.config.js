@@ -13,6 +13,22 @@ const noParentImports = {
   message: 'Import from outside the current folder with the @/ alias.',
 };
 
+const newId = {
+  object: 'crypto',
+  property: 'randomUUID',
+  message: 'Use newId from @/domain/newId: a page without HTTPS has no randomUUID.',
+};
+
+const SCREEN_SIZE = ['innerWidth', 'innerHeight', 'outerWidth', 'outerHeight', 'matchMedia', 'visualViewport', 'screen'];
+const FOLLOWS_SCREEN_SIZE = [
+  'src/ui/useMediaQuery.ts',
+  'src/ui/visibleArea.ts',
+  'src/ui/keyboardRoom.ts',
+  'src/ui/AutoGrowTextArea.tsx',
+  'src/features/appearance/appearance.ts',
+];
+const screenSizeMessage = 'Use useMediaQuery from @/ui: a size read once is wrong after the window is resized or the device is turned.';
+
 const testRules = {
   classes: {
     selector: 'CallExpression[callee.property.name="toHaveClass"]',
@@ -86,14 +102,23 @@ export default tseslint.config(
     files: ['src/**/*.{ts,tsx}'],
     plugins: { sonarjs },
     rules: {
-      'no-restricted-properties': [
-        'error',
-        { object: 'crypto', property: 'randomUUID', message: 'Use newId from @/domain/newId: a page without HTTPS has no randomUUID.' },
-      ],
+      'no-restricted-properties': ['error', newId],
       'sonarjs/cognitive-complexity': ['error', 15],
       complexity: ['error', 10],
       'max-depth': ['error', 4],
       'max-params': ['error', 4],
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.*', 'src/test/**', ...FOLLOWS_SCREEN_SIZE],
+    rules: {
+      'no-restricted-globals': ['error', ...SCREEN_SIZE.map((name) => ({ name, message: screenSizeMessage }))],
+      'no-restricted-properties': [
+        'error',
+        newId,
+        ...['window', 'globalThis'].flatMap((object) => SCREEN_SIZE.map((property) => ({ object, property, message: screenSizeMessage }))),
+      ],
     },
   },
   {
