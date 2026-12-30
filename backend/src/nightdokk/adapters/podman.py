@@ -464,7 +464,7 @@ class LocalPodmanNode:
             size = 0
             for line in self._commands.follow(command, COMMAND_SECONDS):
                 if size <= max_bytes:
-                    whole_log.write(line)
+                    whole_log.write(line[: max_bytes + 1 - size])
                 size += len(line.encode())
             whole_log.seek(0)
             yield from whole_log
