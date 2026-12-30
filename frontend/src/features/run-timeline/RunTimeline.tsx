@@ -60,7 +60,7 @@ interface StepLook {
 }
 
 function stepLook(run: Run, step: Step): StepLook {
-  if (step.state === 'waiting' && run.status.state === 'paused_limit') {
+  if (step.state === 'waiting' && run.status.state === 'paused_limit' && !run.archived) {
     return { icon: Timer, bar: 'chart-rest', text: 'text-limit-text', state: 'Waiting for quota' };
   }
   return { ...STEPS[step.state], state: step.state };

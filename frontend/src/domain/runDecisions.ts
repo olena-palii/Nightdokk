@@ -21,7 +21,7 @@ interface EntryBase {
 
 export type JournalEntry = EntryBase & ({ kind: 'decision'; why: string } | { kind: 'blocker' | 'action' });
 export type JournalKind = JournalEntry['kind'];
-export type JournalRun = Pick<Run, 'id' | 'skippedStages' | 'events' | 'loops' | 'elapsedSec' | 'now' | 'status'>;
+export type JournalRun = Pick<Run, 'id' | 'skippedStages' | 'events' | 'loops' | 'elapsedSec' | 'now' | 'status' | 'archived'>;
 
 const SKIP_REASONS: Record<StageId, string> = {
   reproduce: 'The task is not a bug, so there is nothing to reproduce.',
@@ -98,7 +98,7 @@ function loopEntries(run: JournalRun): JournalEntry[] {
 }
 
 function waitingEntry(run: JournalRun): JournalEntry[] {
-  if (run.status.state !== 'waiting_input' || run.events.at(-1)?.kind === 'ask') return [];
+  if (run.archived || run.status.state !== 'waiting_input' || run.events.at(-1)?.kind === 'ask') return [];
   const link = run.status.reason === 'permission' ? { tab: 'chat' as const, label: 'Chat' } : null;
   return [{ id: 'waiting', atMin: minutesIn(run), who: COORDINATOR, kind: 'blocker', what: run.now, result: 'Waiting for you.', link }];
 }

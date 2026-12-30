@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { isReadyForYou, isRequest } from '@/domain/attention';
 import { needsAttention } from '@/domain/format';
 import { ownerMove } from '@/domain/ownerMove';
+import { derivedJournal } from '@/domain/runDecisions';
+import { canCancelRun } from '@/domain/runState';
 import { agentsReply } from '@/features/agents-manager/agentCommands';
 import { describeMerge, describeStuck, needsYou } from '@/features/agents-manager/agentReplies';
 import { createRun } from '@/mocks/createRun';
@@ -56,6 +58,21 @@ describe('an archived session', () => {
         act(() => change(result.current.store));
         expect(result.current.store.runs, name).toEqual(initial);
       }
+    }
+  });
+
+  it('promises nothing and cannot be cancelled once you archive it', () => {
+    const held: Run['status'][] = [...STATUSES, { state: 'paused_limit', resumeAt: '03:18' }];
+    for (const status of held) {
+      const open = { ...archivedSession(status), archived: undefined, now: 'Auto-resumes at 03:18' };
+      const { result } = renderHook(() => useMockRuns([open]));
+      act(() => result.current.store.archiveRun(ID));
+      const [run] = result.current.store.runs;
+      if (!run) throw new Error('No run');
+      expect(run.status, status.state).toEqual(status);
+      expect(canCancelRun(run), status.state).toBe(false);
+      expect(derivedJournal(run).map((entry) => entry.result)).not.toContain('Waiting for you.');
+      if (status.state !== 'paused_user') expect(run.now).toContain('when you archived it');
     }
   });
 

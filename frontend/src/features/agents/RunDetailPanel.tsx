@@ -57,7 +57,7 @@ export function RunDetailPanel({
   const summary = decisionSummary(run, detailTab);
   const content = (
     <>
-      {run.status.state === 'paused_user' ? (
+      {run.status.state === 'paused_user' && !run.archived ? (
         <div className="border-b border-divider bg-surface-subtle px-4 py-3">
           <PausedNote run={run} />
         </div>

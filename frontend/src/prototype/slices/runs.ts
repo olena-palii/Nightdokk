@@ -134,8 +134,15 @@ function cancelled(run: Run, now = 'Cancelled by you'): Run {
   };
 }
 
+const HELD_NOW: Partial<Record<Run['status']['state'], string>> = {
+  paused_limit: 'Paused when you archived it',
+  waiting_input: 'Waiting for your answer when you archived it',
+};
+
 function archived(run: Run): Run {
-  const closed = stopsOnArchive(run) ? cancelled(run, 'Stopped when you archived it') : run;
+  const closed = stopsOnArchive(run)
+    ? cancelled(run, 'Stopped when you archived it')
+    : { ...run, now: HELD_NOW[run.status.state] ?? run.now };
   return { ...closed, archived: true, updatedMinAgo: 0, stream: settleMessages(closed, 'cancelled') };
 }
 
