@@ -45,7 +45,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 
 function TaskSummary({ task, card, typeField }: { task: BoardTask; card: CardProps; typeField: ReactNode }) {
   const { stories, boards } = useBoardsStore();
-  const story = stories.find(({ id }) => id === task.storyId);
+  const story = stories.find(({ id }) => id === task.parentId);
   return (
     <>
       <Fact label="Type">{typeField}</Fact>
@@ -90,7 +90,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function OpenTicketPage({ ticket, onOpenRun }: { ticket: BoardTask | Story; onOpenRun: TaskPageProps['onOpenRun'] }) {
+function OpenTicketPage({ ticket, onOpenRun }: { ticket: BoardTask; onOpenRun: TaskPageProps['onOpenRun'] }) {
   const { getCardProps, columnOf } = useBoardCards({ taskId: undefined, onOpenRun, onOpenDetails: () => undefined });
   const [tab, setTab] = useState<'overview' | 'versions'>('overview');
   const typing = useTicketType(ticket);

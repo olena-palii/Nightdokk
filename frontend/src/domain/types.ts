@@ -377,9 +377,16 @@ export interface Ticket {
   images?: readonly InboxImage[];
   comments?: readonly TaskComment[];
   relatedTo?: readonly string[];
+  type?: TicketType;
+  parentId: string | null;
+  work: TaskWork;
+  priority: Priority | null;
+  waitsFor: readonly string[];
 }
 
 export type Story = Ticket;
+
+export type BoardTask = Ticket;
 
 export interface PlanAnswer {
   question: string;
@@ -412,14 +419,6 @@ export const taskTypes = ['task', 'bug'] as const;
 export type TaskType = (typeof taskTypes)[number];
 
 export type TicketType = TaskType | 'story';
-
-export interface BoardTask extends Ticket {
-  type?: TaskType;
-  storyId: string | null;
-  work: TaskWork;
-  priority: Priority | null;
-  waitsFor: readonly string[];
-}
 
 export interface BoardChatMessage {
   id: string;

@@ -5,7 +5,7 @@ import { isTask } from '@/domain/tickets';
 import { DesignOf } from '@/features/design-parts/DesignLinks';
 import { TypePicker } from '@/features/ticket-type/TypePicker';
 import { useTicketType } from '@/features/ticket-type/useTicketType';
-import type { BoardTask, Story } from '@/domain/types';
+import type { BoardTask } from '@/domain/types';
 import { ItemKey } from '@/features/item-keys/ItemKey';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
 import { TaskComments } from '@/features/task-comments/TaskComments';
@@ -20,7 +20,7 @@ import { DesignPlaces } from './DesignPlaces';
 import { Button, Panel, Tabs, cx, focusRing } from '@/ui';
 
 export interface TaskDetailsProps {
-  ticket: BoardTask | Story;
+  ticket: BoardTask;
   facts: ReactNode;
   onOpenTicket: (id: string) => void;
   onClose: () => void;

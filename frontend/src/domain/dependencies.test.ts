@@ -7,7 +7,7 @@ function task(id: string, waitsFor: string[] = [], boardId = 'gc'): BoardTask {
     id,
     key: id,
     boardId,
-    storyId: null,
+    parentId: null,
     title: id,
     work: { kind: 'human', column: 'backlog' },
     priority: null,

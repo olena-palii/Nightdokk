@@ -7,8 +7,9 @@ import type {
   PrototypeProject,
   ProviderLimit,
   Run,
-  Story,
+  Ticket,
 } from "@/domain/types";
+import { newTicket } from "@/domain/tickets";
 import { NIGHTDOKK_FOLDER, projectPath } from "@/domain/newProject";
 import { CREATED_RUNS } from "./createdRuns";
 import { PLANNING_RUNS } from "./planningRuns";
@@ -94,7 +95,7 @@ export const INITIAL_BOARDS: Board[] = [
   { id: "brd-arch-2", key: "GC-1", projectId: "grand-capital", name: "CSV Parser PoC", archived: true },
 ];
 
-export const INITIAL_STORIES: Story[] = [
+const STORIES: readonly Parameters<typeof newTicket>[0][] = [
   {
     id: "st-1",
     key: "ND-4",
@@ -116,11 +117,13 @@ export const INITIAL_STORIES: Story[] = [
   RELEASE_STORY,
 ];
 
+const INITIAL_STORIES = STORIES.map((story) => newTicket({ ...story, type: "story" }));
+
 const STORY_TASKS: readonly Omit<BoardTask, "boardId">[] = [
-  { id: "tsk-1", key: "ND-5", storyId: "st-1", title: "Centralize light/dark palette tokens", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-111" } },
-  { id: "tsk-2", key: "ND-6", storyId: "st-1", title: "Extract AI Limits header widget", priority: "P2", waitsFor: [], work: { kind: "agent", runId: "run-104" } },
-  { id: "tsk-3", key: "ND-7", storyId: "st-1", title: "Build standalone component gallery", priority: "P1", waitsFor: [], work: { kind: "human", column: "review" } },
-  { id: "tsk-4", key: "ND-8", storyId: "st-1", title: "Add Playwright visual smoke test", priority: "P3", waitsFor: ["tsk-3"], relatedTo: ["tsk-7"], work: { kind: "human", column: "backlog" },
+  { id: "tsk-1", key: "ND-5", parentId: "st-1", title: "Centralize light/dark palette tokens", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-111" } },
+  { id: "tsk-2", key: "ND-6", parentId: "st-1", title: "Extract AI Limits header widget", priority: "P2", waitsFor: [], work: { kind: "agent", runId: "run-104" } },
+  { id: "tsk-3", key: "ND-7", parentId: "st-1", title: "Build standalone component gallery", priority: "P1", waitsFor: [], work: { kind: "human", column: "review" } },
+  { id: "tsk-4", key: "ND-8", parentId: "st-1", title: "Add Playwright visual smoke test", priority: "P3", waitsFor: ["tsk-3"], relatedTo: ["tsk-7"], work: { kind: "human", column: "backlog" },
     versions: [
       { text: "Open the Boards page in a browser and compare it with a saved screenshot.", author: "You", at: "2026-12-08 09:40" },
       { text: "Open every page of the prototype in a browser and compare it with a saved screenshot.\n\n## Done when\n\n- Every page has a screenshot", author: "Coordinator", at: "2026-12-10 16:05" },
@@ -131,39 +134,39 @@ const STORY_TASKS: readonly Omit<BoardTask, "boardId">[] = [
       { id: "cmt-2", kind: "learned", author: "Coordinator", createdMinAgo: 75, text: "Animations made two screenshots of the same page differ. Turning them off in the test fixed it." },
       { id: "cmt-3", kind: "note", author: "You", createdMinAgo: 180, text: "Start with the Boards page, it changes most often." },
     ] },
-  { id: "tsk-6", key: "ND-10", storyId: "st-3", title: "Add Switch contrast in dark mode", priority: null, waitsFor: [], work: { kind: "human", column: "done" } },
-  { id: "tsk-7", key: "ND-11", storyId: "st-3", title: "Add Full-Page Review gallery page", priority: "P2", waitsFor: [], work: { kind: "to_start" } },
-  { id: "tsk-8", key: "ND-13", storyId: "st-4", title: "Render acceptance criteria checklist", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-112" } },
-  { id: "tsk-9", key: "ND-14", storyId: "st-4", title: "Add swipe comparison slider for MockShot", priority: "P3", waitsFor: [], work: { kind: "human", column: "done" } },
-  { id: "tsk-10", key: "ND-15", storyId: "st-4", title: "Highlight P0/P1 findings in decision rail", priority: "P0", waitsFor: [], work: { kind: "agent", runId: "run-107" } },
-  { id: "tsk-11", key: "ND-16", storyId: "st-4", title: "Persist reviewer PR decision state", priority: "P2", waitsFor: ["tsk-8", "tsk-10"], work: { kind: "human", column: "ready" } },
-  { id: "tsk-12", key: "ND-18", storyId: "st-5", title: "Inline reply box for waiting_input runs", priority: "P0", waitsFor: [], work: { kind: "agent", runId: "run-113" } },
-  { id: "tsk-13", key: "ND-19", storyId: "st-5", title: "Quick capture form in top bar", priority: "P2", waitsFor: [], work: { kind: "human", column: "doing" } },
-  { id: "tsk-14", key: "ND-20", storyId: "st-5", title: "Keyboard shortcut for inbox triage", priority: "P3", waitsFor: ["tsk-13"], work: { kind: "to_start" } },
-  { id: "tsk-15", key: "ND-22", storyId: "st-6", title: "Status filter chips for Obsidian notes", priority: null, waitsFor: [], work: { kind: "human", column: "done" } },
-  { id: "tsk-16", key: "ND-23", storyId: "st-6", title: "Track tag recurrence after prevention measure", priority: "P2", waitsFor: [], work: { kind: "human", column: "doing" } },
-  { id: "tsk-17", key: "ND-24", storyId: "st-6", title: "Link knowledge notes to run artifacts", priority: null, waitsFor: ["tsk-15"], work: { kind: "human", column: "backlog" } },
-  { id: "tsk-18", key: "ND-26", storyId: "st-7", title: "Verify VACUUM INTO under concurrent writers", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-102" } },
-  { id: "tsk-19", key: "ND-27", storyId: "st-7", title: "Audit container mount exclusions", priority: "P1", waitsFor: [], work: { kind: "human", column: "ready" } },
-  { id: "tsk-5", key: "GC-5", storyId: "st-2", title: "Reject mixed-currency CSV rows", priority: "P0", waitsFor: [], work: { kind: "agent", runId: "run-103" } },
-  { id: "tsk-20", key: "ND-33", storyId: "st-9", title: "Unify hover colors on secondary buttons", priority: "P4", waitsFor: [], work: { kind: "agent", runId: "run-110" } },
-  { id: "tsk-21", key: "OA-3", storyId: "st-8", title: "Tune chime envelope to prevent clipping", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-101" } },
-  { id: "tsk-22", key: "OA-4", storyId: "st-8", title: "Debounce rapid notification bursts", priority: "P2", waitsFor: [], work: { kind: "agent", runId: "run-108" } },
-  { id: "tsk-23", key: "OA-5", storyId: "st-8", title: "Add volume slider to chime settings", priority: "P3", waitsFor: [], work: { kind: "agent", runId: "run-109" } },
-  { id: "tsk-24", key: "OA-6", storyId: "st-8", title: "Fade out long chimes", priority: null, waitsFor: [], work: { kind: "agent", runId: "run-121" } },
-  { id: "tsk-25", key: "OA-7", storyId: "st-8", title: "Fix chime playing twice on wake", priority: "P0", waitsFor: [], work: { kind: "agent", runId: "run-122" } },
+  { id: "tsk-6", key: "ND-10", parentId: "st-3", title: "Add Switch contrast in dark mode", priority: null, waitsFor: [], work: { kind: "human", column: "done" } },
+  { id: "tsk-7", key: "ND-11", parentId: "st-3", title: "Add Full-Page Review gallery page", priority: "P2", waitsFor: [], work: { kind: "to_start" } },
+  { id: "tsk-8", key: "ND-13", parentId: "st-4", title: "Render acceptance criteria checklist", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-112" } },
+  { id: "tsk-9", key: "ND-14", parentId: "st-4", title: "Add swipe comparison slider for MockShot", priority: "P3", waitsFor: [], work: { kind: "human", column: "done" } },
+  { id: "tsk-10", key: "ND-15", parentId: "st-4", title: "Highlight P0/P1 findings in decision rail", priority: "P0", waitsFor: [], work: { kind: "agent", runId: "run-107" } },
+  { id: "tsk-11", key: "ND-16", parentId: "st-4", title: "Persist reviewer PR decision state", priority: "P2", waitsFor: ["tsk-8", "tsk-10"], work: { kind: "human", column: "ready" } },
+  { id: "tsk-12", key: "ND-18", parentId: "st-5", title: "Inline reply box for waiting_input runs", priority: "P0", waitsFor: [], work: { kind: "agent", runId: "run-113" } },
+  { id: "tsk-13", key: "ND-19", parentId: "st-5", title: "Quick capture form in top bar", priority: "P2", waitsFor: [], work: { kind: "human", column: "doing" } },
+  { id: "tsk-14", key: "ND-20", parentId: "st-5", title: "Keyboard shortcut for inbox triage", priority: "P3", waitsFor: ["tsk-13"], work: { kind: "to_start" } },
+  { id: "tsk-15", key: "ND-22", parentId: "st-6", title: "Status filter chips for Obsidian notes", priority: null, waitsFor: [], work: { kind: "human", column: "done" } },
+  { id: "tsk-16", key: "ND-23", parentId: "st-6", title: "Track tag recurrence after prevention measure", priority: "P2", waitsFor: [], work: { kind: "human", column: "doing" } },
+  { id: "tsk-17", key: "ND-24", parentId: "st-6", title: "Link knowledge notes to run artifacts", priority: null, waitsFor: ["tsk-15"], work: { kind: "human", column: "backlog" } },
+  { id: "tsk-18", key: "ND-26", parentId: "st-7", title: "Verify VACUUM INTO under concurrent writers", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-102" } },
+  { id: "tsk-19", key: "ND-27", parentId: "st-7", title: "Audit container mount exclusions", priority: "P1", waitsFor: [], work: { kind: "human", column: "ready" } },
+  { id: "tsk-5", key: "GC-5", parentId: "st-2", title: "Reject mixed-currency CSV rows", priority: "P0", waitsFor: [], work: { kind: "agent", runId: "run-103" } },
+  { id: "tsk-20", key: "ND-33", parentId: "st-9", title: "Unify hover colors on secondary buttons", priority: "P4", waitsFor: [], work: { kind: "agent", runId: "run-110" } },
+  { id: "tsk-21", key: "OA-3", parentId: "st-8", title: "Tune chime envelope to prevent clipping", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-101" } },
+  { id: "tsk-22", key: "OA-4", parentId: "st-8", title: "Debounce rapid notification bursts", priority: "P2", waitsFor: [], work: { kind: "agent", runId: "run-108" } },
+  { id: "tsk-23", key: "OA-5", parentId: "st-8", title: "Add volume slider to chime settings", priority: "P3", waitsFor: [], work: { kind: "agent", runId: "run-109" } },
+  { id: "tsk-24", key: "OA-6", parentId: "st-8", title: "Fade out long chimes", priority: null, waitsFor: [], work: { kind: "agent", runId: "run-121" } },
+  { id: "tsk-25", key: "OA-7", parentId: "st-8", title: "Fix chime playing twice on wake", priority: "P0", waitsFor: [], work: { kind: "agent", runId: "run-122" } },
   {
     id: "tsk-26",
     key: "OA-8",
-    storyId: "st-8",
+    parentId: "st-8",
     title: "Mute chimes during screen sharing",
     priority: "P2",
     waitsFor: ["tsk-22"],
     work: { kind: "agent", runId: "run-123" },
   },
-  { id: "tsk-29", key: "GC-6", type: "bug", storyId: "st-2", title: "Fix rounding on multi-currency statement exports", priority: "P1", waitsFor: ["tsk-5"], work: { kind: "human", column: "backlog" } },
-  { id: "tsk-27", key: "GC-7", type: "bug", storyId: "st-2", title: "Fix duplicate rows after re-import", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-114" } },
-  { id: "tsk-28", key: "GC-8", storyId: "st-2", title: "Show account names in transfers", priority: "P2", waitsFor: [], work: { kind: "agent", runId: "run-115" } },
+  { id: "tsk-29", key: "GC-6", type: "bug", parentId: "st-2", title: "Fix rounding on multi-currency statement exports", priority: "P1", waitsFor: ["tsk-5"], work: { kind: "human", column: "backlog" } },
+  { id: "tsk-27", key: "GC-7", type: "bug", parentId: "st-2", title: "Fix duplicate rows after re-import", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-114" } },
+  { id: "tsk-28", key: "GC-8", parentId: "st-2", title: "Show account names in transfers", priority: "P2", waitsFor: [], work: { kind: "agent", runId: "run-115" } },
   ...MANAGER_TASKS,
 ];
 
@@ -171,12 +174,14 @@ const BOARD_OF_STORY = new Map(INITIAL_STORIES.map(({ id, boardId }) => [id, boa
 
 export const INITIAL_TASKS: BoardTask[] = [
   ...STORY_TASKS.map((task) => {
-    const boardId = task.storyId ? BOARD_OF_STORY.get(task.storyId) : undefined;
+    const boardId = task.parentId ? BOARD_OF_STORY.get(task.parentId) : undefined;
     if (!boardId) throw new Error(`Task ${task.id} has no board`);
     return { ...task, boardId };
   }),
   ...RELEASE_TASKS,
 ];
+
+export const INITIAL_TICKETS: Ticket[] = [...INITIAL_STORIES, ...INITIAL_TASKS];
 
 export const INITIAL_NOTES: KnowledgeNote[] = [
   {

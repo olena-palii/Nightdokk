@@ -10,14 +10,14 @@ import type { LanesProps } from './layout';
 const NO_STORY = 'no-story';
 
 export function storyLaneIds(stories: readonly Story[], tasks: readonly BoardTask[]): string[] {
-  return [...stories.map(({ id }) => id), ...(tasks.some(({ storyId }) => storyId === null) ? [NO_STORY] : [])];
+  return [...stories.map(({ id }) => id), ...(tasks.some(({ parentId }) => parentId === null) ? [NO_STORY] : [])];
 }
 
 const LOOSE_LANE: Lane = {
   id: NO_STORY,
   kind: 'Tasks',
   title: 'Without a story',
-  holds: (task) => task.storyId === null,
+  holds: (task) => task.parentId === null,
   heading: <h3 className="text-style-subheading min-w-40 flex-1">Without a story</h3>,
 };
 
@@ -27,7 +27,7 @@ export function StoryGrid({
   ...props
 }: LanesProps & { stories: readonly Story[]; onOpenStory: (storyId: string) => void }) {
   const lanes = stories.map((story): Lane => {
-    const holds: Lane['holds'] = (task) => task.storyId === story.id;
+    const holds: Lane['holds'] = (task) => task.parentId === story.id;
     return {
       id: story.id,
       kind: 'Story',

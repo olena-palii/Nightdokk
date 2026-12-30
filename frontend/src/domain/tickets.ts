@@ -3,12 +3,16 @@ import { taskTypes, type BoardTask, type DescriptionVersion, type Story, type Ti
 
 export const TITLE_MAX = 200;
 
-export function isTask(ticket: Ticket): ticket is BoardTask {
-  return 'work' in ticket;
+export function ticketType({ type = 'task' }: Pick<Ticket, 'type'>): TicketType {
+  return type;
 }
 
-export function ticketType(ticket: Ticket): TicketType {
-  return isTask(ticket) ? (ticket.type ?? 'task') : 'story';
+export function isTask(ticket: Pick<Ticket, 'type'>): boolean {
+  return ticketType(ticket) !== 'story';
+}
+
+export function newTicket(fields: Pick<Ticket, 'id' | 'key' | 'boardId' | 'title'> & Partial<Ticket>): Ticket {
+  return { parentId: null, work: { kind: 'human', column: 'backlog' }, priority: null, waitsFor: [], ...fields };
 }
 
 interface TicketLinks {
@@ -18,7 +22,7 @@ interface TicketLinks {
 }
 
 function toStoryRefusal(task: BoardTask, { tasks, stories, issueLinked }: TicketLinks): string | null {
-  const story = stories.find(({ id }) => id === task.storyId);
+  const story = stories.find(({ id }) => id === task.parentId);
   if (story) return `${task.key} is part of ${story.key}. Take it out of that story first.`;
   if (task.work.kind === 'agent') return `An agent works on ${task.key}, so it stays a task.`;
   if (task.work.kind === 'to_start') return `${task.key} is assigned to an agent. Assign it to yourself first.`;
@@ -30,7 +34,7 @@ function toStoryRefusal(task: BoardTask, { tasks, stories, issueLinked }: Ticket
 
 export function typeRefusal(ticket: Ticket, type: TicketType, links: TicketLinks): string | null {
   if (isTask(ticket)) return type === 'story' ? toStoryRefusal(ticket, links) : null;
-  const inside = links.tasks.filter(({ storyId }) => storyId === ticket.id).length;
+  const inside = links.tasks.filter(({ parentId }) => parentId === ticket.id).length;
   if (type === 'story' || inside === 0) return null;
   return `${ticket.key} has ${String(inside)} ${inside === 1 ? 'task' : 'tasks'}. Take them out of the story first.`;
 }
@@ -50,16 +54,6 @@ export function described(ticket: Pick<Ticket, 'versions'>, version: Description
 }
 
 export function storyRefusal(task: BoardTask, story: Story, projectOf: (ticket: Ticket) => string): string | null {
-  if (task.storyId === story.id) return `${task.key} is already part of ${story.key}.`;
+  if (task.parentId === story.id) return `${task.key} is already part of ${story.key}.`;
   return projectOf(task) === projectOf(story) ? null : `${story.key} is in another project than ${task.key}.`;
-}
-
-export function retyped(ticket: Ticket, type: TicketType): BoardTask | Story {
-  const { id, key, boardId, title, versions, files, images, comments, relatedTo } = ticket;
-  const shared = Object.fromEntries(
-    Object.entries({ id, key, boardId, title, versions, files, images, comments, relatedTo }).filter(([, value]) => value !== undefined),
-  ) as unknown as Ticket;
-  if (type === 'story') return shared;
-  if (isTask(ticket)) return { ...ticket, type };
-  return { ...shared, type, storyId: null, work: { kind: 'human', column: 'backlog' }, priority: null, waitsFor: [] };
 }

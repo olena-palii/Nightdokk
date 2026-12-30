@@ -35,7 +35,7 @@ export function FlatColumns({
               {columnTasks.length === 0 ? (
                 <p className="py-6 text-center text-style-caption text-text-faint">Empty</p>
               ) : (
-                columnTasks.map((task) => renderCard(task, storyById.get(task.storyId)?.title))
+                columnTasks.map((task) => renderCard(task, storyById.get(task.parentId)?.title))
               )}
             </div>
           </Panel>

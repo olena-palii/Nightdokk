@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { BoardTask, Story } from '@/domain/types';
+import type { BoardTask } from '@/domain/types';
 import { KeyForm } from '@/features/item-keys/KeyForm';
 import { KeyedRows } from '@/features/item-keys/KeyedRows';
 import { useRefusal } from '@/features/item-keys/useRefusal';
@@ -49,7 +49,7 @@ function AddRelation({ relations }: { relations: readonly Relation[] }) {
   );
 }
 
-export function TaskRelations({ ticket, onOpenTicket }: { ticket: BoardTask | Story; onOpenTicket?: OpenTicket }) {
+export function TaskRelations({ ticket, onOpenTicket }: { ticket: BoardTask; onOpenTicket?: OpenTicket }) {
   const relations = useRelations(ticket, onOpenTicket);
   const present = relations.filter(({ rows }) => rows.length > 0);
   return (

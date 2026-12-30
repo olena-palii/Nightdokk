@@ -83,7 +83,7 @@ export function BoardList({
               </th>
             </tr>
             {tasks.map((task) => (
-              <ListRow key={task.id} item={getCardProps(task)} storyTitle={storyById.get(task.storyId)?.title} />
+              <ListRow key={task.id} item={getCardProps(task)} storyTitle={storyById.get(task.parentId)?.title} />
             ))}
           </TableBody>
         ))}

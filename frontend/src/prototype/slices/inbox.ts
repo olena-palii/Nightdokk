@@ -2,20 +2,11 @@ import { patchById } from '@/domain/lists';
 import { useCallback, useMemo, useState } from 'react';
 import { INITIAL_INBOX } from '@/mocks/mockData';
 import type { NewIdea } from '@/domain/designs';
+import { newTicket } from '@/domain/tickets';
 import type { InboxStore } from '@/store/inbox';
 import { inboxTitle } from '@/domain/inbox';
 import { NOW, TODAY } from '@/domain/today';
-import type {
-  InboxImage,
-  Board,
-  BoardTask,
-  InboxConversion,
-  InboxItem,
-  InboxTarget,
-  IssueRecord,
-  PrototypeProject,
-  Story,
-} from '@/domain/types';
+import type { InboxImage, Board, InboxConversion, InboxItem, InboxTarget, IssueRecord, PrototypeProject, Ticket } from '@/domain/types';
 import type { Setter } from './setter';
 
 interface InboxSources {
@@ -23,7 +14,7 @@ interface InboxSources {
   projects: readonly PrototypeProject[];
   selectedProjectIds: readonly string[];
   boards: readonly Board[];
-  stories: readonly Story[];
+  stories: readonly Ticket[];
   nextKey: (projectId: string) => string;
   addNote: (input: { title: string; projectId: string | null; images?: readonly InboxImage[] }) => string;
   createIdea: (input: NewIdea) => string;
@@ -35,27 +26,23 @@ interface InboxSources {
   setFiledItem: Setter<FiledItem | null>;
   setIssues: Setter<IssueRecord[]>;
   setBoards: Setter<Board[]>;
-  setStories: Setter<Story[]>;
-  setTasks: Setter<BoardTask[]>;
+  setTickets: Setter<Ticket[]>;
 }
 
 function homeForTask(
   project: PrototypeProject,
   { boards, stories, nextKey }: Pick<InboxSources, 'boards' | 'stories' | 'nextKey'>,
   stamp: string,
-): { board: Board; story: Story } {
+): { board: Board; story: Ticket } {
   const board = boards.find((entry) => entry.projectId === project.id && !entry.archived) ?? {
     id: `brd-${stamp}`,
     key: nextKey(project.id),
     projectId: project.id,
     name: `${project.name} Board`,
   };
-  const story = stories.find((entry) => entry.boardId === board.id) ?? {
-    id: `st-${stamp}`,
-    key: nextKey(project.id),
-    boardId: board.id,
-    title: 'Inbox',
-  };
+  const story =
+    stories.find((entry) => entry.boardId === board.id) ??
+    newTicket({ id: `st-${stamp}`, key: nextKey(project.id), boardId: board.id, title: 'Inbox', type: 'story' });
   return { board, story };
 }
 
@@ -73,8 +60,7 @@ function useConvertInboxItem({
   setFiledItem,
   setIssues,
   setBoards,
-  setStories,
-  setTasks,
+  setTickets,
 }: InboxSources) {
   const convertInboxItem = useCallback(
     (id: string, target: InboxTarget) => {
@@ -100,21 +86,8 @@ function useConvertInboxItem({
         const { board, story } = homeForTask(project, { boards, stories, nextKey }, stamp);
         const key = nextKey(project.id);
         setBoards((previous) => (previous.includes(board) ? previous : [...previous, board]));
-        setStories((previous) => (previous.includes(story) ? previous : [...previous, story]));
-        setTasks((previous) => [
-          ...previous,
-          {
-            id: `tsk-${stamp}`,
-            key,
-            boardId: board.id,
-            storyId: story.id,
-            title: text,
-            work: { kind: 'human', column: 'backlog' },
-            priority: null,
-            waitsFor: [],
-            ...withImages(images),
-          },
-        ]);
+        const task = newTicket({ id: `tsk-${stamp}`, key, boardId: board.id, parentId: story.id, title: text, ...withImages(images) });
+        setTickets((previous) => [...previous, ...(previous.includes(story) ? [] : [story]), task]);
         setLastInboxConversion({ text, target, boardId: board.id, place: board.name, images: images.length });
       }
       setFiledItem(takenFrom(inbox, item));
@@ -133,8 +106,7 @@ function useConvertInboxItem({
       setInbox,
       setIssues,
       setLastInboxConversion,
-      setStories,
-      setTasks,
+      setTickets,
       stories,
     ],
   );

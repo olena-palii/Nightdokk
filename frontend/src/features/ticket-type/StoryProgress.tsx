@@ -5,7 +5,7 @@ import { SegmentedMeter } from '@/ui';
 
 export function StoryProgress({ story, columnOf }: { story: Story; columnOf: (task: BoardTask) => BoardColumn }) {
   const { tasks } = useBoardsStore();
-  const inside = tasks.filter(({ storyId }) => storyId === story.id);
+  const inside = tasks.filter(({ parentId }) => parentId === story.id);
   const done = inside.filter((task) => columnOf(task) === 'done').length;
   if (inside.length === 0) return <span className="text-style-caption">No tasks yet</span>;
   return (

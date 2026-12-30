@@ -24,7 +24,7 @@ function TaskPicker({ run, onClose }: { run: Run; onClose: () => void }) {
   const runsById = new Map(runs.map((item) => [item.id, item]));
   const options = tasks.flatMap((task) => {
     if (task.work.kind === 'agent' || boardColumn(task, tasksById, runsById) === 'backlog') return [];
-    const story = stories.find((item) => item.id === task.storyId);
+    const story = stories.find((item) => item.id === task.parentId);
     const board = displayedBoards.find((item) => item.id === task.boardId);
     if (board?.projectId !== run.projectId) return [];
     const fields = [task.id, task.title, story?.title ?? '', board.name];

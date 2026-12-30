@@ -6,7 +6,7 @@ const task = (id: string, column: BoardColumn, waitsFor: string[] = []): BoardTa
   id,
   key: id,
   boardId: 'board',
-  storyId: null,
+  parentId: null,
   title: id,
   priority: null,
   waitsFor,

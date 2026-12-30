@@ -9,7 +9,7 @@ const task: BoardTask = {
   id: 'task',
   key: 'T-1',
   boardId: 'board',
-  storyId: null,
+  parentId: null,
   title: 'Task',
   priority: null,
   waitsFor: [],

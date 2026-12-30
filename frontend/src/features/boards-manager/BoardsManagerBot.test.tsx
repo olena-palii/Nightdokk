@@ -7,7 +7,7 @@ import { BoardsManagerBot } from './BoardsManagerBot';
 
 function AddedTasks() {
   const added = useBoardsStore().tasks.filter((task) => task.title === 'Audit contrast tokens');
-  return <output aria-label="Added tasks">{added.map((task) => task.storyId).join()}</output>;
+  return <output aria-label="Added tasks">{added.map((task) => task.parentId).join()}</output>;
 }
 
 describe('BoardsManagerBot', () => {
