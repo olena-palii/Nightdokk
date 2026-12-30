@@ -16,8 +16,8 @@ import { PriorityPicker } from '@/features/task-priority/PriorityPicker';
 import { TaskRelations } from '@/features/task-relations/TaskRelations';
 import { StatusPicker } from '@/features/task-status/StatusPicker';
 import { TaskTitle } from '@/features/task-title/TaskTitle';
-import { StoryLink } from '@/features/task-type/StoryName';
-import { StoryProgress } from '@/features/ticket-type/StoryProgress';
+import { ParentLink } from '@/features/task-type/ParentName';
+import { PartsProgress } from '@/features/ticket-type/PartsProgress';
 import { TypePicker } from '@/features/ticket-type/TypePicker';
 import { useTicketType } from '@/features/ticket-type/useTicketType';
 import { TicketVersions } from '@/features/ticket-versions/TicketVersions';
@@ -43,10 +43,10 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function TicketSummary({ card, columnOf, typeField }: { card: CardProps; columnOf: Cards['columnOf']; typeField: ReactNode }) {
-  const { stories, boards } = useBoardsStore();
+function TicketSummary({ card, typeField }: { card: CardProps; typeField: ReactNode }) {
+  const { tickets, boards } = useBoardsStore();
   const { task: ticket } = card;
-  const story = stories.find(({ id }) => id === ticket.parentId);
+  const parent = tickets.find(({ id }) => id === ticket.parentId);
   return (
     <>
       <Fact label="Type">{typeField}</Fact>
@@ -55,7 +55,7 @@ function TicketSummary({ card, columnOf, typeField }: { card: CardProps; columnO
       </Fact>
       {isTask(ticket) ? (
         <>
-          <Fact label="Assignee">
+          <Fact label={card.hasParts ? 'Progress' : 'Assignee'}>
             <TaskOwner {...card} />
           </Fact>
           <Fact label="Priority">
@@ -64,15 +64,13 @@ function TicketSummary({ card, columnOf, typeField }: { card: CardProps; columnO
         </>
       ) : (
         <Fact label="Progress">
-          <StoryProgress story={ticket} columnOf={columnOf} />
+          <PartsProgress ticket={ticket} />
         </Fact>
       )}
       <Fact label="Project">
         <ProjectLabel projectId={ticketProjectId(ticket, boards)} />
       </Fact>
-      {isTask(ticket) ? (
-        <Fact label="Story">{story ? <StoryLink story={story} /> : <span className="text-style-caption">None</span>}</Fact>
-      ) : null}
+      <Fact label="Part of">{parent ? <ParentLink parent={parent} /> : <span className="text-style-caption">None</span>}</Fact>
     </>
   );
 }
@@ -87,7 +85,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function OpenTicketPage({ ticket, onOpenRun }: { ticket: BoardTask; onOpenRun: TaskPageProps['onOpenRun'] }) {
-  const { getCardProps, columnOf } = useBoardCards({ taskId: undefined, onOpenRun, onOpenDetails: () => undefined });
+  const { getCardProps } = useBoardCards({ taskId: undefined, onOpenRun, onOpenDetails: () => undefined });
   const [tab, setTab] = useState<'overview' | 'versions'>('overview');
   const typing = useTicketType(ticket);
   const typeField = <TypePicker {...typing} />;
@@ -99,7 +97,7 @@ function OpenTicketPage({ ticket, onOpenRun }: { ticket: BoardTask; onOpenRun: T
       <div className="grid items-start gap-4 @min-[52rem]:grid-cols-[minmax(0,1fr)_22rem]">
         <Panel as="section" aria-label="Details" padding="md" className="@min-[52rem]:col-start-2 @min-[52rem]:row-start-1">
           <dl className="space-y-1">
-            <TicketSummary card={card} columnOf={columnOf} typeField={typeField} />
+            <TicketSummary card={card} typeField={typeField} />
           </dl>
           {isStory ? null : <DesignOf taskIds={[ticket.id]} />}
         </Panel>
@@ -145,8 +143,8 @@ function OpenTicketPage({ ticket, onOpenRun }: { ticket: BoardTask; onOpenRun: T
 }
 
 export function TaskPage({ taskId, backLabel, onBack, onOpenRun }: TaskPageProps) {
-  const { tasks, stories } = useBoardsStore();
-  const ticket = [...tasks, ...stories].find(({ id }) => id === taskId);
+  const { tickets } = useBoardsStore();
+  const ticket = tickets.find(({ id }) => id === taskId);
   return (
     <>
       <BackRow destination={backLabel} onBack={onBack} trailing={<PageHeadTrailing />} />

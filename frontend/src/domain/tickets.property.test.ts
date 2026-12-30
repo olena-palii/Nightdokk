@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
 import { relatedTickets, relationRefusal } from './dependencies';
-import { described, descriptionOf, isTask, newTicket, possibleTypes, storyRefusal, ticketType, typeRefusal } from './tickets';
+import { described, descriptionOf, isTask, newTicket, possibleTypes, ticketType, typeRefusal } from './tickets';
 import type { BoardTask, Story, Ticket } from './types';
 
 const task: BoardTask = {
@@ -82,11 +82,4 @@ it('keeps every changed text of a description, and none that repeats the text be
       expect(descriptionOf(ticket)).toBe((texts.at(-1) ?? '').trim());
     }),
   );
-});
-
-it('refuses a story that already holds the task or belongs to another project', () => {
-  const projectOf = ({ boardId }: { boardId: string }) => boardId;
-  expect(storyRefusal(task, story, projectOf)).toBeNull();
-  expect(storyRefusal({ ...task, parentId: 'story' }, story, projectOf)).toContain('already part of T-2');
-  expect(storyRefusal(task, { ...story, boardId: 'elsewhere' }, projectOf)).toContain('another project');
 });

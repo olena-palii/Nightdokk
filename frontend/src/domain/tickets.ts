@@ -57,7 +57,22 @@ export function described(ticket: Pick<Ticket, 'versions'>, version: Description
   return text === descriptionOf(ticket) ? versions : [...versions, { ...version, text }];
 }
 
-export function storyRefusal(task: BoardTask, story: Story, projectOf: (ticket: Ticket) => string): string | null {
-  if (task.parentId === story.id) return `${task.key} is already part of ${story.key}.`;
-  return projectOf(task) === projectOf(story) ? null : `${story.key} is in another project than ${task.key}.`;
+export type TicketsById = ReadonlyMap<string, Ticket>;
+
+export function parentsOf(ticket: Ticket, ticketsById: TicketsById): Ticket[] {
+  const parent = ticket.parentId === null ? undefined : ticketsById.get(ticket.parentId);
+  return parent ? [parent, ...parentsOf(parent, ticketsById)] : [];
+}
+
+export function laneOf(ticket: Ticket, ticketsById: TicketsById): Ticket | undefined {
+  return parentsOf(ticket, ticketsById).find((parent) => !isTask(parent));
+}
+
+export function putInside(tickets: readonly Ticket[], ticketId: string, parent: Ticket): Ticket[] {
+  const ticketsById = new Map(tickets.map((ticket) => [ticket.id, ticket]));
+  return tickets.map((ticket) => {
+    if (ticket.id === ticketId) return { ...ticket, parentId: parent.id, boardId: parent.boardId };
+    const moves = parentsOf(ticket, ticketsById).some(({ id }) => id === ticketId);
+    return moves ? { ...ticket, boardId: parent.boardId } : ticket;
+  });
 }

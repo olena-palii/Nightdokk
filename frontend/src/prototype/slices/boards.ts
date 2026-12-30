@@ -1,10 +1,10 @@
 import { useCallback, useMemo, useState } from 'react';
-import { runColumn } from '@/domain/tasks';
+import { runColumn, runIdsOf, withoutAgent } from '@/domain/tasks';
 import { ticketBook, withStatusFromParts } from '@/domain/ticketBook';
 import { findByKey } from '@/domain/keys';
 import { newId } from '@/domain/newId';
 import { dependencyRefusal } from '@/domain/dependencies';
-import { addToListOf, removeFromListOf, patchById } from '@/domain/lists';
+import { addToListOf, removeFromListOf, patchById, updateById } from '@/domain/lists';
 import { isTask, newTicket } from '@/domain/tickets';
 import { INITIAL_BOARDS, INITIAL_TICKETS } from '@/mocks/mockData';
 import type { Priority } from '@/domain/priority';
@@ -72,7 +72,7 @@ function useBoardActions({ runs, boards, tickets, nextKey, setBoards, setTickets
       setTickets((previous) => {
         const task = previous.find(({ id }) => id === taskId);
         if (!task || ticketBook(previous, runs).moveRefusal(task, column) !== null) return previous;
-        return patchById(previous, taskId, { work: { kind: 'human', column } });
+        return updateById(previous, taskId, (ticket) => withoutAgent(ticket, { kind: 'human', column }));
       }),
     [runs, setTickets],
   );
@@ -83,16 +83,19 @@ function useBoardActions({ runs, boards, tickets, nextKey, setBoards, setTickets
   );
 
   const addTask = useCallback(
-    (storyId: string, title: string) => {
+    (parentId: string, title: string) => {
       const trimmed = title.trim();
       if (!trimmed) return;
-      const boardId = tickets.find((ticket) => ticket.id === storyId)?.boardId;
-      if (!boardId) throw new Error(`Unknown story ${storyId}`);
+      const parent = tickets.find((ticket) => ticket.id === parentId);
+      if (!parent) throw new Error(`Unknown ticket ${parentId}`);
+      const refusal = ticketBook(tickets, runs).splitRefusal(parent);
+      if (refusal) throw new Error(refusal);
+      const { boardId } = parent;
       const key = nextKey(projectOfBoard(boardId));
       const id = `tsk-${newId()}`;
-      setTickets((previous) => [...previous, newTicket({ id, key, boardId, parentId: storyId, title: trimmed })]);
+      setTickets((previous) => [...previous, newTicket({ id, key, boardId, parentId, title: trimmed })]);
     },
-    [nextKey, projectOfBoard, setTickets, tickets],
+    [nextKey, projectOfBoard, runs, setTickets, tickets],
   );
 
   return useMemo(
@@ -136,13 +139,21 @@ interface WorkSources {
   setTickets: Setter<Ticket[]>;
 }
 
-function refuseWaiting(target: BoardTask, tasks: readonly BoardTask[], runs: readonly Run[]): void {
-  if (ticketBook(tasks, runs).columnOf(target) === 'backlog') throw new Error(`${target.key} still waits for other tasks`);
+function refuseAgent(target: BoardTask, tasks: readonly BoardTask[], runs: readonly Run[]): void {
+  const { columnOf, partsOf } = ticketBook(tasks, runs);
+  if (partsOf(target).length > 0) throw new Error(`${target.key} has parts, and only they can have an agent`);
+  if (columnOf(target) === 'backlog') throw new Error(`${target.key} still waits for other tasks`);
+}
+
+function unlinkedFrom(task: Ticket, run: Run): Ticket {
+  const { work } = task;
+  if (work.kind !== 'agent' || work.runId !== run.id) return { ...task, pastRunIds: task.pastRunIds?.filter((id) => id !== run.id) };
+  return { ...task, work: work.previousWork ?? { kind: 'human', column: runColumn(run) } };
 }
 
 function useTaskWork({ runs, boards, setTickets }: WorkSources) {
   const setTaskWork = useCallback(
-    (taskId: string, work: TaskWork) => setTickets((previous) => patchById(previous, taskId, { work })),
+    (taskId: string, work: TaskWork) => setTickets((previous) => updateById(previous, taskId, (ticket) => withoutAgent(ticket, work))),
     [setTickets],
   );
 
@@ -151,11 +162,10 @@ function useTaskWork({ runs, boards, setTickets }: WorkSources) {
       const run = runs.find((item) => item.id === runId);
       if (!run) throw new Error(`Unknown run ${runId}`);
       setTickets((previous) => {
-        const linked = previous.find(({ work }) => work.kind === 'agent' && work.runId === runId);
+        const linked = previous.find((task) => runIdsOf(task).includes(runId));
         if (taskId === null) {
-          if (!linked || linked.work.kind !== 'agent') throw new Error(`No task linked to ${runId}`);
-          const work: TaskWork = linked.work.previousWork ?? { kind: 'human', column: runColumn(run) };
-          return previous.map((task) => (task === linked ? { ...task, work } : task));
+          if (!linked) throw new Error(`No task linked to ${runId}`);
+          return updateById(previous, linked.id, (task) => unlinkedFrom(task, run));
         }
 
         const target = previous.find((item) => item.id === taskId);
@@ -163,7 +173,7 @@ function useTaskWork({ runs, boards, setTickets }: WorkSources) {
         if (linked || !target || target.work.kind === 'agent' || board?.projectId !== run.projectId) {
           throw new Error(`Cannot link task ${taskId} to run ${runId}`);
         }
-        refuseWaiting(target, previous, runs);
+        refuseAgent(target, previous, runs);
         const work: TaskWork = { kind: 'agent', runId, previousWork: target.work };
         return previous.map((task) => (task === target ? { ...task, work } : task));
       });
@@ -192,7 +202,7 @@ export function useMockBoards({ runs, nextKey }: Pick<WorkSources, 'runs'> & { n
   const actions = useBoardActions({ runs, boards, tickets, nextKey, setBoards, setTickets });
   const dependencies = useTaskDependencies({ boards, tickets, setTickets });
   const work = useTaskWork({ runs, boards, setTickets });
-  const details = useTickets({ boards, tickets, setTickets });
+  const details = useTickets({ runs, boards, tickets, setTickets });
   const store = useMemo<BoardsStore>(
     () => ({ boards, tickets, stories, tasks, ...actions, ...dependencies, ...work, ...details }),
     [boards, tickets, stories, tasks, actions, dependencies, work, details],

@@ -1,15 +1,17 @@
 import { useMemo } from 'react';
-import { circleRefusal, relationRefusal } from '@/domain/dependencies';
+import { partRefusal, relationRefusal } from '@/domain/dependencies';
 import { findByKey } from '@/domain/keys';
 import { newId } from '@/domain/newId';
 import { patchById, updateById, withMember } from '@/domain/lists';
-import { described, isTask, storyRefusal } from '@/domain/tickets';
+import { described, putInside } from '@/domain/tickets';
+import { ticketBook } from '@/domain/ticketBook';
 import { NOW, TODAY } from '@/domain/today';
-import type { Board, TaskCommentKind, Ticket, TicketType } from '@/domain/types';
+import type { Board, Run, TaskCommentKind, Ticket, TicketType } from '@/domain/types';
 import type { Setter } from './setter';
 import { useProjectOfTask } from './useProjectOfTask';
 
 interface TicketSources {
+  runs: readonly Run[];
   boards: readonly Board[];
   tickets: readonly Ticket[];
   setTickets: Setter<Ticket[]>;
@@ -49,7 +51,7 @@ function known(tickets: readonly Ticket[], id: string): Ticket {
 
 const missing = (what: string, key: string) => `No ${what} has the key ${key.trim().toUpperCase()}.`;
 
-function relationActions({ tickets, setTickets }: Omit<TicketSources, 'boards'>) {
+function relationActions({ tickets, setTickets }: Omit<TicketSources, 'boards' | 'runs'>) {
   const edit = ticketEditor(setTickets);
   return {
     relateTicket: (id: string, otherKey: string): string | null => {
@@ -68,30 +70,26 @@ function relationActions({ tickets, setTickets }: Omit<TicketSources, 'boards'>)
   };
 }
 
-function storyActions({ tickets, setTickets }: Omit<TicketSources, 'boards'>, projectOf: (ticket: Ticket) => string) {
+function partActions({ runs, tickets, setTickets }: Omit<TicketSources, 'boards'>, projectOf: (ticket: Ticket) => string) {
   return {
-    putInStory: (taskKey: string, storyKey: string): string | null => {
-      const task = findByKey(tickets.filter(isTask), taskKey);
-      if (!task) return missing('task', taskKey);
-      const story = findByKey(
-        tickets.filter((ticket) => !isTask(ticket)),
-        storyKey,
-      );
-      if (!story) return missing('story', storyKey);
-      const place = { parentId: story.id, boardId: story.boardId };
-      const refusal = storyRefusal(task, story, projectOf) ?? circleRefusal(patchById(tickets, task.id, place), task.id);
+    putInside: (key: string, parentKey: string): string | null => {
+      const ticket = findByKey(tickets, key);
+      if (!ticket) return missing('ticket', key);
+      const parent = findByKey(tickets, parentKey);
+      if (!parent) return missing('ticket', parentKey);
+      const refusal = partRefusal(tickets, projectOf, ticket, parent) ?? ticketBook(tickets, runs).splitRefusal(parent);
       if (refusal) return refusal;
-      setTickets((previous) => patchById(previous, task.id, place));
+      setTickets((previous) => putInside(previous, ticket.id, parent));
       return null;
     },
-    takeOutOfStory: (taskId: string) => setTickets((previous) => patchById(previous, taskId, { parentId: null })),
+    takeOut: (id: string) => setTickets((previous) => patchById(previous, id, { parentId: null })),
   };
 }
 
-export function useTickets({ boards, tickets, setTickets }: TicketSources) {
+export function useTickets({ runs, boards, tickets, setTickets }: TicketSources) {
   const projectOf = useProjectOfTask(boards);
   const details = useMemo(() => detailActions(setTickets), [setTickets]);
   const relations = useMemo(() => relationActions({ tickets, setTickets }), [setTickets, tickets]);
-  const parents = useMemo(() => storyActions({ tickets, setTickets }, projectOf), [projectOf, setTickets, tickets]);
+  const parents = useMemo(() => partActions({ runs, tickets, setTickets }, projectOf), [projectOf, runs, setTickets, tickets]);
   return useMemo(() => ({ ...details, ...relations, ...parents }), [details, parents, relations]);
 }

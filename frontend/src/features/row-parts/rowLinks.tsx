@@ -35,8 +35,8 @@ export function RowLink({
 }
 
 export function TaskKeyLink({ taskId }: { taskId: string }) {
-  const { tasks } = useBoardsStore();
-  const task = tasks.find(({ id }) => id === taskId);
+  const { tickets } = useBoardsStore();
+  const task = tickets.find(({ id }) => id === taskId);
   if (!task) return null;
   return (
     <a

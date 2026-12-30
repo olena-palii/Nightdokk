@@ -12,7 +12,7 @@ export interface BoardsStore {
   unarchiveBoard: (boardId: string) => void;
   addStory: (boardId: string, title: string) => string;
   moveTask: (taskId: string, column: BoardColumn) => void;
-  addTask: (storyId: string, title: string) => void;
+  addTask: (parentId: string, title: string) => void;
   setTaskPriority: (taskId: string, priority: Priority | null) => void;
   addTaskDependency: (taskId: string, dependencyKey: string) => string | null;
   removeTaskDependency: (taskId: string, dependencyId: string) => void;
@@ -25,8 +25,8 @@ export interface BoardsStore {
   relateTicket: (id: string, otherKey: string) => string | null;
   unrelateTicket: (id: string, otherId: string) => void;
   setTicketType: (id: string, type: TicketType) => void;
-  putInStory: (taskKey: string, storyKey: string) => string | null;
-  takeOutOfStory: (taskId: string) => void;
+  putInside: (key: string, parentKey: string) => string | null;
+  takeOut: (id: string) => void;
   setRunTask: (runId: string, taskId: string | null) => void;
   assignTask: (taskId: string, assignee: TaskAssignee) => void;
 }
