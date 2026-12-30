@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { askSuggested } from '@/test/askSuggested';
 import { PrototypeApp } from './PrototypeShell';
 
@@ -172,6 +172,27 @@ describe('the chat with a manager', () => {
     });
     expect(screen.getAllByText(/Keep full 6-decimal precision/)).not.toHaveLength(0);
     expect(screen.queryByText('Manager recommends')).toBeNull();
+  });
+
+  it('listens in the language chosen for the managers, whichever manager it is', () => {
+    const heard: string[] = [];
+    vi.stubGlobal(
+      'webkitSpeechRecognition',
+      class {
+        lang = '';
+        start = () => heard.push(this.lang);
+        stop = () => undefined;
+        abort = () => undefined;
+      },
+    );
+    open('#/manager-setup');
+    pick('Language of the managers', 'Ukrainian');
+    pick('Manager profile', 'Prevention');
+    expect(screen.getByRole('combobox', { name: 'Language of the managers' })).toHaveTextContent('Ukrainian');
+    press('Open Statement import · Manager');
+    press('Start dictation');
+    expect(heard).toEqual(['uk-UA']);
+    vi.unstubAllGlobals();
   });
 
   it('writes your answers to the chat as one message', () => {

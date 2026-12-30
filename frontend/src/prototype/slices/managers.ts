@@ -1,5 +1,13 @@
 import { useMemo, useState } from 'react';
-import { splitAnswers, withDraft, withOwnModel, type LogEntry, type Manager, type ManagerProfile } from '@/domain/managers';
+import {
+  splitAnswers,
+  withDraft,
+  withOwnModel,
+  type LogEntry,
+  type Manager,
+  type ManagerLanguage,
+  type ManagerProfile,
+} from '@/domain/managers';
 import { emojiFor } from '@/domain/emojis';
 import { patchById, updateById } from '@/domain/lists';
 import { newId } from '@/domain/newId';
@@ -53,6 +61,7 @@ export function useMockManagers(onRename: (from: string, to: string) => void) {
   const [profiles, setProfiles] = useState<readonly ManagerProfile[]>(MANAGER_PROFILES);
   const [chosenId, setChosenId] = useState(INITIAL_MANAGERS[0]?.id);
   const [chatOpen, setChatOpen] = useState(false);
+  const [language, setLanguage] = useState<ManagerLanguage>('en');
   const active = managers.filter((manager) => !manager.archivedOn);
   const chosen = active.find(({ id }) => id === chosenId) ?? active[0];
   if (!chosen) throw new Error('The last manager cannot be archived');
@@ -62,6 +71,8 @@ export function useMockManagers(onRename: (from: string, to: string) => void) {
       profiles,
       chosen,
       chatOpen,
+      language,
+      setLanguage,
       advice: RUN_ADVICE,
       chooseManager: setChosenId,
       setChatOpen,
@@ -110,7 +121,7 @@ export function useMockManagers(onRename: (from: string, to: string) => void) {
           })),
         ),
     }),
-    [managers, profiles, chosen, chatOpen, onRename],
+    [managers, profiles, chosen, chatOpen, language, onRename],
   );
   return { store };
 }

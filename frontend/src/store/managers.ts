@@ -1,4 +1,4 @@
-import type { Manager, ManagerProfile, ManagerSettings, RunAdvice } from '@/domain/managers';
+import type { Manager, ManagerLanguage, ManagerProfile, ManagerSettings, RunAdvice } from '@/domain/managers';
 import { createSlice } from './createSlice';
 
 export type NewManager = Pick<Manager, 'name' | 'projectId' | 'boardId' | 'goal'>;
@@ -8,6 +8,8 @@ export interface ManagersStore {
   profiles: readonly ManagerProfile[];
   chosen: Manager;
   chatOpen: boolean;
+  language: ManagerLanguage;
+  setLanguage: (language: ManagerLanguage) => void;
   advice: Readonly<Record<string, RunAdvice>>;
   chooseManager: (id: string) => void;
   setChatOpen: (open: boolean) => void;

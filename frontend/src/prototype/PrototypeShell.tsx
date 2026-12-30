@@ -17,13 +17,14 @@ import { QuickCaptureForm } from '@/features/quick-capture/QuickCaptureForm';
 import { AppShell } from '@/features/app-shell/AppShell';
 import { MapLink } from '@/features/app-shell/MapLink';
 import { DockMark } from '@/ui';
+import { DictationLanguageContext } from '@/ui/Dictation';
 import { agentsRoute, formatRoute, type PrototypeRoute } from '@/domain/route';
 import { ActivePage } from './ActivePage';
 import { useRoutes } from './useRoutes';
 import { useStartPage } from './useStartPage';
 import { useNavGroups } from './useNavGroups';
 import { PrototypeStoreProvider } from './store';
-import type { OwnPage } from '@/domain/managers';
+import { MANAGER_LANGUAGES, type OwnPage } from '@/domain/managers';
 import { useManagersStore } from '@/store/managers';
 import { useProjectsStore } from '@/store/projects';
 import { useLimitsStore } from '@/store/limits';
@@ -68,6 +69,7 @@ function mainClass(route: PrototypeRoute): string {
 function PrototypeShell() {
   const { projects, selectedProjectIds, selectOnlyProject, selectAllProjects } = useProjectsStore();
   const { limits } = useLimitsStore();
+  const { language } = useManagersStore();
   const { captureToInbox } = useInboxStore();
   const { route, navigate, replace, pages } = useRoutes();
   const activeProject = selectedProjectIds.length === 1 ? projects.find(({ id }) => id === selectedProjectIds[0]) : undefined;
@@ -83,53 +85,55 @@ function PrototypeShell() {
   useStartPage(route, navGroups.counts.requests, replace);
 
   return (
-    <AppShell
-      summary={
-        <>
-          <button type="button" onClick={() => navigate(agentsRoute('ready'))}>
-            {navGroups.counts.ready} ready
-          </button>
-          <button type="button" onClick={() => navigate(agentsRoute('requests'))}>
-            {navGroups.counts.requests} requests
-          </button>
-          <button type="button" onClick={() => navigate(agentsRoute('orchestrators'))}>
-            {navGroups.counts.running} running
-          </button>
-          <ConnectedDevicesCount onOpen={() => navigate({ page: 'settings', section: 'remote-access' })} />
-        </>
-      }
-      groups={groups}
-      project={
-        activeProject && {
-          name: activeProject.name,
-          icon: <DockMark icon={projectIcon(activeProject.icon)} label={iconLabel(activeProject.icon)} />,
+    <DictationLanguageContext value={MANAGER_LANGUAGES[language].speech}>
+      <AppShell
+        summary={
+          <>
+            <button type="button" onClick={() => navigate(agentsRoute('ready'))}>
+              {navGroups.counts.ready} ready
+            </button>
+            <button type="button" onClick={() => navigate(agentsRoute('requests'))}>
+              {navGroups.counts.requests} requests
+            </button>
+            <button type="button" onClick={() => navigate(agentsRoute('orchestrators'))}>
+              {navGroups.counts.running} running
+            </button>
+            <ConnectedDevicesCount onOpen={() => navigate({ page: 'settings', section: 'remote-access' })} />
+          </>
         }
-      }
-      footerLinks={<PrototypeLinks />}
-      inbox={<QuickCaptureForm onCapture={captureToInbox} />}
-      tools={
-        <>
-          <ProjectFilterBar
-            projects={projects}
-            selectedIds={selectedProjectIds}
-            onSelectProject={selectOnlyProject}
-            onSelectAll={selectAllProjects}
-          />
+        groups={groups}
+        project={
+          activeProject && {
+            name: activeProject.name,
+            icon: <DockMark icon={projectIcon(activeProject.icon)} label={iconLabel(activeProject.icon)} />,
+          }
+        }
+        footerLinks={<PrototypeLinks />}
+        inbox={<QuickCaptureForm onCapture={captureToInbox} />}
+        tools={
+          <>
+            <ProjectFilterBar
+              projects={projects}
+              selectedIds={selectedProjectIds}
+              onSelectProject={selectOnlyProject}
+              onSelectAll={selectAllProjects}
+            />
 
-          <div className="limits">
-            <AiLimitsBar limits={limits} />
-          </div>
-        </>
-      }
-      pageKey={route.page}
-      pages={pages.map((page) => ({
-        id: page.id,
-        className: mainClass(page.route),
-        content: <ActivePage route={page.route} {...page.navigation} />,
-        scrollResetKey: scrollResetKey(page.route),
-      }))}
-      managers={<ManagerBots route={route} />}
-    />
+            <div className="limits">
+              <AiLimitsBar limits={limits} />
+            </div>
+          </>
+        }
+        pageKey={route.page}
+        pages={pages.map((page) => ({
+          id: page.id,
+          className: mainClass(page.route),
+          content: <ActivePage route={page.route} {...page.navigation} />,
+          scrollResetKey: scrollResetKey(page.route),
+        }))}
+        managers={<ManagerBots route={route} />}
+      />
+    </DictationLanguageContext>
   );
 }
 

@@ -1,5 +1,5 @@
 import { Mic, MicOff } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Button, type ButtonSize } from './Button';
 
@@ -32,11 +32,14 @@ export function appendDictation(draft: string, text: string): string {
   return draft.trim() ? `${draft.trimEnd()} ${spoken}` : spoken;
 }
 
+export const DictationLanguageContext = createContext<string | null>(null);
+
 function useDictation(onText: (text: string) => void) {
   const [listening, setListening] = useState(false);
   const recognition = useRef<Recognition | null>(null);
   const latestOnText = useRef(onText);
   latestOnText.current = onText;
+  const language = useContext(DictationLanguageContext);
   const supported = recognitionConstructor() !== undefined;
 
   const stop = useCallback(() => {
@@ -49,7 +52,7 @@ function useDictation(onText: (text: string) => void) {
     const next = new Constructor();
     next.continuous = true;
     next.interimResults = false;
-    next.lang = navigator.language;
+    next.lang = language ?? navigator.language;
     next.onresult = (event) => {
       for (let index = event.resultIndex; index < event.results.length; index += 1) {
         const result = event.results[index];
@@ -65,7 +68,7 @@ function useDictation(onText: (text: string) => void) {
     recognition.current = next;
     next.start();
     setListening(true);
-  }, []);
+  }, [language]);
 
   useEffect(() => () => recognition.current?.abort(), []);
 

@@ -3,6 +3,7 @@ import type { ManagerProfile } from '@/domain/managers';
 import { SetupHead, type SetupTab } from '@/features/agent-setup/SetupHead';
 import { useManagersStore } from '@/store/managers';
 import { EmptyState, Panel, Select } from '@/ui';
+import { LanguagePanel } from './LanguagePanel';
 import { ProfileBlocks } from './ProfileBlocks';
 
 function ProfileChooser({ profile, onChoose }: { profile: ManagerProfile; onChoose: (name: string) => void }) {
@@ -36,6 +37,7 @@ export function ManagerProfilesView({ back, profileName, onChoose, onTabChange }
     <div className="space-y-6">
       {back}
       <SetupHead tab="managers" subtitle="How every manager with the chosen profile works." onTabChange={onTabChange} />
+      <LanguagePanel />
       {profile ? (
         <>
           <ProfileChooser profile={profile} onChoose={onChoose} />

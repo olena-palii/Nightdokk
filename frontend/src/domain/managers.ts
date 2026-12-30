@@ -64,6 +64,13 @@ export interface PageSkill {
   help: string;
 }
 
+export type ManagerLanguage = 'en' | 'uk';
+
+export const MANAGER_LANGUAGES: Readonly<Record<ManagerLanguage, { label: string; speech: string }>> = {
+  en: { label: 'English', speech: 'en-US' },
+  uk: { label: 'Ukrainian', speech: 'uk-UA' },
+};
+
 export interface ManagerProfile extends ManagerSettings {
   name: string;
   about: string;
