@@ -146,10 +146,22 @@ function useArchiving(setRuns: Setter<Run[]>) {
   );
 }
 
-function useRunControls(setRuns: Setter<Run[]>, nextSessionId: () => string) {
-  const cancelRun = useCallback(
-    (runId: string) => setRuns((previous) => previous.map((run) => (run.id === runId && canCancelRun(run) ? cancelled(run) : run))),
+function useOpenRuns(setRuns: Setter<Run[]>): Setter<Run[]> {
+  return useCallback(
+    (update) =>
+      setRuns((previous) => {
+        const next = typeof update === 'function' ? update(previous) : update;
+        const closed = new Map(previous.filter((run) => run.archived).map((run) => [run.id, run]));
+        return next.map((run) => closed.get(run.id) ?? run);
+      }),
     [setRuns],
+  );
+}
+
+function useRunControls(setRuns: Setter<Run[]>, setOpenRuns: Setter<Run[]>, nextSessionId: () => string) {
+  const cancelRun = useCallback(
+    (runId: string) => setOpenRuns((previous) => previous.map((run) => (run.id === runId && canCancelRun(run) ? cancelled(run) : run))),
+    [setOpenRuns],
   );
 
   const startRun = useCallback(
@@ -163,19 +175,19 @@ function useRunControls(setRuns: Setter<Run[]>, nextSessionId: () => string) {
 
   const pauseRun = useCallback(
     (runId: string) =>
-      setRuns((previous) =>
+      setOpenRuns((previous) =>
         previous.map((run) =>
           run.id === runId && run.status.state === 'running'
             ? { ...reported(run, 'pause'), status: { state: 'paused_user' }, now: 'Paused by you', updatedMinAgo: 0 }
             : run,
         ),
       ),
-    [setRuns],
+    [setOpenRuns],
   );
 
   const resumeRun = useCallback(
     (runId: string) =>
-      setRuns((previous) =>
+      setOpenRuns((previous) =>
         previous.map((run) =>
           run.id === runId && run.status.state === 'paused_user'
             ? {
@@ -188,19 +200,19 @@ function useRunControls(setRuns: Setter<Run[]>, nextSessionId: () => string) {
             : run,
         ),
       ),
-    [setRuns],
+    [setOpenRuns],
   );
 
   const continueRun = useCallback(
     (runId: string) =>
-      setRuns((previous) =>
+      setOpenRuns((previous) =>
         previous.map((run) => {
           if (run.id !== runId) return run;
           const next = continuePastLimit(run);
           return next === run ? run : reported(next, 'continue');
         }),
       ),
-    [setRuns],
+    [setOpenRuns],
   );
 
   const addRunTag = useCallback(
@@ -232,9 +244,10 @@ export function useMockRuns(initialRuns: Run[]) {
     lastNumber.current += 1;
     return sessionId(lastNumber.current);
   }, [initialRuns]);
-  const conversation = useRunConversation(setRuns);
-  const controls = useRunControls(setRuns, nextSessionId);
-  const plans = usePlanDecisions(setRuns);
+  const setOpenRuns = useOpenRuns(setRuns);
+  const conversation = useRunConversation(setOpenRuns);
+  const controls = useRunControls(setRuns, setOpenRuns, nextSessionId);
+  const plans = usePlanDecisions(setOpenRuns);
   const archiveRun = useArchiving(setRuns);
   const store = useMemo<RunsStore>(
     () => ({ runs, agentSessions, archiveRun, ...conversation, ...controls, ...plans }),

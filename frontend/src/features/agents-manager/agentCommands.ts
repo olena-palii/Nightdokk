@@ -28,6 +28,8 @@ interface TargetContext extends AgentsContext {
 
 const COMMAND_RE = /^(reply|log issue|request changes)(?:\s+((?:run|session)-\d+))?:\s*(.+)$/is;
 
+const archivedReply = (run: Run) => `${run.id} is archived and read-only.`;
+
 function sendReply(run: Run, text: string, actions: AgentActions): string {
   if (run.status.state !== 'waiting_input') return `${run.id} is not waiting for an answer.`;
   if (run.status.reason === 'plan_approval') return `${run.id} has a plan to approve. Approve it or ask for a change in its chat.`;
@@ -36,6 +38,7 @@ function sendReply(run: Run, text: string, actions: AgentActions): string {
 }
 
 function runCommand(command: string, run: Run, text: string, actions: AgentActions): string {
+  if (run.archived && command !== 'log issue') return archivedReply(run);
   switch (command) {
     case 'reply':
       return sendReply(run, text, actions);
@@ -73,6 +76,7 @@ function pauseResumeReply(prompt: Prompt, ctx: TargetContext): string | null {
   const action = /^(pause|resume)\b/.exec(prompt.lower)?.[1];
   if (!action) return null;
   if (!ctx.run) return `Open a run first, or name it: "${action} session-57".`;
+  if (ctx.run.archived) return archivedReply(ctx.run);
   return action === 'pause' ? pause(ctx.run, ctx.actions) : resume(ctx.run, ctx.actions);
 }
 
