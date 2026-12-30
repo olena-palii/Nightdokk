@@ -1,6 +1,10 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { isReadyForYou, isRequest } from '@/domain/attention';
+import { needsAttention } from '@/domain/format';
+import { ownerMove } from '@/domain/ownerMove';
 import { agentsReply } from '@/features/agents-manager/agentCommands';
+import { describeMerge, describeStuck, needsYou } from '@/features/agents-manager/agentReplies';
 import { createRun } from '@/mocks/createRun';
 import type { Run } from '@/domain/types';
 import type { RunsStore } from '@/store/runs';
@@ -52,6 +56,18 @@ describe('an archived session', () => {
         act(() => change(result.current.store));
         expect(result.current.store.runs, name).toEqual(initial);
       }
+    }
+  });
+
+  it('is never reported as waiting for you or stuck', () => {
+    const pr = { number: 1, state: 'open', review: 'awaiting_you' } as NonNullable<Run['pr']>;
+    const waiting: Run['status'][] = [...STATUSES, { state: 'failed' }, { state: 'paused_limit', resumeAt: '03:18' }];
+    for (const status of waiting) {
+      const run = { ...archivedSession(status), pr };
+      const reports = [needsAttention(run), isRequest(run), isReadyForYou(run), needsYou(run), ownerMove(run) !== null];
+      expect(reports, status.state).toEqual([false, false, false, false, false]);
+      expect(describeStuck([run]), status.state).toBe('No agent looks stuck.');
+      expect(describeMerge(run), status.state).toBe(`${ID} is archived and read-only.`);
     }
   });
 

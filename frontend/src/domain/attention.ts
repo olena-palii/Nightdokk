@@ -5,7 +5,7 @@ import type { Run } from './types';
 export const isRequest = (run: Run) =>
   isWorkingRun(run) && !run.archived && (run.status.state === 'waiting_input' || run.status.state === 'failed');
 
-export const isReadyForYou = (run: Run) => isWorkingRun(run) && run.pr?.review === 'awaiting_you';
+export const isReadyForYou = (run: Run) => isWorkingRun(run) && !run.archived && run.pr?.review === 'awaiting_you';
 
 export function runTab(run: Run): AgentTab {
   if (isRequest(run)) return 'requests';
