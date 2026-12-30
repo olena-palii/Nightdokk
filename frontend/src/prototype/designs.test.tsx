@@ -275,6 +275,18 @@ describe('the discussion of an idea', () => {
     expect(screen.getByText('Not yet. Approve the design first.')).toBeVisible();
     click('Approve');
     tell('Починай');
+    expect(screen.getByText('Not yet. Choose its board or ticket first.')).toBeVisible();
+    const place = within(screen.getByRole('group', { name: 'Place of the design' }));
+    const choose = (key: string) => {
+      fireEvent.change(place.getByRole('textbox', { name: 'Key of a board or a ticket' }), { target: { value: key } });
+      fireEvent.click(place.getByRole('button', { name: 'Save' }));
+    };
+    fireEvent.click(place.getByRole('button', { name: 'Choose' }));
+    choose('GC-4');
+    expect(place.getByRole('alert')).toHaveTextContent('GC-4 already has the design note-28.');
+    choose('gc-3');
+    expect(place.getByRole('link', { name: 'GC-3 Statement Importer' })).toBeVisible();
+    tell('Починай');
     expect(screen.getByText('I started the work on note-43.')).toBeVisible();
   });
 
@@ -493,6 +505,22 @@ it('keeps the reason of a cancelled idea, and brings the idea back', () => {
   click('Reopen');
   expect(screen.queryByRole('region', { name: 'Why it was cancelled' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Start discussion' })).toBeVisible();
+});
+
+it('closes the form for the place when the design is cancelled, and keeps it closed after Reopen', () => {
+  open('#/designs/note-34');
+  const place = () => within(screen.getByRole('group', { name: 'Place of the design' }));
+  const key = () => place().queryByRole('textbox', { name: 'Key of a board or a ticket' });
+  fireEvent.click(place().getByRole('button', { name: 'Change' }));
+  expect(key()).toBeVisible();
+  click('Cancel design');
+  const dialog = within(screen.getByRole('dialog'));
+  fireEvent.change(dialog.getByRole('textbox', { name: 'Why it was cancelled' }), { target: { value: 'Later.' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancel design' }));
+  expect(key()).not.toBeInTheDocument();
+  click('Reopen');
+  expect(key()).not.toBeInTheDocument();
+  expect(place().getByRole('button', { name: 'Choose' })).toBeVisible();
 });
 
 it('moves the text and the picture of an inbox note into the idea', () => {

@@ -14,6 +14,7 @@ type Seed = Pick<Design, "id" | "title" | "status" | "projectId" | "createdAt"> 
 
 const design = ({ text, ...seed }: Seed): Design => ({
   manager: null,
+  place: null,
   tags: [],
   workedAt: null,
   versions: [{ text, author: seed.manager ?? "You", reason: seed.status === "idea" ? "The idea" : "The first text", at: seed.createdAt }],
@@ -55,7 +56,7 @@ function withHistory(design: Design): Design {
 const DESIGNS: readonly Design[] = [
   MULTI_CURRENCY,
   design({
-    id: "note-12", title: "Reply to a run from the inbox", status: "implemented", projectId: "nightdokk",
+    id: "note-12", title: "Reply to a run from the inbox", status: "implemented", place: { kind: "ticket", id: "st-5" }, projectId: "nightdokk",
     tags: ["area/ui", "feature/inbox"], createdAt: "2026-12-08 10:20",
     text: document({
       Goal: "I answer a waiting run in one place, without looking for it.",
@@ -96,7 +97,7 @@ const DESIGNS: readonly Design[] = [
     closing: { at: "2026-12-06 09:30", text: "The page in the browser already does everything I need on the phone." },
   }),
   design({
-    id: "note-23", title: "Import a statement twice without duplicates", status: "implemented", projectId: "grand-capital", manager: "Statement import",
+    id: "note-23", title: "Import a statement twice without duplicates", status: "implemented", place: { kind: "board", id: "brd-arch-2" }, projectId: "grand-capital", manager: "Statement import",
     tags: ["area/data", "feature/statements"], createdAt: "2026-11-21 11:00",
     text: document({
       Goal: "I can import the same file again and nothing doubles.",
@@ -118,7 +119,7 @@ const DESIGNS: readonly Design[] = [
     closing: { at: "2026-11-26 18:00", text: "Nothing." },
   }),
   design({
-    id: "note-31", title: "Show the review report as a checklist", status: "in_progress", projectId: "nightdokk",
+    id: "note-31", title: "Show the review report as a checklist", status: "in_progress", place: { kind: "ticket", id: "st-4" }, projectId: "nightdokk",
     tags: ["area/ui", "feature/review"], createdAt: "2026-12-10 08:30", workedAt: "2026-12-13 23:20",
     text: CHECKLIST,
     versions: [
@@ -145,7 +146,7 @@ const DESIGNS: readonly Design[] = [
     waves: [{ from: "13 Dec, 09:50", tasks: [{ ticket: "ND-13" }, { ticket: "ND-15" }] }],
   }),
   design({
-    id: "note-34", title: "A container sees only the folders it needs", status: "design", projectId: "nightdokk", manager: "Run reliability",
+    id: "note-34", title: "A container sees only the folders it needs", status: "design", place: { kind: "ticket", id: "st-7" }, projectId: "nightdokk", manager: "Run reliability",
     tags: ["area/infra", "feature/containers"], createdAt: "2026-12-12 14:00",
     text: document({
       Goal: "A run cannot read files of another project, even by mistake.",
@@ -165,7 +166,7 @@ const DESIGNS: readonly Design[] = [
     waves: [{ waitsFor: "your approval", tasks: [{ ticket: "ND-27" }] }],
   }),
   design({
-    id: "note-37", title: "One chime for a burst of notifications", status: "in_progress", projectId: "orbit-audio", manager: "Notification chimes",
+    id: "note-37", title: "One chime for a burst of notifications", status: "in_progress", place: { kind: "ticket", id: "st-8" }, projectId: "orbit-audio", manager: "Notification chimes",
     tags: ["area/ui", "feature/chimes"], createdAt: "2026-12-11 16:45", workedAt: "2026-12-13 23:10",
     text: document({
       Goal: "Ten notifications at once sound like one.",
@@ -183,7 +184,7 @@ const DESIGNS: readonly Design[] = [
     ],
   }),
   design({
-    id: "note-38", title: "Sort the inbox with the keyboard", status: "design", projectId: "nightdokk",
+    id: "note-38", title: "Sort the inbox with the keyboard", status: "design", place: { kind: "ticket", id: "tsk-14" }, projectId: "nightdokk",
     tags: ["area/ui", "feature/inbox"], createdAt: "2026-12-12 20:00",
     text: document({
       Goal: "I sort ten notes from the inbox in a minute.",
