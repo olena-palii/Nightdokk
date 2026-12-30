@@ -10,8 +10,8 @@ import {
 } from '@/domain/managers';
 import { emojiFor } from '@/domain/emojis';
 import { findByKey } from '@/domain/keys';
-import { leadRefusal, withLeader } from '@/domain/managerBoards';
-import { patchById, updateById, withMember } from '@/domain/lists';
+import { leadRefusal, restored, withLeader, withoutBoard } from '@/domain/managerBoards';
+import { patchById, updateById } from '@/domain/lists';
 import { newId } from '@/domain/newId';
 import { TODAY } from '@/domain/today';
 import { DEFAULT_MANAGER_PROFILE, MANAGER_PROFILES, RUN_ADVICE } from '@/mocks/managerProfiles';
@@ -26,8 +26,9 @@ const logged = (entry: Pick<LogEntry, 'by' | 'kind' | 'what' | 'result'>): LogEn
   ...entry,
 });
 
-const startManager = (input: NewManager, managers: readonly Manager[]): Manager => ({
+const startManager = ({ boardIds, ...input }: NewManager, managers: readonly Manager[]): Manager => ({
   ...input,
+  boards: boardIds.map((boardId) => ({ boardId, from: TODAY, to: null })),
   id: newId(),
   emoji: emojiFor(
     input.name,
@@ -105,20 +106,17 @@ export function useMockManagers({ boards, onRename }: ManagerSources) {
         setManagers((current) => patchById(current, id, { archivedOn: TODAY }));
         if (chosen.id === id) setChosenId(managers.find((manager) => manager.id !== id && !manager.archivedOn)?.id);
       },
-      restoreManager: (id) => setManagers((current) => patchById(current, id, { archivedOn: undefined })),
+      restoreManager: (id) => setManagers((current) => updateById(current, id, (manager) => restored(manager, TODAY))),
       leadBoard: (id, boardKey) => {
         const manager = managers.find((item) => item.id === id);
         const board = findByKey(boards, boardKey);
         if (!manager) throw new Error(`Unknown manager ${id}`);
         if (!board) return `No board has the key ${boardKey.trim().toUpperCase()}.`;
         const refusal = leadRefusal(managers, manager, board);
-        if (refusal === null) setManagers((current) => withLeader(current, id, board.id));
+        if (refusal === null) setManagers((current) => withLeader(current, id, board.id, TODAY));
         return refusal;
       },
-      leaveBoard: (id, boardId) =>
-        setManagers((current) =>
-          updateById(current, id, (manager) => ({ ...manager, boardIds: withMember(manager.boardIds, boardId, false) })),
-        ),
+      leaveBoard: (id, boardId) => setManagers((current) => updateById(current, id, (manager) => withoutBoard(manager, boardId, TODAY))),
       draftAnswer: (id, question, draft) =>
         setManagers((current) =>
           updateById(current, id, (manager) => ({ ...manager, questions: withDraft(manager.questions, question, draft) })),

@@ -80,6 +80,7 @@ The plan is computed from statuses, dependencies and the history each time and i
 - You choose the place before the work on the design starts. A cancelled design gives its place up, so another design can take it.
 - A ticket belongs to the nearest design above it: first its parents, then its board.
 - A manager can lead several designs and works on their boards. A ticket belongs to the manager of its design, or to the manager of its board if it has no design.
+- A board has one manager at most at a time. The board and the manager both show who led it before and when, also after another manager takes the board.
 
 ### Rules for actions
 

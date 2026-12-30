@@ -4,15 +4,22 @@ import { INITIAL_DESIGNS } from '@/mocks/designs';
 import { INITIAL_MANAGERS } from '@/mocks/managers';
 import { INITIAL_BOARDS } from '@/mocks/mockData';
 import type { Design } from './designs';
-import { leadRefusal, managerOfBoard, managerOfTicket, withLeader } from './managerBoards';
-import type { Manager } from './managers';
+import { boardIdsOf, leadRefusal, managerOfBoard, managerOfTicket, pastLeads, restored, withLeader, withoutBoard } from './managerBoards';
+import type { BoardLead, Manager } from './managers';
 import { newTicket } from './tickets';
+import { dayBefore } from './today';
 import type { Board } from './types';
 
 const [seedManager] = INITIAL_MANAGERS as [Manager, ...Manager[]];
 const [seedBoard] = INITIAL_BOARDS as [Board, ...Board[]];
 const [seedDesign] = INITIAL_DESIGNS as [Design, ...Design[]];
-const manager = (id: string, boardIds: readonly string[] = []): Manager => ({ ...seedManager, id, name: id, projectId: 'a', boardIds });
+const manager = (id: string, boardIds: readonly string[] = []): Manager => ({
+  ...seedManager,
+  id,
+  name: id,
+  projectId: 'a',
+  boards: boardIds.map((boardId) => ({ boardId, from: '2026-12-01', to: null })),
+});
 const board = (id: string, fields: Partial<Board> = {}): Board => ({
   ...seedBoard,
   id,
@@ -30,31 +37,56 @@ const step = fc.record({
   action: fc.constantFrom('lead' as const, 'leave' as const, 'archive' as const, 'restore' as const),
 });
 
-function follow(
-  managers: readonly Manager[],
-  { name, board: led, action }: { name: string; board: Board; action: string },
-): readonly Manager[] {
+type Step = { name: string; board: Board; action: string };
+
+function follow(managers: readonly Manager[], { name, board: led, action }: Step, today: string): readonly Manager[] {
   const chosen = managers.find(({ id }) => id === name) as Manager;
-  const change = (fields: Partial<Manager>) => managers.map((item) => (item === chosen ? { ...item, ...fields } : item));
-  if (action === 'archive') return change({ archivedOn: '2026-12-13' });
-  if (action === 'restore') return change({ archivedOn: undefined });
-  if (action === 'leave') return change({ boardIds: chosen.boardIds.filter((id) => id !== led.id) });
-  return chosen.archivedOn || leadRefusal(managers, chosen, led) ? managers : withLeader(managers, name, led.id);
+  const change = (changed: Manager) => managers.map((item) => (item === chosen ? changed : item));
+  if (action === 'archive') return change({ ...chosen, archivedOn: chosen.archivedOn ?? today });
+  if (action === 'restore') return change(restored(chosen, today));
+  if (chosen.archivedOn) return managers;
+  if (action === 'leave') return change(withoutBoard(chosen, led.id, today));
+  return leadRefusal(managers, chosen, led) ? managers : withLeader(managers, name, led.id, today);
 }
 
-it('gives a board one manager at most, after any order of leading, leaving, archiving and restoring', () => {
+const has = (list: readonly BoardLead[], { boardId, from, to }: BoardLead) =>
+  list.some((lead) => lead.boardId === boardId && lead.from === from && (to === null || lead.to === to));
+
+it('gives a board one manager at a time, and never forgets who led it and when', () => {
   fc.assert(
     fc.property(fc.array(step, { maxLength: 15 }), (steps) => {
-      const managers = steps.reduce(follow, START);
-      for (const { id } of boards) {
-        const holders = managers.filter(({ boardIds }) => boardIds.includes(id));
-        expect(holders.length).toBeLessThanOrEqual(1);
-        expect(managerOfBoard(managers, id)).toBe(holders.find(({ archivedOn }) => !archivedOn) ?? null);
-      }
-      expect(managers.flatMap(({ boardIds }) => boardIds).filter((id) => id === 'B3' || id === 'B4')).toEqual([]);
+      let managers: readonly Manager[] = START;
+      steps.forEach((item, index) => {
+        const next = follow(managers, item, dayBefore(steps.length - Math.floor(index / 2)));
+        for (const { id, boards: led } of managers) {
+          const kept = next.find((other) => other.id === id)?.boards ?? [];
+          expect(led.every((lead) => has(kept, lead))).toBe(true);
+        }
+        managers = next;
+        for (const { id } of boards) {
+          const holders = managers.filter((other) => boardIdsOf(other).includes(id));
+          expect(holders.length).toBeLessThanOrEqual(1);
+          expect(managerOfBoard(managers, id)).toBe(holders.find(({ archivedOn }) => !archivedOn) ?? null);
+          const past = pastLeads(managers).filter(({ boardId }) => boardId === id);
+          expect(past.every(({ from, to }) => from <= to)).toBe(true);
+          expect(past.every((lead, place) => place === 0 || lead.to <= (past[place - 1]?.from ?? ''))).toBe(true);
+        }
+      });
+      expect(managers.flatMap(boardIdsOf).filter((id) => id === 'B3' || id === 'B4')).toEqual([]);
     }),
     { numRuns: 1000 },
   );
+});
+
+it('ends the time of an archived manager on the day of the archive, and starts a new one when it comes back', () => {
+  const archived: Manager = { ...manager('First', ['B1']), archivedOn: '2026-12-05' };
+  const [taken] = withLeader([archived, manager('Second')], 'Second', 'B1', '2026-12-09');
+  expect(taken?.boards).toEqual([{ boardId: 'B1', from: '2026-12-01', to: '2026-12-05' }]);
+  expect(restored(archived, '2026-12-09').boards).toEqual([
+    { boardId: 'B1', from: '2026-12-01', to: '2026-12-05' },
+    { boardId: 'B1', from: '2026-12-09', to: null },
+  ]);
+  expect(restored(archived, '2026-12-05').boards).toEqual(archived.boards);
 });
 
 it('says why a manager cannot lead a board', () => {

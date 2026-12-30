@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { boardIdsOf } from '@/domain/managerBoards';
 import type { Manager } from '@/domain/managers';
 import { dayHeading } from '@/domain/runDays';
 import type { ManagerTab } from '@/domain/route';
@@ -73,7 +74,7 @@ interface ManagerCardProps extends OpenManager {
 function ManagerCard({ manager, tab, proofId, onTabChange, titleTag: Title, actions }: ManagerCardProps) {
   const { changeEmoji } = useManagersStore();
   const { boards } = useBoardsStore();
-  const led = boards.filter(({ id }) => manager.boardIds.includes(id));
+  const led = boards.filter(({ id }) => boardIdsOf(manager).includes(id));
   return (
     <Panel as="section" aria-label={manager.name} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <header className="space-y-0.5 px-5 pt-4 pb-2">

@@ -28,6 +28,11 @@ export function dayHeading(day: string): { name: string; date: string } {
   return { name: weekday(day), date };
 }
 
+export function periodLabel(from: string, to: string): string {
+  const [first, last] = [dayHeading(from).date, dayHeading(to).date];
+  return first === last ? first : `${first} – ${last}`;
+}
+
 export function finishClock({ updatedMinAgo }: Pick<Run, 'updatedMinAgo'>): string {
   const minute = MINUTES_PER_DAY - 1 - (updatedMinAgo % MINUTES_PER_DAY);
   return [Math.floor(minute / 60), minute % 60].map((part) => String(part).padStart(2, '0')).join(':');

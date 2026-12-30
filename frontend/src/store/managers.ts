@@ -1,7 +1,7 @@
 import type { Manager, ManagerLanguage, ManagerProfile, ManagerSettings, RunAdvice } from '@/domain/managers';
 import { createSlice } from './createSlice';
 
-export type NewManager = Pick<Manager, 'name' | 'projectId' | 'boardIds' | 'goal'>;
+export type NewManager = Pick<Manager, 'name' | 'projectId' | 'goal'> & { boardIds: readonly string[] };
 
 export interface ManagersStore {
   managers: readonly Manager[];

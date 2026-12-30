@@ -8,7 +8,7 @@ const log = (lines: readonly Line[]): LogEntry[] =>
   lines.map(([day, time, by, kind, what, result], index) => ({ id: `log-${String(index)}`, day, time, by, kind, what, result }));
 
 const STATEMENT_IMPORT: Manager = {
-  id: "statement-import", name: "Statement import", emoji: "🏦", projectId: "grand-capital", boardIds: ["brd-2"],
+  id: "statement-import", name: "Statement import", emoji: "🏦", projectId: "grand-capital", boards: [{ boardId: "brd-2", from: "2026-12-04", to: null }],
   goal: "A bank statement in any of three currencies imports without manual fixes.",
   profile: "Feature lead", overrides: { maxRuns: 3 },
   criteria: [
@@ -56,7 +56,7 @@ const STATEMENT_IMPORT: Manager = {
 };
 
 const RUN_RELIABILITY: Manager = {
-  id: "run-reliability", name: "Run reliability", emoji: "🛟", projectId: "nightdokk", boardIds: ["brd-1", "brd-4"],
+  id: "run-reliability", name: "Run reliability", emoji: "🛟", projectId: "nightdokk", boards: [{ boardId: "brd-1", from: "2026-12-10", to: null }, { boardId: "brd-4", from: "2026-12-05", to: null }],
   goal: "A run survives a crash, a slow provider or a full disk without losing work.",
   profile: "Feature lead", overrides: {},
   criteria: [
@@ -82,7 +82,7 @@ const RUN_RELIABILITY: Manager = {
 };
 
 const NOTIFICATION_CHIMES: Manager = {
-  id: "notification-chimes", name: "Notification chimes", emoji: "🔔", projectId: "orbit-audio", boardIds: ["brd-5"],
+  id: "notification-chimes", name: "Notification chimes", emoji: "🔔", projectId: "orbit-audio", boards: [{ boardId: "brd-5", from: "2026-12-07", to: null }],
   goal: "A burst of notifications plays one chime that never clips.",
   profile: "Feature lead", overrides: {},
   criteria: [{ text: "A chime never clips" }, { text: "A burst plays one chime" }, { text: "The volume follows the settings" }],
@@ -112,7 +112,7 @@ interface Permanent {
 
 const permanent = ({ log: lines, ...rest }: Permanent): Manager => ({
   ...rest,
-  projectId: null, boardIds: [], profile: rest.name, overrides: {},
+  projectId: null, boards: [], profile: rest.name, overrides: {},
   log: log(lines),
 });
 
