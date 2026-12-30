@@ -73,6 +73,19 @@ A state only says how the last work ended. In every state you can write the next
 
 This is the state of one agent's session, not of a run. A run has a stage as well: a run in Review waits for your decision, and the sessions of its agents are Done at that time.
 
+### Where each action leads
+
+When an action gets the result "done", the session is saved like this in the same moment:
+
+| Action | The session after it |
+|---|---|
+| Start, reply, or resume | Working |
+| Pause | Paused |
+| End of an answer | Needs you if the agent asked something, else Done |
+| Failure | Failed |
+| Cancel | Cancelled |
+| Archive | Marked as archived. The state is Cancelled if the agent was working, else it stays as it was |
+
 ### Archive
 
 Archived is not a state but a mark, and the only thing that closes a session. An archived session can be read, keeps its last state, and never comes back. To go on with its topic, start a new session.
@@ -147,7 +160,7 @@ After every step, in the database and in Podman's list of labelled containers:
 3. Of all saved actions of a session, at most one is waiting.
 4. Once the archive of a session is carried out, no action of that session is waiting.
 5. Every accepted action is waiting or has a result.
-6. An action has the result "done" only if the session got the state or the mark that the action leads to.
+6. When an action gets the result "done", the session is saved as the table [Where each action leads](#where-each-action-leads) says.
 7. Only a start, a reply, or a resume can have the result "failed".
 8. If a run is Done or Cancelled, each of its sessions got an archive.
 9. A folder with project files belongs to one session, or to the sessions of one run.
