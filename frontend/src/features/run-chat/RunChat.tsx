@@ -12,6 +12,7 @@ import { PlanApproval } from '@/features/task-planning/PlanApproval';
 import { ChatComposer } from './ChatComposer';
 import { ChatLog } from './ChatLog';
 import { conversationMarkdown } from '@/features/chat-export/exportChat';
+import { useManagersStore } from '@/store/managers';
 import { useRunsStore } from '@/store/runs';
 import { canCancelRun } from '@/domain/runState';
 import { useChatDraft } from '@/store/chatDrafts';
@@ -93,6 +94,10 @@ export function RunChat({ run, session, onChanges }: { run: Run; session: boolea
   const promptId = useId();
   const pending = run.status.state === 'waiting_input' && run.question;
 
+  const { managers, advice } = useManagersStore();
+  const given = advice[run.id];
+  const adviser = managers.find(({ id, archivedOn }) => id === given?.managerId && !archivedOn);
+
   const answering = Boolean(pending && !correction);
   const ready = answering ? Boolean(answer.trim()) : Boolean(draft.trim() || files.length);
 
@@ -117,6 +122,7 @@ export function RunChat({ run, session, onChanges }: { run: Run; session: boolea
         targetId={run.id}
         promptId={promptId}
         draft={answer}
+        recommended={given && adviser ? { ...given, by: 'Manager' } : undefined}
         onSelect={(value) => {
           update({ answer: value, correction: false });
           input.current?.focus({ preventScroll: true });

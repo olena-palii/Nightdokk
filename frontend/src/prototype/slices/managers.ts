@@ -4,7 +4,7 @@ import { emojiFor } from '@/domain/emojis';
 import { patchById, updateById } from '@/domain/lists';
 import { newId } from '@/domain/newId';
 import { TODAY } from '@/domain/today';
-import { DEFAULT_MANAGER_PROFILE, MANAGER_PROFILES } from '@/mocks/managerProfiles';
+import { DEFAULT_MANAGER_PROFILE, MANAGER_PROFILES, RUN_ADVICE } from '@/mocks/managerProfiles';
 import { INITIAL_MANAGERS } from '@/mocks/managers';
 import type { ManagersStore, NewManager } from '@/store/managers';
 
@@ -62,6 +62,7 @@ export function useMockManagers(onRename: (from: string, to: string) => void) {
       profiles,
       chosen,
       chatOpen,
+      advice: RUN_ADVICE,
       chooseManager: setChosenId,
       setChatOpen,
       addManager: (input) => {
