@@ -101,15 +101,20 @@ function checkLinks({ tickets, boards }: Stores): void {
 interface Seen {
   key: string;
   column: BoardColumn;
-  openParts: number;
-  parts: number;
+  parts: readonly BoardColumn[];
   blocked: boolean;
 }
 
-function checkStatus({ key, column, openParts, parts, blocked }: Seen): void {
-  if (column === 'done') expect(openParts, `${key} is Done with an open part`).toBe(0);
-  if (parts > 0) {
-    expect(['review', 'done'].includes(column), `${key} has ${String(openParts)} open parts`).toBe(openParts === 0);
+function statusOfParts(parts: readonly BoardColumn[]): BoardColumn {
+  if (parts.some((column) => !['backlog', 'ready'].includes(column))) return 'doing';
+  return parts.includes('ready') ? 'ready' : 'backlog';
+}
+
+function checkStatus({ key, column, parts, blocked }: Seen): void {
+  if (parts.length > 0 && parts.every((part) => part === 'done')) {
+    expect(['review', 'done'], `every part of ${key} is done`).toContain(column);
+  } else if (parts.length > 0) {
+    expect(column, `the parts of ${key} are in ${parts.join(', ')}`).toBe(statusOfParts(parts));
   } else if (column === 'ready' || column === 'backlog') {
     expect(column, `${key} is blocked: ${String(blocked)}`).toBe(blocked ? 'backlog' : 'ready');
   }
@@ -133,12 +138,10 @@ function checkGuarantees(stores: Stores): void {
     const { key } = ticket;
     const column = columnOf(ticket);
     const parts = partsById.get(ticket.id) ?? [];
-    const openParts = parts.filter(({ id }) => open.has(id)).length;
     checkStatus({
       key,
       column,
-      openParts,
-      parts: parts.length,
+      parts: parts.map(columnOf),
       blocked: [ticket, ...parentsOf(ticket, byId)].some(({ waitsFor }) => waitsFor.some((id) => open.has(id))),
     });
     const run = taskRun(ticket, runsById);
