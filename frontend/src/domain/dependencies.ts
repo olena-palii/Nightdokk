@@ -1,4 +1,4 @@
-import type { BoardTask } from './types';
+import type { BoardTask, Ticket } from './types';
 
 export function dependencyRefusal(
   tasks: readonly BoardTask[],
@@ -72,4 +72,14 @@ export function blockedTaskCount(taskId: string, tasks: readonly BoardTask[], is
     }
   }
   return visited.size;
+}
+
+export function relatedTickets(ticket: Ticket, tickets: readonly Ticket[]): Ticket[] {
+  return tickets.filter((other) => ticket.relatedTo?.includes(other.id) || other.relatedTo?.includes(ticket.id));
+}
+
+export function relationRefusal(ticket: Ticket, other: Ticket, tickets: readonly Ticket[]): string | null {
+  if (ticket.id === other.id) return `${ticket.key} cannot be related to itself.`;
+  if (relatedTickets(ticket, tickets).some(({ id }) => id === other.id)) return `${ticket.key} is already related to ${other.key}.`;
+  return null;
 }

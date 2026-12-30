@@ -1,15 +1,16 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button, Input } from '@/ui';
 
 export interface KeyFormProps {
   label: string;
   submitLabel: string;
+  before?: ReactNode;
   refusal: string | null;
   onSubmit: (key: string) => boolean;
   onDraftChange: () => void;
 }
 
-export function KeyForm({ label, submitLabel, refusal, onSubmit, onDraftChange }: KeyFormProps) {
+export function KeyForm({ label, submitLabel, before, refusal, onSubmit, onDraftChange }: KeyFormProps) {
   const [draft, setDraft] = useState('');
   return (
     <div className="space-y-1.5">
@@ -19,6 +20,7 @@ export function KeyForm({ label, submitLabel, refusal, onSubmit, onDraftChange }
           event.preventDefault();
           if (onSubmit(draft)) setDraft('');
         }}>
+        {before}
         <Input
           aria-label={label}
           placeholder="Key, such as GC-12"

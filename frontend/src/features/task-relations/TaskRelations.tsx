@@ -1,0 +1,68 @@
+import { useState } from 'react';
+import type { BoardTask, Story } from '@/domain/types';
+import { KeyForm } from '@/features/item-keys/KeyForm';
+import { KeyedRows } from '@/features/item-keys/KeyedRows';
+import { useRefusal } from '@/features/item-keys/useRefusal';
+import { EmptyState, Select } from '@/ui';
+import { useRelations, type OpenTicket, type Relation } from './useRelations';
+
+function RelationGroup({ relation: { label, about, rows, remove } }: { relation: Relation }) {
+  return (
+    <section aria-label={label}>
+      <h3 className="text-style-subheading">{label}</h3>
+      <p className="mb-1 text-style-caption">{about}</p>
+      <KeyedRows rows={rows} {...(remove ? { removeLabel: remove.label, onRemove: remove.run } : {})} />
+    </section>
+  );
+}
+
+function AddRelation({ relations }: { relations: readonly Relation[] }) {
+  const options = relations.filter(({ add }) => add);
+  const [chosen, setChosen] = useState('');
+  const { refusal, attempt, clear } = useRefusal();
+  const relation = options.find(({ id }) => id === chosen) ?? options.find(({ id }) => id === 'depends-on') ?? options[0];
+  if (!relation) return null;
+  return (
+    <div className="space-y-1.5 border-t border-divider pt-4">
+      <KeyForm
+        label="Key of the ticket"
+        submitLabel="Add"
+        refusal={refusal}
+        onDraftChange={clear}
+        onSubmit={(key) => attempt(relation.add?.(key) ?? null)}
+        before={
+          <Select
+            aria-label="Kind of relation"
+            value={relation.id}
+            options={options.map(({ id, label }) => ({ value: id, label }))}
+            onChange={(id) => {
+              setChosen(id);
+              clear();
+            }}
+            className="w-36"
+          />
+        }
+      />
+      <p className="text-style-caption">{relation.hint}</p>
+    </div>
+  );
+}
+
+export function TaskRelations({ ticket, onOpenTicket }: { ticket: BoardTask | Story; onOpenTicket: OpenTicket }) {
+  const relations = useRelations(ticket, onOpenTicket);
+  const present = relations.filter(({ rows }) => rows.length > 0);
+  return (
+    <div className="space-y-5">
+      {present.length === 0 ? (
+        <EmptyState>No relations yet.</EmptyState>
+      ) : (
+        <div className="space-y-5">
+          {present.map((relation) => (
+            <RelationGroup key={relation.id} relation={relation} />
+          ))}
+        </div>
+      )}
+      <AddRelation relations={relations} />
+    </div>
+  );
+}

@@ -2,6 +2,7 @@ import type { BoardTask, Story } from '@/domain/types';
 import { DesignOf } from '@/features/design-parts/DesignLinks';
 import { TypeIcon } from '@/features/task-type/TypeIcon';
 import { ItemKey } from '@/features/item-keys/ItemKey';
+import { cx, focusRing } from '@/ui';
 import { Lanes, type Lane } from './Lanes';
 import type { LanesProps } from './layout';
 
@@ -19,7 +20,11 @@ const LOOSE_LANE: Lane = {
   heading: <h3 className="text-style-subheading min-w-40 flex-1">Without a story</h3>,
 };
 
-export function StoryGrid({ stories, ...props }: LanesProps & { stories: readonly Story[] }) {
+export function StoryGrid({
+  stories,
+  onOpenStory,
+  ...props
+}: LanesProps & { stories: readonly Story[]; onOpenStory: (storyId: string) => void }) {
   const lanes = stories.map((story): Lane => {
     const holds: Lane['holds'] = (task) => task.storyId === story.id;
     return {
@@ -33,7 +38,14 @@ export function StoryGrid({ stories, ...props }: LanesProps & { stories: readonl
             <TypeIcon type="story" />
             <ItemKey value={story.key} />
           </span>
-          <h3 className="text-style-subheading min-w-40 flex-1 wrap-break-word">{story.title}</h3>
+          <h3 className="text-style-subheading min-w-40 flex-1 wrap-break-word">
+            <button
+              type="button"
+              onClick={() => onOpenStory(story.id)}
+              className={cx('cursor-pointer text-left font-[inherit] hover:underline', focusRing)}>
+              {story.title}
+            </button>
+          </h3>
           <DesignOf taskIds={props.tasks.filter(holds).map(({ id }) => id)} />
         </>
       ),
