@@ -4,7 +4,7 @@ import { INITIAL_DESIGNS } from '@/mocks/designs';
 import { INITIAL_MANAGERS } from '@/mocks/managers';
 import { INITIAL_BOARDS } from '@/mocks/mockData';
 import type { Design } from './designs';
-import { leadRefusal, managerOfBoard, managerOfTicket, restored } from './managerBoards';
+import { leadRefusal, managerOfBoard, managerOfTicket, withLeader } from './managerBoards';
 import type { Manager } from './managers';
 import { newTicket } from './tickets';
 import type { Board } from './types';
@@ -37,9 +37,9 @@ function follow(
   const chosen = managers.find(({ id }) => id === name) as Manager;
   const change = (fields: Partial<Manager>) => managers.map((item) => (item === chosen ? { ...item, ...fields } : item));
   if (action === 'archive') return change({ archivedOn: '2026-12-13' });
-  if (action === 'restore') return restored(managers, name);
+  if (action === 'restore') return change({ archivedOn: undefined });
   if (action === 'leave') return change({ boardIds: chosen.boardIds.filter((id) => id !== led.id) });
-  return chosen.archivedOn || leadRefusal(managers, chosen, led) ? managers : change({ boardIds: [...chosen.boardIds, led.id] });
+  return chosen.archivedOn || leadRefusal(managers, chosen, led) ? managers : withLeader(managers, name, led.id);
 }
 
 it('gives a board one manager at most, after any order of leading, leaving, archiving and restoring', () => {
@@ -47,12 +47,13 @@ it('gives a board one manager at most, after any order of leading, leaving, arch
     fc.property(fc.array(step, { maxLength: 15 }), (steps) => {
       const managers = steps.reduce(follow, START);
       for (const { id } of boards) {
-        const leaders = managers.filter(({ archivedOn, boardIds }) => !archivedOn && boardIds.includes(id));
-        expect(leaders.length).toBeLessThanOrEqual(1);
-        expect(managerOfBoard(managers, id)).toBe(leaders[0] ?? null);
+        const holders = managers.filter(({ boardIds }) => boardIds.includes(id));
+        expect(holders.length).toBeLessThanOrEqual(1);
+        expect(managerOfBoard(managers, id)).toBe(holders.find(({ archivedOn }) => !archivedOn) ?? null);
       }
       expect(managers.flatMap(({ boardIds }) => boardIds).filter((id) => id === 'B3' || id === 'B4')).toEqual([]);
     }),
+    { numRuns: 1000 },
   );
 });
 
