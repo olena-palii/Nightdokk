@@ -213,7 +213,7 @@ flowchart LR
 
 Build `agent-artifacts` on one new module that owns a session's `/artifacts` folder. Today `app/sessions.py`, `app/stream_files.py`, `app/orchestrator_runner.py`, and `app/session_requests.py` each know part of its rules. The module knows which files in the folder are Nightdokk's own, opens a file without following symbolic links, copies the agent's files to the next step, and archives the log. The list of agent files then leaves out Nightdokk's own files without a second copy of their names. `app/retention.py` and `features/local_checks/` stay as they are.
 
-`session-executor`, `saved-cancel`, `saved-endings`, and `saved-starts` are the four steps of one [design](./designs/session-actions.md), which says why, and what must always hold. Nightdokk works after each step, and all guarantees hold after the fourth. The first changes nothing you see and has the highest risk, because it changes the start, the cancel, and the recovery at once. The design waits for approval: do not start before that. Its model is `backend/models/session_action_model.py`. Change both first if the design changes.
+`session-executor`, `saved-cancel`, `saved-endings`, and `saved-starts` are the four steps of one [design](./designs/session-actions.md), which says why, and what must always hold. Nightdokk works after each step, and all guarantees hold after the fourth. The first changes nothing you see and has the highest risk, because it changes the start, the cancel, and the recovery at once. Its model is `backend/models/session_action_model.py`. Change both first if the design changes.
 
 | Feature | What you get | Milestone | Needs | Touches |
 |---|---|---|---|---|
@@ -1161,21 +1161,21 @@ Open-source projects that solve a part of the same problem, compared with this p
 
 **Open**
 
-2. **Estimated prices** for token-only providers: show tokens only, or add an estimate from a versioned price table marked as an estimate? Recommended: tokens only until a comparison needs it.
-3. **Who captures screenshots:** the agent in each round, or a fixed script per project run after each round. Recommended: the script, so rounds compare cleanly. Also decide what runs without UI changes attach instead.
-4. **Context usage:** no provider integration reports it today. Show an approximate value, or leave it out? Recommended: leave it out until it can be measured.
-6. **Managers** (`manager-boards`): which model each role sets, and whose limits they use.
-7. **Agents and skills** (`library`): do their files in the provider's folders stay the source of truth, or does Nightdokk keep the versions? Recommended: the files stay the source, and Nightdokk stores a copy of each version a run used.
-8. **Limits per project** (`limit-settings`): may a project override the global limits? Recommended: yes, but only to tighten them, so a repository cannot raise what you set.
-9. **Default time limit** (`run-budget`): how long a run may work before it asks. Recommended: 2 hours of working time; waiting for you or for a provider limit does not count.
-10. **Where the dictionary comes from** (`vault-design`): the content of the 72 terms of the "AI Dictionary" vault originally comes from a source that is not recorded. Find it before the vault is ever published.
-11. **Coordinator commands** (`coordinator`): how an agent in a container sends its commands to the Control Plane and reaches nothing else. Recommended: a token for each session, valid only for its own run, and a list of commands kept in the Control Plane. The way out of the container is still to be tried, because its network reaches only the proxy.
-12. **Review steps at once** (`review-queue`): how many containers your machine carries. Measure with `resource-usage` first.
-13. **Checks without GitHub** (`pr-status`): a repository without GitHub has no pull request and no CI to wait for. Recommended: say so in the run and ask you whether to continue without Checks, as when the GitHub Actions minutes ran out.
-14. **Login broker** (`login-broker`): which providers let a broker outside the container hold the login. Omnigent does it for a Claude subscription, only when Claude runs through its SDK and without refreshing the token, and has no broker for a ChatGPT subscription or Antigravity. Recommended: try all three first, and build it for Claude alone if the others do not allow it.
-17. **A new run while Podman does not answer:** today it is refused, although runs can wait in a line. Recommended: put it in the line.
-18. **Errors of the provider:** a session waits 10, 30, then 90 seconds and fails at the fourth error in a row, so an outage of a few minutes can end it. For Podman it waits without a limit. Recommended: wait longer.
-19. **When silence is a failure:** 20 minutes without output count as a failure. Should such a session pause instead, and after how long? A failed session can go on with your next message (`saved-endings`), and `run-retry` covers a new try of a failed run or step.
-20. **Uncommitted changes of an agent:** they are deleted with the clone, 7 days after the session or run ends if its commits were fetched, and nothing warns you. Recommended: at least a warning.
-21. **Daily backups:** off until you turn them on. Recommended: on from the start.
-23. **Runs at once:** 3, without a recorded reason. Measure with `resource-usage` first, as for decision 12.
+- **2. Estimated prices** for token-only providers: show tokens only, or add an estimate from a versioned price table marked as an estimate? Recommended: tokens only until a comparison needs it.
+- **3. Who captures screenshots:** the agent in each round, or a fixed script per project run after each round. Recommended: the script, so rounds compare cleanly. Also decide what runs without UI changes attach instead.
+- **4. Context usage:** no provider integration reports it today. Show an approximate value, or leave it out? Recommended: leave it out until it can be measured.
+- **6. Managers** (`manager-boards`): which model each role sets, and whose limits they use.
+- **7. Agents and skills** (`library`): do their files in the provider's folders stay the source of truth, or does Nightdokk keep the versions? Recommended: the files stay the source, and Nightdokk stores a copy of each version a run used.
+- **8. Limits per project** (`limit-settings`): may a project override the global limits? Recommended: yes, but only to tighten them, so a repository cannot raise what you set.
+- **9. Default time limit** (`run-budget`): how long a run may work before it asks. Recommended: 2 hours of working time; waiting for you or for a provider limit does not count.
+- **10. Where the dictionary comes from** (`vault-design`): the content of the 72 terms of the "AI Dictionary" vault originally comes from a source that is not recorded. Find it before the vault is ever published.
+- **11. Coordinator commands** (`coordinator`): how an agent in a container sends its commands to the Control Plane and reaches nothing else. Recommended: a token for each session, valid only for its own run, and a list of commands kept in the Control Plane. The way out of the container is still to be tried, because its network reaches only the proxy.
+- **12. Review steps at once** (`review-queue`): how many containers your machine carries. Measure with `resource-usage` first.
+- **13. Checks without GitHub** (`pr-status`): a repository without GitHub has no pull request and no CI to wait for. Recommended: say so in the run and ask you whether to continue without Checks, as when the GitHub Actions minutes ran out.
+- **14. Login broker** (`login-broker`): which providers let a broker outside the container hold the login. Omnigent does it for a Claude subscription, only when Claude runs through its SDK and without refreshing the token, and has no broker for a ChatGPT subscription or Antigravity. Recommended: try all three first, and build it for Claude alone if the others do not allow it.
+- **17. A new run while Podman does not answer:** today it is refused, although runs can wait in a line. Recommended: put it in the line.
+- **18. Errors of the provider:** a session waits 10, 30, then 90 seconds and fails at the fourth error in a row, so an outage of a few minutes can end it. For Podman it waits without a limit. Recommended: wait longer.
+- **19. When silence is a failure:** 20 minutes without output count as a failure. Should such a session pause instead, and after how long? A failed session can go on with your next message (`saved-endings`), and `run-retry` covers a new try of a failed run or step.
+- **20. Uncommitted changes of an agent:** they are deleted with the clone, 7 days after the session or run ends if its commits were fetched, and nothing warns you. Recommended: at least a warning.
+- **21. Daily backups:** off until you turn them on. Recommended: on from the start.
+- **23. Runs at once:** 3, without a recorded reason. Measure with `resource-usage` first, as for decision 12.

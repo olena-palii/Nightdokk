@@ -20,6 +20,7 @@ CANCEL_KEPT = "an accepted cancel always ends the session as cancelled"
 HANDED_ONCE = "a message is given to an agent at most once"
 CHANGED = "nobody acts on a session that changed meanwhile"
 KEEPS = "a live session keeps its container"
+GIVEN_UP = "an action is never given up because Podman does not answer"
 NEVER_RAN = "a session never ends or waits by a container that never ran"
 WAITS = "nothing waits for ever"
 ONLY_WORKING = "a container runs only in a session that is working"
@@ -46,6 +47,8 @@ class Rule(StrEnum):
     TIME_LIMITS = "every Podman call has a time limit"
     CREATE_THEN_START = "a container is created before it is started"
     REMOVE_CREATED = "a container that never started is removed"
+    START_ONCE = "a container is started at most once"
+    KEEP_TRYING = "only an error that Podman answers with can end the tries"
     CLEANUP = "without an action the executor stops what nobody needs"
 
 
@@ -63,6 +66,7 @@ class Work(NamedTuple):
     action: str = ""
     launch: int = 0
     container: int = 0
+    silent: bool = False
 
 
 class Decision(NamedTuple):
@@ -138,21 +142,23 @@ class Model:
     def has(self, rule: Rule) -> bool:
         return rule in self.rules
 
-    def failed(self, s: State, name: str) -> State:
+    def failed(self, s: State, name: str, *, silent: bool = True) -> State:
         work: Work = getattr(s, name)
         fewer = s._replace(faults=s.faults - 1)
         if work.action and not self.has(Rule.KEPT_ACTION):
             fewer = fewer._replace(action="")
-        gives_up = Work("failed", action=work.action, launch=work.launch)
-        return fewer.works(name, gives_up if work.action == "run" else IDLE)
+        may_give_up = work.action == "run" and not (silent and self.has(Rule.KEEP_TRYING))
+        gives_up = Work("failed", action=work.action, launch=work.launch, silent=silent)
+        return fewer.works(name, gives_up if may_give_up else IDLE)
 
     def calls(self, s: State, name: str, call: Call) -> Iterator[Step]:
         label, worked, late = call
         yield Step(f"{name} {label}", worked)
         if not s.faults:
             return
+        yield Step(f"{name} {label}: refused", self.failed(s, name, silent=False))
         failed = self.failed(s, name)
-        yield Step(f"{name} {label}: refused", failed)
+        yield Step(f"{name} {label}: no answer", failed)
         unknown = failed._replace(containers=worked.containers, broken=worked.broken)
         yield Step(f"{name} {label}: done, but reported as failed", unknown)
         if not self.has(Rule.TIME_LIMITS):
@@ -186,9 +192,10 @@ class Model:
     def _begins_run(self, s: State, live: tuple[int, ...]) -> Work:
         run = Work("create", action="run", launch=s.launch)
         mine: list[int] = []
+        once = self.has(Rule.START_ONCE)
         if self.has(Rule.FIND_BY_ACTION):
             same = [n for n in s.numbers() if s.containers[n - 1].launch == s.launch]
-            known = [n for n in same if s.status(n) in LIVE | RAN]
+            known = [n for n in same if s.status(n) in (RAN if once else LIVE | RAN)]
             mine = sorted(known, key=lambda n: s.status(n) not in RAN)[:1]
         if old := tuple(n for n in live if n not in mine):
             return run._replace(at="stop", todo=old)
@@ -218,6 +225,10 @@ class Model:
     def _tidies(self, s: State, name: str) -> Iterator[Step]:
         work: Work = getattr(s, name)
         number, *rest = work.todo
+        mine = work.action == "run" and s.containers[number - 1].launch == work.launch
+        if mine and self.has(Rule.FIND_BY_ACTION) and s.status(number) in RAN:
+            yield Step(f"{name} finds that {number} has run", s.works(name, IDLE))
+            return
         gone = work.at == "remove" or s.status(number) in {"created", "starting"}
         after = s.is_now(number, "gone" if gone else "stopped")
         after = after.works(name, work._replace(todo=tuple(rest)) if rest else IDLE)
@@ -241,17 +252,16 @@ class Model:
         others = [n for n in s.numbers() if n != number]
         if any(s.status(n) == "running" for n in others):
             started = started.breaks(TWO_AGENTS)
-        if self._was_handed(s, work.launch, number):
+        if self._was_handed(s, work.launch):
             started = started.breaks(HANDED_ONCE)
         started = started.is_now(number, "running")
         then = started.works(name, work._replace(at="save", container=number))
         late = "starting" if split else "coming"
         yield from self.calls(s, name, Call(f"starts {number}", then, late))
 
-    def _was_handed(self, s: State, launch: int, number: int) -> bool:
+    def _was_handed(self, s: State, launch: int) -> bool:
         ran = {"running", "stopped", "ran and gone"}
-        others = (n for n in s.numbers() if n != number)
-        return any(s.containers[n - 1].launch == launch and s.status(n) in ran for n in others)
+        return any(s.containers[n - 1].launch == launch and s.status(n) in ran for n in s.numbers())
 
     def _saves(self, s: State, name: str) -> Iterator[Step]:
         work: Work = getattr(s, name)
@@ -277,9 +287,8 @@ class Model:
         yield Step(f"{name} will try again", over)
         same = s.action == "run" and s.launch == work.launch
         if same or not self.has(Rule.SAME_ACTION):
-            ends = ("failed",) if s.session == "provisioning" else ("paused", "failed")
-            for end in ends:
-                yield Step(f"the tries run out: {end}", over._replace(action=end))
+            ended = over._replace(action="failed")
+            yield Step("the tries run out", ended.breaks(GIVEN_UP) if work.silent else ended)
 
     def closes(self, s: State) -> Iterator[Step]:
         if s.closing:

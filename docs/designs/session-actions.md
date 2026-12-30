@@ -1,6 +1,6 @@
 # One rule for every action on a session
 
-Draft of 2026-12-30, waits for approval. Nothing of it is built yet.
+Approved on 2026-12-30. Nothing of it is built yet.
 
 ## Goal
 
@@ -152,10 +152,12 @@ What an agent had only inside the container, such as a program it installed or a
 | Only the one who started a session archives it | An agent does not know whether you or a review will ask for more |
 | After a restart, the executor first looks for a container with the number of the action that is Waiting | That agent already has the message, so it must not be sent again |
 | A container is created first and started in a second step | A start that Podman finishes late can still be prevented |
+| A container is started at most once. If Podman does not answer a start, the executor looks at the container. If it has run, its agent has the message. If not, it is removed, and a new one is created | Podman can start a stopped container again, and its agent would get the message a second time |
+| Only an error that Podman answers with can end the tries of a start, a reply, or a resume | Your message would otherwise be dropped because Podman was away |
 | In a run, the next agent that can write starts only when the container of the previous one has stopped | Two agents could otherwise change the same files at the same time |
 | Every call to Podman has a time limit | A call that never answers would stop the executor forever |
 
-The last three are already built.
+The last two are already built.
 
 ### Decisions
 
@@ -247,7 +249,7 @@ What "matches" means in 4 is in the table [Session state after each action](#ses
 - A session that nobody archives keeps its files. There is no reminder yet.
 - An agent that failed before its conversation began has nothing to go on with, so the next message fails too.
 - Containers may still run for a while after a cancel is accepted, as long as Podman does not answer. The session shows this.
-- The model covers one session with at most two starts. It leaves out the preparation of the clone, the network, attachments, and a container that somebody removes by hand.
+- The model covers one session with at most two starts. It leaves out the preparation of the clone, the network, attachments, and a container that somebody removes by hand. It assumes that no agent starts and also ends in the moment between the look at a container that has not run and its removal.
 
 ## Acceptance criteria
 
@@ -272,5 +274,5 @@ What "matches" means in 4 is in the table [Session state after each action](#ses
 
 ## Sources
 
-- **[Model of this design](../../backend/models/session_action_model.py).** It tries every order in which the actions and the executor can take their steps, with failures and restarts. It found no broken guarantee, the largest search with about 3 million states. Without any one of its 15 protections it finds a broken one. It shows that the design holds, not that the code will follow it, so the code needs tests of its own.
+- **[Model of this design](../../backend/models/session_action_model.py).** It tries every order in which the actions and the executor can take their steps, with failures and restarts. It found no broken guarantee, the largest search with about 3 million states. Without any one of its 17 protections it finds a broken one. It shows that the design holds, not that the code will follow it, so the code needs tests of its own.
 - **[T3 Code](https://github.com/pingdotgg/t3code).** It saves a command together with everything that has to follow from it, and carries that out afterwards, so a restart loses nothing. The saved action follows the same idea.
