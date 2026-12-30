@@ -113,7 +113,7 @@ A session can be archived at any time. The archive is an action like the others:
 Only the one who started a session archives it, never the agent in it:
 
 - **You**, for a session in which you talk to an agent directly. Until then it stays in the list of active sessions. It has no running container unless its agent works, so an open session only takes up disk space.
-- **The orchestrator**, for the sessions of a run. When a run is Done or Cancelled, the archive of each of its sessions is saved together with the end of the run, so none is forgotten. A run in Review is not over, and a Failed run can be tried again, so their sessions stay open.
+- **The orchestrator**, for the sessions of a run. A run is over when it is Done or Cancelled. Then the archive of each of its sessions is saved together with the end of the run, so none is forgotten. A run in Review still waits for you, and a Failed run can be tried again, so neither is over, and their sessions stay open.
 
 ### Containers
 
@@ -176,40 +176,38 @@ After every step, in the database and in Podman's list of labelled containers:
 1. A session has at most one running container.
 2. A container runs only in a session that is Working.
 3. Of all saved actions of a session, at most one is Waiting.
-4. When the archive of a session is Carried out, no action of that session is Waiting.
-5. While no action of a session is Waiting, the session state matches the latest accepted action.
-6. Only a start, a reply, or a resume can be Given up.
-7. If a run is Done or Cancelled, each of its sessions got an archive.
-8. A folder with project files belongs to one session, or to the sessions of one run.
-9. At most one running container can write to such a folder.
+4. While no action of a session is Waiting, the session state matches the latest accepted action.
+5. If a run is over, each of its sessions got an archive.
+6. A folder with project files belongs to one session, or to the sessions of one run.
+7. At most one running container can write to such a folder.
 
 At every call to Podman:
 
-10. No message is given to an agent a second time.
-11. If a session already has a conversation, each new container continues that conversation.
-12. Each new container of a session gets the same folder with project files as the one before.
-13. The containers of one session are changed one at a time.
-14. The container of a Working session is stopped only if an action of that session is Waiting.
+8. No message is given to an agent a second time.
+9. If a session already has a conversation, each new container continues that conversation.
+10. Each new container of a session gets the same folder with project files as the one before.
+11. The containers of one session are changed one at a time.
+12. The container of a Working session is stopped only if an action of that session is Waiting.
 
 At every change of a session or an action:
 
-15. An action that is no longer Waiting does not change.
-16. An archived session does not change.
-17. A session becomes Done only if its container was started.
-18. A session is archived only by the one who started it.
-19. An archive never becomes Replaced.
-20. A cancel becomes Replaced only when an archive is accepted.
+13. An action that is no longer Waiting does not change.
+14. An archived session and its history do not change.
+15. The end of an answer is accepted only from a container that was started.
+16. A session is archived only by the one who started it.
 
 When Podman and the database answer again and the system has nothing left to do:
 
-21. Every action that was accepted is over: it is no longer Waiting.
-22. Every session that is Working has a running container.
+17. No accepted action is Waiting or missing.
+18. Every accepted archive is Carried out.
+19. Every accepted cancel is Carried out, or Replaced by an archive.
+20. Every session that is Working has a running container.
 
 ### How they are checked
 
-One property test runs the real code with a real database, a fake Podman, and a fake agent. It does random actions in a random order, lets calls fail or answer late, and restarts the system in between. The fake Podman writes down every call, with the conversation that the container was told to continue, its folder, and whether it can write there. After every step the test checks 1 to 20. At the end it stops the failures, lets the system finish what is left, and checks 21 and 22. For 21 it keeps its own list of the actions that were accepted, so it also notices one that disappeared.
+One property test runs the real code with a real database, a fake Podman, and a fake agent. It does random actions in a random order, lets calls fail or answer late, and restarts the system in between. The fake Podman writes down every call, with the conversation that the container was told to continue, its folder, and whether it can write there. After every step the test checks 1 to 16. At the end it stops the failures, lets the system finish what is left, and checks 17 to 20. For that it keeps its own list of the actions that were accepted.
 
-What "matches" means in 5 is in the table [Session state after each action](#session-state-after-each-action). The table describes behavior, so each of its rows also has an ordinary test. Other tests do not repeat the checks of the guarantees. When the property test fails, it prints a short list of steps that breaks a guarantee.
+What "matches" means in 4 is in the table [Session state after each action](#session-state-after-each-action). The table describes behavior, so each of its rows also has an ordinary test. Other tests do not repeat the checks of the guarantees. When the property test fails, it prints a short list of steps that breaks a guarantee.
 
 ## Out of scope
 
