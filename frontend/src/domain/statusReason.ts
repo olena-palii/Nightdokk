@@ -26,12 +26,15 @@ export function statusNote(ticket: Ticket, run: Run | null, { partsOf, columnOf 
   return stoppedNote(ticket, run);
 }
 
+const doneReason = ({ work }: Ticket) => (work.kind === 'agent' ? 'Merged' : 'Closed by you');
+
 function plainReason(ticket: Ticket, run: Run | null, book: Book): string | null {
   const column = book.columnOf(ticket);
-  if (column === 'done') return ticket.work.kind === 'agent' ? 'Merged' : 'Closed by you';
+  const recorded = ticket.history?.at(-1)?.reason ?? null;
+  if (column === 'done') return recorded ?? doneReason(ticket);
   if (run?.status.state === 'cancelled') return ALLOWED;
   if (column === 'backlog' && book.blockersOf(ticket).length > 0) return null;
-  return ticket.history?.at(-1)?.reason ?? null;
+  return recorded;
 }
 
 export function statusReasons(ticket: Ticket, run: Run | null, book: Book): string[] {
