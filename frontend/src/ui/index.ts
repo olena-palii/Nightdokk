@@ -95,7 +95,7 @@ export { AgentIcon } from './AgentIcon';
 export { PageIcon } from './PageIcon';
 export { Glyph } from './Glyph';
 export { InProgressIcon } from './InProgressIcon';
-export { StateMark } from './StateMark';
+export { STATE_ICONS, StateMark } from './StateMark';
 export { TroubleNote } from './TroubleNote';
 export {
   /** @galleryOnly */

@@ -144,13 +144,7 @@
   --token-stage-radius: 3px;
   --token-stage-motion: work-sweep 2.4s ease-in-out infinite;
 
-  --token-icon-stroke: 1.5px;
-  --token-icon-stroke-lucide: 1.75;
-  --token-icon-tone: 0;
-  --token-icon-cap: round;
-  --token-icon-join: round;
-  --token-icon-sharp: none;
-  --token-icon-soft: inline;
+  --token-icon-stroke: 1.75;
 
   --token-bar-height: 0.3125rem;
   --token-bar-edge: 0px;
