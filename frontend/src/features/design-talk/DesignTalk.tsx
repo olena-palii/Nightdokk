@@ -3,6 +3,7 @@ import { STATUS_LABELS } from '@/features/design-parts/labels';
 import { useChatLog } from '@/features/manager-chat/useChatLog';
 import { useChatsStore } from '@/store/chats';
 import { useDesignsStore } from '@/store/designs';
+import { useManagersStore } from '@/store/managers';
 import { FloatingChat } from '@/ui';
 import { designReply, greeting, waitsForReason } from './designReplies';
 
@@ -19,6 +20,7 @@ const KEEP = { label: 'Keep it', prompt: 'Keep it' };
 export function DesignTalk({ design, open, onOpenChange }: DesignTalkProps) {
   const { write, moveTo } = useDesignsStore();
   const title = design.manager ?? design.title;
+  const lead = useManagersStore().managers.find(({ name }) => name === design.manager);
   const thread = `design:${design.id}`;
   const lastReply = useChatsStore().managerChatThreads[thread]?.at(-1)?.text;
   const { messages, send } = useChatLog(thread, (prompt) =>
@@ -34,6 +36,7 @@ export function DesignTalk({ design, open, onOpenChange }: DesignTalkProps) {
     <FloatingChat
       title={title}
       author={MANAGER}
+      emoji={lead?.emoji}
       subtitle={`Manager, ${design.id}`}
       badgeLabel={STATUS_LABELS[design.status]}
       badgeTone="quiet"

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { managerName, type WorkspacePage } from '@/ui';
+import type { WorkspacePage } from '@/ui';
 import { WORKSPACE_PAGES } from '@/ui/pageRegistry';
 import { PrototypeApp } from './PrototypeShell';
 
@@ -24,14 +24,9 @@ const MAP_ENTRIES: Record<string, WorkspacePage> = {
 
 const ONLY_ON_MAP: Record<string, WorkspacePage> = { 'Agent setup': 'stages', 'Manager setup': 'manager-setup', Settings: 'settings' };
 
-const MANAGERS = [
-  { hash: '#/knowledge', name: 'Knowledge Manager' },
-  { hash: '#/inbox', name: 'Inbox Manager' },
-  { hash: '#/agents/orchestrators', name: 'Agents Manager' },
-  { hash: '#/boards', name: 'Boards Manager' },
-  { hash: '#/issues/tags', name: 'Prevention Manager' },
-  { hash: '#/experiments', name: 'Experiment Manager' },
-] as const;
+const PAGES_WITH_CHAT = ['#/knowledge', '#/inbox', '#/agents/orchestrators', '#/issues/issues', '#/statistics/efficiency', '#/managers'];
+
+const emojisOf = (element: HTMLElement) => [...element.querySelectorAll('[data-emoji]')].map((face) => face.getAttribute('data-emoji'));
 
 const agentIcons = (element: HTMLElement) => element.querySelectorAll('.agent-icon').length;
 
@@ -106,26 +101,18 @@ describe('page icons and the agent icon', () => {
     expect(agentIcons(banner)).toBe(0);
   });
 
-  it.each(MANAGERS)('shows the agent icon of the $name in the footer, the drawer head and its messages', ({ hash, name }) => {
+  it.each(PAGES_WITH_CHAT)('shows the chosen manager in the footer, the drawer head and its messages on %s', (hash) => {
     window.location.hash = hash;
     render(<PrototypeApp />);
-    const launcher = screen.getByRole('button', { name: `Open ${name}` });
-    expect(agentIcons(launcher)).toBe(1);
-    fireEvent.click(launcher);
-    const drawer = screen.getByRole('dialog', { name });
-    expect(agentIcons(drawer)).toBeGreaterThanOrEqual(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Open Statement import · Manager' }));
+    fireEvent.click(screen.getByRole('combobox', { name: 'Manager to talk to' }));
+    fireEvent.click(screen.getByRole('option', { name: /^Run reliability/ }));
+    expect(emojisOf(screen.getByRole('button', { name: 'Open Run reliability · Manager' }))).toEqual(['🛟']);
+    expect(emojisOf(screen.getByRole('dialog', { name: 'Run reliability · Manager' }))).toEqual(['🛟', '🛟']);
   });
 
   it('lists every page of the registry in the Map', () => {
     expect([...WORKSPACE_PAGES].sort()).toEqual(Object.values({ ...MAP_ENTRIES, ...ONLY_ON_MAP }).sort());
-  });
-
-  it('shows no manager button on a page without a manager', () => {
-    window.location.hash = '#/statistics/overview';
-    render(<PrototypeApp />);
-    expect(() => managerName('statistics')).toThrow();
-    expect(screen.queryByRole('button', { name: /^Open .* Manager$/ })).toBeNull();
-    expect(document.querySelector('.manager-launcher')?.childElementCount).toBe(0);
   });
 
   it('shows the agent icon in the chat of a run and none in the table', () => {

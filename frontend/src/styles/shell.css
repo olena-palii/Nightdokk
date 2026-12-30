@@ -501,6 +501,7 @@
   white-space: nowrap;
 }
 @container manager (width < 420px) {
+  .chat-attach-label,
   .manager-badge {
     display: none;
   }
@@ -509,6 +510,8 @@
   .manager-head {
     padding-block: 0.375rem;
   }
+}
+@container manager (height < 420px) {
   .manager-chips {
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -675,7 +678,7 @@
   .workspace-tools {
     gap: 0.5rem;
   }
-  .chat-launcher > span {
+  .chat-launcher > span:not([data-emoji]) {
     display: none;
   }
 }

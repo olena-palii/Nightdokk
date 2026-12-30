@@ -1,10 +1,10 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { askSuggested } from '@/test/askSuggested';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { useBoardsStore } from '@/store/boards';
 import { useInboxStore } from '@/store/inbox';
 import { InboxManagerBot } from './InboxManagerBot';
-import { askSuggested } from '@/test/askSuggested';
 
 function Stored() {
   const { boards, stories, tasks } = useBoardsStore();
@@ -37,14 +37,14 @@ describe('InboxManagerBot', () => {
       </PrototypeStoreProvider>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open Inbox Manager' }));
-    expect(screen.getByRole('dialog', { name: 'Inbox Manager' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Open Statement import · Manager' }));
+    expect(screen.getByRole('dialog', { name: 'Statement import · Manager' })).toBeInTheDocument();
 
     askSuggested('Summarize inbox');
     expect(screen.getByText(/2 inbox items waiting:/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Close Inbox Manager' }));
-    expect(screen.queryByRole('dialog', { name: 'Inbox Manager' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close Statement import · Manager' }));
+    expect(screen.queryByRole('dialog', { name: 'Statement import · Manager' })).not.toBeInTheDocument();
   });
 
   it('auto-triages the top inbox item and creates boards or stories on command', () => {
@@ -60,7 +60,7 @@ describe('InboxManagerBot', () => {
     expect(stored('Inbox')).toEqual(['inb-2']);
     expect(stored('Tasks')).toContain('Add keyboard shortcut (Cmd+K) for quick feature-flag toggle in dev mode');
 
-    const input = screen.getByLabelText('Ask Inbox Manager');
+    const input = screen.getByLabelText('Ask Statement import · Manager');
     fireEvent.change(input, { target: { value: 'create board: Security Audit' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
 

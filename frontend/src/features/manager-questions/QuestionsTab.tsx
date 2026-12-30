@@ -1,12 +1,14 @@
 import { useId } from 'react';
-import { questionText, splitAnswers, type Manager, type OpenQuestion } from '@/domain/managers';
+import { questionText, splitAnswers, type Answer, type Manager, type OpenQuestion } from '@/domain/managers';
 import { QuestionPrompt } from '@/features/agent-question/QuestionPrompt';
+import { useChatLog } from '@/features/manager-chat/useChatLog';
 import { RecordText } from '@/features/record-text/RecordText';
 import { useManagersStore } from '@/store/managers';
 import { AutoGrowTextArea, Button, EmptyState } from '@/ui';
 import { DictationButton, appendDictation } from '@/ui/Dictation';
 
 const counted = (count: number) => `${String(count)} ${count === 1 ? 'answer' : 'answers'}`;
+const messageOf = (answers: readonly Answer[]) => answers.map(({ question, answer }) => `${question}\n${answer}`).join('\n\n');
 
 function QuestionForm({ manager, item, onDraft }: { manager: Manager; item: OpenQuestion; onDraft: (draft: string) => void }) {
   const promptId = useId();
@@ -40,6 +42,11 @@ function QuestionForm({ manager, item, onDraft }: { manager: Manager; item: Open
 export function QuestionsTab({ manager }: { manager: Manager }) {
   const { draftAnswer, answerQuestions } = useManagersStore();
   const { answers } = splitAnswers(manager.questions);
+  const { send } = useChatLog(manager.id, () => `Thank you. I have your ${counted(answers.length)} and look at the plan again.`);
+  const sendAll = () => {
+    send(messageOf(answers));
+    answerQuestions(manager.id);
+  };
   if (manager.archivedOn) return <EmptyState>An archived manager waits for no answers.</EmptyState>;
   if (manager.questions.length === 0) return <EmptyState>No open questions.</EmptyState>;
   return (
@@ -55,10 +62,10 @@ export function QuestionsTab({ manager }: { manager: Manager }) {
         ))}
       </ol>
       <div className="flex flex-wrap items-center gap-3">
-        <Button variant="primary" disabled={answers.length === 0} onClick={() => answerQuestions(manager.id)}>
+        <Button variant="primary" disabled={answers.length === 0} onClick={sendAll}>
           {answers.length === 0 ? 'Send answers' : `Send ${counted(answers.length)}`}
         </Button>
-        <span className="text-style-caption">The manager gets them together.</span>
+        <span className="text-style-caption">The manager gets them together, in one message.</span>
       </div>
     </div>
   );

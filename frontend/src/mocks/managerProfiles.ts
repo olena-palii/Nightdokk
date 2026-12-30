@@ -15,6 +15,7 @@ export const MANAGER_PROFILES: readonly ManagerProfile[] = [
       { what: "Send a run back", rule: "itself" },
     ],
     wakes: "You write, a run asks a question, or a run ends",
+    opensOn: [],
   },
   {
     name: "Documentation",
@@ -23,6 +24,7 @@ export const MANAGER_PROFILES: readonly ManagerProfile[] = [
     agent: "docs-keeper", skills: ["repo-search", "manager-records"], routingSkill: "run-routing",
     actions: [{ what: "Start a run that fixes the docs", rule: "itself" }],
     wakes: "A pull request merges, and every Friday",
+    opensOn: [],
   },
   {
     name: "Prevention",
@@ -31,5 +33,6 @@ export const MANAGER_PROFILES: readonly ManagerProfile[] = [
     agent: "prevention-lead", skills: ["manager-records"], routingSkill: "run-routing",
     actions: [{ what: "Start an experiment", rule: "asks" }],
     wakes: "Every Monday",
+    opensOn: ["Prevention", "Experiments"],
   },
 ];

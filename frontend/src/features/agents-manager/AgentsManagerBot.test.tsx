@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { askSuggested } from '@/test/askSuggested';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { AgentsManagerBot } from './AgentsManagerBot';
-import { askSuggested } from '@/test/askSuggested';
 
 function renderBot(activeRunId: string | null) {
   render(
@@ -13,7 +13,7 @@ function renderBot(activeRunId: string | null) {
 }
 
 function ask(text: string) {
-  fireEvent.change(screen.getByLabelText('Ask Agents Manager'), { target: { value: text } });
+  fireEvent.change(screen.getByLabelText('Ask Statement import · Manager'), { target: { value: text } });
   fireEvent.click(screen.getByRole('button', { name: 'Send' }));
 }
 
@@ -21,7 +21,6 @@ describe('AgentsManagerBot', () => {
   it('answers about all agents and replies to a named run', () => {
     renderBot(null);
     expect(screen.getByText('15 need you')).toBeInTheDocument();
-    expect(screen.getByText('4 running · 15 need you')).toBeInTheDocument();
 
     askSuggested('Costs');
     expect(screen.getByText(/Close to its limit: run-102/)).toBeInTheDocument();

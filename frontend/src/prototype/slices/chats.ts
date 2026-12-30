@@ -4,7 +4,7 @@ import type { ChatsStore } from '@/store/chats';
 import type { FloatingChatMessage } from '@/ui';
 
 function useBoardChat() {
-  const [boardChatThreads, setBoardChatThreads] = useState<Record<string, BoardChatMessage[]>>({
+  const [boardChatThreads] = useState<Record<string, BoardChatMessage[]>>({
     'brd-3': [
       {
         id: 'm-init-brd-3',
@@ -25,21 +25,6 @@ function useBoardChat() {
     'brd-2': 1,
   });
 
-  const appendBoardChat = useCallback((threadKey: string, userText: string, assistantText: string) => {
-    const stamp = String(Date.now());
-    setBoardChatThreads((previous) => {
-      const current = previous[threadKey] ?? [];
-      return {
-        ...previous,
-        [threadKey]: [
-          ...current,
-          { id: `u-${stamp}-${String(current.length)}`, sender: 'user', text: userText },
-          { id: `a-${stamp}-${String(current.length + 1)}`, sender: 'assistant', text: assistantText },
-        ],
-      };
-    });
-  }, []);
-
   const markBoardChatRead = useCallback(
     (threadKey: string) =>
       setUnreadBoardChatCounts((previous) => {
@@ -50,8 +35,8 @@ function useBoardChat() {
   );
 
   return useMemo(
-    () => ({ boardChatThreads, unreadBoardChatCounts, appendBoardChat, markBoardChatRead }),
-    [boardChatThreads, unreadBoardChatCounts, appendBoardChat, markBoardChatRead],
+    () => ({ boardChatThreads, unreadBoardChatCounts, markBoardChatRead }),
+    [boardChatThreads, unreadBoardChatCounts, markBoardChatRead],
   );
 }
 

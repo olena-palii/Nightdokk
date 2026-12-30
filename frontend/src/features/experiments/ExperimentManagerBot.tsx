@@ -1,7 +1,7 @@
 import type { ExperimentRecord } from '@/domain/types';
-import { FloatingChat, managerName } from '@/ui';
+import { FloatingChat } from '@/ui';
 import { experimentReply } from '@/features/experiment-manager/experimentReplies';
-import { useChatLog } from '@/features/manager-chat/useChatLog';
+import { useManagerChat } from '@/features/manager-chat/useManagerChat';
 import { useProjectsStore } from '@/store/projects';
 import { useExperimentsStore } from '@/store/experiments';
 import { useIssuesStore } from '@/store/issues';
@@ -19,7 +19,7 @@ export function ExperimentManagerBot({ reportExperiment = null, defaultOpen = fa
 
   const visibleExperiments = experiments.filter((exp) => exp.projectIds.length === 0 || exp.projectIds.some((id) => isProjectVisible(id)));
 
-  const { messages, send } = useChatLog('experiments', (prompt) =>
+  const chat = useManagerChat(defaultOpen, (prompt) =>
     experimentReply(prompt, {
       reportExperiment,
       visibleExperiments,
@@ -32,13 +32,12 @@ export function ExperimentManagerBot({ reportExperiment = null, defaultOpen = fa
 
   return (
     <FloatingChat
-      title={managerName('experiments')}
-      subtitle={`${String(visibleExperiments.length)} experiments`}
+      {...chat}
       badgeLabel={`${String(visibleExperiments.filter((experiment) => experiment.status === 'active').length)} active`}
       badgeTone="run"
-      defaultOpen={defaultOpen}
       embedded={embedded}
       quickActions={[
+        ...chat.quickActions,
         {
           label: 'Summarize',
           prompt: reportExperiment ? 'Summarize experiment report' : 'Summarize experiments',
@@ -50,10 +49,7 @@ export function ExperimentManagerBot({ reportExperiment = null, defaultOpen = fa
           <span className="text-style-code">create experiment: ...</span> or <span className="text-style-code">edit experiment: ...</span>.
         </>
       }
-      messages={messages}
-      inputLabel={`Ask ${managerName('experiments')}`}
       inputPlaceholder="create experiment: … or summarize report"
-      onSend={send}
     />
   );
 }

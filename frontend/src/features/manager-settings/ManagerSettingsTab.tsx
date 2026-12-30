@@ -45,6 +45,8 @@ function ManagerName({ manager }: { manager: Manager }) {
 
 function ArchivePart({ manager }: { manager: Manager }) {
   const { archive } = useArchive(manager);
+  const { managers } = useManagersStore();
+  const last = managers.filter(({ archivedOn }) => !archivedOn).length === 1;
   return (
     <Part
       title="Archive"
@@ -53,7 +55,9 @@ function ArchivePart({ manager }: { manager: Manager }) {
           ? 'The manager stops working, and its board goes to the archive too. You can restore both.'
           : 'The manager stops working. You can restore it.'
       }>
-      <Button onClick={archive}>Archive the manager</Button>
+      <Button disabled={last} onClick={archive}>
+        Archive the manager
+      </Button>
     </Part>
   );
 }

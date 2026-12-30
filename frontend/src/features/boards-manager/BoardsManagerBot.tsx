@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
+import { useManagerChat } from '@/features/manager-chat/useManagerChat';
 
-import { FloatingChat, managerName } from '@/ui';
+import { FloatingChat } from '@/ui';
 import { boardChatTitle, boardContext, boardReply, boardThreadKey } from './boardReplies';
 import { useProjectsStore } from '@/store/projects';
 import { useBoardsStore } from '@/store/boards';
 import { useRunsStore } from '@/store/runs';
+import { useManagersStore } from '@/store/managers';
 import { useChatsStore } from '@/store/chats';
 
 export interface BoardsManagerBotProps {
@@ -17,8 +19,7 @@ export function BoardsManagerBot({ activeBoardId, defaultOpen = false, embedded 
   const { projects, selectedProjectIds, isProjectVisible } = useProjectsStore();
   const { boards, stories, tasks, addTask } = useBoardsStore();
   const { runs } = useRunsStore();
-  const { boardChatThreads, unreadBoardChatCounts, appendBoardChat, markBoardChatRead } = useChatsStore();
-  const [open, setOpen] = useState(defaultOpen);
+  const { boardChatThreads, unreadBoardChatCounts, markBoardChatRead } = useChatsStore();
 
   const ctx = useMemo(
     () =>
@@ -34,9 +35,19 @@ export function BoardsManagerBot({ activeBoardId, defaultOpen = false, embedded 
     [activeBoardId, boards, isProjectVisible, projects, runs, selectedProjectIds, stories, tasks],
   );
 
+  const { managers, chosen, chooseManager } = useManagersStore();
+  const shownBoardId = ctx.board?.id;
+  const ownerId = managers.find((item) => item.boardId === shownBoardId && !item.archivedOn)?.id;
+  useEffect(() => {
+    if (shownBoardId && ownerId) chooseManager(ownerId);
+  }, [shownBoardId, ownerId, chooseManager]);
+
   const threadKey = boardThreadKey(ctx);
-  const messages = boardChatThreads[threadKey] ?? [];
-  const unreadCount = unreadBoardChatCounts[threadKey] ?? 0;
+  const showsNotes = !ownerId || chosen.id === ownerId;
+  const boardNotes = showsNotes ? (boardChatThreads[threadKey] ?? []) : [];
+  const chat = useManagerChat(defaultOpen, (prompt) => boardReply(prompt, ctx, addTask));
+  const { open } = chat;
+  const unreadCount = showsNotes ? (unreadBoardChatCounts[threadKey] ?? 0) : 0;
 
   useEffect(() => {
     if (open && unreadCount > 0) {
@@ -48,15 +59,13 @@ export function BoardsManagerBot({ activeBoardId, defaultOpen = false, embedded 
 
   return (
     <FloatingChat
-      title={managerName('boards')}
-      subtitle={contextTitle}
+      {...chat}
       badgeLabel={`${String(ctx.todo.length)} todo · ${String(ctx.doing.length)} doing`}
       badgeTone="run"
       unreadCount={unreadCount}
-      open={open}
-      onOpenChange={setOpen}
       embedded={embedded}
       quickActions={[
+        ...chat.quickActions,
         { label: 'Summarize board', prompt: 'Summarize board status' },
         { label: 'Next priority', prompt: 'What should I do next?' },
         { label: 'Blockers', prompt: 'Show board blockers' },
@@ -67,13 +76,8 @@ export function BoardsManagerBot({ activeBoardId, defaultOpen = false, embedded 
           next priority, or type <span className="text-style-code">add task: ...</span>.
         </>
       }
-      messages={messages}
-      inputLabel={`Ask ${managerName('boards')}`}
+      messages={[...boardNotes, ...chat.messages]}
       inputPlaceholder={`Ask about ${contextTitle}…`}
-      onSend={(text) => {
-        const reply = boardReply(text, ctx, addTask);
-        appendBoardChat(threadKey, text, reply);
-      }}
     />
   );
 }

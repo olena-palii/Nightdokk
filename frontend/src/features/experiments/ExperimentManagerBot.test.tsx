@@ -1,9 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { askSuggested } from '@/test/askSuggested';
 import { INITIAL_EXPERIMENTS } from '@/mocks/mockData';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { ExperimentManagerBot } from './ExperimentManagerBot';
-import { askSuggested } from '@/test/askSuggested';
 
 describe('ExperimentManagerBot', () =>
   it('adapts the single Summarize button to list vs report context and creates/edits experiments', () => {
@@ -13,8 +13,8 @@ describe('ExperimentManagerBot', () =>
       </PrototypeStoreProvider>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open Experiment Manager' }));
-    expect(screen.getByRole('dialog', { name: 'Experiment Manager' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Open Statement import · Manager' }));
+    expect(screen.getByRole('dialog', { name: 'Statement import · Manager' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Summarize report' })).not.toBeInTheDocument();
 
     askSuggested('Summarize');
@@ -28,7 +28,7 @@ describe('ExperimentManagerBot', () =>
     askSuggested('Summarize');
     expect(screen.getByText(/Report "Strict ESLint \+ palette token lint before reviewer handoff":/)).toBeInTheDocument();
 
-    const input = screen.getByLabelText('Ask Experiment Manager');
+    const input = screen.getByLabelText('Ask Statement import · Manager');
     fireEvent.change(input, {
       target: { value: 'create experiment: Guard SQLite WAL | tags: sqlite-lock' },
     });

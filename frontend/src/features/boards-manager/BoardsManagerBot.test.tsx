@@ -1,9 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { askSuggested } from '@/test/askSuggested';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { useBoardsStore } from '@/store/boards';
 import { BoardsManagerBot } from './BoardsManagerBot';
-import { askSuggested } from '@/test/askSuggested';
 
 function AddedTasks() {
   const added = useBoardsStore().tasks.filter((task) => task.title === 'Audit contrast tokens');
@@ -18,10 +18,10 @@ describe('BoardsManagerBot', () => {
       </PrototypeStoreProvider>,
     );
 
-    const launcher = screen.getByRole('button', { name: 'Open Boards Manager' });
+    const launcher = screen.getByRole('button', { name: 'Open Run reliability · Manager' });
     fireEvent.click(launcher);
 
-    const dialog = screen.getByRole('dialog', { name: 'Boards Manager' });
+    const dialog = screen.getByRole('dialog', { name: 'Run reliability · Manager' });
     expect(dialog).toBeInTheDocument();
 
     askSuggested('Summarize board');
@@ -30,8 +30,8 @@ describe('BoardsManagerBot', () => {
     askSuggested('Blockers');
     expect(screen.getByText(/Blockers on Prototype Refactor \(Nightdokk\)/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Close Boards Manager' }));
-    expect(screen.queryByRole('dialog', { name: 'Boards Manager' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close Run reliability · Manager' }));
+    expect(screen.queryByRole('dialog', { name: 'Run reliability · Manager' })).not.toBeInTheDocument();
   });
 
   it('creates a task on the current board when instructed via text', () => {
@@ -42,7 +42,7 @@ describe('BoardsManagerBot', () => {
       </PrototypeStoreProvider>,
     );
 
-    const input = screen.getByLabelText('Ask Boards Manager');
+    const input = screen.getByLabelText('Ask Statement import · Manager');
     fireEvent.change(input, { target: { value: 'add task: Audit contrast tokens' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
 
@@ -50,21 +50,21 @@ describe('BoardsManagerBot', () => {
     expect(screen.getByRole('status', { name: 'Added tasks' })).toHaveTextContent(/^st-2$/);
   });
 
-  it('keeps separate persisted chat threads per board', () => {
-    const { rerender } = render(
+  it('talks to the manager of the board, each with its own conversation', () => {
+    const board = (id: string) => (
       <PrototypeStoreProvider>
-        <BoardsManagerBot activeBoardId="brd-1" defaultOpen />
-      </PrototypeStoreProvider>,
+        <BoardsManagerBot activeBoardId={id} defaultOpen />
+      </PrototypeStoreProvider>
     );
-
+    const { rerender } = render(board('brd-1'));
     askSuggested('Summarize board');
     expect(screen.getByText(/Prototype Refactor \(Nightdokk\): \d+ stories/)).toBeInTheDocument();
 
-    rerender(
-      <PrototypeStoreProvider>
-        <BoardsManagerBot activeBoardId="brd-2" defaultOpen />
-      </PrototypeStoreProvider>,
-    );
-    expect(screen.queryByText(/Prototype Refactor \(Nightdokk\): \d+ stories/)).not.toBeInTheDocument();
+    rerender(board('brd-2'));
+    expect(screen.getByRole('dialog', { name: 'Statement import · Manager' })).toBeInTheDocument();
+    expect(screen.queryByText(/Prototype Refactor \(Nightdokk\): \d+ stories/)).toBeNull();
+
+    rerender(board('brd-1'));
+    expect(screen.getByText(/Prototype Refactor \(Nightdokk\): \d+ stories/)).toBeInTheDocument();
   });
 });

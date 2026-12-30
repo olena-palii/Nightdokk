@@ -1,5 +1,5 @@
-import { FloatingChat, managerName } from '@/ui';
-import { useChatLog } from '@/features/manager-chat/useChatLog';
+import { FloatingChat } from '@/ui';
+import { useManagerChat } from '@/features/manager-chat/useManagerChat';
 import { preventionReply } from './preventionReplies';
 import { useProjectsStore } from '@/store/projects';
 import { useIssuesStore } from '@/store/issues';
@@ -18,7 +18,7 @@ export function PreventionManagerBot({ defaultOpen = false, embedded = false }: 
   const visibleIssues = issues.filter((issue) => isProjectVisible(issue.projectId));
   const tagSet = Array.from(new Set(visibleIssues.flatMap((issue) => issue.tags))).sort();
 
-  const { messages, send } = useChatLog('prevention', (prompt) =>
+  const chat = useManagerChat(defaultOpen, (prompt) =>
     preventionReply(prompt, {
       selectedProjectIds,
       visibleIssues,
@@ -30,13 +30,12 @@ export function PreventionManagerBot({ defaultOpen = false, embedded = false }: 
 
   return (
     <FloatingChat
-      title={managerName('prevention')}
-      subtitle={`${String(tagSet.length)} tags · ${String(visibleIssues.length)} issues`}
+      {...chat}
       badgeLabel={`${String(tagSet.length)} tags`}
       badgeTone="review"
-      defaultOpen={defaultOpen}
       embedded={embedded}
       quickActions={[
+        ...chat.quickActions,
         { label: 'Summarize', prompt: 'Summarize prevention' },
         { label: 'Top recurring', prompt: 'Show top recurring tags' },
         { label: 'Suggest measure', prompt: 'Suggest next measure' },
@@ -47,10 +46,7 @@ export function PreventionManagerBot({ defaultOpen = false, embedded = false }: 
           <span className="text-style-code">add measure: title | tag: ui-tokens</span>.
         </>
       }
-      messages={messages}
-      inputLabel={`Ask ${managerName('prevention')}`}
       inputPlaceholder="add measure: … or top recurring"
-      onSend={send}
     />
   );
 }

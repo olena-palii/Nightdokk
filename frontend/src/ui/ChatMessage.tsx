@@ -1,4 +1,5 @@
 import { AgentIcon } from './AgentIcon';
+import { Portrait } from './Portrait';
 import type { ReactNode } from 'react';
 import { cx } from './cx';
 import { Markdown } from './Markdown';
@@ -23,7 +24,15 @@ export function Attachment({ file }: { file: File }) {
   );
 }
 
-export function Message({ author, mine = false, meta, children }: { author: string; mine?: boolean; meta?: string; children: ReactNode }) {
+interface MessageProps {
+  author: string;
+  mine?: boolean;
+  emoji?: string;
+  meta?: string;
+  children: ReactNode;
+}
+
+export function Message({ author, mine = false, emoji, meta, children }: MessageProps) {
   const content = (
     <>
       <div className="flex flex-wrap items-center gap-x-2 text-style-caption">
@@ -45,7 +54,7 @@ export function Message({ author, mine = false, meta, children }: { author: stri
     );
   return (
     <div className="flex items-start gap-2.5">
-      <AgentIcon />
+      {emoji ? <Portrait emoji={emoji} /> : <AgentIcon />}
       <div className="min-w-0 space-y-1">{content}</div>
     </div>
   );
