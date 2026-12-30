@@ -34,6 +34,7 @@ function detailActions(setters: TicketSetters) {
     },
     describeTicket: (id: string, description: string) =>
       edit(id, (ticket) => ({ versions: described(ticket, { text: description, author: 'You', at: `${TODAY} ${NOW}` }) })),
+    setTicketFiles: (id: string, files: readonly File[]) => edit(id, () => ({ files })),
   };
 }
 

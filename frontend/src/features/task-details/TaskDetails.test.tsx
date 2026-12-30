@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { chooseValue } from '@/test/select';
+import { stubObjectUrls } from '@/test/objectUrls';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { BoardsView } from '@/features/boards/BoardsView';
 
@@ -37,6 +38,8 @@ function relate(details: HTMLElement, name: Relation, key: string) {
   fireEvent.change(within(details).getByRole('textbox', { name: 'Key of the ticket' }), { target: { value: key } });
   fireEvent.click(within(details).getByRole('button', { name: 'Add' }));
 }
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe('task details', () => {
   it("shows what a task waits for on its card while it is not done, and on both tasks' details", () => {
@@ -132,6 +135,32 @@ describe('task details', () => {
     expect(screen.getByRole('tab', { name: /^Prototype Refactor/, selected: true })).toBeInTheDocument();
     fireEvent.click(within(second).getByRole('button', { name: 'Add Playwright visual smoke test' }));
     expect(screen.getByRole('region', { name: 'Details of Add Playwright visual smoke test' })).toBeInTheDocument();
+  });
+
+  it('keeps a description and the attached files of a task', async () => {
+    stubObjectUrls();
+    renderBoard('brd-2');
+    const title = 'Show account names in transfers';
+    const details = openDetails(title);
+    fireEvent.click(within(details).getByRole('button', { name: 'Add description' }));
+    fireEvent.change(within(details).getByRole('textbox', { name: 'Description text' }), { target: { value: 'Use the **short** name.' } });
+    fireEvent.click(within(details).getByRole('button', { name: 'Save description' }));
+    fireEvent.change(within(details).getByLabelText('Files to attach'), {
+      target: { files: [new File(['a'], 'names.csv'), new File(['b'], 'old.csv')] },
+    });
+    expect(within(details).queryByRole('button', { name: /^Drop files here/ })).not.toBeInTheDocument();
+    fireEvent.click(within(details).getByRole('button', { name: 'Open names.csv' }));
+    const preview = within(screen.getByRole('dialog', { name: 'names.csv' }));
+    expect(await preview.findByText('a')).toBeVisible();
+    expect(preview.getByRole('link', { name: 'Download names.csv' })).toHaveAttribute('download', 'names.csv');
+    fireEvent.click(preview.getByRole('button', { name: 'Close dialog' }));
+    fireEvent.click(within(details).getByRole('button', { name: 'Delete old.csv' }));
+    fireEvent.click(within(details).getByRole('button', { name: 'Close task details' }));
+
+    const again = openDetails(title);
+    expect(within(again).getByText('short')).toBeInTheDocument();
+    expect(within(again).getByText('names.csv')).toBeInTheDocument();
+    expect(within(again).queryByText('old.csv')).not.toBeInTheDocument();
   });
 
   it('keeps every version of a description and compares it with the one before', () => {

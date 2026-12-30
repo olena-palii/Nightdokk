@@ -18,7 +18,7 @@ export function Attachment({ file }: { file: File }) {
         if (image) image.src = url;
         return () => URL.revokeObjectURL(url);
       }}>
-      {file.type.startsWith('image/') && <img alt={file.name} className="my-1 max-h-32" />}
+      {file.type.startsWith('image/') && <img alt={file.name} className="my-1 max-h-32 rounded-control" />}
       {file.name}
     </a>
   );

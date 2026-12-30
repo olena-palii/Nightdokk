@@ -373,6 +373,8 @@ export interface Ticket {
   boardId: string;
   title: string;
   versions?: readonly DescriptionVersion[];
+  files?: readonly File[];
+  images?: readonly InboxImage[];
   relatedTo?: readonly string[];
 }
 
@@ -399,7 +401,6 @@ export type TaskType = 'task' | 'bug';
 export type TicketType = TaskType | 'story';
 
 export interface BoardTask extends Ticket {
-  images?: readonly InboxImage[];
   type?: TaskType;
   storyId: string | null;
   work: TaskWork;
