@@ -460,14 +460,16 @@ class LocalPodmanNode:
 
     def read_ended_log(self, container_id: str, max_bytes: int) -> Iterator[str]:
         command = (self._binary, "logs", "--", container_id)
-        with TemporaryFile("w+", encoding="utf-8", newline="\n") as whole_log:
+        with TemporaryFile() as whole_log:
             size = 0
             for line in self._commands.follow(command, COMMAND_SECONDS):
+                encoded = line.encode()
                 if size <= max_bytes:
-                    whole_log.write(line[: max_bytes + 1 - size])
-                size += len(line.encode())
+                    whole_log.write(encoded[: max_bytes + 1 - size])
+                size += len(encoded)
             whole_log.seek(0)
-            yield from whole_log
+            for copied in whole_log:
+                yield copied.decode(errors="replace")
 
     def check_disk_space_bytes(self, path: Path) -> int:
         free_bytes = shutil.disk_usage(path).free

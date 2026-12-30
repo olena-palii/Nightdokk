@@ -321,18 +321,23 @@ def test_a_long_log_of_an_ended_container_is_not_kept_in_memory() -> None:
     assert peak < 2_000_000
 
 
-def test_the_copy_of_a_log_ends_just_past_the_limit() -> None:
+@pytest.mark.parametrize(
+    ("long_line", "kept"),
+    [("over the limit" * 1000, "o"), ("\N{OWL}" * 1000, "\N{REPLACEMENT CHARACTER}")],
+    ids=["one byte", "four bytes"],
+)
+def test_the_copy_of_a_log_ends_one_byte_past_the_limit(long_line: str, kept: str) -> None:
     given: list[str] = []
 
     def follow(_: tuple[str, ...], __: float | None) -> Iterator[str]:
-        for line in ("four\n", "éé\n", "over the limit" * 1000, "more\n"):
+        for line in ("four\n", "éé\n", long_line, "more\n"):
             given.append(line)
             yield line
 
     commands = PodmanCommands(follow=follow)
     node = LocalPodmanNode(Path("/podman"), INSTANCE, limits=NO_DISK_GUARD, commands=commands)
 
-    assert list(node.read_ended_log("one", 10)) == ["four\n", "éé\n", "o"]
+    assert list(node.read_ended_log("one", 10)) == ["four\n", "éé\n", kept]
     assert len(given) == 4
 
 
