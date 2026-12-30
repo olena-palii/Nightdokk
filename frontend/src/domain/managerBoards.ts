@@ -1,5 +1,6 @@
 import { designOfTicket } from './designPlaces';
 import type { Design } from './designs';
+import { withMember } from './lists';
 import type { Manager } from './managers';
 import type { Board, Ticket } from './types';
 
@@ -24,10 +25,9 @@ export function leadRefusal(managers: readonly Manager[], manager: Manager, boar
   return leader ? `${board.key} already has the manager ${leader.name}.` : null;
 }
 
-export function restored(managers: readonly Manager[], id: string): Manager[] {
-  return managers.map((manager) =>
-    manager.id === id
-      ? { ...manager, archivedOn: undefined, boardIds: manager.boardIds.filter((boardId) => managerOfBoard(managers, boardId) === null) }
-      : manager,
-  );
+export function withLeader(managers: readonly Manager[], id: string, boardId: string): Manager[] {
+  return managers.map((manager) => {
+    if (manager.id === id) return { ...manager, boardIds: [...manager.boardIds, boardId] };
+    return manager.boardIds.includes(boardId) ? { ...manager, boardIds: withMember(manager.boardIds, boardId, false) } : manager;
+  });
 }
