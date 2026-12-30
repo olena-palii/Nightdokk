@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { FloatingChat, HumanLabel, RobotBubble, type StatusTone } from '@/ui';
+import { EmojiPicker } from '@/features/emoji-picker/EmojiPicker';
 import { Example, Section } from '@/gallery/chrome';
 
 const ROBOT_BUBBLE_DEMOS: readonly { label: string; tone: StatusTone }[] = [
@@ -15,6 +16,15 @@ const ROBOT_BUBBLE_DEMOS: readonly { label: string; tone: StatusTone }[] = [
   { label: 'Review ready', tone: 'review' },
   { label: 'Done', tone: 'quiet' },
 ];
+
+function ManagerEmojiSection() {
+  const [emoji, setEmoji] = useState('🏦');
+  return (
+    <Section title="Emoji of a manager">
+      <EmojiPicker label="Change the emoji" value={emoji} onChange={setEmoji} />
+    </Section>
+  );
+}
 
 export function BotManagersPage() {
   const [messages, setMessages] = useState([
@@ -115,6 +125,7 @@ export function BotManagersPage() {
           onSend={handleSend}
         />
       </Section>
+      <ManagerEmojiSection />
     </div>
   );
 }

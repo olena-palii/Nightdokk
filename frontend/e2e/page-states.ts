@@ -146,6 +146,12 @@ export const pageStates: PageState[] = [
   { name: 'Managers, archived', route: 'managers', open: tab(/^Archived/) },
   { name: 'Manager, archived', route: 'managers/csv-parser/settings' },
   { name: 'Managers, new manager', route: 'managers', open: press('Create new'), modal: true },
+  {
+    name: 'Manager, choose an emoji',
+    route: 'managers/run-reliability/overview',
+    open: press(/^Change the emoji/),
+    closesOnEscape: '[data-popover]',
+  },
   ...['overview', 'plan', 'log', 'proof', 'questions', 'settings'].map((name) => ({
     name: `Manager, ${name}`,
     route: `managers/statement-import/${name}`,
