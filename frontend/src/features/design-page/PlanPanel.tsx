@@ -14,9 +14,9 @@ function waveNote({ from, to, waitsFor }: PlanWave): string {
 }
 
 export function PlanPanel({ design }: { design: Design }) {
-  const { tasks } = useBoardsStore();
+  const { tickets } = useBoardsStore();
   const { runs } = useRunsStore();
-  const waves = useMemo(() => planWaves(design.waves, tasks, new Map(runs.map((run) => [run.id, run]))), [design.waves, tasks, runs]);
+  const waves = useMemo(() => planWaves(design.waves, tickets, new Map(runs.map((run) => [run.id, run]))), [design.waves, tickets, runs]);
   if (waves.length === 0) return null;
   return (
     <Panel padding="md" className="space-y-8">

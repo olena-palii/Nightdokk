@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { PrototypeStoreProvider } from '@/prototype/store';
+import { useBoardsStore } from '@/store/boards';
 import type { AgentTab } from '@/domain/route';
 import { AgentsView } from './AgentsView';
 import type { DetailTab } from '@/domain/detailTabs';
@@ -35,6 +36,11 @@ function AgentsViewHarness({
       onOpenFullPage={() => {}}
     />
   );
+}
+
+function AddGrandCapitalTask() {
+  const { addTask } = useBoardsStore();
+  return <button onClick={() => addTask('st-2', 'Import statements of other banks')}>Add a Grand Capital task</button>;
 }
 
 describe('AgentsView', () => {
@@ -91,23 +97,31 @@ describe('AgentsView', () => {
   it("links an unassigned task in the run's project and lets the user unlink it", () => {
     render(
       <PrototypeStoreProvider>
-        <AgentsViewHarness initialSelectedRunId="run-105" />
+        <AgentsViewHarness initialSelectedRunId="run-106" />
+        <AddGrandCapitalTask />
       </PrototypeStoreProvider>,
     );
+    fireEvent.click(screen.getByRole('button', { name: 'Add a Grand Capital task' }));
     fireEvent.click(screen.getByRole('button', { name: 'No task' }));
     const picker = within(screen.getByRole('dialog', { name: 'Link board task to agent' }));
-    expect(picker.queryByText('Reject mixed-currency CSV rows')).not.toBeInTheDocument();
-    expect(picker.queryByText('Add Playwright visual smoke test')).not.toBeInTheDocument();
+    const [inOtherProject, hasAgent, waits] = [
+      'Import statements of other banks',
+      'Verify VACUUM INTO under concurrent writers',
+      'Add Playwright visual smoke test',
+    ];
+    expect(picker.queryByText(inOtherProject)).not.toBeInTheDocument();
+    expect(picker.queryByText(hasAgent)).not.toBeInTheDocument();
+    expect(picker.queryByText(waits)).not.toBeInTheDocument();
     const search = picker.getByRole('searchbox', { name: 'Search board tasks' });
     fireEvent.change(search, { target: { value: 'nonexistent' } });
     expect(picker.getByText('No matching tasks.')).toBeVisible();
-    fireEvent.change(search, { target: { value: 'ROUNDING' } });
-    fireEvent.click(picker.getByRole('button', { name: /Fix rounding/ }));
+    fireEvent.change(search, { target: { value: 'MOUNT' } });
+    fireEvent.click(picker.getByRole('button', { name: /Audit container/ }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Fix rounding/ })).toHaveAttribute('href', '#/boards/brd-2/tsk-29');
+    expect(screen.getByRole('link', { name: /Audit container/ })).toHaveAttribute('href', '#/boards/brd-1/tsk-19');
     fireEvent.click(screen.getByRole('button', { name: 'Unlink board task' }));
     expect(screen.getByRole('button', { name: 'No task' })).toBeVisible();
-    expect(screen.queryByRole('link', { name: /Fix rounding/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Audit container/ })).not.toBeInTheDocument();
   });
 
   it('keeps every column and the failure reason in the list while details are open', () => {

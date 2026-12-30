@@ -1,7 +1,7 @@
 import { comparePriority, priorities, priorityLabel, type Priority } from '@/domain/priority';
-import type { BoardTask, Story } from '@/domain/types';
+import type { BoardTask } from '@/domain/types';
 import { Lanes, type Lane } from '@/features/board-layouts/Lanes';
-import type { LanesProps } from '@/features/board-layouts/layout';
+import type { LanesProps, ParentOf } from '@/features/board-layouts/layout';
 import { PriorityBadge } from '@/features/priority-badge/PriorityBadge';
 
 export function priorityLaneIds(tasks: readonly BoardTask[]): string[] {
@@ -16,13 +16,13 @@ function laneId(priority: Priority | null): string {
   return `priority-${priority ?? 'none'}`;
 }
 
-export function PriorityGrid({ storyById, ...props }: LanesProps & { storyById: ReadonlyMap<string | null, Story> }) {
+export function PriorityGrid({ parentOf, ...props }: LanesProps & { parentOf: ParentOf }) {
   const lanes = usedPriorities(props.tasks).map((priority): Lane => ({
     id: laneId(priority),
     kind: 'Priority',
     title: priorityLabel(priority),
     holds: (task) => task.priority === priority,
-    storyTitleOf: (task) => storyById.get(task.storyId)?.title,
+    parentOf,
     heading: (
       <h3 className="flex min-w-24 flex-1 items-center text-style-subheading">
         {priority ? <PriorityBadge priority={priority} /> : priorityLabel(null)}

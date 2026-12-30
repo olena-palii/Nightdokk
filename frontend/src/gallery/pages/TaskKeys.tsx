@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { priorities, type Priority } from '@/domain/priority';
-import { taskTypes, type TicketType } from '@/domain/types';
+import { boardColumns, taskTypes, type TicketType } from '@/domain/types';
+import { StatusLabel } from '@/features/task-status/StatusLabel';
 import { StatusPicker } from '@/features/task-status/StatusPicker';
 import { TypePicker } from '@/features/ticket-type/TypePicker';
 import { ItemKey, KeyList } from '@/features/item-keys/ItemKey';
@@ -15,10 +16,7 @@ import { Example, Section } from '@/gallery/chrome';
 
 const PRIORITIES: readonly (Priority | null)[] = [...priorities, null];
 
-const ROWS = [
-  { id: 'a', key: 'GC-12', title: 'Parse statement header', note: 'done' },
-  { id: 'b', key: 'GC-15', title: 'Reject mixed-currency CSV rows', note: 'not done' },
-];
+const LINKED = [{ id: 'b', key: 'GC-15', title: 'Reject mixed-currency CSV rows' }];
 
 const noop = () => {};
 const accept = () => true;
@@ -30,22 +28,13 @@ function PriorityDemo({ initial }: { initial: Priority | null }) {
 
 function TypeDemo({ initial, iconOnly = false }: { initial: TicketType; iconOnly?: boolean }) {
   const [type, setType] = useState(initial);
-  return (
-    <TypePicker
-      iconOnly={iconOnly}
-      type={type}
-      types={['task', 'bug', 'story']}
-      fixedBecause={null}
-      title={`Demo ${initial}`}
-      onChange={setType}
-    />
-  );
+  return <TypePicker iconOnly={iconOnly} type={type} title={`Demo ${initial}`} onChange={setType} />;
 }
 
 function OpenTicketDemo() {
-  const { tasks, stories } = useBoardsStore();
+  const { tickets } = useBoardsStore();
   const [taskId, setTaskId] = useState<string | null>(null);
-  const ticket = [...tasks, ...stories].find(({ id }) => id === taskId);
+  const ticket = tickets.find(({ id }) => id === taskId);
   return (
     <>
       <div className="flex flex-wrap gap-2">
@@ -101,6 +90,13 @@ export function TaskKeysGalleryPage() {
         <Example title="Can move">
           <StatusPicker column="doing" moveTargets={['ready', 'review', 'done']} taskTitle="Demo" onMove={noop} />
         </Example>
+        <Example title="In a list of relations">
+          <div className="flex flex-col gap-1.5">
+            {([...boardColumns, 'open', 'resolved'] as const).map((status) => (
+              <StatusLabel key={status} status={status} />
+            ))}
+          </div>
+        </Example>
         <Example title="Follows its agent">
           <StatusPicker column="review" moveTargets={[]} taskTitle="Demo" onMove={noop} />
         </Example>
@@ -115,8 +111,8 @@ export function TaskKeysGalleryPage() {
       <Section title="Issue fixed by tasks" className="items-stretch">
         {[
           { title: 'Not linked', linked: [], refusal: null },
-          { title: 'Linked', linked: ROWS.slice(1), refusal: null },
-          { title: 'Refused', linked: ROWS.slice(1), refusal: 'ND-5 is in another project; link a task of GC.' },
+          { title: 'Linked', linked: LINKED, refusal: null },
+          { title: 'Refused', linked: LINKED, refusal: 'ND-5 is in another project; link a task of GC.' },
         ].map(({ title, ...props }) => (
           <Example key={title} title={title} className="w-full max-w-md">
             <Panel padding="md">

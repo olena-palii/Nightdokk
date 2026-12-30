@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { askSuggested } from '@/test/askSuggested';
 import { PrototypeApp } from './PrototypeShell';
 
+const emojisOf = (element: HTMLElement | null) =>
+  [...(element?.querySelectorAll('[data-emoji]') ?? [])].map((face) => face.getAttribute('data-emoji'));
+
 function open(hash: string) {
   window.history.replaceState(null, '', hash);
   render(<PrototypeApp />);
@@ -48,6 +51,21 @@ describe('the chat with a manager', () => {
     expect(within(screen.getByRole('dialog', { name: 'Run reliability · Manager' })).getByText('Manager')).toBeInTheDocument();
   });
 
+  it('changes the emoji of the manager from the head of its chat, and leaves the list of managers closed', () => {
+    open('#/inbox');
+    press('Open Statement import · Manager');
+    pick('Manager to talk to', /^Run reliability/);
+    press('Change the emoji of Run reliability');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    press('rocket launch start');
+    expect(emojisOf(screen.getByRole('button', { name: 'Change the emoji of Run reliability' }))).toEqual(['🚀']);
+    expect(emojisOf(screen.getByRole('button', { name: 'Open Run reliability · Manager' }))).toEqual(['🚀']);
+    fireEvent.click(screen.getByRole('combobox', { name: 'Manager to talk to' }));
+    expect(screen.queryByRole('dialog', { name: 'Choose an emoji' })).not.toBeInTheDocument();
+    expect(emojisOf(screen.getByRole('option', { name: /^Run reliability/ }))).toEqual(['🚀']);
+    expect(emojisOf(screen.getByRole('option', { name: /^Statement import/ }))).toEqual(['🏦']);
+  });
+
   it('starts a new manager from the chat and talks to it', () => {
     open('#/inbox');
     press('Open Statement import · Manager');
@@ -56,7 +74,7 @@ describe('the chat with a manager', () => {
     fireEvent.change(dialog.getByRole('textbox', { name: 'Name' }), { target: { value: 'Phone layout' } });
     fireEvent.change(dialog.getByRole('textbox', { name: 'Goal' }), { target: { value: 'Every page fits a phone.' } });
     fireEvent.click(dialog.getByRole('button', { name: 'Create manager' }));
-    expect(screen.getByRole('dialog', { name: 'Phone layout · Manager' })).toHaveTextContent('📱');
+    expect(emojisOf(screen.getByRole('dialog', { name: 'Phone layout · Manager' }))).toEqual(['📱']);
   });
 
   it('talks to the manager opened in the list', () => {

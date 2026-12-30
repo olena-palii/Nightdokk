@@ -50,10 +50,19 @@ it('opens a related task in full view from full view, and in the pane from the p
   goTo('#/boards/brd-1');
   fireEvent.click(screen.getByRole('button', { name: 'Add Full-Page Review gallery page' }));
   const pane = within(screen.getByRole('region', { name: 'Details of Add Full-Page Review gallery page' }));
-  fireEvent.click(pane.getByRole('tab', { name: 'Relations' }));
+  fireEvent.click(pane.getByRole('tab', { name: /^Relations/ }));
   fireEvent.click(pane.getByRole('button', { name: 'Add Playwright visual smoke test' }));
   expect(screen.getByRole('region', { name: 'Details of Add Playwright visual smoke test' })).toBeVisible();
   expect(window.location.hash).toMatch(/^#\/boards/);
+});
+
+it('opens the full view of the task that is open beside the board', async () => {
+  open('#/boards/brd-1');
+  fireEvent.click(screen.getByRole('button', { name: 'Add Full-Page Review gallery page' }));
+  const pane = within(screen.getByRole('region', { name: 'Details of Add Full-Page Review gallery page' }));
+  fireEvent.click(pane.getByRole('button', { name: 'Full view' }));
+  expect(await screen.findByRole('heading', { level: 1, name: 'Add Full-Page Review gallery page' })).toBeVisible();
+  expect(window.location.hash).toBe('#/task/tsk-7');
 });
 
 it('offers to delete only your own comments', () => {

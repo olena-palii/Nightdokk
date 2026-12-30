@@ -60,13 +60,13 @@ function IssueTags({ issue: { tags }, onTagChange }: RowProps) {
 }
 
 function IssueTasks({ issue: { taskIds } }: RowProps) {
-  const { tasks } = useBoardsStore();
+  const { tickets } = useBoardsStore();
   const [first, ...rest] = taskIds;
   if (first === undefined) return null;
   return (
     <span className="flex items-center gap-2">
       <TaskKeyLink taskId={first} />
-      <MoreCount names={tasks.filter(({ id }) => rest.includes(id)).map(({ key }) => key)} />
+      <MoreCount names={tickets.filter(({ id }) => rest.includes(id)).map(({ key }) => key)} />
     </span>
   );
 }

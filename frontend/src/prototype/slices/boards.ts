@@ -1,26 +1,29 @@
 import { useCallback, useMemo, useState } from 'react';
-import { runColumn } from '@/domain/tasks';
+import { runColumn, runIdsOf, withoutAgent } from '@/domain/tasks';
+import { ticketBook, withStatusFromParts } from '@/domain/ticketBook';
 import { findByKey } from '@/domain/keys';
+import { newId } from '@/domain/newId';
 import { dependencyRefusal } from '@/domain/dependencies';
-import { addToListOf, removeFromListOf, patchById } from '@/domain/lists';
-import { INITIAL_BOARDS, INITIAL_STORIES, INITIAL_TASKS } from '@/mocks/mockData';
+import { addToListOf, removeFromListOf, patchById, updateById } from '@/domain/lists';
+import { isTask, newTicket } from '@/domain/tickets';
+import { INITIAL_BOARDS, INITIAL_TICKETS } from '@/mocks/mockData';
 import type { Priority } from '@/domain/priority';
-import { type Board, type BoardColumn, type BoardTask, type Run, type Story, type TaskAssignee, type TaskWork } from '@/domain/types';
+import { type Board, type BoardColumn, type BoardTask, type Run, type Ticket, type TaskAssignee, type TaskWork } from '@/domain/types';
 import type { BoardsStore } from '@/store/boards';
 import type { Setter } from './setter';
 import { useTickets } from './tickets';
 import { useProjectOfTask } from './useProjectOfTask';
 
 interface BoardSources {
+  runs: readonly Run[];
   boards: readonly Board[];
-  stories: readonly Story[];
+  tickets: readonly Ticket[];
   nextKey: (projectId: string) => string;
   setBoards: Setter<Board[]>;
-  setStories: Setter<Story[]>;
-  setTasks: Setter<BoardTask[]>;
+  setTickets: Setter<Ticket[]>;
 }
 
-function useBoardActions({ boards, stories, nextKey, setBoards, setStories, setTasks }: BoardSources) {
+function useBoardActions({ runs, boards, tickets, nextKey, setBoards, setTickets }: BoardSources) {
   const projectOfBoard = useCallback(
     (boardId: string): string => {
       const board = boards.find((item) => item.id === boardId);
@@ -53,50 +56,50 @@ function useBoardActions({ boards, stories, nextKey, setBoards, setStories, setT
   );
 
   const addStory = useCallback(
-    (boardId: string, title: string): string => {
+    (boardId: string, title: string, firstTask?: string): string => {
       const trimmed = title.trim();
       const id = `st-${String(Date.now())}`;
       if (!trimmed) return id;
-      const key = nextKey(projectOfBoard(boardId));
-      setStories((previous) => [...previous, { id, key, boardId, title: trimmed }]);
+      const projectId = projectOfBoard(boardId);
+      const story = newTicket({ id, key: nextKey(projectId), boardId, title: trimmed, type: 'story' });
+      const parts = firstTask
+        ? [newTicket({ id: `tsk-${newId()}`, key: nextKey(projectId), boardId, parentId: id, title: firstTask })]
+        : [];
+      setTickets((previous) => [...previous, story, ...parts]);
       return id;
     },
-    [nextKey, projectOfBoard, setStories],
+    [nextKey, projectOfBoard, setTickets],
   );
 
   const moveTask = useCallback(
     (taskId: string, column: BoardColumn) =>
-      setTasks((previous) => previous.map((task) => (task.id === taskId ? { ...task, work: { kind: 'human', column } } : task))),
-    [setTasks],
+      setTickets((previous) => {
+        const task = previous.find(({ id }) => id === taskId);
+        if (!task || ticketBook(previous, runs).moveRefusal(task, column) !== null) return previous;
+        return updateById(previous, taskId, (ticket) => withoutAgent(ticket, { kind: 'human', column }));
+      }),
+    [runs, setTickets],
   );
 
   const setTaskPriority = useCallback(
-    (taskId: string, priority: Priority | null) => setTasks((previous) => patchById(previous, taskId, { priority })),
-    [setTasks],
+    (taskId: string, priority: Priority | null) => setTickets((previous) => patchById(previous, taskId, { priority })),
+    [setTickets],
   );
 
   const addTask = useCallback(
-    (storyId: string, title: string) => {
+    (parentId: string, title: string) => {
       const trimmed = title.trim();
       if (!trimmed) return;
-      const boardId = stories.find((story) => story.id === storyId)?.boardId;
-      if (!boardId) throw new Error(`Unknown story ${storyId}`);
+      const parent = tickets.find((ticket) => ticket.id === parentId);
+      if (!parent) throw new Error(`Unknown ticket ${parentId}`);
+      const refusal = ticketBook(tickets, runs).splitRefusal(parent);
+      if (refusal) throw new Error(refusal);
+      const { boardId } = parent;
       const key = nextKey(projectOfBoard(boardId));
-      setTasks((previous) => [
-        ...previous,
-        {
-          id: `tsk-${String(Date.now())}`,
-          key,
-          boardId,
-          storyId,
-          title: trimmed,
-          work: { kind: 'human', column: 'backlog' },
-          priority: null,
-          waitsFor: [],
-        },
-      ]);
+      const id = `tsk-${newId()}`;
+      setTickets((previous) => [...previous, newTicket({ id, key, boardId, parentId, title: trimmed })]);
     },
-    [nextKey, projectOfBoard, setTasks, stories],
+    [nextKey, projectOfBoard, runs, setTickets, tickets],
   );
 
   return useMemo(
@@ -107,28 +110,28 @@ function useBoardActions({ boards, stories, nextKey, setBoards, setStories, setT
 
 interface DependencySources {
   boards: readonly Board[];
-  tasks: readonly BoardTask[];
-  setTasks: Setter<BoardTask[]>;
+  tickets: readonly Ticket[];
+  setTickets: Setter<Ticket[]>;
 }
 
-function useTaskDependencies({ boards, tasks, setTasks }: DependencySources) {
+function useTaskDependencies({ boards, tickets, setTickets }: DependencySources) {
   const projectOfTask = useProjectOfTask(boards);
 
   const addTaskDependency = useCallback(
     (taskId: string, dependencyKey: string): string | null => {
-      const dependency = findByKey(tasks, dependencyKey);
-      if (!dependency) return `No task has the key ${dependencyKey.trim().toUpperCase()}.`;
-      const refusal = dependencyRefusal(tasks, projectOfTask, taskId, dependency.id);
+      const dependency = findByKey(tickets, dependencyKey);
+      if (!dependency) return `No ticket has the key ${dependencyKey.trim().toUpperCase()}.`;
+      const refusal = dependencyRefusal(tickets, projectOfTask, taskId, dependency.id);
       if (refusal) return refusal;
-      setTasks((previous) => addToListOf(previous, taskId, 'waitsFor', dependency.id));
+      setTickets((previous) => addToListOf(previous, taskId, 'waitsFor', dependency.id));
       return null;
     },
-    [projectOfTask, setTasks, tasks],
+    [projectOfTask, setTickets, tickets],
   );
 
   const removeTaskDependency = useCallback(
-    (taskId: string, dependencyId: string) => setTasks((previous) => removeFromListOf(previous, taskId, 'waitsFor', dependencyId)),
-    [setTasks],
+    (taskId: string, dependencyId: string) => setTickets((previous) => removeFromListOf(previous, taskId, 'waitsFor', dependencyId)),
+    [setTickets],
   );
 
   return useMemo(() => ({ addTaskDependency, removeTaskDependency }), [addTaskDependency, removeTaskDependency]);
@@ -137,25 +140,36 @@ function useTaskDependencies({ boards, tasks, setTasks }: DependencySources) {
 interface WorkSources {
   runs: readonly Run[];
   boards: readonly Board[];
-  setTasks: Setter<BoardTask[]>;
+  setTickets: Setter<Ticket[]>;
 }
 
-function useTaskWork({ runs, boards, setTasks }: WorkSources) {
+function refuseAgent(target: BoardTask, tasks: readonly BoardTask[], runs: readonly Run[]): void {
+  const { columnOf, partsOf } = ticketBook(tasks, runs);
+  if (partsOf(target).length > 0) throw new Error(`${target.key} has parts, and only they can have an agent`);
+  if (columnOf(target) === 'backlog') throw new Error(`${target.key} still waits for other tasks`);
+}
+
+function unlinkedFrom(task: Ticket, run: Run): Ticket {
+  const { work } = task;
+  if (work.kind !== 'agent' || work.runId !== run.id) return { ...task, pastRunIds: task.pastRunIds?.filter((id) => id !== run.id) };
+  return { ...task, work: work.previousWork ?? { kind: 'human', column: runColumn(run) } };
+}
+
+function useTaskWork({ runs, boards, setTickets }: WorkSources) {
   const setTaskWork = useCallback(
-    (taskId: string, work: TaskWork) => setTasks((previous) => patchById(previous, taskId, { work })),
-    [setTasks],
+    (taskId: string, work: TaskWork) => setTickets((previous) => updateById(previous, taskId, (ticket) => withoutAgent(ticket, work))),
+    [setTickets],
   );
 
   const setRunTask = useCallback(
     (runId: string, taskId: string | null) => {
       const run = runs.find((item) => item.id === runId);
       if (!run) throw new Error(`Unknown run ${runId}`);
-      setTasks((previous) => {
-        const linked = previous.find(({ work }) => work.kind === 'agent' && work.runId === runId);
+      setTickets((previous) => {
+        const linked = previous.find((task) => runIdsOf(task).includes(runId));
         if (taskId === null) {
-          if (!linked || linked.work.kind !== 'agent') throw new Error(`No task linked to ${runId}`);
-          const work: TaskWork = linked.work.previousWork ?? { kind: 'human', column: runColumn(run) };
-          return previous.map((task) => (task === linked ? { ...task, work } : task));
+          if (!linked) throw new Error(`No task linked to ${runId}`);
+          return updateById(previous, linked.id, (task) => unlinkedFrom(task, run));
         }
 
         const target = previous.find((item) => item.id === taskId);
@@ -163,11 +177,12 @@ function useTaskWork({ runs, boards, setTasks }: WorkSources) {
         if (linked || !target || target.work.kind === 'agent' || board?.projectId !== run.projectId) {
           throw new Error(`Cannot link task ${taskId} to run ${runId}`);
         }
+        refuseAgent(target, previous, runs);
         const work: TaskWork = { kind: 'agent', runId, previousWork: target.work };
         return previous.map((task) => (task === target ? { ...task, work } : task));
       });
     },
-    [boards, runs, setTasks],
+    [boards, runs, setTickets],
   );
 
   const assignTask = useCallback(
@@ -179,17 +194,26 @@ function useTaskWork({ runs, boards, setTasks }: WorkSources) {
   return useMemo(() => ({ setRunTask, assignTask }), [setRunTask, assignTask]);
 }
 
-export function useMockBoards({ runs, nextKey }: Pick<WorkSources, 'runs'> & { nextKey: (projectId: string) => string }) {
+export function useMockBoards({
+  runs,
+  cancelRun,
+  nextKey,
+}: Pick<WorkSources, 'runs'> & { cancelRun: (runId: string) => void; nextKey: (projectId: string) => string }) {
   const [boards, setBoards] = useState<Board[]>(INITIAL_BOARDS);
-  const [stories, setStories] = useState<Story[]>(INITIAL_STORIES);
-  const [tasks, setTasks] = useState<BoardTask[]>(INITIAL_TASKS);
-  const actions = useBoardActions({ boards, stories, nextKey, setBoards, setStories, setTasks });
-  const dependencies = useTaskDependencies({ boards, tasks, setTasks });
-  const work = useTaskWork({ runs, boards, setTasks });
-  const tickets = useTickets({ boards, stories, tasks, setStories, setTasks });
-  const store = useMemo<BoardsStore>(
-    () => ({ boards, stories, tasks, ...actions, ...dependencies, ...work, ...tickets }),
-    [boards, stories, tasks, actions, dependencies, work, tickets],
+  const [tickets, saveTickets] = useState<Ticket[]>(INITIAL_TICKETS);
+  const setTickets: Setter<Ticket[]> = useCallback(
+    (change) => saveTickets((previous) => withStatusFromParts(typeof change === 'function' ? change(previous) : change, runs)),
+    [runs],
   );
-  return { store, setBoards, setStories, setTasks };
+  const stories = useMemo(() => tickets.filter((ticket) => !isTask(ticket)), [tickets]);
+  const tasks = useMemo(() => tickets.filter(isTask), [tickets]);
+  const actions = useBoardActions({ runs, boards, tickets, nextKey, setBoards, setTickets });
+  const dependencies = useTaskDependencies({ boards, tickets, setTickets });
+  const work = useTaskWork({ runs, boards, setTickets });
+  const details = useTickets({ runs, cancelRun, boards, tickets, setTickets });
+  const store = useMemo<BoardsStore>(
+    () => ({ boards, tickets, stories, tasks, ...actions, ...dependencies, ...work, ...details }),
+    [boards, tickets, stories, tasks, actions, dependencies, work, details],
+  );
+  return { store, setBoards, setTickets };
 }

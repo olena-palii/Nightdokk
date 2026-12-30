@@ -1,15 +1,15 @@
-import { boardColumns, type Story } from '@/domain/types';
+import { boardColumns } from '@/domain/types';
 import { COLUMN_LABELS, ColumnName } from '@/features/board-columns/columns';
 import { cx, Panel } from '@/ui';
-import type { BoardLayoutProps } from './layout';
+import type { BoardLayoutProps, ParentOf } from './layout';
 
 export function FlatColumns({
   visibleTasks,
-  storyById,
+  parentOf,
   tasksInColumn,
   columnDropProps,
   renderCard,
-}: Omit<BoardLayoutProps, 'columnOf'> & { storyById: ReadonlyMap<string | null, Story> }) {
+}: Omit<BoardLayoutProps, 'columnOf'> & { parentOf: ParentOf }) {
   return (
     <div className="grid grid-cols-1 gap-3 @min-[56rem]:grid-cols-5 @min-[56rem]:gap-1.5 xl:gap-3">
       {boardColumns.map((column) => {
@@ -35,7 +35,7 @@ export function FlatColumns({
               {columnTasks.length === 0 ? (
                 <p className="py-6 text-center text-style-caption text-text-faint">Empty</p>
               ) : (
-                columnTasks.map((task) => renderCard(task, storyById.get(task.storyId)?.title))
+                columnTasks.map((task) => renderCard(task, parentOf(task)))
               )}
             </div>
           </Panel>

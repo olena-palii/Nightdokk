@@ -9,7 +9,7 @@ function makeTask(id: string, waitsFor: string[] = []): BoardTask {
     id,
     key: `AI-${id}`,
     boardId: 'brd-1',
-    storyId: 'st-1',
+    parentId: 'st-1',
     title: `Task ${id}`,
     work: { kind: 'human', column: 'backlog' },
     priority: null,
@@ -23,6 +23,22 @@ describe('task-bottlenecks', () => {
     expect(blockedTaskCount('1', tasks, () => false)).toBe(3);
     expect(blockedTaskCount('2', tasks, () => false)).toBe(1);
     expect(blockedTaskCount('3', tasks, () => false)).toBe(0);
+  });
+
+  it('counts the tickets held through a story, and not a story with parts', () => {
+    const story = (id: string, waitsFor: string[] = []): BoardTask => ({ ...makeTask(id, waitsFor), parentId: null, type: 'story' });
+    const tickets = [
+      story('st-1'),
+      makeTask('1'),
+      story('st-2', ['st-1']),
+      ...['2', '3'].map((id) => ({ ...makeTask(id), parentId: 'st-2' })),
+    ];
+    expect(blockedTaskCount('1', tickets, () => false)).toBe(2);
+    expect(blockedTaskCount('st-1', tickets, () => false)).toBe(2);
+    expect(blockedTaskCount('1', tickets, ({ id }) => id === '2')).toBe(1);
+    expect(blockedTaskCount('2', tickets, () => false)).toBe(0);
+    expect(blockedTaskCount('1', tickets, ({ id }) => id === '2' || id === '3')).toBe(0);
+    expect(blockedTaskCount('1', [...tickets, story('st-3', ['1'])], () => false)).toBe(3);
   });
 
   it('renders badge only when blocking downstream tasks', () => {

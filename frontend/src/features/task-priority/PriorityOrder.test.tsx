@@ -27,22 +27,26 @@ describe('task priority', () => {
         .getAllByRole('group')
         .map((card) => card.getAttribute('aria-label'));
 
-    chooseValue(within(doing).getByRole('combobox', { name: 'Priority of Debounce rapid notification bursts' }), 'P4');
+    chooseValue(within(doing).getByRole('combobox', { name: 'Priority of Mute chimes during screen sharing' }), 'P4');
     expect(titles()).toEqual([
+      'Fix chime playing twice on wake',
       'Tune chime envelope to prevent clipping',
       'Add volume slider to chime settings',
-      'Debounce rapid notification bursts',
+      'Mute chimes during screen sharing',
+      'Fade out long chimes',
     ]);
     const priorities = within(doing)
       .getAllByRole('combobox')
       .map((select) => select.getAttribute('data-value'));
-    expect(priorities).toEqual(['P1', 'P3', 'P4']);
+    expect(priorities).toEqual(['P0', 'P1', 'P3', 'P4', 'none']);
 
-    chooseValue(within(doing).getByRole('combobox', { name: 'Priority of Debounce rapid notification bursts' }), 'P1');
+    chooseValue(within(doing).getByRole('combobox', { name: 'Priority of Mute chimes during screen sharing' }), 'P1');
     expect(titles()).toEqual([
-      'Debounce rapid notification bursts',
+      'Fix chime playing twice on wake',
+      'Mute chimes during screen sharing',
       'Tune chime envelope to prevent clipping',
       'Add volume slider to chime settings',
+      'Fade out long chimes',
     ]);
   });
 

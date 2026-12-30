@@ -1,4 +1,5 @@
-import { taskColumn, taskRun } from '@/domain/tasks';
+import { taskRun } from '@/domain/tasks';
+import { ticketBook } from '@/domain/ticketBook';
 import type { Board, BoardColumn, BoardTask, PrototypeProject, Run, Story } from '@/domain/types';
 import { firstReply, mentions, readPrompt, type Prompt } from '@/features/manager-chat/replyRules';
 
@@ -8,6 +9,7 @@ export interface BoardContext {
   stories: Story[];
   tasks: BoardTask[];
   todo: BoardTask[];
+  ready: BoardTask[];
   doing: BoardTask[];
   done: BoardTask[];
   runsById: Map<string, Run>;
@@ -38,10 +40,12 @@ export function boardContext(sources: BoardSources): BoardContext {
   const board = pickBoard(sources);
   const project = pickProject(board, sources);
   const boardStories = board ? sources.stories.filter((story) => story.boardId === board.id) : [];
-  const boardTasks = sources.tasks.filter((task) => task.boardId === board?.id);
 
   const runsById = new Map(sources.runs.map((run) => [run.id, run]));
-  const inColumns = (...columns: BoardColumn[]) => boardTasks.filter((task) => columns.includes(taskColumn(task, runsById)));
+  const { columnOf, partsOf } = ticketBook([...sources.stories, ...sources.tasks], sources.runs);
+  const storiesToDo = boardStories.filter((story) => partsOf(story).length === 0);
+  const boardTasks = [...sources.tasks.filter((task) => task.boardId === board?.id), ...storiesToDo];
+  const inColumns = (...columns: BoardColumn[]) => boardTasks.filter((task) => columns.includes(columnOf(task)));
 
   return {
     board,
@@ -49,6 +53,7 @@ export function boardContext(sources: BoardSources): BoardContext {
     stories: boardStories,
     tasks: boardTasks,
     todo: inColumns('backlog', 'ready'),
+    ready: inColumns('ready').filter((task) => task.work.kind !== 'agent' && partsOf(task).length === 0),
     doing: inColumns('doing', 'review'),
     done: inColumns('done'),
     runsById,
@@ -101,7 +106,7 @@ interface BoardReplyContext extends BoardContext {
 function addTaskReply(prompt: Prompt, ctx: BoardReplyContext): string | null {
   const addMatch = /^add task:\s*(.+)$/i.exec(prompt.text);
   if (!addMatch?.[1]) return null;
-  const targetStory = ctx.stories[0];
+  const targetStory = ctx.stories.find(({ work }) => work.kind !== 'agent');
   if (!targetStory) {
     return `There are no stories on ${scopeLabel(ctx)} yet to attach a task to.`;
   }
@@ -112,14 +117,16 @@ function addTaskReply(prompt: Prompt, ctx: BoardReplyContext): string | null {
 
 function nextTaskReply(prompt: Prompt, ctx: BoardReplyContext): string | null {
   if (!mentions(prompt, 'next', 'priority', 'do next')) return null;
-  const nextTask = ctx.todo[0];
+  const nextTask = ctx.ready[0];
+  if (!nextTask && ctx.todo.length > 0)
+    return `No task on ${scopeLabel(ctx)} can start now. Each one waits for another task or has an agent already.`;
   if (!nextTask) {
     return ctx.doing.length > 0
       ? `No todo items left on ${scopeLabel(ctx)}. Focus on finishing "${ctx.doing[0]?.title ?? 'in-progress work'}".`
       : `All tasks on ${scopeLabel(ctx)} are done!`;
   }
-  const parentStory = ctx.stories.find((story) => story.id === nextTask.storyId);
-  return `Next suggested task on ${scopeLabel(ctx)}: "${nextTask.title}"${parentStory ? ` (under "${parentStory.title}")` : ''}. You can drag or move it to Doing, or assign it to an agent.`;
+  const parent = [...ctx.stories, ...ctx.tasks].find(({ id }) => id === nextTask.parentId);
+  return `Next suggested task on ${scopeLabel(ctx)}: "${nextTask.title}"${parent ? ` (under "${parent.title}")` : ''}. You can drag or move it to Doing, or assign it to an agent.`;
 }
 
 function blockersReply(prompt: Prompt, ctx: BoardReplyContext): string | null {

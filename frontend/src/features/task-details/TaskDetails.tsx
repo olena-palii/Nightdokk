@@ -1,25 +1,25 @@
 import { useState, type ReactNode } from 'react';
 import { formatRoute } from '@/domain/route';
 import { ticketProjectId } from '@/domain/tasks';
-import { isTask } from '@/domain/tickets';
 import { DesignOf } from '@/features/design-parts/DesignLinks';
 import { TypePicker } from '@/features/ticket-type/TypePicker';
 import { useTicketType } from '@/features/ticket-type/useTicketType';
-import type { BoardTask, Story } from '@/domain/types';
+import type { BoardTask } from '@/domain/types';
 import { ItemKey } from '@/features/item-keys/ItemKey';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
 import { TaskComments } from '@/features/task-comments/TaskComments';
 import { TaskDescription } from '@/features/task-description/TaskDescription';
 import { TaskFiles } from '@/features/task-files/TaskFiles';
 import { TaskRelations } from '@/features/task-relations/TaskRelations';
+import { useRelations } from '@/features/task-relations/useRelations';
 import { TaskTitle } from '@/features/task-title/TaskTitle';
 import { TicketVersions } from '@/features/ticket-versions/TicketVersions';
 import { useBoardsStore } from '@/store/boards';
 import { DesignPlaces } from './DesignPlaces';
-import { Button, Panel, Tabs, cx, focusRing } from '@/ui';
+import { Button, Panel, Tabs } from '@/ui';
 
 export interface TaskDetailsProps {
-  ticket: BoardTask | Story;
+  ticket: BoardTask;
   facts: ReactNode;
   onOpenTicket: (id: string) => void;
   onClose: () => void;
@@ -33,6 +33,10 @@ export function TaskDetails({ ticket, facts, onOpenTicket, onClose }: TaskDetail
   const { boards } = useBoardsStore();
   const [tab, setTab] = useState<DetailsTab>('overview');
   const typing = useTicketType(ticket);
+  const openFullView = () => {
+    window.location.hash = formatRoute({ page: 'task', taskId: ticket.id });
+  };
+  const relationCount = useRelations(ticket, onOpenTicket).reduce((sum, { rows }) => sum + rows.length, 0);
 
   return (
     <Panel
@@ -47,14 +51,12 @@ export function TaskDetails({ ticket, facts, onOpenTicket, onClose }: TaskDetail
               <ItemKey value={ticket.key} />
             </span>
             <ProjectLabel projectId={ticketProjectId(ticket, boards)} />
-            {isTask(ticket) ? <DesignOf taskIds={[ticket.id]} /> : null}
+            <DesignOf taskIds={[ticket.id]} />
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            <a
-              href={formatRoute({ page: 'task', taskId: ticket.id })}
-              className={cx('touch-target px-2 text-style-label text-accent-text! hover:underline', focusRing)}>
+            <Button variant="secondary" size="sm" onClick={openFullView}>
               Full view
-            </a>
+            </Button>
             <Button variant="ghost" size="sm" aria-label="Close task details" onClick={onClose}>
               Close
             </Button>
@@ -67,7 +69,7 @@ export function TaskDetails({ ticket, facts, onOpenTicket, onClose }: TaskDetail
         label="Task details sections"
         tabs={[
           { id: 'overview', label: TAB_LABELS.overview },
-          { id: 'relations', label: TAB_LABELS.relations },
+          { id: 'relations', label: TAB_LABELS.relations, count: relationCount },
           { id: 'comments', label: TAB_LABELS.comments, count: ticket.comments?.length ?? 0 },
           { id: 'versions', label: TAB_LABELS.versions, count: ticket.versions?.length ?? 0 },
         ]}

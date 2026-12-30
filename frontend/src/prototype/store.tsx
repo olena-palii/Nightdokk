@@ -76,6 +76,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
   const notes = useMockNotes(projectList);
   const boards = useMockBoards({
     runs: runs.store.runs,
+    cancelRun: runs.store.cancelRun,
     nextKey,
   });
   const designs = useMockDesigns();
@@ -92,8 +93,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
     removeIdea: designs.removeIdea,
     setIssues: issues.setIssues,
     setBoards: boards.setBoards,
-    setStories: boards.setStories,
-    setTasks: boards.setTasks,
+    setTickets: boards.setTickets,
   });
   const experiments = useMockExperiments();
   const chats = useMockChats();

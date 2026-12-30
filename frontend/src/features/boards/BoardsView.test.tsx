@@ -1,24 +1,11 @@
 import { useState } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { useBoardsStore } from '@/store/boards';
 import { chooseValue } from '@/test/select';
+import { dragWithMouse } from '@/test/drag';
 import { BoardsView } from './BoardsView';
-
-function dragWithMouse(from: Element, to: Element) {
-  const mouse = { pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0, buttons: 1 };
-  document.elementFromPoint = () => to;
-  HTMLElement.prototype.setPointerCapture = () => undefined;
-  fireEvent.pointerDown(from, { ...mouse, clientX: 10, clientY: 10 });
-  fireEvent.pointerMove(from, { ...mouse, clientX: 60, clientY: 10 });
-  fireEvent.pointerUp(from, { ...mouse, buttons: 0, clientX: 60, clientY: 10 });
-}
-
-afterEach(() => {
-  Reflect.deleteProperty(document, 'elementFromPoint');
-  Reflect.deleteProperty(HTMLElement.prototype, 'setPointerCapture');
-});
 
 function chooseAction(name: string | RegExp) {
   fireEvent.click(screen.getByRole('button', { name: 'Board actions' }));
@@ -163,9 +150,11 @@ describe('BoardsView', () => {
     ).toEqual(['Announce the release', 'Measure the start time', 'Remove the old image', 'Update the screenshots in the README']);
     expect(card('Freeze the list of changes').queryByText('Ship v0.2')).not.toBeInTheDocument();
 
-    dragWithMouse(loose.getByText('Announce the release'), screen.getByRole('region', { name: 'Ship v0.2 Done' }));
-    fireEvent.click(screen.getByText('Announce the release'));
-    expect(within(screen.getByRole('region', { name: 'Without a story Done' })).getByText('Announce the release')).toBeInTheDocument();
+    const free = 'Update the screenshots in the README';
+    chooseValue(loose.getByRole('combobox', { name: `Assignee of ${free}` }), 'you');
+    dragWithMouse(loose.getByText(free), screen.getByRole('region', { name: 'Ship v0.2 Done' }));
+    fireEvent.click(screen.getByText(free));
+    expect(within(screen.getByRole('region', { name: 'Without a story Done' })).getByText(free)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }));
     expect(screen.queryByRole('group', { name: 'Remove the old image' })).not.toBeInTheDocument();
@@ -242,20 +231,82 @@ describe('BoardsView', () => {
       </PrototypeStoreProvider>,
     );
 
-    expect(screen.queryByLabelText('Column for Add Playwright visual smoke test')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Column for Audit container mount exclusions')).not.toBeInTheDocument();
 
     const doneColumn = screen.getByRole('region', {
-      name: 'Modular Feature Architecture Done',
+      name: 'Container Security & SQLite Hygiene Done',
     });
-    dragWithMouse(screen.getByText('Add Playwright visual smoke test'), doneColumn);
-    fireEvent.click(within(doneColumn).getByText('Add Playwright visual smoke test'));
+    dragWithMouse(screen.getByText('Audit container mount exclusions'), doneColumn);
+    fireEvent.click(within(doneColumn).getByText('Audit container mount exclusions'));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
-    expect(within(doneColumn).getByText('Add Playwright visual smoke test')).toBeInTheDocument();
+    expect(within(doneColumn).getByText('Audit container mount exclusions')).toBeInTheDocument();
 
     const meter = screen.getByRole('meter', { name: 'Prototype Refactor progress' });
     expect(meter).toHaveAttribute('aria-valuenow', '56');
     expect(screen.getByText('14 / 25 done')).toBeInTheDocument();
+  });
+
+  it('keeps a blocked task where it is, and says what it waits for', () => {
+    render(
+      <PrototypeStoreProvider>
+        <BoardsView boardId="brd-1" onSelectBoard={vi.fn()} onOpenRun={vi.fn()} />
+      </PrototypeStoreProvider>,
+    );
+    const waiting = within(screen.getByRole('region', { name: 'Modular Feature Architecture Waiting' }));
+    for (const column of ['Ready', 'Doing', 'Review', 'Done']) {
+      dragWithMouse(
+        waiting.getByText('Add Playwright visual smoke test'),
+        screen.getByRole('region', { name: `Modular Feature Architecture ${column}` }),
+      );
+      fireEvent.click(waiting.getByText('Add Playwright visual smoke test'));
+      expect(screen.getByRole('status')).toHaveTextContent('ND-8 waits for ND-7.');
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    }
+  });
+
+  it('shows a part of a task in the lane of the nearest story, with the name of its parent', () => {
+    const [parent, part] = ['Add Full-Page Review gallery page', 'Audit container mount exclusions'];
+    function Split() {
+      const { putInside } = useBoardsStore();
+      return <button onClick={() => putInside('ND-27', 'ND-11')}>Split</button>;
+    }
+    render(
+      <PrototypeStoreProvider>
+        <BoardsView boardId="brd-1" onSelectBoard={vi.fn()} onOpenRun={vi.fn()} />
+        <Split />
+      </PrototypeStoreProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Split' }));
+    const lane = within(screen.getByRole('region', { name: 'Story: Visual Gallery & Theme Tokens' }));
+    expect(within(lane.getByRole('group', { name: part })).getByTitle(parent)).toBeVisible();
+    const card = within(lane.getByRole('group', { name: parent }));
+    expect(card.getByText('0/1 done')).toBeVisible();
+    expect(card.queryByRole('combobox', { name: `Assignee of ${parent}` })).toBeNull();
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Filter board tasks' }), { target: { value: 'ND-11' } });
+    expect(lane.getByRole('group', { name: part })).toBeVisible();
+  });
+
+  it('lets you close a story only when all its tasks are done', () => {
+    render(
+      <PrototypeStoreProvider>
+        <BoardsView boardId="brd-1" onSelectBoard={vi.fn()} onOpenRun={vi.fn()} />
+      </PrototypeStoreProvider>,
+    );
+    const task = 'Add Full-Page Review gallery page';
+    const story = 'Visual Gallery & Theme Tokens';
+    const lane = within(screen.getByRole('region', { name: `Story: ${story}` }));
+    fireEvent.click(lane.getByRole('button', { name: story }));
+    expect(screen.queryByRole('combobox', { name: `Status of ${story}` })).toBeNull();
+
+    chooseValue(lane.getByRole('combobox', { name: `Assignee of ${task}` }), 'you');
+    dragWithMouse(lane.getByRole('group', { name: task }), lane.getByRole('region', { name: `${story} Done` }));
+    fireEvent.click(lane.getByRole('group', { name: task }));
+    expect(lane.getByTitle('Review')).toBeVisible();
+
+    chooseValue(screen.getByRole('combobox', { name: `Status of ${story}` }), 'done');
+    expect(lane.getByTitle('Done')).toBeVisible();
   });
 
   it('shows human/ai task speech-bubble buttons and locks drag-and-drop for AI-driven tasks', () => {
@@ -328,7 +379,17 @@ describe('BoardsView', () => {
     const buttons = within(doing)
       .getAllByRole('button')
       .filter((button) => !titles.includes(button.textContent));
-    expect(buttons.map((button) => button.textContent)).toEqual(['Agent', 'PLAN.md', 'Failed', 'PLAN.md', 'Agent']);
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      'Answer',
+      'Agent',
+      'PLAN.md',
+      'Approve plan',
+      'PLAN.md',
+      'Agent',
+      'Agent',
+    ]);
+    const ready = within(screen.getByRole('region', { name: 'Notification Chimes Ready' }));
+    expect(within(ready.getByRole('group', { name: 'Debounce rapid notification bursts' })).getByText('Failed')).toBeVisible();
   });
 
   it('opens the run of a task from its agent, whether the run is new, asks a question or has a plan to approve', () => {

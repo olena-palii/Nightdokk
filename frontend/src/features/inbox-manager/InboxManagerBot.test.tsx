@@ -1,8 +1,8 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { askSuggested } from '@/test/askSuggested';
 import { PrototypeStoreProvider } from '@/prototype/store';
-import { useBoardsStore } from '@/store/boards';
+import { useBoardsStore, type BoardsStore } from '@/store/boards';
 import { useInboxStore } from '@/store/inbox';
 import { InboxManagerBot } from './InboxManagerBot';
 
@@ -72,5 +72,30 @@ describe('InboxManagerBot', () => {
 
     expect(screen.getByText(/Created story "Harden mount rules"/)).toBeInTheDocument();
     expect(stored('Stories')).toContain('Harden mount rules');
+  });
+
+  it('creates a task in a new story when an agent works on the only story of the board', () => {
+    const current: { boards?: BoardsStore } = {};
+    function Boards() {
+      current.boards = useBoardsStore();
+      return null;
+    }
+    render(
+      <PrototypeStoreProvider>
+        <InboxManagerBot defaultOpen />
+        <Boards />
+        <Stored />
+      </PrototypeStoreProvider>,
+    );
+    const boards = () => current.boards as BoardsStore;
+    const target = boards().boards.find(({ archived }) => !archived);
+    act(() => {
+      for (const story of boards().stories) if (story.boardId === target?.id) boards().setTicketType(story.id, 'task');
+    });
+    act(() => boards().setTicketType('tsk-2', 'story'));
+    expect(boards().tickets.find(({ id }) => id === 'tsk-2')).toMatchObject({ boardId: target?.id, work: { kind: 'agent' } });
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'create task: Water the plants' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(stored('Tasks')).toContain('Water the plants');
   });
 });

@@ -626,6 +626,8 @@ flowchart LR
 
 You start an agent's task, its coordinator plans it with you in the chat of the run, and the card moves by itself.
 
+An [approved design](./designs/tickets-and-plan.md) changes the rules for types, stories and statuses, and replaces the waves of a manager. Where the rows below differ from it, the design wins.
+
 | Feature | What you get | Milestone | Needs | Touches |
 |---|---|---|---|---|
 | `boards` | A board per project with stories and tasks that you move. `boards/` is split under 400 lines first | next | – | `boards-ui` |

@@ -1,5 +1,7 @@
+import { runIdsOf } from '@/domain/tasks';
 import { act, render } from '@testing-library/react';
 import { expect, it } from 'vitest';
+import { ticketBook } from '@/domain/ticketBook';
 import { useBoardsStore } from '@/store/boards';
 import { useIssuesStore } from '@/store/issues';
 import { useRunsStore } from '@/store/runs';
@@ -75,6 +77,22 @@ it('reports every step of the plan and keeps its questions and your replies in t
   expect(runOfTask(store(), 'tsk-25')?.events.map(({ kind }) => kind)).toEqual(['ask', 'reply', 'ask', 'reply']);
 });
 
+it('keeps everything about a ticket when its type changes there and back', () => {
+  const store = renderStore();
+  const ticket = (id: string) => [...store().tasks, ...store().stories].find((item) => item.id === id);
+  for (const [id, type, back] of [
+    ['tsk-4', 'story', 'task'],
+    ['st-1', 'bug', 'story'],
+  ] as const) {
+    const before = ticket(id);
+    act(() => store().setTicketType(id, type));
+    expect(ticket(id)).toEqual({ ...before, type });
+    act(() => store().setTicketType(id, back));
+    expect(ticket(id)).toEqual({ ...before, type: back });
+  }
+  expect(ticket('tsk-4')).toMatchObject({ key: 'ND-8', priority: 'P3', waitsFor: ['tsk-3'], relatedTo: ['tsk-7'] });
+});
+
 it("gives an issue moved to another project that project's key and drops its task links", () => {
   const store = renderStore();
   const issue = store().issues.find((item) => item.projectId === 'nightdokk' && item.taskIds.length > 0);
@@ -87,4 +105,124 @@ it("gives an issue moved to another project that project's key and drops its tas
 
   act(() => store().updateIssue(issue.id, { projectId: 'grand-capital', title: 'Renamed', severity, state, tags }));
   expect(store().issues.find((item) => item.id === issue.id)?.key).toBe(moved?.key);
+});
+
+it('reopens a closed story when it gets an open task, and keeps it open after that task leaves', () => {
+  const store = renderStore();
+  let storyId = '';
+  act(() => {
+    storyId = store().addStory('brd-1', 'Story');
+  });
+  const partIds = () =>
+    store()
+      .tasks.filter(({ parentId }) => parentId === storyId)
+      .map(({ id }) => id);
+  const status = () => {
+    const { tickets, runs, stories } = store();
+    const story = stories.find(({ id }) => id === storyId);
+    return story && ticketBook(tickets, runs).columnOf(story);
+  };
+  act(() => store().addTask(storyId, 'First'));
+  act(() => store().moveTask(storyId, 'done'));
+  expect(status()).toBe('ready');
+  act(() => partIds().forEach((id) => store().moveTask(id, 'done')));
+  expect(status()).toBe('review');
+  act(() => store().moveTask(storyId, 'done'));
+  expect(status()).toBe('done');
+  act(() => store().addTask(storyId, 'Second'));
+  expect(status()).toBe('doing');
+  act(() => store().takeOut(partIds()[1] ?? ''));
+  expect(status()).toBe('review');
+});
+
+it('does not put a task in a story that the task waits for', () => {
+  const store = renderStore();
+  const task = () => store().tickets.find(({ key }) => key === 'ND-27');
+  act(() => void store().addTaskDependency('tsk-19', 'ND-4'));
+  const before = task();
+  let refusal: string | null = null;
+  act(() => {
+    refusal = store().putInside('ND-27', 'ND-4');
+  });
+  expect(refusal).toBe('ND-27 would wait for itself: ND-27 → ND-4 → ND-27.');
+  expect(task()).toEqual(before);
+});
+
+it('moves a ticket with all its parts to the board of its new parent', () => {
+  const store = renderStore();
+  const ticket = (key: string) => store().tickets.find((item) => item.key === key);
+  act(() => void store().putInside('ND-27', 'ND-11'));
+  expect(ticket('ND-27')).toMatchObject({ parentId: 'tsk-7', boardId: 'brd-1' });
+  act(() => void store().putInside('ND-11', 'ND-32'));
+  expect(ticket('ND-11')).toMatchObject({ parentId: 'st-9', boardId: 'brd-4' });
+  expect(ticket('ND-27')).toMatchObject({ parentId: 'tsk-7', boardId: 'brd-4' });
+});
+
+it('gives no parts to a ticket that an agent works on, and no agent to a ticket with parts', () => {
+  const store = renderStore();
+  const refusals: (string | null)[] = [];
+  act(() => {
+    refusals.push(store().putInside('ND-27', 'ND-26'));
+  });
+  expect(refusals).toEqual(['ND-26 has an agent, and only a ticket without parts can have one.']);
+  expect(() => {
+    act(() => store().addTask('tsk-18', 'Part'));
+  }).toThrow('ND-26 has an agent');
+  act(() => void store().putInside('ND-27', 'ND-11'));
+  expect(() => {
+    act(() => store().setRunTask('run-106', 'tsk-7'));
+  }).toThrow('ND-11 has parts');
+});
+
+it('moves the run of a split ticket to its first part, or cancels it', () => {
+  const store = renderStore();
+  const ticket = (key: string) => store().tickets.find((item) => item.key === key);
+  const run = () => store().runs.find(({ id }) => id === 'run-104');
+  const owner = store().tickets.find(({ work }) => work.kind === 'agent' && work.runId === 'run-104');
+  if (!owner) throw new Error('The mocks need a ticket with run-104');
+  act(() => void store().putInside('ND-27', owner.key, 'move'));
+  expect(ticket('ND-27')).toMatchObject({ parentId: owner.id, work: { kind: 'agent', runId: 'run-104' } });
+  expect(ticket(owner.key)?.work.kind).toBe('human');
+  expect(run()?.status.state).not.toBe('cancelled');
+
+  act(() => void store().putInside('ND-11', 'ND-27', 'cancel'));
+  expect(run()?.status.state).toBe('cancelled');
+  expect(ticket('ND-27')?.work.kind).toBe('human');
+  expect(ticket('ND-11')?.parentId).toBe(ticket('ND-27')?.id);
+  expect(ticket('ND-27')?.pastRunIds).toEqual(['run-104']);
+  expect(ticket(owner.key)?.pastRunIds).toBeUndefined();
+});
+
+it('keeps the finished run of a ticket that opens again because of a new part, and lets you close it and unlink the run', () => {
+  const store = renderStore();
+  const parent = () => {
+    const found = store().tickets.find(({ key }) => key === 'ND-5');
+    if (!found) throw new Error('ND-5 is missing');
+    return { runs: runIdsOf(found), work: found.work };
+  };
+  act(() => void store().putInside('ND-27', 'ND-5'));
+  expect(parent()).toEqual({ runs: ['run-111'], work: { kind: 'human', column: 'backlog' } });
+  act(() => store().moveTask('tsk-19', 'done'));
+  act(() => store().moveTask('tsk-1', 'done'));
+  expect(parent()).toEqual({ runs: ['run-111'], work: { kind: 'human', column: 'done' } });
+  act(() => store().setRunTask('run-111', null));
+  expect(parent().runs).toEqual([]);
+});
+
+it('opens a merged ticket again when all its parts are done, and keeps its run', () => {
+  const store = renderStore();
+  act(() => void store().putInside('ND-10', 'ND-5'));
+  act(() => store().moveTask('tsk-1', 'review'));
+  const parent = store().tickets.find(({ key }) => key === 'ND-5');
+  expect(parent?.work).toEqual({ kind: 'human', column: 'backlog' });
+  expect(parent?.pastRunIds).toEqual(['run-111']);
+});
+
+it('gives a moved run to the part without the status that the parent had before the run', () => {
+  const store = renderStore();
+  const ticket = (key: string) => store().tickets.find((item) => item.key === key);
+  act(() => store().setRunTask('run-106', 'tsk-7'));
+  expect(ticket('ND-11')?.work).toMatchObject({ previousWork: { kind: 'to_start' } });
+  act(() => void store().putInside('ND-27', 'ND-11', 'move'));
+  expect(ticket('ND-27')?.work).toEqual({ kind: 'agent', runId: 'run-106' });
 });

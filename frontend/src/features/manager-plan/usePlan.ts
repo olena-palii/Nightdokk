@@ -11,13 +11,13 @@ export interface Plan {
 }
 
 export function usePlanOf(): (manager: Pick<Manager, 'waves'>) => Plan {
-  const { tasks } = useBoardsStore();
+  const { tickets } = useBoardsStore();
   const { runs } = useRunsStore();
   return useMemo(() => {
     const byId = new Map(runs.map((run) => [run.id, run]));
     return ({ waves: planned }: { waves: readonly Wave[] }) => {
-      const waves = planWaves(planned, tasks, byId);
+      const waves = planWaves(planned, tickets, byId);
       return { waves, current: currentWave(waves), state: managerState(waves) };
     };
-  }, [tasks, runs]);
+  }, [tickets, runs]);
 }

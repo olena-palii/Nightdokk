@@ -10,11 +10,11 @@ function Harness() {
   const { boards, stories, tasks, addBoard, addStory, addTask } = useBoardsStore();
   const { cloneProject } = useProjectsStore();
   const [boardId, setBoardId] = useState<string | null>(null);
-  const [storyId, setStoryId] = useState<string | null>(null);
+  const [parentId, setStoryId] = useState<string | null>(null);
   const keys = [
     ...boards.filter((board) => board.id === boardId),
-    ...stories.filter((story) => story.id === storyId),
-    ...tasks.filter((task) => task.storyId === storyId),
+    ...stories.filter((story) => story.id === parentId),
+    ...tasks.filter((task) => task.parentId === parentId),
   ].map((item) => item.key);
   return (
     <>
@@ -36,7 +36,7 @@ function Harness() {
       <button
         type="button"
         onClick={() => {
-          if (storyId) addTask(storyId, 'Add login form');
+          if (parentId) addTask(parentId, 'Add login form');
         }}>
         Task
       </button>
