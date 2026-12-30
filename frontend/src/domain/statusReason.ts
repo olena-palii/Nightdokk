@@ -4,6 +4,8 @@ import type { Run, Ticket } from './types';
 
 export type StatusNote = 'Run failed' | 'Cancelled by you' | 'All parts done' | "Won't do";
 
+export const ALLOWED = 'You allowed a new run';
+
 type Book = Pick<TicketBook, 'partsOf' | 'columnOf' | 'blockersOf'>;
 
 const isAllowed = ({ work }: Ticket) => work.kind === 'agent' && work.allowed === true;
@@ -27,7 +29,7 @@ export function statusNote(ticket: Ticket, run: Run | null, { partsOf, columnOf 
 function plainReason(ticket: Ticket, run: Run | null, book: Book): string | null {
   const column = book.columnOf(ticket);
   if (column === 'done') return ticket.work.kind === 'agent' ? 'Merged' : 'Closed by you';
-  if (run?.status.state === 'cancelled') return 'You allowed a new run';
+  if (run?.status.state === 'cancelled') return ALLOWED;
   if (column === 'backlog' && book.blockersOf(ticket).length > 0) return null;
   return ticket.history?.at(-1)?.reason ?? null;
 }
