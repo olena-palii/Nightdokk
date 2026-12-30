@@ -8,7 +8,8 @@ ERRORS = (("error",), ("error", "error"), ("half a line and an error",))
 
 class Protection(Enum):
     ONLY_EVENTS_COUNT = auto()
-    TAIL_REMOVED = auto()
+    TAIL_KEPT = auto()
+    SAVED_LINES_SKIPPED = auto()
     CHECKPOINT_KEPT = auto()
 
 
@@ -24,6 +25,8 @@ class State:
     offset: int = 0
     file: tuple[str, ...] = ()
     checkpoint: Checkpoint | None = None
+    replayed_to: int | None = None
+    saved: int = 0
     handled: tuple[str, ...] = ()
     at: int | None = None
     unsaved: str | None = None
@@ -60,12 +63,17 @@ class Model:
 
     def _open(self, state: State) -> State:
         found, file = state.checkpoint, state.file
-        if found and found.offset == state.offset and self._has(Protection.TAIL_REMOVED):
+        if found is None or found.offset != state.offset:
+            return replace(state, checkpoint=None, replayed_to=None, at=state.offset)
+        if not self._has(Protection.TAIL_KEPT):
             file = file[: found.size]
-        return replace(state, file=file, checkpoint=None, at=state.offset)
+        return replace(state, file=file, replayed_to=found.size, at=state.offset)
 
     def _read(self, state: State, at: int) -> Iterator[State]:
         if at < len(state.log):
+            if state.failures:
+                torn = self._write(state, at, "half a line")
+                yield replace(torn, at=None, unsaved=None, failures=state.failures - 1)
             yield self._write(state, at, state.log[at])
         else:
             yield replace(state, done=True)
@@ -79,10 +87,18 @@ class Model:
         return self._write(replace(state, errors=errors[1:]), at, errors[0])
 
     def _write(self, state: State, at: int, line: str) -> State:
-        checkpoint = state.checkpoint
-        if at == state.offset or not self._has(Protection.CHECKPOINT_KEPT):
+        marked = state.checkpoint is not None and state.checkpoint.offset == state.offset
+        if not marked or not self._has(Protection.CHECKPOINT_KEPT):
             checkpoint = Checkpoint(state.offset, len(state.file))
-        return replace(state, file=(*state.file, line), checkpoint=checkpoint, unsaved=line)
+            state = replace(state, checkpoint=checkpoint, replayed_to=None)
+        if line in state.log:
+            state = replace(state, saved=max(state.saved, at + 1))
+        start = state.replayed_to
+        if start is not None and self._has(Protection.SAVED_LINES_SKIPPED):
+            for place in range(start, len(state.file)):
+                if state.file[place] == line:
+                    return replace(state, replayed_to=place + 1, unsaved=line)
+        return replace(state, file=(*state.file, line), replayed_to=None, unsaved=line)
 
     def _save(self, state: State, at: int, line: str) -> State:
         counts = _is_event(line) or not self._has(Protection.ONLY_EVENTS_COUNT)
@@ -97,10 +113,11 @@ class Model:
 
 def broken(state: State) -> set[str]:
     events = tuple(line for line in state.log if _is_event(line))
+    kept = tuple(line for line in state.file if line in state.log)
     checks = {
         "an event is lost or repeated": state.handled != events[: len(state.handled)]
         or (state.done and state.handled != events),
-        "the saved log differs from the log": state.done and state.file != state.log,
+        "a saved line is lost, repeated or moved": kept != state.log[: state.saved],
     }
     return {name for name, failed in checks.items() if failed}
 

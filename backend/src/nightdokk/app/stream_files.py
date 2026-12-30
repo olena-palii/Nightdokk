@@ -25,32 +25,74 @@ def open_without_symlinks(path: str, flags: int) -> int:
     return os.open(path, flags | os.O_NOFOLLOW, 0o600)
 
 
-def recover_pending_line(pending: Path, stream: Path, session: Session) -> None:
-    if not pending.exists():
-        return
-    with open(pending, encoding="utf-8", opener=open_without_symlinks) as checkpoint:
-        container_id, offset, prior_size = checkpoint.read().splitlines()
-    if session.container_id == container_id and session.stream_line_offset == int(offset):
-        with open(stream, "ab", opener=open_without_symlinks) as output:
-            output.truncate(int(prior_size))
-    pending.unlink()
+class SavedLog:
+    def __init__(self, stream: Path, pending: Path) -> None:
+        self._stream = stream
+        self._pending = pending
+        self._marked: int | None = None
+        self._replayed_to: int | None = None
 
+    def open(self, session: Session) -> None:
+        if not self._pending.exists():
+            return
+        with open(self._pending, encoding="utf-8", opener=open_without_symlinks) as checkpoint:
+            container_id, offset, size = checkpoint.read().splitlines()
+        if session.container_id == container_id and session.stream_line_offset == int(offset):
+            self._marked, self._replayed_to = int(offset), int(size)
+        else:
+            self._pending.unlink()
 
-def append_pending_line(pending: Path, stream: Path, raw: bytes, checkpoint: str) -> None:
-    temporary = pending.with_suffix(".pending.tmp")
-    with open(temporary, "w", encoding="utf-8", opener=open_without_symlinks) as output:
-        output.write(checkpoint)
-        output.flush()
-        os.fsync(output.fileno())
-    temporary.replace(pending)
-    append_line(stream, raw)
+    def size(self) -> int:
+        return self._stream.stat().st_size if self._stream.exists() else 0
 
+    def _find(self, raw: bytes) -> tuple[int, int] | None:
+        if self._replayed_to is None or not self._stream.exists():
+            return None
+        start = self._replayed_to
+        with open(self._stream, "rb", opener=open_without_symlinks) as saved:
+            saved.seek(start)
+            for line in saved:
+                if line.rstrip(b"\n") == raw.rstrip(b"\n"):
+                    return start, start + len(line)
+                start += len(line)
+        return None
 
-def append_line(stream: Path, raw: bytes) -> None:
-    with open(stream, "ab", opener=open_without_symlinks) as output:
-        output.write(raw)
-        output.flush()
-        os.fsync(output.fileno())
+    def _ends_within_a_line(self) -> bool:
+        if not self.size():
+            return False
+        with open(self._stream, "rb", opener=open_without_symlinks) as saved:
+            saved.seek(-1, os.SEEK_END)
+            return saved.read() != b"\n"
+
+    def _addition(self, raw: bytes) -> bytes:
+        return b"\n" + raw if self._ends_within_a_line() else raw
+
+    def grows_by(self, raw: bytes) -> int:
+        return 0 if self._find(raw) else len(self._addition(raw))
+
+    def _mark(self, session: Session) -> None:
+        temporary = self._pending.with_suffix(".pending.tmp")
+        offset = session.stream_line_offset
+        with open(temporary, "w", encoding="utf-8", opener=open_without_symlinks) as output:
+            output.write(f"{session.container_id}\n{offset}\n{self.size()}\n")
+            output.flush()
+            os.fsync(output.fileno())
+        temporary.replace(self._pending)
+        self._marked, self._replayed_to = offset, None
+
+    def save(self, raw: bytes, session: Session) -> int:
+        if self._marked != session.stream_line_offset:
+            self._mark(session)
+        if found := self._find(raw):
+            start, self._replayed_to = found
+            return start
+        self._replayed_to = None
+        added = self._addition(raw)
+        with open(self._stream, "ab", opener=open_without_symlinks) as output:
+            output.write(added)
+            output.flush()
+            os.fsync(output.fileno())
+        return self.size() - len(raw)
 
 
 def _open_log(path: str, flags: int) -> int:
@@ -172,7 +214,7 @@ class LogReader:
     session_id: UUID
     container_id: str
     provider: ProviderPort
-    stream: Path
+    saved: SavedLog
 
 
 @dataclass(frozen=True)
@@ -192,8 +234,8 @@ class OutputLimits:
     max_bytes: int
 
     def is_full(self, reader: LogReader, line: OutputLine) -> bool:
-        size = reader.stream.stat().st_size if reader.stream.exists() else 0
-        if size + len(line.raw) > self.max_bytes:
+        size = reader.saved.size()
+        if size > self.max_bytes or size + reader.saved.grows_by(line.raw) > self.max_bytes:
             return True
         warnings = new_warnings(line.events, self.events, reader.session_id)
         others = sum(not isinstance(event, WarningEvent) for event in line.events)

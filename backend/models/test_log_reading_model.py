@@ -14,8 +14,9 @@ def test_every_cut_off_and_crash_keeps_the_log() -> None:
     ("protection", "problem"),
     [
         (Protection.ONLY_EVENTS_COUNT, "an event is lost or repeated"),
-        (Protection.TAIL_REMOVED, "the saved log differs from the log"),
-        (Protection.CHECKPOINT_KEPT, "the saved log differs from the log"),
+        (Protection.TAIL_KEPT, "a saved line is lost, repeated or moved"),
+        (Protection.SAVED_LINES_SKIPPED, "a saved line is lost, repeated or moved"),
+        (Protection.CHECKPOINT_KEPT, "a saved line is lost, repeated or moved"),
     ],
 )
 def test_the_model_notices_a_missing_protection(protection: Protection, problem: str) -> None:

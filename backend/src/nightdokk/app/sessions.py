@@ -28,11 +28,9 @@ from nightdokk.app.stream_files import (
     OutputLimits,
     OutputLine,
     ReplyFile,
+    SavedLog,
     UploadStore,
-    append_line,
-    append_pending_line,
     new_warnings,
-    recover_pending_line,
 )
 from nightdokk.app.workspaces import (
     CloneSource,
@@ -403,11 +401,14 @@ class SessionService:
             session_id,
             container_id,
             self._providers[session.provider],
-            self.artifact_directory(session_id) / "stream.jsonl",
+            SavedLog(
+                self.artifact_directory(session_id) / "stream.jsonl",
+                self.logs.pending_path(session_id),
+            ),
         )
         with self._sessions.stream_transaction():
             session = self._sessions.get_session(session_id)
-            recover_pending_line(self.logs.pending_path(session.id), reader.stream, session)
+            reader.saved.open(session)
         lines = self.readers.open_log(container_id)
         try:
             for index, line in enumerate(lines):
@@ -445,18 +446,11 @@ class SessionService:
         return session, session.state != SessionState.RUNNING
 
     def _record_line(self, reader: LogReader, session: Session, line: OutputLine) -> Session:
-        size = reader.stream.stat().st_size if reader.stream.exists() else 0
         warnings = new_warnings(line.events, self._events, reader.session_id)
         events = [event for event in line.events if not isinstance(event, WarningEvent)]
-        offset = session.stream_line_offset
-        if line.index == offset:
-            checkpoint = f"{session.container_id}\n{offset}\n{size}\n"
-            pending = self.logs.pending_path(session.id)
-            append_pending_line(pending, reader.stream, line.raw, checkpoint)
-        else:
-            append_line(reader.stream, line.raw)
-        if line.is_surely_from_the_agent():
-            offset = line.index + 1
+        position = reader.saved.save(line.raw, session)
+        proven = line.is_surely_from_the_agent()
+        offset = line.index + 1 if proven else session.stream_line_offset
         session = session.validated_copy(
             stream_line_offset=offset, last_activity_at=self._clock.now()
         )
@@ -465,7 +459,7 @@ class SessionService:
         for shape in warnings:
             self._event(
                 session,
-                WarningPayload(shape=shape, provider=session.provider, stream_offset=size),
+                WarningPayload(shape=shape, provider=session.provider, stream_offset=position),
             )
         for event in events:
             tracked = track_tool_calls(session, event)

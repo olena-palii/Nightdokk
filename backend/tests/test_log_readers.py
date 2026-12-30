@@ -1,3 +1,4 @@
+import gzip
 from collections.abc import Iterator
 from pathlib import Path
 from threading import Event, Thread
@@ -58,7 +59,46 @@ def test_an_error_of_podman_takes_the_place_of_no_line(
     assert waits == [1]
     assert service.get_session(session.id).state is SessionState.WAITING_INPUT
     saved = service.artifact_directory(session.id) / "stream.jsonl"
-    assert saved.read_text(encoding="utf-8") == "id\na warning\nwait\n"
+    assert saved.read_text(encoding="utf-8") == "id\na warning\nwaError: one\ntwo\nwait\n"
+
+
+@pytest.mark.parametrize("again", ["", "id\n", "id\na warning\n"])
+def test_saved_output_is_kept_when_the_log_cannot_be_read_again(
+    lifecycle: Lifecycle, again: str
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    execution.lines = ["id\n", "a warning\n", "the last words\n"]
+    execution.interrupt = True
+
+    def cut_off_earlier(_: float) -> None:
+        execution.lines = [*again.splitlines(keepends=True), "Error: gone\n"]
+
+    LogReaders(service, service.host.spawn, cut_off_earlier).follow(session.id, "1")
+
+    assert service.get_session(session.id).state is SessionState.FAILED
+    archive = service.artifact_directory(session.id) / "stream.jsonl.gz"
+    kept = gzip.decompress(archive.read_bytes()).decode()
+    errors = "" if again == "" else "Error: gone\n"
+    assert kept == f"id\na warning\nthe last words\n{errors}"
+
+
+def test_output_that_is_saved_already_does_not_count_twice_against_the_limit(
+    lifecycle: Lifecycle,
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    text = "x" * (service.host.storage.max_stream_bytes * 2 // 3) + "\n"
+    execution.lines = ["id\n", text]
+    execution.interrupt = True
+
+    def answer_again(_: float) -> None:
+        execution.lines = ["id\n", text, "done\n"]
+        execution.interrupt = False
+
+    LogReaders(service, service.host.spawn, answer_again).follow(session.id, "1")
+
+    assert service.get_session(session.id).state is SessionState.COMPLETED
 
 
 def test_a_log_that_never_opens_fails_the_session_and_stops_its_container(
