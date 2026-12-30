@@ -8,7 +8,7 @@ const LINE = 20;
 
 beforeEach(() => {
   vi.spyOn(HTMLTextAreaElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLTextAreaElement) {
-    return this.value.split('\n').length * LINE;
+    return Math.max(this.rows, this.value.split('\n').length) * LINE;
   });
 });
 
@@ -16,13 +16,14 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function Field({ maxRows }: { maxRows?: number }) {
+function Field({ maxRows, rows }: { maxRows?: number; rows?: number }) {
   const [value, setValue] = useState('');
   return (
     <AutoGrowTextArea
       aria-label="Message"
       value={value}
       maxRows={maxRows}
+      rows={rows}
       style={{ lineHeight: `${String(LINE)}px`, padding: 0, borderWidth: 0 }}
       onChange={(event) => setValue(event.target.value)}
     />
@@ -36,6 +37,14 @@ describe('AutoGrowTextArea', () => {
     expect(input).toHaveStyle({ height: '20px', overflowY: 'hidden', resize: 'none' });
     fireEvent.change(input, { target: { value: 'one\ntwo\nthree' } });
     expect(input).toHaveStyle({ height: '60px', overflowY: 'hidden' });
+  });
+
+  it('opens to more rows before anything is written', () => {
+    const { rerender } = render(<Field rows={1} />);
+    const input = screen.getByRole('textbox', { name: 'Message' });
+    expect(input).toHaveStyle({ height: '20px' });
+    rerender(<Field rows={3} />);
+    expect(input).toHaveStyle({ height: '60px' });
   });
 
   it('stops growing at its last row and scrolls instead', () => {

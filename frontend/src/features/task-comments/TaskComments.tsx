@@ -8,7 +8,7 @@ import { AgentIcon, AutoGrowTextArea, Badge, Button, Chip, EmptyState, Markdown,
 const KINDS: Record<TaskCommentKind, { label: string; hint: string; tone: StatusTone }> = {
   note: { label: 'Comment', hint: 'Anything about it.', tone: 'quiet' },
   learned: { label: 'Learned', hint: 'Something worth knowing in later tasks.', tone: 'run' },
-  must_check: { label: 'Must check', hint: 'Stays on the card until you mark it as checked.', tone: 'danger' },
+  must_check: { label: 'Must check', hint: 'Stays on the board until you mark it as checked.', tone: 'danger' },
 };
 const KIND_ORDER: readonly TaskCommentKind[] = ['note', 'learned', 'must_check'];
 

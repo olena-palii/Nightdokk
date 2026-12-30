@@ -1,5 +1,6 @@
 import type { BoardTask, Story } from '@/domain/types';
 import { DesignOf } from '@/features/design-parts/DesignLinks';
+import { ToCheckBadge } from '@/features/task-comments/ToCheckBadge';
 import { TypeIcon } from '@/features/task-type/TypeIcon';
 import { ItemKey } from '@/features/item-keys/ItemKey';
 import { cx, focusRing } from '@/ui';
@@ -46,6 +47,7 @@ export function StoryGrid({
               {story.title}
             </button>
           </h3>
+          <ToCheckBadge ticket={story} />
           <DesignOf taskIds={props.tasks.filter(holds).map(({ id }) => id)} />
         </>
       ),

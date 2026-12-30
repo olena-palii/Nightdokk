@@ -7,6 +7,7 @@ import type { BoardColumn, BoardTask, Run, TaskAssignee, TaskPlan } from '@/doma
 import { isStartColumn, openChecks } from '@/domain/tasks';
 import { AssigneePicker, type AssigneePickerProps } from '@/features/task-assignee/AssigneePicker';
 import { Badge, HumanLabel, RobotBubble, cx, focusRing, type StatusTone, Panel } from '@/ui';
+import { ToCheckBadge } from '@/features/task-comments/ToCheckBadge';
 import { TypeIcon } from '@/features/task-type/TypeIcon';
 import { StoryName } from '@/features/task-type/StoryName';
 import { DesignLink, type TaskDesign } from '@/features/design-parts/DesignLinks';
@@ -107,7 +108,7 @@ export function TaskLabels({ task, areas, blocksCount, waitsFor, column }: TaskL
     <div className="flex flex-wrap items-center gap-1">
       <AreaLabels areas={areas} />
       {blocked ? <Badge tone="danger">Blocked</Badge> : null}
-      {toCheck > 0 ? <Badge tone="attention">{`${String(toCheck)} to check`}</Badge> : null}
+      <ToCheckBadge ticket={task} />
       <BottleneckBadge count={blocksCount} />
     </div>
   );

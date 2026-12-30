@@ -207,6 +207,23 @@ describe('task details', () => {
     expect(within(card).queryByText(/to check/)).not.toBeInTheDocument();
   });
 
+  it('shows a comment that must be checked on the row of its story until it is checked', () => {
+    renderBoard('brd-2');
+    const title = 'Multi-currency Validation';
+    const row = screen.getByRole('region', { name: `Story: ${title}` });
+    fireEvent.click(within(row).getByRole('button', { name: title }));
+    const details = screen.getByRole('region', { name: `Details of ${title}` });
+    fireEvent.click(within(details).getByRole('tab', { name: /^Comments/ }));
+    fireEvent.focus(within(details).getByRole('textbox', { name: 'Comment text' }));
+    fireEvent.click(within(details).getByRole('button', { name: 'Must check' }));
+    fireEvent.change(within(details).getByRole('textbox', { name: 'Comment text' }), { target: { value: 'Rates of closed days.' } });
+    expect(within(row).queryByText(/to check/)).not.toBeInTheDocument();
+    fireEvent.click(within(details).getByRole('button', { name: 'Add comment' }));
+    expect(within(row).getByText('1 to check')).toBeInTheDocument();
+    fireEvent.click(within(details).getByRole('button', { name: 'Mark as checked' }));
+    expect(within(row).queryByText(/to check/)).not.toBeInTheDocument();
+  });
+
   it('moves a task between a story and no story, from the task and from the story', () => {
     renderBoard('brd-2');
     const title = 'Show account names in transfers';

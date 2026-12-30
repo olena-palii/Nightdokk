@@ -35,7 +35,7 @@ export function AutoGrowTextArea({ maxRows = 10, rows = 1, className, ref, value
 
   useLayoutEffect(() => {
     if (element.current) fitHeight(element.current, maxRows);
-  }, [value, maxRows]);
+  }, [value, maxRows, rows]);
 
   useEffect(() => {
     const refit = () => {
