@@ -154,7 +154,9 @@ export function TaskCard({
           {task.title}
         </button>
         <StoryName title={storyTitle} />
-        <BottleneckBadge count={blocksCount} />
+        <div className="self-start empty:hidden">
+          <BottleneckBadge count={blocksCount} />
+        </div>
         <KeyList label="waits for" keys={waitsFor} />
         <KeyList label="fixes" keys={fixes} />
       </div>
