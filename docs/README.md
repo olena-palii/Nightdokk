@@ -14,4 +14,6 @@
 
 - Each fact has one home. Link to it instead of repeating it.
 - `SPEC.md` and the diagrams describe what is built. Plans go in the roadmap.
+- A rule that you can notice while you use Nightdokk says why it is so. A choice that an agent made without asking you goes under **Open** in the [decisions](./roadmap.md#5-decisions), and `SPEC.md` marks it "Not confirmed" with a link.
+- A rule without a reason is no argument for or against a change. Look for the reason, or ask.
 - Delete plans and reports once they are done; Git keeps the history.

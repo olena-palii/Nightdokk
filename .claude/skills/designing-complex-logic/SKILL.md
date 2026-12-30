@@ -7,7 +7,7 @@ description: How to plan logic that can overlap or fail halfway. Use before chan
 
 Do steps 1 to 6 before the code.
 
-1. **Guarantees.** Write 3 to 5 sentences that must stay true in any order of events, such as "after a successful cancel, no container runs".
+1. **Guarantees.** Write 3 to 5 sentences that must stay true in any order of events, such as "after a successful cancel, no container runs". Do not take a rule of `SPEC.md` as fixed when it gives no reason or says "Not confirmed". Say what it costs the user, and ask.
 2. **Actions.** Search the code for every caller that changes this data or starts, stops, or removes something that belongs to it: the user, timers, background jobs, retries that run out, a restart. Include code you do not plan to change. List each caller with its file.
 3. **Resources.** List everything each action creates, also secondary things such as a proxy or a temporary file. Say who owns each one, how the owner changes, who releases it, and what happens if that fails. Check that nothing is forgotten, and that two actions cannot both do what must happen once.
 4. **Results.** For each outcome, failures included, say what the caller sees, what is stored, what still runs, and whether the action can be repeated.
