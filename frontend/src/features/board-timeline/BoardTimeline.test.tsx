@@ -49,6 +49,11 @@ it('shows the path to the card under the pointer, but not while another path is 
   fireEvent.pointerLeave(upgrade);
   expect(aside()).toBe(false);
 
+  fireEvent.click(card('Freeze the list of changes'));
+  expect(aside()).toBe(false);
+  fireEvent.pointerEnter(upgrade);
+  expect(aside()).toBe(true);
+
   fireEvent.click(upgrade);
   fireEvent.pointerEnter(card('Measure the start time'));
   expect(aside()).toBe(true);

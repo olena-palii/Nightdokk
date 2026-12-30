@@ -119,11 +119,11 @@ function Steps({ plan }: { plan: StepPlan<PlanItem> }) {
   const [hovered, hover] = useState<string | null>(null);
   const links = JSON.stringify(plan.links);
   const dependencies = useMemo(() => JSON.parse(links) as Dependency[], [links]);
-  const picked = plan.columns.some(({ cells }) => cells.some(({ item }) => item.task.id === chosen)) ? chosen : null;
   const waiting = new Set(plan.links.map(({ to }) => to));
+  const picked = chosen !== null && waiting.has(chosen) ? chosen : null;
   const focused = picked ?? hovered;
   const path = focused !== null && waiting.has(focused) ? pathTo(focused, plan.links) : null;
-  const choose = (taskId: string, toggles: boolean) => setChosen(toggles && taskId === picked ? null : taskId);
+  const choose = (taskId: string, toggles: boolean) => setChosen(waiting.has(taskId) && !(toggles && taskId === picked) ? taskId : null);
   const pick: PathPick = { picked, path, waiting, choose, hover };
   return (
     <div data-steps-scroll className="overflow-x-auto p-4 pt-2">

@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
 import { cx } from '@/ui';
 
 export interface Dependency {
@@ -105,18 +105,22 @@ export function DependencyArrows({
   const svg = useRef<SVGSVGElement>(null);
   const [arrows, setArrows] = useState<readonly Arrow[]>([]);
 
+  const draw = useCallback(() => {
+    const element = svg.current?.parentElement;
+    if (!element) return;
+    const next = arrowsIn(element, dependencies);
+    setArrows((previous) => (JSON.stringify(previous) === JSON.stringify(next) ? previous : next));
+  }, [dependencies]);
+
+  useLayoutEffect(draw);
+
   useLayoutEffect(() => {
     const element = svg.current?.parentElement;
     if (!element) return undefined;
-    const draw = () => {
-      const next = arrowsIn(element, dependencies);
-      setArrows((previous) => (JSON.stringify(previous) === JSON.stringify(next) ? previous : next));
-    };
-    draw();
     const observer = new ResizeObserver(draw);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [dependencies]);
+  }, [draw]);
 
   const isChosen = ({ ends }: Arrow) => chosen !== null && ends.every((id) => chosen.has(id));
   const drawn = [...arrows.filter((arrow) => !isChosen(arrow)), ...arrows.filter(isChosen)];
