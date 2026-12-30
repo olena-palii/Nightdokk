@@ -148,7 +148,7 @@ export function TaskCard({
   onPriorityChange,
 }: TaskCardProps) {
   const card = useFocusWhenTargeted(targeted);
-  const canDrag = task.work.kind === 'human';
+  const canDrag = task.work.kind === 'human' || hasParts;
 
   return (
     <Panel
