@@ -1,24 +1,11 @@
 import { useState } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { useBoardsStore } from '@/store/boards';
 import { chooseValue } from '@/test/select';
+import { dragWithMouse } from '@/test/drag';
 import { BoardsView } from './BoardsView';
-
-function dragWithMouse(from: Element, to: Element) {
-  const mouse = { pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0, buttons: 1 };
-  document.elementFromPoint = () => to;
-  HTMLElement.prototype.setPointerCapture = () => undefined;
-  fireEvent.pointerDown(from, { ...mouse, clientX: 10, clientY: 10 });
-  fireEvent.pointerMove(from, { ...mouse, clientX: 60, clientY: 10 });
-  fireEvent.pointerUp(from, { ...mouse, buttons: 0, clientX: 60, clientY: 10 });
-}
-
-afterEach(() => {
-  Reflect.deleteProperty(document, 'elementFromPoint');
-  Reflect.deleteProperty(HTMLElement.prototype, 'setPointerCapture');
-});
 
 function chooseAction(name: string | RegExp) {
   fireEvent.click(screen.getByRole('button', { name: 'Board actions' }));
