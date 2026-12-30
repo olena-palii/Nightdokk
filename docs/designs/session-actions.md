@@ -6,6 +6,8 @@ Draft of 2026-12-30, waits for approval. Nothing of it is built yet.
 
 When you cancel a session, it ends as cancelled, whatever else happens at that moment. When you answer an agent, it gets your answer once. Neither depends on whether Podman answers just then or Nightdokk restarts.
 
+A **session** here is one agent at work in its own container. Each step of an orchestrator run is a session too, not only the ones on the Sessions page.
+
 ## Why
 
 ### What goes wrong today
@@ -87,6 +89,7 @@ Nothing is left over:
 
 ## Out of scope
 
+- The run of an orchestrator as a whole: its queue, which step comes next, and approvals. The orchestrator still decides which session starts.
 - A new session or a new run while Podman does not answer. It is still refused.
 - How often and how long a session tries again after an error of the provider.
 - Pausing a run and writing to a working agent. They are built on top of this.
