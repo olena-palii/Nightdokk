@@ -12,7 +12,7 @@ export interface BoardsStore {
   addBoard: (projectId: string, name: string) => string;
   archiveBoard: (boardId: string) => void;
   unarchiveBoard: (boardId: string) => void;
-  addStory: (boardId: string, title: string) => string;
+  addStory: (boardId: string, title: string, firstTask?: string) => string;
   moveTask: (taskId: string, column: BoardColumn) => void;
   addTask: (parentId: string, title: string) => void;
   setTaskPriority: (taskId: string, priority: Priority | null) => void;
