@@ -7,7 +7,8 @@ import { DesignTalk } from '@/features/design-talk/DesignTalk';
 import { CriteriaPanel } from '@/features/design-text/CriteriaPanel';
 import { DesignDocument } from '@/features/design-text/DesignDocument';
 import { DesignVersions, type OpenedPlace } from '@/features/design-versions/DesignVersions';
-import { BackRow, PageHeader, Tabs } from '@/ui';
+import { DesignHistory } from '@/features/status-history/DesignHistory';
+import { BackRow, PageHeader, Panel, Tabs } from '@/ui';
 import { ApprovalPanel } from './ApprovalPanel';
 import { CoveragePanel } from './CoveragePanel';
 import { DesignFacts } from './DesignFacts';
@@ -21,7 +22,7 @@ interface DesignPageProps {
 }
 
 export function DesignPage({ design, place, backLabel, onBack }: DesignPageProps) {
-  const [tab, setTab] = useState<'overview' | 'versions'>(place ? 'versions' : 'overview');
+  const [tab, setTab] = useState<'overview' | 'history' | 'versions'>(place ? 'versions' : 'overview');
   const [talking, setTalking] = useState(false);
   const [comparisons, setComparisons] = useState(0);
   const [shownPlace, setShownPlace] = useState(place);
@@ -44,12 +45,19 @@ export function DesignPage({ design, place, backLabel, onBack }: DesignPageProps
         onChange={setTab}
         tabs={[
           { id: 'overview', label: 'Overview' },
+          { id: 'history', label: 'History', count: design.history.length },
           { id: 'versions', label: 'Versions', count: currentVersion(design) },
         ]}
       />
       {tab === 'versions' ? (
         <DesignVersions key={`${String(currentVersion(design))}-${String(comparisons)}`} design={design} place={shownPlace} />
-      ) : (
+      ) : null}
+      {tab === 'history' ? (
+        <Panel padding="md">
+          <DesignHistory design={design} />
+        </Panel>
+      ) : null}
+      {tab === 'overview' ? (
         <>
           <DesignDocument design={design} text={textOf(design)} />
           <CriteriaPanel design={design} />
@@ -57,7 +65,7 @@ export function DesignPage({ design, place, backLabel, onBack }: DesignPageProps
           <CoveragePanel design={design} />
           <PlanPanel design={design} />
         </>
-      )}
+      ) : null}
     </section>
   );
 }

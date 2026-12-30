@@ -6,6 +6,9 @@ import { newId } from '@/domain/newId';
 import { dependencyRefusal } from '@/domain/dependencies';
 import { addToListOf, removeFromListOf, patchById, updateById } from '@/domain/lists';
 import { isTask, newTicket } from '@/domain/tickets';
+import { withHistory, type TicketsAndRuns } from '@/domain/ticketHistory';
+import { NOW, TODAY } from '@/domain/today';
+import { withMockHistory } from '@/mocks/ticketHistory';
 import { INITIAL_BOARDS, INITIAL_TICKETS } from '@/mocks/mockData';
 import type { Priority } from '@/domain/priority';
 import { type Board, type BoardColumn, type BoardTask, type Run, type Ticket, type TaskAssignee, type TaskWork } from '@/domain/types';
@@ -194,17 +197,33 @@ function useTaskWork({ runs, boards, setTickets }: WorkSources) {
   return useMemo(() => ({ setRunTask, assignTask }), [setRunTask, assignTask]);
 }
 
+function initialTickets(runs: readonly Run[]): TicketsAndRuns {
+  const runIds = new Set(runs.map(({ id }) => id));
+  const tickets = INITIAL_TICKETS.map((ticket): Ticket => {
+    const { work } = ticket;
+    return work.kind !== 'agent' || runIds.has(work.runId) ? ticket : { ...ticket, work: { kind: 'human', column: 'ready' } };
+  });
+  return { tickets: withMockHistory({ tickets, runs }), runs };
+}
+
+function useRecordedTickets(runs: readonly Run[]): [Ticket[], Setter<Ticket[]>] {
+  const [recorded, setRecorded] = useState(() => initialTickets(runs));
+  const [tickets, setTickets] = useState<readonly Ticket[]>(recorded.tickets);
+  if (tickets !== recorded.tickets || runs !== recorded.runs) {
+    const next = withHistory(recorded, { tickets: withStatusFromParts(tickets, runs), runs }, `${TODAY} ${NOW}`);
+    setTickets(next);
+    setRecorded({ tickets: next, runs });
+  }
+  return [tickets as Ticket[], setTickets as Setter<Ticket[]>];
+}
+
 export function useMockBoards({
   runs,
   cancelRun,
   nextKey,
 }: Pick<WorkSources, 'runs'> & { cancelRun: (runId: string) => void; nextKey: (projectId: string) => string }) {
   const [boards, setBoards] = useState<Board[]>(INITIAL_BOARDS);
-  const [tickets, saveTickets] = useState<Ticket[]>(INITIAL_TICKETS);
-  const setTickets: Setter<Ticket[]> = useCallback(
-    (change) => saveTickets((previous) => withStatusFromParts(typeof change === 'function' ? change(previous) : change, runs)),
-    [runs],
-  );
+  const [tickets, setTickets] = useRecordedTickets(runs);
   const stories = useMemo(() => tickets.filter((ticket) => !isTask(ticket)), [tickets]);
   const tasks = useMemo(() => tickets.filter(isTask), [tickets]);
   const actions = useBoardActions({ runs, boards, tickets, nextKey, setBoards, setTickets });

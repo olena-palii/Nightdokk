@@ -18,6 +18,7 @@ import { TaskTitle } from '@/features/task-title/TaskTitle';
 import { ParentLink } from '@/features/task-type/ParentName';
 import { TypePicker } from '@/features/ticket-type/TypePicker';
 import { useTicketType } from '@/features/ticket-type/useTicketType';
+import { TicketHistory } from '@/features/status-history/TicketHistory';
 import { TicketVersions } from '@/features/ticket-versions/TicketVersions';
 import { useBoardsStore } from '@/store/boards';
 import { BackRow, EmptyState, PageHeadTrailing, Panel, Tabs } from '@/ui';
@@ -76,7 +77,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function OpenTicketPage({ ticket, onOpenRun }: { ticket: BoardTask; onOpenRun: TaskPageProps['onOpenRun'] }) {
   const { getCardProps } = useBoardCards({ taskId: undefined, onOpenRun, onOpenDetails: () => undefined });
-  const [tab, setTab] = useState<'overview' | 'versions'>('overview');
+  const [tab, setTab] = useState<'overview' | 'history' | 'versions'>('overview');
   const typing = useTicketType(ticket);
   const typeField = <TypePicker {...typing} />;
   const card = getCardProps(ticket);
@@ -121,12 +122,19 @@ function OpenTicketPage({ ticket, onOpenRun }: { ticket: BoardTask; onOpenRun: T
         label="Parts of the ticket"
         tabs={[
           { id: 'overview', label: 'Overview' },
+          { id: 'history', label: 'History', count: ticket.history?.length ?? 0 },
           { id: 'versions', label: 'Versions', count: ticket.versions?.length ?? 0 },
         ]}
         value={tab}
         onChange={setTab}
       />
-      {tab === 'overview' ? overview : <TicketVersions framed ticket={ticket} />}
+      {tab === 'overview' ? overview : null}
+      {tab === 'history' ? (
+        <Panel padding="md">
+          <TicketHistory ticket={ticket} />
+        </Panel>
+      ) : null}
+      {tab === 'versions' ? <TicketVersions framed ticket={ticket} /> : null}
     </div>
   );
 }

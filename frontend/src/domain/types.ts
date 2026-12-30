@@ -377,12 +377,21 @@ export interface Ticket {
   images?: readonly InboxImage[];
   comments?: readonly TaskComment[];
   relatedTo?: readonly string[];
+  history?: readonly StatusChange[];
   type?: TicketType;
   parentId: string | null;
   work: TaskWork;
   pastRunIds?: readonly string[];
   priority: Priority | null;
   waitsFor: readonly string[];
+}
+
+export interface StatusChange<Status = BoardColumn> {
+  at: string;
+  from: Status | null;
+  to: Status;
+  by: string;
+  reason: string;
 }
 
 export type Story = Ticket;
