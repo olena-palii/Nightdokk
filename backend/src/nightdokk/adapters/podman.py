@@ -458,10 +458,14 @@ class LocalPodmanNode:
     def stream_logs(self, container_id: str) -> Iterator[str]:
         return self._commands.follow((self._binary, "logs", "--follow", "--", container_id), None)
 
-    def read_ended_log(self, container_id: str) -> Iterator[str]:
+    def read_ended_log(self, container_id: str, max_bytes: int) -> Iterator[str]:
         command = (self._binary, "logs", "--", container_id)
         with TemporaryFile("w+", encoding="utf-8", newline="\n") as whole_log:
-            whole_log.writelines(self._commands.follow(command, COMMAND_SECONDS))
+            size = 0
+            for line in self._commands.follow(command, COMMAND_SECONDS):
+                if size <= max_bytes:
+                    whole_log.write(line)
+                size += len(line.encode())
             whole_log.seek(0)
             yield from whole_log
 

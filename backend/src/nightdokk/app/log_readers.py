@@ -77,10 +77,10 @@ class LogReaders:
         self._ended.add(container_id)
 
     def open_log(self, container_id: str) -> Iterator[str]:
-        execution = self._sessions.host.execution
+        host = self._sessions.host
         if container_id in self._ended:
-            return execution.read_ended_log(container_id)
-        return execution.stream_logs(container_id)
+            return host.execution.read_ended_log(container_id, host.storage.max_stream_bytes)
+        return host.execution.stream_logs(container_id)
 
     def keep_for_later(self, container_id: str) -> None:
         if container_id in self._ended:
@@ -141,6 +141,8 @@ class LogReaders:
         try:
             if not _reads(self._sessions.get_session(session_id), container_id):
                 return None
+            if container_id in self._ended and not self._sessions.host.execution.is_available():
+                return NodeUnavailableError()
             after = self._sessions.consume_logs(session_id)
         except Exception as exc:
             _logger.exception("Session log reader failed for %s", session_id)

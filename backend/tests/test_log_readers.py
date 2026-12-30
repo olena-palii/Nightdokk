@@ -1,3 +1,4 @@
+from collections.abc import Iterator
 from threading import Event, Thread
 from uuid import UUID
 
@@ -78,6 +79,36 @@ def test_reading_ends_when_podman_goes_away(lifecycle: Lifecycle) -> None:
 
     assert waits == [1]
     assert service.get_session(session.id).state is SessionState.PAUSED_LIMIT
+
+
+def test_an_ended_log_is_opened_again_only_when_podman_is_back(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    execution.lines = ["id\n", "done\n"]
+    execution.available = False
+    opened: list[bool] = []
+    read = execution.read_ended_log
+
+    def note_and_read(container_id: str, max_bytes: int) -> Iterator[str]:
+        opened.append(execution.available)
+        return read(container_id, max_bytes)
+
+    monkeypatch.setattr(execution, "read_ended_log", note_and_read)
+    waits: list[float] = []
+
+    def come_back_later(seconds: float) -> None:
+        waits.append(seconds)
+        execution.available = len(waits) == 20
+
+    service.readers = LogReaders(service, service.host.spawn, come_back_later)
+    service.readers.note_ended("1")
+    service.readers.follow(session.id, "1")
+
+    assert opened == [True]
+    assert len(waits) == 20
+    assert service.get_session(session.id).state is SessionState.COMPLETED
 
 
 def test_a_session_that_cannot_be_ended_is_tried_again(

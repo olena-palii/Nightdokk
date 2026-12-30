@@ -76,8 +76,8 @@ class NodeGate:
     def stream_logs(self, container_id: str) -> Iterator[str]:
         return self._reached.stream_logs(container_id)
 
-    def read_ended_log(self, container_id: str) -> Iterator[str]:
-        return self._reached.read_ended_log(container_id)
+    def read_ended_log(self, container_id: str, max_bytes: int) -> Iterator[str]:
+        return self._reached.read_ended_log(container_id, max_bytes)
 
     def check_disk_space_bytes(self, path: Path) -> int:
         return self._reached.check_disk_space_bytes(path)

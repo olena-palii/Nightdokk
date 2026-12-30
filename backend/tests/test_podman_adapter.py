@@ -296,11 +296,11 @@ def test_the_log_of_an_ended_container_is_read_whole_or_not_at_all(
     commands = PodmanCommands(follow=follow)
     node = LocalPodmanNode(podman, INSTANCE, limits=NO_DISK_GUARD, commands=commands)
     with pytest.raises(error):
-        next(iter(node.read_ended_log("one")))
+        next(iter(node.read_ended_log("one", 1000)))
 
     limit = 60
     podman.write_text('#!/bin/sh\necho "$@"; echo warning >&2\n')
-    assert list(node.read_ended_log("one")) == ["logs -- one\n", "warning\n"]
+    assert list(node.read_ended_log("one", 1000)) == ["logs -- one\n", "warning\n"]
     assert limits == [30, 30]
 
 
@@ -312,13 +312,28 @@ def test_a_long_log_of_an_ended_container_is_not_kept_in_memory() -> None:
     node = LocalPodmanNode(Path("/podman"), INSTANCE, limits=NO_DISK_GUARD, commands=commands)
     tracemalloc.start()
     try:
-        read = sum(len(line) for line in node.read_ended_log("one"))
+        read = sum(len(line) for line in node.read_ended_log("one", 50_000_000))
         _, peak = tracemalloc.get_traced_memory()
     finally:
         tracemalloc.stop()
 
     assert read == 20_000_000
     assert peak < 2_000_000
+
+
+def test_the_copy_of_a_log_ends_with_the_line_that_passes_the_limit() -> None:
+    given: list[str] = []
+
+    def follow(_: tuple[str, ...], __: float | None) -> Iterator[str]:
+        for line in ("four\n", "éé\n", "over\n", "more\n"):
+            given.append(line)
+            yield line
+
+    commands = PodmanCommands(follow=follow)
+    node = LocalPodmanNode(Path("/podman"), INSTANCE, limits=NO_DISK_GUARD, commands=commands)
+
+    assert list(node.read_ended_log("one", 10)) == ["four\n", "éé\n", "over\n"]
+    assert len(given) == 4
 
 
 def test_a_proxy_whose_log_hangs_is_given_up(tmp_path: Path) -> None:
