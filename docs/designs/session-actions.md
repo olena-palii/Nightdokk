@@ -46,13 +46,13 @@ The last two are already built.
 
 ### Decisions
 
-| Decision | Reason | What else was considered |
-|---|---|---|
-| Save a wish and let one worker carry it out | One place to get right, and a new action only saves a wish | A lock per session. It is a smaller change, about 250 to 350 lines, but a cancel can still be refused after a long wait and is still lost at a restart |
-| A cancel is accepted at once and finished later | You do not have to watch Podman and press again | Refuse it while Podman does not answer, as today |
-| Replies are handled one at a time for each session | Sessions do not depend on each other | One at a time across all sessions, as today. No reason for it was recorded |
-| A reply is saved while Podman does not answer, and sent when it does | Your text is not lost, and you do not have to come back | Refuse it, as today |
-| Four steps, one pull request each | Each step can be checked and used on its own | One large change, which is hard to review |
+| What we will do | Why |
+|---|---|
+| Save every wish in the database, and let one worker per session carry it out | A saved wish survives a restart. Containers are changed in one place, so a new action, such as a pause, only has to save its wish |
+| Accept a cancel at once and finish it as soon as Podman allows | You press once and do not have to watch whether Podman is back |
+| Handle replies one at a time for each session | Sessions do not depend on each other, so a slow one holds up no other |
+| Save a reply also while Podman does not answer, and give it to the agent when Podman is back | Your text is not lost, and you do not have to send it again |
+| Build it in four steps, one pull request each | Each step can be reviewed, tested, and used on its own |
 
 ### What you see
 

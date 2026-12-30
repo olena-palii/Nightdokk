@@ -1158,7 +1158,7 @@ Open-source projects that solve a part of the same problem, compared with this p
 - The vault owns notes, because Obsidian is the editor you already use: Nightdokk shows a note's properties as written and adds no status of its own. There is one vault, outside every repository, with three folders, `Dictionary`, `Discoveries`, and `Knowledge`, shown as a tree on the Knowledge page. Tags are the one thing Nightdokk changes, and only when you add or remove one; the knowledge manager may edit notes later, on request. A project's own docs are not kept in the vault: they are read from its repository.
 - A manager is the same chat on every page. The page gives it its context, and a role, versioned in Agents & Skills like an agent's, says what it is for, what it does on its own, what only after you confirm, and what never.
 - The backend reads and writes the vault's Markdown files itself (`vault-notes`, `note-editing`), so notes work while Obsidian is closed. The Obsidian CLI talks to the running app, so it is only an extra when Obsidian is open: search, tags, renames that update links, and unresolved links. Opening a note stays an `obsidian://` link, and the prototype does not change.
-- Every action on a session saves its wish, and one worker per session carries it out, instead of one lock per session. A cancel is remembered while Podman does not answer, and replies wait only for others of the same session. The reasons are in the [design](./designs/session-actions.md).
+- Every action on a session saves its wish, and one worker per session carries it out. A cancel is remembered while Podman does not answer, and replies wait only for others of the same session. The reasons are in the [design](./designs/session-actions.md).
 
 **Open**
 
