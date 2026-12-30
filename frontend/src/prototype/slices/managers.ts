@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { splitAnswers, withDraft, type LogEntry, type Manager } from '@/domain/managers';
+import { splitAnswers, withDraft, withOwnModel, type LogEntry, type Manager, type ManagerProfile } from '@/domain/managers';
 import { emojiFor } from '@/domain/emojis';
 import { patchById, updateById } from '@/domain/lists';
 import { newId } from '@/domain/newId';
@@ -42,13 +42,16 @@ function withAnswers(manager: Manager): Manager {
 }
 
 export function useMockManagers(onRename: (from: string, to: string) => void) {
-  const [managers, setManagers] = useState<readonly Manager[]>(INITIAL_MANAGERS);
+  const [managers, setManagers] = useState<readonly Manager[]>(() =>
+    INITIAL_MANAGERS.map((manager) => withOwnModel(manager, MANAGER_PROFILES)),
+  );
+  const [profiles, setProfiles] = useState<readonly ManagerProfile[]>(MANAGER_PROFILES);
   const store = useMemo<ManagersStore>(
     () => ({
       managers,
-      profiles: MANAGER_PROFILES,
+      profiles,
       addManager: (input) => {
-        const manager = startManager(input, managers);
+        const manager = withOwnModel(startManager(input, managers), profiles);
         setManagers((current) => [...current, manager]);
         return manager.id;
       },
@@ -61,6 +64,8 @@ export function useMockManagers(onRename: (from: string, to: string) => void) {
       changeEmoji: (id, emoji) => setManagers((current) => patchById(current, id, { emoji })),
       changeSettings: (id, patch) =>
         setManagers((current) => updateById(current, id, (manager) => ({ ...manager, overrides: { ...manager.overrides, ...patch } }))),
+      updateProfile: (name, patch) =>
+        setProfiles((current) => current.map((profile) => (profile.name === name ? { ...profile, ...patch } : profile))),
       archiveManager: (id) => setManagers((current) => patchById(current, id, { archivedOn: TODAY })),
       restoreManager: (id) => setManagers((current) => patchById(current, id, { archivedOn: undefined })),
       draftAnswer: (id, question, draft) =>
@@ -85,7 +90,7 @@ export function useMockManagers(onRename: (from: string, to: string) => void) {
           })),
         ),
     }),
-    [managers, onRename],
+    [managers, profiles, onRename],
   );
   return { store };
 }

@@ -51,6 +51,13 @@ function setupFamily(route: PrototypeRoute): NavGroup {
         active: route.page === 'stages',
         under: 'agents',
       },
+      {
+        page: 'manager-setup',
+        label: 'Manager setup',
+        route: { page: 'manager-setup', profile: null },
+        active: route.page === 'manager-setup',
+        under: 'managers',
+      },
       { page: 'library', label: 'Agents & Skills', route: { page: 'library', name: null }, active: route.page === 'library' },
       { page: 'settings', label: 'Settings', route: { page: 'settings' }, active: route.page === 'settings', under: null },
     ],

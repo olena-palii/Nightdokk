@@ -40,6 +40,7 @@ export type PrototypeRoute =
   | { page: 'run'; runId: string; tab: DetailTab | null }
   | { page: 'stages'; stageKey: null; profile?: string }
   | { page: 'stages'; stageKey: string; version?: string }
+  | { page: 'manager-setup'; profile: string | null }
   | { page: 'managers'; managerId: string | null; tab: ManagerTab; proofId?: string }
   | { page: 'manager'; managerId: string; tab: ManagerTab; proofId?: string }
   | { page: 'library'; name: null }
@@ -104,6 +105,7 @@ const routeParsers = new Map<string, (parts: RouteParts) => PrototypeRoute>([
       return { page: 'agents', tab, ...openedRun([b, c, d], DEFAULT_DETAIL_TAB[tab]) };
     },
   ],
+  ['manager-setup', ([a]) => ({ page: 'manager-setup', profile: a || null })],
   ['sessions', ([a, ...rest]) => parseSessions(oneOf(sessionTabs, a, 'active'), rest)],
   [
     'run',
@@ -203,6 +205,7 @@ const routeFormatters: { [P in PrototypeRoute['page']]: (route: RouteOf<P>) => (
     route.name === null
       ? ['library']
       : ['library', route.name, route.version ?? (route.preventionTag ? 'main' : null), route.preventionTag ?? null],
+  'manager-setup': (route) => ['manager-setup', route.profile],
   managers: (route) => (route.managerId === null ? ['managers'] : ['managers', route.managerId, route.tab, route.proofId ?? null]),
   manager: (route) => ['manager', route.managerId, route.tab, route.proofId ?? null],
   projects: () => ['projects'],
@@ -272,6 +275,7 @@ const PAGE_LABELS: Record<Exclude<PrototypeRoute['page'], 'issues'>, string> = {
   sessions: 'Sessions',
   run: 'Run',
   stages: 'Agent setup',
+  'manager-setup': 'Manager setup',
   managers: 'Managers',
   manager: 'Manager',
   library: 'Agents & Skills',

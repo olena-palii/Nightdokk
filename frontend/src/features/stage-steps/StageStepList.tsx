@@ -113,7 +113,7 @@ export function AgentEditor({
   const toggleSkill = (skillName: string) => onChange(withSkillToggled(step, skillName));
 
   return (
-    <div className="space-y-3 border-t border-divider pt-4">
+    <div className="space-y-3">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-style-heading">Agent and skills</h2>
         {action}

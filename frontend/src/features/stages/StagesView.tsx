@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { STEP_STAGE } from '@/domain/stages';
 import { RUN_STAGE_LABELS } from '@/domain/orchestratorRuns';
-
+import { SetupHead, type SetupTab } from '@/features/agent-setup/SetupHead';
 import { InstructionsEditor } from '@/features/library-meta/DefinitionMeta';
 import { Statistics } from '@/features/statistics/Statistics';
 import { LimitsEditor } from '@/features/stage-config/LimitsEditor';
@@ -14,7 +14,7 @@ import {
   type StageVersionEntry,
 } from '@/features/stage-config/stageData';
 import { useStageUsage } from '@/features/stage-config/stageUsage';
-import { BackRow, Badge, Button, EmptyState, PageHeader, Panel, Select, Switch } from '@/ui';
+import { BackRow, Badge, Button, EmptyState, Panel, Select, Switch } from '@/ui';
 import { AgentEditor, StageStepList } from '@/features/stage-steps/StageStepList';
 import { useLinkedProfile } from '@/features/orchestrator-profiles/useLinkedProfile';
 import { useProfilesStore } from '@/store/profiles';
@@ -141,20 +141,22 @@ function StageParts({
     if (!agent) return null;
     const change = (next: StageStepConfig) => patchVersion({ steps: [next] });
     return (
-      <AgentEditor
-        name={item.name}
-        step={agent}
-        onChange={change}
-        action={
-          item.kind === 'work' ? (
-            <Switch
-              aria-label={`Enable ${item.name}`}
-              checked={agent.enabled}
-              onCheckedChange={(enabled) => change({ ...agent, enabled })}
-            />
-          ) : null
-        }
-      />
+      <div className="border-t border-divider pt-4">
+        <AgentEditor
+          name={item.name}
+          step={agent}
+          onChange={change}
+          action={
+            item.kind === 'work' ? (
+              <Switch
+                aria-label={`Enable ${item.name}`}
+                checked={agent.enabled}
+                onCheckedChange={(enabled) => change({ ...agent, enabled })}
+              />
+            ) : null
+          }
+        />
+      </div>
     );
   }
   return <StageStepList steps={entry.steps} onChange={(steps: StageStepConfig[]) => patchVersion({ steps })} />;
@@ -231,6 +233,7 @@ export interface StagesViewProps {
   backLabel: string;
   onBack: () => void;
   onSelectStage: (id: StageConfigId) => void;
+  onSetupTab: (tab: SetupTab) => void;
   onPreview: (id: StageConfigId, version: string) => void;
   onTrackExperiment: (id: StageConfigId, name: string, version: string) => void;
 }
@@ -243,6 +246,7 @@ export function StagesView({
   backLabel,
   onBack,
   onSelectStage,
+  onSetupTab,
   onPreview,
   onTrackExperiment,
 }: StagesViewProps) {
@@ -286,9 +290,10 @@ export function StagesView({
   return (
     <div className="space-y-4">
       {profile === undefined ? back : <BackRow destination={backLabel} onBack={onBack} />}
-      <PageHeader
-        title="Agent setup"
+      <SetupHead
+        tab="orchestrators"
         subtitle="When Work is done, Nightdokk opens the pull request. Both gates must pass before your review."
+        onTabChange={onSetupTab}
       />
 
       <ProfileStages onSelectStage={onSelectStage} />

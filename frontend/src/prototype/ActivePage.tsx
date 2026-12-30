@@ -18,6 +18,8 @@ import { agents } from '@/features/definition-link/definitions';
 import { KnowledgeView } from '@/features/knowledge/KnowledgeView';
 import { StatisticsView } from '@/features/statistics/StatisticsView';
 import { ManagerFullView } from '@/features/manager-details/ManagerDetails';
+import { ManagerProfilesView } from '@/features/manager-profiles/ManagerProfilesView';
+import type { SetupTab } from '@/features/agent-setup/SetupHead';
 import { ManagersView } from '@/features/managers/ManagersView';
 import { ProjectDocsView } from '@/features/project-docs/ProjectDocsView';
 import { ProjectsView } from '@/features/projects/ProjectsView';
@@ -88,9 +90,7 @@ function useRunListProps<R extends RouteOfPage['agents' | 'sessions']>(route: R,
 }
 
 function AgentsPage({ route, nav }: PageProps<'agents'>) {
-  return (
-    <AgentsView {...useRunListProps(route, nav)} tab={route.tab} onOpenSetup={() => nav.navigate({ page: 'stages', stageKey: null })} />
-  );
+  return <AgentsView {...useRunListProps(route, nav)} tab={route.tab} onOpenSetup={() => nav.navigate(setupRoute('orchestrators'))} />;
 }
 
 function SessionsPage({ route, nav }: PageProps<'sessions'>) {
@@ -123,6 +123,7 @@ function RunPage({ route, nav: { replace, backRoute, goBack, defaultTab } }: Pag
 }
 
 const MANAGER_PAGES: readonly Page[] = ['managers', 'manager'];
+const SETUP_OPENERS: readonly Page[] = [...MANAGER_PAGES, 'agents'];
 
 function backTo(pages: readonly Page[], origin: PageNavigation['origin']): ReactNode {
   return origin && pages.includes(origin.route.page) ? <BackRow destination={routeLabel(origin.route)} onBack={origin.goBack} /> : null;
@@ -136,6 +137,7 @@ function ManagersPage({ route, nav: { navigate, origin } }: PageProps<'managers'
       tab={route.tab}
       proofId={route.proofId}
       onOpen={(managerId, tab) => navigate({ page: 'managers', managerId, tab })}
+      onOpenSetup={() => navigate(setupRoute('managers'))}
       onOpenFullView={(managerId, tab, proofId) => navigate({ page: 'manager', managerId, tab, proofId })}
     />
   );
@@ -170,18 +172,34 @@ function ManagerPage({ route, nav: { replace, backRoute, goBack } }: PageProps<'
   );
 }
 
+function setupRoute(tab: SetupTab): PrototypeRoute {
+  return tab === 'managers' ? { page: 'manager-setup', profile: null } : { page: 'stages', stageKey: null };
+}
+
+function ManagerSetupPage({ route, nav: { navigate, origin } }: PageProps<'manager-setup'>) {
+  return (
+    <ManagerProfilesView
+      back={backTo(SETUP_OPENERS, origin)}
+      profileName={route.profile}
+      onChoose={(profile) => navigate({ page: 'manager-setup', profile })}
+      onTabChange={(tab) => navigate(setupRoute(tab))}
+    />
+  );
+}
+
 function StagesPage({ route, nav: { navigate, replace, backRoute, goBack, origin } }: PageProps<'stages'>) {
   const { addExperiment } = useExperimentsStore();
   const { selectedProjectIds } = useProjectsStore();
   return (
     <StagesView
-      back={backTo(['agents'], origin)}
+      back={backTo(SETUP_OPENERS, origin)}
       stageKey={route.stageKey}
       version={route.stageKey === null ? undefined : route.version}
       profile={route.stageKey === null ? route.profile : undefined}
       backLabel={routeLabel(backRoute)}
       onBack={goBack}
       onSelectStage={(stageKey) => navigate({ page: 'stages', stageKey })}
+      onSetupTab={(tab) => navigate(setupRoute(tab))}
       onPreview={(stageKey, version) => replace({ page: 'stages', stageKey, version })}
       onTrackExperiment={(id, name, version) => {
         addExperiment(
@@ -323,6 +341,7 @@ const PAGES: { [P in Page]: (props: PageProps<P>) => ReactNode } = {
   run: RunPage,
   stages: StagesPage,
   managers: ManagersPage,
+  'manager-setup': ManagerSetupPage,
   manager: ManagerPage,
   library: LibraryPage,
   projects: () => <ProjectsView />,

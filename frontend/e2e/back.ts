@@ -6,7 +6,7 @@ export interface Transition {
   from: string;
   leave: (page: Page) => Locator;
   to: PrototypeRoute['page'];
-  back: string;
+  back: string | RegExp;
   open?: (page: Page) => Promise<unknown>;
 }
 
@@ -15,6 +15,9 @@ const lowScreen = { width: 1436, height: 600 };
 interface App {
   start: string;
 }
+
+const backButton = (page: Page, { back }: Transition) =>
+  page.getByRole('button', typeof back === 'string' ? { name: `← Back to ${back}`, exact: true } : { name: back });
 
 const address = (page: Page) => page.evaluate(() => window.location.hash);
 
@@ -53,7 +56,7 @@ async function leaveAndReturn(page: Page, transition: Transition, target: string
   const before = await viewState(page);
   await leaveBy(page, transition, target);
   await expect(page).not.toHaveURL((url) => url.hash === before.address);
-  await expect(page.getByRole('button', { name: `← Back to ${transition.back}`, exact: true })).toBeVisible();
+  await expect(backButton(page, transition)).toBeVisible();
   const left = await address(page);
   expect(parseRoute(left).page).toBe(transition.to);
   await settle(page);
@@ -65,7 +68,7 @@ async function leaveAndReturn(page: Page, transition: Transition, target: string
 
 export async function checkBackButton(page: Page, app: App, transition: Transition) {
   await openStart(page, app, transition);
-  const press = () => page.getByRole('button', { name: `← Back to ${transition.back}`, exact: true }).click();
+  const press = () => backButton(page, transition).click();
   await settle(page);
   await scrollEverything(page);
   const first = await leaveAndReturn(page, transition, null, press);

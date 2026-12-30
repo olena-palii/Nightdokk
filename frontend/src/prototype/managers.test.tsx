@@ -215,6 +215,61 @@ describe('managers', () => {
     expect(mostRuns()).toHaveValue('2');
   });
 
+  it('gives the model of a profile only to new managers, and its other settings to every manager', () => {
+    open('#/managers');
+    press('Setup');
+    chooseValue(screen.getByRole('combobox', { name: 'Manager model' }), 'claude-sonnet');
+    chooseValue(screen.getByRole('combobox', { name: 'When a run asks' }), 'leave');
+    fireEvent.click(pages().getByRole('button', { name: /^Managers/ }));
+    press('Run reliability');
+    fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
+    expect(screen.getByRole('combobox', { name: 'Model' })).toHaveAttribute('data-value', 'claude-opus');
+    expect(screen.getByRole('combobox', { name: 'When a run asks' })).toHaveAttribute('data-value', 'leave');
+    press('Create new');
+    const dialog = within(screen.getByRole('dialog', { name: 'New manager' }));
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Name' }), { target: { value: 'Phone layout' } });
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Goal' }), { target: { value: 'Every page fits a phone.' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Create manager' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
+    expect(screen.getByRole('region', { name: 'Phone layout' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Model' })).toHaveAttribute('data-value', 'claude-sonnet');
+    expect(screen.getByRole('combobox', { name: 'When a run asks' })).toHaveAttribute('data-value', 'leave');
+    fireEvent.click(screen.getByRole('link', { name: 'Feature lead' }));
+    chooseValue(screen.getByRole('combobox', { name: 'Manager model' }), 'claude-opus');
+    fireEvent.click(pages().getByRole('button', { name: /^Managers/ }));
+    press('Phone layout');
+    fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
+    expect(screen.getByRole('combobox', { name: 'Model' })).toHaveAttribute('data-value', 'claude-sonnet');
+  });
+
+  it('opens the default profile of orchestrators, whichever one was open there, and leads back', async () => {
+    open('#/stages');
+    const shown = () => screen.getByRole('combobox', { name: 'Orchestrator profile' });
+    chooseValue(shown(), 'Low cost');
+    fireEvent.click(screen.getByRole('tab', { name: 'Managers' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Standard' }));
+    expect(shown()).toHaveAttribute('data-value', 'Standard');
+    await pressBack('← Back to Manager setup');
+    expect(screen.getByRole('heading', { name: 'Manager setup', level: 1 })).toBeInTheDocument();
+  });
+
+  it('says when there is no such profile of managers', () => {
+    open('#/manager-setup/unknown');
+    expect(screen.getByText('There is no such manager profile.')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Manager profile' })).toBeNull();
+  });
+
+  it('shows the setup of managers beside that of orchestrators', () => {
+    open('#/stages');
+    fireEvent.click(screen.getByRole('tab', { name: 'Managers' }));
+    expect(screen.getByRole('heading', { name: 'Manager setup', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Manager profile' })).toHaveTextContent('Feature lead');
+    chooseValue(screen.getByRole('combobox', { name: 'Manager profile' }), 'Prevention');
+    expect(screen.getByRole('combobox', { name: 'Start an experiment' })).toHaveTextContent('Asks you first');
+    chooseValue(screen.getByRole('combobox', { name: 'Skill with the rules' }), '');
+    expect(screen.getByText('Every task gets')).toBeInTheDocument();
+  });
+
   it('archives the board together with its manager', () => {
     open('#/managers/statement-import/settings');
     press('Archive the manager');

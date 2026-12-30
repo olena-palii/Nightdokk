@@ -13,6 +13,7 @@ export interface ManagersStore {
   renameManager: (id: string, name: string) => void;
   changeEmoji: (id: string, emoji: string) => void;
   changeSettings: (id: string, patch: Partial<ManagerSettings>) => void;
+  updateProfile: (name: string, patch: Partial<Omit<ManagerProfile, 'name'>>) => void;
   archiveManager: (id: string) => void;
   restoreManager: (id: string) => void;
 }

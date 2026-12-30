@@ -19,7 +19,7 @@ const PAGES = [
   'Experiments',
   'Agents & Skills',
 ];
-const ONLY_ON_MAP = ['Agent setup', 'Settings'];
+const ONLY_ON_MAP = ['Agent setup', 'Manager setup', 'Settings'];
 
 for (const { width, height } of [monitor, laptop, tabletPortrait]) {
   test(`the sidebar shows every page at once at ${String(width)}px and opens each one`, async ({ page }) => {

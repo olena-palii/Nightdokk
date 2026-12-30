@@ -5,6 +5,7 @@ export const WORKSPACE_PAGES = [
   'stages',
   'library',
   'managers',
+  'manager-setup',
   'boards',
   'projects',
   'statistics',
