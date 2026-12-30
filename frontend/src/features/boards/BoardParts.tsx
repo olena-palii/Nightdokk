@@ -1,40 +1,24 @@
-import type { Board, Story } from '@/domain/types';
-import { Button, EmptyState, Panel } from '@/ui';
+import type { ReactNode } from 'react';
+import type { Board, BoardTask, Story } from '@/domain/types';
+import { EmptyState, Panel } from '@/ui';
+import type { useBoardCards } from '@/features/board-cards/useBoardCards';
 import { FlatColumns } from '@/features/board-layouts/FlatColumns';
 import { StoryGrid } from '@/features/board-layouts/StoryGrid';
 import type { LanesProps } from '@/features/board-layouts/layout';
+import { BoardList } from '@/features/board-list/BoardList';
+import { PriorityGrid } from '@/features/board-priorities/PriorityGrid';
+import type { BoardView } from '@/features/board-views/BoardViewButtons';
+import { TaskCard } from '@/features/task-card/TaskCard';
 
-export type BoardGrouping = 'stories' | 'flat';
-
-export function BoardGroupingButtons({ groupBy, onChange }: { groupBy: BoardGrouping; onChange: (groupBy: BoardGrouping) => void }) {
-  return (
-    <div className="flex items-center gap-1.5" role="group" aria-label="Board grouping">
-      <Button
-        size="sm"
-        variant={groupBy === 'stories' ? 'primary' : 'secondary'}
-        aria-pressed={groupBy === 'stories'}
-        onClick={() => onChange('stories')}>
-        Grouped by story
-      </Button>
-      <Button
-        size="sm"
-        variant={groupBy === 'flat' ? 'primary' : 'secondary'}
-        aria-pressed={groupBy === 'flat'}
-        onClick={() => onChange('flat')}>
-        All tasks
-      </Button>
-    </div>
-  );
-}
-
-export interface BoardTasksProps extends LanesProps {
+export interface BoardTasksProps extends Omit<LanesProps, 'renderCard'> {
   board: Board;
-  groupBy: BoardGrouping;
+  view: BoardView;
   stories: readonly Story[];
   storyById: ReadonlyMap<string | null, Story>;
+  getCardProps: ReturnType<typeof useBoardCards>['getCardProps'];
 }
 
-export function BoardTasks({ board, groupBy, stories, storyById, ...props }: BoardTasksProps) {
+export function BoardTasks({ board, view, stories, storyById, getCardProps, ...props }: BoardTasksProps) {
   if (stories.length + props.tasks.length === 0) {
     return (
       <Panel>
@@ -49,16 +33,13 @@ export function BoardTasks({ board, groupBy, stories, storyById, ...props }: Boa
       </Panel>
     );
   }
-  if (groupBy === 'stories') {
-    return <StoryGrid stories={stories} {...props} />;
-  }
-  return (
-    <FlatColumns
-      visibleTasks={props.visibleTasks}
-      storyById={storyById}
-      tasksInColumn={props.tasksInColumn}
-      columnDropProps={props.columnDropProps}
-      renderCard={props.renderCard}
-    />
-  );
+  const renderCard = (task: BoardTask, storyTitle?: string) => <TaskCard key={task.id} storyTitle={storyTitle} {...getCardProps(task)} />;
+  const { visibleTasks, tasksInColumn, columnDropProps } = props;
+  const views: Record<BoardView, () => ReactNode> = {
+    story: () => <StoryGrid stories={stories} renderCard={renderCard} {...props} />,
+    priority: () => <PriorityGrid storyById={storyById} renderCard={renderCard} {...props} />,
+    status: () => <FlatColumns {...{ visibleTasks, storyById, tasksInColumn, columnDropProps, renderCard }} />,
+    list: () => <BoardList {...{ visibleTasks, storyById, tasksInColumn, getCardProps }} />,
+  };
+  return views[view]();
 }

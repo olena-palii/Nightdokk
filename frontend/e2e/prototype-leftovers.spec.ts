@@ -67,7 +67,7 @@ test('an experiment card shows its description, up to three lines, on a laptop',
 test('a card in All tasks shows its story name in up to two lines on a portrait tablet', async ({ page }) => {
   await page.setViewportSize(tabletPortrait);
   await open(page, '#/boards');
-  await page.getByRole('button', { name: 'All tasks' }).click();
+  await page.getByRole('button', { name: 'Status', exact: true }).click();
   const cards = page.getByRole('region', { name: /^All tasks / }).getByRole('group');
   const stories = cards.getByText(
     /^(Modular Feature Architecture|Visual Gallery & Theme Tokens|Full-Page Review & Screenshot Diff|Attention Center & Quick Capture|Knowledge & Tag Prevention|Container Security & SQLite Hygiene)$/,

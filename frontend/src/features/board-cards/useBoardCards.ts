@@ -9,6 +9,7 @@ import { useTaskDrag } from '@/features/board-columns/useTaskDrag';
 import { useBoardsStore } from '@/store/boards';
 import { useRunsStore } from '@/store/runs';
 import { useIssuesStore } from '@/store/issues';
+import { useLibraryStore } from '@/store/library';
 
 export function useBoardCards({
   taskId,
@@ -22,6 +23,7 @@ export function useBoardCards({
   const { tasks, moveTask, assignTask, startPlanning, setTaskPriority } = useBoardsStore();
   const { runs } = useRunsStore();
   const { issues } = useIssuesStore();
+  const { areasOf } = useLibraryStore();
   const runsById = new Map(runs.map((run) => [run.id, run]));
   const tasksById = new Map(tasks.map((task) => [task.id, task]));
   const columnOf = (task: BoardTask) => boardColumn(task, tasksById, runsById);
@@ -29,11 +31,17 @@ export function useBoardCards({
     columnOf(task) !== column && (!isStartColumn(column) || startColumn(task, tasksById, runsById) === column);
   const { cardDragProps, columnDropProps } = useTaskDrag({ tasks, canMove, onMove: moveTask });
 
+  const areasOfTask = (task: BoardTask) => {
+    const run = taskRun(task, runsById);
+    return (run && areasOf(run)) ?? [];
+  };
+
   const designsOf = useDesignsOfTask();
   const getCardProps = (task: BoardTask) => ({
     task,
     column: columnOf(task),
     run: taskRun(task, runsById),
+    areas: areasOfTask(task),
     waitsFor: openDependencies(task, tasksById, (other) => columnOf(other) === 'done').map(({ key }) => key),
     blocksCount: columnOf(task) === 'done' ? 0 : blockedTaskCount(task.id, tasks, (other) => columnOf(other) === 'done'),
     fixes: issues.filter((issue) => issue.taskIds.includes(task.id)).map(({ key }) => key),
