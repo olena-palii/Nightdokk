@@ -56,12 +56,12 @@ describe('task details', () => {
   });
 
   it('shows the status of each related task as on the board, and follows its changes', () => {
-    renderBoard('brd-2');
-    const title = 'Fix rounding on multi-currency statement exports';
-    const blocked = () => within(within(openRelations('Reject mixed-currency CSV rows')).getByRole('region', { name: 'Blocks' }));
-    expect(blocked().getByRole('listitem')).toHaveTextContent('Waiting');
-    chooseValue(within(openDetails(title)).getByRole('combobox', { name: `Status of ${title}` }), 'review');
-    expect(blocked().getByRole('listitem')).toHaveTextContent('Review');
+    renderBoard('brd-1');
+    const title = 'Build standalone component gallery';
+    const blocker = () => within(within(openRelations('Add Playwright visual smoke test')).getByRole('region', { name: 'Depends on' }));
+    expect(blocker().getByRole('listitem')).toHaveTextContent('Review');
+    chooseValue(within(openDetails(title)).getByRole('combobox', { name: `Status of ${title}` }), 'doing');
+    expect(blocker().getByRole('listitem')).toHaveTextContent('Doing');
   });
 
   it.each([
