@@ -237,6 +237,9 @@ it('closes a waiting ticket as "Won\'t do", keeps the tickets behind it blocked,
   act(() => void store().addTaskDependency(byKey(third).id, second));
   act(() => store().closeAsWontDo(byKey(second).id));
   expect([columnOf(second), columnOf(third)]).toEqual(['done', 'backlog']);
+  act(() => store().moveTask(byKey(second).id, 'done'));
+  expect(byKey(second).work).toEqual({ kind: 'human', column: 'done', wontDo: true });
+  expect(columnOf(third)).toBe('backlog');
   act(() => store().moveTask(byKey(second).id, 'doing'));
   expect(columnOf(second)).toBe('done');
   act(() => store().moveTask(byKey(second).id, 'backlog'));

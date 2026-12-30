@@ -148,6 +148,12 @@ function checkHistory({ key, history = [] }: BoardTask, column: BoardColumn): vo
   }
 }
 
+function checkDoneReason({ key, history }: BoardTask, reason: string): void {
+  const recorded = history?.at(-1)?.reason ?? '';
+  must(['Merged', 'Closed by you', "Won't do"].includes(reason), `${key} is done because "${reason}"`);
+  must(reason === recorded, `${key} is done because "${reason}", and its history says "${recorded}"`);
+}
+
 function checkReasons(ticket: BoardTask, run: Run | null, book: TicketBook): void {
   const { key } = ticket;
   const column = book.columnOf(ticket);
@@ -157,7 +163,7 @@ function checkReasons(ticket: BoardTask, run: Run | null, book: TicketBook): voi
   const waits = reasons.filter((reason) => reason.startsWith('Waits for')).join();
   must(reasons.length > 0, `${key} has no reason`);
   must(waits === (blockers.length > 0 ? `Waits for ${blockers.join(', ')}` : ''), `${shown}, and its blockers are ${blockers.join(', ')}`);
-  must(column !== 'done' || ['Merged', 'Closed by you', "Won't do"].includes(reasons.join()), shown);
+  if (column === 'done') checkDoneReason(ticket, reasons.join());
   must(!reasons.includes('Merged') || run?.pr?.state === 'merged', shown);
   must(isStartColumn(column) || !['Run failed', 'Cancelled by you'].some((reason) => reasons.includes(reason)), shown);
 }
