@@ -28,9 +28,9 @@ export const PLANNING_RUNS: Run[] = PLANNED.map(({ id, title, branch, minutesAgo
       review: { summary: "I ask until the task is clear, then write the plan for you to approve.", criteria: [], blocks: [] },
         elapsedSec: 120,
       }),
-      events: plan.answers.flatMap(({ question, answer }) => [
-        { atMin: 1, kind: "ask" as const, label: questionTitle(question) },
-        { atMin: 2, kind: "reply" as const, label: `You replied: ${answer}` },
+      events: plan.answers.flatMap(({ question, answer }, index) => [
+        { atMin: index, kind: "ask" as const, label: questionTitle(question) },
+        { atMin: index + 1, kind: "reply" as const, label: `You replied: ${answer}` },
       ]),
     },
     plan,
