@@ -427,8 +427,8 @@ class SessionService:
 
     def _consume_line(self, reader: LogReader, index: int, text: str) -> tuple[Session, bool]:
         line = OutputLine(index, text.encode("utf-8"), reader.provider.parse_stream_line(text))
-        full = self._output.is_full(reader, line)
         session = self._sessions.get_session(reader.session_id)
+        full = self._output.is_full(reader, line, session)
         if self._reading(session, reader) and index >= session.stream_line_offset:
             self.containers.clean_up_before_ending(reader, line, full=full)
         with self._sessions.stream_transaction():
