@@ -21,7 +21,8 @@ import { useChatDraft } from '@/store/chatDrafts';
 
 export function chatTab(run: Run, selected: boolean): TabItem<'chat'> {
   const { status, question } = run;
-  const waits = !run.archived && status.state === 'waiting_input' && (question !== null || status.reason === 'plan_approval');
+  const waits =
+    !run.agentOf && !run.archived && status.state === 'waiting_input' && (question !== null || status.reason === 'plan_approval');
   return {
     id: 'chat',
     label: 'Chat',

@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { agentSessionRuns } from '@/domain/agentSessions';
+import { lastSessionNumber } from '@/domain/sessionIds';
 import { INITIAL_RUNS } from '@/mocks/mockData';
 import { useBlindTestsStore } from '@/store/blindTests';
 import { useRunsStore } from '@/store/runs';
@@ -50,7 +51,7 @@ it('gives the sessions of a new blind test and a new agent numbers that no sessi
   expect(all).toHaveLength(3);
   for (const id of all) {
     expect(id).toMatch(/^session-\d+$/);
-    expect(before).not.toContain(id);
+    expect(lastSessionNumber([id])).toBeGreaterThan(lastSessionNumber(before));
   }
   expect(new Set(all).size).toBe(3);
 });
