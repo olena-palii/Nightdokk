@@ -79,7 +79,7 @@ function split(tickets: readonly Ticket[], part: Ticket, parent: Ticket, movesRu
   const inside = putInside(tickets, part.id, parent);
   const free = { kind: 'human', column: 'backlog' } as const;
   if (!movesRun) return updateById(inside, parent.id, (ticket) => withoutAgent(ticket, free));
-  return patchById(patchById(inside, parent.id, { work: free }), part.id, { work: parent.work });
+  return patchById(patchById(inside, parent.id, { work: free }), part.id, { work: { kind: 'agent', runId: runIdOf(parent) } });
 }
 
 function partActions({ runs, cancelRun, tickets, setTickets }: Omit<TicketSources, 'boards'>, projectOf: (ticket: Ticket) => string) {
