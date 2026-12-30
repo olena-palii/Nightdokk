@@ -144,7 +144,7 @@ function checkHistory({ key, history = [] }: BoardTask, column: BoardColumn): vo
     expect(at).toMatch(/^\d{4}-\d\d-\d\d \d\d:\d\d$/);
     expect(by, `${key} has a change without an author`).not.toBe('');
     expect(reason.trim(), `${key} has a change without a reason`).not.toBe('');
-    expect(reason).not.toMatch(/^(was|is|done|can)\b|Waits for$/);
+    expect(reason.trim()).not.toMatch(/^(was|is|done|can)\b|Waits for$/);
   }
 }
 

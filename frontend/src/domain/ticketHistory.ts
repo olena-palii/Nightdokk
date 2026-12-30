@@ -1,4 +1,4 @@
-import { isStartColumn, runColumn, taskRun } from './tasks';
+import { isStartColumn, runColumn, runIdsOf, taskRun } from './tasks';
 import { ticketBook, type TicketBook } from './ticketBook';
 import { isWontDo } from './tickets';
 import type { BoardColumn, Run, StatusChange, Ticket } from './types';
@@ -73,14 +73,29 @@ function causeFromParts({ ticket, from, to, before, now }: Change): Cause {
   );
 }
 
-function causeOfReady({ was, ticket, from, before, now }: Change): Cause {
-  if (from !== 'backlog') return was.work.kind === 'agent' && ticket.work.kind !== 'agent' ? you('Run unlinked') : you('Moved by you');
+function causeOfReady({ was, from, before, now }: Change): Cause {
+  if (from !== 'backlog') return you('Moved by you');
   const finished = before.book.blockersOf(was).filter(({ id }) => {
     const blocker = now.ticketsById.get(id);
     return blocker !== undefined && now.book.blocksNobody(blocker);
   });
   return computed(finished.length > 0 ? `${keysOf(finished)} done` : 'Nothing blocks it now');
 }
+
+function isUnlinked({ was, ticket, from, to }: Change): boolean {
+  const getsFree = from === 'backlog' && to === 'ready';
+  return was.work.kind === 'agent' && !runIdsOf(ticket).includes(was.work.runId) && !getsFree;
+}
+
+const YOUR_MOVES: Record<BoardColumn, string> = {
+  backlog: 'Moved by you',
+  ready: 'Moved by you',
+  doing: 'Started by you',
+  review: 'Moved by you',
+  done: 'Closed by you',
+};
+
+const yourMove = (ticket: Ticket, to: BoardColumn) => (to === 'done' ? closedCause(ticket) : you(YOUR_MOVES[to]));
 
 function causeOf(change: Change): Cause {
   const { was, ticket, to, before, now } = change;
@@ -89,9 +104,9 @@ function causeOf(change: Change): Cause {
   if (fromRun) return fromRun;
   if (to === 'backlog') return computed(`Waits for ${keysOf(now.book.blockersOf(ticket))}`);
   if (before.book.partsOf(was).length > 0) return computed('It has no parts now');
+  if (isUnlinked(change)) return you('Run unlinked');
   if (to === 'ready') return causeOfReady(change);
-  if (to === 'done') return closedCause(ticket);
-  return you(to === 'doing' ? 'Started by you' : 'Moved by you');
+  return yourMove(ticket, to);
 }
 
 export function withHistory(previous: TicketsAndRuns, next: TicketsAndRuns, at: string): Ticket[] {
