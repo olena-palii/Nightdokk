@@ -214,9 +214,7 @@ flowchart LR
 
 Build `agent-artifacts` on one new module that owns a session's `/artifacts` folder. Today `app/sessions.py`, `app/stream_files.py`, `app/orchestrator_runner.py`, and `app/session_requests.py` each know part of its rules. The module knows which files in the folder are Nightdokk's own, opens a file without following symbolic links, copies the agent's files to the next step, and archives the log. The list of agent files then leaves out Nightdokk's own files without a second copy of their names. `app/retention.py` and `features/local_checks/` stay as they are.
 
-`session-worker`, `saved-cancel`, `saved-endings`, and `saved-starts` build one rule for every action on a session, in this order: an action only saves in the database what should happen, its wish, and one worker per session carries the wish out. Only the worker changes containers and the session's state. The design is in `backend/models/session_wish_model.py`. Change the model first if the design changes.
-
-After each of the four, the actions that are not saved yet still go through the worker, but wait for it and answer as today. So no two ways of changing a session exist side by side.
+`session-worker`, `saved-cancel`, `saved-endings`, and `saved-starts` are the four steps of one [design](./designs/session-actions.md), which says why, and what must always hold. The design waits for approval: do not start before that. Its model is `backend/models/session_wish_model.py`. Change both first if the design changes.
 
 | Feature | What you get | Milestone | Needs | Touches |
 |---|---|---|---|---|
@@ -227,7 +225,7 @@ After each of the four, the actions that are not saved yet still go through the 
 | `node-protocol` | The protocol between Nightdokk and a remote node is written down and tested from both sides, so the node program can be written in any language | later | – | – |
 | `session-worker` | One worker per session runs every action that changes its containers or ends, holds, or starts it: a launch, a cancel, a stop, a hold, the cleanup, and the recovery. It replaces the marks in `app/endings.py`. What you see does not change | next | – | `sessions` |
 | `saved-cancel` | A cancel is saved and answered at once, the session shows that it is being cancelled, and the cancel is carried out also after a restart of Nightdokk or once Podman answers again | next | `session-worker` | `sessions` |
-| `saved-endings` | The end of a session, a stalled stop, and a wait for a limit are saved the same way, each only for the container it was decided on, so a late report about an old container changes nothing | next | `saved-cancel` | `sessions` |
+| `saved-endings` | The end of a session, a stalled stop, and a wait for your answer or a limit are saved the same way, each only for the container it was decided on, so a late report about an old container changes nothing | next | `saved-cancel` | `sessions` |
 | `saved-starts` | A new session, a reply, and a resume are saved and answered at once, and the session shows that it is starting, or why it could not. A reply waits for Podman instead of being refused, a slow one holds up no other session, and no message reaches an agent twice | next | `saved-endings` | `sessions` |
 | `provider-config-lock` | An agent cannot leave settings, hooks, or MCP servers in the state volume of Claude or Codex for later sessions, and cannot read the conversations of other sessions | mvp | – | `sandbox`, `providers` |
 | `login-broker` | The provider's login stays outside the container. A broker holds the token, adds it only to the requests the CLI needs, and refreshes it. Which providers allow this is open (decision 14) | next | – | `sandbox`, `providers` |
@@ -1160,9 +1158,7 @@ Open-source projects that solve a part of the same problem, compared with this p
 - The vault owns notes, because Obsidian is the editor you already use: Nightdokk shows a note's properties as written and adds no status of its own. There is one vault, outside every repository, with three folders, `Dictionary`, `Discoveries`, and `Knowledge`, shown as a tree on the Knowledge page. Tags are the one thing Nightdokk changes, and only when you add or remove one; the knowledge manager may edit notes later, on request. A project's own docs are not kept in the vault: they are read from its repository.
 - A manager is the same chat on every page. The page gives it its context, and a role, versioned in Agents & Skills like an agent's, says what it is for, what it does on its own, what only after you confirm, and what never.
 - The backend reads and writes the vault's Markdown files itself (`vault-notes`, `note-editing`), so notes work while Obsidian is closed. The Obsidian CLI talks to the running app, so it is only an extra when Obsidian is open: search, tags, renames that update links, and unresolved links. Opening a note stays an `obsidian://` link, and the prototype does not change.
-- Every action on a session saves its wish, and one worker per session carries it out (`session-worker` to `saved-starts`). One lock per session was the smaller change, but with it a cancel can be refused after a long wait and is lost when Nightdokk restarts, and every new action has to take the lock itself. The price is a larger change, buttons that answer "accepted" instead of "done", and states in between on the page.
-- A cancel while Podman does not answer is remembered and finished when Podman answers (`saved-cancel`). Refused, it was forgotten, and the agent went on.
-- Replies are handled one at a time for each session, not across all of them (`saved-starts`), so a slow one holds up no other.
+- Every action on a session saves its wish, and one worker per session carries it out, instead of one lock per session. A cancel is remembered while Podman does not answer, and replies wait only for others of the same session. The reasons are in the [design](./designs/session-actions.md).
 
 **Open**
 
