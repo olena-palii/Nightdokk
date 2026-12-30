@@ -37,7 +37,7 @@ One name for each concept, used in the interface, the code and the documents. A 
 | **Loop** | One return of a run to Work, with its reason. |
 | **Round** | One pass of a run through the work. The first pass is round 1, and each loop starts another. |
 | **Decision** | A choice the coordinator made, with its reason. |
-| **Proof** | What shows that something works, such as a command with its output, or a screenshot. |
+| **Proof** | What lets you see for yourself that a statement about the work is true. For example, a picture before and after, the cases a test or a design model tried, a measurement, or a page you can open and try. |
 
 ## Planning
 
