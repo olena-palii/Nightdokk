@@ -274,5 +274,5 @@ What "matches" means in 4 is in the table [Session state after each action](#ses
 
 ## Sources
 
-- **[Model of this design](../../backend/models/session_action_model.py).** It tries every order in which the actions and the executor can take their steps, with failures and restarts. It found no broken guarantee, the largest search with about 3 million states. Without any one of its 17 protections it finds a broken one. It shows that the design holds, not that the code will follow it, so the code needs tests of its own.
+- **[Model of this design](../../backend/models/session_action_model.py).** It tries every order in which the actions and the executor can take their steps, with failures and restarts. It found no broken guarantee, the largest search with about 2 million states. Without any one of its 17 protections it finds a broken one. It shows that the design holds, not that the code will follow it, so the code needs tests of its own.
 - **[T3 Code](https://github.com/pingdotgg/t3code).** It saves a command together with everything that has to follow from it, and carries that out afterwards, so a restart loses nothing. The saved action follows the same idea.
