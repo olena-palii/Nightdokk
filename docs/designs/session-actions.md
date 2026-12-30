@@ -30,6 +30,7 @@ Pausing a run and writing to a working agent add two more ways to stop and start
 
 - An **action** is what should happen to a session: start, reply, resume, pause, end of an answer, failure, cancel, or archive. It comes from you, from the orchestrator, or from the system itself, for example when an agent has ended its answer.
 - An action is **accepted** when it is saved in the database, and **refused** when the system decides not to save it. For example, a second cancel is refused, because the first one already does the work. If the database does not answer, the action is neither: you see an error and can send it again.
+- The **current container** of a session is the one whose agent got the message of the latest start, reply, or resume.
 - A **report** is an action that the system saves about an agent: the end of its answer, its failure, or a pause for a limit.
 - A **message** is the text an agent gets. Only a start, a reply, and a resume carry one.
 - A **state** says how things are now. A session has a state, and each action has one too, so the text always says which of them it means.
@@ -199,7 +200,7 @@ At every call to Podman:
 13. If a session already has a conversation, each new container continues that conversation.
 14. Each new container of a session gets the same folder with project files as the one before.
 15. The system never waits for two calls at the same time that change the containers of one session.
-16. The system stops the newest container of a Working session only while an action of that session is Waiting.
+16. The system stops the current container of a Working session only while an action of that session is Waiting.
 17. The system changes only containers with its own label.
 18. The executor creates or starts a container only for an action that was still Waiting when it looked just before the call.
 
@@ -209,7 +210,7 @@ At every change of a session or an action:
 20. An archived session and its history do not change.
 21. A start, a reply, or a resume is Carried out only if a container of its session was started with its message.
 22. A report is saved only while its session is Working.
-23. A report is saved only about the newest container of its session.
+23. A report is saved only about the current container of its session.
 24. A report is saved only about a container that was started.
 25. The system makes an agent go on by itself only if the latest saved action of the session is a pause for a limit.
 26. An action is never Given up because Podman does not answer.
