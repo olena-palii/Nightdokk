@@ -430,6 +430,9 @@ it('gives a manager a second board, refuses one that has a manager, and names th
   expect(boards().getByRole('alert')).toHaveTextContent('ND-31 already has the manager Run reliability.');
   fireEvent.click(boards().getByRole('button', { name: 'Stop leading ND-31' }));
   expect(boards().queryByRole('link', { name: 'ND-31 UI Polish' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+  expect(screen.getByRole('region', { name: 'Boards before' })).toHaveTextContent('ND-31 UI Polish5 Dec – 13 Dec');
+  fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
   add('nd-29');
   fireEvent.click(boards().getByRole('link', { name: 'ND-29 Release v0.2' }));
   fireEvent.click(screen.getByRole('button', { name: 'Update the screenshots in the README' }));
