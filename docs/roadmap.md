@@ -126,8 +126,8 @@ A wave is the earliest moment a feature can start, not a deadline. Each mileston
 | mvp | 5 | `run-report`, `pr-problems` | – |
 | mvp | 6 | `merge-run`, `request-changes` | **report-ui:** `merge-run`, `request-changes` |
 | next | 1 | `boards`, `run-activity`, `agent-artifacts`, `inbox`, `session-turns`, `run-diff`, `stage-proof`, `library`, `projects-page`, `speech-to-text`, `requests-list`, `load-test`, `limits-header`, `sessions-tab`, `correlated-types`, `login-broker`, `project-filter`, `run-retry`, `session-caches`, `run-timeline`, `worktree-cleanup`, `stage-columns`, `step-stats`, `review-status`, `review-queue`, `codex-signals`, `antigravity-signals`, `provider-quota`, `provider-sign-in`, `run-retro`, `local-agent-setup`, `mutation-tests`, `context-size`, `golden-scenarios`, `observability`, `auto-continue`, `migration-rollback` | **runs-ui:** `run-activity`, `stage-proof`, `sessions-tab`, `stage-columns`<br>**sessions:** `run-activity`, `agent-artifacts`, `session-turns`, `load-test`, `run-retry`, `session-caches`, `observability`, `auto-continue`<br>**providers:** `run-activity`, `login-broker`, `codex-signals`, `antigravity-signals`, `provider-quota`, `provider-sign-in`, `context-size`<br>**shell:** `inbox`, `limits-header`, `project-filter`, `provider-sign-in`<br>**git:** `run-diff`, `worktree-cleanup`, `review-status`<br>**api:** `speech-to-text`, `correlated-types` |
-| next | 2 | `task-run-link`, `run-files`, `library-versions`, `run-message`, `item-keys`, `inbox-images`, `run-pause`, `task-priority`, `task-dependencies`, `inbox-to-task`, `project-history`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `many-boards`, `inbox-to-issue`, `inbox-project`, `issue-task-link` | **boards-ui:** `task-run-link`, `item-keys`, `task-priority`, `task-dependencies`, `many-boards`, `issue-task-link`<br>**sessions:** `run-message`, `run-pause`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
-| next | 3 | `delegate-task`, `report-page`, `chat-inputs`, `run-takeover`, `multi-answer`, `roadmap-import`, `board-badges`, `issue-keys`, `agent-evals` | **boards-ui:** `delegate-task`, `board-badges`<br>**shell:** `chat-inputs`, `board-badges` |
+| next | 2 | `task-run-link`, `run-files`, `library-versions`, `run-message`, `item-keys`, `task-dependencies`, `inbox-images`, `run-pause`, `task-priority`, `inbox-to-task`, `project-history`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `many-boards`, `inbox-to-issue`, `inbox-project`, `issue-task-link` | **boards-ui:** `task-run-link`, `item-keys`, `task-dependencies`, `task-priority`, `many-boards`, `issue-task-link`<br>**sessions:** `run-message`, `run-pause`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
+| next | 3 | `delegate-task`, `report-page`, `chat-inputs`, `run-takeover`, `multi-answer`, `board-timeline`, `roadmap-import`, `board-badges`, `issue-keys`, `agent-evals` | **boards-ui:** `delegate-task`, `board-timeline`, `board-badges`<br>**shell:** `chat-inputs`, `board-badges` |
 | next | 4 | `task-planning`, `dictation`, `ready-list` | – |
 | next | 5 | `manager-boards`, `plan-in-run` | – |
 | next | 6 | `manager-agents`, `manager-inbox` | – |
@@ -621,6 +621,7 @@ You start an agent's task, its coordinator plans it with you in the chat of the 
 | `item-keys` | Every board, story, and task has a key such as `GC-123` from the project's prefix, shown on it and found by search | next | `boards` | `boards-ui` |
 | `task-priority` | Each task has a priority from P0 to P4, or none. A column lists its tasks by priority, and among equals the ones that need you first | next | `boards` | `boards-ui` |
 | `task-dependencies` | A task can wait for other tasks, and shows which ones it waits for | next | `boards` | `boards-ui` |
+| `board-timeline` | A board shows its open tasks in steps from left to right: what is in progress, what can start, and what comes after, with an arrow from each task to those that wait for it. A chain has a column for every step, however long it is. Pointing at a task marks the path to it, and a click keeps it marked. Done tasks are folded | next | `task-dependencies`, `task-run-link` | `boards-ui` |
 | `roadmap-import` | The features of this roadmap become tasks on a board, with keys, priorities, and what they wait for | next | `item-keys`, `task-priority`, `task-dependencies` | – |
 | `task-run-link` | Link a task to a run, and its card follows the run | next | `boards`, `runs-list` | `boards-ui` |
 | `delegate-task` | Each task that nobody has started says who does it: you or an agent. The boards manager sets it when it creates the task, and you can change it on the card. Starting an agent's task opens a run with the profile you pick, and its coordinator plans the task with you before the work | next | `task-run-link`, `run-plan` | `boards-ui` |
@@ -638,6 +639,7 @@ flowchart LR
   item-keys["item-keys"]
   task-priority["task-priority"]
   task-dependencies["task-dependencies"]
+  board-timeline["board-timeline"]
   roadmap-import["roadmap-import"]
   task-run-link["task-run-link"]
   delegate-task["delegate-task"]
@@ -648,6 +650,8 @@ flowchart LR
   boards --> item-keys
   boards --> task-priority
   boards --> task-dependencies
+  task-dependencies --> board-timeline
+  task-run-link --> board-timeline
   item-keys --> roadmap-import
   task-priority --> roadmap-import
   task-dependencies --> roadmap-import

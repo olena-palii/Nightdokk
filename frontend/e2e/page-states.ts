@@ -130,11 +130,28 @@ export const pageStates: PageState[] = [
   { name: 'Skill, expected agents', route: 'library/code-review', open: press('Change agents') },
   { name: 'Skill, expected areas', route: 'library/design-review', open: press('Change areas') },
   { name: 'Skill without an expectation', route: 'library/repo-search' },
-  ...['Story', 'Priority', 'Status', 'List'].map((name) => ({
+  ...['Story', 'Priority', 'Status', 'List', 'Timeline'].map((name) => ({
     name: `Boards, ${name}`,
     route: 'boards',
     open: boardView(name),
   })),
+  { name: 'Boards, Timeline of a long chain', route: 'boards/brd-3', open: boardView('Timeline') },
+  {
+    name: 'Boards, Timeline with done tasks',
+    route: 'boards',
+    open: async (page: Page) => {
+      await boardView('Timeline')(page);
+      await press('Show 13 done')(page);
+    },
+  },
+  {
+    name: 'Boards, path to a task on the Timeline',
+    route: 'boards/brd-3',
+    open: async (page: Page) => {
+      await boardView('Timeline')(page);
+      await page.getByRole('button', { name: 'Path to ND-63' }).click();
+    },
+  },
   { name: 'Boards, tasks without a story', route: 'boards/brd-3' },
   { name: 'Boards, board actions', route: 'boards', open: press('Board actions'), closesOnEscape: '[data-popover]' },
   { name: 'Boards, new board', route: 'boards', open: boardAction('New board'), closesOnEscape: '[aria-label="New board name"]' },
