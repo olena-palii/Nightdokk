@@ -154,7 +154,8 @@ What an agent had only inside the container, such as a program it installed or a
 | A container is created first and started in a second step | A start that Podman finishes late can still be prevented |
 | A container is started at most once. If Podman does not answer a start, the executor looks at the container. If it has run, its agent has the message. If not, it is removed, and a new one is created | Podman can start a stopped container again, and its agent would get the message a second time |
 | Only a create or a start that Podman refuses can end the tries of a start, a reply, or a resume | Your message would otherwise be dropped because Podman was away, or although the agent already has it |
-| A reply to a question names that question | An old reply in a second tab would otherwise answer a new question |
+| A reply to a question names that question, and the question is open until the next action of its session is saved | A second tab could otherwise answer the same question again, or answer a new one by mistake |
+| Before it creates or starts a container, the executor checks that the same action is still Waiting | You may have cancelled while Podman was away, and the agent must not get the message after that |
 | In a run, the next agent that can write starts only when the container of the previous one has stopped | Two agents could otherwise change the same files at the same time |
 | Every call to Podman has a time limit | A call that never answers would stop the executor forever |
 
@@ -200,7 +201,7 @@ At every call to Podman:
 15. The system never waits for two calls at the same time that change the containers of one session.
 16. The system stops the newest container of a Working session only while an action of that session is Waiting.
 17. The system changes only containers with its own label.
-18. The executor begins to carry out only an action that is Waiting.
+18. The executor creates or starts a container only for an action that was still Waiting when it looked just before the call.
 
 At every change of a session or an action:
 
@@ -213,7 +214,7 @@ At every change of a session or an action:
 25. The system makes an agent go on by itself only if the latest saved action of the session is a pause for a limit.
 26. An action is never Given up because Podman does not answer.
 27. An action is never Given up after an agent got its message.
-28. A reply that names a question is saved only if that is the latest question of the session.
+28. A reply to a question is saved only while that question is open.
 29. A session is archived only by the one who started it.
 30. The system never deletes or overwrites the files or the conversation of a session that is not archived.
 
@@ -221,7 +222,7 @@ At every refused action:
 
 31. A cancel of a Working or Paused session that is not archived is refused only if a cancel or an archive is Waiting.
 32. An archive from the one who started the session is refused only if the session already got one.
-33. A reply to a session that is not Working is refused only if the session is archived, an action is Waiting, the message is too large, or the reply names an older question.
+33. A reply to a session that is not Working is refused only if the session is archived, an action is Waiting, the message is too large, or the reply is to a question that is closed.
 
 When Podman and the database answer again and the executors have finished, while agents may still work:
 
@@ -278,5 +279,5 @@ What "matches" means in 4 is in the table [Session state after each action](#ses
 
 ## Sources
 
-- **[Model of this design](../../backend/models/session_action_model.py).** It tries every order in which the actions and the executor can take their steps, with failures and restarts. It found no broken guarantee, the largest search with about 2 million states. Without any one of its 18 protections it finds the guarantee broken that this one protects. It shows that the design holds, not that the code will follow it, so the code needs tests of its own.
+- **[Model of this design](../../backend/models/session_action_model.py).** It tries every order in which the actions and the executor can take their steps, with failures and restarts. It found no broken guarantee, the largest search with about 2 million states. Without any one of its 19 protections it finds the guarantee broken that this one protects. It shows that the design holds, not that the code will follow it, so the code needs tests of its own.
 - **[T3 Code](https://github.com/pingdotgg/t3code).** It saves a command together with everything that has to follow from it, and carries that out afterwards, so a restart loses nothing. The saved action follows the same idea.

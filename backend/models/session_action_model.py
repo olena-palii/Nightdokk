@@ -22,6 +22,7 @@ CHANGED = "nobody acts on a session that changed meanwhile"
 KEEPS = "a live session keeps its container"
 GIVEN_UP = "an action is never given up because Podman does not answer"
 DELIVERED = "an action is never given up after its message reached an agent"
+REPLACED = "no container is created or started for an action that was replaced"
 NEVER_RAN = "a session never ends or waits by a container that never ran"
 WAITS = "nothing waits for ever"
 ONLY_WORKING = "a container runs only in a session that is working"
@@ -40,6 +41,7 @@ class Rule(StrEnum):
     CANCEL_STAYS = "nothing but a cancel or an archive replaces an action that waits"
     ARCHIVE_STAYS = "a cancel does not replace an archive"
     SAME_ACTION = "the executor saves a state only if the action is still the same"
+    CHECK_BEFORE_CALL = "the executor creates or starts only if the action is still the same"
     CHECK_STATE = "an action is saved only for the state it was decided on"
     CHECK_CONTAINER = "an action is saved only for the container it was decided on"
     STOP_FIRST = "the containers are stopped before the end is saved"
@@ -254,6 +256,11 @@ class Model:
     def _starts(self, s: State, name: str) -> Iterator[Step]:
         work: Work = getattr(s, name)
         split = self.has(Rule.CREATE_THEN_START)
+        if s.action != work.action or s.launch != work.launch:
+            if self.has(Rule.CHECK_BEFORE_CALL):
+                yield Step(f"{name} finds another action", s.works(name, IDLE))
+                return
+            s = s.breaks(REPLACED)
         if work.at == "create" and split:
             created = s._replace(containers=(*s.containers, Container("created", work.launch)))
             number = len(created.containers)

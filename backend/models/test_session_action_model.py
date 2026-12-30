@@ -16,6 +16,7 @@ PROTECTS = {
     Rule.CANCEL_STAYS: design.CANCEL_WAITS,
     Rule.ARCHIVE_STAYS: design.ARCHIVE_WAITS,
     Rule.SAME_ACTION: design.CANCEL_WAITS,
+    Rule.CHECK_BEFORE_CALL: design.REPLACED,
     Rule.CHECK_STATE: design.CHANGED,
     Rule.CHECK_CONTAINER: design.CHANGED,
     Rule.STOP_FIRST: design.ONLY_WORKING,
