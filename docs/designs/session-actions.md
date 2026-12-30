@@ -45,7 +45,7 @@ For example, you send the action "reply" with the message "use the second option
 2. The executor of that session carries it out: it stops the containers that are not needed, starts one if the action needs it, and saves the new session state.
 3. In the same moment the action becomes Carried out.
 
-If Podman fails or the system restarts before step 3, the action is still Waiting, and the executor tries again. If a start, a reply, or a resume keeps failing although Podman answers, it becomes Given up, and the session shows the error. While Podman does not answer, the action goes on Waiting. Every other action is tried until it is Carried out or Replaced.
+If Podman fails or the system restarts before step 3, the action is still Waiting, and the executor tries again. If Podman keeps refusing to create or to start a container, the start, the reply, or the resume becomes Given up, and the session shows the error. While Podman does not answer, the action goes on Waiting. Every other action is tried until it is Carried out or Replaced.
 
 A session has at most one action that is Waiting, so nothing has to be sorted. There are four rules for the next one:
 
@@ -87,7 +87,7 @@ The state of an action says how far the system is with it. You do not see it on 
 |---|---|---|
 | Waiting | It is accepted and not finished yet | Yes, to one of the others |
 | Carried out | The executor finished it | No |
-| Given up | A start, a reply, or a resume failed too often, although Podman answered | No |
+| Given up | Podman refused too often to create or to start a container for a start, a reply, or a resume | No |
 | Replaced | A cancel or an archive came before it was finished | No |
 
 A refused action has no state, because it is not saved.
@@ -134,7 +134,7 @@ What is kept when no agent works:
 
 The project files are in a folder on your disk, not in the container. So a new container finds them as they were left, also the changes that are not committed.
 
-No other session uses the folder of a session in which you talk to an agent directly. The agents of a run work on the same change, so they share one folder and take turns. The coordinator can only read it. When a work agent is called again, it may find changes that another agent of its run made meanwhile.
+No other session uses the folder of a session in which you talk to an agent directly. The agents of a run work on the same change, so they share the folder of the run and take turns. Only a review that changes files, such as mutation testing, works on a copy of its own. The coordinator can only read it. When a work agent is called again, it may find changes that another agent of its run made meanwhile.
 
 What an agent had only inside the container, such as a program it installed or a server it started, is gone when the container stops.
 
@@ -153,7 +153,8 @@ What an agent had only inside the container, such as a program it installed or a
 | After a restart, the executor first looks for a container with the number of the action that is Waiting | That agent already has the message, so it must not be sent again |
 | A container is created first and started in a second step | A start that Podman finishes late can still be prevented |
 | A container is started at most once. If Podman does not answer a start, the executor looks at the container. If it has run, its agent has the message. If not, it is removed, and a new one is created | Podman can start a stopped container again, and its agent would get the message a second time |
-| Only an error that Podman answers with can end the tries of a start, a reply, or a resume | Your message would otherwise be dropped because Podman was away |
+| Only a create or a start that Podman refuses can end the tries of a start, a reply, or a resume | Your message would otherwise be dropped because Podman was away, or although the agent already has it |
+| A reply to a question names that question | An old reply in a second tab would otherwise answer a new question |
 | In a run, the next agent that can write starts only when the container of the previous one has stopped | Two agents could otherwise change the same files at the same time |
 | Every call to Podman has a time limit | A call that never answers would stop the executor forever |
 
@@ -186,49 +187,52 @@ After every step, in the database and in Podman's list of labelled containers:
 5. A session with a start, a reply, or a resume that is Waiting is Working.
 6. If a run is over, each of its sessions got an archive.
 7. If a run is not over, none of its sessions got an archive.
-8. Two sessions never use the same folder with project files, unless they belong to one run.
-9. All sessions of one run use the same folder with project files.
-10. At most one running container can write to such a folder.
+8. Two sessions never use the same folder with project files, unless it is the folder of the run that both belong to.
+9. Every session of a run uses the folder of that run, unless it is a review that changes files.
+10. A review that changes files never uses the folder of its run.
+11. At most one running container can write to such a folder.
 
 At every call to Podman:
 
-11. The message of one saved action is given to an agent at most once.
-12. If a session already has a conversation, each new container continues that conversation.
-13. Each new container of a session gets the same folder with project files as the one before.
-14. The system never waits for two calls at the same time that change the containers of one session.
-15. The system stops the newest container of a Working session only while an action of that session is Waiting.
-16. The system changes only containers with its own label.
-17. The executor begins to carry out only an action that is Waiting.
+12. The message of one saved action is given to an agent at most once.
+13. If a session already has a conversation, each new container continues that conversation.
+14. Each new container of a session gets the same folder with project files as the one before.
+15. The system never waits for two calls at the same time that change the containers of one session.
+16. The system stops the newest container of a Working session only while an action of that session is Waiting.
+17. The system changes only containers with its own label.
+18. The executor begins to carry out only an action that is Waiting.
 
 At every change of a session or an action:
 
-18. An action that is no longer Waiting does not change.
-19. An archived session and its history do not change.
-20. A start, a reply, or a resume is Carried out only if a container of its session was started with its message.
-21. A report is saved only while its session is Working.
-22. A report is saved only about the newest container of its session.
-23. A report is saved only about a container that was started.
-24. The system makes an agent go on by itself only if the latest saved action of the session is a pause for a limit.
-25. An action is never Given up because Podman does not answer.
-26. A session is archived only by the one who started it.
-27. The system never deletes or overwrites the files or the conversation of a session that is not archived.
+19. An action that is no longer Waiting does not change.
+20. An archived session and its history do not change.
+21. A start, a reply, or a resume is Carried out only if a container of its session was started with its message.
+22. A report is saved only while its session is Working.
+23. A report is saved only about the newest container of its session.
+24. A report is saved only about a container that was started.
+25. The system makes an agent go on by itself only if the latest saved action of the session is a pause for a limit.
+26. An action is never Given up because Podman does not answer.
+27. An action is never Given up after an agent got its message.
+28. A reply that names a question is saved only if that is the latest question of the session.
+29. A session is archived only by the one who started it.
+30. The system never deletes or overwrites the files or the conversation of a session that is not archived.
 
 At every refused action:
 
-28. A cancel of a Working or Paused session that is not archived is refused only if a cancel or an archive is Waiting.
-29. An archive from the one who started the session is refused only if the session already got one.
-30. A reply to a session that is not Working is refused only if the session is archived, an action is Waiting, or the message is too large.
+31. A cancel of a Working or Paused session that is not archived is refused only if a cancel or an archive is Waiting.
+32. An archive from the one who started the session is refused only if the session already got one.
+33. A reply to a session that is not Working is refused only if the session is archived, an action is Waiting, the message is too large, or the reply names an older question.
 
 When Podman and the database answer again and the executors have finished, while agents may still work:
 
-31. No saved action is Waiting.
-32. Every saved archive is Carried out.
-33. Every saved cancel is Carried out, or Replaced by an archive.
-34. Every session that is Working has a running container.
+34. No saved action is Waiting.
+35. Every saved archive is Carried out.
+36. Every saved cancel is Carried out, or Replaced by an archive.
+37. Every session that is Working has a running container.
 
 ### How they are checked
 
-One property test runs the real code with a real database, a fake Podman, and a fake agent. It does random actions in a random order, lets calls fail or answer late, and restarts the system in between. The fake Podman writes down every call, with the message, the conversation that the container was told to continue, its folder, and whether it can write there. After every step the test checks 1 to 30. At the end it stops the failures, lets the executors finish, and checks 31 to 34. For that it keeps its own list of the actions that were saved, so it also notices one that is missing.
+One property test runs the real code with a real database, a fake Podman, and a fake agent. It does random actions in a random order, lets calls fail or answer late, and restarts the system in between. The fake Podman writes down every call, with the message, the conversation that the container was told to continue, its folder, and whether it can write there. After every step the test checks 1 to 33. At the end it stops the failures, lets the executors finish, and checks 34 to 37. For that it keeps its own list of the actions that were saved, so it also notices one that is missing.
 
 What "matches" means in 4 is in the table [Session state after each action](#session-state-after-each-action). The table describes behavior, so each of its rows also has a test of its own. Other tests do not repeat the checks of the guarantees. When the property test fails, it prints a short list of steps that breaks a guarantee.
 
@@ -274,5 +278,5 @@ What "matches" means in 4 is in the table [Session state after each action](#ses
 
 ## Sources
 
-- **[Model of this design](../../backend/models/session_action_model.py).** It tries every order in which the actions and the executor can take their steps, with failures and restarts. It found no broken guarantee, the largest search with about 2 million states. Without any one of its 17 protections it finds a broken one. It shows that the design holds, not that the code will follow it, so the code needs tests of its own.
+- **[Model of this design](../../backend/models/session_action_model.py).** It tries every order in which the actions and the executor can take their steps, with failures and restarts. It found no broken guarantee, the largest search with about 2 million states. Without any one of its 18 protections it finds the guarantee broken that this one protects. It shows that the design holds, not that the code will follow it, so the code needs tests of its own.
 - **[T3 Code](https://github.com/pingdotgg/t3code).** It saves a command together with everything that has to follow from it, and carries that out afterwards, so a restart loses nothing. The saved action follows the same idea.
