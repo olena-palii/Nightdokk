@@ -177,37 +177,36 @@ After every step, in the database and in Podman's list of labelled containers:
 2. A container runs only in a session that is Working.
 3. Of all saved actions of a session, at most one is Waiting.
 4. When the archive of a session is Carried out, no action of that session is Waiting.
-5. An accepted action is never deleted from the history.
-6. When an action becomes Carried out or Given up, the session gets the state from the table [Session state after each action](#session-state-after-each-action).
-7. Only a start, a reply, or a resume can be Given up.
-8. If a run is Done or Cancelled, each of its sessions got an archive.
-9. A folder with project files belongs to one session, or to the sessions of one run.
-10. At most one running container can write to such a folder.
+5. When an action becomes Carried out or Given up, the session gets the state from the table [Session state after each action](#session-state-after-each-action).
+6. Only a start, a reply, or a resume can be Given up.
+7. If a run is Done or Cancelled, each of its sessions got an archive.
+8. A folder with project files belongs to one session, or to the sessions of one run.
+9. At most one running container can write to such a folder.
 
 At every call to Podman:
 
-11. No message is given to an agent a second time.
-12. If a session already has a conversation, each new container continues that conversation.
-13. Each new container of a session gets the same folder with project files as the one before.
-14. The containers of one session are changed one at a time.
-15. The container of a Working session is stopped only if an action of that session is Waiting.
+10. No message is given to an agent a second time.
+11. If a session already has a conversation, each new container continues that conversation.
+12. Each new container of a session gets the same folder with project files as the one before.
+13. The containers of one session are changed one at a time.
+14. The container of a Working session is stopped only if an action of that session is Waiting.
 
 At every change of a session or an action:
 
-16. An action that is no longer Waiting does not change.
-17. An archived session does not change.
-18. A session becomes Done only if its container was started.
-19. A session is archived only by the one who started it.
-20. An archive never becomes Replaced.
-21. A cancel becomes Replaced only when an archive is accepted.
+15. An action that is no longer Waiting does not change.
+16. An archived session does not change.
+17. A session becomes Done only if its container was started.
+18. A session is archived only by the one who started it.
+19. An archive never becomes Replaced.
+20. A cancel becomes Replaced only when an archive is accepted.
 
 When Podman and the database answer again and every executor has stopped working:
 
-22. No action is Waiting.
+21. Every action that was accepted is over: it is no longer Waiting.
 
 ### How they are checked
 
-One property test runs the real code with a real database, a fake Podman, and a fake agent. It does random actions in a random order, lets calls fail or answer late, and restarts the system in between. The fake Podman writes down every call, with the conversation that the container was told to continue, its folder, and whether it can write there. After every step the test checks 1 to 21. At the end it stops the failures, lets the executors finish, and checks 22.
+One property test runs the real code with a real database, a fake Podman, and a fake agent. It does random actions in a random order, lets calls fail or answer late, and restarts the system in between. The fake Podman writes down every call, with the conversation that the container was told to continue, its folder, and whether it can write there. After every step the test checks 1 to 20. At the end it stops the failures, lets the executors finish, and checks 21. For that it keeps its own list of the actions that were accepted, so it also notices one that disappeared.
 
 Other tests do not repeat these checks. When the property test fails, it prints a short list of steps that breaks a guarantee.
 
