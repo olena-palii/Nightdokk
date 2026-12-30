@@ -9,6 +9,7 @@ from nightdokk.adapters.sqlite.database import Database
 from nightdokk.app.container_cleanup import ContainerCleanup
 from nightdokk.app.reconciler import StartupReconciler
 from nightdokk.core.models import Session
+from nightdokk.core.ports import NodeUnavailableError
 from nightdokk.core.state_machine import SessionState
 from support import Lifecycle, after_a_restart, log_readers, younger
 
@@ -166,7 +167,7 @@ def test_a_log_waits_while_its_container_still_runs(
     assert len(_start_again(lifecycle, stored_session)) == 1
 
 
-def test_podman_that_goes_away_after_the_cleanup_does_not_stop_the_start(
+def test_a_leftover_log_waits_for_a_recovery_that_podman_answers_to_the_end(
     lifecycle: Lifecycle, stored_session: StoredSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     execution = lifecycle[2]
@@ -177,12 +178,17 @@ def test_podman_that_goes_away_after_the_cleanup_does_not_stop_the_start(
         clean_up(cleanup)
         execution.available = False
 
-    monkeypatch.setattr(ContainerCleanup, "stop_unneeded", clean_up_and_go_away)
+    with monkeypatch.context() as patch:
+        patch.setattr(ContainerCleanup, "stop_unneeded", clean_up_and_go_away)
+        with pytest.raises(NodeUnavailableError):
+            _start_again(lifecycle, stored_session)
+    assert log_readers(lifecycle[0]) == []
+    assert stream.read_bytes() == LOG
 
+    execution.available = True
     [compress] = _start_again(lifecycle, stored_session)
     compress()
 
-    assert not execution.available
     assert gzip.decompress(_archive(stream).read_bytes()) == LOG
 
 
@@ -212,7 +218,8 @@ def test_a_session_that_ends_during_the_start_is_left_to_the_next_start(
     execution.running = False
 
     assert _start_again(lifecycle, stored_session) == []
-    assert service.get_session(session.id).state is SessionState.COMPLETED
+    assert service.consume_logs(session.id).state is SessionState.COMPLETED
+    assert stream.exists()
 
     blocker.rmdir()
     assert len(_start_again(lifecycle, stored_session)) == 1

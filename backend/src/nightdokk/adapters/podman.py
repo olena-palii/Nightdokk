@@ -5,12 +5,18 @@ import subprocess
 from collections.abc import Generator, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import TemporaryFile
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from nightdokk.adapters import egress_proxy
-from nightdokk.adapters.podman_commands import ANSWER_SECONDS, PodmanCommands, run_within
+from nightdokk.adapters.podman_commands import (
+    ANSWER_SECONDS,
+    COMMAND_SECONDS,
+    PodmanCommands,
+    run_within,
+)
 from nightdokk.core.models import BlockedHost, NetworkBlockedPayload
 from nightdokk.core.ports import ContainerInfo, ContainerSpec, EmptyFolder, NodeTimeoutError
 
@@ -451,6 +457,19 @@ class LocalPodmanNode:
 
     def stream_logs(self, container_id: str) -> Iterator[str]:
         return self._commands.follow((self._binary, "logs", "--follow", "--", container_id), None)
+
+    def read_ended_log(self, container_id: str, max_bytes: int) -> Iterator[str]:
+        command = (self._binary, "logs", "--", container_id)
+        with TemporaryFile() as whole_log:
+            size = 0
+            for piece in self._commands.read(command, COMMAND_SECONDS):
+                encoded = piece.encode()
+                if size <= max_bytes:
+                    whole_log.write(encoded[: max_bytes + 1 - size])
+                size += len(encoded)
+            whole_log.seek(0)
+            for copied in whole_log:
+                yield copied.decode(errors="replace")
 
     def check_disk_space_bytes(self, path: Path) -> int:
         free_bytes = shutil.disk_usage(path).free

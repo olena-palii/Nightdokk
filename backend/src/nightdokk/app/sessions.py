@@ -380,15 +380,13 @@ class SessionService:
         return held
 
     def reattach(self, session: Session, container: ContainerInfo) -> None:
+        if not container.running:
+            self.readers.note_ended(container.id)
         if session.container_id != container.id:
             session = session.validated_copy(container_id=container.id, stream_line_offset=0)
             self._sessions.update_session(session)
         if session.state == SessionState.PROVISIONING:
             self._move(session, SessionState.RUNNING)
-        if container.running:
-            self.readers.start(session.id, container.id)
-        else:
-            self.consume_logs(session.id)
 
     def fail_missing_container(self, session: Session) -> Session:
         updated = self._move(session, SessionState.FAILED, error="Managed container is missing")
@@ -409,7 +407,7 @@ class SessionService:
         with self._sessions.stream_transaction():
             session = self._sessions.get_session(session_id)
             recover_pending_line(self.logs.pending_path(session.id), reader.stream, session)
-        lines = self._execution.stream_logs(container_id)
+        lines = self.readers.open_log(container_id)
         try:
             for index, line in enumerate(lines):
                 if index < session.stream_line_offset:
@@ -477,6 +475,8 @@ class SessionService:
             return session
         code = self._execution.inspect_container(reader.container_id).exit_code
         available = code == 0 or self._execution.is_available()
+        if not available:
+            self.readers.keep_for_later(reader.container_id)
         self.containers.close_network(session.id, reader.container_id)
         with self._sessions.stream_transaction():
             session = self._sessions.get_session(reader.session_id)

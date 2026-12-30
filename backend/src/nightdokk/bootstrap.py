@@ -65,6 +65,7 @@ from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.catalog import CatalogService
 from nightdokk.app.health import HealthService
 from nightdokk.app.limits import LimitScheduler, QuotaRefresher
+from nightdokk.app.node_gate import NodeGate
 from nightdokk.app.node_watch import NodeWatch
 from nightdokk.app.orchestrator_requests import WorkflowRequests
 from nightdokk.app.orchestrator_runner import (
@@ -136,21 +137,19 @@ _logger = logging.getLogger(__name__)
 
 _STOP_WAIT = timedelta(seconds=60)
 _RESTART_EXIT_CODE = 75
+_FIRST_RECOVERY_SECONDS = 10
 
 
 def _lifespan(
-    database: Database,
-    service: SessionService,
-    reconciler: StartupReconciler,
-    jobs: BackgroundLoop,
+    database: Database, service: SessionService, jobs: BackgroundLoop
 ) -> Lifespan[FastAPI]:
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
-        reconciler.reconcile()
         jobs.refresh_quotas()
-        stopped = Event()
-        thread = Thread(target=jobs.run, args=(stopped,), daemon=True)
+        stopped, tried_to_recover = Event(), Event()
+        thread = Thread(target=jobs.run, args=(stopped, tried_to_recover), daemon=True)
         thread.start()
+        await asyncio.to_thread(tried_to_recover.wait, _FIRST_RECOVERY_SECONDS)
         try:
             yield
         finally:
@@ -204,9 +203,8 @@ def _compose(
     for directory in (runtime.storage.workspaces, runtime.storage.artifacts):
         directory.mkdir(parents=True, exist_ok=True)
     projects = SqliteProjectRepository(db)
-    host = SessionHost(
-        runtime.execution, GitVcsAdapter(git_binary), clock, runtime.storage, in_thread
-    )
+    execution = NodeGate(runtime.execution)
+    host = SessionHost(execution, GitVcsAdapter(git_binary), clock, runtime.storage, in_thread)
     limits = SqliteLimitRepository(db)
     sessions = SqliteSessionRepository(db)
     usage = SqliteTokenUsageRepository(db)
@@ -227,7 +225,7 @@ def _compose(
     snapshots = SqliteSnapshotRepository(db)
     nodes = SqliteNodeRepository(db)
     branches = BranchFetcher(repositories=repositories, host=host, environment=os.environ)
-    reconciler = StartupReconciler(service, runtime.execution)
+    reconciler = StartupReconciler(service, execution)
     cleanup = reconciler.cleanup
     home = runtime.home.resolve()
     runner = OrchestratorRunner(
@@ -251,7 +249,7 @@ def _compose(
         host=host,
         policy=RetentionPolicy(backups=database.backups),
     )
-    node = NodeWatch(runtime.execution)
+    node = NodeWatch(execution)
     checks = local_checks.build(
         db,
         local_checks.CheckWiring(host, service.starts, runtime.image, node_id, home),
@@ -259,6 +257,7 @@ def _compose(
     jobs = BackgroundLoop(
         clock,
         Jobs(
+            recover=partial(execution.recover, reconciler.reconcile),
             scheduler=LimitScheduler(service, clock),
             node=node,
             refresh_quotas=QuotaRefresher(limits, runtime.providers).refresh,
@@ -274,7 +273,8 @@ def _compose(
     _register_home(project_service, home)
     runs = RunService(SqliteRunRepository(db), sessions, usage, node)
     starter = RunStarter(runner, projects, home)
-    requests = SessionRequests(service, RequestRepositories(projects, snapshots), node_id)
+    stored = RequestRepositories(projects, snapshots)
+    requests = SessionRequests(service, stored, node_id, execution)
     catalog = CatalogService(nodes, limits)
     routers = [
         build_api_router(HealthService(version=__version__, flags=flags)),
@@ -290,7 +290,7 @@ def _compose(
     app = create_fastapi_app(
         __version__,
         routers,
-        lifespan=_lifespan(db, service, reconciler, jobs),
+        lifespan=_lifespan(db, service, jobs),
     )
     analytics.install(app, db)
     issues.install(app, db, clock)

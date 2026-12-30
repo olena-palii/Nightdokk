@@ -30,6 +30,9 @@ class Protection(StrEnum):
     SAVING_AGAIN_YIELDS = "saving a failed start again yields to a cancel"
     RUN_WAITS_FOR_THE_SAVE = "a workflow run does not fail before its step is saved as failed"
     ONLY_ENDED_STARTS_FAIL = "only a start that is over is saved again as failed"
+    RECOVERY_FIRST = "nothing acts before the recovery after a restart is over"
+    RECOVERY_REPEATED = "a recovery that was cut off is repeated"
+    READERS_AFTER_RECOVERY = "log readers start after the recovery"
     TIME_LIMITS = "a Podman call that hangs is given up"
     CREATED_FIRST = "a container is created before it is started"
     UNSTARTED_REMOVED = "a container that never started is removed, not stopped"
@@ -75,6 +78,8 @@ class State(NamedTuple):
     stop: Place = IDLE
     cleanup: Place = IDLE
     removal: Place = IDLE
+    recovery: Place = IDLE
+    changed_early: bool = False
     fetch: Place = IDLE
     fetches: int = 0
     outages: int = 0
@@ -516,19 +521,73 @@ class Model:
             if not s.cancels:
                 yield Step("an outage fails", left._replace(session="failed"), optional=True)
         if s.restarts:
-            yield Step("Nightdokk restarts", self.recovers(s), optional=True)
-            if s.launch.at == "begin":
-                container = s.container(s.launch.container)
-                late = s.with_container(s.launch.container, container._replace(late=True))
-                label = "Nightdokk restarts, and the start goes on"
-                yield Step(label, self.recovers(late), optional=True)
+            yield from self.restarts(s)
 
-    def recovers(self, s: State) -> State:
-        follows_all = not self.has(Protection.UNSTARTED_NOT_FOLLOWED)
-        restarted = _restarted(s, follows_all=follows_all)
-        return _runs(restarted) if restarted.session == "running" else restarted
+    def restarts(self, s: State) -> Iterator[Step]:
+        yield Step("Nightdokk restarts", _restarted(s), optional=True)
+        if s.launch.at == "begin":
+            container = s.container(s.launch.container)
+            late = s.with_container(s.launch.container, container._replace(late=True))
+            label = "Nightdokk restarts, and the start goes on"
+            yield Step(label, _restarted(late), optional=True)
+
+    def recovers(self, s: State) -> Iterator[Step]:
+        place, opened = s.recovery, s._replace(recovery=IDLE)
+        match place.at:
+            case "idle" | "given up":
+                return
+            case "look":
+                follows_all = not self.has(Protection.UNSTARTED_NOT_FOLLOWED)
+                last = s.containers[-1] if s.containers else None
+                follows = last is not None and (last.agent or (follows_all and not last.started))
+                found = len(s.containers) if follows else 0
+                decide = Place("decide", container=found)
+                yield Step(f"the recovery finds {found}", s._replace(recovery=decide))
+            case "decide":
+                yield from self._decides(s, place.container)
+            case "clean":
+                yield from self.work(s, "recovery", s._replace(recovery=Place("open")), opened)
+            case _:
+                late = opened.session == "running" and opened.reader == opened.attach == IDLE
+                yield Step("the recovery is over", _runs(opened) if late else opened)
+        if s.save_failures:
+            again = Place("look" if self.has(Protection.RECOVERY_REPEATED) else "given up")
+            left = s._replace(recovery=again, save_failures=s.save_failures - 1)
+            yield Step("the recovery is cut off", left)
+
+    def _decides(self, s: State, found: int) -> Iterator[Step]:
+        decided = s
+        if s.session == "provisioning":
+            session, saved = ("running", found) if found else ("failed", s.saved)
+            decided = s._replace(session=session, saved=saved)
+        if decided.session == "running" and not self.has(Protection.READERS_AFTER_RECOVERY):
+            decided = _runs(decided)
+        todo = self.unneeded(decided)
+        place = Place("clean", todo) if todo else Place("open")
+        yield Step("the recovery decides", decided._replace(recovery=place))
+
+    def refuses_reader(self, s: State) -> Iterator[Step]:
+        if s.reader.at == "follow" and s.session == "running":
+            failed = s._replace(session="failed", reader=IDLE, changed_early=True)
+            yield Step("the reader finds no Podman and fails the session", failed)
 
     def steps(self, s: State) -> Iterator[Step]:
+        if s.recovery == IDLE:
+            yield from self.usual_steps(s)
+            return
+        yield from self.recovers(s)
+        yield from self.refuses_reader(s)
+        if self.has(Protection.RECOVERY_FIRST):
+            yield from self.starts_late(s)
+            yield from self.exits(s)
+            if s.restarts:
+                yield from self.restarts(s)
+            return
+        for step in self.usual_steps(s):
+            changed = (step.state.session, step.state.saved) != (s.session, s.saved)
+            yield step._replace(state=step.state._replace(changed_early=changed))
+
+    def usual_steps(self, s: State) -> Iterator[Step]:
         yield from self.launches(s)
         yield from self.starts_late(s)
         yield from self.saves_failed_start(s)
@@ -561,19 +620,14 @@ def _runs(s: State) -> State:
     return running._replace(attach=Place("start", container=s.saved))
 
 
-def _restarted(s: State, *, follows_all: bool) -> State:
-    session, saved = s.session, s.saved
-    if session == "provisioning":
-        last = s.containers[-1] if s.containers else None
-        found = last is not None and (last.agent or (follows_all and not last.started))
-        session, saved = ("running", len(s.containers)) if found else ("failed", saved)
+def _restarted(s: State) -> State:
     gone = {
         actor: DONE if getattr(s, actor) != IDLE else IDLE for actor in ("first", "second", "stop")
     }
     calm = dict.fromkeys(("launch", "attach", "check", "reader", "cleanup", "removal"), IDLE)
     fetch = IDLE if s.fetch.todo else s.fetch
-    lost = s._replace(session=session, saved=saved, turn="", cancels=0, fetch=fetch)
-    lost = lost._replace(unsaved_start=False)
+    lost = s._replace(turn="", cancels=0, fetch=fetch, unsaved_start=False)
+    lost = lost._replace(recovery=Place("look"))
     forgotten = lost._replace(**gone, **calm, started=frozenset(), noted=frozenset())
     return forgotten._replace(restarts=s.restarts - 1)
 
@@ -594,14 +648,16 @@ def broken_guarantees(s: State, *, settled: bool) -> Iterator[str]:
         yield "a container never has two log readers"
     if s.stopped_unread:
         yield "a session that nobody reads is not stopped as silent"
-    yield from _broken_by_a_failed_start(s)
+    yield from _broken_by_a_start(s)
     if any(container.reports > 1 for container in s.containers):
         yield "refused hosts are reported once"
     if settled:
         yield from _broken_in_the_end(s)
 
 
-def _broken_by_a_failed_start(s: State) -> Iterator[str]:
+def _broken_by_a_start(s: State) -> Iterator[str]:
+    if s.changed_early:
+        yield "after a restart only the recovery changes a session until it is over"
     if s.run_failed and s.session not in FINAL:
         yield "a failed workflow run has no step that can still run"
     if s.failed_under_way:
@@ -616,7 +672,7 @@ def _broken_in_the_end(s: State) -> Iterator[str]:
         yield "in the end each container is reported and removed"
     if s.session == "running" and s.reader == IDLE:
         yield "in the end a running session has a log reader"
-    if s.turn or s.cancels or s.session == "provisioning":
+    if s.turn or s.cancels or s.session == "provisioning" or s.recovery != IDLE:
         yield "nothing waits for ever"
 
 

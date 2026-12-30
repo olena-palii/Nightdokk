@@ -4,12 +4,14 @@ from collections.abc import Callable, Generator, Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, replace
 from datetime import timedelta
+from functools import partial
 from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
 
 from demo.fakes import FakeClock, FakeProvider
+from nightdokk.adapters.sqlite.catalog import SqliteSnapshotRepository
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
 from nightdokk.app.background import BackgroundLoop, Jobs
@@ -17,9 +19,11 @@ from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.container_cleanup import ContainerCleanup
 from nightdokk.app.limits import LimitScheduler
 from nightdokk.app.log_readers import LogReaders
+from nightdokk.app.node_gate import NodeGate
 from nightdokk.app.node_watch import NodeWatch
 from nightdokk.app.reconciler import StartupReconciler
 from nightdokk.app.session_host import SessionHost, SessionStorage
+from nightdokk.app.session_requests import RequestRepositories, SessionRequests
 from nightdokk.app.sessions import SessionService
 from nightdokk.core.models import (
     NetworkBlockedPayload,
@@ -52,14 +56,25 @@ class TurnPodman:
         self._outputs: dict[str, Output] = {}
         self._printed: Counter[str] = Counter()
         self._containers: dict[str, ContainerInfo] = {}
+        self.answers_left: int | None = None
+
+    def _is_gone(self) -> bool:
+        if self.answers_left is None:
+            return False
+        self.answers_left -= 1
+        return self.answers_left < 0
 
     def _call(self, name: str) -> None:
         self._turns.pause(name)
+        if self._is_gone():
+            raise RuntimeError("Cannot connect to Podman")
         if self._turns.fails(name):
             raise RuntimeError(f"podman {name} failed")
 
     def is_available(self) -> bool:
         self._turns.pause("ask podman")
+        if self._is_gone():
+            return False
         return not self._turns.fails("ask podman")
 
     def start_container(self, spec: ContainerSpec) -> str:
@@ -109,7 +124,7 @@ class TurnPodman:
         return None
 
     def remove_abandoned_networks(self) -> None:
-        return
+        self._call("networks")
 
     def inspect_container(self, container_id: str) -> ContainerInfo:
         self._call("inspect")
@@ -124,6 +139,8 @@ class TurnPodman:
     def stream_logs(self, container_id: str) -> Iterator[str]:
         output = self._outputs.get(container_id, NOTHING)
         for number, line in enumerate(output.lines, 1):
+            if self.answers_left == 0:
+                yield "Cannot connect to Podman\n"
             self._call("read log")
             if container_id not in self._containers:
                 raise RuntimeError("no such container")
@@ -135,9 +152,17 @@ class TurnPodman:
         self._call("read log")
         self._exit(container_id, output.exit_code)
 
+    def read_ended_log(self, container_id: str, max_bytes: int) -> Iterator[str]:
+        yield from list(self.stream_logs(container_id))
+
     def check_disk_space_bytes(self, path: Path) -> int:
         self._call(f"disk of {path.name}")
         return 10**10
+
+    def finish(self, container_id: str) -> None:
+        output = self._outputs[container_id]
+        self._printed[container_id] = len(output.lines)
+        self._exit(container_id, output.exit_code)
 
     def running(self) -> list[str]:
         return [found.id for found in self._containers.values() if found.running]
@@ -242,6 +267,7 @@ class World:
         self.clock, self.podman = FakeClock(), TurnPodman(turns)
         self.racing = False
         self.start_nightdokk()
+        self.gate.recover(lambda: None)
 
     def start_nightdokk(self) -> None:
         self._patch.setattr("nightdokk.app.endings.Condition", lambda: TurnCondition(self._turns))
@@ -250,25 +276,30 @@ class World:
         self.sessions = TurnSessions(self._database, self._turns)
         repositories = replace(session_repositories(self._database), sessions=self.sessions)
         storage = SessionStorage(self._folder / "workspaces", self._folder / "artifacts", 30, 64)
-        host = SessionHost(
-            self.podman, TurnVcs(self._turns), self.clock, storage, self._start_reader
-        )
+        self.gate = NodeGate(self.podman)
+        host = SessionHost(self.gate, TurnVcs(self._turns), self.clock, storage, self._start_reader)
         self.service = SessionService(
             repositories=repositories,
             host=host,
             providers={"codex": FakeProvider()},
             image="test-image",
         )
+        catalog = RequestRepositories(
+            repositories.projects, SqliteSnapshotRepository(self._database)
+        )
+        self.requests = SessionRequests(self.service, catalog, self.session.node_id, self.gate)
         self.service.readers = LogReaders(self.service, self._start_reader, self._turns.sleep)
-        self._reconciler = StartupReconciler(self.service, self.podman)
+        reconciler = StartupReconciler(self.service, self.gate)
         self.scheduler = LimitScheduler(self.service, self.clock)
-        cleanup: ContainerCleanup = self._reconciler.cleanup
+        cleanup: ContainerCleanup = reconciler.cleanup
         branches = BranchFetcher(repositories=repositories, host=host, environment={})
+        self.recover = partial(self.gate.recover, reconciler.reconcile)
         self._background = BackgroundLoop(
             self.clock,
             Jobs(
+                recover=self.recover,
                 scheduler=self.scheduler,
-                node=NodeWatch(self.podman),
+                node=NodeWatch(self.gate),
                 refresh_quotas=lambda: None,
                 keep_database=lambda: None,
                 fetch_branches=branches.tick,
@@ -281,7 +312,7 @@ class World:
 
     def restart_nightdokk(self) -> None:
         self.start_nightdokk()
-        self._reconciler.reconcile()
+        self.work_in_background()
 
     def _start_reader(self, job: Callable[[], None]) -> None:
         if self.racing:
@@ -290,6 +321,9 @@ class World:
             self._turns.add("reader", job)
         else:
             self._readers.append(job)
+
+    def has_reader_jobs(self) -> bool:
+        return bool(self._readers)
 
     def read_logs(self) -> None:
         while self._readers:

@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import datetime, timedelta
 from functools import partial
 from threading import Lock
@@ -9,6 +9,7 @@ from uuid import UUID
 
 from nightdokk.app.session_host import SessionHost, Spawn
 from nightdokk.core.models import Session
+from nightdokk.core.ports import NodeUnavailableError
 from nightdokk.core.state_machine import SessionState
 
 _logger = logging.getLogger(__name__)
@@ -47,6 +48,7 @@ class LogReaders:
         self._sessions = sessions
         self._spawn = spawn
         self._started: dict[str, datetime | None] = {}
+        self._ended: set[str] = set()
         self._claim = Lock()
         self._clock = sessions.host.clock
         self._wait = wait
@@ -71,6 +73,25 @@ class LogReaders:
             self._started[container_id] = None
             _logger.exception("The log reader of session %s ended unexpectedly", session_id)
 
+    def note_ended(self, container_id: str) -> None:
+        self._ended.add(container_id)
+
+    def open_log(self, container_id: str) -> Iterator[str]:
+        host = self._sessions.host
+        if container_id in self._ended:
+            return host.execution.read_ended_log(container_id, host.storage.max_stream_bytes)
+        return host.execution.stream_logs(container_id)
+
+    def keep_for_later(self, container_id: str) -> None:
+        if container_id in self._ended:
+            raise NodeUnavailableError
+
+    def _waits_for_node(self, container_id: str, error: Exception) -> bool:
+        return container_id in self._ended and (
+            isinstance(error, NodeUnavailableError)
+            or not self._sessions.host.execution.is_available()
+        )
+
     def start_missing(self) -> None:
         noted = tuple(self._started)
         running = {
@@ -80,9 +101,16 @@ class LogReaders:
         for container_id in noted:
             if container_id not in running:
                 self._started.pop(container_id, None)
-        for container_id, session_id in running.items():
-            if container_id is not None:
-                self.start(session_id, container_id)
+        self._ended.intersection_update(running)
+        missing = {
+            container_id: session_id
+            for container_id, session_id in running.items()
+            if container_id is not None and self._started.get(container_id) is None
+        }
+        for container_id, session_id in missing.items():
+            if not self._sessions.host.execution.is_available():
+                return
+            self.start(session_id, container_id)
 
     def quiet_from(self, session: Session, checked_from: datetime) -> datetime:
         started = self._started.get(session.container_id or "")
@@ -98,6 +126,9 @@ class LogReaders:
             if isinstance(error, _CancelPendingError):
                 self._wait(READ_AGAIN_SECONDS[0])
                 continue
+            if self._waits_for_node(container_id, error):
+                self._started[container_id] = None
+                return
             offset = self._offset_to_continue(session_id, error, (container_id, reached))
             if offset is None:
                 return
@@ -113,6 +144,8 @@ class LogReaders:
         try:
             if not _reads(self._sessions.get_session(session_id), container_id):
                 return None
+            if container_id in self._ended and not self._sessions.host.execution.is_available():
+                return NodeUnavailableError()
             after = self._sessions.consume_logs(session_id)
         except Exception as exc:
             _logger.exception("Session log reader failed for %s", session_id)
@@ -126,7 +159,8 @@ class LogReaders:
         try:
             if not _reads(self._sessions.get_session(session_id), container_id):
                 return None
-            self._sessions.hold_for_problem(session_id, SessionState.RUNNING, error)
+            if container_id not in self._ended:
+                self._sessions.hold_for_problem(session_id, SessionState.RUNNING, error)
             session = self._sessions.get_session(session_id)
         except Exception:
             _logger.exception("The failed log reader of %s could not be recorded", session_id)

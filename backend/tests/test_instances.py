@@ -30,6 +30,12 @@ def podman_calls(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return calls
 
 
+def _taken(podman_calls: Path) -> set[str]:
+    calls = set(podman_calls.read_text(encoding="utf-8").splitlines())
+    podman_calls.unlink()
+    return calls - {"ps --quiet --last 1"}
+
+
 START = """
 from fastapi.testclient import TestClient
 from nightdokk.bootstrap import build_app_from_env
@@ -50,8 +56,7 @@ def test_each_copy_only_looks_for_its_own_containers(tmp_path: Path, podman_call
     asked: list[set[str]] = []
     for name in ("first", "second", "first"):
         start_copy(tmp_path / name / "dock.db")
-        asked.append(set(podman_calls.read_text(encoding="utf-8").splitlines()))
-        podman_calls.unlink()
+        asked.append(_taken(podman_calls))
     first, second, first_again = asked
     assert {call.split()[0] for call in first} == {"ps", "network"}
     assert all("label=nightdokk.instance_id=" in call for call in first | second)
@@ -152,13 +157,12 @@ def test_a_second_code_folder_keeps_the_project_and_the_containers(
 
     (project,) = projects_seen_by(other_code, {**database, "NIGHTDOKK_PROJECT_DIR": str(home)})
     assert (project["name"], project["repo_path"]) == ("Nightdokk", str(home))
-    asked = set(podman_calls.read_text(encoding="utf-8").splitlines())
+    asked = _taken(podman_calls)
     assert asked
     assert all("label=nightdokk.instance_id=" in call for call in asked)
-    podman_calls.unlink()
 
     assert projects_seen_by(own_code, database) == [project]
-    assert set(podman_calls.read_text(encoding="utf-8").splitlines()) == asked
+    assert _taken(podman_calls) == asked
 
 
 @pytest.mark.usefixtures("podman_calls")

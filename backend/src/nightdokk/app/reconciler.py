@@ -1,6 +1,7 @@
 from uuid import UUID
 
 from nightdokk.app.container_cleanup import ContainerCleanup
+from nightdokk.app.node_watch import require_node
 from nightdokk.app.sessions import SessionService
 from nightdokk.core.ports import ExecutionNodePort
 from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
@@ -33,6 +34,7 @@ class StartupReconciler:
         for missing in active.values():
             self._sessions.fail_missing_container(missing)
         self.cleanup.stop_unneeded()
+        require_node(self._execution)
         if stopped := ended - self.cleanup.sessions_not_stopped():
             self._sessions.logs.archive_left_over(stopped)
 

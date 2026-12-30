@@ -81,13 +81,13 @@ def _last_event_id(request: Request) -> int:
         raise HTTPException(400, "Invalid Last-Event-ID") from exc
 
 
-def _build_stop_router(service: SessionService) -> APIRouter:
+def _build_stop_router(requests: SessionRequests) -> APIRouter:
     router = APIRouter()
 
     @router.post("/{session_id}/stop/acknowledge")
     def acknowledge_stop(session_id: UUID, body: AcknowledgeStop) -> Session:
-        with http_errors((LookupError, 404), (ValueError, 409)):
-            return service.acknowledge_stop(session_id, body.number)
+        with http_errors((LookupError, 404), (ValueError, 409), (UNAVAILABLE, 503)):
+            return requests.acknowledge_stop(session_id, body.number)
 
     return router
 
@@ -95,7 +95,7 @@ def _build_stop_router(service: SessionService) -> APIRouter:
 def build_sessions_router(api: SessionApi) -> APIRouter:
     router = APIRouter(prefix="/api/sessions", tags=["sessions"])
     service = api.service
-    router.include_router(_build_stop_router(service))
+    router.include_router(_build_stop_router(api.requests))
 
     @router.post("", status_code=201)
     def create_session(body: CreateSessionRequest) -> Session:
@@ -134,7 +134,7 @@ def build_sessions_router(api: SessionApi) -> APIRouter:
     def cancel(session_id: UUID) -> Session:
         get_session(session_id)
         with http_errors((ValueError, 409), (UNAVAILABLE, 503)):
-            return service.cancel(session_id)
+            return api.requests.cancel(session_id)
 
     @router.get(
         "/{session_id}/events/stream",

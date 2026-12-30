@@ -40,8 +40,12 @@ class QuotaProvider(FakeProvider):
 
 @pytest.fixture
 def no_background_work(monkeypatch: pytest.MonkeyPatch) -> None:
-    def rest(_: BackgroundLoop, __: Event) -> None:
-        return None
+    run = BackgroundLoop.run
+
+    def rest(loop: BackgroundLoop, _: Event, tried_to_recover: Event) -> None:
+        stopped = Event()
+        stopped.set()
+        run(loop, stopped, tried_to_recover)
 
     monkeypatch.setattr(BackgroundLoop, "run", rest)
 

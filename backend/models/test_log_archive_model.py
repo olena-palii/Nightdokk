@@ -19,6 +19,7 @@ def test_every_order_of_steps_keeps_the_log() -> None:
         (Protection.SCAN_BEFORE_READERS, "the log is lost"),
         (Protection.SKIP_LIVE_CONTAINER, "a file is read while its container runs"),
         (Protection.ARCHIVE_BEFORE_UNLINK, "the log is lost"),
+        (Protection.COMPRESS_LAST, "two workers compress one log"),
     ],
 )
 def test_the_model_notices_a_missing_protection(protection: Protection, problem: str) -> None:

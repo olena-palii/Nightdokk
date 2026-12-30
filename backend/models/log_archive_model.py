@@ -33,6 +33,7 @@ class Protection(Enum):
     SCAN_BEFORE_READERS = auto()
     SKIP_LIVE_CONTAINER = auto()
     ARCHIVE_BEFORE_UNLINK = auto()
+    COMPRESS_LAST = auto()
 
 
 @dataclass(frozen=True)
@@ -47,6 +48,7 @@ class State:
     ending: Step = Step.IDLE
     background: Step = Step.IDLE
     clean: bool = True
+    two_workers: bool = False
     failures: int = 1
     crashes: int = 2
 
@@ -97,7 +99,14 @@ class Model:
             and state.log is not File.NONE
         )
 
+    def _cut_off(self, state: State) -> Iterator[State]:
+        begun = state.start is not Start.SCAN and state.ending is Step.IDLE
+        if begun and state.failures:
+            failures = state.failures - 1
+            yield replace(state, start=Start.SCAN, failures=failures, clean=False)
+
     def _start(self, state: State) -> Iterator[State]:
+        yield from self._cut_off(state)
         match state.start:
             case Start.SCAN:
                 clean = state.ended and state.archive is File.NONE
@@ -117,7 +126,11 @@ class Model:
             case Start.CHECK:
                 skip = state.container and self._has(Protection.SKIP_LIVE_CONTAINER)
                 step = Step.CREATE if state.found and not skip else Step.IDLE
-                yield replace(state, start=Start.SERVING, background=step)
+                two = step is Step.CREATE and state.background is not Step.IDLE
+                begun = replace(state, background=step, two_workers=two)
+                yield replace(begun, start=Start.SERVING)
+                if not self._has(Protection.COMPRESS_LAST):
+                    yield from self._cut_off(begun)
             case Start.SERVING:
                 pass
 
@@ -147,6 +160,7 @@ def broken(state: State) -> set[str]:
         "the log is lost": File.LOG not in (state.log, state.archive),
         "a session that has not ended is touched": background and not state.ended,
         "a file is read while its container runs": background and state.container,
+        "two workers compress one log": state.two_workers,
         "a clean start leaves the log uncompressed": done
         and state.clean
         and state.archive is not File.LOG,

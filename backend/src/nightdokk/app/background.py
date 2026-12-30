@@ -2,12 +2,13 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
+from functools import partial
 from threading import Event
 
 from nightdokk.app.limits import LimitScheduler
 from nightdokk.app.node_watch import NodeWatch
 from nightdokk.app.stopping import StoppingError
-from nightdokk.core.ports import ClockPort
+from nightdokk.core.ports import ClockPort, NodeUnavailableError
 
 _logger = logging.getLogger(__name__)
 _QUOTA_REFRESH = timedelta(minutes=1)
@@ -32,6 +33,7 @@ def _guarded(job: Callable[[], None], failure: str) -> bool:
 
 @dataclass(frozen=True)
 class Jobs:
+    recover: Callable[[], None]
     scheduler: LimitScheduler
     node: NodeWatch
     refresh_quotas: Callable[[], None]
@@ -47,6 +49,8 @@ class BackgroundLoop:
     def __init__(self, clock: ClockPort, jobs: Jobs) -> None:
         self._clock = clock
         self._jobs = jobs
+        self._recovered = False
+        self._reported_wait = False
         now = clock.now()
         self._next_node_check = now
         self._next_quotas = now + _QUOTA_REFRESH
@@ -58,24 +62,51 @@ class BackgroundLoop:
         _guarded(self._jobs.refresh_quotas, "Provider quota refresh failed")
         self._next_quotas = self._clock.now() + _QUOTA_REFRESH
 
-    def run(self, stopped: Event) -> None:
+    def run(self, stopped: Event, tried_to_recover: Event) -> None:
+        self._check_node()
+        tried_to_recover.set()
         while not stopped.wait(1):
             self.run_due()
+
+    def _check_node(self) -> None:
+        if not self._recovered:
+            _guarded(self._jobs.node.check, "Podman check failed")
+            self._recovered = self._recovers()
+        _guarded(self._jobs.node.check, "Podman check failed")
+        self._next_node_check = self._clock.now() + _NODE_CHECK
+
+    def _recovers(self) -> bool:
+        try:
+            self._jobs.recover()
+        except NodeUnavailableError:
+            if not self._reported_wait:
+                _logger.warning("Podman does not answer, so the sessions wait to be recovered")
+            self._reported_wait = True
+            return False
+        except Exception:
+            _logger.exception("The sessions could not be recovered")
+            return False
+        return True
+
+    def _watch_sessions(self) -> None:
+        down = self._jobs.node.down
+        if down:
+            self._jobs.scheduler.restart_silence()
+        tick = partial(self._jobs.scheduler.tick, node_down=down)
+        _guarded(tick, "Limit scheduler tick failed")
 
     def run_due(self) -> None:
         jobs = self._jobs
         if self._clock.now() >= self._next_node_check:
-            _guarded(jobs.node.check, "Podman check failed")
-            self._next_node_check = self._clock.now() + _NODE_CHECK
-        if jobs.node.down:
-            jobs.scheduler.restart_silence()
-        _guarded(jobs.scheduler.tick, "Limit scheduler tick failed")
+            self._check_node()
+        if self._recovered:
+            self._watch_sessions()
         if self._clock.now() >= self._next_quotas:
             self.refresh_quotas()
         if self._clock.now() >= self._next_retention:
             ran = _guarded(jobs.keep_database, "Retention scheduler tick failed")
             self._next_retention = self._clock.now() + (_RETENTION if ran else _RETENTION_RETRY)
-        if not jobs.node.down:
+        if self._recovered and not jobs.node.down:
             self._run_with_podman()
 
     def _run_with_podman(self) -> None:
