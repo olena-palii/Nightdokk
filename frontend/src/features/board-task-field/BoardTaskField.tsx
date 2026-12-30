@@ -2,16 +2,15 @@ import { ArrowUpRight, Link2, X } from 'lucide-react';
 import { useState } from 'react';
 import { formatRoute } from '@/domain/route';
 
-import { boardColumn } from '@/domain/tasks';
 import type { Run } from '@/domain/types';
 import { Dialog, Input, cx, focusRing } from '@/ui';
 import { useBoardLists } from '@/features/board-lists/useBoardLists';
 import { useBoardsStore } from '@/store/boards';
-import { useRunsStore } from '@/store/runs';
+import { useTicketBook } from '@/features/ticket-book/useTicketBook';
 
 function TaskPicker({ run, onClose }: { run: Run; onClose: () => void }) {
   const { stories, tasks, setRunTask } = useBoardsStore();
-  const { runs } = useRunsStore();
+  const { columnOf } = useTicketBook();
   const { displayedBoards } = useBoardLists();
   const [query, setQuery] = useState('');
   function link(taskId: string) {
@@ -20,10 +19,8 @@ function TaskPicker({ run, onClose }: { run: Run; onClose: () => void }) {
   }
 
   const term = query.trim().toLowerCase();
-  const tasksById = new Map(tasks.map((task) => [task.id, task]));
-  const runsById = new Map(runs.map((item) => [item.id, item]));
   const options = tasks.flatMap((task) => {
-    if (task.work.kind === 'agent' || boardColumn(task, tasksById, runsById) === 'backlog') return [];
+    if (task.work.kind === 'agent' || columnOf(task) === 'backlog') return [];
     const story = stories.find((item) => item.id === task.parentId);
     const board = displayedBoards.find((item) => item.id === task.boardId);
     if (board?.projectId !== run.projectId) return [];

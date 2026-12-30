@@ -21,7 +21,8 @@ import { PlanApproval } from '@/features/task-planning/PlanApproval';
 import { INITIAL_LIMITS, INITIAL_PROJECTS } from '@/mocks/mockData';
 import { runStatus } from '@/domain/format';
 import { PrototypeStoreProvider } from '@/prototype/store';
-import { taskColumn, taskRun } from '@/domain/tasks';
+import { taskRun } from '@/domain/tasks';
+import { ticketBook } from '@/domain/ticketBook';
 import { boardColumns, type BoardTask, type TaskWork } from '@/domain/types';
 import { priorities } from '@/domain/priority';
 import { PROJECT_AREA_NAMES } from '@/domain/projectAreas';
@@ -225,7 +226,7 @@ export function TaskCardsGalleryPage() {
     };
     return {
       task,
-      column: taskColumn(task, SCENARIOS_BY_ID),
+      column: ticketBook([task], RUN_SCENARIOS).columnOf(task),
       run: taskRun(task, SCENARIOS_BY_ID),
       waitsFor: index % 3 === 0 ? ['GC-10', 'GC-11'] : [],
       fixes: index % 4 === 1 ? ['GC-9'] : [],

@@ -2,8 +2,9 @@ import { act, cleanup, render } from '@testing-library/react';
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
 import { canCancelRun } from '@/domain/runState';
-import { boardColumn, taskRun } from '@/domain/tasks';
-import { boardColumns, type BoardTask, type Run } from '@/domain/types';
+import { taskRun } from '@/domain/tasks';
+import { ticketBook } from '@/domain/ticketBook';
+import { boardColumns, type BoardColumn, type BoardTask, type Run } from '@/domain/types';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { useBoardsStore } from '@/store/boards';
 import { useRunsStore } from '@/store/runs';
@@ -29,8 +30,15 @@ const pick = <T,>(items: readonly T[], index: number): T => items[index % items.
 
 type Action = (stores: Stores, task: BoardTask, other: BoardTask, choice: number) => void;
 
+const CAN_UNBLOCK = new Set(['stopWaiting', 'finishParts']);
+
 const runOf = ({ runs }: Stores, task: BoardTask): Run | undefined =>
   task.work.kind === 'agent' ? runs.find(({ id }) => task.work.kind === 'agent' && id === task.work.runId) : undefined;
+
+const NEW_STORY = 'Only your tasks';
+
+const storyOf = ({ stories }: Stores, choice: number): BoardTask =>
+  (choice % 2 === 0 ? stories.find(({ title }) => title === NEW_STORY) : undefined) ?? pick(stories, choice);
 
 const actions: Record<string, Action> = {
   move: ({ moveTask }, task, _, choice) => moveTask(task.id, pick(boardColumns, choice)),
@@ -44,22 +52,56 @@ const actions: Record<string, Action> = {
   cancel: (stores, task) => stores.cancelRun(runOf(stores, task)?.id ?? ''),
   reply: (stores, task) => stores.replyToRun(runOf(stores, task)?.id ?? '', 'A'),
   approvePlan: (stores, task) => stores.approvePlan(runOf(stores, task)?.id ?? ''),
+  putInStory: ({ putInStory, stories }, task, _, choice) => void putInStory(task.key, pick(stories, choice).key),
+  takeOut: ({ takeOutOfStory }, task) => takeOutOfStory(task.id),
+  finishParts: (stores, _, __, choice) => {
+    const story = storyOf(stores, choice);
+    for (const { id, parentId } of stores.tasks) if (parentId === story.id) stores.moveTask(id, 'done');
+    stores.moveTask(story.id, 'done');
+  },
+  addPart: (stores, _, __, choice) => stores.addTask(storyOf(stores, choice).id, 'New task'),
   merge: (stores, task) => stores.decidePr(runOf(stores, task)?.id ?? '', { kind: 'approved' }),
 };
 
-function checkGuarantees({ tasks, runs }: Stores): void {
-  const tasksById = new Map(tasks.map((task) => [task.id, task]));
+interface Seen {
+  key: string;
+  column: BoardColumn;
+  parts: readonly BoardColumn[];
+  blocked: boolean;
+}
+
+function statusOfParts(parts: readonly BoardColumn[]): BoardColumn {
+  if (parts.some((column) => !['backlog', 'ready'].includes(column))) return 'doing';
+  return parts.includes('ready') ? 'ready' : 'backlog';
+}
+
+function checkStatus({ key, column, parts, blocked }: Seen): void {
+  if (parts.length > 0 && parts.every((part) => part === 'done')) {
+    expect(['review', 'done'], `every part of ${key} is done`).toContain(column);
+  } else if (parts.length > 0) {
+    expect(column, `the parts of ${key} are in ${parts.join(', ')}`).toBe(statusOfParts(parts));
+  } else if (column === 'ready' || column === 'backlog') {
+    expect(column, `${key} is blocked: ${String(blocked)}`).toBe(blocked ? 'backlog' : 'ready');
+  }
+}
+
+function checkRun(key: string, run: Run, column: BoardColumn): void {
+  if (canCancelRun(run)) expect(['doing', 'review'], `${key} has an active run`).toContain(column);
+  if (column === 'done') expect(run.pr?.state, `${key} is Done`).toBe('merged');
+}
+
+function checkGuarantees({ tickets, runs }: Stores): void {
+  const { columnOf } = ticketBook(tickets, runs);
   const runsById = new Map(runs.map((run) => [run.id, run]));
-  const columnOf = (task: BoardTask) => boardColumn(task, tasksById, runsById);
-  const isOpen = (id: string) => columnOf(tasksById.get(id) as BoardTask) !== 'done';
-  for (const task of tasks) {
-    const column = columnOf(task);
-    const blocked = task.waitsFor.some(isOpen);
-    if (column === 'ready') expect(blocked, `${task.key} is in Ready with a blocker`).toBe(false);
-    if (column === 'backlog') expect(blocked, `${task.key} is in Backlog without a blocker`).toBe(true);
-    const run = taskRun(task, runsById);
-    if (run && canCancelRun(run)) expect(['doing', 'review'], `${task.key} has an active run`).toContain(column);
-    if (run && column === 'done') expect(run.pr?.state, `${task.key} is Done`).toBe('merged');
+  const open = new Set(tickets.filter((ticket) => columnOf(ticket) !== 'done').map(({ id }) => id));
+  expect(new Set(tickets.map(({ id }) => id)).size, 'two tickets have one id').toBe(tickets.length);
+  for (const ticket of tickets) {
+    const { key, waitsFor } = ticket;
+    const column = columnOf(ticket);
+    const parts = tickets.filter(({ parentId }) => parentId === ticket.id);
+    checkStatus({ key, column, parts: parts.map(columnOf), blocked: waitsFor.some((id) => open.has(id)) });
+    const run = taskRun(ticket, runsById);
+    if (run) checkRun(key, run, column);
   }
 }
 
@@ -69,15 +111,16 @@ it('keeps the guarantees of tickets after any sequence of actions', () => {
     fc.property(fc.array(step, { minLength: 1, maxLength: 25 }), (steps) => {
       const stores = renderStores();
       try {
+        act(() => void stores().addStory('brd-1', NEW_STORY));
         checkGuarantees(stores());
         for (const { name, task, other, choice } of steps) {
-          const { tasks } = stores();
-          const before = pick(tasks, task);
+          const { tickets, tasks } = stores();
+          const before = pick(name === 'move' ? tickets : tasks, task);
           const wasWaiting = boardColumnOf(stores(), before) === 'backlog';
           act(() => actions[name]?.(stores(), before, pick(tasks, other), choice));
           checkGuarantees(stores());
-          const after = stores().tasks.find(({ id }) => id === before.id) as BoardTask;
-          if (wasWaiting && name !== 'stopWaiting') expect(boardColumnOf(stores(), after), `${name} started ${before.key}`).toBe('backlog');
+          const after = stores().tickets.find(({ id }) => id === before.id) as BoardTask;
+          if (wasWaiting && !CAN_UNBLOCK.has(name)) expect(boardColumnOf(stores(), after), `${name} started ${before.key}`).toBe('backlog');
         }
       } finally {
         cleanup();
@@ -87,6 +130,6 @@ it('keeps the guarantees of tickets after any sequence of actions', () => {
   );
 });
 
-function boardColumnOf({ tasks, runs }: Stores, task: BoardTask) {
-  return boardColumn(task, new Map(tasks.map((item) => [item.id, item])), new Map(runs.map((run) => [run.id, run])));
+function boardColumnOf({ tickets, runs }: Stores, ticket: BoardTask) {
+  return ticketBook(tickets, runs).columnOf(ticket);
 }

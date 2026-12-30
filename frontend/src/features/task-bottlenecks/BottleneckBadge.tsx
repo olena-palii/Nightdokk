@@ -1,9 +1,8 @@
 import { blockedTaskCount } from '@/domain/dependencies';
-import { taskColumn } from '@/domain/tasks';
+import { useTicketBook } from '@/features/ticket-book/useTicketBook';
 
 import { Badge } from '@/ui';
 import { useBoardsStore } from '@/store/boards';
-import { useRunsStore } from '@/store/runs';
 
 export function BottleneckBadge({ count }: { count: number }) {
   if (count <= 0) return null;
@@ -16,11 +15,10 @@ export function BottleneckBadge({ count }: { count: number }) {
 
 export function RunBottleneckBadge({ runId }: { runId: string }) {
   const { tasks } = useBoardsStore();
-  const { runs } = useRunsStore();
+  const { isDone } = useTicketBook();
   const linked = tasks.find((task) => task.work.kind === 'agent' && task.work.runId === runId);
   if (!linked) return null;
-  const runsById = new Map(runs.map((run) => [run.id, run]));
-  if (taskColumn(linked, runsById) === 'done') return null;
-  const count = blockedTaskCount(linked.id, tasks, (other) => taskColumn(other, runsById) === 'done');
+  if (isDone(linked)) return null;
+  const count = blockedTaskCount(linked.id, tasks, isDone);
   return <BottleneckBadge count={count} />;
 }

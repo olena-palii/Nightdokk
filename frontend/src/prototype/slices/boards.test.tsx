@@ -1,5 +1,6 @@
 import { act, render } from '@testing-library/react';
 import { expect, it } from 'vitest';
+import { ticketBook } from '@/domain/ticketBook';
 import { useBoardsStore } from '@/store/boards';
 import { useIssuesStore } from '@/store/issues';
 import { useRunsStore } from '@/store/runs';
@@ -103,4 +104,32 @@ it("gives an issue moved to another project that project's key and drops its tas
 
   act(() => store().updateIssue(issue.id, { projectId: 'grand-capital', title: 'Renamed', severity, state, tags }));
   expect(store().issues.find((item) => item.id === issue.id)?.key).toBe(moved?.key);
+});
+
+it('reopens a closed story when it gets an open task, and keeps it open after that task leaves', () => {
+  const store = renderStore();
+  let storyId = '';
+  act(() => {
+    storyId = store().addStory('brd-1', 'Story');
+  });
+  const partIds = () =>
+    store()
+      .tasks.filter(({ parentId }) => parentId === storyId)
+      .map(({ id }) => id);
+  const status = () => {
+    const { tickets, runs, stories } = store();
+    const story = stories.find(({ id }) => id === storyId);
+    return story && ticketBook(tickets, runs).columnOf(story);
+  };
+  act(() => store().addTask(storyId, 'First'));
+  act(() => store().moveTask(storyId, 'done'));
+  expect(status()).toBe('ready');
+  act(() => partIds().forEach((id) => store().moveTask(id, 'done')));
+  expect(status()).toBe('review');
+  act(() => store().moveTask(storyId, 'done'));
+  expect(status()).toBe('done');
+  act(() => store().addTask(storyId, 'Second'));
+  expect(status()).toBe('doing');
+  act(() => store().takeOutOfStory(partIds()[1] ?? ''));
+  expect(status()).toBe('review');
 });

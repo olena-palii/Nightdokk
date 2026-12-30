@@ -1,10 +1,11 @@
 import { useDesignsOfTask } from '@/features/design-parts/DesignLinks';
 import { needsAttention } from '@/domain/format';
-import { boardColumn, moveRefusal, taskRun } from '@/domain/tasks';
+import { taskRun } from '@/domain/tasks';
 import { byPriority } from '@/domain/priority';
-import { blockedTaskCount, openDependencies } from '@/domain/dependencies';
+import { blockedTaskCount } from '@/domain/dependencies';
 import type { BoardColumn, BoardTask, TaskAssignee } from '@/domain/types';
 import type { RunFileTarget } from '@/features/task-card/TaskCard';
+import { useTicketBook } from '@/features/ticket-book/useTicketBook';
 import { useTaskDrag } from '@/features/board-columns/useTaskDrag';
 import { useBoardsStore } from '@/store/boards';
 import { useRunsStore } from '@/store/runs';
@@ -28,13 +29,11 @@ export function useBoardCards({
   const { issues } = useIssuesStore();
   const { areasOf } = useLibraryStore();
   const runsById = new Map(runs.map((run) => [run.id, run]));
-  const tasksById = new Map(tasks.map((task) => [task.id, task]));
-  const columnOf = (task: BoardTask) => boardColumn(task, tasksById, runsById);
-  const refusalOf = (task: BoardTask, column: BoardColumn) => moveRefusal(task, column, tasksById, runsById);
-  const canMove = (task: BoardTask, column: BoardColumn) => columnOf(task) !== column && refusalOf(task, column) === null;
+  const { columnOf, isDone, blockersOf, moveRefusal } = useTicketBook();
+  const canMove = (task: BoardTask, column: BoardColumn) => columnOf(task) !== column && moveRefusal(task, column) === null;
   const showNotice = useSaveNotice();
   const dropTask = (task: BoardTask, column: BoardColumn) => {
-    const refusal = refusalOf(task, column);
+    const refusal = moveRefusal(task, column);
     if (refusal) showNotice({ key: 'move', message: refusal, refused: true });
     else moveTask(task.id, column);
   };
@@ -51,8 +50,8 @@ export function useBoardCards({
     column: columnOf(task),
     run: taskRun(task, runsById),
     areas: areasOfTask(task),
-    waitsFor: openDependencies(task, tasksById, (other) => columnOf(other) === 'done').map(({ key }) => key),
-    blocksCount: columnOf(task) === 'done' ? 0 : blockedTaskCount(task.id, tasks, (other) => columnOf(other) === 'done'),
+    waitsFor: blockersOf(task).map(({ key }) => key),
+    blocksCount: isDone(task) ? 0 : blockedTaskCount(task.id, tasks, isDone),
     fixes: issues.filter((issue) => issue.taskIds.includes(task.id)).map(({ key }) => key),
     designs: designsOf(task.key),
     targeted: task.id === taskId,

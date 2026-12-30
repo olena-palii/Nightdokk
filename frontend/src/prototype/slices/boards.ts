@@ -1,6 +1,8 @@
 import { useCallback, useMemo, useState } from 'react';
-import { boardColumn, moveRefusal, runColumn } from '@/domain/tasks';
+import { runColumn } from '@/domain/tasks';
+import { ticketBook, withStatusFromParts } from '@/domain/ticketBook';
 import { findByKey } from '@/domain/keys';
+import { newId } from '@/domain/newId';
 import { dependencyRefusal } from '@/domain/dependencies';
 import { addToListOf, removeFromListOf, patchById } from '@/domain/lists';
 import { isTask, newTicket } from '@/domain/tickets';
@@ -68,10 +70,8 @@ function useBoardActions({ runs, boards, tickets, nextKey, setBoards, setTickets
   const moveTask = useCallback(
     (taskId: string, column: BoardColumn) =>
       setTickets((previous) => {
-        const tasksById = new Map(previous.map((task) => [task.id, task]));
-        const task = tasksById.get(taskId);
-        const runsById = new Map(runs.map((run) => [run.id, run]));
-        if (!task || moveRefusal(task, column, tasksById, runsById) !== null) return previous;
+        const task = previous.find(({ id }) => id === taskId);
+        if (!task || ticketBook(previous, runs).moveRefusal(task, column) !== null) return previous;
         return patchById(previous, taskId, { work: { kind: 'human', column } });
       }),
     [runs, setTickets],
@@ -89,7 +89,7 @@ function useBoardActions({ runs, boards, tickets, nextKey, setBoards, setTickets
       const boardId = tickets.find((ticket) => ticket.id === storyId)?.boardId;
       if (!boardId) throw new Error(`Unknown story ${storyId}`);
       const key = nextKey(projectOfBoard(boardId));
-      const id = `tsk-${String(Date.now())}`;
+      const id = `tsk-${newId()}`;
       setTickets((previous) => [...previous, newTicket({ id, key, boardId, parentId: storyId, title: trimmed })]);
     },
     [nextKey, projectOfBoard, setTickets, tickets],
@@ -137,9 +137,7 @@ interface WorkSources {
 }
 
 function refuseWaiting(target: BoardTask, tasks: readonly BoardTask[], runs: readonly Run[]): void {
-  const tasksById = new Map(tasks.map((task) => [task.id, task]));
-  const runsById = new Map(runs.map((run) => [run.id, run]));
-  if (boardColumn(target, tasksById, runsById) === 'backlog') throw new Error(`${target.key} still waits for other tasks`);
+  if (ticketBook(tasks, runs).columnOf(target) === 'backlog') throw new Error(`${target.key} still waits for other tasks`);
 }
 
 function useTaskWork({ runs, boards, setTickets }: WorkSources) {
@@ -184,7 +182,11 @@ function useTaskWork({ runs, boards, setTickets }: WorkSources) {
 
 export function useMockBoards({ runs, nextKey }: Pick<WorkSources, 'runs'> & { nextKey: (projectId: string) => string }) {
   const [boards, setBoards] = useState<Board[]>(INITIAL_BOARDS);
-  const [tickets, setTickets] = useState<Ticket[]>(INITIAL_TICKETS);
+  const [tickets, saveTickets] = useState<Ticket[]>(INITIAL_TICKETS);
+  const setTickets: Setter<Ticket[]> = useCallback(
+    (change) => saveTickets((previous) => withStatusFromParts(typeof change === 'function' ? change(previous) : change, runs)),
+    [runs],
+  );
   const stories = useMemo(() => tickets.filter((ticket) => !isTask(ticket)), [tickets]);
   const tasks = useMemo(() => tickets.filter(isTask), [tickets]);
   const actions = useBoardActions({ runs, boards, tickets, nextKey, setBoards, setTickets });
@@ -192,8 +194,8 @@ export function useMockBoards({ runs, nextKey }: Pick<WorkSources, 'runs'> & { n
   const work = useTaskWork({ runs, boards, setTickets });
   const details = useTickets({ boards, tickets, setTickets });
   const store = useMemo<BoardsStore>(
-    () => ({ boards, stories, tasks, ...actions, ...dependencies, ...work, ...details }),
-    [boards, stories, tasks, actions, dependencies, work, details],
+    () => ({ boards, tickets, stories, tasks, ...actions, ...dependencies, ...work, ...details }),
+    [boards, tickets, stories, tasks, actions, dependencies, work, details],
   );
   return { store, setBoards, setTickets };
 }

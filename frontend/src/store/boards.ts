@@ -4,6 +4,7 @@ import { createSlice } from './createSlice';
 
 export interface BoardsStore {
   boards: Board[];
+  tickets: BoardTask[];
   stories: Story[];
   tasks: BoardTask[];
   addBoard: (projectId: string, name: string) => string;
