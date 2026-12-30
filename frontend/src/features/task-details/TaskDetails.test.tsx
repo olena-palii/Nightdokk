@@ -130,6 +130,10 @@ describe('task details', () => {
 
     const parents = within(openRelations(task)).getByRole('region', { name: 'Waits with its parent' });
     expect(within(parents).getByText('ND-4')).toBeVisible();
+
+    const done = openRelations('Cache the parsed workflow file');
+    expect(within(done).getByText('Done', { exact: true })).toBeVisible();
+    expect(within(done).queryByRole('region', { name: 'Waits with its parent' })).not.toBeInTheDocument();
   });
 
   it('adds and removes a dependency chosen by key', () => {
