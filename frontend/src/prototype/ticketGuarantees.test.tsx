@@ -2,7 +2,7 @@ import { act, cleanup, render } from '@testing-library/react';
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
 import { canCancelRun } from '@/domain/runState';
-import { isStartColumn, taskRun } from '@/domain/tasks';
+import { isStartColumn, runIdsOf, taskRun } from '@/domain/tasks';
 import { groupParts, isWontDo, parentsOf } from '@/domain/tickets';
 import { statusReasons } from '@/domain/statusReason';
 import { ticketBook, type TicketBook } from '@/domain/ticketBook';
@@ -214,6 +214,8 @@ it('keeps the guarantees of tickets after any sequence of actions', () => {
           const wasWaiting = boardColumnOf(stores(), before) === 'backlog';
           act(() => actions[name]?.(stores(), before, pick(name === 'wait' || name === 'putInside' ? tickets : tasks, other), choice));
           checkGuarantees(stores());
+          const linked = stores().tickets.flatMap(runIdsOf);
+          expect(linked, `${name} on ${before.key} lost a run`).toEqual(expect.arrayContaining(tickets.flatMap(runIdsOf)));
           const after = stores().tickets.find(({ id }) => id === before.id) as BoardTask;
           if (wasWaiting && !CAN_UNBLOCK.has(name)) expect(boardColumnOf(stores(), after), `${name} started ${before.key}`).toBe('backlog');
         }
