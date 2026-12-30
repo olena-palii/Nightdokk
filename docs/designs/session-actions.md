@@ -106,7 +106,7 @@ A Replaced action changes nothing. The cancel or the archive that replaced it do
 
 ### Archive
 
-Archived is not a session state but a mark, and the only thing that closes a session. An archived session can be read, keeps its last session state, and never comes back. To go on with its topic, start a new session.
+Archived is not a session state but a mark, and the only thing that closes a session. An archived session can be read, keeps its last session state, and never comes back. It refuses every action, so nothing more is saved in its history. To go on with its topic, start a new session.
 
 A session can be archived at any time. The archive is an action like the others: it is saved, waits for the executor, and is carried out. If the agent is working, the executor stops it first, as with a cancel. Only then is the session archived.
 
@@ -177,7 +177,7 @@ After every step, in the database and in Podman's list of labelled containers:
 2. A container runs only in a session that is Working.
 3. Of all saved actions of a session, at most one is Waiting.
 4. When the archive of a session is Carried out, no action of that session is Waiting.
-5. While no action of a session is Waiting, the session state matches the latest action.
+5. While no action of a session is Waiting, the session state matches the latest accepted action.
 6. Only a start, a reply, or a resume can be Given up.
 7. If a run is Done or Cancelled, each of its sessions got an archive.
 8. A folder with project files belongs to one session, or to the sessions of one run.
@@ -244,6 +244,7 @@ What "matches" means in 5 is in the table [Session state after each action](#ses
 - The sessions of a run stay open until the run is over, and all of them are archived then
 - After a cancel or a failure, you can write to the agent again
 - An agent that works is stopped when you archive its session
+- An action sent to an archived session is refused and changes nothing
 - A change that is not committed is still there after a reply, a pause, a cancel, and a restart
 - The property test checks all guarantees
 - No code outside the executor starts, stops, or removes a container of a session
