@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { settle } from './back';
 import { designs, showDesign } from './designs';
 import { laptop, screens } from './screens';
 
@@ -69,6 +70,7 @@ for (const screen of screens) {
         await page.goto(`/prototype.html#/${route}`);
         for (const design of designs) {
           await showDesign(page, design);
+          await settle(page);
           for (const toggle of [enter(page), exit(page)]) {
             const button = await box(toggle);
             const head = await box(page.locator('.page-head'));
