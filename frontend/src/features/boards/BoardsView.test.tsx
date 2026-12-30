@@ -278,6 +278,27 @@ describe('BoardsView', () => {
     }
   });
 
+  it('lets you close a story only when all its tasks are done', () => {
+    render(
+      <PrototypeStoreProvider>
+        <BoardsView boardId="brd-1" onSelectBoard={vi.fn()} onOpenRun={vi.fn()} />
+      </PrototypeStoreProvider>,
+    );
+    const task = 'Add Full-Page Review gallery page';
+    const story = 'Visual Gallery & Theme Tokens';
+    const lane = within(screen.getByRole('region', { name: `Story: ${story}` }));
+    fireEvent.click(lane.getByRole('button', { name: story }));
+    expect(screen.queryByRole('combobox', { name: `Status of ${story}` })).toBeNull();
+
+    chooseValue(lane.getByRole('combobox', { name: `Assignee of ${task}` }), 'you');
+    dragWithMouse(lane.getByRole('group', { name: task }), lane.getByRole('region', { name: `${story} Done` }));
+    fireEvent.click(lane.getByRole('group', { name: task }));
+    expect(lane.getByTitle('Review')).toBeVisible();
+
+    chooseValue(screen.getByRole('combobox', { name: `Status of ${story}` }), 'done');
+    expect(lane.getByTitle('Done')).toBeVisible();
+  });
+
   it('shows human/ai task speech-bubble buttons and locks drag-and-drop for AI-driven tasks', () => {
     const onOpenRun = vi.fn();
 
