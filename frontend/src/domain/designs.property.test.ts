@@ -185,8 +185,8 @@ it('goes back to work with its text and its reason when it is reopened', () => {
       expect(status !== null).toBe(isClosed(design));
       if (status === null) return;
       const reopened = moveDesign(design, status, '', AT);
-      expect(reopened).toEqual({ ...design, status, workedAt: AT, history: reopened.history });
-      expect(reopened.history.at(-1)).toEqual({ at: AT, from: design.status, to: status, by: 'You', reason: 'Opened again' });
+      const opened = { at: AT, from: design.status, to: status, by: 'You', reason: 'Opened again' };
+      expect(reopened).toEqual({ ...design, status, workedAt: AT, history: [...design.history, opened] });
       expect(isClosed(reopened)).toBe(false);
     }),
   );
@@ -242,7 +242,8 @@ it('gives every new idea an id of its own and puts it first', () => {
       let book = BOOK;
       for (const text of texts) {
         book = addIdea(book, { title: ' New ', projectId: 'nightdokk', text }, AT);
-        expect(book.designs[0]).toMatchObject({ id: `note-${String(book.lastNumber)}`, title: 'New', status: 'idea' });
+        const history = [{ at: AT, from: null, to: 'idea', by: 'You', reason: 'Created' }];
+        expect(book.designs[0]).toMatchObject({ id: `note-${String(book.lastNumber)}`, title: 'New', status: 'idea', history });
       }
       expect(new Set(book.designs.map(({ id }) => id)).size).toBe(INITIAL_DESIGNS.length + texts.length);
     }),
