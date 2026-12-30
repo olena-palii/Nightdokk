@@ -1,6 +1,7 @@
 import { runIdsOf } from '@/domain/tasks';
 import { act, render } from '@testing-library/react';
 import { expect, it } from 'vitest';
+import { statusReasons } from '@/domain/statusReason';
 import { ticketBook } from '@/domain/ticketBook';
 import { useBoardsStore } from '@/store/boards';
 import { useIssuesStore } from '@/store/issues';
@@ -257,4 +258,18 @@ it('gives a moved run to the part without the status that the parent had before 
   expect(ticket('ND-11')?.work).toMatchObject({ previousWork: { kind: 'to_start' } });
   act(() => void store().putInside('ND-27', 'ND-11', 'move'));
   expect(ticket('ND-27')?.work).toEqual({ kind: 'agent', runId: 'run-106' });
+});
+
+it('says "Merged" also after the merged run is unlinked, and links no run to a done ticket', () => {
+  const store = renderStore();
+  const ticket = (id: string) => store().tickets.find((item) => item.id === id);
+  const before = ticket('tsk-9');
+  act(() => store().setRunTask('run-112', null));
+  const unlinked = ticket('tsk-8');
+  if (!unlinked) throw new Error('No tsk-8');
+  expect(statusReasons(unlinked, null, ticketBook(store().tickets, store().runs))).toEqual(['Merged']);
+  expect(() => {
+    act(() => store().setRunTask('run-112', 'tsk-9'));
+  }).toThrow('ND-14 is done');
+  expect(before?.work).toMatchObject({ wontDo: true });
 });
