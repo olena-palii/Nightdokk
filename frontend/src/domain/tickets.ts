@@ -51,3 +51,7 @@ export function putInside(tickets: readonly Ticket[], ticketId: string, parent: 
     return moves ? { ...ticket, boardId: parent.boardId } : ticket;
   });
 }
+
+export function isWontDo({ work }: Ticket): boolean {
+  return work.kind === 'human' && work.column === 'done' && work.wontDo === true;
+}

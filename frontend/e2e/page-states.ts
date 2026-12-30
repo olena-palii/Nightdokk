@@ -241,6 +241,8 @@ export const pageStates: PageState[] = [
     },
   },
   { name: 'Task in full view, history', route: 'task/tsk-1', open: tab(/^History/) },
+  { name: 'Task in full view, its run cancelled', route: 'task/tsk-120' },
+  { name: 'Boards, a task with a cancelled run', route: 'boards/brd-2', open: press('Group statement lines by merchant') },
   { name: 'Story in full view', route: 'task/st-1' },
   { name: 'Task of an agent in full view', route: 'task/tsk-10' },
   { name: 'Managers', route: 'managers' },

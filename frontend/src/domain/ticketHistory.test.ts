@@ -91,3 +91,11 @@ it('says that you unlinked a run, whatever status the ticket had before the run'
   expect(unlinked([running], 'ready')).toEqual({ A: 'doing > ready: Run unlinked (You)' });
   expect(unlinked([failed], 'doing')).toEqual({ A: 'ready > doing: Run unlinked (You)' });
 });
+
+it('says that you will not do a ticket, also when a stopped run stays linked to it', () => {
+  const stopped = run({ status: { state: 'failed' } });
+  const closed = at('A', { work: { kind: 'human', column: 'done', wontDo: true }, pastRunIds: ['run'] });
+  expect(changesOf({ tickets: [at('A', { work: agent })], runs: [stopped] }, { tickets: [closed] })).toEqual({
+    A: "ready > done: Won't do (You)",
+  });
+});

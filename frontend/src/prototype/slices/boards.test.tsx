@@ -1,6 +1,7 @@
 import { runIdsOf } from '@/domain/tasks';
 import { act, render } from '@testing-library/react';
 import { expect, it } from 'vitest';
+import { statusReasons } from '@/domain/statusReason';
 import { ticketBook } from '@/domain/ticketBook';
 import { useBoardsStore } from '@/store/boards';
 import { useIssuesStore } from '@/store/issues';
@@ -218,6 +219,38 @@ it('opens a merged ticket again when all its parts are done, and keeps its run',
   expect(parent?.pastRunIds).toEqual(['run-111']);
 });
 
+it('closes a waiting ticket as "Won\'t do", keeps the tickets behind it blocked, and starts nothing that still waits', () => {
+  const store = renderStore();
+  const byKey = (key: string) => {
+    const ticket = store().tickets.find((item) => item.key === key);
+    if (!ticket) throw new Error(`No ${key}`);
+    return ticket;
+  };
+  const columnOf = (key: string) => ticketBook(store().tickets, store().runs).columnOf(byKey(key));
+  const keys = ['First', 'Second', 'Third'].map((title) => {
+    act(() => void store().addStory('brd-1', title));
+    const key = store().tickets.at(-1)?.key ?? '';
+    act(() => store().setTicketType(byKey(key).id, 'task'));
+    return key;
+  }) as [string, string, string];
+  const [first, second, third] = keys;
+  act(() => void store().addTaskDependency(byKey(second).id, first));
+  act(() => void store().addTaskDependency(byKey(third).id, second));
+  act(() => store().closeAsWontDo(byKey(second).id));
+  expect([columnOf(second), columnOf(third)]).toEqual(['done', 'backlog']);
+  act(() => store().moveTask(byKey(second).id, 'done'));
+  expect(byKey(second).work).toEqual({ kind: 'human', column: 'done', wontDo: true });
+  expect(columnOf(third)).toBe('backlog');
+  act(() => store().moveTask(byKey(second).id, 'doing'));
+  expect(columnOf(second)).toBe('done');
+  act(() => store().moveTask(byKey(second).id, 'backlog'));
+  expect(columnOf(second)).toBe('backlog');
+  act(() => store().closeAsWontDo(byKey(second).id));
+  act(() => store().removeTaskDependency(byKey(third).id, byKey(second).id));
+  expect(columnOf(third)).toBe('ready');
+  expect(byKey(third).history?.at(-1)?.reason).toBe('Nothing blocks it now');
+});
+
 it('gives a moved run to the part without the status that the parent had before the run', () => {
   const store = renderStore();
   const ticket = (key: string) => store().tickets.find((item) => item.key === key);
@@ -225,4 +258,17 @@ it('gives a moved run to the part without the status that the parent had before 
   expect(ticket('ND-11')?.work).toMatchObject({ previousWork: { kind: 'to_start' } });
   act(() => void store().putInside('ND-27', 'ND-11', 'move'));
   expect(ticket('ND-27')?.work).toEqual({ kind: 'agent', runId: 'run-106' });
+});
+
+it('says "Merged" also after the merged run is unlinked, and links no run to a done ticket', () => {
+  const store = renderStore();
+  const ticket = (id: string) => store().tickets.find((item) => item.id === id);
+  act(() => store().setRunTask('run-112', null));
+  const unlinked = ticket('tsk-8');
+  if (!unlinked) throw new Error('No tsk-8');
+  expect(statusReasons(unlinked, null, ticketBook(store().tickets, store().runs))).toEqual(['Merged']);
+  expect(() => {
+    act(() => store().setRunTask('run-112', 'tsk-9'));
+  }).toThrow('ND-14 is done');
+  expect(ticket('tsk-9')?.work).toMatchObject({ wontDo: true });
 });

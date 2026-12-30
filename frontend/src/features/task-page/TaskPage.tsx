@@ -13,6 +13,7 @@ import { TaskDescription } from '@/features/task-description/TaskDescription';
 import { TaskFiles } from '@/features/task-files/TaskFiles';
 import { PriorityPicker } from '@/features/task-priority/PriorityPicker';
 import { TaskRelations } from '@/features/task-relations/TaskRelations';
+import { StatusReason } from '@/features/status-reason/StatusReason';
 import { StatusPicker } from '@/features/task-status/StatusPicker';
 import { TaskTitle } from '@/features/task-title/TaskTitle';
 import { ParentLink } from '@/features/task-type/ParentName';
@@ -51,6 +52,7 @@ function TicketSummary({ card, typeField }: { card: CardProps; typeField: ReactN
       <Fact label="Type">{typeField}</Fact>
       <Fact label="Status">
         <StatusPicker {...card} taskTitle={ticket.title} />
+        <StatusReason ticket={ticket} run={card.run} />
       </Fact>
       <Fact label={card.hasParts ? 'Progress' : 'Assignee'}>
         <TaskOwner {...card} />

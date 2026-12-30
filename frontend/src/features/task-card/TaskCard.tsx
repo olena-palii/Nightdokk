@@ -5,6 +5,7 @@ import { OWNER_MOVE_LABELS } from '@/domain/ownerMove';
 import type { ProjectArea } from '@/domain/projectAreas';
 import { AreaLabels } from '@/features/area-labels/AreaLabels';
 import type { BoardColumn, BoardTask, Run, TaskAssignee, Ticket } from '@/domain/types';
+import type { StatusNote } from '@/domain/statusReason';
 import { isStartColumn, openChecks } from '@/domain/tasks';
 import { AssigneePicker, type AssigneePickerProps } from '@/features/task-assignee/AssigneePicker';
 import { Badge, HumanLabel, RobotBubble, cx, focusRing, Panel } from '@/ui';
@@ -24,6 +25,7 @@ export interface TaskCardProps {
   parent?: Ticket;
   hasParts?: boolean;
   waitsFor: readonly string[];
+  note?: StatusNote | null;
   blocksCount: number;
   areas: readonly ProjectArea[];
   fixes: readonly string[];
@@ -93,15 +95,23 @@ function RunFileButton({ run, column, onOpenRun }: { run: Run | null; column: Bo
   );
 }
 
-type TaskLabelsProps = Pick<TaskCardProps, 'task' | 'areas' | 'blocksCount' | 'waitsFor' | 'column'>;
+const NOTE_TONES: Record<StatusNote, 'danger' | 'attention' | 'review' | 'quiet'> = {
+  'Run failed': 'danger',
+  'Cancelled by you': 'attention',
+  'All parts done': 'review',
+  "Won't do": 'quiet',
+};
 
-export function TaskLabels({ task, areas, blocksCount, waitsFor, column }: TaskLabelsProps) {
+type TaskLabelsProps = Pick<TaskCardProps, 'task' | 'areas' | 'blocksCount' | 'waitsFor' | 'column' | 'note'>;
+
+export function TaskLabels({ task, areas, blocksCount, waitsFor, column, note }: TaskLabelsProps) {
   const toCheck = openChecks(task).length;
   const blocked = waitsFor.length > 0 && column !== 'done';
-  if (areas.length === 0 && blocksCount <= 0 && toCheck === 0 && !blocked) return null;
+  if (areas.length === 0 && blocksCount <= 0 && toCheck === 0 && !blocked && !note) return null;
   return (
     <div className="flex flex-wrap items-center gap-1">
       <AreaLabels areas={areas} />
+      {note ? <Badge tone={NOTE_TONES[note]}>{note}</Badge> : null}
       {blocked ? <Badge tone="danger">Blocked</Badge> : null}
       <ToCheckBadge ticket={task} />
       <BottleneckBadge count={blocksCount} />
@@ -124,6 +134,7 @@ export function TaskCard({
   parent,
   hasParts,
   waitsFor,
+  note,
   blocksCount,
   areas,
   fixes,
@@ -171,7 +182,7 @@ export function TaskCard({
           {task.title}
         </button>
         <ParentName parent={parent} />
-        <TaskLabels {...{ task, areas, blocksCount, waitsFor, column }} />
+        <TaskLabels {...{ task, areas, blocksCount, waitsFor, column, note }} />
         <KeyList label="waits for" keys={waitsFor} />
         <KeyList label="fixes" keys={fixes} />
       </div>
