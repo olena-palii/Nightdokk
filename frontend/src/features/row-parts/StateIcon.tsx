@@ -1,8 +1,14 @@
+import type { LucideIcon } from 'lucide-react';
 import type { StageBoxState } from '@/domain/stages';
 import { STATE_ICONS } from '@/ui';
 
-export function StateIcon({ state, label }: { state: StageBoxState; label?: string }) {
-  const Icon = STATE_ICONS[state];
+export interface StateIconProps {
+  state: StageBoxState;
+  label?: string;
+  icon?: LucideIcon;
+}
+
+export function StateIcon({ state, label, icon: Icon = STATE_ICONS[state] }: StateIconProps) {
   return (
     <span
       className="state-color flex"

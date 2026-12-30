@@ -1,5 +1,4 @@
 import {
-  CircleAlert,
   CircleCheck,
   CircleDashed,
   CircleDot,
@@ -7,6 +6,7 @@ import {
   CirclePause,
   CircleSlash,
   CircleX,
+  MessageCircleQuestionMark,
   type LucideIcon,
 } from 'lucide-react';
 import { InProgressIcon } from './InProgressIcon';
@@ -15,7 +15,7 @@ import type { StageBoxState } from './stageStates';
 export const STATE_ICONS: Record<StageBoxState, LucideIcon> = {
   not_started: CircleDashed,
   working: InProgressIcon,
-  needs_you: CircleAlert,
+  needs_you: MessageCircleQuestionMark,
   review_ready: CircleDot,
   waiting: CirclePause,
   paused: CirclePause,
