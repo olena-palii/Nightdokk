@@ -37,6 +37,8 @@ describe('task-bottlenecks', () => {
     expect(blockedTaskCount('st-1', tickets, () => false)).toBe(2);
     expect(blockedTaskCount('1', tickets, ({ id }) => id === '2')).toBe(1);
     expect(blockedTaskCount('2', tickets, () => false)).toBe(0);
+    expect(blockedTaskCount('1', tickets, ({ id }) => id === '2' || id === '3')).toBe(0);
+    expect(blockedTaskCount('1', [...tickets, story('st-3', ['1'])], () => false)).toBe(2);
   });
 
   it('renders badge only when blocking downstream tasks', () => {
