@@ -1,13 +1,10 @@
-import { cx, focusRing } from '@/ui';
+import { ArrowUpRight } from 'lucide-react';
+import { focusRing } from '@/ui';
 
 export function MapLink({ href, children }: { href: string; children: string }) {
   return (
-    <a
-      href={href}
-      className={cx(
-        'px-2 py-1.5 rounded-control text-left text-style-label text-text-secondary hover:bg-hover hover:text-heading',
-        focusRing,
-      )}>
+    <a href={href} className={focusRing}>
+      <ArrowUpRight size={20} aria-hidden />
       {children}
     </a>
   );

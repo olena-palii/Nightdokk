@@ -108,7 +108,7 @@ export function App() {
         settings={{ active: page === 'settings', onOpen: open(SETTINGS_HASH) }}
         summary={<ConnectedDevicesCount onOpen={() => openSettingsSection('remote-access')} />}
         groups={navGroups(page)}
-        footerLinks={<MapLink href="/prototype.html">Open prototype</MapLink>}
+        mapLinks={<MapLink href="/prototype.html">Open prototype</MapLink>}
         pages={pages.map((open) => {
           const name = pageAt(open.address);
           const Page = PAGES[name];
