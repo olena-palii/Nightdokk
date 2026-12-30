@@ -43,7 +43,7 @@ describe('BoardsView', () => {
 
     const meter = screen.getByRole('meter', { name: 'Prototype Refactor progress' });
     expect(meter).toHaveAttribute('aria-valuenow', '52');
-    expect(meter).toHaveAttribute('aria-valuetext', '52% · Done: 13 · Review: 2 · Doing: 4 · Ready: 3 · Backlog: 3');
+    expect(meter).toHaveAttribute('aria-valuetext', '52% · Done: 13 · Review: 2 · Doing: 4 · Ready: 3 · Waiting: 3');
     expect(screen.getByText('13 / 25 done')).toBeInTheDocument();
     expect(screen.getByRole('meter', { name: 'Modular Feature Architecture progress' })).toHaveAttribute('aria-valuenow', '25');
     expect(screen.getByRole('meter', { name: 'Visual Gallery & Theme Tokens progress' })).toHaveAttribute('aria-valuenow', '50');
@@ -134,6 +134,31 @@ describe('BoardsView', () => {
     expect(icon('Show account names in transfers', 'Task')).toBeInTheDocument();
   });
 
+  it('moves a waiting task to Ready when the task it waits for is done, and lets its agent start only then', () => {
+    render(
+      <PrototypeStoreProvider>
+        <BoardsView boardId="brd-1" onSelectBoard={vi.fn()} onOpenRun={vi.fn()} />
+      </PrototypeStoreProvider>,
+    );
+    const column = (name: string) => within(screen.getByRole('region', { name: `Modular Feature Architecture ${name}` }));
+    const waiting = 'Add Playwright visual smoke test';
+    dragWithMouse(column('Waiting').getByText(waiting), screen.getByRole('region', { name: 'Modular Feature Architecture Ready' }));
+    fireEvent.click(column('Waiting').getByText(waiting));
+    expect(column('Waiting').getByText(waiting)).toBeInTheDocument();
+    chooseValue(column('Waiting').getByRole('combobox', { name: `Assignee of ${waiting}` }), 'agent');
+    expect(column('Waiting').queryByRole('button', { name: "Let's start?" })).not.toBeInTheDocument();
+
+    dragWithMouse(
+      column('Review').getByText('Build standalone component gallery'),
+      screen.getByRole('region', { name: 'Modular Feature Architecture Done' }),
+    );
+    fireEvent.click(column('Done').getByText('Build standalone component gallery'));
+    expect(column('Ready').getByText(waiting)).toBeInTheDocument();
+    expect(column('Ready').getByRole('button', { name: "Let's start?" })).toBeInTheDocument();
+    chooseValue(column('Ready').getByRole('combobox', { name: `Assignee of ${waiting}` }), 'you');
+    expect(column('Ready').queryByRole('button', { name: "Let's start?" })).not.toBeInTheDocument();
+  });
+
   it('moves a task to another column via drag and drop and updates progress', () => {
     render(
       <PrototypeStoreProvider>
@@ -166,20 +191,16 @@ describe('BoardsView', () => {
       </PrototypeStoreProvider>,
     );
 
-    const backlogColumn = screen.getByRole('region', {
-      name: 'Modular Feature Architecture Backlog',
-    });
-    const assignee = { name: 'Assignee of Add Playwright visual smoke test' };
-    chooseValue(within(backlogColumn).getByRole('combobox', assignee), 'agent');
-    expect(within(backlogColumn).queryByText('Add Playwright visual smoke test')).not.toBeInTheDocument();
-    const readyColumn = screen.getByRole('region', {
-      name: 'Modular Feature Architecture Ready',
-    });
-    dragWithMouse(within(readyColumn).getByText('Add Playwright visual smoke test'), backlogColumn);
-    expect(within(readyColumn).getByText('Add Playwright visual smoke test')).toBeInTheDocument();
+    const backlogColumn = screen.getByRole('region', { name: 'Modular Feature Architecture Waiting' });
+    const readyColumn = screen.getByRole('region', { name: 'Container Security & SQLite Hygiene Ready' });
+    const assigned = 'Audit container mount exclusions';
+    chooseValue(within(readyColumn).getByRole('combobox', { name: `Assignee of ${assigned}` }), 'agent');
+    dragWithMouse(
+      within(readyColumn).getByText(assigned),
+      screen.getByRole('region', { name: 'Container Security & SQLite Hygiene Done' }),
+    );
+    expect(within(readyColumn).getByText(assigned)).toBeInTheDocument();
     expect(within(readyColumn).getByRole('button', { name: "Let's start?" })).toBeInTheDocument();
-    chooseValue(within(readyColumn).getByRole('combobox', assignee), 'you');
-    expect(within(backlogColumn).getByText('Add Playwright visual smoke test')).toBeInTheDocument();
 
     const doingColumn = screen.getByRole('region', {
       name: 'Modular Feature Architecture Doing',
@@ -217,7 +238,7 @@ describe('BoardsView', () => {
     expect(onOpenRun).toHaveBeenCalledWith('run-111');
   });
 
-  it('shows why stopped agents stopped and puts tasks that need you first', () => {
+  it('shows why stopped agents stopped', () => {
     render(
       <PrototypeStoreProvider>
         <BoardsView boardId="brd-5" onSelectBoard={vi.fn()} onOpenRun={vi.fn()} />
@@ -231,7 +252,7 @@ describe('BoardsView', () => {
     const buttons = within(doing)
       .getAllByRole('button')
       .filter((button) => !titles.includes(button.textContent));
-    expect(buttons.map((button) => button.textContent)).toEqual(['Failed', 'PLAN.md', 'Resumes 03:18', 'PLAN.md', 'Queued']);
+    expect(buttons.map((button) => button.textContent)).toEqual(['Resumes 03:18', 'PLAN.md', 'Failed', 'PLAN.md', 'Queued']);
   });
 
   it('opens the run of a task from its agent, whether the run is new, asks a question or has a plan to approve', () => {
@@ -336,9 +357,9 @@ describe('BoardsView', () => {
     expect(screen.getByText('Build standalone component gallery')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }));
-    expect(screen.queryByRole('region', { name: 'Modular Feature Architecture Backlog' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Modular Feature Architecture Waiting' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Expand all' }));
-    expect(screen.getByRole('region', { name: 'Modular Feature Architecture Backlog' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Modular Feature Architecture Waiting' })).toBeInTheDocument();
   });
 });

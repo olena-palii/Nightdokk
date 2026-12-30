@@ -1,3 +1,4 @@
+import { openDependencies } from './dependencies';
 import type { Board, BoardColumn, BoardTask, Run, Ticket } from './types';
 
 export type RunsById = ReadonlyMap<string, Run>;
@@ -22,6 +23,20 @@ export function taskColumn(task: BoardTask, runsById: RunsById): BoardColumn {
   if (task.work.kind === 'human') return task.work.column;
   const run = taskRun(task, runsById);
   return run ? runColumn(run) : 'ready';
+}
+
+export function startColumn(task: BoardTask, tasksById: ReadonlyMap<string, BoardTask>, runsById: RunsById): BoardColumn {
+  const isDone = (other: BoardTask) => taskColumn(other, runsById) === 'done';
+  return openDependencies(task, tasksById, isDone).length > 0 ? 'backlog' : 'ready';
+}
+
+export function isStartColumn(column: BoardColumn): boolean {
+  return column === 'backlog' || column === 'ready';
+}
+
+export function boardColumn(task: BoardTask, tasksById: ReadonlyMap<string, BoardTask>, runsById: RunsById): BoardColumn {
+  const column = taskColumn(task, runsById);
+  return task.work.kind !== 'agent' && isStartColumn(column) ? startColumn(task, tasksById, runsById) : column;
 }
 
 export function ticketProjectId(ticket: Ticket, boards: readonly Board[]): string {

@@ -198,7 +198,7 @@ export function AgentsGalleryPage() {
 }
 
 const CARD_DEMOS: readonly { title: string; work: TaskWork }[] = [
-  { title: 'Human task in Backlog', work: { kind: 'human', column: 'backlog' } },
+  { title: 'Human task in Ready', work: { kind: 'human', column: 'ready' } },
   { title: 'Human task in Doing', work: { kind: 'human', column: 'doing' } },
   { title: "Let's start?", work: { kind: 'to_start' } },
   ...RUN_SCENARIOS.map((run) => ({

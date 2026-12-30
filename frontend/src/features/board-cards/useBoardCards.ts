@@ -1,6 +1,6 @@
 import { useDesignsOfTask } from '@/features/design-parts/DesignLinks';
 import { needsAttention } from '@/domain/format';
-import { taskColumn, taskRun } from '@/domain/tasks';
+import { boardColumn, isStartColumn, startColumn, taskRun } from '@/domain/tasks';
 import { byPriority } from '@/domain/priority';
 import { blockedTaskCount, openDependencies } from '@/domain/dependencies';
 import type { BoardColumn, BoardTask, TaskAssignee } from '@/domain/types';
@@ -23,13 +23,11 @@ export function useBoardCards({
   const { runs } = useRunsStore();
   const { issues } = useIssuesStore();
   const runsById = new Map(runs.map((run) => [run.id, run]));
-  const columnOf = (task: BoardTask) => taskColumn(task, runsById);
-  const { cardDragProps, columnDropProps } = useTaskDrag({
-    tasks,
-    canMove: (task, column) => columnOf(task) !== column,
-    onMove: moveTask,
-  });
   const tasksById = new Map(tasks.map((task) => [task.id, task]));
+  const columnOf = (task: BoardTask) => boardColumn(task, tasksById, runsById);
+  const canMove = (task: BoardTask, column: BoardColumn) =>
+    columnOf(task) !== column && (!isStartColumn(column) || startColumn(task, tasksById, runsById) === column);
+  const { cardDragProps, columnDropProps } = useTaskDrag({ tasks, canMove, onMove: moveTask });
 
   const designsOf = useDesignsOfTask();
   const getCardProps = (task: BoardTask) => ({
@@ -56,7 +54,7 @@ export function useBoardCards({
 
   const tasksInColumn = (items: readonly BoardTask[], column: BoardColumn) => {
     const columnTasks = items.filter((task) => columnOf(task) === column);
-    return byPriority(columnTasks).sort((a, b) => Number(needsYou(b)) - Number(needsYou(a)));
+    return byPriority(columnTasks.sort((a, b) => Number(needsYou(b)) - Number(needsYou(a))));
   };
 
   return { columnOf, columnDropProps, getCardProps, needsYou, tasksInColumn };

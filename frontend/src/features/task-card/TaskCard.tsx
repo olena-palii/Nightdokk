@@ -2,6 +2,7 @@ import { FileText } from 'lucide-react';
 import { useEffect, useRef, type PointerEvent } from 'react';
 import { runStatus } from '@/domain/format';
 import type { BoardColumn, BoardTask, Run, TaskAssignee, TaskPlan } from '@/domain/types';
+import { isStartColumn } from '@/domain/tasks';
 import { AssigneePicker, type AssigneePickerProps } from '@/features/task-assignee/AssigneePicker';
 import { HumanLabel, RobotBubble, cx, focusRing, type StatusTone, Panel } from '@/ui';
 import { TypeIcon } from '@/features/task-type/TypeIcon';
@@ -40,7 +41,7 @@ type OwnerProps = Pick<TaskCardProps, 'task' | 'run' | 'column' | 'onAssign' | '
 
 function openAssignee({ work }: BoardTask, column: BoardColumn): TaskAssignee | null {
   if (work.kind === 'to_start') return 'agent';
-  return work.kind === 'human' && (column === 'backlog' || column === 'ready') ? 'you' : null;
+  return work.kind === 'human' && isStartColumn(column) ? 'you' : null;
 }
 
 function bubbleOf(run: Run, column: BoardColumn): { label: string; tone: StatusTone } {

@@ -120,7 +120,7 @@ const STORY_TASKS: readonly Omit<BoardTask, "boardId">[] = [
   { id: "tsk-11", key: "ND-16", storyId: "st-4", title: "Persist reviewer PR decision state", priority: "P2", waitsFor: ["tsk-8", "tsk-10"], work: { kind: "human", column: "ready" } },
   { id: "tsk-12", key: "ND-18", storyId: "st-5", title: "Inline reply box for waiting_input runs", priority: "P0", waitsFor: [], work: { kind: "agent", runId: "run-113" } },
   { id: "tsk-13", key: "ND-19", storyId: "st-5", title: "Quick capture form in top bar", priority: "P2", waitsFor: [], work: { kind: "human", column: "doing" } },
-  { id: "tsk-14", key: "ND-20", storyId: "st-5", title: "Keyboard shortcut for inbox triage", priority: "P3", waitsFor: ["tsk-13"], work: { kind: "human", column: "backlog" } },
+  { id: "tsk-14", key: "ND-20", storyId: "st-5", title: "Keyboard shortcut for inbox triage", priority: "P3", waitsFor: ["tsk-13"], work: { kind: "to_start" } },
   { id: "tsk-15", key: "ND-22", storyId: "st-6", title: "Status filter chips for Obsidian notes", priority: null, waitsFor: [], work: { kind: "human", column: "done" } },
   { id: "tsk-16", key: "ND-23", storyId: "st-6", title: "Track tag recurrence after prevention measure", priority: "P2", waitsFor: [], work: { kind: "human", column: "doing" } },
   { id: "tsk-17", key: "ND-24", storyId: "st-6", title: "Link knowledge notes to run artifacts", priority: null, waitsFor: ["tsk-15"], work: { kind: "human", column: "backlog" } },

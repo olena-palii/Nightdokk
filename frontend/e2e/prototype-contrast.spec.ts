@@ -72,7 +72,7 @@ const PAGES = [
   {
     route: 'boards',
     title: 'Boards',
-    ready: 'Backlog',
+    ready: 'Waiting',
     shapes: ['.bar-empty', '.bar-info', '.bar-neutral', '.bar-review', '.bar-success', '.level > *'],
   },
   {

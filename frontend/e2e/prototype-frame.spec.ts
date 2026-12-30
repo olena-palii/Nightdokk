@@ -170,7 +170,7 @@ test('Boards All tasks keeps the column headings in view while the page scrolls'
   await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/boards');
   await page.getByRole('button', { name: 'All tasks' }).click();
-  const heading = page.getByRole('region', { name: 'All tasks Backlog' }).locator('header');
+  const heading = page.getByRole('region', { name: 'All tasks Waiting' }).locator('header');
   const scroller = page.locator('.workspace-scroll:visible');
   await scroller.evaluate((el) => el.scrollTo(0, 400));
   const top = await scroller.boundingBox();
