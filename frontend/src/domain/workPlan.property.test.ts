@@ -1,0 +1,89 @@
+import fc from 'fast-check';
+import { expect, it } from 'vitest';
+import { ticketBook } from './ticketBook';
+import { newTicket } from './tickets';
+import { boardColumns, type Ticket } from './types';
+import { workPlan } from './workPlan';
+
+const IDS = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
+
+const ticket = fc.record({
+  column: fc.constantFrom(...boardColumns),
+  wontDo: fc.boolean(),
+  priority: fc.constantFrom('P0' as const, 'P2' as const, null),
+  parent: fc.option(fc.nat(), { freq: 2 }),
+  waitsFor: fc.array(fc.nat(), { maxLength: 2 }),
+  day: fc.constantFrom('2026-12-11', '2026-12-13'),
+});
+
+const tickets = fc.array(ticket, { maxLength: IDS.length }).map((plans) =>
+  plans.map(({ column, wontDo, priority, parent, waitsFor, day }, index): Ticket => {
+    const earlier = (choice: number) => IDS[choice % index] ?? '';
+    const parentId = parent === null || index === 0 ? null : earlier(parent);
+    const id = IDS[index] ?? '';
+    return newTicket({
+      id,
+      key: id,
+      boardId: 'board',
+      title: id,
+      priority,
+      parentId,
+      waitsFor: parentId !== null || index === 0 ? [] : [...new Set(waitsFor.map(earlier))],
+      work: { kind: 'human', column, ...(wontDo ? { wontDo } : {}) },
+      history: [{ at: `${day} 10:00`, from: null, to: column, by: 'You', reason: 'Created' }],
+    });
+  }),
+);
+
+it('puts every ticket without parts in exactly one part of the plan, by its status', () => {
+  fc.assert(
+    fc.property(tickets, (all) => {
+      const book = ticketBook(all, []);
+      const { done, inProgress, canStart, next, stuck } = workPlan(all, book);
+      const doneParts = done.map(({ items }) => items.map(({ ticket }) => ticket));
+      const parts = [...doneParts, inProgress, canStart, ...next, stuck];
+      const listed = parts.flat();
+      expect(new Set(listed).size).toBe(listed.length);
+      for (const item of all) {
+        const column = book.columnOf(item);
+        const isRow = book.partsOf(item).length === 0 || column === 'review' || column === 'done';
+        expect(listed.includes(item)).toBe(isRow);
+      }
+      const columnsOf = (items: readonly Ticket[]) => new Set(items.map(book.columnOf));
+      expect([...columnsOf(doneParts.flat())].filter((column) => column !== 'done')).toEqual([]);
+      expect([...columnsOf(inProgress)].filter((column) => column !== 'doing' && column !== 'review')).toEqual([]);
+      expect([...columnsOf(canStart)].filter((column) => column !== 'ready')).toEqual([]);
+      expect([...columnsOf([...next.flat(), ...stuck])].filter((column) => column !== 'backlog')).toEqual([]);
+      expect(done.map(({ day }) => day)).toEqual([...new Set(done.map(({ day }) => day))].sort().reverse());
+      expect(parts.every((items) => items.length > 0 || items === inProgress || items === canStart || items === stuck)).toBe(true);
+    }),
+  );
+});
+
+it('puts a waiting ticket in a later step than what it waits for, and last what cannot get free by itself', () => {
+  fc.assert(
+    fc.property(tickets, (all) => {
+      const book = ticketBook(all, []);
+      const { next, stuck } = workPlan(all, book);
+      const stepOf = (item: Ticket) => next.findIndex((step) => step.includes(item));
+      next.forEach((step, index) => {
+        for (const item of step) {
+          const before = book.workBefore(item);
+          expect(before.every((other) => stepOf(other) < index)).toBe(true);
+          expect(before.some((other) => book.isDone(other) || stuck.includes(other))).toBe(false);
+        }
+      });
+      for (const item of stuck) expect(book.workBefore(item).some((other) => book.isDone(other) || stuck.includes(other))).toBe(true);
+    }),
+  );
+});
+
+it('lists what can start by priority', () => {
+  fc.assert(
+    fc.property(tickets, (all) => {
+      const { canStart } = workPlan(all, ticketBook(all, []));
+      const ranks = canStart.map(({ priority }) => ['P0', 'P2', null].indexOf(priority));
+      expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
+    }),
+  );
+});

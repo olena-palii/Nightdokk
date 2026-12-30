@@ -2,7 +2,6 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   criterionDone,
-  currentWave,
   logByDay,
   managerState,
   nameProblem,
@@ -17,19 +16,16 @@ import {
   type ManagerProfile,
   type OpenQuestion,
 } from './managers';
-import { planWaves } from './planWaves';
-import type { BoardColumn, BoardTask } from './types';
+import { ticketSignal } from './ticketSignal';
+import type { BoardColumn } from './types';
 
-const task = (key: string, column: BoardColumn) => ({ key, work: { kind: 'human', column } }) as BoardTask;
 const columns = fc.array(fc.constantFrom<BoardColumn>('backlog', 'doing', 'review', 'done'), { maxLength: 6 });
 
 describe('the state of a manager', () => {
   it('needs you when any task is in review, and works only while none is', () => {
     fc.assert(
       fc.property(columns, (all) => {
-        const tasks = all.map((column, index) => task(`A-${String(index)}`, column));
-        const waves = planWaves([{ tasks: tasks.map(({ key }) => ({ ticket: key })) }], tasks, new Map());
-        const state = managerState(waves);
+        const state = managerState(all.map((column) => ticketSignal(column, null)));
         expect(state === 'needs_you').toBe(all.includes('review'));
         expect(state === 'working').toBe(all.includes('doing') && !all.includes('review'));
       }),
@@ -81,21 +77,6 @@ describe('the settings of a manager', () => {
         for (const key of Object.keys(profile) as (keyof typeof profile)[]) {
           expect(result[key]).toBe(chosen.includes(key) ? own[key] : profile[key]);
         }
-      }),
-    );
-  });
-});
-
-describe('the current wave', () => {
-  it('is the first one with unfinished work', () => {
-    fc.assert(
-      fc.property(fc.array(columns, { maxLength: 4 }), (all) => {
-        const tasks = all.flatMap((wave, number) => wave.map((column, index) => task(`A-${String(number)}-${String(index)}`, column)));
-        const planned = all.map((wave, number) => ({
-          tasks: wave.map((_, index) => ({ ticket: `A-${String(number)}-${String(index)}` })),
-        }));
-        const first = all.findIndex((wave) => wave.some((column) => column !== 'done'));
-        expect(currentWave(planWaves(planned, tasks, new Map()))?.number).toBe(first < 0 ? undefined : first + 1);
       }),
     );
   });

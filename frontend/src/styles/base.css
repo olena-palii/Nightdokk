@@ -58,9 +58,7 @@
     opacity: 0.5;
   }
   .lucide {
-    stroke-width: var(--token-icon-stroke-lucide);
-    stroke-linecap: var(--token-icon-cap);
-    stroke-linejoin: var(--token-icon-join);
+    stroke-width: var(--token-icon-stroke);
   }
 }
 @layer components {
@@ -148,29 +146,8 @@
   [data-more~='end'] > .tab-more[data-side='end'] {
     display: grid;
   }
-  .shape-sharp {
-    display: var(--token-icon-sharp);
-  }
-  .shape-soft {
-    display: var(--token-icon-soft);
-  }
-  .glyph-line {
-    stroke-width: calc(var(--token-icon-stroke) * var(--glyph-scale));
-    stroke-linecap: var(--token-icon-cap);
-    stroke-linejoin: var(--token-icon-join);
-  }
-  .glyph-tone {
-    fill-opacity: var(--token-icon-tone);
-  }
   .tab-selected {
     border-image: linear-gradient(var(--token-tab-mark), var(--token-tab-mark)) 1;
-  }
-  .soft-stroke {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
   }
   .bar-figure {
     color: var(--color-on-fill);

@@ -7,7 +7,7 @@ import { dependencyRefusal } from '@/domain/dependencies';
 import { addToListOf, removeFromListOf, patchById, updateById } from '@/domain/lists';
 import { isTask, newTicket } from '@/domain/tickets';
 import { withHistory, type TicketsAndRuns } from '@/domain/ticketHistory';
-import { NOW, TODAY } from '@/domain/today';
+import { momentNow } from '@/prototype/clock';
 import { withMockHistory } from '@/mocks/ticketHistory';
 import { INITIAL_BOARDS, INITIAL_TICKETS } from '@/mocks/mockData';
 import type { Priority } from '@/domain/priority';
@@ -61,7 +61,7 @@ function useBoardActions({ runs, boards, tickets, nextKey, setBoards, setTickets
   const addStory = useCallback(
     (boardId: string, title: string, firstTask?: string): string => {
       const trimmed = title.trim();
-      const id = `st-${String(Date.now())}`;
+      const id = `st-${newId()}`;
       if (!trimmed) return id;
       const projectId = projectOfBoard(boardId);
       const story = newTicket({ id, key: nextKey(projectId), boardId, title: trimmed, type: 'story' });
@@ -78,8 +78,19 @@ function useBoardActions({ runs, boards, tickets, nextKey, setBoards, setTickets
     (taskId: string, column: BoardColumn) =>
       setTickets((previous) => {
         const task = previous.find(({ id }) => id === taskId);
-        if (!task || ticketBook(previous, runs).moveRefusal(task, column) !== null) return previous;
+        const { columnOf, moveRefusal } = ticketBook(previous, runs);
+        if (!task || columnOf(task) === column || moveRefusal(task, column) !== null) return previous;
         return updateById(previous, taskId, (ticket) => withoutAgent(ticket, { kind: 'human', column }));
+      }),
+    [runs, setTickets],
+  );
+
+  const closeAsWontDo = useCallback(
+    (id: string) =>
+      setTickets((previous) => {
+        const ticket = previous.find((item) => item.id === id);
+        if (!ticket || ticketBook(previous, runs).wontDoRefusal(ticket) !== null) return previous;
+        return updateById(previous, id, (item) => withoutAgent(item, { kind: 'human', column: 'done', wontDo: true }));
       }),
     [runs, setTickets],
   );
@@ -106,8 +117,8 @@ function useBoardActions({ runs, boards, tickets, nextKey, setBoards, setTickets
   );
 
   return useMemo(
-    () => ({ addBoard, archiveBoard, unarchiveBoard, addStory, moveTask, addTask, setTaskPriority }),
-    [addBoard, archiveBoard, unarchiveBoard, addStory, moveTask, addTask, setTaskPriority],
+    () => ({ addBoard, archiveBoard, unarchiveBoard, addStory, moveTask, closeAsWontDo, addTask, setTaskPriority }),
+    [addBoard, archiveBoard, unarchiveBoard, addStory, moveTask, closeAsWontDo, addTask, setTaskPriority],
   );
 }
 
@@ -147,7 +158,8 @@ interface WorkSources {
 }
 
 function refuseAgent(target: BoardTask, tasks: readonly BoardTask[], runs: readonly Run[]): void {
-  const { columnOf, partsOf } = ticketBook(tasks, runs);
+  const { columnOf, isDone, partsOf } = ticketBook(tasks, runs);
+  if (isDone(target)) throw new Error(`${target.key} is done, and only an open ticket can have an agent`);
   if (partsOf(target).length > 0) throw new Error(`${target.key} has parts, and only they can have an agent`);
   if (columnOf(target) === 'backlog') throw new Error(`${target.key} still waits for other tasks`);
 }
@@ -210,7 +222,7 @@ function useRecordedTickets(runs: readonly Run[]): [Ticket[], Setter<Ticket[]>] 
   const [recorded, setRecorded] = useState(() => initialTickets(runs));
   const [tickets, setTickets] = useState<readonly Ticket[]>(recorded.tickets);
   if (tickets !== recorded.tickets || runs !== recorded.runs) {
-    const next = withHistory(recorded, { tickets: withStatusFromParts(tickets, runs), runs }, `${TODAY} ${NOW}`);
+    const next = withHistory(recorded, { tickets: withStatusFromParts(tickets, runs), runs }, momentNow());
     setTickets(next);
     setRecorded({ tickets: next, runs });
   }

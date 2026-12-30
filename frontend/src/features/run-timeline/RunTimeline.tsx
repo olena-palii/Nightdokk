@@ -1,10 +1,10 @@
 import { DefinitionLink } from '@/features/definition-link/DefinitionLink';
 import { StepSkills, StepAgent } from './StepSkills';
 import {
-  Ban,
   CircleAlert,
   CircleCheck,
   CircleDashed,
+  CircleMinus,
   CirclePause,
   CircleX,
   GitPullRequest,
@@ -25,7 +25,7 @@ const STEPS: Record<StepState, { icon: LucideIcon; bar: string; text: string }> 
   running: { icon: InProgressIcon, bar: 'chart-work', text: 'text-accent' },
   waiting: { icon: CirclePause, bar: 'chart-warn', text: 'text-attention-text' },
   failed: { icon: CircleX, bar: 'chart-bad', text: 'text-danger-text' },
-  cancelled: { icon: Ban, bar: 'chart-rest', text: 'text-text-muted' },
+  cancelled: { icon: CircleMinus, bar: 'chart-rest', text: 'text-text-muted' },
   pending: { icon: CircleDashed, bar: 'bg-transparent', text: 'text-text-muted' },
 };
 
@@ -35,7 +35,7 @@ const EVENTS: Record<TimelineEvent['kind'], { icon: LucideIcon; color: string }>
   loop: { icon: Repeat2, color: 'bg-surface-subtle text-text-secondary' },
   limit: { icon: Timer, color: 'bg-limit-soft text-limit-text' },
   pr: { icon: GitPullRequest, color: 'bg-success-soft text-success-text' },
-  cancel: { icon: Ban, color: 'bg-surface-subtle text-text-muted' },
+  cancel: { icon: CircleMinus, color: 'bg-surface-subtle text-text-muted' },
   fail: { icon: CircleAlert, color: 'bg-danger-soft text-danger-text' },
 };
 

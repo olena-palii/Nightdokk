@@ -137,7 +137,7 @@ const STORY_TASKS: readonly Omit<BoardTask, "boardId">[] = [
   { id: "tsk-6", key: "ND-10", parentId: "st-3", title: "Add Switch contrast in dark mode", priority: null, waitsFor: [], work: { kind: "human", column: "done" } },
   { id: "tsk-7", key: "ND-11", parentId: "st-3", title: "Add Full-Page Review gallery page", priority: "P2", waitsFor: [], work: { kind: "to_start" } },
   { id: "tsk-8", key: "ND-13", parentId: "st-4", title: "Render acceptance criteria checklist", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-112" } },
-  { id: "tsk-9", key: "ND-14", parentId: "st-4", title: "Add swipe comparison slider for MockShot", priority: "P3", waitsFor: [], work: { kind: "human", column: "done" } },
+  { id: "tsk-9", key: "ND-14", parentId: "st-4", title: "Add swipe comparison slider for MockShot", priority: "P3", waitsFor: [], work: { kind: "human", column: "done", wontDo: true } },
   { id: "tsk-10", key: "ND-15", parentId: "st-4", title: "Highlight P0/P1 findings in decision rail", priority: "P0", waitsFor: [], work: { kind: "agent", runId: "run-107" } },
   { id: "tsk-11", key: "ND-16", parentId: "st-4", title: "Persist reviewer PR decision state", priority: "P2", waitsFor: ["tsk-8", "tsk-10"], work: { kind: "human", column: "ready" } },
   { id: "tsk-12", key: "ND-18", parentId: "st-5", title: "Inline reply box for waiting_input runs", priority: "P0", waitsFor: [], work: { kind: "agent", runId: "run-113" } },
@@ -167,7 +167,14 @@ const STORY_TASKS: readonly Omit<BoardTask, "boardId">[] = [
   { id: "tsk-29", key: "GC-6", type: "bug", parentId: "st-2", title: "Fix rounding on multi-currency statement exports", priority: "P1", waitsFor: ["tsk-5"], work: { kind: "human", column: "backlog" } },
   { id: "tsk-27", key: "GC-7", type: "bug", parentId: "st-2", title: "Fix duplicate rows after re-import", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-114" } },
   { id: "tsk-28", key: "GC-8", parentId: "st-2", title: "Show account names in transfers", priority: "P2", waitsFor: [], work: { kind: "agent", runId: "run-115" } },
+  { id: "tsk-120", key: "GC-16", parentId: "st-2", title: "Group statement lines by merchant", priority: "P3", waitsFor: [], work: { kind: "agent", runId: "run-120" } },
+  { id: "tsk-123", key: "GC-19", type: "bug", parentId: "st-2", title: "Choose how to round converted amounts", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-105" } },
   ...MANAGER_TASKS,
+];
+
+const CSV_PARSER_TASKS: readonly BoardTask[] = [
+  { id: "tsk-121", key: "GC-17", boardId: "brd-arch-2", parentId: null, title: "Make the transfer import idempotent", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-061" } },
+  { id: "tsk-122", key: "GC-18", boardId: "brd-arch-2", parentId: null, title: "Store amounts in minor units", priority: "P1", waitsFor: ["tsk-121"], work: { kind: "agent", runId: "run-064" } },
 ];
 
 const BOARD_OF_STORY = new Map(INITIAL_STORIES.map(({ id, boardId }) => [id, boardId]));
@@ -179,6 +186,7 @@ export const INITIAL_TASKS: BoardTask[] = [
     return { ...task, boardId };
   }),
   ...RELEASE_TASKS,
+  ...CSV_PARSER_TASKS,
 ];
 
 export const INITIAL_TICKETS: Ticket[] = [...INITIAL_STORIES, ...INITIAL_TASKS];

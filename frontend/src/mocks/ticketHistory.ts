@@ -1,6 +1,7 @@
 import { ticketBook } from '@/domain/ticketBook';
 import { runCause, type TicketsAndRuns } from '@/domain/ticketHistory';
 import { TODAY } from '@/domain/today';
+import { isWontDo } from '@/domain/tickets';
 import type { BoardColumn, Run, StatusChange, Ticket } from '@/domain/types';
 
 const MINUTE = 60_000;
@@ -52,7 +53,7 @@ export function withMockHistory({ tickets, runs }: TicketsAndRuns): Ticket[] {
     const run = work.kind === 'agent' ? runs.find(({ id }) => id === work.runId) : undefined;
     const now = columnOf(ticket);
     const parts = partsOf(ticket).filter((part) => !['backlog', 'ready'].includes(columnOf(part)));
-    const steps = PATHS[now].map((to) => ({ to, ...causeOf(to, run, parts) }));
+    const steps = PATHS[now].map((to) => ({ to, ...causeOf(to, run, parts), ...(to === 'done' && isWontDo(ticket) ? { reason: "Won't do" } : {}) }));
     if (run && (now === 'ready' || now === 'backlog')) {
       steps.push({ to: 'doing', by: 'Agent', reason: 'Run started' }, { to: now, ...runCause(run, false) });
     }

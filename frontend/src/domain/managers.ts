@@ -1,4 +1,4 @@
-import type { PlanWave, Wave } from './planWaves';
+import type { TicketSignal } from './ticketSignal';
 import type { EffortLevel } from './effort';
 import type { Proof } from './proofs';
 import type { RunModelId } from './types';
@@ -83,18 +83,23 @@ export interface ManagerProfile extends ManagerSettings {
   actions: readonly ManagerAction[];
 }
 
+export interface BoardLead {
+  boardId: string;
+  from: string;
+  to: string | null;
+}
+
 export interface Manager {
   id: string;
   name: string;
   emoji: string;
   projectId: string | null;
-  boardId: string | null;
+  boards: readonly BoardLead[];
   goal: string;
   profile: string;
   overrides: Partial<ManagerSettings>;
   criteria: readonly DoneCriterion[];
   outOfScope: readonly string[];
-  waves: readonly Wave[];
   regularWork: readonly RegularWork[];
   log: readonly LogEntry[];
   proofs: readonly Proof[];
@@ -108,14 +113,10 @@ export interface RunAdvice {
   reason: string;
 }
 
-export function currentWave(waves: readonly PlanWave[]): PlanWave | null {
-  return waves.find((wave) => wave.rows.some((row) => row.state !== 'done')) ?? null;
-}
-
 export type ManagerState = 'needs_you' | 'failed' | 'working' | 'waiting';
 
-export function managerState(waves: readonly PlanWave[]): ManagerState {
-  const states = new Set(waves.flatMap((wave) => wave.rows.map((row) => row.state)));
+export function managerState(tickets: readonly Pick<TicketSignal, 'state'>[]): ManagerState {
+  const states = new Set(tickets.map(({ state }) => state));
   if (states.has('needs_you') || states.has('review_ready')) return 'needs_you';
   if (states.has('failed')) return 'failed';
   return states.has('working') ? 'working' : 'waiting';

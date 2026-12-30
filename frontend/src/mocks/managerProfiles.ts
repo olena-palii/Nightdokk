@@ -4,7 +4,7 @@ export const DEFAULT_MANAGER_PROFILE = "Feature lead";
 
 const PAGE_SKILLS: readonly PageSkill[] = [
   { page: "Inbox", skill: "inbox-triage", help: "Finds the items of its direction and suggests tasks" },
-  { page: "Boards", skill: "wave-planning", help: "Splits work into tasks and waves" },
+  { page: "Boards", skill: "task-planning", help: "Splits work into tasks and dependencies" },
   { page: "Agents", skill: "run-follow-up", help: "Reads runs, answers them or sends them back" },
   { page: "Issues", skill: "issue-patterns", help: "Finds problems that come back" },
   { page: "Knowledge", skill: "note-linking", help: "Writes down what was learned and links it" },
@@ -21,7 +21,7 @@ export const MANAGER_PROFILES: readonly ManagerProfile[] = [
     actions: [
       { what: "Create tasks", rule: "itself" },
       { what: "Change the status of a task", rule: "itself" },
-      { what: "Start a wave of runs", rule: "itself" },
+      { what: "Start runs", rule: "itself" },
       { what: "Send a run back", rule: "itself" },
     ],
     wakes: "You write, a run asks a question, or a run ends",

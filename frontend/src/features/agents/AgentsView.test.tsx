@@ -87,7 +87,7 @@ describe('AgentsView', () => {
   it('shows No task in Overview for a run without a linked board task', () => {
     render(
       <PrototypeStoreProvider>
-        <AgentsViewHarness initialSelectedRunId="run-105" />
+        <AgentsViewHarness initialSelectedRunId="run-106" />
       </PrototypeStoreProvider>,
     );
     expect(screen.getByText('Board task')).toBeVisible();

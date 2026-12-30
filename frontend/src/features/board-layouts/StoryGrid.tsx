@@ -56,7 +56,7 @@ export function StoryGrid({
           </h3>
           {isClosing(props.columnOf(story)) ? <StatusLabel status={props.columnOf(story)} /> : null}
           <ToCheckBadge ticket={story} />
-          <DesignOf taskIds={props.tasks.filter(holds).map(({ id }) => id)} />
+          <DesignOf taskIds={[story.id]} />
         </>
       ),
     };

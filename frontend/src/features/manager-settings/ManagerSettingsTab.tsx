@@ -1,23 +1,27 @@
 import { useState } from 'react';
+import { boardIdsOf } from '@/domain/managerBoards';
 import { nameProblem, type Manager } from '@/domain/managers';
 import { ManagerNameField } from '@/features/manager-name/ManagerNameField';
 import { Part } from '@/features/page-part/Part';
 import { useBoardsStore } from '@/store/boards';
 import { useManagersStore } from '@/store/managers';
 import { Button } from '@/ui';
+import { ManagerBoards } from './ManagerBoards';
 import { WorkSettings } from './WorkSettings';
 
-function useArchive({ id, boardId }: Manager) {
+function useArchive(manager: Manager) {
+  const { id } = manager;
+  const boardIds = boardIdsOf(manager);
   const { archiveManager, restoreManager } = useManagersStore();
   const { archiveBoard, unarchiveBoard } = useBoardsStore();
   return {
     archive: () => {
       archiveManager(id);
-      if (boardId) archiveBoard(boardId);
+      boardIds.forEach(archiveBoard);
     },
     restore: () => {
       restoreManager(id);
-      if (boardId) unarchiveBoard(boardId);
+      boardIds.forEach(unarchiveBoard);
     },
   };
 }
@@ -51,8 +55,8 @@ function ArchivePart({ manager }: { manager: Manager }) {
     <Part
       title="Archive"
       note={
-        manager.boardId
-          ? 'The manager stops working, and its board goes to the archive too. You can restore both.'
+        manager.boards.some(({ to }) => to === null)
+          ? 'The manager stops working, and its boards go to the archive too. You can restore them together.'
           : 'The manager stops working. You can restore it.'
       }>
       <Button disabled={last} onClick={archive}>
@@ -67,6 +71,7 @@ export function ManagerSettingsTab({ manager }: { manager: Manager }) {
   return (
     <div className="space-y-8">
       <ManagerName manager={manager} />
+      <ManagerBoards manager={manager} />
       <WorkSettings manager={manager} />
       <ArchivePart manager={manager} />
     </div>

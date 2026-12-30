@@ -71,7 +71,7 @@ function fromFirst(...starts: string[]) {
 }
 
 export const MULTI_CURRENCY: Design = {
-  id: "note-28", title: "Import statements in several currencies", status: "in_progress", projectId: "grand-capital", manager: "Statement import",
+  id: "note-28", title: "Import statements in several currencies", status: "in_progress", place: { kind: "ticket", id: "st-2" }, projectId: "grand-capital", manager: "Statement import",
   tags: ["area/data", "area/ui", "feature/statements"], createdAt: "2026-12-01 09:00", workedAt: "2026-12-13 12:00", images: [], pictures: {}, closing: null, history: [],
   versions: [
     { text: FIRST, author: "Statement import", reason: "The first text", at: "2026-12-01 09:00" },
@@ -88,10 +88,10 @@ export const MULTI_CURRENCY: Design = {
     const criterion = CRITERIA[proof.id];
     return criterion ? [{ ...proof, criterion }] : [];
   }),
-  waves: [{ from: "12 Dec, 18:40", tasks: [
-    { ticket: "GC-5", source: fromFirst("- Rows with a problem", "- A row with two currencies") },
-    { ticket: "GC-6", runId: "run-105", source: fromFirst("- Totals match") },
-    { ticket: "GC-7", source: fromFirst("- Rows that were already there", "- A second import") },
-    { ticket: "GC-8", source: fromFirst("- Transfers show the names of both accounts.", "- Transfers show the names of both accounts") },
-  ] }],
+  sources: [
+    { ticket: "GC-5", ...fromFirst("- Rows with a problem", "- A row with two currencies") },
+    { ticket: "GC-6", ...fromFirst("- Totals match") },
+    { ticket: "GC-7", ...fromFirst("- Rows that were already there", "- A second import") },
+    { ticket: "GC-8", ...fromFirst("- Transfers show the names of both accounts.", "- Transfers show the names of both accounts") },
+  ],
 };

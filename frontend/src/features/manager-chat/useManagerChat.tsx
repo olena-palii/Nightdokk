@@ -18,7 +18,7 @@ export function useManagerChat(startsOpen: boolean, pageReply?: (prompt: string)
   if (!profile) throw new Error(`Manager ${chosen.name} has an unknown profile`);
   const context: DirectionContext = {
     manager: chosen,
-    current: planOf(chosen).current,
+    plan: planOf(chosen),
     routingSkill: profile.routingSkill,
     changeGoal: (goal) => changeGoal(chosen.id, goal),
   };
