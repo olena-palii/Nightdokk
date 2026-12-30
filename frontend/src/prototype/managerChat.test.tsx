@@ -125,6 +125,15 @@ describe('the chat with a manager', () => {
     expect(screen.getByRole('button', { name: 'Open Notification chimes · Manager' })).toBeInTheDocument();
   });
 
+  it('shows the news of a board only in the chat with its own manager', () => {
+    const news = /has 1 task awaiting PR #218 review/;
+    open('#/boards/brd-2');
+    press(/^Open Statement import · Manager/);
+    expect(within(screen.getByRole('dialog', { name: 'Statement import · Manager' })).getByText(news)).toBeInTheDocument();
+    pick('Manager to talk to', /^Run reliability/);
+    expect(within(screen.getByRole('dialog', { name: 'Run reliability · Manager' })).queryByText(news)).toBeNull();
+  });
+
   it('changes the goal in the chat and writes it to the log', () => {
     open('#/managers/statement-import/overview');
     press('Open Statement import · Manager');

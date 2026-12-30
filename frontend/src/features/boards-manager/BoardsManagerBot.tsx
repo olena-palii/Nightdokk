@@ -35,7 +35,7 @@ export function BoardsManagerBot({ activeBoardId, defaultOpen = false, embedded 
     [activeBoardId, boards, isProjectVisible, projects, runs, selectedProjectIds, stories, tasks],
   );
 
-  const { managers, chooseManager } = useManagersStore();
+  const { managers, chosen, chooseManager } = useManagersStore();
   const shownBoardId = ctx.board?.id;
   const ownerId = managers.find((item) => item.boardId === shownBoardId && !item.archivedOn)?.id;
   useEffect(() => {
@@ -43,10 +43,11 @@ export function BoardsManagerBot({ activeBoardId, defaultOpen = false, embedded 
   }, [shownBoardId, ownerId, chooseManager]);
 
   const threadKey = boardThreadKey(ctx);
-  const boardNotes = boardChatThreads[threadKey] ?? [];
+  const showsNotes = !ownerId || chosen.id === ownerId;
+  const boardNotes = showsNotes ? (boardChatThreads[threadKey] ?? []) : [];
   const chat = useManagerChat(defaultOpen, (prompt) => boardReply(prompt, ctx, addTask));
   const { open } = chat;
-  const unreadCount = unreadBoardChatCounts[threadKey] ?? 0;
+  const unreadCount = showsNotes ? (unreadBoardChatCounts[threadKey] ?? 0) : 0;
 
   useEffect(() => {
     if (open && unreadCount > 0) {

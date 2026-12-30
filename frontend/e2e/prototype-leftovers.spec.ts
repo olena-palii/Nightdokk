@@ -103,6 +103,7 @@ function managerProblems(element: Element) {
   const [title, subtitle] = head.querySelector('[role="combobox"] > span:not([aria-hidden])')?.children ?? [];
   if (!title || title.scrollWidth > title.clientWidth) out.push('the title is cut');
   if (!subtitle?.textContent) out.push('no subtitle');
+  else if (subtitle.scrollWidth > subtitle.clientWidth) out.push('the subtitle is cut');
   const messages = frame.getBoundingClientRect().height;
   if (messages < 120) out.push(`messages get ${String(messages)}px`);
   return out;
