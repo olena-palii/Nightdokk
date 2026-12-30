@@ -23,7 +23,9 @@ const SHARPEST_TURN = 2.5;
 const SMALLEST_TURN = 0.15;
 const CENTER = 12;
 const LIVE_HALF = 10;
-const DOT_LENGTH = 1.01;
+const DOT_LENGTH = 0.5;
+const SAME_PLACE = 0.002;
+const QUARTER_HANDLE = 0.552;
 
 const toThousandths = (value: number) => Number(value.toFixed(3));
 const distance = ([x1, y1]: Point, [x2, y2]: Point) => Math.hypot(x2 - x1, y2 - y1);
@@ -76,15 +78,33 @@ function readSteps(path: string): Step[] {
     const step = absolute(kind, values, from, letter === kind ? [0, 0] : from);
     const [x = 0, y = 0] = step.values.slice(-2);
     const end: Point = [x, y];
-    steps.push({ ...step, from, end });
+    steps.push(withArc({ ...step, from, end }));
     if (kind === 'M') start = end;
     from = end;
   }
   return steps;
 }
 
+const isNear = (value: number, wanted: number) => Math.abs(value - wanted) <= wanted / 10;
+
+function withArc(step: Step): Step {
+  if (step.kind !== 'C') return step;
+  const { values, from, end } = step;
+  const [x1, y1, x2, y2] = values;
+  const [width, height] = [end[0] - from[0], end[1] - from[1]];
+  const radius = Math.abs(width);
+  const startsLevel = y1 === from[1] && x2 === end[0];
+  const startsUpright = x1 === from[0] && y2 === end[1];
+  const isQuarter =
+    isNear(Math.abs(height), radius) && isNear(Math.abs((x1 ?? 0) - from[0] + (y1 ?? 0) - from[1]), radius * QUARTER_HANDLE);
+  if (!isQuarter || startsLevel === startsUpright) return step;
+  const sweep = Number(width * height > 0 === startsLevel);
+  return { ...step, kind: 'A', values: [radius, radius, 0, 0, sweep, ...end] };
+}
+
 function turnOf({ kind, values: [radiusX = 0, radiusY = 0, , large = 0], from, end }: Step): number {
-  if (kind !== 'A' || radiusX !== radiusY || large === 1) return 0;
+  if (kind !== 'A' || radiusX !== radiusY) return 0;
+  if (large === 1 && distance(from, end) / 2 < radiusX - SAME_PLACE) return 0;
   return 2 * Math.asin(Math.min(1, distance(from, end) / 2 / radiusX));
 }
 
@@ -100,31 +120,40 @@ function cornersOf(step: Step): Point[] {
     y + length * Math.sin(direction),
   ];
   if (turn <= SHARPEST_TURN) return [reachFrom(from, chord + (side * turn) / 2, distance(from, end) / 2 / Math.cos(turn / 2))];
-  const depth = radius * (1 - Math.cos(turn / 2));
+  const depth = Math.max(radius, distance(from, end) / 2) * (1 - Math.cos(turn / 2));
   return [from, end].map((point) => reachFrom(point, chord + (side * Math.PI) / 2, depth));
 }
 
-const isArc = (step: Step | undefined) => step !== undefined && !'LZ'.includes(step.kind);
+const isLine = (step: Step | undefined) => step !== undefined && 'LZ'.includes(step.kind);
 
-function joinsLines(steps: readonly Step[], index: number): boolean {
-  const isClosed = steps.at(-1)?.kind === 'Z';
-  const [before, step, after] = [steps[index - 1], steps[index], steps[index + 1]];
-  if (!isClosed && (!before || !after)) return false;
-  return (step?.values[0] ?? 0) <= (isArc(before) || isArc(after) ? LARGEST_CORNER : LARGEST_BEND);
+function largestRadius(steps: readonly Step[], index: number, isClosed: boolean): number {
+  const sides = steps.filter(({ kind, from, end }) => kind !== 'Z' || distance(from, end) > SAME_PLACE);
+  const before = isClosed ? sides.at(index - 1) : sides[index - 1];
+  const after = sides[isClosed ? (index + 1) % sides.length : index + 1];
+  const step = steps[index];
+  const isLooseHalfCircle = (!before || !after) && step !== undefined && turnOf(step) > SHARPEST_TURN;
+  if (isLooseHalfCircle) return 0;
+  return isLine(before) && isLine(after) ? LARGEST_BEND : LARGEST_CORNER;
 }
 
 const textOf = (kind: string, values: readonly number[]) => kind + values.map(toThousandths).join(' ');
 
 function sharpenStroke([start, ...steps]: readonly Step[]): Stroke {
   const isRound = steps.every(({ kind }) => kind !== 'L');
-  const corners = steps.map((step, index) => (!isRound && joinsLines(steps, index) ? cornersOf(step) : []));
+  const length = steps.reduce((sum, { from, end }) => sum + distance(from, end), 0);
+  const last = steps.at(-1);
+  const isClosed = start !== undefined && last !== undefined && length > DOT_LENGTH && distance(start.end, last.end) <= SAME_PLACE;
+  const corners = steps.map((step, index) => {
+    const [radius = 0] = step.values;
+    return !isRound && radius <= largestRadius(steps, index, isClosed) ? cornersOf(step) : [];
+  });
   const lines = steps.map((step, index) => {
     const [first, ...others] = corners[index] ?? [];
     return first ? [first, ...others, step.end].map((point) => textOf('L', point)).join('') : textOf(step.kind, step.values);
   });
   return {
-    text: textOf('M', start?.values ?? []) + lines.join(''),
-    length: steps.reduce((sum, { from, end }) => sum + distance(from, end), 0),
+    text: textOf('M', start?.values ?? []) + lines.join('') + (isClosed && last.kind !== 'Z' ? 'Z' : ''),
+    length,
     reach: Math.max(0, ...corners.flat(2).map((place) => Math.abs(place - CENTER))),
   };
 }
