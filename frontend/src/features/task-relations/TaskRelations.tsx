@@ -48,7 +48,7 @@ function AddRelation({ relations }: { relations: readonly Relation[] }) {
   );
 }
 
-export function TaskRelations({ ticket, onOpenTicket }: { ticket: BoardTask | Story; onOpenTicket: OpenTicket }) {
+export function TaskRelations({ ticket, onOpenTicket }: { ticket: BoardTask | Story; onOpenTicket?: OpenTicket }) {
   const relations = useRelations(ticket, onOpenTicket);
   const present = relations.filter(({ rows }) => rows.length > 0);
   return (

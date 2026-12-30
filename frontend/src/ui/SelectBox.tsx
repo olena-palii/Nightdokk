@@ -26,6 +26,7 @@ interface SelectBoxProps<T extends string> extends SelectButtonProps {
   onPick: (option: BoxOption<T>) => void;
   several?: boolean;
   quiet?: boolean;
+  iconOnly?: boolean;
 }
 
 const FIELD =
@@ -215,10 +216,11 @@ interface TriggerProps extends SelectButtonProps {
   listId: string;
   active: number;
   quiet: boolean;
+  iconOnly: boolean;
   triggerRef: React.RefObject<HTMLButtonElement | null>;
 }
 
-function SelectTrigger({ value, shown, open, listId, active, quiet, triggerRef, ...rest }: TriggerProps) {
+function SelectTrigger({ value, shown, open, listId, active, quiet, iconOnly, triggerRef, ...rest }: TriggerProps) {
   const { icon, label, note, tag } = shown ?? { label: '' };
   return (
     <button
@@ -237,7 +239,7 @@ function SelectTrigger({ value, shown, open, listId, active, quiet, triggerRef, 
         focusRing,
       )}>
       {icon}
-      <OptionText label={label} note={note} />
+      {iconOnly ? <span className="sr-only">{label}</span> : <OptionText label={label} note={note} />}
       <OptionTag text={tag} />
       <ChevronDown
         size={quiet ? 12 : 14}
@@ -249,7 +251,7 @@ function SelectTrigger({ value, shown, open, listId, active, quiet, triggerRef, 
 }
 
 export function SelectBox<T extends string>(props: SelectBoxProps<T>) {
-  const { shown, value, chosen, options, onPick, several = false, quiet = false, className, disabled, ...rest } = props;
+  const { shown, value, chosen, options, onPick, several = false, quiet = false, iconOnly = false, className, disabled, ...rest } = props;
   const listId = useId();
   const state = useSelectState({ listId, chosen, options, onPick, several });
   const { open, active, selected, trigger } = state;
@@ -272,6 +274,7 @@ export function SelectBox<T extends string>(props: SelectBoxProps<T>) {
         listId={listId}
         active={active}
         quiet={quiet}
+        iconOnly={iconOnly}
         triggerRef={trigger}
         disabled={disabled}
         onClick={() => (open ? state.close() : state.openList())}

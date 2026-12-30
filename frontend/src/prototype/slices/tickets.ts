@@ -3,9 +3,9 @@ import { relationRefusal } from '@/domain/dependencies';
 import { findByKey } from '@/domain/keys';
 import { newId } from '@/domain/newId';
 import { patchById, updateById, withMember } from '@/domain/lists';
-import { described, storyRefusal } from '@/domain/tickets';
+import { described, isTask, retyped, storyRefusal } from '@/domain/tickets';
 import { NOW, TODAY } from '@/domain/today';
-import type { Board, BoardTask, Story, TaskCommentKind, Ticket } from '@/domain/types';
+import type { Board, BoardTask, Story, TaskCommentKind, Ticket, TicketType } from '@/domain/types';
 import type { Setter } from './setter';
 import { useProjectOfTask } from './useProjectOfTask';
 
@@ -70,6 +70,17 @@ function relationActions({ stories, tasks, setStories, setTasks }: Omit<TicketSo
     unrelateTicket: (id: string, otherId: string) => {
       edit(id, ({ relatedTo = [] }) => ({ relatedTo: withMember(relatedTo, otherId, false) }));
       edit(otherId, ({ relatedTo = [] }) => ({ relatedTo: withMember(relatedTo, id, false) }));
+    },
+    setTicketType: (id: string, type: TicketType) => {
+      const ticket = known(tickets, id);
+      const next = retyped(ticket, type);
+      if (isTask(next)) {
+        setStories((previous) => previous.filter((story) => story.id !== id));
+        setTasks((previous) => (isTask(ticket) ? patchById(previous, id, next) : [...previous, next]));
+      } else if (isTask(ticket)) {
+        setTasks((previous) => previous.filter((task) => task.id !== id));
+        setStories((previous) => [...previous, next]);
+      }
     },
   };
 }

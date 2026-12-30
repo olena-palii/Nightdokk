@@ -25,7 +25,7 @@ export interface Relation {
 
 const unknown = (what: string, key: string) => `No ${what} has the key ${key.trim().toUpperCase()}.`;
 
-function useRows(onOpen: OpenTicket) {
+function useRows(onOpen: OpenTicket | undefined) {
   const { tasks } = useBoardsStore();
   const { runs } = useRunsStore();
   const runsById = new Map(runs.map((run) => [run.id, run]));
@@ -42,7 +42,7 @@ function useRows(onOpen: OpenTicket) {
     title: ticket.title,
     icon: icon(ticket),
     note: noteOf(ticket),
-    onOpen: () => onOpen(ticket.id),
+    ...(onOpen ? { onOpen: () => onOpen(ticket.id) } : { href: formatRoute({ page: 'task', taskId: ticket.id }) }),
   });
   const ofIssue = ({ id, key, title, state }: IssueRecord): KeyedRow => ({
     id,
@@ -106,7 +106,7 @@ function useTaskOnlyRelations({ ofTicket, ofIssue }: Rows) {
         about: `Solved when ${task.key} is done.`,
         hint: `The issue is solved when ${task.key} is done.`,
         rows: issues.filter(({ taskIds }) => taskIds.includes(task.id)).map(ofIssue),
-        add: linkIssue,
+        ...(task.type === 'bug' ? { add: linkIssue } : {}),
         remove: { label: (key) => `Unlink ${key}`, run: (id) => unlinkIssueTask(id, task.id) },
       },
       {
@@ -121,7 +121,7 @@ function useTaskOnlyRelations({ ofTicket, ofIssue }: Rows) {
   return { order, problems };
 }
 
-export function useRelations(ticket: BoardTask | Story, onOpen: OpenTicket): Relation[] {
+export function useRelations(ticket: BoardTask | Story, onOpen: OpenTicket | undefined): Relation[] {
   const { tasks, stories, relateTicket, unrelateTicket, putInStory, takeOutOfStory } = useBoardsStore();
   const rows = useRows(onOpen);
   const { order, problems } = useTaskOnlyRelations(rows);

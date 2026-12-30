@@ -4,6 +4,7 @@ import { ConnectedDevicesCount } from '@/features/remote-access/ConnectedDevices
 import { LibraryProvider } from '@/features/library/Library';
 import { AgentsManagerBot } from '@/features/agents-manager/AgentsManagerBot';
 import { AiLimitsBar } from '@/features/ai-limits/AiLimitsBar';
+import { useBoardsStore } from '@/store/boards';
 import { BoardsManagerBot } from '@/features/boards-manager/BoardsManagerBot';
 import { DocsManagerBot } from '@/features/docs-manager/DocsManagerBot';
 import { GeneralManagerBot } from '@/features/general-manager/GeneralManagerBot';
@@ -147,18 +148,30 @@ function PrototypeLinks() {
   );
 }
 
+type BoardRoute = Extract<PrototypeRoute, { page: 'boards' | 'task' }>;
+
+function showsBoard(route: PrototypeRoute): route is BoardRoute {
+  return route.page === 'boards' || route.page === 'task';
+}
+
+function BoardManagerBot({ route }: { route: BoardRoute }) {
+  const { tasks, stories } = useBoardsStore();
+  if (route.page === 'boards') return <BoardsManagerBot activeBoardId={route.boardId} />;
+  const ticket = [...tasks, ...stories].find(({ id }) => id === route.taskId);
+  return <BoardsManagerBot activeBoardId={ticket?.boardId ?? null} />;
+}
+
 function hasOwnChat(route: PrototypeRoute): boolean {
   return route.page === 'experiments' || (route.page === 'designs' && route.designId !== null);
 }
 
 function PageManagerBot({ route }: { route: PrototypeRoute }) {
+  if (showsBoard(route)) return <BoardManagerBot route={route} />;
   switch (route.page) {
     case 'agents':
     case 'sessions':
     case 'run':
       return <AgentsManagerBot activeRunId={route.runId} />;
-    case 'boards':
-      return <BoardsManagerBot activeBoardId={route.boardId} />;
     case 'attention':
       return <InboxManagerBot />;
     case 'issues':

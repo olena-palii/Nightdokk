@@ -54,13 +54,13 @@ function bubbleOf(run: Run, column: BoardColumn): { label: string; tone: StatusT
   return { label, tone: column === 'done' ? 'quiet' : tone };
 }
 
-function TaskAgent({ task, run, column, onOpenRun, onStart }: OwnerProps) {
+export function TaskAgent({ task, run, column, onOpenRun, onStart }: OwnerProps) {
   if (run) return <RobotBubble {...bubbleOf(run, column)} onClick={() => onOpenRun(run.id)} />;
   if (task.work.kind !== 'to_start' || column !== 'ready') return null;
   return <RobotBubble label="Let's start?" tone="attention" onClick={onStart} />;
 }
 
-function TaskAssigneeField({ task, column, onAssign }: OwnerProps) {
+export function TaskAssigneeField({ task, column, onAssign }: OwnerProps) {
   const assignee = openAssignee(task, column);
   if (assignee) return <AssigneePicker assignee={assignee} taskTitle={task.title} onChange={onAssign} />;
   return task.work.kind === 'human' ? <HumanLabel /> : null;

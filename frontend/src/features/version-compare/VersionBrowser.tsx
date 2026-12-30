@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Badge, Button } from '@/ui';
+import { Badge, Button, Panel, cx } from '@/ui';
 import { TextComparison } from './TextComparison';
 import { VersionHistory, type HistoryItem } from './VersionHistory';
 
@@ -12,6 +12,7 @@ interface VersionBrowserProps {
   first?: number;
   startsComparing?: boolean;
   baseOf?: (shown: number, latest: number) => number;
+  framed?: boolean;
   renderText: (version: BrowsedVersion, showChange: (number: number) => void) => ReactNode;
 }
 
@@ -71,7 +72,7 @@ function ShownVersion({
   );
 }
 
-export function VersionBrowser({ first, ...props }: VersionBrowserProps) {
+export function VersionBrowser({ first, framed = false, ...props }: VersionBrowserProps) {
   const { versions } = props;
   const [opened, setOpened] = useState<OpenVersion>({ number: first ?? versions.length, comparedFrom: null });
   const shown = versions.find(({ number }) => number === opened.number);
@@ -86,8 +87,12 @@ export function VersionBrowser({ first, ...props }: VersionBrowserProps) {
   );
   return (
     <div className="@container">
-      <div className="grid grid-cols-1 items-start gap-5 @min-[44rem]:grid-cols-[minmax(0,1fr)_18rem]">
-        {version}
+      <div
+        className={cx(
+          'grid grid-cols-1 items-start',
+          framed ? 'gap-4 @min-[52rem]:grid-cols-[minmax(0,1fr)_22rem]' : 'gap-5 @min-[44rem]:grid-cols-[minmax(0,1fr)_18rem]',
+        )}>
+        {framed ? <Panel padding="md">{version}</Panel> : version}
         <VersionHistory items={versions} shown={shown.number} onShow={(number) => setOpened({ number, comparedFrom: null })} />
       </div>
     </div>
