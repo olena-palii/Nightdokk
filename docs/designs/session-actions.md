@@ -1,4 +1,4 @@
-# One rule forevery action on a session
+# One rule for every action on a session
 
 Draft of 2026-12-30, waits for approval. Nothing of it is built yet.
 
