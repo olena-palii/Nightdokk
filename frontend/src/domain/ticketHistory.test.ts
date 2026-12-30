@@ -81,3 +81,13 @@ it('names the part that changed the status of its parent', () => {
     'review > ready: It has no parts now (Nightdokk)',
   );
 });
+
+it('says that you unlinked a run, whatever status the ticket had before the run', () => {
+  const [running, failed] = [run({ status: { state: 'running' } }), run({ status: { state: 'failed' } })];
+  const unlinked = (runs: Run[], column: BoardColumn) =>
+    changesOf({ tickets: [at('A', { work: agent })], runs }, { tickets: [at('A', { work: human(column) })] });
+  expect(unlinked([running], 'done')).toEqual({ A: 'doing > done: Run unlinked (You)' });
+  expect(unlinked([running], 'review')).toEqual({ A: 'doing > review: Run unlinked (You)' });
+  expect(unlinked([running], 'ready')).toEqual({ A: 'doing > ready: Run unlinked (You)' });
+  expect(unlinked([failed], 'doing')).toEqual({ A: 'ready > doing: Run unlinked (You)' });
+});
