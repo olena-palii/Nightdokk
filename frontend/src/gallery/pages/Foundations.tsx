@@ -16,7 +16,7 @@ const CONTRAST_PAIRS: readonly {
     fgClass: 'text-text-secondary',
     sample: 'Sidebar & table label',
   },
-  { label: 'text-muted on surface-elevated', bgClass: 'bg-surface-elevated', fgClass: 'text-text-muted', sample: 'Updated 4m ago' },
+  { label: 'text-muted on surface-elevated', bgClass: 'bg-surface-elevated', fgClass: 'text-text-muted', sample: 'Updated 4 minutes ago' },
   { label: 'on-primary on primary', bgClass: 'bg-primary', fgClass: 'text-on-primary', sample: 'Primary Action' },
   { label: 'on-highlight on highlight', bgClass: 'bg-highlight', fgClass: 'text-on-highlight', sample: 'Selected Item & Active Nav' },
   { label: 'on-accent on accent', bgClass: 'bg-accent', fgClass: 'text-on-accent', sample: 'Accent Fill' },

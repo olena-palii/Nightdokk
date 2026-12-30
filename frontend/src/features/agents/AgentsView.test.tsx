@@ -273,9 +273,9 @@ describe('AgentsView', () => {
 
     fireEvent.click(within(detailTabs).getByRole('tab', { name: /Stream/ }));
     expect(screen.getByText('02:31:23')).toBeVisible();
-    expect(screen.getByText('updated 3m ago')).toBeVisible();
+    expect(screen.getByText('updated 3 minutes ago')).toBeVisible();
     chooseValue(screen.getByRole('combobox', { name: 'Log file' }), 'implement');
-    expect(screen.getByText('updated 6m ago')).toBeVisible();
+    expect(screen.getByText('updated 6 minutes ago')).toBeVisible();
     expect(screen.queryByText('02:36:12')).not.toBeInTheDocument();
     expect(screen.getByText('Created shared Button, Badge, Tabs, Meter in frontend/src/ui/')).toBeInTheDocument();
 

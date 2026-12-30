@@ -25,9 +25,23 @@ const NAV_DEMO_GROUPS: readonly {
 ];
 
 const TABLE_DEMO_ROWS = [
-  { id: 'run-101', title: 'Verify dark theme contrast', tag: 'ui-tokens', status: 'Running', tone: 'run' as const, updated: '2m ago' },
-  { id: 'run-102', title: 'Audit shared table header', tag: 'tables', status: 'Review', tone: 'review' as const, updated: '14m ago' },
-  { id: 'run-103', title: 'Check palette token parity', tag: 'themes', status: 'Done', tone: 'done' as const, updated: '1h ago' },
+  {
+    id: 'run-101',
+    title: 'Verify dark theme contrast',
+    tag: 'ui-tokens',
+    status: 'Running',
+    tone: 'run' as const,
+    updated: '2 minutes ago',
+  },
+  {
+    id: 'run-102',
+    title: 'Audit shared table header',
+    tag: 'tables',
+    status: 'Review',
+    tone: 'review' as const,
+    updated: '14 minutes ago',
+  },
+  { id: 'run-103', title: 'Check palette token parity', tag: 'themes', status: 'Done', tone: 'done' as const, updated: 'an hour ago' },
 ];
 
 function WorkspaceExample() {

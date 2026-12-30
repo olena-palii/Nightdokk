@@ -129,7 +129,8 @@ function DeviceRow({ device, now }: { device: ConnectedDevice; now: number }) {
             {isNewDevice(device.connected_at, now) ? <NewLabel /> : null}
           </p>
           <p className="text-style-caption">
-            Connected {formatAgo(minutesSince(device.connected_at, now))}, last used {formatAgo(minutesSince(device.last_seen_at, now))}
+            Connected {formatAgo(minutesSince(device.connected_at, now), now)}, last used{' '}
+            {formatAgo(minutesSince(device.last_seen_at, now), now)}
           </p>
         </div>
         {device.this_device ? (

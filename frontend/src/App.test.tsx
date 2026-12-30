@@ -389,18 +389,18 @@ describe('the product Settings page', () => {
       const last_update = { finished_at: new Date(Date.now() - 60 * 60_000).toISOString(), count: 0, commits: [] };
       await answers({ phase: 'switching', last_update });
       const version = screen.getByRole('region', { name: 'Version' });
-      expect(version).toHaveTextContent('5d37bf2Updated 1h 0m ago');
+      expect(version).toHaveTextContent('5d37bf2Updated an hour ago');
 
       settings['/api/updates'] = { ...currentVersion, commit: 'c41e7a95d20b', short_commit: 'c41e7a9' };
       await act(() => vi.advanceTimersByTimeAsync(10_000));
-      expect(version).toHaveTextContent('5d37bf2Updated 1h 0m ago');
+      expect(version).toHaveTextContent('5d37bf2Updated an hour ago');
       expect(screen.getByText('1 commit behind main')).toBeInTheDocument();
       expect(screen.getByRole('region', { name: 'What this update brings' })).toHaveTextContent('Repair the list');
       expect(screen.queryByText('Up to date')).not.toBeInTheDocument();
 
       settings['/api/updates'] = behindByOne;
       await answers({ phase: 'switching', running_commit: 'c41e7a95d20b', last_update: { ...last_update, finished_at: null } });
-      expect(version).toHaveTextContent('5d37bf2Updated 1h 0m ago');
+      expect(version).toHaveTextContent('5d37bf2Updated an hour ago');
       expect(screen.getByText('1 commit behind main')).toBeInTheDocument();
       expect(reload).not.toHaveBeenCalled();
     });
@@ -541,7 +541,7 @@ describe('the product Settings page', () => {
       expect(screen.getByRole('region', { name: 'What this update brings' })).not.toHaveTextContent('Add a filter');
 
       await answers({ phase: 'failed', problem: 'no network', last_update: last(2 * 24 * 60) });
-      expect(version.getByText('Updated 2d ago')).toBeInTheDocument();
+      expect(version.getByText('Updated 2 days ago')).toBeInTheDocument();
       expect(version.getByText('Add a filter')).toBeInTheDocument();
     });
 
