@@ -28,10 +28,9 @@ from nightdokk.app.stream_files import (
     OutputLimits,
     OutputLine,
     ReplyFile,
+    SavedLog,
     UploadStore,
-    append_pending_line,
     new_warnings,
-    recover_pending_line,
 )
 from nightdokk.app.workspaces import (
     CloneSource,
@@ -402,11 +401,14 @@ class SessionService:
             session_id,
             container_id,
             self._providers[session.provider],
-            self.artifact_directory(session_id) / "stream.jsonl",
+            SavedLog(
+                self.artifact_directory(session_id) / "stream.jsonl",
+                self.logs.pending_path(session_id),
+            ),
         )
         with self._sessions.stream_transaction():
             session = self._sessions.get_session(session_id)
-            recover_pending_line(self.logs.pending_path(session.id), reader.stream, session)
+            reader.saved.open(session)
         lines = self.readers.open_log(container_id)
         try:
             for index, line in enumerate(lines):
@@ -425,8 +427,8 @@ class SessionService:
 
     def _consume_line(self, reader: LogReader, index: int, text: str) -> tuple[Session, bool]:
         line = OutputLine(index, text.encode("utf-8"), reader.provider.parse_stream_line(text))
-        full = self._output.is_full(reader, line)
         session = self._sessions.get_session(reader.session_id)
+        full = self._output.is_full(reader, line, session)
         if self._reading(session, reader) and index >= session.stream_line_offset:
             self.containers.clean_up_before_ending(reader, line, full=full)
         with self._sessions.stream_transaction():
@@ -435,7 +437,6 @@ class SessionService:
                 return session, True
             if index < session.stream_line_offset:
                 return session, False
-            recover_pending_line(self.logs.pending_path(session.id), reader.stream, session)
             if full:
                 session = self._move(session, SessionState.FAILED, error=OUTPUT_FULL)
             else:
@@ -445,20 +446,20 @@ class SessionService:
         return session, session.state != SessionState.RUNNING
 
     def _record_line(self, reader: LogReader, session: Session, line: OutputLine) -> Session:
-        size = reader.stream.stat().st_size if reader.stream.exists() else 0
         warnings = new_warnings(line.events, self._events, reader.session_id)
         events = [event for event in line.events if not isinstance(event, WarningEvent)]
-        checkpoint = f"{session.container_id}\n{session.stream_line_offset}\n{size}\n"
-        append_pending_line(self.logs.pending_path(session.id), reader.stream, line.raw, checkpoint)
+        position = reader.saved.save(line.raw, session)
+        proven = line.is_surely_from_the_agent()
+        offset = line.index + 1 if proven else session.stream_line_offset
         session = session.validated_copy(
-            stream_line_offset=line.index + 1, last_activity_at=self._clock.now()
+            stream_line_offset=offset, last_activity_at=self._clock.now()
         )
         self._sessions.update_session(session)
         written = session
         for shape in warnings:
             self._event(
                 session,
-                WarningPayload(shape=shape, provider=session.provider, stream_offset=size),
+                WarningPayload(shape=shape, provider=session.provider, stream_offset=position),
             )
         for event in events:
             tracked = track_tool_calls(session, event)
@@ -476,7 +477,7 @@ class SessionService:
         code = self._execution.inspect_container(reader.container_id).exit_code
         available = code == 0 or self._execution.is_available()
         if not available:
-            self.readers.keep_for_later(reader.container_id)
+            self.readers.keep_for_later(session)
         self.containers.close_network(session.id, reader.container_id)
         with self._sessions.stream_transaction():
             session = self._sessions.get_session(reader.session_id)

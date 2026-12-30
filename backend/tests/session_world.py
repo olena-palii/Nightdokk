@@ -136,20 +136,25 @@ class TurnPodman:
         self._call("list")
         return list(self._containers.values())
 
-    def stream_logs(self, container_id: str) -> Iterator[str]:
-        output = self._outputs.get(container_id, NOTHING)
-        for number, line in enumerate(output.lines, 1):
-            if self.answers_left == 0:
-                yield "Cannot connect to Podman\n"
+    def _read_log(self, container_id: str) -> Iterator[str]:
+        try:
             self._call("read log")
             if container_id not in self._containers:
                 raise RuntimeError("no such container")
+        except RuntimeError as exc:
+            yield f"Error: {exc}\n"
+            raise
+
+    def stream_logs(self, container_id: str) -> Iterator[str]:
+        output = self._outputs.get(container_id, NOTHING)
+        for number, line in enumerate(output.lines, 1):
+            yield from self._read_log(container_id)
             if number > self._printed[container_id]:
                 if container_id not in self.running():
                     return
                 self._printed[container_id] = number
             yield line
-        self._call("read log")
+        yield from self._read_log(container_id)
         self._exit(container_id, output.exit_code)
 
     def read_ended_log(self, container_id: str, max_bytes: int) -> Iterator[str]:

@@ -24,6 +24,7 @@ from nightdokk.app.limits import LimitScheduler
 from nightdokk.app.log_readers import LogReaders
 from nightdokk.app.reconciler import StartupReconciler
 from nightdokk.app.sessions import SessionService
+from nightdokk.app.stream_files import OutputLine
 from nightdokk.core.models import Recovery, Session
 from nightdokk.core.ports import (
     ContainerInfo,
@@ -257,6 +258,9 @@ class Trial:
         case = self._case
         return case.output == FINISHED and not case.failures and case.crash is None
 
+    def _podman_only_cut_off_logs(self) -> bool:
+        return all(name == "read log" for name, _ in self._case.failures)
+
     def _check_the_limit_is_kept(self) -> None:
         if "quota\n" not in self.world.podman.printed():
             return
@@ -274,7 +278,7 @@ class Trial:
         assert not self.world.podman.kept(), f"a container is left while {self._state}"
         accepted = [one for one in self._workers if one.name == "reply" and self._succeeded(one)]
         assert len(accepted) <= self.world.questions(), "one question accepted two answers"
-        if "cancel" not in self._case.actions and not self._case.failures:
+        if "cancel" not in self._case.actions and self._podman_only_cut_off_logs():
             asked = self.world.podman.printed().count("wait\n")
             assert self.world.questions() == asked, "a question of the agent was lost"
             self._check_the_limit_is_kept()
@@ -382,6 +386,26 @@ def test_a_stop_of_nightdokk_loses_no_question_or_pause(
     _try_every_crash(Case("new", ("start",), output=output), empty_database)
 
 
+def _try_every_cut_off_log(case: Case, empty_database: Path) -> None:
+    reads = [call for call in _try(case, empty_database).calls if call[0] == "read log"]
+    assert reads, "no log was read"
+    for _, first in reads:
+        for more in range(3):
+            cut_off = tuple(("read log", first + n) for n in range(more + 1))
+            _try(replace(case, failures=cut_off), empty_database)
+
+
+@pytest.mark.parametrize(
+    "output",
+    [ASKS, REACHES_A_LIMIT, Output(("a warning\n", "id\n", "a warning\n", "wait\n"))],
+    ids=["asks", "reaches a limit", "prints other text"],
+)
+def test_a_log_cut_off_while_podman_answers_loses_no_question_or_pause(
+    output: Output, empty_database: Path
+) -> None:
+    _try_every_cut_off_log(Case("new", ("start",), output=output), empty_database)
+
+
 def _recovers_until_podman_goes_away(answers: int, empty_database: Path) -> bool:
     with TemporaryDirectory() as folder, pytest.MonkeyPatch.context() as patch:
         shutil.copy(empty_database, Path(folder) / "world.db")
@@ -413,6 +437,46 @@ def test_a_recovery_is_over_only_if_podman_answered_to_its_end(empty_database: P
     recovered = [_recovers_until_podman_goes_away(n, empty_database) for n in range(20)]
     assert not recovered[0]
     assert recovered[-1]
+
+
+def _reads_a_live_container(
+    output: Output, answers: int | None, empty_database: Path
+) -> tuple[str | None, int]:
+    with TemporaryDirectory() as folder, pytest.MonkeyPatch.context() as patch:
+        shutil.copy(empty_database, Path(folder) / "world.db")
+        world = World(Path(folder), Turns(lambda _: None), patch)
+        try:
+            world.podman.next_outputs = [output]
+            _start(world)
+            world.podman.answers_left = answers
+            world.read_logs()
+            world.podman.answers_left = None
+            world.pass_time(timedelta(minutes=1))
+            world.work_in_background()
+            world.read_logs()
+            return world.state(), world.podman.launched()
+        finally:
+            world.close()
+
+
+@pytest.mark.parametrize(
+    ("output", "state"),
+    [
+        (FINISHED, "completed"),
+        (ASKS, "waiting_input"),
+        (Output(("a warning\n", "id\n", "wait\n")), "waiting_input"),
+        (Output(()), "completed"),
+        (Output((), exit_code=1), "failed"),
+    ],
+    ids=["finished", "asks", "prints other text", "says nothing", "fails"],
+)
+def test_an_outage_before_the_agent_reports_a_session_changes_nothing(
+    output: Output, state: str, empty_database: Path
+) -> None:
+    assert _reads_a_live_container(output, None, empty_database) == (state, 1)
+    before_the_id = output.lines.index("id\n") + 1 if "id\n" in output.lines else 5
+    for answers in range(before_the_id):
+        assert _reads_a_live_container(output, answers, empty_database) == (state, 1), answers
 
 
 def _reads_an_ended_container(
@@ -627,6 +691,14 @@ BREAKS = {
         _try_every_crash,
         Case("new", ("start",), output=REACHES_A_LIMIT),
         "a limit of the agent was lost",
+    ),
+    "an error of Podman counts as output": Break(
+        OutputLine,
+        "is_surely_from_the_agent",
+        lambda *_: True,
+        _try_every_cut_off_log,
+        Case("new", ("start",), output=ASKS),
+        "a question of the agent was lost",
     ),
     "a restart does not look for sessions": Break(
         StartupReconciler,

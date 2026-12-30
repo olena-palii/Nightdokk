@@ -1,10 +1,14 @@
+import gzip
 from collections.abc import Iterator
+from pathlib import Path
 from threading import Event, Thread
 from uuid import UUID
 
 import pytest
 
+from nightdokk.adapters.podman_commands import follow_within
 from nightdokk.app.log_readers import READ_AGAIN_SECONDS, LogReaders
+from nightdokk.app.stream_files import SavedLog
 from nightdokk.core.models import Session
 from nightdokk.core.ports import NodeTimeoutError
 from nightdokk.core.state_machine import SessionState
@@ -29,6 +33,107 @@ def test_a_log_that_was_cut_off_is_read_on_from_where_it_stopped(lifecycle: Life
     assert service.get_session(session.id).state is SessionState.COMPLETED
     kinds = [event.kind for event in service.events_after(session.id, 0)]
     assert kinds.count("tool_call") == 1
+
+
+def test_an_error_of_podman_takes_the_place_of_no_line(
+    lifecycle: Lifecycle, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    podman = tmp_path / "podman"
+    begins = "#!/bin/sh\necho id\necho 'a warning' >&2\n"
+    podman.write_text(f"{begins}printf wa\necho 'Error: one' >&2\necho two >&2\nexit 125\n")
+    podman.chmod(0o755)
+    waits: list[float] = []
+
+    def answer_again(seconds: float) -> None:
+        waits.append(seconds)
+        podman.write_text(f"{begins}echo wait\n")
+
+    def read_log(_: str) -> Iterator[str]:
+        return follow_within((str(podman),), None)
+
+    monkeypatch.setattr(execution, "stream_logs", read_log)
+
+    LogReaders(service, service.host.spawn, answer_again).follow(session.id, "1")
+
+    assert waits == [1]
+    assert service.get_session(session.id).state is SessionState.WAITING_INPUT
+    saved = service.artifact_directory(session.id) / "stream.jsonl"
+    assert saved.read_text(encoding="utf-8") == "id\na warning\nwaError: one\ntwo\nwait\n"
+
+
+@pytest.mark.parametrize("again", ["", "id\n", "id\na warning\n"])
+def test_saved_output_is_kept_when_the_log_cannot_be_read_again(
+    lifecycle: Lifecycle, again: str
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    execution.lines = ["id\n", "a warning\n", "the last words\n"]
+    execution.interrupt = True
+
+    def cut_off_earlier(_: float) -> None:
+        execution.lines = [*again.splitlines(keepends=True), "Error: gone\n"]
+
+    LogReaders(service, service.host.spawn, cut_off_earlier).follow(session.id, "1")
+
+    assert service.get_session(session.id).state is SessionState.FAILED
+    archive = service.artifact_directory(session.id) / "stream.jsonl.gz"
+    kept = gzip.decompress(archive.read_bytes()).decode()
+    errors = "" if again == "" else "Error: gone\n"
+    assert kept == f"id\na warning\nthe last words\n{errors}"
+
+
+def test_output_that_is_saved_already_does_not_count_twice_against_the_limit(
+    lifecycle: Lifecycle,
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    text = "x" * (service.host.storage.max_stream_bytes * 2 // 3) + "\n"
+    execution.lines = ["id\n", text]
+    execution.interrupt = True
+
+    def answer_again(_: float) -> None:
+        execution.lines = ["id\n", text, "done\n"]
+        execution.interrupt = False
+
+    LogReaders(service, service.host.spawn, answer_again).follow(session.id, "1")
+
+    assert service.get_session(session.id).state is SessionState.COMPLETED
+
+
+def test_a_line_whose_writing_was_cut_short_is_saved_and_counted_once(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    text = "x" * (service.host.storage.max_stream_bytes * 2 // 3) + "\n"
+    execution.lines = ["id\n", text]
+    append = SavedLog.append
+    waits: list[float] = []
+
+    def run_out_of_space(saved: SavedLog, added: bytes) -> None:
+        append(saved, added[: len(added) // 2] if added == text.encode() else added)
+        if added == text.encode():
+            raise OSError("disk full")
+
+    def make_room(seconds: float) -> None:
+        waits.append(seconds)
+        execution.lines = ["id\n", "Error: gone\n"]
+        execution.interrupt = len(waits) == 1
+        if len(waits) == 1:
+            patch.undo()
+        else:
+            execution.lines = ["id\n", text, "wait\n"]
+
+    with monkeypatch.context() as patch:
+        patch.setattr(SavedLog, "append", run_out_of_space)
+        LogReaders(service, service.host.spawn, make_room).follow(session.id, "1")
+
+    assert waits == [1, 5]
+    assert service.get_session(session.id).state is SessionState.WAITING_INPUT
+    saved = service.artifact_directory(session.id) / "stream.jsonl"
+    assert saved.read_text(encoding="utf-8") == f"id\nError: gone\n{text}wait\n"
 
 
 def test_a_log_that_never_opens_fails_the_session_and_stops_its_container(
