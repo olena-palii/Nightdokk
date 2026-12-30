@@ -126,7 +126,11 @@ const STORY_TASKS: readonly Omit<BoardTask, "boardId">[] = [
       { text: "Open every page of the prototype in a browser and compare it with a saved screenshot.\n\n## Done when\n\n- Every page has a screenshot", author: "Coordinator", at: "2026-12-10 16:05" },
       { text: "Open every page of the prototype in a browser and compare it with a saved screenshot.\n\n## Done when\n\n- Every page has a screenshot in light and dark\n- A change of one pixel does not fail the test", author: "You", at: "2026-12-12 11:20" },
     ],
-  },
+    comments: [
+      { id: "cmt-1", kind: "must_check", author: "Coordinator", createdMinAgo: 60, text: "Fonts load after the first paint. Check that the screenshot waits for them." },
+      { id: "cmt-2", kind: "learned", author: "Coordinator", createdMinAgo: 75, text: "Animations made two screenshots of the same page differ. Turning them off in the test fixed it." },
+      { id: "cmt-3", kind: "note", author: "You", createdMinAgo: 180, text: "Start with the Boards page, it changes most often." },
+    ] },
   { id: "tsk-6", key: "ND-10", storyId: "st-3", title: "Add Switch contrast in dark mode", priority: null, waitsFor: [], work: { kind: "human", column: "done" } },
   { id: "tsk-7", key: "ND-11", storyId: "st-3", title: "Add Full-Page Review gallery page", priority: "P2", waitsFor: [], work: { kind: "to_start" } },
   { id: "tsk-8", key: "ND-13", storyId: "st-4", title: "Render acceptance criteria checklist", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-112" } },

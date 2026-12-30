@@ -1,5 +1,5 @@
 import type { Priority } from '@/domain/priority';
-import type { Board, BoardColumn, BoardTask, Story, TaskAssignee } from '@/domain/types';
+import type { Board, BoardColumn, BoardTask, Story, TaskAssignee, TaskCommentKind } from '@/domain/types';
 import { createSlice } from './createSlice';
 
 export interface BoardsStore {
@@ -15,6 +15,9 @@ export interface BoardsStore {
   renameTicket: (id: string, title: string) => void;
   describeTicket: (id: string, description: string) => void;
   setTicketFiles: (id: string, files: readonly File[]) => void;
+  addTicketComment: (id: string, kind: TaskCommentKind, text: string) => void;
+  setCommentChecked: (id: string, commentId: string, checked: boolean) => void;
+  removeTicketComment: (id: string, commentId: string) => void;
   relateTicket: (id: string, otherKey: string) => string | null;
   unrelateTicket: (id: string, otherId: string) => void;
   putInStory: (taskKey: string, storyKey: string) => string | null;

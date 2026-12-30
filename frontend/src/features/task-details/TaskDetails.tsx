@@ -5,6 +5,7 @@ import type { BoardTask, Story } from '@/domain/types';
 import { DesignOf } from '@/features/design-parts/DesignLinks';
 import { ItemKey } from '@/features/item-keys/ItemKey';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
+import { TaskComments } from '@/features/task-comments/TaskComments';
 import { TaskDescription } from '@/features/task-description/TaskDescription';
 import { TaskFiles } from '@/features/task-files/TaskFiles';
 import { TaskRelations } from '@/features/task-relations/TaskRelations';
@@ -22,9 +23,9 @@ export interface TaskDetailsProps {
   onClose: () => void;
 }
 
-type DetailsTab = 'overview' | 'relations' | 'versions';
+type DetailsTab = 'overview' | 'relations' | 'comments' | 'versions';
 
-const TAB_LABELS: Record<DetailsTab, string> = { overview: 'Overview', relations: 'Relations', versions: 'Versions' };
+const TAB_LABELS: Record<DetailsTab, string> = { overview: 'Overview', relations: 'Relations', comments: 'Comments', versions: 'Versions' };
 
 export function TaskDetails({ ticket, facts, onOpenTicket, onClose }: TaskDetailsProps) {
   const { boards } = useBoardsStore();
@@ -56,6 +57,7 @@ export function TaskDetails({ ticket, facts, onOpenTicket, onClose }: TaskDetail
         tabs={[
           { id: 'overview', label: TAB_LABELS.overview },
           { id: 'relations', label: TAB_LABELS.relations },
+          { id: 'comments', label: TAB_LABELS.comments, count: ticket.comments?.length ?? 0 },
           { id: 'versions', label: TAB_LABELS.versions, count: ticket.versions?.length ?? 0 },
         ]}
         value={tab}
@@ -74,6 +76,7 @@ export function TaskDetails({ ticket, facts, onOpenTicket, onClose }: TaskDetail
           </>
         ) : null}
         {tab === 'relations' ? <TaskRelations ticket={ticket} onOpenTicket={onOpenTicket} /> : null}
+        {tab === 'comments' ? <TaskComments ticket={ticket} /> : null}
         {tab === 'versions' ? <TicketVersions ticket={ticket} /> : null}
       </div>
     </Panel>
