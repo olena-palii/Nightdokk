@@ -12,6 +12,7 @@ it('shows the state of the run, and the status of the ticket only when it has no
   fc.assert(
     fc.property(fc.constantFrom(...boardColumns), run, (column, itsRun) => {
       expect(ticketSignal(column, itsRun)).toEqual(runSignal(itsRun));
+      if (itsRun.status.state === 'cancelled') expect(ticketSignal(column, itsRun).state).not.toBe('done');
       expect(ticketSignal(column, null).state === 'done').toBe(column === 'done');
       expect(ticketSignal(column, null).state === 'working').toBe(column === 'doing');
       expect(ticketSignal(column, null).state === 'review_ready').toBe(column === 'review');

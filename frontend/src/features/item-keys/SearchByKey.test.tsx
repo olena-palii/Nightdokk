@@ -23,7 +23,7 @@ describe('search by key', () => {
     expect(cardTitles()).toEqual(['Fix rounding on multi-currency statement exports']);
 
     fireEvent.change(filter, { target: { value: 'GC-4' } });
-    expect(cardTitles()).toHaveLength(10);
+    expect(cardTitles()).toHaveLength(11);
 
     fireEvent.change(filter, { target: { value: 'GC-60' } });
     expect(screen.getByText(/No tasks match this filter/)).toBeInTheDocument();
