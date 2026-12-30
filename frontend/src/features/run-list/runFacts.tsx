@@ -94,7 +94,7 @@ export function RunTimeCost({ run }: { run: Run }) {
 }
 
 export function TaskLink({ runId }: { runId: string }) {
-  const task = useBoardsStore().tasks.find((item) => runIdsOf(item).includes(runId));
+  const task = useBoardsStore().tickets.find((item) => runIdsOf(item).includes(runId));
   return task ? <TaskKeyLink taskId={task.id} /> : null;
 }
 

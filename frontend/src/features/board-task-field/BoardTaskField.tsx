@@ -74,10 +74,10 @@ function TaskPicker({ run, onClose }: { run: Run; onClose: () => void }) {
 }
 
 export function BoardTaskField({ run }: { run: Run }) {
-  const { tasks, setRunTask } = useBoardsStore();
+  const { tickets, setRunTask } = useBoardsStore();
   const { displayedBoards, archivedBoards } = useBoardLists();
   const [picking, setPicking] = useState(false);
-  const task = tasks.find((item) => runIdsOf(item).includes(run.id));
+  const task = tickets.find((item) => runIdsOf(item).includes(run.id));
   if (!task) {
     return (
       <>
