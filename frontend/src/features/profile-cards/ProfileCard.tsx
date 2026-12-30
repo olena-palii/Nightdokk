@@ -1,8 +1,7 @@
-import { Crown } from 'lucide-react';
 import type { RunEnds, ScoreCard } from '@/domain/scoreCards';
 import { MIN_COMPARED_RUNS } from '@/domain/groupComparison';
 import { count } from '@/domain/usageMetrics';
-import { cx, Panel } from '@/ui';
+import { cx, Panel, Portrait } from '@/ui';
 import { ProfileLink } from '@/features/orchestrator-profiles/ProfileLink';
 import { ScoreRadar } from '@/features/score-comparison/ScoreRadar';
 import { ProfileHead } from './ProfileHead';
@@ -78,7 +77,7 @@ export function ProfileCard({
       style={{ borderTop: `var(--token-line-width-metric) solid ${colour}` }}>
       <div className="flex items-center gap-2">
         <span className="inline-flex items-center gap-1 bg-surface-subtle px-2 rounded-badge py-0.5 text-style-label font-bold text-heading">
-          {card.rank === 1 && <Crown aria-hidden className="size-3.5 shrink-0" />}
+          {card.rank === 1 && <Portrait emoji="👑" small />}
           {card.tiedRank ? '=' : '#'}
           {card.rank}
         </span>
