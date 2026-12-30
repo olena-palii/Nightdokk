@@ -55,7 +55,14 @@ Each container that Nightdokk starts for an agent has labels: which copy of Nigh
 
 Each agent of a run has its own session and container. So when a work agent has finished and the coordinator still works, the first container is stopped and the second one runs.
 
-An agent that waits for your answer or for CI needs no container. Its container is stopped and its conversation is kept, and your reply starts a new container that continues it.
+What is kept when no agent works:
+
+| State | Container | Conversation and files |
+|---|---|---|
+| Paused, or Waiting for you | Stopped, and removed later | Kept. A resume or a reply starts a new container that continues with both |
+| Completed, Failed, or Cancelled | Stopped, and removed later | Not needed for this session any more. The files are deleted after some days |
+
+Paused and Waiting for you are not final: the next action can bring the session back to Running. What an agent had only inside the container, such as a program it installed or a server it started, is gone after a pause.
 
 ### Rules
 
