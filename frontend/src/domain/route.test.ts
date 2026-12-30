@@ -6,7 +6,7 @@ const ROUTES: readonly [address: string, route: PrototypeRoute][] = [
   ['#/agents/requests/run-104/changes', { page: 'agents', tab: 'requests', runId: 'run-104', detailTab: 'changes' }],
   ['#/agents/ready/run-103/report', { page: 'agents', tab: 'ready', runId: 'run-103', detailTab: 'report' }],
   ['#/sessions/active', sessionsRoute('active')],
-  ['#/sessions/archived/run-102/chat', sessionsRoute('archived', 'run-102')],
+  ['#/sessions/archived/session-57/chat', sessionsRoute('archived', 'session-57')],
   ['#/inbox', INBOX_ROUTE],
   ['#/stages', { page: 'stages', stageKey: null }],
   ['#/manager-setup', { page: 'manager-setup', profile: null }],

@@ -169,7 +169,7 @@ const DESIGNS: readonly Design[] = [
       "Acceptance criteria": list("Ten notifications in a second play one chime", "A chime never clips", "The slider changes the volume at once"),
     }),
     approvals: [{ version: 1, at: "2026-12-12 09:15" }],
-    proofs: [proof({ id: "proof-1", title: "No clipping", refs: "OA-3, run-101", criterion: "A chime never clips", claim: "None of 200 recorded chimes is above the limit.", output: "$ npm run bench -- chimes\n\n chimes       200\n above limit  0" })],
+    proofs: [proof({ id: "proof-1", title: "No clipping", refs: "OA-3, session-41", criterion: "A chime never clips", claim: "None of 200 recorded chimes is above the limit.", output: "$ npm run bench -- chimes\n\n chimes       200\n above limit  0" })],
   }),
   design({
     id: "note-38", title: "Sort the inbox with the keyboard", status: "design", place: { kind: "ticket", id: "tsk-14" }, projectId: "nightdokk",

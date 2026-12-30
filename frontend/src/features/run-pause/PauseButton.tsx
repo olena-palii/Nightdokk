@@ -1,13 +1,13 @@
 import { Pause, Play } from 'lucide-react';
 
-import { isOwnRun } from '@/domain/format';
+import { takesCommands } from '@/domain/sessions';
 import type { Run } from '@/domain/types';
 import { Button } from '@/ui';
 import { useRunsStore } from '@/store/runs';
 
 export function PauseButton({ run }: { run: Run }) {
   const { pauseRun, resumeRun } = useRunsStore();
-  if (!isOwnRun(run)) return null;
+  if (!takesCommands(run)) return null;
   if (run.status.state === 'running') {
     return (
       <Button size="sm" variant="secondary" onClick={() => pauseRun(run.id)}>

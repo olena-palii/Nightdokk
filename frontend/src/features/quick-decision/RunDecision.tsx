@@ -19,6 +19,7 @@ export interface Decision extends DecisionSummary {
 }
 
 export function decisionSummary(run: Run, tab: DetailTab): DecisionSummary | null {
+  if (run.agentOf || run.archived) return null;
   const summary = summarise(run);
   const answeredInChat = tab === 'chat' && run.status.state === 'waiting_input' && !summary?.actionable;
   return answeredInChat ? null : summary;

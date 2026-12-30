@@ -1,4 +1,5 @@
 import type { ListedState } from './orchestratorRuns';
+import type { SessionRecord, SessionOfRun } from './sessionTypes';
 import { claudeEfforts, standardEfforts, type EffortLevel } from './effort';
 import type { NoteProperties } from './vault';
 import type { Priority } from './priority';
@@ -153,7 +154,7 @@ export type StreamEvent = {
   | { kind: ToolKind; call?: ToolCall }
   | { kind: 'think'; seconds?: number }
   | { kind: 'todos'; todos: readonly AgentTodo[] }
-  | { kind: 'message'; files: readonly File[]; delivery: 'queued' | 'sent' | 'interrupt' | 'cancelled' }
+  | { kind: 'message'; files: readonly File[]; delivery: 'queued' | 'sent' | 'interrupt' | 'cancelled'; from?: string }
 );
 export type StreamKind = StreamEvent['kind'];
 
@@ -274,6 +275,9 @@ export interface RunReviewReport {
 
 export interface Run {
   id: string;
+  archived?: true;
+  agentSessions?: readonly AgentSession[];
+  agentOf?: SessionOfRun;
   profile: string;
   report: string;
   kind: 'orchestrator' | 'job';
@@ -481,3 +485,5 @@ export interface ProviderLimit {
 }
 
 export type { AgentTelemetry, SkillInvocation, SkillInvocations } from './runInsights';
+export type AgentSession = SessionRecord<StreamEvent>;
+export type { SessionOfRun } from './sessionTypes';

@@ -21,6 +21,7 @@ import { ORCHESTRATOR_RUNS } from "./orchestratorRuns";
 import { MANAGER_TASKS } from "./managerTasks";
 import { RELEASE_STORY, RELEASE_TASKS } from "./releaseTasks";
 import { PAST_RUNS } from "./pastRuns";
+import { withAgentSessions } from "./agentSessions";
 
 export const VAULT_NAME = "Nightdokk-Vault";
 
@@ -78,7 +79,7 @@ export const INITIAL_LIMITS: ProviderLimit[] = [
   },
 ];
 
-export const INITIAL_RUNS: Run[] = [...ORCHESTRATOR_RUNS, ...JOB_RUNS, ...CREATED_RUNS, ...PLANNING_RUNS, ...CONFLICT_RUNS, ...LIMIT_RUNS, ...EXTERNAL_SESSIONS, ...PAST_RUNS];
+export const INITIAL_RUNS: Run[] = withAgentSessions([...ORCHESTRATOR_RUNS, ...JOB_RUNS, ...CREATED_RUNS, ...PLANNING_RUNS, ...CONFLICT_RUNS, ...LIMIT_RUNS, ...EXTERNAL_SESSIONS, ...PAST_RUNS]);
 
 export const INITIAL_INBOX: InboxItem[] = [
   { id: "inb-1", text: "Add keyboard shortcut (Cmd+K) for quick feature-flag toggle in dev mode", projectId: "nightdokk", createdMinAgo: 25 },
@@ -146,11 +147,11 @@ const STORY_TASKS: readonly Omit<BoardTask, "boardId">[] = [
   { id: "tsk-15", key: "ND-22", parentId: "st-6", title: "Status filter chips for Obsidian notes", priority: null, waitsFor: [], work: { kind: "human", column: "done" } },
   { id: "tsk-16", key: "ND-23", parentId: "st-6", title: "Track tag recurrence after prevention measure", priority: "P2", waitsFor: [], work: { kind: "human", column: "doing" } },
   { id: "tsk-17", key: "ND-24", parentId: "st-6", title: "Link knowledge notes to run artifacts", priority: null, waitsFor: ["tsk-15"], work: { kind: "human", column: "backlog" } },
-  { id: "tsk-18", key: "ND-26", parentId: "st-7", title: "Verify VACUUM INTO under concurrent writers", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-102" } },
+  { id: "tsk-18", key: "ND-26", parentId: "st-7", title: "Verify VACUUM INTO under concurrent writers", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "session-57" } },
   { id: "tsk-19", key: "ND-27", parentId: "st-7", title: "Audit container mount exclusions", priority: "P1", waitsFor: [], work: { kind: "human", column: "ready" } },
   { id: "tsk-5", key: "GC-5", parentId: "st-2", title: "Reject mixed-currency CSV rows", priority: "P0", waitsFor: [], work: { kind: "agent", runId: "run-103" } },
   { id: "tsk-20", key: "ND-33", parentId: "st-9", title: "Unify hover colors on secondary buttons", priority: "P4", waitsFor: [], work: { kind: "agent", runId: "run-110" } },
-  { id: "tsk-21", key: "OA-3", parentId: "st-8", title: "Tune chime envelope to prevent clipping", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-101" } },
+  { id: "tsk-21", key: "OA-3", parentId: "st-8", title: "Tune chime envelope to prevent clipping", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "session-41" } },
   { id: "tsk-22", key: "OA-4", parentId: "st-8", title: "Debounce rapid notification bursts", priority: "P2", waitsFor: [], work: { kind: "agent", runId: "run-108" } },
   { id: "tsk-23", key: "OA-5", parentId: "st-8", title: "Add volume slider to chime settings", priority: "P3", waitsFor: [], work: { kind: "agent", runId: "run-109" } },
   { id: "tsk-24", key: "OA-6", parentId: "st-8", title: "Fade out long chimes", priority: null, waitsFor: [], work: { kind: "agent", runId: "run-121" } },

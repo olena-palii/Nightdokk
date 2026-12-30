@@ -23,7 +23,7 @@ describe('AgentsManagerBot', () => {
     expect(screen.getByText('15 need you')).toBeInTheDocument();
 
     askSuggested('Costs');
-    expect(screen.getByText(/Close to its limit: run-102/)).toBeInTheDocument();
+    expect(screen.getByText(/Close to its limit: session-57/)).toBeInTheDocument();
 
     ask('pause');
     expect(screen.getByText(/Open a run first, or name it/)).toBeInTheDocument();
@@ -72,12 +72,12 @@ describe('AgentsManagerBot', () => {
   });
 
   it('pauses and resumes the open run', () => {
-    renderBot('run-102');
+    renderBot('session-57');
     ask('pause');
-    expect(screen.getByText(/Paused run-102/)).toBeInTheDocument();
+    expect(screen.getByText(/Paused session-57/)).toBeInTheDocument();
     ask('pause');
-    expect(screen.getByText(/run-102 is not running/)).toBeInTheDocument();
+    expect(screen.getByText(/session-57 is not running/)).toBeInTheDocument();
     ask('resume');
-    expect(screen.getByText('run-102 is running again.')).toBeInTheDocument();
+    expect(screen.getByText('session-57 is running again.')).toBeInTheDocument();
   });
 });

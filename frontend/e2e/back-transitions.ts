@@ -21,7 +21,14 @@ export const backTransitions: Transition[] = [
     to: 'library',
     back: 'Agents',
   },
-  { from: 'sessions/active', leave: button(/^#\d+$/), to: 'run', back: 'Sessions' },
+  { from: 'sessions/active/session-111/chat', leave: button('run-103'), to: 'run', back: 'Sessions' },
+  { from: 'run/run-103/effort', leave: link('session-111'), to: 'run', back: 'Run' },
+  {
+    from: 'run/session-111',
+    leave: (page: Page) => page.locator('.run-head-bar').getByRole('link', { name: 'run-103' }),
+    to: 'run',
+    back: 'Run',
+  },
   { from: 'sessions/archived/desk-2c18/chat', leave: button('Full view'), to: 'run', back: 'Sessions' },
   {
     from: 'sessions/active',

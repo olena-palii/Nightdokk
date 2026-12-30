@@ -8,6 +8,7 @@ export interface ComposerMode {
   answering: boolean;
   pending: boolean;
   running: boolean;
+  finished: boolean;
   ready: boolean;
 }
 
@@ -21,12 +22,14 @@ interface ComposerProps {
   onSend: (interrupt: boolean) => string | null;
 }
 
-function boxText(runId: string, author: string, { answering, running }: ComposerMode) {
-  if (answering) return { label: `Reply to ${runId}`, placeholder: 'Write your answer…' };
-  return {
-    label: `Message ${author}`,
-    placeholder: running ? 'Send a correction or ask a question…' : 'Queue instructions for when the agent runs…',
-  };
+function placeholderText({ running, finished }: ComposerMode): string {
+  if (running) return 'Send a correction or ask a question…';
+  return finished ? 'Write your next message…' : 'Queue instructions for when the agent runs…';
+}
+
+function boxText(runId: string, author: string, mode: ComposerMode) {
+  if (mode.answering) return { label: `Reply to ${runId}`, placeholder: 'Write your answer…' };
+  return { label: `Message ${author}`, placeholder: placeholderText(mode) };
 }
 
 function ComposerButtons({
@@ -40,7 +43,7 @@ function ComposerButtons({
   onToggleCorrection: (correction: boolean) => void;
   onSend: (interrupt: boolean) => void;
 }) {
-  const { answering, pending, running, ready } = mode;
+  const { answering, pending, running, finished, ready } = mode;
   return (
     <>
       {pending && (
@@ -55,7 +58,7 @@ function ComposerButtons({
       )}
       <Button size="sm" variant="primary" disabled={!ready} onClick={() => onSend(false)}>
         <Send size={14} />
-        {answering ? 'Reply' : running ? 'Send' : 'Queue'}
+        {answering ? 'Reply' : running || finished ? 'Send' : 'Queue'}
       </Button>
     </>
   );

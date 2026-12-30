@@ -31,16 +31,23 @@ function RequestActions({ call, onDecide }: { call: ToolCall; onDecide: DecideCa
   );
 }
 
+function elsewhere(origin: SessionOrigin): string {
+  const place = origin === 'nightdokk' ? 'the session' : ORIGIN_LABEL[origin];
+  return `Answer it in ${place}; Nightdokk only shows this session.`;
+}
+
 export function ApprovalPrompt({
   call,
   command,
   onDecide,
   origin = 'nightdokk',
+  note,
 }: {
   call: ToolCall;
   command: string;
   onDecide?: DecideCall;
   origin?: SessionOrigin;
+  note?: string;
 }) {
   if (call.status === 'awaiting_approval') {
     return (
@@ -52,9 +59,7 @@ export function ApprovalPrompt({
         {origin === 'nightdokk' && onDecide ? (
           <RequestActions call={call} onDecide={onDecide} />
         ) : (
-          <p className="text-style-caption">
-            Answer it in {origin === 'nightdokk' ? 'the session' : ORIGIN_LABEL[origin]}; Nightdokk only shows this session.
-          </p>
+          <p className="text-style-caption">{note ?? elsewhere(origin)}</p>
         )}
       </Panel>
     );

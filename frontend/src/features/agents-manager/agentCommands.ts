@@ -26,7 +26,7 @@ interface TargetContext extends AgentsContext {
   command: RegExpExecArray | null;
 }
 
-const COMMAND_RE = /^(reply|log issue|request changes)(?:\s+(run-\d+))?:\s*(.+)$/is;
+const COMMAND_RE = /^(reply|log issue|request changes)(?:\s+((?:run|session)-\d+))?:\s*(.+)$/is;
 
 function sendReply(run: Run, text: string, actions: AgentActions): string {
   if (run.status.state !== 'waiting_input') return `${run.id} is not waiting for an answer.`;
@@ -72,7 +72,7 @@ function resume(run: Run, actions: AgentActions): string {
 function pauseResumeReply(prompt: Prompt, ctx: TargetContext): string | null {
   const action = /^(pause|resume)\b/.exec(prompt.lower)?.[1];
   if (!action) return null;
-  if (!ctx.run) return `Open a run first, or name it: "${action} run-102".`;
+  if (!ctx.run) return `Open a run first, or name it: "${action} session-57".`;
   return action === 'pause' ? pause(ctx.run, ctx.actions) : resume(ctx.run, ctx.actions);
 }
 
@@ -101,7 +101,7 @@ function fallbackReply({ run, visibleRuns }: TargetContext): string {
 export function agentsReply(text: string, ctx: AgentsContext): string {
   const prompt = readPrompt(text);
   const command = COMMAND_RE.exec(prompt.text);
-  const mentionedId = command ? command[2]?.toLowerCase() : /\brun-\d+\b/.exec(prompt.lower)?.[0];
+  const mentionedId = command ? command[2]?.toLowerCase() : /\b(?:run|session)-\d+\b/.exec(prompt.lower)?.[0];
   const mentionedRun = ctx.visibleRuns.find((run) => run.id === mentionedId);
   if (mentionedId && !mentionedRun) return `I can't find ${mentionedId} in the selected projects.`;
   return firstReply(

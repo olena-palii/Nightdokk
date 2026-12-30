@@ -1,8 +1,9 @@
 import type { Run } from './types';
 
-type RoleFields = Pick<Run, 'category' | 'stage' | 'status'>;
+type RoleFields = Pick<Run, 'agentOf' | 'category' | 'stage' | 'status'>;
 
-export function runRole({ category, stage, status }: RoleFields): 'Manager' | 'Reviewer' | null {
+export function runRole({ agentOf, category, stage, status }: RoleFields): 'Manager' | 'Reviewer' | null {
+  if (agentOf) return null;
   if (category === 'manager') return 'Manager';
   return stage === 'review' && status.state !== 'completed' ? 'Reviewer' : null;
 }

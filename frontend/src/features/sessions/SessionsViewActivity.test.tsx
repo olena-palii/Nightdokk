@@ -32,18 +32,10 @@ describe('SessionsView activity', () => {
   });
 
   it('always shows identity and telemetry in session chat', () => {
-    renderView('run-102');
+    renderView('session-57');
     const header = within(screen.getByLabelText('Current agent'));
     expect(header.getByText('Opus 5.6')).toBeVisible();
     expect(header.getByText('37% context')).toBeVisible();
     expect(header.getByText(/88k · \$0.52/)).toBeVisible();
-  });
-
-  it('omits orchestrator stages from Sessions', () => {
-    renderView('run-104');
-    const header = screen.getByLabelText('Current agent');
-    expect(header).toHaveTextContent('68% context');
-    expect(header).not.toHaveTextContent('Refactor');
-    expect(header).not.toHaveTextContent('Implement');
   });
 });

@@ -6,7 +6,7 @@ const HEADS = [
   { id: 'run-109', state: 'queued', agent: 'Low cost', line: /waiting for a free worker/, status: /Queued/ },
   { id: 'run-108', state: 'failed', agent: 'Standard', line: /ran out of memory/, status: /Round \d+ \/ \d+ · Failed/ },
   {
-    id: 'run-101',
+    id: 'session-41',
     state: 'paused at a limit',
     agent: 'Standard',
     line: /paused on the Codex quota/,

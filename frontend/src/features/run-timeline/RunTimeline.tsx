@@ -17,6 +17,8 @@ import {
 import { formatMinutes, formatStepUsage, formatUsage, runTimeline, runTotals, type TimelineEvent } from '@/domain/format';
 import { ModelEffort } from '@/features/agent-identity/AgentIdentity';
 import { STAGE_LABELS } from '@/domain/stages';
+import { sessionOfStep } from '@/domain/agentSessions';
+import { RecordLink } from '@/features/linked-text/LinkedText';
 import { type Run, type StepState } from '@/domain/types';
 import { EmptyState, InProgressIcon, cx } from '@/ui';
 
@@ -88,12 +90,18 @@ function StepHeading({ step, look }: { step: Step; look: StepLook }) {
   );
 }
 
-function StepDetails({ runId, step, start, look }: { runId: string; step: Step; start: number; look: StepLook }) {
+function StepDetails({ run, step, start, look }: { run: Run; step: Step; start: number; look: StepLook }) {
+  const session = sessionOfStep(run, step.id);
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-style-caption tabular-nums">
       <ModelEffort step={step} />
       {step.agent && (
-        <span>· {step.state === 'pending' ? <DefinitionLink name={step.agent} /> : <StepAgent name={step.agent} runId={runId} />}</span>
+        <span>· {step.state === 'pending' ? <DefinitionLink name={step.agent} /> : <StepAgent name={step.agent} runId={run.id} />}</span>
+      )}
+      {session && (
+        <span>
+          · <RecordLink to={{ page: 'run', runId: session, tab: null }}>{session}</RecordLink>
+        </span>
       )}
       <span className={cx('ml-auto capitalize', look.text)}>{look.state}</span>
       {step.state !== 'pending' && (
@@ -170,7 +178,7 @@ function RunSteps({ run }: { run: Run }) {
           return (
             <li key={`${run.id}-${step.id}`} className="space-y-1.5">
               <StepHeading step={step} look={look} />
-              <StepDetails runId={run.id} step={step} start={start} look={look} />
+              <StepDetails run={run} step={step} start={start} look={look} />
               <StepBar step={step} start={start} look={look} pct={pct} />
               <StepSkills run={run} step={step} />
             </li>

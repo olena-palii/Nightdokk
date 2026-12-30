@@ -5,8 +5,8 @@ import { PrototypeStoreProvider } from '@/prototype/store';
 import { stubObjectUrls } from '@/test/objectUrls';
 import { RunChat } from './RunChat';
 
-const found = INITIAL_RUNS.find(({ id }) => id === 'run-102');
-if (!found) throw new Error('run-102 is missing');
+const found = INITIAL_RUNS.find(({ id }) => id === 'session-57');
+if (!found) throw new Error('session-57 is missing');
 const run = found;
 
 function renderChat() {

@@ -1,4 +1,7 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { agentSessionRuns } from '@/domain/agentSessions';
+import { lastSessionNumber, sessionId } from '@/domain/sessionIds';
+import { canArchive, canWrite, stopsOnArchive } from '@/domain/sessions';
 import { isReadyForYou } from '@/domain/attention';
 import { continuePastLimit } from '@/domain/limits';
 import { reported } from '@/domain/runReports';
@@ -65,7 +68,7 @@ function useRunConversation(setRuns: Setter<Run[]>) {
       if (!text.trim() && !files.length) return;
       const at = new Date().toTimeString().slice(0, 8);
       setRuns((previous) =>
-        previous.map((run) => (run.id === runId && canCancelRun(run) ? withMessage(run, { text, files, interrupt, at }) : run)),
+        previous.map((run) => (run.id === runId && canWrite(run) ? withMessage(run, { text, files, interrupt, at }) : run)),
       );
     },
     [setRuns],
@@ -117,36 +120,45 @@ function useRunConversation(setRuns: Setter<Run[]>) {
   );
 }
 
-function useRunControls(setRuns: Setter<Run[]>) {
+function cancelled(run: Run, now = 'Cancelled by you'): Run {
+  return {
+    ...reported(run, 'cancel'),
+    status: { state: 'cancelled' },
+    planning: undefined,
+    stream: settleMessages(run, 'cancelled'),
+    now,
+    question: null,
+    updatedMinAgo: 0,
+    steps: run.steps.map((step) => (step.state === 'running' || step.state === 'waiting' ? { ...step, state: 'cancelled' } : step)),
+    events: [...run.events, { atMin: elapsedMinutes(run), kind: 'cancel', label: now }],
+  };
+}
+
+function archived(run: Run): Run {
+  const closed = stopsOnArchive(run) ? cancelled(run, 'Stopped when you archived it') : run;
+  return { ...closed, archived: true, updatedMinAgo: 0, stream: settleMessages(closed, 'cancelled') };
+}
+
+function useArchiving(setRuns: Setter<Run[]>) {
+  return useCallback(
+    (runId: string) => setRuns((previous) => previous.map((run) => (run.id === runId && canArchive(run) ? archived(run) : run))),
+    [setRuns],
+  );
+}
+
+function useRunControls(setRuns: Setter<Run[]>, nextSessionId: () => string) {
   const cancelRun = useCallback(
-    (runId: string) =>
-      setRuns((previous) =>
-        previous.map((run): Run => {
-          if (run.id !== runId || !canCancelRun(run)) return run;
-          const now = 'Cancelled by you';
-          return {
-            ...reported(run, 'cancel'),
-            status: { state: 'cancelled' },
-            planning: undefined,
-            stream: settleMessages(run, 'cancelled'),
-            now,
-            question: null,
-            updatedMinAgo: 0,
-            steps: run.steps.map((step) => (step.state === 'running' || step.state === 'waiting' ? { ...step, state: 'cancelled' } : step)),
-            events: [...run.events, { atMin: elapsedMinutes(run), kind: 'cancel', label: now }],
-          };
-        }),
-      ),
+    (runId: string) => setRuns((previous) => previous.map((run) => (run.id === runId && canCancelRun(run) ? cancelled(run) : run))),
     [setRuns],
   );
 
   const startRun = useCallback(
     (input: NewRunInput) => {
-      const runId = `run-${String(Date.now())}`;
+      const runId = input.kind === 'job' ? nextSessionId() : `run-${String(Date.now())}`;
       setRuns((previous) => [...previous, runFromInput(input, runId)]);
       return runId;
     },
-    [setRuns],
+    [setRuns, nextSessionId],
   );
 
   const pauseRun = useCallback(
@@ -213,9 +225,20 @@ function useRunControls(setRuns: Setter<Run[]>) {
 
 export function useMockRuns(initialRuns: Run[]) {
   const [runs, setRuns] = useState<Run[]>(initialRuns);
+  const agentSessions = useMemo(() => agentSessionRuns(runs), [runs]);
+  const lastNumber = useRef<number | null>(null);
+  const nextSessionId = useCallback(() => {
+    lastNumber.current ??= lastSessionNumber([...initialRuns, ...agentSessionRuns(initialRuns)].map(({ id }) => id));
+    lastNumber.current += 1;
+    return sessionId(lastNumber.current);
+  }, [initialRuns]);
   const conversation = useRunConversation(setRuns);
-  const controls = useRunControls(setRuns);
+  const controls = useRunControls(setRuns, nextSessionId);
   const plans = usePlanDecisions(setRuns);
-  const store = useMemo<RunsStore>(() => ({ runs, ...conversation, ...controls, ...plans }), [runs, conversation, controls, plans]);
-  return { store, setRuns };
+  const archiveRun = useArchiving(setRuns);
+  const store = useMemo<RunsStore>(
+    () => ({ runs, agentSessions, archiveRun, ...conversation, ...controls, ...plans }),
+    [runs, agentSessions, archiveRun, conversation, controls, plans],
+  );
+  return { store, setRuns, nextSessionId };
 }

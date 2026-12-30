@@ -13,6 +13,7 @@ import { QuickDecision } from '@/features/quick-decision/QuickDecision';
 import { limitPrompt } from '@/domain/limits';
 import { RunSections } from './RunSections';
 import { CancelRunButton } from './CancelRunButton';
+import { ArchiveSessionButton } from './ArchiveSessionButton';
 
 export interface RunDetailPanelProps {
   run: Run;
@@ -42,6 +43,7 @@ export function RunDetailPanel({
         <>
           <PauseButton run={run} />
           <CancelRunButton key={run.id} run={run} />
+          <ArchiveSessionButton key={`archive-${run.id}`} run={run} />
           <Button variant="secondary" size="sm" className="no-split:hidden" onClick={onOpenFullPage}>
             Full view
           </Button>

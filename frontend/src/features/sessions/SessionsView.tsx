@@ -30,6 +30,7 @@ const FILTERS: readonly { value: SessionFilter; label: string }[] = [
   { value: 'working', label: 'Internal' },
   { value: 'external', label: 'External' },
   { value: 'blind_test', label: 'Blind tests' },
+  { value: 'orchestrator', label: 'Orchestrator' },
 ];
 
 function emptyMessage(term: string, filter: SessionFilter, tab: SessionTab): string {
@@ -38,7 +39,9 @@ function emptyMessage(term: string, filter: SessionFilter, tab: SessionTab): str
 }
 
 function matches(run: Run, term: string): boolean {
-  return [run.id, run.title, run.branch, run.worktree, runStatus(run).label].some((value) => value.toLowerCase().includes(term));
+  return [run.id, run.title, run.branch, run.worktree, run.agentOf?.runId ?? '', runStatus(run).label].some((value) =>
+    value.toLowerCase().includes(term),
+  );
 }
 
 function useSessionFilter(openRun: Run | null) {
@@ -48,7 +51,7 @@ function useSessionFilter(openRun: Run | null) {
   const [seenId, setSeenId] = useState(openId);
   if (seenId !== openId) {
     setSeenId(openId);
-    if (openKind && filter !== 'all') setFilter(openKind);
+    if (openKind && (filter !== 'all' || openKind === 'orchestrator')) setFilter(openKind);
   }
   return [filter, setFilter] as const;
 }
@@ -63,15 +66,15 @@ export function SessionsView({
   onOpenFullPage,
   onCreated,
 }: SessionsViewProps) {
-  const { visibleRuns, startRun } = useVisibleRuns();
+  const { visibleRuns, visibleAgentSessions, startRun } = useVisibleRuns();
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
   const [uncommittedRunId, setUncommittedRunId] = useState<string | null>(null);
 
-  const sessions = visibleRuns.filter((run) => sessionKind(run) !== null);
+  const sessions = [...visibleRuns, ...visibleAgentSessions].filter((run) => sessionKind(run) !== null);
   const selectedRun = sessions.find((run) => run.id === selectedRunId) ?? null;
   const [filter, setFilter] = useSessionFilter(selectedRun);
-  const chosen = sessions.filter((run) => filter === 'all' || sessionKind(run) === filter);
+  const chosen = sessions.filter((run) => (filter === 'all' ? sessionKind(run) !== 'orchestrator' : sessionKind(run) === filter));
   const inTab = (id: SessionTab) => chosen.filter((run) => sessionTab(run) === id);
   const term = query.trim().toLowerCase();
   const displayedRuns = inTab(tab)

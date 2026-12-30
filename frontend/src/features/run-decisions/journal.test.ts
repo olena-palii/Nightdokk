@@ -40,7 +40,7 @@ describe('the written journals', () => {
 
 describe('runJournal', () => {
   it('derives a journal for a run with no written one and adds the issues nobody linked', () => {
-    const entries = runJournal(seed('run-101'), INITIAL_ISSUES, RUN_JOURNALS['run-101']);
+    const entries = runJournal(seed('session-41'), INITIAL_ISSUES, RUN_JOURNALS['session-41']);
     expect(entries.map(({ kind, what }) => `${kind}: ${what}`)).toEqual([
       'decision: Sent the work back from Verify to Implement',
       'decision: Sent the work back from Verify to Implement',

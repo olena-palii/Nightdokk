@@ -24,14 +24,15 @@ function duration(seconds: number | undefined) {
 export interface ActivityAnswers {
   onDecide?: DecideCall;
   origin?: SessionOrigin;
+  note?: string;
 }
 
-export function ToolCallBlock({ event, onDecide, origin }: { event: ToolEvent } & ActivityAnswers) {
+export function ToolCallBlock({ event, onDecide, origin, note }: { event: ToolEvent } & ActivityAnswers) {
   const call = event.call ?? { id: `${event.at}-${event.kind}`, status: 'done' };
   return (
     <div className="space-y-1.5">
       <ToolCallSummary event={event} call={call} />
-      <ApprovalPrompt call={call} command={event.text} onDecide={onDecide} origin={origin} />
+      <ApprovalPrompt call={call} command={event.text} onDecide={onDecide} origin={origin} note={note} />
     </div>
   );
 }
