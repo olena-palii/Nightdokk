@@ -21,6 +21,7 @@ function toStoryRefusal(task: BoardTask, { tasks, stories, issueLinked }: Ticket
   const story = stories.find(({ id }) => id === task.storyId);
   if (story) return `${task.key} is part of ${story.key}. Take it out of that story first.`;
   if (task.work.kind === 'agent') return `An agent works on ${task.key}, so it stays a task.`;
+  if (task.work.kind === 'to_start') return `${task.key} is assigned to an agent. Assign it to yourself first.`;
   if (task.waitsFor.length > 0 || dependents(task, tasks).length > 0) {
     return `Only tasks wait for each other. Remove what ${task.key} depends on and blocks first.`;
   }

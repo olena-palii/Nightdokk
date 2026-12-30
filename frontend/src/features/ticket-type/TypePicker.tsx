@@ -17,7 +17,7 @@ export function TypePicker({ type, types, fixedBecause, title, iconOnly = false,
   if (types.length < 2) {
     return (
       <span title={fixedBecause ?? undefined} className="inline-flex shrink-0 items-center gap-1.5 text-style-body">
-        <TypeIcon type={type} />
+        <TypeIcon type={type} title={fixedBecause ?? undefined} />
         {iconOnly ? null : LABELS[type]}
       </span>
     );

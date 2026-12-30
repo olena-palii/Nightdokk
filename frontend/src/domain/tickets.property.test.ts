@@ -1,7 +1,8 @@
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
+import { relatedTickets, relationRefusal } from './dependencies';
 import { described, descriptionOf, isTask, possibleTypes, retyped, storyRefusal, ticketType, typeRefusal } from './tickets';
-import { taskTypes, type BoardTask, type Story } from './types';
+import { taskTypes, type BoardTask, type Story, type Ticket } from './types';
 
 const details = fc.record(
   {
@@ -24,6 +25,7 @@ const task: BoardTask = {
 };
 const inStory: BoardTask = { ...task, storyId: 'story' };
 const ofAgent: BoardTask = { ...task, work: { kind: 'agent', runId: 'run' } };
+const assigned: BoardTask = { ...task, work: { kind: 'to_start' } };
 const waiting: BoardTask = { ...task, waitsFor: ['other'] };
 const story: Story = { id: 'story', key: 'T-2', boardId: 'board', title: 'Story' };
 const free = { tasks: [task], stories: [story], issueLinked: false };
@@ -47,6 +49,7 @@ it('lets a task become a story only when nothing depends on it being a task', ()
   expect(typeRefusal(inStory, 'bug', free)).toBeNull();
   expect(typeRefusal(inStory, 'story', free)).toContain('part of T-2');
   expect(typeRefusal(ofAgent, 'story', free)).toContain('An agent works on T-1');
+  expect(typeRefusal(assigned, 'story', free)).toContain('T-1 is assigned to an agent');
   expect(typeRefusal(waiting, 'story', free)).toContain('Only tasks wait');
   expect(typeRefusal(task, 'story', { ...free, tasks: [task, other] })).toContain('Only tasks wait');
   expect(typeRefusal(task, 'story', { ...free, issueLinked: true })).toContain('fixes an issue');
@@ -63,6 +66,32 @@ it('offers only the types that a ticket can have now', () => {
   expect(possibleTypes(inStory, free)).toEqual(['task', 'bug']);
   expect(possibleTypes(story, free)).toEqual(['task', 'bug', 'story']);
   expect(possibleTypes(story, { ...free, tasks: [inStory] })).toEqual(['story']);
+});
+
+it('tells a story from a task, also when the task has no type yet', () => {
+  const bug: BoardTask = { ...task, type: 'bug' };
+  expect([isTask(task), ticketType(task), ticketType(bug)]).toEqual([true, 'task', 'bug']);
+  expect([isTask(story), ticketType(story)]).toEqual([false, 'story']);
+});
+
+it('finds every relation from both tickets, and refuses only those that exist', () => {
+  const ids = ['a', 'b', 'c', 'd'];
+  const links = fc.array(fc.tuple(fc.constantFrom(...ids), fc.constantFrom(...ids)).filter(([from, to]) => from !== to));
+  fc.assert(
+    fc.property(links, fc.constantFrom(...ids), fc.constantFrom(...ids), (pairs, from, to) => {
+      const tickets = ids.map((id): Ticket => ({
+        ...story,
+        id,
+        key: id,
+        relatedTo: pairs.filter(([start]) => start === id).map(([, end]) => end),
+      }));
+      const ticket = (id: string) => tickets[ids.indexOf(id)] as Ticket;
+      const linked = pairs.some((pair) => pair.includes(from) && pair.includes(to));
+      const related = (id: string) => relatedTickets(ticket(id), tickets).map((other) => other.id);
+      if (from !== to) expect([related(from).includes(to), related(to).includes(from)]).toEqual([linked, linked]);
+      expect(relationRefusal(ticket(from), ticket(to), tickets) === null).toBe(from !== to && !linked);
+    }),
+  );
 });
 
 it('keeps every changed text of a description, and none that repeats the text before it', () => {
