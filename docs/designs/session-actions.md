@@ -96,6 +96,10 @@ What is kept when no agent works:
 | Not archived | Stopped, and removed later | Kept. A message or a resume starts a new container that continues with both |
 | Archived | Stopped, and removed later | Not needed for this session any more, so the files can be deleted |
 
+The project files are in a folder on your disk, not in the container. So a new container finds them as they were left, also the changes that are not committed.
+
+No other session uses the folder of a session in which you talk to an agent directly. The agents of a run work on the same change, so they share one folder and take turns. The coordinator can only read it. When a work agent is called again, it may find changes that another agent of its run made meanwhile.
+
 What an agent had only inside the container, such as a program it installed or a server it started, is gone when the container stops.
 
 ### Rules
@@ -111,6 +115,7 @@ What an agent had only inside the container, such as a program it installed or a
 | Only the one who started a session archives it | An agent does not know whether you or a review will ask for more |
 | After a restart, the executor first looks for a container with the number of the waiting action | That agent already has the message, so it must not be sent again |
 | A container is created first and started in a second step | A start that Podman finishes late can still be prevented |
+| In a run, the next agent that can write starts only when the container of the previous one has stopped | Two agents could otherwise change the same files at the same time |
 | Every call to Podman has a time limit | A call that never answers would stop the executor for ever |
 
 The last two are already built.
@@ -142,27 +147,30 @@ After every step, in the database and in Podman's list of labelled containers:
 5. If the latest action of a session is a cancel, it is waiting or the session is Cancelled.
 6. An accepted archive is waiting until it is carried out, and then the session is archived.
 7. If a run is Done or Cancelled, each of its sessions got an archive.
+8. A folder with project files belongs to one session, or to the sessions of one run.
+9. At most one running container can write to such a folder.
 
 At every call to Podman:
 
-8. No message is given to an agent a second time.
-9. If a session already has a conversation, each new container continues that conversation.
-10. The containers of one session are changed one at a time.
-11. The container of a Working session is stopped only if that session has a waiting action.
+10. No message is given to an agent a second time.
+11. If a session already has a conversation, each new container continues that conversation.
+12. Each new container of a session gets the same folder with project files as the one before.
+13. The containers of one session are changed one at a time.
+14. The container of a Working session is stopped only if that session has a waiting action.
 
 At every change of a session:
 
-12. An archived session does not change.
-13. A session becomes Done only if its container was started.
-14. A session is archived only by the one who started it.
+15. An archived session does not change.
+16. A session becomes Done only if its container was started.
+17. A session is archived only by the one who started it.
 
 When Podman and the database answer again and every executor has stopped working:
 
-15. No session has a waiting action.
+18. No session has a waiting action.
 
 ### How they are checked
 
-One property test runs the real code with a real database, a fake Podman, and a fake agent. It does random actions in a random order, lets calls fail or answer late, and restarts the system in between. The fake Podman writes down every call, with the conversation that the container was told to continue. After every step the test checks 1 to 14. At the end it stops the failures, lets the executors finish, and checks 15.
+One property test runs the real code with a real database, a fake Podman, and a fake agent. It does random actions in a random order, lets calls fail or answer late, and restarts the system in between. The fake Podman writes down every call, with the conversation that the container was told to continue, its folder, and whether it can write there. After every step the test checks 1 to 17. At the end it stops the failures, lets the executors finish, and checks 18.
 
 Other tests do not repeat these checks. When the property test fails, it prints a short list of steps that breaks a guarantee.
 
@@ -198,6 +206,7 @@ Other tests do not repeat these checks. When the property test fails, it prints 
 - The sessions of a run stay open until the run is over, and all of them are archived then
 - After a cancel or a failure, you can write to the agent again
 - An agent that works is stopped when you archive its session
+- A change that is not committed is still there after a reply, a pause, a cancel, and a restart
 - The property test checks all guarantees
 - No code outside the executor starts, stops, or removes a container of a session
 
