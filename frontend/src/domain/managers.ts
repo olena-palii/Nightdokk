@@ -83,12 +83,18 @@ export interface ManagerProfile extends ManagerSettings {
   actions: readonly ManagerAction[];
 }
 
+export interface BoardLead {
+  boardId: string;
+  from: string;
+  to: string | null;
+}
+
 export interface Manager {
   id: string;
   name: string;
   emoji: string;
   projectId: string | null;
-  boardIds: readonly string[];
+  boards: readonly BoardLead[];
   goal: string;
   profile: string;
   overrides: Partial<ManagerSettings>;

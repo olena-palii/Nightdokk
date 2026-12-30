@@ -1,23 +1,22 @@
 import { useState, type ReactNode } from 'react';
 import { dayHeading } from '@/domain/runDays';
-import type { Ticket } from '@/domain/types';
 import type { WorkPlan } from '@/domain/workPlan';
 import { Part } from '@/features/page-part/Part';
-import { PlanTable } from '@/features/plan-table/PlanTable';
+import { PlanTable, type PlanTableRow } from '@/features/plan-table/PlanTable';
 import { Button } from '@/ui';
-import { usePlanRow } from './usePlanRow';
+import { usePlanRows } from './usePlanRows';
 
-function PlanPart({ title, note, tickets }: { title: string; note?: ReactNode; tickets: readonly Ticket[] }) {
-  const rowOf = usePlanRow();
-  if (tickets.length === 0) return null;
+function PlanPart({ title, note, rows }: { title: string; note?: ReactNode; rows: readonly PlanTableRow[] }) {
+  if (rows.length === 0) return null;
   return (
     <Part title={title} note={note}>
-      <PlanTable label={`Tickets: ${title}`} rows={tickets.map(rowOf)} />
+      <PlanTable label={`Tickets: ${title}`} rows={rows} />
     </Part>
   );
 }
 
 function DoneDays({ done }: Pick<WorkPlan, 'done'>) {
+  const { rowOfDone } = usePlanRows();
   const [shown, setShown] = useState(false);
   const count = done.reduce((sum, { items }) => sum + items.length, 0);
   if (count === 0) return null;
@@ -29,7 +28,7 @@ function DoneDays({ done }: Pick<WorkPlan, 'done'>) {
       {shown
         ? done.map(({ day, items }) => {
             const { name, date } = dayHeading(day);
-            return <PlanPart key={day} title={`Done: ${name}, ${date}`} tickets={items} />;
+            return <PlanPart key={day} title={`Done: ${name}, ${date}`} rows={items.map(rowOfDone)} />;
           })
         : null}
     </div>
@@ -37,18 +36,19 @@ function DoneDays({ done }: Pick<WorkPlan, 'done'>) {
 }
 
 export function WorkPlanView({ plan, startNote }: { plan: WorkPlan; startNote?: ReactNode }) {
+  const { rowOf } = usePlanRows();
   return (
     <>
       <DoneDays done={plan.done} />
-      <PlanPart title="In progress" tickets={plan.inProgress} />
-      <PlanPart title="Can start" note={startNote} tickets={plan.canStart} />
+      <PlanPart title="In progress" rows={plan.inProgress.map(rowOf)} />
+      <PlanPart title="Can start" note={startNote} rows={plan.canStart.map(rowOf)} />
       {plan.next.map((tickets, index) => (
-        <PlanPart key={index} title={`Next, step ${String(index + 1)}`} tickets={tickets} />
+        <PlanPart key={index} title={`Next, step ${String(index + 1)}`} rows={tickets.map(rowOf)} />
       ))}
       <PlanPart
         title="Needs a decision"
         note={'These wait for a ticket closed as "Won\'t do". Remove the dependency, or close them too.'}
-        tickets={plan.stuck}
+        rows={plan.stuck.map(rowOf)}
       />
     </>
   );

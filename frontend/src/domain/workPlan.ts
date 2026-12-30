@@ -1,12 +1,18 @@
-import { byPriority } from './priority';
+import { byPriority, comparePriority } from './priority';
 import { groupByDay } from './runDays';
 import { isStartColumn } from './tasks';
 import type { TicketBook } from './ticketBook';
 import { isWontDo } from './tickets';
-import type { BoardColumn, Ticket } from './types';
+import { dayOf } from './today';
+import type { BoardColumn, StatusChange, Ticket } from './types';
+
+export interface DoneTicket {
+  ticket: Ticket;
+  change: StatusChange;
+}
 
 export interface WorkPlan {
-  done: readonly { day: string; items: readonly Ticket[] }[];
+  done: readonly { day: string; items: readonly DoneTicket[] }[];
   inProgress: readonly Ticket[];
   canStart: readonly Ticket[];
   next: readonly (readonly Ticket[])[];
@@ -30,23 +36,32 @@ export function plannedSteps(tickets: readonly Ticket[], { columnOf, workBefore 
   return steps;
 }
 
-export function lastMoveTo(column: BoardColumn, { history = [] }: Ticket): string | null {
-  return history.filter(({ to }) => to === column).at(-1)?.at ?? null;
+export function lastMoveTo(column: BoardColumn, { history = [] }: Ticket): StatusChange | null {
+  return history.filter(({ to }) => to === column).at(-1) ?? null;
 }
 
-const doneAt = (ticket: Ticket) => lastMoveTo('done', ticket) ?? '';
-const dayOf = (at: string) => at.split(' ', 1)[0] ?? '';
+function doneTickets(tickets: readonly Ticket[], { columnOf }: Pick<TicketBook, 'columnOf'>): DoneTicket[] {
+  return tickets.flatMap((ticket) => {
+    const change = columnOf(ticket) === 'done' ? lastMoveTo('done', ticket) : null;
+    return change ? [{ ticket, change }] : [];
+  });
+}
 
-export function workPlan(tickets: readonly Ticket[], book: Pick<TicketBook, 'columnOf' | 'partsOf' | 'workBefore'>): WorkPlan {
-  const isRow = (ticket: Ticket) => book.partsOf(ticket).length === 0 || ['review', 'done'].includes(book.columnOf(ticket));
-  const rows = byPriority(tickets.filter(isRow));
+const latestFirst = (a: DoneTicket, b: DoneTicket) =>
+  b.change.at.localeCompare(a.change.at) || comparePriority(a.ticket.priority, b.ticket.priority);
+
+export function workPlan(
+  tickets: readonly Ticket[],
+  book: Pick<TicketBook, 'columnOf' | 'partsOf' | 'workBefore'>,
+  done: readonly DoneTicket[] = doneTickets(tickets, book),
+): WorkPlan {
+  const rows = byPriority(tickets.filter((ticket) => book.partsOf(ticket).length === 0 || book.columnOf(ticket) === 'review'));
   const inColumns = (...columns: BoardColumn[]) => rows.filter((ticket) => columns.includes(book.columnOf(ticket)));
   const steps = plannedSteps(rows, book);
   const waiting = inColumns('backlog');
   const numbers = [...new Set(waiting.map(({ id }) => steps.get(id) ?? NEVER))].filter((step) => step !== NEVER).sort((a, b) => a - b);
-  const finished = [...inColumns('done')].sort((a, b) => doneAt(b).localeCompare(doneAt(a)));
   return {
-    done: groupByDay(finished, (ticket) => dayOf(doneAt(ticket))),
+    done: groupByDay([...done].sort(latestFirst), ({ change }) => dayOf(change.at)),
     inProgress: inColumns('doing', 'review'),
     canStart: inColumns('ready'),
     next: numbers.map((number) => waiting.filter(({ id }) => steps.get(id) === number)),

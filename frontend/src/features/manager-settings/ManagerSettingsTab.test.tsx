@@ -1,6 +1,7 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { BoardEmoji } from '@/features/board-manager/BoardEmoji';
+import { PastManagers } from '@/features/board-manager/PastManagers';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { useBoardsStore } from '@/store/boards';
 import { useManagersStore } from '@/store/managers';
@@ -18,6 +19,7 @@ function renderSettings() {
       <>
         {manager ? <ManagerSettingsTab manager={manager} /> : null}
         <BoardEmoji boardId="brd-4" />
+        <PastManagers boardId="brd-4" />
       </>
     );
   }
@@ -42,4 +44,10 @@ it('leaves a board to the manager that took it, also when the one before comes b
   expect(nameOf('Run reliability')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Restore the manager' }));
   expect([isArchived('brd-1'), isArchived('brd-4')]).toEqual([false, true]);
+  const past = within(screen.getByRole('list', { name: 'Managers before' })).getAllByRole('listitem');
+  expect(past.map(({ textContent }) => textContent)).toEqual([
+    'Second 13 Dec',
+    'Run reliability 5 Dec – 13 Dec',
+    'Inbox images 12 Nov – 20 Nov',
+  ]);
 });

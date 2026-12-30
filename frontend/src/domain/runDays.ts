@@ -1,4 +1,4 @@
-import { dayBefore } from './today';
+import { dayBefore, dayOf } from './today';
 import type { Run } from './types';
 
 const MINUTES_PER_DAY = 1440;
@@ -26,6 +26,11 @@ function weekday(day: string): string {
 export function dayHeading(day: string): { name: string; date: string } {
   const date = new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
   return { name: weekday(day), date };
+}
+
+export function periodLabel(from: string, to: string): string {
+  const [first, last] = [dayHeading(dayOf(from)).date, dayHeading(dayOf(to)).date];
+  return first === last ? first : `${first} – ${last}`;
 }
 
 export function finishClock({ updatedMinAgo }: Pick<Run, 'updatedMinAgo'>): string {

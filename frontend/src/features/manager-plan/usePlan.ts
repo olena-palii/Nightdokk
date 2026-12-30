@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
 import { managerState, type Manager, type ManagerState } from '@/domain/managers';
-import { ticketsOfManager } from '@/domain/managerBoards';
+import { planOfManager } from '@/domain/managerPlan';
 import { taskRun } from '@/domain/tasks';
 import { ticketSignal, type TicketSignal } from '@/domain/ticketSignal';
 import type { Ticket } from '@/domain/types';
-import { workPlan, type WorkPlan } from '@/domain/workPlan';
+import type { WorkPlan } from '@/domain/workPlan';
 import { useTicketBook } from '@/features/ticket-book/useTicketBook';
 import { useBoardsStore } from '@/store/boards';
 import { useDesignsStore } from '@/store/designs';
@@ -25,7 +25,7 @@ export function usePlanOf(): (manager: Manager) => Plan {
   return useMemo(() => {
     const runsById = new Map(runs.map((run) => [run.id, run]));
     return (manager) => {
-      const work = workPlan(ticketsOfManager(manager, { designs, tickets }), book);
+      const work = planOfManager(manager, { designs, tickets }, book);
       const open = [...work.inProgress, ...work.canStart, ...work.next.flat(), ...work.stuck].map((ticket) => ({
         ticket,
         ...ticketSignal(book.columnOf(ticket), taskRun(ticket, runsById)),

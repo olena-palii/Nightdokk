@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { boardIdsOf } from '@/domain/managerBoards';
 import { nameProblem, type Manager } from '@/domain/managers';
 import { ManagerNameField } from '@/features/manager-name/ManagerNameField';
 import { Part } from '@/features/page-part/Part';
@@ -8,7 +9,9 @@ import { Button } from '@/ui';
 import { ManagerBoards } from './ManagerBoards';
 import { WorkSettings } from './WorkSettings';
 
-function useArchive({ id, boardIds }: Manager) {
+function useArchive(manager: Manager) {
+  const { id } = manager;
+  const boardIds = boardIdsOf(manager);
   const { archiveManager, restoreManager } = useManagersStore();
   const { archiveBoard, unarchiveBoard } = useBoardsStore();
   return {
@@ -52,7 +55,7 @@ function ArchivePart({ manager }: { manager: Manager }) {
     <Part
       title="Archive"
       note={
-        manager.boardIds.length > 0
+        manager.boards.some(({ to }) => to === null)
           ? 'The manager stops working, and its boards go to the archive too. You can restore them together.'
           : 'The manager stops working. You can restore it.'
       }>
