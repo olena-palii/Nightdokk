@@ -88,7 +88,7 @@ export interface Manager {
   name: string;
   emoji: string;
   projectId: string | null;
-  boardId: string | null;
+  boardIds: readonly string[];
   goal: string;
   profile: string;
   overrides: Partial<ManagerSettings>;

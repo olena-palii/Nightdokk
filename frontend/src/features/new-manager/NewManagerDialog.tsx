@@ -22,7 +22,7 @@ export function NewManagerDialog({ onClose, onCreated }: { onClose: () => void; 
   const create = () => {
     if (!ready) return;
     const boardId = addBoard(projectId, name.trim());
-    onCreated(addManager({ name: name.trim(), goal: goal.trim(), projectId, boardId }));
+    onCreated(addManager({ name: name.trim(), goal: goal.trim(), projectId, boardIds: [boardId] }));
   };
   return (
     <Dialog

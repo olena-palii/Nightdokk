@@ -1,8 +1,10 @@
 import { useState, type ReactNode } from 'react';
+import { managerOfTicket } from '@/domain/managerBoards';
 import { ticketProjectId } from '@/domain/tasks';
 import type { BoardTask } from '@/domain/types';
 import { useBoardCards } from '@/features/board-cards/useBoardCards';
 import { DesignOf } from '@/features/design-parts/DesignLinks';
+import { ManagerLink } from '@/features/design-parts/ManagerLink';
 import { TypeIcon } from '@/features/task-type/TypeIcon';
 import { ItemKey } from '@/features/item-keys/ItemKey';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
@@ -22,6 +24,8 @@ import { useTicketType } from '@/features/ticket-type/useTicketType';
 import { TicketHistory } from '@/features/status-history/TicketHistory';
 import { TicketVersions } from '@/features/ticket-versions/TicketVersions';
 import { useBoardsStore } from '@/store/boards';
+import { useDesignsStore } from '@/store/designs';
+import { useManagersStore } from '@/store/managers';
 import { BackRow, EmptyState, PageHeadTrailing, Panel, Tabs } from '@/ui';
 
 type Cards = ReturnType<typeof useBoardCards>;
@@ -45,7 +49,10 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 
 function TicketSummary({ card, typeField }: { card: CardProps; typeField: ReactNode }) {
   const { tickets, boards } = useBoardsStore();
+  const { designs } = useDesignsStore();
+  const { managers } = useManagersStore();
   const { task: ticket } = card;
+  const manager = managerOfTicket(ticket, { managers, designs, tickets });
   const parent = tickets.find(({ id }) => id === ticket.parentId);
   return (
     <>
@@ -63,6 +70,7 @@ function TicketSummary({ card, typeField }: { card: CardProps; typeField: ReactN
       <Fact label="Project">
         <ProjectLabel projectId={ticketProjectId(ticket, boards)} />
       </Fact>
+      <Fact label="Manager">{manager ? <ManagerLink name={manager.name} /> : <span className="text-style-caption">None</span>}</Fact>
       <Fact label="Part of">{parent ? <ParentLink parent={parent} /> : <span className="text-style-caption">None</span>}</Fact>
     </>
   );

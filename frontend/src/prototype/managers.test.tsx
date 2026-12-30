@@ -412,3 +412,24 @@ describe('managers', () => {
     expect(shown()).toHaveTextContent('🇺🇦');
   });
 });
+
+it('gives a manager a second board, refuses one that has a manager, and names the manager on the tickets', async () => {
+  window.history.replaceState(null, '', '#/managers/run-reliability/settings');
+  render(<PrototypeApp />);
+  const boards = () => within(screen.getByRole('region', { name: 'Boards' }));
+  const add = (key: string) => {
+    fireEvent.change(boards().getByRole('textbox', { name: 'Key of a board' }), { target: { value: key } });
+    fireEvent.click(boards().getByRole('button', { name: 'Add' }));
+  };
+  add('GC-3');
+  expect(boards().getByRole('alert')).toHaveTextContent('GC-3 is in another project than Run reliability.');
+  add('nd-31');
+  expect(boards().getByRole('alert')).toHaveTextContent('ND-31 already has the manager Run reliability.');
+  fireEvent.click(boards().getByRole('button', { name: 'Stop leading ND-31' }));
+  expect(boards().queryByRole('link', { name: 'ND-31 UI Polish' })).not.toBeInTheDocument();
+  add('nd-29');
+  fireEvent.click(boards().getByRole('link', { name: 'ND-29 Release v0.2' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Update the screenshots in the README' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Full view' }));
+  expect(await screen.findByRole('link', { name: 'Run reliability' })).toBeVisible();
+});
