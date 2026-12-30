@@ -1,5 +1,5 @@
 import { addToListOf } from './lists';
-import { groupParts } from './tickets';
+import { groupParts, parentsOf, putInside } from './tickets';
 import type { Ticket } from './types';
 
 type Point = `${'start' | 'finish'} ${string}`;
@@ -43,6 +43,20 @@ export function circleRefusal(tickets: readonly Ticket[], id: string): string | 
   const keys = path.map((point) => keyOf.get(idOf(point)) ?? idOf(point));
   const chain = keys.filter((key, index) => key !== keys[index - 1]);
   return `${keyOf.get(id) ?? id} would wait for itself: ${chain.join(' → ')}.`;
+}
+
+export function partRefusal(
+  tickets: readonly Ticket[],
+  projectOf: (ticket: Ticket) => string,
+  ticket: Ticket,
+  parent: Ticket,
+): string | null {
+  if (ticket.id === parent.id) return `${ticket.key} cannot be part of itself.`;
+  if (ticket.parentId === parent.id) return `${ticket.key} is already part of ${parent.key}.`;
+  if (projectOf(ticket) !== projectOf(parent)) return `${parent.key} is in another project than ${ticket.key}.`;
+  const above = parentsOf(parent, new Map(tickets.map((item) => [item.id, item])));
+  if (above.some(({ id }) => id === ticket.id)) return `${parent.key} is already inside ${ticket.key}.`;
+  return circleRefusal(putInside(tickets, ticket.id, parent), ticket.id);
 }
 
 export function dependencyRefusal(

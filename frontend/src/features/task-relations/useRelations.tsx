@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 import { dependents, relatedTickets } from '@/domain/dependencies';
 import { findByKey } from '@/domain/keys';
 import { formatRoute } from '@/domain/route';
-import { isTask, ticketType } from '@/domain/tickets';
-import type { BoardColumn, BoardTask, IssueRecord, Ticket } from '@/domain/types';
+import { ticketType } from '@/domain/tickets';
+import type { BoardColumn, IssueRecord, Ticket } from '@/domain/types';
 import type { KeyedRow } from '@/features/item-keys/KeyedRows';
 import { StatusLabel } from '@/features/task-status/StatusLabel';
 import { TypeIcon } from '@/features/task-type/TypeIcon';
@@ -67,7 +67,7 @@ function useRows(onOpen: OpenTicket | undefined) {
     done: state === 'resolved',
     href: formatRoute({ page: 'issues', tab: 'issues', dialog: { kind: 'edit', issueId: id } }),
   });
-  const ticketRank = (ticket: Ticket) => (isTask(ticket) ? NEAREST_TO_DONE_FIRST.indexOf(columnOf(ticket)) : -1);
+  const ticketRank = (ticket: Ticket) => NEAREST_TO_DONE_FIRST.indexOf(columnOf(ticket));
   const issueRank = ({ state }: IssueRecord) => (state === 'open' ? 0 : 1);
   return {
     ofTickets: (tickets: readonly Ticket[]) => [...tickets].sort(byRankThenKey(ticketRank)).map(ofTicket),
@@ -77,48 +77,57 @@ function useRows(onOpen: OpenTicket | undefined) {
 
 type Rows = ReturnType<typeof useRows>;
 
-function useTaskOnlyRelations({ ofTickets, ofIssues }: Rows) {
-  const { stories, putInStory, takeOutOfStory } = useBoardsStore();
-  const { issues, linkIssueTask, unlinkIssueTask } = useIssuesStore();
-
-  const place = (task: BoardTask): Relation[] => [
+function useParts(ticket: Ticket, { ofTickets }: Rows): Relation[] {
+  const { tickets, putInside, takeOut } = useBoardsStore();
+  const { partsOf } = useTicketBook();
+  const { key } = ticket;
+  return [
     {
       id: 'part-of',
       label: 'Part of',
-      about: `The story that ${task.key} belongs to.`,
-      hint: 'A task is in one story at most. Another story replaces it.',
-      rows: ofTickets(stories.filter(({ id }) => id === task.parentId)),
-      add: (key) => putInStory(task.key, key),
-      remove: { label: (key) => `Take ${task.key} out of ${key}`, run: () => takeOutOfStory(task.id) },
+      about: `The ticket that ${key} belongs to.`,
+      hint: 'A ticket is part of one other ticket at most. Another one replaces it.',
+      rows: ofTickets(tickets.filter(({ id }) => id === ticket.parentId)),
+      add: (parent) => putInside(key, parent),
+      remove: { label: (parent) => `Take ${key} out of ${parent}`, run: () => takeOut(ticket.id) },
+    },
+    {
+      id: 'parts',
+      label: 'Parts',
+      about: `What ${key} consists of.`,
+      hint: `Puts that ticket in ${key}, also when it is part of another one now.`,
+      rows: ofTickets(partsOf(ticket)),
+      add: (part) => putInside(part, key),
+      remove: { label: (part) => `Take ${part} out of ${key}`, run: takeOut },
     },
   ];
+}
 
-  const problems = (task: BoardTask): Relation[] => {
-    const { work } = task;
-    const linkIssue = (key: string) => {
-      const issue = findByKey(issues, key);
-      return issue ? linkIssueTask(issue.id, task.key) : unknown('issue', key);
-    };
-    return [
-      {
-        id: 'fixes',
-        label: 'Fixes issue',
-        about: `Solved when ${task.key} is done.`,
-        hint: `The issue is solved when ${task.key} is done.`,
-        rows: ofIssues(issues.filter(({ taskIds }) => taskIds.includes(task.id))),
-        ...(task.type === 'bug' ? { add: linkIssue } : {}),
-        remove: { label: (key) => `Unlink ${key}`, run: (id) => unlinkIssueTask(id, task.id) },
-      },
-      {
-        id: 'found',
-        label: 'Issues found',
-        about: 'Issues logged while the agent worked on this task. To close one, open it.',
-        hint: '',
-        rows: work.kind === 'agent' ? ofIssues(issues.filter(({ runId }) => runId === work.runId)) : [],
-      },
-    ];
+function useIssueRelations(task: Ticket, { ofIssues }: Rows): Relation[] {
+  const { issues, linkIssueTask, unlinkIssueTask } = useIssuesStore();
+  const { work } = task;
+  const linkIssue = (key: string) => {
+    const issue = findByKey(issues, key);
+    return issue ? linkIssueTask(issue.id, task.key) : unknown('issue', key);
   };
-  return { place, problems };
+  return [
+    {
+      id: 'fixes',
+      label: 'Fixes issue',
+      about: `Solved when ${task.key} is done.`,
+      hint: `The issue is solved when ${task.key} is done.`,
+      rows: ofIssues(issues.filter(({ taskIds }) => taskIds.includes(task.id))),
+      ...(task.type === 'bug' ? { add: linkIssue } : {}),
+      remove: { label: (key) => `Unlink ${key}`, run: (id) => unlinkIssueTask(id, task.id) },
+    },
+    {
+      id: 'found',
+      label: 'Issues found',
+      about: 'Issues logged while the agent worked on this task. To close one, open it.',
+      hint: '',
+      rows: work.kind === 'agent' ? ofIssues(issues.filter(({ runId }) => runId === work.runId)) : [],
+    },
+  ];
 }
 
 function useDependencies(ticket: Ticket, { ofTickets }: Rows): Relation[] {
@@ -158,32 +167,20 @@ function useDependencies(ticket: Ticket, { ofTickets }: Rows): Relation[] {
   ];
 }
 
-export function useRelations(ticket: BoardTask, onOpen: OpenTicket | undefined): Relation[] {
-  const { tasks, stories, relateTicket, unrelateTicket, putInStory, takeOutOfStory } = useBoardsStore();
+export function useRelations(ticket: Ticket, onOpen: OpenTicket | undefined): Relation[] {
+  const { tickets, relateTicket, unrelateTicket } = useBoardsStore();
   const rows = useRows(onOpen);
-  const { place, problems } = useTaskOnlyRelations(rows);
+  const parts = useParts(ticket, rows);
   const dependencies = useDependencies(ticket, rows);
+  const issues = useIssueRelations(ticket, rows);
   const related: Relation = {
     id: 'related',
     label: 'Related to',
     about: 'About the same thing. Neither waits for the other.',
     hint: 'About the same thing. Neither waits for the other.',
-    rows: rows.ofTickets(relatedTickets(ticket, [...stories, ...tasks])),
+    rows: rows.ofTickets(relatedTickets(ticket, tickets)),
     add: (key) => relateTicket(ticket.id, key),
     remove: { label: (key) => `Remove the relation to ${key}`, run: (id) => unrelateTicket(ticket.id, id) },
   };
-  if (isTask(ticket)) return [...place(ticket), ...dependencies, related, ...problems(ticket)];
-  return [
-    {
-      id: 'tasks',
-      label: 'Tasks',
-      about: `What ${ticket.key} consists of.`,
-      hint: `Puts that task in ${ticket.key}, also when it is in another story now.`,
-      rows: rows.ofTickets(tasks.filter(({ parentId }) => parentId === ticket.id)),
-      add: (key) => putInStory(key, ticket.key),
-      remove: { label: (key) => `Take ${key} out of ${ticket.key}`, run: takeOutOfStory },
-    },
-    ...dependencies,
-    related,
-  ];
+  return [...parts, ...dependencies, related, ...issues];
 }

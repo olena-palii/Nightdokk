@@ -130,7 +130,7 @@ it('reopens a closed story when it gets an open task, and keeps it open after th
   expect(status()).toBe('done');
   act(() => store().addTask(storyId, 'Second'));
   expect(status()).toBe('doing');
-  act(() => store().takeOutOfStory(partIds()[1] ?? ''));
+  act(() => store().takeOut(partIds()[1] ?? ''));
   expect(status()).toBe('review');
 });
 
@@ -141,8 +141,34 @@ it('does not put a task in a story that the task waits for', () => {
   const before = task();
   let refusal: string | null = null;
   act(() => {
-    refusal = store().putInStory('ND-27', 'ND-4');
+    refusal = store().putInside('ND-27', 'ND-4');
   });
   expect(refusal).toBe('ND-27 would wait for itself: ND-27 → ND-4 → ND-27.');
   expect(task()).toEqual(before);
+});
+
+it('moves a ticket with all its parts to the board of its new parent', () => {
+  const store = renderStore();
+  const ticket = (key: string) => store().tickets.find((item) => item.key === key);
+  act(() => void store().putInside('ND-27', 'ND-11'));
+  expect(ticket('ND-27')).toMatchObject({ parentId: 'tsk-7', boardId: 'brd-1' });
+  act(() => void store().putInside('ND-11', 'ND-32'));
+  expect(ticket('ND-11')).toMatchObject({ parentId: 'st-9', boardId: 'brd-4' });
+  expect(ticket('ND-27')).toMatchObject({ parentId: 'tsk-7', boardId: 'brd-4' });
+});
+
+it('gives no parts to a ticket that an agent works on, and no agent to a ticket with parts', () => {
+  const store = renderStore();
+  const refusals: (string | null)[] = [];
+  act(() => {
+    refusals.push(store().putInside('ND-27', 'ND-26'));
+  });
+  expect(refusals).toEqual(['An agent works on ND-26, so it cannot have parts.']);
+  expect(() => {
+    act(() => store().addTask('tsk-18', 'Part'));
+  }).toThrow('An agent works on ND-26');
+  act(() => void store().putInside('ND-27', 'ND-11'));
+  expect(() => {
+    act(() => store().setRunTask('run-106', 'tsk-7'));
+  }).toThrow('ND-11 has parts');
 });

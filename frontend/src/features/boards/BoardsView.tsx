@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { matchesSearch } from '@/domain/keys';
+import { laneOf, parentsOf, type TicketsById } from '@/domain/tickets';
 import { TaskDetails } from '@/features/task-details/TaskDetails';
 import type { Board, BoardTask, Story } from '@/domain/types';
 import { CoverPane, PageHeader, SPLIT_ROOM, SaveNoticeProvider, coveredList, cx, uncoveredWidth, useMediaQuery, usePaneWidth } from '@/ui';
@@ -10,6 +11,7 @@ import { BoardSummary } from '@/features/board-summary/BoardSummary';
 import { ActiveBoardTabs, BoardsArchive, NoActiveBoard } from './BoardsNavigation';
 import { useBoardCards } from '@/features/board-cards/useBoardCards';
 import { storyLaneIds } from '@/features/board-layouts/StoryGrid';
+import type { ParentOf } from '@/features/board-layouts/layout';
 import { priorityLaneIds } from '@/features/board-priorities/PriorityGrid';
 import { BoardViewButtons, type BoardView } from '@/features/board-views/BoardViewButtons';
 import { BoardTasks, TicketFacts } from './BoardParts';
@@ -27,11 +29,8 @@ function pickActiveBoard(boardId: string | null, displayed: Board[], archived: B
   return archived.find((board) => board.id === boardId) ?? displayed.find((board) => board.id === boardId) ?? displayed[0] ?? null;
 }
 
-function searchTasks(tasks: readonly BoardTask[], storyById: ReadonlyMap<string | null, Story>, query: string) {
-  return tasks.filter((task) => {
-    const story = storyById.get(task.parentId);
-    return matchesSearch(query, task.key, [task.title]) || (story ? matchesSearch(query, story.key, [story.title]) : false);
-  });
+function searchTasks(tasks: readonly BoardTask[], ticketsById: TicketsById, query: string) {
+  return tasks.filter((task) => [task, ...parentsOf(task, ticketsById)].some(({ key, title }) => matchesSearch(query, key, [title])));
 }
 
 function useLaneCollapse(laneIds: readonly string[]) {
@@ -74,8 +73,8 @@ function useOpenTask(boardId: string | undefined) {
   return { taskId, page, open, close: () => setOpened(null) };
 }
 
-function laneIdsOf(view: BoardView, stories: readonly Story[], tasks: readonly BoardTask[]): string[] {
-  if (view === 'story') return storyLaneIds(stories, tasks);
+function laneIdsOf(view: BoardView, stories: readonly Story[], tasks: readonly BoardTask[], laneOfTask: ParentOf): string[] {
+  if (view === 'story') return storyLaneIds(stories, tasks, laneOfTask);
   return view === 'priority' ? priorityLaneIds(tasks) : [];
 }
 
@@ -88,7 +87,7 @@ export function BoardsView(props: BoardsViewProps) {
 }
 
 function OpenBoards({ back, boardId, taskId, onSelectBoard, onOpenRun }: BoardsViewProps) {
-  const { stories, tasks, unarchiveBoard } = useBoardsStore();
+  const { tickets, stories, tasks, unarchiveBoard } = useBoardsStore();
   const { displayedBoards, archivedBoards } = useBoardLists();
   const activeBoard = pickActiveBoard(boardId, displayedBoards, archivedBoards);
   const openTask = useOpenTask(activeBoard?.id);
@@ -103,10 +102,12 @@ function OpenBoards({ back, boardId, taskId, onSelectBoard, onOpenRun }: BoardsV
   });
 
   const boardStories = stories.filter((story) => story.boardId === activeBoard?.id);
-  const storyById = new Map<string | null, Story>(boardStories.map((story) => [story.id, story]));
+  const ticketsById = new Map(tickets.map((ticket) => [ticket.id, ticket]));
+  const parentOf: ParentOf = (ticket) => parentsOf(ticket, ticketsById)[0];
+  const laneOfTask: ParentOf = (ticket) => laneOf(ticket, ticketsById);
   const boardTasks = tasks.filter((task) => task.boardId === activeBoard?.id);
-  const openTicket = [...tasks, ...stories].find(({ id }) => id === openTask.taskId);
-  const laneIds = laneIdsOf(view, boardStories, boardTasks);
+  const openTicket = tickets.find(({ id }) => id === openTask.taskId);
+  const laneIds = laneIdsOf(view, boardStories, boardTasks, laneOfTask);
   const { collapsedLanes, allCollapsed, toggleLane, toggleAllLanes } = useLaneCollapse(laneIds);
   const toggleArchived = () => setShowArchived((prev) => !prev);
   const closeArchived = () => setShowArchived(false);
@@ -123,7 +124,7 @@ function OpenBoards({ back, boardId, taskId, onSelectBoard, onOpenRun }: BoardsV
   }
 
   const normalizedQuery = taskQuery.trim().toLowerCase();
-  const visibleBoardTasks = searchTasks(boardTasks, storyById, taskQuery);
+  const visibleBoardTasks = searchTasks(boardTasks, ticketsById, taskQuery);
 
   return (
     <div ref={openTask.page} style={width.style} className="grid grid-cols-1 grid-rows-1">
@@ -156,7 +157,8 @@ function OpenBoards({ back, boardId, taskId, onSelectBoard, onOpenRun }: BoardsV
           board={activeBoard}
           view={view}
           stories={boardStories}
-          storyById={storyById}
+          parentOf={parentOf}
+          laneOf={laneOfTask}
           tasks={boardTasks}
           visibleTasks={visibleBoardTasks}
           filtering={Boolean(normalizedQuery)}
@@ -177,7 +179,7 @@ function OpenBoards({ back, boardId, taskId, onSelectBoard, onOpenRun }: BoardsV
           <TaskDetails
             key={openTicket.id}
             ticket={openTicket}
-            facts={<TicketFacts ticket={openTicket} getCardProps={getCardProps} columnOf={columnOf} />}
+            facts={<TicketFacts ticket={openTicket} getCardProps={getCardProps} />}
             onOpenTicket={openTask.open}
             onClose={openTask.close}
           />

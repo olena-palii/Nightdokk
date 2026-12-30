@@ -41,9 +41,9 @@ function TypeDemo({ initial, iconOnly = false }: { initial: TicketType; iconOnly
 }
 
 function OpenTicketDemo() {
-  const { tasks, stories } = useBoardsStore();
+  const { tickets } = useBoardsStore();
   const [taskId, setTaskId] = useState<string | null>(null);
-  const ticket = [...tasks, ...stories].find(({ id }) => id === taskId);
+  const ticket = tickets.find(({ id }) => id === taskId);
   return (
     <>
       <div className="flex flex-wrap gap-2">

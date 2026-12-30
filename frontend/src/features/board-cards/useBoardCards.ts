@@ -29,7 +29,7 @@ export function useBoardCards({
   const { issues } = useIssuesStore();
   const { areasOf } = useLibraryStore();
   const runsById = new Map(runs.map((run) => [run.id, run]));
-  const { columnOf, isDone, blockersOf, moveRefusal } = useTicketBook();
+  const { columnOf, isDone, partsOf, blockersOf, moveRefusal } = useTicketBook();
   const canMove = (task: BoardTask, column: BoardColumn) => columnOf(task) !== column && moveRefusal(task, column) === null;
   const showNotice = useSaveNotice();
   const dropTask = (task: BoardTask, column: BoardColumn) => {
@@ -50,6 +50,7 @@ export function useBoardCards({
     column: columnOf(task),
     run: taskRun(task, runsById),
     areas: areasOfTask(task),
+    hasParts: partsOf(task).length > 0,
     waitsFor: isDone(task) ? [] : blockersOf(task).map(({ key }) => key),
     blocksCount: isDone(task) ? 0 : blockedTaskCount(task.id, tickets, isDone),
     fixes: issues.filter((issue) => issue.taskIds.includes(task.id)).map(({ key }) => key),

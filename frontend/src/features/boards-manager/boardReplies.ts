@@ -43,7 +43,7 @@ export function boardContext(sources: BoardSources): BoardContext {
   const boardTasks = sources.tasks.filter((task) => task.boardId === board?.id);
 
   const runsById = new Map(sources.runs.map((run) => [run.id, run]));
-  const { columnOf } = ticketBook([...sources.stories, ...sources.tasks], sources.runs);
+  const { columnOf, partsOf } = ticketBook([...sources.stories, ...sources.tasks], sources.runs);
   const inColumns = (...columns: BoardColumn[]) => boardTasks.filter((task) => columns.includes(columnOf(task)));
 
   return {
@@ -52,7 +52,7 @@ export function boardContext(sources: BoardSources): BoardContext {
     stories: boardStories,
     tasks: boardTasks,
     todo: inColumns('backlog', 'ready'),
-    ready: inColumns('ready').filter(({ work }) => work.kind !== 'agent'),
+    ready: inColumns('ready').filter((task) => task.work.kind !== 'agent' && partsOf(task).length === 0),
     doing: inColumns('doing', 'review'),
     done: inColumns('done'),
     runsById,

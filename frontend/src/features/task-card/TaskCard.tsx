@@ -4,13 +4,14 @@ import { needsAttention, runStatus } from '@/domain/format';
 import { OWNER_MOVE_LABELS } from '@/domain/ownerMove';
 import type { ProjectArea } from '@/domain/projectAreas';
 import { AreaLabels } from '@/features/area-labels/AreaLabels';
-import type { BoardColumn, BoardTask, Run, TaskAssignee } from '@/domain/types';
+import type { BoardColumn, BoardTask, Run, TaskAssignee, Ticket } from '@/domain/types';
 import { isStartColumn, openChecks } from '@/domain/tasks';
 import { AssigneePicker, type AssigneePickerProps } from '@/features/task-assignee/AssigneePicker';
 import { Badge, HumanLabel, RobotBubble, cx, focusRing, Panel } from '@/ui';
 import { ToCheckBadge } from '@/features/task-comments/ToCheckBadge';
 import { TypeIcon } from '@/features/task-type/TypeIcon';
-import { StoryName } from '@/features/task-type/StoryName';
+import { PartsProgress } from '@/features/ticket-type/PartsProgress';
+import { ParentName } from '@/features/task-type/ParentName';
 import { DesignLink, type TaskDesign } from '@/features/design-parts/DesignLinks';
 import { ItemKey, KeyList } from '@/features/item-keys/ItemKey';
 import { BottleneckBadge } from '@/features/task-bottlenecks/BottleneckBadge';
@@ -20,7 +21,8 @@ export interface TaskCardProps {
   task: BoardTask;
   column: BoardColumn;
   run: Run | null;
-  storyTitle?: string;
+  parent?: Ticket;
+  hasParts?: boolean;
   waitsFor: readonly string[];
   blocksCount: number;
   areas: readonly ProjectArea[];
@@ -35,7 +37,7 @@ export interface TaskCardProps {
   onPriorityChange: PriorityPickerProps['onChange'];
 }
 
-type OwnerProps = Pick<TaskCardProps, 'task' | 'run' | 'column' | 'onAssign' | 'onOpenRun'>;
+type OwnerProps = Pick<TaskCardProps, 'task' | 'run' | 'column' | 'hasParts' | 'onAssign' | 'onOpenRun'>;
 
 function openAssignee({ work }: BoardTask, column: BoardColumn): TaskAssignee | null {
   if (work.kind === 'to_start') return 'agent';
@@ -59,6 +61,7 @@ function TaskAssigneeField({ task, column, onAssign }: OwnerProps) {
 }
 
 export function TaskOwner(props: OwnerProps) {
+  if (props.hasParts) return <PartsProgress ticket={props.task} />;
   return (
     <>
       <TaskAssigneeField {...props} />
@@ -118,7 +121,8 @@ export function TaskCard({
   task,
   column,
   run,
-  storyTitle,
+  parent,
+  hasParts,
   waitsFor,
   blocksCount,
   areas,
@@ -166,14 +170,14 @@ export function TaskCard({
           )}>
           {task.title}
         </button>
-        <StoryName title={storyTitle} />
+        <ParentName parent={parent} />
         <TaskLabels {...{ task, areas, blocksCount, waitsFor, column }} />
         <KeyList label="waits for" keys={waitsFor} />
         <KeyList label="fixes" keys={fixes} />
       </div>
 
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 border-t border-divider bg-surface-subtle px-2 xl:px-3 py-2">
-        <TaskOwner {...{ task, run, column, onAssign, onOpenRun }} />
+        <TaskOwner {...{ task, run, column, hasParts, onAssign, onOpenRun }} />
         <div className="flex min-w-0 flex-auto flex-wrap items-center gap-2 empty:hidden">
           {designs.map(({ design, place }) => (
             <DesignLink key={design.id} design={design} place={place} />

@@ -278,6 +278,29 @@ describe('BoardsView', () => {
     }
   });
 
+  it('shows a part of a task in the lane of the nearest story, with the name of its parent', () => {
+    const [parent, part] = ['Add Full-Page Review gallery page', 'Audit container mount exclusions'];
+    function Split() {
+      const { putInside } = useBoardsStore();
+      return <button onClick={() => putInside('ND-27', 'ND-11')}>Split</button>;
+    }
+    render(
+      <PrototypeStoreProvider>
+        <BoardsView boardId="brd-1" onSelectBoard={vi.fn()} onOpenRun={vi.fn()} />
+        <Split />
+      </PrototypeStoreProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Split' }));
+    const lane = within(screen.getByRole('region', { name: 'Story: Visual Gallery & Theme Tokens' }));
+    expect(within(lane.getByRole('group', { name: part })).getByTitle(parent)).toBeVisible();
+    const card = within(lane.getByRole('group', { name: parent }));
+    expect(card.getByText('0/1 done')).toBeVisible();
+    expect(card.queryByRole('combobox', { name: `Assignee of ${parent}` })).toBeNull();
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Filter board tasks' }), { target: { value: 'ND-11' } });
+    expect(lane.getByRole('group', { name: part })).toBeVisible();
+  });
+
   it('lets you close a story only when all its tasks are done', () => {
     render(
       <PrototypeStoreProvider>

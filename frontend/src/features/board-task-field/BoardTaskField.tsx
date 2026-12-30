@@ -10,7 +10,7 @@ import { useTicketBook } from '@/features/ticket-book/useTicketBook';
 
 function TaskPicker({ run, onClose }: { run: Run; onClose: () => void }) {
   const { stories, tasks, setRunTask } = useBoardsStore();
-  const { columnOf } = useTicketBook();
+  const { columnOf, partsOf } = useTicketBook();
   const { displayedBoards } = useBoardLists();
   const [query, setQuery] = useState('');
   function link(taskId: string) {
@@ -20,7 +20,7 @@ function TaskPicker({ run, onClose }: { run: Run; onClose: () => void }) {
 
   const term = query.trim().toLowerCase();
   const options = tasks.flatMap((task) => {
-    if (task.work.kind === 'agent' || columnOf(task) === 'backlog') return [];
+    if (task.work.kind === 'agent' || columnOf(task) === 'backlog' || partsOf(task).length > 0) return [];
     const story = stories.find((item) => item.id === task.parentId);
     const board = displayedBoards.find((item) => item.id === task.boardId);
     if (board?.projectId !== run.projectId) return [];

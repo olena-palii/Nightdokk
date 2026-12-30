@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { isTask } from '@/domain/tickets';
 import type { BoardTask } from '@/domain/types';
 import { KeyForm } from '@/features/item-keys/KeyForm';
 import { KeyedRows } from '@/features/item-keys/KeyedRows';
@@ -16,11 +17,11 @@ function RelationGroup({ relation: { label, about, rows, remove } }: { relation:
   );
 }
 
-function AddRelation({ relations }: { relations: readonly Relation[] }) {
+function AddRelation({ relations, usual }: { relations: readonly Relation[]; usual: string }) {
   const options = relations.filter(({ add }) => add);
   const [chosen, setChosen] = useState('');
   const { refusal, attempt, clear } = useRefusal();
-  const relation = options.find(({ id }) => id === chosen) ?? options.find(({ id }) => id === 'tasks' || id === 'depends-on');
+  const relation = options.find(({ id }) => id === chosen) ?? options.find(({ id }) => id === usual);
   if (!relation) return null;
   return (
     <section aria-label="Add a relation" className="space-y-1.5">
@@ -63,7 +64,7 @@ export function TaskRelations({ ticket, onOpenTicket }: { ticket: BoardTask; onO
           ))}
         </div>
       )}
-      <AddRelation relations={relations} />
+      <AddRelation relations={relations} usual={isTask(ticket) ? 'depends-on' : 'parts'} />
     </div>
   );
 }
