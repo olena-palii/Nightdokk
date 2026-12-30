@@ -10,6 +10,7 @@ export interface TicketBook {
   blockersOf: (ticket: Ticket) => readonly Ticket[];
   workBefore: (ticket: Ticket) => readonly Ticket[];
   splitRefusal: (ticket: Ticket) => string | null;
+  canTakeRun: (ticket: Ticket) => boolean;
   moveRefusal: (ticket: Ticket, column: BoardColumn) => string | null;
 }
 
@@ -68,7 +69,9 @@ export function ticketBook(tickets: readonly Ticket[], runs: readonly Run[]): Ti
       .join(', ')}.`;
 
   const splitRefusal = (ticket: Ticket) =>
-    ticket.work.kind === 'agent' && !isDone(ticket) ? `An agent works on ${ticket.key}, so it cannot have parts.` : null;
+    ticket.work.kind === 'agent' && !isDone(ticket) ? `${ticket.key} has an agent, and only a ticket without parts can have one.` : null;
+
+  const canTakeRun = (ticket: Ticket) => ticket.work.kind !== 'agent' && partsOf(ticket).length === 0 && !isDone(ticket);
 
   const closingRefusal = (ticket: Ticket, column: BoardColumn): string | null => {
     const ends: readonly BoardColumn[] = ['review', 'done'];
@@ -89,7 +92,7 @@ export function ticketBook(tickets: readonly Ticket[], runs: readonly Run[]): Ti
     return hasParts ? closingRefusal(ticket, column) : startRefusal(ticket, column);
   };
 
-  return { partsOf, columnOf, isDone, blockersOf, workBefore, splitRefusal, moveRefusal };
+  return { partsOf, columnOf, isDone, blockersOf, workBefore, splitRefusal, canTakeRun, moveRefusal };
 }
 
 export function withStatusFromParts(tickets: readonly Ticket[], runs: readonly Run[]): Ticket[] {

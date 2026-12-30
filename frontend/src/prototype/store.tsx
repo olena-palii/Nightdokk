@@ -76,6 +76,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
   const notes = useMockNotes(projectList);
   const boards = useMockBoards({
     runs: runs.store.runs,
+    cancelRun: runs.store.cancelRun,
     nextKey,
   });
   const designs = useMockDesigns();
