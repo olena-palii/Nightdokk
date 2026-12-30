@@ -49,11 +49,13 @@ function useLaneCollapse(laneIds: readonly string[]) {
 
 function useOpenTask(boardId: string | undefined) {
   const [opened, setOpened] = useState<{ taskId: string; boardId: string | undefined } | null>(null);
+  if (opened && opened.boardId !== boardId) setOpened(null);
   const taskId = opened?.boardId === boardId ? (opened?.taskId ?? null) : null;
   const page = useRef<HTMLDivElement>(null);
   const listTop = useRef(0);
   const besideBoard = useMediaQuery(SPLIT_ROOM);
   const isOpen = taskId !== null;
+  const before = useRef({ isOpen, boardId });
 
   const open = (id: string) => {
     if (!isOpen) listTop.current = page.current?.closest('.workspace-scroll')?.scrollTop ?? 0;
@@ -62,8 +64,12 @@ function useOpenTask(boardId: string | undefined) {
 
   useLayoutEffect(() => {
     const scroller = page.current?.closest('.workspace-scroll');
-    if (scroller && !besideBoard) scroller.scrollTop = isOpen ? 0 : listTop.current;
-  }, [besideBoard, isOpen, taskId]);
+    const closed = before.current.isOpen && !isOpen && before.current.boardId === boardId;
+    before.current = { isOpen, boardId };
+    if (!scroller || besideBoard) return;
+    if (isOpen) scroller.scrollTop = 0;
+    else if (closed) scroller.scrollTop = listTop.current;
+  }, [besideBoard, boardId, isOpen, taskId]);
 
   return { taskId, page, open, close: () => setOpened(null) };
 }
