@@ -1,5 +1,6 @@
 import { openDependencies } from './dependencies';
 import { isStartColumn, runColumn, taskRun } from './tasks';
+import { groupParts } from './tickets';
 import type { BoardColumn, Run, Ticket } from './types';
 
 export interface TicketBook {
@@ -7,6 +8,7 @@ export interface TicketBook {
   columnOf: (ticket: Ticket) => BoardColumn;
   isDone: (ticket: Ticket) => boolean;
   blockersOf: (ticket: Ticket) => readonly Ticket[];
+  workBefore: (ticket: Ticket) => readonly Ticket[];
   moveRefusal: (ticket: Ticket, column: BoardColumn) => string | null;
 }
 
@@ -17,14 +19,6 @@ function remembered<T>(compute: (ticket: Ticket) => T): (ticket: Ticket) => T {
     known.set(ticket, value);
     return value;
   };
-}
-
-function groupParts(tickets: readonly Ticket[]): ReadonlyMap<string, readonly Ticket[]> {
-  const parts = new Map<string, Ticket[]>();
-  for (const ticket of tickets) {
-    if (ticket.parentId !== null) parts.set(ticket.parentId, [...(parts.get(ticket.parentId) ?? []), ticket]);
-  }
-  return parts;
 }
 
 export function ticketBook(tickets: readonly Ticket[], runs: readonly Run[]): TicketBook {
@@ -44,7 +38,15 @@ export function ticketBook(tickets: readonly Ticket[], runs: readonly Run[]): Ti
     const inside = partsOf(ticket);
     return inside.length > 0 ? isClosed(ticket) && inside.every(isDone) : ownColumn(ticket) === 'done';
   });
-  const blockersOf = remembered((ticket) => openDependencies(ticket, ticketsById, isDone));
+  const blockersOf = remembered((ticket): readonly Ticket[] => {
+    const parent = ticket.parentId === null ? undefined : ticketsById.get(ticket.parentId);
+    return [...new Set([...openDependencies(ticket, ticketsById, isDone), ...(parent ? blockersOf(parent) : [])])];
+  });
+  const unfinishedParts = (ticket: Ticket): readonly Ticket[] => {
+    const open = partsOf(ticket).filter((part) => !isDone(part));
+    return open.length > 0 ? open.flatMap(unfinishedParts) : [ticket];
+  };
+  const workBefore = (ticket: Ticket) => [...new Set(blockersOf(ticket).flatMap(unfinishedParts))];
 
   const columnFromParts = (inside: readonly Ticket[]): BoardColumn => {
     if (inside.every(isDone)) return 'review';
@@ -84,7 +86,7 @@ export function ticketBook(tickets: readonly Ticket[], runs: readonly Run[]): Ti
     return partsOf(ticket).length > 0 ? closingRefusal(ticket, column) : startRefusal(ticket, column);
   };
 
-  return { partsOf, columnOf, isDone, blockersOf, moveRefusal };
+  return { partsOf, columnOf, isDone, blockersOf, workBefore, moveRefusal };
 }
 
 export function withStatusFromParts(tickets: readonly Ticket[], runs: readonly Run[]): Ticket[] {

@@ -1,6 +1,7 @@
 import { act, cleanup, render } from '@testing-library/react';
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
+import { circleRefusal } from '@/domain/dependencies';
 import { canCancelRun } from '@/domain/runState';
 import { taskRun } from '@/domain/tasks';
 import { ticketBook } from '@/domain/ticketBook';
@@ -30,7 +31,8 @@ const pick = <T,>(items: readonly T[], index: number): T => items[index % items.
 
 type Action = (stores: Stores, task: BoardTask, other: BoardTask, choice: number) => void;
 
-const CAN_UNBLOCK = new Set(['stopWaiting', 'finishParts']);
+const ANY_TICKET = new Set(['move', 'wait', 'stopWaiting']);
+const CAN_UNBLOCK = new Set(['stopWaiting', 'finishParts', 'putInStory', 'takeOut']);
 
 const runOf = ({ runs }: Stores, task: BoardTask): Run | undefined =>
   task.work.kind === 'agent' ? runs.find(({ id }) => task.work.kind === 'agent' && id === task.work.runId) : undefined;
@@ -63,6 +65,22 @@ const actions: Record<string, Action> = {
   merge: (stores, task) => stores.decidePr(runOf(stores, task)?.id ?? '', { kind: 'approved' }),
 };
 
+function chainOf(ticket: BoardTask, tickets: readonly BoardTask[]): BoardTask[] {
+  const parent = tickets.find(({ id }) => id === ticket.parentId);
+  return parent ? [ticket, ...chainOf(parent, tickets)] : [ticket];
+}
+
+function checkLinks({ tickets, boards }: Stores): void {
+  const byId = new Map(tickets.map((ticket) => [ticket.id, ticket]));
+  const projectOf = (ticket?: BoardTask) => boards.find(({ id }) => id === ticket?.boardId)?.projectId;
+  for (const ticket of tickets) {
+    const { id, key, parentId, boardId, waitsFor } = ticket;
+    if (parentId !== null) expect(byId.get(parentId)?.boardId, `${key} is on another board than its parent`).toBe(boardId);
+    expect(circleRefusal(tickets, id)).toBeNull();
+    for (const other of waitsFor) expect(projectOf(byId.get(other)), `${key} waits for another project`).toBe(projectOf(ticket));
+  }
+}
+
 interface Seen {
   key: string;
   column: BoardColumn;
@@ -85,17 +103,25 @@ function checkRun(key: string, run: Run, column: BoardColumn): void {
   if (column === 'done') expect(run.pr?.state, `${key} is Done`).toBe('merged');
 }
 
-function checkGuarantees({ tickets, runs }: Stores): void {
+function checkGuarantees(stores: Stores): void {
+  const { tickets, runs } = stores;
+  checkLinks(stores);
   const { columnOf } = ticketBook(tickets, runs);
   const runsById = new Map(runs.map((run) => [run.id, run]));
   const open = new Set(tickets.filter((ticket) => columnOf(ticket) !== 'done').map(({ id }) => id));
   expect(new Set(tickets.map(({ id }) => id)).size, 'two tickets have one id').toBe(tickets.length);
   for (const ticket of tickets) {
-    const { key, waitsFor } = ticket;
+    const { key } = ticket;
     const column = columnOf(ticket);
     const parts = tickets.filter(({ parentId }) => parentId === ticket.id);
     const openParts = parts.filter(({ id }) => open.has(id)).length;
-    checkStatus({ key, column, openParts, parts: parts.length, blocked: waitsFor.some((id) => open.has(id)) });
+    checkStatus({
+      key,
+      column,
+      openParts,
+      parts: parts.length,
+      blocked: chainOf(ticket, tickets).some(({ waitsFor }) => waitsFor.some((id) => open.has(id))),
+    });
     const run = taskRun(ticket, runsById);
     if (run) checkRun(key, run, column);
   }
@@ -111,9 +137,9 @@ it('keeps the guarantees of tickets after any sequence of actions', () => {
         checkGuarantees(stores());
         for (const { name, task, other, choice } of steps) {
           const { tickets, tasks } = stores();
-          const before = pick(name === 'move' ? tickets : tasks, task);
+          const before = pick(ANY_TICKET.has(name) ? tickets : tasks, task);
           const wasWaiting = boardColumnOf(stores(), before) === 'backlog';
-          act(() => actions[name]?.(stores(), before, pick(tasks, other), choice));
+          act(() => actions[name]?.(stores(), before, pick(name === 'wait' ? tickets : tasks, other), choice));
           checkGuarantees(stores());
           const after = stores().tickets.find(({ id }) => id === before.id) as BoardTask;
           if (wasWaiting && !CAN_UNBLOCK.has(name)) expect(boardColumnOf(stores(), after), `${name} started ${before.key}`).toBe('backlog');

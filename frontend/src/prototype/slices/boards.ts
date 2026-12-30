@@ -103,23 +103,23 @@ function useBoardActions({ runs, boards, tickets, nextKey, setBoards, setTickets
 
 interface DependencySources {
   boards: readonly Board[];
-  tasks: readonly BoardTask[];
+  tickets: readonly Ticket[];
   setTickets: Setter<Ticket[]>;
 }
 
-function useTaskDependencies({ boards, tasks, setTickets }: DependencySources) {
+function useTaskDependencies({ boards, tickets, setTickets }: DependencySources) {
   const projectOfTask = useProjectOfTask(boards);
 
   const addTaskDependency = useCallback(
     (taskId: string, dependencyKey: string): string | null => {
-      const dependency = findByKey(tasks, dependencyKey);
-      if (!dependency) return `No task has the key ${dependencyKey.trim().toUpperCase()}.`;
-      const refusal = dependencyRefusal(tasks, projectOfTask, taskId, dependency.id);
+      const dependency = findByKey(tickets, dependencyKey);
+      if (!dependency) return `No ticket has the key ${dependencyKey.trim().toUpperCase()}.`;
+      const refusal = dependencyRefusal(tickets, projectOfTask, taskId, dependency.id);
       if (refusal) return refusal;
       setTickets((previous) => addToListOf(previous, taskId, 'waitsFor', dependency.id));
       return null;
     },
-    [projectOfTask, setTickets, tasks],
+    [projectOfTask, setTickets, tickets],
   );
 
   const removeTaskDependency = useCallback(
@@ -190,7 +190,7 @@ export function useMockBoards({ runs, nextKey }: Pick<WorkSources, 'runs'> & { n
   const stories = useMemo(() => tickets.filter((ticket) => !isTask(ticket)), [tickets]);
   const tasks = useMemo(() => tickets.filter(isTask), [tickets]);
   const actions = useBoardActions({ runs, boards, tickets, nextKey, setBoards, setTickets });
-  const dependencies = useTaskDependencies({ boards, tasks, setTickets });
+  const dependencies = useTaskDependencies({ boards, tickets, setTickets });
   const work = useTaskWork({ runs, boards, setTickets });
   const details = useTickets({ boards, tickets, setTickets });
   const store = useMemo<BoardsStore>(

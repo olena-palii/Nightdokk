@@ -14,11 +14,11 @@ export function BottleneckBadge({ count }: { count: number }) {
 }
 
 export function RunBottleneckBadge({ runId }: { runId: string }) {
-  const { tasks } = useBoardsStore();
+  const { tickets } = useBoardsStore();
   const { isDone } = useTicketBook();
-  const linked = tasks.find((task) => task.work.kind === 'agent' && task.work.runId === runId);
+  const linked = tickets.find((task) => task.work.kind === 'agent' && task.work.runId === runId);
   if (!linked) return null;
   if (isDone(linked)) return null;
-  const count = blockedTaskCount(linked.id, tasks, isDone);
+  const count = blockedTaskCount(linked.id, tickets, isDone);
   return <BottleneckBadge count={count} />;
 }

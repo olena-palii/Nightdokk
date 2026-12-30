@@ -28,8 +28,8 @@ it('lets a task become a story only when nothing depends on it being a task', ()
   expect(typeRefusal(inStory, 'story', free)).toContain('part of T-2');
   expect(typeRefusal(ofAgent, 'story', free)).toContain('An agent works on T-1');
   expect(typeRefusal(assigned, 'story', free)).toContain('T-1 is assigned to an agent');
-  expect(typeRefusal(waiting, 'story', free)).toContain('Only tasks wait');
-  expect(typeRefusal(task, 'story', { ...free, tasks: [task, other] })).toContain('Only tasks wait');
+  expect(typeRefusal(waiting, 'story', free)).toBeNull();
+  expect(typeRefusal(task, 'story', { ...free, tasks: [task, other] })).toBeNull();
   expect(typeRefusal(task, 'story', { ...free, issueLinked: true })).toContain('fixes an issue');
 });
 

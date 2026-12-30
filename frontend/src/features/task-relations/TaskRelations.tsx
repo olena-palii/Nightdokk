@@ -20,7 +20,7 @@ function AddRelation({ relations }: { relations: readonly Relation[] }) {
   const options = relations.filter(({ add }) => add);
   const [chosen, setChosen] = useState('');
   const { refusal, attempt, clear } = useRefusal();
-  const relation = options.find(({ id }) => id === chosen) ?? options.find(({ id }) => id === 'depends-on') ?? options[0];
+  const relation = options.find(({ id }) => id === chosen) ?? options.find(({ id }) => id === 'tasks' || id === 'depends-on');
   if (!relation) return null;
   return (
     <section aria-label="Add a relation" className="space-y-1.5">

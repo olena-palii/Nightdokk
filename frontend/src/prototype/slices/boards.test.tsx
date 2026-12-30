@@ -133,3 +133,16 @@ it('reopens a closed story when it gets an open task, and keeps it open after th
   act(() => store().takeOutOfStory(partIds()[1] ?? ''));
   expect(status()).toBe('review');
 });
+
+it('does not put a task in a story that the task waits for', () => {
+  const store = renderStore();
+  const task = () => store().tickets.find(({ key }) => key === 'ND-27');
+  act(() => void store().addTaskDependency('tsk-19', 'ND-4'));
+  const before = task();
+  let refusal: string | null = null;
+  act(() => {
+    refusal = store().putInStory('ND-27', 'ND-4');
+  });
+  expect(refusal).toBe('ND-27 would wait for itself: ND-27 → ND-4 → ND-27.');
+  expect(task()).toEqual(before);
+});

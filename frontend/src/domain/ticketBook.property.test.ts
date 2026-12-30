@@ -168,6 +168,28 @@ describe('the status of a ticket', () => {
     );
   });
 
+  it('makes a part wait for what its parents wait for, and names the unfinished work before it', () => {
+    const at = (id: string, fields: Partial<BoardTask>): BoardTask => ({ ...task, id, key: id, ...fields });
+    const book = (blockerDone: boolean) =>
+      ticketBook(
+        [
+          at('before', { type: 'story' }),
+          at('step', { parentId: 'before', work: { kind: 'human', column: blockerDone ? 'done' : 'doing' } }),
+          at('top', { type: 'story', waitsFor: ['before'] }),
+          at('middle', { parentId: 'top' }),
+          at('part', { parentId: 'middle' }),
+        ],
+        [],
+      );
+    const part = at('part', { parentId: 'middle' });
+    const before = (blockerDone: boolean) => {
+      const { columnOf, blockersOf, workBefore, moveRefusal } = book(blockerDone);
+      return [columnOf(part), blockersOf(part).map(({ id }) => id), workBefore(part).map(({ id }) => id), moveRefusal(part, 'doing')];
+    };
+    expect(before(false)).toEqual(['backlog', ['before'], ['step'], 'part waits for before.']);
+    expect(before(true)).toEqual(['backlog', ['before'], ['before'], 'part waits for before.']);
+  });
+
   it('closes a ticket with parts only by hand and only when they are all done', () => {
     const story: BoardTask = { ...task, id: 'story', key: 'T-9', type: 'story', work: { kind: 'human', column: 'backlog' } };
     const part = (column: BoardColumn): BoardTask => ({ ...task, parentId: 'story', work: { kind: 'human', column } });

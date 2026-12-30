@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { relationRefusal } from '@/domain/dependencies';
+import { circleRefusal, relationRefusal } from '@/domain/dependencies';
 import { findByKey } from '@/domain/keys';
 import { newId } from '@/domain/newId';
 import { patchById, updateById, withMember } from '@/domain/lists';
@@ -78,9 +78,10 @@ function storyActions({ tickets, setTickets }: Omit<TicketSources, 'boards'>, pr
         storyKey,
       );
       if (!story) return missing('story', storyKey);
-      const refusal = storyRefusal(task, story, projectOf);
+      const place = { parentId: story.id, boardId: story.boardId };
+      const refusal = storyRefusal(task, story, projectOf) ?? circleRefusal(patchById(tickets, task.id, place), task.id);
       if (refusal) return refusal;
-      setTickets((previous) => patchById(previous, task.id, { parentId: story.id, boardId: story.boardId }));
+      setTickets((previous) => patchById(previous, task.id, place));
       return null;
     },
     takeOutOfStory: (taskId: string) => setTickets((previous) => patchById(previous, taskId, { parentId: null })),
