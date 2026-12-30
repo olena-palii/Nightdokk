@@ -54,7 +54,7 @@ export function moveRefusal(
   if (current === column) return null;
   if (current === 'backlog') return blockersText(task, tasksById, runsById);
   if (!isStartColumn(column) || startColumn(task, tasksById, runsById) === column) return null;
-  return column === 'ready' ? blockersText(task, tasksById, runsById) : `Nothing blocks ${task.key}, so it goes to Ready.`;
+  return column === 'ready' ? blockersText(task, tasksById, runsById) : `Nothing blocks ${task.key}, so it cannot go to Waiting.`;
 }
 
 export function ticketProjectId(ticket: Ticket, boards: readonly Board[]): string {
