@@ -8,15 +8,20 @@ export interface KeyedRow {
   key: string;
   title: string;
   icon?: ReactNode;
-  note?: string;
+  status?: ReactNode;
+  done?: boolean;
   href?: string;
   onOpen?: () => void;
 }
 
-const TITLE = 'line-clamp-2 min-w-0 flex-1 text-style-body wrap-anywhere';
+const ROW = 'flex min-h-10 items-center gap-2 @md:min-h-8 @md:py-1';
+const TITLE = 'min-w-0 flex-1 truncate text-style-body @md:line-clamp-2 @md:whitespace-normal @md:wrap-anywhere';
+const STATUS_SLOT = 'flex shrink-0 items-center @md:w-22';
+const REMOVE_SLOT = 'flex w-8 shrink-0 justify-end pointer-coarse:w-10';
 
-function RowTitle({ title, href, onOpen }: KeyedRow) {
-  const link = cx(TITLE, 'cursor-pointer text-left hover:underline', focusRing);
+function RowTitle({ title, href, onOpen, done }: KeyedRow) {
+  const look = cx(TITLE, done && 'text-text-muted');
+  const link = cx(look, 'cursor-pointer text-left hover:underline', focusRing);
   if (onOpen)
     return (
       <button type="button" onClick={onOpen} title={title} className={link}>
@@ -30,7 +35,7 @@ function RowTitle({ title, href, onOpen }: KeyedRow) {
       </a>
     );
   return (
-    <span title={title} className={TITLE}>
+    <span title={title} className={look}>
       {title}
     </span>
   );
@@ -46,18 +51,20 @@ export function KeyedRows({
   onRemove?: (id: string) => void;
 }) {
   return (
-    <ul>
+    <ul className="@container">
       {rows.map((row) => (
-        <li key={row.id} className="flex min-h-8 items-center gap-2">
+        <li key={row.id} className={ROW}>
           {row.icon}
           <ItemKey value={row.key} />
           <RowTitle {...row} />
-          {row.note ? <span className="text-style-caption shrink-0">{row.note}</span> : null}
-          {onRemove ? (
-            <Button size="sm" variant="ghost" aria-label={removeLabel?.(row.key)} onClick={() => onRemove(row.id)}>
-              <X size={14} aria-hidden />
-            </Button>
-          ) : null}
+          {row.status ? <span className={STATUS_SLOT}>{row.status}</span> : null}
+          <span className={REMOVE_SLOT}>
+            {onRemove ? (
+              <Button size="sm" variant="ghost" aria-label={removeLabel?.(row.key)} onClick={() => onRemove(row.id)}>
+                <X size={14} aria-hidden />
+              </Button>
+            ) : null}
+          </span>
         </li>
       ))}
     </ul>
