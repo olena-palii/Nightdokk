@@ -10,6 +10,8 @@ import { Button, EmptyState, Panel, cx, focusRing } from '@/ui';
 import { PlanCard, type PlanCardProps } from './PlanCard';
 import { buildStepPlan, pathTo, type PlanColumn, type PlanItem, type StepPlan } from './stepPlan';
 
+const ofThisBoard = (cells: PlanColumn<PlanItem>['cells']) => cells.filter(({ item }) => !item.otherBoard).length;
+
 const PLACE = '@min-[40rem]:[grid-area:var(--place)]';
 
 function place(row: number, column: number): CSSProperties {
@@ -20,7 +22,7 @@ function StepHeading({ label, count, row, column }: { label: string; count: numb
   return (
     <h3 style={place(row, column)} className={cx('flex items-baseline gap-2 pt-2 text-style-subheading', PLACE)}>
       {label}
-      <span className="text-style-caption tabular-nums">{count}</span>
+      {count > 0 ? <span className="text-style-caption tabular-nums">{count}</span> : null}
     </h3>
   );
 }
@@ -98,7 +100,7 @@ function Step({ column: { step, cells }, index, readyRow, pick }: StepProps) {
     const label = step === NEVER ? 'Needs a decision' : `Step ${String(step)}`;
     return (
       <section aria-label={label} className="contents">
-        <StepHeading label={label} count={cells.length} row={1} column={index + 1} />
+        <StepHeading label={label} count={ofThisBoard(cells)} row={1} column={index + 1} />
         <StepCells {...{ cells, index, rowOf, pick }} />
       </section>
     );
@@ -111,7 +113,7 @@ function Step({ column: { step, cells }, index, readyRow, pick }: StepProps) {
     .filter((group) => group.cells.length > 0)
     .map((group) => (
       <section key={group.label} aria-label={group.label} className="contents">
-        <StepHeading label={group.label} count={group.cells.length} row={group.row} column={index + 1} />
+        <StepHeading label={group.label} count={ofThisBoard(group.cells)} row={group.row} column={index + 1} />
         <StepCells {...{ cells: group.cells, index, rowOf, pick }} />
       </section>
     ));
@@ -144,13 +146,22 @@ function Steps({ plan }: { plan: StepPlan<PlanItem> }) {
   );
 }
 
-export function BoardTimeline({ items }: { items: readonly PlanItem[] }) {
-  const { tickets } = useBoardsStore();
+interface BoardTimelineProps {
+  items: readonly PlanItem[];
+  itemOf: (task: BoardTask) => PlanItem;
+}
+
+export function BoardTimeline({ items, itemOf }: BoardTimelineProps) {
+  const { boards, tickets } = useBoardsStore();
   const book = useTicketBook();
   const [showDone, setShowDone] = useState(false);
+  const waiting = items.filter(({ column }) => column !== 'done').map(({ task }) => task);
+  const fromOtherBoards = new Set(waiting.flatMap((task) => book.workBefore(task).filter(({ boardId }) => boardId !== task.boardId)));
+  const nameOf = ({ boardId }: BoardTask) => boards.find(({ id }) => id === boardId)?.name;
+  const shown = [...items, ...[...fromOtherBoards].map((task) => ({ ...itemOf(task), otherBoard: nameOf(task) }))];
   const withWorkBefore = (task: BoardTask): BoardTask => ({ ...task, waitsFor: book.workBefore(task).map(({ id }) => id) });
   const plan = buildStepPlan(
-    items.map((item) => ({ ...item, task: withWorkBefore(item.task) })),
+    shown.map((item) => ({ ...item, task: withWorkBefore(item.task) })),
     plannedSteps(tickets, book),
   );
   const done = items.filter(({ column }) => column === 'done');

@@ -60,3 +60,19 @@ it('shows the path to the card under the pointer, but not while another path is 
   fireEvent.click(upgrade);
   expect(aside()).toBe(false);
 });
+
+it('shows a task of another board that blocks this one, with the name of its board, and counts only its own tasks', () => {
+  render(
+    <PrototypeStoreProvider>
+      <BoardsView boardId="brd-3" onSelectBoard={vi.fn()} onOpenRun={vi.fn()} />
+    </PrototypeStoreProvider>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Timeline' }));
+  const now = screen.getByRole('region', { name: 'Now' });
+  const blocker = within(now).getByRole('button', { name: 'Unify hover colors on secondary buttons' }).closest('li');
+  expect(blocker).toHaveTextContent('Board UI Polish');
+  const cards = within(now).getAllByRole('listitem');
+  expect(within(now).getByRole('heading')).toHaveTextContent(`Now${String(cards.length - 1)}`);
+  expect(screen.getByRole('button', { name: 'Path to ND-67' }).closest('li')).toHaveTextContent('waits for ND-66, ND-33');
+  expect(screen.getAllByText(/^Board /)).toHaveLength(1);
+});

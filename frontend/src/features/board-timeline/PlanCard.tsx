@@ -30,7 +30,7 @@ export interface PlanCardProps {
 }
 
 export function PlanCard({ item, style, hasPath, look, onPick, onHover }: PlanCardProps) {
-  const { task, run, column } = item;
+  const { task, run, column, otherBoard } = item;
   return (
     <Panel
       as="li"
@@ -44,7 +44,11 @@ export function PlanCard({ item, style, hasPath, look, onPick, onHover }: PlanCa
         const button = event.target instanceof Element ? event.target.closest('button') : null;
         onPick(button === null || button.hasAttribute('aria-pressed'));
       }}
-      className={cx('flex min-w-0 cursor-pointer flex-col gap-1.5 transition-opacity @min-[40rem]:[grid-area:var(--place)]', LOOKS[look])}>
+      className={cx(
+        'flex min-w-0 cursor-pointer flex-col gap-1.5 transition-opacity @min-[40rem]:[grid-area:var(--place)]',
+        otherBoard && 'border-dashed bg-transparent',
+        LOOKS[look],
+      )}>
       <div className="flex items-center gap-1.5">
         <TypeIcon type={task.type} />
         <ItemKey value={task.key} />
@@ -70,11 +74,13 @@ export function PlanCard({ item, style, hasPath, look, onPick, onHover }: PlanCa
         title={task.title}
         onClick={item.onOpenDetails}
         className={cx(
-          'line-clamp-3 cursor-pointer text-left text-style-body font-medium wrap-anywhere text-heading hover:underline',
+          'line-clamp-3 cursor-pointer text-left text-style-body wrap-anywhere hover:underline',
+          otherBoard ? 'text-text-secondary' : 'font-medium text-heading',
           focusRing,
         )}>
         {task.title}
       </button>
+      {otherBoard ? <p className="text-style-caption wrap-anywhere">Board {otherBoard}</p> : null}
       <div className="mt-auto flex items-start gap-1.5 text-style-caption">
         <span className="mt-1 inline-flex shrink-0">
           <ColumnMark column={column} />

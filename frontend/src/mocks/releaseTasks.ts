@@ -11,7 +11,7 @@ export const RELEASE_TASKS: readonly BoardTask[] = [
   { id: "tsk-64", key: "ND-64", boardId: "brd-3", parentId: "st-10", title: "Test the rollback", priority: "P1", waitsFor: ["tsk-63"], work: { kind: "to_start" } },
   { id: "tsk-65", key: "ND-65", boardId: "brd-3", parentId: null, title: "Measure the start time", priority: "P2", waitsFor: ["tsk-62"], work: { kind: "to_start" } },
   { id: "tsk-66", key: "ND-66", boardId: "brd-3", parentId: "st-10", title: "Fix what the tests found", priority: "P1", waitsFor: ["tsk-64", "tsk-65"], work: { kind: "human", column: "backlog" } },
-  { id: "tsk-67", key: "ND-67", boardId: "brd-3", parentId: "st-10", title: "Check the release on a tablet", priority: "P2", waitsFor: ["tsk-66"], work: { kind: "human", column: "backlog" } },
+  { id: "tsk-67", key: "ND-67", boardId: "brd-3", parentId: "st-10", title: "Check the release on a tablet", priority: "P2", waitsFor: ["tsk-66", "tsk-20"], work: { kind: "human", column: "backlog" } },
   { id: "tsk-68", key: "ND-68", boardId: "brd-3", parentId: "st-10", title: "Approve the release", priority: "P0", waitsFor: ["tsk-67", "tsk-61"], work: { kind: "human", column: "backlog" } },
   { id: "tsk-69", key: "ND-69", boardId: "brd-3", parentId: "st-10", title: "Publish the release", priority: "P0", waitsFor: ["tsk-68"], work: { kind: "to_start" } },
   { id: "tsk-70", key: "ND-70", boardId: "brd-3", parentId: "st-10", title: "Watch the errors for a day", priority: "P1", waitsFor: ["tsk-69"], work: { kind: "to_start" } },

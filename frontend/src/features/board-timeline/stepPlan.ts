@@ -7,6 +7,7 @@ export interface PlanItem {
   run: Run | null;
   column: BoardColumn;
   waitsFor: readonly string[];
+  otherBoard?: string;
   onOpenRun: (runId: string) => void;
   onOpenDetails: () => void;
 }

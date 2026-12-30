@@ -51,7 +51,7 @@ export function BoardTasks({ board, view, stories, parentOf, laneOf, getCardProp
     priority: () => <PriorityGrid parentOf={parentOf} renderCard={renderCard} {...props} />,
     status: () => <FlatColumns {...{ visibleTasks, parentOf, tasksInColumn, columnDropProps, renderCard }} />,
     list: () => <BoardList {...{ visibleTasks, parentOf, tasksInColumn, getCardProps }} />,
-    timeline: () => <BoardTimeline items={visibleTasks.map(getCardProps).filter(isPlanned)} />,
+    timeline: () => <BoardTimeline items={visibleTasks.map(getCardProps).filter(isPlanned)} itemOf={getCardProps} />,
   };
   return views[view]();
 }
