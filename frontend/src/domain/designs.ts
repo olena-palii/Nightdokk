@@ -10,7 +10,7 @@ import {
   type DesignVersion,
 } from './designText';
 import { matchesSearch } from './keys';
-import type { Wave } from './planWaves';
+import type { TicketSource } from './designLines';
 import type { Proof, ProofEvidence } from './proofs';
 import { splitReferences } from './references';
 import type { InboxImage, StatusChange } from './types';
@@ -40,7 +40,7 @@ export interface Design extends DesignText {
   proofs: readonly DesignProof[];
   images: readonly InboxImage[];
   pictures: Readonly<Record<string, ProofEvidence>>;
-  waves: readonly Wave[];
+  sources: readonly TicketSource[];
   closing: { at: string; text: string } | null;
   history: readonly StatusChange<DesignStatus>[];
 }
@@ -183,7 +183,7 @@ export function addIdea(book: DesignBook, { title, projectId, text, images = [] 
     proofs: [],
     images,
     pictures: {},
-    waves: [],
+    sources: [],
     closing: null,
     history: [designChange(null, 'idea', at)],
   };

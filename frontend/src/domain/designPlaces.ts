@@ -20,6 +20,10 @@ export function designOfTicket(ticket: Ticket, { designs, tickets }: Omit<Places
   return null;
 }
 
+export function ticketsOfDesign(design: Design, { designs, tickets }: Omit<Places, 'boards'>): Ticket[] {
+  return tickets.filter((ticket) => designOfTicket(ticket, { designs, tickets }) === design);
+}
+
 export function placeRefusal(design: Design, place: DesignPlace, { designs, boards, tickets }: Places): string | null {
   if (isClosed(design)) return 'A closed design does not change.';
   const item = (place.kind === 'board' ? boards : tickets).find(({ id }) => id === place.id);

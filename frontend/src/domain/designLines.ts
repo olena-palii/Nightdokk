@@ -1,13 +1,18 @@
 import { currentVersion, textOf, type DesignSection, type DesignText } from './designText';
-import type { PlannedTask, Wave } from './planWaves';
 
 export interface DesignPlace {
   version: number;
   line: number;
 }
 
+export interface TicketSource {
+  ticket: string;
+  version: number;
+  lines: readonly number[];
+}
+
 interface PlannedDesign extends Pick<DesignText, 'versions'> {
-  waves: readonly Wave[];
+  sources: readonly TicketSource[];
 }
 
 export interface DesignPoint {
@@ -55,8 +60,8 @@ export function changedIn(design: Pick<DesignText, 'versions'>, place: DesignPla
   return null;
 }
 
-export function placesOf({ source }: PlannedTask): DesignPlace[] {
-  return source ? source.lines.map((line) => ({ version: source.version, line })) : [];
+export function placesOf({ version, lines }: TicketSource): DesignPlace[] {
+  return lines.map((line) => ({ version, line }));
 }
 
 function pointsOf(text: string): SectionLine[] {
@@ -67,10 +72,13 @@ function pointsOf(text: string): SectionLine[] {
 export const withoutBullet = (line: string) => line.replace(/^- /, '');
 
 export function coverageOf(design: PlannedDesign): { points: DesignPoint[]; moved: MovedPlace[] } | null {
-  const linked = design.waves.flatMap(({ tasks }) =>
-    tasks.flatMap((task) =>
-      placesOf(task).map((place) => ({ ...place, ticket: task.ticket, ...sourceLine(design, place), changedIn: changedIn(design, place) })),
-    ),
+  const linked = design.sources.flatMap((source) =>
+    placesOf(source).map((place) => ({
+      ...place,
+      ticket: source.ticket,
+      ...sourceLine(design, place),
+      changedIn: changedIn(design, place),
+    })),
   );
   if (linked.length === 0) return null;
   return {

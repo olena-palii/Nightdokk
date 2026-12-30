@@ -88,10 +88,10 @@ export const MULTI_CURRENCY: Design = {
     const criterion = CRITERIA[proof.id];
     return criterion ? [{ ...proof, criterion }] : [];
   }),
-  waves: [{ from: "12 Dec, 18:40", tasks: [
-    { ticket: "GC-5", source: fromFirst("- Rows with a problem", "- A row with two currencies") },
-    { ticket: "GC-6", runId: "run-105", source: fromFirst("- Totals match") },
-    { ticket: "GC-7", source: fromFirst("- Rows that were already there", "- A second import") },
-    { ticket: "GC-8", source: fromFirst("- Transfers show the names of both accounts.", "- Transfers show the names of both accounts") },
-  ] }],
+  sources: [
+    { ticket: "GC-5", ...fromFirst("- Rows with a problem", "- A row with two currencies") },
+    { ticket: "GC-6", ...fromFirst("- Totals match") },
+    { ticket: "GC-7", ...fromFirst("- Rows that were already there", "- A second import") },
+    { ticket: "GC-8", ...fromFirst("- Transfers show the names of both accounts.", "- Transfers show the names of both accounts") },
+  ],
 };

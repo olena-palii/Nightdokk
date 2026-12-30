@@ -38,7 +38,7 @@ const written = fc
     });
     const design = {
       versions: texts.map((text) => ({ text, author: 'You', reason: '', at: '' })),
-      waves: [{ tasks: links.map(({ ticket, version, line }) => ({ ticket, source: { version, lines: [line] } })) }],
+      sources: links.map(({ ticket, version, line }) => ({ ticket, version, lines: [line] })),
     };
     const changeOf = ({ version, bullet }: { version: number; bullet: Bullet }) => {
       const missing = versions.slice(version).findIndex((later) => !later.map(named).includes(named(bullet)));
@@ -51,7 +51,7 @@ describe('the places in a design that tasks come from', () => {
   it('finds the first version whose section has lost the line, and none while every later version has it', () => {
     fc.assert(
       fc.property(written, ({ design, links }) => {
-        expect(design.waves.flatMap(({ tasks }) => tasks.flatMap(placesOf))).toEqual(links.map(({ version, line }) => ({ version, line })));
+        expect(design.sources.flatMap(placesOf)).toEqual(links.map(({ version, line }) => ({ version, line })));
         for (const link of links) {
           expect(lineAt(design, link)).toBe(link.bullet.text);
           expect(changedIn(design, link)).toBe(link.changedIn);

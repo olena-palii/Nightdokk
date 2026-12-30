@@ -339,18 +339,18 @@ describe('PrototypeApp', () => {
     render(<PrototypeApp />);
 
     const boardsNav = screen.getByRole('button', { name: 'Boards' });
-    expect(boardsNav).toHaveTextContent('9');
+    expect(boardsNav).toHaveTextContent('10');
     fireEvent.click(boardsNav);
 
     expect(screen.getByRole('tab', { name: 'Prototype Refactor' })).toHaveTextContent('1');
     const releaseTab = screen.getByRole('tab', { name: 'Release v0.2' });
     expect(releaseTab).toHaveTextContent('1');
-    expect(screen.getByRole('tab', { name: 'Statement Importer' })).toHaveTextContent('3');
+    expect(screen.getByRole('tab', { name: 'Statement Importer' })).toHaveTextContent('4');
     fireEvent.click(releaseTab);
 
     fireEvent.click(screen.getByRole('button', { name: /Open Run reliability · Manager/i }));
     expect(screen.getByRole('tab', { name: 'Release v0.2' })).not.toHaveTextContent('1');
-    expect(screen.getByRole('button', { name: 'Boards' })).toHaveTextContent('8');
+    expect(screen.getByRole('button', { name: 'Boards' })).toHaveTextContent('9');
 
     fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Prevention' }));

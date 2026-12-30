@@ -203,10 +203,11 @@ it('reads as one document that ends with the criteria, and then shows the plan',
     'Out of scope',
     'Accepted limits',
     'Acceptance criteria',
-    'Wave 1',
+    'In progress',
+    'Can start',
   ]);
   expect(within(region('Design')).getByRole('slider', { name: 'Folders, before and after' })).toBeVisible();
-  expect(within(region('Wave 1')).getByRole('img', { name: 'Not started' })).toBeVisible();
+  expect(within(region('Can start')).getByRole('row', { name: /ND-27/ })).toBeVisible();
 });
 
 describe('approval', () => {
@@ -446,8 +447,9 @@ describe('the proofs of a design', () => {
     const card = within(region('Mixed currencies'));
     fireEvent.click(card.getByRole('button', { name: 'Accept proof-5' }));
     expect(card.getByText('Proven')).toBeVisible();
-    const row = within(screen.getByRole('row', { name: /GC-5/ }));
-    expect(row.getByRole('img', { name: 'Done' })).toBeVisible();
+    expect(screen.queryByRole('row', { name: /GC-5/ })).not.toBeInTheDocument();
+    click(/^Show \d+ done$/);
+    expect(row('GC-5').getByRole('img', { name: 'Done' })).toBeVisible();
   });
 
   it('does not merge a run with a conflict', () => {
@@ -487,7 +489,7 @@ describe('the proofs of a design', () => {
     click('Accept proof-3');
     tell('It is done');
     expect(region('What turned out differently')).toHaveTextContent('The run asked what counts as long');
-    expect(titles().at(-1)).toBe('Wave 1');
+    expect(titles().at(-1)).toMatch(/^Next, step/);
 
     tell('We forgot the colours');
     expect(screen.queryByRole('region', { name: 'What turned out differently' })).not.toBeInTheDocument();

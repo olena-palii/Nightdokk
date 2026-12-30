@@ -1,6 +1,6 @@
 import type { Design } from '@/domain/designs';
 import { designOfTicket } from '@/domain/designPlaces';
-import type { PlannedTask } from '@/domain/planWaves';
+import type { TicketSource } from '@/domain/designLines';
 import { runIdsOf } from '@/domain/tasks';
 import { formatRoute } from '@/domain/route';
 import type { Ticket } from '@/domain/types';
@@ -8,7 +8,7 @@ import { useBoardsStore } from '@/store/boards';
 import { useDesignsStore } from '@/store/designs';
 import { cx, focusRing } from '@/ui';
 
-type Place = PlannedTask['source'];
+type Place = Pick<TicketSource, 'version' | 'lines'> | undefined;
 
 export function DesignLink({ design, place }: { design: Pick<Design, 'id' | 'title'>; place?: Place }) {
   return (
@@ -32,10 +32,7 @@ export function DesignOf({ runId, taskIds = [] }: DesignOfProps) {
   const ofTickets = tickets
     .filter((task) => taskIds.includes(task.id) || (runId !== undefined && runIdsOf(task).includes(runId)))
     .map((ticket) => designOfTicket(ticket, { designs, tickets }));
-  const found = designs.filter(
-    (design) =>
-      ofTickets.includes(design) || (runId !== undefined && design.waves.some(({ tasks }) => tasks.some((item) => item.runId === runId))),
-  );
+  const found = designs.filter((design) => ofTickets.includes(design));
   if (found.length === 0) return null;
   return (
     <span className="inline-flex flex-wrap items-center gap-x-1.5 text-style-caption">
@@ -57,7 +54,6 @@ export function useDesignsOfTask(): (ticket: Ticket) => TaskDesign[] {
   const { tickets } = useBoardsStore();
   return (ticket) => {
     const design = designOfTicket(ticket, { designs, tickets });
-    const planned = design?.waves.flatMap(({ tasks }) => tasks).find((item) => item.ticket === ticket.key);
-    return design ? [{ design, place: planned?.source }] : [];
+    return design ? [{ design, place: design.sources.find((item) => item.ticket === ticket.key) }] : [];
   };
 }

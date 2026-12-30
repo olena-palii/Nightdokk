@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { expect, it } from 'vitest';
 import { INITIAL_DESIGNS } from '@/mocks/designs';
 import { INITIAL_BOARDS } from '@/mocks/mockData';
-import { designOfTicket, placeRefusal } from './designPlaces';
+import { designOfTicket, placeRefusal, ticketsOfDesign } from './designPlaces';
 import { moveDesign, type Design, type DesignPlace } from './designs';
 import { newTicket } from './tickets';
 
@@ -72,4 +72,16 @@ it('says why a place is not possible', () => {
   expect(placeRefusal(second, at, { designs, boards, tickets })).toBe('T-1 already has the design note-1.');
   expect(placeRefusal(other, at, { designs, boards, tickets })).toBe('T-1 is in another project than note-3.');
   expect(placeRefusal({ ...second, status: 'implemented' }, at, { designs, boards, tickets })).toBe('A closed design does not change.');
+});
+
+it('gives every ticket to its design, and to no other', () => {
+  fc.assert(
+    fc.property(fc.array(step, { maxLength: 12 }), (steps) => {
+      const designs = follow(steps);
+      for (const item of tickets) {
+        const holders = designs.filter((each) => ticketsOfDesign(each, { designs, tickets }).includes(item));
+        expect(holders).toEqual([designOfTicket(item, { designs, tickets })].filter((found) => found !== null));
+      }
+    }),
+  );
 });
