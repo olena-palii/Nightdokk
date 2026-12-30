@@ -17,7 +17,6 @@ Read the diff and the section around each change. For a skill, read the whole sk
 - **Facts:** does the project work the way the new text says?
 - **Contradictions:** does the rest of the text you read say the opposite?
 - **Lost information:** did the change delete something that is still needed?
-- **Reasons:** does a new rule that the user can notice say why, and did the user agree to it? If not, it belongs under **Open** in the decisions of `docs/roadmap.md`.
 - **Instructions:** can an agent follow the words exactly and still do the wrong thing? Give an example task.
 
 ## Do not report
