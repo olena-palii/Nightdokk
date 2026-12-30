@@ -5,9 +5,10 @@ import pytest
 
 from nightdokk.app.background import BackgroundLoop, Jobs
 from nightdokk.app.limits import LimitScheduler
+from nightdokk.app.log_readers import LogReaders
 from nightdokk.app.node_watch import NodeWatch
 from nightdokk.core.state_machine import SessionState
-from support import Lifecycle
+from support import Lifecycle, log_readers, younger
 
 EVERY_JOB = {"quotas", "database", "branches", "workflows", "checks", "containers", "unneeded"}
 
@@ -65,6 +66,41 @@ def test_an_outage_of_any_length_does_not_count_as_silence(
 
     _pass(lifecycle, loop, timedelta(minutes=2))
     assert service.get_session(session.id).state is SessionState.FAILED
+
+
+def test_podman_is_asked_every_ten_seconds_while_readers_wait_for_it(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, clock, _ = lifecycle
+
+    def refuse_to_wait(_: float) -> None:
+        raise AssertionError("a reader waits by itself")
+
+    service.readers = LogReaders(service, service.host.spawn, refuse_to_wait)
+    for one in (session, younger(session), younger(session)):
+        service.start(one, "hello")
+        service.readers.note_ended(str(len(execution.launched)))
+    readers = log_readers(service)
+    loop = _loop(lifecycle, [], frozenset())
+    loop.run_due()
+    asked: list[None] = []
+    monkeypatch.setattr(execution, "is_available", lambda: asked.append(None))
+    clock.offset += timedelta(seconds=10)
+    for _ in range(100):
+        loop.run_due()
+        waiting = readers.copy()
+        readers.clear()
+        for read in waiting:
+            read()
+        clock.offset += timedelta(seconds=1)
+
+    assert len(asked) == 13
+
+    monkeypatch.undo()
+    execution.lines = ["id\n", "done\n"]
+    clock.offset += timedelta(seconds=10)
+    loop.run_due()
+    assert len(readers) == 3
 
 
 def test_the_database_is_kept_every_day_while_podman_is_down(lifecycle: Lifecycle) -> None:

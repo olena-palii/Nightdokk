@@ -123,9 +123,12 @@ class LogReaders:
             error = self._read(session_id, container_id)
             if error is None:
                 return
-            if isinstance(error, _CancelPendingError) or self._waits_for_node(container_id, error):
+            if isinstance(error, _CancelPendingError):
                 self._wait(READ_AGAIN_SECONDS[0])
                 continue
+            if self._waits_for_node(container_id, error):
+                self._started[container_id] = None
+                return
             offset = self._offset_to_continue(session_id, error, (container_id, reached))
             if offset is None:
                 return

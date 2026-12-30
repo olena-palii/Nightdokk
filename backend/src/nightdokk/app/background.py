@@ -2,6 +2,7 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
+from functools import partial
 from threading import Event
 
 from nightdokk.app.limits import LimitScheduler
@@ -88,9 +89,11 @@ class BackgroundLoop:
         return True
 
     def _watch_sessions(self) -> None:
-        if self._jobs.node.down:
+        down = self._jobs.node.down
+        if down:
             self._jobs.scheduler.restart_silence()
-        _guarded(self._jobs.scheduler.tick, "Limit scheduler tick failed")
+        tick = partial(self._jobs.scheduler.tick, node_down=down)
+        _guarded(tick, "Limit scheduler tick failed")
 
     def run_due(self) -> None:
         jobs = self._jobs

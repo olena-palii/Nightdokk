@@ -8,7 +8,7 @@ from nightdokk.app.log_readers import READ_AGAIN_SECONDS, LogReaders
 from nightdokk.core.models import Session
 from nightdokk.core.ports import NodeTimeoutError
 from nightdokk.core.state_machine import SessionState
-from support import Lifecycle, open_question
+from support import Lifecycle, log_readers, open_question
 
 
 def test_a_log_that_was_cut_off_is_read_on_from_where_it_stopped(lifecycle: Lifecycle) -> None:
@@ -96,18 +96,17 @@ def test_an_ended_log_is_opened_again_only_when_podman_is_back(
         return read(container_id, max_bytes)
 
     monkeypatch.setattr(execution, "read_ended_log", note_and_read)
-    waits: list[float] = []
-
-    def come_back_later(seconds: float) -> None:
-        waits.append(seconds)
-        execution.available = len(waits) == 20
-
-    service.readers = LogReaders(service, service.host.spawn, come_back_later)
+    log_readers(service).clear()
+    service.readers = LogReaders(service, service.host.spawn)
     service.readers.note_ended("1")
-    service.readers.follow(session.id, "1")
+    service.readers.start(session.id, "1")
+    log_readers(service).pop()()
+    assert opened == []
 
+    execution.available = True
+    service.readers.start_missing()
+    log_readers(service).pop()()
     assert opened == [True]
-    assert len(waits) == 20
     assert service.get_session(session.id).state is SessionState.COMPLETED
 
 

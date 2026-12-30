@@ -437,6 +437,7 @@ def _reads_an_ended_container(
             world.work_in_background()
             world.read_logs()
             world.podman.answers_left = None
+            world.pass_time(timedelta(minutes=1))
             world.work_in_background()
             world.read_logs()
             error = world.service.get_session(world.session.id).error_message
