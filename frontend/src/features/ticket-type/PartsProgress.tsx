@@ -10,7 +10,7 @@ export function PartsProgress({ ticket }: { ticket: Ticket }) {
   if (parts.length === 0) return <span className="text-style-caption">No parts yet</span>;
   return (
     <span className="flex items-center gap-2.5">
-      <span className="w-24">
+      <span className="w-24 min-w-0 shrink">
         <SegmentedMeter
           segments={buildProgressSegments(parts, columnOf)}
           total={parts.length}
@@ -18,7 +18,7 @@ export function PartsProgress({ ticket }: { ticket: Ticket }) {
           label={`${ticket.title} progress`}
         />
       </span>
-      <span className="text-style-caption tabular-nums">
+      <span className="shrink-0 whitespace-nowrap text-style-caption tabular-nums">
         {done}/{parts.length} done
       </span>
     </span>
