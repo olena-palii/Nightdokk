@@ -9,6 +9,8 @@ export interface RunsStore {
   selectReportOption: (runId: string, index: number, option: ChoiceKey) => void;
   messageRun: (runId: string, text: string, files: readonly File[], interrupt: boolean) => void;
   replyToRun: (runId: string, reply: string) => void;
+  approvePlan: (runId: string) => void;
+  requestPlanChange: (runId: string) => void;
   decideToolCall: (runId: string, callId: string, approved: boolean, reason?: string) => void;
   decidePr: (runId: string, decision: PrDecision) => void;
   startRun: (input: NewRunInput) => string;

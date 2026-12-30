@@ -41,18 +41,19 @@ describe('PrototypeApp', () => {
     render(<PrototypeApp />);
     const card = screen.getByRole('group', { name: 'Add Full-Page Review gallery page' });
     fireEvent.click(within(card).getByRole('button', { name: "Let's start?" }));
-    const dialog = within(screen.getByRole('dialog', { name: 'Add Full-Page Review gallery page' }));
-    for (const answer of ['B) Feature', 'A) Automated tests only']) {
-      fireEvent.change(dialog.getByRole('textbox'), { target: { value: answer } });
-      fireEvent.click(dialog.getByRole('button', { name: 'Answer' }));
-    }
-    fireEvent.click(dialog.getByRole('button', { name: 'Change plan' }));
-    fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'Include the compact layout' } });
-    fireEvent.click(dialog.getByRole('button', { name: 'Answer' }));
-    const steps = dialog.getAllByRole('listitem').map((step) => step.textContent);
-    fireEvent.click(dialog.getByRole('button', { name: 'Approve plan' }));
-    const queued = screen.getByRole('group', { name: 'Add Full-Page Review gallery page' });
-    fireEvent.click(within(queued).getByRole('button', { name: 'PLAN.md' }));
+    const answer = (text: string) => {
+      fireEvent.change(screen.getByRole('textbox', { name: /^Reply to/ }), { target: { value: text } });
+      fireEvent.click(screen.getByRole('button', { name: 'Reply' }));
+    };
+    answer('B) Feature');
+    answer('A) Automated tests only');
+    fireEvent.click(screen.getByRole('button', { name: 'Change plan' }));
+    answer('Include the compact layout');
+    const plan = within(screen.getByRole('group', { name: 'Plan to approve' }));
+    const steps = plan.getAllByRole('listitem').map((step) => step.textContent);
+    fireEvent.click(plan.getByRole('button', { name: 'Approve plan' }));
+    expect(screen.queryByRole('group', { name: 'Plan to approve' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
     const todo = within(screen.getByRole('list', { name: 'What to do' }));
     expect(todo.getAllByRole('listitem').map((step) => step.textContent)).toEqual(steps);
     const answers = within(screen.getByRole('region', { name: 'Planning answers' }));

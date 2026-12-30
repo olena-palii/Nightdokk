@@ -1,15 +1,15 @@
 import { FileText } from 'lucide-react';
 import { useEffect, useRef, type PointerEvent } from 'react';
 import { runStatus } from '@/domain/format';
-import type { BoardColumn, BoardTask, Run, TaskPlan } from '@/domain/types';
-import { Button, HumanLabel, RobotBubble, cx, focusRing, type StatusTone, Panel } from '@/ui';
+import type { BoardColumn, BoardTask, Run, TaskAssignee, TaskPlan } from '@/domain/types';
+import { AssigneePicker, type AssigneePickerProps } from '@/features/task-assignee/AssigneePicker';
+import { HumanLabel, RobotBubble, cx, focusRing, type StatusTone, Panel } from '@/ui';
 import { DesignLink, type TaskDesign } from '@/features/design-parts/DesignLinks';
 import { ItemKey, KeyList } from '@/features/item-keys/ItemKey';
 import { BottleneckBadge } from '@/features/task-bottlenecks/BottleneckBadge';
 import { PriorityPicker, type PriorityPickerProps } from '@/features/task-priority/PriorityPicker';
 
 const PLAN_BUBBLES: Record<TaskPlan['state'], { label: string; tone: StatusTone }> = {
-  not_started: { label: "Let's start?", tone: 'attention' },
   thinking: { label: 'Planning', tone: 'quiet' },
   question: { label: 'Answer question', tone: 'attention' },
   awaiting_approval: { label: 'Approve plan', tone: 'attention' },
@@ -27,32 +27,45 @@ export interface TaskCardProps {
   targeted?: boolean;
   isDragging: boolean;
   onDragPress: (event: PointerEvent<HTMLDivElement>) => void;
-  onDelegate: () => void;
-  onOpenPlan: () => void;
+  onAssign: AssigneePickerProps['onChange'];
+  onStart: () => void;
   onOpenRun: (runId: string, target?: RunFileTarget) => void;
   onOpenDetails: () => void;
   onPriorityChange: PriorityPickerProps['onChange'];
 }
 
-function CardBubble({
-  run,
-  planBubble,
-  column,
-  onOpenRun,
-  onOpenPlan,
-}: {
-  run: Run | null;
-  planBubble: { label: string; tone: StatusTone } | null;
-  column: BoardColumn;
-  onOpenRun: TaskCardProps['onOpenRun'];
-  onOpenPlan: () => void;
-}) {
-  if (run) {
-    const runBubble = runStatus(run);
-    return <RobotBubble label={runBubble.label} tone={column === 'done' ? 'quiet' : runBubble.tone} onClick={() => onOpenRun(run.id)} />;
-  }
-  if (planBubble) return <RobotBubble {...planBubble} onClick={onOpenPlan} />;
-  return <HumanLabel />;
+type OwnerProps = Pick<TaskCardProps, 'task' | 'run' | 'column' | 'onAssign' | 'onOpenRun' | 'onStart'>;
+
+function openAssignee({ work }: BoardTask, column: BoardColumn): TaskAssignee | null {
+  if (work.kind === 'to_start') return 'agent';
+  return work.kind === 'human' && (column === 'backlog' || column === 'ready') ? 'you' : null;
+}
+
+function bubbleOf(run: Run, column: BoardColumn): { label: string; tone: StatusTone } {
+  if (run.planning && run.status.state !== 'paused_user') return PLAN_BUBBLES[run.planning.state];
+  const { label, tone } = runStatus(run);
+  return { label, tone: column === 'done' ? 'quiet' : tone };
+}
+
+function TaskAgent({ task, run, column, onOpenRun, onStart }: OwnerProps) {
+  if (run) return <RobotBubble {...bubbleOf(run, column)} onClick={() => onOpenRun(run.id)} />;
+  if (task.work.kind !== 'to_start' || column !== 'ready') return null;
+  return <RobotBubble label="Let's start?" tone="attention" onClick={onStart} />;
+}
+
+function TaskAssigneeField({ task, column, onAssign }: OwnerProps) {
+  const assignee = openAssignee(task, column);
+  if (assignee) return <AssigneePicker assignee={assignee} taskTitle={task.title} onChange={onAssign} />;
+  return task.work.kind === 'human' ? <HumanLabel /> : null;
+}
+
+function TaskOwner(props: OwnerProps) {
+  return (
+    <>
+      <TaskAssigneeField {...props} />
+      <TaskAgent {...props} />
+    </>
+  );
 }
 
 export type RunFileTarget = 'plan' | 'report';
@@ -75,15 +88,6 @@ function RunFileButton({ run, column, onOpenRun }: { run: Run | null; column: Bo
       <FileText size={15} aria-hidden />
       <span className="min-w-0 wrap-anywhere">{file.name}</span>
     </button>
-  );
-}
-
-function DelegateButton({ task, column, onDelegate }: { task: BoardTask; column: BoardColumn; onDelegate: () => void }) {
-  if (task.work.kind !== 'human' || column !== 'backlog') return null;
-  return (
-    <Button size="sm" variant="secondary" className="ml-auto" onClick={onDelegate}>
-      Delegate
-    </Button>
   );
 }
 
@@ -123,16 +127,14 @@ export function TaskCard({
   targeted,
   isDragging,
   onDragPress,
-  onDelegate,
-  onOpenPlan,
+  onAssign,
+  onStart,
   onOpenRun,
   onOpenDetails,
   onPriorityChange,
 }: TaskCardProps) {
   const card = useFocusWhenTargeted(targeted);
   const canDrag = task.work.kind === 'human';
-
-  const planBubble = task.work.kind === 'planning' ? PLAN_BUBBLES[task.work.plan.state] : null;
 
   return (
     <Panel
@@ -165,13 +167,12 @@ export function TaskCard({
       </div>
 
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 border-t border-divider bg-surface-subtle px-2 xl:px-3 py-2">
-        <CardBubble run={run} planBubble={planBubble} column={column} onOpenRun={onOpenRun} onOpenPlan={onOpenPlan} />
+        <TaskOwner {...{ task, run, column, onAssign, onOpenRun, onStart }} />
         <div className="flex min-w-0 flex-auto flex-wrap items-center gap-2 empty:hidden">
           {designs.map(({ design, place }) => (
             <DesignLink key={design.id} design={design} place={place} />
           ))}
           <RunFileButton run={run} column={column} onOpenRun={onOpenRun} />
-          <DelegateButton task={task} column={column} onDelegate={onDelegate} />
         </div>
       </div>
     </Panel>

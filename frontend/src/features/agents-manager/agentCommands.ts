@@ -28,12 +28,17 @@ interface TargetContext extends AgentsContext {
 
 const COMMAND_RE = /^(reply|log issue|request changes)(?:\s+(run-\d+))?:\s*(.+)$/is;
 
+function sendReply(run: Run, text: string, actions: AgentActions): string {
+  if (run.status.state !== 'waiting_input') return `${run.id} is not waiting for an answer.`;
+  if (run.status.reason === 'plan_approval') return `${run.id} has a plan to approve. Approve it or ask for a change in its chat.`;
+  actions.replyToRun(run.id, text);
+  return run.planning ? `Sent your answer to ${run.id}. It goes on with the plan.` : `Sent your reply to ${run.id}. It is working again.`;
+}
+
 function runCommand(command: string, run: Run, text: string, actions: AgentActions): string {
   switch (command) {
     case 'reply':
-      if (run.status.state !== 'waiting_input') return `${run.id} is not waiting for an answer.`;
-      actions.replyToRun(run.id, text);
-      return `Sent your reply to ${run.id}. It is working again.`;
+      return sendReply(run, text, actions);
     case 'log issue':
       actions.addRunIssue(run.id, { title: text, severity: 'P2', tags: [] });
       return `Logged "${text}" for ${run.id} as P2.`;

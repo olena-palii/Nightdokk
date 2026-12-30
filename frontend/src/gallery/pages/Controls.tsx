@@ -15,8 +15,6 @@ import {
   ColorDot,
   ComparisonBars,
   Dialog,
-  DictationButton,
-  appendDictation,
   EmptyState,
   TitledPanel,
   Input,
@@ -37,6 +35,7 @@ import {
   useSaveNotice,
   type StatusTone,
 } from '@/ui';
+import { DictationButton, appendDictation } from '@/ui/Dictation';
 import { priorities } from '@/domain/priority';
 import { PriorityBadge } from '@/features/priority-badge/PriorityBadge';
 import { Example, Section } from '@/gallery/chrome';

@@ -140,11 +140,12 @@ export const pageStates: PageState[] = [
     open: (page) => page.getByRole('button', { name: 'Add Playwright visual smoke test', exact: true }).click(),
     modal: true,
   },
+  { name: 'Run with a plan to approve', route: 'run/run-123/chat' },
   { name: 'Managers', route: 'managers' },
   { name: 'Managers, archived', route: 'managers', open: tab(/^Archived/) },
   { name: 'Manager, archived', route: 'managers/csv-parser/settings' },
   { name: 'Managers, new manager', route: 'managers', open: press('Create new'), modal: true },
-  ...['overview', 'plan', 'log', 'proof', 'settings'].map((name) => ({
+  ...['overview', 'plan', 'log', 'proof', 'questions', 'settings'].map((name) => ({
     name: `Manager, ${name}`,
     route: `managers/statement-import/${name}`,
   })),

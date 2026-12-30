@@ -11,7 +11,7 @@ import {
   runStatus,
   runTotals,
 } from '@/domain/format';
-import { STAGE_LABELS } from '@/domain/stages';
+import { STAGE_LABELS, stepName } from '@/domain/stages';
 import type { Run } from '@/domain/types';
 
 const named = (run: Run) => `${run.id} "${run.title}"`;
@@ -63,7 +63,7 @@ export function describeCosts(runs: readonly Run[]): string {
 export function describeRun(run: Run): string {
   const asks = askCount(run);
   return [
-    `${named(run)} is in ${STAGE_LABELS[run.stage].label}: ${runStatus(run).label}.`,
+    `${named(run)} is in ${stepName(run)}: ${runStatus(run).label}.`,
     `${run.now}.`,
     `${formatElapsed(run.elapsedSec)}, ${formatUsage(runTotals(run))}. Asked you ${String(asks)} ${asks === 1 ? 'time' : 'times'}, sent back ${String(run.loops.length)}.`,
   ].join('\n\n');

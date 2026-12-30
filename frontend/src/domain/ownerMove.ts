@@ -3,6 +3,7 @@ import type { Run, WaitingReason } from './types';
 
 export const OWNER_MOVE_LABELS = {
   question: 'Answer',
+  plan_approval: 'Approve plan',
   permission: 'Permission',
   auth: 'Sign in',
   rate_limit: 'Rate limit',
@@ -22,6 +23,7 @@ export interface OwnerMove {
 
 const WAITING_ASKS: Record<WaitingReason, (run: Run) => string> = {
   question: (run) => `The agent asks: ${run.question ?? run.now}`,
+  plan_approval: () => 'The plan waits for your approval',
   permission: () => 'The agent asks to run a command',
   auth: () => 'The agent cannot go on until you sign in',
   rate_limit: () => 'The agent hit a rate limit',

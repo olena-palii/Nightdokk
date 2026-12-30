@@ -57,7 +57,7 @@ describe('HistoryPage', () => {
     renderHistory('orbit-audio');
     const totals = within(screen.getByRole('region', { name: 'Project totals' }));
     expect(totals.getByText('578k tokens')).toBeInTheDocument();
-    expect(totals.getByText('9 runs · 7 active days')).toBeInTheDocument();
+    expect(totals.getByText('12 runs · 7 active days')).toBeInTheDocument();
     expect(totals.getByText('153k · 26%')).toBeInTheDocument();
     expect(totals.getByRole('link', { name: 'coder · codex' })).toHaveAttribute('href', '#/library/coder');
     expect(totals.getByRole('meter', { name: 'coder · codex share of tokens' })).toHaveAttribute('aria-valuenow', '26');

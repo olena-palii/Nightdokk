@@ -17,13 +17,12 @@ import { ProjectFilterBar } from '@/features/project-filter/ProjectFilterBar';
 import { QuickCaptureForm } from '@/features/quick-capture/QuickCaptureForm';
 import { RunTimeline } from '@/features/run-timeline/RunTimeline';
 import { SettingsView } from '@/features/settings/SettingsView';
-import { TaskPlanPanel } from '@/features/task-planning/TaskPlanPanel';
+import { PlanApproval } from '@/features/task-planning/PlanApproval';
 import { INITIAL_LIMITS, INITIAL_PROJECTS } from '@/mocks/mockData';
 import { runStatus } from '@/domain/format';
-import { nextPlan } from '@/mocks/planner';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { taskColumn, taskRun } from '@/domain/tasks';
-import { boardColumns, type BoardTask, type TaskPlan, type TaskWork } from '@/domain/types';
+import { boardColumns, type BoardTask, type TaskWork } from '@/domain/types';
 import { priorities } from '@/domain/priority';
 import { Chip, Panel } from '@/ui';
 import { Example, Section } from '@/gallery/chrome';
@@ -198,22 +197,10 @@ export function AgentsGalleryPage() {
   );
 }
 
-const PLAN_ANSWERS = [
-  { question: 'What kind of task is this?', answer: 'A) Bug: reproduce it with a failing test first' },
-  { question: 'How should the result be checked before your review?', answer: 'A) Automated tests only' },
-];
-
-const PLAN_STATES: readonly { title: string; plan: TaskPlan }[] = [
-  { title: "Let's start?", plan: { state: 'not_started' } },
-  { title: 'Planning', plan: { state: 'thinking', answers: PLAN_ANSWERS.slice(0, 1) } },
-  { title: 'Question for you', plan: nextPlan([]) },
-  { title: 'Plan to approve', plan: nextPlan(PLAN_ANSWERS) },
-];
-
 const CARD_DEMOS: readonly { title: string; work: TaskWork }[] = [
   { title: 'Human task in Backlog', work: { kind: 'human', column: 'backlog' } },
   { title: 'Human task in Doing', work: { kind: 'human', column: 'doing' } },
-  ...PLAN_STATES.map(({ title, plan }) => ({ title, work: { kind: 'planning' as const, plan } })),
+  { title: "Let's start?", work: { kind: 'to_start' } },
   ...RUN_SCENARIOS.map((run) => ({
     title: run.title,
     work: { kind: 'agent' as const, runId: run.id },
@@ -249,8 +236,8 @@ export function TaskCardsGalleryPage() {
                   {...card}
                   isDragging={false}
                   onDragPress={() => {}}
-                  onDelegate={() => {}}
-                  onOpenPlan={() => {}}
+                  onAssign={() => {}}
+                  onStart={() => {}}
                   onOpenRun={() => {}}
                   onOpenDetails={() => {}}
                   onPriorityChange={() => {}}
@@ -265,17 +252,15 @@ export function TaskCardsGalleryPage() {
 
 export function TaskPlanningGalleryPage() {
   return (
-    <div className="flex flex-col gap-6">
-      {PLAN_STATES.map(({ title, plan }) =>
-        plan.state === 'not_started' ? null : (
-          <Section key={title} title={title} className="flex-col items-stretch">
-            <Panel padding="md" className="max-w-lg">
-              <TaskPlanPanel taskId="task-demo" plan={plan} onAnswer={() => {}} onApprove={() => {}} onRequestChange={() => {}} />
-            </Panel>
-          </Section>
-        ),
-      )}
-    </div>
+    <Section title="Plan to approve" className="flex-col items-stretch">
+      <div className="max-w-lg">
+        <PlanApproval
+          steps={['Reproduce the bug with a failing test', 'Fix it', 'Verify: automated tests only']}
+          onApprove={() => {}}
+          onRequestChange={() => {}}
+        />
+      </div>
+    </Section>
   );
 }
 

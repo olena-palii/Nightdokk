@@ -29,26 +29,53 @@ function renderStore() {
   return store;
 }
 
-const workOf = (store: TaskSlices, taskId: string) => store.tasks.find((task) => task.id === taskId)?.work.kind;
+const runOfTask = (store: TaskSlices, taskId: string) => {
+  const work = store.tasks.find((task) => task.id === taskId)?.work;
+  return work?.kind === 'agent' ? store.runs.find((run) => run.id === work.runId) : undefined;
+};
 
-it('starts no agent while the plan is still being thought out or waits for an answer', () => {
+it('approves no plan while the agent still thinks or waits for an answer', () => {
   const store = renderStore();
-  const asking = store().tasks.find((task) => task.work.kind === 'planning' && task.work.plan.state === 'question');
-  if (!asking) throw new Error('The mocks need a plan with a question');
+  const [thinking, asking] = [runOfTask(store(), 'tsk-24'), runOfTask(store(), 'tsk-25')];
+  if (!thinking || !asking) throw new Error('The mocks need two runs without a finished plan');
   act(() => {
-    store().startAgent('tsk-24');
-    store().startAgent(asking.id);
+    store().approvePlan(thinking.id);
+    store().approvePlan(asking.id);
   });
-  expect([workOf(store(), 'tsk-24'), workOf(store(), asking.id)]).toEqual(['planning', 'planning']);
+  expect(runOfTask(store(), 'tsk-24')?.planning?.state).toBe('thinking');
+  expect(runOfTask(store(), 'tsk-25')?.planning?.state).toBe('question');
 });
 
-it('starts an agent on a task that needs no plan, in dollars for a priced model', () => {
+it('starts a run that plans with you, and queues it without the skipped stage once you approve', () => {
   const store = renderStore();
-  const runsBefore = store().runs.length;
-  act(() => store().startAgent('tsk-7'));
-  expect(workOf(store(), 'tsk-7')).toBe('agent');
-  expect(store().runs).toHaveLength(runsBefore + 1);
-  expect(store().runs.at(-1)?.budget?.unit).toBe('usd');
+  act(() => void store().startPlanning('tsk-7'));
+  const started = runOfTask(store(), 'tsk-7');
+  if (!started) throw new Error('The task has no run');
+  expect(started.status).toEqual({ state: 'waiting_input', reason: 'question' });
+  expect(started.budget?.unit).toBe('usd');
+  act(() => store().replyToRun(started.id, 'B) Feature'));
+  act(() => store().replyToRun(started.id, 'A) Automated tests only'));
+  act(() => store().approvePlan(started.id));
+  const approved = runOfTask(store(), 'tsk-7');
+  expect(approved?.planning).toBeUndefined();
+  expect(approved?.status.state).toBe('queued');
+  expect(approved?.stage).toBe('implement');
+  expect(approved?.steps.map(({ stage }) => stage)).toContain('implement');
+  expect(approved?.steps.map(({ stage }) => stage)).not.toContain('reproduce');
+});
+
+it('reports every step of the plan and keeps its questions and your replies in the history of the run', () => {
+  const store = renderStore();
+  let runId = '';
+  act(() => void (runId = store().startPlanning('tsk-7')));
+  const report = () => runOfTask(store(), 'tsk-7')?.report;
+  expect(report()).toBe('I need an answer from you before I can write the plan.');
+  act(() => store().replyToRun(runId, 'B) Feature'));
+  act(() => store().replyToRun(runId, 'A) Automated tests only'));
+  expect(report()).toBe('The plan is ready. I start when you approve it.');
+  act(() => store().approvePlan(runId));
+  expect(report()).toBe('You approved the plan. I start as soon as an agent is free.');
+  expect(runOfTask(store(), 'tsk-7')?.events.map(({ kind }) => kind)).toEqual(['ask', 'reply', 'ask', 'reply']);
 });
 
 it("gives an issue moved to another project that project's key and drops its task links", () => {

@@ -3,6 +3,8 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { useBoardsStore } from '@/store/boards';
+import { useRunsStore } from '@/store/runs';
+import { chooseValue } from '@/test/select';
 import { BoardsView } from './BoardsView';
 
 function dragWithMouse(from: Element, to: Element) {
@@ -148,14 +150,17 @@ describe('BoardsView', () => {
     const backlogColumn = screen.getByRole('region', {
       name: 'Modular Feature Architecture Backlog',
     });
-    fireEvent.click(within(backlogColumn).getByRole('button', { name: 'Delegate' }));
+    const assignee = { name: 'Assignee of Add Playwright visual smoke test' };
+    chooseValue(within(backlogColumn).getByRole('combobox', assignee), 'agent');
     expect(within(backlogColumn).queryByText('Add Playwright visual smoke test')).not.toBeInTheDocument();
-    const delegatedColumn = screen.getByRole('region', {
+    const readyColumn = screen.getByRole('region', {
       name: 'Modular Feature Architecture Ready',
     });
-    dragWithMouse(within(delegatedColumn).getByText('Add Playwright visual smoke test'), backlogColumn);
-    expect(within(delegatedColumn).getByText('Add Playwright visual smoke test')).toBeInTheDocument();
-    expect(within(delegatedColumn).getByRole('button', { name: "Let's start?" })).toBeInTheDocument();
+    dragWithMouse(within(readyColumn).getByText('Add Playwright visual smoke test'), backlogColumn);
+    expect(within(readyColumn).getByText('Add Playwright visual smoke test')).toBeInTheDocument();
+    expect(within(readyColumn).getByRole('button', { name: "Let's start?" })).toBeInTheDocument();
+    chooseValue(within(readyColumn).getByRole('combobox', assignee), 'you');
+    expect(within(backlogColumn).getByText('Add Playwright visual smoke test')).toBeInTheDocument();
 
     const doingColumn = screen.getByRole('region', {
       name: 'Modular Feature Architecture Doing',
@@ -210,35 +215,34 @@ describe('BoardsView', () => {
     expect(buttons.map((button) => button.textContent)).toEqual(['Failed', 'PLAN.md', 'Resumes 03:18', 'PLAN.md', 'Queued']);
   });
 
-  it('plans a delegated task with questions, a plan change, and approval before queueing an agent', () => {
+  it('opens the run of a task from its agent, whether the run is new, asks a question or has a plan to approve', () => {
+    const onOpenRun = vi.fn();
     render(
       <PrototypeStoreProvider>
-        <BoardsView boardId="brd-1" onSelectBoard={vi.fn()} onOpenRun={vi.fn()} />
+        <BoardsView boardId="brd-5" onSelectBoard={vi.fn()} onOpenRun={onOpenRun} />
       </PrototypeStoreProvider>,
     );
-
-    const ready = screen.getByRole('region', { name: 'Visual Gallery & Theme Tokens Ready' });
-    fireEvent.click(within(ready).getByRole('button', { name: "Let's start?" }));
-
-    const dialog = screen.getByRole('dialog', { name: 'Add Full-Page Review gallery page' });
-    const answer = (text: string) => {
-      fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: text } });
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Answer' }));
-    };
-    answer('B) Feature');
-    expect(within(ready).getByRole('button', { name: 'Answer question' })).toBeInTheDocument();
-    answer('A) Automated tests only');
-    expect(within(ready).getByRole('button', { name: 'Approve plan' })).toBeInTheDocument();
-
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Change plan' }));
-    answer('Skip the dark theme');
-    expect(within(dialog).getByText('Adjusted: Skip the dark theme')).toBeInTheDocument();
-
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve plan' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Answer question' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Approve plan' }));
+    expect(onOpenRun.mock.calls).toEqual([['run-122'], ['run-123']]);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    const doing = screen.getByRole('region', { name: 'Visual Gallery & Theme Tokens Doing' });
-    expect(within(doing).getByText('Add Full-Page Review gallery page')).toBeInTheDocument();
-    expect(within(doing).getByRole('button', { name: 'Queued' })).toBeInTheDocument();
+  });
+
+  it('shows on its card that you paused a run while it plans', () => {
+    function PauseRun() {
+      const { pauseRun } = useRunsStore();
+      return <button onClick={() => pauseRun('run-121')}>Pause the planning run</button>;
+    }
+    render(
+      <PrototypeStoreProvider>
+        <PauseRun />
+        <BoardsView boardId="brd-5" onSelectBoard={vi.fn()} onOpenRun={vi.fn()} />
+      </PrototypeStoreProvider>,
+    );
+    expect(screen.getByRole('button', { name: 'Planning' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Pause the planning run' }));
+    expect(screen.getByRole('button', { name: 'Paused' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Planning' })).not.toBeInTheDocument();
   });
 
   it('creates another board in the same project', () => {

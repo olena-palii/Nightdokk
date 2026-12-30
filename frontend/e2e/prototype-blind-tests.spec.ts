@@ -249,14 +249,11 @@ test('new board orchestrators use the default profile even while another is edit
   await page.goto('/prototype.html#/boards/brd-1');
   const ready = page.getByRole('region', { name: 'Visual Gallery & Theme Tokens Ready' });
   await ready.getByRole('button', { name: "Let's start?" }).click();
-  const dialog = page.getByRole('dialog', { name: 'Add Full-Page Review gallery page' });
   for (const answer of ['B) Feature', 'A) Automated tests only']) {
-    await dialog.getByRole('textbox').fill(answer);
-    await dialog.getByRole('button', { name: 'Answer' }).click();
+    await page.getByRole('textbox', { name: /^Reply to/ }).fill(answer);
+    await page.getByRole('button', { name: 'Reply', exact: true }).click();
   }
-  await dialog.getByRole('button', { name: 'Approve plan' }).click();
-  const doing = page.getByRole('region', { name: 'Visual Gallery & Theme Tokens Doing' });
-  await doing.getByRole('button', { name: 'Queued' }).click();
+  await page.getByRole('button', { name: 'Approve plan' }).click();
   await page.getByRole('tab', { name: 'Overview' }).click();
   await expect(page.getByRole('definition').filter({ hasText: /^Board pipeline$/ })).toBeVisible();
 });

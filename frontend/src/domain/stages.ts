@@ -1,4 +1,5 @@
 import { STATE_LABEL, RUN_STAGE_LABELS, RUN_STAGES, type RunStageId } from './orchestratorRuns';
+import { isBeforeWork } from './runState';
 import { stageIds, type PullRequestSummary, type Run, type StageId, type StageLoop } from './types';
 
 export const STAGE_LABELS: Record<StageId, { label: string; shortLabel: string }> = {
@@ -63,7 +64,7 @@ export function stageTrack(run: Run): StageBox[] {
   const currentIndex = stageIds.indexOf(run.stage);
   return stageIds.map((id, index) => {
     const base = { id, ...STAGE_LABELS[id] };
-    if (run.status.state === 'queued' || index > currentIndex) {
+    if (isBeforeWork(run) || index > currentIndex) {
       return { ...base, state: 'not_started', attempt: 1 };
     }
     if (run.skippedStages.includes(id)) return { ...base, state: 'skipped', attempt: 1 };
@@ -92,7 +93,7 @@ function lastRoundMark(run: Run): Pick<RoundSummary, 'mark' | 'tone'> {
 
 export function roundSummary(run: Run): RoundSummary {
   const atRoundLimit = run.status.state === 'waiting_input' && run.status.reason === 'round_limit';
-  const current = run.status.state === 'queued' ? 0 : run.loops.length + (atRoundLimit ? 0 : 1);
+  const current = isBeforeWork(run) ? 0 : run.loops.length + (atRoundLimit ? 0 : 1);
   const lastLoop = run.loops.at(-1);
   const head = `Round ${String(current)} of ${String(run.maxRounds)}.`;
   const description = lastLoop ? `${head} Round ${String(run.loops.length)} was sent back by ${returnReason(lastLoop)}` : head;
@@ -111,12 +112,18 @@ export function flowStage(run: Run): RunStageId {
   if (run.status.state === 'completed' && run.pr && (run.pr.review !== 'none' || run.pr.state === 'merged')) return 'review';
   return STEP_STAGE[run.stage];
 }
+export function stepName(run: Run): string {
+  return run.planning ? 'Planning' : STAGE_LABELS[run.stage].label;
+}
+export function stageName(run: Run): string {
+  return run.planning ? 'Planning' : RUN_STAGE_LABELS[flowStage(run)].label;
+}
 export function pipelineTrack(run: Run) {
   const current = RUN_STAGES.indexOf(flowStage(run));
   return RUN_STAGES.map((id, index) => {
     const returns = run.loops.filter((loop) => loopGate(loop) === id).length;
     const base = { id, ...RUN_STAGE_LABELS[id], attempt: 1, returns };
-    if (index > current || run.status.state === 'queued') return { ...base, state: 'not_started' as const };
+    if (index > current || isBeforeWork(run)) return { ...base, state: 'not_started' as const };
     if (index === current) return { ...base, ...currentStage(run), attempt: id === 'review' ? 1 : loopsThrough(run, run.stage).length + 1 };
     const skipped = stageIds.filter((step) => STEP_STAGE[step] === id).every((step) => run.skippedStages.includes(step));
     return { ...base, state: skipped ? ('skipped' as const) : ('done' as const) };

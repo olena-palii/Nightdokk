@@ -1,6 +1,7 @@
 import type { Manager } from '@/domain/managers';
 import { dayHeading } from '@/domain/runDays';
 import type { ManagerTab } from '@/domain/route';
+import { QuestionsTab } from '@/features/manager-questions/QuestionsTab';
 import { ManagerSettingsTab } from '@/features/manager-settings/ManagerSettingsTab';
 import { ProofTab } from '@/features/manager-proof/ProofTab';
 import { RecordLink } from '@/features/linked-text/LinkedText';
@@ -16,8 +17,13 @@ const TABS: readonly TabItem<ManagerTab>[] = [
   { id: 'plan', label: 'Plan' },
   { id: 'log', label: 'Log' },
   { id: 'proof', label: 'Proof of work' },
+  { id: 'questions', label: 'Questions' },
   { id: 'settings', label: 'Settings', icon: <Glyph name="settings" size={16} />, atEnd: true },
 ];
+
+function tabsOf({ questions, archivedOn }: Manager): readonly TabItem<ManagerTab>[] {
+  return TABS.map((tab) => (tab.id === 'questions' && questions.length > 0 && !archivedOn ? { ...tab, count: questions.length } : tab));
+}
 
 interface OpenTab {
   manager: Manager;
@@ -35,6 +41,8 @@ function TabContent({ manager, tab, proofId }: OpenTab) {
       return <LogTab manager={manager} />;
     case 'proof':
       return <ProofTab manager={manager} proofId={proofId} />;
+    case 'questions':
+      return <QuestionsTab manager={manager} />;
     case 'settings':
       return <ManagerSettingsTab manager={manager} />;
   }
@@ -80,7 +88,7 @@ export function ManagerDetails({ manager, tab, proofId, onTabChange, onClose }: 
           {manager.archivedOn ? <span>archived {dayHeading(manager.archivedOn).date}</span> : null}
         </p>
       </header>
-      <Tabs label="Manager details" tabs={TABS} value={tab} onChange={onTabChange} className="shrink-0 px-3" />
+      <Tabs label="Manager details" tabs={tabsOf(manager)} value={tab} onChange={onTabChange} className="shrink-0 px-3" />
       <TabPanel key={`${manager.id}-${tab}`} manager={manager} tab={tab} proofId={proofId} />
     </Panel>
   );

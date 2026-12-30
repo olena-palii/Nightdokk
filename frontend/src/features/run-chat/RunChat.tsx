@@ -2,12 +2,13 @@ import { Download } from 'lucide-react';
 import { useId, useRef, type ReactNode } from 'react';
 
 import { formatElapsed, formatUsage, runTotals } from '@/domain/format';
-import { STAGE_LABELS } from '@/domain/stages';
+import { stepName } from '@/domain/stages';
 import type { Run } from '@/domain/types';
 import { runRole } from '@/domain/runReports';
 import { Message, useFollowLatest, type TabItem } from '@/ui';
-import { QuestionPrompt } from '@/features/agent-question/QuestionReplyBox';
+import { QuestionPrompt } from '@/features/agent-question/QuestionPrompt';
 import { AgentIdentity } from '@/features/agent-identity/AgentIdentity';
+import { PlanApproval } from '@/features/task-planning/PlanApproval';
 import { ChatComposer } from './ChatComposer';
 import { ChatLog } from './ChatLog';
 import { conversationMarkdown } from '@/features/chat-export/exportChat';
@@ -16,10 +17,12 @@ import { canCancelRun } from '@/domain/runState';
 import { useChatDraft } from '@/store/chatDrafts';
 
 export function chatTab(run: Run, selected: boolean): TabItem<'chat'> {
+  const { status, question } = run;
+  const waits = status.state === 'waiting_input' && (question !== null || status.reason === 'plan_approval');
   return {
     id: 'chat',
     label: 'Chat',
-    count: run.status.state === 'waiting_input' && run.question && !selected ? 1 : undefined,
+    count: waits && !selected ? 1 : undefined,
   };
 }
 
@@ -59,7 +62,7 @@ function ChatHeader({ run, session, author }: { run: Run; session: boolean; auth
       className="run-chat-head flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-divider pb-3 @max-[30rem]:[&>span]:text-(length:--token-size-tiny)">
       <AgentIdentity run={run} understated />
       <span className="text-style-caption text-text-muted">
-        {showStage && <>{STAGE_LABELS[run.stage].label} · </>}
+        {showStage && <>{stepName(run)} · </>}
         {run.contextPercent === null ? 'Context unavailable' : `${String(run.contextPercent)}% context`}
       </span>
       <span className="ml-auto text-style-caption text-text-faint tabular-nums">
@@ -67,6 +70,14 @@ function ChatHeader({ run, session, author }: { run: Run; session: boolean; auth
       </span>
       <ExportLink run={run} author={author} />
     </div>
+  );
+}
+
+function PlanDecision({ run }: { run: Run }) {
+  const { approvePlan, requestPlanChange } = useRunsStore();
+  if (run.planning?.state !== 'awaiting_approval') return null;
+  return (
+    <PlanApproval steps={run.planning.steps} onApprove={() => approvePlan(run.id)} onRequestChange={() => requestPlanChange(run.id)} />
   );
 }
 
@@ -122,6 +133,7 @@ export function RunChat({ run, session, onChanges }: { run: Run; session: boolea
         header={<ChatHeader run={run} session={session} author={author} />}
         follow={follow}
         question={question}
+        approval={<PlanDecision run={run} />}
         onChanges={onChanges}
         answers={{ origin: run.origin, onDecide: (callId, approved, reason) => decideToolCall(run.id, callId, approved, reason) }}
       />

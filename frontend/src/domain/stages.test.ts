@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRun } from '@/mocks/createRun';
 import { INITIAL_RUNS } from '@/mocks/mockData';
 import { RUN_STAGES } from './orchestratorRuns';
-import { flowStage, roundSummary, pipelineTrack, runSignal, stageTrack } from './stages';
+import { flowStage, roundSummary, pipelineTrack, runSignal, stageName, stageTrack, stepName } from './stages';
 import type { Run } from './types';
 
 function run(seed: Pick<Run, 'status' | 'stage'> & Partial<Run>): Run {
@@ -25,6 +25,16 @@ describe('stageTrack', () => {
     expect(new Set(states(run({ status: { state: 'queued' }, stage: 'implement', skippedStages: ['reproduce'] })))).toEqual(
       new Set(['not_started']),
     ));
+
+  it('shows every stage empty while the plan is made, and starts the track once the work does', () => {
+    const working = run({ status: { state: 'running' }, stage: 'reproduce' });
+    const planning: Run = { ...working, planning: { state: 'thinking', answers: [] } };
+    const tracks = (value: Run) => [states(value)[0], pipelineTrack(value)[0]?.state];
+    expect(tracks(planning)).toEqual(['not_started', 'not_started']);
+    expect(tracks(working)).toEqual(['working', 'working']);
+    expect([stageName(planning), stepName(planning)]).toEqual(['Planning', 'Planning']);
+    expect([stageName(working), stepName(working)]).toEqual(['Work', 'Reproduce']);
+  });
 
   it('empties later stages and counts attempts after verify sends the run back', () => {
     const sentBack = run({
@@ -85,12 +95,13 @@ describe('roundSummary', () => {
   });
 });
 
-it('the Status column and the current stage cell show the same state for every prototype run', () => {
+it('the Status column and the current stage cell show the same state, and no stage has started while a plan is made', () => {
+  expect(INITIAL_RUNS.some((item) => item.planning)).toBe(true);
   for (const item of INITIAL_RUNS) {
     const track = pipelineTrack(item);
     const cell = track[RUN_STAGES.indexOf(flowStage(item))];
     const cellState = cell?.problem?.tone === 'danger' ? 'failed' : cell?.state;
-    expect({ id: item.id, state: runSignal(item).state }).toEqual({ id: item.id, state: cellState });
+    expect({ id: item.id, state: cellState }).toEqual({ id: item.id, state: item.planning ? 'not_started' : runSignal(item).state });
   }
 });
 

@@ -1,5 +1,6 @@
 import { Mic, MicOff } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Button, type ButtonSize } from './Button';
 
 interface Recognition {
@@ -52,7 +53,8 @@ function useDictation(onText: (text: string) => void) {
     next.onresult = (event) => {
       for (let index = event.resultIndex; index < event.results.length; index += 1) {
         const result = event.results[index];
-        if (result?.isFinal && result[0]) latestOnText.current(result[0].transcript);
+        const spoken = result?.isFinal ? result[0]?.transcript : undefined;
+        if (spoken !== undefined) flushSync(() => latestOnText.current(spoken));
       }
     };
     next.onend = () => {

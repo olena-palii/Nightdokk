@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { PAST_RUNS } from '@/mocks/pastRuns';
-import { planNeedsYou, taskColumn, taskProjectId, taskRun } from './tasks';
+import { taskColumn, taskProjectId, taskRun } from './tasks';
 import { boardColumns, stageIds, type Board, type BoardTask, type Run, type RunStatus, type Story } from './types';
 
 const [seed] = PAST_RUNS as [Run, ...Run[]];
@@ -64,20 +64,8 @@ describe('board tasks', () => {
       fc.property(fc.constantFrom(...boardColumns), fc.uuid(), (column, runId) => {
         const empty = new Map<string, Run>();
         expect(taskColumn({ ...task, work: { kind: 'human', column } }, empty)).toBe(column);
-        expect(taskColumn({ ...task, work: { kind: 'planning', plan: { state: 'not_started' } } }, empty)).toBe('ready');
+        expect(taskColumn({ ...task, work: { kind: 'to_start' } }, empty)).toBe('ready');
         expect(() => taskColumn({ ...task, work: { kind: 'agent', runId } }, empty)).toThrow(runId);
-      }),
-    );
-  });
-
-  it('asks for you only when the plan has a question or waits for approval', () => {
-    const answers = fc.array(fc.record({ question: fc.string(), answer: fc.string() }), { maxLength: 3 });
-    fc.assert(
-      fc.property(answers, fc.array(fc.string()), fc.string(), (given, steps, question) => {
-        expect(planNeedsYou({ state: 'not_started' })).toBe(false);
-        expect(planNeedsYou({ state: 'thinking', answers: given })).toBe(false);
-        expect(planNeedsYou({ state: 'question', question, answers: given })).toBe(true);
-        expect(planNeedsYou({ state: 'awaiting_approval', steps, answers: given })).toBe(true);
       }),
     );
   });

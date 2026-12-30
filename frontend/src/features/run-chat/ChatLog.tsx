@@ -72,6 +72,7 @@ export function ChatLog({
   follow,
   header,
   question,
+  approval,
   onChanges,
   answers,
 }: {
@@ -81,6 +82,7 @@ export function ChatLog({
   follow: FollowLatest;
   header: ReactNode;
   question: ReactNode;
+  approval: ReactNode;
   onChanges: () => void;
 }) {
   const lastAsk = run.stream.map((event) => event.kind).lastIndexOf('ask');
@@ -98,6 +100,7 @@ export function ChatLog({
         <ChatEvent key={index} event={event} author={author} question={index === lastAsk && question} answers={answers} />
       ))}
       {lastAsk === -1 && question}
+      {approval}
     </ChatScroll>
   );
 }

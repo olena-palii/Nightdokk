@@ -1,5 +1,5 @@
 import { canFixConflict } from '@/domain/format';
-import type { Run } from '@/domain/types';
+import type { Run, RunEvent } from '@/domain/types';
 import { elapsedMinutes, settleMessages } from './runHelpers';
 import type { PrDecision } from '@/store/runs';
 
@@ -23,6 +23,10 @@ export function withMessage(run: Run, input: { text: string; files: readonly Fil
   };
 }
 
+export function replyEvent(run: Run, answer: string): RunEvent {
+  return { atMin: elapsedMinutes(run), kind: 'reply', label: `You replied: ${answer}` };
+}
+
 export function withReply(run: Run, trimmed: string, at: string): Run {
   return {
     ...run,
@@ -44,7 +48,7 @@ export function withReply(run: Run, trimmed: string, at: string): Run {
             : 'I’ll share your decision with the team and resume the workflow.',
       },
     ],
-    events: [...run.events, { atMin: elapsedMinutes(run), kind: 'reply', label: `You replied: ${trimmed}` }],
+    events: [...run.events, replyEvent(run, trimmed)],
   };
 }
 

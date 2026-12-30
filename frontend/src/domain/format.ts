@@ -1,11 +1,13 @@
 import { STATE_LABEL } from './orchestratorRuns';
 import { reviewStatus, STAGE_LABELS } from './stages';
+import { isBeforeWork } from './runState';
 import type { PullRequestSummary, Run, RunCategory, RunEvent, RunStep, WaitingReason } from './types';
 
 export type StatusTone = 'attention' | 'review' | 'danger' | 'limit' | 'run' | 'done' | 'quiet';
 
 const WAITING_LABELS: Record<WaitingReason, string> = {
   question: STATE_LABEL.waiting_input,
+  plan_approval: `${STATE_LABEL.waiting_input} · plan`,
   permission: `${STATE_LABEL.waiting_input} · permission`,
   auth: `${STATE_LABEL.waiting_input} · sign in`,
   rate_limit: `${STATE_LABEL.waiting_input} · rate limit`,
@@ -74,7 +76,7 @@ export function isOwnRun(run: Run): boolean {
 }
 
 export function hasWorktree(run: Run): boolean {
-  return !run.worktreeRemoved && run.status.state !== 'queued';
+  return !run.worktreeRemoved && !isBeforeWork(run);
 }
 
 export function byAttention(a: Run, b: Run): number {

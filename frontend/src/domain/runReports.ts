@@ -11,9 +11,27 @@ export function runCaption(run: RoleFields & Pick<Run, 'profile'>): string {
   return runRole(run) ?? run.profile;
 }
 
-export type ReportEvent = 'cancel' | 'pause' | 'resume' | 'continue' | 'approve' | 'changes' | 'reply' | 'allowed' | 'denied' | 'finished';
+export type ReportEvent =
+  | 'planning'
+  | 'plan_question'
+  | 'plan_ready'
+  | 'plan_approved'
+  | 'cancel'
+  | 'pause'
+  | 'resume'
+  | 'continue'
+  | 'approve'
+  | 'changes'
+  | 'reply'
+  | 'allowed'
+  | 'denied'
+  | 'finished';
 
 const REPORTS: Record<ReportEvent, string> = {
+  planning: "I'm reading the code before I ask you about the plan.",
+  plan_question: 'I need an answer from you before I can write the plan.',
+  plan_ready: 'The plan is ready. I start when you approve it.',
+  plan_approved: 'You approved the plan. I start as soon as an agent is free.',
   cancel: 'You stopped me before I handed over a commit.',
   pause: 'Paused by you. I keep my place until you say go.',
   resume: 'Back at it, from where I stopped.',

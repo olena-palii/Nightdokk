@@ -35,5 +35,5 @@ export const ARCHIVED_MANAGERS: readonly Manager[] = FINISHED.map(([emoji, name,
   criteria: [{ text: goal, done: true }],
   outOfScope: [], waves: [], regularWork: [],
   log: [{ id: "log-0", day: archivedOn, time: "17:30", by: "You", kind: "yours", what: "Archived the manager.", result: "The goal is reached." }],
-  proofs: [],
+  proofs: [], questions: [],
 }));
