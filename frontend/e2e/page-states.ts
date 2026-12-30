@@ -268,6 +268,8 @@ export const pageStates: PageState[] = [
   { name: 'Manager setup', route: 'manager-setup' },
   { name: 'Manager setup, permanent manager', route: 'manager-setup/Prevention' },
   { name: 'Manager with regular work, plan', route: 'managers/documentation/plan' },
+  { name: 'Manager plan', route: 'managers/run-reliability/plan' },
+  { name: 'Manager plan, done shown', route: 'managers/run-reliability/plan', open: press(/^Show \d+ done$/) },
   { name: 'Projects', route: 'projects' },
   { name: 'Project docs', route: 'docs' },
   { name: 'Project docs, a branch', route: 'docs/grand-capital/fix%2Fstatement-rounding' },

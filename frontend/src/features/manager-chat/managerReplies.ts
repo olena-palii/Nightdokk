@@ -1,24 +1,34 @@
 import { criterionDone, type Manager } from '@/domain/managers';
-import type { PlanWave } from '@/domain/planWaves';
+import type { Plan } from '@/features/manager-plan/usePlan';
+import type { Ticket } from '@/domain/types';
 import { mentions, readPrompt, type ReplyRule } from './replyRules';
 
 export interface DirectionContext {
   manager: Manager;
-  current: PlanWave | null;
+  plan: Plan;
   routingSkill: string | null;
   changeGoal: (goal: string) => void;
 }
 
-export function directionSummary({ manager, current }: DirectionContext): string {
+function ticketLines({ open }: Plan, tickets: readonly Ticket[]): string {
+  return open
+    .filter(({ ticket }) => tickets.includes(ticket))
+    .map(({ ticket, label }) => `- ${ticket.key}: ${label.toLowerCase()}`)
+    .join('\n');
+}
+
+export function directionSummary({ manager, plan }: DirectionContext): string {
   const done = manager.criteria.filter((item) => criterionDone(item, manager.proofs)).length;
   const lines = [`**Goal:** ${manager.goal}`];
   if (manager.criteria.length > 0) lines.push(`${String(done)} of ${String(manager.criteria.length)} parts of Done when are done.`);
-  if (current) {
-    lines.push(`Wave ${String(current.number)}:`, current.rows.map((row) => `- ${row.ticket}: ${row.label.toLowerCase()}`).join('\n'));
-  } else if (manager.regularWork.length > 0) {
+  const { inProgress, canStart } = plan.work;
+  if (inProgress.length > 0) lines.push('In progress:', ticketLines(plan, inProgress));
+  if (canStart.length > 0) lines.push('Can start:', ticketLines(plan, canStart));
+  if (inProgress.length + canStart.length > 0) return lines.join('\n\n');
+  if (manager.regularWork.length > 0) {
     lines.push(manager.regularWork.map((item) => `- ${item.work}. Last done ${item.lastDone}.`).join('\n'));
   } else {
-    lines.push('There is no wave in work.');
+    lines.push('Nothing is in progress, and nothing can start.');
   }
   return lines.join('\n\n');
 }

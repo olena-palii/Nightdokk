@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
 import type { BoardColumn, BoardTask } from '@/domain/types';
-import { buildStepPlan, pathTo, plannedSteps } from './stepPlan';
+import { ticketBook } from '@/domain/ticketBook';
+import { NEVER, plannedSteps } from '@/domain/workPlan';
+import { buildStepPlan, pathTo } from './stepPlan';
 
 const task = (id: string, column: BoardColumn, waitsFor: string[] = []): BoardTask => ({
   id,
@@ -21,15 +23,21 @@ it('puts a task one step after the latest task it waits for', () => {
     task('ready', 'ready', ['done']),
     task('done', 'done'),
   ];
-  const steps = plannedSteps(tasks, ({ work }) => (work.kind === 'human' ? work.column : 'doing'));
-  expect(Object.fromEntries(steps)).toEqual({ ready: 1, middle: 2, last: 3 });
+  const steps = plannedSteps(tasks, ticketBook(tasks, []));
+  expect(Object.fromEntries(steps)).toEqual({ doing: 1, ready: 1, middle: 2, last: 3 });
+});
+
+it('puts a task behind one that you will not do after every step', () => {
+  const dropped: BoardTask = { ...task('dropped', 'done'), work: { kind: 'human', column: 'done', wontDo: true } };
+  const tasks = [dropped, task('stuck', 'backlog', ['dropped']), task('behind', 'backlog', ['stuck']), task('ready', 'ready')];
+  expect(Object.fromEntries(plannedSteps(tasks, ticketBook(tasks, [])))).toEqual({ stuck: NEVER, behind: NEVER, ready: 1 });
 });
 
 const columnOf = ({ work }: BoardTask) => (work.kind === 'human' ? work.column : 'doing');
 
 function planOf(tasks: readonly BoardTask[]) {
   const items = tasks.map((item) => ({ task: item, column: columnOf(item) }));
-  return buildStepPlan(items, plannedSteps(tasks, columnOf));
+  return buildStepPlan(items, plannedSteps(tasks, ticketBook(tasks, [])));
 }
 
 it('keeps a chain of twenty tasks in one row, one column for each step', () => {

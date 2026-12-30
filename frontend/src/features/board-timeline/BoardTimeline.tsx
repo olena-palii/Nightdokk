@@ -1,5 +1,6 @@
 import { Fragment, useMemo, useState, type CSSProperties } from 'react';
-import type { BoardColumn, BoardTask } from '@/domain/types';
+import type { BoardTask } from '@/domain/types';
+import { NEVER, plannedSteps } from '@/domain/workPlan';
 import { DependencyArrows, type Dependency } from '@/features/dependency-arrows/DependencyArrows';
 import { ItemKey } from '@/features/item-keys/ItemKey';
 import { TypeIcon } from '@/features/task-type/TypeIcon';
@@ -7,7 +8,7 @@ import { useTicketBook } from '@/features/ticket-book/useTicketBook';
 import { useBoardsStore } from '@/store/boards';
 import { Button, EmptyState, Panel, cx, focusRing } from '@/ui';
 import { PlanCard, type PlanCardProps } from './PlanCard';
-import { buildStepPlan, pathTo, plannedSteps, type PlanColumn, type PlanItem, type StepPlan } from './stepPlan';
+import { buildStepPlan, pathTo, type PlanColumn, type PlanItem, type StepPlan } from './stepPlan';
 
 const PLACE = '@min-[40rem]:[grid-area:var(--place)]';
 
@@ -94,9 +95,10 @@ function Step({ column: { step, cells }, index, readyRow, pick }: StepProps) {
   const headings = readyRow > 0 ? 1 : 0;
   const rowOf = (row: number) => row + 2 + (row >= readyRow ? headings : 0);
   if (step > 1) {
+    const label = step === NEVER ? 'Needs a decision' : `Step ${String(step)}`;
     return (
-      <section aria-label={`Step ${String(step)}`} className="contents">
-        <StepHeading label={`Step ${String(step)}`} count={cells.length} row={1} column={index + 1} />
+      <section aria-label={label} className="contents">
+        <StepHeading label={label} count={cells.length} row={1} column={index + 1} />
         <StepCells {...{ cells, index, rowOf, pick }} />
       </section>
     );
@@ -142,14 +144,14 @@ function Steps({ plan }: { plan: StepPlan<PlanItem> }) {
   );
 }
 
-export function BoardTimeline({ items, columnOf }: { items: readonly PlanItem[]; columnOf: (task: BoardTask) => BoardColumn }) {
+export function BoardTimeline({ items }: { items: readonly PlanItem[] }) {
   const { tickets } = useBoardsStore();
-  const { workBefore } = useTicketBook();
+  const book = useTicketBook();
   const [showDone, setShowDone] = useState(false);
-  const withWorkBefore = (task: BoardTask): BoardTask => ({ ...task, waitsFor: workBefore(task).map(({ id }) => id) });
+  const withWorkBefore = (task: BoardTask): BoardTask => ({ ...task, waitsFor: book.workBefore(task).map(({ id }) => id) });
   const plan = buildStepPlan(
     items.map((item) => ({ ...item, task: withWorkBefore(item.task) })),
-    plannedSteps(tickets.map(withWorkBefore), columnOf),
+    plannedSteps(tickets, book),
   );
   const done = items.filter(({ column }) => column === 'done');
 

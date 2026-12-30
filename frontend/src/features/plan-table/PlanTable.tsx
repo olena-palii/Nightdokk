@@ -1,9 +1,19 @@
-import type { PlanRow } from '@/domain/planWaves';
+import type { TicketSignal } from '@/domain/ticketSignal';
+import type { Ticket } from '@/domain/types';
 import { LinkedText } from '@/features/linked-text/LinkedText';
 import { StateIcon } from '@/features/row-parts/StateIcon';
+import { ParentName } from '@/features/task-type/ParentName';
 import { Panel, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, TableScroll } from '@/ui';
 
-export function PlanTable({ label, rows }: { label: string; rows: readonly PlanRow[] }) {
+export interface PlanTableRow extends TicketSignal {
+  ticket: string;
+  title: string | undefined;
+  runId: string | undefined;
+  parent?: Ticket;
+  about?: string | null;
+}
+
+export function PlanTable({ label, rows }: { label: string; rows: readonly PlanTableRow[] }) {
   return (
     <Panel className="overflow-hidden">
       <TableScroll label={label}>
@@ -17,16 +27,24 @@ export function PlanTable({ label, rows }: { label: string; rows: readonly PlanR
             <TableHeaderCell className="w-22">Run</TableHeaderCell>
           </TableHead>
           <TableBody>
-            {rows.map(({ ticket, task, run, state, label: status }) => (
-              <TableRow key={ticket || run?.id}>
+            {rows.map(({ ticket, title, runId, parent, about, state, label: status }) => (
+              <TableRow key={ticket || runId}>
                 <TableCell className="align-middle">
                   <StateIcon state={state} label={status} />
                 </TableCell>
                 <TableCell>
                   <LinkedText>{ticket}</LinkedText>
                 </TableCell>
-                <TableCell>{task?.title ?? run?.title}</TableCell>
-                <TableCell>{run ? <LinkedText>{run.id}</LinkedText> : null}</TableCell>
+                <TableCell>
+                  {title}
+                  <ParentName parent={parent} />
+                  {about ? (
+                    <p className="text-style-caption">
+                      <LinkedText>{about}</LinkedText>
+                    </p>
+                  ) : null}
+                </TableCell>
+                <TableCell>{runId ? <LinkedText>{runId}</LinkedText> : null}</TableCell>
               </TableRow>
             ))}
           </TableBody>

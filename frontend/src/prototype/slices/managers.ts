@@ -37,7 +37,6 @@ const startManager = (input: NewManager, managers: readonly Manager[]): Manager 
   overrides: {},
   criteria: [],
   outOfScope: [],
-  waves: [],
   regularWork: [],
   log: [logged({ by: 'You', kind: 'event', what: 'Created the manager.', result: 'It has no plan yet.' })],
   proofs: [],

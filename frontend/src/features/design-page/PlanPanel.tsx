@@ -22,7 +22,10 @@ export function PlanPanel({ design }: { design: Design }) {
     <Panel padding="md" className="space-y-8">
       {waves.map((wave) => (
         <Part key={wave.number} title={`Wave ${String(wave.number)}`} note={<LinkedText>{waveNote(wave)}</LinkedText>}>
-          <PlanTable label={`Tasks of wave ${String(wave.number)}`} rows={wave.rows} />
+          <PlanTable
+            label={`Tasks of wave ${String(wave.number)}`}
+            rows={wave.rows.map(({ task, run, ...row }) => ({ ...row, title: task?.title ?? run?.title, runId: run?.id }))}
+          />
         </Part>
       ))}
     </Panel>

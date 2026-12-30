@@ -26,13 +26,12 @@ function wakesText({ regularWork }: Manager): string | undefined {
   return `wakes up ${regularWork.map(({ when }) => when.charAt(0).toLowerCase() + when.slice(1)).join(' and ')}`;
 }
 
-function nowText(manager: Manager, { waves, state }: Plan): string | undefined {
-  const all = waves.flatMap((wave) => wave.rows);
-  const rows = STATES[state].rows.flatMap((wanted) => all.filter((row) => row.state === wanted));
-  const [first] = rows;
+function nowText(manager: Manager, { open, state }: Plan): string | undefined {
+  const shown = STATES[state].rows.flatMap((wanted) => open.filter((item) => item.state === wanted));
+  const [first] = shown;
   if (!first) return wakesText(manager);
-  const more = rows.length > 1 ? ` and ${String(rows.length - 1)} more` : '';
-  return `${first.ticket} ${first.task?.title ?? ''}${more}`;
+  const more = shown.length > 1 ? ` and ${String(shown.length - 1)} more` : '';
+  return `${first.ticket.key} ${first.ticket.title}${more}`;
 }
 
 function ManagerNow({ manager, plan }: { manager: Manager; plan: Plan }) {

@@ -27,26 +27,6 @@ export interface StepPlan<T> {
   links: { from: string; to: string; adjacent: boolean }[];
 }
 
-export function plannedSteps(tasks: readonly BoardTask[], columnOf: (task: BoardTask) => BoardColumn): Map<string, number> {
-  const byId = new Map(tasks.map((task) => [task.id, task]));
-  const steps = new Map<string, number>();
-  const stepOf = (id: string): number => {
-    const known = steps.get(id);
-    if (known !== undefined) return known;
-    const task = byId.get(id);
-    if (!task) throw new Error(`Unknown task ${id}`);
-    const column = columnOf(task);
-    if (column === 'done') return 0;
-    if (!isStartColumn(column)) return 1;
-    steps.set(id, 1);
-    const step = 1 + Math.max(0, ...task.waitsFor.map(stepOf));
-    steps.set(id, step);
-    return step;
-  };
-  tasks.filter((task) => isStartColumn(columnOf(task))).forEach(({ id }) => stepOf(id));
-  return steps;
-}
-
 type Placed = Pick<PlanItem, 'task' | 'column'>;
 
 function firstColumn<T extends Placed>(items: readonly T[], blockers: ReadonlySet<string>): T[] {

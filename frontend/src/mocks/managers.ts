@@ -7,9 +7,6 @@ type Line = readonly [day: string, time: string, by: string, kind: LogEntry["kin
 const log = (lines: readonly Line[]): LogEntry[] =>
   lines.map(([day, time, by, kind, what, result], index) => ({ id: `log-${String(index)}`, day, time, by, kind, what, result }));
 
-const tasks = (...pairs: readonly (string | readonly [ticket: string, runId: string])[]) =>
-  pairs.map((item) => (typeof item === "string" ? { ticket: item } : { ticket: item[0], runId: item[1] }));
-
 const STATEMENT_IMPORT: Manager = {
   id: "statement-import", name: "Statement import", emoji: "🏦", projectId: "grand-capital", boardIds: ["brd-2"],
   goal: "A bank statement in any of three currencies imports without manual fixes.",
@@ -22,12 +19,6 @@ const STATEMENT_IMPORT: Manager = {
     { text: "Totals match the bank's to the cent", proofId: "proof-4" },
   ],
   outOfScope: ["PDF statements", "Automatic categories", "Changes to old imports"],
-  waves: [
-    { from: "1 Dec, 09:10", to: "1 Dec, 17:40", tasks: tasks("GC-11", "GC-12") },
-    { from: "5 Dec, 11:20", to: "11 Dec, 13:15", tasks: tasks("GC-13", "GC-14") },
-    { from: "12 Dec, 18:40", tasks: tasks("GC-5", ["GC-6", "run-105"], "GC-7", "GC-8") },
-    { waitsFor: "GC-6", tasks: tasks("GC-15") },
-  ],
   regularWork: [],
   log: log([
     ["2026-12-13", "09:21", "run-105", "blocker", "Does not know how to round converted amounts in GC-6.", "Waits for your answer. The manager recommends B."],
@@ -35,19 +26,19 @@ const STATEMENT_IMPORT: Manager = {
     ["2026-12-13", "08:47", "run-114", "event", "Got the answer.", "Works on GC-7 again."],
     ["2026-12-13", "08:45", "Manager", "decision", "Answered run-114: rows with the same bank reference are one transfer.", "The rule was already in the task GC-7."],
     ["2026-12-13", "08:41", "run-114", "blocker", "Asked when two rows count as duplicates.", "Work on GC-7 stopped."],
-    ["2026-12-12", "18:52", "Manager", "decision", "Moved GC-15 to wave 4, because it reads the totals that GC-6 changes.", "GC-15 waits for GC-6."],
-    ["2026-12-12", "18:40", "Manager", "event", "Started wave 3.", "4 tasks: GC-5, GC-6, GC-7 and GC-8."],
+    ["2026-12-12", "18:52", "Manager", "decision", "Made GC-15 wait for GC-6, because it reads the totals that GC-6 changes.", "GC-15 waits for GC-6."],
+    ["2026-12-12", "18:40", "Manager", "event", "Started GC-5, GC-7 and GC-8.", "3 runs, the limit of this manager."],
     ["2026-12-12", "18:31", "You", "yours", "PDF statements stay out of scope.", "The plan did not change."],
-    ["2026-12-11", "13:20", "Manager", "event", "Wave 2 is finished.", "GC-13 and GC-14 are merged."],
+    ["2026-12-11", "13:20", "Manager", "event", "GC-13 and GC-14 are done.", "Both are merged."],
     ["2026-12-05", "14:15", "Manager", "proof", "A refund is matched with its purchase.", "See proof-2."],
     ["2026-12-05", "11:18", "Manager", "decision", "Gave GC-13 to the Double review profile, because it changes money.", "Rule 1 of run-routing."],
     ["2026-12-01", "17:40", "Manager", "proof", "A large statement imports without freezing the page.", "See proof-3."],
-    ["2026-12-01", "09:10", "Manager", "event", "Started wave 1.", "2 tasks: GC-11 and GC-12."],
+    ["2026-12-01", "09:10", "Manager", "event", "Started GC-11 and GC-12.", "Nothing blocked them."],
   ]),
   proofs: STATEMENT_PROOFS,
   questions: [
     {
-      question: "Should old statements be checked against the bank too?", reason: "Needed for wave 4. No work waits for it yet.",
+      question: "Should old statements be checked against the bank too?", reason: "Needed for GC-15. No work waits for it yet.",
       options: ["Only new statements", "New ones, and the last three months", "Every statement"],
       recommended: { option: "B", reason: "It finds old mistakes in the reports you still use, and takes one run." },
     },
@@ -76,24 +67,15 @@ const RUN_RELIABILITY: Manager = {
     { text: "A container sees only the folders it needs" },
   ],
   outOfScope: ["Runs on several computers", "New providers"],
-  waves: [
-    { from: "27 Nov, 10:30", to: "27 Nov, 14:20", tasks: tasks("ND-49") },
-    { from: "2 Dec, 08:15", to: "2 Dec, 10:45", tasks: tasks("ND-50") },
-    { from: "4 Dec, 13:30", to: "4 Dec, 16:10", tasks: tasks("ND-51") },
-    { from: "9 Dec, 07:40", to: "10 Dec, 08:50", tasks: tasks("ND-52", "ND-53") },
-    { from: "12 Dec, 07:55", to: "12 Dec, 16:20", tasks: tasks("ND-54", "ND-55") },
-    { from: "13 Dec, 08:30", tasks: tasks("ND-26") },
-    { waitsFor: "wave 6", tasks: tasks("ND-27") },
-  ],
   regularWork: [],
   log: log([
-    ["2026-12-13", "08:30", "Manager", "event", "Started wave 6.", "1 task: ND-26."],
-    ["2026-12-13", "08:24", "Manager", "decision", "Left ND-27 for wave 7, because it changes the same container settings as ND-26.", "ND-27 waits for ND-26."],
-    ["2026-12-12", "16:20", "Manager", "event", "Wave 5 is finished.", "ND-54 and ND-55 are merged."],
+    ["2026-12-13", "08:30", "Manager", "event", "Started ND-26.", "Nothing blocked it."],
+    ["2026-12-13", "08:24", "Manager", "decision", "Did not start ND-27 yet, because ND-26 changes the same container settings.", "ND-27 can start after ND-26."],
+    ["2026-12-12", "16:20", "Manager", "event", "ND-54 and ND-55 are done.", "Both are merged."],
   ]),
   proofs: [],
   questions: [{
-    question: "How long do we keep a worktree after a crash?", reason: "Needed for wave 7. No work waits for it yet.",
+    question: "How long do we keep a worktree after a crash?", reason: "Needed for ND-27. No work waits for it yet.",
     options: ["One day", "One week", "Until you delete it"],
     recommended: { option: "B", reason: "You see a crash from Friday on Monday, and the disk does not fill up." },
   }],
@@ -105,15 +87,11 @@ const NOTIFICATION_CHIMES: Manager = {
   profile: "Feature lead", overrides: {},
   criteria: [{ text: "A chime never clips" }, { text: "A burst plays one chime" }, { text: "The volume follows the settings" }],
   outOfScope: ["New sounds"],
-  waves: [
-    { from: "13 Dec, 08:00", tasks: tasks("OA-3", "OA-4", "OA-5") },
-    { waitsFor: "wave 1", tasks: tasks("OA-6", "OA-7", "OA-8") },
-  ],
   regularWork: [],
   log: log([
     ["2026-12-13", "08:58", "run-108", "blocker", "The container ran out of memory while it grouped notifications.", "Work on OA-4 stopped."],
     ["2026-12-13", "08:02", "Manager", "decision", "Gave OA-5 to the Low cost profile, because it changes one small file.", "Rule 3 of run-routing."],
-    ["2026-12-13", "08:00", "Manager", "event", "Started wave 1.", "3 tasks: OA-3, OA-4 and OA-5."],
+    ["2026-12-13", "08:00", "Manager", "event", "Started OA-3, OA-4 and OA-5.", "Nothing blocked them."],
   ]),
   proofs: [],
   questions: [],
@@ -135,7 +113,7 @@ interface Permanent {
 const permanent = ({ log: lines, ...rest }: Permanent): Manager => ({
   ...rest,
   projectId: null, boardIds: [], profile: rest.name, overrides: {},
-  waves: [], log: log(lines),
+  log: log(lines),
 });
 
 const PERMANENT_MANAGERS: readonly Manager[] = [

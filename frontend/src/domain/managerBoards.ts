@@ -17,6 +17,16 @@ export function managerOfTicket(
   return managerOfBoard(managers, ticket.boardId);
 }
 
+export function ticketsOfManager(
+  { name, boardIds }: Manager,
+  { designs, tickets }: { designs: readonly Design[]; tickets: readonly Ticket[] },
+): Ticket[] {
+  return tickets.filter((ticket) => {
+    const design = designOfTicket(ticket, { designs, tickets });
+    return design ? design.manager === name : boardIds.includes(ticket.boardId);
+  });
+}
+
 export function leadRefusal(managers: readonly Manager[], manager: Manager, board: Board): string | null {
   if (board.projectId !== manager.projectId) return `${board.key} is in another project than ${manager.name}.`;
   if (board.archived) return `${board.key} is in the archive.`;
