@@ -3,13 +3,13 @@ import { boardColumns, type BoardTask } from '@/domain/types';
 import { COLUMN_LABELS, ColumnName, buildProgressSegments } from '@/features/board-columns/columns';
 import type { DropLane } from '@/features/board-columns/useTaskDrag';
 import { Button, Panel, SegmentedMeter, cx } from '@/ui';
-import type { BoardLayoutProps, LanesProps } from './layout';
+import type { BoardLayoutProps, LanesProps, ParentOf } from './layout';
 
 export interface Lane extends DropLane {
   kind: string;
   title: string;
   heading: ReactNode;
-  storyTitleOf?: (task: BoardTask) => string | undefined;
+  parentOf?: ParentOf;
 }
 
 function ColumnHeader({ visibleTasks, columnOf }: Pick<BoardLayoutProps, 'visibleTasks' | 'columnOf'>) {
@@ -102,7 +102,7 @@ function LaneColumns({
               <span className="text-style-overline">{COLUMN_LABELS[column]}</span>
               <span className="text-style-caption">{columnTasks.length}</span>
             </div>
-            {columnTasks.map((task) => renderCard(task, lane.storyTitleOf?.(task)))}
+            {columnTasks.map((task) => renderCard(task, lane.parentOf?.(task)))}
           </div>
         );
       })}

@@ -81,12 +81,12 @@ describe('task details', () => {
     expect(open).toHaveTextContent(/ND-36.*Open$/);
   });
 
-  it('lists stories first, then tasks from the nearest to done to the furthest, then done ones, each by number', () => {
+  it('lists tickets from the nearest to done to the furthest, then done ones, each by number', () => {
     renderBoard('brd-1');
     const details = openRelations('Extract AI Limits header widget');
     for (const key of ['ND-10', 'ND-8', 'ND-27', 'ND-33', 'ND-7', 'ND-5', 'ND-9']) relate(details, 'Related to', key);
     const rows = within(within(details).getByRole('region', { name: 'Related to' })).getAllByRole('listitem');
-    expect(rows.map((row) => /ND-\d+/.exec(row.textContent)?.[0])).toEqual(['ND-9', 'ND-7', 'ND-33', 'ND-27', 'ND-8', 'ND-5', 'ND-10']);
+    expect(rows.map((row) => /ND-\d+/.exec(row.textContent)?.[0])).toEqual(['ND-7', 'ND-9', 'ND-33', 'ND-27', 'ND-8', 'ND-5', 'ND-10']);
   });
 
   it('counts the relations of every kind on the tab, and follows what is added and removed', () => {
@@ -308,7 +308,7 @@ describe('task details', () => {
     add('ND-5');
     expect(within(pane).getByRole('alert')).toHaveTextContent('GC-4 is in another project than ND-5.');
     add('gc-8');
-    expect(within(within(pane).getByRole('region', { name: 'Tasks' })).getByText('GC-8')).toBeInTheDocument();
+    expect(within(within(pane).getByRole('region', { name: 'Parts' })).getByText('GC-8')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Tasks: Without a story' })).not.toBeInTheDocument();
   });
 
@@ -325,7 +325,7 @@ describe('task details', () => {
     toStory();
     expect(screen.getByRole('region', { name: `Story: ${title}` })).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: title })).not.toBeInTheDocument();
-    expect(pane().getByText('No tasks yet')).toBeInTheDocument();
+    expect(pane().getByText('No parts yet')).toBeInTheDocument();
   });
 
   it('offers to link an issue on a bug, not on a task', () => {
@@ -335,7 +335,7 @@ describe('task details', () => {
       fireEvent.click(within(details).getByRole('combobox', { name: 'Kind of relation' }));
       return screen.getAllByRole('option').map((option) => option.textContent);
     };
-    expect(kinds('Show account names in transfers')).toEqual(['Part of', 'Depends on', 'Blocks', 'Related to']);
+    expect(kinds('Show account names in transfers')).toEqual(['Part of', 'Parts', 'Depends on', 'Blocks', 'Related to']);
     expect(kinds('Fix rounding on multi-currency statement exports')).toContain('Fixes issue');
   });
 

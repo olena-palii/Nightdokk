@@ -1,5 +1,7 @@
 import { ArrowUpRight, Link2, X } from 'lucide-react';
 import { useState } from 'react';
+import { parentsOf } from '@/domain/tickets';
+import { runIdsOf } from '@/domain/tasks';
 import { formatRoute } from '@/domain/route';
 
 import type { Run } from '@/domain/types';
@@ -9,8 +11,8 @@ import { useBoardsStore } from '@/store/boards';
 import { useTicketBook } from '@/features/ticket-book/useTicketBook';
 
 function TaskPicker({ run, onClose }: { run: Run; onClose: () => void }) {
-  const { stories, tasks, setRunTask } = useBoardsStore();
-  const { columnOf } = useTicketBook();
+  const { tickets, tasks, setRunTask } = useBoardsStore();
+  const { columnOf, partsOf } = useTicketBook();
   const { displayedBoards } = useBoardLists();
   const [query, setQuery] = useState('');
   function link(taskId: string) {
@@ -19,14 +21,15 @@ function TaskPicker({ run, onClose }: { run: Run; onClose: () => void }) {
   }
 
   const term = query.trim().toLowerCase();
+  const ticketsById = new Map(tickets.map((ticket) => [ticket.id, ticket]));
   const options = tasks.flatMap((task) => {
-    if (task.work.kind === 'agent' || columnOf(task) === 'backlog') return [];
-    const story = stories.find((item) => item.id === task.parentId);
+    if (task.work.kind === 'agent' || columnOf(task) === 'backlog' || partsOf(task).length > 0) return [];
+    const above = parentsOf(task, ticketsById);
     const board = displayedBoards.find((item) => item.id === task.boardId);
     if (board?.projectId !== run.projectId) return [];
-    const fields = [task.id, task.title, story?.title ?? '', board.name];
+    const fields = [task.id, task.title, ...above.map(({ title }) => title), board.name];
     if (!fields.some((field) => field.toLowerCase().includes(term))) return [];
-    return [{ task, board, story }];
+    return [{ task, board, parent: above[0] }];
   });
 
   return (
@@ -49,7 +52,7 @@ function TaskPicker({ run, onClose }: { run: Run; onClose: () => void }) {
       <p className="my-2 text-style-caption text-text-muted">Showing tasks in this project that have no agent and wait for nothing.</p>
       {options.length ? (
         <ul className="max-h-[calc(var(--visible-height,100vh)*0.45)] divide-y divide-divider overflow-y-auto">
-          {options.map(({ task, board, story }) => (
+          {options.map(({ task, board, parent }) => (
             <li key={task.id}>
               <button
                 type="button"
@@ -57,7 +60,7 @@ function TaskPicker({ run, onClose }: { run: Run; onClose: () => void }) {
                 onClick={() => link(task.id)}>
                 <span className="block text-style-label text-heading wrap-anywhere">{task.title}</span>
                 <span className="text-style-caption text-text-muted">
-                  {task.id} · {[board.name, ...(story ? [story.title] : [])].join(' / ')}
+                  {task.id} · {[board.name, ...(parent ? [parent.title] : [])].join(' / ')}
                 </span>
               </button>
             </li>
@@ -73,10 +76,10 @@ function TaskPicker({ run, onClose }: { run: Run; onClose: () => void }) {
 }
 
 export function BoardTaskField({ run }: { run: Run }) {
-  const { tasks, setRunTask } = useBoardsStore();
+  const { tickets, setRunTask } = useBoardsStore();
   const { displayedBoards, archivedBoards } = useBoardLists();
   const [picking, setPicking] = useState(false);
-  const task = tasks.find(({ work }) => work.kind === 'agent' && work.runId === run.id);
+  const task = tickets.find((item) => runIdsOf(item).includes(run.id));
   if (!task) {
     return (
       <>

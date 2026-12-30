@@ -1,8 +1,8 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { blockedTaskCount, circleRefusal, dependencyRefusal, dependents, openDependencies } from './dependencies';
+import { blockedTaskCount, circleRefusal, dependencyRefusal, dependents, openDependencies, partRefusal } from './dependencies';
 import { addToListOf, patchById } from './lists';
-import { newTicket } from './tickets';
+import { newTicket, putInside } from './tickets';
 import type { BoardTask, Ticket } from './types';
 import { INITIAL_TASKS } from '@/mocks/mockData';
 
@@ -75,6 +75,35 @@ describe('task dependencies', () => {
         }
       }),
     );
+  });
+
+  it('puts a ticket only inside one of its project that is not inside it, and moves its parts along', () => {
+    const at = (id: string, boardId: string, parentId: string | null = null, waitsFor: string[] = []) =>
+      newTicket({ id, key: id.toUpperCase(), boardId, parentId, title: id, waitsFor });
+    const top = at('top', 'one');
+    const middle = at('middle', 'one', 'top');
+    const part = at('part', 'one', 'middle');
+    const elsewhere = at('elsewhere', 'two');
+    const foreign = at('foreign', 'three');
+    const later = at('later', 'one', null, ['top']);
+    const tickets = [top, middle, part, elsewhere, foreign, later];
+    const refusal = (ticket: Ticket, parent: Ticket) =>
+      partRefusal(tickets, ({ boardId }) => (boardId === 'three' ? 'other' : 'own'), ticket, parent);
+    expect(refusal(top, top)).toBe('TOP cannot be part of itself.');
+    expect(refusal(part, middle)).toBe('PART is already part of MIDDLE.');
+    expect(refusal(top, part)).toBe('PART is already inside TOP.');
+    expect(refusal(top, foreign)).toBe('FOREIGN is in another project than TOP.');
+    expect(refusal(later, part)).toBe('LATER would wait for itself: LATER → TOP → MIDDLE → PART → LATER.');
+    expect(refusal(top, elsewhere)).toBeNull();
+    const boards = putInside(tickets, 'top', elsewhere).map(({ id, boardId }) => [id, boardId]);
+    expect(Object.fromEntries(boards)).toEqual({
+      top: 'two',
+      middle: 'two',
+      part: 'two',
+      elsewhere: 'two',
+      foreign: 'three',
+      later: 'one',
+    });
   });
 
   it('lists as open only unfinished tasks that list the task back as a dependent', () => {

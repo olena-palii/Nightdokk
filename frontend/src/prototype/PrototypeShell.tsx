@@ -154,9 +154,9 @@ function showsBoard(route: PrototypeRoute): route is BoardRoute {
 }
 
 function BoardManagerBot({ route }: { route: BoardRoute }) {
-  const { tasks, stories } = useBoardsStore();
+  const { tickets } = useBoardsStore();
   if (route.page === 'boards') return <BoardsManagerBot activeBoardId={route.boardId} />;
-  const ticket = [...tasks, ...stories].find(({ id }) => id === route.taskId);
+  const ticket = tickets.find(({ id }) => id === route.taskId);
   return <BoardsManagerBot activeBoardId={ticket?.boardId ?? null} />;
 }
 

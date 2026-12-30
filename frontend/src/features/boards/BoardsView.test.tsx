@@ -1,24 +1,11 @@
 import { useState } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { useBoardsStore } from '@/store/boards';
 import { chooseValue } from '@/test/select';
+import { dragWithMouse } from '@/test/drag';
 import { BoardsView } from './BoardsView';
-
-function dragWithMouse(from: Element, to: Element) {
-  const mouse = { pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0, buttons: 1 };
-  document.elementFromPoint = () => to;
-  HTMLElement.prototype.setPointerCapture = () => undefined;
-  fireEvent.pointerDown(from, { ...mouse, clientX: 10, clientY: 10 });
-  fireEvent.pointerMove(from, { ...mouse, clientX: 60, clientY: 10 });
-  fireEvent.pointerUp(from, { ...mouse, buttons: 0, clientX: 60, clientY: 10 });
-}
-
-afterEach(() => {
-  Reflect.deleteProperty(document, 'elementFromPoint');
-  Reflect.deleteProperty(HTMLElement.prototype, 'setPointerCapture');
-});
 
 function chooseAction(name: string | RegExp) {
   fireEvent.click(screen.getByRole('button', { name: 'Board actions' }));
@@ -276,6 +263,29 @@ describe('BoardsView', () => {
       expect(screen.getByRole('status')).toHaveTextContent('ND-8 waits for ND-7.');
       fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     }
+  });
+
+  it('shows a part of a task in the lane of the nearest story, with the name of its parent', () => {
+    const [parent, part] = ['Add Full-Page Review gallery page', 'Audit container mount exclusions'];
+    function Split() {
+      const { putInside } = useBoardsStore();
+      return <button onClick={() => putInside('ND-27', 'ND-11')}>Split</button>;
+    }
+    render(
+      <PrototypeStoreProvider>
+        <BoardsView boardId="brd-1" onSelectBoard={vi.fn()} onOpenRun={vi.fn()} />
+        <Split />
+      </PrototypeStoreProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Split' }));
+    const lane = within(screen.getByRole('region', { name: 'Story: Visual Gallery & Theme Tokens' }));
+    expect(within(lane.getByRole('group', { name: part })).getByTitle(parent)).toBeVisible();
+    const card = within(lane.getByRole('group', { name: parent }));
+    expect(card.getByText('0/1 done')).toBeVisible();
+    expect(card.queryByRole('combobox', { name: `Assignee of ${parent}` })).toBeNull();
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Filter board tasks' }), { target: { value: 'ND-11' } });
+    expect(lane.getByRole('group', { name: part })).toBeVisible();
   });
 
   it('lets you close a story only when all its tasks are done', () => {

@@ -1,5 +1,5 @@
 import { openDependencies } from './dependencies';
-import { isStartColumn, runColumn, taskRun } from './tasks';
+import { isStartColumn, runColumn, taskRun, withoutAgent } from './tasks';
 import { groupParts } from './tickets';
 import type { BoardColumn, Run, Ticket } from './types';
 
@@ -9,6 +9,7 @@ export interface TicketBook {
   isDone: (ticket: Ticket) => boolean;
   blockersOf: (ticket: Ticket) => readonly Ticket[];
   workBefore: (ticket: Ticket) => readonly Ticket[];
+  splitRefusal: (ticket: Ticket) => string | null;
   moveRefusal: (ticket: Ticket, column: BoardColumn) => string | null;
 }
 
@@ -27,7 +28,6 @@ export function ticketBook(tickets: readonly Ticket[], runs: readonly Run[]): Ti
   const parts = groupParts(tickets);
 
   const partsOf = ({ id }: Ticket) => parts.get(id) ?? [];
-  const isClosed = ({ work }: Ticket) => work.kind === 'human' && work.column === 'done';
   const ownColumn = (ticket: Ticket): BoardColumn => {
     if (ticket.work.kind === 'human') return ticket.work.column;
     const run = taskRun(ticket, runsById);
@@ -35,8 +35,7 @@ export function ticketBook(tickets: readonly Ticket[], runs: readonly Run[]): Ti
   };
 
   const isDone = remembered((ticket): boolean => {
-    const inside = partsOf(ticket);
-    return inside.length > 0 ? isClosed(ticket) && inside.every(isDone) : ownColumn(ticket) === 'done';
+    return ownColumn(ticket) === 'done' && partsOf(ticket).every(isDone);
   });
   const blockersOf = remembered((ticket): readonly Ticket[] => {
     const parent = ticket.parentId === null ? undefined : ticketsById.get(ticket.parentId);
@@ -68,6 +67,9 @@ export function ticketBook(tickets: readonly Ticket[], runs: readonly Run[]): Ti
       .map(({ key }) => key)
       .join(', ')}.`;
 
+  const splitRefusal = (ticket: Ticket) =>
+    ticket.work.kind === 'agent' && !isDone(ticket) ? `An agent works on ${ticket.key}, so it cannot have parts.` : null;
+
   const closingRefusal = (ticket: Ticket, column: BoardColumn): string | null => {
     const ends: readonly BoardColumn[] = ['review', 'done'];
     return ends.includes(columnOf(ticket)) && ends.includes(column) ? null : `${ticket.key} has parts, so its status follows them.`;
@@ -81,12 +83,13 @@ export function ticketBook(tickets: readonly Ticket[], runs: readonly Run[]): Ti
   };
 
   const moveRefusal = (ticket: Ticket, column: BoardColumn): string | null => {
-    if (ticket.work.kind !== 'human') return `${ticket.key} is assigned to an agent, so its status follows the run.`;
+    const hasParts = partsOf(ticket).length > 0;
+    if (ticket.work.kind !== 'human' && !hasParts) return `${ticket.key} is assigned to an agent, so its status follows the run.`;
     if (columnOf(ticket) === column) return null;
-    return partsOf(ticket).length > 0 ? closingRefusal(ticket, column) : startRefusal(ticket, column);
+    return hasParts ? closingRefusal(ticket, column) : startRefusal(ticket, column);
   };
 
-  return { partsOf, columnOf, isDone, blockersOf, workBefore, moveRefusal };
+  return { partsOf, columnOf, isDone, blockersOf, workBefore, splitRefusal, moveRefusal };
 }
 
 export function withStatusFromParts(tickets: readonly Ticket[], runs: readonly Run[]): Ticket[] {
@@ -94,6 +97,6 @@ export function withStatusFromParts(tickets: readonly Ticket[], runs: readonly R
   return tickets.map((ticket) => {
     const { work } = ticket;
     if (partsOf(ticket).length === 0 || isDone(ticket) || (work.kind === 'human' && work.column === 'backlog')) return ticket;
-    return { ...ticket, work: { kind: 'human', column: 'backlog' } };
+    return withoutAgent(ticket, { kind: 'human', column: 'backlog' });
   });
 }
