@@ -1,9 +1,8 @@
-import { TriangleAlert } from 'lucide-react';
 import { judgedDefinitions, spotlight, spotlightMetrics, type Spotlight, type SpotlightMetric } from '@/domain/definitionOutliers';
 import { formatTokens } from '@/domain/format';
 import { count, formatAverage, type DefinitionUsage } from '@/domain/usageMetrics';
 import { DefinitionLink } from '@/features/definition-link/DefinitionLink';
-import { Panel, cx } from '@/ui';
+import { Panel, Portrait, cx } from '@/ui';
 
 const SHOWN = 5;
 
@@ -32,7 +31,7 @@ function SpotCard({ spot }: { spot: Spotlight }) {
       {spot.leader ? (
         <div>
           <p className="flex items-center gap-1.5 text-style-title">
-            <TriangleAlert aria-hidden className="size-4 shrink-0 text-danger-text" />
+            <Portrait emoji="🚨" small />
             <DefinitionLink name={spot.leader.name} />
           </p>
           <p className="text-style-label">

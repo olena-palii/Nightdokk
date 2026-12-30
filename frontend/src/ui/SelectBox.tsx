@@ -148,7 +148,6 @@ function SelectList<T extends string>(props: ListProps<T>) {
           className={cx(
             'flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-control px-3 py-1.5 text-style-body text-text sm:min-h-8',
             index === active && 'bg-hover',
-            !several && isChosen(option, chosen) && 'bg-highlight text-heading',
           )}>
           <OptionMark several={several} chosen={isChosen(option, chosen)} partly={option.all === 'some'} />
           {option.icon}
