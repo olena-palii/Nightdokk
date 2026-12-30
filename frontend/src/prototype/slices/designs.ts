@@ -8,18 +8,22 @@ import {
   writeDesign,
   type Design,
   type DesignBook,
+  type DesignPlace,
   type NewIdea,
 } from '@/domain/designs';
+import { placeRefusal } from '@/domain/designPlaces';
+import { findByKey } from '@/domain/keys';
 import { updateById } from '@/domain/lists';
 import { renameManager } from '@/domain/managerDesigns';
 import { NOW, TODAY } from '@/domain/today';
 import { INITIAL_DESIGNS, LAST_DESIGN_NUMBER } from '@/mocks/designs';
+import type { BoardsStore } from '@/store/boards';
 import type { DesignsStore } from '@/store/designs';
 
 const AT = `${TODAY} ${NOW}`;
 const INITIAL_BOOK: DesignBook = { designs: INITIAL_DESIGNS, lastNumber: LAST_DESIGN_NUMBER };
 
-export function useMockDesigns() {
+export function useMockDesigns({ boards, tickets }: Pick<BoardsStore, 'boards' | 'tickets'>) {
   const [book, setBook] = useState(INITIAL_BOOK);
 
   const change = useCallback(
@@ -44,7 +48,22 @@ export function useMockDesigns() {
     [],
   );
 
-  const actions = useMemo<Omit<DesignsStore, 'designs' | 'createIdea'>>(
+  const placeDesign = useCallback(
+    (id: string, key: string): string | null => {
+      const design = book.designs.find((item) => item.id === id);
+      if (!design) throw new Error(`Unknown design ${id}`);
+      const [board, ticket] = [findByKey(boards, key), findByKey(tickets, key)];
+      const item = board ?? ticket;
+      if (!item) return `No board or ticket has the key ${key.trim().toUpperCase()}.`;
+      const place: DesignPlace = { kind: board ? 'board' : 'ticket', id: item.id };
+      const refusal = placeRefusal(design, place, { designs: book.designs, boards, tickets });
+      if (refusal === null) change(id, (current) => ({ ...current, place }));
+      return refusal;
+    },
+    [boards, book.designs, change, tickets],
+  );
+
+  const actions = useMemo<Omit<DesignsStore, 'designs' | 'createIdea' | 'placeDesign'>>(
     () => ({
       write: (id, version) => change(id, (design) => writeDesign(design, { ...version, at: AT })),
       approveVersion: (id, version) => change(id, (design) => approveDesign(design, version, AT)),
@@ -54,6 +73,9 @@ export function useMockDesigns() {
     [change],
   );
 
-  const store = useMemo<DesignsStore>(() => ({ designs: book.designs, createIdea, ...actions }), [book.designs, createIdea, actions]);
+  const store = useMemo<DesignsStore>(
+    () => ({ designs: book.designs, createIdea, placeDesign, ...actions }),
+    [book.designs, createIdea, placeDesign, actions],
+  );
   return { store, removeIdea, renameManager: renameManagerOf };
 }

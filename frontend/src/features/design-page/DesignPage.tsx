@@ -12,6 +12,7 @@ import { BackRow, PageHeader, Panel, Tabs } from '@/ui';
 import { ApprovalPanel } from './ApprovalPanel';
 import { CoveragePanel } from './CoveragePanel';
 import { DesignFacts } from './DesignFacts';
+import { DesignPlaceField } from './DesignPlaceField';
 import { PlanPanel } from './PlanPanel';
 
 interface DesignPageProps {
@@ -36,6 +37,7 @@ export function DesignPage({ design, place, backLabel, onBack }: DesignPageProps
       <BackRow destination={backLabel} onBack={onBack} />
       <PageHeader title={design.title} />
       <DesignFacts design={design} />
+      <DesignPlaceField design={design} />
       <DesignSteps design={design} onTalk={() => setTalking(true)} />
       <DesignTalk design={design} open={talking} onOpenChange={setTalking} />
       <ApprovalPanel design={design} onCompare={showChanges} />

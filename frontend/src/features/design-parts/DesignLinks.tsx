@@ -1,6 +1,8 @@
 import type { Design } from '@/domain/designs';
+import { designOfTicket } from '@/domain/designPlaces';
 import type { PlannedTask } from '@/domain/planWaves';
 import { formatRoute } from '@/domain/route';
+import type { Ticket } from '@/domain/types';
 import { useBoardsStore } from '@/store/boards';
 import { useDesignsStore } from '@/store/designs';
 import { cx, focusRing } from '@/ui';
@@ -26,11 +28,12 @@ interface DesignOfProps {
 export function DesignOf({ runId, taskIds = [] }: DesignOfProps) {
   const { designs } = useDesignsStore();
   const { tickets } = useBoardsStore();
-  const keys = tickets
+  const ofTickets = tickets
     .filter(({ id, work }) => taskIds.includes(id) || (runId !== undefined && work.kind === 'agent' && work.runId === runId))
-    .map(({ key }) => key);
-  const found = designs.filter(({ waves }) =>
-    waves.some((wave) => wave.tasks.some((item) => keys.includes(item.ticket) || (runId !== undefined && item.runId === runId))),
+    .map((ticket) => designOfTicket(ticket, { designs, tickets }));
+  const found = designs.filter(
+    (design) =>
+      ofTickets.includes(design) || (runId !== undefined && design.waves.some(({ tasks }) => tasks.some((item) => item.runId === runId))),
   );
   if (found.length === 0) return null;
   return (
@@ -48,11 +51,12 @@ export interface TaskDesign {
   place: Place;
 }
 
-export function useDesignsOfTask(): (ticket: string) => TaskDesign[] {
+export function useDesignsOfTask(): (ticket: Ticket) => TaskDesign[] {
   const { designs } = useDesignsStore();
-  return (ticket) =>
-    designs.flatMap((design) => {
-      const planned = design.waves.flatMap(({ tasks }) => tasks).find((item) => item.ticket === ticket);
-      return planned ? [{ design, place: planned.source }] : [];
-    });
+  const { tickets } = useBoardsStore();
+  return (ticket) => {
+    const design = designOfTicket(ticket, { designs, tickets });
+    const planned = design?.waves.flatMap(({ tasks }) => tasks).find((item) => item.ticket === ticket.key);
+    return design ? [{ design, place: planned?.source }] : [];
+  };
 }

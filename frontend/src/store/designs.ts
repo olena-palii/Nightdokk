@@ -8,6 +8,7 @@ export interface DesignsStore {
   write: (id: string, version: Omit<DesignVersion, 'at'>) => void;
   approveVersion: (id: string, version: number) => void;
   acceptProof: (id: string, proofId: string) => void;
+  placeDesign: (id: string, key: string) => string | null;
   moveTo: (id: string, status: DesignStatus, text?: string) => void;
 }
 

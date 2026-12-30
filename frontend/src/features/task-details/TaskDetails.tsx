@@ -49,7 +49,7 @@ export function TaskDetails({ ticket, facts, onOpenTicket, onClose }: TaskDetail
     overview: () => (
       <>
         <TaskDescription ticket={ticket} />
-        <DesignPlaces ticket={ticket.key} />
+        <DesignPlaces ticket={ticket} />
         <TaskFiles ticket={ticket} />
       </>
     ),

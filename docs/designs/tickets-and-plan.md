@@ -77,6 +77,7 @@ The plan is computed from statuses, dependencies and the history each time and i
 ### Designs, boards and managers
 
 - A design belongs to one place: a whole board or one ticket, usually a story. A board can hold several designs, one for each story.
+- You choose the place before the work on the design starts. A cancelled design gives its place up, so another design can take it.
 - A ticket belongs to the nearest design above it: first its parents, then its board.
 - A manager can lead several designs and works on their boards. A ticket belongs to the manager of its design, or to the manager of its board if it has no design.
 
@@ -126,7 +127,7 @@ Agents:
 
 Designs and managers:
 
-19. A design belongs to exactly one board or one ticket.
+19. A design that is in progress or implemented belongs to exactly one board or one ticket.
 20. A board or a ticket has at most one design of its own.
 21. A ticket has at most one manager.
 

@@ -275,6 +275,18 @@ describe('the discussion of an idea', () => {
     expect(screen.getByText('Not yet. Approve the design first.')).toBeVisible();
     click('Approve');
     tell('Починай');
+    expect(screen.getByText('Not yet. Choose its board or ticket first.')).toBeVisible();
+    const place = within(screen.getByRole('group', { name: 'Place of the design' }));
+    const choose = (key: string) => {
+      fireEvent.change(place.getByRole('textbox', { name: 'Key of a board or a ticket' }), { target: { value: key } });
+      fireEvent.click(place.getByRole('button', { name: 'Save' }));
+    };
+    fireEvent.click(place.getByRole('button', { name: 'Choose' }));
+    choose('GC-4');
+    expect(place.getByRole('alert')).toHaveTextContent('GC-4 already has the design note-28.');
+    choose('gc-3');
+    expect(place.getByRole('link', { name: 'GC-3 Statement Importer' })).toBeVisible();
+    tell('Починай');
     expect(screen.getByText('I started the work on note-43.')).toBeVisible();
   });
 

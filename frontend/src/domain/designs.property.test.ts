@@ -155,7 +155,9 @@ it('neither starts nor finishes a design that was never approved', () => {
       const open = withProofs({ ...design, status: from, approvals: [], versions: [{ text: written, author: 'You', reason: '', at: AT }] });
       const proven = act(open, { do: 'accept' });
       expect(moveRefusal(proven, to)).toBe('Approve the design first.');
-      expect(moveRefusal(act(proven, { do: 'approve' }), to)).toBeNull();
+      const approved = act(proven, { do: 'approve' });
+      expect(moveRefusal({ ...approved, place: { kind: 'board', id: 'brd-1' } }, to)).toBeNull();
+      expect(moveRefusal({ ...approved, place: null }, to)).toBe(to === 'in_progress' ? 'Choose its board or ticket first.' : null);
     }),
   );
 });

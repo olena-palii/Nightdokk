@@ -57,7 +57,7 @@ export function useBoardCards({
     note: statusNote(task, taskRun(task, runsById), book),
     blocksCount: blocksNobody(task) ? 0 : blockedTaskCount(task.id, tickets, isDone),
     fixes: issues.filter((issue) => issue.taskIds.includes(task.id)).map(({ key }) => key),
-    designs: designsOf(task.key),
+    designs: designsOf(task),
     targeted: task.id === taskId,
     ...cardDragProps(task),
     onAssign: (assignee: TaskAssignee) => assignTask(task.id, assignee),

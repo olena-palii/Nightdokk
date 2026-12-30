@@ -79,7 +79,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
     cancelRun: runs.store.cancelRun,
     nextKey,
   });
-  const designs = useMockDesigns();
+  const designs = useMockDesigns(boards.store);
   const managers = useMockManagers(designs.renameManager);
   const issues = useMockIssues({ ...boards.store, runs: runs.store.runs, nextKey });
   const inbox = useMockInbox({

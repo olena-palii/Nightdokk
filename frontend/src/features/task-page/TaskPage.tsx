@@ -96,7 +96,7 @@ function OpenTicketPage({ ticket, onOpenRun }: { ticket: BoardTask; onOpenRun: T
         <div className="min-w-0 space-y-4 @min-[52rem]:col-start-1 @min-[52rem]:row-start-1">
           <Panel padding="md" className="space-y-6">
             <TaskDescription ticket={ticket} />
-            <DesignPlaces ticket={ticket.key} />
+            <DesignPlaces ticket={ticket} />
             <TaskFiles ticket={ticket} />
           </Panel>
           <Section title="Relations">

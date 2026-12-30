@@ -22,12 +22,18 @@ export interface DesignProof extends Proof {
   criterion: string;
 }
 
+export interface DesignPlace {
+  kind: 'board' | 'ticket';
+  id: string;
+}
+
 export interface Design extends DesignText {
   id: string;
   title: string;
   status: DesignStatus;
   projectId: string;
   manager: string | null;
+  place: DesignPlace | null;
   tags: readonly string[];
   createdAt: string;
   workedAt: string | null;
@@ -83,6 +89,8 @@ function unapproved(design: Design): string | null {
   return changesToApprove(design).length > 0 ? 'Approve the changes that wait for you first.' : null;
 }
 
+const unplaced = ({ place }: Design) => (place ? null : 'Choose its board or ticket first.');
+
 function unproven(design: Design): string | null {
   const left = criteriaOf(textOf(design)).filter((criterion) => proofOf(design, criterion)?.state !== 'proven').length;
   return left === 0 ? null : `${String(left)} ${left === 1 ? 'criterion has' : 'criteria have'} no accepted proof.`;
@@ -91,7 +99,7 @@ function unproven(design: Design): string | null {
 export function moveRefusal(design: Design, status: DesignStatus): string | null {
   if (!NEXT_STATUSES[design.status].includes(status)) return 'This step is not possible now.';
   if (isClosed(design)) return status === reopenStatus(design) ? null : 'This step is not possible now.';
-  if (status === 'in_progress') return approvalRefusal(design) ?? unapproved(design);
+  if (status === 'in_progress') return approvalRefusal(design) ?? unapproved(design) ?? unplaced(design);
   if (status === 'implemented') return missingText(design) ?? unproven(design) ?? unapproved(design);
   return null;
 }
@@ -114,6 +122,7 @@ export function moveDesign(design: Design, status: DesignStatus, text: string, a
   return {
     ...design,
     status,
+    place: status === 'cancelled' ? null : design.place,
     workedAt: at,
     closing: closes ? { at, text: text.trim() } : design.closing,
     history: [...design.history, designChange(design.status, status, at)],
@@ -165,6 +174,7 @@ export function addIdea(book: DesignBook, { title, projectId, text, images = [] 
     status: 'idea',
     projectId,
     manager: null,
+    place: null,
     tags: [],
     createdAt: at,
     workedAt: null,
