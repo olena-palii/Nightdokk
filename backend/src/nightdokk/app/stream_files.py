@@ -30,17 +30,25 @@ class SavedLog:
         self._stream = stream
         self._pending = pending
         self._marked: int | None = None
+        self._tail_from = 0
         self._replayed_to: int | None = None
 
     def open(self, session: Session) -> None:
         if not self._pending.exists():
             return
         with open(self._pending, encoding="utf-8", opener=open_without_symlinks) as checkpoint:
-            container_id, offset, size = checkpoint.read().splitlines()
-        if session.container_id == container_id and session.stream_line_offset == int(offset):
-            self._marked, self._replayed_to = int(offset), int(size)
+            container_id, *numbers = checkpoint.read().splitlines()
+        offset, tail_from, *write = map(int, numbers)
+        if session.container_id == container_id and session.stream_line_offset == offset:
+            self._marked, self._tail_from, self._replayed_to = offset, tail_from, tail_from
+            self._remove_unfinished(write)
         else:
             self._pending.unlink()
+
+    def _remove_unfinished(self, write: list[int]) -> None:
+        if write and write[0] < self.size() < write[1]:
+            with open(self._stream, "ab", opener=open_without_symlinks) as output:
+                output.truncate(write[0])
 
     def size(self) -> int:
         return self._stream.stat().st_size if self._stream.exists() else 0
@@ -70,29 +78,34 @@ class SavedLog:
     def grows_by(self, raw: bytes) -> int:
         return 0 if self._find(raw) else len(self._addition(raw))
 
-    def _mark(self, session: Session) -> None:
+    def _announce(self, session: Session, length: int) -> None:
         temporary = self._pending.with_suffix(".pending.tmp")
-        offset = session.stream_line_offset
+        size = self.size()
+        numbers = session.stream_line_offset, self._tail_from, size, size + length
         with open(temporary, "w", encoding="utf-8", opener=open_without_symlinks) as output:
-            output.write(f"{session.container_id}\n{offset}\n{self.size()}\n")
+            output.write("\n".join(map(str, (session.container_id, *numbers))))
             output.flush()
             os.fsync(output.fileno())
         temporary.replace(self._pending)
-        self._marked, self._replayed_to = offset, None
 
     def save(self, raw: bytes, session: Session) -> int:
         if self._marked != session.stream_line_offset:
-            self._mark(session)
+            self._marked, self._tail_from = session.stream_line_offset, self.size()
+            self._replayed_to = None
         if found := self._find(raw):
             start, self._replayed_to = found
             return start
         self._replayed_to = None
         added = self._addition(raw)
+        self._announce(session, len(added))
+        self.append(added)
+        return self.size() - len(raw)
+
+    def append(self, added: bytes) -> None:
         with open(self._stream, "ab", opener=open_without_symlinks) as output:
             output.write(added)
             output.flush()
             os.fsync(output.fileno())
-        return self.size() - len(raw)
 
 
 def _open_log(path: str, flags: int) -> int:

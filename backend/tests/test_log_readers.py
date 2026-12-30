@@ -8,6 +8,7 @@ import pytest
 
 from nightdokk.adapters.podman_commands import follow_within
 from nightdokk.app.log_readers import READ_AGAIN_SECONDS, LogReaders
+from nightdokk.app.stream_files import SavedLog
 from nightdokk.core.models import Session
 from nightdokk.core.ports import NodeTimeoutError
 from nightdokk.core.state_machine import SessionState
@@ -99,6 +100,40 @@ def test_output_that_is_saved_already_does_not_count_twice_against_the_limit(
     LogReaders(service, service.host.spawn, answer_again).follow(session.id, "1")
 
     assert service.get_session(session.id).state is SessionState.COMPLETED
+
+
+def test_a_line_whose_writing_was_cut_short_is_saved_and_counted_once(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    text = "x" * (service.host.storage.max_stream_bytes * 2 // 3) + "\n"
+    execution.lines = ["id\n", text]
+    append = SavedLog.append
+    waits: list[float] = []
+
+    def run_out_of_space(saved: SavedLog, added: bytes) -> None:
+        append(saved, added[: len(added) // 2] if added == text.encode() else added)
+        if added == text.encode():
+            raise OSError("disk full")
+
+    def make_room(seconds: float) -> None:
+        waits.append(seconds)
+        execution.lines = ["id\n", "Error: gone\n"]
+        execution.interrupt = len(waits) == 1
+        if len(waits) == 1:
+            patch.undo()
+        else:
+            execution.lines = ["id\n", text, "wait\n"]
+
+    with monkeypatch.context() as patch:
+        patch.setattr(SavedLog, "append", run_out_of_space)
+        LogReaders(service, service.host.spawn, make_room).follow(session.id, "1")
+
+    assert waits == [1, 5]
+    assert service.get_session(session.id).state is SessionState.WAITING_INPUT
+    saved = service.artifact_directory(session.id) / "stream.jsonl"
+    assert saved.read_text(encoding="utf-8") == f"id\nError: gone\n{text}wait\n"
 
 
 def test_a_log_that_never_opens_fails_the_session_and_stops_its_container(

@@ -11,6 +11,7 @@ class Protection(Enum):
     TAIL_KEPT = auto()
     SAVED_LINES_SKIPPED = auto()
     CHECKPOINT_KEPT = auto()
+    UNFINISHED_REMOVED = auto()
 
 
 @dataclass(frozen=True)
@@ -30,6 +31,7 @@ class State:
     handled: tuple[str, ...] = ()
     at: int | None = None
     unsaved: str | None = None
+    unfinished: bool = False
     errors: tuple[str, ...] | None = None
     done: bool = False
     failures: int = 3
@@ -62,6 +64,9 @@ class Model:
             yield from self._read(state, state.at)
 
     def _open(self, state: State) -> State:
+        if state.unfinished:
+            kept = state.file[:-1] if self._has(Protection.UNFINISHED_REMOVED) else state.file
+            state = replace(state, file=kept, unfinished=False)
         found, file = state.checkpoint, state.file
         if found is None or found.offset != state.offset:
             return replace(state, checkpoint=None, replayed_to=None, at=state.offset)
@@ -73,7 +78,9 @@ class Model:
         if at < len(state.log):
             if state.failures:
                 torn = self._write(state, at, "half a line")
-                yield replace(torn, at=None, unsaved=None, failures=state.failures - 1)
+                yield replace(
+                    torn, at=None, unsaved=None, unfinished=True, failures=state.failures - 1
+                )
             yield self._write(state, at, state.log[at])
         else:
             yield replace(state, done=True)
@@ -117,6 +124,7 @@ def broken(state: State) -> set[str]:
     checks = {
         "an event is lost or repeated": state.handled != events[: len(state.handled)]
         or (state.done and state.handled != events),
+        "half a line stays in the saved log": "half a line" in state.file and not state.unfinished,
         "a saved line is lost, repeated or moved": kept != state.log[: state.saved],
     }
     return {name for name, failed in checks.items() if failed}
