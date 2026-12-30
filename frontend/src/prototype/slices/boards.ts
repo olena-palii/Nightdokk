@@ -6,8 +6,8 @@ import { addToListOf, removeFromListOf, patchById } from '@/domain/lists';
 import { createRun } from '@/mocks/createRun';
 import { INITIAL_BOARDS, INITIAL_STORIES, INITIAL_TASKS } from '@/mocks/mockData';
 import { profilePlan, managerSettings, type OrchestratorProfile } from '@/features/orchestrator-profiles/profiles';
-import { planArtifact } from '@/domain/planning';
-import { PLAN_CHANGE_QUESTION, nextPlan, planSkippedStages } from '@/mocks/planner';
+import { withPlan } from '@/domain/planning';
+import { nextPlan } from '@/mocks/planner';
 import { startingBudget } from '@/domain/limits';
 import type { Priority } from '@/domain/priority';
 import {
@@ -18,7 +18,7 @@ import {
   type Run,
   type RunLimits,
   type Story,
-  type TaskPlan,
+  type TaskAssignee,
   type TaskWork,
 } from '@/domain/types';
 import type { BoardsStore } from '@/store/boards';
@@ -198,75 +198,39 @@ function useTaskWork({ runs, boards, stories, tasks, runLimits, setRuns, setTask
     [boards, runs, setTasks, stories],
   );
 
-  const delegateTask = useCallback(
-    (taskId: string) => setTaskWork(taskId, { kind: 'planning', plan: { state: 'not_started' } }),
+  const assignTask = useCallback(
+    (taskId: string, assignee: TaskAssignee) =>
+      setTaskWork(taskId, assignee === 'agent' ? { kind: 'to_start' } : { kind: 'human', column: 'backlog' }),
     [setTaskWork],
   );
 
-  const startPlanning = useCallback((taskId: string) => setTaskWork(taskId, { kind: 'planning', plan: nextPlan([]) }), [setTaskWork]);
-
-  const startAgent = useCallback(
-    (taskId: string) => {
+  const startPlanning = useCallback(
+    (taskId: string): string => {
       const task = tasks.find((item) => item.id === taskId);
       const story = stories.find((item) => item.id === task?.storyId);
       const board = boards.find((item) => item.id === story?.boardId);
-      if (!task || !board || task.work.kind !== 'planning') return;
-      const { plan } = task.work;
-      if (plan.state === 'thinking' || plan.state === 'question') return;
-      const skippedStages = planSkippedStages(plan.state === 'not_started' ? [] : plan.answers);
+      if (!task || !board || task.work.kind !== 'to_start') throw new Error(`Cannot start task ${taskId}`);
       const runId = `run-${String(Date.now())}`;
-      const pipeline = profilePlan(profile, skippedStages);
-      setRuns((previous) => [
-        ...previous,
-        createRun({
-          id: runId,
-          projectId: board.projectId,
-          title: task.title,
-          ...pipeline,
-          status: { state: 'queued' },
-          now: 'Waiting for a free agent',
-          branch: `task/${task.id}`,
-          maxRounds: Math.min(runLimits.maxRounds, managerSettings(profile).limits?.maxRounds ?? runLimits.maxRounds),
-          budget: startingBudget(runLimits, runProvider(pipeline)),
-          artifacts: plan.state === 'awaiting_approval' ? [planArtifact(plan.steps, plan.answers)] : [],
-        }),
-      ]);
-      setTaskWork(taskId, { kind: 'agent', runId });
+      const pipeline = profilePlan(profile, []);
+      const run = createRun({
+        id: runId,
+        projectId: board.projectId,
+        title: task.title,
+        ...pipeline,
+        status: { state: 'running' },
+        now: 'Preparing the plan',
+        branch: `task/${task.id}`,
+        maxRounds: Math.min(runLimits.maxRounds, managerSettings(profile).limits?.maxRounds ?? runLimits.maxRounds),
+        budget: startingBudget(runLimits, runProvider(pipeline)),
+      });
+      setRuns((previous) => [...previous, withPlan(run, nextPlan([]), new Date().toTimeString().slice(0, 8))]);
+      setTaskWork(taskId, { kind: 'agent', runId, previousWork: { kind: 'to_start' } });
+      return runId;
     },
     [boards, profile, runLimits, setRuns, setTaskWork, stories, tasks],
   );
 
-  return useMemo(() => ({ setRunTask, delegateTask, startPlanning, startAgent }), [setRunTask, delegateTask, startPlanning, startAgent]);
-}
-
-function usePlanAnswers(setTasks: Setter<BoardTask[]>) {
-  const updatePlan = useCallback(
-    (taskId: string, update: (plan: TaskPlan) => TaskPlan) =>
-      setTasks((previous) =>
-        previous.map((task) =>
-          task.id === taskId && task.work.kind === 'planning'
-            ? { ...task, work: { kind: 'planning', plan: update(task.work.plan) } }
-            : task,
-        ),
-      ),
-    [setTasks],
-  );
-
-  const answerPlanQuestion = useCallback(
-    (taskId: string, answer: string) =>
-      updatePlan(taskId, (plan) => (plan.state === 'question' ? nextPlan([...plan.answers, { question: plan.question, answer }]) : plan)),
-    [updatePlan],
-  );
-
-  const requestPlanChange = useCallback(
-    (taskId: string) =>
-      updatePlan(taskId, (plan) =>
-        plan.state === 'awaiting_approval' ? { state: 'question', question: PLAN_CHANGE_QUESTION, answers: plan.answers } : plan,
-      ),
-    [updatePlan],
-  );
-
-  return useMemo(() => ({ answerPlanQuestion, requestPlanChange }), [answerPlanQuestion, requestPlanChange]);
+  return useMemo(() => ({ setRunTask, assignTask, startPlanning }), [setRunTask, assignTask, startPlanning]);
 }
 
 export function useMockBoards(
@@ -279,10 +243,9 @@ export function useMockBoards(
   const actions = useBoardActions({ boards, stories, nextKey, setBoards, setStories, setTasks });
   const dependencies = useTaskDependencies({ boards, stories, tasks, setTasks });
   const work = useTaskWork({ runs, boards, stories, tasks, runLimits, setRuns, setTasks }, profile);
-  const planAnswers = usePlanAnswers(setTasks);
   const store = useMemo<BoardsStore>(
-    () => ({ boards, stories, tasks, ...actions, ...dependencies, ...work, ...planAnswers }),
-    [boards, stories, tasks, actions, dependencies, work, planAnswers],
+    () => ({ boards, stories, tasks, ...actions, ...dependencies, ...work }),
+    [boards, stories, tasks, actions, dependencies, work],
   );
   return { store, setBoards, setStories, setTasks };
 }

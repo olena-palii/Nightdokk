@@ -1,8 +1,8 @@
 import { MessageCircleQuestion } from 'lucide-react';
-import { useId, useState, type ReactNode } from 'react';
-import { AutoGrowTextArea, Badge, Button, DictationButton, appendDictation, cx, focusRing, Panel } from '@/ui';
+import type { ReactNode } from 'react';
+import { Badge, cx, focusRing, Panel } from '@/ui';
 
-export interface QuestionOption {
+interface QuestionOption {
   key: string;
   text: string;
 }
@@ -48,84 +48,6 @@ function toggleOption(draft: string, value: string, key: string): string {
   const lines = draft.split('\n').filter((line) => line.trim() !== '');
   const kept = lines.filter((line) => !line.trim().startsWith(`${key})`));
   return (kept.length === lines.length ? [...lines, value] : kept).join('\n');
-}
-
-export interface QuestionReplyBoxProps {
-  targetId: string;
-  question: string;
-  onReply: (targetId: string, reply: string) => void | Promise<void>;
-  rows?: number;
-  placeholder?: string;
-  submitLabel?: string;
-  compact?: boolean;
-}
-
-export function QuestionReplyBox({
-  targetId,
-  question,
-  onReply,
-  rows = 2,
-  placeholder = 'Write your answer (Shift+Enter for new line)…',
-  submitLabel = 'Send reply',
-  compact = false,
-}: QuestionReplyBoxProps) {
-  const [draft, setDraft] = useState('');
-  const [refusal, setRefusal] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
-  const promptId = useId();
-  const send = async (reply: string) => {
-    setSending(true);
-    try {
-      await onReply(targetId, reply);
-      setDraft('');
-      setRefusal(null);
-    } catch (error) {
-      setRefusal(error instanceof Error ? error.message : 'The reply was not sent.');
-    } finally {
-      setSending(false);
-    }
-  };
-  return (
-    <div className="space-y-2">
-      <QuestionPrompt targetId={targetId} question={question} promptId={promptId} draft={draft} onSelect={setDraft} />
-      <form
-        className={compact ? 'space-y-2' : 'flex flex-col gap-2 sm:flex-row sm:items-end'}
-        onSubmit={(event) => {
-          event.preventDefault();
-          const trimmed = draft.trim();
-          if (!trimmed || sending) return;
-          void send(trimmed);
-        }}>
-        <AutoGrowTextArea
-          aria-describedby={promptId}
-          aria-label={`Reply to ${targetId}`}
-          rows={rows}
-          placeholder={placeholder}
-          value={draft}
-          disabled={sending}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-              event.preventDefault();
-              event.currentTarget.form?.requestSubmit();
-            }
-          }}
-          onChange={(event) => setDraft(event.target.value)}
-          className="min-w-0 flex-1"
-        />
-        <div className="flex items-center gap-2">
-          <DictationButton size={compact ? 'sm' : 'md'} onText={(text) => setDraft((current) => appendDictation(current, text))} />
-          <Button type="submit" variant="primary" size={compact ? 'sm' : 'md'} disabled={!draft.trim() || sending}>
-            {submitLabel}
-          </Button>
-        </div>
-      </form>
-      {refusal === null ? null : (
-        <p role="alert" className="text-style-label text-danger-text">
-          {refusal}
-        </p>
-      )}
-    </div>
-  );
 }
 
 export function QuestionPrompt({

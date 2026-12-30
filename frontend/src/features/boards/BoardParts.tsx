@@ -1,6 +1,5 @@
 import type { Board, BoardTask, Story } from '@/domain/types';
 import { Button, EmptyState, Panel } from '@/ui';
-import { TaskPlanDialog } from '@/features/task-planning/TaskPlanPanel';
 import { FlatColumns } from '@/features/board-layouts/FlatColumns';
 import { StoryGrid } from '@/features/board-layouts/StoryGrid';
 import type { BoardLayoutProps } from '@/features/board-layouts/layout';
@@ -67,25 +66,6 @@ export function BoardTasks({ board, groupBy, stories, storyById, ...props }: Boa
       tasksInColumn={props.tasksInColumn}
       columnDropProps={props.columnDropProps}
       renderCard={props.renderCard}
-    />
-  );
-}
-
-export function BoardPlanDialog({ planTaskId, onClose }: { planTaskId: string | null; onClose: () => void }) {
-  const { tasks, answerPlanQuestion, requestPlanChange, startAgent } = useBoardsStore();
-  const planTask = tasks.find((task) => task.id === planTaskId);
-  if (planTask?.work.kind !== 'planning' || planTask.work.plan.state === 'not_started') return null;
-  return (
-    <TaskPlanDialog
-      task={planTask}
-      plan={planTask.work.plan}
-      onAnswer={(answer) => answerPlanQuestion(planTask.id, answer)}
-      onRequestChange={() => requestPlanChange(planTask.id)}
-      onApprove={() => {
-        startAgent(planTask.id);
-        onClose();
-      }}
-      onClose={onClose}
     />
   );
 }

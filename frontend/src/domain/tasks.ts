@@ -1,4 +1,4 @@
-import type { Board, BoardColumn, BoardTask, Run, Story, TaskPlan } from './types';
+import type { Board, BoardColumn, BoardTask, Run, Story } from './types';
 
 export type RunsById = ReadonlyMap<string, Run>;
 
@@ -11,6 +11,7 @@ export function taskRun(task: BoardTask, runsById: RunsById): Run | null {
 
 export function runColumn(run: Run): BoardColumn {
   if (run.status.state === 'cancelled') return 'done';
+  if (run.planning) return 'ready';
   if (run.status.state === 'completed') {
     return run.pr?.review === 'awaiting_you' ? 'review' : 'done';
   }
@@ -21,10 +22,6 @@ export function taskColumn(task: BoardTask, runsById: RunsById): BoardColumn {
   if (task.work.kind === 'human') return task.work.column;
   const run = taskRun(task, runsById);
   return run ? runColumn(run) : 'ready';
-}
-
-export function planNeedsYou(plan: TaskPlan): boolean {
-  return plan.state === 'question' || plan.state === 'awaiting_approval';
 }
 
 export function taskProjectId(task: BoardTask, stories: readonly Story[], boards: readonly Board[]): string {

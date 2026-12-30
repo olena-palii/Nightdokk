@@ -45,13 +45,13 @@ One calm browser workspace for everything that happens around CLI agents:
 - **Loop** — a gate or your feedback sent the run back to Work, with a reason. **Round** — one pass of the work; a run has `loops + 1` rounds and a maximum.
 - **Priority** — one scale for tasks and issues: P0 is the highest and P4 the lowest. A task may have none. Only P0 is shown in a bright colour.
 - **Proof** — what a stage left behind as evidence: the command that reproduced the bug, what was checked, not checked, and skipped.
-- **Plan** — what to do, when it is done, and what is out of scope. It belongs to the task and exists before the run. It has versions: the first is kept, and only the coordinator changes it, with a reason. Until boards exist, the plan lives in the run.
+- **Plan** — what to do, when it is done, and what is out of scope. It belongs to the run, and the card of its task links to it. The coordinator writes it with you in the chat of the run, and you approve it before the work starts. It has versions: the first is kept, and only the coordinator changes it, with a reason.
 - **Request** — a run that needs you. **Ready** — a run in Review whose PR can be merged.
 - **Board → Story → Task** — a board is an epic. A task is driven by you or by an agent. An agent's task has no column of its own; it follows the run.
 - **Key** — the project's prefix and a number, such as `GC-123`. Boards, stories, and tasks of one project share one sequence, and a number is never reused.
 - **Issue** — a problem in a run: something a review step found, a failed check, your feedback, or something the coordinator noticed. It keeps where it came from, the step that found it, a priority, tags, a decision (fix now, out of plan, not a problem, duplicate, deferred, needs you) with its reason, whether it was useful, and, if known, why the process let it happen. An issue decided as fix now is fixed once the coordinator names the commit that fixes it. An issue without a decision, or one that still has to be fixed, keeps Review closed. **Tag** — label on runs and issues.
 - **Experiment** — a dated change to how agents work, with the issue tags it should reduce.
-- **Manager** — a chat assistant for one page (Inbox, Boards, Agents, Knowledge, Experiments, Prevention). It is the same chat everywhere: the page gives it its context, and a role in Agents & Skills says what it is for, what it does, what only after you confirm, and what never. It never merges. The Boards manager matters most, because it prepares tasks and their plans. A run is led by its coordinator, not by a manager.
+- **Manager** — a chat assistant for one page (Inbox, Boards, Agents, Knowledge, Experiments, Prevention). It is the same chat everywhere: the page gives it its context, and a role in Agents & Skills says what it is for, what it does, what only after you confirm, and what never. It never merges. The Boards manager matters most, because it prepares the tasks. A run is led by its coordinator, not by a manager.
 - **Note** — a Markdown file in your one Obsidian vault, kept for good. Nightdokk adds no status: it shows the note's YAML properties as written. The vault has three folders: `Dictionary` (professional terms), `Discoveries` (things found outside, with a summary and what to try), and `Knowledge` (your own conclusions).
 - **Project docs** — the Markdown documentation of a project (`README.md` and `docs/`), shown read only from its repository, never copied into the vault.
 - **Inbox item** — something caught quickly and not sorted yet. It leaves the Inbox as a task, an issue, or a note, or it is deleted.
@@ -106,7 +106,7 @@ The order of work. A phase is finished when its features are built; the next one
 | 4. Run details | More tabs and information per run: activity, writing to the coordinator, proof per stage, the diff, files, the full report page, the ready list, taking a run over, numbers per step, the state of Agent review on GitHub, and what a finished run teaches | `run-activity`, `run-message`, `stage-proof`, `run-diff`, `agent-artifacts`, `run-files`, `report-page`, `ready-list`, `run-takeover`, `step-stats`, `review-status`, `run-retro` | next |
 | 5. Requests and pause | Every run that needs you in one list, and pausing runs | `requests-list`, `session-turns`, `run-pause` | next |
 | 6. Inbox | Write down a thought from any page, find it, change its project, and turn it into an issue. Turning it into a task comes with the boards, and into a note with knowledge | `inbox`, `inbox-images`, `inbox-project`, `inbox-to-issue` | next |
-| 7. Boards | Boards with stories and tasks, their keys, priorities, and links to runs, a plan per task, delegating a task to an orchestrator, and the inbox turned into tasks. The boards manager, which prepares tasks and plans with you, the inbox manager, and last the agents manager come with it | `boards`, `many-boards`, `item-keys`, `task-priority`, `task-dependencies`, `roadmap-import`, `task-run-link`, `delegate-task`, `task-planning`, `plan-in-run`, `board-badges`, `inbox-to-task`, `manager-boards`, `manager-inbox`, `manager-agents` | next |
+| 7. Boards | Boards with stories and tasks, their keys, priorities, and links to runs, starting an agent on a task and planning it in its run, and the inbox turned into tasks. The boards manager, which prepares tasks with you, the inbox manager, and last the agents manager come with it | `boards`, `many-boards`, `item-keys`, `task-priority`, `task-dependencies`, `roadmap-import`, `task-run-link`, `delegate-task`, `task-planning`, `plan-in-run`, `board-badges`, `inbox-to-task`, `manager-boards`, `manager-inbox`, `manager-agents` | next |
 | 8. Sessions | The Worktrees tab, renamed Sessions: the sessions of managers and those started outside Nightdokk | `sessions-tab`, `session-mirror` | next |
 | 9. Knowledge | One new Obsidian vault, its notes in Nightdokk, each project's own docs beside them, the inbox turned into notes, and the knowledge manager | `vault-design`, `vault-notes`, `project-docs`, `note-editing`, `note-runs`, `inbox-to-note`, `manager-knowledge` | later |
 
@@ -612,7 +612,7 @@ flowchart LR
 
 ### Boards
 
-A task gets its plan before a run exists, is delegated to an orchestrator with it, and its card moves by itself.
+You start an agent's task, its coordinator plans it with you in the chat of the run, and the card moves by itself.
 
 | Feature | What you get | Milestone | Needs | Touches |
 |---|---|---|---|---|
@@ -623,8 +623,8 @@ A task gets its plan before a run exists, is delegated to an orchestrator with i
 | `task-dependencies` | A task can wait for other tasks, and shows which ones it waits for | next | `boards` | `boards-ui` |
 | `roadmap-import` | The features of this roadmap become tasks on a board, with keys, priorities, and what they wait for | next | `item-keys`, `task-priority`, `task-dependencies` | – |
 | `task-run-link` | Link a task to a run, and its card follows the run | next | `boards`, `runs-list` | `boards-ui` |
-| `delegate-task` | Give a task to an orchestrator from its card, with its plan and the profile you pick. The run's coordinator checks that the task is clear and starts | next | `task-run-link`, `run-plan` | `boards-ui` |
-| `task-planning` | A task has a plan before it is delegated: questions, what to do, and what is out of scope, approved by you | next | `delegate-task` | `boards-ui` |
+| `delegate-task` | Each task that nobody has started says who does it: you or an agent. The boards manager sets it when it creates the task, and you can change it on the card. Starting an agent's task opens a run with the profile you pick, and its coordinator plans the task with you before the work | next | `task-run-link`, `run-plan` | `boards-ui` |
+| `task-planning` | Starting an agent's task opens its run. The coordinator asks its questions in the run's chat and writes the plan: what to do and what is out of scope. The work starts after you approve the plan | next | `delegate-task` | `boards-ui` |
 | `plan-in-run` | The task's card shows the plan's current version, as the run's coordinator changed it, with the reasons | next | `task-planning` | `runs-ui` |
 | `board-badges` | Boards show how many agents wait for you | next | `task-run-link` | `boards-ui`, `shell` |
 
@@ -872,7 +872,7 @@ The Control Plane keeps each manager's conversation, one thread per manager and 
 | Feature | What you get | Milestone | Needs | Touches |
 |---|---|---|---|---|
 | `manager-agents` | The agents manager, a chat on the Orchestrators tab and the last of the managers to build. It plans a run with you in conversation and fills in the Create new form (profile, task, and limits) for you to review and start; it never starts the run itself. What happens inside a run is the coordinator's work, not a manager's | next | `manager-boards`, `orchestrator-profiles`, `limit-settings` | `runs-ui` |
-| `manager-boards` | The boards manager, the first manager and the one that matters most: a chat that organises boards, splits work into tasks, writes each task's plan with what is out of scope, and delegates tasks | next | `delegate-task`, `task-planning` | `boards-ui` |
+| `manager-boards` | The boards manager, the first manager and the one that matters most: a chat that organises boards, splits work into tasks, and says who does each one: you or an agent. The plan of an agent's task is written later, by the coordinator of its run | next | `delegate-task`, `task-planning` | `boards-ui` |
 | `manager-inbox` | A chat that sorts the Inbox into boards and tasks | next | `manager-boards`, `inbox-to-task` | – |
 | `manager-experiments` | A chat that creates experiments and explains their reports | later | `manager-boards`, `experiment-reports` | `lab-ui` |
 | `manager-prevention` | A chat that explains repeated issues | later | `manager-boards`, `prevention-reports` | `lab-ui` |

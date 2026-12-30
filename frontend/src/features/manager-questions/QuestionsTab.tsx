@@ -1,9 +1,10 @@
 import { useId } from 'react';
 import { questionText, splitAnswers, type Manager, type OpenQuestion } from '@/domain/managers';
-import { QuestionPrompt } from '@/features/agent-question/QuestionReplyBox';
+import { QuestionPrompt } from '@/features/agent-question/QuestionPrompt';
 import { RecordText } from '@/features/record-text/RecordText';
 import { useManagersStore } from '@/store/managers';
-import { AutoGrowTextArea, Button, DictationButton, EmptyState, appendDictation } from '@/ui';
+import { AutoGrowTextArea, Button, EmptyState } from '@/ui';
+import { DictationButton, appendDictation } from '@/ui/Dictation';
 
 const counted = (count: number) => `${String(count)} ${count === 1 ? 'answer' : 'answers'}`;
 

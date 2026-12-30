@@ -1,6 +1,8 @@
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
-import { planArtifact, planMarkdown, questionTitle } from './planning';
+import { PAST_RUNS } from '@/mocks/pastRuns';
+import { planArtifact, planMarkdown, questionTitle, withPlan } from './planning';
+import type { Run, TaskPlan } from './types';
 
 const line = fc.string({ unit: fc.constantFrom('a', 'b', ' ', '#', '.', 'ї', '€', '🙂'), maxLength: 12 });
 const text = fc.array(line, { maxLength: 4 }).map((lines) => lines.join('\n'));
@@ -43,6 +45,22 @@ it('reports the size of the plan file in bytes of the text it holds', () => {
       expect(artifact.size).toBe(`${String(new Blob([planMarkdown(artifact)]).size)} B`);
       expect(artifact.steps).toEqual(planSteps);
       expect(artifact.answers).toEqual(planAnswers);
+    }),
+  );
+});
+
+it('counts the wait for you from the last step of the plan', () => {
+  const [seed] = PAST_RUNS as [Run, ...Run[]];
+  const plan = fc.oneof(
+    fc.record({ state: fc.constant('thinking' as const), answers }),
+    fc.record({ state: fc.constant('question' as const), question: text, answers }),
+    fc.record({ state: fc.constant('awaiting_approval' as const), steps, answers }),
+  ) satisfies fc.Arbitrary<TaskPlan>;
+  fc.assert(
+    fc.property(plan, fc.nat(), (next, updatedMinAgo) => {
+      const run = withPlan({ ...seed, updatedMinAgo }, next, '09:00:00');
+      expect(run.updatedMinAgo).toBe(0);
+      expect(run.status.state === 'waiting_input').toBe(next.state !== 'thinking');
     }),
   );
 });

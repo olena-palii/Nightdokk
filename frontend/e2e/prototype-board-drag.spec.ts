@@ -131,7 +131,8 @@ test.describe('by touch', () => {
     await card.getByRole('button', { name: TASK, exact: true }).tap();
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.keyboard.press('Escape');
-    await card.getByRole('button', { name: 'Delegate' }).tap();
+    await card.getByRole('combobox', { name: /^Assignee of / }).tap();
+    await page.getByRole('option', { name: 'Agent' }).tap();
     await expect(cardIn(page, layout, 'Ready')).toBeAttached();
   });
 });

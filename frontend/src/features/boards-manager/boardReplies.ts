@@ -120,7 +120,7 @@ function nextTaskReply(prompt: Prompt, ctx: BoardReplyContext): string | null {
       : `All tasks on ${scopeLabel(ctx)} are done!`;
   }
   const parentStory = ctx.stories.find((story) => story.id === nextTask.storyId);
-  return `Next suggested task on ${scopeLabel(ctx)}: "${nextTask.title}"${parentStory ? ` (under "${parentStory.title}")` : ''}. You can drag or move it to Doing, or delegate it to an agent.`;
+  return `Next suggested task on ${scopeLabel(ctx)}: "${nextTask.title}"${parentStory ? ` (under "${parentStory.title}")` : ''}. You can drag or move it to Doing, or assign it to an agent.`;
 }
 
 function blockersReply(prompt: Prompt, ctx: BoardReplyContext): string | null {

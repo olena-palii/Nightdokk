@@ -1,5 +1,5 @@
 import type { Priority } from '@/domain/priority';
-import type { Board, BoardColumn, BoardTask, Story } from '@/domain/types';
+import type { Board, BoardColumn, BoardTask, Story, TaskAssignee } from '@/domain/types';
 import { createSlice } from './createSlice';
 
 export interface BoardsStore {
@@ -17,11 +17,8 @@ export interface BoardsStore {
   addTaskDependency: (taskId: string, dependencyKey: string) => string | null;
   removeTaskDependency: (taskId: string, dependencyId: string) => void;
   setRunTask: (runId: string, taskId: string | null) => void;
-  delegateTask: (taskId: string) => void;
-  startPlanning: (taskId: string) => void;
-  answerPlanQuestion: (taskId: string, answer: string) => void;
-  requestPlanChange: (taskId: string) => void;
-  startAgent: (taskId: string) => void;
+  assignTask: (taskId: string, assignee: TaskAssignee) => void;
+  startPlanning: (taskId: string) => string;
 }
 
 export const [useBoardsStore, provideBoards] = createSlice<BoardsStore>('boards');
