@@ -18,11 +18,12 @@ function openDetails(title: string) {
   return screen.getByRole('region', { name: `Details of ${title}` });
 }
 
-type Relation = 'Part of' | 'Depends on' | 'Blocks' | 'Related to' | 'Fixes issue';
+type Relation = 'Parts' | 'Part of' | 'Depends on' | 'Blocks' | 'Related to' | 'Fixes issue';
 const KINDS: Record<Relation, string> = {
   'Part of': 'part-of',
   'Depends on': 'depends-on',
   Blocks: 'blocks',
+  Parts: 'parts',
   'Related to': 'related',
   'Fixes issue': 'fixes',
 };
@@ -326,6 +327,23 @@ describe('task details', () => {
     chooseValue(pane().getByRole('combobox', { name: `Type of ${title}` }), 'bug');
     expect(screen.queryByRole('region', { name: `Story: ${title}` })).toBeNull();
     expect(card().getByRole('button', { name: /Answer/ })).toBeVisible();
+  });
+
+  it('offers to give the agent to the first part or to cancel its run when you split a ticket', () => {
+    renderBoard('brd-1');
+    const [title, part] = ['Extract AI Limits header widget', 'Audit container mount exclusions'];
+    const details = openRelations(title);
+    const agentOf = (task: string) => within(screen.getByRole('group', { name: task })).queryByRole('button', { name: /Answer/ });
+    relate(details, 'Parts', 'ND-99');
+    expect(within(details).queryByRole('button', { name: 'Cancel its run' })).toBeNull();
+    relate(details, 'Parts', 'ND-27');
+    expect(within(details).getByRole('alert')).toHaveTextContent('ND-6 has an agent');
+    expect(within(details).getByRole('button', { name: 'Cancel its run' })).toBeVisible();
+    fireEvent.click(within(details).getByRole('button', { name: 'Give the agent to ND-27' }));
+    expect(agentOf(part)).toBeVisible();
+    expect(agentOf(title)).toBeNull();
+    expect(within(details).queryByRole('alert')).toBeNull();
+    expect(within(details).getByRole('textbox', { name: 'Key of the ticket' })).toHaveValue('');
   });
 
   it('offers to link an issue on a bug, not on a task', () => {

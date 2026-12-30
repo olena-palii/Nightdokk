@@ -185,7 +185,11 @@ function useTaskWork({ runs, boards, setTickets }: WorkSources) {
   return useMemo(() => ({ setRunTask, assignTask }), [setRunTask, assignTask]);
 }
 
-export function useMockBoards({ runs, nextKey }: Pick<WorkSources, 'runs'> & { nextKey: (projectId: string) => string }) {
+export function useMockBoards({
+  runs,
+  cancelRun,
+  nextKey,
+}: Pick<WorkSources, 'runs'> & { cancelRun: (runId: string) => void; nextKey: (projectId: string) => string }) {
   const [boards, setBoards] = useState<Board[]>(INITIAL_BOARDS);
   const [tickets, saveTickets] = useState<Ticket[]>(INITIAL_TICKETS);
   const setTickets: Setter<Ticket[]> = useCallback(
@@ -197,7 +201,7 @@ export function useMockBoards({ runs, nextKey }: Pick<WorkSources, 'runs'> & { n
   const actions = useBoardActions({ runs, boards, tickets, nextKey, setBoards, setTickets });
   const dependencies = useTaskDependencies({ boards, tickets, setTickets });
   const work = useTaskWork({ runs, boards, setTickets });
-  const details = useTickets({ runs, boards, tickets, setTickets });
+  const details = useTickets({ runs, cancelRun, boards, tickets, setTickets });
   const store = useMemo<BoardsStore>(
     () => ({ boards, tickets, stories, tasks, ...actions, ...dependencies, ...work, ...details }),
     [boards, tickets, stories, tasks, actions, dependencies, work, details],

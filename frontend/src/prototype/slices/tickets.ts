@@ -7,11 +7,13 @@ import { described, putInside } from '@/domain/tickets';
 import { ticketBook } from '@/domain/ticketBook';
 import { NOW, TODAY } from '@/domain/today';
 import type { Board, Run, TaskCommentKind, Ticket, TicketType } from '@/domain/types';
+import type { ParentRun } from '@/store/boards';
 import type { Setter } from './setter';
 import { useProjectOfTask } from './useProjectOfTask';
 
 interface TicketSources {
   runs: readonly Run[];
+  cancelRun: (runId: string) => void;
   boards: readonly Board[];
   tickets: readonly Ticket[];
   setTickets: Setter<Ticket[]>;
@@ -51,7 +53,7 @@ function known(tickets: readonly Ticket[], id: string): Ticket {
 
 const missing = (what: string, key: string) => `No ${what} has the key ${key.trim().toUpperCase()}.`;
 
-function relationActions({ tickets, setTickets }: Omit<TicketSources, 'boards' | 'runs'>) {
+function relationActions({ tickets, setTickets }: Omit<TicketSources, 'boards' | 'runs' | 'cancelRun'>) {
   const edit = ticketEditor(setTickets);
   return {
     relateTicket: (id: string, otherKey: string): string | null => {
@@ -70,26 +72,44 @@ function relationActions({ tickets, setTickets }: Omit<TicketSources, 'boards' |
   };
 }
 
-function partActions({ runs, tickets, setTickets }: Omit<TicketSources, 'boards'>, projectOf: (ticket: Ticket) => string) {
+const runIdOf = ({ work }: Ticket) => (work.kind === 'agent' ? work.runId : '');
+
+function split(tickets: readonly Ticket[], part: Ticket, parent: Ticket, movesRun: boolean): Ticket[] {
+  const freed = patchById(putInside(tickets, part.id, parent), parent.id, { work: { kind: 'human', column: 'backlog' } });
+  return movesRun ? patchById(freed, part.id, { work: parent.work }) : freed;
+}
+
+function partActions({ runs, cancelRun, tickets, setTickets }: Omit<TicketSources, 'boards'>, projectOf: (ticket: Ticket) => string) {
   return {
-    putInside: (key: string, parentKey: string): string | null => {
+    putInside: (key: string, parentKey: string, parentRun?: ParentRun): string | null => {
       const ticket = findByKey(tickets, key);
       if (!ticket) return missing('ticket', key);
       const parent = findByKey(tickets, parentKey);
       if (!parent) return missing('ticket', parentKey);
-      const refusal = partRefusal(tickets, projectOf, ticket, parent) ?? ticketBook(tickets, runs).splitRefusal(parent);
+      const { splitRefusal, canTakeRun } = ticketBook(tickets, runs);
+      const splits = splitRefusal(parent);
+      const refusal = partRefusal(tickets, projectOf, ticket, parent) ?? (parentRun ? null : splits);
       if (refusal) return refusal;
-      setTickets((previous) => putInside(previous, ticket.id, parent));
+      if (splits === null) {
+        setTickets((previous) => putInside(previous, ticket.id, parent));
+        return null;
+      }
+      if (parentRun === 'move' && !canTakeRun(ticket)) return `${ticket.key} cannot take the agent of ${parent.key}.`;
+      if (parentRun === 'cancel') cancelRun(runIdOf(parent));
+      setTickets((previous) => split(previous, ticket, parent, parentRun === 'move'));
       return null;
     },
     takeOut: (id: string) => setTickets((previous) => patchById(previous, id, { parentId: null })),
   };
 }
 
-export function useTickets({ runs, boards, tickets, setTickets }: TicketSources) {
+export function useTickets({ runs, cancelRun, boards, tickets, setTickets }: TicketSources) {
   const projectOf = useProjectOfTask(boards);
   const details = useMemo(() => detailActions(setTickets), [setTickets]);
   const relations = useMemo(() => relationActions({ tickets, setTickets }), [setTickets, tickets]);
-  const parents = useMemo(() => partActions({ runs, tickets, setTickets }, projectOf), [projectOf, runs, setTickets, tickets]);
+  const parents = useMemo(
+    () => partActions({ runs, cancelRun, tickets, setTickets }, projectOf),
+    [cancelRun, projectOf, runs, setTickets, tickets],
+  );
   return useMemo(() => ({ ...details, ...relations, ...parents }), [details, parents, relations]);
 }
