@@ -1,3 +1,4 @@
+import { runIdsOf } from '@/domain/tasks';
 import { act, render } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { ticketBook } from '@/domain/ticketBook';
@@ -188,4 +189,31 @@ it('moves the run of a split ticket to its first part, or cancels it', () => {
   expect(run()?.status.state).toBe('cancelled');
   expect(ticket('ND-27')?.work.kind).toBe('human');
   expect(ticket('ND-11')?.parentId).toBe(ticket('ND-27')?.id);
+  expect(ticket('ND-27')?.pastRunIds).toEqual(['run-104']);
+  expect(ticket(owner.key)?.pastRunIds).toBeUndefined();
+});
+
+it('keeps the finished run of a ticket that opens again because of a new part, and lets you close it and unlink the run', () => {
+  const store = renderStore();
+  const parent = () => {
+    const found = store().tickets.find(({ key }) => key === 'ND-5');
+    if (!found) throw new Error('ND-5 is missing');
+    return { runs: runIdsOf(found), work: found.work };
+  };
+  act(() => void store().putInside('ND-27', 'ND-5'));
+  expect(parent()).toEqual({ runs: ['run-111'], work: { kind: 'human', column: 'backlog' } });
+  act(() => store().moveTask('tsk-19', 'done'));
+  act(() => store().moveTask('tsk-1', 'done'));
+  expect(parent()).toEqual({ runs: ['run-111'], work: { kind: 'human', column: 'done' } });
+  act(() => store().setRunTask('run-111', null));
+  expect(parent().runs).toEqual([]);
+});
+
+it('opens a merged ticket again when all its parts are done, and keeps its run', () => {
+  const store = renderStore();
+  act(() => void store().putInside('ND-10', 'ND-5'));
+  act(() => store().moveTask('tsk-1', 'review'));
+  const parent = store().tickets.find(({ key }) => key === 'ND-5');
+  expect(parent?.work).toEqual({ kind: 'human', column: 'backlog' });
+  expect(parent?.pastRunIds).toEqual(['run-111']);
 });

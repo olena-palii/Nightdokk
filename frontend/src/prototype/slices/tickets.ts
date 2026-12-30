@@ -4,6 +4,7 @@ import { findByKey } from '@/domain/keys';
 import { newId } from '@/domain/newId';
 import { patchById, updateById, withMember } from '@/domain/lists';
 import { described, putInside } from '@/domain/tickets';
+import { withoutAgent } from '@/domain/tasks';
 import { ticketBook } from '@/domain/ticketBook';
 import { NOW, TODAY } from '@/domain/today';
 import type { Board, Run, TaskCommentKind, Ticket, TicketType } from '@/domain/types';
@@ -75,8 +76,10 @@ function relationActions({ tickets, setTickets }: Omit<TicketSources, 'boards' |
 const runIdOf = ({ work }: Ticket) => (work.kind === 'agent' ? work.runId : '');
 
 function split(tickets: readonly Ticket[], part: Ticket, parent: Ticket, movesRun: boolean): Ticket[] {
-  const freed = patchById(putInside(tickets, part.id, parent), parent.id, { work: { kind: 'human', column: 'backlog' } });
-  return movesRun ? patchById(freed, part.id, { work: parent.work }) : freed;
+  const inside = putInside(tickets, part.id, parent);
+  const free = { kind: 'human', column: 'backlog' } as const;
+  if (!movesRun) return updateById(inside, parent.id, (ticket) => withoutAgent(ticket, free));
+  return patchById(patchById(inside, parent.id, { work: free }), part.id, { work: parent.work });
 }
 
 function partActions({ runs, cancelRun, tickets, setTickets }: Omit<TicketSources, 'boards'>, projectOf: (ticket: Ticket) => string) {
