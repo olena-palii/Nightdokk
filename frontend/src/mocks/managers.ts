@@ -1,4 +1,5 @@
 import type { LogEntry, Manager } from "@/domain/managers";
+import { ARCHIVED_MANAGERS } from "./archivedManagers";
 import { STATEMENT_PROOFS } from "./managerProofs";
 
 type Line = readonly [day: string, time: string, by: string, kind: LogEntry["kind"], what: string, result: string];
@@ -149,4 +150,5 @@ export const INITIAL_MANAGERS: readonly Manager[] = [
   RUN_RELIABILITY,
   NOTIFICATION_CHIMES,
   ...PERMANENT_MANAGERS,
+  ...ARCHIVED_MANAGERS,
 ];

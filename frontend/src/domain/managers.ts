@@ -1,7 +1,7 @@
 import type { PlanWave, Wave } from './planWaves';
 import type { Proof } from './proofs';
 
-type LogKind = 'decision' | 'yours' | 'blocker' | 'proof' | 'event';
+export type LogKind = 'decision' | 'yours' | 'blocker' | 'proof' | 'event';
 
 export interface LogEntry {
   id: string;
@@ -38,6 +38,7 @@ export interface Manager {
   regularWork: readonly RegularWork[];
   log: readonly LogEntry[];
   proofs: readonly Proof[];
+  archivedOn?: string;
 }
 
 export function currentWave(waves: readonly PlanWave[]): PlanWave | null {
@@ -61,4 +62,16 @@ const PROOF_ORDER: Record<Proof['state'], number> = { review: 0, missing: 1, pro
 
 export function reviewFirst(proofs: readonly Proof[]): Proof[] {
   return [...proofs].sort((a, b) => PROOF_ORDER[a.state] - PROOF_ORDER[b.state]);
+}
+
+export function logByDay(log: readonly LogEntry[]): { day: string; entries: LogEntry[] }[] {
+  const newestFirst = [...log].sort((a, b) => `${b.day} ${b.time}`.localeCompare(`${a.day} ${a.time}`));
+  const days = [...new Set(newestFirst.map((entry) => entry.day))];
+  return days.map((day) => ({ day, entries: newestFirst.filter((entry) => entry.day === day) }));
+}
+
+export function nameProblem(name: string, others: readonly string[]): string | null {
+  const wanted = name.trim().toLowerCase();
+  if (!wanted) return 'A manager needs a name.';
+  return others.some((other) => other.trim().toLowerCase() === wanted) ? 'Another manager has this name.' : null;
 }

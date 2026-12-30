@@ -8,9 +8,14 @@ function open(hash: string) {
 }
 
 const STATES: readonly (string | null)[] = ['Needs you', 'Blocked', 'Working', 'Sleeping'];
+const pick = (label: string, option: string | RegExp) => {
+  fireEvent.click(screen.getByRole('combobox', { name: label }));
+  fireEvent.click(screen.getByRole('option', { name: option }));
+};
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const list = () => within(screen.getByRole('tabpanel', { name: 'List of managers' }));
-const details = () => screen.getByRole('tabpanel', { name: /^(overview|plan|proof)$/ });
+const pages = () => within(screen.getByRole('navigation', { name: 'Pages' }));
+const details = () => screen.getByRole('tabpanel', { name: /^(overview|plan|log|proof|settings)$/ });
 const names = () =>
   list()
     .getAllByRole('button')
@@ -121,5 +126,122 @@ describe('managers', () => {
     expect(emojiOf('Statement Importer')).toBe('🏦');
     expect(emojiOf('Release v0.2')).toBeUndefined();
     expect(screen.getByRole('heading', { name: 'Statement Importer' }).parentElement).toHaveTextContent('🏦');
+  });
+
+  it('shows only the chosen kind in the log', () => {
+    open('#/managers/statement-import/log');
+    expect(details()).toHaveTextContent('Started wave 3.');
+    press('Your decision');
+    expect(details()).toHaveTextContent('PDF statements stay out of scope.');
+    expect(details()).not.toHaveTextContent('Started wave 3.');
+  });
+
+  it('keeps the log filter while you look at another tab', () => {
+    open('#/managers/statement-import/log');
+    press('Blocker');
+    fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Log' }));
+    expect(screen.getByRole('button', { name: 'Blocker' })).toHaveAttribute('aria-pressed', 'true');
+    expect(details()).not.toHaveTextContent('Started wave 3.');
+  });
+
+  it('writes an accepted proof to the log', () => {
+    open('#/managers/statement-import/proof');
+    press('Accept proof-5');
+    fireEvent.click(screen.getByRole('tab', { name: 'Log' }));
+    expect(details()).toHaveTextContent('Accepted proof-5.');
+  });
+
+  it('lists the designs of a manager with their status, and each design leads back to its manager', () => {
+    open('#/managers/statement-import');
+    const designs = within(within(details()).getByRole('region', { name: 'Designs' }));
+    expect(designs.getAllByRole('img').map((icon) => icon.getAttribute('aria-label'))).toEqual(['Implemented', 'In progress', 'Cancelled']);
+    fireEvent.click(designs.getByRole('link', { name: 'Import statements in several currencies' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Statement import' }));
+    expect(window.location.hash).toBe('#/managers/statement-import/overview');
+  });
+
+  it('lists archived managers by day on their own tab', () => {
+    open('#/managers');
+    fireEvent.click(screen.getByRole('tab', { name: /^Archived/ }));
+    expect(screen.queryByRole('button', { name: 'Statement import' })).toBeNull();
+    const text = screen.getByRole('tabpanel', { name: 'List of managers' }).textContent;
+    const found = ['9 Dec', 'Prototype refactor', '4 Dec', 'CSV parser', '25 Nov', 'Backup'].map((part) => text.indexOf(part));
+    expect(found).not.toContain(-1);
+    expect(found).toEqual([...found].sort((a, b) => a - b));
+    press('CSV parser');
+    expect(screen.getByRole('region', { name: 'CSV parser' })).toHaveTextContent('A CSV file of any bank opens as a table.');
+    press('Close manager details');
+    expect(screen.getByRole('tab', { name: /^Archived/ })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('creates a manager with a goal and opens it', () => {
+    open('#/managers');
+    press('Create new');
+    const create = screen.getByRole('button', { name: 'Create manager' });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'Phone layout' } });
+    expect(create).toBeDisabled();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Goal' }), { target: { value: 'Every page fits a phone.' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'csv parser' } });
+    expect(create).toBeDisabled();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'Phone layout' } });
+    pick('Project', 'OrbitAudio');
+    fireEvent.click(create);
+    expect(screen.getByRole('region', { name: 'Phone layout' })).toHaveTextContent('Every page fits a phone.');
+    expect(screen.getByRole('region', { name: 'Phone layout' })).toHaveTextContent('OrbitAudio');
+    fireEvent.click(screen.getByRole('link', { name: /^Board .* Phone layout$/ }));
+    expect(screen.getByRole('tab', { name: 'Phone layout' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('archives the board together with its manager', () => {
+    open('#/managers/statement-import/settings');
+    press('Archive the manager');
+    fireEvent.click(pages().getByRole('button', { name: 'Boards' }));
+    expect(screen.getByRole('tab', { name: 'Release v0.2' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Statement Importer' })).toBeNull();
+  });
+
+  it('accepts no proofs of an archived manager', () => {
+    open('#/managers/statement-import/proof');
+    expect(screen.getByRole('button', { name: 'Accept proof-5' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
+    press('Archive the manager');
+    fireEvent.click(screen.getByRole('tab', { name: 'Proof of work' }));
+    expect(details()).toHaveTextContent('proof-5');
+    expect(screen.queryByRole('button', { name: /^Accept/ })).toBeNull();
+  });
+
+  it('restores an archived manager with its board', () => {
+    open('#/managers/statement-import/settings');
+    press('Archive the manager');
+    fireEvent.click(screen.getByRole('tab', { name: /^Active/ }));
+    expect(screen.queryByRole('button', { name: 'Statement import' })).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: /^Archived/ }));
+    press('Statement import');
+    fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
+    press('Restore the manager');
+    expect(screen.getByRole('tab', { name: /^Active/ })).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(screen.getByRole('link', { name: /^Board GC-3/ }));
+    expect(screen.getByRole('tab', { name: 'Statement Importer' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('renames a manager together with its designs, but never to the name of another manager', () => {
+    open('#/managers/statement-import/settings');
+    const rename = (value: string) => fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value } });
+    rename('Run reliability');
+    expect(screen.getByText('Another manager has this name.')).toBeInTheDocument();
+    rename('');
+    expect(screen.getByRole('region', { name: 'Statement import' })).toBeInTheDocument();
+    rename('Bank import');
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+    expect(within(screen.getByRole('region', { name: 'Bank import' })).getByRole('region', { name: 'Designs' })).toBeInTheDocument();
+  });
+
+  it('offers only the projects you look at for a new manager', () => {
+    open('#/managers');
+    fireEvent.click(screen.getByRole('button', { name: 'GrandCapital' }));
+    press('Create new');
+    fireEvent.click(screen.getByRole('combobox', { name: 'Project' }));
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['GrandCapital']);
   });
 });
