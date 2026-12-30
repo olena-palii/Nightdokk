@@ -110,7 +110,7 @@ function families(route: PrototypeRoute, counts: NavCounts): NavGroup[] {
           page: 'boards',
           label: 'Boards',
           route: { page: 'boards', boardId: null },
-          active: route.page === 'boards',
+          active: route.page === 'boards' || route.page === 'task',
           count: counts.boardNotifications,
           tone: 'attention',
         },

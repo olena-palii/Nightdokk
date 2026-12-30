@@ -50,6 +50,7 @@ export type PrototypeRoute =
   | { page: 'statistics'; tab: Exclude<StatisticsTab, 'reviews'> }
   | { page: 'statistics'; tab: 'reviews'; part: ReviewsPart }
   | { page: 'boards'; boardId: string | null; taskId?: string }
+  | { page: 'task'; taskId: string }
   | { page: 'knowledge'; noteId: string | null }
   | { page: 'designs'; designId: string | null; place?: { version: number; lines: readonly number[] } }
   | { page: 'experiments'; experimentId?: string }
@@ -149,6 +150,7 @@ const routeParsers = new Map<string, (parts: RouteParts) => PrototypeRoute>([
   ],
   ['statistics', ([a, b]) => statisticsRoute(oneOf(statisticsTabs, a, 'overview'), oneOf(reviewsParts, b, 'findings'))],
   ['boards', ([a, b]) => ({ page: 'boards', boardId: a || null, taskId: b || undefined })],
+  ['task', ([a]) => (a ? { page: 'task', taskId: a } : { page: 'boards', boardId: null })],
   ['knowledge', ([a]) => ({ page: 'knowledge', noteId: a || null })],
   ['designs', ([a, b, c]) => ({ page: 'designs', designId: a || null, ...openedPlace(b, c) })],
   ['experiments', ([a]) => ({ page: 'experiments', experimentId: a || undefined })],
@@ -215,6 +217,7 @@ const routeFormatters: { [P in PrototypeRoute['page']]: (route: RouteOf<P>) => (
   },
   statistics: (route) => ['statistics', route.tab, route.tab === 'reviews' && route.part !== 'findings' ? route.part : null],
   boards: (route) => ['boards', route.boardId, route.taskId ?? null],
+  task: (route) => ['task', route.taskId],
   knowledge: (route) => ['knowledge', route.noteId],
   designs: ({ designId, place }) => ['designs', designId, ...(place ? [String(place.version), place.lines.join(',')] : [])],
   experiments: (route) => ['experiments', route.experimentId ?? null],
@@ -255,6 +258,7 @@ function definitionParent(route: RouteOf<'library'>): PrototypeRoute {
 
 function listRoute(route: PrototypeRoute): PrototypeRoute | null {
   if (route.page === 'manager') return { ...route, page: 'managers' };
+  if (route.page === 'task') return { page: 'boards', boardId: null };
   if (route.page === 'designs' && route.designId !== null) return { page: 'designs', designId: null };
   if (route.page === 'blind-tests' && route.view !== 'list') return { page: 'blind-tests', view: 'list' };
   if (route.page === 'experiments' && route.experimentId) return { page: 'experiments' };
@@ -283,6 +287,7 @@ const PAGE_LABELS: Record<Exclude<PrototypeRoute['page'], 'issues'>, string> = {
   docs: 'Project docs',
   statistics: 'Statistics',
   boards: 'Boards',
+  task: 'Task',
   knowledge: 'Knowledge',
   designs: 'Designs',
   experiments: 'Experiments',
@@ -300,10 +305,16 @@ function openedTag(route: RouteOf<'issues'>): string | null {
   return route.tab === 'tags' ? `tags/${route.tag ?? ''}` : null;
 }
 
+function openedTest(route: RouteOf<'blind-tests'>): string {
+  return route.view === 'test' ? `test/${route.testId}` : route.view;
+}
+
 function openedItem(route: PrototypeRoute): string | null | undefined {
   switch (route.page) {
     case 'run':
       return route.runId;
+    case 'task':
+      return route.taskId;
     case 'stages':
       return route.stageKey;
     case 'library':
@@ -317,7 +328,7 @@ function openedItem(route: PrototypeRoute): string | null | undefined {
     case 'issues':
       return openedTag(route);
     case 'blind-tests':
-      return route.view === 'test' ? `test/${route.testId}` : route.view;
+      return openedTest(route);
     default:
       return null;
   }

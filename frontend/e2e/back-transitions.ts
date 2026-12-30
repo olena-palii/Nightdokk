@@ -104,6 +104,14 @@ export const backTransitions: Transition[] = [
   { from: 'docs/grand-capital/fix%2Fstatement-rounding', leave: link('run-105'), to: 'run', back: 'Project docs' },
   { from: 'designs', leave: link(/^Import statements in several currencies/), to: 'designs', back: 'Designs' },
   {
+    from: 'boards/brd-1',
+    open: (page) => page.getByRole('button', { name: 'Add Playwright visual smoke test', exact: true }).click(),
+    leave: link('Full view'),
+    to: 'task',
+    back: 'Boards',
+  },
+  { from: 'task/tsk-4', leave: link('Build standalone component gallery'), to: 'task', back: 'Task' },
+  {
     from: 'boards/brd-2',
     leave: (page) => page.getByRole('group', { name: 'Show account names in transfers' }).getByRole('link', { name: 'note-28' }),
     to: 'designs',

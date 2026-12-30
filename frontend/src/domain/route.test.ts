@@ -19,6 +19,7 @@ const ROUTES: readonly [address: string, route: PrototypeRoute][] = [
   ['#/issues/issues/ui-tokens', { page: 'issues', tab: 'issues', tag: 'ui-tokens' }],
   ['#/issue/new', { page: 'issues', tab: 'issues', dialog: { kind: 'create' } }],
   ['#/issue/iss-1/ui-tokens', { page: 'issues', tab: 'issues', tag: 'ui-tokens', dialog: { kind: 'edit', issueId: 'iss-1' } }],
+  ['#/task/tsk-4', { page: 'task', taskId: 'tsk-4' }],
   ['#/blind-tests', { page: 'blind-tests', view: 'list' }],
   ['#/blind-tests/new', { page: 'blind-tests', view: 'new' }],
   ['#/blind-tests/bt-1', { page: 'blind-tests', view: 'test', testId: 'bt-1' }],

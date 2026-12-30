@@ -47,7 +47,7 @@ One calm browser workspace for everything that happens around CLI agents:
 - **Proof** — what a stage left behind as evidence: the command that reproduced the bug, what was checked, not checked, and skipped.
 - **Plan** — what to do, when it is done, and what is out of scope. It belongs to the run, and the card of its task links to it. The coordinator writes it with you in the chat of the run, and you approve it before the work starts. It has versions: the first is kept, and only the coordinator changes it, with a reason.
 - **Request** — a run that needs you. **Ready** — a run in Review whose PR can be merged.
-- **Board → Story → Task** — a board is an epic. A task may be in one story or in none. A task is driven by you or by an agent. An agent's task has no column of its own; it follows the run.
+- **Board → Story → Task** — a board is an epic. A task may be in one story or in none. A story opens like a task, with its own description, files, comments, and relations, and shows how many of its tasks are done. A task is driven by you or by an agent. An agent's task has no column of its own; it follows the run.
 - **Key** — the project's prefix and a number, such as `GC-123`. Boards, stories, and tasks of one project share one sequence, and a number is never reused.
 - **Issue** — a problem in a run: something a review step found, a failed check, your feedback, or something the coordinator noticed. It keeps where it came from, the step that found it, a priority, tags, a decision (fix now, out of plan, not a problem, duplicate, deferred, needs you) with its reason, whether it was useful, and, if known, why the process let it happen. An issue decided as fix now is fixed once the coordinator names the commit that fixes it. An issue without a decision, or one that still has to be fixed, keeps Review closed. **Tag** — label on runs and issues.
 - **Experiment** — a dated change to how agents work, with the issue tags it should reduce.
@@ -126,7 +126,7 @@ A wave is the earliest moment a feature can start, not a deadline. Each mileston
 | mvp | 5 | `run-report`, `pr-problems` | – |
 | mvp | 6 | `merge-run`, `request-changes` | **report-ui:** `merge-run`, `request-changes` |
 | next | 1 | `boards`, `run-activity`, `agent-artifacts`, `inbox`, `session-turns`, `run-diff`, `stage-proof`, `library`, `projects-page`, `speech-to-text`, `requests-list`, `load-test`, `limits-header`, `sessions-tab`, `correlated-types`, `login-broker`, `project-filter`, `run-retry`, `session-caches`, `run-timeline`, `worktree-cleanup`, `stage-columns`, `step-stats`, `review-status`, `review-queue`, `codex-signals`, `antigravity-signals`, `provider-quota`, `provider-sign-in`, `run-retro`, `local-agent-setup`, `mutation-tests`, `context-size`, `golden-scenarios`, `observability`, `auto-continue`, `migration-rollback` | **runs-ui:** `run-activity`, `stage-proof`, `sessions-tab`, `stage-columns`<br>**sessions:** `run-activity`, `agent-artifacts`, `session-turns`, `load-test`, `run-retry`, `session-caches`, `observability`, `auto-continue`<br>**providers:** `run-activity`, `login-broker`, `codex-signals`, `antigravity-signals`, `provider-quota`, `provider-sign-in`, `context-size`<br>**shell:** `inbox`, `limits-header`, `project-filter`, `provider-sign-in`<br>**git:** `run-diff`, `worktree-cleanup`, `review-status`<br>**api:** `speech-to-text`, `correlated-types` |
-| next | 2 | `task-run-link`, `run-files`, `library-versions`, `run-message`, `item-keys`, `task-dependencies`, `inbox-images`, `run-pause`, `task-priority`, `inbox-to-task`, `project-history`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `many-boards`, `inbox-to-issue`, `inbox-project`, `issue-task-link` | **boards-ui:** `task-run-link`, `item-keys`, `task-dependencies`, `task-priority`, `many-boards`, `issue-task-link`<br>**sessions:** `run-message`, `run-pause`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
+| next | 2 | `task-run-link`, `run-files`, `library-versions`, `run-message`, `item-keys`, `task-dependencies`, `inbox-images`, `run-pause`, `task-priority`, `inbox-to-task`, `project-history`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `many-boards`, `task-details`, `inbox-to-issue`, `inbox-project`, `issue-task-link` | **boards-ui:** `task-run-link`, `item-keys`, `task-dependencies`, `task-priority`, `many-boards`, `task-details`, `issue-task-link`<br>**sessions:** `run-message`, `run-pause`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
 | next | 3 | `delegate-task`, `report-page`, `chat-inputs`, `run-takeover`, `multi-answer`, `board-timeline`, `roadmap-import`, `board-badges`, `issue-keys`, `agent-evals` | **boards-ui:** `delegate-task`, `board-timeline`, `board-badges`<br>**shell:** `chat-inputs`, `board-badges` |
 | next | 4 | `task-planning`, `dictation`, `ready-list` | – |
 | next | 5 | `manager-boards`, `plan-in-run` | – |
@@ -621,6 +621,7 @@ You start an agent's task, its coordinator plans it with you in the chat of the 
 | `item-keys` | Every board, story, and task has a key such as `GC-123` from the project's prefix, shown on it and found by search | next | `boards` | `boards-ui` |
 | `task-priority` | Each task has a priority from P0 to P4, or none. A column lists its tasks by priority, and among equals the ones that need you first | next | `boards` | `boards-ui` |
 | `task-dependencies` | A task can wait for other tasks, and shows which ones it waits for | next | `boards` | `boards-ui` |
+| `task-details` | A task opens beside the board or on its own page, with its description, files, comments, type, status, and relations: its story, what it depends on, what it blocks, related tickets, the issues it fixes, and the issues found in its run. An attached file is a tile with a preview, a download, and a delete button. Every change of the description is kept as a version, and two versions can be compared. Only a bug offers to link an issue it fixes. A story opens the same way. A task becomes a story when it is in no story, has no agent, no dependencies, and no linked issue; a story without tasks becomes a task or a bug. The card shows the type as a colored icon. A comment can say what was learned or what must be checked, and the card shows how many checks are left | next | `boards` | `boards-ui` |
 | `board-timeline` | A board shows its open tasks in steps from left to right: what is in progress, what can start, and what comes after, with an arrow from each task to those that wait for it. A chain has a column for every step, however long it is. Pointing at a task marks the path to it, and a click keeps it marked. Done tasks are folded | next | `task-dependencies`, `task-run-link` | `boards-ui` |
 | `roadmap-import` | The features of this roadmap become tasks on a board, with keys, priorities, and what they wait for | next | `item-keys`, `task-priority`, `task-dependencies` | – |
 | `task-run-link` | Link a task to a run, and its card follows the run | next | `boards`, `runs-list` | `boards-ui` |
@@ -639,6 +640,7 @@ flowchart LR
   item-keys["item-keys"]
   task-priority["task-priority"]
   task-dependencies["task-dependencies"]
+  task-details["task-details"]
   board-timeline["board-timeline"]
   roadmap-import["roadmap-import"]
   task-run-link["task-run-link"]
@@ -650,6 +652,7 @@ flowchart LR
   boards --> item-keys
   boards --> task-priority
   boards --> task-dependencies
+  boards --> task-details
   task-dependencies --> board-timeline
   task-run-link --> board-timeline
   item-keys --> roadmap-import

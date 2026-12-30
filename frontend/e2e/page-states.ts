@@ -25,6 +25,9 @@ const attachFiles = async (page: Page) => {
     input.dispatchEvent(new Event('change', { bubbles: true }));
   }, PICTURE);
 };
+const editDescription = async (page: Page) => {
+  await page.getByRole('button', { name: 'Edit description' }).press('Enter');
+};
 const openTask = (page: Page) => page.getByRole('button', { name: 'Add Playwright visual smoke test', exact: true }).click();
 const boardView = (name: string) => (page: Page) => page.getByRole('group', { name: 'Board view' }).getByRole('button', { name }).click();
 const boardAction = (name: string | RegExp) => async (page: Page) => {
@@ -208,6 +211,28 @@ export const pageStates: PageState[] = [
     },
   },
   { name: 'Run with a plan to approve', route: 'run/run-123/chat' },
+  { name: 'Task in full view', route: 'task/tsk-4' },
+  { name: 'Task in full view, editing the description', route: 'task/tsk-4', open: editDescription },
+  { name: 'Task in full view, renaming', route: 'task/tsk-4', open: press('Add Playwright visual smoke test') },
+  { name: 'Task in full view, attached files', route: 'task/tsk-4', open: attachFiles },
+  {
+    name: 'Task in full view, an attached file',
+    route: 'task/tsk-4',
+    open: async (page: Page) => {
+      await attachFiles(page);
+      await page.getByRole('button', { name: 'Open requests.txt' }).click();
+    },
+    modal: true,
+  },
+  {
+    name: 'Task in full view, versions',
+    route: 'task/tsk-4',
+    open: async (page: Page) => {
+      await page.getByRole('tab', { name: /^Versions/ }).click();
+    },
+  },
+  { name: 'Story in full view', route: 'task/st-1' },
+  { name: 'Task of an agent in full view', route: 'task/tsk-10' },
   { name: 'Managers', route: 'managers' },
   { name: 'Managers, archived', route: 'managers', open: tab(/^Archived/) },
   { name: 'Manager, archived', route: 'managers/csv-parser/settings' },
