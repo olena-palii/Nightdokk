@@ -29,7 +29,7 @@ export function ProofTab({ manager, proofId }: { manager: Manager; proofId?: str
       <FilterChips options={STATE_FILTERS} only={only} onChange={filter} />
       {shown.length === 0 ? <EmptyState>Nothing of this kind yet.</EmptyState> : null}
       {shown.map((proof) => (
-        <ProofCard key={proof.id} proof={proof} onAccept={() => acceptProof(manager.id, proof.id)} />
+        <ProofCard key={proof.id} proof={proof} onAccept={manager.archivedOn ? null : () => acceptProof(manager.id, proof.id)} />
       ))}
     </div>
   );

@@ -278,6 +278,7 @@ const PAGES: { [P in Page]: (props: PageProps<P>) => ReactNode } = {
   stages: StagesPage,
   managers: ({ route: { managerId, tab, proofId }, nav }) => (
     <ManagersView
+      back={backTo('designs', nav.origin)}
       managerId={managerId}
       tab={tab}
       proofId={proofId}

@@ -60,6 +60,14 @@ export const pageStates: PageState[] = [
     },
   },
   { name: 'Design, idea that mentions another design', route: 'designs/note-41' },
+  {
+    name: 'Manager, opened from a design',
+    route: 'designs/note-34',
+    open: async (page) => {
+      await page.getByRole('link', { name: 'Run reliability' }).click();
+      await page.getByRole('button', { name: '← Back to Designs' }).waitFor();
+    },
+  },
   { name: 'Inbox', route: 'inbox' },
   { name: 'Inbox, note became an idea', route: 'inbox', open: press(/into a design idea$/) },
   { name: 'Workspace map', route: 'inbox', open: press('Workspace map'), closesOnEscape: '.port-map' },
@@ -134,7 +142,13 @@ export const pageStates: PageState[] = [
   },
   { name: 'Run with a plan to approve', route: 'run/run-123/chat' },
   { name: 'Managers', route: 'managers' },
-  ...['overview', 'plan', 'proof'].map((name) => ({ name: `Manager, ${name}`, route: `managers/statement-import/${name}` })),
+  { name: 'Managers, archived', route: 'managers', open: tab(/^Archived/) },
+  { name: 'Manager, archived', route: 'managers/csv-parser/settings' },
+  { name: 'Managers, new manager', route: 'managers', open: press('Create new'), modal: true },
+  ...['overview', 'plan', 'log', 'proof', 'questions', 'settings'].map((name) => ({
+    name: `Manager, ${name}`,
+    route: `managers/statement-import/${name}`,
+  })),
   { name: 'Manager with regular work, plan', route: 'managers/documentation/plan' },
   { name: 'Projects', route: 'projects' },
   { name: 'Project docs', route: 'docs' },

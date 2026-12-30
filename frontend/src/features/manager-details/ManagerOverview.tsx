@@ -1,3 +1,7 @@
+import { designsOf } from '@/domain/managerDesigns';
+import { DesignStatusIcon } from '@/features/design-parts/DesignStatusIcon';
+import { RecordLink } from '@/features/linked-text/LinkedText';
+import { useDesignsStore } from '@/store/designs';
 import { criterionDone, type DoneCriterion, type Manager } from '@/domain/managers';
 import { CriterionMark, type CriterionState } from '@/features/proof-card/CriterionMark';
 import { RecordText } from '@/features/record-text/RecordText';
@@ -14,6 +18,25 @@ function OutOfScope({ items }: { items: Manager['outOfScope'] }) {
       <ul className="list-disc space-y-1 pl-5 text-style-body">
         {items.map((item) => (
           <li key={item}>{item}</li>
+        ))}
+      </ul>
+    </Part>
+  );
+}
+
+function ManagerDesigns({ manager }: { manager: Manager }) {
+  const designs = designsOf(useDesignsStore().designs, manager.name);
+  if (designs.length === 0) return null;
+  return (
+    <Part title="Designs">
+      <ul className="space-y-1.5">
+        {designs.map(({ id, title, status }) => (
+          <li key={id} className="flex items-start gap-2.5 text-style-body">
+            <span className="mt-0.5 flex">
+              <DesignStatusIcon status={status} />
+            </span>
+            <RecordLink to={{ page: 'designs', designId: id }}>{title}</RecordLink>
+          </li>
         ))}
       </ul>
     </Part>
@@ -42,6 +65,7 @@ export function ManagerOverview({ manager }: { manager: Manager }) {
           </ul>
         </Part>
       ) : null}
+      <ManagerDesigns manager={manager} />
       {manager.outOfScope.length > 0 ? <OutOfScope items={manager.outOfScope} /> : null}
     </div>
   );

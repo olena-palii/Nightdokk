@@ -1,6 +1,18 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { criterionDone, currentWave, managerState, reviewFirst } from './managers';
+import {
+  criterionDone,
+  currentWave,
+  logByDay,
+  managerState,
+  nameProblem,
+  questionText,
+  reviewFirst,
+  splitAnswers,
+  withDraft,
+  type LogEntry,
+  type OpenQuestion,
+} from './managers';
 import { planWaves } from './planWaves';
 import type { BoardColumn, BoardTask } from './types';
 
@@ -60,5 +72,82 @@ describe('proofs', () => {
         expect(order).toEqual([...order].sort((a, b) => a - b));
       }),
     );
+  });
+});
+
+describe('logByDay', () => {
+  it('keeps every entry once, newest first, in one group for each day', () => {
+    const entry = fc.record({
+      day: fc.constantFrom('2026-12-11', '2026-12-12', '2026-12-13'),
+      time: fc.constantFrom('08:00', '09:30', '17:45'),
+    });
+    fc.assert(
+      fc.property(fc.array(entry), (moments) => {
+        const log = moments.map((moment, index): LogEntry => ({
+          ...moment,
+          id: String(index),
+          by: '',
+          kind: 'event',
+          what: '',
+          result: '',
+        }));
+        const groups = logByDay(log);
+        const shown = groups.flatMap(({ entries }) => entries);
+        expect(shown.map(({ id }) => id).sort()).toEqual(log.map(({ id }) => id).sort());
+        const order = shown.map(({ day, time }) => `${day} ${time}`);
+        expect(order).toEqual([...order].sort().reverse());
+        expect(groups.map(({ day }) => day)).toEqual([...new Set(shown.map(({ day }) => day))]);
+        for (const { day, entries } of groups) expect(entries.every((item) => item.day === day)).toBe(true);
+      }),
+    );
+  });
+});
+
+describe('the name of a manager', () => {
+  it('is refused when it is empty or belongs to another manager, however it is written', () => {
+    const names = fc.uniqueArray(fc.stringMatching(/^[a-z]{1,6}$/), { minLength: 2 });
+    fc.assert(
+      fc.property(names, fc.stringMatching(/^ {0,3}$/), ([own = '', ...others], space) => {
+        expect(nameProblem(`${space}${own}`, others)).toBeNull();
+        expect(nameProblem(space, others)).not.toBeNull();
+        for (const other of others) expect(nameProblem(`${space}${other.toUpperCase()}${space}`, others)).not.toBeNull();
+      }),
+    );
+  });
+});
+
+describe('questions', () => {
+  const questions = fc
+    .array(fc.option(fc.constantFrom('A) One', ' Two ', '   ', ''), { nil: undefined }), { maxLength: 6 })
+    .map((drafts) =>
+      drafts.map((draft, index): OpenQuestion => ({ question: `Question ${String(index)}`, reason: '', options: [], draft })),
+    );
+
+  it('are either answered or still open, never both or lost', () => {
+    fc.assert(
+      fc.property(questions, (all) => {
+        const { answers, open } = splitAnswers(all);
+        expect([...answers, ...open].map(({ question }) => question).sort()).toEqual(all.map(({ question }) => question).sort());
+        expect(open.every(({ draft = '' }) => draft.trim() === '')).toBe(true);
+        for (const { question, answer } of answers) {
+          expect(answer).toBe(all.find((item) => item.question === question)?.draft?.trim());
+        }
+      }),
+    );
+  });
+
+  it('keep the drafts of the others when you write one answer', () => {
+    fc.assert(
+      fc.property(questions, fc.nat({ max: 5 }), (all, index) => {
+        const name = `Question ${String(index)}`;
+        const next = withDraft(all, name, 'New');
+        expect(next.filter(({ question }) => question !== name)).toEqual(all.filter(({ question }) => question !== name));
+        expect(next.filter(({ question }) => question === name).every(({ draft }) => draft === 'New')).toBe(true);
+      }),
+    );
+  });
+
+  it('name the options by letters', () => {
+    expect(questionText({ question: 'Which?', reason: '', options: ['This', 'That'] })).toBe('Which?\nA) This\nB) That');
   });
 });

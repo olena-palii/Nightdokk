@@ -1,4 +1,5 @@
 import type { LogEntry, Manager } from "@/domain/managers";
+import { ARCHIVED_MANAGERS } from "./archivedManagers";
 import { STATEMENT_PROOFS } from "./managerProofs";
 
 type Line = readonly [day: string, time: string, by: string, kind: LogEntry["kind"], what: string, result: string];
@@ -43,6 +44,23 @@ const STATEMENT_IMPORT: Manager = {
     ["2026-12-01", "09:10", "Manager", "event", "Started wave 1.", "2 tasks: GC-11 and GC-12."],
   ]),
   proofs: STATEMENT_PROOFS,
+  questions: [
+    {
+      question: "Should old statements be checked against the bank too?", reason: "Needed for wave 4. No work waits for it yet.",
+      options: ["Only new statements", "New ones, and the last three months", "Every statement"],
+      recommended: { option: "B", reason: "It finds old mistakes in the reports you still use, and takes one run." },
+    },
+    {
+      question: "Which bank should the next statement come from?", reason: "Needed for the last check of the totals. No work waits for it yet.",
+      options: ["The bank with crowns", "The bank with pounds and francs"],
+      recommended: { option: "B", reason: "No statement with these currencies was tested yet." },
+    },
+    {
+      question: "What do we show when a transfer has no account name?", reason: "Found in GC-8. The IBAN shows for now, so nothing is broken.",
+      options: ["The IBAN", "The last four digits of the IBAN", "“No name”, and the IBAN after a tap"],
+      recommended: { option: "A", reason: "You can still tell two transfers apart." },
+    },
+  ],
 };
 
 const RUN_RELIABILITY: Manager = {
@@ -72,6 +90,11 @@ const RUN_RELIABILITY: Manager = {
     ["2026-12-12", "16:20", "Manager", "event", "Wave 5 is finished.", "ND-54 and ND-55 are merged."],
   ]),
   proofs: [],
+  questions: [{
+    question: "How long do we keep a worktree after a crash?", reason: "Needed for wave 7. No work waits for it yet.",
+    options: ["One day", "One week", "Until you delete it"],
+    recommended: { option: "B", reason: "You see a crash from Friday on Monday, and the disk does not fill up." },
+  }],
 };
 
 const NOTIFICATION_CHIMES: Manager = {
@@ -90,6 +113,7 @@ const NOTIFICATION_CHIMES: Manager = {
     ["2026-12-13", "08:00", "Manager", "event", "Started wave 1.", "3 tasks: OA-3, OA-4 and OA-5."],
   ]),
   proofs: [],
+  questions: [],
 };
 
 interface Permanent {
@@ -101,6 +125,7 @@ interface Permanent {
   outOfScope: Manager["outOfScope"];
   regularWork: Manager["regularWork"];
   proofs: Manager["proofs"];
+  questions: Manager["questions"];
   log: readonly Line[];
 }
 
@@ -124,6 +149,11 @@ const PERMANENT_MANAGERS: readonly Manager[] = [
       claim: "All 412 links in the docs of three projects open.",
       evidence: { kind: "command", output: "$ npm run check:links\n\n nightdokk     268 links, 0 broken\n grand-capital 97 links, 0 broken\n orbit-audio   47 links, 0 broken" },
     }],
+    questions: [{
+      question: "Should the docs of archived projects stay up to date too?", reason: "No work waits for it yet.",
+      options: ["No, only active projects", "Yes, once a month"],
+      recommended: { option: "A", reason: "Nobody reads them, and every check costs tokens." },
+    }],
     regularWork: [
       { work: "Read a merged pull request and fix the docs it makes wrong", when: "After a pull request merges", lastDone: "12 Dec, 16:35" },
       { work: "Check that links in the docs work", when: "Every Friday", lastDone: "11 Dec, 09:00" },
@@ -139,6 +169,7 @@ const PERMANENT_MANAGERS: readonly Manager[] = [
     ],
     outOfScope: ["Fixing the issues themselves"],
     proofs: [],
+    questions: [],
     regularWork: [{ work: "Find issues that came back and suggest a rule", when: "Every Monday", lastDone: "7 Dec, 09:00" }],
     log: [["2026-12-07", "09:00", "Manager", "event", "Read the issues of the week.", "Two tags came back: contrast and ui-tokens."]],
   }),
@@ -149,4 +180,5 @@ export const INITIAL_MANAGERS: readonly Manager[] = [
   RUN_RELIABILITY,
   NOTIFICATION_CHIMES,
   ...PERMANENT_MANAGERS,
+  ...ARCHIVED_MANAGERS,
 ];

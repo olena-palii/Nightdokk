@@ -1,9 +1,15 @@
 import { MessageCircleQuestion } from 'lucide-react';
-import { cx, focusRing, Panel } from '@/ui';
+import type { ReactNode } from 'react';
+import { Badge, cx, focusRing, Panel } from '@/ui';
 
 interface QuestionOption {
   key: string;
   text: string;
+}
+
+interface Recommendation {
+  option: string;
+  reason: string;
 }
 
 const OPTION_LINE_RE = /^(\[ \]\s+)?([A-F])\)\s+(.+)$/;
@@ -50,12 +56,16 @@ export function QuestionPrompt({
   promptId,
   draft,
   onSelect,
+  recommended,
+  note,
 }: {
   targetId: string;
   question: string;
   promptId: string;
   draft: string;
   onSelect: (value: string) => void;
+  recommended?: Recommendation;
+  note?: ReactNode;
 }) {
   const { prompt, context, options, multiple } = parseQuestion(question);
   const chosen = chosenKeys(draft);
@@ -67,7 +77,9 @@ export function QuestionPrompt({
           <MessageCircleQuestion size={17} aria-hidden className="mt-0.5 shrink-0 text-attention-text" />
           <span className="whitespace-pre-line">{prompt}</span>
         </h3>
-        {context && <p className="mt-1 max-w-[90ch] text-style-label whitespace-pre-line text-text-secondary">{context}</p>}
+        {note || context ? (
+          <p className="mt-1 max-w-[90ch] text-style-label whitespace-pre-line text-text-secondary">{note ?? context}</p>
+        ) : null}
       </Panel>
 
       {options.length > 0 ? (
@@ -96,7 +108,16 @@ export function QuestionPrompt({
                   )}>
                   {option.key}
                 </span>
-                <span className="min-w-0 self-center [overflow-wrap:anywhere]">{option.text}</span>
+                <span className="min-w-0 flex-1 self-center [overflow-wrap:anywhere]">
+                  {option.text}
+                  {recommended?.option === option.key ? (
+                    <>
+                      {' '}
+                      <Badge tone="run">Recommended</Badge>
+                      <span className="mt-1 block text-style-caption">{recommended.reason}</span>
+                    </>
+                  ) : null}
+                </span>
               </button>
             );
           })}
