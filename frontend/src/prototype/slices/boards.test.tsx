@@ -263,7 +263,6 @@ it('gives a moved run to the part without the status that the parent had before 
 it('says "Merged" also after the merged run is unlinked, and links no run to a done ticket', () => {
   const store = renderStore();
   const ticket = (id: string) => store().tickets.find((item) => item.id === id);
-  const before = ticket('tsk-9');
   act(() => store().setRunTask('run-112', null));
   const unlinked = ticket('tsk-8');
   if (!unlinked) throw new Error('No tsk-8');
@@ -271,5 +270,5 @@ it('says "Merged" also after the merged run is unlinked, and links no run to a d
   expect(() => {
     act(() => store().setRunTask('run-112', 'tsk-9'));
   }).toThrow('ND-14 is done');
-  expect(before?.work).toMatchObject({ wontDo: true });
+  expect(ticket('tsk-9')?.work).toMatchObject({ wontDo: true });
 });
