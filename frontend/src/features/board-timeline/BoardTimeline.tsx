@@ -3,6 +3,7 @@ import type { BoardColumn, BoardTask } from '@/domain/types';
 import { DependencyArrows, type Dependency } from '@/features/dependency-arrows/DependencyArrows';
 import { ItemKey } from '@/features/item-keys/ItemKey';
 import { TypeIcon } from '@/features/task-type/TypeIcon';
+import { useTicketBook } from '@/features/ticket-book/useTicketBook';
 import { useBoardsStore } from '@/store/boards';
 import { Button, EmptyState, Panel, cx, focusRing } from '@/ui';
 import { PlanCard, type PlanCardProps } from './PlanCard';
@@ -142,9 +143,14 @@ function Steps({ plan }: { plan: StepPlan<PlanItem> }) {
 }
 
 export function BoardTimeline({ items, columnOf }: { items: readonly PlanItem[]; columnOf: (task: BoardTask) => BoardColumn }) {
-  const { tasks } = useBoardsStore();
+  const { tickets } = useBoardsStore();
+  const { workBefore } = useTicketBook();
   const [showDone, setShowDone] = useState(false);
-  const plan = buildStepPlan(items, plannedSteps(tasks, columnOf));
+  const withWorkBefore = (task: BoardTask): BoardTask => ({ ...task, waitsFor: workBefore(task).map(({ id }) => id) });
+  const plan = buildStepPlan(
+    items.map((item) => ({ ...item, task: withWorkBefore(item.task) })),
+    plannedSteps(tickets.map(withWorkBefore), columnOf),
+  );
   const done = items.filter(({ column }) => column === 'done');
 
   return (

@@ -109,10 +109,30 @@ describe('task details', () => {
     expect(within(dialog).getByRole('alert')).toHaveTextContent('GC-5 cannot wait for itself.');
 
     relate(dialog, 'Depends on', 'GC-6');
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('GC-6 already waits for GC-5 (GC-6 → GC-5), so this would make a circle.');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('GC-5 would wait for itself: GC-5 → GC-6 → GC-5.');
 
     relate(dialog, 'Depends on', 'ND-5');
     expect(within(dialog).getByRole('alert')).toHaveTextContent('another');
+  });
+
+  it('makes the tasks of a story wait for what the story depends on', () => {
+    renderBoard('brd-1');
+    const story = 'Container Security & SQLite Hygiene';
+    const task = 'Audit container mount exclusions';
+    const status = () => within(screen.getByRole('region', { name: `${story} Waiting` })).queryByRole('group', { name: task });
+    fireEvent.click(within(screen.getByRole('region', { name: `Story: ${story}` })).getByRole('button', { name: story }));
+    const pane = screen.getByRole('region', { name: `Details of ${story}` });
+    fireEvent.click(within(pane).getByRole('tab', { name: /^Relations/ }));
+    expect(status()).toBeNull();
+    relate(pane, 'Depends on', 'ND-4');
+    expect(status()).toHaveTextContent('waits for ND-4');
+
+    const parents = within(openRelations(task)).getByRole('region', { name: 'Waits with its parent' });
+    expect(within(parents).getByText('ND-4')).toBeVisible();
+
+    const done = openRelations('Cache the parsed workflow file');
+    expect(within(done).getByText('Done', { exact: true })).toBeVisible();
+    expect(within(done).queryByRole('region', { name: 'Waits with its parent' })).not.toBeInTheDocument();
   });
 
   it('adds and removes a dependency chosen by key', () => {

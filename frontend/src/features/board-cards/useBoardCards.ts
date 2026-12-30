@@ -24,7 +24,7 @@ export function useBoardCards({
   onOpenRun: (runId: string, target?: RunFileTarget) => void;
   onOpenDetails: (taskId: string) => void;
 }) {
-  const { tasks, moveTask, assignTask, setTaskPriority } = useBoardsStore();
+  const { tickets, tasks, moveTask, assignTask, setTaskPriority } = useBoardsStore();
   const { runs } = useRunsStore();
   const { issues } = useIssuesStore();
   const { areasOf } = useLibraryStore();
@@ -50,8 +50,8 @@ export function useBoardCards({
     column: columnOf(task),
     run: taskRun(task, runsById),
     areas: areasOfTask(task),
-    waitsFor: blockersOf(task).map(({ key }) => key),
-    blocksCount: isDone(task) ? 0 : blockedTaskCount(task.id, tasks, isDone),
+    waitsFor: isDone(task) ? [] : blockersOf(task).map(({ key }) => key),
+    blocksCount: isDone(task) ? 0 : blockedTaskCount(task.id, tickets, isDone),
     fixes: issues.filter((issue) => issue.taskIds.includes(task.id)).map(({ key }) => key),
     designs: designsOf(task.key),
     targeted: task.id === taskId,

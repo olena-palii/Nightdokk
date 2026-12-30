@@ -1,4 +1,3 @@
-import { dependents } from './dependencies';
 import { taskTypes, type BoardTask, type DescriptionVersion, type Story, type Ticket, type TicketType } from './types';
 
 export const TITLE_MAX = 200;
@@ -15,20 +14,25 @@ export function newTicket(fields: Pick<Ticket, 'id' | 'key' | 'boardId' | 'title
   return { parentId: null, work: { kind: 'human', column: 'backlog' }, priority: null, waitsFor: [], ...fields };
 }
 
+export function groupParts(tickets: readonly Ticket[]): ReadonlyMap<string, readonly Ticket[]> {
+  const parts = new Map<string, Ticket[]>();
+  for (const ticket of tickets) {
+    if (ticket.parentId !== null) parts.set(ticket.parentId, [...(parts.get(ticket.parentId) ?? []), ticket]);
+  }
+  return parts;
+}
+
 interface TicketLinks {
   tasks: readonly BoardTask[];
   stories: readonly Story[];
   issueLinked: boolean;
 }
 
-function toStoryRefusal(task: BoardTask, { tasks, stories, issueLinked }: TicketLinks): string | null {
+function toStoryRefusal(task: BoardTask, { stories, issueLinked }: TicketLinks): string | null {
   const story = stories.find(({ id }) => id === task.parentId);
   if (story) return `${task.key} is part of ${story.key}. Take it out of that story first.`;
   if (task.work.kind === 'agent') return `An agent works on ${task.key}, so it stays a task.`;
   if (task.work.kind === 'to_start') return `${task.key} is assigned to an agent. Assign it to yourself first.`;
-  if (task.waitsFor.length > 0 || dependents(task, tasks).length > 0) {
-    return `Only tasks wait for each other. Remove what ${task.key} depends on and blocks first.`;
-  }
   return issueLinked ? `${task.key} fixes an issue. Unlink the issue first.` : null;
 }
 

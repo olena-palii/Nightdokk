@@ -78,10 +78,10 @@ function useRows(onOpen: OpenTicket | undefined) {
 type Rows = ReturnType<typeof useRows>;
 
 function useTaskOnlyRelations({ ofTickets, ofIssues }: Rows) {
-  const { tasks, stories, addTaskDependency, removeTaskDependency, putInStory, takeOutOfStory } = useBoardsStore();
+  const { stories, putInStory, takeOutOfStory } = useBoardsStore();
   const { issues, linkIssueTask, unlinkIssueTask } = useIssuesStore();
 
-  const order = (task: BoardTask): Relation[] => [
+  const place = (task: BoardTask): Relation[] => [
     {
       id: 'part-of',
       label: 'Part of',
@@ -90,27 +90,6 @@ function useTaskOnlyRelations({ ofTickets, ofIssues }: Rows) {
       rows: ofTickets(stories.filter(({ id }) => id === task.parentId)),
       add: (key) => putInStory(task.key, key),
       remove: { label: (key) => `Take ${task.key} out of ${key}`, run: () => takeOutOfStory(task.id) },
-    },
-    {
-      id: 'depends-on',
-      label: 'Depends on',
-      about: `${task.key} can start when these are done.`,
-      hint: `${task.key} can start when that task is done.`,
-      rows: ofTickets(tasks.filter(({ id }) => task.waitsFor.includes(id))),
-      add: (key) => addTaskDependency(task.id, key),
-      remove: { label: (key) => `Stop waiting for ${key}`, run: (id) => removeTaskDependency(task.id, id) },
-    },
-    {
-      id: 'blocks',
-      label: 'Blocks',
-      about: `These can start when ${task.key} is done.`,
-      hint: `That task can start when ${task.key} is done.`,
-      rows: ofTickets(dependents(task, tasks)),
-      add: (key) => {
-        const dependent = findByKey(tasks, key);
-        return dependent ? addTaskDependency(dependent.id, task.key) : unknown('task', key);
-      },
-      remove: { label: (key) => `Stop ${key} waiting for ${task.key}`, run: (id) => removeTaskDependency(id, task.id) },
     },
   ];
 
@@ -139,13 +118,51 @@ function useTaskOnlyRelations({ ofTickets, ofIssues }: Rows) {
       },
     ];
   };
-  return { order, problems };
+  return { place, problems };
+}
+
+function useDependencies(ticket: Ticket, { ofTickets }: Rows): Relation[] {
+  const { tickets, addTaskDependency, removeTaskDependency } = useBoardsStore();
+  const { blockersOf, isDone } = useTicketBook();
+  const { key, waitsFor } = ticket;
+  const ofParents = isDone(ticket) ? [] : blockersOf(ticket).filter(({ id }) => !waitsFor.includes(id));
+  return [
+    {
+      id: 'depends-on',
+      label: 'Depends on',
+      about: `${key} can start when these are done.`,
+      hint: `${key} can start when that ticket is done.`,
+      rows: ofTickets(tickets.filter(({ id }) => waitsFor.includes(id))),
+      add: (other) => addTaskDependency(ticket.id, other),
+      remove: { label: (other) => `Stop waiting for ${other}`, run: (id) => removeTaskDependency(ticket.id, id) },
+    },
+    {
+      id: 'parent-depends-on',
+      label: 'Waits with its parent',
+      about: `${key} is part of a ticket that depends on these, so it waits for them too.`,
+      hint: '',
+      rows: ofTickets(ofParents),
+    },
+    {
+      id: 'blocks',
+      label: 'Blocks',
+      about: `These can start when ${key} is done.`,
+      hint: `That ticket can start when ${key} is done.`,
+      rows: ofTickets(dependents(ticket, tickets)),
+      add: (other) => {
+        const dependent = findByKey(tickets, other);
+        return dependent ? addTaskDependency(dependent.id, key) : unknown('ticket', other);
+      },
+      remove: { label: (other) => `Stop ${other} waiting for ${key}`, run: (id) => removeTaskDependency(id, ticket.id) },
+    },
+  ];
 }
 
 export function useRelations(ticket: BoardTask, onOpen: OpenTicket | undefined): Relation[] {
   const { tasks, stories, relateTicket, unrelateTicket, putInStory, takeOutOfStory } = useBoardsStore();
   const rows = useRows(onOpen);
-  const { order, problems } = useTaskOnlyRelations(rows);
+  const { place, problems } = useTaskOnlyRelations(rows);
+  const dependencies = useDependencies(ticket, rows);
   const related: Relation = {
     id: 'related',
     label: 'Related to',
@@ -155,7 +172,7 @@ export function useRelations(ticket: BoardTask, onOpen: OpenTicket | undefined):
     add: (key) => relateTicket(ticket.id, key),
     remove: { label: (key) => `Remove the relation to ${key}`, run: (id) => unrelateTicket(ticket.id, id) },
   };
-  if (isTask(ticket)) return [...order(ticket), related, ...problems(ticket)];
+  if (isTask(ticket)) return [...place(ticket), ...dependencies, related, ...problems(ticket)];
   return [
     {
       id: 'tasks',
@@ -166,6 +183,7 @@ export function useRelations(ticket: BoardTask, onOpen: OpenTicket | undefined):
       add: (key) => putInStory(key, ticket.key),
       remove: { label: (key) => `Take ${key} out of ${ticket.key}`, run: takeOutOfStory },
     },
+    ...dependencies,
     related,
   ];
 }

@@ -1,7 +1,9 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { blockedTaskCount, dependencyRefusal, dependents, openDependencies } from './dependencies';
-import type { BoardTask } from './types';
+import { blockedTaskCount, circleRefusal, dependencyRefusal, dependents, openDependencies } from './dependencies';
+import { addToListOf, patchById } from './lists';
+import { newTicket } from './tickets';
+import type { BoardTask, Ticket } from './types';
 import { INITIAL_TASKS } from '@/mocks/mockData';
 
 const [seed] = INITIAL_TASKS;
@@ -15,6 +17,7 @@ const graph = fc
   .map((nodes) => {
     const tasks: BoardTask[] = nodes.map((node, index) => ({
       ...seed,
+      parentId: null,
       id: `task-${String(index)}`,
       key: `ND-${String(index)}`,
       waitsFor: index === 0 ? [] : [...new Set(node.waits.map((wait) => `task-${String(wait % index)}`))],
@@ -30,14 +33,18 @@ const graph = fc
 const pick = fc.nat(100);
 const at = (tasks: readonly BoardTask[], index: number): BoardTask => tasks[index % tasks.length] ?? seed;
 
-function hasCircle(tasks: readonly BoardTask[]): boolean {
-  let left = [...tasks];
-  for (;;) {
-    const ids = new Set(left.map((task) => task.id));
-    const next = left.filter((task) => task.waitsFor.some((id) => ids.has(id)));
-    if (next.length === left.length) return left.length > 0;
-    left = next;
+function canAllFinish(tickets: readonly Ticket[]): boolean {
+  const started = new Set<string>();
+  const finished = new Set<string>();
+  for (let before = -1; before < started.size + finished.size;) {
+    before = started.size + finished.size;
+    for (const { id, parentId, waitsFor } of tickets) {
+      if ((parentId === null || started.has(parentId)) && waitsFor.every((other) => finished.has(other))) started.add(id);
+      const parts = tickets.filter((part) => part.parentId === id);
+      if (started.has(id) && parts.every((part) => finished.has(part.id))) finished.add(id);
+    }
   }
+  return finished.size === tickets.length;
 }
 
 describe('task dependencies', () => {
@@ -48,7 +55,24 @@ describe('task dependencies', () => {
         const dependency = at(tasks, to);
         const linked = tasks.map((item) => (item.id === task.id ? { ...item, waitsFor: [...item.waitsFor, dependency.id] } : item));
         const allowed = dependencyRefusal(tasks, projectOf, task.id, dependency.id) === null;
-        expect(allowed).toBe(projectOf(task) === projectOf(dependency) && !task.waitsFor.includes(dependency.id) && !hasCircle(linked));
+        expect(allowed).toBe(projectOf(task) === projectOf(dependency) && !task.waitsFor.includes(dependency.id) && canAllFinish(linked));
+      }),
+    );
+  });
+
+  it('refuses a new dependency or parent only when some ticket could then never finish', () => {
+    const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
+    const link = fc.record({ parent: fc.boolean(), from: fc.constantFrom(...ids), to: fc.constantFrom(...ids) });
+    fc.assert(
+      fc.property(fc.array(link, { maxLength: 15 }), (links) => {
+        let tickets: readonly Ticket[] = ids.map((id) => newTicket({ id, key: id.toUpperCase(), boardId: 'board', title: id }));
+        for (const { parent, from, to } of links) {
+          const linked = parent ? patchById(tickets, from, { parentId: to }) : addToListOf(tickets, from, 'waitsFor', to);
+          const refusal = circleRefusal(linked, from);
+          expect(refusal === null).toBe(canAllFinish(linked));
+          if (refusal === null) tickets = linked;
+          else expect(refusal).toContain(`${from.toUpperCase()} would wait for itself: `);
+        }
       }),
     );
   });

@@ -1,77 +1,99 @@
-import type { BoardTask, Ticket } from './types';
+import { addToListOf } from './lists';
+import { groupParts, isTask } from './tickets';
+import type { Ticket } from './types';
+
+type Point = `${'start' | 'finish'} ${string}`;
+type Graph = (point: Point) => readonly Point[];
+
+const idOf = (point: Point) => point.slice(point.indexOf(' ') + 1);
+
+function whatItNeeds(tickets: readonly Ticket[]): Graph {
+  const byId = new Map(tickets.map((ticket) => [ticket.id, ticket]));
+  const parts = groupParts(tickets);
+  return (point) => {
+    const id = idOf(point);
+    if (point.startsWith('finish')) return [`start ${id}`, ...(parts.get(id) ?? []).map((part): Point => `finish ${part.id}`)];
+    const { waitsFor = [], parentId = null } = byId.get(id) ?? {};
+    return [...waitsFor.map((other): Point => `finish ${other}`), ...(parentId === null ? [] : [`start ${parentId}` as const])];
+  };
+}
+
+function pathBack(from: Point, next: Graph): Point[] | null {
+  const previous = new Map<Point, Point>();
+  const queue = [from];
+  for (let point = queue.shift(); point !== undefined; point = queue.shift()) {
+    for (const reached of next(point)) {
+      if (previous.has(reached)) continue;
+      previous.set(reached, point);
+      queue.push(reached);
+      if (reached !== from) continue;
+      const path = [from];
+      for (let step = point; step !== from; step = previous.get(step) ?? from) path.unshift(step);
+      return [from, ...path];
+    }
+  }
+  return null;
+}
+
+export function circleRefusal(tickets: readonly Ticket[], id: string): string | null {
+  const next = whatItNeeds(tickets);
+  const path = pathBack(`start ${id}`, next) ?? pathBack(`finish ${id}`, next);
+  if (!path) return null;
+  const keyOf = new Map(tickets.map((ticket) => [ticket.id, ticket.key]));
+  const keys = path.map((point) => keyOf.get(idOf(point)) ?? idOf(point));
+  const chain = keys.filter((key, index) => key !== keys[index - 1]);
+  return `${keyOf.get(id) ?? id} would wait for itself: ${chain.join(' → ')}.`;
+}
 
 export function dependencyRefusal(
-  tasks: readonly BoardTask[],
-  projectOf: (task: BoardTask) => string,
-  taskId: string,
+  tickets: readonly Ticket[],
+  projectOf: (ticket: Ticket) => string,
+  ticketId: string,
   dependencyId: string,
 ): string | null {
-  const byId = new Map(tasks.map((task) => [task.id, task]));
-  const task = byId.get(taskId);
+  const byId = new Map(tickets.map((ticket) => [ticket.id, ticket]));
+  const ticket = byId.get(ticketId);
   const dependency = byId.get(dependencyId);
-  if (!task || !dependency) throw new Error(`Unknown task ${task ? dependencyId : taskId}`);
-  if (task.id === dependency.id) return `${task.key} cannot wait for itself.`;
-  if (projectOf(task) !== projectOf(dependency)) {
-    return `${task.key} can only wait for tasks of its own project, and ${dependency.key} is in another.`;
+  if (!ticket || !dependency) throw new Error(`Unknown ticket ${ticket ? dependencyId : ticketId}`);
+  if (ticket.id === dependency.id) return `${ticket.key} cannot wait for itself.`;
+  if (projectOf(ticket) !== projectOf(dependency)) {
+    return `${ticket.key} can only wait for tickets of its own project, and ${dependency.key} is in another.`;
   }
-  if (task.waitsFor.includes(dependency.id)) return `${task.key} already waits for ${dependency.key}.`;
-  const path = waitPath(byId, dependency.id, task.id);
-  if (path) {
-    const chain = path.map((id) => byId.get(id)?.key ?? id).join(' → ');
-    return `${dependency.key} already waits for ${task.key} (${chain}), so this would make a circle.`;
-  }
-  return null;
+  if (ticket.waitsFor.includes(dependency.id)) return `${ticket.key} already waits for ${dependency.key}.`;
+  return circleRefusal(addToListOf(tickets, ticketId, 'waitsFor', dependencyId), ticketId);
 }
 
-function waitPath(byId: ReadonlyMap<string, BoardTask>, fromId: string, toId: string): string[] | null {
-  const previous = new Map<string, string | null>([[fromId, null]]);
-  const queue = [fromId];
-  for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
-    if (id === toId) {
-      const path: string[] = [];
-      for (let step: string | null = id; step !== null; step = previous.get(step) ?? null) path.unshift(step);
-      return path;
-    }
-    for (const next of byId.get(id)?.waitsFor ?? []) {
-      if (!previous.has(next)) {
-        previous.set(next, id);
-        queue.push(next);
-      }
-    }
-  }
-  return null;
+export function blockedTaskCount(ticketId: string, tickets: readonly Ticket[], isDone: (ticket: Ticket) => boolean): number {
+  const open = tickets.filter((ticket) => !isDone(ticket));
+  const parts = groupParts(open);
+  const parentOf = new Map(open.map(({ id, parentId }) => [id, parentId]));
+  const openIds = new Set(parentOf.keys());
+  const holds: Graph = (point) => {
+    const id = idOf(point);
+    if (point.startsWith('start')) return [`finish ${id}`, ...(parts.get(id) ?? []).map((part): Point => `start ${part.id}`)];
+    const parentId = parentOf.get(id);
+    const waiting = open.filter(({ waitsFor }) => waitsFor.includes(id)).map((other): Point => `start ${other.id}`);
+    return parentId && openIds.has(parentId) ? [...waiting, `finish ${parentId}`] : waiting;
+  };
+  const reached = new Set<Point>([`finish ${ticketId}`]);
+  for (const point of reached) holds(point).forEach((next) => reached.add(next));
+  const withParts = groupParts(tickets);
+  const isWork = (ticket: Ticket) => isTask(ticket) && !withParts.has(ticket.id);
+  return open.filter((ticket) => ticket.id !== ticketId && isWork(ticket) && reached.has(`start ${ticket.id}`)).length;
 }
 
-export function openDependencies(
-  task: BoardTask,
-  tasksById: ReadonlyMap<string, BoardTask>,
-  isDone: (task: BoardTask) => boolean,
-): BoardTask[] {
-  return task.waitsFor
+export function openDependencies(ticket: Ticket, ticketsById: ReadonlyMap<string, Ticket>, isDone: (ticket: Ticket) => boolean): Ticket[] {
+  return ticket.waitsFor
     .map((id) => {
-      const dependency = tasksById.get(id);
-      if (!dependency) throw new Error(`Task ${task.id} waits for unknown task ${id}`);
+      const dependency = ticketsById.get(id);
+      if (!dependency) throw new Error(`Ticket ${ticket.id} waits for unknown ticket ${id}`);
       return dependency;
     })
     .filter((dependency) => !isDone(dependency));
 }
 
-export function dependents(task: BoardTask, tasks: readonly BoardTask[]): BoardTask[] {
-  return tasks.filter((other) => other.waitsFor.includes(task.id));
-}
-
-export function blockedTaskCount(taskId: string, tasks: readonly BoardTask[], isDone: (task: BoardTask) => boolean): number {
-  const visited = new Set<string>();
-  const queue = [taskId];
-  for (let current = queue.shift(); current !== undefined; current = queue.shift()) {
-    for (const other of tasks) {
-      if (other.waitsFor.includes(current) && !visited.has(other.id) && !isDone(other)) {
-        visited.add(other.id);
-        queue.push(other.id);
-      }
-    }
-  }
-  return visited.size;
+export function dependents(ticket: Ticket, tickets: readonly Ticket[]): Ticket[] {
+  return tickets.filter((other) => other.waitsFor.includes(ticket.id));
 }
 
 export function relatedTickets(ticket: Ticket, tickets: readonly Ticket[]): Ticket[] {
