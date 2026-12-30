@@ -9,7 +9,9 @@ LIVE = frozenset({"running", "created", "starting"})
 RAN = frozenset({"running", "stopped"})
 CHANGING = frozenset({"stop", "create", "start", "remove"})
 EXECUTORS = ("executor", "other")
-DECIDERS = ("reader", "stop", "pause", "message")
+DECIDERS = ("reader", "stop", "pause", "message", "finish")
+ONCE = frozenset({"stop", "pause", "finish"})
+FROM_PAUSED = frozenset({"run", "completed"})
 
 AT_ONCE = "two actions never change the containers at once"
 TWO_AGENTS = "two agents never work at once"
@@ -18,7 +20,7 @@ CANCEL_KEPT = "an accepted cancel always ends the session as cancelled"
 HANDED_ONCE = "a message is given to an agent at most once"
 CHANGED = "nobody acts on a session that changed meanwhile"
 KEEPS = "a live session keeps its container"
-NEVER_RAN = "a session never ends by a container that never ran"
+NEVER_RAN = "a session never ends or waits by a container that never ran"
 WAITS = "nothing waits for ever"
 OWNED = "a running container belongs to a running session or to one with a waiting action"
 OVER_IS_OVER = "a finished session has no waiting action"
@@ -81,6 +83,7 @@ class State(NamedTuple):
     stop: Decision = NOTHING
     pause: Decision = NOTHING
     message: Decision = NOTHING
+    finish: Decision = NOTHING
     accepted: bool = False
     faults: int = 0
     restarts: int = 0
@@ -288,7 +291,7 @@ class Model:
                 seen = s.decides("reader", Decision("write", action, s.saved))
                 yield Step(f"the reader reports from a live agent: {action}", seen, optional=True)
             return
-        for action in ("completed", "failed", "paused"):
+        for action in ("failed", "paused"):
             seen = s.decides("reader", Decision("write", action, s.saved))
             if status in {"created", "creating", "starting"}:
                 seen = seen.breaks(NEVER_RAN)
@@ -303,14 +306,17 @@ class Model:
         if s.message == NOTHING and s.session == "paused" and s.launch < self.most_launches:
             decided = s.decides("message", Decision("write", "run", s.saved))
             yield Step("a reply or a resume is decided", decided, optional=True)
+        if s.finish == NOTHING and s.session == "paused":
+            decided = s.decides("finish", Decision("write", "completed", s.saved))
+            yield Step("the one who started the session finishes it", decided, optional=True)
         for name in DECIDERS:
             if getattr(s, name).at == "write":
                 yield from self._writes_action(s, name)
 
     def _writes_action(self, s: State, name: str) -> Iterator[Step]:
         decision: Decision = getattr(s, name)
-        over = s.decides(name, OVER if name in {"stop", "pause"} else NOTHING)
-        right_state = s.session == ("paused" if decision.action == "run" else "running")
+        over = s.decides(name, OVER if name in ONCE else NOTHING)
+        right_state = s.session == ("paused" if decision.action in FROM_PAUSED else "running")
         right_container = s.saved == decision.container
         busy = s.action and self.has(Rule.CANCEL_STAYS)
         outdated = not right_state and self.has(Rule.CHECK_STATE)
@@ -350,7 +356,7 @@ class Model:
     def restarts(self, s: State) -> State:
         calm: dict[str, Decision] = {}
         for name in DECIDERS:
-            once = name in {"stop", "pause"} and getattr(s, name) != NOTHING
+            once = name in ONCE and getattr(s, name) != NOTHING
             calm[name] = OVER if once else NOTHING
         action = s.action if self.has(Rule.SAVED_ACTION) else ""
         other = ABSENT if s.other == ABSENT else IDLE

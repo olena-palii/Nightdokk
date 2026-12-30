@@ -4,7 +4,7 @@ Draft of 2026-12-30, waits for approval. Nothing of it is built yet.
 
 ## Goal
 
-When you cancel a session, it ends as cancelled, whatever else happens at that moment. When you answer an agent, it gets your answer once. Neither depends on whether Podman answers just then or Nightdokk restarts.
+When you cancel a session, it ends as cancelled, whatever else happens at that moment. When you answer an agent, it gets your answer once. A session ends when you or the orchestrator say so, not when the agent stops talking. Neither depends on whether Podman answers just then or Nightdokk restarts.
 
 A **session** here is one agent at work in its own container. Each step of an orchestrator run is a session too, not only the ones on the Sessions page.
 
@@ -18,6 +18,7 @@ A session is changed from several places: your buttons, the reader of the agent'
 - **A restart forgets a cancel.** That a cancel is under way is known only in memory. If Nightdokk stops at that moment, the session goes on after the restart.
 - **A slow answer holds up the others.** Replies are handled one at a time across all sessions.
 - **An answer is refused while Podman does not answer.** You have to send it again yourself.
+- **An agent ends its own session.** When it stops without a question, the session is completed for good and you cannot write to it again. A coordinator could not lead a run this way, and a work agent could not continue after your feedback.
 
 ### Why now
 
@@ -27,9 +28,9 @@ Pausing a run and writing to a working agent add two more ways to stop and start
 
 ### Words
 
-- An **action** is what should happen to a session: start, reply, resume, finish, fail, pause, or cancel. It comes from you, from the orchestrator, or from Nightdokk itself, for example when an agent has finished.
+- An **action** is what should happen to a session: start, reply, resume, wait, pause, finish, fail, or cancel. It comes from you, from the orchestrator, or from Nightdokk itself, for example when an agent has ended its answer.
 - A **message** is the text an agent gets. Only a start, a reply, and a resume carry one.
-- A **state** is how things are with the session now: Starting, Running, Waiting for you, Paused, Completed, Failed, or Cancelled. The last three are final.
+- A **state** is how things are with the session now: Starting, Running, Waiting, Paused, Completed, Failed, or Cancelled. The last three are **final**: nothing can change them any more.
 - The **executor** is the part of Nightdokk's code that carries out actions. It is not an agent.
 
 For example, you send the action "reply" with the message "use the second option". When it is carried out, the state is Running.
@@ -49,6 +50,17 @@ There is no long queue. A session has at most one waiting action, and there are 
 
 Example: you cancel while Podman does not answer. The cancel is saved, and the session shows that it is being cancelled. When Podman answers, the executor stops the container and saves the state Cancelled. If you restart Nightdokk in between, the result is the same.
 
+### Who ends a session
+
+An agent never completes its own session. When it ends its answer, the session is Waiting, and shows whether the agent asked a question or is done with what it was told. The next message continues the same conversation.
+
+A session becomes Completed only when the one who started it finishes it:
+
+- **You**, for a session in which you talk to an agent directly.
+- **The orchestrator**, for the sessions of a run. It finishes them when the run is over, for example after you approved it in Review. Until then your feedback can send a work agent back into the same conversation.
+
+Only a session that is Waiting or Paused can be finished. A running one is cancelled instead.
+
 ### Containers
 
 Each container that Nightdokk starts for an agent has labels: which copy of Nightdokk started it, for which session, and for which action. Nightdokk asks Podman for all containers with its own label, on the whole computer. It does not count or touch any other container. Nightdokk itself does not run in a container.
@@ -59,10 +71,10 @@ What is kept when no agent works:
 
 | State | Container | Conversation and files |
 |---|---|---|
-| Paused, or Waiting for you | Stopped, and removed later | Kept. A resume or a reply starts a new container that continues with both |
+| Paused, or Waiting | Stopped, and removed later | Kept. A resume or a reply starts a new container that continues with both |
 | Completed, Failed, or Cancelled | Stopped, and removed later | Not needed for this session any more. The files are deleted after some days |
 
-Paused and Waiting for you are not final: the next action can bring the session back to Running. What an agent had only inside the container, such as a program it installed or a server it started, is gone after a pause.
+Paused and Waiting are not final: the next action can bring the session back to Running. What an agent had only inside the container, such as a program it installed or a server it started, is gone after a pause.
 
 ### Rules
 
@@ -73,6 +85,7 @@ Paused and Waiting for you are not final: the next action can bring the session 
 | An action about a running agent names the container it was decided on | A late report about an old container would otherwise end the new one |
 | Before it saves a state, the executor checks that the same action still waits | You may have cancelled while it was starting a container |
 | Containers are stopped before a final state is saved | An agent could otherwise go on working in a session that is shown as over |
+| Only the one who started a session finishes it | An agent does not know whether you or a review will ask for more |
 | After a restart, the executor first looks for a container with the number of the waiting action | That agent already has the message, so it must not be sent again |
 | A container is created first and started in a second step | A start that Podman finishes late can still be prevented |
 | Every call to Podman has a time limit | A call that never answers would stop the executor for ever |
@@ -86,6 +99,7 @@ The last two are already built.
 | Save every action in the database, and let one executor per session carry it out | A saved action survives a restart. Containers are changed in one place, so a new action, such as a pause, only has to be saved |
 | Accept a cancel at once and finish it as soon as Podman allows | You press once and do not have to watch whether Podman is back |
 | Handle replies one at a time for each session | Sessions do not depend on each other, so a slow one holds up no other |
+| Let only you or the orchestrator finish a session | A run waits in Review until you approve it or ask for changes, so its agents must still be reachable |
 | Save a reply also while Podman does not answer, and give it to the agent when Podman is back | Your text is not lost, and you do not have to send it again |
 
 ### What you see
@@ -113,15 +127,16 @@ At every call to Podman:
 At every change of state:
 
 9. A final state never changes.
-10. A session becomes Completed only if its container was started.
+10. A session becomes Waiting only if its container was started.
+11. A session becomes Completed only from Waiting or Paused, by an action of the one who started it.
 
 When Podman and the database answer again and every executor has stopped working:
 
-11. No session has a waiting action.
+12. No session has a waiting action.
 
 ### How they are checked
 
-One property test runs the real code with a real database, a fake Podman, and a fake agent. It does random actions in a random order, lets calls fail or answer late, and restarts Nightdokk in between. The fake Podman writes down every call. After every step the test checks 1 to 10. At the end it stops the failures, lets the executors finish, and checks 11.
+One property test runs the real code with a real database, a fake Podman, and a fake agent. It does random actions in a random order, lets calls fail or answer late, and restarts Nightdokk in between. The fake Podman writes down every call. After every step the test checks 1 to 11. At the end it stops the failures, lets the executors finish, and checks 12.
 
 Other tests do not repeat these checks. When the property test fails, it prints a short list of steps that breaks a guarantee.
 
@@ -137,6 +152,7 @@ Other tests do not repeat these checks. When the property test fails, it prints 
 
 - "At most once" also means that a message can get lost: if a container stops right after it started, the message is not sent again by itself, because nobody knows how much the agent did with it.
 - A cancel cannot be taken back.
+- A session that nobody finishes keeps its files. There is no reminder yet.
 - Containers may still run for a while after a cancel is accepted, as long as Podman does not answer. The session shows this.
 - The model covers one session with at most two starts. It leaves out the preparation of the clone, the network, attachments, and a container that somebody removes by hand.
 
@@ -150,10 +166,12 @@ Other tests do not repeat these checks. When the property test fails, it prints 
 - A reply sent while Podman does not answer reaches the agent when Podman answers
 - A slow reply in one session does not delay a reply in another
 - A start that failed shows its error in the session
+- After an agent has ended its answer, you can write to it again in the same conversation
+- The sessions of a run stay open until the run is over
 - The property test checks all guarantees
 - No code outside the executor starts, stops, or removes a container of a session
 
 ## Sources
 
-- **[Model of this design](../../backend/models/session_action_model.py).** It tries every order in which the actions and the executor can take their steps, with failures and restarts. It found no broken guarantee, the largest search with about 2 million states. Without any one of its 14 protections it finds a broken one. It shows that the design holds, not that the code will follow it, so the code needs tests of its own.
+- **[Model of this design](../../backend/models/session_action_model.py).** It tries every order in which the actions and the executor can take their steps, with failures and restarts. It found no broken guarantee, the largest search with about 800,000 states. Without any one of its 14 protections it finds a broken one. It shows that the design holds, not that the code will follow it, so the code needs tests of its own.
 - **[T3 Code](https://github.com/pingdotgg/t3code).** It saves a command together with everything that has to follow from it, and carries that out afterwards, so a restart loses nothing. The saved action follows the same idea.
