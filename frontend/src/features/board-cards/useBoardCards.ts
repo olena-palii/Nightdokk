@@ -60,7 +60,7 @@ export function useBoardCards({
     onAssign: (assignee: TaskAssignee) => assignTask(task.id, assignee),
     onOpenRun,
     onOpenDetails: () => onOpenDetails(task.id),
-    moveTargets: task.work.kind === 'human' ? COLUMNS.filter((column) => canMove(task, column)) : [],
+    moveTargets: COLUMNS.filter((column) => canMove(task, column)),
     onMove: (column: BoardColumn) => moveTask(task.id, column),
     onPriorityChange: (priority: BoardTask['priority']) => setTaskPriority(task.id, priority),
   });
