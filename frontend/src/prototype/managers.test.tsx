@@ -234,6 +234,12 @@ describe('managers', () => {
     expect(screen.getByRole('region', { name: 'Phone layout' })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Model' })).toHaveAttribute('data-value', 'claude-sonnet');
     expect(screen.getByRole('combobox', { name: 'When a run asks' })).toHaveAttribute('data-value', 'leave');
+    fireEvent.click(screen.getByRole('link', { name: 'Feature lead' }));
+    chooseValue(screen.getByRole('combobox', { name: 'Manager model' }), 'claude-opus');
+    fireEvent.click(pages().getByRole('button', { name: /^Managers/ }));
+    press('Phone layout');
+    fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
+    expect(screen.getByRole('combobox', { name: 'Model' })).toHaveAttribute('data-value', 'claude-sonnet');
   });
 
   it('opens the default profile of orchestrators, whichever one was open there, and leads back', async () => {

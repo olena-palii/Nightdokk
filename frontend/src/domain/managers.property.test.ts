@@ -57,8 +57,10 @@ describe('the settings of a manager', () => {
       fc.property(models, models, runs, runs, (before, after, fewRuns, manyRuns) => {
         const profile = { name: 'Lead', effort: 'low', whenRunAsks: 'answer', model: before, maxRuns: fewRuns } as ManagerProfile;
         const manager = withOwnModel({ profile: 'Lead', overrides: {} } as Manager, [profile]);
-        const changed: ManagerProfile = { ...profile, model: after, effort: 'high', maxRuns: manyRuns };
-        expect(settingsOf(manager, changed)).toEqual({ model: before, effort: 'low', maxRuns: manyRuns, whenRunAsks: 'answer' });
+        const changed: ManagerProfile = { ...profile, model: after, effort: 'high', maxRuns: manyRuns, whenRunAsks: 'leave' };
+        expect(settingsOf(manager, changed)).toEqual({ model: before, effort: 'low', maxRuns: manyRuns, whenRunAsks: 'leave' });
+        const own = withOwnModel({ profile: 'Lead', overrides: { model: after } } as Manager, [profile]);
+        expect(settingsOf(own, changed).model).toBe(after);
       }),
     );
   });
