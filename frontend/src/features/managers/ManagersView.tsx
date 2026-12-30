@@ -15,7 +15,7 @@ export interface ManagersViewProps {
   tab: ManagerTab;
   proofId?: string;
   onOpen: (managerId: string | null, tab: ManagerTab) => void;
-  onOpenFullView: (managerId: string, tab: ManagerTab) => void;
+  onOpenFullView: (managerId: string, tab: ManagerTab, proofId: string | undefined) => void;
 }
 
 type ListTab = 'active' | 'archived';
@@ -101,7 +101,7 @@ export function ManagersView({ back, managerId, tab, proofId, onOpen, onOpenFull
               proofId={proofId}
               onTabChange={(next) => onOpen(shown.id, next)}
               onClose={() => showList(listTab)}
-              onOpenFullView={() => onOpenFullView(shown.id, tab)}
+              onOpenFullView={() => onOpenFullView(shown.id, tab, proofId)}
             />
           ) : null
         }

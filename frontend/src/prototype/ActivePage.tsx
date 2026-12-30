@@ -136,7 +136,7 @@ function ManagersPage({ route, nav: { navigate, origin } }: PageProps<'managers'
       tab={route.tab}
       proofId={route.proofId}
       onOpen={(managerId, tab) => navigate({ page: 'managers', managerId, tab })}
-      onOpenFullView={(managerId, tab) => navigate({ page: 'manager', managerId, tab })}
+      onOpenFullView={(managerId, tab, proofId) => navigate({ page: 'manager', managerId, tab, proofId })}
     />
   );
 }

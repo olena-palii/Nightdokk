@@ -290,6 +290,17 @@ describe('managers', () => {
     expect(list().getByRole('button', { name: 'Statement import' })).toBeInTheDocument();
   });
 
+  it('keeps the linked proof in full view, also when a filter would hide it', () => {
+    open('#/managers/statement-import/proof');
+    press('Ready for your review');
+    expect(details().querySelector('#proof-3')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+    fireEvent.click(screen.getByRole('link', { name: 'proof-3' }));
+    press('Full view');
+    expect(window.location.hash).toBe('#/manager/statement-import/proof/proof-3');
+    expect(details().querySelector('#proof-3')).toBeInTheDocument();
+  });
+
   it('says that there is no such manager, and leads back to the list', () => {
     open('#/manager/unknown/overview');
     expect(screen.getByText('There is no such manager.')).toBeInTheDocument();
