@@ -1,0 +1,419 @@
+from collections import deque
+from collections.abc import Iterator
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import NamedTuple
+
+FINAL = frozenset({"completed", "failed", "cancelled"})
+LIVE = frozenset({"running", "created", "starting"})
+RAN = frozenset({"running", "stopped"})
+CHANGING = frozenset({"stop", "create", "start", "remove"})
+WORKERS = ("worker", "other")
+DECIDERS = ("reader", "stop", "pause", "message")
+
+AT_ONCE = "two actions never change the containers at once"
+TWO_AGENTS = "two agents never work at once"
+CANCELLED_STAYS = "after a session is cancelled nothing runs or starts"
+CANCEL_KEPT = "an accepted cancel always ends the session as cancelled"
+HANDED_ONCE = "a message is given to an agent at most once"
+CHANGED = "nobody acts on a session that changed meanwhile"
+KEEPS = "a live session keeps its container"
+NEVER_RAN = "a session never ends by a container that never ran"
+WAITS = "nothing waits for ever"
+LEFT = "in the end no unneeded container is left"
+
+
+class Rule(StrEnum):
+    ONE_WORKER = "one worker at a time carries out the wishes of a session"
+    SAVED_WISH = "a wish is saved in the database"
+    KEPT_WISH = "a wish stays until it is carried out"
+    CANCEL_STAYS = "nothing but a cancel replaces a wish that waits"
+    SAME_WISH = "the worker saves a state only if the wish is still the same"
+    CHECK_STATE = "a wish is saved only for the state it was decided on"
+    CHECK_CONTAINER = "a wish is saved only for the container it was decided on"
+    STOP_FIRST = "the containers are stopped before the end is saved"
+    FIND_BY_LABEL = "containers are found by their label"
+    FIND_BY_WISH = "a container carries the number of the wish that started it"
+    TIME_LIMITS = "every Podman call has a time limit"
+    CREATE_THEN_START = "a container is created before it is started"
+    REMOVE_CREATED = "a container that never started is removed"
+    CLEANUP = "without a wish the worker stops what nobody needs"
+
+
+ALL_RULES = frozenset(Rule)
+
+
+class Container(NamedTuple):
+    status: str
+    launch: int
+
+
+class Work(NamedTuple):
+    at: str = "idle"
+    todo: tuple[int, ...] = ()
+    wish: str = ""
+    launch: int = 0
+    container: int = 0
+
+
+class Decision(NamedTuple):
+    at: str = "idle"
+    wish: str = ""
+    container: int = 0
+
+
+NOTHING, OVER = Decision(), Decision("over")
+IDLE, ABSENT = Work(), Work("absent")
+
+
+class State(NamedTuple):
+    session: str = "provisioning"
+    saved: int = 0
+    wish: str = "run"
+    launch: int = 1
+    containers: tuple[Container, ...] = ()
+    worker: Work = IDLE
+    other: Work = ABSENT
+    reader: Decision = NOTHING
+    stop: Decision = NOTHING
+    pause: Decision = NOTHING
+    message: Decision = NOTHING
+    accepted: bool = False
+    faults: int = 0
+    restarts: int = 0
+    broken: frozenset[str] = frozenset()
+
+    def numbers(self) -> range:
+        return range(1, len(self.containers) + 1)
+
+    def status(self, number: int) -> str:
+        return self.containers[number - 1].status
+
+    def is_now(self, number: int, status: str) -> "State":
+        changed = self.containers[number - 1]._replace(status=status)
+        before, after = self.containers[: number - 1], self.containers[number:]
+        return self._replace(containers=(*before, changed, *after))
+
+    def needs(self, number: int) -> bool:
+        return self.session == "running" and number == self.saved
+
+    def works(self, name: str, work: Work) -> "State":
+        return self._replace(**{name: work})
+
+    def decides(self, name: str, decision: Decision) -> "State":
+        return self._replace(**{name: decision})
+
+    def breaks(self, guarantee: str) -> "State":
+        return self._replace(broken=self.broken | {guarantee})
+
+
+class Step(NamedTuple):
+    label: str
+    state: State
+    optional: bool = False
+
+
+class Call(NamedTuple):
+    label: str
+    worked: State
+    late: str = ""
+
+
+@dataclass(frozen=True)
+class Model:
+    rules: frozenset[Rule] = ALL_RULES
+    most_launches: int = 2
+
+    def has(self, rule: Rule) -> bool:
+        return rule in self.rules
+
+    def failed(self, s: State, name: str) -> State:
+        work: Work = getattr(s, name)
+        fewer = s._replace(faults=s.faults - 1)
+        if work.wish and not self.has(Rule.KEPT_WISH):
+            fewer = fewer._replace(wish="")
+        gives_up = Work("failed", wish=work.wish, launch=work.launch)
+        return fewer.works(name, gives_up if work.wish == "run" else IDLE)
+
+    def calls(self, s: State, name: str, call: Call) -> Iterator[Step]:
+        label, worked, late = call
+        yield Step(f"{name} {label}", worked)
+        if not s.faults:
+            return
+        failed = self.failed(s, name)
+        yield Step(f"{name} {label}: refused", failed)
+        unknown = failed._replace(containers=worked.containers, broken=worked.broken)
+        yield Step(f"{name} {label}: done, but reported as failed", unknown)
+        if not self.has(Rule.TIME_LIMITS):
+            hung = s._replace(faults=s.faults - 1).works(name, Work("hung"))
+            yield Step(f"{name} {label}: never answers", hung)
+        elif late:
+            number = getattr(s, name).container or len(worked.containers)
+            slow = worked.is_now(number, late).containers
+            yield Step(f"{name} {label}: too slow, ends later", failed._replace(containers=slow))
+
+    def live(self, s: State) -> tuple[int, ...]:
+        statuses = LIVE if self.has(Rule.REMOVE_CREATED) else {"running"}
+        numbers = s.numbers() if self.has(Rule.FIND_BY_LABEL) else (s.saved,)
+        return tuple(n for n in numbers if n and s.status(n) in statuses)
+
+    def begins(self, s: State, name: str) -> Work | None:
+        live = self.live(s)
+        if s.wish == "run":
+            return self._begins_run(s, live)
+        if s.wish:
+            wanted = Work("save", wish=s.wish, launch=s.launch)
+            stops_now = live and self.has(Rule.STOP_FIRST)
+            return wanted._replace(at="stop", todo=live) if stops_now else wanted
+        if not self.has(Rule.CLEANUP):
+            return None
+        if unneeded := tuple(n for n in live if not s.needs(n)):
+            return Work("stop", unneeded)
+        ended = tuple(n for n in s.numbers() if s.status(n) == "stopped" and not s.needs(n))
+        return Work("remove", ended) if ended else None
+
+    def _begins_run(self, s: State, live: tuple[int, ...]) -> Work:
+        run = Work("create", wish="run", launch=s.launch)
+        mine: list[int] = []
+        if self.has(Rule.FIND_BY_WISH):
+            same = [n for n in s.numbers() if s.containers[n - 1].launch == s.launch]
+            known = [n for n in same if s.status(n) in LIVE | RAN]
+            mine = sorted(known, key=lambda n: s.status(n) not in RAN)[:1]
+        if old := tuple(n for n in live if n not in mine):
+            return run._replace(at="stop", todo=old)
+        if not mine:
+            return run
+        return run._replace(at="save" if s.status(mine[0]) in RAN else "start", container=mine[0])
+
+    def carries_out(self, s: State, name: str) -> Iterator[Step]:
+        work: Work = getattr(s, name)
+        match work.at:
+            case "idle":
+                if begun := self.begins(s, name):
+                    yield Step(f"{name} begins: {begun.at} for {begun.wish}", s.works(name, begun))
+            case "stop" | "remove":
+                yield from self._tidies(s, name)
+            case "create" | "start":
+                yield from self._starts(s, name)
+            case "save":
+                yield from self._saves(s, name)
+            case "failed":
+                yield from self._after_failure(s, name)
+            case _:
+                return
+
+    def _tidies(self, s: State, name: str) -> Iterator[Step]:
+        work: Work = getattr(s, name)
+        number, *rest = work.todo
+        gone = work.at == "remove" or s.status(number) in {"created", "starting"}
+        after = s.is_now(number, "gone" if gone else "stopped")
+        after = after.works(name, work._replace(todo=tuple(rest)) if rest else IDLE)
+        verb = "removes" if gone else "stops"
+        yield from self.calls(s, name, Call(f"{verb} {number}", after))
+
+    def _starts(self, s: State, name: str) -> Iterator[Step]:
+        work: Work = getattr(s, name)
+        split = self.has(Rule.CREATE_THEN_START)
+        if work.at == "create" and split:
+            created = s._replace(containers=(*s.containers, Container("created", work.launch)))
+            number = len(created.containers)
+            then = created.works(name, work._replace(at="start", container=number))
+            yield from self.calls(s, name, Call(f"creates {number}", then, "creating"))
+            return
+        number = work.container
+        started = s
+        if work.at == "create":
+            started = s._replace(containers=(*s.containers, Container("created", work.launch)))
+            number = len(started.containers)
+        others = [n for n in s.numbers() if n != number]
+        if any(s.status(n) == "running" for n in others):
+            started = started.breaks(TWO_AGENTS)
+        if self._was_handed(s, work.launch, number):
+            started = started.breaks(HANDED_ONCE)
+        started = started.is_now(number, "running")
+        then = started.works(name, work._replace(at="save", container=number))
+        late = "starting" if split else "coming"
+        yield from self.calls(s, name, Call(f"starts {number}", then, late))
+
+    def _was_handed(self, s: State, launch: int, number: int) -> bool:
+        ran = {"running", "stopped", "ran and gone"}
+        others = (n for n in s.numbers() if n != number)
+        return any(s.containers[n - 1].launch == launch and s.status(n) in ran for n in others)
+
+    def _saves(self, s: State, name: str) -> Iterator[Step]:
+        work: Work = getattr(s, name)
+        over = s.works(name, IDLE)
+        same = s.wish == work.wish and s.launch == work.launch
+        if not same and self.has(Rule.SAME_WISH):
+            yield Step(f"{name} finds another wish", over)
+            return
+        done = over._replace(wish="")
+        if work.wish == "run":
+            done = done._replace(session="running", saved=work.container)
+        else:
+            done = done._replace(session=work.wish)
+        if s.session in FINAL:
+            done = done.breaks(CHANGED)
+        yield Step(f"{name} saves {done.session}", done)
+        if s.faults:
+            yield Step(f"{name} cannot save", self.failed(s, name))
+
+    def _after_failure(self, s: State, name: str) -> Iterator[Step]:
+        work: Work = getattr(s, name)
+        over = s.works(name, IDLE)
+        yield Step(f"{name} will try again", over)
+        same = s.wish == "run" and s.launch == work.launch
+        if same or not self.has(Rule.SAME_WISH):
+            ends = ("failed",) if s.session == "provisioning" else ("paused", "failed")
+            for end in ends:
+                yield Step(f"the tries run out: {end}", over._replace(wish=end))
+
+    def cancels(self, s: State) -> Iterator[Step]:
+        if s.session in FINAL or s.accepted:
+            return
+        sent = s._replace(wish="cancelled", accepted=True)
+        yield Step("a cancel is accepted", sent, optional=True)
+
+    def reads(self, s: State) -> Iterator[Step]:
+        if s.reader != NOTHING or s.session != "running" or s.wish:
+            return
+        status = s.status(s.saved)
+        if status == "running":
+            for wish in ("paused", "failed"):
+                seen = s.decides("reader", Decision("write", wish, s.saved))
+                yield Step(f"the reader reports from a live agent: {wish}", seen, optional=True)
+            return
+        for wish in ("completed", "failed", "paused"):
+            seen = s.decides("reader", Decision("write", wish, s.saved))
+            if status in {"created", "creating", "starting"}:
+                seen = seen.breaks(NEVER_RAN)
+            yield Step(f"the reader sees the end: {wish}", seen)
+
+    def decides(self, s: State) -> Iterator[Step]:
+        yield from self.reads(s)
+        for name, wish in (("stop", "failed"), ("pause", "paused")):
+            if getattr(s, name) == NOTHING and s.session == "running":
+                decided = s.decides(name, Decision("write", wish, s.saved))
+                yield Step(f"a {name} is decided", decided, optional=True)
+        if s.message == NOTHING and s.session == "paused" and s.launch < self.most_launches:
+            decided = s.decides("message", Decision("write", "run", s.saved))
+            yield Step("a reply or a resume is decided", decided, optional=True)
+        for name in DECIDERS:
+            if getattr(s, name).at == "write":
+                yield from self._writes_wish(s, name)
+
+    def _writes_wish(self, s: State, name: str) -> Iterator[Step]:
+        decision: Decision = getattr(s, name)
+        over = s.decides(name, OVER if name in {"stop", "pause"} else NOTHING)
+        right_state = s.session == ("paused" if decision.wish == "run" else "running")
+        right_container = s.saved == decision.container
+        busy = s.wish and self.has(Rule.CANCEL_STAYS)
+        outdated = not right_state and self.has(Rule.CHECK_STATE)
+        other = not right_container and self.has(Rule.CHECK_CONTAINER)
+        if busy or outdated or other:
+            yield Step(f"the {name} finds the session changed", over)
+            return
+        launch = s.launch + (decision.wish == "run")
+        written = over._replace(wish=decision.wish, launch=launch)
+        if not right_state or not right_container:
+            written = written.breaks(CHANGED)
+        yield Step(f"the {name} saves the wish {decision.wish}", written)
+        if s.faults:
+            yield Step(f"the {name} cannot save its wish", over._replace(faults=s.faults - 1))
+
+    def outside(self, s: State) -> Iterator[Step]:
+        later = {"creating": "created", "starting": "running", "coming": "running"}
+        for number in s.numbers():
+            status = s.status(number)
+            if status in later:
+                yield Step(f"{number} is {later[status]} late", s.is_now(number, later[status]))
+            if status == "running":
+                yield Step(f"{number} exits", s.is_now(number, "stopped"), optional=True)
+        if s.restarts:
+            for lost in self._left_by_a_restart(s):
+                yield Step("Nightdokk restarts", self.restarts(lost), optional=True)
+
+    def _left_by_a_restart(self, s: State) -> Iterator[State]:
+        yield s
+        work = s.worker
+        if work.at == "create":
+            late = "creating" if self.has(Rule.CREATE_THEN_START) else "coming"
+            yield s._replace(containers=(*s.containers, Container(late, work.launch)))
+        elif work.at == "start":
+            yield s.is_now(work.container, "starting")
+
+    def restarts(self, s: State) -> State:
+        calm: dict[str, Decision] = {}
+        for name in DECIDERS:
+            once = name in {"stop", "pause"} and getattr(s, name) != NOTHING
+            calm[name] = OVER if once else NOTHING
+        wish = s.wish if self.has(Rule.SAVED_WISH) else ""
+        other = ABSENT if s.other == ABSENT else IDLE
+        fresh = s._replace(worker=IDLE, other=other, wish=wish, restarts=s.restarts - 1)
+        return fresh._replace(**calm)
+
+    def steps(self, s: State) -> Iterator[Step]:
+        yield from self.carries_out(s, "worker")
+        if not self.has(Rule.ONE_WORKER):
+            yield from self.carries_out(s, "other")
+        yield from self.cancels(s)
+        yield from self.decides(s)
+        yield from self.outside(s)
+
+
+def broken_guarantees(s: State, *, settled: bool) -> Iterator[str]:
+    yield from s.broken
+    running = any(container.status == "running" for container in s.containers)
+    if s.session == "cancelled" and running:
+        yield CANCELLED_STAYS
+    if s.accepted and (s.session in {"completed", "failed"} or (settled and not_cancelled(s))):
+        yield CANCEL_KEPT
+    working = [work for work in (s.worker, s.other) if work.at in CHANGING]
+    if len(working) > 1:
+        yield AT_ONCE
+    if not s.wish and any(s.needs(n) for work in working if not work.wish for n in work.todo):
+        yield KEEPS
+    if settled and (s.wish or s.session == "provisioning" or s.worker.at == "hung"):
+        yield WAITS
+    if settled and any(s.status(n) in LIVE and not s.needs(n) for n in s.numbers()):
+        yield LEFT
+
+
+def not_cancelled(s: State) -> bool:
+    return s.session != "cancelled"
+
+
+class Explored(NamedTuple):
+    states: int
+    broken: dict[str, list[str]]
+
+
+def explore(model: Model, start: State, *, first_only: bool = False) -> Explored:
+    if not model.has(Rule.ONE_WORKER):
+        start = start._replace(other=IDLE)
+    came_from: dict[State, tuple[State, str] | None] = {start: None}
+    queue = deque([start])
+    broken: dict[str, list[str]] = {}
+    while queue:
+        state = queue.popleft()
+        steps = list(model.steps(state))
+        settled = all(step.optional for step in steps)
+        for guarantee in broken_guarantees(state, settled=settled):
+            broken.setdefault(guarantee, _path(came_from, state))
+        if broken and first_only:
+            break
+        if state.broken:
+            continue
+        for step in steps:
+            if step.state not in came_from:
+                came_from[step.state] = (state, step.label)
+                queue.append(step.state)
+    return Explored(len(came_from), broken)
+
+
+def _path(came_from: dict[State, tuple[State, str] | None], state: State) -> list[str]:
+    labels: list[str] = []
+    while (previous := came_from[state]) is not None:
+        state, label = previous
+        labels.append(label)
+    return labels[::-1]
