@@ -52,7 +52,6 @@ The last two are already built.
 | Accept a cancel at once and finish it as soon as Podman allows | You press once and do not have to watch whether Podman is back |
 | Handle replies one at a time for each session | Sessions do not depend on each other, so a slow one holds up no other |
 | Save a reply also while Podman does not answer, and give it to the agent when Podman is back | Your text is not lost, and you do not have to send it again |
-| Build it in four steps, one pull request each | Each step can be reviewed, tested, and used on its own |
 
 ### What you see
 
@@ -60,22 +59,9 @@ The last two are already built.
 - After a start or a reply, the session shows that it is starting. If the start fails, the error appears in the session, not as an answer to the button.
 - If Podman does not answer, the session says that it waits for it.
 
-### Steps
-
-| Step | What it does | What changes for you |
-|---|---|---|
-| 1. `session-worker` | Every action goes through the worker but still waits for the result. The old checks between actions are removed | Nothing |
-| 2. `saved-cancel` | A cancel becomes a saved wish | A cancel is never refused because the session is busy or Podman is away, and survives a restart |
-| 3. `saved-endings` | The end of a session, the stop of a stalled one, and a wait for your answer or a limit become saved wishes | Nothing in normal use. A late report about an old container no longer changes anything |
-| 4. `saved-starts` | A new session, a reply, and a resume become saved wishes | A reply waits for Podman, holds up no other session, and is never given to an agent twice |
-
-Nightdokk works after each step, so the work can stop after any of them. The guarantees below hold fully only after the fourth.
-
-Step 1 has the highest risk and gives you nothing visible: it changes the start, the cancel, and the recovery at once. The other three need it.
-
 ### How it was checked
 
-A [model](../../backend/models/session_wish_model.py) tries every order of these steps, with failures and restarts. It found no broken guarantee, the largest search with about 2 million states. Without any one of its 14 protections it finds a broken one. It shows that the design holds, not that the code will follow it: each step also needs tests on the real code.
+A [model](../../backend/models/session_wish_model.py) tries every order in which the actions and the worker can take their steps, with failures and restarts. It found no broken guarantee, the largest search with about 2 million states. Without any one of its 14 protections it finds a broken one. It shows that the design holds, not that the code will follow it, so the code needs tests of its own.
 
 ## Guarantees
 

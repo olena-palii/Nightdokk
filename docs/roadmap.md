@@ -214,7 +214,7 @@ flowchart LR
 
 Build `agent-artifacts` on one new module that owns a session's `/artifacts` folder. Today `app/sessions.py`, `app/stream_files.py`, `app/orchestrator_runner.py`, and `app/session_requests.py` each know part of its rules. The module knows which files in the folder are Nightdokk's own, opens a file without following symbolic links, copies the agent's files to the next step, and archives the log. The list of agent files then leaves out Nightdokk's own files without a second copy of their names. `app/retention.py` and `features/local_checks/` stay as they are.
 
-`session-worker`, `saved-cancel`, `saved-endings`, and `saved-starts` are the four steps of one [design](./designs/session-actions.md), which says why, and what must always hold. The design waits for approval: do not start before that. Its model is `backend/models/session_wish_model.py`. Change both first if the design changes.
+`session-worker`, `saved-cancel`, `saved-endings`, and `saved-starts` are the four steps of one [design](./designs/session-actions.md), which says why, and what must always hold. Nightdokk works after each step, and all guarantees hold after the fourth. The first changes nothing you see and has the highest risk, because it changes the start, the cancel, and the recovery at once. The design waits for approval: do not start before that. Its model is `backend/models/session_wish_model.py`. Change both first if the design changes.
 
 | Feature | What you get | Milestone | Needs | Touches |
 |---|---|---|---|---|
