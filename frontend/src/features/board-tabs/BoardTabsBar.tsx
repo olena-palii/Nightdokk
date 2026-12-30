@@ -34,7 +34,7 @@ function BoardTab({
           : 'border-transparent text-text-secondary hover:border-border-strong hover:text-heading',
         focusRing,
       )}>
-      <span className="inline-flex items-center gap-1.5">
+      <span className="flex items-center gap-1.5">
         {pinned && <Pin size={13} aria-hidden className="shrink-0 fill-current text-highlight-border" />}
         <BoardEmoji boardId={board.id} />
         <span>{board.name}</span>

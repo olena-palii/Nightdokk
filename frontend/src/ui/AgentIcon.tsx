@@ -1,16 +1,16 @@
 import { cx } from './cx';
-import { Glyph } from './Glyph';
+import { Face } from './Face';
 
-const GLYPH_SIZES = { plain: 18, tile: 20 } as const;
+const FACE_SIZES = { plain: 18, tile: 22 } as const;
 
 export interface AgentIconProps {
-  frame?: keyof typeof GLYPH_SIZES;
+  frame?: keyof typeof FACE_SIZES;
 }
 
 export function AgentIcon({ frame = 'tile' }: AgentIconProps) {
   return (
     <span aria-hidden="true" className={cx('worker-icon', frame !== 'plain' && 'worker-tile')}>
-      <Glyph name="agents" size={GLYPH_SIZES[frame]} />
+      <Face of="agent" size={FACE_SIZES[frame]} />
     </span>
   );
 }
