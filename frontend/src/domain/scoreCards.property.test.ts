@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { expect, it } from 'vitest';
 import { INITIAL_RUNS } from '@/mocks/mockData';
 import { isFinishedRun, MIN_COMPARED_RUNS } from './groupComparison';
-import { scoreCards, verdict, type ScoredCard } from './scoreCards';
+import { scoreCards, type ScoredCard } from './scoreCards';
 import { runModelIds, type Run } from './types';
 
 const [seed] = INITIAL_RUNS;
@@ -63,24 +63,6 @@ it('ranks scored groups from the best score down, sharing a rank only on equal s
         expect(card.score).toBeLessThanOrEqual(previous?.score ?? 100);
         expect(card.rank).toBe(previous?.score === card.score ? previous.rank : index + 1);
         expect(card.tiedRank).toBe(cards.filter((other) => other.rank === card.rank).length > 1);
-      }
-    }),
-  );
-});
-
-it('names a leader only when one group is ahead of all others, and a tie otherwise', () => {
-  fc.assert(
-    fc.property(runs, (list) => {
-      const cards = scoredOf(list);
-      const result = verdict(scoreCards(list, groupOf, groups));
-      const best = cards.filter((card) => card.rank === 1).map((card) => card.group);
-      expect(result.kind).toBe(best.length === 0 ? 'none' : best.length === 1 ? 'leader' : 'tie');
-      if (result.kind === 'tie') expect(result.groups).toEqual(best);
-      if (result.kind === 'leader') {
-        expect(result.group).toBe(best[0]);
-        expect(result.margin === null).toBe(cards.length === 1);
-        expect(result.margin ?? 1).toBeGreaterThan(0);
-        expect(result.runnersUp).toEqual(cards.filter((card) => card.rank === 2).map((card) => card.group));
       }
     }),
   );

@@ -190,7 +190,7 @@ function ChatDialog({
     <>
       <ChatHeader {...view} onClose={onClose} />
       <QuickActionChips quickActions={view.quickActions} onChoose={suggest} />
-      <MessageLog author={view.author ?? view.title} emoji={view.emoji} welcome={view.welcome} messages={view.messages} />
+      <MessageLog author={view.author ?? view.title} welcome={view.welcome} messages={view.messages} />
       <div className="border-t border-divider p-2.5">
         <ChatInput
           inputRef={input}
@@ -304,20 +304,13 @@ function QuickActionChips({
   );
 }
 
-function MessageLog({ author, emoji, welcome, messages }: Pick<FloatingChatProps, 'emoji' | 'welcome' | 'messages'> & { author: string }) {
+function MessageLog({ author, welcome, messages }: Pick<FloatingChatProps, 'welcome' | 'messages'> & { author: string }) {
   const follow = useFollowLatest(messages.length);
   return (
     <ChatScroll follow={follow} frameClassName="min-h-0 flex-1" className="h-full px-3 py-2.5">
-      <Message author={author} emoji={emoji}>
-        {welcome}
-      </Message>
+      <Message author={author}>{welcome}</Message>
       {messages.map((message) => (
-        <Message
-          key={message.id}
-          author={message.sender === 'user' ? 'You' : author}
-          mine={message.sender === 'user'}
-          emoji={emoji}
-          meta={message.at}>
+        <Message key={message.id} author={message.sender === 'user' ? 'You' : author} mine={message.sender === 'user'} meta={message.at}>
           {message.sender === 'assistant' ? <Markdown>{message.text}</Markdown> : message.text}
           {(message.files ?? []).map((file, index) => (
             <Attachment key={index} file={file} />
