@@ -1,6 +1,7 @@
-import type { BoardTask, Story } from '@/domain/types';
+import type { BoardColumn, BoardTask, Story } from '@/domain/types';
 import { DesignOf } from '@/features/design-parts/DesignLinks';
 import { ToCheckBadge } from '@/features/task-comments/ToCheckBadge';
+import { StatusLabel } from '@/features/task-status/StatusLabel';
 import { TypeIcon } from '@/features/task-type/TypeIcon';
 import { ItemKey } from '@/features/item-keys/ItemKey';
 import { cx, focusRing } from '@/ui';
@@ -8,6 +9,8 @@ import { Lanes, type Lane } from './Lanes';
 import type { LanesProps } from './layout';
 
 const NO_STORY = 'no-story';
+
+const isClosing = (column: BoardColumn) => column === 'review' || column === 'done';
 
 export function storyLaneIds(stories: readonly Story[], tasks: readonly BoardTask[]): string[] {
   return [...stories.map(({ id }) => id), ...(tasks.some(({ parentId }) => parentId === null) ? [NO_STORY] : [])];
@@ -47,6 +50,7 @@ export function StoryGrid({
               {story.title}
             </button>
           </h3>
+          {isClosing(props.columnOf(story)) ? <StatusLabel status={props.columnOf(story)} /> : null}
           <ToCheckBadge ticket={story} />
           <DesignOf taskIds={props.tasks.filter(holds).map(({ id }) => id)} />
         </>

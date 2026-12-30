@@ -56,8 +56,15 @@ export function TicketFacts({
   getCardProps,
   columnOf,
 }: Pick<BoardTasksProps, 'getCardProps' | 'columnOf'> & { ticket: BoardTask }) {
-  if (!isTask(ticket)) return <StoryProgress story={ticket} columnOf={columnOf} />;
   const card = getCardProps(ticket);
+  if (!isTask(ticket)) {
+    return (
+      <>
+        <StatusPicker {...card} taskTitle={ticket.title} />
+        <StoryProgress story={ticket} columnOf={columnOf} />
+      </>
+    );
+  }
   return (
     <>
       <StatusPicker {...card} taskTitle={ticket.title} />

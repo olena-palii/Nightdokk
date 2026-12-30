@@ -1,0 +1,97 @@
+import { openDependencies } from './dependencies';
+import { isStartColumn, runColumn, taskRun } from './tasks';
+import type { BoardColumn, Run, Ticket } from './types';
+
+export interface TicketBook {
+  partsOf: (ticket: Ticket) => readonly Ticket[];
+  columnOf: (ticket: Ticket) => BoardColumn;
+  isDone: (ticket: Ticket) => boolean;
+  blockersOf: (ticket: Ticket) => readonly Ticket[];
+  moveRefusal: (ticket: Ticket, column: BoardColumn) => string | null;
+}
+
+function remembered<T>(compute: (ticket: Ticket) => T): (ticket: Ticket) => T {
+  const known = new Map<Ticket, T>();
+  return (ticket) => {
+    const value = known.get(ticket) ?? compute(ticket);
+    known.set(ticket, value);
+    return value;
+  };
+}
+
+function groupParts(tickets: readonly Ticket[]): ReadonlyMap<string, readonly Ticket[]> {
+  const parts = new Map<string, Ticket[]>();
+  for (const ticket of tickets) {
+    if (ticket.parentId !== null) parts.set(ticket.parentId, [...(parts.get(ticket.parentId) ?? []), ticket]);
+  }
+  return parts;
+}
+
+export function ticketBook(tickets: readonly Ticket[], runs: readonly Run[]): TicketBook {
+  const ticketsById = new Map(tickets.map((ticket) => [ticket.id, ticket]));
+  const runsById = new Map(runs.map((run) => [run.id, run]));
+  const parts = groupParts(tickets);
+
+  const partsOf = ({ id }: Ticket) => parts.get(id) ?? [];
+  const isClosed = ({ work }: Ticket) => work.kind === 'human' && work.column === 'done';
+  const ownColumn = (ticket: Ticket): BoardColumn => {
+    if (ticket.work.kind === 'human') return ticket.work.column;
+    const run = taskRun(ticket, runsById);
+    return run ? runColumn(run) : 'ready';
+  };
+
+  const isDone = remembered((ticket): boolean => {
+    const inside = partsOf(ticket);
+    return inside.length > 0 ? isClosed(ticket) && inside.every(isDone) : ownColumn(ticket) === 'done';
+  });
+  const blockersOf = remembered((ticket) => openDependencies(ticket, ticketsById, isDone));
+
+  const columnFromParts = (inside: readonly Ticket[]): BoardColumn => {
+    if (inside.every(isDone)) return 'review';
+    const columns = inside.map(columnOf);
+    if (columns.some((column) => !isStartColumn(column))) return 'doing';
+    return columns.includes('ready') ? 'ready' : 'backlog';
+  };
+  const columnOf = remembered((ticket): BoardColumn => {
+    if (isDone(ticket)) return 'done';
+    const inside = partsOf(ticket);
+    if (inside.length > 0) return columnFromParts(inside);
+    const column = ownColumn(ticket);
+    if (!isStartColumn(column)) return column;
+    return blockersOf(ticket).length > 0 ? 'backlog' : 'ready';
+  });
+
+  const waitsText = (ticket: Ticket) =>
+    `${ticket.key} waits for ${blockersOf(ticket)
+      .map(({ key }) => key)
+      .join(', ')}.`;
+
+  const closingRefusal = (ticket: Ticket, column: BoardColumn): string | null => {
+    const ends: readonly BoardColumn[] = ['review', 'done'];
+    return ends.includes(columnOf(ticket)) && ends.includes(column) ? null : `${ticket.key} has parts, so its status follows them.`;
+  };
+
+  const startRefusal = (ticket: Ticket, column: BoardColumn): string | null => {
+    const blocked = blockersOf(ticket).length > 0;
+    if (columnOf(ticket) === 'backlog') return waitsText(ticket);
+    if (!isStartColumn(column) || column === (blocked ? 'backlog' : 'ready')) return null;
+    return blocked ? waitsText(ticket) : `Nothing blocks ${ticket.key}, so it goes to Ready.`;
+  };
+
+  const moveRefusal = (ticket: Ticket, column: BoardColumn): string | null => {
+    if (ticket.work.kind !== 'human') return `${ticket.key} is assigned to an agent, so its status follows the run.`;
+    if (columnOf(ticket) === column) return null;
+    return partsOf(ticket).length > 0 ? closingRefusal(ticket, column) : startRefusal(ticket, column);
+  };
+
+  return { partsOf, columnOf, isDone, blockersOf, moveRefusal };
+}
+
+export function withStatusFromParts(tickets: readonly Ticket[], runs: readonly Run[]): Ticket[] {
+  const { partsOf, isDone } = ticketBook(tickets, runs);
+  return tickets.map((ticket) => {
+    const { work } = ticket;
+    if (partsOf(ticket).length === 0 || isDone(ticket) || (work.kind === 'human' && work.column === 'backlog')) return ticket;
+    return { ...ticket, work: { kind: 'human', column: 'backlog' } };
+  });
+}

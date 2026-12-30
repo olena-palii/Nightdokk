@@ -2,15 +2,14 @@ import type { ReactNode } from 'react';
 import { dependents, relatedTickets } from '@/domain/dependencies';
 import { findByKey } from '@/domain/keys';
 import { formatRoute } from '@/domain/route';
-import { boardColumn } from '@/domain/tasks';
 import { isTask, ticketType } from '@/domain/tickets';
 import type { BoardColumn, BoardTask, IssueRecord, Ticket } from '@/domain/types';
 import type { KeyedRow } from '@/features/item-keys/KeyedRows';
 import { StatusLabel } from '@/features/task-status/StatusLabel';
 import { TypeIcon } from '@/features/task-type/TypeIcon';
+import { useTicketBook } from '@/features/ticket-book/useTicketBook';
 import { useBoardsStore } from '@/store/boards';
 import { useIssuesStore } from '@/store/issues';
-import { useRunsStore } from '@/store/runs';
 
 export type OpenTicket = (id: string) => void;
 
@@ -34,18 +33,14 @@ const byRankThenKey =
     rankOf(a) - rankOf(b) || a.key.localeCompare(b.key, 'en', { numeric: true });
 
 function useRows(onOpen: OpenTicket | undefined) {
-  const { tasks } = useBoardsStore();
-  const { runs } = useRunsStore();
-  const runsById = new Map(runs.map((run) => [run.id, run]));
-  const tasksById = new Map(tasks.map((task) => [task.id, task]));
-  const columnOf = (task: BoardTask) => boardColumn(task, tasksById, runsById);
+  const { columnOf, isDone, partsOf } = useTicketBook();
   const statusOf = (ticket: Ticket) => {
-    if (isTask(ticket)) {
-      const column = columnOf(ticket);
+    const inside = partsOf(ticket);
+    const column = columnOf(ticket);
+    if (inside.length === 0 || column === 'review' || column === 'done') {
       return { status: <StatusLabel status={column} />, done: column === 'done' };
     }
-    const inside = tasks.filter(({ parentId }) => parentId === ticket.id);
-    const done = inside.filter((task) => columnOf(task) === 'done').length;
+    const done = inside.filter(isDone).length;
     return {
       status: (
         <span className="relative text-style-caption">
