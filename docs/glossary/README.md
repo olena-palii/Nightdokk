@@ -9,6 +9,8 @@ One name for each concept, used in the interface, the code and the documents. A 
 | **Agent** | An AI program that works on its own, such as Claude Code or Codex. |
 | **Provider** | The company or tool an agent comes from: Claude, Codex or Antigravity. |
 | **Session** | The work of one agent in one conversation, from its first message to its end. Each step of a run is a session too. |
+| **Action** | What should happen to a session, such as a start, a reply or a cancel. |
+| **Message** | The text an agent gets. |
 | **Sessions page** | The page with the sessions you work with directly, outside any run. It also shows those started outside Nightdokk. |
 | **Run** | The work on one task, from your words to the merge, on one branch. It consists of several sessions. |
 | **Step** | One agent's part of a run. |
@@ -30,7 +32,7 @@ One name for each concept, used in the interface, the code and the documents. A 
 | **Agent review** | The stage in which review agents examine the change. |
 | **Review** | The stage in which you decide. |
 | **Gate** | A condition in code that a run must meet to go on, and that no agent can skip. |
-| **State** | What a run is doing in its stage, such as queued, working or paused by you. |
+| **State** | How things are with a run or a session now, such as working, paused or failed. |
 | **Reason** | Why a run needs you, such as a question, a sign-in or a limit. |
 | **Request** | A run that needs you. |
 | **Ready for review** | A run whose pull request waits only for your decision. On a board, **Ready** means a task that can start. |
@@ -71,6 +73,7 @@ One name for each concept, used in the interface, the code and the documents. A 
 | Term | Meaning |
 |---|---|
 | **Container** | The closed environment in which one agent runs, apart from your computer. |
+| **Executor** | The part of Nightdokk's code that carries out the actions on a session. It is not an agent. |
 | **Podman** | The program that runs the containers. |
 | **Clone** | The copy of a repository in which the agents of a run or a session work. |
 | **Model** | The AI behind an agent, such as Opus. A **design model** is a different thing: a small program that tries every order of a design's steps. |

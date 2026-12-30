@@ -1,6 +1,6 @@
 import pytest
 
-from session_wish_model import ALL_RULES, OVER, Model, Rule, State, explore
+from session_action_model import ALL_RULES, OVER, Model, Rule, State, explore
 
 SCENARIOS = {
     "every action": State(faults=1, restarts=1),

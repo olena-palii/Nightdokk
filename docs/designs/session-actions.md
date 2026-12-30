@@ -25,26 +25,50 @@ Pausing a run and writing to a working agent add two more ways to stop and start
 
 ## Design
 
+### Words
+
+- An **action** is what should happen to a session: start, reply, resume, finish, fail, pause, or cancel. It comes from you, from the orchestrator, or from Nightdokk itself, for example when an agent has finished.
+- A **message** is the text an agent gets. Only a start, a reply, and a resume carry one.
+- A **state** is how things are with the session now: Starting, Running, Waiting for you, Paused, Completed, Failed, or Cancelled. The last three are final.
+- The **executor** is the part of Nightdokk's code that carries out actions. It is not an agent.
+
+For example, you send the action "reply" with the message "use the second option". When it is carried out, the state is Running.
+
 ### How it works
 
-1. An action only saves in the database what should happen to the session. This is its **wish**: run, complete, fail, pause (for a question or a limit), or cancel. It touches no container.
-2. One **worker** per session reads the wish and carries it out: it stops the containers that are not needed, starts one if the wish is to run, and saves the new state.
-3. If a step fails or Nightdokk restarts, the wish is still in the database, and the worker tries again.
+1. An action is saved in the database and is **waiting**. Nothing else happens yet.
+2. The executor of that session carries it out: it stops the containers that are not needed, starts one if the action needs it, and saves the new state.
+3. The action then has a **result**, saved together with the state: done, failed, or replaced by a cancel. It is no longer waiting.
 
-Example: you cancel while Podman does not answer. The wish "cancel" is saved, and the session shows that it is being cancelled. When Podman answers, the worker stops the container and saves the session as cancelled. If you restart Nightdokk in between, the result is the same.
+If Podman fails or Nightdokk restarts before step 3, the action is still waiting, and the executor tries again. If a start keeps failing, its result is failed, and the session shows the error.
+
+There is no long queue. A session has at most one waiting action, and there are two rules for the next one:
+
+- A cancel replaces the action that waits.
+- Anything else is refused and not saved, and the sender is told why.
+
+Example: you cancel while Podman does not answer. The cancel is saved, and the session shows that it is being cancelled. When Podman answers, the executor stops the container and saves the state Cancelled. If you restart Nightdokk in between, the result is the same.
+
+### Containers
+
+Each container that Nightdokk starts for an agent has labels: which copy of Nightdokk started it, for which session, and for which action. Nightdokk asks Podman for all containers with its own label, on the whole computer. It does not count or touch any other container. Nightdokk itself does not run in a container.
+
+Each agent of a run has its own session and container. So when a work agent has finished and the coordinator still works, the first container is stopped and the second one runs.
+
+An agent that waits for your answer or for CI needs no container. Its container is stopped and its conversation is kept, and your reply starts a new container that continues it.
 
 ### Rules
 
 | Rule | Why |
 |---|---|
-| Only the worker starts, stops, or removes containers of a session | Two actions could otherwise stop and start containers at the same time |
-| Nothing replaces a cancel. A cancel replaces any other wish | You asked to stop, so an agent that finishes or fails at that moment must not undo it |
-| A wish about a running agent names the container it was decided on | A late report about an old container would otherwise end the new one |
-| Before it saves a state, the worker checks that the wish is still the same | You may have cancelled while it was starting a container |
-| Containers are stopped before the end of a session is saved | An agent could otherwise go on working in a session that is shown as over |
-| Each container carries the number of the wish that started it | After a restart the worker finds a container that already got your message, and does not send the message again |
+| Only the executor starts, stops, or removes the containers of a session | Two actions could otherwise stop and start containers at the same time |
+| Nothing replaces a cancel | You asked to stop, so an agent that finishes at that moment must not undo it |
+| An action about a running agent names the container it was decided on | A late report about an old container would otherwise end the new one |
+| Before it saves a state, the executor checks that the same action still waits | You may have cancelled while it was starting a container |
+| Containers are stopped before a final state is saved | An agent could otherwise go on working in a session that is shown as over |
+| After a restart, the executor first looks for a container with the number of the waiting action | That agent already has the message, so it must not be sent again |
 | A container is created first and started in a second step | A start that Podman finishes late can still be prevented |
-| Every call to Podman has a time limit | A call that never answers would stop the worker for ever |
+| Every call to Podman has a time limit | A call that never answers would stop the executor for ever |
 
 The last two are already built.
 
@@ -52,7 +76,7 @@ The last two are already built.
 
 | What we will do | Why |
 |---|---|
-| Save every wish in the database, and let one worker per session carry it out | A saved wish survives a restart. Containers are changed in one place, so a new action, such as a pause, only has to save its wish |
+| Save every action in the database, and let one executor per session carry it out | A saved action survives a restart. Containers are changed in one place, so a new action, such as a pause, only has to be saved |
 | Accept a cancel at once and finish it as soon as Podman allows | You press once and do not have to watch whether Podman is back |
 | Handle replies one at a time for each session | Sessions do not depend on each other, so a slow one holds up no other |
 | Save a reply also while Podman does not answer, and give it to the agent when Podman is back | Your text is not lost, and you do not have to send it again |
@@ -65,27 +89,34 @@ The last two are already built.
 
 ## Guarantees
 
-Cancel:
+After every step, in the database and in Podman's list of labelled containers:
 
-1. A session with an accepted cancel ends as cancelled, never as completed or failed.
-2. No container of a cancelled session runs.
+1. A session has at most one running container.
+2. Each running container belongs to a session that is Running or has a waiting action.
+3. A session has at most one waiting action.
+4. A session in a final state has no waiting action.
+5. If you cancelled a session, it is Cancelled or its cancel is waiting.
 
-Agents:
+At every call to Podman:
 
-3. At most one agent works in a session.
-4. A message is given to an agent at most once.
-5. A session that is running keeps its container: no cleanup and no late report stops it.
+6. A message is given to at most one container that starts.
+7. While one call changes the containers of a session, no other call does.
+8. Nightdokk stops the container of a Running session only if that session has a waiting action.
 
-Order:
+At every change of state:
 
-6. At most one action changes the containers of a session at a time.
-7. A finished session never changes its state again.
-8. A session ends because of what its agent did only if that agent really ran.
+9. A final state never changes.
+10. A session becomes Completed only if its container was started.
 
-Nothing is left over:
+When Podman and the database answer again and every executor has stopped working:
 
-9. Every saved wish is carried out once Podman and the database answer, or it is replaced by a cancel or by the failure of the session.
-10. When nothing is left to do, no container runs that no session needs.
+11. No session has a waiting action.
+
+### How they are checked
+
+One property test runs the real code with a real database, a fake Podman, and a fake agent. It does random actions in a random order, lets calls fail or answer late, and restarts Nightdokk in between. The fake Podman writes down every call. After every step the test checks 1 to 10. At the end it stops the failures, lets the executors finish, and checks 11.
+
+Other tests do not repeat these checks. When the property test fails, it prints a short list of steps that breaks a guarantee.
 
 ## Out of scope
 
@@ -93,7 +124,7 @@ Nothing is left over:
 - A new session or a new run while Podman does not answer. It is still refused.
 - How often and how long a session tries again after an error of the provider.
 - Pausing a run and writing to a working agent. They are built on top of this.
-- Several messages waiting for one session. A second reply to the same question is refused, as today.
+- A queue of several messages for one session. A second reply to the same question is refused, as today.
 
 ## Accepted limits
 
@@ -106,15 +137,16 @@ Nothing is left over:
 
 - A cancel sent while a session starts, while Podman does not answer, and just before Nightdokk stops ends the session as cancelled each time
 - The page shows that a session is being cancelled until its container has stopped
-- A cancel wins over an end of the agent saved at the same moment
+- A cancel wins when the agent finishes at the same moment
 - A late report about an old container changes nothing
 - Nightdokk is stopped at every step of a start and of a reply, and the agent never gets the message twice
 - A reply sent while Podman does not answer reaches the agent when Podman answers
 - A slow reply in one session does not delay a reply in another
 - A start that failed shows its error in the session
-- No code outside the worker starts, stops, or removes a container of a session
+- The property test checks all guarantees
+- No code outside the executor starts, stops, or removes a container of a session
 
 ## Sources
 
-- **[Model of this design](../../backend/models/session_wish_model.py).** It tries every order in which the actions and the worker can take their steps, with failures and restarts. It found no broken guarantee, the largest search with about 2 million states. Without any one of its 14 protections it finds a broken one. It shows that the design holds, not that the code will follow it, so the code needs tests of its own.
-- **[T3 Code](https://github.com/pingdotgg/t3code).** It saves a command together with everything that has to follow from it, and carries that out afterwards, so a restart loses nothing. The saved wish follows the same idea.
+- **[Model of this design](../../backend/models/session_action_model.py).** It tries every order in which the actions and the executor can take their steps, with failures and restarts. It found no broken guarantee, the largest search with about 2 million states. Without any one of its 14 protections it finds a broken one. It shows that the design holds, not that the code will follow it, so the code needs tests of its own.
+- **[T3 Code](https://github.com/pingdotgg/t3code).** It saves a command together with everything that has to follow from it, and carries that out afterwards, so a restart loses nothing. The saved action follows the same idea.
