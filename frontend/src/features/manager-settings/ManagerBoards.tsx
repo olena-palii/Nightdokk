@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { boardIdsOf } from '@/domain/managerBoards';
 import type { Manager } from '@/domain/managers';
 import { KeyForm } from '@/features/item-keys/KeyForm';
 import { RecordLink } from '@/features/linked-text/LinkedText';
@@ -21,7 +22,7 @@ export function ManagerBoards({ manager }: { manager: Manager }) {
     <Part title="Boards" note="The manager works on these boards, and on the tickets of its designs. A board has one manager at most.">
       <ul className="space-y-1.5">
         {boards
-          .filter(({ id }) => manager.boardIds.includes(id))
+          .filter(({ id }) => boardIdsOf(manager).includes(id))
           .map(({ id, key, name }) => (
             <li key={id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-style-body">
               <RecordLink to={{ page: 'boards', boardId: id }}>

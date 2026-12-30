@@ -1,4 +1,5 @@
 import { BoardEmoji } from '@/features/board-manager/BoardEmoji';
+import { PastManagers } from '@/features/board-manager/PastManagers';
 import type { Board, BoardColumn, BoardTask } from '@/domain/types';
 import { buildProgressSegments } from '@/features/board-columns/columns';
 import { ItemKey } from '@/features/item-keys/ItemKey';
@@ -76,6 +77,7 @@ export function BoardSummary({
         valueNow={progressPct}
         label={`${board.name} progress`}
       />
+      <PastManagers boardId={board.id} />
     </Panel>
   );
 }

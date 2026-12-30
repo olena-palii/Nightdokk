@@ -1,5 +1,5 @@
 import { criterionDone, type Manager, type ManagerState } from '@/domain/managers';
-import { dayBefore } from '@/domain/today';
+import { dayBefore, dayOf } from '@/domain/today';
 import { dayHeading } from '@/domain/runDays';
 import type { StageBoxState } from '@/domain/stages';
 import { usePlanOf, type Plan } from '@/features/manager-plan/usePlan';
@@ -124,7 +124,7 @@ export function ManagerList({ managers, archived, selectedId, onSelect }: Manage
     <RowList
       rows={archived ? managers : [...managers].sort((a, b) => attention(a) - attention(b))}
       columns={columns.filter((column) => column !== false)}
-      dayOf={archived ? (manager) => manager.archivedOn ?? '' : undefined}
+      dayOf={archived ? (manager) => dayOf(manager.archivedOn ?? '') : undefined}
       selectedId={selectedId}
       onSelect={onSelect}
     />
