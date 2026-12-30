@@ -18,6 +18,8 @@ describe('the sharp shape of a library icon', () => {
     ['a small circle', 'M4 12A2 2 0 0 0 8 12A2 2 0 0 0 4 12Z'],
     ['a wide bend that runs into another bend', 'M4 4L4 8A4 4 0 0 0 8 12A6 6 0 0 0 14 6L14 4'],
     ['a half circle at the loose end of a line', 'M12 13L12 20A2 2 0 0 0 16 20'],
+    ['both halves of a heart', 'M8.62 9.8A2.25 2.25 0 1 1 12 6.836A2.25 2.25 0 1 1 15.38 9.802L12 13Z'],
+    ['a curve that stands alone', 'M4 16C2.9 16 2 15.1 2 14'],
     ['a small arc that stands alone', 'M10 21A2 2 0 0 0 13 21'],
   ])('keeps %s', (_, d) => {
     expect(drawn(d)).toEqual([d]);
@@ -34,6 +36,10 @@ describe('the sharp shape of a library icon', () => {
   it('squares corners that are drawn as curves, in both directions', () => {
     expect(drawn('M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10')).toEqual(['M4 16L2 16L2 14L2 4L2 2L4 2L14 2']);
     expect(drawn('M14 2H4c-1.1 0-2 .9-2 2v10')).toEqual(['M14 2L4 2L2 2L2 4L2 14']);
+  });
+
+  it('squares curved corners of a tilted shape', () => {
+    expect(drawn('M2 2L6 6C7.104 7.104 7.104 8.896 6 10L2 14')).toEqual(['M2 2L6 6L8 8L6 10L2 14']);
   });
 
   it('squares a wide bend between two lines', () => {

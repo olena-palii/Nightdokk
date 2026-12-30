@@ -25,6 +25,7 @@ const CENTER = 12;
 const LIVE_HALF = 10;
 const DOT_LENGTH = 0.5;
 const SAME_PLACE = 0.002;
+const HALF_CIRCLE_GAP = 0.001;
 const QUARTER_HANDLE = 0.552;
 
 const toThousandths = (value: number) => Number(value.toFixed(3));
@@ -78,7 +79,7 @@ function readSteps(path: string): Step[] {
     const step = absolute(kind, values, from, letter === kind ? [0, 0] : from);
     const [x = 0, y = 0] = step.values.slice(-2);
     const end: Point = [x, y];
-    steps.push(withArc({ ...step, from, end }));
+    steps.push({ ...step, from, end });
     if (kind === 'M') start = end;
     from = end;
   }
@@ -90,21 +91,21 @@ const isNear = (value: number, wanted: number) => Math.abs(value - wanted) <= wa
 function withArc(step: Step): Step {
   if (step.kind !== 'C') return step;
   const { values, from, end } = step;
-  const [x1, y1, x2, y2] = values;
-  const [width, height] = [end[0] - from[0], end[1] - from[1]];
-  const radius = Math.abs(width);
-  const startsLevel = y1 === from[1] && x2 === end[0];
-  const startsUpright = x1 === from[0] && y2 === end[1];
+  const [x1 = 0, y1 = 0, x2 = 0, y2 = 0] = values;
+  const radius = distance(from, end) / Math.SQRT2;
+  const handle = radius * QUARTER_HANDLE;
+  const [width1, height1, width2, height2] = [x1 - from[0], y1 - from[1], end[0] - x2, end[1] - y2];
   const isQuarter =
-    isNear(Math.abs(height), radius) && isNear(Math.abs((x1 ?? 0) - from[0] + (y1 ?? 0) - from[1]), radius * QUARTER_HANDLE);
-  if (!isQuarter || startsLevel === startsUpright) return step;
-  const sweep = Number(width * height > 0 === startsLevel);
-  return { ...step, kind: 'A', values: [radius, radius, 0, 0, sweep, ...end] };
+    isNear(Math.hypot(width1, height1), handle) &&
+    isNear(Math.hypot(width2, height2), handle) &&
+    Math.abs(width1 * width2 + height1 * height2) <= handle ** 2 / 10;
+  if (!isQuarter) return step;
+  return { ...step, kind: 'A', values: [radius, radius, 0, 0, Number(width1 * height2 > height1 * width2), ...end] };
 }
 
 function turnOf({ kind, values: [radiusX = 0, radiusY = 0, , large = 0], from, end }: Step): number {
   if (kind !== 'A' || radiusX !== radiusY) return 0;
-  if (large === 1 && distance(from, end) / 2 < radiusX - SAME_PLACE) return 0;
+  if (large === 1 && distance(from, end) / 2 < radiusX - HALF_CIRCLE_GAP) return 0;
   return 2 * Math.asin(Math.min(1, distance(from, end) / 2 / radiusX));
 }
 
@@ -143,9 +144,10 @@ function sharpenStroke([start, ...steps]: readonly Step[]): Stroke {
   const length = steps.reduce((sum, { from, end }) => sum + distance(from, end), 0);
   const last = steps.at(-1);
   const isClosed = start !== undefined && last !== undefined && length > DOT_LENGTH && distance(start.end, last.end) <= SAME_PLACE;
-  const corners = steps.map((step, index) => {
+  const bends = steps.map(withArc);
+  const corners = bends.map((step, index) => {
     const [radius = 0] = step.values;
-    return !isRound && radius <= largestRadius(steps, index, isClosed) ? cornersOf(step) : [];
+    return !isRound && radius <= largestRadius(bends, index, isClosed) ? cornersOf(step) : [];
   });
   const lines = steps.map((step, index) => {
     const [first, ...others] = corners[index] ?? [];
