@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { PrototypeStoreProvider } from '@/prototype/store';
+import { useBoardsStore } from '@/store/boards';
 import type { AgentTab } from '@/domain/route';
 import { AgentsView } from './AgentsView';
 import type { DetailTab } from '@/domain/detailTabs';
@@ -35,6 +36,11 @@ function AgentsViewHarness({
       onOpenFullPage={() => {}}
     />
   );
+}
+
+function AddGrandCapitalTask() {
+  const { addTask } = useBoardsStore();
+  return <button onClick={() => addTask('st-2', 'Import statements of other banks')}>Add a Grand Capital task</button>;
 }
 
 describe('AgentsView', () => {
@@ -92,12 +98,20 @@ describe('AgentsView', () => {
     render(
       <PrototypeStoreProvider>
         <AgentsViewHarness initialSelectedRunId="run-106" />
+        <AddGrandCapitalTask />
       </PrototypeStoreProvider>,
     );
+    fireEvent.click(screen.getByRole('button', { name: 'Add a Grand Capital task' }));
     fireEvent.click(screen.getByRole('button', { name: 'No task' }));
     const picker = within(screen.getByRole('dialog', { name: 'Link board task to agent' }));
-    expect(picker.queryByText('Reject mixed-currency CSV rows')).not.toBeInTheDocument();
-    expect(picker.queryByText('Add Playwright visual smoke test')).not.toBeInTheDocument();
+    const [inOtherProject, hasAgent, waits] = [
+      'Import statements of other banks',
+      'Verify VACUUM INTO under concurrent writers',
+      'Add Playwright visual smoke test',
+    ];
+    expect(picker.queryByText(inOtherProject)).not.toBeInTheDocument();
+    expect(picker.queryByText(hasAgent)).not.toBeInTheDocument();
+    expect(picker.queryByText(waits)).not.toBeInTheDocument();
     const search = picker.getByRole('searchbox', { name: 'Search board tasks' });
     fireEvent.change(search, { target: { value: 'nonexistent' } });
     expect(picker.getByText('No matching tasks.')).toBeVisible();

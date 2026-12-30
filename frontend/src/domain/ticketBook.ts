@@ -75,7 +75,7 @@ export function ticketBook(tickets: readonly Ticket[], runs: readonly Run[]): Ti
     const blocked = blockersOf(ticket).length > 0;
     if (columnOf(ticket) === 'backlog') return waitsText(ticket);
     if (!isStartColumn(column) || column === (blocked ? 'backlog' : 'ready')) return null;
-    return blocked ? waitsText(ticket) : `Nothing blocks ${ticket.key}, so it goes to Ready.`;
+    return blocked ? waitsText(ticket) : `Nothing blocks ${ticket.key}, so it cannot go to Waiting.`;
   };
 
   const moveRefusal = (ticket: Ticket, column: BoardColumn): string | null => {
