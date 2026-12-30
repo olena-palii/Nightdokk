@@ -246,3 +246,12 @@ it('closes a waiting ticket as "Won\'t do", keeps the tickets behind it blocked,
   expect(columnOf(third)).toBe('ready');
   expect(byKey(third).history?.at(-1)?.reason).toBe('Nothing blocks it now');
 });
+
+it('gives a moved run to the part without the status that the parent had before the run', () => {
+  const store = renderStore();
+  const ticket = (key: string) => store().tickets.find((item) => item.key === key);
+  act(() => store().setRunTask('run-106', 'tsk-7'));
+  expect(ticket('ND-11')?.work).toMatchObject({ previousWork: { kind: 'to_start' } });
+  act(() => void store().putInside('ND-27', 'ND-11', 'move'));
+  expect(ticket('ND-27')?.work).toEqual({ kind: 'agent', runId: 'run-106' });
+});
