@@ -8,7 +8,7 @@ export interface InboxContext {
   boards: readonly Board[];
   stories: readonly Story[];
   addBoard: (projectId: string, name: string) => string;
-  addStory: (boardId: string, title: string) => string;
+  addStory: (boardId: string, title: string, firstTask?: string) => string;
   addTask: (storyId: string, title: string) => void;
   dismissInboxItem: (id: string) => void;
 }
@@ -31,9 +31,10 @@ function findTargetBoard(context: InboxContext, projectId: string | null): Board
   );
 }
 
-function storyOnBoard(context: InboxContext, board: Board): string {
-  const existingStory = context.stories.find((story) => story.boardId === board.id);
-  return existingStory ? existingStory.id : context.addStory(board.id, TRIAGE_STORY);
+function addTaskOnBoard(context: InboxContext, board: Board, title: string): void {
+  const existingStory = context.stories.find(({ boardId, work }) => boardId === board.id && work.kind !== 'agent');
+  if (existingStory) context.addTask(existingStory.id, title);
+  else context.addStory(board.id, TRIAGE_STORY, title);
 }
 
 const CREATE_COMMANDS: Record<'board' | 'story' | 'task', RegExp> = {
@@ -78,14 +79,13 @@ function createTaskReply(prompt: Prompt, context: InboxContext): string | null {
   if (title === null) return null;
   const targetBoard = findTargetBoard(context, null);
   if (targetBoard) {
-    context.addTask(storyOnBoard(context, targetBoard), title);
+    addTaskOnBoard(context, targetBoard, title);
     return `Created task "${title}" on "${targetBoard.name}".`;
   }
   const project = defaultProject(context);
   if (!project) return 'No project available to attach a task to.';
   const newBoardId = context.addBoard(project.id, `${project.name} Board`);
-  const newStoryId = context.addStory(newBoardId, TRIAGE_STORY);
-  context.addTask(newStoryId, title);
+  context.addStory(newBoardId, TRIAGE_STORY, title);
   return `Created board "${project.name} Board", story "${TRIAGE_STORY}", and task "${title}".`;
 }
 
@@ -94,8 +94,7 @@ function triageOntoNewBoard(context: InboxContext, item: InboxItem): string {
   if (!pid) return 'No project available to route this inbox item.';
   const projectName = context.projects.find((p) => p.id === pid)?.name ?? pid;
   const newBoardId = context.addBoard(pid, `${projectName} Board`);
-  const newStoryId = context.addStory(newBoardId, TRIAGE_STORY);
-  context.addTask(newStoryId, item.text);
+  context.addStory(newBoardId, TRIAGE_STORY, item.text);
   context.dismissInboxItem(item.id);
   return `Triaged "${item.text}" into new board "${projectName} Board" and cleared it from inbox.`;
 }
@@ -108,7 +107,7 @@ function triageReply(prompt: Prompt, context: InboxContext): string | null {
   }
   const targetBoard = findTargetBoard(context, topItem.projectId);
   if (!targetBoard) return triageOntoNewBoard(context, topItem);
-  context.addTask(storyOnBoard(context, targetBoard), topItem.text);
+  addTaskOnBoard(context, targetBoard, topItem.text);
   context.dismissInboxItem(topItem.id);
   return `Triaged "${topItem.text}" as a task on "${targetBoard.name}" and removed it from inbox.`;
 }
