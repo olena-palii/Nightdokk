@@ -41,13 +41,13 @@ For example, you send the action "reply" with the message "use the second option
 2. The executor of that session carries it out: it stops the containers that are not needed, starts one if the action needs it, and saves the new state.
 3. The action then has a **result**, saved together with the state: done, failed, or replaced. It is no longer waiting.
 
-If Podman fails or the system restarts before step 3, the action is still waiting, and the executor tries again. If a start keeps failing, its result is failed, and the session shows the error.
+If Podman fails or the system restarts before step 3, the action is still waiting, and the executor tries again. If a start, a reply, or a resume keeps failing, its result is failed, and the session shows the error. Every other action is tried until it is done or replaced.
 
 A session has at most one waiting action, so nothing has to be sorted. There are three rules for the next one:
 
 - An archive replaces any action that waits.
 - A cancel replaces any action that waits, except an archive.
-- Anything else is refused, and the sender is told why. The text of a refused message stays in the box, so that you can send it later.
+- Anything else is refused, and the sender is told why. A refused action is not saved in the history, and the one that waits goes on waiting. The text of a refused message stays in the box, so that you can send it later.
 
 The database keeps every action that was accepted, in its order. This is a history, not a queue: each action in it has a result, except the one that waits. A replaced action stays in the history with the result "replaced" and is not carried out.
 
@@ -145,35 +145,36 @@ After every step, in the database and in Podman's list of labelled containers:
 2. A container runs only in a session that is Working.
 3. Of all saved actions of a session, at most one is waiting.
 4. Once the archive of a session is carried out, no action of that session is waiting.
-5. If the latest action of a session is a cancel, it is waiting or the session is Cancelled.
-6. An accepted archive is waiting until it is carried out, and then the session is archived.
-7. If a run is Done or Cancelled, each of its sessions got an archive.
-8. A folder with project files belongs to one session, or to the sessions of one run.
-9. At most one running container can write to such a folder.
+5. Every accepted action is waiting or has a result.
+6. An action has the result "done" only if the session got the state or the mark that the action leads to.
+7. Only a start, a reply, or a resume can have the result "failed".
+8. If a run is Done or Cancelled, each of its sessions got an archive.
+9. A folder with project files belongs to one session, or to the sessions of one run.
+10. At most one running container can write to such a folder.
 
 At every call to Podman:
 
-10. No message is given to an agent a second time.
-11. If a session already has a conversation, each new container continues that conversation.
-12. Each new container of a session gets the same folder with project files as the one before.
-13. The containers of one session are changed one at a time.
-14. The container of a Working session is stopped only if that session has a waiting action.
+11. No message is given to an agent a second time.
+12. If a session already has a conversation, each new container continues that conversation.
+13. Each new container of a session gets the same folder with project files as the one before.
+14. The containers of one session are changed one at a time.
+15. The container of a Working session is stopped only if that session has a waiting action.
 
 At every change of a session:
 
-15. An archived session does not change.
-16. A session becomes Done only if its container was started.
-17. A session is archived only by the one who started it.
-18. An archive is never replaced.
-19. A cancel is replaced only by an archive.
+16. An archived session does not change.
+17. A session becomes Done only if its container was started.
+18. A session is archived only by the one who started it.
+19. An archive is never replaced.
+20. A cancel is replaced only by an archive.
 
 When Podman and the database answer again and every executor has stopped working:
 
-20. No session has a waiting action.
+21. No session has a waiting action.
 
 ### How they are checked
 
-One property test runs the real code with a real database, a fake Podman, and a fake agent. It does random actions in a random order, lets calls fail or answer late, and restarts the system in between. The fake Podman writes down every call, with the conversation that the container was told to continue, its folder, and whether it can write there. After every step the test checks 1 to 19. At the end it stops the failures, lets the executors finish, and checks 20.
+One property test runs the real code with a real database, a fake Podman, and a fake agent. It does random actions in a random order, lets calls fail or answer late, and restarts the system in between. The fake Podman writes down every call, with the conversation that the container was told to continue, its folder, and whether it can write there. After every step the test checks 1 to 20. At the end it stops the failures, lets the executors finish, and checks 21.
 
 Other tests do not repeat these checks. When the property test fails, it prints a short list of steps that breaks a guarantee.
 
