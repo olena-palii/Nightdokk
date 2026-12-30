@@ -176,8 +176,8 @@ function useManagerOfPage(page: OwnPage | null) {
   const owner = profile && managers.find((item) => !item.archivedOn && item.profile === profile.name);
   const ownerId = owner?.id;
   useEffect(() => {
-    if (ownerId) chooseManager(ownerId);
-  }, [ownerId, chooseManager]);
+    if (page && ownerId) chooseManager(ownerId);
+  }, [page, ownerId, chooseManager]);
 }
 
 function ManagerBots({ route }: { route: PrototypeRoute }) {

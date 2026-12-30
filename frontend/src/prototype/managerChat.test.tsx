@@ -109,6 +109,22 @@ describe('the chat with a manager', () => {
     expect(screen.getByRole('button', { name: 'Open Prevention · Manager' })).toBeInTheDocument();
   });
 
+  it('goes back to the manager of the page when you open Experiments right after Prevention', () => {
+    open('#/issues/tags');
+    press('Open Prevention · Manager');
+    pick('Manager to talk to', /^Statement import/);
+    expect(screen.getByRole('dialog', { name: 'Statement import · Manager' })).toBeInTheDocument();
+    fireEvent.click(pages().getByRole('button', { name: 'Experiments' }));
+    expect(screen.getByRole('dialog', { name: 'Prevention · Manager' })).toBeInTheDocument();
+  });
+
+  it('opens the chat with the manager of the board that is shown when the project hides the one in the address', () => {
+    open('#/boards/brd-2');
+    expect(screen.getByRole('button', { name: 'Open Statement import · Manager' })).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('group', { name: 'Project filter' })).getByRole('button', { name: 'OrbitAudio' }));
+    expect(screen.getByRole('button', { name: 'Open Notification chimes · Manager' })).toBeInTheDocument();
+  });
+
   it('changes the goal in the chat and writes it to the log', () => {
     open('#/managers/statement-import/overview');
     press('Open Statement import · Manager');

@@ -36,7 +36,7 @@ export function BoardsManagerBot({ activeBoardId, defaultOpen = false, embedded 
   );
 
   const { managers, chooseManager } = useManagersStore();
-  const shownBoardId = activeBoardId ?? ctx.board?.id;
+  const shownBoardId = ctx.board?.id;
   const ownerId = managers.find((item) => item.boardId === shownBoardId && !item.archivedOn)?.id;
   useEffect(() => {
     if (shownBoardId && ownerId) chooseManager(ownerId);
