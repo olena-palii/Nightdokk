@@ -1,5 +1,5 @@
 import { addToListOf } from './lists';
-import { groupParts, parentsOf, putInside } from './tickets';
+import { groupParts, isTask, parentsOf, putInside } from './tickets';
 import type { Ticket } from './types';
 
 type Point = `${'start' | 'finish'} ${string}`;
@@ -91,7 +91,9 @@ export function blockedTaskCount(ticketId: string, tickets: readonly Ticket[], i
   };
   const reached = new Set<Point>([`finish ${ticketId}`]);
   for (const point of reached) holds(point).forEach((next) => reached.add(next));
-  return open.filter(({ id }) => id !== ticketId && !parts.has(id) && reached.has(`start ${id}`)).length;
+  const withParts = groupParts(tickets);
+  const isWork = (ticket: Ticket) => isTask(ticket) && !withParts.has(ticket.id);
+  return open.filter((ticket) => ticket.id !== ticketId && isWork(ticket) && reached.has(`start ${ticket.id}`)).length;
 }
 
 export function openDependencies(ticket: Ticket, ticketsById: ReadonlyMap<string, Ticket>, isDone: (ticket: Ticket) => boolean): Ticket[] {
