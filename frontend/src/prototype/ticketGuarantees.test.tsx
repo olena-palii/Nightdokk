@@ -70,6 +70,17 @@ const actions: Record<string, Action> = {
   retype: ({ setTicketType }, task, _, choice) => setTicketType(task.id, pick(['task', 'bug', 'story'] as const, choice)),
   wontDo: ({ closeAsWontDo }, task) => closeAsWontDo(task.id),
   allowRun: ({ allowRun }, task) => allowRun(task.id),
+  link: (stores, task, _, choice) => {
+    const book = ticketBook(stores.tickets, stores.runs);
+    const linked = new Set(stores.tickets.flatMap(runIdsOf));
+    const projectId = stores.boards.find(({ id }) => id === task.boardId)?.projectId;
+    const free = stores.runs.filter((run) => run.projectId === projectId && !linked.has(run.id));
+    if (free.length > 0 && book.canTakeRun(task) && book.columnOf(task) !== 'backlog') stores.setRunTask(pick(free, choice).id, task.id);
+  },
+  unlink: ({ setRunTask }, task, _, choice) => {
+    const linked = runIdsOf(task);
+    if (linked.length > 0) setRunTask(pick(linked, choice), null);
+  },
   merge: (stores, task) => stores.decidePr(runOf(stores, task)?.id ?? '', { kind: 'approved' }),
 };
 
@@ -164,7 +175,7 @@ function checkReasons(ticket: BoardTask, run: Run | null, book: TicketBook): voi
   must(reasons.length > 0, `${key} has no reason`);
   must(waits === (blockers.length > 0 ? `Waits for ${blockers.join(', ')}` : ''), `${shown}, and its blockers are ${blockers.join(', ')}`);
   if (column === 'done') checkDoneReason(ticket, reasons.join());
-  must(!reasons.includes('Merged') || run?.pr?.state === 'merged', shown);
+  must(!reasons.includes('Merged') || !run || run.pr?.state === 'merged', shown);
   must(isStartColumn(column) || !['Run failed', 'Cancelled by you'].some((reason) => reasons.includes(reason)), shown);
 }
 
@@ -221,7 +232,8 @@ it('keeps the guarantees of tickets after any sequence of actions', () => {
           act(() => actions[name]?.(stores(), before, pick(name === 'wait' || name === 'putInside' ? tickets : tasks, other), choice));
           checkGuarantees(stores());
           const linked = stores().tickets.flatMap(runIdsOf);
-          expect(linked, `${name} on ${before.key} lost a run`).toEqual(expect.arrayContaining(tickets.flatMap(runIdsOf)));
+          if (name !== 'unlink')
+            expect(linked, `${name} on ${before.key} lost a run`).toEqual(expect.arrayContaining(tickets.flatMap(runIdsOf)));
           const after = stores().tickets.find(({ id }) => id === before.id) as BoardTask;
           if (wasWaiting && !CAN_UNBLOCK.has(name)) expect(boardColumnOf(stores(), after), `${name} started ${before.key}`).toBe('backlog');
         }
