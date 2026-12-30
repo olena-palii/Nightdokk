@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { ticketProjectId } from '@/domain/tasks';
-import { isTask, ticketType } from '@/domain/tickets';
+import { isTask } from '@/domain/tickets';
 import type { BoardTask, Story } from '@/domain/types';
 import { DesignOf } from '@/features/design-parts/DesignLinks';
 import { ItemKey } from '@/features/item-keys/ItemKey';
@@ -11,7 +11,8 @@ import { TaskFiles } from '@/features/task-files/TaskFiles';
 import { TaskRelations } from '@/features/task-relations/TaskRelations';
 import { TaskTitle } from '@/features/task-title/TaskTitle';
 import { TicketVersions } from '@/features/ticket-versions/TicketVersions';
-import { TypeIcon } from '@/features/task-type/TypeIcon';
+import { TypePicker } from '@/features/ticket-type/TypePicker';
+import { useTicketType } from '@/features/ticket-type/useTicketType';
 import { useBoardsStore } from '@/store/boards';
 import { Button, Panel, Tabs } from '@/ui';
 import { DesignPlaces } from './DesignPlaces';
@@ -30,6 +31,7 @@ const TAB_LABELS: Record<DetailsTab, string> = { overview: 'Overview', relations
 export function TaskDetails({ ticket, facts, onOpenTicket, onClose }: TaskDetailsProps) {
   const { boards } = useBoardsStore();
   const [tab, setTab] = useState<DetailsTab>('overview');
+  const typing = useTicketType(ticket);
   return (
     <Panel
       as="section"
@@ -39,7 +41,7 @@ export function TaskDetails({ ticket, facts, onOpenTicket, onClose }: TaskDetail
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
             <span className="flex items-center gap-1.5">
-              <TypeIcon type={ticketType(ticket)} />
+              <TypePicker iconOnly {...typing} />
               <ItemKey value={ticket.key} />
             </span>
             <ProjectLabel projectId={ticketProjectId(ticket, boards)} />

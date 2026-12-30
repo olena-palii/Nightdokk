@@ -5,6 +5,7 @@ export interface SelectProps<T extends string> extends SelectButtonProps {
   onChange: (value: T) => void;
   options: readonly SelectOption<T>[];
   variant?: 'field' | 'quiet';
+  iconOnly?: boolean;
 }
 
 export function Select<T extends string>({ value, onChange, options, variant = 'field', ...rest }: SelectProps<T>) {

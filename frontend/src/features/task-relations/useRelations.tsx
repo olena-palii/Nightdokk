@@ -106,7 +106,7 @@ function useTaskOnlyRelations({ ofTicket, ofIssue }: Rows) {
         about: `Solved when ${task.key} is done.`,
         hint: `The issue is solved when ${task.key} is done.`,
         rows: issues.filter(({ taskIds }) => taskIds.includes(task.id)).map(ofIssue),
-        add: linkIssue,
+        ...(task.type === 'bug' ? { add: linkIssue } : {}),
         remove: { label: (key) => `Unlink ${key}`, run: (id) => unlinkIssueTask(id, task.id) },
       },
       {

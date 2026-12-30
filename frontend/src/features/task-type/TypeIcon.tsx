@@ -8,13 +8,19 @@ const LOOKS: Record<TicketType, { label: string; icon: LucideIcon; look: string 
   bug: { label: 'Bug', icon: Bug, look: 'bg-danger-soft text-danger-text' },
 };
 
-export function TypeIcon({ type = 'task', className }: { type?: TicketType | undefined; className?: string }) {
+interface TypeIconProps {
+  type?: TicketType | undefined;
+  title?: string | undefined;
+  className?: string;
+}
+
+export function TypeIcon({ type = 'task', title, className }: TypeIconProps) {
   const { label, icon: Icon, look } = LOOKS[type];
   return (
     <span
       role="img"
       aria-label={label}
-      title={label}
+      title={title ?? label}
       className={cx('inline-grid size-5.5 shrink-0 place-items-center rounded-badge', look, className)}>
       <Icon size={14} aria-hidden />
     </span>

@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { priorities, type Priority } from '@/domain/priority';
+import { taskTypes, type TicketType } from '@/domain/types';
 import { StatusPicker } from '@/features/task-status/StatusPicker';
+import { TypePicker } from '@/features/ticket-type/TypePicker';
 import { ItemKey, KeyList } from '@/features/item-keys/ItemKey';
 import { IssueTaskLinker } from '@/features/issue-task-link/IssueTaskLinker';
 import { TaskDetails } from '@/features/task-details/TaskDetails';
@@ -24,6 +26,20 @@ const accept = () => true;
 function PriorityDemo({ initial }: { initial: Priority | null }) {
   const [priority, setPriority] = useState(initial);
   return <PriorityPicker priority={priority} taskTitle={`Demo ${initial ?? 'none'}`} onChange={setPriority} />;
+}
+
+function TypeDemo({ initial, iconOnly = false }: { initial: TicketType; iconOnly?: boolean }) {
+  const [type, setType] = useState(initial);
+  return (
+    <TypePicker
+      iconOnly={iconOnly}
+      type={type}
+      types={['task', 'bug', 'story']}
+      fixedBecause={null}
+      title={`Demo ${initial}`}
+      onChange={setType}
+    />
+  );
 }
 
 function OpenTicketDemo() {
@@ -70,6 +86,16 @@ export function TaskKeysGalleryPage() {
             <PriorityDemo initial={priority} />
           </Example>
         ))}
+      </Section>
+      <Section title="Type">
+        {([...taskTypes, 'story'] as const).map((type) => (
+          <Example key={type} title={type}>
+            <TypeDemo initial={type} />
+          </Example>
+        ))}
+        <Example title="icon only">
+          <TypeDemo iconOnly initial="bug" />
+        </Example>
       </Section>
       <Section title="Status">
         <Example title="Can move">

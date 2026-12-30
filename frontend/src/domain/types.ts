@@ -408,7 +408,8 @@ export interface TaskComment {
   checked?: boolean;
 }
 
-export type TaskType = 'task' | 'bug';
+export const taskTypes = ['task', 'bug'] as const;
+export type TaskType = (typeof taskTypes)[number];
 
 export type TicketType = TaskType | 'story';
 

@@ -246,6 +246,33 @@ describe('task details', () => {
     expect(screen.queryByRole('region', { name: 'Tasks: Without a story' })).not.toBeInTheDocument();
   });
 
+  it('turns a task into a story only after it leaves its own story', () => {
+    renderBoard('brd-1');
+    const title = 'Audit container mount exclusions';
+    const pane = () => within(screen.getByRole('region', { name: `Details of ${title}` }));
+    const toStory = () => chooseValue(pane().getByRole('combobox', { name: `Type of ${title}` }), 'story');
+    openRelations(title);
+    fireEvent.click(pane().getByRole('combobox', { name: `Type of ${title}` }));
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Task', 'Bug']);
+    fireEvent.keyDown(pane().getByRole('combobox', { name: `Type of ${title}` }), { key: 'Escape' });
+    fireEvent.click(pane().getByRole('button', { name: 'Take ND-27 out of ND-25' }));
+    toStory();
+    expect(screen.getByRole('region', { name: `Story: ${title}` })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: title })).not.toBeInTheDocument();
+    expect(pane().getByText('No tasks yet')).toBeInTheDocument();
+  });
+
+  it('offers to link an issue on a bug, not on a task', () => {
+    renderBoard('brd-2');
+    const kinds = (title: string) => {
+      const details = openRelations(title);
+      fireEvent.click(within(details).getByRole('combobox', { name: 'Kind of relation' }));
+      return screen.getAllByRole('option').map((option) => option.textContent);
+    };
+    expect(kinds('Show account names in transfers')).toEqual(['Part of', 'Depends on', 'Blocks', 'Related to']);
+    expect(kinds('Fix rounding on multi-currency statement exports')).toContain('Fixes issue');
+  });
+
   it('changes the status from the details, and never offers Ready to a task that waits', () => {
     renderBoard('brd-2');
     const title = 'Fix rounding on multi-currency statement exports';
