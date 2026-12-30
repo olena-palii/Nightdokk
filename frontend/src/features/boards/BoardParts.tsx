@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import type { Board, BoardTask, Story } from '@/domain/types';
 import { EmptyState, Panel } from '@/ui';
 import type { useBoardCards } from '@/features/board-cards/useBoardCards';
+import { PriorityPicker } from '@/features/task-priority/PriorityPicker';
+import { StatusPicker } from '@/features/task-status/StatusPicker';
 import { FlatColumns } from '@/features/board-layouts/FlatColumns';
 import { StoryGrid } from '@/features/board-layouts/StoryGrid';
 import type { LanesProps } from '@/features/board-layouts/layout';
@@ -9,7 +11,7 @@ import { BoardList } from '@/features/board-list/BoardList';
 import { PriorityGrid } from '@/features/board-priorities/PriorityGrid';
 import { BoardTimeline } from '@/features/board-timeline/BoardTimeline';
 import type { BoardView } from '@/features/board-views/BoardViewButtons';
-import { TaskCard } from '@/features/task-card/TaskCard';
+import { TaskCard, TaskOwner } from '@/features/task-card/TaskCard';
 
 export interface BoardTasksProps extends Omit<LanesProps, 'renderCard'> {
   board: Board;
@@ -44,4 +46,15 @@ export function BoardTasks({ board, view, stories, storyById, getCardProps, ...p
     timeline: () => <BoardTimeline items={visibleTasks.map(getCardProps)} columnOf={props.columnOf} />,
   };
   return views[view]();
+}
+
+export function TaskFacts({ task, getCardProps }: Pick<BoardTasksProps, 'getCardProps'> & { task: BoardTask }) {
+  const card = getCardProps(task);
+  return (
+    <>
+      <StatusPicker {...card} taskTitle={task.title} />
+      <PriorityPicker priority={task.priority} taskTitle={task.title} onChange={card.onPriorityChange} />
+      <TaskOwner {...card} />
+    </>
+  );
 }

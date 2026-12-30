@@ -160,7 +160,6 @@ export const pageStates: PageState[] = [
     name: 'Boards, task details',
     route: 'boards',
     open: (page) => page.getByRole('button', { name: 'Add Playwright visual smoke test', exact: true }).click(),
-    modal: true,
   },
   { name: 'Run with a plan to approve', route: 'run/run-123/chat' },
   { name: 'Managers', route: 'managers' },

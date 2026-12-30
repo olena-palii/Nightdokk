@@ -363,6 +363,28 @@ describe('BoardsView', () => {
     expect(screen.queryByRole('button', { name: 'Planning' })).not.toBeInTheDocument();
   });
 
+  it('closes the open task when you go to another board, and does not open it again when you come back', () => {
+    function TwoBoards() {
+      const [boardId, setBoardId] = useState('brd-1');
+      return <BoardsView boardId={boardId} onSelectBoard={setBoardId} onOpenRun={vi.fn()} />;
+    }
+    render(
+      <PrototypeStoreProvider>
+        <TwoBoards />
+      </PrototypeStoreProvider>,
+    );
+    const pane = () => screen.queryByRole('region', { name: 'Details of Add Playwright visual smoke test' });
+    fireEvent.click(screen.getByRole('button', { name: 'Add Playwright visual smoke test' }));
+    expect(pane()).toBeInTheDocument();
+    const [first, second] = screen.getAllByRole('tab', { name: /./ });
+    if (!first || !second) throw new Error('The mocks need two boards');
+    fireEvent.click(second);
+    expect(pane()).not.toBeInTheDocument();
+    fireEvent.click(first);
+    expect(screen.getByRole('button', { name: 'Add Playwright visual smoke test' })).toBeInTheDocument();
+    expect(pane()).not.toBeInTheDocument();
+  });
+
   it('creates another board in the same project', () => {
     function CreateHarness() {
       const [boardId, setBoardId] = useState('brd-2');

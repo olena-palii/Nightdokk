@@ -3,11 +3,12 @@ import { priorities, type Priority } from '@/domain/priority';
 import { ItemKey, KeyList } from '@/features/item-keys/ItemKey';
 import { IssueTaskLinker } from '@/features/issue-task-link/IssueTaskLinker';
 import { DependencyEditor } from '@/features/task-dependencies/DependencyEditor';
-import { TaskDetailsDialog } from '@/features/task-details/TaskDetailsDialog';
+import { TaskDetails } from '@/features/task-details/TaskDetails';
 import { PriorityPicker } from '@/features/task-priority/PriorityPicker';
 import { PriorityBadge } from '@/features/priority-badge/PriorityBadge';
 import { PrototypeStoreProvider } from '@/prototype/store';
-import { Button, Panel } from '@/ui';
+import { useBoardsStore } from '@/store/boards';
+import { Button, HumanLabel, Panel } from '@/ui';
 import { Example, Section } from '@/gallery/chrome';
 
 const PRIORITIES: readonly (Priority | null)[] = [...priorities, null];
@@ -25,10 +26,12 @@ function PriorityDemo({ initial }: { initial: Priority | null }) {
   return <PriorityPicker priority={priority} taskTitle={`Demo ${initial ?? 'none'}`} onChange={setPriority} />;
 }
 
-function TaskDetailsDemo() {
+function OpenTaskDemo() {
+  const { tasks } = useBoardsStore();
   const [taskId, setTaskId] = useState<string | null>(null);
+  const task = tasks.find(({ id }) => id === taskId);
   return (
-    <PrototypeStoreProvider>
+    <>
       <div className="flex flex-wrap gap-2">
         <Button variant="secondary" onClick={() => setTaskId('tsk-11')}>
           Task that waits for two
@@ -37,8 +40,8 @@ function TaskDetailsDemo() {
           Task waited for, fixing an issue
         </Button>
       </div>
-      {taskId ? <TaskDetailsDialog taskId={taskId} onClose={() => setTaskId(null)} /> : null}
-    </PrototypeStoreProvider>
+      {task ? <TaskDetails key={task.id} task={task} facts={<HumanLabel />} onClose={() => setTaskId(null)} /> : null}
+    </>
   );
 }
 
@@ -112,7 +115,9 @@ export function TaskKeysGalleryPage() {
         ))}
       </Section>
       <Section title="Task details">
-        <TaskDetailsDemo />
+        <PrototypeStoreProvider>
+          <OpenTaskDemo />
+        </PrototypeStoreProvider>
       </Section>
     </div>
   );

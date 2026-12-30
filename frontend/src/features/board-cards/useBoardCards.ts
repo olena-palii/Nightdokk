@@ -11,6 +11,8 @@ import { useRunsStore } from '@/store/runs';
 import { useIssuesStore } from '@/store/issues';
 import { useLibraryStore } from '@/store/library';
 
+const COLUMNS: readonly BoardColumn[] = ['backlog', 'ready', 'doing', 'review', 'done'];
+
 export function useBoardCards({
   taskId,
   onOpenRun,
@@ -52,6 +54,8 @@ export function useBoardCards({
     onStart: () => onOpenRun(startPlanning(task.id)),
     onOpenRun,
     onOpenDetails: () => onOpenDetails(task.id),
+    moveTargets: task.work.kind === 'human' ? COLUMNS.filter((column) => canMove(task, column)) : [],
+    onMove: (column: BoardColumn) => moveTask(task.id, column),
     onPriorityChange: (priority: BoardTask['priority']) => setTaskPriority(task.id, priority),
   });
 
