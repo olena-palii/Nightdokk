@@ -57,14 +57,11 @@ export function IssueTrend({ runs }: { runs: Usage[] }) {
               <div className="chart-plot flex h-48 flex-col items-center justify-end text-style-label text-heading font-semibold">
                 <span className="column-figure mb-1 tabular-nums">{total}</span>
                 <div
+                  data-upright
                   className="chart-stack flex w-(--token-chart-column) max-w-14 flex-col-reverse overflow-hidden"
                   style={{ height: percent((0.78 * total) / peak) }}>
-                  {total > 0 && (
-                    <>
-                      <span className="chart-review" style={{ height: percent(agent / total) }} />
-                      <span className="chart-manual signal-strip" style={{ height: percent(review / total) }} />
-                    </>
-                  )}
+                  {agent > 0 && <span className="chart-review" style={{ height: percent(agent / total) }} />}
+                  {review > 0 && <span className="chart-manual signal-strip" style={{ height: percent(review / total) }} />}
                 </div>
               </div>
               <time className="mt-1.5 block text-style-caption" dateTime={end.toISOString().slice(0, 10)}>

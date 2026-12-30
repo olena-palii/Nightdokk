@@ -94,7 +94,7 @@
   --token-mast-height: 3.25rem;
   --token-mast-height-narrow: 3rem;
   --token-mast-surface: var(--token-surface-muted);
-  --token-mast-edge: none;
+  --token-mast-edge: inset 0 -1px var(--token-border);
   --token-foot-height: 3.25rem;
   --token-foot-surface: var(--token-surface-muted);
   --token-foot-edge: none;
@@ -155,14 +155,14 @@
   --token-bar-height: 0.25rem;
   --token-bar-edge: 1px;
   --token-bar-radius: 0px;
-  --token-bar-track: var(--token-border-strong);
-  --token-bar-track-height: 1px;
+  --token-bar-track: var(--token-border);
+  --token-bar-track-height: var(--token-bar-height);
 
   --token-chart-bar-scale: 1;
   --token-chart-column: 60%;
   --token-chart-spark-width: 7px;
   --token-chart-spark-gap: 3px;
-  --token-chart-stack-gap: 2px;
+  --token-chart-stack-gap: 0px;
   --token-chart-stack-radius: 0px;
   --token-chart-segment-radius: 0px;
   --token-chart-swatch-radius: 0px;

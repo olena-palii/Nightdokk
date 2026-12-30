@@ -32,6 +32,7 @@ function Column<B extends HistoryBar>({ bar, top, look, guided }: { bar: B; top:
           {guided ? <span className="bg-surface-elevated px-0.5">{look.format(bar.value)}</span> : look.format(bar.value)}
         </span>
         <span
+          data-upright
           className="chart-stack absolute bottom-0 left-1/2 flex min-h-0.5 w-(--token-chart-column) max-w-9 -translate-x-1/2 flex-col-reverse overflow-hidden"
           style={{ height }}>
           {look.fillOf(bar)}

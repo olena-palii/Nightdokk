@@ -82,6 +82,7 @@ export function SegmentedMeter({ segments, total, label, valueNow, remainderLabe
       aria-valuenow={clamped}
       aria-valuetext={summary ? `${String(clamped)}% · ${summary}` : 'No items'}
       title={summary || 'No items'}
+      data-segmented
       className={cx('level flex! w-full [--shape-radius:0px]', className)}>
       {parts.map(({ id, count, tone }) => (
         <span key={id} data-segment={id} className={SEGMENT_CLASSES[tone]} style={{ width: `${String((100 * count) / whole)}%` }} />
