@@ -30,49 +30,39 @@ Pausing a run and writing to a working agent add two more ways to stop and start
 
 - An **action** is what should happen to a session: start, reply, resume, pause, end of an answer, failure, cancel, or archive. It comes from you, from the orchestrator, or from the system itself, for example when an agent has ended its answer.
 - A **message** is the text an agent gets. Only a start, a reply, and a resume carry one.
-- A **state** is how things are with the session now. The [table below](#states) lists them.
-- A **status** is how things are with one action. The [table below](#statuses-of-an-action) lists them. States of a session start with a capital letter, statuses of an action do not.
+- A **state** says how things are now. A session has a state, and each action has one too, so the text always says which of them it means.
+  - A [session state](#session-states) is what you see on the screen, such as Working or Done.
+  - An [action state](#action-states) says how far the system is with one action, such as Waiting or Carried out.
 - The **executor** is the part of the system that carries out actions. It is not an agent.
 
-For example, you send the action "reply" with the message "use the second option". The state is Working as soon as the action is accepted.
+For example, you send the action "reply" with the message "use the second option". The action is Waiting at first, and the session is Working at once. When the container runs, the action is Carried out, and the session is still Working.
 
 ### How it works
 
-1. An action is saved in the database and is **waiting**. If it carries a message, the session is Working from then on. No container has changed yet.
-2. The executor of that session carries it out: it stops the containers that are not needed, starts one if the action needs it, and saves the new state.
-3. The action gets the status **carried out**, saved together with the state. It is no longer waiting.
+1. An action is saved in the database. Its state is Waiting. If it carries a message, the session is Working from then on. No container has changed yet.
+2. The executor of that session carries it out: it stops the containers that are not needed, starts one if the action needs it, and saves the new session state.
+3. In the same moment the action becomes Carried out.
 
-If Podman fails or the system restarts before step 3, the action is still waiting, and the executor tries again. If a start, a reply, or a resume keeps failing, the executor gives it up, and the session shows the error. Every other action is tried until it is carried out or replaced.
+If Podman fails or the system restarts before step 3, the action is still Waiting, and the executor tries again. If a start, a reply, or a resume keeps failing, it becomes Given up, and the session shows the error. Every other action is tried until it is Carried out or Replaced.
 
-A session has at most one waiting action, so nothing has to be sorted. There are four rules for the next one:
+A session has at most one action that is Waiting, so nothing has to be sorted. There are four rules for the next one:
 
 - An archive replaces any other action that waits.
 - A cancel replaces any other action that waits, except an archive.
 - A second cancel or a second archive changes nothing and is not saved. You see that the first one is still being carried out, not an error.
 - Anything else is refused, and the sender is told why. A refused action is not saved in the history, and the one that waits goes on waiting. The text of a refused message stays in the box, so that you can send it later.
 
-The database keeps every action that was accepted, in its order. This is a history, not a queue: at most one action in it is waiting, and the others are over.
+The database keeps every action that was accepted, in its order. This is a history, not a queue: at most one action in it is Waiting, and the others are over.
 
 Each session has its own executor. Sessions work at the same time and do not wait for each other. Only inside one session is everything done one after another.
 
-Example: you cancel while Podman does not answer. The cancel is saved, and the session shows that it is being cancelled. When Podman answers, the executor stops the container and saves the state Cancelled. If you restart the system in between, the result is the same.
+Example: you cancel while Podman does not answer. The cancel is saved, and the session shows that it is being cancelled. When Podman answers, the executor stops the container and saves the session state Cancelled. If you restart the system in between, the result is the same.
 
-### Statuses of an action
+### Session states
 
-| Status | What it means | Can it change? |
-|---|---|---|
-| waiting | It is accepted and not finished yet | Yes, to one of the others |
-| carried out | The executor finished it | No |
-| given up | A start, a reply, or a resume failed too often | No |
-| replaced | A cancel or an archive came before it was finished | No |
+The state of a session says what its agent does, or how its last work ended. These are the words you already see on the screen. No new one is added.
 
-A refused action has no status, because it is not saved.
-
-### States
-
-These are the words you already see on the screen. No new one is added.
-
-| State | What it means |
+| Session state | What it means |
 |---|---|
 | Working | The agent works, or your message was accepted and its container is about to start |
 | Needs you | The agent asked a question or needs a permission |
@@ -81,26 +71,42 @@ These are the words you already see on the screen. No new one is added.
 | Failed | The last work ended with an error |
 | Cancelled | You stopped the last work |
 
-A state only says how the last work ended. In every state you can write the next message, and the agent goes on in the same conversation. Nothing goes on by itself after a cancel or a failure.
+Every session state except Working only says how the last work ended. You can then write the next message, and the agent goes on in the same conversation. Nothing goes on by itself after a cancel or a failure.
 
 This is the state of one agent's session, not of a run. A run has a stage as well: a run in Review waits for your decision, and the sessions of its agents are Done at that time.
 
-### Where each action leads
+### Action states
 
-When an action is carried out, the session is saved like this in the same moment:
+The state of an action says how far the system is with it. You do not see it on the screen by itself. It belongs to one action, and a session has a history of many.
 
-| Action | The session after it |
-|---|---|
-| Start, reply, or resume | Working |
-| Pause | Paused |
-| End of an answer | Needs you if the agent asked something, else Done |
-| Failure | Failed |
-| Cancel | Cancelled |
-| Archive | Marked as archived. The state is Cancelled if the agent was working, else it stays as it was |
+| Action state | What it means | Can it change? |
+|---|---|---|
+| Waiting | It is accepted and not finished yet | Yes, to one of the others |
+| Carried out | The executor finished it | No |
+| Given up | A start, a reply, or a resume failed too often | No |
+| Replaced | A cancel or an archive came before it was finished | No |
+
+A refused action has no state, because it is not saved.
+
+### Session state after each action
+
+When an action is over, the session gets a new session state in the same moment. This table connects the two:
+
+| Action | Action state | Session state after it |
+|---|---|---|
+| Start, reply, or resume | Carried out | Working |
+| Start, reply, or resume | Given up | Failed |
+| Pause | Carried out | Paused |
+| End of an answer | Carried out | Needs you if the agent asked something, else Done |
+| Failure | Carried out | Failed |
+| Cancel | Carried out | Cancelled |
+| Archive | Carried out | Cancelled if the agent was working, else unchanged. The session is also marked as archived |
+
+A Replaced action changes nothing. The cancel or the archive that replaced it does.
 
 ### Archive
 
-Archived is not a state but a mark, and the only thing that closes a session. An archived session can be read, keeps its last state, and never comes back. To go on with its topic, start a new session.
+Archived is not a session state but a mark, and the only thing that closes a session. An archived session can be read, keeps its last session state, and never comes back. To go on with its topic, start a new session.
 
 A session can be archived at any time. The archive is an action like the others: it is saved, waits for the executor, and is carried out. If the agent is working, the executor stops it first, as with a cancel. Only then is the session archived.
 
@@ -134,18 +140,18 @@ What an agent had only inside the container, such as a program it installed or a
 |---|---|
 | Only the executor starts, stops, or removes the containers of a session | Two actions could otherwise stop and start containers at the same time |
 | Only an archive replaces a cancel, and nothing replaces an archive | You asked to stop, so an agent that finishes at that moment must not undo it |
-| A resume after a limit names the state it was decided on | You may have cancelled just before, and the agent must not start again by itself |
+| A resume after a limit names the session state it was decided on | You may have cancelled just before, and the agent must not start again by itself |
 | An action about a running agent names the container it was decided on | A late report about an old container would otherwise end the new one |
-| Before it saves a state, the executor checks that the same action still waits | You may have cancelled while it was starting a container |
+| Before it saves a session state, the executor checks that the same action is still Waiting | You may have cancelled while it was starting a container |
 | A session is Working from the moment a message is accepted, before a container starts | An agent could otherwise work in a session that is shown as over |
 | Containers are stopped before the end of an answer, a failure, or a cancel is saved | An agent could otherwise go on working in a session that is shown as over |
 | Only the one who started a session archives it | An agent does not know whether you or a review will ask for more |
-| After a restart, the executor first looks for a container with the number of the waiting action | That agent already has the message, so it must not be sent again |
+| After a restart, the executor first looks for a container with the number of the action that is Waiting | That agent already has the message, so it must not be sent again |
 | A container is created first and started in a second step | A start that Podman finishes late can still be prevented |
 | In a run, the next agent that can write starts only when the container of the previous one has stopped | Two agents could otherwise change the same files at the same time |
 | Every call to Podman has a time limit | A call that never answers would stop the executor for ever |
 
-The last two are already built.
+The last three are already built.
 
 ### Decisions
 
@@ -169,11 +175,11 @@ After every step, in the database and in Podman's list of labelled containers:
 
 1. A session has at most one running container.
 2. A container runs only in a session that is Working.
-3. Of all saved actions of a session, at most one is waiting.
-4. Once the archive of a session is carried out, no action of that session is waiting.
-5. Every accepted action is waiting, carried out, given up, or replaced.
-6. When an action is carried out, the session is saved as the table [Where each action leads](#where-each-action-leads) says.
-7. Only a start, a reply, or a resume can be given up.
+3. Of all saved actions of a session, at most one is Waiting.
+4. When the archive of a session is Carried out, no action of that session is Waiting.
+5. Every accepted action is Waiting, Carried out, Given up, or Replaced.
+6. When an action becomes Carried out or Given up, the session gets the state from the table [Session state after each action](#session-state-after-each-action).
+7. Only a start, a reply, or a resume can be Given up.
 8. If a run is Done or Cancelled, each of its sessions got an archive.
 9. A folder with project files belongs to one session, or to the sessions of one run.
 10. At most one running container can write to such a folder.
@@ -184,19 +190,19 @@ At every call to Podman:
 12. If a session already has a conversation, each new container continues that conversation.
 13. Each new container of a session gets the same folder with project files as the one before.
 14. The containers of one session are changed one at a time.
-15. The container of a Working session is stopped only if that session has a waiting action.
+15. The container of a Working session is stopped only if an action of that session is Waiting.
 
 At every change of a session:
 
 16. An archived session does not change.
 17. A session becomes Done only if its container was started.
 18. A session is archived only by the one who started it.
-19. An archive is never replaced.
-20. A cancel is replaced only by an archive.
+19. An archive never becomes Replaced.
+20. A cancel becomes Replaced only when an archive is accepted.
 
 When Podman and the database answer again and every executor has stopped working:
 
-21. No session has a waiting action.
+21. No action is Waiting.
 
 ### How they are checked
 

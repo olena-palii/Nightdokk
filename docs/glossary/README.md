@@ -32,7 +32,7 @@ One name for each concept, used in the interface, the code and the documents. A 
 | **Agent review** | The stage in which review agents examine the change. |
 | **Review** | The stage in which you decide. |
 | **Gate** | A condition in code that a run must meet to go on, and that no agent can skip. |
-| **State** | How things are with a run or a session now, such as working, paused or failed. |
+| **State** | How things are with a run, a session or an action now, such as working or failed for a session, and waiting for an action. |
 | **Reason** | Why a run needs you, such as a question, a sign-in or a limit. |
 | **Request** | A run that needs you. |
 | **Ready for review** | A run whose pull request waits only for your decision. On a board, **Ready** means a task that can start. |
