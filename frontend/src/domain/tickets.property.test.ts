@@ -9,6 +9,8 @@ const details = fc.record(
     title: fc.string({ minLength: 1 }),
     versions: fc.array(fc.record({ text: fc.string(), author: fc.string(), at: fc.string() })),
     relatedTo: fc.array(fc.uuid()),
+    files: fc.constant([new File(['text'], 'a.txt')]),
+    images: fc.constant([{ id: 'i', name: 'a.png', url: 'data:,' }]),
     comments: fc.constant([{ id: 'c', kind: 'note' as const, author: 'You', text: 'Text', createdMinAgo: 0 }]),
   },
   { requiredKeys: ['title'] },
