@@ -157,9 +157,9 @@ function useIssueRelations(task: Ticket, { ofIssues }: Rows): Relation[] {
 
 function useDependencies(ticket: Ticket, { ofTickets }: Rows): Relation[] {
   const { tickets, addTaskDependency, removeTaskDependency } = useBoardsStore();
-  const { blockersOf } = useTicketBook();
+  const { blockersOf, isDone } = useTicketBook();
   const { key, waitsFor } = ticket;
-  const ofParents = blockersOf(ticket).filter(({ id }) => !waitsFor.includes(id));
+  const ofParents = isDone(ticket) ? [] : blockersOf(ticket).filter(({ id }) => !waitsFor.includes(id));
   return [
     {
       id: 'depends-on',
