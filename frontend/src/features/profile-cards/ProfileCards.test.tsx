@@ -22,9 +22,10 @@ it('gives each profile that launched runs one card under its own name', () => {
   expect([...titles].sort()).toEqual(['Double review', 'Low cost', 'Standard']);
 });
 
-it('names the leading profile and puts two picked profiles on one radar', () => {
+it('crowns the card of the leading profile and puts two picked profiles on one radar', () => {
   show(workingRuns(INITIAL_RUNS));
-  expect(screen.getByText(/leads with/)).toHaveTextContent(/^Low cost leads with 82\.$/);
+  const crowned = screen.getAllByRole('article').filter((card) => card.querySelector('[data-emoji="👑"]'));
+  expect(crowned.map((card) => card.getAttribute('aria-label'))).toEqual(['Low cost, rank 1']);
   const [first, second] = screen.getAllByRole('button', { name: 'Compare' });
   if (!first || !second) throw new Error('Expected two scored cards');
   fireEvent.click(first);
@@ -41,9 +42,8 @@ it('gives a profile with too few finished runs a card without a score', () => {
   expect(within(screen.getByRole('article', { name: 'Low cost' })).getByText(/needs 3 to get a score/)).toBeVisible();
 });
 
-it('keeps the headline to the leader and its score, and counts the score in a hint', () => {
+it('explains how the score is counted only in a hint', () => {
   show(workingRuns(INITIAL_RUNS));
-  expect(screen.getByText(/leads with/)).not.toHaveTextContent('ahead of');
   expect(screen.queryByText(/Score is the mean/)).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'How the score is counted' }));
   const note = screen.getByRole('note', { name: 'How the score is counted' });
