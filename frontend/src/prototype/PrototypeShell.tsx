@@ -5,6 +5,7 @@ import { LibraryProvider } from '@/features/library/Library';
 import { AgentsManagerBot } from '@/features/agents-manager/AgentsManagerBot';
 import { AiLimitsBar } from '@/features/ai-limits/AiLimitsBar';
 import { BoardsManagerBot } from '@/features/boards-manager/BoardsManagerBot';
+import { DocsManagerBot } from '@/features/docs-manager/DocsManagerBot';
 import { GeneralManagerBot } from '@/features/general-manager/GeneralManagerBot';
 import { InboxManagerBot } from '@/features/inbox-manager/InboxManagerBot';
 import { KnowledgeManagerBot } from '@/features/knowledge-manager/KnowledgeManagerBot';
@@ -158,6 +159,8 @@ function PageManagerBot({ route }: { route: PrototypeRoute }) {
       return <InboxManagerBot />;
     case 'issues':
       return <PreventionManagerBot />;
+    case 'docs':
+      return <DocsManagerBot address={route} />;
     case 'knowledge':
       return <KnowledgeManagerBot activeNoteId={route.noteId} />;
     default:
