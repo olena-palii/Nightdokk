@@ -181,6 +181,22 @@ test('Full view in a window made narrow goes back to the list, not to the detail
   await expect(page).toHaveURL('/prototype.html#/agents/requests');
 });
 
+test('Full view of a manager in a window made narrow goes back to the list, not to the details', async ({ page }) => {
+  await page.setViewportSize(laptop);
+  await page.goto('/prototype.html#/managers/statement-import/overview');
+  await page.getByRole('button', { name: 'Full view' }).click();
+  await page.setViewportSize(phone);
+  await page.getByRole('button', { name: '← Back to Managers' }).click();
+  await expect(page.getByRole('tabpanel', { name: 'List of managers' })).toBeVisible();
+});
+
+test('Full view of a manager opened by a link on a phone goes back to the list', async ({ page }) => {
+  await page.setViewportSize(phone);
+  await page.goto('/prototype.html#/manager/statement-import/plan');
+  await page.getByRole('button', { name: '← Back to Managers' }).click();
+  await expect(page.getByRole('tabpanel', { name: 'List of managers' })).toBeVisible();
+});
+
 test('every tab of the narrowest details fits its width on a monitor', async ({ page }) => {
   await page.setViewportSize(monitor);
   await page.goto('/prototype.html#/agents/orchestrators/run-104/overview');

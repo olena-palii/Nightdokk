@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { pressBack } from '@/test/pressBack';
 import { PrototypeApp } from './PrototypeShell';
 
 function open(hash: string) {
@@ -276,5 +277,34 @@ describe('managers', () => {
     press('Archive the manager');
     fireEvent.click(screen.getByRole('tab', { name: 'Questions' }));
     expect(details()).toHaveTextContent('An archived manager waits for no answers.');
+  });
+
+  it('opens a manager in full view, keeps its links there, and goes back to the list', async () => {
+    open('#/managers/statement-import/overview');
+    press('Full view');
+    expect(screen.queryByRole('tabpanel', { name: 'List of managers' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Statement import', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'proof-3' })).toHaveAttribute('href', '#/manager/statement-import/proof/proof-3');
+    fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
+    await pressBack('← Back to Managers');
+    expect(list().getByRole('button', { name: 'Statement import' })).toBeInTheDocument();
+  });
+
+  it('keeps the linked proof in full view, also when a filter would hide it', () => {
+    open('#/managers/statement-import/proof');
+    press('Ready for your review');
+    expect(details().querySelector('#proof-3')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+    fireEvent.click(screen.getByRole('link', { name: 'proof-3' }));
+    press('Full view');
+    expect(window.location.hash).toBe('#/manager/statement-import/proof/proof-3');
+    expect(details().querySelector('#proof-3')).toBeInTheDocument();
+  });
+
+  it('says that there is no such manager, and leads back to the list', () => {
+    open('#/manager/unknown/overview');
+    expect(screen.getByText('There is no such manager.')).toBeInTheDocument();
+    press('← Back to Managers');
+    expect(list().getByRole('button', { name: 'Statement import' })).toBeInTheDocument();
   });
 });

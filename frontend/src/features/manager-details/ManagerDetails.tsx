@@ -1,13 +1,15 @@
+import type { ReactNode } from 'react';
 import type { Manager } from '@/domain/managers';
 import { dayHeading } from '@/domain/runDays';
 import type { ManagerTab } from '@/domain/route';
+import { FullViewContext } from '@/features/record-text/fullView';
 import { QuestionsTab } from '@/features/manager-questions/QuestionsTab';
 import { ManagerSettingsTab } from '@/features/manager-settings/ManagerSettingsTab';
 import { ProofTab } from '@/features/manager-proof/ProofTab';
 import { RecordLink } from '@/features/linked-text/LinkedText';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
 import { useBoardsStore } from '@/store/boards';
-import { Button, Panel, Glyph, Portrait, SPLIT_ROOM, Tabs, useKeptScroll, useMediaQuery, type TabItem } from '@/ui';
+import { BackRow, Button, Panel, Glyph, Portrait, SPLIT_ROOM, Tabs, useKeptScroll, useMediaQuery, type TabItem } from '@/ui';
 import { LogTab } from './LogTab';
 import { ManagerOverview } from './ManagerOverview';
 import { PlanTab } from './PlanTab';
@@ -57,15 +59,18 @@ function TabPanel(open: OpenTab) {
   );
 }
 
-interface ManagerDetailsProps extends OpenTab {
+interface OpenManager extends OpenTab {
   onTabChange: (tab: ManagerTab) => void;
-  onClose: () => void;
 }
 
-export function ManagerDetails({ manager, tab, proofId, onTabChange, onClose }: ManagerDetailsProps) {
+interface ManagerCardProps extends OpenManager {
+  titleTag: 'h1' | 'h2';
+  actions?: ReactNode;
+}
+
+function ManagerCard({ manager, tab, proofId, onTabChange, titleTag: Title, actions }: ManagerCardProps) {
   const { boards } = useBoardsStore();
   const board = boards.find((item) => item.id === manager.boardId);
-  const Title = useMediaQuery(SPLIT_ROOM) ? 'h2' : 'h1';
   return (
     <Panel as="section" aria-label={manager.name} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <header className="space-y-0.5 px-5 pt-4 pb-2">
@@ -74,9 +79,7 @@ export function ManagerDetails({ manager, tab, proofId, onTabChange, onClose }: 
             <Portrait emoji={manager.emoji} />
             <Title className="text-style-title">{manager.name}</Title>
           </div>
-          <Button variant="ghost" size="sm" className="no-split:hidden" onClick={onClose} aria-label="Close manager details">
-            Close
-          </Button>
+          {actions}
         </div>
         <p className="run-meta">
           {manager.projectId ? <ProjectLabel projectId={manager.projectId} /> : <span>All projects</span>}
@@ -91,5 +94,35 @@ export function ManagerDetails({ manager, tab, proofId, onTabChange, onClose }: 
       <Tabs label="Manager details" tabs={tabsOf(manager)} value={tab} onChange={onTabChange} className="shrink-0 px-3" />
       <TabPanel key={`${manager.id}-${tab}`} manager={manager} tab={tab} proofId={proofId} />
     </Panel>
+  );
+}
+
+export function ManagerDetails({ onClose, onOpenFullView, ...card }: OpenManager & { onClose: () => void; onOpenFullView: () => void }) {
+  return (
+    <ManagerCard
+      {...card}
+      titleTag={useMediaQuery(SPLIT_ROOM) ? 'h2' : 'h1'}
+      actions={
+        <div className="flex shrink-0 items-center gap-1 no-split:hidden">
+          <Button variant="secondary" size="sm" onClick={onOpenFullView}>
+            Full view
+          </Button>
+          <Button variant="ghost" size="sm" onClick={onClose} aria-label="Close manager details">
+            Close
+          </Button>
+        </div>
+      }
+    />
+  );
+}
+
+export function ManagerFullView({ backLabel, onBack, ...card }: OpenManager & { backLabel: string; onBack: () => void }) {
+  return (
+    <FullViewContext value>
+      <section aria-label="Manager" className="flex h-full min-h-0 flex-col">
+        <BackRow destination={backLabel} onBack={onBack} />
+        <ManagerCard {...card} titleTag="h1" />
+      </section>
+    </FullViewContext>
   );
 }

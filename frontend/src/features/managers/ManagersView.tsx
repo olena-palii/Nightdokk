@@ -15,6 +15,7 @@ export interface ManagersViewProps {
   tab: ManagerTab;
   proofId?: string;
   onOpen: (managerId: string | null, tab: ManagerTab) => void;
+  onOpenFullView: (managerId: string, tab: ManagerTab, proofId: string | undefined) => void;
 }
 
 type ListTab = 'active' | 'archived';
@@ -32,7 +33,7 @@ function emptyMessage(listTab: ListTab, term: string): string {
   return listTab === 'archived' ? 'No archived managers in this project.' : 'No managers in this project yet.';
 }
 
-export function ManagersView({ back, managerId, tab, proofId, onOpen }: ManagersViewProps) {
+export function ManagersView({ back, managerId, tab, proofId, onOpen, onOpenFullView }: ManagersViewProps) {
   const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState('');
   const [chosenTab, setChosenTab] = useState<ListTab>('active');
@@ -100,6 +101,7 @@ export function ManagersView({ back, managerId, tab, proofId, onOpen }: Managers
               proofId={proofId}
               onTabChange={(next) => onOpen(shown.id, next)}
               onClose={() => showList(listTab)}
+              onOpenFullView={() => onOpenFullView(shown.id, tab, proofId)}
             />
           ) : null
         }

@@ -43,3 +43,11 @@ test('on a low screen the list and the details scroll apart, and the header of t
   await expect(close).toBeInViewport();
   await expect(page.getByRole('heading', { level: 1, name: 'Managers' })).toBeInViewport();
 });
+
+test('in full view the tabs stay while the text scrolls', async ({ page }) => {
+  await page.setViewportSize({ width: laptop.width, height: 420 });
+  await page.goto('/prototype.html#/manager/statement-import/questions');
+  await page.getByRole('button', { name: 'Send answers' }).scrollIntoViewIfNeeded();
+  await expect(page.getByRole('button', { name: 'Send answers' })).toBeInViewport();
+  await expect(page.getByRole('tab', { name: 'Overview' })).toBeInViewport();
+});

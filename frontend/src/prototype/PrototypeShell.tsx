@@ -45,7 +45,7 @@ function scrollResetKey(route: PrototypeRoute): string {
 }
 
 function mainClass(route: PrototypeRoute): string {
-  if (showsRuns(route) || route.page === 'managers') {
+  if (showsRuns(route) || route.page === 'managers' || route.page === 'manager') {
     return 'h-full w-full p-3 lg:px-6 lg:py-3';
   }
   if (route.page === 'blind-tests' && route.view === 'test') {

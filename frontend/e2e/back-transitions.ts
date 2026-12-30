@@ -88,6 +88,8 @@ export const backTransitions: Transition[] = [
   { from: 'managers/run-reliability/overview', leave: link(/^A container sees only/), to: 'designs', back: 'Managers' },
   { from: 'designs/note-34', leave: link('Run reliability'), to: 'managers', back: 'Designs' },
   { from: 'managers/run-reliability/plan', leave: link('ND-26'), to: 'boards', back: 'Managers' },
+  { from: 'managers/statement-import/questions', leave: button('Full view'), to: 'manager', back: 'Managers' },
+  { from: 'manager/statement-import/plan', leave: link('GC-6'), to: 'boards', back: 'Manager' },
   {
     from: 'managers/statement-import/proof',
     open: (page) => page.locator('pre[data-highlighted="true"]').first().waitFor(),

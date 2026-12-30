@@ -41,6 +41,7 @@ export type PrototypeRoute =
   | { page: 'stages'; stageKey: null; profile?: string }
   | { page: 'stages'; stageKey: string; version?: string }
   | { page: 'managers'; managerId: string | null; tab: ManagerTab; proofId?: string }
+  | { page: 'manager'; managerId: string; tab: ManagerTab; proofId?: string }
   | { page: 'library'; name: null }
   | { page: 'library'; name: string; version?: string; preventionTag?: string }
   | { page: 'projects' }
@@ -129,6 +130,11 @@ const routeParsers = new Map<string, (parts: RouteParts) => PrototypeRoute>([
       a ? { page: 'library', name: a, version: b === 'main' ? undefined : b, preventionTag: c } : { page: 'library', name: null },
   ],
   ['managers', ([a, ...rest]) => ({ page: 'managers', managerId: a || null, ...openedManager(rest) })],
+  [
+    'manager',
+    ([a, ...rest]) =>
+      a ? { page: 'manager', managerId: a, ...openedManager(rest) } : { page: 'managers', managerId: null, tab: 'overview' },
+  ],
   ['projects', () => ({ page: 'projects' })],
   [
     'docs',
@@ -198,6 +204,7 @@ const routeFormatters: { [P in PrototypeRoute['page']]: (route: RouteOf<P>) => (
       ? ['library']
       : ['library', route.name, route.version ?? (route.preventionTag ? 'main' : null), route.preventionTag ?? null],
   managers: (route) => (route.managerId === null ? ['managers'] : ['managers', route.managerId, route.tab, route.proofId ?? null]),
+  manager: (route) => ['manager', route.managerId, route.tab, route.proofId ?? null],
   projects: () => ['projects'],
   docs: ({ projectId, branch, path }) => {
     if (projectId === null) return ['docs'];
@@ -244,6 +251,7 @@ function definitionParent(route: RouteOf<'library'>): PrototypeRoute {
 }
 
 function listRoute(route: PrototypeRoute): PrototypeRoute | null {
+  if (route.page === 'manager') return { ...route, page: 'managers' };
   if (route.page === 'designs' && route.designId !== null) return { page: 'designs', designId: null };
   if (route.page === 'blind-tests' && route.view !== 'list') return { page: 'blind-tests', view: 'list' };
   if (route.page === 'experiments' && route.experimentId) return { page: 'experiments' };
@@ -265,6 +273,7 @@ const PAGE_LABELS: Record<Exclude<PrototypeRoute['page'], 'issues'>, string> = {
   run: 'Run',
   stages: 'Agent setup',
   managers: 'Managers',
+  manager: 'Manager',
   library: 'Agents & Skills',
   projects: 'Projects',
   docs: 'Project docs',
@@ -297,6 +306,8 @@ function openedItem(route: PrototypeRoute): string | null | undefined {
       return route.name;
     case 'experiments':
       return route.experimentId;
+    case 'manager':
+      return route.managerId;
     case 'designs':
       return route.designId;
     case 'issues':
