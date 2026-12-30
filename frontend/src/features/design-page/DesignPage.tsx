@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Design } from '@/domain/designs';
+import { isClosed, type Design } from '@/domain/designs';
 import { currentVersion, textOf } from '@/domain/designText';
 import { ClosingNote } from '@/features/design-steps/ClosingNote';
 import { DesignSteps } from '@/features/design-steps/DesignSteps';
@@ -37,7 +37,7 @@ export function DesignPage({ design, place, backLabel, onBack }: DesignPageProps
       <BackRow destination={backLabel} onBack={onBack} />
       <PageHeader title={design.title} />
       <DesignFacts design={design} />
-      <DesignPlaceField design={design} />
+      <DesignPlaceField key={isClosed(design) ? 'closed' : 'open'} design={design} />
       <DesignSteps design={design} onTalk={() => setTalking(true)} />
       <DesignTalk design={design} open={talking} onOpenChange={setTalking} />
       <ApprovalPanel design={design} onCompare={showChanges} />

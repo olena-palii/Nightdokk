@@ -507,6 +507,22 @@ it('keeps the reason of a cancelled idea, and brings the idea back', () => {
   expect(screen.getByRole('button', { name: 'Start discussion' })).toBeVisible();
 });
 
+it('closes the form for the place when the design is cancelled, and keeps it closed after Reopen', () => {
+  open('#/designs/note-34');
+  const place = () => within(screen.getByRole('group', { name: 'Place of the design' }));
+  const key = () => place().queryByRole('textbox', { name: 'Key of a board or a ticket' });
+  fireEvent.click(place().getByRole('button', { name: 'Change' }));
+  expect(key()).toBeVisible();
+  click('Cancel design');
+  const dialog = within(screen.getByRole('dialog'));
+  fireEvent.change(dialog.getByRole('textbox', { name: 'Why it was cancelled' }), { target: { value: 'Later.' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancel design' }));
+  expect(key()).not.toBeInTheDocument();
+  click('Reopen');
+  expect(key()).not.toBeInTheDocument();
+  expect(place().getByRole('button', { name: 'Choose' })).toBeVisible();
+});
+
 it('moves the text and the picture of an inbox note into the idea', () => {
   stubObjectUrls();
   open('#/inbox');
