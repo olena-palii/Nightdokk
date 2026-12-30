@@ -33,11 +33,6 @@ export interface UnscoredCard<A extends string> extends CardBase<A> {
 
 export type ScoreCard<A extends string> = ScoredCard<A> | UnscoredCard<A>;
 
-export type Verdict<A extends string> =
-  | { kind: 'none' }
-  | { kind: 'tie'; groups: readonly A[]; score: number }
-  | { kind: 'leader'; group: A; score: number; margin: number | null; runnersUp: readonly A[] };
-
 export function overallScore(comparison: GroupShares): number | null {
   const shares = comparison.shares.flatMap(({ share }) => (share === null ? [] : [share]));
   return shares.length === 0 ? null : Math.round((100 * shares.reduce((sum, share) => sum + share, 0)) / shares.length);
@@ -102,15 +97,4 @@ export function scoreCards<A extends string>(runs: readonly Run[], groupOf: (run
     };
   });
   return [...cards, ...tooFew.map(({ group, finished }): UnscoredCard<A> => ({ ...base(group, finished), kind: 'too_few' }))];
-}
-
-export function verdict<A extends string>(cards: readonly ScoreCard<A>[]): Verdict<A> {
-  const scored = cards.filter((card): card is ScoredCard<A> => card.kind === 'scored');
-  const [first] = scored;
-  if (!first) return { kind: 'none' };
-  const top = scored.filter((card) => card.score === first.score);
-  if (top.length > 1) return { kind: 'tie', groups: top.map((card) => card.group), score: first.score };
-  const next = scored[1];
-  const runnersUp = next ? scored.filter((card) => card.score === next.score).map((card) => card.group) : [];
-  return { kind: 'leader', group: first.group, score: first.score, margin: next ? first.score - next.score : null, runnersUp };
 }

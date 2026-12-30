@@ -101,15 +101,20 @@ describe('page icons and the agent icon', () => {
     expect(agentIcons(banner)).toBe(0);
   });
 
-  it.each(PAGES_WITH_CHAT)('shows the chosen manager in the footer, the drawer head and its messages on %s', (hash) => {
-    window.location.hash = hash;
-    render(<PrototypeApp />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open Statement import · Manager' }));
-    fireEvent.click(screen.getByRole('combobox', { name: 'Manager to talk to' }));
-    fireEvent.click(screen.getByRole('option', { name: /^Run reliability/ }));
-    expect(emojisOf(screen.getByRole('button', { name: 'Open Run reliability · Manager' }))).toEqual(['🛟']);
-    expect(emojisOf(screen.getByRole('dialog', { name: 'Run reliability · Manager' }))).toEqual(['🛟', '🛟']);
-  });
+  it.each(PAGES_WITH_CHAT)(
+    'shows the chosen manager in the footer and the drawer head, and the agent icon at its messages on %s',
+    (hash) => {
+      window.location.hash = hash;
+      render(<PrototypeApp />);
+      fireEvent.click(screen.getByRole('button', { name: 'Open Statement import · Manager' }));
+      fireEvent.click(screen.getByRole('combobox', { name: 'Manager to talk to' }));
+      fireEvent.click(screen.getByRole('option', { name: /^Run reliability/ }));
+      expect(emojisOf(screen.getByRole('button', { name: 'Open Run reliability · Manager' }))).toEqual(['🛟']);
+      const chat = screen.getByRole('dialog', { name: 'Run reliability · Manager' });
+      expect(emojisOf(chat)).toEqual(['🛟']);
+      expect(agentIcons(chat)).toBe(1);
+    },
+  );
 
   it('lists every page of the registry in the Map', () => {
     expect([...WORKSPACE_PAGES].sort()).toEqual(Object.values({ ...MAP_ENTRIES, ...ONLY_ON_MAP }).sort());
