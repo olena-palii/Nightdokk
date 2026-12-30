@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import type { ActionRule, ManagerProfile } from '@/domain/managers';
 import { DefinitionLink } from '@/features/definition-link/DefinitionLink';
-import { RecordLink } from '@/features/linked-text/LinkedText';
 import { ActionRuleField, MAX_RUNS, MaxRunsField, RUN_ASKS, RunAsksField, SkillField } from '@/features/manager-settings/SettingField';
+import { ProfileLink } from '@/features/orchestrator-profiles/ProfileLink';
 import { AgentEditor } from '@/features/stage-steps/StageStepList';
 import { useProfilesStore } from '@/store/profiles';
 import { Panel } from '@/ui';
@@ -75,7 +75,7 @@ function RoutingBlock({ profile: { routingSkill }, update }: BlockProps) {
             label: routingSkill ? 'When no rule fits' : 'Every task gets',
             value: (
               <>
-                The default profile, now <RecordLink to={{ page: 'stages', stageKey: null }}>{orchestratorDefault}</RecordLink>
+                The default profile, now <ProfileLink profile={orchestratorDefault} />
               </>
             ),
           },

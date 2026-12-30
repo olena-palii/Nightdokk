@@ -225,9 +225,24 @@ describe('managers', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
     expect(screen.getByRole('combobox', { name: 'Model' })).toHaveAttribute('data-value', 'claude-opus');
     expect(screen.getByRole('combobox', { name: 'When a run asks' })).toHaveAttribute('data-value', 'leave');
+    press('Create new');
+    const dialog = within(screen.getByRole('dialog', { name: 'New manager' }));
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Name' }), { target: { value: 'Phone layout' } });
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Goal' }), { target: { value: 'Every page fits a phone.' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Create manager' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
+    expect(screen.getByRole('region', { name: 'Phone layout' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Model' })).toHaveAttribute('data-value', 'claude-sonnet');
+    expect(screen.getByRole('combobox', { name: 'When a run asks' })).toHaveAttribute('data-value', 'leave');
   });
 
-  it('shows the setup of managers beside that of orchestrators, and says when there is no such profile', () => {
+  it('says when there is no such profile of managers', () => {
+    open('#/manager-setup/unknown');
+    expect(screen.getByText('There is no such manager profile.')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Manager profile' })).toBeNull();
+  });
+
+  it('shows the setup of managers beside that of orchestrators', () => {
     open('#/stages');
     fireEvent.click(screen.getByRole('tab', { name: 'Managers' }));
     expect(screen.getByRole('heading', { name: 'Manager setup', level: 1 })).toBeInTheDocument();
