@@ -9,18 +9,20 @@ export interface VisibleArea {
   top: number;
   bottom: number;
   height: number;
+  width: number;
 }
 
 export function visibleArea(): VisibleArea {
   const layout = layoutHeight();
   const seen = window.visualViewport;
   const height = seenHeight();
+  const width = window.innerWidth;
   if (!seen || layout - height < KEYBOARD_PX) {
     const room = layout - expectedKeyboard();
-    return { top: 0, bottom: room, height: room };
+    return { top: 0, bottom: room, height: room, width };
   }
   const top = seen.scale > ZOOMED ? 0 : Math.round(Math.min(Math.max(seen.offsetTop, 0), layout - height));
-  return { top, bottom: top + height, height };
+  return { top, bottom: top + height, height, width };
 }
 
 export function rowsThatFit(maxRows: number, lineHeight: number): number {

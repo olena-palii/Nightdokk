@@ -35,7 +35,7 @@ const MIN_ROOM_PX = 176;
 
 function clippedBy(anchor: HTMLElement): DOMRect {
   const area = visibleArea();
-  let box = new DOMRect(0, area.top, window.innerWidth, area.height);
+  let box = new DOMRect(0, area.top, area.width, area.height);
   for (let node = anchor.parentElement; node; node = node.parentElement) {
     const { overflowX, overflowY } = getComputedStyle(node);
     if (overflowX === 'visible' && overflowY === 'visible') continue;
@@ -60,11 +60,11 @@ function place(anchor: HTMLElement, popover: HTMLElement | null, align: 'start' 
   const above = rect.top - area.top - EDGE_PX - GAP_PX;
   const wanted = popover?.scrollHeight ?? MAX_HEIGHT_PX;
   const up = below < Math.min(wanted, MIN_ROOM_PX) && above > below;
-  const width = Math.min(popover?.offsetWidth ?? rect.width, window.innerWidth - 2 * EDGE_PX);
+  const width = Math.min(popover?.offsetWidth ?? rect.width, area.width - 2 * EDGE_PX);
   const left = align === 'end' ? rect.right - width : rect.left;
   return {
-    left: Math.max(EDGE_PX, Math.min(left, window.innerWidth - width - EDGE_PX)),
-    maxWidth: window.innerWidth - 2 * EDGE_PX,
+    left: Math.max(EDGE_PX, Math.min(left, area.width - width - EDGE_PX)),
+    maxWidth: area.width - 2 * EDGE_PX,
     maxHeight: Math.min(MAX_HEIGHT_PX * 2, up ? above : below),
     ...(matchWidth ? { minWidth: rect.width } : {}),
     ...(up ? { bottom: layoutHeight() - rect.top + GAP_PX } : { top: rect.bottom + GAP_PX }),
