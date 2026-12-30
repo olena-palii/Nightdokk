@@ -6,6 +6,8 @@ Draft of 2026-12-30, waits for approval. Nothing of it is built yet.
 
 When you cancel a session, it ends as cancelled, whatever else happens at that moment. When you answer an agent, it gets your answer once. Neither depends on whether Podman answers just then or Nightdokk restarts.
 
+## Why
+
 ### What goes wrong today
 
 A session is changed from several places: your buttons, the reader of the agent's log, the timer for stalled sessions, the resume after a limit, the cleanup of containers, and the recovery after a restart. Each stops or starts containers and saves the result itself, and each has to check what the others are doing. This has consequences you can see:
@@ -59,10 +61,6 @@ The last two are already built.
 - After a start or a reply, the session shows that it is starting. If the start fails, the error appears in the session, not as an answer to the button.
 - If Podman does not answer, the session says that it waits for it.
 
-### How it was checked
-
-A [model](../../backend/models/session_wish_model.py) tries every order in which the actions and the worker can take their steps, with failures and restarts. It found no broken guarantee, the largest search with about 2 million states. Without any one of its 14 protections it finds a broken one. It shows that the design holds, not that the code will follow it, so the code needs tests of its own.
-
 ## Guarantees
 
 Cancel:
@@ -112,3 +110,9 @@ Nothing is left over:
 - A slow reply in one session does not delay a reply in another
 - A start that failed shows its error in the session
 - No code outside the worker starts, stops, or removes a container of a session
+
+## Sources
+
+- **[Model of this design](../../backend/models/session_wish_model.py).** It tries every order in which the actions and the worker can take their steps, with failures and restarts. It found no broken guarantee, the largest search with about 2 million states. Without any one of its 14 protections it finds a broken one. It shows that the design holds, not that the code will follow it, so the code needs tests of its own.
+- **[A cancel at the same moment](../../SPEC.md#a-cancel-at-the-same-moment).** What a cancel does today in each case, and when it is refused.
+- **[T3 Code](https://github.com/pingdotgg/t3code).** It saves a command together with everything that has to follow from it, and carries that out afterwards, so a restart loses nothing. The saved wish follows the same idea.
