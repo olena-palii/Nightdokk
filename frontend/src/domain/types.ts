@@ -386,10 +386,10 @@ export interface Ticket {
   waitsFor: readonly string[];
 }
 
-export interface StatusChange {
+export interface StatusChange<Status = BoardColumn> {
   at: string;
-  from: BoardColumn | null;
-  to: BoardColumn;
+  from: Status | null;
+  to: Status;
   by: string;
   reason: string;
 }
