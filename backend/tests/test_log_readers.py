@@ -1,9 +1,11 @@
 from collections.abc import Iterator
+from pathlib import Path
 from threading import Event, Thread
 from uuid import UUID
 
 import pytest
 
+from nightdokk.adapters.podman_commands import follow_within
 from nightdokk.app.log_readers import READ_AGAIN_SECONDS, LogReaders
 from nightdokk.core.models import Session
 from nightdokk.core.ports import NodeTimeoutError
@@ -29,6 +31,34 @@ def test_a_log_that_was_cut_off_is_read_on_from_where_it_stopped(lifecycle: Life
     assert service.get_session(session.id).state is SessionState.COMPLETED
     kinds = [event.kind for event in service.events_after(session.id, 0)]
     assert kinds.count("tool_call") == 1
+
+
+def test_an_error_of_podman_takes_the_place_of_no_line(
+    lifecycle: Lifecycle, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    podman = tmp_path / "podman"
+    begins = "#!/bin/sh\necho id\necho 'a warning' >&2\n"
+    podman.write_text(f"{begins}printf wa\necho 'Error: one' >&2\necho two >&2\nexit 125\n")
+    podman.chmod(0o755)
+    waits: list[float] = []
+
+    def answer_again(seconds: float) -> None:
+        waits.append(seconds)
+        podman.write_text(f"{begins}echo wait\n")
+
+    def read_log(_: str) -> Iterator[str]:
+        return follow_within((str(podman),), None)
+
+    monkeypatch.setattr(execution, "stream_logs", read_log)
+
+    LogReaders(service, service.host.spawn, answer_again).follow(session.id, "1")
+
+    assert waits == [1]
+    assert service.get_session(session.id).state is SessionState.WAITING_INPUT
+    saved = service.artifact_directory(session.id) / "stream.jsonl"
+    assert saved.read_text(encoding="utf-8") == "id\na warning\nwait\n"
 
 
 def test_a_log_that_never_opens_fails_the_session_and_stops_its_container(

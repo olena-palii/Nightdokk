@@ -43,6 +43,10 @@ def append_pending_line(pending: Path, stream: Path, raw: bytes, checkpoint: str
         output.flush()
         os.fsync(output.fileno())
     temporary.replace(pending)
+    append_line(stream, raw)
+
+
+def append_line(stream: Path, raw: bytes) -> None:
     with open(stream, "ab", opener=open_without_symlinks) as output:
         output.write(raw)
         output.flush()
@@ -176,6 +180,9 @@ class OutputLine:
     index: int
     raw: bytes
     events: tuple[ProviderEvent, ...]
+
+    def is_surely_from_the_agent(self) -> bool:
+        return any(not isinstance(event, WarningEvent) for event in self.events)
 
 
 @dataclass(frozen=True)

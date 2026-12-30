@@ -29,6 +29,7 @@ from nightdokk.app.stream_files import (
     OutputLine,
     ReplyFile,
     UploadStore,
+    append_line,
     append_pending_line,
     new_warnings,
     recover_pending_line,
@@ -435,7 +436,6 @@ class SessionService:
                 return session, True
             if index < session.stream_line_offset:
                 return session, False
-            recover_pending_line(self.logs.pending_path(session.id), reader.stream, session)
             if full:
                 session = self._move(session, SessionState.FAILED, error=OUTPUT_FULL)
             else:
@@ -448,10 +448,17 @@ class SessionService:
         size = reader.stream.stat().st_size if reader.stream.exists() else 0
         warnings = new_warnings(line.events, self._events, reader.session_id)
         events = [event for event in line.events if not isinstance(event, WarningEvent)]
-        checkpoint = f"{session.container_id}\n{session.stream_line_offset}\n{size}\n"
-        append_pending_line(self.logs.pending_path(session.id), reader.stream, line.raw, checkpoint)
+        offset = session.stream_line_offset
+        if line.index == offset:
+            checkpoint = f"{session.container_id}\n{offset}\n{size}\n"
+            pending = self.logs.pending_path(session.id)
+            append_pending_line(pending, reader.stream, line.raw, checkpoint)
+        else:
+            append_line(reader.stream, line.raw)
+        if line.is_surely_from_the_agent():
+            offset = line.index + 1
         session = session.validated_copy(
-            stream_line_offset=line.index + 1, last_activity_at=self._clock.now()
+            stream_line_offset=offset, last_activity_at=self._clock.now()
         )
         self._sessions.update_session(session)
         written = session
