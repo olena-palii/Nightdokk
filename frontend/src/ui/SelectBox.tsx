@@ -31,7 +31,8 @@ interface SelectBoxProps<T extends string> extends SelectButtonProps {
 
 const FIELD =
   'min-w-0 border rounded-control border-border-strong bg-surface-elevated px-field-x py-field-y text-style-body text-text transition-colors hover:border-highlight-border';
-const QUIET = 'rounded-control px-1 py-0.5 text-style-caption whitespace-nowrap text-inherit font-[inherit] hover:bg-hover';
+const QUIET = 'rounded-control px-1 py-0.5 text-style-caption whitespace-nowrap text-inherit font-[inherit]';
+const QUIET_CHEVRON = 12;
 const isChosen = <T extends string>({ value, all }: BoxOption<T>, chosen: readonly T[]) => (all ? all === 'every' : chosen.includes(value));
 const TYPE_AHEAD_MS = 600;
 
@@ -235,18 +236,30 @@ function SelectTrigger({ value, shown, open, listId, active, quiet, iconOnly, tr
       aria-activedescendant={open ? `${listId}-${String(active)}` : undefined}
       className={cx(
         'touch-target inline-flex w-full cursor-pointer items-center gap-1.5 text-left disabled:cursor-not-allowed disabled:border-border disabled:text-disabled',
-        quiet ? QUIET : cx(FIELD, 'pr-8'),
+        quiet ? cx(QUIET, 'hover:bg-hover') : cx(FIELD, 'pr-8'),
         focusRing,
       )}>
       {icon}
       {iconOnly ? <span className="sr-only">{label}</span> : <OptionText label={label} note={note} />}
       <OptionTag text={tag} />
       <ChevronDown
-        size={quiet ? 12 : 14}
+        size={quiet ? QUIET_CHEVRON : 14}
         aria-hidden="true"
         className={cx('shrink-0 text-text-muted', !quiet && 'pointer-events-none absolute right-2.5')}
       />
     </button>
+  );
+}
+
+export function QuietValue({ icon, label }: Pick<SelectOption<string>, 'icon' | 'label'>) {
+  return (
+    <span className="inline-flex shrink-0 items-center">
+      <span className={cx('inline-flex items-center gap-1.5', QUIET)}>
+        {icon}
+        <OptionText label={label} note={undefined} />
+        <ChevronDown size={QUIET_CHEVRON} aria-hidden="true" className="invisible shrink-0" />
+      </span>
+    </span>
   );
 }
 

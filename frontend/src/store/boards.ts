@@ -28,7 +28,6 @@ export interface BoardsStore {
   takeOutOfStory: (taskId: string) => void;
   setRunTask: (runId: string, taskId: string | null) => void;
   assignTask: (taskId: string, assignee: TaskAssignee) => void;
-  startPlanning: (taskId: string) => string;
 }
 
 export const [useBoardsStore, provideBoards] = createSlice<BoardsStore>('boards');

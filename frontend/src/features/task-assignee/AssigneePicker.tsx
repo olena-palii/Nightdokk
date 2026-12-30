@@ -1,10 +1,9 @@
-import { Bot, User } from 'lucide-react';
 import type { TaskAssignee } from '@/domain/types';
-import { Select } from '@/ui';
+import { AgentIcon, HumanIcon, Select } from '@/ui';
 
 const ASSIGNEES = [
-  { value: 'you', label: 'You', icon: <User size={14} aria-hidden /> },
-  { value: 'agent', label: 'Agent', icon: <Bot size={14} aria-hidden /> },
+  { value: 'you', label: 'You', icon: <HumanIcon /> },
+  { value: 'agent', label: 'Agent', icon: <AgentIcon /> },
 ] as const;
 
 export interface AssigneePickerProps {
@@ -21,7 +20,7 @@ export function AssigneePicker({ assignee, taskTitle, onChange }: AssigneePicker
       value={assignee}
       options={ASSIGNEES}
       onChange={onChange}
-      className="shrink-0"
+      className="-ml-1 shrink-0 text-text-muted"
     />
   );
 }

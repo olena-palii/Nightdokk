@@ -1,4 +1,3 @@
-import { Bot } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { ticketProjectId } from '@/domain/tasks';
 import { isTask } from '@/domain/tickets';
@@ -8,7 +7,7 @@ import { DesignOf } from '@/features/design-parts/DesignLinks';
 import { TypeIcon } from '@/features/task-type/TypeIcon';
 import { ItemKey } from '@/features/item-keys/ItemKey';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
-import { TaskAgent, TaskAssigneeField, TaskLabels, type RunFileTarget } from '@/features/task-card/TaskCard';
+import { TaskLabels, TaskOwner, type RunFileTarget } from '@/features/task-card/TaskCard';
 import { DesignPlaces } from '@/features/task-details/DesignPlaces';
 import { TaskComments } from '@/features/task-comments/TaskComments';
 import { TaskDescription } from '@/features/task-description/TaskDescription';
@@ -44,15 +43,6 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function AgentName() {
-  return (
-    <span className="inline-flex items-center gap-1.5 text-style-body">
-      <Bot size={14} aria-hidden />
-      Agent
-    </span>
-  );
-}
-
 function TaskSummary({ task, card, typeField }: { task: BoardTask; card: CardProps; typeField: ReactNode }) {
   const { stories, boards } = useBoardsStore();
   const story = stories.find(({ id }) => id === task.storyId);
@@ -63,10 +53,7 @@ function TaskSummary({ task, card, typeField }: { task: BoardTask; card: CardPro
         <StatusPicker {...card} taskTitle={task.title} />
       </Fact>
       <Fact label="Assignee">
-        <div className="space-y-1">
-          <div className="flex min-h-8 items-center">{task.work.kind === 'agent' ? <AgentName /> : <TaskAssigneeField {...card} />}</div>
-          <TaskAgent {...card} />
-        </div>
+        <TaskOwner {...card} />
       </Fact>
       <Fact label="Priority">
         <PriorityPicker priority={task.priority} taskTitle={task.title} onChange={card.onPriorityChange} />

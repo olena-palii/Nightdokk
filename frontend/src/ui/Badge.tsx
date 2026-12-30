@@ -24,16 +24,6 @@ export const TONE_BLOCKS: Record<StatusTone, string> = {
   quiet: 'border-border bg-surface-elevated',
 };
 
-export const BADGE_BORDERS: Record<StatusTone, string> = {
-  attention: 'border-attention',
-  review: 'border-review',
-  danger: 'border-danger',
-  limit: 'border-limit',
-  run: 'border-info',
-  done: 'border-success',
-  quiet: 'border-border',
-};
-
 const BADGE_EDGES: Record<StatusTone, string> = {
   attention: 'border-attention/(--token-badge-edge)',
   review: 'border-review/(--token-badge-edge)',

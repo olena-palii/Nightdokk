@@ -88,7 +88,7 @@ export function BoardsView({ back, boardId, taskId, onSelectBoard, onOpenRun }: 
   const [view, setView] = useState<BoardView>('story');
   const [showArchived, setShowArchived] = useState(false);
   const [taskQuery, setTaskQuery] = useState('');
-  const { columnOf, columnDropProps, getCardProps, needsYou, tasksInColumn } = useBoardCards({
+  const { columnOf, columnDropProps, getCardProps, tasksInColumn } = useBoardCards({
     taskId,
     onOpenRun,
     onOpenDetails: openTask.open,
@@ -154,7 +154,6 @@ export function BoardsView({ back, boardId, taskId, onSelectBoard, onOpenRun }: 
           filtering={Boolean(normalizedQuery)}
           collapsedLanes={collapsedLanes}
           onToggleLane={toggleLane}
-          needsYou={needsYou}
           columnOf={columnOf}
           tasksInColumn={tasksInColumn}
           columnDropProps={columnDropProps}

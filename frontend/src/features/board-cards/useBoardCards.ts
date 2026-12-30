@@ -22,7 +22,7 @@ export function useBoardCards({
   onOpenRun: (runId: string, target?: RunFileTarget) => void;
   onOpenDetails: (taskId: string) => void;
 }) {
-  const { tasks, moveTask, assignTask, startPlanning, setTaskPriority } = useBoardsStore();
+  const { tasks, moveTask, assignTask, setTaskPriority } = useBoardsStore();
   const { runs } = useRunsStore();
   const { issues } = useIssuesStore();
   const { areasOf } = useLibraryStore();
@@ -51,7 +51,6 @@ export function useBoardCards({
     targeted: task.id === taskId,
     ...cardDragProps(task),
     onAssign: (assignee: TaskAssignee) => assignTask(task.id, assignee),
-    onStart: () => onOpenRun(startPlanning(task.id)),
     onOpenRun,
     onOpenDetails: () => onOpenDetails(task.id),
     moveTargets: task.work.kind === 'human' ? COLUMNS.filter((column) => canMove(task, column)) : [],
@@ -69,5 +68,5 @@ export function useBoardCards({
     return byPriority(columnTasks.sort((a, b) => Number(needsYou(b)) - Number(needsYou(a))));
   };
 
-  return { columnOf, columnDropProps, getCardProps, needsYou, tasksInColumn };
+  return { columnOf, columnDropProps, getCardProps, tasksInColumn };
 }

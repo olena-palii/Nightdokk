@@ -1,21 +1,9 @@
 import { useState } from 'react';
-import { FloatingChat, HumanLabel, RobotBubble, type StatusTone } from '@/ui';
+import { FloatingChat, HumanLabel, RobotBubble, SpeechBubble } from '@/ui';
 import { EmojiPicker } from '@/features/emoji-picker/EmojiPicker';
 import { Example, Section } from '@/gallery/chrome';
 
-const ROBOT_BUBBLE_DEMOS: readonly { label: string; tone: StatusTone }[] = [
-  { label: "Let's start?", tone: 'attention' },
-  { label: 'Planning', tone: 'quiet' },
-  { label: 'Answer question', tone: 'attention' },
-  { label: 'Approve plan', tone: 'attention' },
-  { label: 'Queued', tone: 'quiet' },
-  { label: 'Running', tone: 'quiet' },
-  { label: 'Needs you', tone: 'attention' },
-  { label: 'Resumes 14:30', tone: 'quiet' },
-  { label: 'Failed', tone: 'danger' },
-  { label: 'Review ready', tone: 'review' },
-  { label: 'Done', tone: 'quiet' },
-];
+const ASKS = ['Answer', 'Approve plan', 'Permission', 'Failed', 'Review ready'];
 
 function ManagerEmojiSection() {
   const [emoji, setEmoji] = useState('🏦');
@@ -23,6 +11,29 @@ function ManagerEmojiSection() {
     <Section title="Emoji of a manager">
       <EmojiPicker label="Change the emoji" value={emoji} onChange={setEmoji} />
     </Section>
+  );
+}
+
+function BubbleSections() {
+  return (
+    <>
+      <Section title="Agent of a task, with a bubble when it asks for something" className="flex-col items-stretch">
+        <div className="flex flex-wrap items-center gap-4">
+          {ASKS.map((ask) => (
+            <RobotBubble key={ask} ask={ask} onClick={() => {}} />
+          ))}
+          <RobotBubble ask={null} onClick={() => {}} />
+        </div>
+      </Section>
+
+      <Section title="Large speech bubble" className="flex-col items-stretch">
+        <SpeechBubble large>
+          <p className="text-style-body">
+            The two roundings disagree by one cent per row. I need your call on which one the export should keep.
+          </p>
+        </SpeechBubble>
+      </Section>
+    </>
   );
 }
 
@@ -67,13 +78,7 @@ export function BotManagersPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <Section title="Speaking Robot Status Bubbles" className="flex-col items-stretch">
-        <div className="flex flex-wrap items-center gap-4">
-          {ROBOT_BUBBLE_DEMOS.map((item) => (
-            <RobotBubble key={item.label} {...item} onClick={() => {}} />
-          ))}
-        </div>
-      </Section>
+      <BubbleSections />
 
       <Section title="Human Task Label">
         <HumanLabel />

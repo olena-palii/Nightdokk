@@ -42,14 +42,7 @@ function ListRow({ item, storyTitle }: { item: ListedTask; storyTitle: string | 
       </TableCell>
       <TableCell className={cx('whitespace-nowrap @min-[40rem]:w-px', STACKED_CELL)}>
         <span className="flex items-center gap-2">
-          <TaskOwner
-            task={task}
-            run={item.run}
-            column={column}
-            onAssign={item.onAssign}
-            onOpenRun={item.onOpenRun}
-            onStart={item.onStart}
-          />
+          <TaskOwner task={task} run={item.run} column={column} onAssign={item.onAssign} onOpenRun={item.onOpenRun} />
         </span>
       </TableCell>
     </TableRow>
