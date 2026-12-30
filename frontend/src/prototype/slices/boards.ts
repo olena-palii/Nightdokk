@@ -78,7 +78,8 @@ function useBoardActions({ runs, boards, tickets, nextKey, setBoards, setTickets
     (taskId: string, column: BoardColumn) =>
       setTickets((previous) => {
         const task = previous.find(({ id }) => id === taskId);
-        if (!task || ticketBook(previous, runs).moveRefusal(task, column) !== null) return previous;
+        const { columnOf, moveRefusal } = ticketBook(previous, runs);
+        if (!task || columnOf(task) === column || moveRefusal(task, column) !== null) return previous;
         return updateById(previous, taskId, (ticket) => withoutAgent(ticket, { kind: 'human', column }));
       }),
     [runs, setTickets],

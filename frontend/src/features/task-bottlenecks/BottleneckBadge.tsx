@@ -16,10 +16,10 @@ export function BottleneckBadge({ count }: { count: number }) {
 
 export function RunBottleneckBadge({ runId }: { runId: string }) {
   const { tickets } = useBoardsStore();
-  const { isDone } = useTicketBook();
+  const { isDone, blocksNobody } = useTicketBook();
   const linked = tickets.find((task) => runIdsOf(task).includes(runId));
   if (!linked) return null;
-  if (isDone(linked)) return null;
+  if (blocksNobody(linked)) return null;
   const count = blockedTaskCount(linked.id, tickets, isDone);
   return <BottleneckBadge count={count} />;
 }
