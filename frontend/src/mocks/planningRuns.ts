@@ -1,4 +1,4 @@
-import { withPlan } from "@/domain/planning";
+import { questionTitle, withPlan } from "@/domain/planning";
 import type { Run, TaskPlan } from "@/domain/types";
 import { createRun } from "./createRun";
 import { nextPlan } from "./planner";
@@ -17,7 +17,8 @@ const PLANNED: readonly { id: string; title: string; branch: string; minutesAgo:
 
 export const PLANNING_RUNS: Run[] = PLANNED.map(({ id, title, branch, minutesAgo, plan }) => ({
   ...withPlan(
-    createRun({
+    {
+      ...createRun({
       id, title, branch,
       projectId: "orbit-audio",
       model: "claude-sonnet", modelVersion: "5.6", effort: "medium",
@@ -25,10 +26,15 @@ export const PLANNING_RUNS: Run[] = PLANNED.map(({ id, title, branch, minutesAgo
       stage: "reproduce",
       now: "Preparing the plan",
       review: { summary: "I ask until the task is clear, then write the plan for you to approve.", criteria: [], blocks: [] },
-    }),
+        elapsedSec: 120,
+      }),
+      events: plan.answers.flatMap(({ question, answer }) => [
+        { atMin: 1, kind: "ask" as const, label: questionTitle(question) },
+        { atMin: 2, kind: "reply" as const, label: `You replied: ${answer}` },
+      ]),
+    },
     plan,
     "10:30:00",
   ),
   updatedMinAgo: minutesAgo,
-  elapsedSec: 120,
 }));

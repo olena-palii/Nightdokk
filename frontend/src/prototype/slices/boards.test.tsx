@@ -64,6 +64,20 @@ it('starts a run that plans with you, and queues it without the skipped stage on
   expect(approved?.steps.map(({ stage }) => stage)).not.toContain('reproduce');
 });
 
+it('reports every step of the plan and keeps its questions and your replies in the history of the run', () => {
+  const store = renderStore();
+  let runId = '';
+  act(() => void (runId = store().startPlanning('tsk-7')));
+  const report = () => runOfTask(store(), 'tsk-7')?.report;
+  expect(report()).toBe('I need an answer from you before I can write the plan.');
+  act(() => store().replyToRun(runId, 'B) Feature'));
+  act(() => store().replyToRun(runId, 'A) Automated tests only'));
+  expect(report()).toBe('The plan is ready. I start when you approve it.');
+  act(() => store().approvePlan(runId));
+  expect(report()).toBe('You approved the plan. I start as soon as an agent is free.');
+  expect(runOfTask(store(), 'tsk-7')?.events.map(({ kind }) => kind)).toEqual(['ask', 'reply', 'ask', 'reply']);
+});
+
 it("gives an issue moved to another project that project's key and drops its task links", () => {
   const store = renderStore();
   const issue = store().issues.find((item) => item.projectId === 'nightdokk' && item.taskIds.length > 0);

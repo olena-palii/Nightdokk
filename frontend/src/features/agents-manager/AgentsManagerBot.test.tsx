@@ -41,6 +41,8 @@ describe('AgentsManagerBot', () => {
     ask('reply run-123: skip dark mode');
     expect(screen.getByText(/run-123 has a plan to approve/)).toBeInTheDocument();
     expect(screen.getByText('15 need you')).toBeInTheDocument();
+    ask('summarize run-122');
+    expect(screen.getByText(/Asked you 1 time/)).toBeInTheDocument();
     ask('reply run-122: B');
     expect(screen.getByText('Sent your answer to run-122. It goes on with the plan.')).toBeInTheDocument();
   });

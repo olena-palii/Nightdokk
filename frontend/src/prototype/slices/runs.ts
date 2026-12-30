@@ -9,7 +9,7 @@ import type { ChoiceKey, Run } from '@/domain/types';
 import type { NewRunInput } from '@/features/new-run/newRunTypes';
 import { decideToolCall as decide } from '@/prototype/decideToolCall';
 import { runFromInput } from '@/prototype/runFromInput';
-import { withMessage, withPrDecision, withReply } from '@/prototype/runConversation';
+import { replyEvent, withMessage, withPrDecision, withReply } from '@/prototype/runConversation';
 import { elapsedMinutes, settleMessages } from '@/prototype/runHelpers';
 import { canCancelRun } from '@/domain/runState';
 import type { PrDecision, RunsStore } from '@/store/runs';
@@ -19,7 +19,11 @@ function answered(run: Run, answer: string, at: string): Run {
   const { planning } = run;
   if (!planning) return reported(withReply(run, answer, at), 'reply');
   if (planning.state !== 'question') return run;
-  const replied: Run = { ...run, stream: [...run.stream, { stage: run.stage, minutesAgo: 0, at, kind: 'reply', text: answer }] };
+  const replied: Run = {
+    ...run,
+    stream: [...run.stream, { stage: run.stage, minutesAgo: 0, at, kind: 'reply', text: answer }],
+    events: [...run.events, replyEvent(run, answer)],
+  };
   return withPlan(replied, nextPlan([...planning.answers, { question: planning.question, answer }]), at);
 }
 

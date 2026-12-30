@@ -17,7 +17,7 @@ it('shows last week, this week and the change in words, and marks the card by th
   expect(card('Done first try')).toHaveAttribute('data-trend', 'better');
   expect(card('Rounds per run')).toHaveTextContent(/1\.5 →to 1\.5 roundsabout the same$/);
   expect(card('Rounds per run')).toHaveAttribute('data-trend', 'same');
-  expect(card('Waiting for you')).toHaveTextContent(/2 →to 64 minutes62 minutes worse$/);
+  expect(card('Waiting for you')).toHaveTextContent(/2 →to 66 minutes64 minutes worse$/);
   expect(card('Waiting for you')).toHaveAttribute('data-trend', 'worse');
 });
 
