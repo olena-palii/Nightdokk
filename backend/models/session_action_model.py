@@ -11,6 +11,7 @@ RAN = frozenset({"running", "stopped"})
 CHANGING = frozenset({"stop", "create", "start", "remove"})
 EXECUTORS = ("executor", "other")
 DECIDERS = ("reader", "stop", "pause", "message")
+GIVES_UP = "give up"
 ONCE = frozenset({"stop", "pause"})
 
 AT_ONCE = "two actions never change the containers at once"
@@ -114,6 +115,9 @@ class State(NamedTuple):
         changed = self.containers[number - 1]._replace(status=status, ran=ran)
         before, after = self.containers[: number - 1], self.containers[number:]
         return self._replace(containers=(*before, changed, *after))
+
+    def waits_for(self, work: Work) -> bool:
+        return self.action == work.action and self.launch == work.launch
 
     def runs(self, number: int) -> "State":
         launch = self.containers[number - 1].launch
@@ -243,20 +247,21 @@ class Model:
     def _tidies(self, s: State, name: str) -> Iterator[Step]:
         work: Work = getattr(s, name)
         number, *rest = work.todo
-        mine = work.action == "run" and s.containers[number - 1].launch == work.launch
+        mine = work.action in {"run", GIVES_UP} and s.containers[number - 1].launch == work.launch
         if mine and self.has(Rule.FIND_BY_ACTION) and s.status(number) in RAN:
             yield Step(f"{name} finds that {number} has run", s.works(name, IDLE))
             return
         gone = work.at == "remove" or s.status(number) in {"created", "starting"}
         after = s.is_now(number, "gone" if gone else "stopped")
-        after = after.works(name, work._replace(todo=tuple(rest)) if rest else IDLE)
+        then = work._replace(at="save", todo=()) if work.action == GIVES_UP else IDLE
+        after = after.works(name, work._replace(todo=tuple(rest)) if rest else then)
         verb = "removes" if gone else "stops"
         yield from self.calls(s, name, Call(f"{verb} {number}", after))
 
     def _starts(self, s: State, name: str) -> Iterator[Step]:
         work: Work = getattr(s, name)
         split = self.has(Rule.CREATE_THEN_START)
-        if s.action != work.action or s.launch != work.launch:
+        if not s.waits_for(work):
             if self.has(Rule.CHECK_BEFORE_CALL):
                 yield Step(f"{name} finds another action", s.works(name, IDLE))
                 return
@@ -280,13 +285,16 @@ class Model:
     def _saves(self, s: State, name: str) -> Iterator[Step]:
         work: Work = getattr(s, name)
         over = s.works(name, IDLE)
-        same = s.action == work.action and s.launch == work.launch
+        waiting = "run" if work.action == GIVES_UP else work.action
+        same = s.action == waiting and s.launch == work.launch
         if not same and self.has(Rule.SAME_ACTION):
             yield Step(f"{name} finds another action", over)
             return
         done = over._replace(action="")
         if work.action == "run":
             done = done._replace(session="running", saved=work.container)
+        elif work.action == GIVES_UP:
+            done = self._given_up(done, work)
         else:
             done = done._replace(session=work.action)
         if s.session == "archived":
@@ -295,18 +303,18 @@ class Model:
         if s.faults:
             yield Step(f"{name} cannot save", self.failed(s, name))
 
+    def _given_up(self, done: State, work: Work) -> State:
+        failed = done._replace(session="failed")
+        if work.silent:
+            failed = failed.breaks(GIVEN_UP)
+        return failed.breaks(DELIVERED) if done.was_handed(work.launch) else failed
+
     def _after_failure(self, s: State, name: str) -> Iterator[Step]:
         work: Work = getattr(s, name)
-        over = s.works(name, IDLE)
-        yield Step(f"{name} will try again", over)
-        same = s.action == "run" and s.launch == work.launch
-        if same or not self.has(Rule.SAME_ACTION):
-            ended = over._replace(action="failed")
-            if work.silent:
-                ended = ended.breaks(GIVEN_UP)
-            if s.was_handed(work.launch):
-                ended = ended.breaks(DELIVERED)
-            yield Step("the tries run out", ended)
+        yield Step(f"{name} will try again", s.works(name, IDLE))
+        todo = self.live(s) if self.has(Rule.STOP_FIRST) else ()
+        gives_up = work._replace(at="stop" if todo else "save", todo=todo, action=GIVES_UP)
+        yield Step("the tries run out", s.works(name, gives_up))
 
     def closes(self, s: State) -> Iterator[Step]:
         if s.closing:
@@ -384,6 +392,10 @@ class Model:
     def _left_by_a_restart(self, s: State) -> Iterator[State]:
         yield s
         work = s.executor
+        if work.at in {"create", "start"} and not s.waits_for(work):
+            if self.has(Rule.CHECK_BEFORE_CALL):
+                return
+            s = s.breaks(REPLACED)
         if work.at == "create":
             late = "creating" if self.has(Rule.CREATE_THEN_START) else "coming"
             yield s._replace(containers=(*s.containers, Container(late, work.launch)))
