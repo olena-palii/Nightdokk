@@ -196,36 +196,37 @@ At every call to Podman:
 14. The system never waits for two calls at the same time that change the containers of one session.
 15. The system stops the newest container of a Working session only while an action of that session is Waiting.
 16. The system changes only containers with its own label.
+17. The executor begins to carry out only an action that is Waiting.
 
 At every change of a session or an action:
 
-17. An action that is no longer Waiting does not change.
-18. An archived session and its history do not change.
-19. A start, a reply, or a resume is Carried out only if a container was started with its message.
-20. A report is saved only while its session is Working.
-21. A report is saved only about the newest container of its session.
-22. A report is saved only about a container that was started.
-23. The system resumes a session by itself only if its latest saved action is a pause for a limit.
-24. An action is never Given up because Podman does not answer.
-25. A session is archived only by the one who started it.
-26. The system deletes neither files nor conversation of a session that is not archived.
+18. An action that is no longer Waiting does not change.
+19. An archived session and its history do not change.
+20. A start, a reply, or a resume is Carried out only if a container of its session was started with its message.
+21. A report is saved only while its session is Working.
+22. A report is saved only about the newest container of its session.
+23. A report is saved only about a container that was started.
+24. The system makes an agent go on by itself only if the latest saved action of the session is a pause for a limit.
+25. An action is never Given up because Podman does not answer.
+26. A session is archived only by the one who started it.
+27. The system never deletes or overwrites the files or the conversation of a session that is not archived.
 
 At every refused action:
 
-27. A cancel of a Working or Paused session is refused only if a cancel or an archive is Waiting.
-28. An archive from the one who started the session is refused only if the session already got one.
-29. A reply to a session that is not Working is refused only if the session is archived, an action is Waiting, or the message is too large.
+28. A cancel of a Working or Paused session that is not archived is refused only if a cancel or an archive is Waiting.
+29. An archive from the one who started the session is refused only if the session already got one.
+30. A reply to a session that is not Working is refused only if the session is archived, an action is Waiting, or the message is too large.
 
 When Podman and the database answer again and the executors have finished, while agents may still work:
 
-30. No saved action is Waiting.
-31. Every saved archive is Carried out.
-32. Every saved cancel is Carried out, or Replaced by an archive.
-33. Every session that is Working has a running container.
+31. No saved action is Waiting.
+32. Every saved archive is Carried out.
+33. Every saved cancel is Carried out, or Replaced by an archive.
+34. Every session that is Working has a running container.
 
 ### How they are checked
 
-One property test runs the real code with a real database, a fake Podman, and a fake agent. It does random actions in a random order, lets calls fail or answer late, and restarts the system in between. The fake Podman writes down every call, with the message, the conversation that the container was told to continue, its folder, and whether it can write there. After every step the test checks 1 to 29. At the end it stops the failures, lets the executors finish, and checks 30 to 33. For that it keeps its own list of the actions that were saved, so it also notices one that is missing.
+One property test runs the real code with a real database, a fake Podman, and a fake agent. It does random actions in a random order, lets calls fail or answer late, and restarts the system in between. The fake Podman writes down every call, with the message, the conversation that the container was told to continue, its folder, and whether it can write there. After every step the test checks 1 to 30. At the end it stops the failures, lets the executors finish, and checks 31 to 34. For that it keeps its own list of the actions that were saved, so it also notices one that is missing.
 
 What "matches" means in 4 is in the table [Session state after each action](#session-state-after-each-action). The table describes behavior, so each of its rows also has a test of its own. Other tests do not repeat the checks of the guarantees. When the property test fails, it prints a short list of steps that breaks a guarantee.
 
@@ -242,6 +243,7 @@ What "matches" means in 4 is in the table [Session state after each action](#ses
 
 - "At most once" also means that a message can get lost: if a container stops right after it started, the message is not sent again by itself, because nobody knows how much the agent did with it.
 - A cancel cannot be taken back.
+- If you cancel while a container is just starting, the agent may still get the message and work until it is stopped.
 - A session that nobody archives keeps its files. There is no reminder yet.
 - An agent that failed before its conversation began has nothing to go on with, so the next message fails too.
 - Containers may still run for a while after a cancel is accepted, as long as Podman does not answer. The session shows this.
@@ -252,6 +254,7 @@ What "matches" means in 4 is in the table [Session state after each action](#ses
 - A cancel sent while a session starts, while Podman does not answer, and just before the system stops ends the session as cancelled each time
 - The page shows that a session is being cancelled until its container has stopped
 - A cancel wins when the agent finishes at the same moment
+- A reply that is cancelled while Podman does not answer never reaches the agent
 - Several cancels in a row have the same effect as one
 - A late report about an old container changes nothing
 - The system is stopped at every step of a start and of a reply, and the agent never gets the message twice
