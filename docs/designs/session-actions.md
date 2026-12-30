@@ -19,7 +19,7 @@ A session is changed from several places: your buttons, the reader of the agent'
 
 ### Why now
 
-Pausing a run and writing to a working agent (`run-pause`, `run-message`) add two more ways to stop and start an agent. With today's code, each new action has to be checked against all the others.
+Pausing a run and writing to a working agent add two more ways to stop and start an agent. With today's code, each new action has to be checked against all the others.
 
 ## Design
 
@@ -87,8 +87,8 @@ Nothing is left over:
 
 ## Out of scope
 
-- A new session or a new run while Podman does not answer. It is still refused. [Decision 17](../roadmap.md#5-decisions) is about the run.
-- How often and how long a session tries again after an error of the provider. This is decision 18.
+- A new session or a new run while Podman does not answer. It is still refused.
+- How often and how long a session tries again after an error of the provider.
 - Pausing a run and writing to a working agent. They are built on top of this.
 - Several messages waiting for one session. A second reply to the same question is refused, as today.
 
@@ -114,5 +114,4 @@ Nothing is left over:
 ## Sources
 
 - **[Model of this design](../../backend/models/session_wish_model.py).** It tries every order in which the actions and the worker can take their steps, with failures and restarts. It found no broken guarantee, the largest search with about 2 million states. Without any one of its 14 protections it finds a broken one. It shows that the design holds, not that the code will follow it, so the code needs tests of its own.
-- **[A cancel at the same moment](../../SPEC.md#a-cancel-at-the-same-moment).** What a cancel does today in each case, and when it is refused.
 - **[T3 Code](https://github.com/pingdotgg/t3code).** It saves a command together with everything that has to follow from it, and carries that out afterwards, so a restart loses nothing. The saved wish follows the same idea.
