@@ -175,7 +175,7 @@ function checkReasons(ticket: BoardTask, run: Run | null, book: TicketBook): voi
   must(reasons.length > 0, `${key} has no reason`);
   must(waits === (blockers.length > 0 ? `Waits for ${blockers.join(', ')}` : ''), `${shown}, and its blockers are ${blockers.join(', ')}`);
   if (column === 'done') checkDoneReason(ticket, reasons.join());
-  must(!reasons.includes('Merged') || !run || run.pr?.state === 'merged', shown);
+  must(!reasons.includes('Merged') || (run ? run.pr?.state === 'merged' : column === 'done'), shown);
   must(isStartColumn(column) || !['Run failed', 'Cancelled by you'].some((reason) => reasons.includes(reason)), shown);
 }
 
