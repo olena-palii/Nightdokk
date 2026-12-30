@@ -22,12 +22,9 @@ const SHAPES: Record<ThemeValue, string> = {
   font: String.raw`(?:'[^']+'|-?[\w-]+)(?:, (?:'[^']+'|-?[\w-]+))*`,
   tracking: 'normal|-?[0-9.]+em',
   case: 'none|uppercase|lowercase|capitalize',
-  cap: 'butt|round|square',
-  join: 'miter|round|bevel',
   shadow: LAYERS,
   line: 'solid|dashed|dotted|double',
   edge: `none|${LAYERS}`,
-  shown: 'none|inline',
   motion: String.raw`none|[a-z-]+ [\d.]+s [a-z-]+ infinite(?: alternate)?`,
 };
 
