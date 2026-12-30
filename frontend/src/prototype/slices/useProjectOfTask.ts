@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
-import { taskProjectId } from '@/domain/tasks';
-import type { Board, BoardTask, Story } from '@/domain/types';
+import { ticketProjectId } from '@/domain/tasks';
+import type { Board, Ticket } from '@/domain/types';
 
-export function useProjectOfTask(stories: readonly Story[], boards: readonly Board[]) {
-  return useCallback((task: BoardTask) => taskProjectId(task, stories, boards), [boards, stories]);
+export function useProjectOfTask(boards: readonly Board[]) {
+  return useCallback((ticket: Ticket) => ticketProjectId(ticket, boards), [boards]);
 }

@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { dependencyRefusal, dependents, openDependencies } from './dependencies';
 import type { BoardTask } from './types';
 
-function task(id: string, waitsFor: string[] = [], storyId = 'gc'): BoardTask {
+function task(id: string, waitsFor: string[] = [], boardId = 'gc'): BoardTask {
   return {
     id,
     key: id,
-    storyId,
+    boardId,
+    storyId: null,
     title: id,
     work: { kind: 'human', column: 'backlog' },
     priority: null,
@@ -14,7 +15,7 @@ function task(id: string, waitsFor: string[] = [], storyId = 'gc'): BoardTask {
   };
 }
 
-const projectOf = (item: BoardTask) => item.storyId;
+const projectOf = (item: BoardTask) => item.boardId;
 
 describe('refused dependencies', () => {
   const tasks = [task('GC-1'), task('GC-2', ['GC-1']), task('GC-3', ['GC-2']), task('ND-1', [], 'ad')];

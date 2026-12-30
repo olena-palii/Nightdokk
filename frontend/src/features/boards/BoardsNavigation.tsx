@@ -48,7 +48,7 @@ export function NoActiveBoard({
   const { visibleBoards, archivedBoards } = useBoardLists();
   return (
     <div className="space-y-4">
-      <PageHeader title="Boards" subtitle="Story boards and delegated tasks" />
+      <PageHeader title="Boards" subtitle="Stories and tasks for you and your agents" />
       {archivedBoards.length > 0 ? (
         <>
           <BoardTabsBar
@@ -92,15 +92,12 @@ export function ActiveBoardTabs({
   onToggleArchived: () => void;
   onSelectBoard: (id: string) => void;
 }) {
-  const { stories, tasks, addBoard, archiveBoard } = useBoardsStore();
+  const { tasks, addBoard, archiveBoard } = useBoardsStore();
   const { runs } = useRunsStore();
   const { unreadBoardChatCounts } = useChatsStore();
   const { displayedBoards, archivedBoards } = useBoardLists();
   const notificationsByBoardId = Object.fromEntries(
-    displayedBoards.map((board) => [
-      board.id,
-      getBoardNotificationCounts({ boardId: board.id, stories, tasks, runs, unreadBoardChatCounts }),
-    ]),
+    displayedBoards.map((board) => [board.id, getBoardNotificationCounts({ boardId: board.id, tasks, runs, unreadBoardChatCounts })]),
   );
 
   return (

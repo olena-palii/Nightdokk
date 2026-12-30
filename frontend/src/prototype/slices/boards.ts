@@ -96,6 +96,7 @@ function useBoardActions({ boards, stories, nextKey, setBoards, setStories, setT
         {
           id: `tsk-${String(Date.now())}`,
           key,
+          boardId,
           storyId,
           title: trimmed,
           work: { kind: 'human', column: 'backlog' },
@@ -129,13 +130,12 @@ function useBoardActions({ boards, stories, nextKey, setBoards, setStories, setT
 
 interface DependencySources {
   boards: readonly Board[];
-  stories: readonly Story[];
   tasks: readonly BoardTask[];
   setTasks: Setter<BoardTask[]>;
 }
 
-function useTaskDependencies({ boards, stories, tasks, setTasks }: DependencySources) {
-  const projectOfTask = useProjectOfTask(stories, boards);
+function useTaskDependencies({ boards, tasks, setTasks }: DependencySources) {
+  const projectOfTask = useProjectOfTask(boards);
 
   const addTaskDependency = useCallback(
     (taskId: string, dependencyKey: string): string | null => {
@@ -160,14 +160,13 @@ function useTaskDependencies({ boards, stories, tasks, setTasks }: DependencySou
 interface WorkSources {
   runs: readonly Run[];
   boards: readonly Board[];
-  stories: readonly Story[];
   tasks: readonly BoardTask[];
   runLimits: RunLimits;
   setRuns: Setter<Run[]>;
   setTasks: Setter<BoardTask[]>;
 }
 
-function useTaskWork({ runs, boards, stories, tasks, runLimits, setRuns, setTasks }: WorkSources, profile: OrchestratorProfile) {
+function useTaskWork({ runs, boards, tasks, runLimits, setRuns, setTasks }: WorkSources, profile: OrchestratorProfile) {
   const setTaskWork = useCallback(
     (taskId: string, work: TaskWork) => setTasks((previous) => patchById(previous, taskId, { work })),
     [setTasks],
@@ -186,8 +185,7 @@ function useTaskWork({ runs, boards, stories, tasks, runLimits, setRuns, setTask
         }
 
         const target = previous.find((item) => item.id === taskId);
-        const story = stories.find((item) => item.id === target?.storyId);
-        const board = boards.find((item) => item.id === story?.boardId);
+        const board = boards.find((item) => item.id === target?.boardId);
         if (linked || !target || target.work.kind === 'agent' || board?.projectId !== run.projectId) {
           throw new Error(`Cannot link task ${taskId} to run ${runId}`);
         }
@@ -195,7 +193,7 @@ function useTaskWork({ runs, boards, stories, tasks, runLimits, setRuns, setTask
         return previous.map((task) => (task === target ? { ...task, work } : task));
       });
     },
-    [boards, runs, setTasks, stories],
+    [boards, runs, setTasks],
   );
 
   const assignTask = useCallback(
@@ -207,8 +205,7 @@ function useTaskWork({ runs, boards, stories, tasks, runLimits, setRuns, setTask
   const startPlanning = useCallback(
     (taskId: string): string => {
       const task = tasks.find((item) => item.id === taskId);
-      const story = stories.find((item) => item.id === task?.storyId);
-      const board = boards.find((item) => item.id === story?.boardId);
+      const board = boards.find((item) => item.id === task?.boardId);
       if (!task || !board || task.work.kind !== 'to_start') throw new Error(`Cannot start task ${taskId}`);
       const runId = `run-${String(Date.now())}`;
       const pipeline = profilePlan(profile, []);
@@ -227,7 +224,7 @@ function useTaskWork({ runs, boards, stories, tasks, runLimits, setRuns, setTask
       setTaskWork(taskId, { kind: 'agent', runId, previousWork: { kind: 'to_start' } });
       return runId;
     },
-    [boards, profile, runLimits, setRuns, setTaskWork, stories, tasks],
+    [boards, profile, runLimits, setRuns, setTaskWork, tasks],
   );
 
   return useMemo(() => ({ setRunTask, assignTask, startPlanning }), [setRunTask, assignTask, startPlanning]);
@@ -241,8 +238,8 @@ export function useMockBoards(
   const [stories, setStories] = useState<Story[]>(INITIAL_STORIES);
   const [tasks, setTasks] = useState<BoardTask[]>(INITIAL_TASKS);
   const actions = useBoardActions({ boards, stories, nextKey, setBoards, setStories, setTasks });
-  const dependencies = useTaskDependencies({ boards, stories, tasks, setTasks });
-  const work = useTaskWork({ runs, boards, stories, tasks, runLimits, setRuns, setTasks }, profile);
+  const dependencies = useTaskDependencies({ boards, tasks, setTasks });
+  const work = useTaskWork({ runs, boards, tasks, runLimits, setRuns, setTasks }, profile);
   const store = useMemo<BoardsStore>(
     () => ({ boards, stories, tasks, ...actions, ...dependencies, ...work }),
     [boards, stories, tasks, actions, dependencies, work],

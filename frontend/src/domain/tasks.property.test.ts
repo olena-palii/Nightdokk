@@ -1,14 +1,15 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { PAST_RUNS } from '@/mocks/pastRuns';
-import { taskColumn, taskProjectId, taskRun } from './tasks';
-import { boardColumns, stageIds, type Board, type BoardTask, type Run, type RunStatus, type Story } from './types';
+import { taskColumn, ticketProjectId, taskRun } from './tasks';
+import { boardColumns, stageIds, type Board, type BoardTask, type Run, type RunStatus } from './types';
 
 const [seed] = PAST_RUNS as [Run, ...Run[]];
 const task: BoardTask = {
   id: 'task',
   key: 'T-1',
-  storyId: 'story',
+  boardId: 'board',
+  storyId: null,
   title: 'Task',
   priority: null,
   waitsFor: [],
@@ -70,16 +71,15 @@ describe('board tasks', () => {
     );
   });
 
-  it('finds the project of the board that holds the story, in any order of stories and boards', () => {
+  it('finds the project of the board of a ticket, in any order of boards', () => {
     const projects = fc.uniqueArray(fc.uuid(), { minLength: 1, maxLength: 5 });
     fc.assert(
       fc.property(projects, fc.nat(), (ids, pick) => {
         const boards: Board[] = ids.map((id) => ({ id: `board-${id}`, key: 'B', projectId: id, name: 'Board' }));
-        const stories: Story[] = ids.map((id) => ({ id: `story-${id}`, key: 'S', boardId: `board-${id}`, title: 'Story' }));
         const chosen = ids[pick % ids.length] as string;
-        const found = taskProjectId({ ...task, storyId: `story-${chosen}` }, stories, [...boards].reverse());
+        const found = ticketProjectId({ ...task, boardId: `board-${chosen}` }, [...boards].reverse());
         expect(found).toBe(chosen);
-        expect(() => taskProjectId({ ...task, storyId: 'missing' }, stories, boards)).toThrow('has no board');
+        expect(() => ticketProjectId({ ...task, boardId: 'missing' }, boards)).toThrow('has no board');
       }),
     );
   });

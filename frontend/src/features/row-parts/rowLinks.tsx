@@ -35,13 +35,12 @@ export function RowLink({
 }
 
 export function TaskKeyLink({ taskId }: { taskId: string }) {
-  const { tasks, stories } = useBoardsStore();
+  const { tasks } = useBoardsStore();
   const task = tasks.find(({ id }) => id === taskId);
-  const boardId = stories.find(({ id }) => id === task?.storyId)?.boardId;
-  if (!task || !boardId) return null;
+  if (!task) return null;
   return (
     <a
-      href={formatRoute({ page: 'boards', boardId, taskId })}
+      href={formatRoute({ page: 'boards', boardId: task.boardId, taskId })}
       title={task.title}
       className={strongLink}
       onClick={(event) => event.stopPropagation()}>

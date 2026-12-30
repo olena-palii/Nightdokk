@@ -96,23 +96,42 @@ describe('BoardsView', () => {
     expect(first).toHaveFocus();
   });
 
-  it('adds a new task to a story in the backlog column', () => {
+  it('puts tasks without a story in their own row, and shows the story on a card only when the row does not', () => {
     render(
       <PrototypeStoreProvider>
-        <BoardsView boardId="brd-1" onSelectBoard={vi.fn()} onOpenRun={vi.fn()} />
+        <BoardsView boardId="brd-3" onSelectBoard={vi.fn()} onOpenRun={vi.fn()} />
       </PrototypeStoreProvider>,
     );
+    const card = (title: string) => within(screen.getByRole('group', { name: title }));
+    const loose = within(screen.getByRole('region', { name: 'Tasks: Without a story' }));
+    expect(
+      loose
+        .getAllByRole('group')
+        .map((group) => group.getAttribute('aria-label'))
+        .sort(),
+    ).toEqual(['Announce the release', 'Measure the start time', 'Remove the old image', 'Update the screenshots in the README']);
+    expect(card('Freeze the list of changes').queryByText('Ship v0.2')).not.toBeInTheDocument();
 
-    const input = screen.getByLabelText('Add task to Modular Feature Architecture');
-    fireEvent.change(input, { target: { value: 'Verify keyboard navigation' } });
-    fireEvent.submit(input);
+    dragWithMouse(loose.getByText('Announce the release'), screen.getByRole('region', { name: 'Ship v0.2 Done' }));
+    fireEvent.click(screen.getByText('Announce the release'));
+    expect(within(screen.getByRole('region', { name: 'Without a story Done' })).getByText('Announce the release')).toBeInTheDocument();
 
-    expect(input).toHaveValue('');
-    const backlogColumn = screen.getByRole('region', {
-      name: 'Modular Feature Architecture Backlog',
-    });
-    expect(within(backlogColumn).getByText('Verify keyboard navigation')).toBeInTheDocument();
-    expect(screen.getByText('13 / 26 done')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }));
+    expect(screen.queryByRole('group', { name: 'Remove the old image' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'All tasks' }));
+    expect(card('Freeze the list of changes').getByText('Ship v0.2')).toBeInTheDocument();
+    expect(card('Remove the old image').queryByRole('img', { name: 'Story' })).not.toBeInTheDocument();
+  });
+
+  it('marks a bug and a task with different icons', () => {
+    render(
+      <PrototypeStoreProvider>
+        <BoardsView boardId="brd-2" onSelectBoard={vi.fn()} onOpenRun={vi.fn()} />
+      </PrototypeStoreProvider>,
+    );
+    const icon = (title: string, name: string) => within(screen.getByRole('group', { name: title })).getByRole('img', { name });
+    expect(icon('Fix duplicate rows after re-import', 'Bug')).toBeInTheDocument();
+    expect(icon('Show account names in transfers', 'Task')).toBeInTheDocument();
   });
 
   it('moves a task to another column via drag and drop and updates progress', () => {

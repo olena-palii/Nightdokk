@@ -24,7 +24,11 @@ export function useBoardCards({
   const { issues } = useIssuesStore();
   const runsById = new Map(runs.map((run) => [run.id, run]));
   const columnOf = (task: BoardTask) => taskColumn(task, runsById);
-  const { cardDragProps, columnDropProps } = useTaskDrag({ tasks, columnOf, onMove: moveTask });
+  const { cardDragProps, columnDropProps } = useTaskDrag({
+    tasks,
+    canMove: (task, column) => columnOf(task) !== column,
+    onMove: moveTask,
+  });
   const tasksById = new Map(tasks.map((task) => [task.id, task]));
 
   const designsOf = useDesignsOfTask();

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { dependents } from '@/domain/dependencies';
 import { findByKey } from '@/domain/keys';
-import { taskColumn, taskProjectId } from '@/domain/tasks';
+import { taskColumn, ticketProjectId } from '@/domain/tasks';
 import type { BoardTask } from '@/domain/types';
 
 import { Button, Dialog, Input } from '@/ui';
@@ -80,7 +80,7 @@ function FixesIssuesSection({ task }: { task: BoardTask }) {
 }
 
 export function TaskDetailsDialog({ taskId, onClose }: TaskDetailsDialogProps) {
-  const { tasks, stories, boards, renameTask, setTaskPriority, addTaskDependency, removeTaskDependency } = useBoardsStore();
+  const { tasks, boards, renameTask, setTaskPriority, addTaskDependency, removeTaskDependency } = useBoardsStore();
   const { runs } = useRunsStore();
   const waitsForRefusal = useRefusal();
   const waitedForByRefusal = useRefusal();
@@ -127,7 +127,7 @@ export function TaskDetailsDialog({ taskId, onClose }: TaskDetailsDialogProps) {
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-3">
           <ItemKey value={task.key} />
-          <ProjectLabel projectId={taskProjectId(task, stories, boards)} />
+          <ProjectLabel projectId={ticketProjectId(task, boards)} />
           <PriorityPicker priority={task.priority} taskTitle={task.title} onChange={(priority) => setTaskPriority(task.id, priority)} />
           <DesignOf taskIds={[task.id]} />
         </div>

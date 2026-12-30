@@ -4,6 +4,8 @@ import { runStatus } from '@/domain/format';
 import type { BoardColumn, BoardTask, Run, TaskAssignee, TaskPlan } from '@/domain/types';
 import { AssigneePicker, type AssigneePickerProps } from '@/features/task-assignee/AssigneePicker';
 import { HumanLabel, RobotBubble, cx, focusRing, type StatusTone, Panel } from '@/ui';
+import { TypeIcon } from '@/features/task-type/TypeIcon';
+import { StoryName } from '@/features/task-type/StoryName';
 import { DesignLink, type TaskDesign } from '@/features/design-parts/DesignLinks';
 import { ItemKey, KeyList } from '@/features/item-keys/ItemKey';
 import { BottleneckBadge } from '@/features/task-bottlenecks/BottleneckBadge';
@@ -91,22 +93,6 @@ function RunFileButton({ run, column, onOpenRun }: { run: Run | null; column: Bo
   );
 }
 
-function CardTags({ task, blocksCount, onPriorityChange }: Pick<TaskCardProps, 'task' | 'blocksCount' | 'onPriorityChange'>) {
-  return (
-    <div className="@container pointer-coarse:mb-1">
-      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-        <ItemKey value={task.key} />
-        <div className="empty:hidden @max-[13rem]:order-last @max-[13rem]:basis-full">
-          <BottleneckBadge count={blocksCount} />
-        </div>
-        <span className="ml-auto">
-          <PriorityPicker priority={task.priority} taskTitle={task.title} onChange={onPriorityChange} />
-        </span>
-      </div>
-    </div>
-  );
-}
-
 function useFocusWhenTargeted(targeted: boolean | undefined) {
   const card = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -151,8 +137,13 @@ export function TaskCard({
         isDragging && 'opacity-50',
       )}>
       <div className="flex flex-1 flex-col gap-1.5 px-2 xl:px-3 py-2.5">
-        {storyTitle ? <span className="line-clamp-2 text-style-caption wrap-anywhere text-text-faint">{storyTitle}</span> : null}
-        <CardTags task={task} blocksCount={blocksCount} onPriorityChange={onPriorityChange} />
+        <div className="flex flex-wrap items-center justify-between gap-1.5 pointer-coarse:mb-1">
+          <span className="flex items-center gap-1.5">
+            <TypeIcon type={task.type} />
+            <ItemKey value={task.key} />
+          </span>
+          <PriorityPicker priority={task.priority} taskTitle={task.title} onChange={onPriorityChange} />
+        </div>
         <button
           type="button"
           onClick={onOpenDetails}
@@ -162,6 +153,10 @@ export function TaskCard({
           )}>
           {task.title}
         </button>
+        <StoryName title={storyTitle} />
+        <div className="self-start empty:hidden">
+          <BottleneckBadge count={blocksCount} />
+        </div>
         <KeyList label="waits for" keys={waitsFor} />
         <KeyList label="fixes" keys={fixes} />
       </div>
