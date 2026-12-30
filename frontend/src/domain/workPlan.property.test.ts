@@ -40,7 +40,8 @@ it('puts every ticket without parts in exactly one part of the plan, by its stat
     fc.property(tickets, (all) => {
       const book = ticketBook(all, []);
       const { done, inProgress, canStart, next, stuck } = workPlan(all, book);
-      const parts = [...done.map(({ items }) => items), inProgress, canStart, ...next, stuck];
+      const doneParts = done.map(({ items }) => items.map(({ ticket }) => ticket));
+      const parts = [...doneParts, inProgress, canStart, ...next, stuck];
       const listed = parts.flat();
       expect(new Set(listed).size).toBe(listed.length);
       for (const item of all) {
@@ -49,7 +50,7 @@ it('puts every ticket without parts in exactly one part of the plan, by its stat
         expect(listed.includes(item)).toBe(isRow);
       }
       const columnsOf = (items: readonly Ticket[]) => new Set(items.map(book.columnOf));
-      expect([...columnsOf(done.flatMap(({ items }) => items))].filter((column) => column !== 'done')).toEqual([]);
+      expect([...columnsOf(doneParts.flat())].filter((column) => column !== 'done')).toEqual([]);
       expect([...columnsOf(inProgress)].filter((column) => column !== 'doing' && column !== 'review')).toEqual([]);
       expect([...columnsOf(canStart)].filter((column) => column !== 'ready')).toEqual([]);
       expect([...columnsOf([...next.flat(), ...stuck])].filter((column) => column !== 'backlog')).toEqual([]);

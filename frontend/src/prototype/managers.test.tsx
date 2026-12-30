@@ -466,3 +466,24 @@ it('marks a ticket whose run you cancelled, and puts each waiting ticket after t
   expect(part('Next, step 1')).toHaveTextContent('GC-6');
   expect(part('Next, step 2')).toHaveTextContent('GC-15');
 });
+
+it('keeps in the old plan only what was closed before the board went away, and brings the open tickets back with the board', () => {
+  window.history.replaceState(null, '', '#/managers/run-reliability/settings');
+  render(<PrototypeApp />);
+  const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
+  const boards = () => within(screen.getByRole('region', { name: 'Boards' }));
+  tab('Plan');
+  expect(within(details()).getByRole('region', { name: 'Can start' })).toHaveTextContent('ND-11');
+  const done = within(details()).getByRole('button', { name: /^Show \d+ done$/ }).textContent;
+  tab('Settings');
+  fireEvent.click(boards().getByRole('button', { name: 'Stop leading ND-3' }));
+  tab('Plan');
+  expect(details()).not.toHaveTextContent('ND-11');
+  expect(within(details()).getByRole('button', { name: /^Show \d+ done$/ })).toHaveTextContent(done);
+  tab('Settings');
+  fireEvent.change(boards().getByRole('textbox', { name: 'Key of a board' }), { target: { value: 'ND-3' } });
+  fireEvent.click(boards().getByRole('button', { name: 'Add' }));
+  tab('Plan');
+  expect(within(details()).getByRole('region', { name: 'Can start' })).toHaveTextContent('ND-11');
+  expect(within(details()).getByRole('button', { name: /^Show \d+ done$/ })).toHaveTextContent(done);
+});

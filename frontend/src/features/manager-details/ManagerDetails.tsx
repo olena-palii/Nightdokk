@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { boardIdsOf } from '@/domain/managerBoards';
 import type { Manager } from '@/domain/managers';
 import { dayHeading } from '@/domain/runDays';
+import { dayOf } from '@/domain/today';
 import type { ManagerTab } from '@/domain/route';
 import { EmojiPicker } from '@/features/emoji-picker/EmojiPicker';
 import { FullViewContext } from '@/features/record-text/fullView';
@@ -100,7 +101,7 @@ function ManagerCard({ manager, tab, proofId, onTabChange, titleTag: Title, acti
               Board {key} {name}
             </RecordLink>
           ))}
-          {manager.archivedOn ? <span>archived {dayHeading(manager.archivedOn).date}</span> : null}
+          {manager.archivedOn ? <span>archived {dayHeading(dayOf(manager.archivedOn)).date}</span> : null}
         </p>
       </header>
       <Tabs label="Manager details" tabs={tabsOf(manager)} value={tab} onChange={onTabChange} className="shrink-0 px-3" />

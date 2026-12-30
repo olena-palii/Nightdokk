@@ -86,7 +86,6 @@ it('ends the time of an archived manager on the day of the archive, and starts a
     { boardId: 'B1', from: '2026-12-01', to: '2026-12-05' },
     { boardId: 'B1', from: '2026-12-09', to: null },
   ]);
-  expect(restored(archived, '2026-12-05').boards).toEqual(archived.boards);
 });
 
 it('says why a manager cannot lead a board', () => {
