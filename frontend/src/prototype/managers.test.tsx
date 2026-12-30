@@ -236,6 +236,17 @@ describe('managers', () => {
     expect(screen.getByRole('combobox', { name: 'When a run asks' })).toHaveAttribute('data-value', 'leave');
   });
 
+  it('opens the default profile of orchestrators, whichever one was open there, and leads back', async () => {
+    open('#/stages');
+    const shown = () => screen.getByRole('combobox', { name: 'Orchestrator profile' });
+    chooseValue(shown(), 'Low cost');
+    fireEvent.click(screen.getByRole('tab', { name: 'Managers' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Standard' }));
+    expect(shown()).toHaveAttribute('data-value', 'Standard');
+    await pressBack('← Back to Manager setup');
+    expect(screen.getByRole('heading', { name: 'Manager setup', level: 1 })).toBeInTheDocument();
+  });
+
   it('says when there is no such profile of managers', () => {
     open('#/manager-setup/unknown');
     expect(screen.getByText('There is no such manager profile.')).toBeInTheDocument();

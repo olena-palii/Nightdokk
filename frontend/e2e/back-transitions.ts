@@ -90,7 +90,6 @@ export const backTransitions: Transition[] = [
   { from: 'managers/run-reliability/overview', leave: link(/^A container sees only/), to: 'designs', back: 'Managers' },
   { from: 'designs/note-34', leave: link('Run reliability'), to: 'managers', back: 'Designs' },
   { from: 'managers', leave: exactButton('Setup'), to: 'manager-setup', back: 'Managers' },
-  { from: 'manager-setup', leave: link('Standard'), to: 'stages', back: SETUP },
   { from: 'managers/run-reliability/settings', leave: link('Feature lead'), to: 'manager-setup', back: 'Managers' },
   { from: 'managers/run-reliability/plan', leave: link('ND-26'), to: 'boards', back: 'Managers' },
   { from: 'managers/statement-import/questions', leave: button('Full view'), to: 'manager', back: 'Managers' },
