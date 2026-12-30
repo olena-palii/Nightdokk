@@ -13,6 +13,7 @@ export interface BoardsStore {
   moveTask: (taskId: string, column: BoardColumn) => void;
   addTask: (storyId: string, title: string) => void;
   renameTicket: (id: string, title: string) => void;
+  describeTicket: (id: string, description: string) => void;
   relateTicket: (id: string, otherKey: string) => string | null;
   unrelateTicket: (id: string, otherId: string) => void;
   putInStory: (taskKey: string, storyKey: string) => string | null;

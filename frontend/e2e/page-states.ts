@@ -14,6 +14,7 @@ const tab = (name: string | RegExp) => (page: Page) => page.getByRole('tab', { n
 
 const RUN_TABS = ['chat', 'report', 'overview', 'plan', 'decisions', 'stream', 'changes', 'effort', 'issues'];
 
+const openTask = (page: Page) => page.getByRole('button', { name: 'Add Playwright visual smoke test', exact: true }).click();
 const boardView = (name: string) => (page: Page) => page.getByRole('group', { name: 'Board view' }).getByRole('button', { name }).click();
 const boardAction = (name: string | RegExp) => async (page: Page) => {
   await press('Board actions')(page);
@@ -160,7 +161,23 @@ export const pageStates: PageState[] = [
   {
     name: 'Boards, task details',
     route: 'boards',
-    open: (page) => page.getByRole('button', { name: 'Add Playwright visual smoke test', exact: true }).click(),
+    open: openTask,
+  },
+  {
+    name: 'Boards, task relations',
+    route: 'boards',
+    open: async (page: Page) => {
+      await openTask(page);
+      await page.getByRole('tab', { name: 'Relations' }).click();
+    },
+  },
+  {
+    name: 'Boards, versions of a description',
+    route: 'boards',
+    open: async (page: Page) => {
+      await openTask(page);
+      await page.getByRole('tab', { name: /^Versions/ }).click();
+    },
   },
   { name: 'Run with a plan to approve', route: 'run/run-123/chat' },
   { name: 'Managers', route: 'managers' },

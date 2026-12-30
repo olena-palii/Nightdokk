@@ -2,7 +2,8 @@ import { useMemo } from 'react';
 import { relationRefusal } from '@/domain/dependencies';
 import { findByKey } from '@/domain/keys';
 import { patchById, updateById, withMember } from '@/domain/lists';
-import { storyRefusal } from '@/domain/tickets';
+import { described, storyRefusal } from '@/domain/tickets';
+import { NOW, TODAY } from '@/domain/today';
 import type { Board, BoardTask, Story, Ticket } from '@/domain/types';
 import type { Setter } from './setter';
 import { useProjectOfTask } from './useProjectOfTask';
@@ -31,6 +32,8 @@ function detailActions(setters: TicketSetters) {
       const trimmed = title.trim();
       if (trimmed) edit(id, () => ({ title: trimmed }));
     },
+    describeTicket: (id: string, description: string) =>
+      edit(id, (ticket) => ({ versions: described(ticket, { text: description, author: 'You', at: `${TODAY} ${NOW}` }) })),
   };
 }
 

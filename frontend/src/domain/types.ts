@@ -361,11 +361,18 @@ export interface Board {
   archived?: boolean;
 }
 
+export interface DescriptionVersion {
+  text: string;
+  author: string;
+  at: string;
+}
+
 export interface Ticket {
   id: string;
   key: string;
   boardId: string;
   title: string;
+  versions?: readonly DescriptionVersion[];
   relatedTo?: readonly string[];
 }
 

@@ -26,6 +26,12 @@ const KINDS: Record<Relation, string> = {
   'Fixes issue': 'fixes',
 };
 
+function openRelations(title: string) {
+  const details = openDetails(title);
+  fireEvent.click(within(details).getByRole('tab', { name: 'Relations' }));
+  return details;
+}
+
 function relate(details: HTMLElement, name: Relation, key: string) {
   chooseValue(within(details).getByRole('combobox', { name: 'Kind of relation' }), KINDS[name]);
   fireEvent.change(within(details).getByRole('textbox', { name: 'Key of the ticket' }), { target: { value: key } });
@@ -38,17 +44,17 @@ describe('task details', () => {
     const card = screen.getByRole('group', { name: 'Fix rounding on multi-currency statement exports' });
     expect(within(card).getByText(/waits for/)).toHaveTextContent('waits for GC-5');
 
-    const dialog = openDetails('Fix rounding on multi-currency statement exports');
+    const dialog = openRelations('Fix rounding on multi-currency statement exports');
     expect(within(within(dialog).getByRole('region', { name: 'Depends on' })).getByText('GC-5')).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close task details' }));
 
-    const dependency = openDetails('Reject mixed-currency CSV rows');
+    const dependency = openRelations('Reject mixed-currency CSV rows');
     expect(within(within(dependency).getByRole('region', { name: 'Blocks' })).getByText('GC-6')).toBeInTheDocument();
   });
 
   it('refuses a task that waits for itself and a dependency that makes a circle', () => {
     renderBoard('brd-2');
-    const dialog = openDetails('Reject mixed-currency CSV rows');
+    const dialog = openRelations('Reject mixed-currency CSV rows');
 
     relate(dialog, 'Depends on', 'gc-5');
     expect(within(dialog).getByRole('alert')).toHaveTextContent('GC-5 cannot wait for itself.');
@@ -62,7 +68,7 @@ describe('task details', () => {
 
   it('adds and removes a dependency chosen by key', () => {
     renderBoard('brd-2');
-    const dialog = openDetails('Show account names in transfers');
+    const dialog = openRelations('Show account names in transfers');
     relate(dialog, 'Depends on', 'GC-6');
     expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close task details' }));
@@ -70,14 +76,14 @@ describe('task details', () => {
     const card = screen.getByRole('group', { name: 'Show account names in transfers' });
     expect(within(card).getByText(/waits for/)).toHaveTextContent('waits for GC-6');
 
-    const again = openDetails('Show account names in transfers');
+    const again = openRelations('Show account names in transfers');
     fireEvent.click(within(again).getByRole('button', { name: 'Stop waiting for GC-6' }));
     expect(within(card).queryByText(/waits for/)).not.toBeInTheDocument();
   });
 
   it('edits task name and adds/removes waited-for-by dependents', () => {
     renderBoard('brd-2');
-    const dialog = openDetails('Reject mixed-currency CSV rows');
+    const dialog = openRelations('Reject mixed-currency CSV rows');
 
     relate(dialog, 'Blocks', 'GC-7');
     const waitedSection = within(dialog).getByRole('region', { name: 'Blocks' });
@@ -99,32 +105,54 @@ describe('task details', () => {
 
   it('shows a relation that blocks nothing on both tasks, and removes it from either', () => {
     renderBoard('brd-2');
-    const first = openDetails('Show account names in transfers');
+    const first = openRelations('Show account names in transfers');
     relate(first, 'Related to', 'GC-8');
     expect(within(first).getByRole('alert')).toHaveTextContent('GC-8 cannot be related to itself.');
     relate(first, 'Related to', 'GC-5');
     relate(first, 'Related to', 'GC-5');
     expect(within(first).getByRole('alert')).toHaveTextContent('GC-8 is already related to GC-5.');
 
-    const second = openDetails('Reject mixed-currency CSV rows');
+    const second = openRelations('Reject mixed-currency CSV rows');
     expect(within(within(second).getByRole('region', { name: 'Related to' })).getByText('GC-8')).toBeInTheDocument();
     expect(within(screen.getByRole('group', { name: 'Show account names in transfers' })).queryByText('Blocked')).not.toBeInTheDocument();
     fireEvent.click(within(second).getByRole('button', { name: 'Remove the relation to GC-8' }));
-    expect(within(openDetails('Show account names in transfers')).queryByText('GC-5')).not.toBeInTheDocument();
+    expect(within(openRelations('Show account names in transfers')).queryByText('GC-5')).not.toBeInTheDocument();
   });
 
   it('opens a related task in the same pane, also when it is on another board', () => {
     renderBoard('brd-1');
-    const first = openDetails('Add Playwright visual smoke test');
+    const first = openRelations('Add Playwright visual smoke test');
     relate(first, 'Related to', 'ND-33');
     const related = within(within(first).getByRole('region', { name: 'Related to' }));
     fireEvent.click(related.getByRole('button', { name: 'Unify hover colors on secondary buttons' }));
 
     const second = screen.getByRole('region', { name: 'Details of Unify hover colors on secondary buttons' });
     expect(screen.queryByRole('region', { name: 'Details of Add Playwright visual smoke test' })).not.toBeInTheDocument();
+    fireEvent.click(within(second).getByRole('tab', { name: 'Relations' }));
     expect(screen.getByRole('tab', { name: /^Prototype Refactor/, selected: true })).toBeInTheDocument();
     fireEvent.click(within(second).getByRole('button', { name: 'Add Playwright visual smoke test' }));
     expect(screen.getByRole('region', { name: 'Details of Add Playwright visual smoke test' })).toBeInTheDocument();
+  });
+
+  it('keeps every version of a description and compares it with the one before', () => {
+    renderBoard('brd-2');
+    const details = openDetails('Show account names in transfers');
+    const describe = (button: string, value: string) => {
+      fireEvent.click(within(details).getByRole('button', { name: button }));
+      fireEvent.change(within(details).getByRole('textbox', { name: 'Description text' }), { target: { value } });
+      fireEvent.click(within(details).getByRole('button', { name: 'Save description' }));
+    };
+    describe('Add description', 'Use the full name.');
+    fireEvent.click(within(details).getByText('Use the full name.'));
+    fireEvent.click(within(details).getByRole('button', { name: 'Cancel' }));
+    describe('Edit description', 'Use the short name.');
+    fireEvent.click(within(details).getByRole('tab', { name: /^Versions/ }));
+
+    const changes = within(within(details).getByRole('list', { name: 'Changed lines' })).getAllByRole('listitem');
+    expect(changes.map((line) => line.textContent)).toEqual(['−Use the full name.', '+Use the short name.']);
+    fireEvent.click(within(details).getByRole('button', { name: /^Version 1/ }));
+    fireEvent.click(within(details).getByRole('button', { name: 'Show the text' }));
+    expect(within(within(details).getByRole('region', { name: 'Version' })).getByText('Use the full name.')).toBeVisible();
   });
 
   it('moves a task between a story and no story, from the task and from the story', () => {
@@ -132,11 +160,12 @@ describe('task details', () => {
     const title = 'Show account names in transfers';
     const story = 'Multi-currency Validation';
     const loose = () => within(screen.getByRole('region', { name: 'Tasks: Without a story' }));
-    fireEvent.click(within(openDetails(title)).getByRole('button', { name: 'Take GC-8 out of GC-4' }));
+    fireEvent.click(within(openRelations(title)).getByRole('button', { name: 'Take GC-8 out of GC-4' }));
     expect(loose().getByText(title)).toBeInTheDocument();
 
     fireEvent.click(within(screen.getByRole('region', { name: `Story: ${story}` })).getByRole('button', { name: story }));
     const pane = screen.getByRole('region', { name: `Details of ${story}` });
+    fireEvent.click(within(pane).getByRole('tab', { name: 'Relations' }));
     const add = (key: string) => {
       fireEvent.change(within(pane).getByRole('textbox', { name: 'Key of the ticket' }), { target: { value: key } });
       fireEvent.click(within(pane).getByRole('button', { name: 'Add' }));

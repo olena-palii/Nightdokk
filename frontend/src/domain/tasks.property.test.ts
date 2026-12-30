@@ -50,6 +50,9 @@ describe('board tasks', () => {
     fc.assert(
       fc.property(run, (linked) => {
         const agentTask: BoardTask = { ...task, work: { kind: 'agent', runId: linked.id } };
+        const planning: Run = { ...linked, planning: { state: 'thinking', answers: [] } };
+        const planned = linked.status.state === 'cancelled' ? 'done' : 'ready';
+        expect(taskColumn(agentTask, new Map([[linked.id, planning]]))).toBe(planned);
         const runsById = new Map([[linked.id, linked]]);
         const column = taskColumn(agentTask, runsById);
         expect(taskRun(agentTask, runsById)).toBe(linked);
