@@ -33,7 +33,7 @@ test('closing a task on a phone returns to the same place on the board', async (
 
 const READY_TASK = 'Audit container mount exclusions';
 
-async function expectStatusStays(facts: Locator) {
+async function expectStatusStays(page: Page, facts: Locator) {
   const status = facts.getByRole('combobox', { name: `Status of ${READY_TASK}` });
   const places = async () => ({
     status: await facts.getByText('Ready', { exact: true }).boundingBox(),
@@ -41,8 +41,13 @@ async function expectStatusStays(facts: Locator) {
   });
   await expect(status).toBeVisible();
   const before = await places();
-  await pick(facts.getByRole('combobox', { name: `Assignee of ${READY_TASK}` }), 'agent');
-  await expect(status).toHaveCount(0);
+  const assignee = facts.getByRole('combobox', { name: `Assignee of ${READY_TASK}` });
+  await expect(assignee).not.toContainText('Agent');
+  await pick(assignee, 'agent');
+  await expect(assignee).toContainText('Agent');
+  await status.click();
+  await expect(page.getByRole('option')).toHaveText(['Ready', "Won't do"]);
+  await page.keyboard.press('Escape');
   expect(await places()).toEqual(before);
 }
 
@@ -50,11 +55,11 @@ test('giving a task to an agent leaves its status and priority in place in the d
   await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/boards/brd-1');
   await page.getByRole('button', { name: READY_TASK, exact: true }).click();
-  await expectStatusStays(page.getByRole('region', { name: `Details of ${READY_TASK}` }));
+  await expectStatusStays(page, page.getByRole('region', { name: `Details of ${READY_TASK}` }));
 });
 
 test('giving a task to an agent leaves its status and priority in place in Full view', async ({ page }) => {
   await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/task/tsk-19');
-  await expectStatusStays(page.getByRole('main'));
+  await expectStatusStays(page, page.getByRole('main'));
 });
