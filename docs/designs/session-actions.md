@@ -28,7 +28,7 @@ Pausing a run and writing to a working agent add two more ways to stop and start
 
 ### Words
 
-- An **action** is what should happen to a session: start, reply, resume, pause, end of an answer, failure, or cancel. It comes from you, from the orchestrator, or from the system itself, for example when an agent has ended its answer.
+- An **action** is what should happen to a session: start, reply, resume, pause, end of an answer, failure, cancel, or archive. It comes from you, from the orchestrator, or from the system itself, for example when an agent has ended its answer.
 - A **message** is the text an agent gets. Only a start, a reply, and a resume carry one.
 - A **state** is how things are with the session now. The [table below](#states) lists them.
 - The **executor** is the part of the system that carries out actions. It is not an agent.
@@ -39,13 +39,14 @@ For example, you send the action "reply" with the message "use the second option
 
 1. An action is saved in the database and is **waiting**. Nothing else happens yet.
 2. The executor of that session carries it out: it stops the containers that are not needed, starts one if the action needs it, and saves the new state.
-3. The action then has a **result**, saved together with the state: done, failed, or replaced by a cancel. It is no longer waiting.
+3. The action then has a **result**, saved together with the state: done, failed, or replaced. It is no longer waiting.
 
 If Podman fails or the system restarts before step 3, the action is still waiting, and the executor tries again. If a start keeps failing, its result is failed, and the session shows the error.
 
-A session has at most one waiting action, so nothing has to be sorted. There are two rules for the next one:
+A session has at most one waiting action, so nothing has to be sorted. There are three rules for the next one:
 
-- A cancel replaces the action that waits.
+- An archive replaces any action that waits.
+- A cancel replaces any action that waits, except an archive.
 - Anything else is refused, and the sender is told why. The text of a refused message stays in the box, so that you can send it later.
 
 The database keeps every action that was accepted, in its order, with its time and result.
@@ -58,27 +59,29 @@ Example: you cancel while Podman does not answer. The cancel is saved, and the s
 
 These are the words you already see on the screen. No new one is added.
 
-| State | What it means | Can it go on? |
-|---|---|---|
-| Working | The agent works, or its container is starting | Yes |
-| Needs you | The agent asked a question or needs a permission | Yes, with your reply |
-| Paused | You paused it, or it waits for a limit | Yes, with a resume |
-| Done | The agent ended its answer and asked nothing | Yes, with your next message |
-| Failed | An error that cannot be repeated, or too many tries | No |
-| Cancelled | You cancelled it | No |
+| State | What it means |
+|---|---|
+| Working | The agent works, or your message was accepted and its container is about to start |
+| Needs you | The agent asked a question or needs a permission |
+| Paused | You paused it, or it waits for a limit |
+| Done | The agent ended its answer and asked nothing |
+| Failed | The last work ended with an error |
+| Cancelled | You stopped the last work |
+
+A state only says how the last work ended. In every state you can write the next message, and the agent goes on in the same conversation. Nothing goes on by itself after a cancel or a failure.
 
 This is the state of one agent's session, not of a run. A run has a stage as well: a run in Review waits for your decision, and the sessions of its agents are Done at that time.
 
-### Who closes a session
+### Archive
 
-An agent never closes its own session. When it ends its answer, the session is Done or Needs you, and the next message continues the same conversation. Only the one who started a session archives it:
+Archived is not a state but a mark, and the only thing that closes a session. An archived session can be read, keeps its last state, and never comes back. To go on with its topic, start a new session.
 
-- **You**, for a session in which you talk to an agent directly.
-- **The orchestrator**, for the sessions of a run. It archives them when the run is over, for example after you approved it in Review. Until then your feedback can send a work agent back into the same conversation.
+A session can be archived at any time. If its agent is working, it is stopped first, as with a cancel.
 
-A session can be archived whenever nobody works in it: it is not Working, and no action is waiting. This also holds for a state that is added later.
+Only the one who started a session archives it, never the agent in it:
 
-Archived is not a state. An archived session keeps its last state, for example Failed, and nothing can change it any more. Archiving touches no container, so it needs no executor and is saved at once.
+- **You**, for a session in which you talk to an agent directly. Until then it stays in the list of active sessions. It has no running container unless its agent works, so an open session only takes up disk space.
+- **The orchestrator**, for the sessions of a run. When a run is Done or Cancelled, the archive of each of its sessions is saved together with the end of the run, so none is forgotten. A run in Review is not over, and a Failed run can be tried again, so their sessions stay open.
 
 ### Containers
 
@@ -88,10 +91,10 @@ Each agent of a run has its own session and container. So when a work agent has 
 
 What is kept when no agent works:
 
-| State | Container | Conversation and files |
+| Session | Container | Conversation and files |
 |---|---|---|
-| Needs you, Paused, or Done | Stopped, and removed later | Kept. A message or a resume starts a new container that continues with both |
-| Failed or Cancelled, or any archived session | Stopped, and removed later | Not needed for this session any more, so the files can be deleted |
+| Not archived | Stopped, and removed later | Kept. A message or a resume starts a new container that continues with both |
+| Archived | Stopped, and removed later | Not needed for this session any more, so the files can be deleted |
 
 What an agent had only inside the container, such as a program it installed or a server it started, is gone when the container stops.
 
@@ -100,7 +103,8 @@ What an agent had only inside the container, such as a program it installed or a
 | Rule | Why |
 |---|---|
 | Only the executor starts, stops, or removes the containers of a session | Two actions could otherwise stop and start containers at the same time |
-| Nothing replaces a cancel | You asked to stop, so an agent that finishes at that moment must not undo it |
+| Only an archive replaces a cancel, and nothing replaces an archive | You asked to stop, so an agent that finishes at that moment must not undo it |
+| A resume after a limit names the state it was decided on | You may have cancelled just before, and the agent must not start again by itself |
 | An action about a running agent names the container it was decided on | A late report about an old container would otherwise end the new one |
 | Before it saves a state, the executor checks that the same action still waits | You may have cancelled while it was starting a container |
 | Containers are stopped before the end of an answer, a failure, or a cancel is saved | An agent could otherwise go on working in a session that is shown as over |
@@ -134,29 +138,30 @@ After every step, in the database and in Podman's list of labelled containers:
 1. A session has at most one running container.
 2. Each running container belongs to a session that is Working or has a waiting action.
 3. A session has at most one waiting action.
-4. A session that is Failed, Cancelled, or archived has no waiting action.
-5. If you cancelled a session, it is Cancelled or its cancel is waiting.
-6. An archived session is not Working.
+4. An archived session has no waiting action.
+5. If the latest action of a session is a cancel, it is waiting or the session is Cancelled.
+6. If a session got an archive, it is waiting or the session is archived.
+7. If a run is Done or Cancelled, each of its sessions got an archive.
 
 At every call to Podman:
 
-7. No message is given to an agent a second time.
-8. The containers of one session are changed one at a time.
-9. The container of a Working session is stopped only if that session has a waiting action.
+8. No message is given to an agent a second time.
+9. The containers of one session are changed one at a time.
+10. The container of a Working session is stopped only if that session has a waiting action.
 
 At every change of a session:
 
-10. The state of a Failed, Cancelled, or archived session does not change.
-11. A session becomes Done only if its container was started.
-12. A session is archived only by the one who started it.
+11. An archived session does not change.
+12. A session becomes Done only if its container was started.
+13. A session is archived only by the one who started it.
 
 When Podman and the database answer again and every executor has stopped working:
 
-13. No session has a waiting action.
+14. No session has a waiting action.
 
 ### How they are checked
 
-One property test runs the real code with a real database, a fake Podman, and a fake agent. It does random actions in a random order, lets calls fail or answer late, and restarts the system in between. The fake Podman writes down every call. After every step the test checks 1 to 12. At the end it stops the failures, lets the executors finish, and checks 13.
+One property test runs the real code with a real database, a fake Podman, and a fake agent. It does random actions in a random order, lets calls fail or answer late, and restarts the system in between. The fake Podman writes down every call. After every step the test checks 1 to 13. At the end it stops the failures, lets the executors finish, and checks 14.
 
 Other tests do not repeat these checks. When the property test fails, it prints a short list of steps that breaks a guarantee.
 
@@ -174,6 +179,7 @@ Other tests do not repeat these checks. When the property test fails, it prints 
 - "At most once" also means that a message can get lost: if a container stops right after it started, the message is not sent again by itself, because nobody knows how much the agent did with it.
 - A cancel cannot be taken back.
 - A session that nobody archives keeps its files. There is no reminder yet.
+- An agent that failed before its conversation began has nothing to go on with, so the next message fails too.
 - Containers may still run for a while after a cancel is accepted, as long as Podman does not answer. The session shows this.
 - The model covers one session with at most two starts. It leaves out the preparation of the clone, the network, attachments, and a container that somebody removes by hand.
 
@@ -188,11 +194,13 @@ Other tests do not repeat these checks. When the property test fails, it prints 
 - A slow reply in one session does not delay a reply in another
 - A start that failed shows its error in the session
 - After an agent has ended its answer, you can write to it again in the same conversation
-- The sessions of a run stay open until the run is over
+- The sessions of a run stay open until the run is over, and all of them are archived then
+- After a cancel or a failure, you can write to the agent again
+- An agent that works is stopped when you archive its session
 - The property test checks all guarantees
 - No code outside the executor starts, stops, or removes a container of a session
 
 ## Sources
 
-- **[Model of this design](../../backend/models/session_action_model.py).** It tries every order in which the actions and the executor can take their steps, with failures and restarts. It found no broken guarantee, the largest search with about 600,000 states. Without any one of its 14 protections it finds a broken one. It shows that the design holds, not that the code will follow it, so the code needs tests of its own.
+- **[Model of this design](../../backend/models/session_action_model.py).** It tries every order in which the actions and the executor can take their steps, with failures and restarts. It found no broken guarantee, the largest search with about 3 million states. Without any one of its 15 protections it finds a broken one. It shows that the design holds, not that the code will follow it, so the code needs tests of its own.
 - **[T3 Code](https://github.com/pingdotgg/t3code).** It saves a command together with everything that has to follow from it, and carries that out afterwards, so a restart loses nothing. The saved action follows the same idea.

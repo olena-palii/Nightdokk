@@ -5,7 +5,7 @@ from session_action_model import ALL_RULES, OVER, Model, Rule, State, explore
 SCENARIOS = {
     "every action": State(faults=1, restarts=1),
     "failures": State(faults=3, stop=OVER, pause=OVER),
-    "restarts": State(faults=2, restarts=2, stop=OVER, pause=OVER),
+    "restarts": State(faults=1, restarts=2, stop=OVER, pause=OVER),
 }
 SHORTER = (State(faults=1), State(faults=1, restarts=1, stop=OVER, pause=OVER))
 

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import NamedTuple
 
-FINAL = frozenset({"archived", "failed", "cancelled"})
+REST = frozenset({"paused", "failed", "cancelled"})
 LIVE = frozenset({"running", "created", "starting"})
 RAN = frozenset({"running", "stopped"})
 CHANGING = frozenset({"stop", "create", "start", "remove"})
@@ -14,7 +14,7 @@ ONCE = frozenset({"stop", "pause"})
 
 AT_ONCE = "two actions never change the containers at once"
 TWO_AGENTS = "two agents never work at once"
-CANCELLED_STAYS = "after a session is cancelled nothing runs or starts"
+CANCELLED_STAYS = "after a cancel nothing runs or starts until a new message"
 CANCEL_KEPT = "an accepted cancel always ends the session as cancelled"
 HANDED_ONCE = "a message is given to an agent at most once"
 CHANGED = "nobody acts on a session that changed meanwhile"
@@ -22,7 +22,8 @@ KEEPS = "a live session keeps its container"
 NEVER_RAN = "a session never ends or waits by a container that never ran"
 WAITS = "nothing waits for ever"
 OWNED = "a running container belongs to a running session or to one with a waiting action"
-OVER_IS_OVER = "a session in a final state has no waiting action"
+OVER_IS_OVER = "an archived session has no waiting action"
+ARCHIVE_WAITS = "an accepted archive waits until the session is archived"
 CANCEL_WAITS = "an accepted cancel waits until the session is cancelled"
 LEFT = "in the end no unneeded container is left"
 
@@ -31,7 +32,8 @@ class Rule(StrEnum):
     ONE_EXECUTOR = "one executor at a time carries out the actions of a session"
     SAVED_ACTION = "an action is saved in the database"
     KEPT_ACTION = "an action stays until it is carried out"
-    CANCEL_STAYS = "nothing but a cancel replaces an action that waits"
+    CANCEL_STAYS = "nothing but a cancel or an archive replaces an action that waits"
+    ARCHIVE_STAYS = "a cancel does not replace an archive"
     SAME_ACTION = "the executor saves a state only if the action is still the same"
     CHECK_STATE = "an action is saved only for the state it was decided on"
     CHECK_CONTAINER = "an action is saved only for the container it was decided on"
@@ -64,6 +66,7 @@ class Decision(NamedTuple):
     at: str = "idle"
     action: str = ""
     container: int = 0
+    seen: str = "running"
 
 
 NOTHING, OVER = Decision(), Decision("over")
@@ -83,6 +86,7 @@ class State(NamedTuple):
     pause: Decision = NOTHING
     message: Decision = NOTHING
     accepted: bool = False
+    closing: bool = False
     faults: int = 0
     restarts: int = 0
     broken: frozenset[str] = frozenset()
@@ -258,7 +262,7 @@ class Model:
             done = done._replace(session="running", saved=work.container)
         else:
             done = done._replace(session=work.action)
-        if s.session in FINAL:
+        if s.session == "archived":
             done = done.breaks(CHANGED)
         yield Step(f"{name} saves {done.session}", done)
         if s.faults:
@@ -274,11 +278,16 @@ class Model:
             for end in ends:
                 yield Step(f"the tries run out: {end}", over._replace(action=end))
 
-    def cancels(self, s: State) -> Iterator[Step]:
-        if s.session in FINAL or s.accepted:
-            return
-        sent = s._replace(action="cancelled", accepted=True)
-        yield Step("a cancel is accepted", sent, optional=True)
+    def closes(self, s: State) -> Iterator[Step]:
+        if s.closing:
+            may_cancel = not self.has(Rule.ARCHIVE_STAYS) and s.action == "archived"
+        else:
+            archived = s._replace(action="archived", accepted=False, closing=True)
+            yield Step("an archive is accepted", archived, optional=True)
+            may_cancel = s.session != "cancelled" or s.action == "run"
+        if may_cancel and not s.accepted:
+            sent = s._replace(action="cancelled", accepted=True)
+            yield Step("a cancel is accepted", sent, optional=True)
 
     def reads(self, s: State) -> Iterator[Step]:
         if s.reader != NOTHING or s.session != "running" or s.action:
@@ -301,12 +310,9 @@ class Model:
             if getattr(s, name) == NOTHING and s.session == "running":
                 decided = s.decides(name, Decision("write", action, s.saved))
                 yield Step(f"a {name} is decided", decided, optional=True)
-        if s.message == NOTHING and s.session == "paused" and s.launch < self.most_launches:
-            decided = s.decides("message", Decision("write", "run", s.saved))
+        if s.message == NOTHING and s.session in REST and s.launch < self.most_launches:
+            decided = s.decides("message", Decision("write", "run", s.saved, s.session))
             yield Step("a reply or a resume is decided", decided, optional=True)
-        if s.session == "paused" and not s.action:
-            closed = s._replace(session="archived")
-            yield Step("the one who started the session archives it", closed, optional=True)
         for name in DECIDERS:
             if getattr(s, name).at == "write":
                 yield from self._writes_action(s, name)
@@ -314,7 +320,7 @@ class Model:
     def _writes_action(self, s: State, name: str) -> Iterator[Step]:
         decision: Decision = getattr(s, name)
         over = s.decides(name, OVER if name in ONCE else NOTHING)
-        right_state = s.session == ("paused" if decision.action == "run" else "running")
+        right_state = s.session == decision.seen
         right_container = s.saved == decision.container
         busy = s.action and self.has(Rule.CANCEL_STAYS)
         outdated = not right_state and self.has(Rule.CHECK_STATE)
@@ -324,6 +330,8 @@ class Model:
             return
         launch = s.launch + (decision.action == "run")
         written = over._replace(action=decision.action, launch=launch)
+        if decision.action == "run":
+            written = written._replace(accepted=False)
         if not right_state or not right_container:
             written = written.breaks(CHANGED)
         yield Step(f"the {name} saves the action {decision.action}", written)
@@ -365,7 +373,7 @@ class Model:
         yield from self.carries_out(s, "executor")
         if not self.has(Rule.ONE_EXECUTOR):
             yield from self.carries_out(s, "other")
-        yield from self.cancels(s)
+        yield from self.closes(s)
         yield from self.decides(s)
         yield from self.outside(s)
 
@@ -380,13 +388,13 @@ def broken_guarantees(s: State, *, settled: bool) -> Iterator[str]:
 
 def _broken_by_the_session(s: State) -> Iterator[str]:
     running = [n for n in s.numbers() if s.status(n) == "running"]
-    if s.session == "cancelled" and running:
+    if s.accepted and s.session == "cancelled" and not s.action and running:
         yield CANCELLED_STAYS
-    if s.accepted and s.session in {"archived", "failed"}:
-        yield CANCEL_KEPT
     if s.accepted and not_cancelled(s) and s.action != "cancelled":
         yield CANCEL_WAITS
-    if s.session in FINAL and s.action:
+    if s.closing and "archived" not in {s.session, s.action}:
+        yield ARCHIVE_WAITS
+    if s.session == "archived" and s.action:
         yield OVER_IS_OVER
     if not s.action and any(not s.needs(n) for n in running):
         yield OWNED
