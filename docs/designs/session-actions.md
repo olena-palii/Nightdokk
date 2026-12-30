@@ -76,7 +76,7 @@ This is the state of one agent's session, not of a run. A run has a stage as wel
 
 Archived is not a state but a mark, and the only thing that closes a session. An archived session can be read, keeps its last state, and never comes back. To go on with its topic, start a new session.
 
-A session can be archived at any time. If its agent is working, it is stopped first, as with a cancel.
+A session can be archived at any time. The archive is an action like the others: it is saved, waits for the executor, and is carried out. If the agent is working, the executor stops it first, as with a cancel. Only then is the session archived.
 
 Only the one who started a session archives it, never the agent in it:
 
@@ -138,9 +138,9 @@ After every step, in the database and in Podman's list of labelled containers:
 1. A session has at most one running container.
 2. Each running container belongs to a session that is Working or has a waiting action.
 3. A session has at most one waiting action.
-4. An archived session has no waiting action.
+4. Once the archive of a session is carried out, no action of that session is waiting.
 5. If the latest action of a session is a cancel, it is waiting or the session is Cancelled.
-6. If a session got an archive, it is waiting or the session is archived.
+6. An accepted archive is waiting until it is carried out, and then the session is archived.
 7. If a run is Done or Cancelled, each of its sessions got an archive.
 
 At every call to Podman:
