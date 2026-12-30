@@ -43,10 +43,11 @@ For example, you send the action "reply" with the message "use the second option
 
 If Podman fails or the system restarts before step 3, the action is still waiting, and the executor tries again. If a start, a reply, or a resume keeps failing, its result is failed, and the session shows the error. Every other action is tried until it is done or replaced.
 
-A session has at most one waiting action, so nothing has to be sorted. There are three rules for the next one:
+A session has at most one waiting action, so nothing has to be sorted. There are four rules for the next one:
 
-- An archive replaces any action that waits.
-- A cancel replaces any action that waits, except an archive.
+- An archive replaces any other action that waits.
+- A cancel replaces any other action that waits, except an archive.
+- A second cancel or a second archive changes nothing and is not saved. You see that the first one is still being carried out, not an error.
 - Anything else is refused, and the sender is told why. A refused action is not saved in the history, and the one that waits goes on waiting. The text of a refused message stays in the box, so that you can send it later.
 
 The database keeps every action that was accepted, in its order. This is a history, not a queue: each action in it has a result, except the one that waits. A replaced action stays in the history with the result "replaced" and is not carried out.
@@ -201,6 +202,7 @@ Other tests do not repeat these checks. When the property test fails, it prints 
 - A cancel sent while a session starts, while Podman does not answer, and just before the system stops ends the session as cancelled each time
 - The page shows that a session is being cancelled until its container has stopped
 - A cancel wins when the agent finishes at the same moment
+- Several cancels in a row have the same effect as one
 - A late report about an old container changes nothing
 - The system is stopped at every step of a start and of a reply, and the agent never gets the message twice
 - A reply sent while Podman does not answer reaches the agent when Podman answers
