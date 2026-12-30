@@ -9,9 +9,8 @@ LIVE = frozenset({"running", "created", "starting"})
 RAN = frozenset({"running", "stopped"})
 CHANGING = frozenset({"stop", "create", "start", "remove"})
 EXECUTORS = ("executor", "other")
-DECIDERS = ("reader", "stop", "pause", "message", "archive")
-ONCE = frozenset({"stop", "pause", "archive"})
-FROM_PAUSED = frozenset({"run", "archived"})
+DECIDERS = ("reader", "stop", "pause", "message")
+ONCE = frozenset({"stop", "pause"})
 
 AT_ONCE = "two actions never change the containers at once"
 TWO_AGENTS = "two agents never work at once"
@@ -83,7 +82,6 @@ class State(NamedTuple):
     stop: Decision = NOTHING
     pause: Decision = NOTHING
     message: Decision = NOTHING
-    archive: Decision = NOTHING
     accepted: bool = False
     faults: int = 0
     restarts: int = 0
@@ -306,9 +304,9 @@ class Model:
         if s.message == NOTHING and s.session == "paused" and s.launch < self.most_launches:
             decided = s.decides("message", Decision("write", "run", s.saved))
             yield Step("a reply or a resume is decided", decided, optional=True)
-        if s.archive == NOTHING and s.session == "paused":
-            decided = s.decides("archive", Decision("write", "archived", s.saved))
-            yield Step("the one who started the session archives it", decided, optional=True)
+        if s.session == "paused" and not s.action:
+            closed = s._replace(session="archived")
+            yield Step("the one who started the session archives it", closed, optional=True)
         for name in DECIDERS:
             if getattr(s, name).at == "write":
                 yield from self._writes_action(s, name)
@@ -316,7 +314,7 @@ class Model:
     def _writes_action(self, s: State, name: str) -> Iterator[Step]:
         decision: Decision = getattr(s, name)
         over = s.decides(name, OVER if name in ONCE else NOTHING)
-        right_state = s.session == ("paused" if decision.action in FROM_PAUSED else "running")
+        right_state = s.session == ("paused" if decision.action == "run" else "running")
         right_container = s.saved == decision.container
         busy = s.action and self.has(Rule.CANCEL_STAYS)
         outdated = not right_state and self.has(Rule.CHECK_STATE)
