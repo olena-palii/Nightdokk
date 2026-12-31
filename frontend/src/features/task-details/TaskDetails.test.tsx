@@ -211,7 +211,7 @@ describe('task details', () => {
     const details = openDetails(title);
     fireEvent.click(within(details).getByRole('button', { name: 'Add description' }));
     fireEvent.change(within(details).getByRole('textbox', { name: 'Description text' }), { target: { value: 'Use the **short** name.' } });
-    fireEvent.click(within(details).getByRole('button', { name: 'Save description' }));
+    fireEvent.click(within(details).getByRole('button', { name: 'Save' }));
     fireEvent.change(within(details).getByLabelText('Files to attach'), {
       target: { files: [new File(['a'], 'names.csv'), new File(['b'], 'old.csv')] },
     });
@@ -236,7 +236,7 @@ describe('task details', () => {
     const describe = (button: string, value: string) => {
       fireEvent.click(within(details).getByRole('button', { name: button }));
       fireEvent.change(within(details).getByRole('textbox', { name: 'Description text' }), { target: { value } });
-      fireEvent.click(within(details).getByRole('button', { name: 'Save description' }));
+      fireEvent.click(within(details).getByRole('button', { name: 'Save' }));
     };
     describe('Add description', 'Use the full name.');
     fireEvent.click(within(details).getByText('Use the full name.'));

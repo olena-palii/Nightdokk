@@ -58,7 +58,7 @@ export function TaskDescription({ ticket }: { ticket: Ticket }) {
               Cancel
             </Button>
             <Button type="submit" size="sm" variant="primary">
-              Save description
+              Save
             </Button>
           </div>
         </form>
