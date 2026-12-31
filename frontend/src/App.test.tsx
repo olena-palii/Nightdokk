@@ -88,6 +88,7 @@ describe('the product Settings page', () => {
       '/api/settings/theme': { default_theme: null },
       '/api/updates': currentVersion,
       '/api/updates/installation': notStarted,
+      '/api/runs?kind=workflow&limit=500': [],
     };
     remoteAccess = { enabled: false, available: false, problem: null, unused_link: null, on_this_computer: true, devices: [] };
     window.localStorage.clear();
@@ -973,29 +974,17 @@ describe('the product Settings page', () => {
     vi.useRealTimers();
   });
 
-  it('starts on Agents, says that it is not implemented yet, and leads back there from Settings', async () => {
-    const notImplemented = () => screen.getByText('This page is not implemented yet.');
+  it('leads back to Agents from Settings', async () => {
     render(<App />);
-    expect(screen.getByRole('heading', { name: 'Agents' })).toBeInTheDocument();
-    expect(notImplemented()).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Start a run' })).not.toBeInTheDocument();
+    expect(await screen.findByText('No agents are working right now.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     await screen.findByRole('heading', { name: 'Settings' });
-    expect(notImplemented()).not.toBeVisible();
+    expect(screen.getByText('No agents are working right now.')).not.toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Agents' }));
-    expect(window.location.hash).toBe('#/agents');
+    expect(window.location.hash).toBe('#/agents/requests');
     expect(await screen.findByRole('heading', { name: 'Agents' })).toBeVisible();
   });
-
-  it.each(['#/agents', '#/agents/orchestrators?filter=finished', '#/agents/orchestrators/an-old-run/chat'])(
-    'opens the same page from the older address %s',
-    (address) => {
-      window.location.hash = address;
-      render(<App />);
-      expect(screen.getByText('This page is not implemented yet.')).toBeInTheDocument();
-    },
-  );
 
   it('lists Agents once in the menu', () => {
     render(<App />);

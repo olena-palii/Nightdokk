@@ -65,7 +65,7 @@ Last checked against the code: 2026-12-22.
 | The change diagram falls back to system colours when a theme token has no value, so a missing token goes unnoticed. | `features/change-insights/ChangeDiagramCard.tsx` | – |
 | The chat input measures its text in JavaScript to grow. CSS `field-sizing: content` replaces it once Safari and Firefox support it. | `ui/AutoGrowTextArea.tsx` | – |
 | `domain/` imports nothing, so it repeats values of `ui/`, `styles/` and the API; a typecheck test keeps the copies in step. | `domain/boundaries.test.ts` | – |
-| The hook that will give the Agents page its runs asks for the newest 500 workflow runs only (`GET /api/runs?kind=workflow&limit=500`), so an older run that waits for you is missing once more than 500 newer ones exist. | `frontend/src/api/client.ts` | – |
+| The Agents page asks for the newest 500 workflow runs only (`GET /api/runs?kind=workflow&limit=500`), so an older run that waits for you is missing once more than 500 newer ones exist. | `frontend/src/api/client.ts` | – |
 
 ## Tests and checks
 

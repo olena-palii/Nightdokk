@@ -5,10 +5,10 @@ import type { AgentTab } from '@/domain/route';
 import { workingRuns } from '@/domain/runCounts';
 
 import type { Run } from '@/domain/types';
-import { Plus } from 'lucide-react';
-import { SetupButton } from '@/features/agent-setup/SetupButton';
+import { AgentsHeader } from '@/features/agents-frame/AgentsHeader';
+import { AgentTabs } from '@/features/agents-frame/AgentTabs';
+import { emptyMessage } from '@/features/agents-frame/emptyMessage';
 import { NewRunDialog } from '@/features/new-run/NewRunDialog';
-import { Button, Input, PageHeader, Tabs, type TabItem } from '@/ui';
 import { RunSplit } from './RunSplit';
 import type { DetailTab } from '@/domain/detailTabs';
 import { byFinish } from '@/domain/runDays';
@@ -46,50 +46,6 @@ function listRuns(runs: readonly Run[], attention: AttentionLists, { tab, term, 
   };
 }
 
-function emptyMessage({ tab, term }: RunFilter): string {
-  if (tab === 'requests') return term ? 'No matching requests.' : 'No runs are waiting for your input.';
-  if (tab === 'ready') return term ? 'No matching pull requests.' : 'No pull requests are awaiting your review.';
-  if (tab === 'done') return term ? 'No matching finished runs.' : 'No runs have finished yet.';
-  return term ? 'No matching runs. Try another ID, branch or title.' : 'No agents are working right now.';
-}
-
-function AgentsHeader({
-  onOpenSetup,
-  onCreate,
-  runOpen,
-  query,
-  onQuery,
-}: {
-  onOpenSetup: () => void;
-  onCreate: () => void;
-  runOpen: boolean;
-  query: string;
-  onQuery: (query: string) => void;
-}) {
-  return (
-    <PageHeader
-      title="Agents"
-      actionsClassName={runOpen ? 'max-sm:hidden flex-nowrap' : 'min-[400px]:flex-nowrap'}
-      actions={
-        <>
-          <SetupButton onClick={onOpenSetup} />
-          <Button variant="primary" size="sm" aria-haspopup="dialog" onClick={onCreate}>
-            <Plus size={14} aria-hidden="true" /> Create new
-          </Button>
-          <Input
-            type="search"
-            className="w-60 max-w-full min-w-0 shrink"
-            aria-label="Filter runs"
-            placeholder="Search runs or branches…"
-            value={query}
-            onChange={(event) => onQuery(event.target.value)}
-          />
-        </>
-      }
-    />
-  );
-}
-
 export function AgentsView({
   tab,
   selectedRunId,
@@ -111,12 +67,12 @@ export function AgentsView({
   const listedTabs = workingRuns(visibleRuns).map(runTab);
   const countOn = (id: AgentTab) => listedTabs.filter((listed) => listed === id).length;
 
-  const tabs: readonly TabItem<AgentTab>[] = [
-    { id: 'requests', label: 'Requests', count: attention.requests.length },
-    { id: 'ready', label: 'Ready for review', shortLabel: 'Ready', count: attention.ready.length },
-    { id: 'orchestrators', label: 'Running', count: countOn('orchestrators') },
-    { id: 'done', label: 'Done', count: countOn('done') },
-  ];
+  const counts: Record<AgentTab, number> = {
+    requests: attention.requests.length,
+    ready: attention.ready.length,
+    orchestrators: countOn('orchestrators'),
+    done: countOn('done'),
+  };
 
   const selectRun = (runId: string | null) => {
     if (runId !== selectedRunId) setUncommittedRunId(null);
@@ -138,22 +94,18 @@ export function AgentsView({
 
       <RunSplit
         header={
-          <div className="@container shrink-0">
-            <Tabs
-              label="Agents view sections"
-              tabs={tabs}
-              value={tab}
-              onChange={(tab) => {
-                setUncommittedRunId(null);
-                onTabChange(tab);
-              }}
-              className="flex-wrap @max-[34rem]:gap-0 @max-[34rem]:[&>button]:gap-1 @max-[34rem]:[&>button]:px-1 @max-[34rem]:[&>button>span:last-child]:px-1 @max-[23rem]:[&>button]:flex-col @max-[23rem]:[&>button]:justify-end @max-[23rem]:[&>button]:gap-0.5"
-            />
-          </div>
+          <AgentTabs
+            counts={counts}
+            value={tab}
+            onChange={(tab) => {
+              setUncommittedRunId(null);
+              onTabChange(tab);
+            }}
+          />
         }
         listKey={tab}
         runs={displayedRuns}
-        emptyText={emptyMessage(filter)}
+        emptyText={emptyMessage(tab, filter.term)}
         days={tab === 'done'}
         selectedRun={selectedRun}
         session={(tab === 'requests' || tab === 'ready') && selectedRun?.kind === 'job'}

@@ -10,6 +10,7 @@ import { RunHeadBar } from '@/features/run-head/RunHead';
 import { useBoardsStore } from '@/store/boards';
 import { useManagersStore } from '@/store/managers';
 import { useRunsStore } from '@/store/runs';
+import { withPrDecision } from './runConversation';
 import { PrototypeStoreProvider } from './store';
 
 const useStores = () => ({ ...useManagersStore(), ...useRunsStore(), ...useBoardsStore() });
@@ -87,6 +88,16 @@ it('sends a run with a conflict back instead of approving it, and keeps runs wit
   expect(efficiencyMetrics([sent]).returns).toEqual(efficiencyMetrics([without]).returns);
   const finished = { ...sent, status: { state: 'completed' as const }, loops: sent.loops.slice(-1) };
   expect(COMPARISON_AXES.owner.good(finished)).toBe(true);
+});
+
+it('says whose changes a sent-back run works on', () => {
+  const { stores } = renderManager('run-103');
+  const waiting = stores().runs.find(({ id }) => id === 'run-103');
+  if (!waiting?.pr) throw new Error('run-103 has no pull request');
+  const commented = { ...waiting, pr: { ...waiting.pr, unresolvedComments: 1 } };
+  const decision = { kind: 'changes_requested', comment: 'Answer' } as const;
+  expect(withPrDecision(commented, decision, 'byManager').now).toBe('Working on the manager’s requested changes');
+  expect(withPrDecision(commented, decision).now).toBe('Working on your requested changes');
 });
 
 it('records an approval of the owner as theirs', () => {

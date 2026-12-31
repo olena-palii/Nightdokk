@@ -1,17 +1,18 @@
 import { runIdsOf } from '@/domain/tasks';
 import { ownerMove } from '@/domain/ownerMove';
 import { pipelineTrack, reviewStatus, roundSummary, runSignal, stageName } from '@/domain/stages';
-import { formatElapsed, formatMinutes, formatTokens, formatUsd, hasWorktree, runStatus, runTotals } from '@/domain/format';
+import { formatElapsed, formatSpan, formatTokens, formatUsd, hasWorktree, runStatus, runTotals } from '@/domain/format';
 import { runProvider, type Run } from '@/domain/types';
 import { modelEffortText } from '@/features/agent-identity/AgentIdentity';
 import { ProviderIcon } from '@/features/ai-limits/ProviderLabel';
 import { useBoardsStore } from '@/store/boards';
 import { useManagersStore } from '@/store/managers';
-import { Badge, StageBar, cx } from '@/ui';
+import { Badge } from '@/ui';
 import { PullRequestMark, pullRequestLabel } from '@/features/row-parts/PullRequestState';
 import { finishClock } from '@/domain/runDays';
 import { RowLink, TaskKeyLink } from '@/features/row-parts/rowLinks';
 import { StateIcon } from '@/features/row-parts/StateIcon';
+import { StagesCell, StatusText, TimeText } from './rowCells';
 
 export function RunMark({ run }: { run: Run }) {
   return <StateIcon {...runSignal(run)} />;
@@ -25,18 +26,8 @@ function reasonVerb(run: Run): string | null {
   return run.pr?.review === 'awaiting_you' ? reviewStatus(run.pr).label : null;
 }
 
-const reasonText = 'block truncate text-style-caption';
-const reasonLead = 'font-semibold text-heading';
-
 export function RunReason({ run }: { run: Run }) {
-  const lead = reasonVerb(run);
-  return (
-    <span title={run.now} className={cx(reasonText, run.status.state === 'failed' && 'text-danger-text')}>
-      {lead && <span className={reasonLead}>{lead}</span>}
-      {lead && ' · '}
-      {run.now}
-    </span>
-  );
+  return <StatusText lead={reasonVerb(run)} text={run.now} failed={run.status.state === 'failed'} />;
 }
 
 function ApprovedBy({ run }: { run: Run }) {
@@ -48,16 +39,11 @@ function ApprovedBy({ run }: { run: Run }) {
 
 export function EndReason({ run }: { run: Run }) {
   if (run.status.state === 'completed') {
-    return run.pr?.state === 'merged' ? <ApprovedBy run={run} /> : <span className={reasonText}>Done</span>;
+    return run.pr?.state === 'merged' ? <ApprovedBy run={run} /> : <StatusText lead={null} text="Done" />;
   }
   const { label } = runSignal(run);
   const saysState = !run.now || run.now.startsWith(label);
-  return (
-    <span title={run.now} className={reasonText}>
-      {!saysState && <span className={reasonLead}>{label} · </span>}
-      {run.now || label}
-    </span>
-  );
+  return <StatusText lead={saysState ? null : label} text={run.now || label} />;
 }
 
 export function MergedTime({ run }: { run: Run }) {
@@ -78,28 +64,25 @@ export function RunStages({ run }: { run: Run }) {
   if (run.agentOf) return null;
   const { current, max, description } = roundSummary(run);
   return (
-    <div className="flex items-center gap-3">
-      <div className="w-20 shrink-0 [&_.rail-names]:hidden! [&_[data-phase=cancelled]>i]:bg-text-muted! [&_[data-phase=cancelled]>i]:bg-none!">
-        <StageBar items={pipelineTrack(run)} commit={run.commits.at(-1)?.sha} />
-      </div>
-      <span title={description} className="text-style-caption whitespace-nowrap">
-        {current}/{max}
-      </span>
-    </div>
+    <StagesCell
+      items={pipelineTrack(run)}
+      commit={run.commits.at(-1)?.sha}
+      rounds={{ text: `${String(current)}/${String(max)}`, description }}
+    />
   );
 }
 
 export function RunTimeCost({ run }: { run: Run }) {
   const { costComplete, costUsd, tokens } = runTotals(run);
-  const time = run.elapsedSec < 60 ? formatElapsed(run.elapsedSec) : formatMinutes(Math.floor(run.elapsedSec / 60));
+  const time = formatSpan(run.elapsedSec);
   const usage = `${formatTokens(tokens)} tokens`;
   if (run.agentOf && !run.steps.length) return <span className="text-style-caption whitespace-nowrap">{time}</span>;
   return (
-    <span title={`${formatElapsed(run.elapsedSec)}, ${usage}`} className="text-style-caption whitespace-nowrap">
-      {time}
-      {' · '}
-      <strong className="font-semibold text-heading">{costComplete ? formatUsd(costUsd) : formatTokens(tokens)}</strong>
-    </span>
+    <TimeText
+      time={time}
+      usage={costComplete ? formatUsd(costUsd) : formatTokens(tokens)}
+      title={`${formatElapsed(run.elapsedSec)}, ${usage}`}
+    />
   );
 }
 

@@ -58,6 +58,8 @@ export function withReply(run: Run, trimmed: string, at: string): Run {
   };
 }
 
+const ASKED = { byOwner: 'your', byManager: 'the manager’s' };
+
 export function withPrDecision(run: Run, decision: PrDecision, by: 'byOwner' | 'byManager' = 'byOwner'): Run {
   const { pr } = run;
   if (!pr) return run;
@@ -75,7 +77,7 @@ export function withPrDecision(run: Run, decision: PrDecision, by: 'byOwner' | '
     verdict: undefined,
     status: { state: 'running' },
     stage: 'implement',
-    now: canFixConflict(pr) ? `Merging ${run.base} and resolving the conflict` : 'Working on your requested changes',
+    now: canFixConflict(pr) ? `Merging ${run.base} and resolving the conflict` : `Working on ${ASKED[by]} requested changes`,
     updatedMinAgo: 0,
     loops: [...run.loops, { from: 'review', to: 'implement', reason: decision.comment, atMin: elapsedMinutes(run), [by]: true }],
     pr: { ...pr, review: 'none', conflict: false, unresolvedComments: 0 },
