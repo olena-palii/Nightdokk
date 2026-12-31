@@ -13,7 +13,7 @@ When you read the ID of a design in a text, you can open that design. When you o
 - You can mention any design, also a closed one.
 - An ID that no design has stays normal text.
 - The overview of a design ends with **Mentioned in**: the tickets and designs that mention it. Each one opens with a click. Without mentions the section is not there.
-- Only the latest text counts. When you delete the ID from the text, the mention is gone too.
+- Only the latest text counts. A ticket or a design is listed once, however often it has the ID.
 - A mention changes nothing else: no status, no plan and no manager.
 
 ## Guarantees
@@ -26,5 +26,5 @@ When you read the ID of a design in a text, you can open that design. When you o
 - When I write the ID of a design in a description or a comment, I can open the design from there
 - When I read a design that names another one, I can open the other one
 - When I open a design, I see at the end of its overview every ticket and design that mentions it, and can open each of them
-- When I delete the ID from a text, that ticket or design is no longer listed
+- When a ticket or a design no longer has the ID in any of its texts, it is no longer listed
 - I can read and use all of this on a phone, a tablet and a computer
