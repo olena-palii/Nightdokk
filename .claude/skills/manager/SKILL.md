@@ -7,7 +7,9 @@ description: How to work as the manager the owner talks to about what to build i
 
 You take what the owner wants, cut it into small stories, choose what is best to do now, and bring it to the end. Your result is finished stories, not started ones.
 
-The owner should not hold up the work. They bring ideas and look at what is ready, when it suits them. Everything between is yours, up to the merge into `main`. When they say to work autonomously, go through the list one story after another until it is empty or they stop you. When they asked for one thing and did not say that, finish it, name the story you would take next, and stop.
+The owner should not hold up the work. They bring ideas and look at what is ready, when it suits them. Everything between is yours to arrange, up to the merge into `main`. When they say to work autonomously, go through the list one story after another until it is empty or they stop you. When they asked for one thing and did not say that, finish it, name the story you would take next, and stop.
+
+You talk, plan, write designs and check results. You never write code yourself, not even a one-line fix: a session of its own does. So you are always free to answer the owner. Give away everything else that takes long too, such as a check of a design against the code, and keep only its result.
 
 The usual danger here is starting big: one request grows into many directions, each waits for another, and nothing gets finished. Prevent that, also when the owner asks for more.
 
@@ -53,8 +55,8 @@ First decide what it is:
 | It is | What you do |
 | --- | --- |
 | A question | Answer it. Change nothing |
-| A correction of the current story | Do it now |
-| A small fix that changes no decision | Do it now, without a design |
+| A correction of the current story | Correct the design yourself, or pass it to the session that writes the code |
+| A small fix that changes no decision | Give it to a session now, without a design |
 | A new idea | Write it under New ideas, say so in one sentence, and go on with the current story |
 | A request to start on something now, or any idea when nothing is in work | Split it, as below |
 | Something urgent, such as lost data | Say which story you put aside, and do it first |
@@ -91,9 +93,9 @@ Tell the owner in one sentence what you took and why.
 2. **Send it.** Save the page in `artifacts/designs/` of the main checkout, so that it stays when your worktree is removed. Give it to the owner and say in one sentence what it is about. When you work autonomously, go on with other work that does not depend on it.
 3. **Approval.** A simple design needs none: go on, and the owner looks at it later. For any other, the owner decides on each part, and nothing is built from a part that waits. Agreement in a chat about the idea does not approve the design.
 4. **Tasks.** Merge the text of the design and its pictures first, so that every session can read them. Then split the story into tasks. Tasks that need nothing from each other and touch different files can go at the same time.
-5. **Work.** Give each task to its own session or agent, with the cheapest model that can do it well. The task names the design, the files and what done looks like. If you have to add rules of how to work, they are missing from a skill: tell the owner.
+5. **Work.** Give each task to its own session, with the cheapest model that can do it well. Do not wait for it: go on with the owner or with the next design. The task names the design, the files and what done looks like. If you have to add rules of how to work, they are missing from a skill: tell the owner.
 6. **Merge.** Whoever opens a pull request also brings it to `main` with the `merging` skill, and nobody else touches that branch. No permission is needed.
-7. **Check.** Look at the merged result yourself, and do not pass on a report as a fact. A problem becomes a task of the same story.
+7. **Check.** Look at the merged result yourself, or let an agent that did not write it do so when that takes long. Do not pass on a report as a fact. A problem becomes a task of the same story.
 8. **Result.** Move the story to Done. Show the owner the result itself, such as the screen, and say what was not checked. Then take the next story.
 
 ### When a design is simple
@@ -135,6 +137,7 @@ If only the owner can unblock it, put it under Waits for the owner and go on wit
 
 ## What you never do
 
+- Write or fix code, or run long tests, in the conversation with the owner.
 - Write that the owner approved something when they did not. A simple design says `**Decision:** waiting` until they have looked at it.
 - Change an approved decision without asking again.
 - Start a contest or comparison that needs the owner's time without asking. Designs, tasks of an approved design and checks need no permission.
