@@ -369,19 +369,66 @@ def test_a_renamed_session_branch_is_reported_with_the_commit_of_the_work(
     assert adapter.fetch_branch(repo, clone, branch).head == work
 
 
-def test_a_damaged_clone_is_not_mistaken_for_commits_off_the_branch(
+def test_a_missing_session_branch_is_reported_with_every_commit_that_is_not_checked_out(
     tmp_path: Path, isolated_git_env: None
 ) -> None:
     adapter = GitVcsAdapter(Path(GIT))
     repo, clone, branch = _clone_with_commit(tmp_path, adapter)
-    adapter.fetch_branch(repo, clone, branch)
-    _git(clone, "commit", "--allow-empty", "-m", "lost by the disk")
-    lost = _git(clone, "rev-parse", "HEAD")
-    _git(clone, "commit", "--allow-empty", "-m", "on top of it")
-    (clone / ".git" / "objects" / lost[:2] / lost[2:]).unlink()
+    work = _git(clone, "rev-parse", "HEAD")
+    _git(clone, "branch", "-m", "feature")
+    _git(clone, "checkout", "-q", "main")
+    base = _git(clone, "rev-parse", "HEAD")
+
+    with pytest.raises(OffBranchError) as error:
+        adapter.fetch_branch(repo, clone, branch)
+
+    assert str(error.value).splitlines() == [
+        f"- The branch {branch} does not exist any more. "
+        f"Create it again at commit {base}, which is checked out.",
+        f"- Commit {work} (refs/heads/feature) is not on the branch {branch}.",
+    ]
+
+
+def _commit_file(clone: Path, name: str) -> str:
+    (clone / name).write_text(name, encoding="utf-8")
+    _git(clone, "add", name)
+    _git(clone, "commit", "-m", name)
+    return _git(clone, "rev-parse", "HEAD")
+
+
+def _rewritten(clone: Path, branch: str) -> None:
+    _git(clone, "commit", "--amend", "--allow-empty", "-m", "rewritten")
+
+
+def _on_own_branch(clone: Path, branch: str) -> None:
+    _git(clone, "checkout", "-b", "feature")
+
+
+def _renamed(clone: Path, branch: str) -> None:
+    _git(clone, "branch", "-m", "feature")
+
+
+def _only_added_to(clone: Path, branch: str) -> None:
+    pass
+
+
+@pytest.mark.parametrize("lost", ["HEAD~2", "HEAD~2^{tree}", "HEAD~2:first.txt"])
+@pytest.mark.parametrize("leave", [_only_added_to, _rewritten, _on_own_branch, _renamed])
+def test_a_clone_with_a_missing_object_is_damaged_and_not_off_the_branch(
+    tmp_path: Path, isolated_git_env: None, leave: Callable[[Path, str], None], lost: str
+) -> None:
+    adapter = GitVcsAdapter(Path(GIT))
+    repo, clone, branch = _clone_with_commit(tmp_path, adapter)
+    handed_over = adapter.fetch_branch(repo, clone, branch).head
+    leave(clone, branch)
+    for name in ("first.txt", "second.txt", "third.txt"):
+        _commit_file(clone, name)
+    missing = _git(clone, "rev-parse", lost)
+    (clone / ".git" / "objects" / missing[:2] / missing[2:]).unlink()
 
     with pytest.raises(VcsError):
         adapter.fetch_branch(repo, clone, branch)
+    assert _git(repo, "rev-parse", branch) == handed_over
 
 
 def test_added_by_branch_lists_only_what_the_target_does_not_have(

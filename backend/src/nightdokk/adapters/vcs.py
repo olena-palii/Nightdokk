@@ -1,7 +1,9 @@
 import re
 import shutil
 import stat
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 
@@ -72,35 +74,41 @@ def _branch_tips(clone: CloneGit) -> dict[str, str]:
     return tips
 
 
-def _tip_of(tips: dict[str, str], branch_name: str, source_clone: Path) -> str:
-    tip = tips.get(f"refs/heads/{branch_name}")
-    if tip is not None:
-        return tip
-    if "HEAD" in tips:
-        raise OffBranchError(
-            f"- The branch {branch_name} does not exist any more. "
-            f"The work that is checked out is commit {tips['HEAD']}."
+@dataclass(frozen=True)
+class _AgentWork:
+    clone: CloneGit
+    branch: str
+    tips: dict[str, str]
+
+    @property
+    def ref(self) -> str:
+        return f"refs/heads/{self.branch}"
+
+    @property
+    def tip(self) -> str | None:
+        return self.tips.get(self.ref)
+
+
+def _off_branch_report(work: _AgentWork, dropped: str | None, outside: dict[str, str]) -> list[str]:
+    lines: list[str] = []
+    if work.tip is None:
+        lines.append(
+            f"- The branch {work.branch} does not exist any more. "
+            f"Create it again at commit {work.tips['HEAD']}, which is checked out."
         )
-    raise VcsError(f"Branch {branch_name} does not exist in {source_clone}")
-
-
-def _require_readable_history(clone: CloneGit, tip: str, known: str) -> None:
-    clone.run("log", ["--format=%H", tip, "--not", known])
-
-
-def _has_more_than(clone: CloneGit, commit: str, tip: str) -> bool:
-    _require_readable_history(clone, tip, commit)
-    return bool(clone.run("log", ["-1", "--format=%H", commit, "--not", tip]).strip())
-
-
-def _outside_report(branch_name: str, outside: dict[str, str]) -> list[str]:
+    if dropped is not None:
+        lines.append(
+            f"- Commit {dropped} was handed over before and is no longer on the branch "
+            f"{work.branch}."
+        )
     places: dict[str, list[str]] = {}
     for ref, sha in outside.items():
         places.setdefault(sha, []).append(ref)
-    return [
-        f"- Commit {sha} ({', '.join(refs)}) is not on the branch {branch_name}."
+    lines.extend(
+        f"- Commit {sha} ({', '.join(refs)}) is not on the branch {work.branch}."
         for sha, refs in places.items()
-    ]
+    )
+    return lines
 
 
 _SEEN = "refs/seen/*"
@@ -241,18 +249,27 @@ class GitVcsAdapter:
         except VcsError:
             return False
 
+    @contextmanager
+    def _agent_work(
+        self, target_repo: Path, source_clone: Path, branch_name: str
+    ) -> Generator[tuple[_AgentWork, str]]:
+        with self._git.agent_clone(source_clone) as clone:
+            work = _AgentWork(clone, branch_name, _branch_tips(clone))
+            tip = work.tip
+            if tip is None:
+                raise self._off_branch(target_repo, work)
+            yield work, tip
+
     def fetch_branch(
         self, target_repo: Path, source_clone: Path, branch_name: str, checked: str | None = None
     ) -> FetchedBranch:
-        with self._git.agent_clone(source_clone) as clone:
-            tips = _branch_tips(clone)
-            tip = _tip_of(tips, branch_name, source_clone)
-            branch_ref = f"refs/heads/{branch_name}"
+        with self._agent_work(target_repo, source_clone, branch_name) as (work, tip):
             if checked not in (None, tip):
                 raise BranchMovedError(f"Branch {branch_name} changed after it was checked")
             changed = not self._has_commit(target_repo, tip)
-            dropped = self._dropped_commit(target_repo, clone, branch_ref, tip) if changed else None
-            if changed and dropped is None:
+            if changed and self._dropped_commit(target_repo, work, tip) is not None:
+                raise self._off_branch(target_repo, work)
+            if changed:
                 self._run(
                     [
                         "fetch",
@@ -260,58 +277,66 @@ class GitVcsAdapter:
                         "--no-prune",
                         "--no-recurse-submodules",
                         "--no-write-fetch-head",
-                        str(clone.repository),
-                        f"{tip}:{branch_ref}",
+                        str(work.clone.repository),
+                        f"{tip}:{work.ref}",
                     ],
                     target_repo,
                 )
-            missing = {
-                ref: sha for ref, sha in tips.items() if not self._has_commit(target_repo, sha)
-            }
-            outside = {ref: sha for ref, sha in missing.items() if _has_more_than(clone, sha, tip)}
-        if dropped is None and len(outside) < len(missing):
-            raise VcsError(
-                f"{source_clone} has commits that were not fetched: {', '.join(missing)}"
-            )
-        report = _outside_report(branch_name, outside)
-        if dropped is not None:
-            report.insert(
-                0,
-                f"- Commit {dropped} was handed over before and is no longer on the branch "
-                f"{branch_name}.",
-            )
-        if report:
-            raise OffBranchError("\n".join(report))
+            if not all(self._has_commit(target_repo, sha) for sha in work.tips.values()):
+                raise self._off_branch(target_repo, work)
         return FetchedBranch(changed=changed, head=tip)
 
-    def _dropped_commit(
-        self, target_repo: Path, clone: CloneGit, branch_ref: str, tip: str
-    ) -> str | None:
-        fetched = self._run(["for-each-ref", "--format=%(objectname)", branch_ref], target_repo)
+    def _dropped_commit(self, target_repo: Path, work: _AgentWork, tip: str) -> str | None:
+        fetched = self._run(["for-each-ref", "--format=%(objectname)", work.ref], target_repo)
         handed_over = fetched.strip()
+        if not handed_over:
+            return None
         try:
-            dropped = bool(handed_over) and _has_more_than(clone, handed_over, tip)
+            unique = work.clone.run("log", ["-1", "--format=%H", handed_over, "--not", tip])
         except VcsError:
             return None
-        return handed_over if dropped else None
+        return handed_over if unique.strip() else None
+
+    def _off_branch(self, target_repo: Path, work: _AgentWork) -> VcsError | OffBranchError:
+        base = work.tip or work.tips.get("HEAD")
+        if base is None:
+            return VcsError(f"Branch {work.branch} does not exist in the clone")
+        with self._scratch(target_repo) as git:
+            for number, sha in enumerate(dict.fromkeys(work.tips.values())):
+                new = f"{sha}:refs/new/{number}"
+                git(["fetch", "--quiet", "--no-tags", str(work.clone.repository), new])
+            outside = {
+                ref: sha
+                for ref, sha in work.tips.items()
+                if git(["rev-list", "-1", sha, f"^{base}"]).strip()
+                and not self._has_commit(target_repo, sha)
+            }
+        report = _off_branch_report(work, self._dropped_commit(target_repo, work, base), outside)
+        if not report:
+            return VcsError(f"Commits of {work.branch} are missing after the fetch")
+        return OffBranchError("\n".join(report))
+
+    @contextmanager
+    def _scratch(self, target_repo: Path) -> Generator[GitRun]:
+        with TemporaryDirectory(prefix="nightdokk-quarantine-") as directory:
+            scratch = Path(directory) / "scratch.git"
+            self._borrow_objects(target_repo, scratch)
+
+            def git(args: list[str]) -> str:
+                return self._git.run_in_scratch(scratch, args)
+
+            git(["fetch", "--quiet", "--no-tags", str(target_repo), _TARGET_REFS])
+            yield git
 
     def added_by_branch(
         self, target_repo: Path, source_clone: Path, branch_name: str
     ) -> BranchAdditions:
-        with self._git.agent_clone(source_clone) as clone:
-            tip = _tip_of(_branch_tips(clone), branch_name, source_clone)
+        with self._agent_work(target_repo, source_clone, branch_name) as (work, tip):
             if self._has_commit(target_repo, tip):
                 return BranchAdditions(tip, ())
-            with TemporaryDirectory(prefix="nightdokk-quarantine-") as directory:
-                scratch = Path(directory) / "scratch.git"
-                self._borrow_objects(target_repo, scratch)
-
-                def git(args: list[str]) -> str:
-                    return self._git.run_in_scratch(scratch, args)
-
-                git(["fetch", "--quiet", "--no-tags", str(target_repo), _TARGET_REFS])
-                new = f"refs/heads/{branch_name}:refs/new/tip"
-                git(["fetch", "--quiet", "--no-tags", str(clone.repository), new])
+            with self._scratch(target_repo) as git:
+                new = f"{work.ref}:refs/new/tip"
+                git(["fetch", "--quiet", "--no-tags", str(work.clone.repository), new])
                 return BranchAdditions(tip, tuple(_additions(git, tip)))
 
     def _borrow_objects(self, target_repo: Path, scratch: Path) -> None:
