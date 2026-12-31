@@ -286,17 +286,21 @@ def test_podman_going_down_pauses_the_runs_and_holds_the_queue(
     with pytest.raises(ConnectionError):
         direct.service.consume_logs(session.id)
     execution.available = False
-    direct.service.hold_for_problem(session.id, session.state, RuntimeError("connection lost"))
+    direct.service.hold_for_problem(
+        direct.service.get_session(session.id), RuntimeError("connection lost")
+    )
 
     direct.runner.tick()
 
-    assert _state(direct, working[0]) == State.PAUSED_LIMIT
+    assert _state(direct, working[0]) == State.RUNNING
     assert _state(direct, waiting) == State.QUEUED
     (run,) = build_runs(SqliteRunRepository(database).get_run_records(working[0]))
     assert run.reason == NodeUnavailableReason()
 
     execution.available = True
+    direct.service.executor.carry_out(session.id)
     direct.runner.tick()
+    assert _state(direct, working[0]) == State.PAUSED_LIMIT
     assert _state(direct, waiting) == State.RUNNING
 
 
@@ -376,7 +380,7 @@ def test_a_run_says_that_its_step_is_being_cancelled_until_it_is(
     shown = service.get_run(direct.run.id)
     assert (shown.state, shown.reason) == (SessionState.RUNNING, CancellingReason())
 
-    direct.service.executor.carry_out_cancel(step)
+    direct.service.executor.carry_out(step)
     direct.runner.tick()
     ended = service.get_run(direct.run.id)
     assert ended.state in TERMINAL_STATES

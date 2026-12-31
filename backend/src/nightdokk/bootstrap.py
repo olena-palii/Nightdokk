@@ -269,7 +269,7 @@ def _compose(
             run_checks=checks.tick,
             remove_containers=cleanup.remove_finished,
             stop_containers=cleanup.stop_unneeded,
-            carry_out_cancels=service.cancels.carry_out_waiting,
+            carry_out_actions=service.waiting_actions.carry_out_waiting,
         ),
     )
     project_service = ProjectService(projects=projects, vcs=host.vcs, clock=clock)

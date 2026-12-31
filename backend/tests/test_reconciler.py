@@ -78,7 +78,7 @@ def test_the_recovery_leaves_a_session_to_its_cancel(
 
     left = service.get_session(session.id)
     assert (left.state, left.cancelling) == (SessionState.PROVISIONING, True)
-    service.cancels.carry_out_waiting()
+    service.waiting_actions.carry_out_waiting()
     run_jobs(service)
     assert service.get_session(session.id).state is SessionState.CANCELLED
     assert all(not one.running for one in execution.list_managed_containers())

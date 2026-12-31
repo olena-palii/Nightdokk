@@ -17,6 +17,8 @@ class Protection(StrEnum):
     CLEANUP_SEES_PROXIES = "the cleanup looks at proxies"
     REPORT_ONCE = "a container is reported once"
     CLEANUP_TAKES_TURNS = "a launch and the cleanup take turns"
+    END_YIELDS = "an end looks for a cancel again before it changes the state"
+    END_NAMES_CONTAINER = "an end is saved only for the container it was decided on"
     CANCEL_WAITS = "a cancel waits for a launch"
     READER_YIELDS = "the log reader yields to a cancel"
     REMOVAL_TAKES_TURNS = "a launch and the hourly removal take turns"
@@ -68,6 +70,9 @@ class State(NamedTuple):
     containers: tuple[Container, ...] = ()
     turn: str = "launch"
     cancels: int = 0
+    ending: str = ""
+    end: Place = IDLE
+    ended_another: bool = False
     launch: Place = Place("create")
     attach: Place = IDLE
     check: Place = IDLE
@@ -352,7 +357,7 @@ class Model:
         match s.check.at:
             case "idle":
                 begun = s._replace(check=Place("list"), noted=s.started)
-                missing = s.session == "running" and s.saved not in s.started
+                missing = s.session == "running" and not s.ending and s.saved not in s.started
                 if missing and self.has(Protection.MISSING_READERS_START):
                     yield Step("the reader check notes the started readers", begun)
                 elif s.checks:
@@ -373,63 +378,78 @@ class Model:
                 yield from self._starts_reader(s, s._replace(check=IDLE), s.check.container)
 
     def reads(self, s: State) -> Iterator[Step]:
-        place, number = s.reader, s.reader.container
+        number = s.reader.container
+        if s.reader == IDLE:
+            return
         yields = self.has(Protection.READER_YIELDS) and s.cancels
-        reading = s.needs(number) and s.turn != "ending" and not yields
-        match place.at:
-            case "idle":
-                return
-            case "follow":
-                yield from self._ends_turn(s, number, reading=reading)
-            case "clean":
-                write = s._replace(reader=place._replace(at="write", todo=()))
-                yield from self.work(
-                    s, "reader", write, s._replace(reader=Place("follow", container=number))
-                )
-            case _:
-                ended = s._replace(reader=Place("follow", container=number))
-                if reading:
-                    ended = s._replace(reader=IDLE, session=place.then)
-                yield Step(f"the reader writes {place.then}", ended)
-                if reading and s.save_failures:
-                    again = Place("follow", container=number)
-                    left = s._replace(reader=again, save_failures=s.save_failures - 1)
-                    yield Step(f"the reader cannot save {place.then}", left)
-
-    def _ends_turn(self, s: State, number: int, *, reading: bool) -> Iterator[Step]:
-        if not s.needs(number):
+        if not s.needs(number) or s.ending:
             yield Step("the reader stops reading", s._replace(reader=IDLE))
-        elif reading:
+        elif not s.turn and not yields:
             for state in ("waiting", "paused", "completed"):
-                kind: Work = "proxy" if state == "completed" else "agent"
-                clean = Place("clean", ((number, kind),), state, number)
-                yield Step(f"the turn ends: {state}", s._replace(reader=clean), optional=True)
+                label = f"the turn ends: {state}"
+                yield Step(label, s._replace(ending=state, reader=IDLE), optional=True)
 
-    def ends(self, s: State, actor: str) -> Iterator[Step]:
+    def stops(self, s: State) -> Iterator[Step]:
+        match s.stop.at:
+            case "idle" if s.session == "running":
+                claim = Place("claim", container=s.saved)
+                yield Step("a stop begins", s._replace(stop=claim), optional=True)
+            case "claim" if s.turn != "ending":
+                yield from self._decides_to_stop(s)
+            case _:
+                return
+
+    def _decides_to_stop(self, s: State) -> Iterator[Step]:
+        over = s._replace(stop=DONE)
+        same = s.stop.container == s.saved
+        if s.turn:
+            yield Step("the stop waited too long", over)
+        elif s.session != "running" or s.cancels or s.ending:
+            yield Step("the stop comes too late", over)
+        elif not same and self.has(Protection.END_NAMES_CONTAINER):
+            yield Step("the stop is about an old container", over)
+        else:
+            saved = over._replace(ending="failed", ended_another=not same)
+            yield Step("the stop is saved", saved)
+
+    def carries_out_end(self, s: State) -> Iterator[Step]:
+        tried = s._replace(end=IDLE, turn="")
+        match s.end.at:
+            case "idle" if s.ending and not s.turn:
+                todo = self.all_of_session(s)
+                place = Place("clean" if todo else "write", todo, s.ending)
+                yield Step("the end is carried out", s._replace(end=place, turn="ending"))
+            case "clean":
+                write = s._replace(end=Place("write", (), s.end.then))
+                yield from self.work(s, "end", write, tried)
+            case "write" if not s.ending and self.has(Protection.END_YIELDS):
+                yield Step("the end leaves the session to the cancel", tried)
+            case "write":
+                over = tried._replace(session=s.end.then, ending="")
+                yield Step(f"the end writes {s.end.then}", over)
+                if s.save_failures:
+                    left = tried._replace(save_failures=s.save_failures - 1)
+                    yield Step("the end cannot be saved", left)
+            case _:
+                return
+
+    def cancels(self, s: State, actor: str) -> Iterator[Step]:
         place: Place = getattr(s, actor)
-        cancels = actor != "stop"
         match place.at:
-            case "idle":
-                if cancels and s.cancels:
-                    yield Step(f"{actor} is sent again", s._replace(**{actor: DONE}), optional=True)
-                elif cancels and s.session not in FINAL:
-                    accepted = s.answers | {"accepted"}
-                    sent = s._replace(**{actor: Place("claim")}, cancels=1, answers=accepted)
-                    yield Step(f"{actor} is accepted", sent, optional=True)
-                elif not cancels and s.session == "running":
-                    yield Step("a stop begins", s._replace(stop=Place("claim")), optional=True)
+            case "idle" if s.cancels:
+                yield Step(f"{actor} is sent again", s._replace(**{actor: DONE}), optional=True)
+            case "idle" if s.session not in FINAL:
+                accepted = s.answers | {"accepted"}
+                sent = s._replace(**{actor: Place("claim")}, cancels=1, answers=accepted, ending="")
+                yield Step(f"{actor} is accepted", sent, optional=True)
             case "claim":
                 yield from self._claims(s, actor)
             case "clean":
                 write = s._replace(**{actor: Place("write")})
                 yield from self.work(s, actor, write, _tried(s, actor))
             case "write":
-                if s.cancels and not cancels:
-                    yield Step("the stop leaves the session to the cancel", _tried(s, actor))
-                    return
-                state = "cancelled" if cancels else "failed"
-                ended = _answered(s, actor, "cancelled")._replace(turn="", session=state)
-                yield Step(f"{actor} writes {state}", ended)
+                ended = _answered(s, actor, "cancelled")._replace(turn="", session="cancelled")
+                yield Step(f"{actor} writes cancelled", ended)
                 if s.save_failures:
                     left = _tried(s, actor)._replace(save_failures=s.save_failures - 1)
                     yield Step(f"{actor} cannot save", left)
@@ -437,15 +457,9 @@ class Model:
                 return
 
     def _claims(self, s: State, actor: str) -> Iterator[Step]:
-        waits = self.has(Protection.CANCEL_WAITS)
-        if s.turn == "ending":
+        if s.turn == "ending" or (s.turn and self.has(Protection.CANCEL_WAITS)):
             return
-        if s.turn and waits:
-            if actor == "stop":
-                yield Step("the stop waited too long", s._replace(stop=DONE))
-        elif actor == "stop" and s.cancels:
-            yield Step("the stop gives way to the cancel", s._replace(stop=DONE))
-        elif s.session in FINAL or (actor == "stop" and s.session != "running"):
+        if s.session in FINAL:
             answer = "cancelled" if s.session == "cancelled" else "lost"
             yield Step(f"{actor} comes too late", _answered(s, actor, answer))
         else:
@@ -525,10 +539,10 @@ class Model:
             yield Step("the fetch begins", s._replace(fetch=Place("clean", todo) if todo else DONE))
 
     def breaks(self, s: State) -> Iterator[Step]:
-        if s.outages and s.session == "running" and not s.turn:
+        if s.outages and s.session == "running" and not s.turn and not s.ending:
             left = s._replace(outages=s.outages - 1)
             if not s.cancels:
-                yield Step("an outage pauses", left._replace(session="paused"), optional=True)
+                yield Step("an outage pauses", left._replace(ending="paused"), optional=True)
             if s.reader.at == "follow":
                 unread = left._replace(reader=IDLE, started=s.started - {s.reader.container})
                 label = "an outage before the agent reports a session ends the reader"
@@ -587,7 +601,7 @@ class Model:
 
     def refuses_reader(self, s: State) -> Iterator[Step]:
         if s.reader.at == "follow" and s.session == "running":
-            paused = s._replace(session="paused", reader=IDLE, changed_early=True)
+            paused = s._replace(ending="paused", reader=IDLE, changed_early=True)
             yield Step("the reader finds no Podman and pauses the session", paused)
 
     def steps(self, s: State) -> Iterator[Step]:
@@ -619,8 +633,10 @@ class Model:
         yield from self.attaches(s)
         yield from self.checks_readers(s)
         yield from self.reads(s)
-        for actor in ("first", "second", "stop"):
-            yield from self.ends(s, actor)
+        for actor in ("first", "second"):
+            yield from self.cancels(s, actor)
+        yield from self.stops(s)
+        yield from self.carries_out_end(s)
         yield from self.cleans(s)
         yield from self.removes(s)
         yield from self.exits(s)
@@ -629,15 +645,13 @@ class Model:
 
 
 def _answered(s: State, actor: str, answer: str) -> State:
-    if actor == "stop":
-        return s._replace(stop=DONE)
     return s._replace(
         **{actor: DONE}, cancels=s.cancels - 1, answers=s.answers | frozenset({answer})
     )
 
 
 def _tried(s: State, actor: str) -> State:
-    return s._replace(**{actor: DONE if actor == "stop" else Place("claim")}, turn="")
+    return s._replace(**{actor: Place("claim")}, turn="")
 
 
 def _runs(s: State) -> State:
@@ -656,7 +670,7 @@ def _restarted(s: State, *, forgets_cancels: bool) -> State:
         for actor in ("first", "second")
     }
     gone["stop"] = IDLE if s.stop == IDLE else DONE
-    calm = dict.fromkeys(("launch", "attach", "check", "reader", "cleanup", "removal"), IDLE)
+    calm = dict.fromkeys(("launch", "attach", "check", "reader", "end", "cleanup", "removal"), IDLE)
     fetch = IDLE if s.fetch.todo else s.fetch
     cancels = 0 if forgets_cancels else s.cancels
     lost = s._replace(turn="", cancels=cancels, fetch=fetch, unsaved_start=False)
@@ -693,6 +707,10 @@ def _broken_by_a_start(s: State) -> Iterator[str]:
         yield "after a restart only the recovery changes a session until it is over"
     if s.run_failed and s.session not in FINAL:
         yield "a failed workflow run has no step that can still run"
+    if s.ended_another:
+        yield "an end is saved only for the container it was decided on"
+    if (s.ending and s.cancels) or (s.ending and s.session != "running"):
+        yield "a saved end is replaced by a cancel or carried out"
     if s.changed_waiting:
         yield "a session keeps its state while a cancel waits"
     if s.failed_under_way:
@@ -709,7 +727,7 @@ def _broken_in_the_end(s: State) -> Iterator[str]:
         yield "in the end each container is reported and removed"
     if s.session == "running" and s.reader == IDLE:
         yield "in the end a running session has a log reader"
-    if s.turn or s.cancels or s.session == "provisioning" or s.recovery != IDLE:
+    if s.turn or s.cancels or s.ending or s.session == "provisioning" or s.recovery != IDLE:
         yield "nothing waits for ever"
 
 

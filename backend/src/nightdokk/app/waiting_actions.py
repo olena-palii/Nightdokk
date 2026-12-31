@@ -10,7 +10,7 @@ from nightdokk.app.stopping import StartGate, StoppingError
 _logger = logging.getLogger(__name__)
 
 
-class Cancels:
+class WaitingActions:
     def __init__(self, executor: SessionExecutor, starts: StartGate, spawn: Spawn) -> None:
         self._executor = executor
         self._starts = starts
@@ -28,21 +28,21 @@ class Cancels:
             self._spawn(partial(self._run, session_id))
         except Exception:
             self._under_way.discard(session_id)
-            _logger.exception("The cancel of session %s waits for its next try", session_id)
+            _logger.exception("The action of session %s waits for its next try", session_id)
 
     def carry_out_waiting(self) -> None:
-        for session_id in self._executor.waiting_cancels():
+        for session_id in self._executor.waiting_sessions():
             self.carry_out_soon(session_id)
 
     def _run(self, session_id: UUID) -> None:
         try:
             with self._starts.starting():
-                self._executor.carry_out_cancel(session_id)
+                self._executor.carry_out(session_id)
         except StoppingError:
-            _logger.info("The cancel of session %s waits for the next start", session_id)
+            _logger.info("The action of session %s waits for the next start", session_id)
         except Exception:
             if session_id not in self._reported:
-                _logger.exception("The cancel of session %s is tried again", session_id)
+                _logger.exception("The action of session %s is tried again", session_id)
             self._reported.add(session_id)
         else:
             self._reported.discard(session_id)

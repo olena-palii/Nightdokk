@@ -16,7 +16,6 @@ from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
 from nightdokk.app.background import BackgroundLoop, Jobs
 from nightdokk.app.branches import BranchFetcher
-from nightdokk.app.cancels import Cancels
 from nightdokk.app.container_cleanup import ContainerCleanup
 from nightdokk.app.limits import LimitScheduler
 from nightdokk.app.log_readers import LogReaders
@@ -26,6 +25,7 @@ from nightdokk.app.reconciler import StartupReconciler
 from nightdokk.app.session_host import SessionHost, SessionStorage
 from nightdokk.app.session_requests import RequestRepositories, SessionRequests
 from nightdokk.app.sessions import SessionService
+from nightdokk.app.waiting_actions import WaitingActions
 from nightdokk.core.models import (
     NetworkBlockedPayload,
     Session,
@@ -297,7 +297,7 @@ class World:
         )
         self.requests = SessionRequests(self.service, catalog, self.session.node_id, self.gate)
         self.service.readers = LogReaders(self.service, self._start_reader, self._turns.sleep)
-        self.service.cancels = Cancels(
+        self.service.waiting_actions = WaitingActions(
             self.service.executor, self.service.starts, self._start_cancel
         )
         reconciler = StartupReconciler(self.service, self.gate)
@@ -318,7 +318,7 @@ class World:
                 run_checks=lambda: None,
                 remove_containers=cleanup.remove_finished,
                 stop_containers=cleanup.stop_unneeded,
-                carry_out_cancels=self.service.cancels.carry_out_waiting,
+                carry_out_actions=self.service.waiting_actions.carry_out_waiting,
             ),
         )
 
@@ -359,9 +359,16 @@ class World:
         return None if row is None else str(row[0])
 
     def saved_cancels(self) -> tuple[str, ...]:
-        query = "SELECT state FROM session_actions WHERE session_id = ?"
+        query = "SELECT state FROM session_actions WHERE session_id = ? AND kind = 'cancel'"
         rows = self._watching.execute(query, (str(self.session.id),)).fetchall()
         return tuple(str(row[0]) for row in rows)
+
+    def endings_that_wait(self) -> int:
+        query = (
+            "SELECT COUNT(*) FROM session_actions"
+            " WHERE session_id = ? AND kind != 'cancel' AND state = 'waiting'"
+        )
+        return int(self._watching.execute(query, (str(self.session.id),)).fetchone()[0])
 
     def questions(self) -> int:
         events = self.service.events_after(self.session.id, 0)

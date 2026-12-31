@@ -24,7 +24,13 @@ from nightdokk.adapters.sqlite.usage import SqliteLimitRepository, SqliteTokenUs
 from nightdokk.app.session_repositories import SessionRepositories
 from nightdokk.app.session_turns import Outlasts, SessionTurns
 from nightdokk.app.sessions import SessionService
-from nightdokk.core.models import ConfigSnapshot, Project, Session
+from nightdokk.core.models import (
+    BlockedHost,
+    ConfigSnapshot,
+    NetworkBlockedPayload,
+    Project,
+    Session,
+)
 from nightdokk.core.ports import ContainerSpec
 from nightdokk.core.state_machine import SessionState
 
@@ -35,6 +41,8 @@ GIT: str = _GIT_BIN
 type Lifecycle = tuple[
     SessionService, Session, FakeExecutionNode, FakeClock, SqliteTokenUsageRepository
 ]
+
+BLOCKED = NetworkBlockedPayload(hosts=(BlockedHost(host="example.com", count=1),), more_hosts=0)
 
 
 def create_session(db: Database, tmp_path: Path) -> Session:
@@ -138,6 +146,12 @@ def log_readers(service: SessionService) -> list[Callable[[], None]]:
     return jobs.waiting
 
 
+def come_back_to_life(execution: FakeExecutionNode) -> None:
+    execution.stopped.clear()
+    execution.released.clear()
+    execution.running = True
+
+
 def run_jobs(service: SessionService) -> None:
     jobs = log_readers(service)
     while jobs:
@@ -155,7 +169,7 @@ def after_a_restart(service: SessionService, database: Database) -> SessionServi
 
 def cancel_now(service: SessionService, session_id: UUID) -> Session:
     service.executor.accept_cancel(session_id)
-    return service.executor.carry_out_cancel(session_id)
+    return service.executor.carry_out(session_id)
 
 
 def before_waiting(monkeypatch: pytest.MonkeyPatch, act: Callable[[], None]) -> None:
