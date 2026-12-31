@@ -10,13 +10,16 @@ from nightdokk.app.session_host import SessionStorage
 from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
 from nightdokk.core.flags import FeatureFlags
 from support import GIT
+from test_orchestrator_runner import approve_shown_step, wait_for
 
 IDENTITY = [GIT, "-c", "user.name=Test", "-c", "user.email=t@example.com"]
 
 
-def _build(tmp_path: Path, repo: Path, execution: FakeExecutionNode) -> TestClient:
+def _build(
+    tmp_path: Path, repo: Path, execution: FakeExecutionNode, *, yaml_orchestrator: bool = False
+) -> TestClient:
     app = build_app(
-        flags=FeatureFlags(yaml_orchestrator=False),
+        flags=FeatureFlags(yaml_orchestrator=yaml_orchestrator),
         database=DatabaseFiles(tmp_path / "dock.db"),
         git_binary=Path(GIT),
         runtime=SessionRuntime(
@@ -96,6 +99,21 @@ def test_a_run_over_the_limit_is_accepted_and_waits_queued_without_a_container(
         states[-1].json()["title"],
     )
     assert len(execution.launched) == 3
+
+
+def test_a_run_waits_for_approval_after_its_work_and_checks(
+    tmp_path: Path, repo: Path, execution: FakeExecutionNode
+) -> None:
+    execution.check_exit_code = 0
+    with _build(tmp_path, repo, execution, yaml_orchestrator=True) as client:
+        run_id = client.post("/api/runs", json={"task": "Do it"}).json()["id"]
+        wait_for(client, run_id, "waiting_input")
+        assert len(execution.checks) == 1
+
+        approved = approve_shown_step(client, run_id)
+
+        assert approved.status_code == 200, approved.text
+        assert client.get(f"/api/runs/{run_id}").json()["state"] == "completed"
 
 
 def test_an_empty_task_is_refused(client: TestClient, execution: FakeExecutionNode) -> None:
