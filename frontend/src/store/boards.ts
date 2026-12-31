@@ -16,7 +16,7 @@ export interface BoardsStore {
   moveTask: (taskId: string, column: BoardColumn) => void;
   closeAsWontDo: (id: string) => void;
   allowRun: (id: string) => void;
-  addTask: (parentId: string, title: string) => void;
+  addTask: (parentId: string, title: string, parentRun?: ParentRun) => string | null;
   setTaskPriority: (taskId: string, priority: Priority | null) => void;
   addTaskDependency: (taskId: string, dependencyKey: string) => string | null;
   removeTaskDependency: (taskId: string, dependencyId: string) => void;

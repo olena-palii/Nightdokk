@@ -211,6 +211,19 @@ export const pageStates: PageState[] = [
     },
   },
   {
+    name: 'Boards, splitting a ticket that has an agent',
+    route: 'boards',
+    open: async (page: Page) => {
+      await page.getByRole('button', { name: 'Extract AI Limits header widget' }).first().click();
+      await page.getByRole('tab', { name: 'Relations' }).click();
+      await page.getByRole('combobox', { name: 'Kind of relation' }).click();
+      await page.getByRole('option', { name: 'Parts' }).click();
+      await page.getByRole('textbox', { name: 'Title of a new ticket, or a key' }).fill('Move the styles of the widget');
+      await page.getByRole('button', { name: 'Add', exact: true }).click();
+      await page.getByRole('button', { name: 'Give the agent to the new ticket' }).waitFor();
+    },
+  },
+  {
     name: 'Boards, attached files',
     route: 'boards',
     open: async (page: Page) => {

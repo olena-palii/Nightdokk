@@ -1,10 +1,10 @@
-import { useState } from 'react';
 import { isLastActive, managerOfBoard } from '@/domain/managerBoards';
 import type { Board, Story } from '@/domain/types';
 import { ArchiveBoardDialog } from '@/features/archive-board/ArchiveBoardDialog';
 import { NewManagerDialog } from '@/features/new-manager/NewManagerDialog';
 import { EmptyState, PageHeader, Panel } from '@/ui';
 import { BoardTabsBar } from '@/features/board-tabs/BoardTabsBar';
+import { useBoardDialog } from '@/features/board-tabs/useBoardDialog';
 import { useBoardLists } from '@/features/board-lists/useBoardLists';
 import { ArchivedBoardsPanel } from '@/features/archived-boards/ArchivedBoardsPanel';
 import { getBoardNotificationCounts } from '@/features/board-tabs/boardNotifications';
@@ -101,9 +101,8 @@ export function ActiveBoardTabs({
   const { runs } = useRunsStore();
   const { unreadBoardChatCounts } = useChatsStore();
   const { managers } = useManagersStore();
-  const [dialog, setDialog] = useState<'archive' | 'manager' | null>(null);
+  const { dialog, openDialog, closeDialog } = useBoardDialog(activeBoard.id);
   const manager = managerOfBoard(managers, activeBoard.id);
-  const closeDialog = () => setDialog(null);
   const { displayedBoards, archivedBoards } = useBoardLists();
   const notificationsByBoardId = Object.fromEntries(
     displayedBoards.map((board) => [
@@ -132,8 +131,8 @@ export function ActiveBoardTabs({
           const newId = addBoard(activeBoard.projectId, name);
           onSelectBoard(newId);
         }}
-        onAddManager={manager || activeBoard.archived ? undefined : () => setDialog('manager')}
-        onArchiveActive={() => setDialog('archive')}
+        onAddManager={manager || activeBoard.archived ? undefined : () => openDialog('manager')}
+        onArchiveActive={() => openDialog('archive')}
         onToggleArchived={onToggleArchived}
       />
       {dialog === 'archive' ? <ArchiveBoardDialog board={activeBoard} onClose={closeDialog} onArchive={archive} /> : null}

@@ -1,7 +1,7 @@
 import { act, cleanup, render } from '@testing-library/react';
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
-import { isLastActive } from '@/domain/managerBoards';
+import { isLastActive, managerOfBoard } from '@/domain/managerBoards';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { useBoardsStore } from '@/store/boards';
 import { useManagersStore } from '@/store/managers';
@@ -33,7 +33,11 @@ const actions: Record<string, (stores: Stores, choice: number) => void> = {
     if (!isLastActive(managers, manager)) archiveManager(manager.id);
   },
   restoreManager: ({ restoreManager, managers }, choice) => restoreManager(pick(managers, choice).id),
-  archiveBoard: ({ archiveBoard, boards }, choice) => archiveBoard(pick(boards, choice).id),
+  archiveBoard: ({ archiveBoard, boards, managers }, choice) => {
+    const board = pick(boards, choice);
+    const manager = managerOfBoard(managers, board.id);
+    if (!manager || !isLastActive(managers, manager)) archiveBoard(board.id);
+  },
   unarchiveBoard: ({ unarchiveBoard, boards }, choice) => unarchiveBoard(pick(boards, choice).id),
 };
 
