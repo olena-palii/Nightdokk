@@ -1,6 +1,5 @@
-import { designsOf, pastDesignLeads } from '@/domain/managerDesigns';
-import { periodLabel } from '@/domain/runDays';
 import { DesignStatusIcon } from '@/features/design-parts/DesignStatusIcon';
+import { useDesignManager } from '@/features/design-parts/useDesignManager';
 import { RecordLink } from '@/features/linked-text/LinkedText';
 import { useDesignsStore } from '@/store/designs';
 import { criterionDone, type DoneCriterion, type Manager } from '@/domain/managers';
@@ -26,7 +25,10 @@ function OutOfScope({ items }: { items: Manager['outOfScope'] }) {
 }
 
 function ManagerDesigns({ manager }: { manager: Manager }) {
-  const designs = designsOf(useDesignsStore().designs, manager.name);
+  const managerOf = useDesignManager();
+  const designs = useDesignsStore()
+    .designs.filter((design) => managerOf(design)?.id === manager.id)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   if (designs.length === 0) return null;
   return (
     <Part title="Designs">
@@ -37,23 +39,6 @@ function ManagerDesigns({ manager }: { manager: Manager }) {
               <DesignStatusIcon status={status} />
             </span>
             <RecordLink to={{ page: 'designs', designId: id }}>{title}</RecordLink>
-          </li>
-        ))}
-      </ul>
-    </Part>
-  );
-}
-
-function PastDesigns({ manager }: { manager: Manager }) {
-  const leads = pastDesignLeads(useDesignsStore().designs).filter((lead) => lead.manager === manager.name);
-  if (leads.length === 0) return null;
-  return (
-    <Part title="Designs before">
-      <ul className="space-y-1.5">
-        {leads.map(({ design, from, to }, index) => (
-          <li key={index} className="flex flex-wrap items-baseline gap-x-3 text-style-body">
-            <RecordLink to={{ page: 'designs', designId: design.id }}>{design.title}</RecordLink>
-            <span className="text-style-caption">{periodLabel(from, to)}</span>
           </li>
         ))}
       </ul>
@@ -84,7 +69,6 @@ export function ManagerOverview({ manager }: { manager: Manager }) {
         </Part>
       ) : null}
       <ManagerDesigns manager={manager} />
-      <PastDesigns manager={manager} />
       {manager.outOfScope.length > 0 ? <OutOfScope items={manager.outOfScope} /> : null}
     </div>
   );

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { managerOf, reopenStatus, type Design, type DesignStatus } from '@/domain/designs';
+import { reopenStatus, type Design, type DesignStatus } from '@/domain/designs';
+import { useDesignManager } from '@/features/design-parts/useDesignManager';
 import { reopenedReply } from '@/features/design-talk/designReplies';
 import { timeNow } from '@/features/manager-chat/useChatLog';
 import { useChatsStore } from '@/store/chats';
@@ -14,7 +15,7 @@ export function DesignSteps({ design, onTalk }: { design: Design; onTalk: () => 
   const reopened = reopenStatus(design);
   const thread = `design:${design.id}`;
   const messages = managerChatThreads[thread] ?? [];
-  const talked = managerOf(design) !== null || messages.length > 0;
+  const talked = useDesignManager()(design) !== null || messages.length > 0;
   const reopen = (status: DesignStatus) => {
     moveTo(design.id, status);
     if (messages.length === 0) return;
