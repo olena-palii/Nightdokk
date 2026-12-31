@@ -26,6 +26,7 @@ from nightdokk.core.ports import (
     BranchMovedError,
     ContainerNotStoppedError,
     NodeUnavailableError,
+    SessionIsClosingError,
 )
 
 _logger = logging.getLogger(__name__)
@@ -76,6 +77,8 @@ class BranchFetcher:
         except (NodeUnavailableError, _StopAgainError) as exc:
             self._report_wait(session, exc)
             return None
+        except SessionIsClosingError:
+            return None
         except BranchMovedError as exc:
             _logger.warning("The branch fetch of session %s starts again: %s", session.id, exc)
             return None
@@ -101,6 +104,8 @@ class BranchFetcher:
         require_node(self._execution)
         try:
             self._executor.stop_containers(session.id)
+        except SessionIsClosingError:
+            raise
         except (OSError, RuntimeError) as exc:
             require_node(self._execution)
             if session.id in self._stop_failed:

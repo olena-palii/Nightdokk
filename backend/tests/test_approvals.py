@@ -119,7 +119,7 @@ def gated(lifecycle: Lifecycle, stored_session: tuple[Database, Session]) -> Gat
     workflows = WorkflowRequests(direct.runner, load_orchestrator_yaml)
     flags = FeatureFlags(yaml_orchestrator=True)
     app.include_router(build_orchestrators_router(OrchestratorApi(workflows, flags)))
-    app.include_router(build_runs_router(runs, starter))
+    app.include_router(build_runs_router(runs, starter, workflows))
     return Gated(direct, node, TestClient(app, raise_server_exceptions=False), database)
 
 

@@ -63,10 +63,8 @@ const actions: Record<string, Action> = {
     for (const { id, parentId } of stores.tasks) if (parentId === story.id) stores.moveTask(id, 'done');
     stores.moveTask(story.id, 'done');
   },
-  addPart: (stores, _, __, choice) => {
-    const story = storyOf(stores, choice);
-    if (story.work.kind !== 'agent') stores.addTask(story.id, 'New task');
-  },
+  addPart: (stores, _, __, choice) => void stores.addTask(storyOf(stores, choice).id, 'New task'),
+  splitTask: ({ addTask }, task, _, choice) => void addTask(task.id, 'New part', pick([undefined, 'move', 'cancel'] as const, choice)),
   retype: ({ setTicketType }, task, _, choice) => setTicketType(task.id, pick(['task', 'bug', 'story'] as const, choice)),
   wontDo: ({ closeAsWontDo }, task) => closeAsWontDo(task.id),
   allowRun: ({ allowRun }, task) => allowRun(task.id),

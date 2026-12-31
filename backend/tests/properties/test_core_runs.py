@@ -113,7 +113,7 @@ def _records(plan: Plan) -> RunRecords:
                 current_step_id="step",
                 state=state,
                 failure=RetriesExhaustedReason(step_id="step")
-                if state == OrchestratorRunState.FAILED
+                if state in (OrchestratorRunState.FAILED, OrchestratorRunState.CANCELLED)
                 else None,
                 created_at=NOW,
                 updated_at=NOW + timedelta(hours=1),

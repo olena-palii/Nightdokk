@@ -28,6 +28,8 @@ const KINDS: Record<Relation, string> = {
   'Fixes issue': 'fixes',
 };
 
+const PART_FIELD = 'Title of a new ticket, or a key';
+
 function openRelations(title: string) {
   const details = openDetails(title);
   fireEvent.click(within(details).getByRole('tab', { name: /^Relations/ }));
@@ -36,7 +38,8 @@ function openRelations(title: string) {
 
 function relate(details: HTMLElement, name: Relation, key: string) {
   chooseValue(within(details).getByRole('combobox', { name: 'Kind of relation' }), KINDS[name]);
-  fireEvent.change(within(details).getByRole('textbox', { name: 'Key of the ticket' }), { target: { value: key } });
+  const field = name === 'Parts' ? PART_FIELD : 'Key of the ticket';
+  fireEvent.change(within(details).getByRole('textbox', { name: field }), { target: { value: key } });
   fireEvent.click(within(details).getByRole('button', { name: 'Add' }));
 }
 
@@ -317,7 +320,7 @@ describe('task details', () => {
     const pane = screen.getByRole('region', { name: `Details of ${story}` });
     fireEvent.click(within(pane).getByRole('tab', { name: /^Relations/ }));
     const add = (key: string) => {
-      fireEvent.change(within(pane).getByRole('textbox', { name: 'Key of the ticket' }), { target: { value: key } });
+      fireEvent.change(within(pane).getByRole('textbox', { name: PART_FIELD }), { target: { value: key } });
       fireEvent.click(within(pane).getByRole('button', { name: 'Add' }));
     };
     add('ND-5');
@@ -361,7 +364,25 @@ describe('task details', () => {
     expect(agentOf(part)).toBeVisible();
     expect(agentOf(title)).toBeNull();
     expect(within(details).queryByRole('alert')).toBeNull();
-    expect(within(details).getByRole('textbox', { name: 'Key of the ticket' })).toHaveValue('');
+    expect(within(details).getByRole('textbox', { name: PART_FIELD })).toHaveValue('');
+  });
+
+  it('makes a new part from a title, and asks first what happens to the run', () => {
+    renderBoard('brd-1');
+    const title = 'Extract AI Limits header widget';
+    const details = openRelations(title);
+    relate(details, 'Parts', 'Move the styles');
+    expect(within(details).getByRole('alert')).toHaveTextContent('ND-6 has an agent');
+    expect(screen.queryByRole('group', { name: 'Move the styles' })).toBeNull();
+    fireEvent.click(within(details).getByRole('button', { name: 'Give the agent to the new ticket' }));
+    const card = within(screen.getByRole('group', { name: 'Move the styles' }));
+    expect(card.getByRole('button', { name: /Answer/ })).toBeVisible();
+    expect(card.getByTitle(title)).toBeVisible();
+
+    relate(details, 'Parts', 'Remove the old widget');
+    const parts = within(within(details).getByRole('region', { name: 'Parts' }));
+    expect(parts.getAllByRole('listitem')).toHaveLength(2);
+    expect(within(screen.getByRole('group', { name: title })).getByText('0/2 done')).toBeVisible();
   });
 
   it('offers to link an issue on a bug, not on a task', () => {

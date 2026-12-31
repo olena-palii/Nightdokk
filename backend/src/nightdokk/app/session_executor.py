@@ -1,5 +1,6 @@
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Generator, Iterable
+from contextlib import contextmanager
 from uuid import UUID
 
 from nightdokk.app import recovery
@@ -12,8 +13,13 @@ from nightdokk.app.session_states import SessionStates
 from nightdokk.app.session_turns import AN_END, ANYTHING, NOTHING, Turn
 from nightdokk.app.stops import Stopped, can_cancel
 from nightdokk.core.models import Session
-from nightdokk.core.ports import ContainerInfo, ContainerSpec, NodeUnavailableError
-from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
+from nightdokk.core.ports import (
+    ContainerInfo,
+    ContainerSpec,
+    NodeUnavailableError,
+    SessionIsClosingError,
+)
+from nightdokk.core.state_machine import SessionState
 
 _logger = logging.getLogger(__name__)
 
@@ -35,12 +41,13 @@ class SessionExecutor:
     def launch(self, session: Session, spec: ContainerSpec) -> Session:
         with self._turns.turn(session.id, Turn.CHANGE, NOTHING) as free:
             current = self.sessions.get_session(session.id)
-            if not free or current.cancelling or current.state != session.state:
+            refuses = current.is_closing or current.archived_at is not None
+            if not free or refuses or current.state != session.state:
                 return current
             if session.state != SessionState.PROVISIONING:
                 self.containers.stop_all(session.id)
             current = self.sessions.get_session(session.id)
-            if current.cancelling:
+            if current.is_closing:
                 return current
             new = self._execution.start_container(spec)
             clean = session.recovery.validated_copy(failed_resumes=0, problem=None)
@@ -54,7 +61,7 @@ class SessionExecutor:
     def _save_launch(self, started: Session) -> Session:
         with self.sessions.stream_transaction():
             current = self.sessions.get_session(started.id)
-            if current.cancelling:
+            if current.is_closing:
                 return current
             return self.states.move(started, SessionState.RUNNING)
 
@@ -73,7 +80,7 @@ class SessionExecutor:
     def save_failed_start(self, session_id: UUID, error: str) -> Session:
         with self.sessions.stream_transaction():
             current = self.sessions.get_session(session_id)
-            if current.cancelling or current.state != SessionState.PROVISIONING:
+            if current.is_closing or current.state != SessionState.PROVISIONING:
                 return current
             return self.states.move(current, SessionState.FAILED, error=error)
 
@@ -83,28 +90,55 @@ class SessionExecutor:
     def accept_cancel(self, session_id: UUID) -> tuple[Session, bool]:
         with self.sessions.stream_transaction():
             session = self.sessions.get_session(session_id)
-            if session.cancelling:
+            if session.is_closing:
                 return session, False
             can_cancel(session)
-            self._actions.save_cancel(session_id, self._clock.now())
+            self._actions.save_closing(session_id, "cancel", self._clock.now())
             self.sessions.update_session(session.validated_copy(question_id=None))
+        return self._wake_for_closing(session_id), True
+
+    def accept_archive(self, session_id: UUID) -> tuple[Session, bool]:
+        with self.sessions.stream_transaction():
+            session = self.sessions.get_session(session_id)
+            if not self._save_archive(session):
+                return session, False
+        return self._wake_for_closing(session_id), True
+
+    def accept_archives(self, steps: Iterable[UUID], end_run: Callable[[], None]) -> list[UUID]:
+        with self.sessions.stream_transaction():
+            end_run()
+            archived = [
+                step for step in steps if self._save_archive(self.sessions.get_session(step))
+            ]
+        for session_id in archived:
+            self._wake_for_closing(session_id)
+        return archived
+
+    def _save_archive(self, session: Session) -> bool:
+        if session.archiving or session.archived_at is not None:
+            return False
+        self._actions.save_closing(session.id, "archive", self._clock.now())
+        self.sessions.update_session(session.validated_copy(question_id=None))
+        return True
+
+    def _wake_for_closing(self, session_id: UUID) -> Session:
         self._turns.ask_to_cancel(session_id)
         accepted = self.sessions.get_session(session_id)
-        if not accepted.cancelling:
+        if not accepted.is_closing:
             self._turns.cancel_is_over(session_id)
-        return accepted, True
+        return accepted
 
     def carry_out(self, session_id: UUID) -> Session:
         with self._turns.turn_of_a_cancel(session_id):
-            if not self.sessions.get_session(session_id).cancelling:
+            if not self.sessions.get_session(session_id).is_closing:
                 return self._carry_out_ending(session_id)
             self.containers.stop_all(session_id)
             with self.sessions.stream_transaction():
-                self.states.move(self.sessions.get_session(session_id), SessionState.CANCELLED)
-                self._actions.carried_out(session_id, self._clock.now())
+                closed = self.states.close(self.sessions.get_session(session_id))
             self._turns.cancel_is_over(session_id)
-            self.logs.archive(session_id)
-            return self.sessions.get_session(session_id)
+            if closed.archived_at is not None:
+                self.logs.compress(session_id)
+            return closed
 
     def _carry_out_ending(self, session_id: UUID) -> Session:
         session = self.sessions.get_session(session_id)
@@ -115,10 +149,7 @@ class SessionExecutor:
             session = self.sessions.get_session(session_id)
             if not session.ending:
                 return session
-            session = self.states.carry_out_ending(session)
-        if session.state in TERMINAL_STATES:
-            self.logs.archive(session_id)
-        return session
+            return self.states.carry_out_ending(session)
 
     def _try_to_carry_out_ending(self, session_id: UUID) -> Session:
         try:
@@ -132,7 +163,7 @@ class SessionExecutor:
     ) -> bool:
         with self.sessions.stream_transaction():
             session = self.sessions.get_session(session_id)
-            accepted = not session.is_finishing and still(session)
+            accepted = session.archived_at is None and not session.is_finishing and still(session)
             if accepted:
                 save(session)
         return accepted
@@ -166,26 +197,29 @@ class SessionExecutor:
             return self.states.hold(session, outcome)
 
         with self._turns.turn_if_free(expected.id) as free:
-            saved = free and self._save_ending(expected.id, still, hold)
-            if saved and self.sessions.get_session(expected.id).state == SessionState.FAILED:
-                self.logs.archive(expected.id)
+            if free:
+                self._save_ending(expected.id, still, hold)
 
     def change_containers(self, session_id: UUID, change: Callable[[Session], None]) -> None:
         with self._turns.turn_if_free(session_id) as free:
             session = self.sessions.get_session(session_id)
-            if free and not session.cancelling:
+            if free and not session.is_closing:
                 change(session)
 
     def stop_containers(self, session_id: UUID) -> None:
         with self._turns.turn(session_id, Turn.END, AN_END) as free:
             if not free:
-                raise NodeUnavailableError
+                raise SessionIsClosingError
             self.containers.stop_all(session_id)
 
+    @contextmanager
+    def _saving_alone(self, session_id: UUID) -> Generator[Session]:
+        with self._turns.turn(session_id, Turn.END, ANYTHING), self.sessions.stream_transaction():
+            yield self.sessions.get_session(session_id)
+
     def reattach(self, session: Session, container: ContainerInfo) -> None:
-        with self._turns.turn(session.id, Turn.END, ANYTHING), self.sessions.stream_transaction():
-            current = self.sessions.get_session(session.id)
-            if current.cancelling or current.state != session.state:
+        with self._saving_alone(session.id) as current:
+            if current.is_closing or current.state != session.state:
                 return
             if current.container_id != container.id:
                 current = current.validated_copy(container_id=container.id, stream_line_offset=0)
@@ -194,12 +228,8 @@ class SessionExecutor:
                 self.states.move(current, SessionState.RUNNING)
 
     def fail_missing_container(self, session: Session) -> Session:
-        with self._turns.turn(session.id, Turn.END, ANYTHING):
-            with self.sessions.stream_transaction():
-                current = self.sessions.get_session(session.id)
-                if current.is_finishing or current.state != session.state:
-                    return current
-                error = "Managed container is missing"
-                current = self.states.move(current, SessionState.FAILED, error=error)
-            self.logs.archive(session.id)
-            return current
+        with self._saving_alone(session.id) as current:
+            if current.is_finishing or current.state != session.state:
+                return current
+            error = "Managed container is missing"
+            return self.states.move(current, SessionState.FAILED, error=error)

@@ -8,6 +8,9 @@ import { INITIAL_RUNS } from '@/mocks/mockData';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { SessionsView } from './SessionsView';
 
+const AGENT_IS_STOPPED = 'The agent is working and will be stopped.';
+const CHANGES_ARE_DELETED = 'Changes that are not committed will be deleted.';
+
 function SessionsViewHarness({
   initialSelectedRunId = null,
   initialDetailTab = 'chat',
@@ -166,6 +169,21 @@ describe('SessionsView', () => {
     expect(screen.getByRole('row', { name: /session-41/ })).toBeVisible();
   });
 
+  it.each([
+    { id: 'session-58', session: 'a finished one without changes', warnings: [] },
+    { id: 'session-41', session: 'a paused one with changes', warnings: [CHANGES_ARE_DELETED] },
+    { id: 'session-57', session: 'a working one with changes', warnings: [AGENT_IS_STOPPED, CHANGES_ARE_DELETED] },
+  ])('warns before it archives only of what is true for $session', ({ id, warnings }) => {
+    render(
+      <PrototypeStoreProvider>
+        <SessionsViewHarness initialSelectedRunId={id} />
+      </PrototypeStoreProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    const sentences = within(screen.getByRole('dialog')).getAllByRole('paragraph');
+    expect(sentences.map((sentence) => sentence.textContent)).toEqual(['You can’t undo this.', ...warnings]);
+  });
+
   it('goes on with a finished session at your next message, and can archive it while it works', () => {
     render(
       <PrototypeStoreProvider>
@@ -182,7 +200,7 @@ describe('SessionsView', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
     const dialog = within(screen.getByRole('dialog'));
-    expect(dialog.getByText(/Archiving stops it/)).toBeVisible();
+    expect(dialog.getByText(AGENT_IS_STOPPED)).toBeVisible();
     fireEvent.click(dialog.getByRole('button', { name: 'Archive session' }));
     expect(status()).toHaveTextContent('Cancelled');
     expect(screen.queryByRole('textbox', { name: 'Message Session agent' })).not.toBeInTheDocument();

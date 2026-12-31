@@ -125,8 +125,8 @@ A wave is the earliest moment a feature can start, not a deadline. Each mileston
 | mvp | 5 | `run-report`, `pr-problems` | – |
 | mvp | 6 | `merge-run`, `request-changes` | **report-ui:** `merge-run`, `request-changes` |
 | next | 1 | `boards`, `run-activity`, `agent-artifacts`, `saved-endings`, `inbox`, `run-diff`, `stage-proof`, `library`, `projects-page`, `speech-to-text`, `requests-list`, `load-test`, `limits-header`, `sessions-tab`, `correlated-types`, `login-broker`, `project-filter`, `run-retry`, `session-caches`, `run-timeline`, `worktree-cleanup`, `stage-columns`, `step-stats`, `review-status`, `review-queue`, `codex-signals`, `antigravity-signals`, `provider-quota`, `connection-wait`, `provider-sign-in`, `run-retro`, `local-agent-setup`, `mutation-tests`, `context-size`, `golden-scenarios`, `observability`, `auto-continue`, `migration-rollback` | **runs-ui:** `run-activity`, `stage-proof`, `sessions-tab`, `stage-columns`<br>**sessions:** `run-activity`, `agent-artifacts`, `saved-endings`, `load-test`, `run-retry`, `session-caches`, `connection-wait`, `observability`, `auto-continue`<br>**providers:** `run-activity`, `login-broker`, `codex-signals`, `antigravity-signals`, `provider-quota`, `connection-wait`, `provider-sign-in`, `context-size`<br>**shell:** `inbox`, `limits-header`, `project-filter`, `provider-sign-in`<br>**git:** `run-diff`, `worktree-cleanup`, `review-status`<br>**api:** `speech-to-text`, `correlated-types` |
-| next | 2 | `task-run-link`, `saved-starts`, `run-files`, `library-versions`, `item-keys`, `task-dependencies`, `inbox-images`, `task-priority`, `inbox-to-task`, `project-history`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `many-boards`, `task-details`, `inbox-to-issue`, `inbox-project`, `issue-task-link` | **boards-ui:** `task-run-link`, `item-keys`, `task-dependencies`, `task-priority`, `many-boards`, `task-details`, `issue-task-link`<br>**sessions:** `saved-starts`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
-| next | 3 | `delegate-task`, `report-page`, `run-message`, `run-pause`, `board-timeline`, `roadmap-import`, `board-badges`, `issue-keys`, `agent-evals` | **boards-ui:** `delegate-task`, `board-timeline`, `board-badges`<br>**sessions:** `run-message`, `run-pause` |
+| next | 2 | `task-run-link`, `saved-starts`, `run-files`, `library-versions`, `item-keys`, `task-dependencies`, `inbox-images`, `task-priority`, `task-details`, `inbox-to-task`, `project-history`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `many-boards`, `inbox-to-issue`, `inbox-project`, `issue-task-link` | **boards-ui:** `task-run-link`, `item-keys`, `task-dependencies`, `task-priority`, `task-details`, `many-boards`, `issue-task-link`<br>**sessions:** `saved-starts`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
+| next | 3 | `delegate-task`, `report-page`, `run-message`, `run-pause`, `ticket-parts`, `board-timeline`, `roadmap-import`, `board-badges`, `issue-keys`, `agent-evals` | **boards-ui:** `delegate-task`, `ticket-parts`, `board-timeline`, `board-badges`<br>**sessions:** `run-message`, `run-pause` |
 | next | 4 | `task-planning`, `chat-inputs`, `ready-list`, `run-takeover`, `multi-answer` | – |
 | next | 5 | `manager-boards`, `dictation`, `plan-in-run` | – |
 | next | 6 | `manager-agents`, `manager-inbox` | – |
@@ -211,7 +211,7 @@ flowchart LR
 
 Build `agent-artifacts` on one new module that owns a session's `/artifacts` folder. Today `app/sessions.py`, `app/stream_files.py`, `app/orchestrator_runner.py`, and `app/session_requests.py` each know part of its rules. The module knows which files in the folder are Nightdokk's own, opens a file without following symbolic links, copies the agent's files to the next step, and archives the log. The list of agent files then leaves out Nightdokk's own files without a second copy of their names. `app/retention.py` and `features/local_checks/` stay as they are.
 
-`saved-endings` and `saved-starts` are the last two steps of one [design](./designs/session-actions.md), which says why, and what must always hold. One executor (`app/session_executor.py`) already runs every action that changes the containers of a session, and a cancel and the end of an answer are already saved. Nightdokk works after each step, and all guarantees hold after the last. Its model is `backend/models/session_action_model.py`. Change both first if the design changes.
+`saved-endings` and `saved-starts` are the last two steps of one [design](./designs/session-actions.md), which says why, and what must always hold. One executor (`app/session_executor.py`) already runs every action that changes the containers of a session, and a cancel, the end of an answer and an archive are already saved. Nightdokk works after each step, and all guarantees hold after the last. Its model is `backend/models/session_action_model.py`. Change both first if the design changes.
 
 | Feature | What you get | Milestone | Needs | Touches |
 |---|---|---|---|---|
@@ -220,7 +220,7 @@ Build `agent-artifacts` on one new module that owns a session's `/artifacts` fol
 | `database-access` | How the backend reads and writes the database is reviewed together with the decision whether to move to Postgres. Candidates: SQLAlchemy Core, for typed queries that run on SQLite and Postgres alike, and Atlas, which writes the SQL migrations from a declared schema; check its license first | next | `load-test` | `sessions` |
 | `correlated-types` | A session's `paused_limit` follows its state, and a limit window's `remaining_pct` its source, in the generated types too: the backend models both as discriminated unions | next | – | `api` |
 | `node-protocol` | The protocol between Nightdokk and a remote node is written down and tested from both sides, so the node program can be written in any language | later | – | – |
-| `saved-endings` | Any session can go on with the next message until you or the orchestrator archive it | next | – | `sessions` |
+| `saved-endings` | After an agent ended its answer, failed or was cancelled, its session can go on with your next message until it is archived | next | – | `sessions` |
 | `saved-starts` | A new session, a reply, and a resume are saved and answered at once, and the session shows that it is starting, or why it could not. A reply waits for Podman instead of being refused, a slow one holds up no other session, and no message reaches an agent twice | next | `saved-endings` | `sessions` |
 | `provider-config-lock` | An agent cannot leave settings, hooks, or MCP servers in the state volume of Claude or Codex for later sessions, and cannot read the conversations of other sessions | mvp | – | `sandbox`, `providers` |
 | `login-broker` | The provider's login stays outside the container. A broker holds the token, adds it only to the requests the CLI needs, and refreshes it. Which providers allow this is open (decision 14) | next | – | `sandbox`, `providers` |
@@ -320,10 +320,10 @@ flowchart LR
 
 | Feature | What you get | Milestone | Needs | Touches |
 |---|---|---|---|---|
-| `sessions-tab` | The Worktrees tab becomes the Sessions page. It lists sessions, not orchestrator runs, which are on Agents: those you talk to directly, such as the managers', and, under their own button, those of the agents of runs, each with its tags. You archive the first at any time, which stops a working one. Only an archived session is closed to your messages. The second are read-only, show their role and link to their run, and the orchestrator archives them when the run is Done or Cancelled. With `session-mirror` it also lists those started outside Nightdokk. It starts no single agent job | next | – | `runs-ui` |
+| `sessions-tab` | The Worktrees tab becomes the Sessions page. It lists sessions, not orchestrator runs, which are on Agents: those you talk to directly, such as the managers', and, under their own button, those of the agents of runs, each with its tags. You archive the first at any time, which stops a working one, as the [design](./designs/archive-sessions.md) shows; the backend for it is built. Only an archived session is closed to your messages. The second are read-only, show their role and link to their run, and the orchestrator archives them when the run is Done or Cancelled. With `session-mirror` it also lists those started outside Nightdokk. It starts no single agent job | next | – | `runs-ui` |
 | `run-activity` | Live activity in the chat: each tool call with its state (running, done, failed), what it printed, commands shown as a terminal; how long the agent thought; its own task list; replies as Markdown with copyable, coloured code. Tool calls keep the provider's call id, so a result always finds its call, and a call that loads a skill keeps the skill's name, which outlives the 90 days events are kept | next | – | `runs-ui`, `sessions`, `providers` |
 | `run-message` | Write to a run's coordinator at any time: it answers, and passes what you wrote on to the current work agent after its turn, or interrupts it if you say so. Files can be dropped, pasted or picked, up to 10 of 20 MB each and 50 MB in total, which raises today's limit of 25 MB in total, and a message that fails to send stays in the box | next | `run-activity`, `coordinator`, `saved-starts` | `sessions` |
-| `run-cancel` | Cancel a run from its details or the list; its container stops and its commits are still fetched | mvp | – | `runs-ui`, `sessions` |
+| `run-cancel` | Cancel a run from its details or the list, also one that works, waits in the queue or is in Review; its container stops and its commits are still fetched. Cancelling a failed run is built in the backend (`POST /api/runs/{id}/cancel`) | mvp | – | `runs-ui`, `sessions` |
 | `run-retry` | Run a failed run or step again, such as after a provider error or a crashed container, on the same branch | next | `stage-loops` | `sessions` |
 | `run-takeover` | Take a run over, add commits by hand, and give it back to Checks | next | `run-pause`, `independent-review` | `sessions`, `git` |
 | `session-caches` | Agents start with the project's toolchain and shared package caches (npm, uv, cargo), so a run does not download everything again | next | – | `sessions` |
@@ -611,7 +611,7 @@ flowchart LR
 
 You start an agent's task, its coordinator plans it with you in the chat of the run, and the card moves by itself.
 
-An [approved design](./designs/tickets-and-plan.md) changes the rules for types, stories and statuses, and replaces the waves of a manager. [Another one](./designs/design-links.md) says how designs, boards, tickets and managers belong together. Where the rows below differ from them, the designs win.
+An [approved design](./designs/tickets-and-plan.md) changes the rules for types, stories and statuses, and replaces the waves of a manager. [Another one](./designs/design-links.md) says how designs, boards, tickets and managers belong together, and [a third one](./designs/ticket-parts.md) how a ticket is split into parts. Where the rows below differ from them, the designs win.
 
 | Feature | What you get | Milestone | Needs | Touches |
 |---|---|---|---|---|
@@ -621,6 +621,7 @@ An [approved design](./designs/tickets-and-plan.md) changes the rules for types,
 | `task-priority` | Each task has a priority from P0 to P4, or none. A column lists its tasks by priority, and among equals the ones that need you first | next | `boards` | `boards-ui` |
 | `task-dependencies` | A task can wait for other tasks, and shows which ones it waits for | next | `boards` | `boards-ui` |
 | `task-details` | A task opens beside the board or on its own page, with its description, files, comments, type, status, and relations: its story, what it depends on, what it blocks, related tickets, the issues it fixes, and the issues found in its run. An attached file is a tile with a preview, a download, and a delete button. Every change of the description is kept as a version, and two versions can be compared. Only a bug offers to link an issue it fixes. A story opens the same way. A task becomes a story when it is in no story, has no agent, no dependencies, and no linked issue; a story without tasks becomes a task or a bug. The card shows the type as a colored icon. A comment can say what was learned or what must be checked, and the card shows how many checks are left | next | `boards` | `boards-ui` |
+| `ticket-parts` | You split any ticket into smaller ones, by the title of a new part or the key of an existing one. The status of the ticket follows its parts, its card shows how many are done, and the card of a part names the ticket it belongs to. If an agent works on the ticket, you choose whether the first part gets it or its run is cancelled | next | `task-details`, `task-run-link` | `boards-ui` |
 | `board-timeline` | A board shows its open tasks in steps from left to right: what is in progress, what can start, and what comes after, with an arrow from each task to those that wait for it. A chain has a column for every step, however long it is. Pointing at a task marks the path to it, and a click keeps it marked. Done tasks are folded | next | `task-dependencies`, `task-run-link` | `boards-ui` |
 | `roadmap-import` | The features of this roadmap become tasks on a board, with keys, priorities, and what they wait for | next | `item-keys`, `task-priority`, `task-dependencies` | – |
 | `task-run-link` | Link a task to a run, and its card follows the run | next | `boards` | `boards-ui` |
@@ -639,6 +640,7 @@ flowchart LR
   task-priority["task-priority"]
   task-dependencies["task-dependencies"]
   task-details["task-details"]
+  ticket-parts["ticket-parts"]
   board-timeline["board-timeline"]
   roadmap-import["roadmap-import"]
   task-run-link["task-run-link"]
@@ -651,6 +653,8 @@ flowchart LR
   boards --> task-priority
   boards --> task-dependencies
   boards --> task-details
+  task-details --> ticket-parts
+  task-run-link --> ticket-parts
   task-dependencies --> board-timeline
   task-run-link --> board-timeline
   item-keys --> roadmap-import
@@ -1046,7 +1050,7 @@ Only the features that come up first. Add the others when their turn comes.
 | `connection-wait` | A lost connection of Claude, Codex, and Antigravity puts a session or a step of a run in a wait without a time limit, and the API gives the reason. The same conversation continues only after the connection has held for one minute, also after a usage limit. A cancel and an archive work while it waits |
 | `round-limit` | Loops from Checks, Agent review, and your feedback are counted separately. A review step that reached its own limit does not run again in that run. Continuing gives back the round that was refused. Two rounds in a row that close no issue, fix no check, and resolve no conflict stop the run |
 | `run-budget` | Time counts only while the run works, not while it waits for you, CI, a provider limit, or a free slot. A soft alert offers to continue, split, or trim the task before the hard limit, which goes with every turn. A limit the provider cannot enforce, such as dollars for one that reports only tokens, is refused at start |
-| `saved-endings` | You can write to an agent again after it ended its answer, and the sessions of a run stay open until the run is over |
+| `saved-endings` | You can write to an agent again after it ended its answer, failed or was cancelled, but not after its session was archived |
 | `saved-starts` | Tests stop Nightdokk at every step of a start and a reply. After the restart the agent never gets the message twice, and a message that did not reach it is sent or the session shows why not. Two sessions get replies at the same time |
 | `provider-config-lock` | In a real session of Claude and of Codex, an agent writes settings, a hook, and an MCP server into its state volume, and the next session of that provider loads none of them. A session finds its own conversation after a resume and none of another session. Signing in and refreshing the token still work |
 | `login-broker` | A search of the whole container finds no token of a provider that uses the broker. The token is added only over HTTPS, only for the provider's hosts and the paths its CLI needs, and a request to any other place gets none. An expired token is refreshed without a sign-in. A provider that cannot use the broker is named in Settings, with the advice to use a separate account. An agent can still use up the subscription, which `run-budget` limits |
@@ -1158,6 +1162,6 @@ Open-source projects that solve a part of the same problem, compared with this p
 - **17. A new run while Podman does not answer:** today it is refused, although runs can wait in a line. Recommended: put it in the line.
 - **18. Errors of the provider:** a session waits 10, 30, then 90 seconds and fails at the fourth error in a row, so an outage of a few minutes can end it. For Podman it waits without a limit. Recommended: wait longer.
 - **19. When silence is a failure:** 20 minutes without output count as a failure. Should such a session pause instead, and after how long? A failed session can go on with your next message (`saved-endings`), and `run-retry` covers a new try of a failed run or step.
-- **20. Uncommitted changes of an agent:** they are deleted with the clone, 7 days after the session or run ends if its commits were fetched, and nothing warns you. Recommended: at least a warning.
+- **20. Uncommitted changes in a run:** they are deleted with the clone, 7 days after the run is completed or cancelled if its commits were fetched, and nothing warns you. For a session you talk to directly, the question before you archive it will (`sessions-tab`). Recommended: at least a warning.
 - **21. Daily backups:** off until you turn them on. Recommended: on from the start.
 - **23. Runs at once:** 3, without a recorded reason. Measure with `resource-usage` first, as for decision 12.
