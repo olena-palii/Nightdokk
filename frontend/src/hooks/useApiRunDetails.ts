@@ -43,11 +43,13 @@ async function readRun(signal: AbortSignal, runId: string): Promise<Loaded> {
   return { phase: 'found', run, steps };
 }
 
+const NO_SUCH_RUN = [404, 422];
+
 async function loadRun(signal: AbortSignal, runId: string): Promise<Loaded> {
   try {
     return await readRun(signal, runId);
   } catch (error) {
-    if (error instanceof ApiError && error.status === 404) return { phase: 'missing' };
+    if (error instanceof ApiError && NO_SUCH_RUN.includes(error.status)) return { phase: 'missing' };
     throw error;
   }
 }
@@ -60,15 +62,18 @@ function loadOf(data: Loaded | null, problem: unknown): RunDetailsLoad {
   return data ?? { phase: 'loading' };
 }
 
-export function useApiRunDetails(runId: string | null): RunDetailsStore {
-  const { data, problem, readAgain } = useLiveData(loadRun, { of: runId, isFinal: isFinished });
+export function useApiRunDetails(runId: string | null, shown = true): RunDetailsStore {
+  const { data, problem, refresh } = useLiveData(loadRun, { of: runId, paused: !shown, isFinal: isFinished });
 
   const answer = useCallback(
     async (sessionId: string, question: number, text: string) => {
-      await api.reply(sessionId, question, text, []);
-      readAgain();
+      try {
+        await api.reply(sessionId, question, text, []);
+      } finally {
+        await refresh();
+      }
     },
-    [readAgain],
+    [refresh],
   );
 
   const approve = useCallback(
@@ -76,10 +81,10 @@ export function useApiRunDetails(runId: string | null): RunDetailsStore {
       try {
         await api.approve(id, sessionId);
       } finally {
-        readAgain();
+        await refresh();
       }
     },
-    [readAgain],
+    [refresh],
   );
 
   return { load: loadOf(data, problem), approve, answer };
