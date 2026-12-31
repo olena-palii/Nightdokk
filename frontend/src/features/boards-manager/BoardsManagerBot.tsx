@@ -1,4 +1,5 @@
 import { managerOfBoard } from '@/domain/managerBoards';
+import type { Manager } from '@/domain/managers';
 import { useEffect, useMemo } from 'react';
 import { useManagerChat } from '@/features/manager-chat/useManagerChat';
 
@@ -14,6 +15,11 @@ export interface BoardsManagerBotProps {
   activeBoardId: string | null;
   defaultOpen?: boolean;
   embedded?: boolean;
+}
+
+function activeOwnerId(managers: readonly Manager[], boardId: string | undefined): string | undefined {
+  const owner = managerOfBoard(managers, boardId);
+  return owner && !owner.archivedOn ? owner.id : undefined;
 }
 
 export function BoardsManagerBot({ activeBoardId, defaultOpen = false, embedded = false }: BoardsManagerBotProps) {
@@ -38,7 +44,7 @@ export function BoardsManagerBot({ activeBoardId, defaultOpen = false, embedded 
 
   const { managers, chosen, chooseManager } = useManagersStore();
   const shownBoardId = ctx.board?.id;
-  const ownerId = managerOfBoard(managers, shownBoardId)?.id;
+  const ownerId = activeOwnerId(managers, shownBoardId);
   useEffect(() => {
     if (shownBoardId && ownerId) chooseManager(ownerId);
   }, [shownBoardId, ownerId, chooseManager]);
