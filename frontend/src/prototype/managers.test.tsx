@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { pressBack } from '@/test/pressBack';
 import { PrototypeApp } from './PrototypeShell';
@@ -435,6 +435,18 @@ it('gives a manager to a board without one, and then offers no other', async () 
   fireEvent.click(screen.getByRole('button', { name: 'Full view' }));
   fireEvent.click(await screen.findByRole('link', { name: 'Release lead' }));
   expect(screen.getByRole('link', { name: 'Board ND-29 Release v0.2' })).toBeVisible();
+});
+
+it('closes the dialog of a board when you go to another board', () => {
+  open('#/boards/brd-3');
+  press('Board actions');
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Add a manager' }));
+  expect(screen.getByRole('dialog', { name: /^New manager for/ })).toBeVisible();
+  act(() => {
+    window.history.replaceState(null, '', '#/boards/brd-1');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  expect(screen.queryByRole('dialog', { name: /^New manager for/ })).toBeNull();
 });
 
 it('plans the tickets of the board, and says why one cannot start yet', () => {
