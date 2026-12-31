@@ -340,7 +340,7 @@ def test_the_question_before_an_archive_knows_what_it_stops_and_deletes(
 
 
 def test_an_archived_pause_no_longer_says_when_it_resumes(
-    api: tuple[TestClient, FakeExecutionNode, str],
+    api: tuple[TestClient, FakeExecutionNode, str], clock: FakeClock
 ) -> None:
     client, execution, project_id = api
     execution.lines = ["id\n", "quota\n"]
@@ -349,7 +349,12 @@ def test_an_archived_pause_no_longer_says_when_it_resumes(
     paused = client.get(f"/api/runs/{session_id}").json()
     assert (paused["reason"]["kind"], paused["archived_at"]) == ("usage_limit", None)
 
-    assert client.post(f"/api/sessions/{session_id}/archive").status_code == 200
+    execution.available = False
+    assert client.post(f"/api/sessions/{session_id}/archive").json()["archiving"] is True
+    waiting = client.get(f"/api/runs/{session_id}").json()
+    assert (waiting["reason"]["kind"], waiting["archived_at"]) == ("usage_limit", None)
+    execution.available = True
+    clock.offset += timedelta(seconds=10)
     _wait_for(client, session_id, False, "archiving")
 
     archived = client.get(f"/api/runs/{session_id}").json()
