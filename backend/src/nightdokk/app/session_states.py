@@ -25,23 +25,18 @@ class SessionStates:
             session.id, payload.kind, payload.model_dump_json(), self._clock.now()
         )
 
-    def _open_question(self, session: Session, state: SessionState) -> int | None:
-        if state != SessionState.WAITING_INPUT:
-            return None
-        return self._events.list_events(session.id, kind="input_requested")[-1].id
-
     def move(
         self,
         session: Session,
         state: SessionState,
         *,
-        paused: PausedLimitInfo | None = None,
+        ending: Ending | None = None,
         error: str | Stopped | None = None,
     ) -> Session:
         state = transition(session.state, state)
         updated = session.validated_copy(
-            paused_limit=paused,
-            question_id=self._open_question(session, state),
+            paused_limit=ending.paused if ending else None,
+            question_id=ending.question_id if ending else None,
             **progress_changes(session, state, self._clock.now()),
             **stop_changes(session, error),
         )
@@ -74,7 +69,7 @@ class SessionStates:
         with self._sessions.stream_transaction():
             self._actions.carried_out(session.id, self._clock.now())
             current = session.validated_copy(ending=False)
-            return self.move(current, ending.state, paused=ending.paused, error=error)
+            return self.move(current, ending.state, ending=ending, error=error)
 
     def hold(self, session: Session, outcome: recovery.Hold | recovery.Fail) -> Session:
         if isinstance(outcome, recovery.Fail):

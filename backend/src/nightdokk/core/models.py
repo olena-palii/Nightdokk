@@ -281,6 +281,7 @@ class Ending(DomainModel):
     error: str | None = None
     stop: StopKind | None = None
     paused: PausedLimitInfo | None = None
+    question_id: int | None = None
 
     @property
     def kind(self) -> Literal["end", "failure", "pause"]:

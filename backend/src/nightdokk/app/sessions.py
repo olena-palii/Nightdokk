@@ -250,8 +250,9 @@ class SessionService:
             case StopEvent(stop=kind, message=message):
                 return self._states.save_failure(session, Stopped(kind, message))
             case WaitingInputEvent(prompt=prompt):
-                self._states.event(session, InputRequestedPayload(prompt=prompt))
-                return self._states.save_ending(session, Ending(state=SessionState.WAITING_INPUT))
+                asked = self._states.event(session, InputRequestedPayload(prompt=prompt))
+                ending = Ending(state=SessionState.WAITING_INPUT, question_id=asked.id)
+                return self._states.save_ending(session, ending)
             case RateLimitEvent() | RetryEvent():
                 outcome = recovery.hold_for_event(self._limits, session, event, self._clock.now())
                 return self._states.hold(session, outcome)

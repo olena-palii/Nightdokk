@@ -5,6 +5,7 @@ from datetime import timedelta
 import pytest
 
 from nightdokk.adapters.sqlite.database import Database, migration_directories
+from nightdokk.adapters.sqlite.retention import SqliteRetentionRepository
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
 from nightdokk.app.container_cleanup import ContainerCleanup
 from nightdokk.app.limits import LimitScheduler
@@ -91,6 +92,22 @@ def test_a_question_that_waited_for_its_container_can_be_answered(
     service.reply(session.id, open_question(service, session.id), "this file")
 
     assert len(execution.launched) == 2
+
+
+def test_a_question_is_kept_when_its_event_expires_before_its_container_stops(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, _, clock, _ = lifecycle
+    _end_while_podman_refuses(lifecycle, ["id\n", "wait\n"], monkeypatch)
+    (asked,) = (e for e in service.events_after(session.id, 0) if e.kind == "input_requested")
+    after = clock.now() + timedelta(days=1)
+    SqliteRetentionRepository(stored_session[0]).prune_events_before(after)
+    assert service.events_after(session.id, 0) == []
+
+    _carry_out_waiting(service)
+
+    waiting = service.get_session(session.id)
+    assert (waiting.state, waiting.question_id) == (SessionState.WAITING_INPUT, asked.id)
 
 
 def test_a_cancel_replaces_an_end_that_waits(
