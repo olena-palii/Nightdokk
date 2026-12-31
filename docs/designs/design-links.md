@@ -44,12 +44,7 @@ When you open a task, you see which design it carries out. When you open a desig
 - Your approval of the text blocks none of this. The page shows whether you approved it.
 - You can also set In progress and Implemented for a design without a story, such as one that was built before it was written down here.
 - A closed design keeps its story. Closing it changes no task.
-
-### Mentions
-
-- The ID of a design in a description, a comment or another design opens that design. You can mention any design, also a closed one.
-- The overview of a design ends with **Mentioned in**: the tickets and designs that mention it.
-- When the idea of a finished design changes, write a new design with a story of its own, and mention the old one. A bug needs no design, a mention is enough.
+- When the idea of a finished design changes, write a new design with a story of its own.
 
 ## Guarantees
 
@@ -63,6 +58,7 @@ When you open a task, you see which design it carries out. When you open a desig
 ## Out of scope
 
 - A design for a whole board or for a single task.
+- Mentions of a design in a text. They get a design of their own.
 - A setting for designs that must wait for your approval.
 
 ## Acceptance criteria
@@ -76,5 +72,4 @@ When you open a task, you see which design it carries out. When you open a desig
 - When all tasks of the story are closed, the design still waits for me or the manager to close it
 - When I archive a manager, its board goes to the archive too, and the other way round
 - When I bring a board back, its manager is back too, and every task has the status it had
-- When I write the ID of a design in a task, I can open the design from there, and the design shows me that task under "Mentioned in"
 - I can read and use all of this on a phone, a tablet and a computer
