@@ -13,12 +13,17 @@ export interface RowColumn<Row> {
   cell: (row: Row) => ReactNode;
 }
 
+export interface RowDays<Row> {
+  dayOf: (row: Row) => string;
+  today: string;
+}
+
 export interface RowListProps<Row extends RowItem> {
   rows: readonly Row[];
   columns: readonly RowColumn<Row>[];
-  dayOf?: (row: Row) => string;
+  days?: RowDays<Row>;
   selectedId: string | undefined;
-  onSelect: (id: string) => void;
+  onSelect?: (id: string) => void;
 }
 
 type ColumnId = RowColumn<never>['id'];
@@ -46,12 +51,12 @@ function ListHead<Row>({ columns }: { columns: readonly RowColumn<Row>[] }) {
   );
 }
 
-export function RowList<Row extends RowItem>({ rows, columns, dayOf, selectedId, onSelect }: RowListProps<Row>) {
+export function RowList<Row extends RowItem>({ rows, columns, days, selectedId, onSelect }: RowListProps<Row>) {
   const containerRef = useRef<HTMLDivElement>(null);
   useArrowNavigation(containerRef, rows, selectedId, onSelect);
   const hiddenLater = columns.filter(({ id }) => HIDDEN_WITHOUT_ROOM.includes(id)).map(cellClass);
   const tableRow = (row: Row) => (
-    <TableRow key={row.id} selected={row.id === selectedId} onClick={() => onSelect(row.id)}>
+    <TableRow key={row.id} selected={row.id === selectedId} onClick={onSelect && (() => onSelect(row.id))}>
       {columns.map((column) => (
         <TableCell key={column.id} align={column.align} className={cx('align-middle', cellClass(column))}>
           {column.cell(row)}
@@ -64,10 +69,10 @@ export function RowList<Row extends RowItem>({ rows, columns, dayOf, selectedId,
     <div ref={containerRef} className="run-list-box">
       <Table className="run-list table-fixed">
         <ListHead columns={columns} />
-        {dayOf ? (
-          groupByDay(rows, dayOf).map(({ day, items }, index) => (
+        {days ? (
+          groupByDay(rows, days.dayOf).map(({ day, items }, index) => (
             <TableBody key={day} className="[&>tr:last-child]:border-b [&>tr:last-child]:border-border">
-              <DayHead day={day} first={index === 0} columnCount={columns.length} hiddenLater={hiddenLater} />
+              <DayHead day={day} today={days.today} first={index === 0} columnCount={columns.length} hiddenLater={hiddenLater} />
               {items.map(tableRow)}
             </TableBody>
           ))

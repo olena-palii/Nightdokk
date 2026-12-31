@@ -33,10 +33,10 @@ export function useArrowNavigation(
   containerRef: React.RefObject<HTMLDivElement | null>,
   rows: readonly RowItem[],
   selectedId: string | undefined,
-  onSelect: (id: string) => void,
+  onSelect: ((id: string) => void) | undefined,
 ) {
   useEffect(() => {
-    if (rows.length === 0) return undefined;
+    if (rows.length === 0 || !onSelect) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
       const key = arrowKey(event);
       if (!key) return;
