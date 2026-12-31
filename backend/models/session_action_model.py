@@ -31,6 +31,7 @@ WAITS = "nothing waits for ever"
 ONLY_WORKING = "a container runs only in a session that is working"
 OWNED = "without a waiting action only the container that the session needs runs"
 OVER_IS_OVER = "an archived session has no waiting action"
+ARCHIVE_ENDS = "an archived session is not working"
 ARCHIVE_WAITS = "an accepted archive waits until the session is archived"
 CANCEL_WAITS = "an accepted cancel waits until the session is cancelled"
 LEFT = "in the end no unneeded container is left"
@@ -104,6 +105,7 @@ class State(NamedTuple):
     message: Decision = NOTHING
     accepted: bool = False
     closing: bool = False
+    archived: bool = False
     faults: int = 0
     restarts: int = 0
     broken: frozenset[str] = frozenset()
@@ -299,9 +301,12 @@ class Model:
             done = done._replace(session="running", saved=work.container)
         elif work.action == GIVES_UP:
             done = self._given_up(done, work)
+        elif work.action == "archived":
+            last = "cancelled" if s.session in WORKING else s.session
+            done = done._replace(session=last, archived=True)
         else:
             done = done._replace(session=work.action)
-        if s.session == "archived":
+        if s.archived:
             done = done.breaks(CHANGED)
         yield Step(f"{name} saves {done.session}", done)
         if s.faults:
@@ -352,7 +357,8 @@ class Model:
             if getattr(s, name) == NOTHING and s.session == "running":
                 decided = s.decides(name, Decision("write", action, s.saved))
                 yield Step(f"a {name} is decided", decided, optional=True)
-        if s.message == NOTHING and s.session in REST and s.launch < self.most_launches:
+        rests = s.session in REST and not s.archived
+        if s.message == NOTHING and rests and s.launch < self.most_launches:
             if s.session == "question":
                 answer = Decision("write", "run", s.saved, s.session)
                 yield Step("a question is answered", s.decides("message", answer), optional=True)
@@ -369,7 +375,8 @@ class Model:
         decision: Decision = getattr(s, name)
         over = s.decides(name, OVER if name in ONCE else NOTHING)
         ordinary = decision.seen == ANY_REST
-        right_state = s.session in REST if ordinary else s.session == decision.seen
+        fits = s.session in REST if ordinary else s.session == decision.seen
+        right_state = fits and not s.archived
         right_container = ordinary or s.saved == decision.container
         busy = s.action and self.has(Rule.CANCEL_STAYS)
         outdated = not right_state and self.has(Rule.CHECK_STATE)
@@ -450,10 +457,12 @@ def _broken_by_the_session(s: State) -> Iterator[str]:
         yield CANCELLED_STAYS
     if s.accepted and not_cancelled(s) and s.action != "cancelled":
         yield CANCEL_WAITS
-    if s.closing and "archived" not in {s.session, s.action}:
+    if s.closing and not s.archived and s.action != "archived":
         yield ARCHIVE_WAITS
-    if s.session == "archived" and s.action:
+    if s.archived and s.action:
         yield OVER_IS_OVER
+    if s.archived and s.session in WORKING:
+        yield ARCHIVE_ENDS
     if running and s.session not in WORKING:
         yield ONLY_WORKING
     if not s.action and any(not s.needs(n) for n in running):
