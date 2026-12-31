@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { BoardColumn, BoardTask } from '@/domain/types';
 import { ticketBook } from '@/domain/ticketBook';
-import { NEVER, plannedSteps } from '@/domain/workPlan';
+import { NEVER, inWorkOrder, plannedSteps } from '@/domain/workPlan';
 import { buildStepPlan, pathTo } from './stepPlan';
 
 const task = (id: string, column: BoardColumn, waitsFor: string[] = []): BoardTask => ({
@@ -37,7 +37,11 @@ const columnOf = ({ work }: BoardTask) => (work.kind === 'human' ? work.column :
 
 function planOf(tasks: readonly BoardTask[]) {
   const items = tasks.map((item) => ({ task: item, column: columnOf(item) }));
-  return buildStepPlan(items, plannedSteps(tasks, ticketBook(tasks, [])));
+  const book = ticketBook(tasks, []);
+  return buildStepPlan(
+    inWorkOrder(items, (item) => item.task, book),
+    plannedSteps(tasks, book),
+  );
 }
 
 it('keeps a chain of twenty tasks in one row, one column for each step', () => {
@@ -68,6 +72,20 @@ it('puts work in progress above what can start, and never two tasks in one place
     [3, 'last:0'],
   ]);
   expect(links).toContainEqual({ from: 'ready', to: 'last', adjacent: false });
+});
+
+it('puts the higher priority first, and with the same priority the task that unblocks more, also through others', () => {
+  const { columns } = planOf([
+    { ...task('small', 'ready'), priority: 'P1' },
+    { ...task('key', 'ready'), priority: 'P1' },
+    { ...task('low', 'ready'), priority: 'P3' },
+    { ...task('urgent', 'ready'), priority: 'P0' },
+    task('a', 'backlog', ['key']),
+    task('b', 'backlog', ['a']),
+    task('c', 'backlog', ['small']),
+    ...['d', 'e', 'f'].map((id) => task(id, 'backlog', ['low'])),
+  ]);
+  expect(columns[0]?.cells.map(({ item }) => item.task.id)).toEqual(['urgent', 'key', 'small', 'low']);
 });
 
 it('follows every task that a task waits for back to the start, and nothing beside it', () => {

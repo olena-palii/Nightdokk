@@ -67,8 +67,10 @@ The Plan tab of a manager and of a design replaces the numbered waves:
 |---|---|
 | Done | Finished tickets by day, folded |
 | In progress | Doing and Review, with the agent and the start time |
-| Can start | Everything in Ready, by priority. A manager starts these up to its limit of runs, except the ones "Cancelled by you" |
+| Can start | Everything in Ready. A manager starts these up to its limit of runs, except the ones "Cancelled by you" |
 | Next, step 1, 2, 3 | Blocked tickets in the order they get free. Each row names what it waits for |
+
+In each part the higher priority comes first. With the same priority, the ticket that unblocks more open tickets comes first, also counting those that wait through others. Done lists the latest first.
 
 Each row is a ticket without parts, and names its parent. A ticket with parts gets a row under **In progress** only when all its parts are closed and it waits to be closed itself, and under **Done** after that. A ticket that waits for one closed as "Won't do" cannot get free by itself, so it stands last, after the steps, and asks for a decision.
 

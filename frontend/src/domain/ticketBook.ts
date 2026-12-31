@@ -1,4 +1,4 @@
-import { openDependencies } from './dependencies';
+import { blockedTaskCount, openDependencies } from './dependencies';
 import { canCancelRun } from './runState';
 import { isStartColumn, runColumn, taskRun, withoutAgent } from './tasks';
 import { groupParts, isWontDo } from './tickets';
@@ -11,6 +11,7 @@ export interface TicketBook {
   blocksNobody: (ticket: Ticket) => boolean;
   blockersOf: (ticket: Ticket) => readonly Ticket[];
   workBefore: (ticket: Ticket) => readonly Ticket[];
+  blocksCount: (ticket: Ticket) => number;
   splitRefusal: (ticket: Ticket) => string | null;
   canTakeRun: (ticket: Ticket) => boolean;
   moveRefusal: (ticket: Ticket, column: BoardColumn) => string | null;
@@ -51,6 +52,8 @@ export function ticketBook(tickets: readonly Ticket[], runs: readonly Run[]): Ti
     return open.length > 0 ? open.flatMap(unfinishedParts) : [ticket];
   };
   const workBefore = (ticket: Ticket) => [...new Set(blockersOf(ticket).flatMap(unfinishedParts))];
+
+  const blocksCount = remembered((ticket) => (blocksNobody(ticket) ? 0 : blockedTaskCount(ticket.id, tickets, isDone)));
 
   const columnFromParts = (inside: readonly Ticket[]): BoardColumn => {
     if (inside.every(isDone)) return 'review';
@@ -105,7 +108,19 @@ export function ticketBook(tickets: readonly Ticket[], runs: readonly Run[]): Ti
     return run && canCancelRun(run) ? `An agent works on ${ticket.key}. Cancel its run first.` : null;
   };
 
-  return { partsOf, columnOf, isDone, blocksNobody, blockersOf, workBefore, splitRefusal, canTakeRun, moveRefusal, wontDoRefusal };
+  return {
+    partsOf,
+    columnOf,
+    isDone,
+    blocksNobody,
+    blockersOf,
+    workBefore,
+    blocksCount,
+    splitRefusal,
+    canTakeRun,
+    moveRefusal,
+    wontDoRefusal,
+  };
 }
 
 export function withStatusFromParts(tickets: readonly Ticket[], runs: readonly Run[]): Ticket[] {
