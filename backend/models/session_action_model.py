@@ -5,7 +5,7 @@ from enum import StrEnum
 from typing import NamedTuple
 
 WORKING = frozenset({"provisioning", "running"})
-REST = frozenset({"paused", "failed", "cancelled"})
+REST = frozenset({"paused", "paused by you", "failed", "cancelled"})
 LIVE = frozenset({"running", "created", "starting"})
 RAN = frozenset({"running", "stopped"})
 CHANGING = frozenset({"stop", "create", "start", "remove"})
@@ -345,7 +345,7 @@ class Model:
 
     def decides(self, s: State) -> Iterator[Step]:
         yield from self.reads(s)
-        for name, action in (("stop", "failed"), ("pause", "paused")):
+        for name, action in (("stop", "failed"), ("pause", "paused by you")):
             if getattr(s, name) == NOTHING and s.session == "running":
                 decided = s.decides(name, Decision("write", action, s.saved))
                 yield Step(f"a {name} is decided", decided, optional=True)
