@@ -27,6 +27,7 @@ class Protection(StrEnum):
     UNREAD_IS_NOT_SILENT = "a session without a log reader does not count as silent"
     MISSING_READERS_START = "a running container without a log reader gets one"
     CANCEL_SAVED = "a cancel is saved before it is answered"
+    LAUNCH_YIELDS = "a launch leaves the state to a cancel that waits"
     RECOVERY_YIELDS = "the recovery leaves a session to its cancel"
     FAILED_START_SAVED_AGAIN = "a failed start that was not saved is saved again"
     SAVING_AGAIN_YIELDS = "saving a failed start again yields to a cancel"
@@ -82,6 +83,7 @@ class State(NamedTuple):
     removal: Place = IDLE
     recovery: Place = IDLE
     changed_early: bool = False
+    changed_waiting: bool = False
     fetch: Place = IDLE
     fetches: int = 0
     outages: int = 0
@@ -231,9 +233,8 @@ class Model:
                 yield from self._tidies(s, free._replace(launch=after_failure))
             case "save":
                 saved = _runs(free._replace(saved=place.container))
-                yield Step(
-                    f"launch saves {place.container}", saved if s.session not in FINAL else free
-                )
+                leaves = s.session in FINAL or (s.cancels and self.has(Protection.LAUNCH_YIELDS))
+                yield Step(f"launch saves {place.container}", free if leaves else saved)
                 if s.save_failures:
                     undo = Place("undo", ((place.container, "agent"),))
                     left = s._replace(launch=undo, save_failures=s.save_failures - 1)
@@ -526,7 +527,8 @@ class Model:
     def breaks(self, s: State) -> Iterator[Step]:
         if s.outages and s.session == "running" and not s.turn:
             left = s._replace(outages=s.outages - 1)
-            yield Step("an outage pauses", left._replace(session="paused"), optional=True)
+            if not s.cancels:
+                yield Step("an outage pauses", left._replace(session="paused"), optional=True)
             if s.reader.at == "follow":
                 unread = left._replace(reader=IDLE, started=s.started - {s.reader.container})
                 label = "an outage before the agent reports a session ends the reader"
@@ -589,6 +591,12 @@ class Model:
             yield Step("the reader finds no Podman and pauses the session", paused)
 
     def steps(self, s: State) -> Iterator[Step]:
+        for step in self.all_steps(s):
+            kept = step.state.session in {s.session, "cancelled"}
+            broken = s.changed_waiting or (s.cancels > 0 and not kept)
+            yield step._replace(state=step.state._replace(changed_waiting=broken))
+
+    def all_steps(self, s: State) -> Iterator[Step]:
         if s.recovery == IDLE:
             yield from self.usual_steps(s)
             return
@@ -685,6 +693,8 @@ def _broken_by_a_start(s: State) -> Iterator[str]:
         yield "after a restart only the recovery changes a session until it is over"
     if s.run_failed and s.session not in FINAL:
         yield "a failed workflow run has no step that can still run"
+    if s.changed_waiting:
+        yield "a session keeps its state while a cancel waits"
     if s.failed_under_way:
         yield "a start that is under way is never failed"
 

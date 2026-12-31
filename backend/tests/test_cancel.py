@@ -85,15 +85,14 @@ def test_a_cancel_while_a_container_starts_waits_for_it_and_stops_it(
     cancel.thread.join(5)
 
     launched = str(len(execution.launched))
-    ended = service.get_session(session.id)
-    assert (ended.state, ended.container_id) == (SessionState.CANCELLED, launched)
+    assert service.get_session(session.id).state is SessionState.CANCELLED
     assert execution.stopped[-1] == launched
     assert execution.released[-1] == launched
     assert "network_blocked" in [event.kind for event in service.events_after(session.id, 0)]
 
 
 @pytest.mark.parametrize("launch", [_first_start, _reply, _limit_resume])
-def test_a_cancel_is_refused_when_the_container_it_waited_for_does_not_stop(
+def test_a_launch_keeps_the_state_of_a_session_whose_cancel_cannot_stop_it(
     lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, launch: Launch
 ) -> None:
     service, session, execution, _, _ = lifecycle
@@ -105,6 +104,9 @@ def test_a_cancel_is_refused_when_the_container_it_waited_for_does_not_stop(
             raise NodeTimeoutError
         stop(container_id)
 
+    state = SessionState.PROVISIONING
+    if launch is not _first_start:
+        state = service.get_session(session.id).state
     with monkeypatch.context() as patch:
         cancel = CancelDuringLaunch(service, execution, patch)
         patch.setattr(execution, "stop_container", stop_only_from_the_launch)
@@ -112,9 +114,10 @@ def test_a_cancel_is_refused_when_the_container_it_waited_for_does_not_stop(
         cancel.thread.join(5)
 
     launched = str(len(execution.launched))
-    running = service.get_session(session.id)
+    waiting = service.get_session(session.id)
     assert [type(error) for error in cancel.refused] == [NodeUnavailableError]
-    assert (running.state, running.container_id) == (SessionState.RUNNING, launched)
+    assert (waiting.state, waiting.cancelling) == (state, True)
+    assert execution.launched[-1].session_id == session.id
     assert cancel_now(service, session.id).state is SessionState.CANCELLED
     assert execution.stopped[-1] == launched
 
@@ -167,6 +170,26 @@ def test_a_cancel_that_is_sent_twice_is_carried_out_once(lifecycle: Lifecycle) -
     run_jobs(service)
     history = [event.payload_json for event in service.events_after(session.id, 0)]
     assert sum('"cancelled"' in entry for entry in history) == 1
+
+
+def test_a_repeated_cancel_does_not_hurry_a_cancel_that_failed(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    log_readers(service).clear()
+    with monkeypatch.context() as patch:
+        patch.setattr(execution, "stop_container", _time_out)
+        service.cancel(session.id)
+        run_jobs(service)
+
+    assert service.cancel(session.id).cancelling
+    run_jobs(service)
+    assert service.get_session(session.id).state is SessionState.RUNNING
+
+    service.cancels.carry_out_waiting()
+    run_jobs(service)
+    assert service.get_session(session.id).state is SessionState.CANCELLED
 
 
 def test_a_cancel_is_answered_at_once_while_the_container_starts(

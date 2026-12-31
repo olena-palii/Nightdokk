@@ -100,13 +100,24 @@ def test_a_container_that_does_not_start_gets_no_reader(
     assert log_readers(service) == []
 
 
-def test_the_reader_of_a_session_cancelled_during_its_launch_reads_nothing(
+def test_a_session_cancelled_during_its_launch_gets_no_reader(
     lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     service, session, execution, _, _ = lifecycle
     cancel = CancelDuringLaunch(service, execution, monkeypatch)
     service.start(session, "hello")
     cancel.thread.join(5)
+
+    assert service.get_session(session.id).state is SessionState.CANCELLED
+    assert log_readers(service) == []
+
+
+def test_the_reader_of_a_session_cancelled_before_it_reads_opens_no_log(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    cancel_now(service, session.id)
     opened: list[str] = []
     monkeypatch.setattr(execution, "stream_logs", opened.append)
 

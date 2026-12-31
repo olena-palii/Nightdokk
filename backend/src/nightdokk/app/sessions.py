@@ -182,8 +182,9 @@ class SessionService:
             self.executor.change_containers(session_id, change)
 
     def cancel(self, session_id: UUID) -> Session:
-        session = self.executor.accept_cancel(session_id)
-        self.cancels.carry_out_soon(session_id)
+        session, is_new = self.executor.accept_cancel(session_id)
+        if is_new:
+            self.cancels.carry_out_soon(session_id)
         return session
 
     def stop(

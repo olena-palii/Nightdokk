@@ -46,11 +46,17 @@ class SessionExecutor:
             clean = session.recovery.validated_copy(failed_resumes=0, problem=None)
             started = session.validated_copy(container_id=new, recovery=clean, stream_line_offset=0)
             try:
-                self.states.move(started, SessionState.RUNNING)
+                return self._save_launch(started)
             except Exception:
                 self.containers.stop(session.id, new)
                 raise
-            return self.sessions.get_session(session.id)
+
+    def _save_launch(self, started: Session) -> Session:
+        with self.sessions.stream_transaction():
+            current = self.sessions.get_session(started.id)
+            if current.cancelling:
+                return current
+            return self.states.move(started, SessionState.RUNNING)
 
     def fail_start(self, session_id: UUID, error: str) -> Session:
         try:
@@ -74,11 +80,11 @@ class SessionExecutor:
     def waiting_cancels(self) -> list[UUID]:
         return self._actions.waiting_cancels()
 
-    def accept_cancel(self, session_id: UUID) -> Session:
+    def accept_cancel(self, session_id: UUID) -> tuple[Session, bool]:
         with self.sessions.stream_transaction():
             session = self.sessions.get_session(session_id)
             if session.cancelling:
-                return session
+                return session, False
             can_cancel(session)
             self._actions.save_cancel(session_id, self._clock.now())
             self.sessions.update_session(session.validated_copy(question_id=None))
@@ -86,7 +92,7 @@ class SessionExecutor:
         accepted = self.sessions.get_session(session_id)
         if not accepted.cancelling:
             self._turns.cancel_is_over(session_id)
-        return accepted
+        return accepted, True
 
     def carry_out_cancel(self, session_id: UUID) -> Session:
         with self._turns.turn_of_a_cancel(session_id):

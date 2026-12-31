@@ -166,6 +166,7 @@ class Trial:
         self.world = World(folder, self.turns, patch)
         self._case = case
         self._state: str | None = None
+        self._cancel_waits = False
         self._before: dict[int, str | None] = {}
         self._workers: list[Worker] = []
 
@@ -185,6 +186,9 @@ class Trial:
         cancels = self.world.saved_cancels()
         lost = "waiting" in cancels and self._state in ENDED
         assert not lost, f"a session became {self._state} while its cancel waits"
+        kept = not self._cancel_waits or self._state in (before, "cancelled")
+        assert kept, f"moved from {before} to {self._state} while a cancel waited"
+        self._cancel_waits = "waiting" in cancels
         assert len(cancels) <= 1, "a second cancel was saved"
         assert ("carried_out" in cancels) == (self._state == "cancelled"), "a cancel is half saved"
 
