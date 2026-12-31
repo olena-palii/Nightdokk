@@ -38,12 +38,12 @@ You put away a session here when you are done with it. A press opens the [confir
 
 *Added: the dialog **Archive session?***
 
-It asks first, because archiving cannot be undone. **Archive session** archives it, and **Keep session** changes nothing.
+It asks first, because archiving cannot be undone, and says only that. **Archive session** archives it, and **Keep session** changes nothing.
 
-Two of its sentences appear only when they are true:
+Two warnings appear only when they are true:
 
-- The agent is working, so archiving stops it.
-- The session has changes that are not committed, so they will be [deleted](#files-after-archiving).
+- The agent is working and will be stopped.
+- Changes that are not committed will be [deleted](#files-after-archiving).
 
 To save those changes, keep the session and ask the agent to commit them.
 

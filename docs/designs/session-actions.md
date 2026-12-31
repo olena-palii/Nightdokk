@@ -217,7 +217,7 @@ At every change of a session or an action:
 27. An action is never Given up after an agent got its message.
 28. A reply to a question is saved only while that question is open.
 29. A session is archived only by the one who started it.
-30. The system never deletes or overwrites the files or the conversation of a session that is not archived.
+30. The system never deletes or overwrites the files or the conversation of a session that is not archived, except messages that are more than 90 days old.
 
 At every refused action:
 
