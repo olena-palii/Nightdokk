@@ -1,5 +1,5 @@
 import { designOfTicket } from './designPlaces';
-import type { Design } from './designs';
+import { managerOf, type Design } from './designs';
 import type { Manager } from './managers';
 import type { Board, Ticket } from './types';
 
@@ -17,7 +17,7 @@ export function managerOfTicket(
   { managers, designs, tickets }: { managers: readonly Manager[]; designs: readonly Design[]; tickets: readonly Ticket[] },
 ): Manager | null {
   const design = designOfTicket(ticket, { designs, tickets });
-  if (design) return managers.find(({ name, archivedOn }) => !archivedOn && name === design.manager) ?? null;
+  if (design) return managers.find(({ name, archivedOn }) => !archivedOn && name === managerOf(design)) ?? null;
   return managerOfBoard(managers, ticket.boardId);
 }
 

@@ -1,5 +1,6 @@
 import { pastLeads } from '@/domain/managerBoards';
-import { designsOf } from '@/domain/managerDesigns';
+import { designsOf, pastDesignLeads } from '@/domain/managerDesigns';
+import type { PrototypeRoute } from '@/domain/route';
 import { periodLabel } from '@/domain/runDays';
 import { DesignStatusIcon } from '@/features/design-parts/DesignStatusIcon';
 import { RecordLink } from '@/features/linked-text/LinkedText';
@@ -46,24 +47,48 @@ function ManagerDesigns({ manager }: { manager: Manager }) {
   );
 }
 
-function PastBoards({ manager }: { manager: Manager }) {
-  const { boards } = useBoardsStore();
-  const leads = pastLeads([manager]).flatMap((lead) => boards.filter(({ id }) => id === lead.boardId).map((board) => ({ ...lead, board })));
-  if (leads.length === 0) return null;
+interface PastWork {
+  name: string;
+  route: PrototypeRoute;
+  from: string;
+  to: string;
+}
+
+function WorkBefore({ title, items }: { title: string; items: readonly PastWork[] }) {
+  if (items.length === 0) return null;
   return (
-    <Part title="Boards before">
+    <Part title={title}>
       <ul className="space-y-1.5">
-        {leads.map(({ board, from, to }, index) => (
+        {items.map(({ name, route, from, to }, index) => (
           <li key={index} className="flex flex-wrap items-baseline gap-x-3 text-style-body">
-            <RecordLink to={{ page: 'boards', boardId: board.id }}>
-              {board.key} {board.name}
-            </RecordLink>
+            <RecordLink to={route}>{name}</RecordLink>
             <span className="text-style-caption">{periodLabel(from, to)}</span>
           </li>
         ))}
       </ul>
     </Part>
   );
+}
+
+function PastDesigns({ manager }: { manager: Manager }) {
+  const leads = pastDesignLeads(useDesignsStore().designs).filter((lead) => lead.manager === manager.name);
+  const items = leads.map(({ design, from, to }): PastWork => ({
+    name: design.title,
+    route: { page: 'designs', designId: design.id },
+    from,
+    to,
+  }));
+  return <WorkBefore title="Designs before" items={items} />;
+}
+
+function PastBoards({ manager }: { manager: Manager }) {
+  const { boards } = useBoardsStore();
+  const items = pastLeads([manager]).flatMap(({ boardId, from, to }) =>
+    boards
+      .filter(({ id }) => id === boardId)
+      .map(({ key, name }): PastWork => ({ name: `${key} ${name}`, route: { page: 'boards', boardId }, from, to })),
+  );
+  return <WorkBefore title="Boards before" items={items} />;
 }
 
 export function ManagerOverview({ manager }: { manager: Manager }) {
@@ -89,6 +114,7 @@ export function ManagerOverview({ manager }: { manager: Manager }) {
         </Part>
       ) : null}
       <ManagerDesigns manager={manager} />
+      <PastDesigns manager={manager} />
       <PastBoards manager={manager} />
       {manager.outOfScope.length > 0 ? <OutOfScope items={manager.outOfScope} /> : null}
     </div>

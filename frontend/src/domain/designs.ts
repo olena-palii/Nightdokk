@@ -27,12 +27,18 @@ export interface DesignPlace {
   id: string;
 }
 
+export interface DesignLead {
+  manager: string;
+  from: string;
+  to: string | null;
+}
+
 export interface Design extends DesignText {
   id: string;
   title: string;
   status: DesignStatus;
   projectId: string;
-  manager: string | null;
+  managers: readonly DesignLead[];
   place: DesignPlace | null;
   tags: readonly string[];
   createdAt: string;
@@ -43,6 +49,10 @@ export interface Design extends DesignText {
   sources: readonly TicketSource[];
   closing: { at: string; text: string } | null;
   history: readonly StatusChange<DesignStatus>[];
+}
+
+export function managerOf({ managers }: Pick<Design, 'managers'>): string | null {
+  return managers.find(({ to }) => to === null)?.manager ?? null;
 }
 
 export interface DesignBook {
@@ -173,7 +183,7 @@ export function addIdea(book: DesignBook, { title, projectId, text, images = [] 
     title: title.trim(),
     status: 'idea',
     projectId,
-    manager: null,
+    managers: [],
     place: null,
     tags: [],
     createdAt: at,
@@ -210,7 +220,10 @@ export interface DesignFilter {
 
 export const EVERY_DESIGN: DesignFilter = { status: ANY, manager: ANY, areas: [], features: [], query: '' };
 
-const managerValue = ({ manager }: Design) => (manager === null ? NO_MANAGER : `${MANAGER}${manager}`);
+const managerValue = (design: Design) => {
+  const manager = managerOf(design);
+  return manager === null ? NO_MANAGER : `${MANAGER}${manager}`;
+};
 
 const TAG_GROUPS = { areas: 'area/', features: 'feature/' } as const;
 type TagGroup = keyof typeof TAG_GROUPS;
@@ -238,7 +251,7 @@ function hasAny(design: Design, group: TagGroup, wanted: readonly string[]): boo
 
 export function managerOptions(designs: readonly Design[], chosen: string = ANY): { value: string; label: string }[] {
   const kept = chosen.startsWith(MANAGER) ? [chosen.slice(MANAGER.length)] : [];
-  const names = [...new Set([...designs.flatMap(({ manager }) => (manager === null ? [] : [manager])), ...kept])].sort();
+  const names = [...new Set([...designs.flatMap((design) => managerOf(design) ?? []), ...kept])].sort();
   return [
     { value: ANY, label: 'Any manager' },
     { value: NO_MANAGER, label: 'No manager' },

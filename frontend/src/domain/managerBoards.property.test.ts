@@ -97,7 +97,11 @@ it('says why a manager cannot lead a board', () => {
 it('gives a ticket to the manager of its design, and to the manager of its board only without a design', () => {
   const ticket = newTicket({ id: '1', key: 'T-1', boardId: 'B1', title: 'Ticket' });
   const managers = [manager('First', ['B1']), manager('Second')];
-  const design = (name: string | null): Design => ({ ...seedDesign, manager: name, place: { kind: 'ticket', id: '1' } });
+  const design = (name: string | null): Design => ({
+    ...seedDesign,
+    managers: name === null ? [] : [{ manager: name, from: '2026-12-01', to: null }],
+    place: { kind: 'ticket', id: '1' },
+  });
   const ofTicket = (...designs: Design[]) => managerOfTicket(ticket, { managers, designs, tickets: [ticket] })?.id ?? null;
   expect([ofTicket(), ofTicket(design('Second')), ofTicket(design(null))]).toEqual(['First', 'Second', null]);
 });

@@ -46,7 +46,7 @@ export function DesignPlaceField({ design }: { design: Design }) {
         )}
         {isClosed(design) ? null : (
           <Button size="sm" variant="ghost" aria-expanded={changing} onClick={toggle}>
-            {place ? 'Change' : 'Choose'}
+            {place ? 'Change place' : 'Choose a place'}
           </Button>
         )}
       </div>
