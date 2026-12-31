@@ -11,7 +11,15 @@ from nightdokk.app.limits import LimitScheduler
 from nightdokk.app.stops import SessionArchivedError
 from nightdokk.core.models import OrchestratorLink, OrchestratorRun, OrchestratorRunState, Session
 from nightdokk.core.state_machine import SessionState
-from support import Lifecycle, archive_now, cancel_now, open_question, run_jobs, session_like
+from support import (
+    Lifecycle,
+    archive_now,
+    cancel_now,
+    log_readers,
+    open_question,
+    run_jobs,
+    session_like,
+)
 from test_orchestrator_runner import (
     TWO_STEP_PIPELINE,
     DirectRun,
@@ -72,6 +80,36 @@ def test_an_archive_that_waits_for_its_container_takes_no_reply(lifecycle: Lifec
         service.reply(session.id, question, "this file")
 
     assert len(execution.launched) == 1
+
+
+def test_an_archive_that_waits_wins_over_a_container_that_is_missing(
+    lifecycle: Lifecycle,
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    execution.running = True
+    before = service.start(session, "hello")
+    assert service.archive(session.id).archiving
+    execution.removed.append("1")
+
+    assert service.fail_missing_container(before).state is SessionState.RUNNING
+
+    run_jobs(service)
+    archived = service.get_session(session.id)
+    assert archived.state is SessionState.CANCELLED
+    assert archived.archived_at is not None
+
+
+def test_a_second_archive_or_a_cancel_changes_nothing_while_the_archive_waits(
+    lifecycle: Lifecycle,
+) -> None:
+    service, session, _, _, _ = lifecycle
+    _end(lifecycle, "wait")
+    waiting = service.archive(session.id)
+    jobs = len(log_readers(service))
+
+    assert service.archive(session.id) == waiting
+    assert service.cancel(session.id) == waiting
+    assert len(log_readers(service)) == jobs
 
 
 def test_an_archived_session_refuses_everything_and_stays_as_it_is(lifecycle: Lifecycle) -> None:
