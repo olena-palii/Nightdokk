@@ -1,4 +1,4 @@
-import { isClosed, type Design } from './designs';
+import { isClosed, startedByTicket, type Design } from './designs';
 import { managerOfBoard } from './managerBoards';
 import type { Manager } from './managers';
 import { parentsOf, ticketType } from './tickets';
@@ -28,6 +28,23 @@ export function designOfTicket(ticket: Ticket, { designs, tickets }: Work): Desi
 
 export function ticketsOfDesign(design: Design, work: Work): Ticket[] {
   return work.tickets.filter((ticket) => designOfTicket(ticket, work) === design);
+}
+
+const startsOf = ({ history = [] }: Ticket) => history.filter(({ to }) => to === 'doing').length;
+
+export function withStartedWork(
+  designs: readonly Design[],
+  before: readonly Ticket[],
+  tickets: readonly Ticket[],
+  at: string,
+): readonly Design[] {
+  const known = new Map(before.map((ticket) => [ticket.id, startsOf(ticket)]));
+  const parents = new Set(tickets.map(({ parentId }) => parentId));
+  const started = tickets.filter((ticket) => !parents.has(ticket.id) && startsOf(ticket) > (known.get(ticket.id) ?? 0));
+  return started.reduce<readonly Design[]>((current, ticket) => {
+    const design = designOfTicket(ticket, { designs: current, tickets });
+    return design ? current.map((item) => (item === design ? startedByTicket(item, ticket.key, at) : item)) : current;
+  }, designs);
 }
 
 export function storyRefusal(

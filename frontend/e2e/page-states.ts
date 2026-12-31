@@ -68,6 +68,7 @@ export const pageStates: PageState[] = [
   { name: 'Story in full view, with a design', route: 'task/st-4' },
   { name: 'Story without a design', route: 'boards/brd-1', open: press('Modular Feature Architecture') },
   { name: 'Design, proofs to accept', route: 'designs/design-31' },
+  { name: 'Design, not implemented yet', route: 'designs/design-31', open: press('Mark as implemented') },
   { name: 'Design, cancelling', route: 'designs/design-31', open: press('Cancel design'), modal: true },
   { name: 'Design, implemented', route: 'designs/design-12' },
   { name: 'Design, plan', route: 'designs/design-28', open: tab('Plan') },
