@@ -8,6 +8,7 @@ SCENARIOS = {
     "failures": State(faults=3, stop=OVER, pause=OVER),
     "restarts": State(faults=1, restarts=2, stop=OVER, pause=OVER),
 }
+RACE = State(faults=1, restarts=1, stop=OVER, pause=OVER)
 SHORTER = (State(faults=1), State(faults=1, restarts=1, stop=OVER, pause=OVER))
 PROTECTS = {
     Rule.ONE_EXECUTOR: design.AT_ONCE,
@@ -36,6 +37,13 @@ PROTECTS = {
 @pytest.mark.parametrize("name", SCENARIOS)
 def test_every_order_of_steps_keeps_every_guarantee(name: str) -> None:
     explored = explore(Model(), SCENARIOS[name])
+
+    assert explored.broken == {}
+    assert explored.states > 10_000
+
+
+def test_a_resume_and_a_message_at_the_same_time_keep_every_guarantee() -> None:
+    explored = explore(Model(messages_race=True), RACE)
 
     assert explored.broken == {}
     assert explored.states > 10_000

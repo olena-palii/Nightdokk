@@ -10,7 +10,7 @@ LIVE = frozenset({"running", "created", "starting"})
 RAN = frozenset({"running", "stopped"})
 CHANGING = frozenset({"stop", "create", "start", "remove"})
 EXECUTORS = ("executor", "other")
-DECIDERS = ("reader", "stop", "pause", "message")
+DECIDERS = ("reader", "stop", "pause", "timer", "message")
 GIVES_UP = "give up"
 ANY_REST = "any rest"
 ONCE = frozenset({"stop", "pause"})
@@ -31,7 +31,7 @@ WAITS = "nothing waits for ever"
 ONLY_WORKING = "a container runs only in a session that is working"
 OWNED = "without a waiting action only the container that the session needs runs"
 OVER_IS_OVER = "an archived session has no waiting action"
-ARCHIVE_ENDS = "an archived session is not working"
+ARCHIVE_KEEPS = "an archive cancels a working session and keeps every other state"
 ARCHIVE_WAITS = "an accepted archive waits until the session is archived"
 CANCEL_WAITS = "an accepted cancel waits until the session is cancelled"
 LEFT = "in the end no unneeded container is left"
@@ -102,6 +102,7 @@ class State(NamedTuple):
     reader: Decision = NOTHING
     stop: Decision = NOTHING
     pause: Decision = NOTHING
+    timer: Decision = NOTHING
     message: Decision = NOTHING
     accepted: bool = False
     closing: bool = False
@@ -162,6 +163,7 @@ class Call(NamedTuple):
 class Model:
     rules: frozenset[Rule] = ALL_RULES
     most_launches: int = 2
+    messages_race: bool = False
 
     def has(self, rule: Rule) -> bool:
         return rule in self.rules
@@ -357,19 +359,30 @@ class Model:
             if getattr(s, name) == NOTHING and s.session == "running":
                 decided = s.decides(name, Decision("write", action, s.saved))
                 yield Step(f"a {name} is decided", decided, optional=True)
-        rests = s.session in REST and not s.archived
-        if s.message == NOTHING and rests and s.launch < self.most_launches:
-            if s.session == "question":
-                answer = Decision("write", "run", s.saved, s.session)
-                yield Step("a question is answered", s.decides("message", answer), optional=True)
-            if s.session == "limit" or not self.has(Rule.RESUME_A_LIMIT):
-                resume = Decision("write", "run", s.saved, s.session, by_itself=True)
-                yield Step("a resume is decided", s.decides("message", resume), optional=True)
-            written = s.decides("message", Decision("write", "run", seen=ANY_REST))
-            yield Step("an ordinary message is written", written, optional=True)
+        if s.session in REST and not s.archived and s.launch < self.most_launches:
+            yield from self._messages(s)
         for name in DECIDERS:
             if getattr(s, name).at == "write":
                 yield from self._writes_action(s, name)
+
+    def _messages(self, s: State) -> Iterator[Step]:
+        alone = s.timer == NOTHING and s.message == NOTHING
+        if not alone and not self.messages_race:
+            return
+        if s.timer == NOTHING:
+            yield from self._resumes(s)
+        if s.message != NOTHING:
+            return
+        if s.session == "question":
+            answer = Decision("write", "run", s.saved, s.session)
+            yield Step("a question is answered", s.decides("message", answer), optional=True)
+        written = s.decides("message", Decision("write", "run", seen=ANY_REST))
+        yield Step("an ordinary message is written", written, optional=True)
+
+    def _resumes(self, s: State) -> Iterator[Step]:
+        if s.session == "limit" or not self.has(Rule.RESUME_A_LIMIT):
+            resume = Decision("write", "run", s.saved, s.session, by_itself=True)
+            yield Step("a resume is decided", s.decides("timer", resume), optional=True)
 
     def _writes_action(self, s: State, name: str) -> Iterator[Step]:
         decision: Decision = getattr(s, name)
@@ -449,6 +462,14 @@ def broken_guarantees(s: State, *, settled: bool) -> Iterator[str]:
         yield from _broken_at_the_end(s)
 
 
+def checked(step: Step, before: State) -> Step:
+    after = step.state
+    if before.archived or not after.archived:
+        return step
+    kept = "cancelled" if before.session in WORKING else before.session
+    return step if after.session == kept else step._replace(state=after.breaks(ARCHIVE_KEEPS))
+
+
 def _broken_by_the_session(s: State) -> Iterator[str]:
     running = [n for n in s.numbers() if s.status(n) == "running"]
     if len(running) > 1:
@@ -461,8 +482,6 @@ def _broken_by_the_session(s: State) -> Iterator[str]:
         yield ARCHIVE_WAITS
     if s.archived and s.action:
         yield OVER_IS_OVER
-    if s.archived and s.session in WORKING:
-        yield ARCHIVE_ENDS
     if running and s.session not in WORKING:
         yield ONLY_WORKING
     if not s.action and any(not s.needs(n) for n in running):
@@ -509,7 +528,7 @@ def explore(model: Model, start: State, *, until: str = "") -> Explored:
     broken: dict[str, list[str]] = {}
     while queue:
         state = queue.popleft()
-        steps = list(model.steps(state))
+        steps = [checked(step, state) for step in model.steps(state)]
         settled = all(step.optional for step in steps)
         for guarantee in broken_guarantees(state, settled=settled):
             broken.setdefault(guarantee, _path(came_from, state))
