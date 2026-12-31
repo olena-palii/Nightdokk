@@ -6,6 +6,7 @@ from dataclasses import dataclass, replace
 from datetime import timedelta
 from functools import partial
 from pathlib import Path
+from typing import Literal
 from uuid import UUID, uuid4
 
 import pytest
@@ -219,6 +220,9 @@ class TurnVcs:
     ) -> BranchAdditions:
         raise NotImplementedError
 
+    def has_uncommitted_changes(self, clone: Path) -> bool:
+        raise NotImplementedError
+
     def clone_commit(self, source_path: Path, commit: str, target_dir: Path) -> None:
         raise NotImplementedError
 
@@ -358,15 +362,20 @@ class World:
         row = self._watching.execute(query, (str(self.session.id),)).fetchone()
         return None if row is None else str(row[0])
 
-    def saved_cancels(self) -> tuple[str, ...]:
-        query = "SELECT state FROM session_actions WHERE session_id = ? AND kind = 'cancel'"
-        rows = self._watching.execute(query, (str(self.session.id),)).fetchall()
+    def saved(self, kind: Literal["cancel", "archive"]) -> tuple[str, ...]:
+        query = "SELECT state FROM session_actions WHERE session_id = ? AND kind = ?"
+        rows = self._watching.execute(query, (str(self.session.id), kind)).fetchall()
         return tuple(str(row[0]) for row in rows)
+
+    def is_archived(self) -> bool:
+        query = "SELECT archived_at FROM sessions WHERE id = ?"
+        row = self._watching.execute(query, (str(self.session.id),)).fetchone()
+        return row is not None and row[0] is not None
 
     def endings_that_wait(self) -> int:
         query = (
             "SELECT COUNT(*) FROM session_actions"
-            " WHERE session_id = ? AND kind != 'cancel' AND state = 'waiting'"
+            " WHERE session_id = ? AND ending_json IS NOT NULL AND state = 'waiting'"
         )
         return int(self._watching.execute(query, (str(self.session.id),)).fetchone()[0])
 

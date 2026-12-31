@@ -10,7 +10,12 @@ from pydantic import Field
 
 from nightdokk.api.errors import UNAVAILABLE, http_errors
 from nightdokk.app.runs import RunService, SessionUsage
-from nightdokk.app.session_requests import REQUEST_ERRORS, CreateSessionRequest, SessionRequests
+from nightdokk.app.session_requests import (
+    REQUEST_ERRORS,
+    ArchivePreview,
+    CreateSessionRequest,
+    SessionRequests,
+)
 from nightdokk.app.sessions import SessionService
 from nightdokk.app.stream_files import ReplyFile
 from nightdokk.core.models import Artifact, DomainEvent, DomainModel, Session
@@ -69,7 +74,8 @@ async def _event_frames(
                 return
             cursor = event.id
             yield f"id: {event.id}\ndata: {event.model_dump_json()}\n\n"
-        if session_before_events.state in TERMINAL_STATES:
+        archived = session_before_events.archived_at is not None
+        if archived or session_before_events.state in TERMINAL_STATES:
             break
         await asyncio.sleep(0.25)
 
@@ -81,7 +87,7 @@ def _last_event_id(request: Request) -> int:
         raise HTTPException(400, "Invalid Last-Event-ID") from exc
 
 
-def _build_stop_router(requests: SessionRequests) -> APIRouter:
+def _build_end_router(requests: SessionRequests) -> APIRouter:
     router = APIRouter()
 
     @router.post("/{session_id}/stop/acknowledge")
@@ -89,13 +95,28 @@ def _build_stop_router(requests: SessionRequests) -> APIRouter:
         with http_errors((LookupError, 404), (ValueError, 409), (UNAVAILABLE, 503)):
             return requests.acknowledge_stop(session_id, body.number)
 
+    @router.post("/{session_id}/cancel")
+    def cancel(session_id: UUID) -> Session:
+        with http_errors((LookupError, 404), (ValueError, 409)):
+            return requests.cancel(session_id)
+
+    @router.get("/{session_id}/archive")
+    def preview_archive(session_id: UUID) -> ArchivePreview:
+        with http_errors((LookupError, 404)):
+            return requests.preview_archive(session_id)
+
+    @router.post("/{session_id}/archive")
+    def archive(session_id: UUID) -> Session:
+        with http_errors((LookupError, 404), (ValueError, 409)):
+            return requests.archive(session_id)
+
     return router
 
 
 def build_sessions_router(api: SessionApi) -> APIRouter:
     router = APIRouter(prefix="/api/sessions", tags=["sessions"])
     service = api.service
-    router.include_router(_build_stop_router(api.requests))
+    router.include_router(_build_end_router(api.requests))
 
     @router.post("", status_code=201)
     def create_session(body: CreateSessionRequest) -> Session:
@@ -129,12 +150,6 @@ def build_sessions_router(api: SessionApi) -> APIRouter:
         uploads = _read_uploads(files or [])
         with http_errors((ValueError, 409), (UNAVAILABLE, 503)):
             return api.requests.reply(session_id, question, text, uploads)
-
-    @router.post("/{session_id}/cancel")
-    def cancel(session_id: UUID) -> Session:
-        get_session(session_id)
-        with http_errors((ValueError, 409)):
-            return api.requests.cancel(session_id)
 
     @router.get(
         "/{session_id}/events/stream",

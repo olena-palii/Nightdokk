@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
+from nightdokk.core.endings import ActionRepositoryPort
 from nightdokk.core.ports import (
-    ActionRepositoryPort,
     ArtifactRepositoryPort,
     EventRepositoryPort,
     LimitRepositoryPort,

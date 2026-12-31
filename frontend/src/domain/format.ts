@@ -84,6 +84,10 @@ export function hasWorktree(run: Run): boolean {
   return !run.worktreeRemoved && !isBeforeWork(run);
 }
 
+export function hasUncommittedChanges(run: Run): boolean {
+  return hasWorktree(run) && run.files.some((file) => file.uncommitted);
+}
+
 export function byAttention(a: Run, b: Run): number {
   return TONE_RANK[runStatus(a).tone] - TONE_RANK[runStatus(b).tone] || a.updatedMinAgo - b.updatedMinAgo;
 }

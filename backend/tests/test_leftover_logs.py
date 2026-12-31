@@ -11,28 +11,30 @@ from nightdokk.app.reconciler import StartupReconciler
 from nightdokk.core.models import Session
 from nightdokk.core.ports import NodeUnavailableError
 from nightdokk.core.state_machine import SessionState
-from support import Lifecycle, after_a_restart, come_back_to_life, log_readers, younger
+from support import Lifecycle, after_a_restart, archive_now, come_back_to_life, log_readers, younger
 
 type StoredSession = tuple[Database, Session]
 
 LOG = b"id\ndone\n"
 
 
-def _run(lifecycle: Lifecycle, session: Session, *lines: str) -> Path:
+def _run(lifecycle: Lifecycle, session: Session, *, archive: bool) -> Path:
     service, _, execution, _, _ = lifecycle
     service.start(session, "hello")
     stream = service.artifact_directory(session.id) / "stream.jsonl"
     blocker = stream.with_name("stream.jsonl.gz.tmp")
     blocker.mkdir()
-    execution.lines = list(lines)
+    execution.lines = ["id\n", "done\n"]
     service.consume_logs(session.id)
+    if archive:
+        archive_now(service, session.id)
     blocker.rmdir()
     log_readers(service).clear()
     return stream
 
 
-def _end_uncompressed(lifecycle: Lifecycle, session: Session) -> Path:
-    stream = _run(lifecycle, session, "id\n", "done\n")
+def _archive_uncompressed(lifecycle: Lifecycle, session: Session) -> Path:
+    stream = _run(lifecycle, session, archive=True)
     assert lifecycle[0].get_session(session.id).state is SessionState.COMPLETED
     assert stream.read_bytes() == LOG
     assert not _archive(stream).exists()
@@ -55,7 +57,7 @@ def _start_again(lifecycle: Lifecycle, stored: StoredSession) -> list[Callable[[
 def test_the_next_start_compresses_a_leftover_log_in_the_background(
     lifecycle: Lifecycle, stored_session: StoredSession
 ) -> None:
-    stream = _end_uncompressed(lifecycle, lifecycle[1])
+    stream = _archive_uncompressed(lifecycle, lifecycle[1])
 
     [compress] = _start_again(lifecycle, stored_session)
 
@@ -83,7 +85,7 @@ def test_a_later_start_finishes_a_compression_that_died(
 ) -> None:
     owner, step, name = death
     service, session, _, _, _ = lifecycle
-    stream = _end_uncompressed(lifecycle, session)
+    stream = _archive_uncompressed(lifecycle, session)
     pending = service.logs.pending_path(session.id)
     pending.write_text("1\n2\n0\n", encoding="utf-8")
     real = getattr(owner, step)
@@ -115,7 +117,7 @@ def test_a_later_start_finishes_a_compression_that_died(
 def test_a_new_log_does_not_replace_the_archive(
     lifecycle: Lifecycle, stored_session: StoredSession, name: str
 ) -> None:
-    stream = _end_uncompressed(lifecycle, lifecycle[1])
+    stream = _archive_uncompressed(lifecycle, lifecycle[1])
     archive = stream.with_name(name)
     archive.write_bytes(gzip.compress(LOG))
     stream.write_bytes(b"from the agent\n")
@@ -132,7 +134,7 @@ def test_an_archive_made_before_the_container_stopped_is_not_replaced(
     lifecycle: Lifecycle, stored_session: StoredSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     execution = lifecycle[2]
-    stream = _end_uncompressed(lifecycle, lifecycle[1])
+    stream = _archive_uncompressed(lifecycle, lifecycle[1])
     come_back_to_life(execution)
     stop = execution.stop_container
 
@@ -153,7 +155,7 @@ def test_a_log_waits_while_its_container_still_runs(
     lifecycle: Lifecycle, stored_session: StoredSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     execution = lifecycle[2]
-    stream = _end_uncompressed(lifecycle, lifecycle[1])
+    stream = _archive_uncompressed(lifecycle, lifecycle[1])
     come_back_to_life(execution)
 
     def refuse(_: str) -> None:
@@ -171,7 +173,7 @@ def test_a_leftover_log_waits_for_a_recovery_that_podman_answers_to_the_end(
     lifecycle: Lifecycle, stored_session: StoredSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     execution = lifecycle[2]
-    stream = _end_uncompressed(lifecycle, lifecycle[1])
+    stream = _archive_uncompressed(lifecycle, lifecycle[1])
     clean_up = ContainerCleanup.stop_unneeded
 
     def clean_up_and_go_away(cleanup: ContainerCleanup) -> None:
@@ -192,19 +194,19 @@ def test_a_leftover_log_waits_for_a_recovery_that_podman_answers_to_the_end(
     assert gzip.decompress(_archive(stream).read_bytes()) == LOG
 
 
-def test_the_log_of_a_session_that_has_not_ended_is_left_alone(
+def test_the_log_of_a_session_that_is_not_archived_is_left_alone(
     lifecycle: Lifecycle, stored_session: StoredSession
 ) -> None:
     service, session, _, _, _ = lifecycle
-    stream = _run(lifecycle, session, "id\n", "quota\n")
-    assert service.get_session(session.id).state is SessionState.PAUSED_LIMIT
+    stream = _run(lifecycle, session, archive=False)
+    assert service.get_session(session.id).state is SessionState.COMPLETED
 
     assert _start_again(lifecycle, stored_session) == []
 
-    assert stream.read_bytes() == b"id\nquota\n"
+    assert stream.read_bytes() == LOG
 
 
-def test_a_session_that_ends_during_the_start_is_left_to_the_next_start(
+def test_a_session_archived_during_the_start_is_left_to_the_next_start(
     lifecycle: Lifecycle, stored_session: StoredSession
 ) -> None:
     service, session, execution, _, _ = lifecycle
@@ -219,6 +221,7 @@ def test_a_session_that_ends_during_the_start_is_left_to_the_next_start(
 
     assert _start_again(lifecycle, stored_session) == []
     assert service.consume_logs(session.id).state is SessionState.COMPLETED
+    archive_now(service, session.id)
     assert stream.exists()
 
     blocker.rmdir()
@@ -228,12 +231,12 @@ def test_a_session_that_ends_during_the_start_is_left_to_the_next_start(
 def test_a_bad_log_does_not_hold_back_the_next_one(lifecycle: Lifecycle) -> None:
     service, session, _, _, _ = lifecycle
     second = younger(session)
-    bad = _end_uncompressed(lifecycle, session)
-    good = _end_uncompressed(lifecycle, second)
+    bad = _archive_uncompressed(lifecycle, session)
+    good = _archive_uncompressed(lifecycle, second)
     outside = bad.rename(bad.parents[2] / "outside")
     bad.symlink_to(outside)
 
-    service.logs.archive_left_over([session.id, second.id])
+    service.logs.compress_left_over([session.id, second.id])
     [compress] = log_readers(service)
     compress()
 

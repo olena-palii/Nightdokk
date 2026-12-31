@@ -33,13 +33,13 @@ views {
 
   dynamic view finishSession {
     title 'Keeping a finished session\'s commits'
-    description 'Runs for completed, failed and cancelled sessions. If the fetch fails, the clone is kept and retried at cleanup.'
+    description 'Runs for completed, failed, cancelled and archived sessions. If the fetch fails, the clone is kept and retried at cleanup.'
     nightdokk.control.services.branches -> nightdokk.control.adapters.podman 'make sure the container has stopped'
     nightdokk.control.adapters.podman -> nightdokk.sandbox 'podman stop'
     nightdokk.control.services.branches -> nightdokk.control.adapters.git 'fetch the session branch'
     nightdokk.control.adapters.git -> repos 'git fetch from the clone'
     nightdokk.control.services.branches -> nightdokk.control.adapters.sqlite 'save the result'
-    nightdokk.control.services.retention -> nightdokk.control.adapters.git 'after 7 days, if the commits are safe'
+    nightdokk.control.services.retention -> nightdokk.control.adapters.git '7 days after the archive, if the commits are safe'
     nightdokk.control.adapters.git -> nightdokk.files 'delete the clone'
     autoLayout LeftRight
   }

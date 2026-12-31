@@ -54,6 +54,7 @@ from nightdokk.core.run_stages import (
 from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
 
 _logger = logging.getLogger(__name__)
+_OVER = (OrchestratorRunState.COMPLETED, OrchestratorRunState.CANCELLED)
 _START_ERRORS = (LookupError, ValueError, OSError, RuntimeError)
 _STREAM_FILES = {"stream.jsonl", "stream.jsonl.gz", "stream.jsonl.gz.tmp", "stream.pending"}
 
@@ -275,7 +276,11 @@ class OrchestratorRunner:
             failure=failure,
             updated_at=self._clock.now(),
         )
-        self._runs.update_run(updated)
+        if state in _OVER:
+            steps = [step.id for step in self._runs.step_sessions(run.id)]
+            self._sessions.archive_steps(steps, partial(self._runs.update_run, updated))
+        else:
+            self._runs.update_run(updated)
         return updated
 
     def _launch(
@@ -335,6 +340,15 @@ class OrchestratorRunner:
             moved = self._move_on(run, approved=True)
             require_moved(moved)
             return moved
+
+    def cancel(self, run_id: UUID) -> OrchestratorRun:
+        with self._lock:
+            run = self._runs.get_run(run_id)
+            if run.state == OrchestratorRunState.CANCELLED:
+                return run
+            if run.state != OrchestratorRunState.FAILED:
+                raise ValueError(f"Only a failed run can be cancelled, and this one is {run.state}")
+            return self._state(run, OrchestratorRunState.CANCELLED, None, run.failure)
 
     def _move_on(self, run: OrchestratorRun, *, approved: bool = False) -> OrchestratorRun:
         try:
