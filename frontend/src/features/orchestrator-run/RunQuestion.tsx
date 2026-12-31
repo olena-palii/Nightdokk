@@ -4,7 +4,7 @@ import type { OpenQuestion } from '@/domain/orchestratorRuns';
 import { QuestionPrompt } from '@/features/agent-question/QuestionPrompt';
 import { useChatDraft } from '@/store/chatDrafts';
 import { Button, ChatInput, ChatScroll, Message, useFollowLatest } from '@/ui';
-import { useSending } from './useSending';
+import { useSending } from '@/features/sending/useSending';
 
 export interface RunQuestionProps {
   title: string;

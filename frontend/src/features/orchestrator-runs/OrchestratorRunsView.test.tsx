@@ -107,4 +107,30 @@ describe('the runs on the Agents page', () => {
     expect(titles()).toEqual(['Speed up the page']);
     expect(screen.getByRole('note', { name: 'Connection' })).toHaveTextContent('This is the last list it sent.');
   });
+
+  it('starts a run with your task and opens it, and keeps the task when that fails', async () => {
+    const task = 'Sort the projects\n\nThe last used comes first.';
+    const started = run('44444444-dddd', 'Sort the projects', { state: 'queued', started_at: null, steps: [], tags: [] });
+    const start = vi.spyOn(api, 'startRun').mockRejectedValueOnce(new Error('It is stopping'));
+    vi.spyOn(api, 'run').mockResolvedValue(started);
+    await open([finished]);
+    fireEvent.click(screen.getByRole('button', { name: 'Create new' }));
+    const box = screen.getByRole('textbox', { name: 'Task' });
+    const submit = () => screen.getByRole('button', { name: 'Start orchestrator' });
+    expect(submit()).toBeDisabled();
+    fireEvent.change(box, { target: { value: task } });
+    fireEvent.click(submit());
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(screen.getByRole('alert')).toHaveTextContent('The run was not started: It is stopping');
+    expect(box).toHaveValue(task);
+    start.mockResolvedValue(started);
+    vi.mocked(api.runs).mockResolvedValue([started, finished]);
+    fireEvent.click(submit());
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(start).toHaveBeenLastCalledWith(task, []);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(window.location.hash).toBe('#/agents/orchestrators/44444444-dddd/chat');
+    expect(screen.getByRole('heading', { level: 2, name: 'Sort the projects' })).toBeInTheDocument();
+  });
 });
