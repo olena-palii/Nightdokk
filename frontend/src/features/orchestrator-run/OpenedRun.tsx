@@ -5,6 +5,8 @@ import type { OpenApproval, OpenQuestion } from '@/domain/orchestratorRuns';
 import type { RunDetail, RunStep } from '@/domain/runDetails';
 import type { Decision } from '@/features/quick-decision/RunDecision';
 import { RunPanelFrame } from '@/features/run-panel/RunPanelFrame';
+import { useRefusal, type RefusalWatch } from '@/features/sending/useRefusal';
+import { useSending } from '@/features/sending/useSending';
 import { useOrchestratorRunsStore } from '@/store/orchestratorRuns';
 import { useRunDetailsStore, type RunDetailsLoad } from '@/store/runDetails';
 import { Button, EmptyState, Panel, type TabItem } from '@/ui';
@@ -12,8 +14,6 @@ import { OpenedRunEffort } from './OpenedRunEffort';
 import { OpenedRunHead } from './OpenedRunHead';
 import { OpenedRunOverview } from './OpenedRunOverview';
 import { RunQuestion } from './RunQuestion';
-import { useRefusal, type RefusalWatch } from './useRefusal';
-import { useSending } from './useSending';
 
 type OpenedTab = Extract<DetailTab, 'chat' | 'overview' | 'effort'>;
 

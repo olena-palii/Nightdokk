@@ -21,8 +21,10 @@ export function useApiRuns(): OrchestratorRunsStore {
 
   const start = useCallback(
     async (task: string, tags: readonly string[]) => {
-      const started = workflows([await api.startRun(task, tags)]);
-      change((runs) => [...started, ...(runs ?? NO_RUNS).filter((run) => !started.some((added) => added.id === run.id))]);
+      const run = await api.startRun(task, tags);
+      const started = workflows([run]);
+      change((runs) => [...started, ...(runs ?? NO_RUNS).filter(({ id }) => id !== run.id)]);
+      return run.id;
     },
     [change],
   );

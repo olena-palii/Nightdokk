@@ -78,19 +78,22 @@ function ProductAgents({ hash, shown, history }: PageProps) {
   const { runId, detailTab } = route;
   const details = useApiRunDetails(runId, shown);
   const go = (next: PrototypeRoute) => history.navigate(formatRoute(next));
-  const openRun = (id: string | null) => {
-    if (id !== null && !besideList) go({ page: 'run', runId: id, tab: null });
-    else go({ ...agentsRoute(tab, id), ...(runId !== null && tab !== 'requests' && { detailTab }) });
-  };
+  const openBeside = (next: PrototypeRoute, id: string | null) =>
+    go(id !== null && !besideList ? { page: 'run', runId: id, tab: null } : next);
+  const openRun = (id: string | null) =>
+    openBeside({ ...agentsRoute(tab, id), ...(runId !== null && tab !== 'requests' && { detailTab }) }, id);
   return provideRunDetails(details)(
     <OrchestratorRunsView
       tab={tab}
-      runId={runId}
-      detailTab={detailTab}
       onTabChange={openAgents}
-      onOpenRun={openRun}
-      onDetailTabChange={(next) => go({ page: 'agents', tab, runId, detailTab: next })}
-      onOpenFullPage={() => runId !== null && go({ page: 'run', runId, tab: detailTab })}
+      opened={{
+        runId,
+        detailTab,
+        open: openRun,
+        showTab: (next) => go({ page: 'agents', tab, runId, detailTab: next }),
+        openFullPage: () => runId !== null && go({ page: 'run', runId, tab: detailTab }),
+      }}
+      onStarted={(id) => openBeside(agentsRoute('orchestrators', id), id)}
     />,
   );
 }
