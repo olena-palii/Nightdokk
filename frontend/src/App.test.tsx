@@ -84,7 +84,7 @@ async function openSettings() {
 describe('the product Settings page', () => {
   beforeEach(() => {
     settings = {
-      '/api/settings/backup': { auto_backup: false },
+      '/api/settings/backup': { auto_backup: false, failure: null },
       '/api/settings/theme': { default_theme: null },
       '/api/updates': currentVersion,
       '/api/updates/installation': notStarted,
@@ -125,6 +125,13 @@ describe('the product Settings page', () => {
     render(<App />);
 
     expect(await screen.findByRole('switch', { name: 'Daily backups', checked: true })).toBeInTheDocument();
+  });
+
+  it('shows on the Settings page that the last backup failed', async () => {
+    settings['/api/settings/backup'] = { auto_backup: true, failure: 'The copy did not pass the check' };
+    await openSettings();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The last backup failed: The copy did not pass the check');
   });
 
   it('shows the running version in the map and opens the missing commits from there', async () => {

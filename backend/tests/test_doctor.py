@@ -207,6 +207,17 @@ def test_space_that_cannot_be_read_warns(
     assert checks["container disk space"]["status"] == "warn"
 
 
+def test_a_failed_backup_is_shown(setup: _Setup, capsys: pytest.CaptureFixture[str]) -> None:
+    setup.turn_backups_on()
+    setup.daily_backup("2026-12-21")
+    SqliteRetentionRepository(Database(setup.database)).set_backup_failure("quick_check said no")
+
+    code, checks = setup.doctor(capsys)
+
+    assert (code, checks["backups"]["status"]) == (1, "fail")
+    assert checks["backups"]["message"] == "the last backup failed: quick_check said no"
+
+
 def test_a_missing_image_fails(setup: _Setup, capsys: pytest.CaptureFixture[str]) -> None:
     setup.machine.image = Completed(125, "", "image not known")
 
