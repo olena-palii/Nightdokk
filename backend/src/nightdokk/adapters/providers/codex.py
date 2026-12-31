@@ -18,6 +18,7 @@ from nightdokk.core.ports import (
 )
 
 _STDIN_NOTICE = "Reading additional input from stdin..."
+_RECONNECTING = "Reconnecting... "
 _ITEM_EVENTS = ("item.started", "item.updated", "item.completed")
 _TOOL_ITEMS = frozenset({"command_execution", "mcp_tool_call", "file_change", "web_search"})
 _ITEMS = _TOOL_ITEMS | {"agent_message", "reasoning", "collab_tool_call", "todo_list"}
@@ -45,6 +46,12 @@ class _Line(BaseModel):
     usage: _Usage | None = None
     error: _Failure | None = None
     message: str | None = None
+
+
+def _error_event(line: str, message: str) -> ProviderEvent:
+    if message.startswith(_RECONNECTING):
+        return warning_for(line, "reconnecting")
+    return ErrorEvent(message)
 
 
 class CodexProvider:
@@ -103,7 +110,7 @@ class CodexProvider:
             case _Line(type="turn.failed", error=_Failure(message=message)):
                 return (ErrorEvent(message),)
             case _Line(type="error", message=str(message)):
-                return (ErrorEvent(message),)
+                return (_error_event(line, message),)
             case _:
                 return (warning_for(line),)
 

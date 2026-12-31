@@ -32,6 +32,13 @@ CODEX = CodexProvider("/opt/bin/codex")
 CLAUDE = ClaudeProvider("/opt/bin/claude")
 ANTIGRAVITY = AntigravityProvider("/opt/bin/agy")
 FIXTURES = Path(__file__).parent / "fixtures" / "providers"
+RECORDED_WARNINGS = {
+    "unsupported-model.jsonl": {WarningEvent("item.completed/error")},
+    "reconnected.jsonl": {
+        WarningEvent("error reconnecting"),
+        WarningEvent("item.completed/error"),
+    },
+}
 CODEX_COMPLETED = (
     '{"type":"turn.completed","usage":'
     '{"input_tokens":100,"cached_input_tokens":50,"output_tokens":20}}'
@@ -249,15 +256,14 @@ def parse_fixture(
     return [event for line in lines for event in provider.parse_stream_line(line)]
 
 
-def test_recorded_output_warns_only_about_the_recorded_codex_error() -> None:
+def test_recorded_output_warns_only_about_the_recorded_codex_errors() -> None:
     providers = {"claude": CLAUDE, "codex": CODEX, "antigravity": ANTIGRAVITY}
     for folder, provider in providers.items():
         for path in (FIXTURES / folder).glob("*.jsonl"):
             events = parse_fixture(provider, f"{folder}/{path.name}")
             assert events, path
-            warned = [WarningEvent("item.completed/error")]
-            expected = warned if path.name == "unsupported-model.jsonl" else []
-            assert [e for e in events if isinstance(e, WarningEvent)] == expected, path
+            expected = RECORDED_WARNINGS.get(path.name, set())
+            assert {e for e in events if isinstance(e, WarningEvent)} == expected, path
 
 
 def test_claude_runs() -> None:
@@ -287,6 +293,15 @@ def test_codex_runs() -> None:
     assert ErrorEvent(
         "The 'no-such-model' model is not supported when using Codex with a ChatGPT account."
     ) in parse_fixture(CODEX, "codex/unsupported-model.jsonl")
+
+
+def test_codex_that_reconnects_finishes_its_turn() -> None:
+    events = parse_fixture(CODEX, "codex/reconnected.jsonl")
+    assert [event for event in events if not isinstance(event, WarningEvent)] == [
+        SessionIdEvent("01a2cdf0-e5ea-7ed2-93d4-e060aca83e7d"),
+        TokenUsageEvent(None, TokenCounts(10, 5, 0)),
+        CompletedEvent(),
+    ]
 
 
 def test_antigravity_runs() -> None:
