@@ -11,6 +11,7 @@ export type ManagerAnswer =
   { kind: 'none' } | { kind: 'leave'; reason: string } | { kind: 'approve'; reason: string } | { kind: 'send_back'; comment: string };
 
 const EVERYTHING_CHECKED = 'every check passed and every criterion is met.';
+const SOMETHING_UNMET = 'every check passed, but not every criterion is met.';
 const SOMETHING_MISSING = 'something you asked for is missing or was not checked.';
 
 function blocked(pr: PullRequestSummary): ManagerAnswer | null {
@@ -21,8 +22,11 @@ function blocked(pr: PullRequestSummary): ManagerAnswer | null {
   return pr.checks.pending > 0 ? { kind: 'none' } : null;
 }
 
-const riskOf = ({ criteria }: Run['review'], { risk }: ManagerView) =>
-  risk ?? (criteria.some(({ met }) => !met) ? SOMETHING_MISSING : undefined);
+const unmet = ({ criteria }: Run['review']) => criteria.some(({ met }) => !met);
+
+const riskOf = (review: Run['review'], { risk }: ManagerView) => risk ?? (unmet(review) ? SOMETHING_MISSING : undefined);
+
+const reasonOf = (review: Run['review'], { approval }: ManagerView) => approval ?? (unmet(review) ? SOMETHING_UNMET : EVERYTHING_CHECKED);
 
 export function managerAnswer(run: Pick<Run, 'pr' | 'review'>, approver: Approver, view: ManagerView = {}): ManagerAnswer {
   const { pr } = run;
@@ -31,7 +35,7 @@ export function managerAnswer(run: Pick<Run, 'pr' | 'review'>, approver: Approve
   if (stop) return stop;
   const risk = riskOf(run.review, view);
   if (approver === 'auto' && risk !== undefined) return { kind: 'leave', reason: risk };
-  return { kind: 'approve', reason: view.approval ?? EVERYTHING_CHECKED };
+  return { kind: 'approve', reason: reasonOf(run.review, view) };
 }
 
 export function standingVerdict(run: Run): RunVerdict | null {

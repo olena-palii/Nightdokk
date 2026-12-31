@@ -52,3 +52,15 @@ it('approves only work that the manager may approve, and leaves only work that A
     }),
   );
 });
+
+it('claims that every criterion is met only when it is', () => {
+  fc.assert(
+    fc.property(run, approver, (candidate, position) => {
+      const answer = managerAnswer(candidate, position);
+      if (answer.kind !== 'approve') return;
+      const met = candidate.review.criteria.every((criterion) => criterion.met);
+      const claim = met ? 'every check passed and every criterion is met.' : 'every check passed, but not every criterion is met.';
+      expect(answer.reason).toBe(claim);
+    }),
+  );
+});
