@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { managerOfTicket } from '@/domain/managerBoards';
+import { managerOfBoard } from '@/domain/managerBoards';
 import { ticketProjectId } from '@/domain/tasks';
 import type { BoardTask } from '@/domain/types';
 import { useBoardCards } from '@/features/board-cards/useBoardCards';
@@ -24,7 +24,6 @@ import { useTicketType } from '@/features/ticket-type/useTicketType';
 import { TicketHistory } from '@/features/status-history/TicketHistory';
 import { TicketVersions } from '@/features/ticket-versions/TicketVersions';
 import { useBoardsStore } from '@/store/boards';
-import { useDesignsStore } from '@/store/designs';
 import { useManagersStore } from '@/store/managers';
 import { BackRow, EmptyState, PageHeadTrailing, Panel, Tabs } from '@/ui';
 
@@ -49,10 +48,9 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 
 function TicketSummary({ card, typeField }: { card: CardProps; typeField: ReactNode }) {
   const { tickets, boards } = useBoardsStore();
-  const { designs } = useDesignsStore();
   const { managers } = useManagersStore();
   const { task: ticket } = card;
-  const manager = managerOfTicket(ticket, { managers, designs, tickets });
+  const manager = managerOfBoard(managers, ticket.boardId);
   const parent = tickets.find(({ id }) => id === ticket.parentId);
   return (
     <>

@@ -4,7 +4,7 @@ import { blockedTaskCount } from './dependencies';
 import { ticketBook } from './ticketBook';
 import { newTicket } from './tickets';
 import { boardColumns, type Ticket } from './types';
-import { workPlan } from './workPlan';
+import { openRows, workPlan } from './workPlan';
 
 const IDS = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
 
@@ -50,6 +50,8 @@ it('puts every ticket without parts in exactly one part of the plan, by its stat
         const isRow = book.partsOf(item).length === 0 || column === 'review' || column === 'done';
         expect(listed.includes(item)).toBe(isRow);
       }
+      const open = all.filter((item) => book.columnOf(item) !== 'done' && listed.includes(item));
+      expect(openRows(all, book)).toEqual(open);
       const columnsOf = (items: readonly Ticket[]) => new Set(items.map(book.columnOf));
       expect([...columnsOf(finished)].filter((column) => column !== 'done')).toEqual([]);
       expect([...columnsOf(inProgress)].filter((column) => column !== 'doing' && column !== 'review')).toEqual([]);
