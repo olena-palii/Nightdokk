@@ -47,6 +47,7 @@ One name for each concept, used in the interface, the code and the documents. A 
 |---|---|
 | **Project** | A repository that Nightdokk works with. |
 | **Design** | A text that says what will be built, why, and what must always hold. |
+| **Mention** | The ID of a design in the text of a ticket or of another design. It changes no plan and no status. |
 | **Guarantee** | One statement that must be true at any moment. |
 | **Plan** | What one run will do, when it is done, and what is out of scope. |
 | **Board** | A set of tasks with one goal. |
