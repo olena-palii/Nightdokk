@@ -20,6 +20,7 @@ Today a design in the prototype has one place, which you choose on its own page.
 
 - A **link** says that a board or a ticket carries out a design.
 - A **mention** says that a text only touches a design. It is the ID of the design in a description or a comment, and it opens the design with a click.
+- You can mention a design in any status, also an implemented or a cancelled one.
 - A mention never becomes a link by itself, and a design does not show the boards or tickets that only mention it.
 
 ### Where you link a design
@@ -78,7 +79,7 @@ The page of a design shows its links and does not change them.
 
 ### Closed designs
 
-- You cannot choose an implemented or a cancelled design for a new link.
+- You cannot choose an implemented or a cancelled design for a new link. If a design is closed while you choose, the link is refused.
 - The links it already has stay, so you can see which work carried it out, also when only a part was done. The ticket shows the status of the design next to its name.
 - You can remove such a link on the board or the ticket, for example to link a new design there.
 - A design that you open again can get new links.
@@ -109,13 +110,14 @@ Pages:
 3. The Design section of a ticket lists exactly the designs linked to the ticket, to a ticket above it, or to its board, each of them once.
 4. Every link of a design is on its page, or its board or a ticket above it is.
 5. No ticket on the page of a design has its board or a ticket above it there too as a link of its own.
+6. The list of designs to link to a board or a ticket has exactly the designs of its project that are not closed and have no link there yet.
 
 Managers and plans:
 
-6. A board has at most one manager.
-7. The current managers of a design are exactly the managers of the boards where the design has a link.
-8. An open ticket without parts is in the plan of a manager exactly when that manager leads its board.
-9. A ticket without parts is in the plan of a design exactly when the design is in its Design section.
+7. A board has at most one manager.
+8. The current managers of a design are exactly the managers of the boards where the design has a link.
+9. An open ticket without parts is in the plan of a manager exactly when that manager leads its board.
+10. A ticket without parts is in the plan of a design exactly when the design is in its Design section.
 
 ## Out of scope
 
@@ -140,7 +142,7 @@ Managers and plans:
 - A design without links can be started and implemented
 - An implemented or cancelled design cannot be chosen for a link, and its old links stay
 - Archiving a board and bringing it back changes no status
-- An ID of a design in the description of a ticket opens the design
+- An ID of a design in the description of a ticket opens the design, also when the design is implemented
 - When another manager takes the board, the design shows the new manager, and the old one with dates
 - The plan of a manager with two boards shows the Ready tickets of both
 - The Design section and the page of a design pass the layout tests on every screen size
