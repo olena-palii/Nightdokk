@@ -24,9 +24,11 @@ When you open a task, you see which design it carries out. When you open a desig
 
 ### Board and manager
 
-- A manager leads one board, and a board has one manager.
+- A manager leads one board, and a board has one manager. They stay together: neither gets another one later.
+- A board can also be without a manager, and then you lead it yourself. You can give it a manager at any time.
+- A manager and its board are archived together and come back together. New work gets a new board with a new manager.
+- If tasks are still open, you see how many before you archive. They keep their status and come back with the board.
 - The manager of a design is the manager of the board of its story. Nobody chooses it on the design.
-- When a manager is archived, the board can get a new one. The old plan keeps what was finished until then, and the open tasks move to the plan of the new one.
 - You can discuss a design before it has a story or a manager.
 
 ### Status of the design
@@ -57,7 +59,7 @@ When you open a task, you see which design it carries out. When you open a desig
 4. A manager leads at most one board.
 5. A closed design gets no new story.
 6. Only you or the manager choose the design of a story, implement a design or cancel it.
-7. A finished task is in the plan of the manager who led the board when it was finished.
+7. A manager and its board are both active or both archived.
 
 ## Out of scope
 
@@ -71,7 +73,7 @@ When you open a task, you see which design it carries out. When you open a desig
 - A closed design, or one that has a story, cannot be chosen for another story
 - The page of a design opens its story and its board
 - A design gets In progress when the first task of its story moves to Doing
-- When a board gets a new manager, the design shows the new one
-- A manager with a board cannot take a second one
+- A board with a manager cannot get another one, and a manager with a board cannot take a second one
+- Archiving a manager archives its board, and the other way round. Bringing one back brings back both, with the same statuses
 - The ID of a design in a description opens the design, and the design lists the ticket under "Mentioned in"
 - The section Design and the page of a design pass the layout tests on every screen size

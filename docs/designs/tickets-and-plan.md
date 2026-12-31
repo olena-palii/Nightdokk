@@ -133,7 +133,7 @@ History:
 Plan:
 
 22. Every ticket without parts is in exactly one part of the plan.
-23. **Done** lists only tickets that are in Done, or were when the manager stopped leading the board.
+23. **Done** lists only tickets in Done.
 24. **In progress** lists only tickets in Doing or Review.
 25. **Can start** lists only tickets in Ready.
 26. **Next** lists only tickets in Backlog.
