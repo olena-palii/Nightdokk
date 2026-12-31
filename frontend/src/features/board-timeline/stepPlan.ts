@@ -1,7 +1,5 @@
 import type { BoardColumn, BoardTask, Run } from '@/domain/types';
 import { isStartColumn } from '@/domain/tasks';
-import type { TicketBook } from '@/domain/ticketBook';
-import { inWorkOrder } from '@/domain/workPlan';
 
 export interface PlanItem {
   task: BoardTask;
@@ -32,16 +30,8 @@ export interface StepPlan<T> {
 
 type Placed = Pick<PlanItem, 'task' | 'column'>;
 
-export function buildStepPlan<T extends Placed>(
-  items: readonly T[],
-  steps: ReadonlyMap<string, number>,
-  book: Pick<TicketBook, 'blocksCount'>,
-): StepPlan<T> {
-  const open = inWorkOrder(
-    items.filter(({ column }) => column !== 'done'),
-    ({ task }) => task,
-    book,
-  );
+export function buildStepPlan<T extends Placed>(items: readonly T[], steps: ReadonlyMap<string, number>): StepPlan<T> {
+  const open = items.filter(({ column }) => column !== 'done');
   const stepOf = ({ task }: Placed) => steps.get(task.id) ?? 1;
   const first = open.filter((item) => stepOf(item) === 1);
   const now = first.filter(({ column }) => !isStartColumn(column));
