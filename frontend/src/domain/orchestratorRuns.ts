@@ -19,7 +19,19 @@ export type ListedReason =
   | { kind: 'rounds_exhausted'; step_id: string; rounds: number; cause?: 'checks' | 'forbidden_mention' }
   | { kind: 'launch_failed' | 'branch_fetch_failed'; step_id: string; error: string };
 
+export interface OpenQuestion {
+  session_id: string;
+  id: number;
+  prompt: string;
+}
+
+export interface OpenApproval {
+  session_id: string;
+}
+
 export interface ListedRun {
+  approval: OpenApproval | null;
+  question: OpenQuestion | null;
   stage: RunStageId;
   id: string;
   title: string;

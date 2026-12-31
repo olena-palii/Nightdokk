@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { dependents, relatedTickets } from '@/domain/dependencies';
-import { findByKey } from '@/domain/keys';
+import { findByKey, parseKey } from '@/domain/keys';
 import { runIdsOf } from '@/domain/tasks';
 import { formatRoute } from '@/domain/route';
 import { canCancelRun } from '@/domain/runState';
@@ -10,7 +10,7 @@ import type { KeyedRow } from '@/features/item-keys/KeyedRows';
 import { StatusLabel } from '@/features/task-status/StatusLabel';
 import { TypeIcon } from '@/features/task-type/TypeIcon';
 import { useTicketBook } from '@/features/ticket-book/useTicketBook';
-import { useBoardsStore } from '@/store/boards';
+import { useBoardsStore, type ParentRun } from '@/store/boards';
 import { useIssuesStore } from '@/store/issues';
 import { useRunsStore } from '@/store/runs';
 
@@ -27,6 +27,7 @@ export interface Relation {
   rows: readonly KeyedRow[];
   about: string;
   hint: string;
+  takesTitle?: boolean;
   add?: (key: string) => string | null;
   waysToAdd?: (key: string, refusal: string) => readonly WayToAdd[];
   remove?: { label: (key: string) => string; run: (id: string) => void };
@@ -87,22 +88,23 @@ function useRows(onOpen: OpenTicket | undefined) {
 type Rows = ReturnType<typeof useRows>;
 
 function useWaysToSplit() {
-  const { tickets, putInside } = useBoardsStore();
+  const { tickets, putInside, addTask } = useBoardsStore();
   const { runs } = useRunsStore();
   const { splitRefusal, canTakeRun } = useTicketBook();
-  return (partKey: string, parentKey: string, refusal: string): WayToAdd[] => {
-    const [part, parent] = [findByKey(tickets, partKey), findByKey(tickets, parentKey)];
-    if (!part || !parent || refusal !== splitRefusal(parent)) return [];
+  return (typed: string, parentKey: string, refusal: string): WayToAdd[] => {
+    const [part, parent] = [findByKey(tickets, typed), findByKey(tickets, parentKey)];
+    if (!parent || refusal !== splitRefusal(parent)) return [];
+    const add = (parentRun: ParentRun) => () => (part ? putInside(part.key, parent.key, parentRun) : addTask(parent.id, typed, parentRun));
     const run = runs.find(({ id }) => parent.work.kind === 'agent' && id === parent.work.runId);
-    const move: WayToAdd = { label: `Give the agent to ${part.key}`, add: () => putInside(part.key, parent.key, 'move') };
+    const move: WayToAdd = { label: `Give the agent to ${part?.key ?? 'the new ticket'}`, add: add('move') };
     const label = run && canCancelRun(run) ? 'Cancel its run' : 'Split without its run';
-    return [...(canTakeRun(part) ? [move] : []), { label, add: () => putInside(part.key, parent.key, 'cancel') }];
+    return [...(!part || canTakeRun(part) ? [move] : []), { label, add: add('cancel') }];
   };
 }
 
 function useParts(ticket: Ticket, { ofTickets }: Rows): Relation[] {
   const waysToSplit = useWaysToSplit();
-  const { tickets, putInside, takeOut } = useBoardsStore();
+  const { tickets, putInside, addTask, takeOut } = useBoardsStore();
   const { partsOf } = useTicketBook();
   const { key } = ticket;
   return [
@@ -120,9 +122,10 @@ function useParts(ticket: Ticket, { ofTickets }: Rows): Relation[] {
       id: 'parts',
       label: 'Parts',
       about: `What ${key} consists of.`,
-      hint: `Puts that ticket in ${key}, also when it is part of another one now.`,
+      hint: `A title makes a new ticket in ${key}. A key moves that ticket here.`,
+      takesTitle: true,
       rows: ofTickets(partsOf(ticket)),
-      add: (part) => putInside(part, key),
+      add: (part) => (parseKey(part) ? putInside(part, key) : addTask(ticket.id, part)),
       waysToAdd: (part, refusal) => waysToSplit(part, key, refusal),
       remove: { label: (part) => `Take ${part} out of ${key}`, run: takeOut },
     },
