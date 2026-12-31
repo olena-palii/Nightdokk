@@ -1,6 +1,6 @@
 # One design for a story, one manager for a board
 
-Waits for your approval. Nothing of it is built yet. The prototype gets it first.
+Approved on 2026-12-31. Nothing of it is built yet. The prototype gets it first.
 
 ## Goal
 
@@ -25,7 +25,7 @@ When you open a task, you see which design it carries out. When you open a desig
 ### Board and manager
 
 - A manager leads one board, and a board has one manager. They stay together: neither gets another one later.
-- A board can also be without a manager, and then you lead it yourself. You can give it a manager at any time.
+- A board can also be without a manager, and then you lead it yourself. You can give it a manager at any time with **Add a manager** in the menu of the board.
 - A manager and its board are archived together and come back together. New work gets a new board with a new manager.
 - If tasks are still open, you see how many before you archive. They keep their status and come back with the board.
 - The manager of a design is the manager of the board of its story. Nobody chooses it on the design.
