@@ -57,7 +57,7 @@ class ContainerCleanup:
             self._try(session_id, partial(self._sessions.change_containers, session_id, stop))
         for container in unused:
             if container.session_id not in known:
-                discard = partial(self._execution.discard_container, container.id)
+                discard = partial(self._sessions.containers.discard_unknown, container)
                 self._try(container.session_id, discard)
         self._try(None, self._execution.remove_abandoned_networks)
 
@@ -107,4 +107,4 @@ class ContainerCleanup:
             self._reports_missed[container.id] += 1
             if self._reports_missed[container.id] < REPORT_TRIES:
                 return
-        self._execution.remove_container(container.id)
+        self._sessions.containers.remove(container)

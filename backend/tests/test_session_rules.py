@@ -1,7 +1,8 @@
 import logging
 import shutil
 import sqlite3
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import timedelta
 from itertools import accumulate, count
@@ -14,15 +15,15 @@ from hypothesis import strategies as st
 
 from demo.fakes import FakeProvider
 from nightdokk.adapters.sqlite.database import Database
-from nightdokk.app import sessions
+from nightdokk.app import session_states
 from nightdokk.app.background import BackgroundLoop
 from nightdokk.app.container_cleanup import ContainerCleanup
 from nightdokk.app.containers import SessionContainers
-from nightdokk.app.endings import Endings
 from nightdokk.app.failed_starts import FailedStarts, UnsavedFailedStartError
 from nightdokk.app.limits import LimitScheduler
 from nightdokk.app.log_readers import LogReaders
 from nightdokk.app.reconciler import StartupReconciler
+from nightdokk.app.session_turns import SessionTurns
 from nightdokk.app.sessions import SessionService
 from nightdokk.app.stream_files import OutputLine
 from nightdokk.core.models import Recovery, Session
@@ -595,6 +596,11 @@ def _fail_instead_of_completing(current: SessionState, target: SessionState) -> 
     return SessionState.FAILED if target is SessionState.COMPLETED else target
 
 
+@contextmanager
+def _without_a_turn(*_: object) -> Generator[None]:
+    yield
+
+
 BREAKS = {
     "every reply is refused": Break(
         SessionService,
@@ -605,7 +611,7 @@ BREAKS = {
         "reply was refused",
     ),
     "a finished task is not completed": Break(
-        sessions,
+        session_states,
         "transition",
         _fail_instead_of_completing,
         _try_every_order,
@@ -613,7 +619,7 @@ BREAKS = {
         "a healthy session ended as failed",
     ),
     "an ending forgets the cancel": Break(
-        Endings,
+        SessionTurns,
         "is_cancelled",
         lambda *_: False,
         _try_every_order,
@@ -621,16 +627,16 @@ BREAKS = {
         "a cancel sent while running lost to completed",
     ),
     "a start does not wait for a cancel": Break(
-        Endings,
-        "_is_free",
-        lambda *_: True,
+        SessionTurns,
+        "turn",
+        _without_a_turn,
         _try_every_order,
         Case("new", ("cancel", "start")),
         "a cancelled session still runs",
     ),
     "an ending is never over": Break(
-        Endings,
-        "discard",
+        SessionTurns,
+        "_release",
         _nothing,
         _try_every_order,
         Case("new", ("start", "cancel")),

@@ -142,3 +142,41 @@ def test_tests_use_the_git_on_path() -> None:
 def test_the_podman_adapter_never_starts_git(file: str) -> None:
     source = (BACKEND / "src" / "nightdokk" / "adapters" / file).read_text(encoding="utf-8")
     assert not _names_git(source), "Run git through nightdokk.adapters.git"
+
+
+_CONTAINER_CALLS = {
+    "start_container",
+    "stop_container",
+    "remove_container",
+    "discard_container",
+    "release_network",
+}
+_MAY_CHANGE_CONTAINERS = {
+    "app/containers.py",
+    "app/session_executor.py",
+    "app/node_gate.py",
+    "features/local_checks/service.py",
+}
+_STOPS_OF_A_SESSION = {"stop_all"}
+
+
+def _uses(source: str, names: set[str]) -> bool:
+    return any(
+        isinstance(node, ast.Attribute) and node.attr in names
+        for node in ast.walk(ast.parse(source))
+    )
+
+
+def _app_files_that_use(names: set[str]) -> set[str]:
+    root = BACKEND / "src" / "nightdokk"
+    return {
+        path.relative_to(root).as_posix()
+        for folder in ("app", "features")
+        for path in (root / folder).rglob("*.py")
+        if _uses(path.read_text(encoding="utf-8"), names)
+    }
+
+
+def test_only_the_executor_changes_the_containers_of_a_session() -> None:
+    assert _app_files_that_use(_CONTAINER_CALLS) == _MAY_CHANGE_CONTAINERS
+    assert _app_files_that_use(_STOPS_OF_A_SESSION) == {"app/session_executor.py"}

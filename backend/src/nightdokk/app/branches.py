@@ -4,8 +4,8 @@ from pathlib import Path
 from threading import RLock
 from uuid import UUID
 
-from nightdokk.app.containers import SessionContainers
 from nightdokk.app.node_watch import require_node
+from nightdokk.app.session_executor import SessionExecutor
 from nightdokk.app.session_host import SessionHost
 from nightdokk.app.session_repositories import SessionRepositories
 from nightdokk.core.forbidden import (
@@ -45,7 +45,7 @@ class BranchFetcher:
         host: SessionHost,
         environment: Mapping[str, str],
     ) -> None:
-        self._containers = SessionContainers(repositories, host.execution, host.clock)
+        self._executor = SessionExecutor(repositories, host)
         self._environment = environment
         self._sessions = repositories.sessions
         self._projects = repositories.projects
@@ -100,7 +100,7 @@ class BranchFetcher:
     def _stop_so_no_commit_follows_the_fetch(self, session: Session) -> None:
         require_node(self._execution)
         try:
-            self._containers.stop_all(session.id)
+            self._executor.stop_containers(session.id)
         except (OSError, RuntimeError) as exc:
             require_node(self._execution)
             if session.id in self._stop_failed:

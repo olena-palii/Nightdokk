@@ -275,7 +275,9 @@ class World:
         self.gate.recover(lambda: None)
 
     def start_nightdokk(self) -> None:
-        self._patch.setattr("nightdokk.app.endings.Condition", lambda: TurnCondition(self._turns))
+        self._patch.setattr(
+            "nightdokk.app.session_turns.Condition", lambda: TurnCondition(self._turns)
+        )
         self._patch.setattr("nightdokk.app.sessions.Lock", lambda: TurnLock(self._turns))
         self._readers: list[Callable[[], None]] = []
         self.sessions = TurnSessions(self._database, self._turns)
