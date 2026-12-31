@@ -1,6 +1,6 @@
 # Mentions of a design
 
-Approved on 2026-12-31. Built already: an ID in the text of a design opens that design, and the top of the page of a design names the designs that mention it. That line moves to the end of the overview. The rest is not built yet. The prototype gets it first.
+Approved on 2026-12-31. The prototype has it, the product does not yet.
 
 ## Goal
 
