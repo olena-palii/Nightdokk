@@ -296,8 +296,14 @@ def _preview(client: TestClient, session_id: str) -> tuple[bool, bool | None]:
     return response.json()["stops_agent"], response.json()["uncommitted_changes"]
 
 
+def _refuse(_: str) -> None:
+    raise RuntimeError("podman stop failed")
+
+
 def test_the_question_before_an_archive_knows_what_it_stops_and_deletes(
-    api: tuple[TestClient, FakeExecutionNode, str], monkeypatch: pytest.MonkeyPatch
+    api: tuple[TestClient, FakeExecutionNode, str],
+    monkeypatch: pytest.MonkeyPatch,
+    clock: FakeClock,
 ) -> None:
     client, execution, project_id = api
     is_over = Event()
@@ -314,7 +320,14 @@ def test_the_question_before_an_archive_knows_what_it_stops_and_deletes(
     (workspace / "draft.txt").write_text("not committed")
     assert _preview(client, session_id) == (True, True)
 
-    assert client.post(f"/api/sessions/{session_id}/archive").status_code == 200
+    with monkeypatch.context() as patch:
+        patch.setattr(execution, "stop_container", _refuse)
+        accepted = client.post(f"/api/sessions/{session_id}/archive")
+        assert (accepted.status_code, accepted.json()["archiving"]) == (200, True)
+        shown = client.get(f"/api/runs/{session_id}").json()
+        assert (shown["state"], shown["reason"]) == ("running", {"kind": "cancelling"})
+        assert shown["archived_at"] is None
+    clock.offset += timedelta(seconds=10)
     _wait_for(client, session_id, False, "archiving")
     is_over.set()
     assert _preview(client, session_id) == (False, True)

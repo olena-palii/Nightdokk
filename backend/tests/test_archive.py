@@ -62,6 +62,18 @@ def test_an_archive_stops_a_working_agent_and_cancels_its_session(lifecycle: Lif
     assert (archived.state, archived.archived_at) == (SessionState.CANCELLED, clock.now())
 
 
+def test_an_archive_that_waits_for_its_container_takes_no_reply(lifecycle: Lifecycle) -> None:
+    service, session, execution, _, _ = lifecycle
+    _end(lifecycle, "wait")
+    question = open_question(service, session.id)
+
+    assert service.archive(session.id).archiving
+    with pytest.raises(SessionArchivedError, match="The session is archived"):
+        service.reply(session.id, question, "this file")
+
+    assert len(execution.launched) == 1
+
+
 def test_an_archived_session_refuses_everything_and_stays_as_it_is(lifecycle: Lifecycle) -> None:
     service, session, execution, clock, _ = lifecycle
     _end(lifecycle, "wait")
@@ -77,6 +89,21 @@ def test_an_archived_session_refuses_everything_and_stays_as_it_is(lifecycle: Li
 
     assert service.get_session(session.id) == archived
     assert len(execution.launched) == 1
+
+
+def test_a_cancel_leaves_the_log_and_the_archive_after_it_compresses_it(
+    lifecycle: Lifecycle,
+) -> None:
+    service, session, _, _, _ = lifecycle
+    _end(lifecycle, "wait")
+    log = service.artifact_directory(session.id) / "stream.jsonl"
+    compressed = log.with_name("stream.jsonl.gz")
+
+    cancel_now(service, session.id)
+    assert (log.exists(), compressed.exists()) == (True, False)
+
+    assert archive_now(service, session.id).state is SessionState.CANCELLED
+    assert (log.exists(), compressed.exists()) == (False, True)
 
 
 def test_a_limit_does_not_bring_an_archived_session_back(lifecycle: Lifecycle) -> None:

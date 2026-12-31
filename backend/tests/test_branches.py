@@ -72,7 +72,9 @@ def harness(
     return Harness(lifecycle, stored_session[0], tmp_path)
 
 
-@pytest.mark.parametrize("outcome", ["completed", "failed", "cancelled", "container_lost"])
+@pytest.mark.parametrize(
+    "outcome", ["completed", "failed", "cancelled", "container_lost", "archived"]
+)
 def test_every_finished_session_is_fetched(harness: Harness, outcome: str) -> None:
     harness.branches.tick()
     assert harness.stored().branch_fetch is None
@@ -86,6 +88,12 @@ def test_every_finished_session_is_fetched(harness: Harness, outcome: str) -> No
             harness.service.consume_logs(harness.session.id)
         case "cancelled":
             cancel_now(harness.service, harness.session.id)
+        case "archived":
+            harness.execution.lines = ["id\n", "wait\n"]
+            harness.service.consume_logs(harness.session.id)
+            harness.branches.tick()
+            assert harness.branch_heads() == []
+            archive_now(harness.service, harness.session.id)
         case _:
             harness.service.fail_missing_container(harness.stored())
     harness.branches.tick()
@@ -148,7 +156,7 @@ def test_retention_keeps_workspace_with_commits_on_another_branch(harness: Harne
     assert git(harness.workspace, "rev-parse", "feature") == stray
 
 
-def test_the_files_of_a_session_that_is_not_archived_are_kept(harness: Harness) -> None:
+def test_the_files_of_a_session_expire_only_after_its_archive(harness: Harness) -> None:
     harness.finish()
     harness.branches.tick()
     artifacts = harness.service.artifact_directory(harness.session.id)
@@ -158,10 +166,12 @@ def test_the_files_of_a_session_that_is_not_archived_are_kept(harness: Harness) 
     assert (artifacts / "stream.jsonl").exists()
 
     archive_now(harness.service, harness.session.id)
-    harness.clock.offset = timedelta(days=120)
-    harness.retention.run()
-    assert not harness.workspace.exists()
-    assert not artifacts.exists()
+    kept: list[tuple[int, bool, bool]] = []
+    for days in (6, 8, 29, 31):
+        harness.clock.offset = timedelta(days=60 + days)
+        harness.retention.run()
+        kept.append((days, harness.workspace.exists(), artifacts.exists()))
+    assert kept == [(6, True, True), (8, False, True), (29, False, True), (31, False, False)]
 
 
 def test_retention_fetches_before_deleting_an_unattempted_session(harness: Harness) -> None:
