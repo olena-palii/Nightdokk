@@ -35,13 +35,13 @@ Today a design in the prototype has one place, which you choose on its own page.
 - An inherited design names the parent or the board it comes from. You can remove it only there.
 - A design that comes from several places is listed once, at the nearest one.
 - A ticket that moves keeps its own links. The inherited ones follow its new parent and board.
-- A card and the lane of a story show only their own links. The designs of the whole board stand once, in the summary above it.
+- A card and the lane of a story show only their own links, and leave out a design that a parent or the board is linked to as well. The designs of the whole board stand once, in the summary above it.
 
 ### What a design shows
 
 The page of a design shows its links and does not change them.
 
-- It leaves out a ticket when its board or one of its parents is linked to the design too. A linked ticket on another board stays visible.
+- It leaves out a ticket when its board or one of its parents is linked to the design too. The link of the ticket is kept, so the ticket is shown again when the link above it is removed. A linked ticket on another board stays visible.
 - Boards come first, then stories, tasks and bugs.
 - Up to 3 links show the key and the name. If there are more, all of them show only the key, separated by commas, and the name is in the tooltip.
 - A ticket is followed by a link to its board.
@@ -123,7 +123,7 @@ Managers and plans:
 - All guarantees hold after any sequence of actions
 - A design linked to a story is shown in the details of every task of the story
 - A task linked to a design shows it above the design of its story and of its board
-- A design linked to a board and to a story of the same board shows only the board
+- A design linked to a story and then to its board shows only the board, and shows the story again when the link of the board is removed
 - A design linked to a board and to a story of another board shows both
 - A design with 4 links shows 4 keys without names
 - Removing the last link of a design in progress is refused, and the message says to add another one first
