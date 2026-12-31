@@ -101,6 +101,7 @@ class LogReaders:
         running = {
             session.container_id: session.id
             for session in self._sessions.list_sessions(state=SessionState.RUNNING)
+            if not session.cancelling
         }
         for container_id in noted:
             if container_id not in running:

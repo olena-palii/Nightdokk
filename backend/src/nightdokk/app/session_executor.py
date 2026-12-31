@@ -166,8 +166,9 @@ class SessionExecutor:
 
     def change_containers(self, session_id: UUID, change: Callable[[Session], None]) -> None:
         with self._turns.turn_if_free(session_id) as free:
-            if free:
-                change(self.sessions.get_session(session_id))
+            session = self.sessions.get_session(session_id)
+            if free and not session.cancelling:
+                change(session)
 
     def stop_containers(self, session_id: UUID) -> None:
         with self._turns.turn(session_id, Turn.END, AN_END) as free:

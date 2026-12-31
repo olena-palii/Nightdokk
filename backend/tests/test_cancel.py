@@ -11,7 +11,9 @@ import pytest
 
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
+from nightdokk.app.container_cleanup import ContainerCleanup
 from nightdokk.app.limits import LimitScheduler
+from nightdokk.app.reconciler import StartupReconciler
 from nightdokk.app.session_turns import SessionTurns
 from nightdokk.app.sessions import SessionService
 from nightdokk.core.models import (
@@ -38,6 +40,7 @@ from support import (
 )
 
 type Launch = Callable[[Lifecycle], Session]
+type CancelsAt = Callable[[Lifecycle, pytest.MonkeyPatch], None]
 
 
 def _first_start(lifecycle: Lifecycle) -> Session:
@@ -122,39 +125,94 @@ def test_a_launch_keeps_the_state_of_a_session_whose_cancel_cannot_stop_it(
     assert execution.stopped[-1] == launched
 
 
-@pytest.mark.parametrize("output", [["id\n", "quota\n"], ["id\n"]], ids=["paused", "silent"])
-def test_after_a_restart_the_limits_leave_a_session_to_its_cancel(
+CHANGES_CONTAINERS = (
+    "start_container",
+    "stop_container",
+    "discard_container",
+    "remove_container",
+    "release_network",
+)
+
+
+def _cancel_while_it_starts(lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch) -> None:
+    service, session, execution, _, _ = lifecycle
+    start = execution.start_container
+
+    def start_and_cancel(spec: ContainerSpec) -> str:
+        started = start(spec)
+        service.cancel(session.id)
+        return started
+
+    with monkeypatch.context() as patch:
+        patch.setattr(execution, "start_container", start_and_cancel)
+        service.start(session, "hello")
+
+
+def _cancel_after(*lines: str) -> CancelsAt:
+    def act(lifecycle: Lifecycle, _: pytest.MonkeyPatch) -> None:
+        service, session, execution, *_rest = lifecycle
+        service.start(session, "hello")
+        execution.lines = list(lines)
+        execution.interrupt = True
+        with suppress(ConnectionError):
+            service.consume_logs(session.id)
+        service.cancel(session.id)
+
+    return act
+
+
+@pytest.mark.parametrize(
+    "cancelled",
+    [
+        (_cancel_while_it_starts, SessionState.PROVISIONING),
+        (_cancel_after("id\n"), SessionState.RUNNING),
+        (_cancel_after("id\n", "quota\n"), SessionState.PAUSED_LIMIT),
+        (_cancel_after("id\n", "wait\n"), SessionState.WAITING_INPUT),
+    ],
+    ids=["starting", "silent", "paused", "waiting"],
+)
+def test_after_a_restart_only_the_cancel_touches_a_cancelled_session(
     lifecycle: Lifecycle,
     stored_session: tuple[Database, Session],
     monkeypatch: pytest.MonkeyPatch,
-    output: list[str],
+    cancelled: tuple[CancelsAt, SessionState],
 ) -> None:
     service, session, execution, clock, _ = lifecycle
-    service.start(session, "hello")
-    execution.lines = output
-    execution.interrupt = len(output) == 1
-    with suppress(ConnectionError):
-        service.consume_logs(session.id)
-    service.cancel(session.id)
+    cancel, state = cancelled
+    cancel(lifecycle, monkeypatch)
+    execution.released.clear()
     log_readers(service).clear()
     before = service.get_session(session.id)
-    service = after_a_restart(service, stored_session[0])
-    scheduler = LimitScheduler(service, clock)
-    scheduler.tick()
+    assert (before.state, before.cancelling) == (state, True)
     asked: list[str] = []
-    listed = execution.list_managed_containers
 
-    def ask() -> list[ContainerInfo]:
-        asked.append("list")
-        return listed()
+    def record(name: str) -> None:
+        call = getattr(execution, name)
 
-    monkeypatch.setattr(execution, "list_managed_containers", ask)
+        def recorded(*args: object) -> object:
+            asked.append(name)
+            return call(*args)
+
+        monkeypatch.setattr(execution, name, recorded)
+
+    for name in CHANGES_CONTAINERS:
+        record(name)
+    service = after_a_restart(service, stored_session[0])
+    StartupReconciler(service, execution).reconcile()
+    record("is_available")
+    scheduler, cleanup = LimitScheduler(service, clock), ContainerCleanup(service)
     for _ in range(400):
         clock.offset += timedelta(seconds=55)
         scheduler.tick()
+        cleanup.stop_unneeded()
+        cleanup.remove_finished()
 
     assert asked == []
     assert service.get_session(session.id) == before
+    log_readers(service).clear()
+    service.cancels.carry_out_waiting()
+    run_jobs(service)
+    assert service.get_session(session.id).state is SessionState.CANCELLED
 
 
 def test_a_cancel_that_is_sent_twice_is_carried_out_once(lifecycle: Lifecycle) -> None:
