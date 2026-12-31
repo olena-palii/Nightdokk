@@ -13,7 +13,7 @@ const pullRequest = fc.record({
   checks: fc.record({ passed: fc.nat(3), failed: mostly(0, 1), pending: mostly(0, 1) }),
   review: mostly<PullRequestSummary['review']>('awaiting_you', 'approved', 'none'),
   conflict: mostly(false, true),
-  unresolvedComments: fc.nat(2),
+  unresolvedComments: mostly(0, 1),
   unavailableReason: mostly<string | null>(null, 'offline'),
 });
 const run = fc.record({
@@ -35,7 +35,16 @@ it('approves only work that the manager may approve, and leaves only work that A
       const waits = position !== 'you' && pr?.review === 'awaiting_you';
       if (!waits) expect(answer.kind).toBe('none');
       if (answer.kind === 'approve') {
-        expect(pr).toMatchObject({ state: 'open', conflict: false, unavailableReason: null, checks: { failed: 0, pending: 0 } });
+        expect(pr).toMatchObject({
+          state: 'open',
+          conflict: false,
+          unavailableReason: null,
+          unresolvedComments: 0,
+          checks: { failed: 0, pending: 0 },
+        });
+      }
+      if (answer.kind === 'send_back') {
+        expect(pr).toMatchObject({ state: 'open', unavailableReason: null });
       }
       const risky = seen.risk !== undefined || candidate.review.criteria.some(({ met }) => !met);
       if (answer.kind === 'leave') expect({ position, risky }).toEqual({ position: 'auto', risky: true });

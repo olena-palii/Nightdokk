@@ -14,9 +14,11 @@ const EVERYTHING_CHECKED = 'every check passed and every criterion is met.';
 const SOMETHING_MISSING = 'something you asked for is missing or was not checked.';
 
 function blocked(pr: PullRequestSummary): ManagerAnswer | null {
+  if (pr.state !== 'open' || pr.unavailableReason !== null) return { kind: 'none' };
   if (pr.checks.failed > 0) return { kind: 'send_back', comment: 'Fix the failed check' };
   if (pr.conflict) return { kind: 'send_back', comment: 'Resolve the conflict with the main branch' };
-  return pr.checks.pending > 0 || pr.unavailableReason !== null || pr.state !== 'open' ? { kind: 'none' } : null;
+  if (pr.unresolvedComments > 0) return { kind: 'send_back', comment: 'Answer the open review comments' };
+  return pr.checks.pending > 0 ? { kind: 'none' } : null;
 }
 
 const riskOf = ({ criteria }: Run['review'], { risk }: ManagerView) =>

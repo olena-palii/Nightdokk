@@ -14,12 +14,6 @@ export interface ReviewSources {
   tickets: readonly Ticket[];
 }
 
-function sentBack(run: Run, comment: string): Run {
-  const next = withPrDecision(run, { kind: 'changes_requested', comment });
-  const loops = next.loops.map((loop, index) => (index === next.loops.length - 1 ? { ...loop, byManager: true as const } : loop));
-  return { ...next, loops };
-}
-
 function reviewed(run: Run, manager: Manager): Run {
   const answer = managerAnswer(run, manager.approver, MANAGER_VIEWS[run.id]);
   switch (answer.kind) {
@@ -32,7 +26,7 @@ function reviewed(run: Run, manager: Manager): Run {
       return { ...merged, verdict: { managerId: manager.id, decision: 'approved', reason: answer.reason } };
     }
     case 'send_back':
-      return reported(sentBack(run, answer.comment), 'changes');
+      return reported(withPrDecision(run, { kind: 'changes_requested', comment: answer.comment }, 'byManager'), 'changes');
   }
 }
 

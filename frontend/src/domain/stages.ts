@@ -131,7 +131,7 @@ export function pipelineTrack(run: Run) {
   });
 }
 export function loopGate(loop: StageLoop): RunStageId {
-  return loop.byOwner ? 'review' : STEP_STAGE[loop.from];
+  return loop.byOwner || loop.byManager ? 'review' : STEP_STAGE[loop.from];
 }
 export const MANAGER_STAGE_LABEL = { label: 'Manager', shortLabel: 'Manager' };
 
