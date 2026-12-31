@@ -5,6 +5,7 @@ from threading import Lock
 from uuid import UUID
 
 from nightdokk.app import recovery
+from nightdokk.app.cancels import Cancels
 from nightdokk.app.launching import LaunchPlace, container_spec
 from nightdokk.app.log_readers import LogReaders
 from nightdokk.app.reply_question import require_open_question
@@ -99,6 +100,7 @@ class SessionService:
         self.logs = self.executor.logs
         self.readers = LogReaders(self, host.spawn)
         self.failed_starts = self.executor.failed_starts
+        self.cancels = Cancels(self.executor, self.starts, host.spawn)
 
     def _session_directory(self, session_id: UUID) -> Path:
         return self._storage.workspaces / str(session_id)
@@ -180,7 +182,9 @@ class SessionService:
             self.executor.change_containers(session_id, change)
 
     def cancel(self, session_id: UUID) -> Session:
-        return self.executor.cancel(session_id)
+        session = self.executor.accept_cancel(session_id)
+        self.cancels.carry_out_soon(session_id)
+        return session
 
     def stop(
         self, session_id: UUID, kind: StopKind, still: Callable[[Session], bool] = lambda _: True
@@ -298,7 +302,7 @@ class SessionService:
         return (
             session.state == SessionState.RUNNING
             and session.container_id == reader.container_id
-            and not self.executor.is_ending(session.id)
+            and not self.executor.is_ending(session)
         )
 
     def _consume_line(self, reader: LogReader, index: int, text: str) -> tuple[Session, bool]:

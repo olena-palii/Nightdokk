@@ -137,7 +137,6 @@ class SessionRequests:
         return self._service.reply(session_id, question, text, files)
 
     def cancel(self, session_id: UUID) -> Session:
-        self._gate.require_recovered()
         return self._service.cancel(session_id)
 
     def acknowledge_stop(self, session_id: UUID, number: int) -> Session:

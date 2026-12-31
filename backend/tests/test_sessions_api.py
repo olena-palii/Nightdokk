@@ -1,6 +1,7 @@
 import os
 import subprocess
 from collections.abc import Iterator
+from datetime import timedelta
 from pathlib import Path
 from threading import Event
 from time import monotonic, sleep
@@ -51,7 +52,12 @@ def no_background_work(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
-def api(tmp_path: Path) -> Iterator[tuple[TestClient, FakeExecutionNode, str]]:
+def clock() -> FakeClock:
+    return FakeClock()
+
+
+@pytest.fixture
+def api(tmp_path: Path, clock: FakeClock) -> Iterator[tuple[TestClient, FakeExecutionNode, str]]:
     git = Path(GIT)
     repo = tmp_path / "repo"
     subprocess.run([git, "init", "-b", "main", repo], check=True, capture_output=True)
@@ -81,7 +87,7 @@ def api(tmp_path: Path) -> Iterator[tuple[TestClient, FakeExecutionNode, str]]:
             providers={"codex": QuotaProvider()},
             storage=SessionStorage(tmp_path / "sessions", tmp_path / "artifacts", 100, 4096),
             image="test-image",
-            clock=FakeClock(),
+            clock=clock,
             home=Path("/nonexistent-home"),
         ),
     )
@@ -253,7 +259,8 @@ def test_cancel_missing_and_provider_limits(
     session_id = _start(client, project_id)
     _wait_for(client, session_id, "waiting_input")
     response = client.post(f"/api/sessions/{session_id}/cancel")
-    assert response.status_code == 200 and response.json()["state"] == "cancelled"
+    assert response.status_code == 200
+    _wait_for(client, session_id, "cancelled")
     assert client.get(f"/api/sessions/{uuid4()}").status_code == 404
     assert client.post(f"/api/sessions/{session_id}/cancel").status_code == 409
     (quota,) = client.get("/api/limits").json()
@@ -266,56 +273,46 @@ def _still_run(execution: FakeExecutionNode) -> None:
     execution.exited.clear()
 
 
-def test_a_cancel_answers_503_when_podman_drops_out_on_the_second_stop(
-    no_background_work: None,
+@pytest.mark.parametrize("podman_answers", [False, True])
+def test_a_cancel_is_accepted_and_shown_until_its_container_has_stopped(
     api: tuple[TestClient, FakeExecutionNode, str],
     monkeypatch: pytest.MonkeyPatch,
+    clock: FakeClock,
+    *,
+    podman_answers: bool,
 ) -> None:
     client, execution, project_id = api
     execution.lines = ["id\n", "wait\n"]
     session_id = _start(client, project_id)
     _wait_for(client, session_id, "waiting_input")
-    attempts: list[str] = []
-
-    def drop_out(container_id: str) -> None:
-        attempts.append(container_id)
-        execution.available = len(attempts) < 2
-        raise RuntimeError("Cannot connect to Podman")
-
-    with monkeypatch.context() as patch:
-        patch.setattr(execution, "stop_container", drop_out)
-        _still_run(execution)
-        refused = client.post(f"/api/sessions/{session_id}/cancel")
-    assert refused.status_code == 503
-    assert refused.json()["detail"] == "Podman is not responding"
-
-    execution.available = True
-    again = client.post(f"/api/sessions/{session_id}/cancel")
-    assert again.status_code == 200 and again.json()["state"] == "cancelled"
-
-
-def test_a_cancel_answers_503_when_the_container_does_not_stop_but_podman_answers(
-    no_background_work: None,
-    api: tuple[TestClient, FakeExecutionNode, str],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    client, execution, project_id = api
-    execution.lines = ["id\n", "wait\n"]
-    session_id = _start(client, project_id)
-    _wait_for(client, session_id, "waiting_input")
+    question = str(_question(client, session_id))
+    refused = Event()
 
     def refuse(_: str) -> None:
+        execution.available = podman_answers
+        refused.set()
         raise RuntimeError("podman stop failed")
 
     with monkeypatch.context() as patch:
         patch.setattr(execution, "stop_container", refuse)
         _still_run(execution)
-        refused = client.post(f"/api/sessions/{session_id}/cancel")
-    assert refused.status_code == 503
-    assert refused.json()["detail"] == "The container did not stop: podman stop failed"
+        for _ in range(2):
+            accepted = client.post(f"/api/sessions/{session_id}/cancel")
+            assert accepted.status_code == 200, accepted.text
+            assert accepted.json()["cancelling"] is True
+        assert refused.wait(5)
+        run = client.get(f"/api/runs/{session_id}").json()
+        assert (run["state"], run["reason"]) == ("waiting_input", {"kind": "cancelling"})
+        assert run["question"] is None
+        answer = {"question": question, "text": "this file"}
+        assert client.post(f"/api/sessions/{session_id}/reply", data=answer).status_code != 200
 
-    again = client.post(f"/api/sessions/{session_id}/cancel")
-    assert again.status_code == 200 and again.json()["state"] == "cancelled"
+    execution.available = True
+    clock.offset += timedelta(seconds=10)
+    _wait_for(client, session_id, "cancelled")
+    ended = client.get(f"/api/sessions/{session_id}").json()
+    assert ended["cancelling"] is False
+    assert client.post(f"/api/sessions/{session_id}/cancel").status_code == 409
 
 
 def test_a_reply_answers_503_when_stopping_the_old_container_times_out(

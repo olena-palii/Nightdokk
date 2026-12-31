@@ -16,6 +16,7 @@ from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
 from nightdokk.app.background import BackgroundLoop, Jobs
 from nightdokk.app.branches import BranchFetcher
+from nightdokk.app.cancels import Cancels
 from nightdokk.app.container_cleanup import ContainerCleanup
 from nightdokk.app.limits import LimitScheduler
 from nightdokk.app.log_readers import LogReaders
@@ -296,6 +297,9 @@ class World:
         )
         self.requests = SessionRequests(self.service, catalog, self.session.node_id, self.gate)
         self.service.readers = LogReaders(self.service, self._start_reader, self._turns.sleep)
+        self.service.cancels = Cancels(
+            self.service.executor, self.service.starts, self._start_cancel
+        )
         reconciler = StartupReconciler(self.service, self.gate)
         self.scheduler = LimitScheduler(self.service, self.clock)
         cleanup: ContainerCleanup = reconciler.cleanup
@@ -314,6 +318,7 @@ class World:
                 run_checks=lambda: None,
                 remove_containers=cleanup.remove_finished,
                 stop_containers=cleanup.stop_unneeded,
+                carry_out_cancels=self.service.cancels.carry_out_waiting,
             ),
         )
 
@@ -326,6 +331,12 @@ class World:
             if self._turns.fails("start a reader"):
                 raise RuntimeError("no thread for the reader")
             self._turns.add("reader", job)
+        else:
+            self._readers.append(job)
+
+    def _start_cancel(self, job: Callable[[], None]) -> None:
+        if self.racing:
+            self._turns.add("carry out the cancel", job, next_up=True)
         else:
             self._readers.append(job)
 
@@ -346,6 +357,11 @@ class World:
         query = "SELECT state FROM sessions WHERE id = ?"
         row = self._watching.execute(query, (str(self.session.id),)).fetchone()
         return None if row is None else str(row[0])
+
+    def saved_cancels(self) -> tuple[str, ...]:
+        query = "SELECT state FROM session_actions WHERE session_id = ?"
+        rows = self._watching.execute(query, (str(self.session.id),)).fetchall()
+        return tuple(str(row[0]) for row in rows)
 
     def questions(self) -> int:
         events = self.service.events_after(self.session.id, 0)

@@ -17,6 +17,7 @@ from support import (
     CancelDuringLaunch,
     Lifecycle,
     after_a_restart,
+    cancel_now,
     log_readers,
     open_question,
     session_repositories,
@@ -217,7 +218,7 @@ def test_no_reader_is_started_again_for_a_session_that_has_ended(
 ) -> None:
     service, threads = _with_failing_threads(lifecycle, stored_session[0])
     service.start(lifecycle[1], "hello")
-    service.cancel(lifecycle[1].id)
+    cancel_now(service, lifecycle[1].id)
     asked = threads.asked
 
     _pass_minutes(lifecycle, LimitScheduler(service, lifecycle[3]), 1)

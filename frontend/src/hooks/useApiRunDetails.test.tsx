@@ -52,7 +52,11 @@ describe('useApiRunDetails', () => {
 
   it('reads each step with the reason why it waits or failed', async () => {
     const usage = { input_tokens: 1200, output_tokens: 300 };
-    const steps = ['limit', 'podman', 'retry', 'broken', 'works'].map((id) => ({ session_id: id, models: ['claude-opus-5'], usage }));
+    const steps = ['limit', 'podman', 'retry', 'broken', 'works', 'cancel'].map((id) => ({
+      session_id: id,
+      models: ['claude-opus-5'],
+      usage,
+    }));
     const resume_at = '2026-01-01T12:00:00Z';
     const sessions: Record<string, object> = {
       limit: { paused_limit: { resume_at }, recovery: { problem: null } },
@@ -60,6 +64,7 @@ describe('useApiRunDetails', () => {
       retry: { paused_limit: { resume_at }, recovery: { problem: { kind: 'retrying', error: 'no such image' } } },
       broken: { state: 'failed', error_message: 'exit 1', paused_limit: null },
       works: { state: 'running', paused_limit: null, orchestrator: { step_id: 'plan' } },
+      cancel: { state: 'running', cancelling: true, paused_limit: { resume_at }, recovery: { problem: null } },
     };
     vi.spyOn(api, 'run').mockResolvedValue({ ...run('a'), steps } as unknown as Run);
     vi.spyOn(api, 'session').mockImplementation((id) =>
@@ -75,6 +80,7 @@ describe('useApiRunDetails', () => {
       ['retry', { kind: 'retrying', resume_at, error: 'no such image' }],
       ['broken', { kind: 'session_failed', error: 'exit 1' }],
       ['works', null],
+      ['cancel', { kind: 'cancelling' }],
     ]);
     expect(found[4]).toMatchObject({ title: 'Step works', agent: 'coder', step_id: 'plan', models: ['claude-opus-5'], usage });
   });
