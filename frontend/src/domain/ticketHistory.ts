@@ -42,7 +42,7 @@ export function runCause(run: Run, continues: boolean): Cause {
   if (run.status.state === 'cancelled') return you('Cancelled by you');
   if (run.status.state === 'failed') return agent('Run failed');
   const column = runColumn(run);
-  if (column === 'done') return you('Merged');
+  if (column === 'done') return run.verdict?.decision === 'approved' ? { by: 'Manager', reason: 'Merged' } : you('Merged');
   if (column === 'review') return agent('Ready for review');
   return agent(continues ? 'Run continued' : 'Run started');
 }

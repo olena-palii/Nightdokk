@@ -105,6 +105,7 @@ export const pageStates: PageState[] = [
   ...RUN_TABS.map((name) => ({ name: `Run in full view, ${name}`, route: `run/run-103/${name}` })),
   { name: 'Finished run, report', route: 'agents/done/run-111/report' },
   { name: 'Finished run, issues', route: 'agents/done/run-111/issues' },
+  { name: 'Finished run, approved by the manager', route: 'agents/done/run-096/report' },
   { name: 'Finished run, effort', route: 'agents/orchestrators/run-061/effort' },
   { name: 'Run plan, compared versions', route: 'agents/orchestrators/run-104/plan', open: press('Compare versions') },
   { name: 'Run plan, first version', route: 'agents/orchestrators/run-104/plan', open: press(/^Version 1/) },

@@ -58,7 +58,7 @@ function listColumns({ sessions, days, actions }: Pick<RunListProps, 'sessions' 
     {
       id: 'name',
       label: sessions ? 'Session' : 'Run',
-      width: cx('w-[33%]', !project && '@min-[960px]/run-list:w-[42%]'),
+      width: cx(days ? 'w-[26%]' : 'w-[33%]', !project && '@min-[960px]/run-list:w-[42%]'),
       cell: (run) => <RunName run={run} actions={actions} />,
     },
     {

@@ -1,0 +1,40 @@
+import { isReadyForYou } from './attention';
+import type { Approver } from './managers';
+import type { PullRequestSummary, Run, RunVerdict } from './types';
+
+export interface ManagerView {
+  risk?: string;
+  approval?: string;
+}
+
+export type ManagerAnswer =
+  { kind: 'none' } | { kind: 'leave'; reason: string } | { kind: 'approve'; reason: string } | { kind: 'send_back'; comment: string };
+
+const EVERYTHING_CHECKED = 'every check passed and every criterion is met.';
+const SOMETHING_MISSING = 'something you asked for is missing or was not checked.';
+
+function blocked(pr: PullRequestSummary): ManagerAnswer | null {
+  if (pr.checks.failed > 0) return { kind: 'send_back', comment: 'Fix the failed check' };
+  if (pr.conflict) return { kind: 'send_back', comment: 'Resolve the conflict with the main branch' };
+  return pr.checks.pending > 0 || pr.unavailableReason !== null || pr.state !== 'open' ? { kind: 'none' } : null;
+}
+
+const riskOf = ({ criteria }: Run['review'], { risk }: ManagerView) =>
+  risk ?? (criteria.some(({ met }) => !met) ? SOMETHING_MISSING : undefined);
+
+export function managerAnswer(run: Pick<Run, 'pr' | 'review'>, approver: Approver, view: ManagerView = {}): ManagerAnswer {
+  const { pr } = run;
+  if (approver === 'you' || pr?.review !== 'awaiting_you') return { kind: 'none' };
+  const stop = blocked(pr);
+  if (stop) return stop;
+  const risk = riskOf(run.review, view);
+  if (approver === 'auto' && risk !== undefined) return { kind: 'leave', reason: risk };
+  return { kind: 'approve', reason: view.approval ?? EVERYTHING_CHECKED };
+}
+
+export function standingVerdict(run: Run): RunVerdict | null {
+  const { verdict } = run;
+  if (!verdict) return null;
+  const holds = verdict.decision === 'approved' ? run.pr?.state === 'merged' : isReadyForYou(run);
+  return holds ? verdict : null;
+}

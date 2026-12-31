@@ -1,6 +1,5 @@
 import { runStatus } from '@/domain/format';
-import { RUN_STAGE_LABELS } from '@/domain/orchestratorRuns';
-import { loopGate, roundSummary, runSignal } from '@/domain/stages';
+import { gateLabel, roundSummary, runSignal } from '@/domain/stages';
 import type { Run, RunEvent } from '@/domain/types';
 
 interface StoryStep {
@@ -32,7 +31,7 @@ function storySteps(run: Run): StoryStep[] {
   const returns = run.loops.map((loop, index) => ({
     atMin: loop.atMin,
     phase: 'needs_you',
-    head: `Round ${String(index + 1)} · ${RUN_STAGE_LABELS[loopGate(loop)].label} sent the work back`,
+    head: `Round ${String(index + 1)} · ${gateLabel(loop)} sent the work back`,
     body: loop.reason,
   }));
   const events = run.events.map((event) => ({

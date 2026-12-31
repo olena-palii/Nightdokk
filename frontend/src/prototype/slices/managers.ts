@@ -45,6 +45,7 @@ const startManager = ({ boardIds, ...input }: NewManager, managers: readonly Man
   ),
   profile: DEFAULT_MANAGER_PROFILE,
   overrides: {},
+  approver: 'auto',
   criteria: [],
   outOfScope: [],
   regularWork: [],
@@ -69,9 +70,10 @@ function withGoal(manager: Manager, goal: string): Manager {
 interface ManagerSources {
   boards: readonly Board[];
   changeDesigns: (next: (designs: readonly Design[]) => Design[]) => void;
+  reviewWaitingRuns: (managers: readonly Manager[], managerId: string) => void;
 }
 
-export function useMockManagers({ boards, changeDesigns }: ManagerSources) {
+export function useMockManagers({ boards, changeDesigns, reviewWaitingRuns }: ManagerSources) {
   const [managers, setManagers] = useState<readonly Manager[]>(() =>
     INITIAL_MANAGERS.map((manager) => withOwnModel(manager, MANAGER_PROFILES)),
   );
@@ -107,6 +109,11 @@ export function useMockManagers({ boards, changeDesigns }: ManagerSources) {
       changeEmoji: (id, emoji) => setManagers((current) => patchById(current, id, { emoji })),
       changeSettings: (id, patch) =>
         setManagers((current) => updateById(current, id, (manager) => ({ ...manager, overrides: { ...manager.overrides, ...patch } }))),
+      setApprover: (id, approver) => {
+        const next = patchById(managers, id, { approver });
+        setManagers(next);
+        reviewWaitingRuns(next, id);
+      },
       updateProfile: (name, patch) =>
         setProfiles((current) => current.map((profile) => (profile.name === name ? { ...profile, ...patch } : profile))),
       changeGoal: (id, goal) => setManagers((current) => updateById(current, id, (manager) => withGoal(manager, goal))),
@@ -158,7 +165,7 @@ export function useMockManagers({ boards, changeDesigns }: ManagerSources) {
           })),
         ),
     }),
-    [boards, managers, profiles, chosen, chatOpen, language, changeDesigns],
+    [boards, managers, profiles, chosen, chatOpen, language, changeDesigns, reviewWaitingRuns],
   );
   return { store };
 }

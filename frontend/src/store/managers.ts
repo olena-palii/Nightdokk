@@ -1,4 +1,4 @@
-import type { Manager, ManagerLanguage, ManagerProfile, ManagerSettings, RunAdvice } from '@/domain/managers';
+import type { Approver, Manager, ManagerLanguage, ManagerProfile, ManagerSettings, RunAdvice } from '@/domain/managers';
 import { createSlice } from './createSlice';
 
 export type NewManager = Pick<Manager, 'name' | 'projectId' | 'goal'> & { boardIds: readonly string[] };
@@ -21,6 +21,7 @@ export interface ManagersStore {
   renameManager: (id: string, name: string) => void;
   changeEmoji: (id: string, emoji: string) => void;
   changeSettings: (id: string, patch: Partial<ManagerSettings>) => void;
+  setApprover: (id: string, approver: Approver) => void;
   updateProfile: (name: string, patch: Partial<Omit<ManagerProfile, 'name'>>) => void;
   leadBoard: (id: string, boardKey: string) => string | null;
   leaveBoard: (id: string, boardId: string) => void;

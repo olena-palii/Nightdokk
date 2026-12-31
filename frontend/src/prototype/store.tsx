@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react';
+import { useCallback, type ReactNode } from 'react';
+import type { Manager } from '@/domain/managers';
+import { reviewRuns } from './managerReview';
 import type { ProjectClone } from '@/domain/newProject';
 import type { Run } from '@/domain/types';
 import { PROJECT_DOCS } from '@/mocks/projectDocs';
@@ -80,7 +82,14 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
     nextKey,
   });
   const designs = useMockDesigns(boards.store);
-  const managers = useMockManagers({ boards: boards.store.boards, changeDesigns: designs.changeDesigns });
+  const { designs: designList } = designs.store;
+  const { tickets } = boards.store;
+  const reviewWaitingRuns = useCallback(
+    (list: readonly Manager[], managerId: string) =>
+      setRuns((previous) => reviewRuns(previous, managerId, { managers: list, designs: designList, tickets })),
+    [setRuns, designList, tickets],
+  );
+  const managers = useMockManagers({ boards: boards.store.boards, changeDesigns: designs.changeDesigns, reviewWaitingRuns });
   const issues = useMockIssues({ ...boards.store, runs: runs.store.runs, nextKey });
   const inbox = useMockInbox({
     projects: projectList,

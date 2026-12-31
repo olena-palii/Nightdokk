@@ -62,10 +62,17 @@ export function withPrDecision(run: Run, decision: PrDecision): Run {
   const { pr } = run;
   if (!pr) return run;
   if (decision.kind === 'approved') {
-    return { ...run, now: `PR #${String(pr.number)} merged`, updatedMinAgo: 0, pr: { ...pr, review: 'approved', state: 'merged' } };
+    return {
+      ...run,
+      verdict: undefined,
+      now: `PR #${String(pr.number)} merged`,
+      updatedMinAgo: 0,
+      pr: { ...pr, review: 'approved', state: 'merged' },
+    };
   }
   return {
     ...run,
+    verdict: undefined,
     status: { state: 'running' },
     stage: 'implement',
     now: canFixConflict(pr) ? `Merging ${run.base} and resolving the conflict` : 'Working on your requested changes',

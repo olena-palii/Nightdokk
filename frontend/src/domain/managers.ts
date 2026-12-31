@@ -49,6 +49,8 @@ export interface ManagerSettings {
   whenRunAsks: RunQuestionRule;
 }
 
+export type Approver = 'you' | 'auto' | 'manager';
+
 export type ActionRule = 'itself' | 'asks';
 
 export interface ManagerAction {
@@ -98,6 +100,7 @@ export interface Manager {
   goal: string;
   profile: string;
   overrides: Partial<ManagerSettings>;
+  approver: Approver;
   criteria: readonly DoneCriterion[];
   outOfScope: readonly string[];
   regularWork: readonly RegularWork[];

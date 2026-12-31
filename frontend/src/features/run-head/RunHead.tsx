@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { standingVerdict } from '@/domain/approvals';
 import { runStatus } from '@/domain/format';
 import { runCaption } from '@/domain/runReports';
 import { runTrouble } from '@/domain/runTrouble';
@@ -11,6 +12,7 @@ import { OriginBadge } from '@/features/row-parts/OriginBadge';
 import { RecordLink } from '@/features/linked-text/LinkedText';
 import { RunBottleneckBadge } from '@/features/task-bottlenecks/BottleneckBadge';
 import { PullRequestLink } from '@/features/pull-request-link/PullRequestLink';
+import { VerdictNote } from './VerdictNote';
 
 function RunProgress({ run }: { run: Run }) {
   const rounds = run.agentOf ? null : roundSummary(run);
@@ -59,6 +61,8 @@ export function RunHeadBar({ run, actions, level = 2 }: { run: Run; actions: Rea
         <TroubleNote tone={trouble.tone} label={trouble.tone === 'danger' ? 'Run failure' : 'What the run waits for'}>
           {trouble.text}
         </TroubleNote>
+      ) : standingVerdict(run) ? (
+        <VerdictNote run={run} />
       ) : (
         <p title={run.now} className="run-head-now line-clamp-2 text-style-caption text-text-secondary">
           {run.now}
