@@ -18,7 +18,7 @@ const SHOWN_ID = 8;
 export const shortId = (id: string) => id.slice(0, SHOWN_ID);
 
 export function shownState({ state, reason }: Pick<ListedRun, 'state' | 'reason'>): ListedState {
-  const stands = reason?.kind === 'node_unavailable' && listedTab({ state }) === 'orchestrators';
+  const stands = (reason?.kind === 'node_unavailable' || reason?.kind === 'no_connection') && listedTab({ state }) === 'orchestrators';
   return stands ? 'paused_limit' : state;
 }
 
@@ -105,14 +105,15 @@ const STATUS_OF: Record<ListedState, (run: ListedRun) => ListedStatus> = {
   cancelled: stateOnly,
 };
 
-const HELD_UP: Partial<Record<ListedReason['kind'], string>> = {
-  cancelling: 'The agent is being stopped',
-  node_unavailable: 'Podman is not responding',
+const HELD_UP: Partial<Record<ListedReason['kind'], ListedStatus>> = {
+  cancelling: { lead: null, text: 'The agent is being stopped' },
+  node_unavailable: { lead: null, text: 'Podman is not responding' },
+  no_connection: { lead: 'Waiting for connection', text: 'Continues by itself' },
 };
 
 export function listedStatus(run: ListedRun): ListedStatus {
   const heldUp = run.reason && listedTab(run) !== 'done' ? HELD_UP[run.reason.kind] : undefined;
-  return heldUp === undefined ? STATUS_OF[run.state](run) : { lead: null, text: heldUp };
+  return heldUp ?? STATUS_OF[run.state](run);
 }
 
 export function secondsSoFar({ started_at, finished_at }: Pick<ListedRun, 'started_at' | 'finished_at'>, now: number): number | null {

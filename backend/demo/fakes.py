@@ -1,12 +1,14 @@
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from nightdokk.core.connection import ConnectionLostEvent, ReconnectingEvent
 from nightdokk.core.models import LimitWindow, NetworkBlockedPayload, StopKind
 from nightdokk.core.ports import (
     CompletedEvent,
     ContainerInfo,
     ContainerSpec,
+    ErrorEvent,
     LockedPath,
     ProviderEvent,
     RateLimitEvent,
@@ -32,6 +34,9 @@ _SIGNALS: dict[str, ProviderEvent] = {
     "flaky": RetryEvent("transient", "Overloaded"),
     "turns": RetryEvent("turn_limit", "Too many turns"),
     "unknown reset": RateLimitEvent(None),
+    "lost": ConnectionLostEvent("Could not connect"),
+    "reconnecting": ReconnectingEvent("Reconnecting"),
+    "broken": ErrorEvent("Something went wrong"),
 }
 
 
@@ -40,6 +45,35 @@ class FakeClock:
 
     def now(self) -> datetime:
         return NOW + self.offset
+
+
+class FakeConnection:
+    def __init__(self) -> None:
+        self.up = True
+        self.asked: list[str] = []
+
+    def reaches(self, host: str) -> bool:
+        self.asked.append(host)
+        return self.up
+
+
+class FakeConnections:
+    def __init__(self) -> None:
+        self.steady, self.down = True, False
+        self.broke_at: datetime | None = None
+        self.checked: set[str] = set()
+
+    def check(self, names: Collection[str]) -> None:
+        self.checked.update(names)
+
+    def holds(self, name: str) -> bool:
+        return self.steady and not self.down
+
+    def is_down(self, name: str) -> bool:
+        return self.down
+
+    def broke_since(self, name: str, moment: datetime) -> bool:
+        return self.broke_at is not None and self.broke_at >= moment
 
 
 _CHECK = "check-"
@@ -162,6 +196,7 @@ class FakeExecutionNode:
 
 class FakeProvider:
     api_hosts = frozenset({"api.provider.test"})
+    ai_host = "api.provider.test"
 
     def build_command(
         self, prompt: str, resume_session_id: str | None, mode: str

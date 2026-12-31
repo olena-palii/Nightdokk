@@ -10,6 +10,7 @@ from nightdokk.core.models import (
     CancellingReason,
     DomainModel,
     LaunchFailedReason,
+    NoConnectionReason,
     NodeUnavailableReason,
     OrchestratorRun,
     OrchestratorRunState,
@@ -26,7 +27,7 @@ from nightdokk.core.ports import RunRecords, TokenCounts
 from nightdokk.core.run_stages import RunStage, stage
 from nightdokk.core.state_machine import TERMINAL_STATES, WORKING_STATES, SessionState
 
-PauseReason = UsageLimitReason | NodeUnavailableReason | RetryingReason
+PauseReason = UsageLimitReason | NodeUnavailableReason | NoConnectionReason | RetryingReason
 SessionReason = Annotated[
     SessionFailedReason | CancellingReason | PauseReason, Field(discriminator="kind")
 ]
@@ -113,11 +114,19 @@ def _waits_for_podman(session: Session) -> bool:
     return session.ending and problem is not None and problem.kind == "node_unavailable"
 
 
+def _has_no_connection(session: Session) -> bool:
+    problem = session.recovery.problem
+    waits = session.state in (SessionState.RUNNING, SessionState.PAUSED_LIMIT)
+    return waits and problem is not None and problem.kind == "no_connection"
+
+
 def _pause_reason(session: Session) -> PauseReason | None:
     if session.archiving or session.archived_at is not None:
         return None
     if _waits_for_podman(session):
         return NodeUnavailableReason()
+    if _has_no_connection(session):
+        return NoConnectionReason()
     if session.paused_limit is None:
         return None
     resume_at, problem = session.paused_limit.resume_at, session.recovery.problem
@@ -177,7 +186,8 @@ def _workflow_reason(run: OrchestratorRun, steps: Sequence[Session]) -> Workflow
         return CancellingReason()
     latest = _pause_reason(steps[-1]) if steps else None
     paused = run.state == OrchestratorRunState.PAUSED_LIMIT
-    waits = paused or isinstance(latest, NodeUnavailableReason)
+    reconnects = run.state == OrchestratorRunState.RUNNING and latest == NoConnectionReason()
+    waits = paused or reconnects or isinstance(latest, NodeUnavailableReason)
     if waits and latest is not None:
         return latest
     return run.failure

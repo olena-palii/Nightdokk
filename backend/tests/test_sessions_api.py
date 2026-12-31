@@ -11,7 +11,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from demo.fakes import NOW, FakeClock, FakeExecutionNode, FakeProvider
+from demo.fakes import NOW, FakeClock, FakeConnection, FakeExecutionNode, FakeProvider
 from nightdokk.app.background import BackgroundLoop
 from nightdokk.app.session_host import SessionStorage
 from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
@@ -84,6 +84,7 @@ def api(tmp_path: Path, clock: FakeClock) -> Iterator[tuple[TestClient, FakeExec
         database=DatabaseFiles(tmp_path / "dock.db"),
         git_binary=git,
         runtime=SessionRuntime(
+            connection=FakeConnection(),
             execution=execution,
             providers={"codex": QuotaProvider()},
             storage=SessionStorage(tmp_path / "sessions", tmp_path / "artifacts", 100, 4096),

@@ -52,7 +52,7 @@ describe('useApiRunDetails', () => {
 
   it('reads each step with the reason why it waits or failed', async () => {
     const usage = { input_tokens: 1200, output_tokens: 300 };
-    const steps = ['limit', 'podman', 'retry', 'broken', 'works', 'cancel'].map((id) => ({
+    const steps = ['limit', 'podman', 'retry', 'broken', 'works', 'cancel', 'offline', 'reconnects', 'gone'].map((id) => ({
       session_id: id,
       models: ['claude-opus-5'],
       usage,
@@ -63,8 +63,11 @@ describe('useApiRunDetails', () => {
       podman: { paused_limit: { resume_at }, recovery: { problem: { kind: 'node_unavailable' } } },
       retry: { paused_limit: { resume_at }, recovery: { problem: { kind: 'retrying', error: 'no such image' } } },
       broken: { state: 'failed', error_message: 'exit 1', paused_limit: null },
-      works: { state: 'running', paused_limit: null, orchestrator: { step_id: 'plan' } },
+      works: { state: 'running', paused_limit: null, recovery: { problem: null }, orchestrator: { step_id: 'plan' } },
       cancel: { state: 'running', cancelling: true, paused_limit: { resume_at }, recovery: { problem: null } },
+      offline: { state: 'paused_limit', paused_limit: { resume_at }, recovery: { problem: { kind: 'no_connection' } } },
+      reconnects: { state: 'running', paused_limit: null, recovery: { problem: { kind: 'no_connection' } } },
+      gone: { state: 'cancelled', paused_limit: null, recovery: { problem: { kind: 'no_connection' } } },
     };
     vi.spyOn(api, 'run').mockResolvedValue({ ...run('a'), steps } as unknown as Run);
     vi.spyOn(api, 'session').mockImplementation((id) =>
@@ -81,6 +84,9 @@ describe('useApiRunDetails', () => {
       ['broken', { kind: 'session_failed', error: 'exit 1' }],
       ['works', null],
       ['cancel', { kind: 'cancelling' }],
+      ['offline', { kind: 'no_connection' }],
+      ['reconnects', { kind: 'no_connection' }],
+      ['gone', null],
     ]);
     expect(found[4]).toMatchObject({ title: 'Step works', agent: 'coder', step_id: 'plan', models: ['claude-opus-5'], usage });
   });

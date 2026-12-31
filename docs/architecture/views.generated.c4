@@ -33,6 +33,7 @@ model {
   nightdokk.control.services.limits -[importsModule]-> nightdokk.control.services.stopping 'StoppingError'
   nightdokk.control.services.limits -[importsModule]-> nightdokk.control.services.stops 'is_stalled'
   nightdokk.control.services.limits -[importsModule]-> nightdokk.control.services.nodeWatch 'require_node'
+  nightdokk.control.services.connections -[importsModule]-> nightdokk.control.services.sessionHost 'Spawn'
   nightdokk.control.services.reconciler -[importsModule]-> nightdokk.control.services.sessions 'SessionService'
   nightdokk.control.services.reconciler -[importsModule]-> nightdokk.control.services.containerCleanup 'ContainerCleanup'
   nightdokk.control.services.reconciler -[importsModule]-> nightdokk.control.services.nodeWatch 'require_node'

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from uuid import UUID, uuid4
 
+from nightdokk.core.connection import ConnectionLostEvent
 from nightdokk.core.models import Artifact, Session
 from nightdokk.core.ports import (
     ArtifactRepositoryPort,
@@ -253,6 +254,7 @@ _ENDING = (
     RetryEvent,
     StopEvent,
     CompletedEvent,
+    ConnectionLostEvent,
     ErrorEvent,
 )
 

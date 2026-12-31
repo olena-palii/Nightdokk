@@ -13,7 +13,7 @@ from functools import partial
 from pathlib import Path
 from threading import Event, Thread
 from types import FrameType
-from uuid import NAMESPACE_URL, UUID, uuid5
+from uuid import NAMESPACE_URL, uuid5
 
 import uvicorn
 from fastapi import FastAPI
@@ -23,6 +23,7 @@ from nightdokk import __version__
 from nightdokk.adapters import env
 from nightdokk.adapters.clock import SystemClock
 from nightdokk.adapters.code_repository import GitCodeRepository
+from nightdokk.adapters.connection import TlsConnection
 from nightdokk.adapters.host import LocalHost
 from nightdokk.adapters.lan import LinkSocket, NoHomeNetworkError, home_address, when_stdin_closes
 from nightdokk.adapters.podman import LocalPodmanNode, image_is_old
@@ -64,6 +65,7 @@ from nightdokk.api.sessions import SessionApi, build_sessions_router
 from nightdokk.app.background import BackgroundLoop, Jobs
 from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.catalog import CatalogService
+from nightdokk.app.connections import ConnectionWatch
 from nightdokk.app.health import HealthService
 from nightdokk.app.limits import LimitScheduler, QuotaRefresher
 from nightdokk.app.node_gate import NodeGate
@@ -84,6 +86,7 @@ from nightdokk.app.session_host import SessionHost, SessionStorage, in_thread
 from nightdokk.app.session_repositories import SessionRepositories
 from nightdokk.app.session_requests import RequestRepositories, SessionRequests
 from nightdokk.app.sessions import SessionService
+from nightdokk.core.connection import ConnectionPort
 from nightdokk.core.flags import FeatureFlags
 from nightdokk.core.ports import (
     ClockPort,
@@ -111,6 +114,7 @@ _CODE_FOLDER = Path(__file__).resolve().parents[3]
 class SessionRuntime:
     execution: ExecutionNodePort
     providers: Mapping[str, ProviderPort]
+    connection: ConnectionPort
     storage: SessionStorage
     image: str
     clock: ClockPort
@@ -163,20 +167,6 @@ def _lifespan(
     return lifespan
 
 
-def _register_local_node(database: Database, clock: ClockPort) -> UUID:
-    node_id = uuid5(NAMESPACE_URL, "nightdokk:local-execution-node")
-    with database.write() as conn:
-        conn.execute(
-            """
-            INSERT INTO nodes (id, name, transport, capabilities_json, status, created_at)
-            VALUES (?, 'local', 'local', '["cpu","xvfb"]', 'online', ?)
-            ON CONFLICT(id) DO NOTHING
-            """,
-            (str(node_id), clock.now().isoformat()),
-        )
-    return node_id
-
-
 def _register_home(projects: ProjectService, home: Path) -> None:
     try:
         projects.ensure_project("Nightdokk", home)
@@ -200,12 +190,15 @@ def _compose(
 ) -> tuple[FastAPI, SessionService]:
     db = _migrated(database)
     clock = runtime.clock
-    node_id = _register_local_node(db, clock)
+    nodes = SqliteNodeRepository(db)
+    node_id = nodes.register_local(clock.now())
     for directory in (runtime.storage.workspaces, runtime.storage.artifacts):
         directory.mkdir(parents=True, exist_ok=True)
     projects = SqliteProjectRepository(db)
     execution = NodeGate(runtime.execution)
-    host = SessionHost(execution, GitVcsAdapter(git_binary), clock, runtime.storage, in_thread)
+    connections = ConnectionWatch(runtime.connection, runtime.providers, clock, in_thread)
+    vcs = GitVcsAdapter(git_binary)
+    host = SessionHost(execution, vcs, clock, runtime.storage, in_thread, connections)
     limits = SqliteLimitRepository(db)
     sessions = SqliteSessionRepository(db)
     usage = SqliteTokenUsageRepository(db)
@@ -225,7 +218,6 @@ def _compose(
         image=runtime.image,
     )
     snapshots = SqliteSnapshotRepository(db)
-    nodes = SqliteNodeRepository(db)
     branches = BranchFetcher(repositories=repositories, host=host, environment=os.environ)
     reconciler = StartupReconciler(service, execution)
     cleanup = reconciler.cleanup
@@ -376,6 +368,7 @@ def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, Se
                 "codex": CodexProvider("codex"),
                 "antigravity": AntigravityProvider("agy"),
             },
+            connection=TlsConnection(),
             storage=SessionStorage(
                 database_path.parent / "sessions",
                 database_path.parent / "artifacts",

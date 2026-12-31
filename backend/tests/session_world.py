@@ -11,7 +11,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from demo.fakes import FakeClock, FakeProvider
+from demo.fakes import FakeClock, FakeConnections, FakeProvider
 from nightdokk.adapters.sqlite.catalog import SqliteSnapshotRepository
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
@@ -275,6 +275,7 @@ class World:
         for name in ("workspaces", "artifacts"):
             (folder / name).mkdir()
         self.clock, self.podman = FakeClock(), TurnPodman(turns)
+        self.connections = FakeConnections()
         self.racing = False
         self.start_nightdokk()
         self.gate.recover(lambda: None)
@@ -289,7 +290,14 @@ class World:
         repositories = replace(session_repositories(self._database), sessions=self.sessions)
         storage = SessionStorage(self._folder / "workspaces", self._folder / "artifacts", 30, 64)
         self.gate = NodeGate(self.podman)
-        host = SessionHost(self.gate, TurnVcs(self._turns), self.clock, storage, self._start_reader)
+        host = SessionHost(
+            self.gate,
+            TurnVcs(self._turns),
+            self.clock,
+            storage,
+            self._start_reader,
+            self.connections,
+        )
         self.service = SessionService(
             repositories=repositories,
             host=host,

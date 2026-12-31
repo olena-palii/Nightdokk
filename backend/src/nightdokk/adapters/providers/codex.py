@@ -4,6 +4,7 @@ from pydantic import BaseModel
 
 from nightdokk.adapters.providers import TokenCount
 from nightdokk.adapters.providers.lines import parse_line, warning_for
+from nightdokk.core.connection import ReconnectingEvent
 from nightdokk.core.models import LimitWindow
 from nightdokk.core.ports import (
     CompletedEvent,
@@ -48,14 +49,15 @@ class _Line(BaseModel):
     message: str | None = None
 
 
-def _error_event(line: str, message: str) -> ProviderEvent:
+def _error_events(line: str, message: str) -> tuple[ProviderEvent, ...]:
     if message.startswith(_RECONNECTING):
-        return warning_for(line, "reconnecting")
-    return ErrorEvent(message)
+        return (warning_for(line, "reconnecting"), ReconnectingEvent(message))
+    return (ErrorEvent(message),)
 
 
 class CodexProvider:
     api_hosts = frozenset({"chatgpt.com", "auth.openai.com", "api.openai.com"})
+    ai_host = "chatgpt.com"
 
     def __init__(self, binary: str, *, model: str | None = None) -> None:
         self._binary = binary
@@ -110,7 +112,7 @@ class CodexProvider:
             case _Line(type="turn.failed", error=_Failure(message=message)):
                 return (ErrorEvent(message),)
             case _Line(type="error", message=str(message)):
-                return (_error_event(line, message),)
+                return _error_events(line, message)
             case _:
                 return (warning_for(line),)
 

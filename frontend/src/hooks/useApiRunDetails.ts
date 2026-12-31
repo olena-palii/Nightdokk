@@ -11,11 +11,13 @@ type ApiSession = Awaited<ReturnType<typeof api.session>>;
 
 function stepReason(session: Pick<ApiSession, 'state' | 'cancelling' | 'error_message' | 'paused_limit' | 'recovery'>): StepReason {
   if (session.cancelling) return { kind: 'cancelling' };
+  const waits = session.state === 'running' || session.state === 'paused_limit';
+  if (waits && session.recovery.problem?.kind === 'no_connection') return { kind: 'no_connection' };
   if (session.paused_limit !== null) {
     const { resume_at } = session.paused_limit;
     const { problem } = session.recovery;
     if (problem === null) return { kind: 'usage_limit', resume_at };
-    return problem.kind === 'node_unavailable' ? { kind: problem.kind } : { kind: problem.kind, resume_at, error: problem.error };
+    return problem.kind === 'retrying' ? { kind: problem.kind, resume_at, error: problem.error } : { kind: problem.kind };
   }
   return session.state === 'failed' ? { kind: 'session_failed', error: session.error_message } : null;
 }

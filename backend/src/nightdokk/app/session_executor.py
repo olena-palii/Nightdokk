@@ -38,7 +38,9 @@ class SessionExecutor:
         self.logs = LogArchive(host)
         self.failed_starts = FailedStarts(self._save_failed_start_if_free)
 
-    def launch(self, session: Session, spec: ContainerSpec) -> Session:
+    def launch(
+        self, session: Session, spec: ContainerSpec, may_start: Callable[[], bool] = lambda: True
+    ) -> Session:
         with self._turns.turn(session.id, Turn.CHANGE, NOTHING) as free:
             current = self.sessions.get_session(session.id)
             refuses = current.is_closing or current.archived_at is not None
@@ -47,7 +49,7 @@ class SessionExecutor:
             if session.state != SessionState.PROVISIONING:
                 self.containers.stop_all(session.id)
             current = self.sessions.get_session(session.id)
-            if current.is_closing:
+            if current.is_closing or not may_start():
                 return current
             new = self._execution.start_container(spec)
             clean = session.recovery.validated_copy(failed_resumes=0, problem=None)
@@ -169,10 +171,20 @@ class SessionExecutor:
         return accepted
 
     def end(self, session_id: UUID, error: str | Stopped, still: Still) -> Session:
+        return self._stop(
+            session_id, still, lambda session: self.states.save_failure(session, error)
+        )
+
+    def wait_for_connection(self, session_id: UUID, error: str, still: Still) -> Session:
+        def hold(session: Session) -> Session:
+            outcome = recovery.hold_for_connection(session, error, self._clock.now())
+            return self.states.hold(session, outcome)
+
+        return self._stop(session_id, still, hold)
+
+    def _stop(self, session_id: UUID, still: Still, save: Callable[[Session], Session]) -> Session:
         with self._turns.turn_of_a_stop(session_id) as free:
-            if free and self._save_ending(
-                session_id, still, lambda session: self.states.save_failure(session, error)
-            ):
+            if free and self._save_ending(session_id, still, save):
                 return self._try_to_carry_out_ending(session_id)
         return self.sessions.get_session(session_id)
 
@@ -199,6 +211,20 @@ class SessionExecutor:
         with self._turns.turn_if_free(expected.id) as free:
             if free:
                 self._save_ending(expected.id, still, hold)
+
+    def note_no_connection(self, expected: Session, error: str) -> None:
+        def still(session: Session) -> bool:
+            same = session.container_id == expected.container_id
+            return same and session.state == expected.state and not session.is_closing
+
+        def note(session: Session) -> Session:
+            session = recovery.without_connection(session, error)
+            self.sessions.update_session(session)
+            return session
+
+        with self._turns.turn_if_free(expected.id) as free:
+            if free:
+                self._save_ending(expected.id, still, note)
 
     def change_containers(self, session_id: UUID, change: Callable[[Session], None]) -> None:
         with self._turns.turn_if_free(session_id) as free:

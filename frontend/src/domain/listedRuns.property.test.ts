@@ -26,7 +26,7 @@ const listedRun: fc.Arbitrary<ListedRun> = fc.record({
   state: fc.constantFrom(...states),
   reason: maybe(
     fc.oneof(
-      fc.record({ kind: fc.constantFrom('node_unavailable' as const, 'cancelling' as const) }),
+      fc.record({ kind: fc.constantFrom('node_unavailable' as const, 'no_connection' as const, 'cancelling' as const) }),
       fc.record({ kind: fc.constant('session_failed' as const), error: maybe(fc.string()) }),
       fc.record({ kind: fc.constant('step_failed' as const), step_id: fc.string({ minLength: 1 }) }),
     ),

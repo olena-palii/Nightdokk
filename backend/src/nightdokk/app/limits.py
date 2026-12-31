@@ -41,6 +41,7 @@ class LimitScheduler:
     def __init__(self, sessions: SessionService, clock: ClockPort) -> None:
         self._sessions = sessions
         self._execution = sessions.host.execution
+        self._connections = sessions.host.connections
         self._clock = clock
         self._last_tick: datetime | None = None
         self._quiet_from = clock.now()
@@ -53,22 +54,34 @@ class LimitScheduler:
         if self._last_tick is None or now - self._last_tick > _TICK_GAP:
             self._quiet_from = now
         self._last_tick = now
-        self._resume_due(now)
-        self._stop_stalled(now)
+        waiting = self._sessions.list_resumable_sessions()
+        running = self._sessions.list_sessions(state=SessionState.RUNNING)
+        self._connections.check({session.provider for session in (*waiting, *running)})
+        self._resume_due(now, waiting)
+        self._stop_stalled(now, running)
 
     def restart_silence(self) -> None:
         self._quiet_from = self._clock.now()
 
-    def _resume_due(self, now: datetime) -> None:
-        for session in self._sessions.list_resumable_sessions():
+    def _resume_due(self, now: datetime, waiting: list[Session]) -> None:
+        for session in waiting:
             paused = session.paused_limit
             if paused is not None and paused.resume_at <= now:
                 with _one_session(session.id):
-                    self._resume(session)
+                    self._resume_with_connection(session)
 
-    def _stop_stalled(self, now: datetime) -> None:
+    def _resume_with_connection(self, session: Session) -> None:
+        if self._connections.holds(session.provider):
+            self._resume(session)
+            return
+        problem = session.recovery.problem
+        known = problem is not None and problem.kind in ("no_connection", "node_unavailable")
+        if not known and self._connections.is_down(session.provider):
+            self._sessions.note_no_connection(session)
+
+    def _stop_stalled(self, now: datetime, running: list[Session]) -> None:
         stalled: list[tuple[Session, datetime]] = []
-        for session in self._sessions.list_sessions(state=SessionState.RUNNING):
+        for session in running:
             quiet_from = self._sessions.readers.quiet_from(session, self._quiet_from)
             if is_stalled(session, now, quiet_from):
                 stalled.append((session, quiet_from))
@@ -84,7 +97,11 @@ class LimitScheduler:
                 return same and is_stalled(current, now, quiet_from)
 
             with _one_session(silent.id):
-                self._sessions.stop(silent.id, StopKind.STALLED, still)
+                last_output = silent.last_activity_at or silent.updated_at
+                if self._connections.broke_since(silent.provider, last_output):
+                    self._sessions.wait_for_connection(silent.id, still)
+                else:
+                    self._sessions.stop(silent.id, StopKind.STALLED, still)
 
     def _resume(self, session: Session) -> None:
         try:

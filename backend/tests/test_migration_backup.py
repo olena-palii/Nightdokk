@@ -10,7 +10,7 @@ from uuid import uuid4
 
 import pytest
 
-from demo.fakes import FakeClock, FakeExecutionNode, FakeProvider
+from demo.fakes import FakeClock, FakeConnection, FakeExecutionNode, FakeProvider
 from nightdokk.adapters.sqlite.database import Database, migration_directories, migration_files
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
 from nightdokk.app.session_host import SessionStorage
@@ -170,6 +170,7 @@ def test_the_control_plane_copies_the_database_before_updating_it(tmp_path: Path
         database=DatabaseFiles(tmp_path / "dock.db", tmp_path / "copies"),
         git_binary=Path(GIT),
         runtime=SessionRuntime(
+            connection=FakeConnection(),
             execution=FakeExecutionNode(),
             providers={"codex": FakeProvider()},
             storage=SessionStorage(tmp_path / "sessions", tmp_path / "artifacts", 100, 4096),

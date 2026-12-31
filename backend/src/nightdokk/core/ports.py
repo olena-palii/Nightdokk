@@ -8,6 +8,7 @@ from uuid import UUID
 
 from pydantic import ConfigDict
 
+from nightdokk.core.connection import ConnectionLostEvent, ReconnectingEvent
 from nightdokk.core.egress import EgressPolicy
 from nightdokk.core.models import (
     Artifact,
@@ -471,6 +472,8 @@ type ProviderEvent = (
     | WaitingInputEvent
     | RateLimitEvent
     | RetryEvent
+    | ConnectionLostEvent
+    | ReconnectingEvent
     | CompletedEvent
     | ErrorEvent
     | WarningEvent
@@ -479,6 +482,7 @@ type ProviderEvent = (
 
 class ProviderPort(Protocol):
     api_hosts: frozenset[str]
+    ai_host: str
 
     def build_command(
         self, prompt: str, resume_session_id: str | None, mode: str
