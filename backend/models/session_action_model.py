@@ -396,16 +396,23 @@ class Model:
         other = not right_container and self.has(Rule.CHECK_CONTAINER)
         if busy or outdated or other:
             yield Step(f"the {name} finds the session changed", over)
-            return
-        launch = s.launch + (decision.action == "run")
-        written = over._replace(action=decision.action, launch=launch)
-        if decision.action == "run":
-            written = written._replace(session="running", accepted=False)
-        if decision.by_itself and s.session != "limit":
-            written = written.breaks(BY_ITSELF)
-        if not right_state or not right_container:
-            written = written.breaks(CHANGED)
-        yield Step(f"the {name} saves the action {decision.action}", written)
+        elif decision.action == "run" and s.launch == self.most_launches:
+            yield Step(f"the search ends before the {name} starts one more agent", over)
+        else:
+            written = self._written(over, decision)
+            if not right_state or not right_container:
+                written = written.breaks(CHANGED)
+            yield from self._saves_action(s, name, written, over)
+
+    def _written(self, over: State, decision: Decision) -> State:
+        if decision.action != "run":
+            return over._replace(action=decision.action)
+        run = over._replace(action="run", launch=over.launch + 1, session="running", accepted=False)
+        by_itself = decision.by_itself and over.session != "limit"
+        return run.breaks(BY_ITSELF) if by_itself else run
+
+    def _saves_action(self, s: State, name: str, written: State, over: State) -> Iterator[Step]:
+        yield Step(f"the {name} saves the action {written.action}", written)
         if s.faults:
             yield Step(f"the {name} cannot save its action", over._replace(faults=s.faults - 1))
 
@@ -518,6 +525,7 @@ def not_cancelled(s: State) -> bool:
 class Explored(NamedTuple):
     states: int
     broken: dict[str, list[str]]
+    raced: bool
 
 
 def explore(model: Model, start: State, *, until: str = "") -> Explored:
@@ -540,7 +548,8 @@ def explore(model: Model, start: State, *, until: str = "") -> Explored:
             if step.state not in came_from:
                 came_from[step.state] = (state, step.label)
                 queue.append(step.state)
-    return Explored(len(came_from), broken)
+    raced = any(state.timer.at == state.message.at == "write" for state in came_from)
+    return Explored(len(came_from), broken, raced)
 
 
 def _path(came_from: dict[State, tuple[State, str] | None], state: State) -> list[str]:

@@ -46,7 +46,7 @@ def test_a_resume_and_a_message_at_the_same_time_keep_every_guarantee() -> None:
     explored = explore(Model(messages_race=True), RACE)
 
     assert explored.broken == {}
-    assert explored.states > 10_000
+    assert explored.raced
 
 
 @pytest.mark.parametrize("rule", list(Rule))
