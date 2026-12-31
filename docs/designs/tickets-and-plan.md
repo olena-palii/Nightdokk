@@ -10,7 +10,7 @@ You can split any ticket, change its type at any time, and see why it has its st
 
 ### One kind of ticket
 
-- Task, bug and story are types of one ticket. Changing the type loses nothing: status, priority, agent, links and history stay.
+- Task, bug and story are types of one ticket. Changing the type loses nothing: status, priority, agent, links and history stay. Only a story that has a design cannot change its type.
 - Any ticket can be part of any other ticket. A bug can be split into bugs or tasks.
 - A ticket has at most one parent. The parent and its parts are on one board, and moving the parent moves its parts.
 - Only a story is a lane on the board. A part of a task is a card in the lane of the nearest story above it, and names its parent.
