@@ -1,3 +1,4 @@
+import logging
 import os
 import signal
 import socket
@@ -10,6 +11,9 @@ from time import monotonic
 
 _TIMEOUT_SECONDS = 120
 _LOOK_SECONDS = 0.1
+_CAFFEINATE = ("/usr/bin/caffeinate", "-i", "-w")
+
+_logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -58,6 +62,40 @@ class LocalHost:
 
     def is_listening(self, port: int) -> bool:
         return any(_accepts(address, port) for address in ("127.0.0.1", "::1"))
+
+
+class SleepGuard:
+    def __init__(self, platform: str) -> None:
+        self._works = platform == "darwin"
+        self._holder: subprocess.Popen[bytes] | None = None
+        self._reported = False
+
+    def hold(self, awake: bool) -> None:
+        if not awake:
+            self._release()
+        elif self._works and not self._holds():
+            self._take()
+
+    def _holds(self) -> bool:
+        return self._holder is not None and self._holder.poll() is None
+
+    def _take(self) -> None:
+        try:
+            self._holder = subprocess.Popen(
+                (*_CAFFEINATE, str(os.getpid())), stdin=subprocess.DEVNULL
+            )
+        except OSError:
+            if not self._reported:
+                _logger.exception("The computer may fall asleep while agents work")
+            self._reported = True
+        else:
+            self._reported = False
+
+    def _release(self) -> None:
+        if self._holder is not None:
+            self._holder.kill()
+            self._holder.wait()
+            self._holder = None
 
 
 def _completed(process: subprocess.Popen[str], stopped: Callable[[], bool]) -> Completed:

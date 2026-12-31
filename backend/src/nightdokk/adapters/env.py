@@ -1,5 +1,6 @@
 import os
 from collections.abc import Mapping
+from pathlib import Path
 
 from pydantic import TypeAdapter
 
@@ -15,6 +16,16 @@ def required(name: str) -> str:
     if not value:
         raise RuntimeError(f"{name} environment variable must be set")
     return value
+
+
+def load_project_folder_from_env(default: Path) -> Path:
+    value = os.environ.get("NIGHTDOKK_PROJECT_DIR")
+    if not value:
+        return default
+    folder = Path(value)
+    if not folder.is_absolute() or not folder.is_dir():
+        raise RuntimeError(f"NIGHTDOKK_PROJECT_DIR must be an existing absolute folder: {value}")
+    return folder.resolve()
 
 
 def load_feature_flags_from_env() -> FeatureFlags:

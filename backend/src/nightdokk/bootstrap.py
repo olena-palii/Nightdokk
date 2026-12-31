@@ -23,7 +23,7 @@ from nightdokk import __version__
 from nightdokk.adapters import env
 from nightdokk.adapters.clock import SystemClock
 from nightdokk.adapters.code_repository import GitCodeRepository
-from nightdokk.adapters.host import LocalHost
+from nightdokk.adapters.host import LocalHost, SleepGuard
 from nightdokk.adapters.lan import LinkSocket, NoHomeNetworkError, home_address, when_stdin_closes
 from nightdokk.adapters.podman import LocalPodmanNode, image_is_old
 from nightdokk.adapters.providers.antigravity import AntigravityProvider
@@ -61,7 +61,7 @@ from nightdokk.api.projects import build_projects_router
 from nightdokk.api.routes import build_api_router, create_fastapi_app
 from nightdokk.api.runs import build_runs_router
 from nightdokk.api.sessions import SessionApi, build_sessions_router
-from nightdokk.app.background import BackgroundLoop, Jobs
+from nightdokk.app.background import BackgroundLoop, Jobs, KeepAwake
 from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.catalog import CatalogService
 from nightdokk.app.health import HealthService
@@ -119,6 +119,7 @@ class SessionRuntime:
     update_command: installation.UpdateCommand | None = None
     image_is_old: Callable[[], bool] = lambda: False
     page_version: PageVersionReader | None = None
+    keep_awake: Callable[[bool], None] = lambda _: None
 
 
 @dataclass(frozen=True)
@@ -252,6 +253,7 @@ def _compose(
         policy=RetentionPolicy(backups=database.backups),
     )
     node = NodeWatch(execution)
+
     checks = local_checks.build(
         db,
         local_checks.CheckWiring(host, service.starts, runtime.image, node_id, home),
@@ -270,6 +272,7 @@ def _compose(
             remove_containers=cleanup.remove_finished,
             stop_containers=cleanup.stop_unneeded,
             carry_out_actions=service.waiting_actions.carry_out_waiting,
+            keep_awake=KeepAwake(sessions, node, runtime.keep_awake).tick,
         ),
     )
     project_service = ProjectService(projects=projects, vcs=host.vcs, clock=clock)
@@ -335,18 +338,8 @@ def _database_files_from_env() -> DatabaseFiles:
     return DatabaseFiles(path, Path(backups).resolve() if backups else None)
 
 
-def _project_folder_from_env() -> Path:
-    value = os.environ.get("NIGHTDOKK_PROJECT_DIR")
-    if not value:
-        return _CODE_FOLDER
-    folder = Path(value)
-    if not folder.is_absolute() or not folder.is_dir():
-        raise RuntimeError(f"NIGHTDOKK_PROJECT_DIR must be an existing absolute folder: {value}")
-    return folder.resolve()
-
-
 def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, SessionService]:
-    home = _project_folder_from_env()
+    home = env.load_project_folder_from_env(_CODE_FOLDER)
     database = _database_files_from_env()
     git_binary = shutil.which("git")
     if git_binary is None:
@@ -391,6 +384,7 @@ def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, Se
             else None,
             image_is_old=partial(image_is_old, podman, image, doctor.image_label(_CODE_FOLDER)),
             page_version=UpdateState.reader(os.environ, _CODE_FOLDER, home),
+            keep_awake=SleepGuard(sys.platform).hold,
         ),
     )
 
@@ -438,7 +432,7 @@ def _doctor(options: list[str]) -> int:
     parser.add_argument("--frontend-port", type=int, required=True)
     parser.add_argument("--json", action="store_true")
     arguments = parser.parse_args(options)
-    _project_folder_from_env()
+    env.load_project_folder_from_env(_CODE_FOLDER)
     database = _database_files_from_env()
     setup = doctor.DoctorSetup(
         database=database.path,
