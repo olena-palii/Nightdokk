@@ -5,7 +5,7 @@ from enum import StrEnum
 from typing import NamedTuple
 
 WORKING = frozenset({"provisioning", "running"})
-REST = frozenset({"paused", "paused by you", "failed", "cancelled"})
+REST = frozenset({"question", "limit", "paused", "failed", "cancelled"})
 LIVE = frozenset({"running", "created", "starting"})
 RAN = frozenset({"running", "stopped"})
 CHANGING = frozenset({"stop", "create", "start", "remove"})
@@ -21,6 +21,7 @@ CANCELLED_STAYS = "after a cancel nothing runs or starts until a new message"
 CANCEL_KEPT = "an accepted cancel always ends the session as cancelled"
 HANDED_ONCE = "a message is given to an agent at most once"
 CHANGED = "nobody acts on a session that changed meanwhile"
+BY_ITSELF = "an agent goes on by itself only after a pause for a limit"
 KEEPS = "a live session keeps its container"
 GIVEN_UP = "an action is never given up because Podman does not answer"
 DELIVERED = "an action is never given up after its message reached an agent"
@@ -44,6 +45,7 @@ class Rule(StrEnum):
     ARCHIVE_STAYS = "a cancel does not replace an archive"
     SAME_ACTION = "the executor saves a state only if the action is still the same"
     CHECK_BEFORE_CALL = "the executor creates or starts only if the action is still the same"
+    RESUME_A_LIMIT = "the system resumes only a session that waits for a limit"
     CHECK_STATE = "an action is saved only for the state it was decided on"
     CHECK_CONTAINER = "an action is saved only for the container it was decided on"
     STOP_FIRST = "the containers are stopped before the end is saved"
@@ -81,6 +83,7 @@ class Decision(NamedTuple):
     action: str = ""
     container: int = 0
     seen: str = "running"
+    by_itself: bool = False
 
 
 NOTHING, OVER = Decision(), Decision("over")
@@ -333,11 +336,11 @@ class Model:
             return
         status = s.status(s.saved)
         if status == "running":
-            for action in ("paused", "failed"):
+            for action in ("question", "limit", "failed"):
                 seen = s.decides("reader", Decision("write", action, s.saved))
                 yield Step(f"the reader reports from a live agent: {action}", seen, optional=True)
             return
-        for action in ("failed", "paused"):
+        for action in ("failed", "question", "limit"):
             seen = s.decides("reader", Decision("write", action, s.saved))
             if status in {"created", "creating", "starting"}:
                 seen = seen.breaks(NEVER_RAN)
@@ -345,14 +348,17 @@ class Model:
 
     def decides(self, s: State) -> Iterator[Step]:
         yield from self.reads(s)
-        for name, action in (("stop", "failed"), ("pause", "paused by you")):
+        for name, action in (("stop", "failed"), ("pause", "paused")):
             if getattr(s, name) == NOTHING and s.session == "running":
                 decided = s.decides(name, Decision("write", action, s.saved))
                 yield Step(f"a {name} is decided", decided, optional=True)
         if s.message == NOTHING and s.session in REST and s.launch < self.most_launches:
-            if s.session == "paused":
-                decided = s.decides("message", Decision("write", "run", s.saved, "paused"))
-                yield Step("an answer or a resume is decided", decided, optional=True)
+            if s.session == "question":
+                answer = Decision("write", "run", s.saved, s.session)
+                yield Step("a question is answered", s.decides("message", answer), optional=True)
+            if s.session == "limit" or not self.has(Rule.RESUME_A_LIMIT):
+                resume = Decision("write", "run", s.saved, s.session, by_itself=True)
+                yield Step("a resume is decided", s.decides("message", resume), optional=True)
             written = s.decides("message", Decision("write", "run", seen=ANY_REST))
             yield Step("an ordinary message is written", written, optional=True)
         for name in DECIDERS:
@@ -375,6 +381,8 @@ class Model:
         written = over._replace(action=decision.action, launch=launch)
         if decision.action == "run":
             written = written._replace(session="running", accepted=False)
+        if decision.by_itself and s.session != "limit":
+            written = written.breaks(BY_ITSELF)
         if not right_state or not right_container:
             written = written.breaks(CHANGED)
         yield Step(f"the {name} saves the action {decision.action}", written)
