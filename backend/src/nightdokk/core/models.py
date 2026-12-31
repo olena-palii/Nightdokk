@@ -233,8 +233,9 @@ class OrchestratorRun(DomainModel):
     updated_at: AwareDatetime
 
     @model_validator(mode="after")
-    def _failure_only_when_failed(self) -> "OrchestratorRun":
-        if self.failure is not None and self.state != OrchestratorRunState.FAILED:
+    def _failure_only_after_it_failed(self) -> "OrchestratorRun":
+        may_have_failed = (OrchestratorRunState.FAILED, OrchestratorRunState.CANCELLED)
+        if self.failure is not None and self.state not in may_have_failed:
             raise ValueError("failure must only be set when the run failed")
         return self
 

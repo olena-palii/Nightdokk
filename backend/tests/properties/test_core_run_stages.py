@@ -24,7 +24,7 @@ LIFECYCLE: dict[str, set[str]] = {
     "paused_limit": {"running", "waiting_input", "completed", "failed", "cancelled"},
     "waiting_input": {"running", "completed", "failed"},
     "completed": set(),
-    "failed": set(),
+    "failed": {"cancelled"},
     "cancelled": set(),
 }
 

@@ -118,6 +118,7 @@ Commits are not lost: the copy is deleted only after they are saved in your proj
 - You archive one session at a time.
 - Nothing is archived by itself, and nothing reminds you of old sessions.
 - Sessions of a run, blind tests and sessions started elsewhere have no Archive button.
+- To close a failed run, cancel it, and its sessions are archived.
 - Search looks only in the open tab, Active or Archived.
 - You cannot read a session for ever: each message is deleted after 90 days.
 

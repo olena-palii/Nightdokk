@@ -296,6 +296,21 @@ def _preview(client: TestClient, session_id: str) -> tuple[bool, bool | None]:
     return response.json()["stops_agent"], response.json()["uncommitted_changes"]
 
 
+def test_a_single_session_is_not_cancelled_as_a_run(
+    api: tuple[TestClient, FakeExecutionNode, str],
+) -> None:
+    client, execution, project_id = api
+    execution.lines = ["id\n", "wait\n"]
+    session_id = _start(client, project_id)
+    _wait_for(client, session_id, "waiting_input")
+
+    refused = client.post(f"/api/runs/{session_id}/cancel")
+
+    assert refused.status_code == 409
+    assert "POST /api/sessions/{id}/cancel" in refused.json()["detail"]
+    assert client.get(f"/api/runs/{session_id}").json()["state"] == "waiting_input"
+
+
 def _refuse(_: str) -> None:
     raise RuntimeError("podman stop failed")
 
