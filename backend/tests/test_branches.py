@@ -14,7 +14,12 @@ from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.retention import RetentionPolicy, RetentionService
 from nightdokk.app.session_turns import SessionTurns
 from nightdokk.core.forbidden import ENV_VAR
-from nightdokk.core.models import BranchFetchDone, BranchFetchFailed, Session
+from nightdokk.core.models import (
+    BranchFetchDone,
+    BranchFetchFailed,
+    BranchFetchOffBranch,
+    Session,
+)
 from support import (
     GIT,
     Lifecycle,
@@ -203,8 +208,8 @@ def test_retention_keeps_workspace_with_commits_on_another_branch(harness: Harne
     harness.retention.run()
 
     result = harness.stored().branch_fetch
-    assert isinstance(result, BranchFetchFailed)
-    assert "refs/heads/feature" in result.error
+    assert isinstance(result, BranchFetchOffBranch)
+    assert "refs/heads/feature" in result.report
     assert harness.branch_heads() == [harness.commit]
     assert git(harness.workspace, "rev-parse", "feature") == stray
 

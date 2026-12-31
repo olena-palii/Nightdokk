@@ -13,6 +13,7 @@ from nightdokk.core.ports import BackupFailedError, RetentionRepositoryPort
 _DAILY = re.compile(r"daily-(\d{4}-\d{2}-\d{2})\.db")
 _WEEKLY = re.compile(r"weekly-\d{4}-W\d{2}\.db")
 _WORKSPACE_TTL = timedelta(days=7)
+_SAFE = ("fetched", "up_to_date")
 
 
 @dataclass(frozen=True)
@@ -114,9 +115,9 @@ class RetentionService:
 
     def _commits_are_safe(self, session: Session) -> bool:
         fetch = session.branch_fetch
-        if fetch is None or fetch.kind in ("failed", "no_workspace", "forbidden_mention"):
+        if fetch is None or fetch.kind not in _SAFE:
             fetch = self._branches.fetch(session)
-        return fetch is not None and fetch.kind in ("fetched", "up_to_date")
+        return fetch is not None and fetch.kind in _SAFE
 
     def _rotate(
         self, name: str, pattern: re.Pattern[str], keep: int, *, refresh: bool = False

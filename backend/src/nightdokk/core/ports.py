@@ -70,6 +70,10 @@ class VcsError(RuntimeError):
     pass
 
 
+class OffBranchError(RuntimeError):
+    pass
+
+
 class UpdateCommandError(RuntimeError):
     pass
 

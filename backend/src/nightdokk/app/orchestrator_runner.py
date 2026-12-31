@@ -20,6 +20,7 @@ from nightdokk.core.models import (
     BranchFetch,
     BranchFetchFailed,
     BranchFetchFailedReason,
+    BranchFetchOffBranch,
     BranchFetchRefused,
     ConfigSnapshot,
     LaunchFailedReason,
@@ -46,6 +47,7 @@ from nightdokk.core.run_capacity import free_places
 from nightdokk.core.run_stages import (
     MAX_WORK_ROUNDS,
     WorkOutcome,
+    off_branch_prompt,
     refused_prompt,
     rework_prompt,
     transition_run,
@@ -393,20 +395,23 @@ class OrchestratorRunner:
         if isinstance(fetch, BranchFetchFailed):
             failure = BranchFetchFailedReason(step_id=step_id, error=fetch.error)
             return self._state(run, OrchestratorRunState.FAILED, step_id, failure)
-        if isinstance(fetch, BranchFetchRefused):
-            return self._send_back(run, step_id, fetch.report) if handed_over else None
+        if isinstance(fetch, (BranchFetchRefused, BranchFetchOffBranch)):
+            return self._send_back(run, step_id, fetch) if handed_over else None
         if fetch.head is not None:
             self._runs.record_head(run.id, fetch.head, handed_over=handed_over)
         return None
 
-    def _send_back(self, run: OrchestratorRun, step_id: str, report: str) -> OrchestratorRun:
+    def _send_back(
+        self, run: OrchestratorRun, step_id: str, fetch: BranchFetchRefused | BranchFetchOffBranch
+    ) -> OrchestratorRun:
         attempts = self._runs.step_sessions(run.id)
-        exhausted = self._exhausted(run, attempts, step_id, "forbidden_mention")
+        exhausted = self._exhausted(run, attempts, step_id, fetch.kind)
         if exhausted is not None:
             return exhausted
         spec = read_profile(self._snapshots, run.snapshot_id)
         step = next(step for step in spec.steps if step.id == step_id)
-        prompt = refused_prompt(step.prompt, report)
+        explain = refused_prompt if isinstance(fetch, BranchFetchRefused) else off_branch_prompt
+        prompt = explain(step.prompt, fetch.report)
         return self._hand_on(run, spec, step.validated_copy(prompt=prompt), attempts[-1])
 
     def _exhausted(

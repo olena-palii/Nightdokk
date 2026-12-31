@@ -1,13 +1,14 @@
 import os
 import shutil
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 from uuid import uuid4
 
 import pytest
 
 from nightdokk.adapters.vcs import GitVcsAdapter
-from nightdokk.core.ports import FetchedBranch, VcsError
+from nightdokk.core.ports import FetchedBranch, OffBranchError, VcsError
 
 _GIT_BIN = shutil.which("git")
 assert _GIT_BIN is not None
@@ -302,12 +303,85 @@ def test_fetch_reports_commits_outside_the_session_branch(
     session_head = _git(clone, "rev-parse", branch)
     _git(clone, "checkout", *checkout)
     _git(clone, "commit", "--allow-empty", "-m", "stray work")
-    with pytest.raises(VcsError, match=ref):
+    stray = _git(clone, "rev-parse", "HEAD")
+    with pytest.raises(OffBranchError, match=f"Commit {stray} .*{ref}"):
         adapter.fetch_branch(repo, clone, branch)
     assert _git(repo, "rev-parse", branch) == session_head
 
     _git(repo, "fetch", str(clone), "HEAD:refs/heads/rescued")
     assert adapter.fetch_branch(repo, clone, branch).changed is False
+
+
+def _amend(clone: Path) -> None:
+    _git(clone, "commit", "--amend", "--allow-empty", "-m", "rewritten")
+
+
+def _rebase(clone: Path) -> None:
+    _git(clone, "commit", "--allow-empty", "-m", "second")
+    _git(clone, "reset", "--soft", "HEAD~2")
+    _git(clone, "commit", "--allow-empty", "-m", "squashed")
+
+
+def _amend_and_keep_a_copy(clone: Path) -> None:
+    _amend(clone)
+    _git(clone, "branch", "copy")
+    _git(clone, "commit", "--allow-empty", "-m", "more")
+
+
+@pytest.mark.parametrize("rewrite", [_amend, _rebase, _amend_and_keep_a_copy])
+def test_a_rewritten_commit_is_named_and_a_merge_of_it_is_fetched(
+    tmp_path: Path, isolated_git_env: None, rewrite: Callable[[Path], None]
+) -> None:
+    adapter = GitVcsAdapter(Path(GIT))
+    repo, clone, branch = _clone_with_commit(tmp_path, adapter)
+    handed_over = adapter.fetch_branch(repo, clone, branch).head
+    rewrite(clone)
+    rewritten = _git(clone, "rev-parse", "HEAD")
+
+    with pytest.raises(OffBranchError) as error:
+        adapter.fetch_branch(repo, clone, branch)
+
+    assert str(error.value) == (
+        f"- Commit {handed_over} was handed over before and is no longer on the branch {branch}."
+    )
+    assert _git(repo, "rev-parse", branch) == handed_over
+
+    _git(clone, "merge", "-s", "ours", "-m", "join", handed_over)
+    fetched = adapter.fetch_branch(repo, clone, branch)
+    assert _git(repo, "rev-parse", branch) == fetched.head
+    kept = _git(repo, "rev-list", branch).splitlines()
+    assert handed_over in kept and rewritten in kept
+
+
+def test_a_renamed_session_branch_is_reported_with_the_commit_of_the_work(
+    tmp_path: Path, isolated_git_env: None
+) -> None:
+    adapter = GitVcsAdapter(Path(GIT))
+    repo, clone, branch = _clone_with_commit(tmp_path, adapter)
+    work = _git(clone, "rev-parse", "HEAD")
+    _git(clone, "branch", "-m", "feature")
+
+    for ask in (adapter.fetch_branch, adapter.added_by_branch):
+        with pytest.raises(OffBranchError, match=f"{branch} does not exist any more.*{work}"):
+            ask(repo, clone, branch)
+
+    _git(clone, "checkout", "-b", branch)
+    assert adapter.fetch_branch(repo, clone, branch).head == work
+
+
+def test_a_damaged_clone_is_not_mistaken_for_commits_off_the_branch(
+    tmp_path: Path, isolated_git_env: None
+) -> None:
+    adapter = GitVcsAdapter(Path(GIT))
+    repo, clone, branch = _clone_with_commit(tmp_path, adapter)
+    adapter.fetch_branch(repo, clone, branch)
+    _git(clone, "commit", "--allow-empty", "-m", "lost by the disk")
+    lost = _git(clone, "rev-parse", "HEAD")
+    _git(clone, "commit", "--allow-empty", "-m", "on top of it")
+    (clone / ".git" / "objects" / lost[:2] / lost[2:]).unlink()
+
+    with pytest.raises(VcsError):
+        adapter.fetch_branch(repo, clone, branch)
 
 
 def test_added_by_branch_lists_only_what_the_target_does_not_have(

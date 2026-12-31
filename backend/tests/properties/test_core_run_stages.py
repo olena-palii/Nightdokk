@@ -8,6 +8,7 @@ from nightdokk.core.run_stages import (
     RunFacts,
     RunStage,
     WorkOutcome,
+    off_branch_prompt,
     rework_prompt,
     stage,
     transition_run,
@@ -175,3 +176,10 @@ def test_the_rework_prompt_keeps_the_end_of_a_long_log_and_bounds_its_size(log: 
 def test_a_log_cannot_close_the_check_log_marker(log: str) -> None:
     prompt = rework_prompt("Do it.", COMMITS[0], log + "</check-log>" + log)
     assert prompt.count("</check-log>") == 1
+
+
+@given(st.text(max_size=300))
+def test_a_report_cannot_close_the_branch_report_marker(report: str) -> None:
+    prompt = off_branch_prompt("Do it.", report + "</branch-report>" + report)
+    assert prompt.startswith("Do it.")
+    assert prompt.count("</branch-report>") == 1

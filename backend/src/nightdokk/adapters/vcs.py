@@ -13,6 +13,7 @@ from nightdokk.core.ports import (
     BranchAdditions,
     BranchMovedError,
     FetchedBranch,
+    OffBranchError,
     VcsError,
 )
 
@@ -69,6 +70,37 @@ def _branch_tips(clone: CloneGit) -> dict[str, str]:
         if ref == "HEAD" or ref.startswith("refs/heads/"):
             tips[ref] = sha
     return tips
+
+
+def _tip_of(tips: dict[str, str], branch_name: str, source_clone: Path) -> str:
+    tip = tips.get(f"refs/heads/{branch_name}")
+    if tip is not None:
+        return tip
+    if "HEAD" in tips:
+        raise OffBranchError(
+            f"- The branch {branch_name} does not exist any more. "
+            f"The work that is checked out is commit {tips['HEAD']}."
+        )
+    raise VcsError(f"Branch {branch_name} does not exist in {source_clone}")
+
+
+def _require_readable_history(clone: CloneGit, tip: str, known: str) -> None:
+    clone.run("log", ["--format=%H", tip, "--not", known])
+
+
+def _has_more_than(clone: CloneGit, commit: str, tip: str) -> bool:
+    _require_readable_history(clone, tip, commit)
+    return bool(clone.run("log", ["-1", "--format=%H", commit, "--not", tip]).strip())
+
+
+def _outside_report(branch_name: str, outside: dict[str, str]) -> list[str]:
+    places: dict[str, list[str]] = {}
+    for ref, sha in outside.items():
+        places.setdefault(sha, []).append(ref)
+    return [
+        f"- Commit {sha} ({', '.join(refs)}) is not on the branch {branch_name}."
+        for sha, refs in places.items()
+    ]
 
 
 _SEEN = "refs/seen/*"
@@ -214,13 +246,13 @@ class GitVcsAdapter:
     ) -> FetchedBranch:
         with self._git.agent_clone(source_clone) as clone:
             tips = _branch_tips(clone)
+            tip = _tip_of(tips, branch_name, source_clone)
             branch_ref = f"refs/heads/{branch_name}"
-            if branch_ref not in tips:
-                raise VcsError(f"Branch {branch_name} does not exist in {source_clone}")
-            if checked not in (None, tips[branch_ref]):
+            if checked not in (None, tip):
                 raise BranchMovedError(f"Branch {branch_name} changed after it was checked")
-            changed = not self._has_commit(target_repo, tips[branch_ref])
-            if changed:
+            changed = not self._has_commit(target_repo, tip)
+            dropped = self._dropped_commit(target_repo, clone, branch_ref, tip) if changed else None
+            if changed and dropped is None:
                 self._run(
                     [
                         "fetch",
@@ -229,25 +261,45 @@ class GitVcsAdapter:
                         "--no-recurse-submodules",
                         "--no-write-fetch-head",
                         str(clone.repository),
-                        f"{tips[branch_ref]}:{branch_ref}",
+                        f"{tip}:{branch_ref}",
                     ],
                     target_repo,
                 )
-        missing = [ref for ref, sha in tips.items() if not self._has_commit(target_repo, sha)]
-        if missing:
+            missing = {
+                ref: sha for ref, sha in tips.items() if not self._has_commit(target_repo, sha)
+            }
+            outside = {ref: sha for ref, sha in missing.items() if _has_more_than(clone, sha, tip)}
+        if dropped is None and len(outside) < len(missing):
             raise VcsError(
-                f"{source_clone} has commits outside {branch_name} that were not fetched: "
-                f"{', '.join(missing)}"
+                f"{source_clone} has commits that were not fetched: {', '.join(missing)}"
             )
-        return FetchedBranch(changed=changed, head=tips[branch_ref])
+        report = _outside_report(branch_name, outside)
+        if dropped is not None:
+            report.insert(
+                0,
+                f"- Commit {dropped} was handed over before and is no longer on the branch "
+                f"{branch_name}.",
+            )
+        if report:
+            raise OffBranchError("\n".join(report))
+        return FetchedBranch(changed=changed, head=tip)
+
+    def _dropped_commit(
+        self, target_repo: Path, clone: CloneGit, branch_ref: str, tip: str
+    ) -> str | None:
+        fetched = self._run(["for-each-ref", "--format=%(objectname)", branch_ref], target_repo)
+        handed_over = fetched.strip()
+        try:
+            dropped = bool(handed_over) and _has_more_than(clone, handed_over, tip)
+        except VcsError:
+            return None
+        return handed_over if dropped else None
 
     def added_by_branch(
         self, target_repo: Path, source_clone: Path, branch_name: str
     ) -> BranchAdditions:
         with self._git.agent_clone(source_clone) as clone:
-            tip = _branch_tips(clone).get(f"refs/heads/{branch_name}")
-            if tip is None:
-                raise VcsError(f"Branch {branch_name} does not exist in {source_clone}")
+            tip = _tip_of(_branch_tips(clone), branch_name, source_clone)
             if self._has_commit(target_repo, tip):
                 return BranchAdditions(tip, ())
             with TemporaryDirectory(prefix="nightdokk-quarantine-") as directory:

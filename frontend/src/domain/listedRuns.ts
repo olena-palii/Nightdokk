@@ -50,11 +50,17 @@ export function listedStages(run: Pick<ListedRun, 'stage' | 'state' | 'reason'>)
   });
 }
 
+const STILL_WRONG = {
+  checks: 'failed its checks',
+  forbidden_mention: 'had a forbidden mention in its commits',
+  off_branch: 'had commits outside its branch',
+};
+
 const STEP_FAILURES = {
   step_failed: () => 'failed',
   retries_exhausted: () => 'failed after its retries',
-  rounds_exhausted: ({ cause, rounds }: Extract<ListedReason, { kind: 'rounds_exhausted' }>) =>
-    `still ${cause === 'forbidden_mention' ? 'had a forbidden mention in its commits' : 'failed its checks'} after ${String(rounds)} rounds`,
+  rounds_exhausted: ({ cause = 'checks', rounds }: Extract<ListedReason, { kind: 'rounds_exhausted' }>) =>
+    `still ${STILL_WRONG[cause]} after ${String(rounds)} rounds`,
   launch_failed: ({ error }: { error: string }) => `could not start: ${error}`,
   branch_fetch_failed: ({ error }: { error: string }) => `finished, but its commits could not be fetched: ${error}`,
 };

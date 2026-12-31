@@ -16,7 +16,7 @@ export type ListedReason =
   | { kind: 'session_failed'; error: string | null }
   | { kind: 'profile_unreadable'; error: string }
   | { kind: 'step_failed' | 'retries_exhausted'; step_id: string }
-  | { kind: 'rounds_exhausted'; step_id: string; rounds: number; cause?: 'checks' | 'forbidden_mention' }
+  | { kind: 'rounds_exhausted'; step_id: string; rounds: number; cause?: 'checks' | 'forbidden_mention' | 'off_branch' }
   | { kind: 'launch_failed' | 'branch_fetch_failed'; step_id: string; error: string };
 
 export interface OpenQuestion {

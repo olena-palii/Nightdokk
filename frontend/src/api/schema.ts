@@ -593,6 +593,11 @@ export interface components {
       kind: 'branch_fetch_failed';
       step_id: string;
     };
+    BranchFetchOffBranch: {
+      at: string;
+      kind: 'off_branch';
+      report: string;
+    };
     BranchFetchRefused: {
       at: string;
       kind: 'forbidden_mention';
@@ -856,7 +861,7 @@ export interface components {
       resume_at: string;
     };
     RoundsExhaustedReason: {
-      cause: 'checks' | 'forbidden_mention';
+      cause: 'checks' | 'forbidden_mention' | 'off_branch';
       kind: 'rounds_exhausted';
       rounds: number;
       step_id: string;
@@ -871,6 +876,7 @@ export interface components {
             | components['schemas']['BranchFetchDone']
             | components['schemas']['BranchFetchFailed']
             | components['schemas']['BranchFetchRefused']
+            | components['schemas']['BranchFetchOffBranch']
           )
         | null;
       branch_name: string;

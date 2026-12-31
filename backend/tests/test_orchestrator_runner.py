@@ -553,9 +553,10 @@ def test_run_fails_when_a_steps_commits_cannot_be_fetched(
     execution = FakeExecutionNode()
     direct = start_direct_run(lifecycle[0], stored_session, execution, pipeline)
     workspace = execution.launched[0].workspace
-    git(workspace, "checkout", "-b", "stray")
-    git(workspace, "commit", "--allow-empty", "-m", "off the run branch")
+    git(workspace, "commit", "--allow-empty", "-m", "the work")
     direct.finish_first(execution)
+    repo = SqliteProjectRepository(stored_session[0]).get_project(stored_session[1].project_id)
+    (repo.repo_path / ".git").rename(repo.repo_path / "unavailable")
 
     direct.runner.tick()
 

@@ -132,8 +132,15 @@ class BranchFetchRefused(DomainModel):
     report: str
 
 
+class BranchFetchOffBranch(DomainModel):
+    kind: Literal["off_branch"] = "off_branch"
+    at: AwareDatetime
+    report: str
+
+
 BranchFetch = Annotated[
-    BranchFetchDone | BranchFetchFailed | BranchFetchRefused, Field(discriminator="kind")
+    BranchFetchDone | BranchFetchFailed | BranchFetchRefused | BranchFetchOffBranch,
+    Field(discriminator="kind"),
 ]
 
 
@@ -198,7 +205,7 @@ class ProfileUnreadableReason(DomainModel):
     error: str
 
 
-RoundsCause = Literal["checks", "forbidden_mention"]
+RoundsCause = Literal["checks", "forbidden_mention", "off_branch"]
 
 
 class RoundsExhaustedReason(DomainModel):

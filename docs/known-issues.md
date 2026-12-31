@@ -50,6 +50,7 @@ Last checked against the code: 2026-12-22.
 | A refused-hosts summary is lost if the proxy is killed instead of stopped, for example by memory; the session then changes state without a `network_blocked` event. | `adapters/podman.py` | – |
 | Debian packages in the session image are not pinned, so two builds can hold different versions of Git, Python, or Mesa. | `containers/Containerfile` | – |
 | Git on an agent's clone ignores your global config, so files that need a filter of yours, such as Git LFS, would show as changed. | `adapters/git.py` | `run-diff` |
+| A run still fails, instead of going back to the agent, when the agent rewrites a fetched commit and also removes the old one from its clone (`git gc --prune=now`): without it, Nightdokk cannot tell a rewrite from a commit you added to the run's branch yourself. The clone is kept. | `_dropped_commit` in `adapters/vcs.py` | – |
 | Any Git failure while looking for a fetched commit counts as "the commit is missing", because Git reports an unknown object as an error. | `_has_commit` in `adapters/vcs.py` | – |
 
 ## Frontend

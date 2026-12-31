@@ -19,6 +19,7 @@ from nightdokk.core.models import (
     BranchFetch,
     BranchFetchDone,
     BranchFetchFailed,
+    BranchFetchOffBranch,
     BranchFetchRefused,
     Session,
 )
@@ -26,6 +27,7 @@ from nightdokk.core.ports import (
     BranchMovedError,
     ContainerNotStoppedError,
     NodeUnavailableError,
+    OffBranchError,
     SessionIsClosingError,
 )
 
@@ -82,6 +84,9 @@ class BranchFetcher:
         except BranchMovedError as exc:
             _logger.warning("The branch fetch of session %s starts again: %s", session.id, exc)
             return None
+        except OffBranchError as exc:
+            _logger.warning("Session %s left commits off its branch: %s", session.id, exc)
+            result = BranchFetchOffBranch(at=self._clock.now(), report=str(exc))
         except (OSError, RuntimeError, ValueError) as exc:
             if not self._execution.is_available():
                 self._report_wait(session, exc)
