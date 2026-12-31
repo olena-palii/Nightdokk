@@ -431,6 +431,44 @@ def test_a_clone_with_a_missing_object_is_damaged_and_not_off_the_branch(
     assert _git(repo, "rev-parse", branch) == handed_over
 
 
+@pytest.mark.parametrize("lost", ["HEAD^{tree}", "HEAD:handed.txt"])
+@pytest.mark.parametrize("leave", [_rewritten, _on_own_branch, _renamed])
+def test_an_object_that_only_the_project_still_has_counts_as_missing(
+    tmp_path: Path, isolated_git_env: None, leave: Callable[[Path, str], None], lost: str
+) -> None:
+    adapter = GitVcsAdapter(Path(GIT))
+    repo, clone, branch = _clone_with_commit(tmp_path, adapter)
+    _commit_file(clone, "handed.txt")
+    handed_over = adapter.fetch_branch(repo, clone, branch).head
+    missing = _git(clone, "rev-parse", lost)
+    leave(clone, branch)
+    _git(clone, "commit", "--allow-empty", "-m", "more")
+    (clone / ".git" / "objects" / missing[:2] / missing[2:]).unlink()
+
+    with pytest.raises(VcsError):
+        adapter.fetch_branch(repo, clone, branch)
+    assert _git(repo, "rev-parse", branch) == handed_over
+
+
+@pytest.mark.parametrize("leave", [_rewritten, _on_own_branch, _renamed])
+def test_your_commit_on_the_session_branch_fails_the_fetch_however_the_agent_left_it(
+    tmp_path: Path, isolated_git_env: None, leave: Callable[[Path, str], None]
+) -> None:
+    adapter = GitVcsAdapter(Path(GIT))
+    repo, clone, branch = _clone_with_commit(tmp_path, adapter)
+    adapter.fetch_branch(repo, clone, branch)
+    _git(repo, "checkout", branch)
+    _git(repo, "commit", "--allow-empty", "-m", "yours")
+    yours = _git(repo, "rev-parse", "HEAD")
+    _git(repo, "checkout", "main")
+    leave(clone, branch)
+    _git(clone, "commit", "--allow-empty", "-m", "more")
+
+    with pytest.raises(VcsError):
+        adapter.fetch_branch(repo, clone, branch)
+    assert _git(repo, "rev-parse", branch) == yours
+
+
 def test_added_by_branch_lists_only_what_the_target_does_not_have(
     tmp_path: Path, isolated_git_env: None
 ) -> None:
