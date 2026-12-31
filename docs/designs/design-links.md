@@ -56,8 +56,8 @@ When you open a task, you see which design it carries out. When you open a desig
 3. A board has at most one manager.
 4. A manager leads at most one board.
 5. A closed design gets no new story.
-6. The system never links, implements or cancels a design by itself.
-7. Finished work stays in the plan of the manager who led it.
+6. Only you or the manager choose the design of a story, implement a design or cancel it.
+7. A finished task is in the plan of the manager who led the board when it was finished.
 
 ## Out of scope
 
