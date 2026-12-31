@@ -16,17 +16,19 @@ You can split any ticket, change its type at any time, and see why it has its st
 - Only a story is a lane on the board. A part of a task is a card in the lane of the nearest story above it, and names its parent.
 - A ticket can depend on tickets of other boards of the same project.
 
+How a ticket gets parts, and what its status is then, is a [design of its own](./ticket-parts.md).
+
 ### Status
 
-The columns stay Backlog, Ready, Doing, Review and Done.
+The columns stay Waiting, Ready, Doing, Review and Done.
 
-- **Backlog and Ready** are computed. A ticket that nobody started is in Backlog while something blocks it, and in Ready when nothing does. A blocked ticket that nobody started cannot be started or moved to Doing, Review or Done, except to close it as "Won't do". To start it earlier, remove the dependency.
+- **Waiting and Ready** are computed. A ticket that nobody started is in Waiting while something blocks it, and in Ready when nothing does. A blocked ticket that nobody started cannot be started or moved to Doing, Review or Done, except to close it as "Won't do". To start it earlier, remove the dependency.
 - **A blocker** is a ticket that this one waits for and that is not Done, or was closed as "Won't do". A Done ticket blocks nobody, also when something it waited for was opened again.
 - **Parts wait for the blockers of their parent**, at every level.
-- **A ticket with an agent** follows its run. It is Doing from the start of the run, also while the coordinator plans, so that nobody starts it twice. It is Done only when the run succeeded and its pull request is merged. A failed or cancelled run puts it back in Ready, or in Backlog if something blocks it.
-- **A ticket with parts** has no status of its own. It is Doing once a part was started or closed, and Review when all parts are closed. Then you or the manager close it, because parts may still be missing. Before that it is Ready if any part is Ready, and Backlog otherwise.
+- **A ticket with an agent** follows its run. It is Doing from the start of the run, also while the coordinator plans, so that nobody starts it twice. It is Done only when the run succeeded and its pull request is merged. A failed or cancelled run puts it back in Ready, or in Waiting if something blocks it.
+- **A ticket with parts** has no status of its own. It is Doing once a part was started or closed, and Review when all parts are closed. Then you or the manager close it, because parts may still be missing. Before that it is Ready if any part is Ready, and Waiting otherwise.
 - **Adding a part to a closed ticket** keeps it closed if the part is closed. If not, every closed ticket above the part opens again. The same happens when a closed part is opened again. A part that is no longer needed can be taken out or closed as "Won't do".
-- **Taking the last part out** gives the ticket a status of its own again. A closed ticket stays closed, and any other is in Backlog or Ready.
+- **Taking the last part out** gives the ticket a status of its own again. A closed ticket stays closed, and any other is in Waiting or Ready.
 - **A blocker added to a ticket in Doing or Review** does not stop the work, which can still be finished. The card shows it as blocked.
 
 ### Agents
@@ -45,7 +47,7 @@ The card shows the label only when it changes what you do next:
 
 | Column | Label | What follows |
 |---|---|---|
-| Backlog | Waits for ND-7 | Nothing to do until ND-7 is done |
+| Waiting | Waits for ND-7 | Nothing to do until ND-7 is done |
 | Ready | Run failed | The run stays linked, so it can go on with the same branch. The manager tries again or asks you |
 | Ready | Cancelled by you | The manager does not start it again until you allow it |
 | Review | All parts done | Close it, or add the missing part |
@@ -106,7 +108,7 @@ Links:
 Statuses:
 
 7. A ticket without parts that is in Ready has no blocker. Blockers on other boards, on archived boards, and of any ticket above it count too.
-8. A ticket without parts that is in Backlog has a blocker.
+8. A ticket without parts that is in Waiting has a blocker.
 9. An open ticket with parts has the status that follows from its parts.
 10. A Done ticket has no open part at any level.
 
@@ -114,7 +116,7 @@ Status reasons:
 
 11. The status reason of a Done ticket is "Merged", "Closed by you", "Closed by the manager" or "Won't do". So it is never "Run failed" or "Cancelled by you".
 12. A ticket with the status reason "Merged" has a merged pull request.
-13. A ticket with the status reason "Run failed" or "Cancelled by you" is in Backlog or Ready.
+13. A ticket with the status reason "Run failed" or "Cancelled by you" is in Waiting or Ready.
 14. "Waits for" on a ticket names exactly its current blockers.
 
 Agents:
@@ -136,7 +138,7 @@ Plan:
 23. **Done** lists only tickets in Done.
 24. **In progress** lists only tickets in Doing or Review.
 25. **Can start** lists only tickets in Ready.
-26. **Next** lists only tickets in Backlog.
+26. **Next** lists only tickets in Waiting.
 27. A ticket in a step of **Next** stands in a later step than every ticket there that it waits for.
 
 Progress:
@@ -161,7 +163,7 @@ Progress:
 - A ticket moves to Ready when its last blocker is done, also when the blocker is on another board
 - A cancelled run puts a ticket without blockers in Ready with the label "Cancelled by you"
 - A manager does not start a ticket "Cancelled by you" until you allow it
-- A blocked ticket that nobody started cannot be dragged out of Backlog
+- A blocked ticket that nobody started cannot be dragged out of Waiting
 - Opening a part again opens every closed ticket above it
 - The timeline shows a blocker from another board with the name of that board
 - Every entry in the history shows its time, both statuses, author and reason

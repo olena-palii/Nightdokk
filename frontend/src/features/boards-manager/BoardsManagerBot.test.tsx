@@ -61,6 +61,25 @@ describe('BoardsManagerBot', () => {
     expect(screen.getByLabelText('Ask Run reliability · Manager')).toBeVisible();
   });
 
+  it('splits a ticket by its key, and leaves one with an agent as it is', () => {
+    render(
+      <PrototypeStoreProvider>
+        <BoardsManagerBot activeBoardId="brd-1" defaultOpen />
+        <AddedTasks />
+      </PrototypeStoreProvider>,
+    );
+    const ask = (value: string) => {
+      fireEvent.change(screen.getByLabelText('Ask Run reliability · Manager'), { target: { value } });
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    };
+    ask('split ND-6: Audit contrast tokens');
+    expect(screen.getByText(/^ND-6 has an agent/)).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Added tasks' })).toBeEmptyDOMElement();
+    ask('split nd-11: Audit contrast tokens');
+    expect(screen.getByText(/as a part of ND-11/)).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Added tasks' })).toHaveTextContent(/^tsk-7$/);
+  });
+
   it('talks to the manager of the board, each with its own conversation', () => {
     const board = (id: string) => (
       <PrototypeStoreProvider>

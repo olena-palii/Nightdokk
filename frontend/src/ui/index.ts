@@ -67,7 +67,7 @@ export {
   /** @galleryOnly */
   type StageTrackItem,
 } from './StageTrack';
-export { StageBar } from './StageBar';
+export { StageBar, type StageBarProps } from './StageBar';
 export { Switch, type SwitchProps } from './Switch';
 export {
   Table,
