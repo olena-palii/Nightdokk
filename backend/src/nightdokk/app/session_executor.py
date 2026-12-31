@@ -89,7 +89,7 @@ class SessionExecutor:
             self._turns.withdraw(cancel)
 
     def end(self, session_id: UUID, error: str | Stopped, still: Still) -> Session:
-        with self._turns.turn_unless_cancelled(session_id, AN_END) as free:
+        with self._turns.turn_of_a_stop(session_id) as free:
             with self._sessions.stream_transaction():
                 session = self._sessions.get_session(session_id)
                 if not free or not still(session):
@@ -115,7 +115,7 @@ class SessionExecutor:
         clean_up: Callable[[], object],
         save: Callable[[Session], Session],
     ) -> Session:
-        with self._turns.turn_unless_cancelled(session_id, ANYTHING) as free:
+        with self._turns.turn_of_a_report(session_id) as free:
             session = self._sessions.get_session(session_id)
             if not free or not still(session):
                 return session

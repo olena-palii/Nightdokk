@@ -31,6 +31,7 @@ class SessionTurns:
     def __init__(self) -> None:
         self._holders: dict[UUID, Turn] = {}
         self._cancels: list[Cancel] = []
+        self._reports: list[UUID] = []
         self._changed = Condition()
 
     def is_cancelled(self, session_id: UUID) -> bool:
@@ -89,12 +90,13 @@ class SessionTurns:
             yield True
 
     @contextmanager
-    def turn_unless_cancelled(self, session_id: UUID, outlasts: Outlasts) -> Generator[bool]:
-        def ready() -> bool:
-            return session_id not in self._holders or self.is_cancelled(session_id)
-
+    def _turn_unless_cancelled(
+        self, session_id: UUID, ready: Callable[[], bool], outlasts: Outlasts
+    ) -> Generator[bool]:
         with self._changed:
-            self.wait_for_turn(session_id, ready, outlasts)
+            self.wait_for_turn(
+                session_id, lambda: self.is_cancelled(session_id) or ready(), outlasts
+            )
             cancelled = self.is_cancelled(session_id)
             if not cancelled:
                 self._holders[session_id] = Turn.END
@@ -103,6 +105,36 @@ class SessionTurns:
             return
         with self.holding(session_id):
             yield True
+
+    @contextmanager
+    def _reporting(self, session_id: UUID) -> Generator[None]:
+        with self._changed:
+            self._reports.append(session_id)
+        try:
+            yield
+        finally:
+            with self._changed:
+                self._reports.remove(session_id)
+                self._changed.notify_all()
+
+    @contextmanager
+    def turn_of_a_report(self, session_id: UUID) -> Generator[bool]:
+        def ready() -> bool:
+            return session_id not in self._holders
+
+        with (
+            self._reporting(session_id),
+            self._turn_unless_cancelled(session_id, ready, ANYTHING) as free,
+        ):
+            yield free
+
+    @contextmanager
+    def turn_of_a_stop(self, session_id: UUID) -> Generator[bool]:
+        def ready() -> bool:
+            return session_id not in self._holders and session_id not in self._reports
+
+        with self._turn_unless_cancelled(session_id, ready, AN_END) as free:
+            yield free
 
     def ask(self, cancel: Cancel) -> None:
         with self._changed:

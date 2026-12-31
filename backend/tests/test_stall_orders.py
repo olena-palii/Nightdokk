@@ -1,10 +1,15 @@
+from collections.abc import Callable
 from contextlib import suppress
-from threading import Thread
+from threading import Event, Thread, current_thread
+from uuid import UUID
 
 import pytest
 
+from nightdokk.app import session_turns
+from nightdokk.app.session_turns import Outlasts, SessionTurns
 from nightdokk.app.sessions import SessionService
 from nightdokk.core.models import Session, StopKind
+from nightdokk.core.ports import NodeUnavailableError
 from nightdokk.core.state_machine import SessionState
 from support import Lifecycle
 
@@ -77,3 +82,47 @@ def test_no_tool_call_is_saved_while_a_stalled_session_is_being_stopped(
 
     assert service.stop(session.id, StopKind.STALLED).state is SessionState.FAILED
     assert _tool_calls(service, session) == 0
+
+
+def test_a_finished_turn_that_waits_for_a_cleanup_is_saved_before_a_stall_check(
+    lifecycle: Lifecycle, reader: Thread, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    execution.lines = ["id\n", "done\n"]
+    monkeypatch.setattr(session_turns, "LAUNCH_WAIT_SECONDS", 0.3)
+    wait = SessionTurns.wait_for_turn
+    cleaned = Event()
+
+    def stop_stalled() -> None:
+        with suppress(NodeUnavailableError):
+            service.stop(session.id, StopKind.STALLED)
+
+    stop = Thread(target=stop_stalled)
+    waiting = {stop: Event(), reader: Event()}
+
+    def let_the_stop_wake_first(
+        turns: SessionTurns, session_id: UUID, ready: Callable[[], bool], outlasts: Outlasts
+    ) -> None:
+        checks: list[bool] = []
+
+        def ready_later() -> bool:
+            if current_thread() is reader and cleaned.is_set() and not checks:
+                checks.append(ready())
+                return False
+            return ready()
+
+        waiting[current_thread()].set()
+        wait(turns, session_id, ready_later, outlasts)
+
+    def clean_up(_: Session) -> None:
+        for other, waits in waiting.items():
+            other.start()
+            assert waits.wait(5)
+        cleaned.set()
+
+    monkeypatch.setattr(SessionTurns, "wait_for_turn", let_the_stop_wake_first)
+    service.change_containers(session.id, clean_up)
+    stop.join(5)
+    reader.join(5)
+
+    assert service.get_session(session.id).state is SessionState.COMPLETED
