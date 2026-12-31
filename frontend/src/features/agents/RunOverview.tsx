@@ -52,7 +52,7 @@ export function RunOverview({ run, onTabChange, onOpenPlan }: RunOverviewProps) 
               <PullRequestLink run={run} />
               <span>{run.pr.title}</span>
               <Badge tone={PR_TONE[run.pr.state]}>{run.pr.state}</Badge>
-              {run.pr.review === 'awaiting_you' && <Badge tone="review">Awaiting your review</Badge>}
+              {!run.archived && run.pr.review === 'awaiting_you' && <Badge tone="review">Awaiting your review</Badge>}
               {run.pr.review === 'approved' && <Badge tone="done">Approved</Badge>}
               <PullRequestChecks pr={run.pr} />
             </div>

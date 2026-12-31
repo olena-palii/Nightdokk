@@ -21,6 +21,7 @@ export function initialFullTab(run: Run): DetailTab {
 
 function sectionTabs(run: Run, chatSelected: boolean, issueCount: number): TabItem<DetailTab>[] {
   const tabs: TabItem<DetailTab>[] = [chatTab(run, chatSelected)];
+  if (run.agentOf) return [...tabs, { id: 'stream', label: 'Stream' }];
   if (run.status.state === 'completed') tabs.push({ id: 'report', label: 'Report' });
   tabs.push(
     { id: 'overview', label: 'Overview' },
@@ -92,7 +93,8 @@ export function RunSections({
   const issueCount = issues.filter((issue) => issue.runId === run.id).length;
   const tabs = sectionTabs(run, tab === 'chat', issueCount);
 
-  const active = tabs.some((item) => item.id === tab) ? tab : 'overview';
+  const fallback = run.agentOf ? 'chat' : 'overview';
+  const active = tabs.some((item) => item.id === tab) ? tab : fallback;
   const chat = active === 'chat';
   const place = `${run.id}/${active}`;
   const [decisionPlace, setDecisionPlace] = useState<string | null>(null);

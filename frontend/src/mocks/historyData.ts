@@ -18,7 +18,7 @@ export const PROJECT_HISTORY: readonly HistoryEntry[] = [
   { id: "h-24", projectId: "nightdokk", date: TODAY, time: "10:02", kind: "waiting", title: "Group run history by day", runId: "run-118", contributions: [by("coder", "claude", 690_000), by("verifier", "claude", 260_000)] },
   { id: "h-25", projectId: "nightdokk", date: TODAY, time: "09:40", kind: "waiting", title: "Show the last backup time in Settings", runId: "run-119", contributions: [by("coder", "claude", 142_000)] },
   { id: "h-6", projectId: "nightdokk", date: TODAY, time: "02:36", kind: "waiting", title: "Refactor prototype into feature-flagged modules", runId: "run-104", contributions: [by("coder", "claude", 131_600)] },
-  { id: "h-7", projectId: "nightdokk", date: TODAY, time: "02:30", kind: "started", title: "SQLite WAL backup verification under concurrent writes", runId: "run-102", contributions: [by("autonomous", "claude", 88_400)] },
+  { id: "h-7", projectId: "nightdokk", date: TODAY, time: "02:30", kind: "started", title: "SQLite WAL backup verification under concurrent writes", runId: "session-57", contributions: [by("autonomous", "claude", 88_400)] },
   { id: "h-8", projectId: "nightdokk", date: TODAY, time: "02:29", kind: "merged", title: "Inline reply box for waiting_input runs", runId: "run-113", contributions: [by("coder", "claude", 83_000)] },
   { id: "h-121", projectId: "orbit-audio", date: TODAY, time: "10:41", kind: "started", title: "Fade out long chimes", runId: "run-121", contributions: [] },
   { id: "h-122", projectId: "orbit-audio", date: TODAY, time: "10:36", kind: "waiting", title: "Fix chime playing twice on wake", runId: "run-122", contributions: [] },
@@ -40,8 +40,9 @@ export const PROJECT_HISTORY: readonly HistoryEntry[] = [
 
   { id: "h-26", projectId: "grand-capital", date: TODAY, time: "09:40", kind: "waiting", title: "Match transfers that arrive split into several payments", runId: "run-117", contributions: [by("tester", "codex", 31_000), by("coder", "codex", 412_000), by("verifier", "codex", 88_000)] },
   { id: "h-20", projectId: "orbit-audio", date: TODAY, time: "09:14", kind: "failed", title: "Debounce rapid notification bursts", runId: "run-108", contributions: [by("coder", "codex", 58_000)] },
-  { id: "h-21", projectId: "orbit-audio", date: TODAY, time: "01:08", kind: "started", title: "Tune notification chime envelope to prevent clipping", runId: "run-101", contributions: [by("coder", "codex", 95_000)] },
+  { id: "h-21", projectId: "orbit-audio", date: TODAY, time: "01:08", kind: "started", title: "Tune notification chime envelope to prevent clipping", runId: "session-41", contributions: [by("coder", "codex", 95_000)] },
   { id: "h-22", projectId: "orbit-audio", date: "2026-12-12", time: "13:25", kind: "merged", title: "Load chimes before the first notification", runId: "run-098", contributions: [by("coder", "antigravity", 84_000), by("reviewer", "claude", 26_000)] },
+  { id: "h-58", projectId: "nightdokk", date: "2026-11-23", time: "09:40", kind: "started", title: "Find why the nightly backup grew", runId: "session-58", contributions: [] },
   { id: "h-23", projectId: "orbit-audio", date: "2026-12-09", time: "16:50", kind: "merged", title: "Keep the chosen output device after a restart", runId: "run-091", contributions: [by("coder", "claude", 62_000)] },
   ...PAST_HISTORY,
 ];

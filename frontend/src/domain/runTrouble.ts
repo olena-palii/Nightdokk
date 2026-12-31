@@ -13,6 +13,7 @@ function failureText(run: Run): string {
 }
 
 export function runTrouble(run: Run): RunTrouble | null {
+  if (run.archived && run.status.state !== 'failed') return null;
   switch (run.status.state) {
     case 'failed':
       return { tone: 'danger', text: failureText(run) };

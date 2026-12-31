@@ -8,12 +8,29 @@ import type { Run } from '@/domain/types';
 import { DesignOf } from '@/features/design-parts/DesignLinks';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
 import { OriginBadge } from '@/features/row-parts/OriginBadge';
+import { RecordLink } from '@/features/linked-text/LinkedText';
 import { RunBottleneckBadge } from '@/features/task-bottlenecks/BottleneckBadge';
 import { PullRequestLink } from '@/features/pull-request-link/PullRequestLink';
 
+function RunProgress({ run }: { run: Run }) {
+  const rounds = run.agentOf ? null : roundSummary(run);
+  return (
+    <div role="group" aria-label="Run status" className="flex min-w-0 flex-[1_1_18rem] flex-wrap items-center gap-x-3 gap-y-1">
+      <p className="max-w-full flex-none text-style-overline" title={rounds?.description}>
+        {rounds && rounds.current > 0 ? `Round ${String(rounds.current)} / ${String(rounds.max)} · ` : null}
+        {runStatus(run).label}
+      </p>
+      {rounds && (
+        <div className="min-w-64 flex-[1_1_16rem]">
+          <StageBar items={pipelineTrack(run)} commit={run.commits.at(-1)?.sha} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function RunHeadBar({ run, actions, level = 2 }: { run: Run; actions: ReactNode; level?: 1 | 2 }) {
   const Title = level === 1 ? 'h1' : 'h2';
-  const rounds = roundSummary(run);
   const trouble = runTrouble(run);
   return (
     <div className="run-head-bar shrink-0 space-y-1.5 border-b border-divider px-3 py-2">
@@ -30,20 +47,13 @@ export function RunHeadBar({ run, actions, level = 2 }: { run: Run; actions: Rea
         <div className="run-meta mt-0!">
           <ProjectLabel projectId={run.projectId} />
           <span className="text-style-code text-text-faint">{run.id}</span>
+          {run.agentOf && <RecordLink to={{ page: 'run', runId: run.agentOf.runId, tab: null }}>{run.agentOf.runId}</RecordLink>}
           <OriginBadge run={run} />
           <DesignOf runId={run.id} />
           <RunBottleneckBadge runId={run.id} />
           {run.pr ? <PullRequestLink run={run} label={`Pull request #${String(run.pr.number)} on GitHub`} /> : null}
         </div>
-        <div role="group" aria-label="Run status" className="flex min-w-0 flex-[1_1_18rem] flex-wrap items-center gap-x-3 gap-y-1">
-          <p className="max-w-full flex-none text-style-overline" title={rounds.description}>
-            {rounds.current > 0 ? `Round ${String(rounds.current)} / ${String(rounds.max)} · ` : null}
-            {runStatus(run).label}
-          </p>
-          <div className="min-w-64 flex-[1_1_16rem]">
-            <StageBar items={pipelineTrack(run)} commit={run.commits.at(-1)?.sha} />
-          </div>
-        </div>
+        <RunProgress run={run} />
       </div>
       {trouble ? (
         <TroubleNote tone={trouble.tone} label={trouble.tone === 'danger' ? 'Run failure' : 'What the run waits for'}>

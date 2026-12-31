@@ -8,6 +8,7 @@ import { decisionSummary, type DecisionSummary } from '@/features/quick-decision
 import { QuickDecision } from '@/features/quick-decision/QuickDecision';
 import { limitPrompt } from '@/domain/limits';
 import { CancelRunButton } from '@/features/agents/CancelRunButton';
+import { ArchiveSessionButton } from '@/features/agents/ArchiveSessionButton';
 import { RunSections } from '@/features/agents/RunSections';
 import { RunReviewActions } from '@/features/pr-problems/RunReviewActions';
 import { useReviewDraft, type ReviewDraft } from '@/features/pr-problems/useReviewDraft';
@@ -24,9 +25,9 @@ export interface FullPageReviewViewProps {
 }
 
 export function FullPageReviewView({ runId, tab, onTabChange, backLabel = 'agents', onBack }: FullPageReviewViewProps) {
-  const { runs } = useRunsStore();
+  const { runs, agentSessions } = useRunsStore();
   const review = useReviewDraft(runId);
-  const run = runs.find(({ id }) => id === runId);
+  const run = [...runs, ...agentSessions].find(({ id }) => id === runId);
 
   if (!run) {
     return (
@@ -55,6 +56,7 @@ export function FullPageReviewView({ runId, tab, onTabChange, backLabel = 'agent
               <>
                 <PauseButton run={run} />
                 <CancelRunButton key={run.id} run={run} />
+                <ArchiveSessionButton key={`archive-${run.id}`} run={run} />
               </>
             }
           />

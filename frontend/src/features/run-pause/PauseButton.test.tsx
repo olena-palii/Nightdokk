@@ -6,7 +6,7 @@ import { PauseButton } from './PauseButton';
 
 it('offers no pause for a session started in Claude Desktop', () => {
   const desktop = INITIAL_RUNS.find(({ id }) => id === 'desk-7f3a');
-  const own = INITIAL_RUNS.find(({ id }) => id === 'run-102');
+  const own = INITIAL_RUNS.find(({ id }) => id === 'session-57');
   if (!desktop || !own) throw new Error('a run is missing');
   const { rerender } = render(
     <PrototypeStoreProvider>

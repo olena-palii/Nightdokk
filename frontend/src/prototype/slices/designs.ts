@@ -37,7 +37,7 @@ export function useMockDesigns({ boards, tickets }: Pick<BoardsStore, 'boards' |
     (input: NewIdea): string => {
       const next = addIdea(book, input, AT);
       setBook(next);
-      return `note-${String(next.lastNumber)}`;
+      return `design-${String(next.lastNumber)}`;
     },
     [book],
   );

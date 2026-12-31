@@ -56,7 +56,7 @@ function withHistory(design: Design): Design {
 const DESIGNS: readonly Design[] = [
   MULTI_CURRENCY,
   design({
-    id: "note-12", title: "Reply to a run from the inbox", status: "implemented", place: { kind: "ticket", id: "st-5" }, projectId: "nightdokk",
+    id: "design-12", title: "Reply to a run from the inbox", status: "implemented", place: { kind: "ticket", id: "st-5" }, projectId: "nightdokk",
     tags: ["area/ui", "feature/inbox"], createdAt: "2026-12-08 10:20",
     text: document({
       Goal: "I answer a waiting run in one place, without looking for it.",
@@ -77,7 +77,7 @@ const DESIGNS: readonly Design[] = [
     ) },
   }),
   design({
-    id: "note-17", title: "Group statement lines by merchant", status: "cancelled", projectId: "grand-capital", manager: "Statement import",
+    id: "design-17", title: "Group statement lines by merchant", status: "cancelled", projectId: "grand-capital", manager: "Statement import",
     tags: ["area/data", "feature/statements"], createdAt: "2026-12-07 09:00",
     text: document({
       Goal: "I see how much I spent at each merchant without a filter.",
@@ -89,13 +89,13 @@ const DESIGNS: readonly Design[] = [
     closing: { at: "2026-12-13 16:30", text: "Banks write the same merchant in too many ways. Half of the rows stayed apart, so the totals were wrong." },
   }),
   design({
-    id: "note-20", title: "A separate app for the phone", status: "cancelled", projectId: "nightdokk",
+    id: "design-20", title: "A separate app for the phone", status: "cancelled", projectId: "nightdokk",
     tags: ["area/ui"], createdAt: "2026-12-05 21:10",
     text: "An app from the store instead of the page in the browser.",
     closing: { at: "2026-12-06 09:30", text: "The page in the browser already does everything I need on the phone." },
   }),
   design({
-    id: "note-23", title: "Import a statement twice without duplicates", status: "implemented", place: { kind: "board", id: "brd-arch-2" }, projectId: "grand-capital", manager: "CSV parser",
+    id: "design-23", title: "Import a statement twice without duplicates", status: "implemented", place: { kind: "board", id: "brd-arch-2" }, projectId: "grand-capital", manager: "CSV parser",
     managers: [{ manager: "CSV parser", from: "2026-11-21 11:00", to: "2026-12-04 09:00" }, { manager: "Statement import", from: "2026-12-04 09:00", to: null }],
     tags: ["area/data", "feature/statements"], createdAt: "2026-11-21 11:00",
     text: document({
@@ -114,7 +114,7 @@ const DESIGNS: readonly Design[] = [
     closing: { at: "2026-11-26 18:00", text: "Nothing." },
   }),
   design({
-    id: "note-31", title: "Show the review report as a checklist", status: "in_progress", place: { kind: "ticket", id: "st-4" }, projectId: "nightdokk",
+    id: "design-31", title: "Show the review report as a checklist", status: "in_progress", place: { kind: "ticket", id: "st-4" }, projectId: "nightdokk",
     tags: ["area/ui", "feature/review"], createdAt: "2026-12-10 08:30", workedAt: "2026-12-13 23:20",
     text: CHECKLIST,
     versions: [
@@ -140,11 +140,11 @@ const DESIGNS: readonly Design[] = [
     ],
   }),
   design({
-    id: "note-34", title: "A container sees only the folders it needs", status: "design", place: { kind: "ticket", id: "st-7" }, projectId: "nightdokk", manager: "Run reliability",
+    id: "design-34", title: "A container sees only the folders it needs", status: "design", place: { kind: "ticket", id: "st-7" }, projectId: "nightdokk", manager: "Run reliability",
     tags: ["area/infra", "feature/containers"], createdAt: "2026-12-12 14:00",
     text: document({
       Goal: "A run cannot read files of another project, even by mistake.",
-      Design: `The page of a run lists the folders its container can open.\n\n![Folders of a run, before and after](folders)\n\nA run that asks for another folder stops and asks you. The question looks like in note-12.`,
+      Design: `The page of a run lists the folders its container can open.\n\n![Folders of a run, before and after](folders)\n\nA run that asks for another folder stops and asks you. The question looks like in design-12.`,
       Guarantees: list("A container never gets the home folder."),
       "Out of scope": list("Limits on the network"),
       "Accepted limits": list("Runs that already work keep their wider access until they finish."),
@@ -159,7 +159,7 @@ const DESIGNS: readonly Design[] = [
     },
   }),
   design({
-    id: "note-37", title: "One chime for a burst of notifications", status: "in_progress", place: { kind: "ticket", id: "st-8" }, projectId: "orbit-audio", manager: "Notification chimes",
+    id: "design-37", title: "One chime for a burst of notifications", status: "in_progress", place: { kind: "ticket", id: "st-8" }, projectId: "orbit-audio", manager: "Notification chimes",
     tags: ["area/ui", "feature/chimes"], createdAt: "2026-12-11 16:45", workedAt: "2026-12-13 23:10",
     text: document({
       Goal: "Ten notifications at once sound like one.",
@@ -170,10 +170,10 @@ const DESIGNS: readonly Design[] = [
       "Acceptance criteria": list("Ten notifications in a second play one chime", "A chime never clips", "The slider changes the volume at once"),
     }),
     approvals: [{ version: 1, at: "2026-12-12 09:15" }],
-    proofs: [proof({ id: "proof-1", title: "No clipping", refs: "OA-3, run-101", criterion: "A chime never clips", claim: "None of 200 recorded chimes is above the limit.", output: "$ npm run bench -- chimes\n\n chimes       200\n above limit  0" })],
+    proofs: [proof({ id: "proof-1", title: "No clipping", refs: "OA-3, session-41", criterion: "A chime never clips", claim: "None of 200 recorded chimes is above the limit.", output: "$ npm run bench -- chimes\n\n chimes       200\n above limit  0" })],
   }),
   design({
-    id: "note-38", title: "Sort the inbox with the keyboard", status: "design", place: { kind: "ticket", id: "tsk-14" }, projectId: "nightdokk",
+    id: "design-38", title: "Sort the inbox with the keyboard", status: "design", place: { kind: "ticket", id: "tsk-14" }, projectId: "nightdokk",
     tags: ["area/ui", "feature/inbox"], createdAt: "2026-12-12 20:00",
     text: document({
       Goal: "I sort ten notes from the inbox in a minute.",
@@ -184,12 +184,12 @@ const DESIGNS: readonly Design[] = [
     approvals: [{ version: 1, at: "2026-12-13 08:10" }],
   }),
   design({
-    id: "note-41", title: "Answer a run with a picture", status: "idea", projectId: "nightdokk",
+    id: "design-41", title: "Answer a run with a picture", status: "idea", projectId: "nightdokk",
     tags: ["area/ui", "feature/inbox"], createdAt: "2026-12-13 18:00",
-    text: "Sometimes a screenshot says it faster than text. Paste a picture into the reply box from note-12, like in the chat.",
+    text: "Sometimes a screenshot says it faster than text. Paste a picture into the reply box from design-12, like in the chat.",
   }),
   design({
-    id: "note-43", title: "Remind me about a statement I have not imported", status: "idea", projectId: "grand-capital",
+    id: "design-43", title: "Remind me about a statement I have not imported", status: "idea", projectId: "grand-capital",
     createdAt: "2026-12-13 12:40",
     text: "The bank sends a statement every month. If I forget to import it, tell me on the fifth day.",
   }),

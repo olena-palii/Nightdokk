@@ -36,6 +36,7 @@ const WAITING_ASKS: Record<WaitingReason, (run: Run) => string> = {
 
 export function ownerMove(run: Run): OwnerMove | null {
   const { status, pr } = run;
+  if (run.archived) return null;
   if (status.state === 'waiting_input') return { label: OWNER_MOVE_LABELS[status.reason], ask: WAITING_ASKS[status.reason](run) };
   if (status.state === 'failed') return { label: OWNER_MOVE_LABELS.failed, ask: `Failed: ${run.now}` };
   if (pr?.review !== 'awaiting_you') return null;

@@ -6,6 +6,7 @@ export type PrDecision = { kind: 'approved' } | { kind: 'changes_requested'; com
 
 export interface RunsStore {
   runs: Run[];
+  agentSessions: readonly Run[];
   selectReportOption: (runId: string, index: number, option: ChoiceKey) => void;
   messageRun: (runId: string, text: string, files: readonly File[], interrupt: boolean) => void;
   replyToRun: (runId: string, reply: string) => void;
@@ -15,6 +16,7 @@ export interface RunsStore {
   decidePr: (runId: string, decision: PrDecision) => void;
   startRun: (input: NewRunInput) => string;
   cancelRun: (runId: string) => void;
+  archiveRun: (runId: string) => void;
   pauseRun: (runId: string) => void;
   resumeRun: (runId: string) => void;
   continueRun: (runId: string) => void;
