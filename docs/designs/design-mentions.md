@@ -1,6 +1,6 @@
 # Mentions of a design
 
-Approved on 2026-12-31. Nothing of it is built yet, except that a design already names the designs that mention it. The prototype gets it first.
+Approved on 2026-12-31. Built already: an ID in the text of a design opens that design, and the top of the page of a design names the designs that mention it. That line moves to the end of the overview. The rest is not built yet. The prototype gets it first.
 
 ## Goal
 
@@ -18,7 +18,7 @@ When you read the ID of a design in a text, you can open that design. When you o
 
 ## Guarantees
 
-1. "Mentioned in" lists exactly the tickets and designs whose latest text has the ID of the design.
+1. "Mentioned in" lists exactly the tickets and the other designs whose latest text has the ID of the design.
 2. A design never lists itself under "Mentioned in".
 
 ## Acceptance criteria
