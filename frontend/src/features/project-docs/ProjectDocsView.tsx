@@ -1,4 +1,4 @@
-import { RecordLink } from '@/features/linked-text/LinkedText';
+import { RecordLink } from '@/features/linked-text/RecordLink';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
 import { BackRow, EmptyState, PageHeader, Panel, Select, useMediaQuery } from '@/ui';
 import { DocsList } from './DocsList';

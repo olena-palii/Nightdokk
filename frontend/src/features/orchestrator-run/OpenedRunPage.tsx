@@ -1,6 +1,7 @@
 import type { DetailTab } from '@/domain/detailTabs';
+import { ConnectionNote } from '@/features/connection-note/ConnectionNote';
 import { useRunDetailsStore } from '@/store/runDetails';
-import { BackRow, PageHeadTrailing, TroubleNote } from '@/ui';
+import { BackRow, PageHeadTrailing } from '@/ui';
 import { OpenedRun } from './OpenedRun';
 
 export interface OpenedRunPageProps {
@@ -15,11 +16,7 @@ export function OpenedRunPage({ onBack, ...run }: OpenedRunPageProps) {
   return (
     <div className="run-full-view flex h-full min-h-0 flex-col gap-3">
       <BackRow destination="Agents" onBack={onBack} trailing={<PageHeadTrailing />} />
-      {load.phase === 'found' && load.offline && (
-        <TroubleNote tone="attention" label="Connection">
-          No live connection to Nightdokk. This is the last state it sent.
-        </TroubleNote>
-      )}
+      {load.phase === 'found' && load.offline && <ConnectionNote last="state" />}
       <OpenedRun {...run} level={1} actions={null} />
     </div>
   );

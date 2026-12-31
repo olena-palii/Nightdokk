@@ -72,10 +72,13 @@ function renderStream(frames: string[]) {
       ),
     );
   }
+  vi.useFakeTimers();
   render(createElement(EventList));
   act(() => {
     for (const data of frames) source.dispatchEvent(new MessageEvent('message', { data }));
+    vi.runAllTimers();
   });
+  vi.useRealTimers();
   const texts = (name: string) =>
     within(screen.getByRole('list', { name }))
       .queryAllByRole('listitem')

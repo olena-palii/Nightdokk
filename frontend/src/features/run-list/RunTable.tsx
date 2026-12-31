@@ -10,7 +10,7 @@ export interface RunCells<Row> {
   id: Cell<Row>;
   name: Cell<Row>;
   status: Cell<Row>;
-  stage: Cell<Row>;
+  stage?: Cell<Row>;
   project?: Cell<Row>;
   ai?: Cell<Row>;
   time: Cell<Row>;
@@ -28,7 +28,7 @@ export interface RunTableProps<Row extends RowItem> {
 }
 
 function runColumns<Row>(cells: RunCells<Row>, nameLabel: string, timeLabel: string): RowColumn<Row>[] {
-  const { project, ai, merged } = cells;
+  const { stage, project, ai, merged } = cells;
   const columns: (RowColumn<Row> | undefined)[] = [
     { id: 'state', label: 'State', width: 'w-12', cell: cells.state },
     {
@@ -39,7 +39,7 @@ function runColumns<Row>(cells: RunCells<Row>, nameLabel: string, timeLabel: str
     },
     { id: 'name', label: nameLabel, width: cx('w-[33%]', !project && '@min-[960px]/run-list:w-[42%]'), cell: cells.name },
     { id: 'status', label: 'Status', cell: cells.status },
-    { id: 'stage', label: 'Stage', width: 'w-34', cell: cells.stage },
+    stage && { id: 'stage', label: 'Stage', width: 'w-34', cell: stage },
     project && { id: 'project', label: 'Project', width: 'w-32', cell: project },
     ai && { id: 'ai', label: 'AI', width: 'w-12', cell: ai },
     { id: 'time', label: timeLabel, width: 'w-36', align: 'right', cell: cells.time },

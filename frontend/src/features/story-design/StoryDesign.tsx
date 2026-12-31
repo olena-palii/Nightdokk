@@ -2,7 +2,7 @@ import { designOfStory, designOfTicket, storyOfDesign, storyRefusal } from '@/do
 import { ticketType } from '@/domain/tickets';
 import type { Ticket } from '@/domain/types';
 import { DesignStatusIcon } from '@/features/design-parts/DesignStatusIcon';
-import { RecordLink } from '@/features/linked-text/LinkedText';
+import { RecordLink } from '@/features/linked-text/RecordLink';
 import { useBoardsStore } from '@/store/boards';
 import { useDesignsStore } from '@/store/designs';
 import { Button, Select } from '@/ui';

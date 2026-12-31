@@ -8,7 +8,7 @@ import { FullViewContext } from '@/features/record-text/fullView';
 import { QuestionsTab } from '@/features/manager-questions/QuestionsTab';
 import { ManagerSettingsTab } from '@/features/manager-settings/ManagerSettingsTab';
 import { ProofTab } from '@/features/manager-proof/ProofTab';
-import { RecordLink } from '@/features/linked-text/LinkedText';
+import { RecordLink } from '@/features/linked-text/RecordLink';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
 import { useManagersStore } from '@/store/managers';
 import { useBoardsStore } from '@/store/boards';
