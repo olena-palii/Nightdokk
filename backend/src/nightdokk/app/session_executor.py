@@ -8,7 +8,7 @@ from nightdokk.app.log_archive import LogArchive
 from nightdokk.app.session_host import SessionHost
 from nightdokk.app.session_repositories import SessionRepositories
 from nightdokk.app.session_states import SessionStates
-from nightdokk.app.session_turns import AN_END, ANYTHING, NOTHING, Cancel, Turn
+from nightdokk.app.session_turns import AN_END, ANYTHING, NOTHING, Turn
 from nightdokk.app.stops import Stopped, can_cancel
 from nightdokk.core.models import Session
 from nightdokk.core.ports import ContainerInfo, ContainerSpec, NodeUnavailableError
@@ -19,7 +19,8 @@ type Still = Callable[[Session], bool]
 
 class SessionExecutor:
     def __init__(self, repositories: SessionRepositories, host: SessionHost) -> None:
-        self._sessions = repositories.sessions
+        self.sessions = repositories.sessions
+        self._actions = repositories.actions
         self._execution = host.execution
         self._clock = host.clock
         self._turns = host.turns
@@ -28,35 +29,39 @@ class SessionExecutor:
         self.logs = LogArchive(host)
         self.failed_starts = FailedStarts(self._save_failed_start_if_free)
 
-    def is_cancelled(self, session_id: UUID) -> bool:
-        return self._turns.is_cancelled(session_id)
-
-    def is_ending(self, session_id: UUID) -> bool:
-        return self._turns.is_ending(session_id)
+    def is_ending(self, session: Session) -> bool:
+        return session.cancelling or self._turns.is_stopping(session.id)
 
     def launch(self, session: Session, spec: ContainerSpec) -> Session:
-        with self._turns.turn(session.id, Turn.CHANGE, NOTHING):
-            current = self._sessions.get_session(session.id)
-            if current.state != session.state:
+        with self._turns.turn(session.id, Turn.CHANGE, NOTHING) as free:
+            current = self.sessions.get_session(session.id)
+            if not free or current.cancelling or current.state != session.state:
                 return current
             if session.state != SessionState.PROVISIONING:
                 self.containers.stop_all(session.id)
+            current = self.sessions.get_session(session.id)
+            if current.cancelling:
+                return current
             new = self._execution.start_container(spec)
             clean = session.recovery.validated_copy(failed_resumes=0, problem=None)
             started = session.validated_copy(container_id=new, recovery=clean, stream_line_offset=0)
             try:
-                return self.states.move(started, SessionState.RUNNING)
+                return self._save_launch(started)
             except Exception:
                 self.containers.stop(session.id, new)
                 raise
 
+    def _save_launch(self, started: Session) -> Session:
+        with self.sessions.stream_transaction():
+            current = self.sessions.get_session(started.id)
+            if current.cancelling:
+                return current
+            return self.states.move(started, SessionState.RUNNING)
+
     def fail_start(self, session_id: UUID, error: str) -> Session:
         try:
-            while True:
-                with self._turns.turn(session_id, Turn.END, ANYTHING):
-                    settled = self.save_failed_start(session_id, error)
-                if settled is not None:
-                    return settled
+            with self._turns.turn(session_id, Turn.END, ANYTHING):
+                return self.save_failed_start(session_id, error)
         except Exception as exc:
             self.failed_starts.note_unsaved(session_id, error)
             raise UnsavedFailedStartError(error) from exc
@@ -65,48 +70,57 @@ class SessionExecutor:
         with self._turns.turn_if_free(session_id) as free:
             return self.save_failed_start(session_id, error) if free else None
 
-    def save_failed_start(self, session_id: UUID, error: str) -> Session | None:
-        with self._sessions.stream_transaction():
-            current = self._sessions.get_session(session_id)
-            if current.state != SessionState.PROVISIONING:
+    def save_failed_start(self, session_id: UUID, error: str) -> Session:
+        with self.sessions.stream_transaction():
+            current = self.sessions.get_session(session_id)
+            if current.cancelling or current.state != SessionState.PROVISIONING:
                 return current
-            if self.is_cancelled(session_id):
-                return None
             return self.states.move(current, SessionState.FAILED, error=error)
 
-    def cancel(self, session_id: UUID) -> Session:
-        can_cancel(self._sessions.get_session(session_id))
-        cancel = Cancel(session_id)
-        self._turns.ask(cancel)
-        try:
-            with self._turns.turn_of(cancel):
-                session = self._sessions.get_session(session_id)
-                if session.state == SessionState.CANCELLED:
-                    return session
-                can_cancel(session)
-                return self._stop_and_save(session_id, SessionState.CANCELLED, None)
-        finally:
-            self._turns.withdraw(cancel)
+    def waiting_cancels(self) -> list[UUID]:
+        return self._actions.waiting_cancels()
+
+    def accept_cancel(self, session_id: UUID) -> tuple[Session, bool]:
+        with self.sessions.stream_transaction():
+            session = self.sessions.get_session(session_id)
+            if session.cancelling:
+                return session, False
+            can_cancel(session)
+            self._actions.save_cancel(session_id, self._clock.now())
+            self.sessions.update_session(session.validated_copy(question_id=None))
+        self._turns.ask_to_cancel(session_id)
+        accepted = self.sessions.get_session(session_id)
+        if not accepted.cancelling:
+            self._turns.cancel_is_over(session_id)
+        return accepted, True
+
+    def carry_out_cancel(self, session_id: UUID) -> Session:
+        with self._turns.turn_of_a_cancel(session_id):
+            if not self.sessions.get_session(session_id).cancelling:
+                return self.sessions.get_session(session_id)
+            self.containers.stop_all(session_id)
+            with self.sessions.stream_transaction():
+                self.states.move(self.sessions.get_session(session_id), SessionState.CANCELLED)
+                self._actions.carried_out(session_id, self._clock.now())
+            self._turns.cancel_is_over(session_id)
+            self.logs.archive(session_id)
+            return self.sessions.get_session(session_id)
 
     def end(self, session_id: UUID, error: str | Stopped, still: Still) -> Session:
         with self._turns.turn_of_a_stop(session_id) as free:
-            with self._sessions.stream_transaction():
-                session = self._sessions.get_session(session_id)
-                if not free or not still(session):
+            with self.sessions.stream_transaction():
+                session = self.sessions.get_session(session_id)
+                if not free or session.cancelling or not still(session):
                     return session
                 self._turns.begin_stop(session_id)
-            return self._stop_and_save(session_id, SessionState.FAILED, error)
-
-    def _stop_and_save(
-        self, session_id: UUID, state: SessionState, error: str | Stopped | None
-    ) -> Session:
-        self.containers.stop_all(session_id)
-        with self._sessions.stream_transaction():
-            if self.is_cancelled(session_id):
-                state, error = SessionState.CANCELLED, None
-            ended = self.states.move(self._sessions.get_session(session_id), state, error=error)
-        self.logs.archive(session_id)
-        return ended
+            self.containers.stop_all(session_id)
+            with self.sessions.stream_transaction():
+                session = self.sessions.get_session(session_id)
+                if session.cancelling:
+                    return session
+                ended = self.states.move(session, SessionState.FAILED, error=error)
+            self.logs.archive(session_id)
+            return ended
 
     def report(
         self,
@@ -116,13 +130,13 @@ class SessionExecutor:
         save: Callable[[Session], Session],
     ) -> Session:
         with self._turns.turn_of_a_report(session_id) as free:
-            session = self._sessions.get_session(session_id)
+            session = self.sessions.get_session(session_id)
             if not free or not still(session):
                 return session
             clean_up()
-            with self._sessions.stream_transaction():
-                session = self._sessions.get_session(session_id)
-                if self.is_cancelled(session_id) or not still(session):
+            with self.sessions.stream_transaction():
+                session = self.sessions.get_session(session_id)
+                if session.cancelling or not still(session):
                     return session
                 session = save(session)
             if session.state in TERMINAL_STATES:
@@ -140,43 +154,44 @@ class SessionExecutor:
     def _hold(
         self, session_id: UUID, expected: SessionState, error: str, *, available: bool
     ) -> None:
-        with self._sessions.stream_transaction():
-            session = self._sessions.get_session(session_id)
-            if session.state != expected:
+        with self.sessions.stream_transaction():
+            session = self.sessions.get_session(session_id)
+            if session.cancelling or session.state != expected:
                 return
             outcome = recovery.hold_for_problem(session, error, self._clock.now(), available)
             fails = isinstance(outcome, recovery.Fail)
-            if fails and self.is_cancelled(session_id):
-                return
             self.states.hold(session, outcome)
         if fails:
             self.logs.archive(session_id)
 
     def change_containers(self, session_id: UUID, change: Callable[[Session], None]) -> None:
         with self._turns.turn_if_free(session_id) as free:
-            if free:
-                change(self._sessions.get_session(session_id))
+            session = self.sessions.get_session(session_id)
+            if free and not session.cancelling:
+                change(session)
 
     def stop_containers(self, session_id: UUID) -> None:
-        with self._turns.turn(session_id, Turn.END, AN_END):
+        with self._turns.turn(session_id, Turn.END, AN_END) as free:
+            if not free:
+                raise NodeUnavailableError
             self.containers.stop_all(session_id)
 
     def reattach(self, session: Session, container: ContainerInfo) -> None:
-        with self._turns.turn(session.id, Turn.END, ANYTHING), self._sessions.stream_transaction():
-            current = self._sessions.get_session(session.id)
-            if current.state != session.state:
+        with self._turns.turn(session.id, Turn.END, ANYTHING), self.sessions.stream_transaction():
+            current = self.sessions.get_session(session.id)
+            if current.cancelling or current.state != session.state:
                 return
             if current.container_id != container.id:
                 current = current.validated_copy(container_id=container.id, stream_line_offset=0)
-                self._sessions.update_session(current)
+                self.sessions.update_session(current)
             if current.state == SessionState.PROVISIONING:
                 self.states.move(current, SessionState.RUNNING)
 
     def fail_missing_container(self, session: Session) -> Session:
         with self._turns.turn(session.id, Turn.END, ANYTHING):
-            with self._sessions.stream_transaction():
-                current = self._sessions.get_session(session.id)
-                if current.state != session.state or self.is_cancelled(session.id):
+            with self.sessions.stream_transaction():
+                current = self.sessions.get_session(session.id)
+                if current.cancelling or current.state != session.state:
                     return current
                 error = "Managed container is missing"
                 current = self.states.move(current, SessionState.FAILED, error=error)

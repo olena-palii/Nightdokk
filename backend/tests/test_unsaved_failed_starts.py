@@ -15,7 +15,7 @@ from nightdokk.core.models import OrchestratorRunState, Session
 from nightdokk.core.orchestrator import parse_orchestrator_data
 from nightdokk.core.ports import ContainerNotStoppedError, ContainerSpec
 from nightdokk.core.state_machine import SessionState
-from support import Lifecycle, database_refuses
+from support import Lifecycle, cancel_now, database_refuses
 from test_orchestrator_runner import TWO_STEP_PIPELINE, LoggingNode, start_direct_run
 from test_workflow_step_orders import cut_off_before_the_first_step
 
@@ -122,7 +122,7 @@ def test_a_cancelled_session_stays_cancelled(
 ) -> None:
     service, session, _, clock, _ = lifecycle
     _lose_a_failed_start(lifecycle)
-    service.cancel(session.id)
+    cancel_now(service, session.id)
     caplog.clear()
 
     LimitScheduler(service, clock).tick()
@@ -162,7 +162,7 @@ def test_a_container_that_was_neither_saved_nor_stopped_does_not_stay(
     assert execution.stopped == [left]
 
 
-def test_a_failed_start_is_saved_after_a_cancel_that_was_refused(
+def test_a_failed_start_that_is_not_saved_leaves_the_session_to_its_cancel(
     lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     service, session, execution, clock, _ = lifecycle
@@ -175,16 +175,16 @@ def test_a_failed_start_is_saved_after_a_cancel_that_was_refused(
         during_the_cancel.append(service.get_session(session.id).state)
         raise RuntimeError("cannot stop")
 
-    monkeypatch.setattr(execution, "stop_container", tick_and_refuse)
-    with pytest.raises(ContainerNotStoppedError):
-        service.cancel(session.id)
+    with monkeypatch.context() as patch:
+        patch.setattr(execution, "stop_container", tick_and_refuse)
+        with pytest.raises(ContainerNotStoppedError):
+            cancel_now(service, session.id)
     assert set(during_the_cancel) == {SessionState.PROVISIONING}
 
     scheduler.tick()
 
-    failed = service.get_session(session.id)
-    assert failed.state is SessionState.FAILED
-    assert failed.error_message == "The container did not stop: cannot stop"
+    assert service.get_session(session.id).state is SessionState.PROVISIONING
+    assert cancel_now(service, session.id).state is SessionState.CANCELLED
 
 
 @pytest.mark.parametrize("cut_off_before", [False, True])

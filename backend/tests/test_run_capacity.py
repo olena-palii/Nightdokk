@@ -11,11 +11,16 @@ from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
 from nightdokk.adapters.sqlite.usage import SqliteTokenUsageRepository
 from nightdokk.app.node_watch import NodeWatch
 from nightdokk.app.runs import RunService
-from nightdokk.core.models import NodeUnavailableReason, OrchestratorRunState, Session
+from nightdokk.core.models import (
+    CancellingReason,
+    NodeUnavailableReason,
+    OrchestratorRunState,
+    Session,
+)
 from nightdokk.core.orchestrator import OrchestratorSpec, parse_orchestrator_data
 from nightdokk.core.run_capacity import MAX_WORKING_RUNS
 from nightdokk.core.runs import build_runs
-from nightdokk.core.state_machine import TERMINAL_STATES
+from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
 from support import Lifecycle
 from test_orchestrator_runner import DirectRun, LoggingNode, git, start_direct_run
 from test_stage_loops import GATED, ONE_STEP
@@ -351,6 +356,31 @@ def test_every_unfinished_run_says_that_podman_is_down_until_it_answers(
     execution.available = True
     watch.check()
     assert service.list_runs(50, kind="workflow") == before
+
+
+def test_a_run_says_that_its_step_is_being_cancelled_until_it_is(
+    started: tuple[DirectRun, LoggingNode, Database],
+) -> None:
+    direct, execution, database = started
+    service = RunService(
+        SqliteRunRepository(database),
+        SqliteSessionRepository(database),
+        SqliteTokenUsageRepository(database),
+        NodeWatch(execution),
+    )
+    step = direct.first().id
+    assert service.get_run(direct.run.id).reason is None
+
+    direct.service.cancel(step)
+    direct.runner.tick()
+    shown = service.get_run(direct.run.id)
+    assert (shown.state, shown.reason) == (SessionState.RUNNING, CancellingReason())
+
+    direct.service.executor.carry_out_cancel(step)
+    direct.runner.tick()
+    ended = service.get_run(direct.run.id)
+    assert ended.state in TERMINAL_STATES
+    assert ended.reason != CancellingReason()
 
 
 @pytest.mark.parametrize("unanswered", range(1, 7))

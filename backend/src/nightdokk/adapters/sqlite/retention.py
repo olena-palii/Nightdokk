@@ -5,7 +5,7 @@ from pathlib import Path
 from uuid import UUID
 
 from nightdokk.adapters.sqlite.database import Database
-from nightdokk.adapters.sqlite.sessions import row_to_session
+from nightdokk.adapters.sqlite.sessions import SESSION_COLUMNS, row_to_session
 from nightdokk.core.models import (
     Session,
 )
@@ -27,20 +27,20 @@ class SqliteRetentionRepository:
     def expired_sessions(self, cutoff: datetime) -> list[Session]:
         with self._database.connect() as conn:
             rows = conn.execute(
-                """
-                SELECT s.* FROM sessions AS s
-                WHERE s.state IN (SELECT value FROM json_each(?))
-                  AND julianday(s.finished_at) < julianday(?)
+                f"""
+                SELECT {SESSION_COLUMNS} FROM sessions
+                WHERE sessions.state IN (SELECT value FROM json_each(?))
+                  AND julianday(sessions.finished_at) < julianday(?)
                   AND NOT EXISTS (
                       SELECT 1 FROM orchestrator_runs AS r
-                      WHERE r.id = s.orchestrator_run_id
+                      WHERE r.id = sessions.orchestrator_run_id
                         AND r.state IN ('queued', 'running', 'waiting_input', 'paused_limit')
-                        AND s.rowid = (
+                        AND sessions.rowid = (
                             SELECT MAX(previous.rowid) FROM sessions AS previous
                             WHERE previous.orchestrator_run_id = r.id
                         )
                   )
-                """,
+                """,  # noqa: S608
                 (json.dumps(tuple(TERMINAL_STATES)), cutoff.isoformat()),
             ).fetchall()
         return [row_to_session(row) for row in rows]

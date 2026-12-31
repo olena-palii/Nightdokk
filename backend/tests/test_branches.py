@@ -13,7 +13,7 @@ from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.retention import RetentionPolicy, RetentionService
 from nightdokk.core.forbidden import ENV_VAR
 from nightdokk.core.models import BranchFetchDone, BranchFetchFailed, Session
-from support import GIT, Lifecycle, session_repositories
+from support import GIT, Lifecycle, cancel_now, session_repositories
 
 
 def git(repo: Path, *args: str) -> str:
@@ -85,7 +85,7 @@ def test_every_finished_session_is_fetched(harness: Harness, outcome: str) -> No
             harness.execution.lines = ["x" * 65]
             harness.service.consume_logs(harness.session.id)
         case "cancelled":
-            harness.service.cancel(harness.session.id)
+            cancel_now(harness.service, harness.session.id)
         case _:
             harness.service.fail_missing_container(harness.stored())
     harness.branches.tick()
@@ -167,7 +167,7 @@ def test_uncommitted_changes_are_not_fetched_and_expire_with_the_workspace(
 
 
 def test_session_without_workspace_is_settled_once(harness: Harness) -> None:
-    harness.service.cancel(harness.session.id)
+    cancel_now(harness.service, harness.session.id)
     harness.workspace.rename(harness.workspace.with_name("gone"))
     harness.branches.tick()
     result = harness.stored().branch_fetch

@@ -175,8 +175,6 @@ def test_nightdokk_starts_without_podman_and_recovers_when_it_answers(
             if run["reason"] and run["reason"]["kind"] == "node_unavailable"
         }
         assert waits == {str(lost.id), str(kept.id)}
-        for session in (waiting, lost, kept):
-            assert client.post(f"/api/sessions/{session.id}/cancel").status_code == 503
         answer = {"question": str(waiting.question_id), "text": "this file"}
         reply = client.post(f"/api/sessions/{waiting.id}/reply", data=answer)
         assert reply.status_code == 503
@@ -198,6 +196,29 @@ def test_nightdokk_starts_without_podman_and_recovers_when_it_answers(
             str(lost.id): "failed",
             str(kept.id): "completed",
         }
+
+
+def test_a_cancel_sent_without_podman_is_carried_out_after_the_next_start(dock: Dock) -> None:
+    sessions = _sessions(dock)
+    node = FakeExecutionNode()
+    node.available = False
+    with TestClient(dock.app(node)) as client:
+        before = _states(client)
+        for session in sessions:
+            accepted = client.post(f"/api/sessions/{session.id}/cancel")
+            assert accepted.status_code == 200, accepted.text
+            assert accepted.json()["cancelling"] is True
+            run = client.get(f"/api/runs/{session.id}").json()
+            assert run["reason"] == {"kind": "cancelling"}
+        assert _states(client) == before
+
+    node.available = True
+    with TestClient(dock.app(node)) as client:
+        for session in sessions:
+            with client.stream("GET", f"/api/sessions/{session.id}/events/stream") as events:
+                seen = list(events.iter_lines())
+            assert any("cancelled" in line for line in seen), seen
+        assert set(_states(client).values()) == {"cancelled"}
 
 
 def test_a_stop_can_be_acknowledged_only_after_the_recovery(dock: Dock) -> None:
@@ -243,7 +264,6 @@ def test_the_api_starts_while_the_recovery_still_waits_for_podman(
             assert _states(client)[str(lost.id)] == "running"
             run = client.get(f"/api/runs/{lost.id}").json()
             assert run["reason"]["kind"] == "node_unavailable"
-            assert client.post(f"/api/sessions/{lost.id}/cancel").status_code == 503
         finally:
             node.go_on.set()
         with client.stream("GET", f"/api/sessions/{lost.id}/events/stream") as events:

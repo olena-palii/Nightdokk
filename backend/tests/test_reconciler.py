@@ -12,7 +12,7 @@ from nightdokk.core.egress import EgressPolicy
 from nightdokk.core.models import Session
 from nightdokk.core.ports import ContainerSpec, TokenCounts
 from nightdokk.core.state_machine import SessionState
-from support import Lifecycle, after_a_restart, log_readers, open_question
+from support import Lifecycle, after_a_restart, cancel_now, log_readers, open_question, run_jobs
 
 
 @pytest.mark.parametrize("running", [True, False])
@@ -52,6 +52,36 @@ def test_container_replay_is_idempotent(
     assert usage.usage_by_model(session.id) == {None: TokenCounts(7, 4)}
     assert [event.kind for event in service.events_after(session.id, 0)].count("tool_call") == 1
     assert gzip.decompress(path.with_suffix(".jsonl.gz").read_bytes()) == b"id\nprogress\ndone\n"
+
+
+@pytest.mark.parametrize("running", [True, False])
+def test_the_recovery_leaves_a_session_to_its_cancel(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session], *, running: bool
+) -> None:
+    service, session, execution, clock, _ = lifecycle
+    start = execution.start_container
+
+    def cut_off(spec: ContainerSpec) -> str:
+        if running:
+            start(spec)
+        service.cancel(session.id)
+        raise KeyboardInterrupt
+
+    with pytest.MonkeyPatch.context() as patch, pytest.raises(KeyboardInterrupt):
+        patch.setattr(execution, "start_container", cut_off)
+        service.start(session, "hello")
+    log_readers(service).clear()
+    service = after_a_restart(service, stored_session[0])
+
+    StartupReconciler(service, execution).reconcile()
+    LimitScheduler(service, clock).tick()
+
+    left = service.get_session(session.id)
+    assert (left.state, left.cancelling) == (SessionState.PROVISIONING, True)
+    service.cancels.carry_out_waiting()
+    run_jobs(service)
+    assert service.get_session(session.id).state is SessionState.CANCELLED
+    assert all(not one.running for one in execution.list_managed_containers())
 
 
 def test_reconciler_stops_running_orphan(lifecycle: Lifecycle) -> None:
@@ -140,7 +170,7 @@ def test_a_cancel_removes_a_container_that_a_cut_off_resume_left(
     _cut_off_the_start(lifecycle, monkeypatch, lambda: service.reply(session.id, question, "go on"))
     service = after_a_restart(service, stored_session[0])
 
-    assert service.cancel(session.id).state is SessionState.CANCELLED
+    assert cancel_now(service, session.id).state is SessionState.CANCELLED
 
     assert execution.discarded == ["2"]
 

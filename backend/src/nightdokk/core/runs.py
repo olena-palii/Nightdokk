@@ -7,6 +7,7 @@ from pydantic import AwareDatetime, Field
 from nightdokk.core.approvals import OpenApproval, open_approval
 from nightdokk.core.models import (
     BranchFetchFailedReason,
+    CancellingReason,
     DomainModel,
     LaunchFailedReason,
     NodeUnavailableReason,
@@ -20,14 +21,15 @@ from nightdokk.core.models import (
     SessionFailedReason,
     StepFailedReason,
     UsageLimitReason,
-    WorkflowFailure,
 )
 from nightdokk.core.ports import RunRecords, TokenCounts
 from nightdokk.core.run_stages import RunStage, stage
 from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
 
 PauseReason = UsageLimitReason | NodeUnavailableReason | RetryingReason
-SessionReason = Annotated[SessionFailedReason | PauseReason, Field(discriminator="kind")]
+SessionReason = Annotated[
+    SessionFailedReason | CancellingReason | PauseReason, Field(discriminator="kind")
+]
 WorkflowReason = Annotated[
     LaunchFailedReason
     | StepFailedReason
@@ -35,6 +37,7 @@ WorkflowReason = Annotated[
     | RetriesExhaustedReason
     | RoundsExhaustedReason
     | ProfileUnreadableReason
+    | CancellingReason
     | PauseReason,
     Field(discriminator="kind"),
 ]
@@ -110,7 +113,9 @@ def _pause_reason(session: Session) -> PauseReason | None:
     return RetryingReason(resume_at=resume_at, error=problem.error)
 
 
-def _session_reason(session: Session) -> SessionFailedReason | PauseReason | None:
+def _session_reason(session: Session) -> SessionReason | None:
+    if session.cancelling:
+        return CancellingReason()
     if session.paused_limit is not None:
         return _pause_reason(session)
     if session.state == SessionState.FAILED:
@@ -149,9 +154,9 @@ def _session_run(session: Session, records: RunRecords) -> SessionRun:
     )
 
 
-def _workflow_reason(
-    run: OrchestratorRun, steps: Sequence[Session]
-) -> WorkflowFailure | PauseReason | None:
+def _workflow_reason(run: OrchestratorRun, steps: Sequence[Session]) -> WorkflowReason | None:
+    if steps and steps[-1].cancelling:
+        return CancellingReason()
     latest = _pause_reason(steps[-1]) if steps else None
     if run.state == OrchestratorRunState.PAUSED_LIMIT and latest is not None:
         return latest
@@ -215,6 +220,6 @@ _STUCK_WITHOUT_NODE = (SessionState.QUEUED, SessionState.PROVISIONING, SessionSt
 
 
 def without_node(run: SessionRun | WorkflowRun) -> SessionRun | WorkflowRun:
-    if run.state not in _STUCK_WITHOUT_NODE:
+    if run.state not in _STUCK_WITHOUT_NODE or isinstance(run.reason, CancellingReason):
         return run
     return run.validated_copy(reason=NodeUnavailableReason())

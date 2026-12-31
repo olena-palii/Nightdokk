@@ -9,7 +9,8 @@ type Loaded = { phase: 'missing' } | Omit<Extract<RunDetailsLoad, { phase: 'foun
 
 type ApiSession = Awaited<ReturnType<typeof api.session>>;
 
-function stepReason(session: Pick<ApiSession, 'state' | 'error_message' | 'paused_limit' | 'recovery'>): StepReason {
+function stepReason(session: Pick<ApiSession, 'state' | 'cancelling' | 'error_message' | 'paused_limit' | 'recovery'>): StepReason {
+  if (session.cancelling) return { kind: 'cancelling' };
   if (session.paused_limit !== null) {
     const { resume_at } = session.paused_limit;
     const { problem } = session.recovery;
