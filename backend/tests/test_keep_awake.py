@@ -4,6 +4,7 @@ import sqlite3
 import subprocess
 from contextlib import AbstractContextManager
 from datetime import UTC, datetime
+from threading import Event
 
 import pytest
 
@@ -59,6 +60,37 @@ def test_one_snapshot_of_the_database_decides(
     monkeypatch.setattr(database, "connect", counted)
     KeepAwake(SqliteSessionRepository(database), NodeWatch(FakeExecutionNode()), _ignore).tick()
     assert len(opened) == 1
+
+
+class _Stops(Event):
+    def __init__(self, ticks: int) -> None:
+        super().__init__()
+        self._ticks = ticks
+
+    def wait(self, timeout: float | None = None) -> bool:
+        assert timeout == 1
+        self._ticks -= 1
+        return self._ticks < 0
+
+
+def test_it_looks_every_second_and_lets_go_when_it_stops(
+    stored_session: tuple[Database, Session], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    database, _ = stored_session
+    sessions = SqliteSessionRepository(database)
+    looks = 0
+    held: list[bool] = []
+
+    def fails_once() -> bool:
+        nonlocal looks
+        looks += 1
+        if looks == 1:
+            raise sqlite3.OperationalError("database is locked")
+        return True
+
+    monkeypatch.setattr(sessions, "has_working_session", fails_once)
+    KeepAwake(sessions, NodeWatch(FakeExecutionNode()), held.append).run(_Stops(3))
+    assert held == [True, True, False]
 
 
 def _ignore(awake: bool) -> None:

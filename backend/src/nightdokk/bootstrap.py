@@ -143,7 +143,7 @@ _FIRST_RECOVERY_SECONDS = 10
 
 
 def _lifespan(
-    database: Database, service: SessionService, jobs: BackgroundLoop
+    database: Database, service: SessionService, jobs: BackgroundLoop, awake: KeepAwake
 ) -> Lifespan[FastAPI]:
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
@@ -151,6 +151,8 @@ def _lifespan(
         stopped, tried_to_recover = Event(), Event()
         thread = Thread(target=jobs.run, args=(stopped, tried_to_recover), daemon=True)
         thread.start()
+        guard = Thread(target=awake.run, args=(stopped,), daemon=True)
+        guard.start()
         await asyncio.to_thread(tried_to_recover.wait, _FIRST_RECOVERY_SECONDS)
         try:
             yield
@@ -159,6 +161,7 @@ def _lifespan(
             stopped.set()
             if not await asyncio.to_thread(service.starts.wait):
                 _logger.warning("Sessions were still being prepared when the stop deadline passed")
+            await asyncio.to_thread(guard.join)
             database.close()
 
     return lifespan
@@ -272,7 +275,6 @@ def _compose(
             remove_containers=cleanup.remove_finished,
             stop_containers=cleanup.stop_unneeded,
             carry_out_actions=service.waiting_actions.carry_out_waiting,
-            keep_awake=KeepAwake(sessions, node, runtime.keep_awake).tick,
         ),
     )
     project_service = ProjectService(projects=projects, vcs=host.vcs, clock=clock)
@@ -292,7 +294,11 @@ def _compose(
         build_limits_router(catalog),
         build_nodes_router(catalog),
     ]
-    app = create_fastapi_app(__version__, routers, lifespan=_lifespan(db, service, jobs))
+    app = create_fastapi_app(
+        __version__,
+        routers,
+        lifespan=_lifespan(db, service, jobs, KeepAwake(sessions, node, runtime.keep_awake)),
+    )
     analytics.install(app, db)
     issues.install(app, db, clock)
     settings.install(app, db, retention)

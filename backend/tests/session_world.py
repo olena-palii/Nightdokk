@@ -323,7 +323,6 @@ class World:
                 remove_containers=cleanup.remove_finished,
                 stop_containers=cleanup.stop_unneeded,
                 carry_out_actions=self.service.waiting_actions.carry_out_waiting,
-                keep_awake=lambda: None,
             ),
         )
 

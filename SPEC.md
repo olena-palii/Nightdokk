@@ -32,7 +32,7 @@ A node has an id, a transport, a status, and capabilities: `cpu`, `xvfb` (virtua
 
 Sessions run in one image, `containers/Containerfile`, which holds Git, Python, Node.js, `claude`, `codex`, `agy`, and [RTK](https://github.com/rtk-ai/rtk). Its base image and these tools are [pinned](./docs/development.md#session-image).
 
-**The Mac stays awake while agents work.** While at least one session is `queued`, `provisioning`, or `running`, Nightdokk runs [`caffeinate -i -w <its own pid>`](./backend/src/nightdokk/adapters/host.py), so macOS does not put the computer to sleep for being idle. It looks every second and lets go when no session works. A session that waits for you or for a usage limit does not count, and neither does a check of a run's commit. `-w` also lets go when Nightdokk dies, and it lets go while Podman does not answer. **A closed lid still puts the computer to sleep,** and so does **Sleep** in the Apple menu. On another system Nightdokk does nothing.
+**The Mac stays awake while agents work.** While at least one session is `queued`, `provisioning`, or `running`, Nightdokk runs [`caffeinate -i -w <its own pid>`](./backend/src/nightdokk/adapters/host.py), so macOS does not put the computer to sleep for being idle. It looks every second, on a thread of its own so that a slow launch does not hold it up, and lets go when no session works. A session that waits for you or for a usage limit does not count, and neither does a check of a run's commit. `-w` also lets go when Nightdokk dies, and it lets go while Podman does not answer. **A closed lid still puts the computer to sleep,** and so does **Sleep** in the Apple menu. On another system Nightdokk does nothing.
 
 ### 2.2 Isolation and Git
 

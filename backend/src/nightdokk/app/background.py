@@ -45,6 +45,11 @@ class KeepAwake:
     def tick(self) -> None:
         self._hold(self._sessions.has_working_session() and not self._node.down)
 
+    def run(self, stopped: Event) -> None:
+        while not stopped.wait(1):
+            _guarded(self.tick, "The computer could not be kept awake")
+        self._hold(False)
+
 
 @dataclass(frozen=True)
 class Jobs:
@@ -59,7 +64,6 @@ class Jobs:
     remove_containers: Callable[[], None]
     stop_containers: Callable[[], None]
     carry_out_actions: Callable[[], None]
-    keep_awake: Callable[[], None]
 
 
 class BackgroundLoop:
@@ -118,7 +122,6 @@ class BackgroundLoop:
             self._check_node()
         if self._recovered:
             self._watch_sessions()
-            _guarded(jobs.keep_awake, "The computer could not be kept awake")
         if self._clock.now() >= self._next_quotas:
             self.refresh_quotas()
         if self._clock.now() >= self._next_retention:

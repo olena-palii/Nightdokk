@@ -19,7 +19,6 @@ EVERY_JOB = {
     "containers",
     "unneeded",
     "cancels",
-    "awake",
 }
 
 
@@ -48,7 +47,6 @@ def _loop(lifecycle: Lifecycle, ran: list[str], broken: frozenset[str]) -> Backg
             remove_containers=job("containers"),
             stop_containers=job("unneeded"),
             carry_out_actions=job("cancels"),
-            keep_awake=job("awake"),
         ),
     )
 
@@ -124,7 +122,7 @@ def test_the_database_is_kept_every_day_while_podman_is_down(lifecycle: Lifecycl
         lifecycle[3].offset += timedelta(days=1)
 
     assert ran.count("database") == 3
-    assert set(ran) == {"database", "quotas", "awake"}
+    assert set(ran) == {"database", "quotas"}
 
     lifecycle[2].available = True
     loop.run_due()
