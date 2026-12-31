@@ -3,6 +3,7 @@ import shutil
 import sqlite3
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 from threading import Event, Thread, current_thread
@@ -14,6 +15,7 @@ from demo.fakes import NOW, FakeClock, FakeExecutionNode, FakeProvider
 from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository, SqliteSnapshotRepository
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.sessions import (
+    SqliteActionRepository,
     SqliteArtifactRepository,
     SqliteEventRepository,
     SqliteSessionRepository,
@@ -79,6 +81,7 @@ def session_repositories(db: Database) -> SessionRepositories:
     return SessionRepositories(
         sessions=SqliteSessionRepository(db),
         events=SqliteEventRepository(db),
+        actions=SqliteActionRepository(db),
         usage=SqliteTokenUsageRepository(db),
         limits=SqliteLimitRepository(db),
         artifacts=SqliteArtifactRepository(db),
@@ -135,13 +138,24 @@ def log_readers(service: SessionService) -> list[Callable[[], None]]:
     return jobs.waiting
 
 
+def run_jobs(service: SessionService) -> None:
+    jobs = log_readers(service)
+    while jobs:
+        jobs.pop(0)()
+
+
 def after_a_restart(service: SessionService, database: Database) -> SessionService:
     return SessionService(
         repositories=session_repositories(database),
-        host=service.host,
+        host=replace(service.host, turns=SessionTurns()),
         providers={"codex": FakeProvider()},
         image="test-image",
     )
+
+
+def cancel_now(service: SessionService, session_id: UUID) -> Session:
+    service.executor.accept_cancel(session_id)
+    return service.executor.carry_out_cancel(session_id)
 
 
 def before_waiting(monkeypatch: pytest.MonkeyPatch, act: Callable[[], None]) -> None:
@@ -174,7 +188,7 @@ class CancelDuringLaunch:
 
     def _cancel(self, session_id: UUID) -> None:
         try:
-            self._service.cancel(session_id)
+            cancel_now(self._service, session_id)
         except RuntimeError as exc:
             self.refused.append(exc)
 

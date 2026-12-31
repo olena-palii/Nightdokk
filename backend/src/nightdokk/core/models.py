@@ -172,6 +172,10 @@ class RetryingReason(DomainModel):
     error: str
 
 
+class CancellingReason(DomainModel):
+    kind: Literal["cancelling"] = "cancelling"
+
+
 class LaunchFailedReason(DomainModel):
     kind: Literal["launch_failed"] = "launch_failed"
     step_id: str = Field(min_length=1)
@@ -278,6 +282,7 @@ class Session(DomainModel):
     agent: str = Field(min_length=1)
     mode: str = Field(min_length=1)
     state: SessionState
+    cancelling: bool = False
     paused_limit: PausedLimitInfo | None = None
     question_id: int | None = Field(default=None, ge=1)
     provider_session_id: str | None = None

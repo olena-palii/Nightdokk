@@ -237,6 +237,12 @@ model {
             file 'backend/src/nightdokk/app/session_executor.py'
           }
         }
+        cancels = module 'Cancels' {
+          description 'Carries out saved cancels in the background, and tries again until each one is over'
+          metadata {
+            file 'backend/src/nightdokk/app/cancels.py'
+          }
+        }
         sessionTurns = module 'SessionTurns' {
           description 'Lets one action at a time run for a session, and lets a cancel win over the others'
           metadata {

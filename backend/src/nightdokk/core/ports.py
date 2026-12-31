@@ -227,6 +227,14 @@ class SessionRepositoryPort(Protocol):
     def list_unfetched_sessions(self) -> list[Session]: ...
 
 
+class ActionRepositoryPort(Protocol):
+    def save_cancel(self, session_id: UUID, at: datetime) -> None: ...
+
+    def carried_out(self, session_id: UUID, at: datetime) -> None: ...
+
+    def waiting_cancels(self) -> list[UUID]: ...
+
+
 class EventRepositoryPort(Protocol):
     def append_event(
         self, session_id: UUID, kind: DomainEventKind, payload_json: str, created_at: datetime

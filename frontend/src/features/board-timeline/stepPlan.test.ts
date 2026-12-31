@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import type { BoardColumn, BoardTask } from '@/domain/types';
 import { ticketBook } from '@/domain/ticketBook';
 import { NEVER, inWorkOrder, plannedSteps } from '@/domain/workPlan';
-import { buildStepPlan, pathTo } from './stepPlan';
+import { buildStepPlan, pathFrom, pathTo } from './stepPlan';
 
 const task = (id: string, column: BoardColumn, waitsFor: string[] = []): BoardTask => ({
   id,
@@ -93,4 +93,6 @@ it('follows every task that a task waits for back to the start, and nothing besi
   const links = [link('a', 'b'), link('b', 'd'), link('c', 'd'), link('a', 'aside'), link('d', 'after')];
   expect([...pathTo('d', links)].sort()).toEqual(['a', 'b', 'c', 'd']);
   expect([...pathTo('a', links)]).toEqual(['a']);
+  expect([...pathFrom('b', links)].sort()).toEqual(['after', 'b', 'd']);
+  expect([...pathFrom('after', links)]).toEqual(['after']);
 });

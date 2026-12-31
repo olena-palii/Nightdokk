@@ -9,7 +9,7 @@ function Cards({ top }: { top: number }) {
     <div>
       <div data-plan-card="first" data-left={0} data-top={top} />
       <div data-plan-card="second" data-left={300} data-top={top} />
-      <DependencyArrows dependencies={DEPENDENCIES} path={null} />
+      <DependencyArrows dependencies={DEPENDENCIES} paths={null} />
     </div>
   );
 }

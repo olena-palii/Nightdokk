@@ -48,5 +48,5 @@ def test_every_order_of_steps_keeps_every_guarantee(start: State) -> None:
 @pytest.mark.parametrize("protection", list(Protection))
 def test_the_model_notices_a_missing_protection(protection: Protection) -> None:
     model = Model(without=protection)
-    starts = (NO_FAILURE, CUT_OFF_RECOVERY, UNSTARTED, EVERY_FAILURE)
+    starts = (NO_FAILURE, CUT_OFF_RECOVERY, UNSTARTED, NO_READER, EVERY_FAILURE)
     assert any(explore(model, start).broken for start in starts)

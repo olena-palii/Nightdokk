@@ -1,6 +1,6 @@
 # One rule for every action on a session
 
-Approved on 2026-12-30. Nothing of it is built yet.
+Approved on 2026-12-30. The parts that are not built yet are in the [roadmap](../roadmap.md#foundations).
 
 ## Goal
 

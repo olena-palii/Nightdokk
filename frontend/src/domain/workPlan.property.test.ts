@@ -41,8 +41,8 @@ it('puts every ticket without parts in exactly one part of the plan, by its stat
     fc.property(tickets, (all) => {
       const book = ticketBook(all, []);
       const { done, inProgress, canStart, next, stuck } = workPlan(all, book);
-      const doneParts = done.map(({ items }) => items.map(({ ticket }) => ticket));
-      const parts = [...doneParts, inProgress, canStart, ...next, stuck];
+      const finished = done.map(({ ticket }) => ticket);
+      const parts = [finished, inProgress, canStart, ...next, stuck];
       const listed = parts.flat();
       expect(new Set(listed).size).toBe(listed.length);
       for (const item of all) {
@@ -51,12 +51,13 @@ it('puts every ticket without parts in exactly one part of the plan, by its stat
         expect(listed.includes(item)).toBe(isRow);
       }
       const columnsOf = (items: readonly Ticket[]) => new Set(items.map(book.columnOf));
-      expect([...columnsOf(doneParts.flat())].filter((column) => column !== 'done')).toEqual([]);
+      expect([...columnsOf(finished)].filter((column) => column !== 'done')).toEqual([]);
       expect([...columnsOf(inProgress)].filter((column) => column !== 'doing' && column !== 'review')).toEqual([]);
       expect([...columnsOf(canStart)].filter((column) => column !== 'ready')).toEqual([]);
       expect([...columnsOf([...next.flat(), ...stuck])].filter((column) => column !== 'backlog')).toEqual([]);
-      expect(done.map(({ day }) => day)).toEqual([...new Set(done.map(({ day }) => day))].sort().reverse());
-      expect(parts.every((items) => items.length > 0 || items === inProgress || items === canStart || items === stuck)).toBe(true);
+      const times = done.map(({ change }) => change.at);
+      expect(times).toEqual([...times].sort().reverse());
+      expect(next.every((items) => items.length > 0)).toBe(true);
     }),
   );
 });

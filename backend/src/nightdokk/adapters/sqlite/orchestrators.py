@@ -3,7 +3,7 @@ import sqlite3
 from uuid import UUID
 
 from nightdokk.adapters.sqlite.database import Database
-from nightdokk.adapters.sqlite.sessions import row_to_session
+from nightdokk.adapters.sqlite.sessions import SESSION_COLUMNS, row_to_session
 from nightdokk.core.models import (
     OrchestratorRun,
     Session,
@@ -41,6 +41,11 @@ def row_to_run(row: sqlite3.Row) -> OrchestratorRun:
     if failure is not None:
         values["failure"] = json.loads(str(failure))
     return OrchestratorRun.model_validate_json(json.dumps(values))
+
+
+_STEP_SESSIONS = f"""
+    SELECT {SESSION_COLUMNS} FROM sessions WHERE orchestrator_run_id = ? ORDER BY rowid
+"""  # noqa: S608
 
 
 class SqliteOrchestratorRepository:
@@ -96,7 +101,7 @@ class SqliteOrchestratorRepository:
     def step_sessions(self, run_id: UUID) -> list[Session]:
         with self._database.connect() as conn:
             rows = conn.execute(
-                "SELECT * FROM sessions WHERE orchestrator_run_id = ? ORDER BY rowid",
+                _STEP_SESSIONS,
                 (str(run_id),),
             ).fetchall()
         return [row_to_session(row) for row in rows]

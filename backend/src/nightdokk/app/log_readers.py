@@ -17,12 +17,13 @@ READ_AGAIN_SECONDS = (1, 5, 15, 30, 60)
 _READ_WELL = timedelta(minutes=1)
 
 
-class _CancelPendingError(RuntimeError):
+class _StopPendingError(RuntimeError):
     pass
 
 
 def _reads(session: Session, container_id: str) -> bool:
-    return session.state == SessionState.RUNNING and session.container_id == container_id
+    reads = session.state == SessionState.RUNNING and session.container_id == container_id
+    return reads and not session.cancelling
 
 
 class ReadSessions(Protocol):
@@ -100,6 +101,7 @@ class LogReaders:
         running = {
             session.container_id: session.id
             for session in self._sessions.list_sessions(state=SessionState.RUNNING)
+            if not session.cancelling
         }
         for container_id in noted:
             if container_id not in running:
@@ -126,7 +128,7 @@ class LogReaders:
             error = self._read(session_id, container_id)
             if error is None:
                 return
-            if isinstance(error, _CancelPendingError):
+            if isinstance(error, _StopPendingError):
                 self._wait(READ_AGAIN_SECONDS[0])
                 continue
             offset = self._offset_to_continue(session_id, error, (container_id, reached))
@@ -150,7 +152,7 @@ class LogReaders:
         except Exception as exc:
             _logger.exception("Session log reader failed for %s", session_id)
             return exc
-        return _CancelPendingError() if _reads(after, container_id) else None
+        return _StopPendingError() if _reads(after, container_id) else None
 
     def _offset_to_continue(
         self, session_id: UUID, error: Exception, place: tuple[str, int]

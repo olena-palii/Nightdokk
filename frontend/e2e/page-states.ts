@@ -69,6 +69,7 @@ export const pageStates: PageState[] = [
   { name: 'Design, proofs to accept', route: 'designs/note-31' },
   { name: 'Design, cancelling', route: 'designs/note-31', open: press('Cancel design'), modal: true },
   { name: 'Design, implemented', route: 'designs/note-12' },
+  { name: 'Design, plan', route: 'designs/note-28', open: tab('Plan') },
   { name: 'Design, history', route: 'designs/note-12', open: tab(/^History/) },
   { name: 'Design, cancelled', route: 'designs/note-17' },
   {
@@ -168,7 +169,7 @@ export const pageStates: PageState[] = [
     route: 'boards/brd-3',
     open: async (page: Page) => {
       await boardView('Timeline')(page);
-      await page.getByRole('button', { name: 'Path to ND-63' }).click();
+      await page.getByRole('button', { name: 'Paths of ND-63' }).click();
     },
   },
   { name: 'Boards, story details', route: 'boards', open: press(/^Modular Feature Architecture/) },
@@ -271,7 +272,6 @@ export const pageStates: PageState[] = [
   { name: 'Manager setup, permanent manager', route: 'manager-setup/Prevention' },
   { name: 'Manager with regular work, plan', route: 'managers/documentation/plan' },
   { name: 'Manager plan', route: 'managers/run-reliability/plan' },
-  { name: 'Manager plan, done shown', route: 'managers/run-reliability/plan', open: press(/^Show \d+ done$/) },
   { name: 'Projects', route: 'projects' },
   { name: 'Project docs', route: 'docs' },
   { name: 'Project docs, a branch', route: 'docs/grand-capital/fix%2Fstatement-rounding' },
