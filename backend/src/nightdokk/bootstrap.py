@@ -279,14 +279,13 @@ def _compose(
     stored = RequestRepositories(projects, snapshots)
     requests = SessionRequests(service, stored, node_id, execution)
     catalog = CatalogService(nodes, limits)
+    workflows = WorkflowRequests(runner, load_orchestrator_yaml)
     routers = [
         build_api_router(HealthService(version=__version__, flags=flags)),
         build_projects_router(project_service),
-        build_orchestrators_router(
-            OrchestratorApi(WorkflowRequests(runner, load_orchestrator_yaml), flags)
-        ),
+        build_orchestrators_router(OrchestratorApi(workflows, flags)),
         build_sessions_router(SessionApi(service, requests, runs)),
-        build_runs_router(runs, starter),
+        build_runs_router(runs, starter, workflows),
         build_limits_router(catalog),
         build_nodes_router(catalog),
     ]

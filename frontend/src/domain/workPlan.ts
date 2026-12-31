@@ -55,12 +55,15 @@ function doneTickets(tickets: readonly Ticket[], { columnOf }: Pick<TicketBook, 
 const latestFirst = (a: DoneTicket, b: DoneTicket) =>
   b.change.at.localeCompare(a.change.at) || comparePriority(a.ticket.priority, b.ticket.priority);
 
+export function openRows(tickets: readonly Ticket[], { partsOf, columnOf }: Pick<TicketBook, 'columnOf' | 'partsOf'>): Ticket[] {
+  return tickets.filter((ticket) => columnOf(ticket) === 'review' || (partsOf(ticket).length === 0 && columnOf(ticket) !== 'done'));
+}
+
 export function workPlan(
   tickets: readonly Ticket[],
   book: Pick<TicketBook, 'columnOf' | 'partsOf' | 'workBefore' | 'blocksCount'>,
 ): WorkPlan {
-  const listed = tickets.filter((ticket) => book.partsOf(ticket).length === 0 || book.columnOf(ticket) === 'review');
-  const rows = inWorkOrder(listed, (ticket) => ticket, book);
+  const rows = inWorkOrder(openRows(tickets, book), (ticket) => ticket, book);
   const inColumns = (...columns: BoardColumn[]) => rows.filter((ticket) => columns.includes(book.columnOf(ticket)));
   const steps = plannedSteps(rows, book);
   const waiting = inColumns('backlog');

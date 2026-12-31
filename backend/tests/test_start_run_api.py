@@ -1,6 +1,7 @@
 import subprocess
 from collections.abc import Iterator
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -114,6 +115,39 @@ def test_a_run_waits_for_approval_after_its_work_and_checks(
 
         assert approved.status_code == 200, approved.text
         assert client.get(f"/api/runs/{run_id}").json()["state"] == "completed"
+
+
+def test_only_a_failed_run_can_be_cancelled_and_it_still_says_why_it_failed(
+    tmp_path: Path, repo: Path, execution: FakeExecutionNode
+) -> None:
+    execution.lines = ["x" * 5000]
+    with _build(tmp_path, repo, execution, yaml_orchestrator=True) as client:
+        run_id = client.post("/api/runs", json={"task": "Do it"}).json()["id"]
+        wait_for(client, run_id, "failed")
+        reason = client.get(f"/api/runs/{run_id}").json()["reason"]
+        assert reason["kind"] == "step_failed"
+
+        for _ in range(2):
+            response = client.post(f"/api/runs/{run_id}/cancel")
+            assert response.status_code == 200, response.text
+            cancelled = response.json()
+            assert (cancelled["state"], cancelled["reason"]) == ("cancelled", reason)
+
+        assert client.post(f"/api/runs/{uuid4()}/cancel").status_code == 404
+
+
+def test_a_working_run_refuses_a_cancel_for_now(
+    client: TestClient, execution: FakeExecutionNode
+) -> None:
+    execution.running = True
+    execution.lines = ["id\n"]
+    run_id = client.post("/api/runs", json={"task": "Do it"}).json()["id"]
+
+    refused = client.post(f"/api/runs/{run_id}/cancel")
+
+    assert refused.status_code == 409
+    assert refused.json()["detail"] == "Only a failed run can be cancelled, and this one is running"
+    assert client.get(f"/api/runs/{run_id}").json()["state"] == "running"
 
 
 def test_an_empty_task_is_refused(client: TestClient, execution: FakeExecutionNode) -> None:

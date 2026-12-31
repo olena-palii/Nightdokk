@@ -21,3 +21,6 @@ class WorkflowRequests:
 
     def approve(self, run_id: UUID, session_id: UUID) -> OrchestratorRun:
         return self._runner.approve(run_id, session_id)
+
+    def cancel(self, run_id: UUID) -> OrchestratorRun:
+        return self._runner.cancel(run_id)

@@ -271,6 +271,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/runs/{run_id}/cancel': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['cancel_run_api_runs__run_id__cancel_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/runs/{run_id}/issues': {
     parameters: {
       query?: never;
@@ -313,6 +329,22 @@ export interface paths {
     get: operations['get_session_api_sessions__session_id__get'];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/sessions/{session_id}/archive': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['preview_archive_api_sessions__session_id__archive_get'];
+    put?: never;
+    post: operations['archive_api_sessions__session_id__archive_post'];
     delete?: never;
     options?: never;
     head?: never;
@@ -520,6 +552,10 @@ export interface components {
     };
     ApproveStep: {
       session_id: string;
+    };
+    ArchivePreview: {
+      stops_agent: boolean;
+      uncommitted_changes: boolean | null;
     };
     Artifact: {
       created_at: string;
@@ -828,6 +864,8 @@ export interface components {
     RunStage: 'work' | 'checks' | 'agent_review' | 'review';
     Session: {
       agent: string;
+      archived_at: string | null;
+      archiving: boolean;
       branch_fetch:
         | (
             | components['schemas']['BranchFetchDone']
@@ -873,6 +911,8 @@ export interface components {
     };
     SessionRun: {
       agent: string;
+      archived_at: string | null;
+      archiving: boolean;
       created_at: string;
       finished_at: string | null;
       id: string;
@@ -1579,6 +1619,35 @@ export interface operations {
       };
     };
   };
+  cancel_run_api_runs__run_id__cancel_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SessionRun'] | components['schemas']['WorkflowRun'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
   list_issues_api_runs__run_id__issues_get: {
     parameters: {
       query?: never;
@@ -1704,6 +1773,64 @@ export interface operations {
     };
   };
   get_session_api_sessions__session_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        session_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Session'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  preview_archive_api_sessions__session_id__archive_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        session_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ArchivePreview'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  archive_api_sessions__session_id__archive_post: {
     parameters: {
       query?: never;
       header?: never;

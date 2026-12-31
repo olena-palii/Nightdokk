@@ -25,6 +25,11 @@ class Stopped:
         return cls(kind, STOP_MESSAGES[kind])
 
 
+class SessionArchivedError(ValueError):
+    def __init__(self) -> None:
+        super().__init__("The session is archived")
+
+
 class StopOutdatedError(ValueError):
     def __init__(self, number: int) -> None:
         super().__init__(f"Stop {number} is not the session's current stop")
@@ -57,6 +62,8 @@ def while_running(still: Callable[[Session], bool]) -> Callable[[Session], bool]
 
 
 def can_cancel(session: Session) -> bool:
+    if session.archived_at is not None:
+        raise SessionArchivedError
     transition(session.state, SessionState.CANCELLED)
     return True
 

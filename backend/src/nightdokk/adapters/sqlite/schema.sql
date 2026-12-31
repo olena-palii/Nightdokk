@@ -149,15 +149,15 @@ CREATE TABLE schema_migrations (
 CREATE TABLE "session_actions" (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
-    kind TEXT NOT NULL CHECK (kind IN ('cancel', 'end', 'failure', 'pause')),
+    kind TEXT NOT NULL CHECK (kind IN ('cancel', 'archive', 'end', 'failure', 'pause')),
     state TEXT NOT NULL CHECK (state IN ('waiting', 'carried_out', 'replaced')),
     container_id TEXT,
     ending_json TEXT CHECK (ending_json IS NULL OR json_valid(ending_json)),
     created_at TEXT NOT NULL,
     ended_at TEXT,
     CHECK ((state = 'waiting') = (ended_at IS NULL)),
-    CHECK ((kind = 'cancel') = (ending_json IS NULL)),
-    CHECK ((kind = 'cancel') = (container_id IS NULL))
+    CHECK ((kind IN ('cancel', 'archive')) = (ending_json IS NULL)),
+    CHECK ((kind IN ('cancel', 'archive')) = (container_id IS NULL))
 );
 
 CREATE UNIQUE INDEX one_waiting_action_per_session ON session_actions (session_id) WHERE state = 'waiting';
@@ -195,7 +195,8 @@ CREATE TABLE sessions (
     last_activity_at TEXT,
     open_tool_calls INTEGER NOT NULL DEFAULT 0 CHECK (open_tool_calls >= 0),
     recovery_json TEXT NOT NULL DEFAULT '{}',
-    question_id INTEGER
+    question_id INTEGER,
+    archived_at TEXT
 );
 
 CREATE INDEX sessions_by_run ON sessions (orchestrator_run_id);

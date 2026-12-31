@@ -14,7 +14,6 @@ from nightdokk.core.models import (
     ConfigSnapshot,
     DomainEvent,
     DomainEventKind,
-    Ending,
     LimitWindow,
     NetworkBlockedPayload,
     Node,
@@ -118,7 +117,7 @@ class RetentionRepositoryPort(Protocol):
 
     def expired_sessions(self, cutoff: datetime) -> list[Session]: ...
 
-    def is_last_in_workspace(self, session_id: UUID) -> bool: ...
+    def is_last_in_expired_workspace(self, session_id: UUID, cutoff: datetime) -> bool: ...
 
     def compact(self) -> None: ...
 
@@ -197,6 +196,8 @@ class VcsPort(Protocol):
         self, target_repo: Path, source_clone: Path, branch_name: str
     ) -> BranchAdditions: ...
 
+    def has_uncommitted_changes(self, clone: Path) -> bool: ...
+
     def clone_commit(self, source_path: Path, commit: str, target_dir: Path) -> None: ...
 
     def remove_workspace(self, workspace_dir: Path) -> None: ...
@@ -225,21 +226,9 @@ class SessionRepositoryPort(Protocol):
         tag: str | None = None,
     ) -> list[Session]: ...
 
+    def list_resumable_sessions(self) -> list[Session]: ...
+
     def list_unfetched_sessions(self) -> list[Session]: ...
-
-
-class ActionRepositoryPort(Protocol):
-    def save_cancel(self, session_id: UUID, at: datetime) -> None: ...
-
-    def save_ending(
-        self, session_id: UUID, container_id: str, ending: Ending, at: datetime
-    ) -> None: ...
-
-    def waiting_ending(self, session_id: UUID) -> Ending: ...
-
-    def carried_out(self, session_id: UUID, at: datetime) -> None: ...
-
-    def waiting_sessions(self) -> list[UUID]: ...
 
 
 class EventRepositoryPort(Protocol):
@@ -366,6 +355,11 @@ class NodeTimeoutError(RuntimeError):
 class NodeUnavailableError(RuntimeError):
     def __init__(self) -> None:
         super().__init__("Podman is not responding")
+
+
+class SessionIsClosingError(RuntimeError):
+    def __init__(self) -> None:
+        super().__init__("The session is being closed")
 
 
 class ContainerNotStoppedError(RuntimeError):

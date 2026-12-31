@@ -1,16 +1,16 @@
 from nightdokk.app import recovery
 from nightdokk.app.session_repositories import SessionRepositories
 from nightdokk.app.stops import Stopped, progress_changes, stop_changes
+from nightdokk.core.endings import Ending
 from nightdokk.core.models import (
     DomainEvent,
-    Ending,
     EventPayload,
     PausedLimitInfo,
     Session,
     StateChangedPayload,
 )
 from nightdokk.core.ports import ClockPort
-from nightdokk.core.state_machine import SessionState, transition
+from nightdokk.core.state_machine import WORKING_STATES, SessionState, transition
 
 
 class SessionStates:
@@ -70,6 +70,18 @@ class SessionStates:
             self._actions.carried_out(session.id, self._clock.now())
             current = session.validated_copy(ending=False)
             return self.move(current, ending.state, ending=ending, error=error)
+
+    def close(self, session: Session) -> Session:
+        now = self._clock.now()
+        with self._sessions.stream_transaction():
+            self._actions.carried_out(session.id, now)
+            current = session.validated_copy(cancelling=False, archiving=False)
+            if session.cancelling or session.state in WORKING_STATES:
+                current = self.move(current, SessionState.CANCELLED)
+            if session.archiving:
+                current = current.validated_copy(archived_at=now, updated_at=now)
+                self._sessions.update_session(current)
+        return current
 
     def hold(self, session: Session, outcome: recovery.Hold | recovery.Fail) -> Session:
         if isinstance(outcome, recovery.Fail):
