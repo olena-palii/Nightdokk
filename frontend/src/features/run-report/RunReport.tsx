@@ -1,8 +1,10 @@
 import { DecidedForYou } from '@/features/decided-for-you/DecidedForYou';
 import { DeviationsSection, OmissionsSection } from '@/features/plan-deviations/PlanDeviations';
+import { Part } from '@/features/page-part/Part';
 import { PullRequestLink } from '@/features/pull-request-link/PullRequestLink';
 import { isReadyForYou } from '@/domain/attention';
 import { Check, FileText } from 'lucide-react';
+import { Fragment } from 'react';
 
 import { choiceKeys, type ReportBlock, type ReportOption, type Run } from '@/domain/types';
 import { cx, focusRing, Markdown, Panel } from '@/ui';
@@ -12,8 +14,7 @@ import { useRunsStore } from '@/store/runs';
 
 function Criteria({ run }: { run: Run }) {
   return (
-    <div>
-      <h3 className="mb-2 text-style-overline">Acceptance criteria</h3>
+    <Part title="Acceptance criteria">
       {run.review.criteria.length === 0 ? (
         <p className="text-style-caption">No acceptance criteria recorded.</p>
       ) : (
@@ -32,7 +33,7 @@ function Criteria({ run }: { run: Run }) {
           ))}
         </ul>
       )}
-    </div>
+    </Part>
   );
 }
 
@@ -54,8 +55,7 @@ function Choices({ block, run, index }: { block: Extract<ReportBlock, { kind: 'c
   const editable = isReadyForYou(run);
   const { selectReportOption } = useRunsStore();
   return (
-    <section className="space-y-3">
-      <h3 className="text-style-heading">{block.title}</h3>
+    <Part title={block.title}>
       <div role="group" aria-label={block.title} className="grid aspect-square w-full max-w-2xl grid-cols-2 grid-rows-2 gap-3">
         {choiceKeys.map((key) => {
           const option = block.options[key];
@@ -98,24 +98,18 @@ function Choices({ block, run, index }: { block: Extract<ReportBlock, { kind: 'c
             ? 'Select one option to include it in your change request.'
             : 'No option was selected.'}
       </p>
-    </section>
+    </Part>
   );
 }
 
 function Chart({ block }: { block: Extract<ReportBlock, { kind: 'chart' }> }) {
   const maximum = Math.max(1, ...block.rows.flatMap((row) => [row.before, row.after]));
   return (
-    <figure className="space-y-3">
-      <figcaption className="space-y-1">
-        <span className="block text-style-heading">{block.title}</span>
-        <span className="block text-style-caption text-text-muted">
-          Median of {block.samples} runs · Before: {block.before} · After: {block.after}
-        </span>
-      </figcaption>
+    <Part title={block.title} note={`Median of ${String(block.samples)} runs · Before: ${block.before} · After: ${block.after}`}>
       <Panel padding="md" className="space-y-4 bg-surface-subtle">
         {block.rows.map((row) => (
           <div key={row.label} className="space-y-1">
-            <h4 className="text-style-label">{row.label}</h4>
+            <h3 className="text-style-label">{row.label}</h3>
             {(['before', 'after'] as const).map((series) => (
               <div key={series} className="grid grid-cols-[4rem_1fr_5rem] items-center gap-2 text-style-caption">
                 <span>{series === 'before' ? 'Before' : 'After'}</span>
@@ -131,41 +125,40 @@ function Chart({ block }: { block: Extract<ReportBlock, { kind: 'chart' }> }) {
           </div>
         ))}
       </Panel>
-    </figure>
+    </Part>
   );
 }
 
 export function RunReport({ run, onOpenIssues }: { run: Run; onOpenIssues?: () => void }) {
   return (
-    <article aria-label="Agent report" className="divide-y divide-divider">
-      <header className="space-y-2 pb-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-3">
-            <h2 className="text-style-overline">Final report</h2>
+    <article aria-label="Agent report" className="space-y-8">
+      <Part
+        title="Final report"
+        aside={
+          <span className="flex flex-wrap items-center gap-3">
             <PullRequestLink run={run} />
-          </div>
-          {run.artifacts.some((artifact) => artifact.name === 'REPORT.md') && (
-            <span className="inline-flex items-center gap-1.5 text-style-code text-text-muted">
-              <FileText size={15} aria-hidden />
-              REPORT.md
-            </span>
-          )}
-        </div>
-        <div className="report-copy">
+            {run.artifacts.some((artifact) => artifact.name === 'REPORT.md') && (
+              <span className="inline-flex items-center gap-1.5 text-style-code text-text-muted">
+                <FileText size={15} aria-hidden />
+                REPORT.md
+              </span>
+            )}
+          </span>
+        }>
+        <div className="text-style-body">
           <Markdown>{run.review.summary}</Markdown>
         </div>
-      </header>
+      </Part>
       {run.review.blocks.map((block, index) => {
         function renderBlock() {
           switch (block.kind) {
             case 'text':
               return (
-                <section className="space-y-2">
-                  <h3 className="text-style-heading">{block.title}</h3>
-                  <div className="report-copy">
+                <Part title={block.title}>
+                  <div className="text-style-body">
                     <Markdown>{block.body}</Markdown>
                   </div>
-                </section>
+                </Part>
               );
             case 'criteria':
               return <Criteria run={run} />;
@@ -181,11 +174,7 @@ export function RunReport({ run, onOpenIssues }: { run: Run; onOpenIssues?: () =
               return <Chart block={block} />;
           }
         }
-        return (
-          <div key={index} className="py-5 last:pb-0">
-            {renderBlock()}
-          </div>
-        );
+        return <Fragment key={index}>{renderBlock()}</Fragment>;
       })}
       <DecidedForYou runId={run.id} onOpenIssues={onOpenIssues} />
     </article>

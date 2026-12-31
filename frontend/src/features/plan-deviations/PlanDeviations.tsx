@@ -1,11 +1,11 @@
 import type { PlanDeviation, PlanOmission } from '@/domain/types';
+import { Part } from '@/features/page-part/Part';
 import { Panel } from '@/ui';
 
 export function DeviationsSection({ items }: { items: readonly PlanDeviation[] }) {
   if (items.length === 0) return null;
   return (
-    <section aria-label="Implemented differently from plan" className="space-y-2">
-      <h3 className="text-style-heading">Implemented differently from plan</h3>
+    <Part title="Implemented differently from plan">
       <Panel as="ul" className="divide-y divide-divider bg-surface-subtle">
         {items.map((item) => (
           <li key={item.planned} className="space-y-1 px-3 py-2.5">
@@ -19,15 +19,14 @@ export function DeviationsSection({ items }: { items: readonly PlanDeviation[] }
           </li>
         ))}
       </Panel>
-    </section>
+    </Part>
   );
 }
 
 export function OmissionsSection({ items }: { items: readonly PlanOmission[] }) {
   if (items.length === 0) return null;
   return (
-    <section aria-label="Not implemented" className="space-y-2">
-      <h3 className="text-style-heading">Not implemented</h3>
+    <Part title="Not implemented">
       <Panel as="ul" className="divide-y divide-divider bg-surface-subtle">
         {items.map((entry) => (
           <li key={entry.item} className="space-y-0.5 px-3 py-2.5">
@@ -36,6 +35,6 @@ export function OmissionsSection({ items }: { items: readonly PlanOmission[] }) 
           </li>
         ))}
       </Panel>
-    </section>
+    </Part>
   );
 }

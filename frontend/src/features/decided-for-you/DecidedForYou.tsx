@@ -1,3 +1,4 @@
+import { Part } from '@/features/page-part/Part';
 import { DECISION_LABELS, type DecisionKind } from '@/domain/runIssues';
 import { useIssuesStore } from '@/store/issues';
 import { cx, focusRing, Panel } from '@/ui';
@@ -11,8 +12,7 @@ export function DecidedForYou({ runId, onOpenIssues }: { runId: string; onOpenIs
   );
   if (decided.length === 0) return null;
   return (
-    <section aria-label="Decided for you" className="space-y-2 pt-5">
-      <h3 className="text-style-heading">Decided for you</h3>
+    <Part title="Decided for you">
       <Panel as="ul" className="divide-y divide-divider bg-transparent">
         {decided.map(({ id, title, foundBy, decision }) => (
           <li key={id} className="space-y-1 px-3 py-2 [overflow-wrap:anywhere]">
@@ -34,6 +34,6 @@ export function DecidedForYou({ runId, onOpenIssues }: { runId: string; onOpenIs
           </li>
         ))}
       </Panel>
-    </section>
+    </Part>
   );
 }
