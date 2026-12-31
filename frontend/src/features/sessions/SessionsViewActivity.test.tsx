@@ -65,4 +65,16 @@ describe('SessionsView activity', () => {
     expect(coordinator.status).toEqual({ state: 'waiting_input', reason: 'plan_approval' });
     expect(chatTab(coordinator, false).count).toBeUndefined();
   });
+
+  it('sends you nowhere to answer a permission request of a run that ended', () => {
+    const run = INITIAL_RUNS.find(({ id }) => id === 'run-110');
+    if (!run) throw new Error('No run');
+    render(
+      <PrototypeStoreProvider>
+        <RunChat run={{ ...run, status: { state: 'cancelled' } }} session={false} onChanges={() => {}} />
+      </PrototypeStoreProvider>,
+    );
+    const request = within(screen.getByRole('group', { name: 'Permission request' }));
+    expect(request.getByText('Not answered; the session ended.')).toBeVisible();
+  });
 });

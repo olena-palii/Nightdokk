@@ -82,7 +82,9 @@ function decideFor(run: Run, decide: RunsStore['decideToolCall']): DecideCall | 
 
 function approvalNote(run: Run): string | undefined {
   if (run.archived) return 'Not answered; the session is archived.';
-  return run.agentOf && `Answer it in ${run.agentOf.runId}.`;
+  if (run.agentOf) return `Answer it in ${run.agentOf.runId}.`;
+  const ours = (run.origin ?? 'nightdokk') === 'nightdokk';
+  return ours && !canWrite(run) ? 'Not answered; the session ended.' : undefined;
 }
 
 export function RunChat({ run, session, onChanges }: { run: Run; session: boolean; onChanges: () => void }) {
