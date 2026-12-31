@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { DetailTab } from '@/domain/detailTabs';
 import { listedStatus } from '@/domain/listedRuns';
-import type { OpenApproval } from '@/domain/orchestratorRuns';
+import type { OpenApproval, OpenQuestion } from '@/domain/orchestratorRuns';
 import type { RunDetail, RunStep } from '@/domain/runDetails';
 import type { Decision } from '@/features/quick-decision/RunDecision';
 import { RunPanelFrame } from '@/features/run-panel/RunPanelFrame';
@@ -12,6 +12,7 @@ import { OpenedRunEffort } from './OpenedRunEffort';
 import { OpenedRunHead } from './OpenedRunHead';
 import { OpenedRunOverview } from './OpenedRunOverview';
 import { RunQuestion } from './RunQuestion';
+import { useRefusal, type RefusalWatch } from './useRefusal';
 import { useSending } from './useSending';
 
 type OpenedTab = Extract<DetailTab, 'chat' | 'overview' | 'effort'>;
@@ -33,21 +34,23 @@ function tabsOf({ question }: RunDetail, tab: DetailTab): readonly TabItem<Opene
   return question ? [{ id: 'chat', label: 'Chat', count: tab === 'chat' ? undefined : 1 }, ...TABS] : TABS;
 }
 
+const placeOf = ({ session_id, id }: OpenQuestion) => `${session_id}/${String(id)}`;
+
 const bar = { pinned: true, content: null, expandLabel: null } as const;
 
-function useApproval(run: RunDetail, approval: OpenApproval | null): Decision | null {
+function useApproval(run: RunDetail, approval: OpenApproval | null, { refusal, watch }: RefusalWatch): Decision | null {
   const { approve } = useRunDetailsStore();
   const { readAgain } = useOrchestratorRunsStore();
-  const { sending, problem, send } = useSending(approval?.session_id ?? '');
+  const { sending, send } = useSending(approval?.session_id ?? '');
   if (!approval) return null;
   const { text } = listedStatus(run);
   const onApprove = async () => {
-    await send(() => approve(run.id, approval.session_id));
+    await send(() => watch(approval.session_id, 'Approving failed', () => approve(run.id, approval.session_id)));
     readAgain();
   };
   return {
     ...bar,
-    text: problem === null ? text : `${text}. Approving failed: ${problem}`,
+    text: refusal ? `${text}. ${refusal.text}` : text,
     actionable: true,
     quick: (
       <Button size="sm" variant="success" disabled={sending} onClick={() => void onApprove()}>
@@ -57,11 +60,12 @@ function useApproval(run: RunDetail, approval: OpenApproval | null): Decision | 
   };
 }
 
-function questionDecision({ question }: RunDetail, active: OpenedTab, onOpenChat: () => void): Decision | null {
-  if (!question || active === 'chat') return null;
+function questionDecision({ question }: RunDetail, { refusal }: RefusalWatch, active: OpenedTab, onOpenChat: () => void): Decision | null {
+  const outdated = refusal && refusal.about !== (question && placeOf(question)) ? refusal.text : null;
+  if (!question || active === 'chat') return outdated === null ? null : { ...bar, text: outdated, actionable: false };
   return {
     ...bar,
-    text: `The agent asks: ${question.prompt}`,
+    text: [outdated, `The agent asks: ${question.prompt}`].filter(Boolean).join('. '),
     actionable: false,
     quick: (
       <Button size="sm" variant="primary" onClick={onOpenChat}>
@@ -71,7 +75,14 @@ function questionDecision({ question }: RunDetail, active: OpenedTab, onOpenChat
   };
 }
 
-function TabContent({ run, steps, active }: { run: RunDetail; steps: readonly RunStep[]; active: OpenedTab }) {
+interface TabContentProps {
+  run: RunDetail;
+  steps: readonly RunStep[];
+  active: OpenedTab;
+  watch: RefusalWatch['watch'];
+}
+
+function TabContent({ run, steps, active, watch }: TabContentProps) {
   const { answer } = useRunDetailsStore();
   const { readAgain } = useOrchestratorRunsStore();
   const { question } = run;
@@ -79,7 +90,7 @@ function TabContent({ run, steps, active }: { run: RunDetail; steps: readonly Ru
   if (active === 'overview' || !question) return <OpenedRunOverview run={run} />;
   const onAnswer = async (text: string) => {
     try {
-      await answer(question.session_id, question.id, text);
+      await watch(placeOf(question), 'The answer was not sent', () => answer(question.session_id, question.id, text));
     } finally {
       readAgain();
     }
@@ -92,7 +103,8 @@ type Found = Extract<RunDetailsLoad, { phase: 'found' }>;
 function FoundRun({ load: { run, steps }, tab, onTabChange, level, actions }: Omit<OpenedRunProps, 'runId'> & { load: Found }) {
   const tabs = tabsOf(run, tab);
   const active = tabs.find(({ id }) => id === tab)?.id ?? 'overview';
-  const approval = useApproval(run, run.approval);
+  const refusals = useRefusal(run.id);
+  const approval = useApproval(run, run.approval, refusals);
   return (
     <RunPanelFrame
       runId={run.id}
@@ -101,8 +113,8 @@ function FoundRun({ load: { run, steps }, tab, onTabChange, level, actions }: Om
       active={active}
       onTabChange={onTabChange}
       fills={active === 'chat'}
-      decision={approval ?? questionDecision(run, active, () => onTabChange('chat'))}>
-      <TabContent run={run} steps={steps} active={active} />
+      decision={approval ?? questionDecision(run, refusals, active, () => onTabChange('chat'))}>
+      <TabContent run={run} steps={steps} active={active} watch={refusals.watch} />
     </RunPanelFrame>
   );
 }

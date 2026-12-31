@@ -62,10 +62,8 @@ function loadOf(data: Loaded | null, problem: unknown): RunDetailsLoad {
   return data ?? { phase: 'loading' };
 }
 
-const EVERY_MS = 5_000;
-
 export function useApiRunDetails(runId: string | null, shown = true): RunDetailsStore {
-  const { data, problem, refresh } = useLiveData(loadRun, { of: runId, everyMs: shown ? EVERY_MS : null, isFinal: isFinished });
+  const { data, problem, refresh } = useLiveData(loadRun, { of: runId, paused: !shown, isFinal: isFinished });
 
   const answer = useCallback(
     async (sessionId: string, question: number, text: string) => {

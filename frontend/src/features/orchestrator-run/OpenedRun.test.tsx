@@ -104,6 +104,36 @@ describe('an opened run', () => {
     expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
   });
 
+  it.each([
+    ['waits for nothing any more', { state: 'running', approval: null }],
+    ['waits with a new attempt', { approval: { session_id: 'step-2', step_id: 'implement' } }],
+    ['asks a question now', { approval: null, question: { session_id: 'step-2', id: 9, prompt: 'Which color?' } }],
+  ])('still says why an approval was refused when the run %s', async (_case, fields) => {
+    vi.spyOn(api, 'approve').mockImplementation(() => {
+      change(waiting.id, fields);
+      return Promise.reject(new Error('The run moved on'));
+    });
+    await open(`#/agents/requests/${waiting.id}/overview`);
+    await press('Approve');
+    expect(screen.getByRole('region', { name: /^(Decision|Run note)$/ })).toHaveTextContent('Approving failed: The run moved on');
+  });
+
+  it.each([
+    ['is gone', null],
+    ['is another one', { session_id: 'step-1', id: 8, prompt: 'And the color?' }],
+  ])('still says why an answer was refused when the question %s', async (_case, question) => {
+    vi.spyOn(api, 'reply').mockImplementation(() => {
+      change(asking.id, { question });
+      return Promise.reject(new Error('This question is closed'));
+    });
+    await open(`#/agents/requests/${asking.id}/chat`);
+    fireEvent.change(answerBox(), { target: { value: 'The first one' } });
+    await press('Reply');
+    expect(screen.getByRole('region', { name: /^(Decision|Run note)$/ })).toHaveTextContent(
+      'The answer was not sent: This question is closed',
+    );
+  });
+
   it('sends one approval, however often you press', async () => {
     const approve = vi.spyOn(api, 'approve').mockReturnValue(new Promise(() => undefined));
     await open(`#/agents/requests/${waiting.id}/overview`);

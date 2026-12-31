@@ -6,7 +6,7 @@ interface Attempt {
   problem: string | null;
 }
 
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+export const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export function useSending(of: string) {
   const [attempt, setAttempt] = useState<Attempt | null>(null);

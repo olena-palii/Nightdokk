@@ -160,9 +160,8 @@ describe('useApiRunDetails', () => {
     const read = vi.spyOn(api, 'run').mockResolvedValue(run('a'));
     const { result, rerender } = renderHook((shown: boolean) => useApiRunDetails('a', shown), { initialProps: true });
     await seconds(0);
-    rerender(false);
-    await seconds(0);
     const before = read.mock.calls.length;
+    rerender(false);
     await seconds(30);
     expect(read).toHaveBeenCalledTimes(before);
     expect(result.current.load).toMatchObject({ phase: 'found', run: { id: 'a' } });
