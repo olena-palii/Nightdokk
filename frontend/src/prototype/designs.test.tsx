@@ -282,7 +282,7 @@ describe('the discussion of an idea', () => {
       fireEvent.change(place.getByRole('textbox', { name: 'Key of a board or a ticket' }), { target: { value: key } });
       fireEvent.click(place.getByRole('button', { name: 'Save' }));
     };
-    fireEvent.click(place.getByRole('button', { name: 'Choose' }));
+    fireEvent.click(place.getByRole('button', { name: 'Choose a place' }));
     choose('GC-4');
     expect(place.getByRole('alert')).toHaveTextContent('GC-4 already has the design note-28.');
     choose('gc-3');
@@ -513,7 +513,7 @@ it('closes the form for the place when the design is cancelled, and keeps it clo
   open('#/designs/note-34');
   const place = () => within(screen.getByRole('group', { name: 'Place of the design' }));
   const key = () => place().queryByRole('textbox', { name: 'Key of a board or a ticket' });
-  fireEvent.click(place().getByRole('button', { name: 'Change' }));
+  fireEvent.click(place().getByRole('button', { name: 'Change place' }));
   expect(key()).toBeVisible();
   click('Cancel design');
   const dialog = within(screen.getByRole('dialog'));
@@ -522,7 +522,7 @@ it('closes the form for the place when the design is cancelled, and keeps it clo
   expect(key()).not.toBeInTheDocument();
   click('Reopen');
   expect(key()).not.toBeInTheDocument();
-  expect(place().getByRole('button', { name: 'Choose' })).toBeVisible();
+  expect(place().getByRole('button', { name: 'Choose a place' })).toBeVisible();
 });
 
 it('moves the text and the picture of an inbox note into the idea', () => {
@@ -557,4 +557,52 @@ it('leaves out a picture that does not exist, and shows the code of a picture as
   expect(article.getByText('After.')).toBeVisible();
   expect(article.queryByRole('img')).not.toBeInTheDocument();
   expect(article.getByText('![Folders](folders)')).toBeVisible();
+});
+
+it('hands a design to another manager, remembers who led it', () => {
+  open('#/designs/note-34');
+  const field = () => within(screen.getByRole('group', { name: 'Manager of the design' }));
+  const before = () =>
+    within(field().getByRole('list', { name: 'Managers before' }))
+      .getAllByRole('listitem')
+      .map(({ textContent }) => textContent);
+  expect(field().queryByRole('list')).not.toBeInTheDocument();
+  fireEvent.click(field().getByRole('button', { name: 'Change manager' }));
+  chooseValue(field().getByRole('combobox', { name: 'New manager' }), '');
+  expect(field().getByText('No manager')).toBeVisible();
+  expect(before()).toEqual([expect.stringMatching(/^Run reliability .*13 Dec$/)]);
+  fireEvent.click(field().getByRole('button', { name: 'Choose a manager' }));
+  chooseValue(field().getByRole('combobox', { name: 'New manager' }), 'Run reliability');
+  expect(field().getByText(/^Manager:/)).toHaveTextContent('Manager: Run reliability');
+  expect(before()).toHaveLength(1);
+});
+
+it('shows the designs that a manager led before, with their dates', () => {
+  open('#/managers/csv-parser/overview');
+  const designs = within(screen.getByRole('region', { name: 'Designs before' }));
+  expect(designs.getByRole('listitem')).toHaveTextContent('Import a statement twice without duplicates21 Nov – 4 Dec');
+});
+
+it('does not let you change the manager of a closed design', () => {
+  open('#/designs/note-23');
+  const field = within(screen.getByRole('group', { name: 'Manager of the design' }));
+  expect(field.getByText(/^Manager:/)).toHaveTextContent('Manager: Statement import');
+  expect(field.queryByRole('button', { name: 'Change manager' })).not.toBeInTheDocument();
+});
+
+it('takes the design from an archived manager and returns it on restore', () => {
+  open('#/managers/run-reliability/settings');
+  fireEvent.click(screen.getByRole('button', { name: 'Archive the manager' }));
+  const go = (hash: string) => {
+    window.history.pushState(null, '', hash);
+    fireEvent(window, new PopStateEvent('popstate'));
+  };
+  const field = () => within(screen.getByRole('group', { name: 'Manager of the design' }));
+  go('#/designs/note-34');
+  expect(field().getByText('No manager')).toBeVisible();
+  go('#/managers/run-reliability/settings');
+  fireEvent.click(screen.getByRole('button', { name: 'Restore the manager' }));
+  go('#/designs/note-34');
+  expect(field().getByText(/^Manager:/)).toHaveTextContent('Manager: Run reliability');
+  expect(field().getAllByRole('listitem')).toHaveLength(1);
 });

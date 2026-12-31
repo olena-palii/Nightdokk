@@ -8,9 +8,11 @@ import {
   type ManagerLanguage,
   type ManagerProfile,
 } from '@/domain/managers';
+import type { Design } from '@/domain/designs';
 import { emojiFor } from '@/domain/emojis';
 import { findByKey } from '@/domain/keys';
 import { leadRefusal, restored, withLeader, withoutBoard } from '@/domain/managerBoards';
+import { afterArchive, afterRestore, renameManager } from '@/domain/managerDesigns';
 import { patchById, updateById } from '@/domain/lists';
 import { newId } from '@/domain/newId';
 import { TODAY } from '@/domain/today';
@@ -26,6 +28,12 @@ const logged = (entry: Pick<LogEntry, 'by' | 'kind' | 'what' | 'result'>): LogEn
   time: new Date().toTimeString().slice(0, 5),
   ...entry,
 });
+
+function managerById(managers: readonly Manager[], id: string): Manager {
+  const manager = managers.find((item) => item.id === id);
+  if (!manager) throw new Error(`Unknown manager ${id}`);
+  return manager;
+}
 
 const startManager = ({ boardIds, ...input }: NewManager, managers: readonly Manager[]): Manager => ({
   ...input,
@@ -60,10 +68,10 @@ function withGoal(manager: Manager, goal: string): Manager {
 
 interface ManagerSources {
   boards: readonly Board[];
-  onRename: (from: string, to: string) => void;
+  changeDesigns: (next: (designs: readonly Design[]) => Design[]) => void;
 }
 
-export function useMockManagers({ boards, onRename }: ManagerSources) {
+export function useMockManagers({ boards, changeDesigns }: ManagerSources) {
   const [managers, setManagers] = useState<readonly Manager[]>(() =>
     INITIAL_MANAGERS.map((manager) => withOwnModel(manager, MANAGER_PROFILES)),
   );
@@ -92,9 +100,8 @@ export function useMockManagers({ boards, onRename }: ManagerSources) {
         return manager.id;
       },
       renameManager: (id, name) => {
-        const renamed = managers.find((item) => item.id === id);
-        if (!renamed) return;
-        onRename(renamed.name, name);
+        const renamed = managerById(managers, id);
+        changeDesigns((designs) => renameManager(designs, renamed.name, name));
         setManagers((current) => patchById(current, id, { name }));
       },
       changeEmoji: (id, emoji) => setManagers((current) => patchById(current, id, { emoji })),
@@ -105,17 +112,20 @@ export function useMockManagers({ boards, onRename }: ManagerSources) {
       changeGoal: (id, goal) => setManagers((current) => updateById(current, id, (manager) => withGoal(manager, goal))),
       archiveManager: (id) => {
         const archivedOn = momentNow();
+        const archived = managerById(managers, id);
+        changeDesigns((designs) => afterArchive(designs, archived.name, archivedOn));
         setManagers((current) => patchById(current, id, { archivedOn }));
         if (chosen.id === id) setChosenId(managers.find((manager) => manager.id !== id && !manager.archivedOn)?.id);
       },
       restoreManager: (id) => {
         const at = momentNow();
-        setManagers((current) => updateById(current, id, (manager) => restored(manager, at)));
+        const manager = managerById(managers, id);
+        changeDesigns((designs) => afterRestore(designs, manager, at));
+        setManagers((current) => patchById(current, id, restored(manager, at)));
       },
       leadBoard: (id, boardKey) => {
-        const manager = managers.find((item) => item.id === id);
+        const manager = managerById(managers, id);
         const board = findByKey(boards, boardKey);
-        if (!manager) throw new Error(`Unknown manager ${id}`);
         if (!board) return `No board has the key ${boardKey.trim().toUpperCase()}.`;
         const refusal = leadRefusal(managers, manager, board);
         const at = momentNow();
@@ -148,7 +158,7 @@ export function useMockManagers({ boards, onRename }: ManagerSources) {
           })),
         ),
     }),
-    [boards, managers, profiles, chosen, chatOpen, language, onRename],
+    [boards, managers, profiles, chosen, chatOpen, language, changeDesigns],
   );
   return { store };
 }
