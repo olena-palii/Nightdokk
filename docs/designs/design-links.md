@@ -58,8 +58,7 @@ When you open a task, you see which design it carries out. When you open a desig
 3. A board has at most one manager.
 4. A manager leads at most one board.
 5. A closed design gets no new story.
-6. Only you or the manager choose the design of a story, implement a design or cancel it.
-7. A manager and its board are both active or both archived.
+6. A manager and its board are both active or both archived.
 
 ## Out of scope
 
@@ -73,6 +72,7 @@ When you open a task, you see which design it carries out. When you open a desig
 - A closed design, or one that has a story, cannot be chosen for another story
 - The page of a design opens its story and its board
 - A design gets In progress when the first task of its story moves to Doing
+- A design stays In progress when the last task of its story is closed
 - A board with a manager cannot get another one, and a manager with a board cannot take a second one
 - Archiving a manager archives its board, and the other way round. Bringing one back brings back both, with the same statuses
 - The ID of a design in a description opens the design, and the design lists the ticket under "Mentioned in"
