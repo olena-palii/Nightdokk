@@ -1,17 +1,24 @@
 import { useState } from 'react';
+import type { DetailTab } from '@/domain/detailTabs';
 import { listedTab, runsOnTab, type ListedTab } from '@/domain/listedRuns';
 import type { Connection } from '@/domain/orchestratorRuns';
 import { AgentsHeader } from '@/features/agents-frame/AgentsHeader';
 import { AgentTabs } from '@/features/agents-frame/AgentTabs';
 import { emptyMessage } from '@/features/agents-frame/emptyMessage';
 import { ListSplit } from '@/features/list-split/ListSplit';
+import { OpenedRun } from '@/features/orchestrator-run/OpenedRun';
 import { useOrchestratorRunsStore } from '@/store/orchestratorRuns';
-import { TroubleNote } from '@/ui';
+import { Button, TroubleNote } from '@/ui';
 import { OrchestratorRunList } from './OrchestratorRunList';
 
 export interface OrchestratorRunsViewProps {
   tab: ListedTab;
+  runId: string | null;
+  detailTab: DetailTab;
   onTabChange: (tab: ListedTab) => void;
+  onOpenRun: (runId: string | null) => void;
+  onDetailTabChange: (tab: DetailTab) => void;
+  onOpenFullPage: () => void;
 }
 
 function emptyText(connection: Connection, answered: boolean, tab: ListedTab, term: string): string {
@@ -19,7 +26,15 @@ function emptyText(connection: Connection, answered: boolean, tab: ListedTab, te
   return connection === 'loading' ? 'Loading…' : 'The runs could not be loaded.';
 }
 
-export function OrchestratorRunsView({ tab, onTabChange }: OrchestratorRunsViewProps) {
+export function OrchestratorRunsView({
+  tab,
+  runId,
+  detailTab,
+  onTabChange,
+  onOpenRun,
+  onDetailTabChange,
+  onOpenFullPage,
+}: OrchestratorRunsViewProps) {
   const { connection, answered, runs } = useOrchestratorRunsStore();
   const [query, setQuery] = useState('');
   const term = query.trim().toLowerCase();
@@ -28,7 +43,7 @@ export function OrchestratorRunsView({ tab, onTabChange }: OrchestratorRunsViewP
 
   return (
     <section aria-label="Agents" className="flex h-full min-h-0 flex-col">
-      <AgentsHeader runOpen={false} query={query} onQuery={setQuery} />
+      <AgentsHeader runOpen={runId !== null} query={query} onQuery={setQuery} />
       <ListSplit
         header={
           <>
@@ -47,9 +62,28 @@ export function OrchestratorRunsView({ tab, onTabChange }: OrchestratorRunsViewP
         listKey={tab}
         listLabel="Run list"
         emptyText={shown.length === 0 ? emptyText(connection, answered, tab, term) : null}
-        list={<OrchestratorRunList runs={shown} tab={tab} />}
+        list={<OrchestratorRunList runs={shown} tab={tab} selectedId={runId ?? undefined} onSelect={onOpenRun} />}
         resizeLabel="Resize run details"
-        details={null}
+        details={
+          runId === null ? null : (
+            <OpenedRun
+              runId={runId}
+              tab={detailTab}
+              onTabChange={onDetailTabChange}
+              level={2}
+              actions={
+                <>
+                  <Button variant="secondary" size="sm" className="no-split:hidden" onClick={onOpenFullPage}>
+                    Full view
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => onOpenRun(null)} aria-label="Close run details">
+                    Close
+                  </Button>
+                </>
+              }
+            />
+          )
+        }
       />
     </section>
   );

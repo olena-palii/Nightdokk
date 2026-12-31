@@ -31,7 +31,14 @@ function TimeCell({ run, now }: { run: ListedRun; now: number }) {
   );
 }
 
-export function OrchestratorRunList({ runs, tab }: { runs: readonly ListedRun[]; tab: ListedTab }) {
+export interface OrchestratorRunListProps {
+  runs: readonly ListedRun[];
+  tab: ListedTab;
+  selectedId: string | undefined;
+  onSelect: (id: string) => void;
+}
+
+export function OrchestratorRunList({ runs, tab, selectedId, onSelect }: OrchestratorRunListProps) {
   const now = useNow();
   return (
     <RunTable
@@ -43,7 +50,7 @@ export function OrchestratorRunList({ runs, tab }: { runs: readonly ListedRun[];
         id: (run) => <span title={run.id}>{shortId(run.id)}</span>,
         name: (run) => (
           <div className="run-row-name">
-            <RowTitle title={run.title} />
+            <RowTitle title={run.title} onSelect={() => onSelect(run.id)} />
           </div>
         ),
         status: (run) => <StatusText {...listedStatus(run)} failed={run.state === 'failed'} />,
@@ -51,7 +58,8 @@ export function OrchestratorRunList({ runs, tab }: { runs: readonly ListedRun[];
         time: (run) => <TimeCell run={run} now={now} />,
       }}
       days={tab === 'done' ? { dayOf: finishDay, today: localDay(new Date(now)) } : undefined}
-      selectedId={undefined}
+      selectedId={selectedId}
+      onSelect={onSelect}
     />
   );
 }

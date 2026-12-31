@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { agentsRoute, formatRoute, parseRoute, type AgentTab } from '@/domain/route';
+import { agentsRoute, formatRoute, parseRoute, type AgentTab, type PrototypeRoute } from '@/domain/route';
 import { listedTab, shownState } from '@/domain/listedRuns';
 import { AppShell } from '@/features/app-shell/AppShell';
 import { MapLink } from '@/features/app-shell/MapLink';
+import { OpenedRunPage } from '@/features/orchestrator-run/OpenedRunPage';
 import { OrchestratorRunsView } from '@/features/orchestrator-runs/OrchestratorRunsView';
 import { usePageHistory, type PageHistory } from '@/features/page-history/usePageHistory';
 import { ConnectedDevicesCount } from '@/features/remote-access/ConnectedDevicesCount';
@@ -14,16 +15,19 @@ import { useApiBackups } from '@/hooks/useApiBackups';
 import { useApiDefaultTheme } from '@/hooks/useApiDefaultTheme';
 import { useApiInstallation } from '@/hooks/useApiInstallation';
 import { useApiRemoteAccess } from '@/hooks/useApiRemoteAccess';
+import { useApiRunDetails } from '@/hooks/useApiRunDetails';
 import { useApiRuns } from '@/hooks/useApiRuns';
 import { useApiUpdates } from '@/hooks/useApiUpdates';
 import { provideBackups } from '@/store/backups';
+import { ChatDraftProvider } from '@/store/chatDrafts';
 import { StoreProviders } from '@/store/createSlice';
 import { provideDefaultTheme } from '@/store/defaultTheme';
 import { provideInstallation } from '@/store/installation';
 import { provideOrchestratorRuns, type OrchestratorRunsStore } from '@/store/orchestratorRuns';
 import { provideRemoteAccess } from '@/store/remoteAccess';
+import { provideRunDetails } from '@/store/runDetails';
 import { provideUpdates } from '@/store/updates';
-import { EmptyState, type WorkspaceNavGroup } from '@/ui';
+import { EmptyState, SPLIT_ROOM, useMediaQuery, type WorkspaceNavGroup } from '@/ui';
 
 const SETTINGS_HASH = formatRoute({ page: 'settings' });
 
@@ -60,23 +64,69 @@ function NotFound() {
   );
 }
 
-function ProductAgents({ hash }: { hash: string }) {
+interface PageProps {
+  hash: string;
+  shown: boolean;
+  history: PageHistory;
+}
+
+function ProductAgents({ hash, shown, history }: PageProps) {
+  const besideList = useMediaQuery(SPLIT_ROOM);
+  const parsed = parseRoute(hash);
+  const route = parsed.page === 'agents' ? parsed : agentsRoute('requests');
+  const tab = route.tab === 'ready' ? 'requests' : route.tab;
+  const { runId, detailTab } = route;
+  const details = useApiRunDetails(runId, shown);
+  const go = (next: PrototypeRoute) => history.navigate(formatRoute(next));
+  const openRun = (id: string | null) => {
+    if (id !== null && !besideList) go({ page: 'run', runId: id, tab: null });
+    else go({ ...agentsRoute(tab, id), ...(runId !== null && tab !== 'requests' && { detailTab }) });
+  };
+  return provideRunDetails(details)(
+    <OrchestratorRunsView
+      tab={tab}
+      runId={runId}
+      detailTab={detailTab}
+      onTabChange={openAgents}
+      onOpenRun={openRun}
+      onDetailTabChange={(next) => go({ page: 'agents', tab, runId, detailTab: next })}
+      onOpenFullPage={() => runId !== null && go({ page: 'run', runId, tab: detailTab })}
+    />,
+  );
+}
+
+function ProductRun({ hash, shown, history }: PageProps) {
   const route = parseRoute(hash);
-  const tab = route.page === 'agents' && route.tab !== 'ready' ? route.tab : 'requests';
-  return <OrchestratorRunsView tab={tab} onTabChange={openAgents} />;
+  const runId = route.page === 'run' ? route.runId : '';
+  const details = useApiRunDetails(runId, shown);
+  return provideRunDetails(details)(
+    <OpenedRunPage
+      runId={runId}
+      tab={(route.page === 'run' && route.tab) || 'chat'}
+      onTabChange={(tab) => history.replace(formatRoute({ page: 'run', runId, tab }))}
+      onBack={() => history.goBack(formatRoute(agentsRoute('orchestrators')))}
+    />,
+  );
 }
 
 const NO_ADDRESS = /^#?\/?$/;
 
 function pageAt(hash: string) {
   if (NO_ADDRESS.test(hash) || /^#\/agents(\/|\?|$)/.test(hash)) return 'agents';
-  return parseRoute(hash.split('?')[0] ?? '').page === 'settings' ? 'settings' : 'unknown';
+  const { page } = parseRoute(hash.split('?')[0] ?? '');
+  return page === 'settings' || page === 'run' ? page : 'unknown';
+}
+
+function pageKindAt(hash: string) {
+  const route = parseRoute(hash);
+  return route.page === 'run' ? `run/${route.runId}` : pageAt(hash);
 }
 
 const MAIN_CLASSES = {
   unknown: 'mx-auto w-full max-w-6xl p-4 lg:p-6',
   settings: 'mx-auto w-full max-w-6xl p-3 lg:p-5 mb-16',
   agents: 'h-full w-full p-3 lg:px-6 lg:py-3',
+  run: 'h-full w-full p-3 lg:px-6 lg:py-3',
 };
 
 function showsUpdate(hash: string) {
@@ -84,7 +134,7 @@ function showsUpdate(hash: string) {
   return route.page === 'settings' && route.section === 'update';
 }
 
-const PAGES = { settings: ProductSettings, agents: ProductAgents, unknown: NotFound };
+const PAGES = { settings: ProductSettings, agents: ProductAgents, run: ProductRun, unknown: NotFound };
 
 const open = (target: string) => () => {
   window.location.hash = target;
@@ -121,7 +171,7 @@ function navGroups(page: ReturnType<typeof pageAt>, counts: RunCounts | null): W
     id: 'agents',
     page: 'agents',
     label: 'Agents',
-    active: page === 'agents',
+    active: page === 'agents' || page === 'run',
     count: counts?.requests,
     tone: 'attention',
     onClick: () => openAgents('requests'),
@@ -139,7 +189,7 @@ function useStartTab({ replace }: PageHistory, counts: RunCounts | null) {
 }
 
 export function App() {
-  const history = usePageHistory(pageAt);
+  const history = usePageHistory(pageKindAt);
   const { pages, place } = history;
   const hash = place.address;
   const page = pageAt(hash);
@@ -159,23 +209,29 @@ export function App() {
   ];
   return (
     <StoreProviders slices={stores}>
-      <AppShell
-        pageKey={page}
-        settings={{ active: page === 'settings', onOpen: open(SETTINGS_HASH) }}
-        summary={
-          <>
-            {counts && <RunSummary {...counts} />}
-            <ConnectedDevicesCount onOpen={() => openSettingsSection('remote-access')} />
-          </>
-        }
-        groups={navGroups(page, counts)}
-        mapLinks={<MapLink href="/prototype.html">Open prototype</MapLink>}
-        pages={pages.map((open) => {
-          const name = pageAt(open.address);
-          const Page = PAGES[name];
-          return { id: open.page, className: MAIN_CLASSES[name], content: <Page hash={open.address} /> };
-        })}
-      />
+      <ChatDraftProvider>
+        <AppShell
+          pageKey={pageKindAt(hash)}
+          settings={{ active: page === 'settings', onOpen: open(SETTINGS_HASH) }}
+          summary={
+            <>
+              {counts && <RunSummary {...counts} />}
+              <ConnectedDevicesCount onOpen={() => openSettingsSection('remote-access')} />
+            </>
+          }
+          groups={navGroups(page, counts)}
+          mapLinks={<MapLink href="/prototype.html">Open prototype</MapLink>}
+          pages={pages.map((open) => {
+            const name = pageAt(open.address);
+            const Page = PAGES[name];
+            return {
+              id: open.page,
+              className: MAIN_CLASSES[name],
+              content: <Page hash={open.address} shown={open.page === place.page} history={history} />,
+            };
+          })}
+        />
+      </ChatDraftProvider>
     </StoreProviders>
   );
 }

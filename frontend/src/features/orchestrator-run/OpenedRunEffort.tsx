@@ -1,0 +1,56 @@
+import { formatElapsed, formatTokens } from '@/domain/format';
+import { secondsSoFar, tokensOf } from '@/domain/listedRuns';
+import { STATE_LABEL } from '@/domain/orchestratorRuns';
+import type { RunDetail, RunStep } from '@/domain/runDetails';
+import { STEP_STATE, stepTime } from '@/domain/stepTimes';
+import { Fact } from '@/features/agents/Fact';
+import { lookOf, quotaLook, StepsChart, type ChartStep } from '@/features/run-timeline/StepsChart';
+import { EmptyState, useNow } from '@/ui';
+
+const lookOfStep = ({ state, reason }: RunStep) =>
+  reason?.kind === 'usage_limit' ? quotaLook : lookOf(STEP_STATE[state], STATE_LABEL[state]);
+
+function StepFacts({ step }: { step: RunStep }) {
+  return <span>{[step.agent, ...step.models].join(' · ')}</span>;
+}
+
+function chartStep(run: RunDetail, step: RunStep, now: number): ChartStep {
+  const time = stepTime(run, step, now);
+  const tokens = tokensOf(step);
+  return {
+    id: step.id,
+    label: step.step_id ?? step.title,
+    look: lookOfStep(step),
+    working: STEP_STATE[step.state] === 'running',
+    reached: time !== null,
+    start: time?.start ?? 0,
+    minutes: time?.minutes ?? 0,
+    usage: tokens === 0 ? null : `${formatTokens(tokens)} tokens`,
+    facts: <StepFacts step={step} />,
+    below: step.reason && 'error' in step.reason && step.reason.error && (
+      <p className="text-style-caption [overflow-wrap:anywhere] text-danger-text">{step.reason.error}</p>
+    ),
+  };
+}
+
+export function OpenedRunEffort({ run, steps }: { run: RunDetail; steps: readonly RunStep[] }) {
+  const now = useNow();
+  const seconds = secondsSoFar(run, now);
+  const elapsed = seconds === null ? '–' : formatElapsed(seconds);
+  const tokens = formatTokens(tokensOf(run));
+  const rows = steps.map((step) => chartStep(run, step, now));
+  const span = Math.max(1, Math.floor((seconds ?? 0) / 60), ...rows.map(({ start, minutes }) => start + minutes));
+  return (
+    <div className="space-y-5">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+        <Fact label="Elapsed">{elapsed}</Fact>
+        <Fact label="Tokens">{tokens}</Fact>
+      </dl>
+      {rows.length > 0 ? (
+        <StepsChart steps={rows} span={span} total={`${elapsed} · ${tokens} tokens`} />
+      ) : (
+        <EmptyState>No steps recorded yet.</EmptyState>
+      )}
+    </div>
+  );
+}
