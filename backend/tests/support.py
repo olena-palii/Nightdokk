@@ -24,7 +24,13 @@ from nightdokk.adapters.sqlite.usage import SqliteLimitRepository, SqliteTokenUs
 from nightdokk.app.session_repositories import SessionRepositories
 from nightdokk.app.session_turns import Outlasts, SessionTurns
 from nightdokk.app.sessions import SessionService
-from nightdokk.core.models import ConfigSnapshot, Project, Session
+from nightdokk.core.models import (
+    BlockedHost,
+    ConfigSnapshot,
+    NetworkBlockedPayload,
+    Project,
+    Session,
+)
 from nightdokk.core.ports import ContainerSpec
 from nightdokk.core.state_machine import SessionState
 
@@ -35,6 +41,8 @@ GIT: str = _GIT_BIN
 type Lifecycle = tuple[
     SessionService, Session, FakeExecutionNode, FakeClock, SqliteTokenUsageRepository
 ]
+
+BLOCKED = NetworkBlockedPayload(hosts=(BlockedHost(host="example.com", count=1),), more_hosts=0)
 
 
 def create_session(db: Database, tmp_path: Path) -> Session:
