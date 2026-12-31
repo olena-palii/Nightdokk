@@ -1,4 +1,4 @@
-import { useCallback, type ReactNode } from 'react';
+import { useCallback, useMemo, type ReactNode } from 'react';
 import type { Manager } from '@/domain/managers';
 import { reviewRuns } from './managerReview';
 import type { ProjectClone } from '@/domain/newProject';
@@ -83,14 +83,18 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
     nextKey,
   });
   const designs = useMockDesigns(boards.store);
-  const { designs: designList } = designs.store;
   const { tickets } = boards.store;
   const reviewWaitingRuns = useCallback(
-    (list: readonly Manager[], managerId: string) =>
-      setRuns((previous) => reviewRuns(previous, managerId, { managers: list, designs: designList, tickets })),
-    [setRuns, designList, tickets],
+    (list: readonly Manager[], managerId: string) => setRuns((previous) => reviewRuns(previous, managerId, { managers: list, tickets })),
+    [setRuns, tickets],
   );
-  const managers = useMockManagers({ boards: boards.store.boards, changeDesigns: designs.changeDesigns, reviewWaitingRuns });
+  const managers = useMockManagers({
+    boards: boards.store.boards,
+    setBoards: boards.setBoards,
+    changeDesigns: designs.changeDesigns,
+    reviewWaitingRuns,
+  });
+  const boardsStore = useMemo(() => ({ ...boards.store, ...managers.boardArchive }), [boards.store, managers.boardArchive]);
   const issues = useMockIssues({ ...boards.store, runs: runs.store.runs, nextKey });
   const inbox = useMockInbox({
     projects: projectList,
@@ -124,7 +128,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
     provideLimits(limits.store),
     provideProfiles(profiles),
     provideNotes(notes.store),
-    provideBoards(boards.store),
+    provideBoards(boardsStore),
     provideDesigns(designs.store),
     provideIssues(issues.store),
     provideInbox(inbox.store),

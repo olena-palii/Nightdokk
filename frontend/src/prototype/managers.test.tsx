@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { pressBack } from '@/test/pressBack';
 import { PrototypeApp } from './PrototypeShell';
@@ -416,46 +416,70 @@ describe('managers', () => {
   });
 });
 
-it('gives a manager a second board, refuses one that has a manager, and names the manager on the tickets', async () => {
-  window.history.replaceState(null, '', '#/managers/run-reliability/settings');
+it('gives a manager to a board without one, and then offers no other', async () => {
+  window.history.replaceState(null, '', '#/boards/brd-3');
   render(<PrototypeApp />);
-  const boards = () => within(screen.getByRole('region', { name: 'Boards' }));
-  const add = (key: string) => {
-    fireEvent.change(boards().getByRole('textbox', { name: 'Key of a board' }), { target: { value: key } });
-    fireEvent.click(boards().getByRole('button', { name: 'Add' }));
-  };
-  add('GC-3');
-  expect(boards().getByRole('alert')).toHaveTextContent('GC-3 is in another project than Run reliability.');
-  add('nd-31');
-  expect(boards().getByRole('alert')).toHaveTextContent('ND-31 already has the manager Run reliability.');
-  fireEvent.click(boards().getByRole('button', { name: 'Stop leading ND-31' }));
-  expect(boards().queryByRole('link', { name: 'ND-31 UI Polish' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
-  expect(screen.getByRole('region', { name: 'Boards before' })).toHaveTextContent('ND-31 UI Polish5 Dec – 13 Dec');
-  fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
-  add('nd-29');
-  fireEvent.click(boards().getByRole('link', { name: 'ND-29 Release v0.2' }));
+  const menu = () => fireEvent.click(screen.getByRole('button', { name: 'Board actions' }));
+  menu();
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Add a manager' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'New manager for Release v0.2' }));
+  expect(dialog.queryByRole('combobox', { name: 'Project' })).toBeNull();
+  fireEvent.change(dialog.getByRole('textbox', { name: 'Name' }), { target: { value: 'Release lead' } });
+  fireEvent.change(dialog.getByRole('textbox', { name: 'Goal' }), { target: { value: 'The release is out.' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Create manager' }));
+  menu();
+  expect(screen.getByRole('menuitem', { name: 'Archive board' })).toBeVisible();
+  expect(screen.queryByRole('menuitem', { name: 'Add a manager' })).toBeNull();
+  menu();
   fireEvent.click(screen.getByRole('button', { name: 'Update the screenshots in the README' }));
   fireEvent.click(screen.getByRole('button', { name: 'Full view' }));
-  expect(await screen.findByRole('link', { name: 'Run reliability' })).toBeVisible();
+  fireEvent.click(await screen.findByRole('link', { name: 'Release lead' }));
+  expect(screen.getByRole('link', { name: 'Board ND-29 Release v0.2' })).toBeVisible();
 });
 
-it('plans the tickets of every board of the manager, and says why one cannot start yet', () => {
-  window.history.replaceState(null, '', '#/managers/run-reliability/settings');
+it('closes the dialog of a board when you go to another board', () => {
+  open('#/boards/brd-3');
+  press('Board actions');
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Add a manager' }));
+  expect(screen.getByRole('dialog', { name: /^New manager for/ })).toBeVisible();
+  act(() => {
+    window.history.replaceState(null, '', '#/boards/brd-1');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  expect(screen.queryByRole('dialog', { name: /^New manager for/ })).toBeNull();
+});
+
+it('plans the tickets of the board, and says why one cannot start yet', () => {
+  window.history.replaceState(null, '', '#/managers/run-reliability/plan');
   render(<PrototypeApp />);
-  const boards = within(screen.getByRole('region', { name: 'Boards' }));
-  fireEvent.change(boards.getByRole('textbox', { name: 'Key of a board' }), { target: { value: 'ND-29' } });
-  fireEvent.click(boards.getByRole('button', { name: 'Add' }));
-  fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
   const part = (name: string) => within(details()).getByRole('region', { name });
   expect(part('Can start')).toHaveTextContent('ND-11');
-  expect(part('Can start')).toHaveTextContent('ND-72');
   expect(part('Can start')).toHaveTextContent('up to 5 runs at once');
   expect(part('Next, step 1')).toHaveTextContent(/ND-8.*Waits for ND-7/);
-  const done = within(part('Done'))
-    .getAllByRole('link', { name: /^ND-/ })
-    .map((link) => link.textContent);
-  expect(done).toEqual(['ND-5', 'ND-55', 'ND-10']);
+  expect(details()).not.toHaveTextContent('ND-72');
+});
+
+it('says how many tickets are open before a board goes to the archive, and restores it with its manager', () => {
+  window.history.replaceState(null, '', '#/boards/brd-2');
+  render(<PrototypeApp />);
+  const action = (name: string | RegExp) => {
+    fireEvent.click(screen.getByRole('button', { name: 'Board actions' }));
+    fireEvent.click(screen.getByRole('menuitem', { name }));
+  };
+  action('Archive board');
+  const dialog = within(screen.getByRole('dialog', { name: 'Archive board: Statement Importer' }));
+  expect(dialog.getByText(/^\d+ tickets are still open\.$/)).toBeVisible();
+  expect(dialog.getByText(/Its manager Statement import stops working/)).toBeVisible();
+  fireEvent.click(dialog.getByRole('button', { name: 'Archive' }));
+  expect(screen.queryByRole('tab', { name: 'Statement Importer' })).toBeNull();
+  fireEvent.click(pages().getByRole('button', { name: /^Managers/ }));
+  expect(list().queryByRole('button', { name: 'Statement import' })).toBeNull();
+  fireEvent.click(pages().getByRole('button', { name: 'Boards' }));
+  action(/^Archived boards/);
+  fireEvent.change(screen.getByLabelText('Filter archived boards'), { target: { value: 'Statement' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
+  fireEvent.click(pages().getByRole('button', { name: /^Managers/ }));
+  expect(list().getByRole('button', { name: 'Statement import' })).toBeVisible();
 });
 
 it('marks a ticket whose run you cancelled, and puts each waiting ticket after the one it waits for', () => {
@@ -465,26 +489,4 @@ it('marks a ticket whose run you cancelled, and puts each waiting ticket after t
   expect(part('Can start')).toHaveTextContent(/GC-16.*Cancelled by you/);
   expect(part('Next, step 1')).toHaveTextContent('GC-6');
   expect(part('Next, step 2')).toHaveTextContent('GC-15');
-});
-
-it('keeps in the old plan only what was closed before the board went away, and brings the open tickets back with the board', () => {
-  window.history.replaceState(null, '', '#/managers/run-reliability/settings');
-  render(<PrototypeApp />);
-  const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
-  const boards = () => within(screen.getByRole('region', { name: 'Boards' }));
-  tab('Plan');
-  expect(within(details()).getByRole('region', { name: 'Can start' })).toHaveTextContent('ND-11');
-  const done = () => within(details()).getByRole('region', { name: 'Done' }).textContent;
-  const before = done();
-  tab('Settings');
-  fireEvent.click(boards().getByRole('button', { name: 'Stop leading ND-3' }));
-  tab('Plan');
-  expect(details()).not.toHaveTextContent('ND-11');
-  expect(done()).toBe(before);
-  tab('Settings');
-  fireEvent.change(boards().getByRole('textbox', { name: 'Key of a board' }), { target: { value: 'ND-3' } });
-  fireEvent.click(boards().getByRole('button', { name: 'Add' }));
-  tab('Plan');
-  expect(within(details()).getByRole('region', { name: 'Can start' })).toHaveTextContent('ND-11');
-  expect(done()).toBe(before);
 });

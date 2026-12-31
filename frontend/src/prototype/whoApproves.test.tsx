@@ -112,7 +112,7 @@ it('gives a new manager Auto', () => {
   const { stores } = renderManager('run-103');
   let id = '';
   act(() => {
-    id = stores().addManager({ name: 'Second', goal: '', projectId: 'nightdokk', boardIds: [] });
+    id = stores().addManager({ name: 'Second', goal: '', projectId: 'nightdokk', boardId: 'brd-3' });
   });
   expect(stores().managers.find((manager) => manager.id === id)?.approver).toBe('auto');
 });

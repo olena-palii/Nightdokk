@@ -1,6 +1,5 @@
 import { managerAnswer } from '@/domain/approvals';
-import type { Design } from '@/domain/designs';
-import { managerOfTicket } from '@/domain/managerBoards';
+import { managerOfBoard } from '@/domain/managerBoards';
 import type { Manager } from '@/domain/managers';
 import { reported } from '@/domain/runReports';
 import { isReadyForYou } from '@/domain/attention';
@@ -10,7 +9,6 @@ import { withPrDecision } from './runConversation';
 
 export interface ReviewSources {
   managers: readonly Manager[];
-  designs: readonly Design[];
   tickets: readonly Ticket[];
 }
 
@@ -34,7 +32,7 @@ export function reviewRuns(runs: Run[], managerId: string, sources: ReviewSource
   return runs.map((run) => {
     if (!isReadyForYou(run)) return run;
     const ticket = sources.tickets.find(({ work }) => work.kind === 'agent' && work.runId === run.id);
-    const manager = ticket && managerOfTicket(ticket, sources);
+    const manager = managerOfBoard(sources.managers, ticket?.boardId);
     return manager && manager.id === managerId ? reviewed(run, manager) : run;
   });
 }

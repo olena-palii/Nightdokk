@@ -50,6 +50,17 @@ describe('BoardsManagerBot', () => {
     expect(screen.getByRole('status', { name: 'Added tasks' })).toHaveTextContent(/^st-2$/);
   });
 
+  it('keeps the chosen manager while you look at an archived board', () => {
+    const board = (id: string) => (
+      <PrototypeStoreProvider>
+        <BoardsManagerBot activeBoardId={id} defaultOpen />
+      </PrototypeStoreProvider>
+    );
+    const { rerender } = render(board('brd-1'));
+    rerender(board('brd-arch-2'));
+    expect(screen.getByLabelText('Ask Run reliability · Manager')).toBeVisible();
+  });
+
   it('splits a ticket by its key, and leaves one with an agent as it is', () => {
     render(
       <PrototypeStoreProvider>

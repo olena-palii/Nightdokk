@@ -493,6 +493,7 @@ describe('BoardsView', () => {
     );
 
     chooseAction('Archive board');
+    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
 
     expect(screen.queryByRole('tab', { name: 'Prototype Refactor' })).not.toBeInTheDocument();
     chooseAction(/^Archived boards\s*3$/);
