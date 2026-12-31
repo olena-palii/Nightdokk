@@ -44,7 +44,7 @@ Internal commands for running the mock UI server, individual services, linters, 
 | `npm run test:properties` | Run only the [property tests](#property-tests); `test:properties:quick` and `test:properties:deep` run fewer or many more examples |
 | `npm run test:models` | Run the [design models](#design-models), which `npm run check` leaves out |
 | `npm run check:test-hygiene` | Fail on a test that sleeps, polls, retries, is focused, or is skipped without a reason; see [test hygiene](#test-hygiene) |
-| `npm run check:security` | Prove that each security check rejects a planted finding, audit every lock file, and scan the changes and every commit for secrets; see [security checks](#security-checks) |
+| `npm run check:security` | Prove that each security check rejects a planted finding, audit every lock file for critical vulnerabilities, and scan the changes and every commit for secrets; see [security checks](#security-checks) |
 | `npm run architecture:images` | Draw the layer tables, views and the generated part of `docs/architecture/README.md` again |
 | `npm run roadmap` | Rewrite the waves and diagrams in the [roadmap](./roadmap.md) from its feature tables |
 | `npm run check:roadmap` | Check the roadmap's dependencies and that its waves and diagrams are up to date |
@@ -398,7 +398,7 @@ Every file the image downloads goes through [`containers/fetch-verified.sh`](../
 
 ## Security checks
 
-`npm run check:security` runs in `npm run check` and in the `Repository checks` job, so each of these blocks a pull request:
+`npm run check:security` runs in `npm run check` and in the `Repository checks` job. Each of these blocks a pull request, except most [known vulnerabilities](#known-vulnerabilities):
 
 | What | Tool | Where |
 |---|---|---|
@@ -408,7 +408,15 @@ Every file the image downloads goes through [`containers/fetch-verified.sh`](../
 | Known vulnerabilities in `backend/uv.lock` | [pip-audit](https://github.com/pypa/pip-audit), a backend dev dependency, on `uv export` with every hash | `check:security` |
 | Secrets | [gitleaks](https://github.com/gitleaks/gitleaks) (MIT) | the staged changes before each commit; the uncommitted changes and every commit in `check:security` |
 
-[`scripts/security/security.test.mjs`](../scripts/security/security.test.mjs) plants a SQL string, a shell call, `eval`, a vulnerable locked package for npm and for uv, and a fake token in a repository, and fails unless each check rejects it; it also fails unless a gitleaks download with a wrong checksum is refused.
+### Known vulnerabilities
+
+A vulnerability blocks a pull request only when it is critical and the pull request changes the lock file that has it. In a lock file that the pull request does not change, a critical one is a warning, and so is an audit that could not run. Less serious ones are not listed: run `npm audit` in the folder to see them. New advisories come out every day, often before the fixed version is 7 days old, so they must not stop work on something else.
+
+`pip-audit` gives no severity, so [`scripts/security/audit.mjs`](../scripts/security/audit.mjs) reads GitHub's severity from [OSV](https://osv.dev), and sends only the number of the advisory. A vulnerability that GitHub has not rated is a warning.
+
+### Tests of the checks
+
+[`scripts/security/security.test.mjs`](../scripts/security/security.test.mjs) plants a SQL string, a shell call, `eval`, a vulnerable locked package for npm and for uv, and a fake token in a repository, and fails unless each check finds it; it also fails unless a gitleaks download with a wrong checksum is refused.
 
 gitleaks is a pinned release, run directly and not through `gitleaks-action`. [`scripts/security/gitleaks.mjs`](../scripts/security/gitleaks.mjs) downloads it once into `.tools/`, from GitHub's release page, and refuses it unless its SHA-256 is the one written in the script. The 7-day rule of [dependencies](#dependencies) holds for it too: to update it, pick a release at least 7 days old and copy its checksums from the release's `checksums.txt`. TruffleHog and ggshield are not used because they send what they scan outside.
 

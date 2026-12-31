@@ -8,23 +8,19 @@ from nightdokk.app.stream_files import LogReader, OutputLine
 from nightdokk.core.models import Session
 from nightdokk.core.ports import (
     ClockPort,
-    CompletedEvent,
     ContainerInfo,
     ContainerNotStoppedError,
-    ErrorEvent,
     ExecutionNodePort,
     NodeTimeoutError,
     NodeUnavailableError,
     RateLimitEvent,
     RetryEvent,
-    StopEvent,
     WaitingInputEvent,
 )
 from nightdokk.core.state_machine import SessionState
 
 _logger = logging.getLogger(__name__)
 _STILL_RUNNING = (WaitingInputEvent, RateLimitEvent, RetryEvent)
-_ENDING = (*_STILL_RUNNING, StopEvent, CompletedEvent, ErrorEvent)
 
 
 def _asked_twice[Answer](execution: ExecutionNodePort, ask: Callable[[], Answer]) -> Answer:
@@ -73,6 +69,12 @@ class SessionContainers:
     def _discard(self, container_id: str) -> None:
         _asked_twice(self._execution, lambda: self._execution.discard_container(container_id))
 
+    def remove(self, container: ContainerInfo) -> None:
+        self._execution.remove_container(container.id)
+
+    def discard_unknown(self, container: ContainerInfo) -> None:
+        self._execution.discard_container(container.id)
+
     def stop_unneeded(self, session: Session) -> None:
         needed = session.container_id if session.state == SessionState.RUNNING else None
         failures: list[Exception] = []
@@ -95,7 +97,7 @@ class SessionContainers:
             self._report_network(container.session_id, container.id)
 
     def clean_up_before_ending(self, reader: LogReader, line: OutputLine, *, full: bool) -> None:
-        ending = next((event for event in line.events if isinstance(event, _ENDING)), None)
+        ending = line.ending()
         if full or isinstance(ending, _STILL_RUNNING):
             self.stop(reader.session_id, reader.container_id)
         elif ending is not None:
