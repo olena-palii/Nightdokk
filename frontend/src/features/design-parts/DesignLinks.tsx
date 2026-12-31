@@ -1,5 +1,5 @@
 import type { Design } from '@/domain/designs';
-import { designOfTicket } from '@/domain/designPlaces';
+import { designOfTicket } from '@/domain/designStories';
 import type { TicketSource } from '@/domain/designLines';
 import { runIdsOf } from '@/domain/tasks';
 import { formatRoute } from '@/domain/route';

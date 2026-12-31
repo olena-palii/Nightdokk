@@ -160,7 +160,7 @@ describe('managers', () => {
   it('lists the designs of a manager with their status, and each design leads back to its manager', () => {
     open('#/managers/statement-import');
     const designs = within(within(details()).getByRole('region', { name: 'Designs' }));
-    expect(designs.getAllByRole('img').map((icon) => icon.getAttribute('aria-label'))).toEqual(['Implemented', 'In progress', 'Cancelled']);
+    expect(designs.getAllByRole('img').map((icon) => icon.getAttribute('aria-label'))).toEqual(['In progress']);
     fireEvent.click(designs.getByRole('link', { name: 'Import statements in several currencies' }));
     fireEvent.click(screen.getByRole('link', { name: 'Statement import' }));
     expect(window.location.hash).toBe('#/managers/statement-import/overview');

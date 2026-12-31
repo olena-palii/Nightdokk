@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
-import { managerOf, updatedAt, type Design } from '@/domain/designs';
+import { updatedAt, type Design } from '@/domain/designs';
 import { formatRoute } from '@/domain/route';
 import { groupByDay } from '@/domain/runDays';
 import { ApprovalNote } from '@/features/design-parts/ApprovalNote';
 import { DesignStatusIcon } from '@/features/design-parts/DesignStatusIcon';
+import { useDesignManager } from '@/features/design-parts/useDesignManager';
 import { ItemKey } from '@/features/item-keys/ItemKey';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
 import { useShowsSeveralProjects } from '@/features/projects/useShowsSeveralProjects';
@@ -23,6 +24,17 @@ function DesignName({ design }: { design: Design }) {
       </a>
       <ApprovalNote design={design} />
     </div>
+  );
+}
+
+function DesignLeader({ design }: { design: Design }) {
+  const manager = useDesignManager()(design);
+  return (
+    manager && (
+      <span title={manager.name} className="block truncate text-style-caption">
+        {manager.name}
+      </span>
+    )
   );
 }
 
@@ -52,16 +64,7 @@ const COLUMNS: readonly Column[] = [
     id: 'manager',
     label: 'Manager',
     width: 'w-44',
-    cell: (design) => {
-      const manager = managerOf(design);
-      return (
-        manager && (
-          <span title={manager} className="block truncate text-style-caption">
-            {manager}
-          </span>
-        )
-      );
-    },
+    cell: (design) => <DesignLeader design={design} />,
   },
   {
     id: 'time',

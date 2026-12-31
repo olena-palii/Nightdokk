@@ -1,5 +1,5 @@
 import type { Design } from '@/domain/designs';
-import { ticketsOfDesign } from '@/domain/designPlaces';
+import { ticketsOfDesign } from '@/domain/designStories';
 import { workPlan } from '@/domain/workPlan';
 import { useTicketBook } from '@/features/ticket-book/useTicketBook';
 import { WorkPlanView } from '@/features/work-plan/WorkPlanView';

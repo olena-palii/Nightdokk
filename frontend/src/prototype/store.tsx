@@ -80,7 +80,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
     nextKey,
   });
   const designs = useMockDesigns(boards.store);
-  const managers = useMockManagers({ boards: boards.store.boards, setBoards: boards.setBoards, changeDesigns: designs.changeDesigns });
+  const managers = useMockManagers({ boards: boards.store.boards, setBoards: boards.setBoards });
   const boardsStore = useMemo(() => ({ ...boards.store, ...managers.boardArchive }), [boards.store, managers.boardArchive]);
   const issues = useMockIssues({ ...boards.store, runs: runs.store.runs, nextKey });
   const inbox = useMockInbox({
