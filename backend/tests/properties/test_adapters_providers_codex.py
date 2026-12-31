@@ -137,7 +137,10 @@ def test_a_reconnect_is_reported_and_does_not_end_the_turn(progress: str) -> Non
     assert reported(PROVIDER.parse_stream_line(line))
 
 
-@given(st.text() | st.text().map("Gave up. Reconnecting... ".__add__))
+@given(
+    st.text().filter(lambda text: not text.startswith("Reconnecting... "))
+    | st.text().map("Gave up. Reconnecting... ".__add__)
+)
 def test_a_failure_without_a_failed_turn_keeps_its_message(message: str) -> None:
     line = json.dumps({"type": "error", "message": message})
     assert PROVIDER.parse_stream_line(line) == (ErrorEvent(message),)
