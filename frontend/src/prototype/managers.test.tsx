@@ -452,7 +452,10 @@ it('plans the tickets of every board of the manager, and says why one cannot sta
   expect(part('Can start')).toHaveTextContent('ND-72');
   expect(part('Can start')).toHaveTextContent('up to 5 runs at once');
   expect(part('Next, step 1')).toHaveTextContent(/ND-8.*Waits for ND-7/);
-  expect(within(part('Done')).getAllByRole('row').length).toBeGreaterThan(1);
+  const done = within(part('Done'))
+    .getAllByRole('link', { name: /^ND-/ })
+    .map((link) => link.textContent);
+  expect(done).toEqual(['ND-5', 'ND-55', 'ND-10']);
 });
 
 it('marks a ticket whose run you cancelled, and puts each waiting ticket after the one it waits for', () => {
