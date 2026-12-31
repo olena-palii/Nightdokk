@@ -31,5 +31,9 @@ def built_in_workflow(task: str) -> OrchestratorSpec:
         version=1,
         name=run_title(task),
         defaults=OrchestratorDefaults(provider="claude", mode="autonomous"),
-        steps=(OrchestratorStep(id="implement", agent="coder", prompt=run_prompt(task)),),
+        steps=(
+            OrchestratorStep(
+                id="implement", agent="coder", prompt=run_prompt(task), human_gate=True
+            ),
+        ),
     )

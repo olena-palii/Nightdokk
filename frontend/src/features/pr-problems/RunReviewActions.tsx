@@ -3,7 +3,7 @@ import { PrReviewActions } from './PrReviewActions';
 import type { ReviewDraft } from './useReviewDraft';
 
 export function RunReviewActions({ run, review }: { run: Run; review: ReviewDraft }) {
-  if (!run.pr) return null;
+  if (!run.pr || run.archived) return null;
   return (
     <PrReviewActions
       mode="details"

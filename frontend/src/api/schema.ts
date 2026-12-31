@@ -839,6 +839,7 @@ export interface components {
       cancelling: boolean;
       container_id: string | null;
       created_at: string;
+      ending: boolean;
       error_message: string | null;
       finished_at: string | null;
       id: string;

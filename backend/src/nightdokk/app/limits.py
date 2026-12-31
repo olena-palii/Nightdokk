@@ -2,14 +2,13 @@ import logging
 from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from datetime import datetime, timedelta
-from functools import partial
 from uuid import UUID
 
 from nightdokk.app.node_watch import require_node
 from nightdokk.app.sessions import SessionService
 from nightdokk.app.stopping import StoppingError
 from nightdokk.app.stops import is_stalled
-from nightdokk.core.models import StopKind
+from nightdokk.core.models import Session, StopKind
 from nightdokk.core.ports import ClockPort, LimitRepositoryPort, ProviderPort
 from nightdokk.core.state_machine import SessionState
 
@@ -65,28 +64,34 @@ class LimitScheduler:
             paused = session.paused_limit
             if paused is not None and paused.resume_at <= now and not session.cancelling:
                 with _one_session(session.id):
-                    self._resume(session.id)
+                    self._resume(session)
 
     def _stop_stalled(self, now: datetime) -> None:
-        stalled: dict[UUID, datetime] = {}
+        stalled: list[tuple[Session, datetime]] = []
         for session in self._sessions.list_sessions(state=SessionState.RUNNING):
             quiet_from = self._sessions.readers.quiet_from(session, self._quiet_from)
             if is_stalled(session, now, quiet_from):
-                stalled[session.id] = quiet_from
+                stalled.append((session, quiet_from))
         if stalled and not self._execution.is_available():
             self._quiet_from = now
             return
-        for session_id, quiet_from in stalled.items():
-            with _one_session(session_id):
-                still = partial(is_stalled, now=now, quiet_from=quiet_from)
-                self._sessions.stop(session_id, StopKind.STALLED, still)
+        for silent, quiet_from in stalled:
 
-    def _resume(self, session_id: UUID) -> None:
+            def still(
+                current: Session, silent: Session = silent, quiet_from: datetime = quiet_from
+            ) -> bool:
+                same = current.container_id == silent.container_id
+                return same and is_stalled(current, now, quiet_from)
+
+            with _one_session(silent.id):
+                self._sessions.stop(silent.id, StopKind.STALLED, still)
+
+    def _resume(self, session: Session) -> None:
         try:
             require_node(self._execution)
-            self._sessions.resume_limit(session_id)
+            self._sessions.resume_limit(session.id)
         except StoppingError:
             raise
         except Exception as exc:
-            _logger.exception("Session %s could not resume", session_id)
-            self._sessions.hold_for_problem(session_id, SessionState.PAUSED_LIMIT, exc)
+            _logger.exception("Session %s could not resume", session.id)
+            self._sessions.hold_for_problem(session, exc)

@@ -9,7 +9,7 @@ from nightdokk.app.stopping import StoppingError
 from nightdokk.core.models import ResumeProblem, Session
 from nightdokk.core.ports import ContainerInfo, ContainerSpec
 from nightdokk.core.state_machine import SessionState
-from support import CancelDuringLaunch, Lifecycle, log_readers, younger
+from support import CancelDuringLaunch, Lifecycle, log_readers, run_jobs, younger
 
 RESET = timedelta(minutes=6)
 
@@ -206,10 +206,14 @@ def test_a_running_session_continues_after_podman_was_down(lifecycle: Lifecycle)
     with pytest.raises(ConnectionError):
         service.consume_logs(session.id)
     execution.available = False
-    service.hold_for_problem(session.id, SessionState.RUNNING, RuntimeError("log cut off"))
-    assert service.get_session(session.id).state is SessionState.PAUSED_LIMIT
+    service.hold_for_problem(service.get_session(session.id), RuntimeError("log cut off"))
+    assert service.get_session(session.id).state is SessionState.RUNNING
 
     execution.available = True
+    log_readers(service).clear()
+    service.waiting_actions.carry_out_waiting()
+    run_jobs(service)
+    assert service.get_session(session.id).state is SessionState.PAUSED_LIMIT
     clock.offset = timedelta(seconds=30)
     LimitScheduler(service, clock).tick()
 
@@ -223,7 +227,7 @@ def test_a_reader_error_while_podman_answers_leaves_the_session_running(
 ) -> None:
     service, session, *_ = lifecycle
     service.start(session, "hello")
-    service.hold_for_problem(session.id, SessionState.RUNNING, RuntimeError("bad line"))
+    service.hold_for_problem(service.get_session(session.id), RuntimeError("bad line"))
     assert service.get_session(session.id).state is SessionState.RUNNING
 
 
@@ -231,7 +235,11 @@ def test_a_session_podman_stopped_before_it_could_be_resumed_fails(lifecycle: Li
     service, session, execution, *_ = lifecycle
     service.start(session, "hello")
     execution.available = False
-    service.hold_for_problem(session.id, SessionState.RUNNING, RuntimeError("connection lost"))
+    service.hold_for_problem(service.get_session(session.id), RuntimeError("connection lost"))
+    execution.available = True
+    log_readers(service).clear()
+    service.waiting_actions.carry_out_waiting()
+    run_jobs(service)
     failed = service.get_session(session.id)
     assert failed.state is SessionState.FAILED
     assert failed.error_message is not None and "Podman stopped" in failed.error_message
@@ -274,8 +282,8 @@ def test_an_error_after_the_last_attempt_does_not_hold_back_other_sessions(
     clock.offset += RESET
     hold = service.hold_for_problem
 
-    def hold_and_fail(session_id: UUID, expected: SessionState, error: Exception) -> None:
-        hold(session_id, expected, error)
+    def hold_and_fail(expected: Session, error: Exception) -> None:
+        hold(expected, error)
         raise OSError("disk is full")
 
     monkeypatch.setattr(service, "hold_for_problem", hold_and_fail)

@@ -6,5 +6,5 @@ export function isBeforeWork(run: Run): boolean {
 
 export function canCancelRun(run: Run): boolean {
   const { state } = run.status;
-  return state !== 'completed' && state !== 'failed' && state !== 'cancelled';
+  return !run.archived && state !== 'completed' && state !== 'failed' && state !== 'cancelled';
 }

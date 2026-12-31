@@ -146,12 +146,10 @@ class FakeExecutionNode:
     def stream_logs(self, container_id: str) -> Iterator[str]:
         self._require_podman()
         lines = self.check_lines if container_id.startswith(_CHECK) else self.lines
-        yield from lines[:-1]
-        if not self.interrupt:
-            self.exited.add(container_id)
-        yield from lines[-1:]
+        yield from lines
         if self.interrupt:
             raise ConnectionError("log connection interrupted")
+        self.exited.add(container_id)
 
     def read_ended_log(self, container_id: str, max_bytes: int) -> Iterator[str]:
         yield from list(self.stream_logs(container_id))

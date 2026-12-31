@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { collapseMenu } from './menu';
 import { laptop, phone, screens, tabletPortrait, wideScreens } from './screens';
+import { showLongSessionList } from './sessions-list';
 
 const ROUTES = [
   '#/agents/orchestrators',
@@ -129,6 +130,7 @@ test('every issue shows the same facts at every width', async ({ page }) => {
 test('the run list keeps its first visible row when it turns into cards', async ({ page }) => {
   await page.setViewportSize(laptop);
   await open(page, '#/sessions/active');
+  await showLongSessionList(page, 'sessions/active');
   const panel = page.getByRole('tabpanel', { name: 'Run list' });
   const row = panel.locator('tbody tr').nth(8);
   await expect(row).toBeVisible();

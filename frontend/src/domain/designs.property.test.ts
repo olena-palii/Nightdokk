@@ -218,7 +218,7 @@ it('waits for the user only while the design is open and has a goal and criteria
 });
 
 const bookStep = fc.oneof(
-  fc.record({ text: fc.constantFrom('Text', 'Like note-12.', 'More than note-1 and note-28') }),
+  fc.record({ text: fc.constantFrom('Text', 'Like design-12.', 'More than design-1 and design-28') }),
   fc.record({ number: fc.integer({ min: 12, max: 60 }) }),
 );
 
@@ -230,8 +230,8 @@ it('never gives an id twice, whatever is added and withdrawn', () => {
       for (const next of steps) {
         if ('text' in next) {
           book = addIdea(book, { title: 'New', projectId: 'nightdokk', text: next.text }, AT);
-          given.push(`note-${String(book.lastNumber)}`);
-        } else book = withdrawIdea(book, `note-${String(next.number)}`);
+          given.push(`design-${String(book.lastNumber)}`);
+        } else book = withdrawIdea(book, `design-${String(next.number)}`);
       }
       expect(new Set(given).size).toBe(given.length);
       expect(new Set(book.designs.map(({ id }) => id)).size).toBe(book.designs.length);
@@ -241,12 +241,12 @@ it('never gives an id twice, whatever is added and withdrawn', () => {
 
 it('gives every new idea an id of its own and puts it first', () => {
   fc.assert(
-    fc.property(fc.array(fc.constantFrom('Text', ' Like note-12. '), { maxLength: 8 }), (texts) => {
+    fc.property(fc.array(fc.constantFrom('Text', ' Like design-12. '), { maxLength: 8 }), (texts) => {
       let book = BOOK;
       for (const text of texts) {
         book = addIdea(book, { title: ' New ', projectId: 'nightdokk', text }, AT);
         const history = [{ at: AT, from: null, to: 'idea', by: 'You', reason: 'Created' }];
-        expect(book.designs[0]).toMatchObject({ id: `note-${String(book.lastNumber)}`, title: 'New', status: 'idea', history });
+        expect(book.designs[0]).toMatchObject({ id: `design-${String(book.lastNumber)}`, title: 'New', status: 'idea', history });
       }
       expect(new Set(book.designs.map(({ id }) => id)).size).toBe(INITIAL_DESIGNS.length + texts.length);
     }),
@@ -254,10 +254,10 @@ it('gives every new idea an id of its own and puts it first', () => {
 });
 
 it('finds the designs that mention another one by its whole id', () => {
-  const { designs } = addIdea(BOOK, { title: 'New', projectId: 'nightdokk', text: 'Like note-123, after note-28.' }, AT);
+  const { designs } = addIdea(BOOK, { title: 'New', projectId: 'nightdokk', text: 'Like design-123, after design-28.' }, AT);
   const mentions = (id: string) => mentionedIn(designs, id).map((design) => design.id);
-  expect(mentions('note-28')).toEqual(['note-44']);
-  expect(mentions('note-12')).toEqual(['note-34', 'note-41']);
+  expect(mentions('design-28')).toEqual(['design-44']);
+  expect(mentions('design-12')).toEqual(['design-34', 'design-41']);
 });
 
 it('withdraws only an idea nobody has worked on', () => {

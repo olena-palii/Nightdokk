@@ -18,7 +18,7 @@ import {
 
 const AT = '2026-12-13 23:59';
 const body = fc
-  .array(fc.constantFrom('one', '- two', '', '### three', '## four', 'note-12'), { maxLength: 4 })
+  .array(fc.constantFrom('one', '- two', '', '### three', '## four', 'design-12'), { maxLength: 4 })
   .map((lines) => lines.join('\n').trim());
 const write = fc.record({ section: fc.constantFrom(...designSections), body });
 const intro = fc.constantFrom('', 'An idea in one line.', 'Two lines\n\nof an idea.');
@@ -93,7 +93,7 @@ it('has changes exactly when the text differs from the approved one', () => {
 });
 
 const lines = fc
-  .array(fc.constantFrom('one', '- two', '### three', 'note-12'), { minLength: 1, maxLength: 4 })
+  .array(fc.constantFrom('one', '- two', '### three', 'design-12'), { minLength: 1, maxLength: 4 })
   .map((all) => all.join('\n'));
 const chosen = fc.subarray([...designSections]);
 

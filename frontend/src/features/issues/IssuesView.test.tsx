@@ -54,8 +54,8 @@ describe('IssuesView', () => {
     expect(row(/Secondary button/).getByText('P2')).toHaveAttribute('data-tone', 'quiet');
     expect(row(/Hardcoded hex/).getByRole('img', { name: 'Resolved' })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'run-101' }));
-    expect(onOpenRun).toHaveBeenCalledWith('run-101');
+    fireEvent.click(screen.getByRole('button', { name: 'session-41' }));
+    expect(onOpenRun).toHaveBeenCalledWith('session-41');
 
     const [uiTokensButton] = screen.getAllByRole('button', { name: 'ui-tokens' });
     expect(uiTokensButton).toBeDefined();
@@ -103,8 +103,8 @@ describe('IssuesView', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Report for audio' }));
     expect(screen.getByRole('heading', { name: 'Prevention report: audio' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'run-101' }));
-    expect(onOpenRun).toHaveBeenCalledWith('run-101');
+    fireEvent.click(screen.getByRole('button', { name: 'session-41' }));
+    expect(onOpenRun).toHaveBeenCalledWith('session-41');
   });
 
   it('groups the issues by day, newest first, with the time of each', () => {

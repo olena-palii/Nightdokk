@@ -16,6 +16,7 @@ import {
   RunReason,
   RunStages,
   RunTimeCost,
+  SessionRunLink,
   TaskLink,
 } from './runFacts';
 
@@ -36,6 +37,7 @@ function RunName({ run, actions }: { run: Run; actions: RowActions }) {
       <RowTitle title={run.title} onSelect={() => actions.onSelect(run.id)} />
       <span className="run-row-pr">
         <PullRequestLink run={run} onOpen={actions.onOpenPr} />
+        <SessionRunLink run={run} onOpen={actions.onOpenPr} />
       </span>
       <span className="run-row-dirty">
         <DirtyLabel run={run} onShow={actions.onShowUncommitted} />

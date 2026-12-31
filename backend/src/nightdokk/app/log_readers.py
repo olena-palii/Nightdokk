@@ -17,13 +17,9 @@ READ_AGAIN_SECONDS = (1, 5, 15, 30, 60)
 _READ_WELL = timedelta(minutes=1)
 
 
-class _StopPendingError(RuntimeError):
-    pass
-
-
 def _reads(session: Session, container_id: str) -> bool:
     reads = session.state == SessionState.RUNNING and session.container_id == container_id
-    return reads and not session.cancelling
+    return reads and not session.is_finishing
 
 
 class ReadSessions(Protocol):
@@ -35,11 +31,9 @@ class ReadSessions(Protocol):
 
     def consume_logs(self, session_id: UUID) -> Session: ...
 
-    def hold_for_problem(
-        self, session_id: UUID, expected: SessionState, error: Exception
-    ) -> None: ...
+    def hold_for_problem(self, expected: Session, error: Exception) -> None: ...
 
-    def fail_reading(self, session_id: UUID, error: str) -> None: ...
+    def fail_reading(self, read: Session, error: str) -> None: ...
 
 
 class LogReaders:
@@ -101,7 +95,7 @@ class LogReaders:
         running = {
             session.container_id: session.id
             for session in self._sessions.list_sessions(state=SessionState.RUNNING)
-            if not session.cancelling
+            if not session.is_finishing
         }
         for container_id in noted:
             if container_id not in running:
@@ -128,16 +122,15 @@ class LogReaders:
             error = self._read(session_id, container_id)
             if error is None:
                 return
-            if isinstance(error, _StopPendingError):
-                self._wait(READ_AGAIN_SECONDS[0])
-                continue
             offset = self._offset_to_continue(session_id, error, (container_id, reached))
             if offset is None:
                 return
             if offset > reached or self._clock.now() - started >= _READ_WELL:
                 failures = 0
             reached = offset
-            if failures == len(READ_AGAIN_SECONDS) and self._gave_up(session_id, error):
+            if failures == len(READ_AGAIN_SECONDS) and self._gave_up(
+                session_id, container_id, error
+            ):
                 return
             failures = min(failures + 1, len(READ_AGAIN_SECONDS))
             self._wait(READ_AGAIN_SECONDS[failures - 1])
@@ -148,11 +141,11 @@ class LogReaders:
                 return None
             if container_id in self._ended and not self._sessions.host.execution.is_available():
                 return NodeUnavailableError()
-            after = self._sessions.consume_logs(session_id)
+            self._sessions.consume_logs(session_id)
         except Exception as exc:
             _logger.exception("Session log reader failed for %s", session_id)
             return exc
-        return _StopPendingError() if _reads(after, container_id) else None
+        return None
 
     def _offset_to_continue(
         self, session_id: UUID, error: Exception, place: tuple[str, int]
@@ -163,7 +156,7 @@ class LogReaders:
             if not _reads(session, container_id):
                 return None
             if not self._reads_on_after_an_outage(session):
-                self._sessions.hold_for_problem(session_id, SessionState.RUNNING, error)
+                self._sessions.hold_for_problem(session, error)
             elif self._node_is_down(error):
                 self._started[container_id] = None
                 return None
@@ -173,10 +166,12 @@ class LogReaders:
             return reached
         return session.stream_line_offset if _reads(session, container_id) else None
 
-    def _gave_up(self, session_id: UUID, error: Exception) -> bool:
+    def _gave_up(self, session_id: UUID, container_id: str, error: Exception) -> bool:
         try:
-            self._sessions.fail_reading(session_id, f"The session log cannot be read: {error}")
-            return self._sessions.get_session(session_id).state != SessionState.RUNNING
+            session = self._sessions.get_session(session_id)
+            if _reads(session, container_id):
+                self._sessions.fail_reading(session, f"The session log cannot be read: {error}")
+            return not _reads(self._sessions.get_session(session_id), container_id)
         except Exception:
             _logger.exception("Session %s could not be stopped", session_id)
             return False

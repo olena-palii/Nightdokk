@@ -46,7 +46,7 @@ def _loop(lifecycle: Lifecycle, ran: list[str], broken: frozenset[str]) -> Backg
             run_checks=job("checks"),
             remove_containers=job("containers"),
             stop_containers=job("unneeded"),
-            carry_out_cancels=job("cancels"),
+            carry_out_actions=job("cancels"),
         ),
     )
 

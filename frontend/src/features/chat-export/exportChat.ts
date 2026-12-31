@@ -7,7 +7,8 @@ type Formatter<K extends StreamKind> = (event: EventOf<K>, author: string, time:
 const said = (who: string, time: string, text: string, note?: string) => `**${who}** · ${time}${note ? ` · ${note}` : ''}\n\n${text}`;
 
 const FORMATS: { [K in StreamKind]: Formatter<K> } = {
-  message: (event, _author, time) => said('You', time, event.text + event.files.map((file) => `\n\n📎 ${file.name}`).join('')),
+  message: (event, _author, time) =>
+    said(event.from ?? 'You', time, event.text + event.files.map((file) => `\n\n📎 ${file.name}`).join('')),
   reply: (event, _author, time) => said('You', time, event.text, 'Answer'),
   ask: (event, author, time) => said(author, time, event.text, 'Question'),
   text: (event, author, time) => said(author, time, event.text),
@@ -28,7 +29,10 @@ function eventMarkdown(event: StreamEvent, author: string): string {
 
 export function conversationMarkdown(run: Run, author: string): string {
   const header = `# ${run.title}\n\n${run.id} · ${author} · ${modelEffortText(run)}`;
-  const opening = [`**You** · Task\n\n${run.title}`, `**${author}**\n\n${run.review.summary}`];
+  const task = run.agentOf?.task;
+  const opening = task
+    ? [`**Coordinator** · Task\n\n${task}`]
+    : [`**You** · Task\n\n${run.title}`, `**${author}**\n\n${run.review.summary}`];
   const events = run.stream.map((event) => eventMarkdown(event, author));
   return [header, ...opening, ...events].join('\n\n---\n\n') + '\n';
 }

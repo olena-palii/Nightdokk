@@ -2,11 +2,12 @@ import { seedReport } from "./runReports";
 import type { Run } from "@/domain/types";
 import { planArtifact } from "@/domain/planning";
 import { STREAM_ARTIFACTS } from "./runArtifacts";
+import { createRun } from "./createRun";
 
 export const JOB_RUNS: Run[] = [
   {
-    id: "run-102",
-    ...seedReport("run-102"),
+    id: "session-57",
+    ...seedReport("session-57"),
     kind: "job",
     projectId: "nightdokk",
     title: "SQLite WAL backup verification under concurrent writes",
@@ -72,8 +73,8 @@ export const JOB_RUNS: Run[] = [
     },
   },
   {
-    id: "run-101",
-    ...seedReport("run-101"),
+    id: "session-41",
+    ...seedReport("session-41"),
     kind: "job",
     projectId: "orbit-audio",
     title: "Tune notification chime envelope to prevent clipping",
@@ -147,4 +148,24 @@ export const JOB_RUNS: Run[] = [
       ],
     },
   },
+  createRun({
+    id: "session-58",
+    ...seedReport("session-58"),
+    kind: "job",
+    workflow: null,
+    projectId: "nightdokk",
+    title: "Find why the nightly backup grew",
+    model: "claude-sonnet", modelVersion: "5.6", effort: "medium",
+    status: { state: "completed" },
+    stage: "implement",
+    now: "Answered: session logs are kept uncompressed",
+    branch: "nightdokk/session-58",
+    stream: [
+      { stage: "implement", minutesAgo: 58, at: "09:40:12", kind: "bash", text: "du -sh data/sessions", call: { id: "session-58-1", status: "done", output: "2.1G\tdata/sessions", seconds: 2 } },
+      { stage: "implement", minutesAgo: 55, at: "09:43:40", kind: "done", text: "Most of the new size is `stream.jsonl` of finished sessions. They are stored uncompressed. Do you want me to write a task for compressing them?" },
+    ],
+    updatedMinAgo: 28_800,
+    elapsedSec: 240,
+    contextPercent: 14,
+  }),
 ];

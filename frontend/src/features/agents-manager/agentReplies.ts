@@ -17,6 +17,7 @@ import type { Run } from '@/domain/types';
 const named = (run: Run) => `${run.id} "${run.title}"`;
 
 export function needsYou(run: Run): boolean {
+  if (run.archived) return false;
   return run.status.state === 'waiting_input' || run.status.state === 'failed' || run.pr?.review === 'awaiting_you';
 }
 
@@ -31,6 +32,7 @@ export function describeNeeds(runs: readonly Run[]): string {
 
 export function describeStuck(runs: readonly Run[]): string {
   const lines = runs.flatMap((run) => {
+    if (run.archived) return [];
     if (run.status.state === 'failed') return [`- ${named(run)} failed: ${run.now}`];
     if (run.status.state === 'paused_limit') {
       return [`- ${named(run)} hit a limit and resumes at ${run.status.resumeAt}`];
@@ -81,6 +83,7 @@ export function describeLoops(run: Run): string {
 
 export function describeMerge(run: Run): string {
   if (!run.pr) return `${named(run)} has no pull request yet.`;
+  if (run.archived) return `${run.id} is archived and read-only.`;
   if (run.pr.state === 'merged') return `PR #${String(run.pr.number)} is already merged.`;
   const findings = run.findings.filter((finding) => finding.status === 'open' && isBlocking(finding.priority));
   const unmet = run.review.criteria.filter((criterion) => !criterion.met);

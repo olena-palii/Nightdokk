@@ -103,7 +103,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
   const remoteAccess = useMockRemoteAccess();
   const updates = useMockUpdates();
   const installation = useMockInstallation();
-  const blindTests = useMockBlindTests(setRuns);
+  const blindTests = useMockBlindTests(setRuns, runs.nextSessionId);
   const library = useMockLibrary();
   const demo = useMockDemo(blindTests.completeBlindRounds);
 

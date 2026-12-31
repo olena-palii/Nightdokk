@@ -366,7 +366,7 @@ describe('BoardsView', () => {
       name: 'Container Security & SQLite Hygiene Doing',
     });
     fireEvent.click(within(runningDoingColumn).getByRole('button', { name: 'Agent' }));
-    expect(onOpenRun).toHaveBeenCalledWith('run-102');
+    expect(onOpenRun).toHaveBeenCalledWith('session-57');
 
     const humanReviewColumn = screen.getByRole('region', {
       name: 'Modular Feature Architecture Review',

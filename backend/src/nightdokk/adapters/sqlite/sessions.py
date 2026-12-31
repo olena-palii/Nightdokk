@@ -10,6 +10,7 @@ from nightdokk.core.models import (
     Artifact,
     DomainEvent,
     DomainEventKind,
+    Ending,
     Session,
     TruncatedPayload,
 )
@@ -19,7 +20,10 @@ SESSION_COLUMNS = """
     sessions.*, EXISTS (
         SELECT 1 FROM session_actions AS a
         WHERE a.session_id = sessions.id AND a.kind = 'cancel' AND a.state = 'waiting'
-    ) AS cancelling
+    ) AS cancelling, EXISTS (
+        SELECT 1 FROM session_actions AS a
+        WHERE a.session_id = sessions.id AND a.kind != 'cancel' AND a.state = 'waiting'
+    ) AS ending
 """
 
 
@@ -33,6 +37,7 @@ def session_values(session: Session) -> dict[str, object]:
             "stop",
             "recovery",
             "cancelling",
+            "ending",
         },
     )
     link = session.orchestrator
@@ -73,6 +78,7 @@ def row_to_session(row: sqlite3.Row) -> Session:
     values["needs_graphics"] = values["needs_graphics"] == 1
     values["pinned"] = values["pinned"] == 1
     values["cancelling"] = values["cancelling"] == 1
+    values["ending"] = values["ending"] == 1
     return Session.model_validate_json(json.dumps(values))
 
 
@@ -163,11 +169,50 @@ class SqliteActionRepository:
         with self._database.write() as conn:
             conn.execute(
                 """
+                UPDATE session_actions SET state = 'replaced', ended_at = ?
+                WHERE session_id = ? AND kind != 'cancel' AND state = 'waiting'
+                """,
+                (at.isoformat(), str(session_id)),
+            )
+            conn.execute(
+                """
                 INSERT INTO session_actions (session_id, kind, state, created_at)
                 VALUES (?, 'cancel', 'waiting', ?)
                 """,
                 (str(session_id), at.isoformat()),
             )
+
+    def save_ending(
+        self, session_id: UUID, container_id: str, ending: Ending, at: datetime
+    ) -> None:
+        with self._database.write() as conn:
+            conn.execute(
+                """
+                INSERT INTO session_actions
+                    (session_id, kind, state, container_id, ending_json, created_at)
+                VALUES (?, ?, 'waiting', ?, ?, ?)
+                """,
+                (
+                    str(session_id),
+                    ending.kind,
+                    container_id,
+                    ending.model_dump_json(),
+                    at.isoformat(),
+                ),
+            )
+
+    def waiting_ending(self, session_id: UUID) -> Ending:
+        with self._database.connect() as conn:
+            row = conn.execute(
+                """
+                SELECT ending_json FROM session_actions
+                WHERE session_id = ? AND state = 'waiting' AND kind != 'cancel'
+                """,
+                (str(session_id),),
+            ).fetchone()
+        if row is None:
+            raise LookupError(f"Session {session_id} has no end that waits")
+        return Ending.model_validate_json(str(row[0]))
 
     def carried_out(self, session_id: UUID, at: datetime) -> None:
         with self._database.write() as conn:
@@ -179,12 +224,12 @@ class SqliteActionRepository:
                 (at.isoformat(), str(session_id)),
             )
 
-    def waiting_cancels(self) -> list[UUID]:
+    def waiting_sessions(self) -> list[UUID]:
         with self._database.connect() as conn:
             rows = conn.execute(
                 """
                 SELECT session_id FROM session_actions
-                WHERE kind = 'cancel' AND state = 'waiting' ORDER BY id
+                WHERE state = 'waiting' ORDER BY id
                 """
             ).fetchall()
         return [UUID(str(row[0])) for row in rows]

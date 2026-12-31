@@ -29,11 +29,11 @@ test('every design takes one line as high as a finished run in Agents', async ({
 
 test('a design shows its icon, number, title, label, project and time in this order on one line', async ({ page }) => {
   await openDesigns(page, laptop);
-  const row = page.getByRole('row', { name: /note-28/ });
+  const row = page.getByRole('row', { name: /design-28/ });
   const parts = await Promise.all(
     [
       row.getByRole('img', { name: 'In progress' }),
-      row.getByText('note-28'),
+      row.getByText('design-28'),
       row.getByRole('link'),
       row.getByText('6 changes', { exact: true }),
       row.getByText('GrandCapital'),
@@ -57,7 +57,7 @@ test('on a phone a title has the whole width and its label stands above it befor
   expect(cut).toEqual([]);
   const widths = await page.locator('.design-title').evaluateAll((titles) => titles.map((title) => title.clientWidth));
   expect(new Set(widths).size).toBe(1);
-  const row = page.getByRole('row', { name: /note-28/ });
+  const row = page.getByRole('row', { name: /design-28/ });
   const [project, label, time] = await Promise.all(
     [row.getByText('GrandCapital'), row.getByText('6 changes', { exact: true }), row.getByText('12:00')].map(boxOf),
   );

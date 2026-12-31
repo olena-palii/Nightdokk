@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { laptop, monitor, phone, tabletLandscape, tabletPortrait } from './screens';
+import { showLongSessionList } from './sessions-list';
 
 const details = (page: Page) => page.getByRole('separator', { name: 'Resize run details' });
 const contents = (page: Page) => page.getByRole('separator', { name: 'Resize contents' });
@@ -131,6 +132,7 @@ for (const [list, back] of [
   test(`a phone opens a run of ${list} in Full view and goes back to the same place in the list`, async ({ page }) => {
     await page.setViewportSize(phone);
     await page.goto(`/prototype.html#/${list}`);
+    await showLongSessionList(page, list);
     const panel = page.getByRole('tabpanel', { name: 'Run list' });
     const row = panel.locator('tr[aria-selected]').nth(8);
     await row.scrollIntoViewIfNeeded();

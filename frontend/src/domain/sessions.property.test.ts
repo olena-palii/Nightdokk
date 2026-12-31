@@ -30,11 +30,13 @@ it('archives a session exactly when its worktree was removed, unless it never st
   );
 });
 
-it('gives no kind to a manager bot started in Nightdokk, and one to every other run', () => {
+it('gives no kind to a manager bot or an orchestrator run started in Nightdokk, and one to every other run', () => {
   fc.assert(
     fc.property(runs, (run) => {
-      const manager = run.category === 'manager' && run.origin === 'nightdokk';
-      expect(sessionKind(run) === null).toBe(manager);
+      const own = (run.origin ?? 'nightdokk') === 'nightdokk';
+      const manager = run.category === 'manager';
+      const orchestrator = run.category === undefined && run.kind === 'orchestrator';
+      expect(sessionKind(run) === null).toBe(own && (manager || orchestrator));
       if (run.origin !== 'nightdokk') expect(sessionKind(run)).toBe('external');
     }),
   );

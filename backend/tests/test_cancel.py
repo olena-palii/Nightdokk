@@ -30,6 +30,7 @@ from nightdokk.core.ports import (
 )
 from nightdokk.core.state_machine import InvalidTransitionError, SessionState
 from support import (
+    BLOCKED,
     CancelDuringLaunch,
     Lifecycle,
     after_a_restart,
@@ -210,7 +211,7 @@ def test_after_a_restart_only_the_cancel_touches_a_cancelled_session(
     assert asked == []
     assert service.get_session(session.id) == before
     log_readers(service).clear()
-    service.cancels.carry_out_waiting()
+    service.waiting_actions.carry_out_waiting()
     run_jobs(service)
     assert service.get_session(session.id).state is SessionState.CANCELLED
 
@@ -222,7 +223,7 @@ def test_a_cancel_that_is_sent_twice_is_carried_out_once(lifecycle: Lifecycle) -
 
     assert service.cancel(session.id).cancelling
     assert service.cancel(session.id).cancelling
-    service.cancels.carry_out_waiting()
+    service.waiting_actions.carry_out_waiting()
 
     assert len(log_readers(service)) == 1
     run_jobs(service)
@@ -245,7 +246,7 @@ def test_a_repeated_cancel_does_not_hurry_a_cancel_that_failed(
     run_jobs(service)
     assert service.get_session(session.id).state is SessionState.RUNNING
 
-    service.cancels.carry_out_waiting()
+    service.waiting_actions.carry_out_waiting()
     run_jobs(service)
     assert service.get_session(session.id).state is SessionState.CANCELLED
 
@@ -268,9 +269,6 @@ def test_a_cancel_is_answered_at_once_while_the_container_starts(
     run_jobs(service)
     assert service.get_session(session.id).state is SessionState.CANCELLED
     assert execution.stopped == ["1"]
-
-
-BLOCKED = NetworkBlockedPayload(hosts=(BlockedHost(host="example.com", count=1),), more_hosts=0)
 
 
 def _network_reports(service: SessionService, session: Session) -> int:
@@ -350,11 +348,11 @@ def test_the_next_resume_stops_a_container_that_could_be_neither_saved_nor_stopp
         with suppress(NodeUnavailableError):
             launch(lifecycle)
     assert len(execution.launched) == 2
-    execution.stopped.clear()
+    before = len(execution.stopped)
     execution.blocked = BLOCKED
 
     assert launch(lifecycle).container_id == "3"
-    assert execution.stopped == ["2"]
+    assert execution.stopped[before:] == ["2"]
     assert execution.released.count("2") == 1
     assert _network_reports(service, session) == 1
 
@@ -646,10 +644,10 @@ def test_an_outage_is_recorded_without_asking_podman(
     monkeypatch.setattr(execution, "stop_container", asked.append)
     monkeypatch.setattr(execution, "release_network", asked.append)
 
-    service.hold_for_problem(session.id, SessionState.RUNNING, NodeUnavailableError())
+    service.hold_for_problem(service.get_session(session.id), NodeUnavailableError())
 
     assert asked == []
-    assert service.get_session(session.id).state is not SessionState.RUNNING
+    assert service.get_session(session.id).ending
 
 
 def test_a_cancel_whose_work_another_cancel_has_just_done_succeeds(
@@ -734,7 +732,7 @@ def test_a_cancel_waits_until_an_outage_is_recorded(
         monkeypatch.setattr(execution, "stop_container", refuse)
     monkeypatch.setattr(SessionTurns, "holding", cancel_meanwhile)
 
-    service.hold_for_problem(session.id, SessionState.RUNNING, NodeUnavailableError())
+    service.hold_for_problem(service.get_session(session.id), NodeUnavailableError())
     canceller.join(5)
 
     assert service.get_session(session.id).state is ended
