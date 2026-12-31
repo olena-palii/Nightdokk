@@ -8,19 +8,17 @@ import {
   type ManagerLanguage,
   type ManagerProfile,
 } from '@/domain/managers';
-import type { Design } from '@/domain/designs';
 import { emojiFor } from '@/domain/emojis';
-import { findByKey } from '@/domain/keys';
-import { leadRefusal, restored, withLeader, withoutBoard } from '@/domain/managerBoards';
-import { afterArchive, afterRestore, renameManager } from '@/domain/managerDesigns';
+import { leadRefusal } from '@/domain/managerBoards';
+import { renameManager } from '@/domain/managerDesigns';
 import { patchById, updateById } from '@/domain/lists';
 import { newId } from '@/domain/newId';
 import { TODAY } from '@/domain/today';
 import { DEFAULT_MANAGER_PROFILE, MANAGER_PROFILES, RUN_ADVICE } from '@/mocks/managerProfiles';
 import { INITIAL_MANAGERS } from '@/mocks/managers';
-import { momentNow } from '@/prototype/clock';
 import type { Board } from '@/domain/types';
 import type { ManagersStore, NewManager } from '@/store/managers';
+import { managerById, useMockArchive, type ArchiveSources } from './archive';
 
 const logged = (entry: Pick<LogEntry, 'by' | 'kind' | 'what' | 'result'>): LogEntry => ({
   id: newId(),
@@ -29,15 +27,8 @@ const logged = (entry: Pick<LogEntry, 'by' | 'kind' | 'what' | 'result'>): LogEn
   ...entry,
 });
 
-function managerById(managers: readonly Manager[], id: string): Manager {
-  const manager = managers.find((item) => item.id === id);
-  if (!manager) throw new Error(`Unknown manager ${id}`);
-  return manager;
-}
-
-const startManager = ({ boardIds, ...input }: NewManager, managers: readonly Manager[]): Manager => ({
+const startManager = (input: NewManager, managers: readonly Manager[]): Manager => ({
   ...input,
-  boards: boardIds.map((boardId) => ({ boardId, from: momentNow(), to: null })),
   id: newId(),
   emoji: emojiFor(
     input.name,
@@ -66,12 +57,9 @@ function withGoal(manager: Manager, goal: string): Manager {
   return { ...manager, goal, log: [...manager.log, entry] };
 }
 
-interface ManagerSources {
-  boards: readonly Board[];
-  changeDesigns: (next: (designs: readonly Design[]) => Design[]) => void;
-}
+type ManagerSources = Pick<ArchiveSources, 'setBoards' | 'changeDesigns'> & { boards: readonly Board[] };
 
-export function useMockManagers({ boards, changeDesigns }: ManagerSources) {
+export function useMockManagers({ boards, setBoards, changeDesigns }: ManagerSources) {
   const [managers, setManagers] = useState<readonly Manager[]>(() =>
     INITIAL_MANAGERS.map((manager) => withOwnModel(manager, MANAGER_PROFILES)),
   );
@@ -82,6 +70,8 @@ export function useMockManagers({ boards, changeDesigns }: ManagerSources) {
   const active = managers.filter((manager) => !manager.archivedOn);
   const chosen = active.find(({ id }) => id === chosenId) ?? active[0];
   if (!chosen) throw new Error('The last manager cannot be archived');
+  if (chosen.id !== chosenId) setChosenId(chosen.id);
+  const archive = useMockArchive({ managers, setManagers, setBoards, changeDesigns });
   const store = useMemo<ManagersStore>(
     () => ({
       managers,
@@ -94,6 +84,9 @@ export function useMockManagers({ boards, changeDesigns }: ManagerSources) {
       chooseManager: setChosenId,
       setChatOpen,
       addManager: (input) => {
+        const board = boards.find(({ id }) => id === input.boardId);
+        const refusal = board ? leadRefusal(managers, board) : null;
+        if (refusal) throw new Error(refusal);
         const manager = withOwnModel(startManager(input, managers), profiles);
         setManagers((current) => [...current, manager]);
         setChosenId(manager.id);
@@ -110,32 +103,7 @@ export function useMockManagers({ boards, changeDesigns }: ManagerSources) {
       updateProfile: (name, patch) =>
         setProfiles((current) => current.map((profile) => (profile.name === name ? { ...profile, ...patch } : profile))),
       changeGoal: (id, goal) => setManagers((current) => updateById(current, id, (manager) => withGoal(manager, goal))),
-      archiveManager: (id) => {
-        const archivedOn = momentNow();
-        const archived = managerById(managers, id);
-        changeDesigns((designs) => afterArchive(designs, archived.name, archivedOn));
-        setManagers((current) => patchById(current, id, { archivedOn }));
-        if (chosen.id === id) setChosenId(managers.find((manager) => manager.id !== id && !manager.archivedOn)?.id);
-      },
-      restoreManager: (id) => {
-        const at = momentNow();
-        const manager = managerById(managers, id);
-        changeDesigns((designs) => afterRestore(designs, manager, at));
-        setManagers((current) => patchById(current, id, restored(manager, at)));
-      },
-      leadBoard: (id, boardKey) => {
-        const manager = managerById(managers, id);
-        const board = findByKey(boards, boardKey);
-        if (!board) return `No board has the key ${boardKey.trim().toUpperCase()}.`;
-        const refusal = leadRefusal(managers, manager, board);
-        const at = momentNow();
-        if (refusal === null) setManagers((current) => withLeader(current, id, board.id, at));
-        return refusal;
-      },
-      leaveBoard: (id, boardId) => {
-        const at = momentNow();
-        setManagers((current) => updateById(current, id, (manager) => withoutBoard(manager, boardId, at)));
-      },
+      ...archive.ofManagers,
       draftAnswer: (id, question, draft) =>
         setManagers((current) =>
           updateById(current, id, (manager) => ({ ...manager, questions: withDraft(manager.questions, question, draft) })),
@@ -158,7 +126,7 @@ export function useMockManagers({ boards, changeDesigns }: ManagerSources) {
           })),
         ),
     }),
-    [boards, managers, profiles, chosen, chatOpen, language, changeDesigns],
+    [boards, managers, profiles, chosen, chatOpen, language, archive, changeDesigns],
   );
-  return { store };
+  return { store, boardArchive: archive.ofBoards };
 }

@@ -4,7 +4,7 @@ import { ticketBook, withStatusFromParts } from '@/domain/ticketBook';
 import { findByKey } from '@/domain/keys';
 import { newId } from '@/domain/newId';
 import { dependencyRefusal } from '@/domain/dependencies';
-import { addToListOf, removeFromListOf, patchById, updateById } from '@/domain/lists';
+import { addToListOf, removeFromListOf, updateById } from '@/domain/lists';
 import { isTask, newTicket } from '@/domain/tickets';
 import { withHistory, type TicketsAndRuns } from '@/domain/ticketHistory';
 import { momentNow } from '@/prototype/clock';
@@ -12,6 +12,7 @@ import { withMockHistory } from '@/mocks/ticketHistory';
 import { INITIAL_BOARDS, INITIAL_TICKETS } from '@/mocks/mockData';
 import { type Board, type BoardColumn, type BoardTask, type Run, type Ticket, type TaskAssignee, type TaskWork } from '@/domain/types';
 import type { BoardsStore } from '@/store/boards';
+import type { BoardArchive } from './archive';
 import type { RunsStore } from '@/store/runs';
 import type { Setter } from './setter';
 import { useTickets } from './tickets';
@@ -45,16 +46,6 @@ function useBoardActions({ runs, boards, nextKey, setBoards, setTickets }: Board
       return id;
     },
     [nextKey, setBoards],
-  );
-
-  const archiveBoard = useCallback(
-    (boardId: string) => setBoards((previous) => patchById(previous, boardId, { archived: true })),
-    [setBoards],
-  );
-
-  const unarchiveBoard = useCallback(
-    (boardId: string) => setBoards((previous) => patchById(previous, boardId, { archived: false })),
-    [setBoards],
   );
 
   const addStory = useCallback(
@@ -94,10 +85,7 @@ function useBoardActions({ runs, boards, nextKey, setBoards, setTickets }: Board
     [runs, setTickets],
   );
 
-  return useMemo(
-    () => ({ addBoard, archiveBoard, unarchiveBoard, addStory, moveTask, closeAsWontDo }),
-    [addBoard, archiveBoard, unarchiveBoard, addStory, moveTask, closeAsWontDo],
-  );
+  return useMemo(() => ({ addBoard, addStory, moveTask, closeAsWontDo }), [addBoard, addStory, moveTask, closeAsWontDo]);
 }
 
 interface DependencySources {
@@ -221,7 +209,7 @@ export function useMockBoards({
   const dependencies = useTaskDependencies({ boards, tickets, setTickets });
   const work = useTaskWork({ runs, boards, setTickets });
   const details = useTickets({ runs, cancelRun, messageRun, nextKey, boards, tickets, setTickets });
-  const store = useMemo<BoardsStore>(
+  const store = useMemo<Omit<BoardsStore, keyof BoardArchive>>(
     () => ({ boards, tickets, stories, tasks, ...actions, ...dependencies, ...work, ...details }),
     [boards, tickets, stories, tasks, actions, dependencies, work, details],
   );

@@ -1,4 +1,4 @@
-import type { BoardLead, Manager } from "@/domain/managers";
+import type { Manager } from "@/domain/managers";
 
 const FINISHED: readonly (readonly [emoji: string, name: string, projectId: string, archivedOn: string, goal: string])[] = [
   ["🏗️", "Prototype refactor", "nightdokk", "2026-12-09", "Every page of the prototype lives in its own folder."],
@@ -27,17 +27,11 @@ const FINISHED: readonly (readonly [emoji: string, name: string, projectId: stri
   ["🌱", "First start", "nightdokk", "2026-09-01", "Nightdokk starts with one command."],
 ];
 
-const BOARDS: Readonly<Record<string, readonly BoardLead[]>> = {
-  "Prototype refactor": [{ boardId: "brd-1", from: "2026-11-16 09:00", to: "2026-12-09 17:30" }],
-  "Inbox images": [{ boardId: "brd-4", from: "2026-11-12 09:00", to: "2026-11-20 17:30" }],
-  "CSV parser": [{ boardId: "brd-arch-2", from: "2026-11-24 09:00", to: null }],
-};
-
 export const ARCHIVED_MANAGERS: readonly Manager[] = FINISHED.map(([emoji, name, projectId, archivedOn, goal]) => ({
   id: name.toLowerCase().replaceAll(" ", "-"),
   name, projectId, goal, archivedOn: `${archivedOn} 17:30`,
   emoji,
-  boards: BOARDS[name] ?? [], profile: "Feature lead", overrides: {},
+  boardId: name === "CSV parser" ? "brd-arch-2" : null, profile: "Feature lead", overrides: {},
   criteria: [{ text: goal, done: true }],
   outOfScope: [], regularWork: [],
   log: [{ id: "log-0", day: archivedOn, time: "17:30", by: "You", kind: "yours", what: "Archived the manager.", result: "The goal is reached." }],

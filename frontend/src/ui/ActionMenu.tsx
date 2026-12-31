@@ -68,6 +68,7 @@ export function ActionMenu({ label, items }: ActionMenuProps) {
               type="button"
               role="menuitem"
               onClick={() => {
+                trigger.current?.focus();
                 close();
                 onSelect();
               }}
