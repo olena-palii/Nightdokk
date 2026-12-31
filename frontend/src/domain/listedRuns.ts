@@ -1,0 +1,131 @@
+import { formatMoment } from './format';
+import { RUN_STAGE_LABELS, RUN_STAGES, STATE_LABEL, type ListedReason, type ListedRun, type ListedState } from './orchestratorRuns';
+import { OWNER_MOVE_LABELS } from './ownerMove';
+import type { AgentTab } from './route';
+import { STAGE_STATES, type StageBoxState } from './stages';
+
+export type ListedTab = Exclude<AgentTab, 'ready'>;
+
+export function listedTab({ state }: Pick<ListedRun, 'state'>): ListedTab {
+  if (state === 'waiting_input' || state === 'failed') return 'requests';
+  return state === 'completed' || state === 'cancelled' ? 'done' : 'orchestrators';
+}
+
+export const branchOf = (run: Pick<ListedRun, 'id'>) => `nightdokk/${run.id}`;
+
+const SHOWN_ID = 8;
+
+export const shortId = (id: string) => id.slice(0, SHOWN_ID);
+
+export function shownState({ state, reason }: Pick<ListedRun, 'state' | 'reason'>): ListedState {
+  const stands = reason?.kind === 'node_unavailable' && listedTab({ state }) === 'orchestrators';
+  return stands ? 'paused_limit' : state;
+}
+
+const latestFirst = (a: string, b: string) => Date.parse(b) - Date.parse(a);
+const finishedAt = (run: ListedRun) => run.finished_at ?? run.updated_at;
+
+const STATE_RANK: Partial<Record<ListedRun['state'], number>> = { failed: 0, waiting_input: 1 };
+const rank = (run: ListedRun) => STATE_RANK[run.state] ?? 2;
+
+export function runsOnTab(runs: readonly ListedRun[], tab: ListedTab, term = ''): ListedRun[] {
+  const matches = (run: ListedRun) =>
+    [branchOf(run), run.title, STATE_LABEL[shownState(run)]].some((value) => value.toLowerCase().includes(term));
+  const listed = runs.filter((run) => listedTab(run) === tab && matches(run));
+  if (tab === 'done') return listed.sort((a, b) => latestFirst(finishedAt(a), finishedAt(b)));
+  return listed.sort((a, b) => rank(a) - rank(b) || latestFirst(a.updated_at, b.updated_at));
+}
+
+export function listedSignal(run: Pick<ListedRun, 'state' | 'reason'>): { state: StageBoxState; label: string } {
+  const state = shownState(run);
+  return { state: state === 'completed' ? 'done' : STAGE_STATES[state].state, label: STATE_LABEL[state] };
+}
+
+export function listedStages(run: Pick<ListedRun, 'stage' | 'state' | 'reason'>) {
+  const current = RUN_STAGES.indexOf(run.stage);
+  const here: StageBoxState = run.state === 'completed' ? 'not_started' : listedSignal(run).state;
+  return RUN_STAGES.map((id, index) => {
+    const state: StageBoxState = index < current ? 'done' : index === current ? here : 'not_started';
+    return { id, ...RUN_STAGE_LABELS[id], state, attempt: 1 };
+  });
+}
+
+const STEP_FAILURES = {
+  step_failed: () => 'failed',
+  retries_exhausted: () => 'failed after its retries',
+  rounds_exhausted: ({ cause, rounds }: Extract<ListedReason, { kind: 'rounds_exhausted' }>) =>
+    `still ${cause === 'forbidden_mention' ? 'had a forbidden mention in its commits' : 'failed its checks'} after ${String(rounds)} rounds`,
+  launch_failed: ({ error }: { error: string }) => `could not start: ${error}`,
+  branch_fetch_failed: ({ error }: { error: string }) => `finished, but its commits could not be fetched: ${error}`,
+};
+
+function failureText(reason: ListedReason | null): string {
+  if (reason?.kind === 'profile_unreadable') return `The stored profile of the run could not be read: ${reason.error}`;
+  if (reason !== null && 'step_id' in reason) {
+    const say = STEP_FAILURES[reason.kind] as (reason: ListedReason) => string;
+    return `Step ${reason.step_id} ${say(reason)}`;
+  }
+  return (reason?.kind === 'session_failed' && reason.error) || STATE_LABEL.failed;
+}
+
+export interface ListedStatus {
+  lead: string | null;
+  text: string;
+}
+
+function waitingStatus({ question, current_step_id: step }: ListedRun): ListedStatus {
+  if (question) return { lead: OWNER_MOVE_LABELS.question, text: question.prompt };
+  return { lead: OWNER_MOVE_LABELS.review, text: `${step === null ? 'The run' : `Step ${step}`} waits for your approval` };
+}
+
+function pausedStatus({ reason }: ListedRun): ListedStatus {
+  if (reason?.kind !== 'usage_limit' && reason?.kind !== 'retrying') return { lead: null, text: STATE_LABEL.paused_limit };
+  return {
+    lead: `Resumes ${formatMoment(new Date(reason.resume_at))}`,
+    text: reason.kind === 'retrying' ? `Will try again: ${reason.error}` : 'Waits for a usage limit to reset',
+  };
+}
+
+const stateOnly = ({ state }: ListedRun): ListedStatus => ({ lead: null, text: STATE_LABEL[state] });
+
+const workingStatus = (run: ListedRun): ListedStatus => ({
+  lead: RUN_STAGE_LABELS[run.stage].label,
+  text: run.current_step_id === null ? '' : `Step ${run.current_step_id}`,
+});
+
+const STATUS_OF: Record<ListedState, (run: ListedRun) => ListedStatus> = {
+  queued: () => ({ lead: null, text: 'Waits for a free place' }),
+  provisioning: workingStatus,
+  running: workingStatus,
+  waiting_input: waitingStatus,
+  paused_limit: pausedStatus,
+  paused_user: stateOnly,
+  completed: stateOnly,
+  failed: ({ reason }) => ({ lead: null, text: failureText(reason) }),
+  cancelled: stateOnly,
+};
+
+const HELD_UP: Partial<Record<ListedReason['kind'], string>> = {
+  cancelling: 'The agent is being stopped',
+  node_unavailable: 'Podman is not responding',
+};
+
+export function listedStatus(run: ListedRun): ListedStatus {
+  const heldUp = run.reason && listedTab(run) !== 'done' ? HELD_UP[run.reason.kind] : undefined;
+  return heldUp === undefined ? STATUS_OF[run.state](run) : { lead: null, text: heldUp };
+}
+
+export function secondsSoFar({ started_at, finished_at }: Pick<ListedRun, 'started_at' | 'finished_at'>, now: number): number | null {
+  if (started_at === null) return null;
+  const end = finished_at === null ? now : Date.parse(finished_at);
+  return Math.max(0, Math.floor((end - Date.parse(started_at)) / 1000));
+}
+
+export const tokensOf = ({ usage }: Pick<ListedRun, 'usage'>) => usage.input_tokens + usage.output_tokens;
+
+export function localDay(moment: Date): string {
+  const parts = [moment.getMonth() + 1, moment.getDate()].map((part) => String(part).padStart(2, '0'));
+  return [String(moment.getFullYear()).padStart(4, '0'), ...parts].join('-');
+}
+
+export const finishDay = (run: ListedRun) => localDay(new Date(finishedAt(run)));

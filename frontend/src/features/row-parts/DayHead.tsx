@@ -3,13 +3,14 @@ import { cx } from '@/ui';
 
 export interface DayHeadProps {
   day: string;
+  today?: string;
   first: boolean;
   columnCount: number;
   hiddenLater?: readonly string[];
 }
 
-export function DayHead({ day, first, columnCount, hiddenLater = [] }: DayHeadProps) {
-  const { name, date } = dayHeading(day);
+export function DayHead({ day, today, first, columnCount, hiddenLater = [] }: DayHeadProps) {
+  const { name, date } = dayHeading(day, today);
   return (
     <tr className="run-day">
       <th

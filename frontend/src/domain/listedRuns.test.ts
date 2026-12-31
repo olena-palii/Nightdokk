@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+import { finishDay, listedSignal, listedStages, listedStatus, runsOnTab, secondsSoFar } from './listedRuns';
+import type { ListedReason, ListedRun } from './orchestratorRuns';
+
+const base: ListedRun = {
+  id: '4f1c2ad8-0000-4000-8000-000000000001',
+  title: 'Fix the login',
+  state: 'running',
+  stage: 'work',
+  reason: null,
+  approval: null,
+  question: null,
+  current_step_id: 'implement',
+  usage: { input_tokens: 10, output_tokens: 5 },
+  created_at: '2026-12-01T08:00:00Z',
+  started_at: '2026-12-01T08:00:00Z',
+  finished_at: null,
+  updated_at: '2026-12-01T08:00:00Z',
+};
+const run = (fields: Partial<ListedRun>): ListedRun => ({ ...base, ...fields });
+const failed = (reason: ListedReason) => listedStatus(run({ state: 'failed', reason })).text;
+
+describe('the status of a listed run', () => {
+  it('shows the question of a run that asks, and says when a step waits for the approval', () => {
+    const question = { session_id: 's', id: 2, prompt: 'Which file?' };
+    expect(listedStatus(run({ state: 'waiting_input', question }))).toEqual({ lead: 'Answer', text: 'Which file?' });
+    expect(listedStatus(run({ state: 'waiting_input', approval: { session_id: 's' } }))).toEqual({
+      lead: 'Decide',
+      text: 'Step implement waits for your approval',
+    });
+  });
+
+  it('says why a run failed', () => {
+    expect(failed({ kind: 'step_failed', step_id: 'plan' })).toBe('Step plan failed');
+    expect(failed({ kind: 'retries_exhausted', step_id: 'plan' })).toBe('Step plan failed after its retries');
+    expect(failed({ kind: 'rounds_exhausted', step_id: 'plan', rounds: 3, cause: 'checks' })).toBe(
+      'Step plan still failed its checks after 3 rounds',
+    );
+    expect(failed({ kind: 'rounds_exhausted', step_id: 'plan', rounds: 2, cause: 'forbidden_mention' })).toBe(
+      'Step plan still had a forbidden mention in its commits after 2 rounds',
+    );
+    expect(failed({ kind: 'launch_failed', step_id: 'plan', error: 'disk full' })).toBe('Step plan could not start: disk full');
+    expect(failed({ kind: 'branch_fetch_failed', step_id: 'plan', error: 'no clone' })).toBe(
+      'Step plan finished, but its commits could not be fetched: no clone',
+    );
+    expect(failed({ kind: 'profile_unreadable', error: 'bad file' })).toBe('The stored profile of the run could not be read: bad file');
+  });
+
+  it('says what holds a run up instead of calling it working', () => {
+    expect(listedStatus(run({})).lead).toBe('Work');
+    expect(listedStatus(run({ reason: { kind: 'node_unavailable' } }))).toEqual({ lead: null, text: 'Podman is not responding' });
+    expect(listedSignal(run({ reason: { kind: 'node_unavailable' } }))).toEqual({ state: 'waiting', label: 'Paused' });
+    expect(listedStatus(run({ reason: { kind: 'cancelling' } }))).toEqual({ lead: null, text: 'The agent is being stopped' });
+    const resume_at = '2026-12-01T09:00:00Z';
+    expect(listedStatus(run({ state: 'paused_limit', reason: { kind: 'usage_limit', resume_at } })).lead).toMatch(/^Resumes 1 Dec/);
+    expect(listedStatus(run({ state: 'paused_limit', reason: { kind: 'retrying', resume_at, error: 'no answer' } })).text).toBe(
+      'Will try again: no answer',
+    );
+  });
+});
+
+describe('the list of a tab', () => {
+  it('puts failed runs before those that wait, and the latest first in each group', () => {
+    const at = (hour: number) => `2026-12-01T0${String(hour)}:00:00Z`;
+    const runs = [
+      run({ id: 'waits-1', state: 'waiting_input', updated_at: at(1) }),
+      run({ id: 'fails-1', state: 'failed', updated_at: at(2) }),
+      run({ id: 'waits-2', state: 'waiting_input', updated_at: at(4) }),
+      run({ id: 'fails-2', state: 'failed', updated_at: at(3) }),
+    ];
+    expect(runsOnTab(runs, 'requests').map(({ id }) => id)).toEqual(['fails-2', 'fails-1', 'waits-2', 'waits-1']);
+  });
+
+  it('finds a run by its title, its branch and its state', () => {
+    const runs = [run({ id: 'aaa', title: 'Fix the login' }), run({ id: 'bbb', title: 'Add a map', state: 'queued' })];
+    const found = (term: string) => runsOnTab(runs, 'orchestrators', term).map(({ id }) => id);
+    expect(found('login')).toEqual(['aaa']);
+    expect(found('nightdokk/bbb')).toEqual(['bbb']);
+    expect(found('queued')).toEqual(['bbb']);
+  });
+});
+
+it('does not show a stage as passed when the run ended without it', () => {
+  const stages = listedStages(run({ stage: 'agent_review', state: 'completed' })).map(({ state }) => state);
+  expect(stages).toEqual(['done', 'done', 'not_started', 'not_started']);
+});
+
+it('counts the time from the start to the end, or to now while the run works', () => {
+  const now = Date.parse('2026-12-01T08:02:00Z');
+  expect(secondsSoFar(run({}), now)).toBe(120);
+  expect(secondsSoFar(run({ finished_at: '2026-12-01T08:00:30Z' }), now)).toBe(30);
+  expect(secondsSoFar(run({ started_at: null }), now)).toBeNull();
+});
+
+it('takes the day a run finished, not the day it was created', () => {
+  expect(finishDay(run({ finished_at: '2026-12-05T12:00:00Z' }))).toBe('2026-12-05');
+});

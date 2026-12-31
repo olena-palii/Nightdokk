@@ -118,7 +118,7 @@ A wave is the earliest moment a feature can start, not a deadline. Each mileston
 <!-- generated:waves -->
 | Milestone | Wave | Can start | Same code, so one after another |
 |---|---|---|---|
-| mvp | 1 | `stage-loops`, `pr-create`, `runs-list`, `agent-rules`, `resource-usage`, `run-budget`, `provider-config-lock`, `run-cancel`, `turn-recovery` | **runs-ui:** `runs-list`, `run-cancel`<br>**sessions:** `agent-rules`, `run-budget`, `run-cancel`, `turn-recovery`<br>**sandbox:** `resource-usage`, `provider-config-lock`<br>**providers:** `provider-config-lock`, `turn-recovery` |
+| mvp | 1 | `stage-loops`, `pr-create`, `agent-rules`, `resource-usage`, `run-budget`, `provider-config-lock`, `run-cancel`, `turn-recovery` | **sessions:** `agent-rules`, `run-budget`, `run-cancel`, `turn-recovery`<br>**sandbox:** `resource-usage`, `provider-config-lock`<br>**providers:** `provider-config-lock`, `turn-recovery` |
 | mvp | 2 | `coordinator`, `pr-status`, `round-limit` | **runner:** `coordinator`, `round-limit` |
 | mvp | 3 | `run-plan`, `independent-review`, `workflow-choice`, `limit-settings`, `run-decisions` | **runner:** `run-plan`, `independent-review`, `workflow-choice`, `limit-settings`<br>**runs-ui:** `run-plan`, `run-decisions` |
 | mvp | 4 | `issue-triage`, `review-comments`, `orchestrator-profiles` | **runner:** `issue-triage`, `review-comments`, `orchestrator-profiles` |
@@ -147,7 +147,6 @@ flowchart LR
     provider-config-lock["provider-config-lock"]
   end
   subgraph s1["Runs"]
-    runs-list["runs-list"]
     run-cancel["run-cancel"]
     resource-usage["resource-usage"]
   end
@@ -321,8 +320,7 @@ flowchart LR
 
 | Feature | What you get | Milestone | Needs | Touches |
 |---|---|---|---|---|
-| `runs-list` | All orchestrator runs and their state on the Orchestrators tab of the Agents page. The Sessions tab follows in `sessions-tab` | mvp | – | `runs-ui` |
-| `sessions-tab` | The Worktrees tab becomes the Sessions page. It lists sessions, not orchestrator runs, which are on Agents: those you talk to directly, such as the managers', and, under their own button, those of the agents of runs, each with its tags. You archive the first at any time, which stops a working one. Only an archived session is closed to your messages. The second are read-only, show their role and link to their run, and the orchestrator archives them when the run is Done or Cancelled. With `session-mirror` it also lists those started outside Nightdokk. It starts no single agent job | next | `runs-list` | `runs-ui` |
+| `sessions-tab` | The Worktrees tab becomes the Sessions page. It lists sessions, not orchestrator runs, which are on Agents: those you talk to directly, such as the managers', and, under their own button, those of the agents of runs, each with its tags. You archive the first at any time, which stops a working one. Only an archived session is closed to your messages. The second are read-only, show their role and link to their run, and the orchestrator archives them when the run is Done or Cancelled. With `session-mirror` it also lists those started outside Nightdokk. It starts no single agent job | next | – | `runs-ui` |
 | `run-activity` | Live activity in the chat: each tool call with its state (running, done, failed), what it printed, commands shown as a terminal; how long the agent thought; its own task list; replies as Markdown with copyable, coloured code. Tool calls keep the provider's call id, so a result always finds its call, and a call that loads a skill keeps the skill's name, which outlives the 90 days events are kept | next | – | `runs-ui`, `sessions`, `providers` |
 | `run-message` | Write to a run's coordinator at any time: it answers, and passes what you wrote on to the current work agent after its turn, or interrupts it if you say so. Files can be dropped, pasted or picked, up to 10 of 20 MB each and 50 MB in total, which raises today's limit of 25 MB in total, and a message that fails to send stays in the box | next | `run-activity`, `coordinator`, `saved-starts` | `sessions` |
 | `run-cancel` | Cancel a run from its details or the list; its container stops and its commits are still fetched | mvp | – | `runs-ui`, `sessions` |
@@ -337,7 +335,7 @@ flowchart LR
 | `session-mirror` | The Sessions page also shows the Claude Code sessions started outside Nightdokk, such as in Claude Desktop, read-only, with their activity and a note when one waits for a permission there. Managers can read these sessions, but Nightdokk refuses any action on them: a message, a reply, a pause, or a cancel | next | `run-activity`, `sessions-tab` | `runs-ui`, `providers` |
 | `resource-usage` | A run shows how much CPU and memory its working container uses now, and afterwards the peak, with the stage and the agent that caused it | mvp | – | `sandbox` |
 | `run-timeline` | The main events of a run in order | next | – | – |
-| `worktree-cleanup` | Archived runs leave nothing behind: their worktrees and branches are listed and removed on your OK, and one with work that is not merged or pushed, with uncommitted or untracked files, or with another worktree inside it is kept and listed with the reason | next | `runs-list` | `git` |
+| `worktree-cleanup` | Archived runs leave nothing behind: their worktrees and branches are listed and removed on your OK, and one with work that is not merged or pushed, with uncommitted or untracked files, or with another worktree inside it is kept and listed with the reason | next | – | `git` |
 
 <!-- generated:diagram -->
 ```mermaid
@@ -348,7 +346,6 @@ flowchart LR
   run-pause(["run-pause"]):::outside
   independent-review(["independent-review"]):::outside
   agent-artifacts(["agent-artifacts"]):::outside
-  runs-list["runs-list"]
   sessions-tab["sessions-tab"]
   run-activity["run-activity"]
   run-message["run-message"]
@@ -365,7 +362,6 @@ flowchart LR
   resource-usage["resource-usage"]
   run-timeline["run-timeline"]
   worktree-cleanup["worktree-cleanup"]
-  runs-list --> sessions-tab
   run-activity --> run-message
   coordinator --> run-message
   saved-starts --> run-message
@@ -378,8 +374,7 @@ flowchart LR
   run-activity --> tool-approvals
   run-activity --> session-mirror
   sessions-tab --> session-mirror
-  runs-list --> worktree-cleanup
-  class runs-list,run-cancel,resource-usage mvp
+  class run-cancel,resource-usage mvp
   classDef outside stroke-dasharray: 4 4
   classDef mvp stroke-width:3px
   classDef later color:#888
@@ -403,7 +398,7 @@ Agents only return a result: a review step its findings, the coordinator its dec
 
 | Feature | What you get | Milestone | Needs | Touches |
 |---|---|---|---|---|
-| `stage-columns` | Compare runs on the Agents page: a thin bar of the four stages under the current one, rounds used with how the last one ended, and cost with time in one column | next | `runs-list` | `runs-ui` |
+| `stage-columns` | Compare runs on the Agents page: a thin bar of the four stages under the current one, rounds used with how the last one ended, and cost with time in one column. The API returns only tokens, so it has to return the money too | next | – | `runs-ui` |
 | `stage-loops` | Your feedback sends the run back to Work with the reason, and a work agent that is called again continues its own session; a failed check already does, with its log | mvp | – | `runner` |
 | `round-limit` | After the maximum number of rounds the run stops and asks you. Each review step also has limits of its own, set in the profile: how many times it runs in one run, its time, and its tokens | mvp | `stage-loops` | `runner` |
 | `stage-proof` | What each stage left as evidence | next | `pr-status` | `runs-ui` |
@@ -424,7 +419,6 @@ Agents only return a result: a review step its findings, the coordinator its dec
 <!-- generated:diagram -->
 ```mermaid
 flowchart LR
-  runs-list(["runs-list"]):::outside
   pr-status(["pr-status"]):::outside
   agent-rules(["agent-rules"]):::outside
   resource-usage(["resource-usage"]):::outside
@@ -445,7 +439,6 @@ flowchart LR
   review-queue["review-queue"]
   parallel-work-agents["parallel-work-agents"]
   change-size["change-size"]
-  runs-list --> stage-columns
   stage-loops --> round-limit
   pr-status --> stage-proof
   stage-loops --> independent-review
@@ -630,7 +623,7 @@ An [approved design](./designs/tickets-and-plan.md) changes the rules for types,
 | `task-details` | A task opens beside the board or on its own page, with its description, files, comments, type, status, and relations: its story, what it depends on, what it blocks, related tickets, the issues it fixes, and the issues found in its run. An attached file is a tile with a preview, a download, and a delete button. Every change of the description is kept as a version, and two versions can be compared. Only a bug offers to link an issue it fixes. A story opens the same way. A task becomes a story when it is in no story, has no agent, no dependencies, and no linked issue; a story without tasks becomes a task or a bug. The card shows the type as a colored icon. A comment can say what was learned or what must be checked, and the card shows how many checks are left | next | `boards` | `boards-ui` |
 | `board-timeline` | A board shows its open tasks in steps from left to right: what is in progress, what can start, and what comes after, with an arrow from each task to those that wait for it. A chain has a column for every step, however long it is. Pointing at a task marks the path to it, and a click keeps it marked. Done tasks are folded | next | `task-dependencies`, `task-run-link` | `boards-ui` |
 | `roadmap-import` | The features of this roadmap become tasks on a board, with keys, priorities, and what they wait for | next | `item-keys`, `task-priority`, `task-dependencies` | – |
-| `task-run-link` | Link a task to a run, and its card follows the run | next | `boards`, `runs-list` | `boards-ui` |
+| `task-run-link` | Link a task to a run, and its card follows the run | next | `boards` | `boards-ui` |
 | `delegate-task` | Each task that nobody has started says who does it: you or an agent. The boards manager sets it when it creates the task, and you can change it on the card. Starting an agent's task opens a run with the profile you pick, and its coordinator plans the task with you before the work | next | `task-run-link`, `run-plan` | `boards-ui` |
 | `task-planning` | Starting an agent's task opens its run. The coordinator asks its questions in the run's chat and writes the plan: what to do and what is out of scope. The work starts after you approve the plan | next | `delegate-task` | `boards-ui` |
 | `plan-in-run` | The task's card shows the plan's current version, as the run's coordinator changed it, with the reasons | next | `task-planning` | `runs-ui` |
@@ -639,7 +632,6 @@ An [approved design](./designs/tickets-and-plan.md) changes the rules for types,
 <!-- generated:diagram -->
 ```mermaid
 flowchart LR
-  runs-list(["runs-list"]):::outside
   run-plan(["run-plan"]):::outside
   boards["boards"]
   many-boards["many-boards"]
@@ -665,7 +657,6 @@ flowchart LR
   task-priority --> roadmap-import
   task-dependencies --> roadmap-import
   boards --> task-run-link
-  runs-list --> task-run-link
   task-run-link --> delegate-task
   run-plan --> delegate-task
   delegate-task --> task-planning
@@ -823,13 +814,12 @@ The vault is yours, as you keep it in Obsidian: a note created there appears her
 | `vault-notes` | Read the notes of the vault: `Dictionary`, `Discoveries`, and `Knowledge` in alphabetical order, each folder with its own icon in the Nightdokk tree, which folds, in a narrow panel you can hide; a search by title, alias, or `tag:name`; each note's properties as written, its tags and dates under the title; a Markdown link between notes opens the other note in Nightdokk, and an external link opens normally; and an "Open in Obsidian" button | later | `vault-design` | – |
 | `project-docs` | Under the vault, one entry per project with the project's colour dot, showing that project's Markdown documentation straight from its repository, read only: `README.md` as the project's home page and the files of `docs/` beside it, with links between them. Nothing is copied: the docs change only in the project, through pull requests | later | `vault-notes`, `projects-page` | – |
 | `note-editing` | Add or remove a note's tags; a click on a tag searches for it. Nothing else in a note is edited in Nightdokk | later | `vault-notes` | – |
-| `note-runs` | Link a note to runs, tasks, and issues, and see on each of them the notes that mention it | later | `vault-notes`, `runs-list` | – |
+| `note-runs` | Link a note to runs, tasks, and issues, and see on each of them the notes that mention it | later | `vault-notes` | – |
 
 <!-- generated:diagram -->
 ```mermaid
 flowchart LR
   projects-page(["projects-page"]):::outside
-  runs-list(["runs-list"]):::outside
   vault-design["vault-design"]
   vault-notes["vault-notes"]
   project-docs["project-docs"]
@@ -840,7 +830,6 @@ flowchart LR
   projects-page --> project-docs
   vault-notes --> note-editing
   vault-notes --> note-runs
-  runs-list --> note-runs
   class vault-design,vault-notes,project-docs,note-editing,note-runs later
   classDef outside stroke-dasharray: 4 4
   classDef mvp stroke-width:3px
@@ -1055,7 +1044,6 @@ Only the features that come up first. Add the others when their turn comes.
 | `issue-triage` | Review does not open while an issue has no decision, or is decided as fix now and not fixed. Nightdokk gives the coordinator the list of open issues and returns the ones it left out; after 3 attempts the run stops and asks you. A decision without a reason, and a fix whose commit is not in the pull request, are refused with the cause. An issue decided as out of plan offers a new task. The report lists the dismissed issues |
 | `turn-recovery` | Tests cover each class: a transient error is retried up to 3 times with a growing delay, a turn limit continues once, a model refusal asks you, and a 429 is a usage limit while a 503 is not. A usage limit resumes at the latest of its reset times, or after 5 hours and 1 minute if none is known, never twice for the same reset, and fails the run after the second hold in one round |
 | `connection-wait` | A lost connection of Claude, Codex, and Antigravity puts a session or a step of a run in a wait without a time limit, and the API gives the reason. The same conversation continues only after the connection has held for one minute, also after a usage limit. A cancel and an archive work while it waits |
-| `runs-list` | Each row of a run that waits for you shows its question, and a cost column shows money; both need the API to return them. A run whose session is being cancelled shows that, from the reason `cancelling`. The Sessions list and the prototype use the same list |
 | `round-limit` | Loops from Checks, Agent review, and your feedback are counted separately. A review step that reached its own limit does not run again in that run. Continuing gives back the round that was refused. Two rounds in a row that close no issue, fix no check, and resolve no conflict stop the run |
 | `run-budget` | Time counts only while the run works, not while it waits for you, CI, a provider limit, or a free slot. A soft alert offers to continue, split, or trim the task before the hard limit, which goes with every turn. A limit the provider cannot enforce, such as dollars for one that reports only tokens, is refused at start |
 | `saved-endings` | You can write to an agent again after it ended its answer, and the sessions of a run stay open until the run is over |
