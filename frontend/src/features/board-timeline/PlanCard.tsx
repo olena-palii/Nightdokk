@@ -37,7 +37,7 @@ function BlocksDot({ count }: { count: number }) {
       role="img"
       aria-label={label}
       title={label}
-      className="absolute top-1/2 right-0 z-(--layer-page) grid h-4.5 min-w-4.5 translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-danger-action px-1 text-style-caption leading-none text-on-accent tabular-nums">
+      className="absolute top-1/2 right-0 z-(--layer-page) grid h-4.5 min-w-4.5 translate-x-1/2 -translate-y-1/2 place-items-center rounded-dot bg-danger-action px-1 text-style-caption leading-none text-on-accent tabular-nums">
       {count}
     </span>
   );
