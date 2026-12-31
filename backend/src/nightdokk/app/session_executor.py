@@ -35,7 +35,7 @@ class SessionExecutor:
     def launch(self, session: Session, spec: ContainerSpec) -> Session:
         with self._turns.turn(session.id, Turn.CHANGE, NOTHING) as free:
             current = self.sessions.get_session(session.id)
-            if not free or current.state != session.state:
+            if not free or current.cancelling or current.state != session.state:
                 return current
             if session.state != SessionState.PROVISIONING:
                 self.containers.stop_all(session.id)
@@ -46,10 +46,11 @@ class SessionExecutor:
             clean = session.recovery.validated_copy(failed_resumes=0, problem=None)
             started = session.validated_copy(container_id=new, recovery=clean, stream_line_offset=0)
             try:
-                return self.states.move(started, SessionState.RUNNING)
+                self.states.move(started, SessionState.RUNNING)
             except Exception:
                 self.containers.stop(session.id, new)
                 raise
+            return self.sessions.get_session(session.id)
 
     def fail_start(self, session_id: UUID, error: str) -> Session:
         try:
@@ -103,7 +104,7 @@ class SessionExecutor:
         with self._turns.turn_of_a_stop(session_id) as free:
             with self.sessions.stream_transaction():
                 session = self.sessions.get_session(session_id)
-                if not free or not still(session):
+                if not free or session.cancelling or not still(session):
                     return session
                 self._turns.begin_stop(session_id)
             self.containers.stop_all(session_id)

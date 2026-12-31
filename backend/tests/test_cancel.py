@@ -9,6 +9,7 @@ from uuid import UUID
 
 import pytest
 
+from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
 from nightdokk.app.limits import LimitScheduler
 from nightdokk.app.session_turns import SessionTurns
@@ -26,7 +27,15 @@ from nightdokk.core.ports import (
     NodeUnavailableError,
 )
 from nightdokk.core.state_machine import InvalidTransitionError, SessionState
-from support import CancelDuringLaunch, Lifecycle, before_waiting, cancel_now, log_readers, run_jobs
+from support import (
+    CancelDuringLaunch,
+    Lifecycle,
+    after_a_restart,
+    before_waiting,
+    cancel_now,
+    log_readers,
+    run_jobs,
+)
 
 type Launch = Callable[[Lifecycle], Session]
 
@@ -110,6 +119,41 @@ def test_a_cancel_is_refused_when_the_container_it_waited_for_does_not_stop(
     assert execution.stopped[-1] == launched
 
 
+@pytest.mark.parametrize("output", [["id\n", "quota\n"], ["id\n"]], ids=["paused", "silent"])
+def test_after_a_restart_the_limits_leave_a_session_to_its_cancel(
+    lifecycle: Lifecycle,
+    stored_session: tuple[Database, Session],
+    monkeypatch: pytest.MonkeyPatch,
+    output: list[str],
+) -> None:
+    service, session, execution, clock, _ = lifecycle
+    service.start(session, "hello")
+    execution.lines = output
+    execution.interrupt = len(output) == 1
+    with suppress(ConnectionError):
+        service.consume_logs(session.id)
+    service.cancel(session.id)
+    log_readers(service).clear()
+    before = service.get_session(session.id)
+    service = after_a_restart(service, stored_session[0])
+    scheduler = LimitScheduler(service, clock)
+    scheduler.tick()
+    asked: list[str] = []
+    listed = execution.list_managed_containers
+
+    def ask() -> list[ContainerInfo]:
+        asked.append("list")
+        return listed()
+
+    monkeypatch.setattr(execution, "list_managed_containers", ask)
+    for _ in range(400):
+        clock.offset += timedelta(seconds=55)
+        scheduler.tick()
+
+    assert asked == []
+    assert service.get_session(session.id) == before
+
+
 def test_a_cancel_that_is_sent_twice_is_carried_out_once(lifecycle: Lifecycle) -> None:
     service, session, _, _, _ = lifecycle
     service.start(session, "hello")
@@ -137,7 +181,7 @@ def test_a_cancel_is_answered_at_once_while_the_container_starts(
         return start(spec)
 
     monkeypatch.setattr(execution, "start_container", cancel_too_early)
-    service.start(session, "hello")
+    assert service.start(session, "hello").cancelling
 
     assert [(one.state, one.cancelling) for one in answered] == [(SessionState.PROVISIONING, True)]
     run_jobs(service)
