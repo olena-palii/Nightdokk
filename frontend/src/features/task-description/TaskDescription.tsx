@@ -33,7 +33,11 @@ export function TaskDescription({ ticket }: { ticket: Ticket }) {
       <h3 className="text-style-heading">Description</h3>
       {draft === null ? (
         <EditOnClick label={description ? 'Edit description' : 'Add description'} onEdit={() => setDraft(description)}>
-          {description ? <Markdown>{description}</Markdown> : <p className="text-style-body text-text-muted">Add a description…</p>}
+          {description ? (
+            <Markdown keepLines>{description}</Markdown>
+          ) : (
+            <p className="text-style-body text-text-muted">Add a description…</p>
+          )}
         </EditOnClick>
       ) : (
         <form
