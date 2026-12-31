@@ -139,6 +139,9 @@ class SessionRequests:
     def cancel(self, session_id: UUID) -> Session:
         return self._service.cancel(session_id)
 
+    def archive(self, session_id: UUID) -> Session:
+        return self._service.archive(session_id)
+
     def acknowledge_stop(self, session_id: UUID, number: int) -> Session:
         self._gate.require_recovered()
         return self._service.acknowledge_stop(session_id, number)

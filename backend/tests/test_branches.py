@@ -13,7 +13,7 @@ from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.retention import RetentionPolicy, RetentionService
 from nightdokk.core.forbidden import ENV_VAR
 from nightdokk.core.models import BranchFetchDone, BranchFetchFailed, Session
-from support import GIT, Lifecycle, cancel_now, come_back_to_life, session_repositories
+from support import GIT, Lifecycle, archive_now, cancel_now, come_back_to_life, session_repositories
 
 
 def git(repo: Path, *args: str) -> str:
@@ -103,6 +103,7 @@ def test_fetched_branch_is_not_recreated_after_the_user_deletes_it(harness: Harn
     harness.branches.tick()
     git(harness.repo, "branch", "-D", harness.session.branch_name)
     harness.branches.tick()
+    archive_now(harness.service, harness.session.id)
     harness.clock.offset = timedelta(days=8)
     harness.retention.run()
     assert harness.branch_heads() == []
@@ -120,6 +121,7 @@ def test_failed_fetch_is_recorded_and_keeps_workspace_until_a_retry_succeeds(
     assert isinstance(harness.stored().branch_fetch, BranchFetchFailed)
     assert str(harness.session.id) in caplog.text
 
+    archive_now(harness.service, harness.session.id)
     harness.clock.offset = timedelta(days=8)
     harness.retention.run()
     assert git(harness.workspace, "rev-parse", "HEAD") == harness.commit
@@ -135,6 +137,7 @@ def test_retention_keeps_workspace_with_commits_on_another_branch(harness: Harne
     stray = harness.commit_work()
     harness.finish()
     harness.branches.tick()
+    archive_now(harness.service, harness.session.id)
     harness.clock.offset = timedelta(days=8)
     harness.retention.run()
 
@@ -147,6 +150,7 @@ def test_retention_keeps_workspace_with_commits_on_another_branch(harness: Harne
 
 def test_retention_fetches_before_deleting_an_unattempted_session(harness: Harness) -> None:
     harness.finish()
+    archive_now(harness.service, harness.session.id)
     harness.clock.offset = timedelta(days=8)
     harness.retention.run()
     assert harness.branch_heads() == [harness.commit]
@@ -161,6 +165,7 @@ def test_uncommitted_changes_are_not_fetched_and_expire_with_the_workspace(
     harness.branches.tick()
     assert (harness.workspace / "draft.txt").exists()
     assert git(harness.repo, "ls-tree", "--name-only", harness.session.branch_name) == ""
+    archive_now(harness.service, harness.session.id)
     harness.clock.offset = timedelta(days=8)
     harness.retention.run()
     assert not harness.workspace.exists()

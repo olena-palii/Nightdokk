@@ -102,6 +102,11 @@ def add_counts(counts: Iterable[TokenCounts]) -> TokenCounts:
     )
 
 
+def _is_being_stopped(session: Session) -> bool:
+    working = session.state in (SessionState.PROVISIONING, SessionState.RUNNING)
+    return session.cancelling or (session.archiving and working)
+
+
 def _waits_for_podman(session: Session) -> bool:
     problem = session.recovery.problem
     return session.ending and problem is not None and problem.kind == "node_unavailable"
@@ -121,7 +126,7 @@ def _pause_reason(session: Session) -> PauseReason | None:
 
 
 def _session_reason(session: Session) -> SessionReason | None:
-    if session.cancelling:
+    if _is_being_stopped(session):
         return CancellingReason()
     if (paused := _pause_reason(session)) is not None:
         return paused
@@ -162,7 +167,7 @@ def _session_run(session: Session, records: RunRecords) -> SessionRun:
 
 
 def _workflow_reason(run: OrchestratorRun, steps: Sequence[Session]) -> WorkflowReason | None:
-    if steps and steps[-1].cancelling:
+    if steps and _is_being_stopped(steps[-1]):
         return CancellingReason()
     latest = _pause_reason(steps[-1]) if steps else None
     paused = run.state == OrchestratorRunState.PAUSED_LIMIT

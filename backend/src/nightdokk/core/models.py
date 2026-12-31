@@ -271,25 +271,6 @@ class SessionStop(DomainModel):
     acknowledged: bool = False
 
 
-class Ending(DomainModel):
-    state: Literal[
-        SessionState.WAITING_INPUT,
-        SessionState.PAUSED_LIMIT,
-        SessionState.COMPLETED,
-        SessionState.FAILED,
-    ]
-    error: str | None = None
-    stop: StopKind | None = None
-    paused: PausedLimitInfo | None = None
-    question_id: int | None = None
-
-    @property
-    def kind(self) -> Literal["end", "failure", "pause"]:
-        if self.state == SessionState.FAILED:
-            return "failure"
-        return "pause" if self.state == SessionState.PAUSED_LIMIT else "end"
-
-
 class Session(DomainModel):
     id: UUID
     node_id: UUID
@@ -302,7 +283,9 @@ class Session(DomainModel):
     mode: str = Field(min_length=1)
     state: SessionState
     cancelling: bool = False
+    archiving: bool = False
     ending: bool = False
+    archived_at: AwareDatetime | None = None
     paused_limit: PausedLimitInfo | None = None
     question_id: int | None = Field(default=None, ge=1)
     provider_session_id: str | None = None
@@ -326,8 +309,12 @@ class Session(DomainModel):
     updated_at: AwareDatetime
 
     @property
+    def is_closing(self) -> bool:
+        return self.cancelling or self.archiving
+
+    @property
     def is_finishing(self) -> bool:
-        return self.cancelling or self.ending
+        return self.is_closing or self.ending
 
     def validated_copy(self, **changes: object) -> Self:
         state = changes.get("state", self.state)
@@ -342,8 +329,9 @@ class Session(DomainModel):
             raise ValueError("paused_limit must be set if and only if state is 'paused_limit'")
         if self.question_id is not None and self.state != SessionState.WAITING_INPUT:
             raise ValueError("question_id must only be set when state is 'waiting_input'")
-        if self.branch_fetch is not None and self.state not in TERMINAL_STATES:
-            raise ValueError("branch_fetch must only be set in a terminal state")
+        over = self.state in TERMINAL_STATES or self.archived_at is not None
+        if self.branch_fetch is not None and not over:
+            raise ValueError("branch_fetch must only be set when the session is over")
         if self.stop is not None and self.state != SessionState.FAILED:
             raise ValueError("stop must only be set when the session failed")
         if self.stop is not None and self.stop.number != self.stop_count:

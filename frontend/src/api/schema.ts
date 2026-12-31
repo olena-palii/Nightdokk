@@ -319,6 +319,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/sessions/{session_id}/archive': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['archive_api_sessions__session_id__archive_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/sessions/{session_id}/artifacts': {
     parameters: {
       query?: never;
@@ -828,6 +844,8 @@ export interface components {
     RunStage: 'work' | 'checks' | 'agent_review' | 'review';
     Session: {
       agent: string;
+      archived_at: string | null;
+      archiving: boolean;
       branch_fetch:
         | (
             | components['schemas']['BranchFetchDone']
@@ -1704,6 +1722,35 @@ export interface operations {
     };
   };
   get_session_api_sessions__session_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        session_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Session'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  archive_api_sessions__session_id__archive_post: {
     parameters: {
       query?: never;
       header?: never;

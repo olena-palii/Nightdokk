@@ -14,7 +14,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from demo.fakes import FakeProvider
+from demo.fakes import NOW, FakeProvider
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.sessions import SqliteActionRepository
 from nightdokk.app import session_states
@@ -445,7 +445,9 @@ def _recovers_until_podman_goes_away(answers: int, empty_database: Path) -> bool
         try:
             _start(world)
             running = world.service.get_session(world.session.id)
-            world.sessions.update_session(running.validated_copy(state=SessionState.FAILED))
+            world.sessions.update_session(
+                running.validated_copy(state=SessionState.FAILED, archived_at=NOW)
+            )
             log = world.service.artifact_directory(world.session.id) / "stream.jsonl"
             log.write_text("id\n", encoding="utf-8")
             world.start_nightdokk()
@@ -662,7 +664,7 @@ BREAKS = {
     ),
     "a cancel is answered but not saved": Break(
         SqliteActionRepository,
-        "save_cancel",
+        "save_closing",
         _nothing,
         _try_every_order,
         Case("running", ("cancel", "read log")),

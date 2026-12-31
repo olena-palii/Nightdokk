@@ -62,7 +62,8 @@ class LimitScheduler:
     def _resume_due(self, now: datetime) -> None:
         for session in self._sessions.list_sessions(state=SessionState.PAUSED_LIMIT):
             paused = session.paused_limit
-            if paused is not None and paused.resume_at <= now and not session.cancelling:
+            closed = session.is_closing or session.archived_at is not None
+            if paused is not None and paused.resume_at <= now and not closed:
                 with _one_session(session.id):
                     self._resume(session)
 

@@ -6,11 +6,11 @@ from datetime import datetime
 from uuid import UUID
 
 from nightdokk.adapters.sqlite.database import Database
+from nightdokk.core.endings import Closing, Ending
 from nightdokk.core.models import (
     Artifact,
     DomainEvent,
     DomainEventKind,
-    Ending,
     Session,
     TruncatedPayload,
 )
@@ -22,7 +22,10 @@ SESSION_COLUMNS = """
         WHERE a.session_id = sessions.id AND a.kind = 'cancel' AND a.state = 'waiting'
     ) AS cancelling, EXISTS (
         SELECT 1 FROM session_actions AS a
-        WHERE a.session_id = sessions.id AND a.kind != 'cancel' AND a.state = 'waiting'
+        WHERE a.session_id = sessions.id AND a.kind = 'archive' AND a.state = 'waiting'
+    ) AS archiving, EXISTS (
+        SELECT 1 FROM session_actions AS a
+        WHERE a.session_id = sessions.id AND a.ending_json IS NOT NULL AND a.state = 'waiting'
     ) AS ending
 """
 
@@ -37,6 +40,7 @@ def session_values(session: Session) -> dict[str, object]:
             "stop",
             "recovery",
             "cancelling",
+            "archiving",
             "ending",
         },
     )
@@ -78,6 +82,7 @@ def row_to_session(row: sqlite3.Row) -> Session:
     values["needs_graphics"] = values["needs_graphics"] == 1
     values["pinned"] = values["pinned"] == 1
     values["cancelling"] = values["cancelling"] == 1
+    values["archiving"] = values["archiving"] == 1
     values["ending"] = values["ending"] == 1
     return Session.model_validate_json(json.dumps(values))
 
@@ -153,7 +158,7 @@ class SqliteSessionRepository:
                 f"""
                 SELECT {SESSION_COLUMNS} FROM sessions
                 WHERE branch_fetch_json IS NULL
-                  AND state IN (SELECT value FROM json_each(?))
+                  AND (archived_at IS NOT NULL OR state IN (SELECT value FROM json_each(?)))
                 ORDER BY created_at, id
                 """,  # noqa: S608
                 (json.dumps(tuple(TERMINAL_STATES)),),
@@ -165,21 +170,22 @@ class SqliteActionRepository:
     def __init__(self, database: Database) -> None:
         self._database = database
 
-    def save_cancel(self, session_id: UUID, at: datetime) -> None:
+    def save_closing(self, session_id: UUID, kind: Closing, at: datetime) -> None:
         with self._database.write() as conn:
             conn.execute(
                 """
                 UPDATE session_actions SET state = 'replaced', ended_at = ?
-                WHERE session_id = ? AND kind != 'cancel' AND state = 'waiting'
+                WHERE session_id = ? AND state = 'waiting'
+                  AND kind != 'archive' AND kind != ?
                 """,
-                (at.isoformat(), str(session_id)),
+                (at.isoformat(), str(session_id), kind),
             )
             conn.execute(
                 """
                 INSERT INTO session_actions (session_id, kind, state, created_at)
-                VALUES (?, 'cancel', 'waiting', ?)
+                VALUES (?, ?, 'waiting', ?)
                 """,
-                (str(session_id), at.isoformat()),
+                (str(session_id), kind, at.isoformat()),
             )
 
     def save_ending(
@@ -206,7 +212,7 @@ class SqliteActionRepository:
             row = conn.execute(
                 """
                 SELECT ending_json FROM session_actions
-                WHERE session_id = ? AND state = 'waiting' AND kind != 'cancel'
+                WHERE session_id = ? AND state = 'waiting' AND ending_json IS NOT NULL
                 """,
                 (str(session_id),),
             ).fetchone()

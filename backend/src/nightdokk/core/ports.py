@@ -9,12 +9,12 @@ from uuid import UUID
 from pydantic import ConfigDict
 
 from nightdokk.core.egress import EgressPolicy
+from nightdokk.core.endings import Closing, Ending
 from nightdokk.core.models import (
     Artifact,
     ConfigSnapshot,
     DomainEvent,
     DomainEventKind,
-    Ending,
     LimitWindow,
     NetworkBlockedPayload,
     Node,
@@ -229,7 +229,7 @@ class SessionRepositoryPort(Protocol):
 
 
 class ActionRepositoryPort(Protocol):
-    def save_cancel(self, session_id: UUID, at: datetime) -> None: ...
+    def save_closing(self, session_id: UUID, kind: Closing, at: datetime) -> None: ...
 
     def save_ending(
         self, session_id: UUID, container_id: str, ending: Ending, at: datetime

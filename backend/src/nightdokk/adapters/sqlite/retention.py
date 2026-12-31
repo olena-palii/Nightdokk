@@ -1,4 +1,3 @@
-import json
 import sqlite3
 from datetime import datetime
 from pathlib import Path
@@ -10,7 +9,6 @@ from nightdokk.core.models import (
     Session,
 )
 from nightdokk.core.ports import BackupFailedError
-from nightdokk.core.state_machine import TERMINAL_STATES
 
 
 class SqliteRetentionRepository:
@@ -29,19 +27,9 @@ class SqliteRetentionRepository:
             rows = conn.execute(
                 f"""
                 SELECT {SESSION_COLUMNS} FROM sessions
-                WHERE sessions.state IN (SELECT value FROM json_each(?))
-                  AND julianday(sessions.finished_at) < julianday(?)
-                  AND NOT EXISTS (
-                      SELECT 1 FROM orchestrator_runs AS r
-                      WHERE r.id = sessions.orchestrator_run_id
-                        AND r.state IN ('queued', 'running', 'waiting_input', 'paused_limit')
-                        AND sessions.rowid = (
-                            SELECT MAX(previous.rowid) FROM sessions AS previous
-                            WHERE previous.orchestrator_run_id = r.id
-                        )
-                  )
+                WHERE julianday(sessions.archived_at) < julianday(?)
                 """,  # noqa: S608
-                (json.dumps(tuple(TERMINAL_STATES)), cutoff.isoformat()),
+                (cutoff.isoformat(),),
             ).fetchall()
         return [row_to_session(row) for row in rows]
 

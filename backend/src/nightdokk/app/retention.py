@@ -97,14 +97,14 @@ class RetentionService:
     def _prune(
         self, session: Session, workspace_cutoff: datetime, artifact_cutoff: datetime
     ) -> None:
-        finished_at = session.finished_at
-        if finished_at is None:
-            raise ValueError(f"Expired session {session.id} has no finish time")
-        if finished_at < workspace_cutoff and self._repository.is_last_in_workspace(session.id):
+        archived_at = session.archived_at
+        if archived_at is None:
+            raise ValueError(f"Expired session {session.id} is not archived")
+        if archived_at < workspace_cutoff and self._repository.is_last_in_workspace(session.id):
             workspace = self._storage.workspace(session)
             if workspace.exists() and self._commits_are_safe(session):
                 self._vcs.remove_workspace(workspace)
-        if finished_at < artifact_cutoff and not session.pinned:
+        if archived_at < artifact_cutoff and not session.pinned:
             artifacts = self._artifacts / str(session.id)
             if artifacts.is_dir() and not artifacts.is_symlink():
                 shutil.rmtree(artifacts)

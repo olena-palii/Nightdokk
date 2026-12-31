@@ -12,7 +12,7 @@ from nightdokk.app.stream_files import SavedLog
 from nightdokk.core.models import Session, StopKind
 from nightdokk.core.ports import NodeTimeoutError
 from nightdokk.core.state_machine import SessionState
-from support import Lifecycle, log_readers, open_question, run_jobs
+from support import Lifecycle, archive_now, log_readers, open_question, run_jobs
 
 
 def test_a_log_that_was_cut_off_is_read_on_from_where_it_stopped(lifecycle: Lifecycle) -> None:
@@ -77,7 +77,7 @@ def test_saved_output_is_kept_when_the_log_cannot_be_read_again(
 
     LogReaders(service, service.host.spawn, cut_off_earlier).follow(session.id, "1")
 
-    assert service.get_session(session.id).state is SessionState.FAILED
+    assert archive_now(service, session.id).state is SessionState.FAILED
     archive = service.artifact_directory(session.id) / "stream.jsonl.gz"
     kept = gzip.decompress(archive.read_bytes()).decode()
     errors = "" if again == "" else "Error: gone\n"

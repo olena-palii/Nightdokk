@@ -164,6 +164,11 @@ def cancel_now(service: SessionService, session_id: UUID) -> Session:
     return service.executor.carry_out(session_id)
 
 
+def archive_now(service: SessionService, session_id: UUID) -> Session:
+    service.executor.accept_archive(session_id)
+    return service.executor.carry_out(session_id)
+
+
 def before_waiting(monkeypatch: pytest.MonkeyPatch, act: Callable[[], None]) -> None:
     wait = SessionTurns.wait_for_turn
 

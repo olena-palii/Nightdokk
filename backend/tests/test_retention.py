@@ -90,6 +90,7 @@ def test_prunes_expired_storage_and_preserves_analytics(
             pinned=pinned,
             started_at=finished_at - timedelta(seconds=1),
             finished_at=finished_at,
+            archived_at=finished_at,
         )
         sessions.create_session(session, ("retention-test",))
         workspace = workspaces / str(identifier) / "workspace"
@@ -157,6 +158,7 @@ def test_keeps_a_run_workspace_until_its_last_session_expires(
                 state=SessionState.COMPLETED,
                 created_at=NOW - timedelta(days=age),
                 finished_at=NOW - timedelta(days=age),
+                archived_at=NOW - timedelta(days=age),
             )
         )
     clock = FakeClock()
@@ -246,6 +248,7 @@ def test_a_refused_fetch_is_tried_again_so_a_clone_with_fixed_commits_is_pruned(
         state=SessionState.COMPLETED,
         created_at=NOW - timedelta(days=30),
         finished_at=NOW - timedelta(days=30),
+        archived_at=NOW - timedelta(days=30),
         branch_fetch=BranchFetchRefused(at=NOW, report="not listed any more"),
     )
     SqliteSessionRepository(db).create_session(session)

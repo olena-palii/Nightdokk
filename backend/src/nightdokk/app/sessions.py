@@ -1,4 +1,4 @@
-from collections.abc import Callable, Generator, Mapping
+from collections.abc import Callable, Generator, Iterable, Mapping
 from functools import partial
 from pathlib import Path
 from threading import Lock
@@ -35,10 +35,10 @@ from nightdokk.app.workspaces import (
     prepare_workspace,
     worktree_path,
 )
+from nightdokk.core.endings import Ending
 from nightdokk.core.models import (
     Artifact,
     DomainEvent,
-    Ending,
     InputRequestedPayload,
     Recovery,
     Session,
@@ -187,6 +187,18 @@ class SessionService:
         if is_new:
             self.waiting_actions.carry_out_soon(session_id)
         return session
+
+    def archive(self, session_id: UUID) -> Session:
+        if self._sessions.get_session(session_id).orchestrator is not None:
+            raise ValueError("The workflow run archives its own sessions")
+        session, is_new = self.executor.accept_archive(session_id)
+        if is_new:
+            self.waiting_actions.carry_out_soon(session_id)
+        return session
+
+    def archive_steps(self, steps: Iterable[UUID], end_run: Callable[[], None]) -> None:
+        for session_id in self.executor.accept_archives(steps, end_run):
+            self.waiting_actions.carry_out_soon(session_id)
 
     def stop(
         self, session_id: UUID, kind: StopKind, still: Callable[[Session], bool] = lambda _: True

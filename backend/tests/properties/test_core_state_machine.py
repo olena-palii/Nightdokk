@@ -83,7 +83,7 @@ class SessionLifecycle(RuleBasedStateMachine):
     def record_the_fetched_branch(self) -> None:
         fetch = BranchFetchDone(kind="fetched", at=NOW)
         if LIFECYCLE[self.session.state]:
-            with pytest.raises(ValidationError, match="terminal"):
+            with pytest.raises(ValidationError, match="the session is over"):
                 self.session.validated_copy(branch_fetch=fetch)
         else:
             self.session = self.session.validated_copy(branch_fetch=fetch)
