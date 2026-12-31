@@ -350,8 +350,9 @@ class Model:
                 decided = s.decides(name, Decision("write", action, s.saved))
                 yield Step(f"a {name} is decided", decided, optional=True)
         if s.message == NOTHING and s.session in REST and s.launch < self.most_launches:
-            decided = s.decides("message", Decision("write", "run", s.saved, s.session))
-            yield Step("an answer or a resume is decided", decided, optional=True)
+            if s.session == "paused":
+                decided = s.decides("message", Decision("write", "run", s.saved, "paused"))
+                yield Step("an answer or a resume is decided", decided, optional=True)
             written = s.decides("message", Decision("write", "run", seen=ANY_REST))
             yield Step("an ordinary message is written", written, optional=True)
         for name in DECIDERS:
