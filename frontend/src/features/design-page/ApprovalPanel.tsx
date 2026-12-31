@@ -35,7 +35,7 @@ function ApprovalRequest({ design, onCompare }: ApprovalPanelProps) {
             ))}
           </ul>
         ) : (
-          <p className="text-style-body">The manager starts the work after you approve the text.</p>
+          <p className="text-style-body">The work does not wait for you. Approve the text when you have read it.</p>
         )}
         {refusal ? <p className="text-style-body">{refusal}</p> : null}
       </div>

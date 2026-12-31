@@ -1,6 +1,6 @@
 # One design for a story, one manager for a board
 
-Approved on 2026-12-31. Nothing of it is built yet. The prototype gets it first.
+Approved on 2026-12-31. The prototype has it, the product does not yet.
 
 ## Goal
 

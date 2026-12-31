@@ -1,5 +1,6 @@
 import {
   approveText,
+  changesSinceApproval,
   changesToApprove,
   criteriaOf,
   lastApproval,
@@ -78,11 +79,6 @@ export function approvalRefusal(design: Design): string | null {
   return missingText(design);
 }
 
-function unapproved(design: Design): string | null {
-  if (!lastApproval(design)) return 'Approve the design first.';
-  return changesToApprove(design).length > 0 ? 'Approve the changes that wait for you first.' : null;
-}
-
 function unproven(design: Design): string | null {
   const left = criteriaOf(textOf(design)).filter((criterion) => proofOf(design, criterion)?.state !== 'proven').length;
   return left === 0 ? null : `${String(left)} ${left === 1 ? 'criterion has' : 'criteria have'} no accepted proof.`;
@@ -91,8 +87,7 @@ function unproven(design: Design): string | null {
 export function moveRefusal(design: Design, status: DesignStatus): string | null {
   if (!NEXT_STATUSES[design.status].includes(status)) return 'This step is not possible now.';
   if (isClosed(design)) return status === reopenStatus(design) ? null : 'This step is not possible now.';
-  if (status === 'in_progress') return approvalRefusal(design) ?? unapproved(design);
-  if (status === 'implemented') return missingText(design) ?? unproven(design) ?? unapproved(design);
+  if (status === 'implemented') return missingText(design) ?? unproven(design);
   return null;
 }
 
@@ -118,6 +113,17 @@ export function moveDesign(design: Design, status: DesignStatus, text: string, a
     closing: closes ? { at, text: text.trim() } : design.closing,
     history: [...design.history, designChange(design.status, status, at)],
   };
+}
+
+export function startedByTicket(design: Design, key: string, at: string): Design {
+  if (design.status !== 'design') return design;
+  const change = { at, from: design.status, to: 'in_progress', by: 'Nightdokk', reason: `${key} was started` } as const;
+  return { ...design, status: change.to, workedAt: at, history: [...design.history, change] };
+}
+
+export function ownDecisions(design: Design): string {
+  const own = changesSinceApproval(design).map(({ reason, author }) => `- ${reason}${author.startsWith('run-') ? ` See ${author}.` : ''}`);
+  return own.length > 0 ? own.join('\n') : 'Nothing.';
 }
 
 export function approveDesign(design: Design, version: number, at: string): Design {

@@ -7,6 +7,7 @@ import { useChatsStore } from '@/store/chats';
 import { useDesignsStore } from '@/store/designs';
 import { Button } from '@/ui';
 import { CancelDialog } from './CancelDialog';
+import { FinishButton } from './FinishButton';
 
 export function DesignSteps({ design, onTalk }: { design: Design; onTalk: () => void }) {
   const { moveTo } = useDesignsStore();
@@ -27,6 +28,12 @@ export function DesignSteps({ design, onTalk }: { design: Design; onTalk: () => 
       <Button size="sm" variant={design.status === 'idea' ? 'primary' : undefined} aria-haspopup="dialog" onClick={onTalk}>
         {talked ? 'Continue discussion' : 'Start discussion'}
       </Button>
+      {design.status === 'design' ? (
+        <Button size="sm" onClick={() => moveTo(design.id, 'in_progress')}>
+          Start work
+        </Button>
+      ) : null}
+      {design.status === 'in_progress' ? <FinishButton design={design} /> : null}
       {reopened ? (
         <Button size="sm" onClick={() => reopen(reopened)}>
           Reopen
