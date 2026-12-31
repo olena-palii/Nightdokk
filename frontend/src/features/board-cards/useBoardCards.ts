@@ -3,7 +3,6 @@ import { needsAttention } from '@/domain/format';
 import { statusNote } from '@/domain/statusReason';
 import { taskRun } from '@/domain/tasks';
 import { byPriority } from '@/domain/priority';
-import { blockedTaskCount } from '@/domain/dependencies';
 import type { BoardColumn, BoardTask, TaskAssignee } from '@/domain/types';
 import type { RunFileTarget } from '@/features/task-card/TaskCard';
 import { useTicketBook } from '@/features/ticket-book/useTicketBook';
@@ -31,7 +30,7 @@ export function useBoardCards({
   const { areasOf } = useLibraryStore();
   const runsById = new Map(runs.map((run) => [run.id, run]));
   const book = useTicketBook();
-  const { columnOf, isDone, partsOf, blockersOf, blocksNobody, moveRefusal, wontDoRefusal } = book;
+  const { columnOf, isDone, partsOf, blockersOf, blocksCount, moveRefusal, wontDoRefusal } = book;
   const canMove = (task: BoardTask, column: BoardColumn) => columnOf(task) !== column && moveRefusal(task, column) === null;
   const showNotice = useSaveNotice();
   const dropTask = (task: BoardTask, column: BoardColumn) => {
@@ -55,7 +54,7 @@ export function useBoardCards({
     hasParts: partsOf(task).length > 0,
     waitsFor: isDone(task) ? [] : blockersOf(task).map(({ key }) => key),
     note: statusNote(task, taskRun(task, runsById), book),
-    blocksCount: blocksNobody(task) ? 0 : blockedTaskCount(task.id, tickets, isDone),
+    blocksCount: blocksCount(task),
     fixes: issues.filter((issue) => issue.taskIds.includes(task.id)).map(({ key }) => key),
     designs: designsOf(task),
     targeted: task.id === taskId,

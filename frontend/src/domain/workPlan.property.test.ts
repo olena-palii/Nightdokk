@@ -1,5 +1,6 @@
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
+import { blockedTaskCount } from './dependencies';
 import { ticketBook } from './ticketBook';
 import { newTicket } from './tickets';
 import { boardColumns, type Ticket } from './types';
@@ -78,12 +79,20 @@ it('puts a waiting ticket in a later step than what it waits for, and last what 
   );
 });
 
-it('lists what can start by priority', () => {
+it('puts the higher priority first in each part, and with the same priority the ticket that unblocks more', () => {
   fc.assert(
     fc.property(tickets, (all) => {
-      const { canStart } = workPlan(all, ticketBook(all, []));
-      const ranks = canStart.map(({ priority }) => ['P0', 'P2', null].indexOf(priority));
-      expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
+      const book = ticketBook(all, []);
+      const { inProgress, canStart, next, stuck } = workPlan(all, book);
+      const rank = ({ priority }: Ticket) => ['P0', 'P2', null].indexOf(priority);
+      const unblocks = ({ id }: Ticket) => blockedTaskCount(id, all, book.isDone);
+      for (const part of [inProgress, canStart, ...next, stuck]) {
+        part.slice(1).forEach((item, index) => {
+          const above = part[index] as Ticket;
+          expect(rank(above)).toBeLessThanOrEqual(rank(item));
+          if (rank(above) === rank(item)) expect(unblocks(above)).toBeGreaterThanOrEqual(unblocks(item));
+        });
+      }
     }),
   );
 });

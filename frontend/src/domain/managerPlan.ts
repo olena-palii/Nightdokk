@@ -24,7 +24,7 @@ function doneIn(ticket: Ticket, { from, to }: Span): DoneTicket[] {
 export function planOfManager(
   manager: Manager,
   { designs, tickets }: { designs: readonly Design[]; tickets: readonly Ticket[] },
-  book: Pick<TicketBook, 'columnOf' | 'partsOf' | 'workBefore'>,
+  book: Pick<TicketBook, 'columnOf' | 'partsOf' | 'workBefore' | 'blocksCount'>,
 ): WorkPlan {
   const open: Ticket[] = [];
   const done: DoneTicket[] = [];

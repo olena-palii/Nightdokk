@@ -163,6 +163,7 @@ export function BoardTimeline({ items, itemOf }: BoardTimelineProps) {
   const plan = buildStepPlan(
     shown.map((item) => ({ ...item, task: withWorkBefore(item.task) })),
     plannedSteps(tickets, book),
+    book,
   );
   const done = items.filter(({ column }) => column === 'done');
 

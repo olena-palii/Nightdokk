@@ -1,6 +1,7 @@
 import type { BoardColumn, BoardTask, Run } from '@/domain/types';
-import { byPriority } from '@/domain/priority';
 import { isStartColumn } from '@/domain/tasks';
+import type { TicketBook } from '@/domain/ticketBook';
+import { inWorkOrder } from '@/domain/workPlan';
 
 export interface PlanItem {
   task: BoardTask;
@@ -30,25 +31,20 @@ export interface StepPlan<T> {
 
 type Placed = Pick<PlanItem, 'task' | 'column'>;
 
-function firstColumn<T extends Placed>(items: readonly T[], blockers: ReadonlySet<string>): T[] {
-  const byId = new Map(items.map((item) => [item.task.id, item]));
-  const ordered = byPriority(items.map(({ task }) => task)).flatMap(({ id }) => byId.get(id) ?? []);
-  return [...ordered.filter(({ task }) => blockers.has(task.id)), ...ordered.filter(({ task }) => !blockers.has(task.id))];
-}
-
-export function buildStepPlan<T extends Placed>(items: readonly T[], steps: ReadonlyMap<string, number>): StepPlan<T> {
-  const open = items.filter(({ column }) => column !== 'done');
+export function buildStepPlan<T extends Placed>(
+  items: readonly T[],
+  steps: ReadonlyMap<string, number>,
+  book: Pick<TicketBook, 'blocksCount'>,
+): StepPlan<T> {
+  const open = inWorkOrder(
+    items.filter(({ column }) => column !== 'done'),
+    ({ task }) => task,
+    book,
+  );
   const stepOf = ({ task }: Placed) => steps.get(task.id) ?? 1;
-  const blockers = new Set(open.flatMap(({ task }) => task.waitsFor));
   const first = open.filter((item) => stepOf(item) === 1);
-  const now = firstColumn(
-    first.filter(({ column }) => !isStartColumn(column)),
-    blockers,
-  );
-  const ready = firstColumn(
-    first.filter(({ column }) => isStartColumn(column)),
-    blockers,
-  );
+  const now = first.filter(({ column }) => !isStartColumn(column));
+  const ready = first.filter(({ column }) => isStartColumn(column));
   const rows = new Map<string, number>();
   const columns: PlanColumn<T>[] = [];
   const columnOf = new Map<string, number>();
@@ -78,10 +74,7 @@ export function buildStepPlan<T extends Placed>(items: readonly T[], steps: Read
   };
   const later = [...new Set(open.map(stepOf))].filter((step) => step > 1).sort((a, b) => a - b);
   for (const step of later) {
-    const waiting = firstColumn(
-      open.filter((item) => stepOf(item) === step),
-      blockers,
-    );
+    const waiting = open.filter((item) => stepOf(item) === step);
     put(
       step,
       waiting

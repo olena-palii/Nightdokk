@@ -213,7 +213,7 @@ describe('BoardsView', () => {
       within(timeline.getByRole('region', { name: step }))
         .getAllByRole('listitem')
         .map((card) => /ND-\d+/.exec(card.textContent)?.[0]);
-    expect(keys('Now')).toEqual(['ND-15', 'ND-7', 'ND-19', 'ND-26', 'ND-6', 'ND-23']);
+    expect(keys('Now')).toEqual(['ND-15', 'ND-7', 'ND-26', 'ND-19', 'ND-6', 'ND-23']);
     expect(keys('Can start')).toEqual(['ND-27', 'ND-11', 'ND-24']);
     expect(keys('Step 2')).toEqual(['ND-16', 'ND-8', 'ND-20']);
 
