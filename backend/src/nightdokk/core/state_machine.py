@@ -22,6 +22,14 @@ TERMINAL_STATES: frozenset[SessionState] = frozenset(
     }
 )
 
+WORKING_STATES: frozenset[SessionState] = frozenset(
+    {
+        SessionState.QUEUED,
+        SessionState.PROVISIONING,
+        SessionState.RUNNING,
+    }
+)
+
 ALLOWED_TRANSITIONS: dict[SessionState, frozenset[SessionState]] = {
     SessionState.QUEUED: frozenset(
         {

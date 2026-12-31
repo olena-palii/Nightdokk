@@ -12,7 +12,15 @@ from nightdokk.core.egress import EgressPolicy
 from nightdokk.core.models import Session
 from nightdokk.core.ports import ContainerSpec, TokenCounts
 from nightdokk.core.state_machine import SessionState
-from support import Lifecycle, after_a_restart, cancel_now, log_readers, open_question, run_jobs
+from support import (
+    Lifecycle,
+    after_a_restart,
+    archive_now,
+    cancel_now,
+    log_readers,
+    open_question,
+    run_jobs,
+)
 
 
 @pytest.mark.parametrize("running", [True, False])
@@ -51,6 +59,7 @@ def test_container_replay_is_idempotent(
     assert final.stream_line_offset == 3
     assert usage.usage_by_model(session.id) == {None: TokenCounts(7, 4)}
     assert [event.kind for event in service.events_after(session.id, 0)].count("tool_call") == 1
+    archive_now(service, session.id)
     assert gzip.decompress(path.with_suffix(".jsonl.gz").read_bytes()) == b"id\nprogress\ndone\n"
 
 

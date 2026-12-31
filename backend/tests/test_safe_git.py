@@ -206,6 +206,31 @@ def test_status_diff_and_log_still_show_the_agent_work(agent: AgentClone) -> Non
     assert log.splitlines() == ["nested repository", "agent work", "initial"]
 
 
+def test_files_that_the_clone_ignores_are_not_uncommitted_changes(tmp_path: Path) -> None:
+    agent, vcs = _agent_clone(tmp_path), GitVcsAdapter(Path(GIT))
+    assert vcs.has_uncommitted_changes(agent.path) is False
+    (agent.path / ".git" / "info" / "exclude").write_text("*.scratch\n")
+    (agent.path / "notes.scratch").write_text("ignored")
+    assert vcs.has_uncommitted_changes(agent.path) is False
+
+    (agent.path / "draft.txt").write_text("not ignored")
+    assert vcs.has_uncommitted_changes(agent.path) is True
+
+
+@pytest.mark.parametrize("name", ["info", "info/exclude"])
+def test_ignore_rules_behind_a_symlink_are_refused_but_the_branch_is_fetched(
+    tmp_path: Path, name: str
+) -> None:
+    agent, vcs = _agent_clone(tmp_path), GitVcsAdapter(Path(GIT))
+    linked, elsewhere = agent.path / ".git" / name, tmp_path / "elsewhere"
+    linked.rename(elsewhere)
+    linked.symlink_to(elsewhere)
+
+    with pytest.raises(VcsError, match="Unexpected kind of file"):
+        vcs.has_uncommitted_changes(agent.path)
+    assert vcs.fetch_branch(agent.repo, agent.path, agent.branch).head
+
+
 def test_a_missing_object_is_never_fetched_through_the_agent_remote(tmp_path: Path) -> None:
     agent = _agent_clone(tmp_path)
     (agent.path / "plain.md").write_text("new blob\n", encoding="utf-8")

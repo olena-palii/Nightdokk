@@ -220,6 +220,15 @@ class CloneGit:
         place = _Place(self.repository, self.repository / ".git", self._clone)
         return _isolated(self._git, place, arguments, [command, *args])
 
+    def uncommitted_changes(self) -> str:
+        info = _agent_entry(self._clone / ".git", "info", Path.is_dir)
+        excludes = _agent_entry(info, "exclude", Path.is_file) if info else None
+        if excludes is not None:
+            copied = self.repository / ".git" / "info"
+            copied.mkdir(exist_ok=True)
+            shutil.copyfile(excludes, copied / "exclude")
+        return self.run("status", ["--porcelain"])
+
     def setting(self, name: str) -> str | None:
         return _read_clone_config(self._git, self._clone / ".git", self.repository).get(name)
 

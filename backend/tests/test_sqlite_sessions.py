@@ -166,6 +166,7 @@ def test_upgrade_preserves_and_aggregates_token_usage(tmp_path: Path) -> None:
         conn.execute("ALTER TABLE sessions ADD COLUMN open_tool_calls INTEGER NOT NULL DEFAULT 0")
         conn.execute("ALTER TABLE sessions ADD COLUMN recovery_json TEXT NOT NULL DEFAULT '{}'")
         conn.execute("ALTER TABLE sessions ADD COLUMN question_id INTEGER")
+        conn.execute("ALTER TABLE sessions ADD COLUMN archived_at TEXT")
         conn.execute("CREATE TABLE run_tags (run_id TEXT, tag TEXT)")
     session = create_session(db, tmp_path)
     with db.connect() as conn, conn:
@@ -181,6 +182,7 @@ def test_upgrade_preserves_and_aggregates_token_usage(tmp_path: Path) -> None:
         conn.execute("ALTER TABLE sessions DROP COLUMN open_tool_calls")
         conn.execute("ALTER TABLE sessions DROP COLUMN recovery_json")
         conn.execute("ALTER TABLE sessions DROP COLUMN question_id")
+        conn.execute("ALTER TABLE sessions DROP COLUMN archived_at")
     usage = SqliteTokenUsageRepository(db)
     original = usage.record_usage(
         UsageRecord(session.id, "codex", "default", "x", TokenCounts(5, 2), NOW)

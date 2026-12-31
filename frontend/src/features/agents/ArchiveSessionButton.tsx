@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { hasUncommittedChanges } from '@/domain/format';
 import { canArchive, stopsOnArchive } from '@/domain/sessions';
 import type { Run } from '@/domain/types';
 import { useRunsStore } from '@/store/runs';
@@ -28,13 +29,11 @@ export function ArchiveSessionButton({ run }: { run: Run }) {
             </Button>
           </>
         }>
-        <p className="text-style-subheading">{run.title}</p>
-        {stopsOnArchive(run) && (
-          <p className="mt-2 text-style-body">The agent is working. Archiving stops it, and the session shows Cancelled.</p>
-        )}
-        <p className="mt-2 text-style-body">
-          {run.id} moves to Archived. You can still read it, but you can’t write to it again. Its files stay where they are.
-        </p>
+        <div className="space-y-2 text-style-body">
+          <p>You can’t undo this.</p>
+          {stopsOnArchive(run) && <p>The agent is working and will be stopped.</p>}
+          {hasUncommittedChanges(run) && <p>Changes that are not committed will be deleted.</p>}
+        </div>
       </Dialog>
     </>
   );

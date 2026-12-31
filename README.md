@@ -73,7 +73,7 @@ Save the returned `id` if you plan to launch sessions or YAML pipelines via the 
 The web page at **[http://localhost:5173](http://localhost:5173)** is empty for now: features move into it from the prototype one at a time, and its button opens the prototype, which shows the planned UI on mock data. Until then, sessions are started and answered through the API ([http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)).
 
 - **Artifacts:** Files written by the agent under `/artifacts` are saved on the host in `artifacts/<session-id>/` next to the database.
-- **Review changes:** Each session runs on an isolated Git clone under `sessions/<id>/workspace` next to the database, where `<id>` is the session, or the run for the steps of a workflow. When it completes, fails, or is cancelled, its commits are fetched into your repository as branch `nightdokk/<id>`; your checked-out branch and working tree are not touched. If the agent made no commits, no branch is created. Uncommitted changes stay only in the clone, which is deleted 7 days after the session finishes; a clone whose commits could not be fetched is kept.
+- **Review changes:** Each session runs on an isolated Git clone under `sessions/<id>/workspace` next to the database, where `<id>` is the session, or the run for the steps of a workflow. When it completes, fails, is cancelled, or is archived, its commits are fetched into your repository as branch `nightdokk/<id>`; your checked-out branch and working tree are not touched. If the agent made no commits, no branch is created. Uncommitted changes stay only in the clone, which is deleted 7 days after the session was archived; a clone whose commits could not be fetched is kept. A run archives its sessions when it is completed or cancelled. You archive a session of your own with `POST /api/sessions/{id}/archive`, and until then its files are kept.
 
 ## YAML Pipelines
 
@@ -127,7 +127,7 @@ Set `NIGHTDOKK_FF_YAML_ORCHESTRATOR=0` on the backend to disable the orchestrato
 
 ## Storage & Backups
 
-- By default, Nightdokk keeps session and usage records for analytics, prunes detailed events after 90 days, removes the clones of finished sessions after 7 days once their commits are fetched, and removes unpinned artifacts after 30 days.
+- By default, Nightdokk keeps session and usage records for analytics, prunes detailed events after 90 days, removes the clones of sessions 7 days after they were archived once their commits are fetched, and removes unpinned artifacts 30 days after the session was archived.
 - Turn on daily backups on the Settings page to get automatic SQLite online backups (7 daily + 4 weekly) in `backups/` next to the database (override with `NIGHTDOKK_BACKUP_DIR`).
 - Before an update changes the database schema, Nightdokk copies the database to the same folder. To go back to the old version, see [restoring the database](docs/development.md#restoring-the-database-after-an-update).
 

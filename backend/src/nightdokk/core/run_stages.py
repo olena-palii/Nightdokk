@@ -121,7 +121,7 @@ ALLOWED_RUN_TRANSITIONS: dict[OrchestratorRunState, frozenset[OrchestratorRunSta
         }
     ),
     OrchestratorRunState.COMPLETED: frozenset(),
-    OrchestratorRunState.FAILED: frozenset(),
+    OrchestratorRunState.FAILED: frozenset({OrchestratorRunState.CANCELLED}),
     OrchestratorRunState.CANCELLED: frozenset(),
 }
 

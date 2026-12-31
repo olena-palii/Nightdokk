@@ -1,7 +1,7 @@
 import { runIdsOf } from '@/domain/tasks';
 import { ownerMove } from '@/domain/ownerMove';
 import { pipelineTrack, reviewStatus, roundSummary, runSignal, stageName } from '@/domain/stages';
-import { formatElapsed, formatSpan, formatTokens, formatUsd, hasWorktree, runStatus, runTotals } from '@/domain/format';
+import { formatElapsed, formatSpan, formatTokens, formatUsd, hasUncommittedChanges, runStatus, runTotals } from '@/domain/format';
 import { runProvider, type Run } from '@/domain/types';
 import { modelEffortText } from '@/features/agent-identity/AgentIdentity';
 import { ProviderIcon } from '@/features/ai-limits/ProviderLabel';
@@ -112,7 +112,7 @@ export function SessionRunLink({ run, onOpen }: { run: Run; onOpen: (runId: stri
 }
 
 export function DirtyLabel({ run, onShow }: { run: Run; onShow: (runId: string) => void }) {
-  if (!hasWorktree(run) || !run.files.some((file) => file.uncommitted)) return null;
+  if (!hasUncommittedChanges(run)) return null;
   return (
     <RowLink title="Show uncommitted changes" onClick={() => onShow(run.id)}>
       <Badge tone="quiet">Dirty</Badge>
