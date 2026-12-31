@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { BoardColumn, BoardTask } from '@/domain/types';
 import { ticketBook } from '@/domain/ticketBook';
-import { NEVER, plannedSteps } from '@/domain/workPlan';
+import { NEVER, inWorkOrder, plannedSteps } from '@/domain/workPlan';
 import { buildStepPlan, pathTo } from './stepPlan';
 
 const task = (id: string, column: BoardColumn, waitsFor: string[] = []): BoardTask => ({
@@ -38,7 +38,10 @@ const columnOf = ({ work }: BoardTask) => (work.kind === 'human' ? work.column :
 function planOf(tasks: readonly BoardTask[]) {
   const items = tasks.map((item) => ({ task: item, column: columnOf(item) }));
   const book = ticketBook(tasks, []);
-  return buildStepPlan(items, plannedSteps(tasks, book), book);
+  return buildStepPlan(
+    inWorkOrder(items, (item) => item.task, book),
+    plannedSteps(tasks, book),
+  );
 }
 
 it('keeps a chain of twenty tasks in one row, one column for each step', () => {

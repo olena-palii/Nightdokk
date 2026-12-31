@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState, type CSSProperties } from 'react';
 import type { BoardTask } from '@/domain/types';
-import { NEVER, plannedSteps } from '@/domain/workPlan';
+import { NEVER, inWorkOrder, plannedSteps } from '@/domain/workPlan';
 import { DependencyArrows, type Dependency } from '@/features/dependency-arrows/DependencyArrows';
 import { ItemKey } from '@/features/item-keys/ItemKey';
 import { TypeIcon } from '@/features/task-type/TypeIcon';
@@ -161,9 +161,8 @@ export function BoardTimeline({ items, itemOf }: BoardTimelineProps) {
   const shown = [...items, ...[...fromOtherBoards].map((task) => ({ ...itemOf(task), otherBoard: nameOf(task) }))];
   const withWorkBefore = (task: BoardTask): BoardTask => ({ ...task, waitsFor: book.workBefore(task).map(({ id }) => id) });
   const plan = buildStepPlan(
-    shown.map((item) => ({ ...item, task: withWorkBefore(item.task) })),
+    inWorkOrder(shown, ({ task }) => task, book).map((item) => ({ ...item, task: withWorkBefore(item.task) })),
     plannedSteps(tickets, book),
-    book,
   );
   const done = items.filter(({ column }) => column === 'done');
 
