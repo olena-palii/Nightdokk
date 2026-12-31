@@ -10,7 +10,9 @@ export function TicketVersions({ ticket: { versions = [] }, framed = false }: { 
       key={versions.length}
       framed={framed}
       versions={versions.map(({ text, author, at }, index) => ({ number: index + 1, text, line: `${author} · ${momentLabel(at)}` }))}
-      renderText={({ text }) => <div className="text-style-body">{text ? <Markdown>{text}</Markdown> : 'The description was empty.'}</div>}
+      renderText={({ text }) => (
+        <div className="text-style-body">{text ? <Markdown keepLines>{text}</Markdown> : 'The description was empty.'}</div>
+      )}
     />
   );
 }

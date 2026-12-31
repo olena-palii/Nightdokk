@@ -26,6 +26,16 @@ describe('Markdown', () => {
     expect(document.querySelector('img')).toBeNull();
   });
 
+  it('starts a new line where the text does only when asked, and leaves code alone', () => {
+    const text = 'line 1\nline **2\nline** 3\n\n- point\n  goes on\n\n```\na\nb\n```';
+    const { container, rerender } = render(<Markdown>{text}</Markdown>);
+    expect(container.querySelectorAll('br')).toHaveLength(0);
+    rerender(<Markdown keepLines>{text}</Markdown>);
+    expect(container.querySelectorAll('p br')).toHaveLength(2);
+    expect(container.querySelectorAll('li br')).toHaveLength(1);
+    expect(container.querySelectorAll('pre br')).toHaveLength(0);
+  });
+
   it('links the chosen words of a text, but never inside an address, a link or code', () => {
     const splitText = (text: string) =>
       text.split(/(run-1)/).map((part) => ({ text: part, href: part === 'run-1' ? 'https://runs.test/1' : null }));

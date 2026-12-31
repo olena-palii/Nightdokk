@@ -102,7 +102,7 @@ function CommentRow({ comment, onCheck, onDelete }: CommentRowProps) {
           {comment.kind === 'note' ? null : <Badge tone={checked ? 'done' : tone}>{checked ? 'Checked' : label}</Badge>}
         </div>
         <div className="text-style-body">
-          <Markdown>{comment.text}</Markdown>
+          <Markdown keepLines>{comment.text}</Markdown>
         </div>
         <div className="flex flex-wrap gap-x-4">
           {comment.kind === 'must_check' ? (
