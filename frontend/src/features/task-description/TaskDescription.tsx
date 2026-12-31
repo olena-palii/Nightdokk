@@ -51,6 +51,11 @@ export function TaskDescription({ ticket }: { ticket: Ticket }) {
             maxRows={18}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }}
             className="-mx-2 block w-[calc(100%+1rem)]"
           />
           <div className="flex justify-end gap-2">
