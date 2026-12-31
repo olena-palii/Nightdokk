@@ -10,15 +10,35 @@ from nightdokk.core.models import (
     Artifact,
     DomainEvent,
     DomainEventKind,
+    Ending,
     Session,
     TruncatedPayload,
 )
 from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
 
+SESSION_COLUMNS = """
+    sessions.*, EXISTS (
+        SELECT 1 FROM session_actions AS a
+        WHERE a.session_id = sessions.id AND a.kind = 'cancel' AND a.state = 'waiting'
+    ) AS cancelling, EXISTS (
+        SELECT 1 FROM session_actions AS a
+        WHERE a.session_id = sessions.id AND a.kind != 'cancel' AND a.state = 'waiting'
+    ) AS ending
+"""
+
 
 def session_values(session: Session) -> dict[str, object]:
     values: dict[str, object] = session.model_dump(
-        mode="json", exclude={"orchestrator", "paused_limit", "branch_fetch", "stop", "recovery"}
+        mode="json",
+        exclude={
+            "orchestrator",
+            "paused_limit",
+            "branch_fetch",
+            "stop",
+            "recovery",
+            "cancelling",
+            "ending",
+        },
     )
     link = session.orchestrator
     paused = session.paused_limit
@@ -57,7 +77,12 @@ def row_to_session(row: sqlite3.Row) -> Session:
         values["branch_fetch"] = json.loads(str(branch_fetch))
     values["needs_graphics"] = values["needs_graphics"] == 1
     values["pinned"] = values["pinned"] == 1
+    values["cancelling"] = values["cancelling"] == 1
+    values["ending"] = values["ending"] == 1
     return Session.model_validate_json(json.dumps(values))
+
+
+_ONE_SESSION = f"SELECT {SESSION_COLUMNS} FROM sessions WHERE id = ?"  # noqa: S608
 
 
 class SqliteSessionRepository:
@@ -85,7 +110,7 @@ class SqliteSessionRepository:
 
     def get_session(self, session_id: UUID) -> Session:
         with self._database.connect() as conn:
-            row = conn.execute("SELECT * FROM sessions WHERE id = ?", (str(session_id),)).fetchone()
+            row = conn.execute(_ONE_SESSION, (str(session_id),)).fetchone()
         if row is None:
             raise LookupError(f"Session not found: {session_id}")
         return row_to_session(row)
@@ -107,8 +132,8 @@ class SqliteSessionRepository:
     ) -> list[Session]:
         with self._database.connect() as conn:
             rows = conn.execute(
-                """
-                SELECT * FROM sessions
+                f"""
+                SELECT {SESSION_COLUMNS} FROM sessions
                 WHERE (:project IS NULL OR project_id = :project)
                   AND (:state IS NULL OR state = :state)
                   AND (:tag IS NULL OR EXISTS (
@@ -117,7 +142,7 @@ class SqliteSessionRepository:
                         AND tag = :tag
                   ))
                 ORDER BY created_at, id
-                """,
+                """,  # noqa: S608
                 {"project": str(project_id) if project_id else None, "state": state, "tag": tag},
             ).fetchall()
         return [row_to_session(row) for row in rows]
@@ -125,15 +150,89 @@ class SqliteSessionRepository:
     def list_unfetched_sessions(self) -> list[Session]:
         with self._database.connect() as conn:
             rows = conn.execute(
-                """
-                SELECT * FROM sessions
+                f"""
+                SELECT {SESSION_COLUMNS} FROM sessions
                 WHERE branch_fetch_json IS NULL
                   AND state IN (SELECT value FROM json_each(?))
                 ORDER BY created_at, id
-                """,
+                """,  # noqa: S608
                 (json.dumps(tuple(TERMINAL_STATES)),),
             ).fetchall()
         return [row_to_session(row) for row in rows]
+
+
+class SqliteActionRepository:
+    def __init__(self, database: Database) -> None:
+        self._database = database
+
+    def save_cancel(self, session_id: UUID, at: datetime) -> None:
+        with self._database.write() as conn:
+            conn.execute(
+                """
+                UPDATE session_actions SET state = 'replaced', ended_at = ?
+                WHERE session_id = ? AND kind != 'cancel' AND state = 'waiting'
+                """,
+                (at.isoformat(), str(session_id)),
+            )
+            conn.execute(
+                """
+                INSERT INTO session_actions (session_id, kind, state, created_at)
+                VALUES (?, 'cancel', 'waiting', ?)
+                """,
+                (str(session_id), at.isoformat()),
+            )
+
+    def save_ending(
+        self, session_id: UUID, container_id: str, ending: Ending, at: datetime
+    ) -> None:
+        with self._database.write() as conn:
+            conn.execute(
+                """
+                INSERT INTO session_actions
+                    (session_id, kind, state, container_id, ending_json, created_at)
+                VALUES (?, ?, 'waiting', ?, ?, ?)
+                """,
+                (
+                    str(session_id),
+                    ending.kind,
+                    container_id,
+                    ending.model_dump_json(),
+                    at.isoformat(),
+                ),
+            )
+
+    def waiting_ending(self, session_id: UUID) -> Ending:
+        with self._database.connect() as conn:
+            row = conn.execute(
+                """
+                SELECT ending_json FROM session_actions
+                WHERE session_id = ? AND state = 'waiting' AND kind != 'cancel'
+                """,
+                (str(session_id),),
+            ).fetchone()
+        if row is None:
+            raise LookupError(f"Session {session_id} has no end that waits")
+        return Ending.model_validate_json(str(row[0]))
+
+    def carried_out(self, session_id: UUID, at: datetime) -> None:
+        with self._database.write() as conn:
+            conn.execute(
+                """
+                UPDATE session_actions SET state = 'carried_out', ended_at = ?
+                WHERE session_id = ? AND state = 'waiting'
+                """,
+                (at.isoformat(), str(session_id)),
+            )
+
+    def waiting_sessions(self) -> list[UUID]:
+        with self._database.connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT session_id FROM session_actions
+                WHERE state = 'waiting' ORDER BY id
+                """
+            ).fetchall()
+        return [UUID(str(row[0])) for row in rows]
 
 
 class SqliteEventRepository:

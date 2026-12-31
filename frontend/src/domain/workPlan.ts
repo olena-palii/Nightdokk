@@ -1,9 +1,7 @@
-import { byPriority, comparePriority } from './priority';
-import { groupByDay } from './runDays';
+import { comparePriority } from './priority';
 import { isStartColumn } from './tasks';
 import type { TicketBook } from './ticketBook';
 import { isWontDo } from './tickets';
-import { dayOf } from './today';
 import type { BoardColumn, StatusChange, Ticket } from './types';
 
 export interface DoneTicket {
@@ -12,7 +10,7 @@ export interface DoneTicket {
 }
 
 export interface WorkPlan {
-  done: readonly { day: string; items: readonly DoneTicket[] }[];
+  done: readonly DoneTicket[];
   inProgress: readonly Ticket[];
   canStart: readonly Ticket[];
   next: readonly (readonly Ticket[])[];
@@ -36,6 +34,13 @@ export function plannedSteps(tickets: readonly Ticket[], { columnOf, workBefore 
   return steps;
 }
 
+export function inWorkOrder<T>(items: readonly T[], ticketOf: (item: T) => Ticket, { blocksCount }: Pick<TicketBook, 'blocksCount'>): T[] {
+  return [...items].sort((a, b) => {
+    const [first, second] = [ticketOf(a), ticketOf(b)];
+    return comparePriority(first.priority, second.priority) || blocksCount(second) - blocksCount(first);
+  });
+}
+
 export function lastMoveTo(column: BoardColumn, { history = [] }: Ticket): StatusChange | null {
   return history.filter(({ to }) => to === column).at(-1) ?? null;
 }
@@ -52,16 +57,17 @@ const latestFirst = (a: DoneTicket, b: DoneTicket) =>
 
 export function workPlan(
   tickets: readonly Ticket[],
-  book: Pick<TicketBook, 'columnOf' | 'partsOf' | 'workBefore'>,
+  book: Pick<TicketBook, 'columnOf' | 'partsOf' | 'workBefore' | 'blocksCount'>,
   done: readonly DoneTicket[] = doneTickets(tickets, book),
 ): WorkPlan {
-  const rows = byPriority(tickets.filter((ticket) => book.partsOf(ticket).length === 0 || book.columnOf(ticket) === 'review'));
+  const listed = tickets.filter((ticket) => book.partsOf(ticket).length === 0 || book.columnOf(ticket) === 'review');
+  const rows = inWorkOrder(listed, (ticket) => ticket, book);
   const inColumns = (...columns: BoardColumn[]) => rows.filter((ticket) => columns.includes(book.columnOf(ticket)));
   const steps = plannedSteps(rows, book);
   const waiting = inColumns('backlog');
   const numbers = [...new Set(waiting.map(({ id }) => steps.get(id) ?? NEVER))].filter((step) => step !== NEVER).sort((a, b) => a - b);
   return {
-    done: groupByDay([...done].sort(latestFirst), ({ change }) => dayOf(change.at)),
+    done: [...done].sort(latestFirst),
     inProgress: inColumns('doing', 'review'),
     canStart: inColumns('ready'),
     next: numbers.map((number) => waiting.filter(({ id }) => steps.get(id) === number)),

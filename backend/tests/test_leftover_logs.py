@@ -11,7 +11,7 @@ from nightdokk.app.reconciler import StartupReconciler
 from nightdokk.core.models import Session
 from nightdokk.core.ports import NodeUnavailableError
 from nightdokk.core.state_machine import SessionState
-from support import Lifecycle, after_a_restart, log_readers, younger
+from support import Lifecycle, after_a_restart, come_back_to_life, log_readers, younger
 
 type StoredSession = tuple[Database, Session]
 
@@ -133,7 +133,7 @@ def test_an_archive_made_before_the_container_stopped_is_not_replaced(
 ) -> None:
     execution = lifecycle[2]
     stream = _end_uncompressed(lifecycle, lifecycle[1])
-    execution.running = True
+    come_back_to_life(execution)
     stop = execution.stop_container
 
     def write_and_stop(container_id: str) -> None:
@@ -154,7 +154,7 @@ def test_a_log_waits_while_its_container_still_runs(
 ) -> None:
     execution = lifecycle[2]
     stream = _end_uncompressed(lifecycle, lifecycle[1])
-    execution.running = True
+    come_back_to_life(execution)
 
     def refuse(_: str) -> None:
         raise RuntimeError("the container did not stop")

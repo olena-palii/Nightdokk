@@ -1,5 +1,4 @@
 import type { BoardColumn, BoardTask, Run } from '@/domain/types';
-import { byPriority } from '@/domain/priority';
 import { isStartColumn } from '@/domain/tasks';
 
 export interface PlanItem {
@@ -7,6 +6,7 @@ export interface PlanItem {
   run: Run | null;
   column: BoardColumn;
   waitsFor: readonly string[];
+  blocksCount: number;
   otherBoard?: string;
   onOpenRun: (runId: string) => void;
   onOpenDetails: () => void;
@@ -30,25 +30,12 @@ export interface StepPlan<T> {
 
 type Placed = Pick<PlanItem, 'task' | 'column'>;
 
-function firstColumn<T extends Placed>(items: readonly T[], blockers: ReadonlySet<string>): T[] {
-  const byId = new Map(items.map((item) => [item.task.id, item]));
-  const ordered = byPriority(items.map(({ task }) => task)).flatMap(({ id }) => byId.get(id) ?? []);
-  return [...ordered.filter(({ task }) => blockers.has(task.id)), ...ordered.filter(({ task }) => !blockers.has(task.id))];
-}
-
 export function buildStepPlan<T extends Placed>(items: readonly T[], steps: ReadonlyMap<string, number>): StepPlan<T> {
   const open = items.filter(({ column }) => column !== 'done');
   const stepOf = ({ task }: Placed) => steps.get(task.id) ?? 1;
-  const blockers = new Set(open.flatMap(({ task }) => task.waitsFor));
   const first = open.filter((item) => stepOf(item) === 1);
-  const now = firstColumn(
-    first.filter(({ column }) => !isStartColumn(column)),
-    blockers,
-  );
-  const ready = firstColumn(
-    first.filter(({ column }) => isStartColumn(column)),
-    blockers,
-  );
+  const now = first.filter(({ column }) => !isStartColumn(column));
+  const ready = first.filter(({ column }) => isStartColumn(column));
   const rows = new Map<string, number>();
   const columns: PlanColumn<T>[] = [];
   const columnOf = new Map<string, number>();
@@ -78,10 +65,7 @@ export function buildStepPlan<T extends Placed>(items: readonly T[], steps: Read
   };
   const later = [...new Set(open.map(stepOf))].filter((step) => step > 1).sort((a, b) => a - b);
   for (const step of later) {
-    const waiting = firstColumn(
-      open.filter((item) => stepOf(item) === step),
-      blockers,
-    );
+    const waiting = open.filter((item) => stepOf(item) === step);
     put(
       step,
       waiting
@@ -99,8 +83,17 @@ export function buildStepPlan<T extends Placed>(items: readonly T[], steps: Read
   return { columns, readyRow: now.length, links };
 }
 
-export function pathTo(id: string, links: StepPlan<unknown>['links']): ReadonlySet<string> {
+type Links = StepPlan<unknown>['links'];
+
+export function pathTo(id: string, links: Links): ReadonlySet<string> {
   const path = new Set([id]);
   for (const task of path) links.filter(({ to }) => to === task).forEach(({ from }) => path.add(from));
   return path;
+}
+
+export function pathFrom(id: string, links: Links): ReadonlySet<string> {
+  return pathTo(
+    id,
+    links.map(({ from, to, adjacent }) => ({ from: to, to: from, adjacent })),
+  );
 }

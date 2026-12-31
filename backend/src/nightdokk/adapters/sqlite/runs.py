@@ -8,7 +8,7 @@ from pydantic import TypeAdapter
 
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.orchestrators import FACTS, head_facts, row_to_run
-from nightdokk.adapters.sqlite.sessions import row_to_session
+from nightdokk.adapters.sqlite.sessions import SESSION_COLUMNS, row_to_session
 from nightdokk.core.models import InputRequestedPayload, TruncatedPayload
 from nightdokk.core.ports import RunQuery, RunRecords, TokenCounts
 from nightdokk.core.run_stages import RunFacts
@@ -33,12 +33,12 @@ _HEADS = """
     LIMIT :limit
 """
 
-_STEPS = """
-    SELECT * FROM sessions
+_STEPS = f"""
+    SELECT {SESSION_COLUMNS} FROM sessions
     WHERE (orchestrator_run_id IS NULL AND id IN (SELECT value FROM json_each(:ids)))
        OR orchestrator_run_id IN (SELECT value FROM json_each(:ids))
     ORDER BY rowid
-"""
+"""  # noqa: S608
 
 _USAGE = """
     SELECT session_id, SUM(input_tokens), SUM(output_tokens),

@@ -1,26 +1,34 @@
 import sqlite3
 from contextlib import suppress
 from datetime import timedelta
-from threading import Barrier, Event, Thread
+from threading import Barrier, Event, Thread, current_thread
 from uuid import UUID
 
 import pytest
 
 from nightdokk.adapters.sqlite.database import Database, migration_directories
 from nightdokk.adapters.sqlite.sessions import SqliteEventRepository, SqliteSessionRepository
+from nightdokk.app import session_turns
 from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.container_cleanup import ContainerCleanup
-from nightdokk.app.endings import Endings
 from nightdokk.app.reconciler import StartupReconciler
+from nightdokk.app.session_executor import SessionExecutor
 from nightdokk.app.sessions import SessionService
 from nightdokk.app.stopping import StoppingError
 from nightdokk.core.egress import EgressPolicy
-from nightdokk.core.models import BlockedHost, NetworkBlockedPayload, Session
-from nightdokk.core.ports import ContainerInfo, ContainerSpec, NodeUnavailableError
+from nightdokk.core.models import NetworkBlockedPayload, Session
+from nightdokk.core.ports import ContainerInfo, ContainerSpec
 from nightdokk.core.state_machine import SessionState
-from support import CancelDuringLaunch, Lifecycle, open_question, session_repositories
-
-BLOCKED = NetworkBlockedPayload(hosts=(BlockedHost(host="example.com", count=1),), more_hosts=0)
+from support import (
+    BLOCKED,
+    Lifecycle,
+    before_waiting,
+    cancel_now,
+    come_back_to_life,
+    open_question,
+    run_jobs,
+    session_repositories,
+)
 
 
 def _reports(service: SessionService, session: Session) -> int:
@@ -58,19 +66,19 @@ def _lose_the_second_container(lifecycle: Lifecycle, monkeypatch: pytest.MonkeyP
     assert [container.running for container in execution.list_managed_containers()] == [False, True]
 
 
-def _end_without_stopping(lifecycle: Lifecycle) -> None:
+def _end_and_run_on(lifecycle: Lifecycle) -> None:
     service, session, execution, _, _ = lifecycle
     service.start(session, "hello")
-    execution.running = True
     execution.lines = ["id\n", "done\n"]
     service.consume_logs(session.id)
+    come_back_to_life(execution)
 
 
 def test_a_container_that_outlives_every_retry_is_stopped_once_podman_can(
     lifecycle: Lifecycle, stored_session: tuple[Database, Session], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     service, session, execution, clock, _ = lifecycle
-    _end_without_stopping(lifecycle)
+    _end_and_run_on(lifecycle)
     repositories = session_repositories(stored_session[0])
     branches = BranchFetcher(repositories=repositories, host=service.host, environment={})
     cleanup = ContainerCleanup(service)
@@ -97,7 +105,7 @@ def test_the_wait_between_tries_grows_and_starts_again_after_a_success(
     lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _, _, execution, clock, _ = lifecycle
-    _end_without_stopping(lifecycle)
+    _end_and_run_on(lifecycle)
     cleanup = ContainerCleanup(lifecycle[0])
     tries: list[float] = []
     began = clock.now()
@@ -182,7 +190,7 @@ def test_a_report_that_could_not_be_saved_is_saved_before_the_container_is_remov
 
     with monkeypatch.context() as patch:
         patch.setattr(SqliteEventRepository, "claim_network_report", fail)
-        service.cancel(session.id)
+        cancel_now(service, session.id)
     assert _reports(service, session) == 0
 
     ContainerCleanup(service).remove_finished()
@@ -240,13 +248,13 @@ def test_a_reply_waits_for_the_cleanup_of_its_session(
     _lose_the_second_container(lifecycle, monkeypatch)
     question = open_question(service, session.id)
     waiting = Event()
-    wait, stop = Endings.wait_until_free, execution.stop_container
+    stop = execution.stop_container
     reply = Thread(target=service.reply, args=(session.id, question, "go on"))
     launched_meanwhile: list[int] = []
 
-    def signal_and_wait(endings: Endings, session_id: UUID) -> None:
-        waiting.set()
-        wait(endings, session_id)
+    def signal() -> None:
+        if current_thread() is reply:
+            waiting.set()
 
     def reply_meanwhile(container_id: str) -> None:
         reply.start()
@@ -254,7 +262,7 @@ def test_a_reply_waits_for_the_cleanup_of_its_session(
         launched_meanwhile.append(len(execution.launched))
         stop(container_id)
 
-    monkeypatch.setattr(Endings, "wait_until_free", signal_and_wait)
+    before_waiting(monkeypatch, signal)
     monkeypatch.setattr(execution, "stop_container", reply_meanwhile)
     ContainerCleanup(service).stop_unneeded()
     reply.join(5)
@@ -262,6 +270,33 @@ def test_a_reply_waits_for_the_cleanup_of_its_session(
     assert launched_meanwhile == [2]
     assert service.get_session(session.id).container_id == "3"
     assert execution.stopped == ["1", "2"]
+
+
+def test_a_finished_turn_is_saved_after_a_cleanup_that_takes_longer_than_a_launch_may(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    execution.lines = ["id\n", "done\n"]
+    monkeypatch.setattr(session_turns, "LAUNCH_WAIT_SECONDS", 0.01)
+    waiting = Event()
+    reader = Thread(target=service.consume_logs, args=(session.id,))
+
+    def signal() -> None:
+        if current_thread() is reader:
+            waiting.set()
+
+    def clean_up_slowly(_: Session) -> None:
+        reader.start()
+        assert waiting.wait(5)
+        reader.join(0.2)
+        assert reader.is_alive()
+
+    before_waiting(monkeypatch, signal)
+    service.change_containers(session.id, clean_up_slowly)
+    reader.join(5)
+
+    assert service.get_session(session.id).state is SessionState.COMPLETED
 
 
 def test_one_container_that_does_not_stop_does_not_hold_back_the_next(
@@ -286,7 +321,7 @@ def test_one_container_that_does_not_stop_does_not_hold_back_the_next(
 
 def test_no_cleanup_begins_once_nightdokk_is_stopping(lifecycle: Lifecycle) -> None:
     service, _, execution, _, _ = lifecycle
-    _end_without_stopping(lifecycle)
+    _end_and_run_on(lifecycle)
     service.starts.stop(1)
 
     with pytest.raises(StoppingError):
@@ -295,73 +330,48 @@ def test_no_cleanup_begins_once_nightdokk_is_stopping(lifecycle: Lifecycle) -> N
     assert execution.stopped == []
 
 
-@pytest.mark.parametrize("cancel_fails", [False, True])
-def test_a_failed_start_waits_for_the_cancel_and_never_stays_in_provisioning(
-    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, *, cancel_fails: bool
+def test_a_failed_start_leaves_the_session_to_a_cancel_that_podman_holds_up(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     service, session, execution, _, _ = lifecycle
-    settling, listed = Event(), execution.list_managed_containers
-    settle = Endings.wait_until_settled
 
-    def fail(_: ContainerSpec) -> str:
+    def cancel_and_fail(_: ContainerSpec) -> str:
+        service.cancel(session.id)
+        execution.available = False
         raise RuntimeError("no such image")
 
-    def signal_and_settle(endings: Endings, session_id: UUID) -> None:
-        settling.set()
-        settle(endings, session_id)
+    monkeypatch.setattr(execution, "start_container", cancel_and_fail)
 
-    def answer_late() -> object:
-        assert settling.wait(5)
-        if cancel_fails:
-            raise NodeUnavailableError
-        return listed()
+    left = service.start(session, "hello")
+    assert (left.state, left.cancelling) == (SessionState.PROVISIONING, True)
+    run_jobs(service)
+    assert service.get_session(session.id).state is SessionState.PROVISIONING
 
-    monkeypatch.setattr(execution, "start_container", fail)
-    monkeypatch.setattr(execution, "list_managed_containers", answer_late)
-    monkeypatch.setattr(Endings, "wait_until_settled", signal_and_settle)
-    cancel = CancelDuringLaunch(service, execution, monkeypatch)
-
-    with suppress(RuntimeError):
-        service.start(session, "hello")
-    cancel.thread.join(5)
-
-    ended = SessionState.FAILED if cancel_fails else SessionState.CANCELLED
-    assert service.get_session(session.id).state is ended
-    assert len(cancel.refused) == int(cancel_fails)
+    execution.available = True
+    service.waiting_actions.carry_out_waiting()
+    run_jobs(service)
+    assert service.get_session(session.id).state is SessionState.CANCELLED
 
 
 def test_a_cancel_sent_just_before_a_failed_start_is_recorded_still_wins(
     lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     service, session, execution, _, _ = lifecycle
-    settle, listed = Endings.wait_until_settled, execution.list_managed_containers
-    sent, settled_again = Event(), Event()
-    cancel = Thread(target=service.cancel, args=(session.id,))
+    save = SessionExecutor.save_failed_start
 
     def fail(_: ContainerSpec) -> str:
         raise RuntimeError("no such image")
 
-    def answer_late() -> list[ContainerInfo]:
-        sent.set()
-        assert settled_again.wait(5)
-        return listed()
-
-    def cancel_after_settling(endings: Endings, session_id: UUID) -> None:
-        if sent.is_set():
-            settled_again.set()
-            settle(endings, session_id)
-            return
-        settle(endings, session_id)
-        cancel.start()
-        assert sent.wait(5)
+    def cancel_and_save(executor: SessionExecutor, session_id: UUID, error: str) -> Session:
+        service.cancel(session_id)
+        return save(executor, session_id, error)
 
     monkeypatch.setattr(execution, "start_container", fail)
-    monkeypatch.setattr(execution, "list_managed_containers", answer_late)
-    monkeypatch.setattr(Endings, "wait_until_settled", cancel_after_settling)
+    monkeypatch.setattr(SessionExecutor, "save_failed_start", cancel_and_save)
 
-    assert service.start(session, "hello").state is SessionState.CANCELLED
-    cancel.join(5)
-    assert not cancel.is_alive()
+    assert service.start(session, "hello").cancelling
+    run_jobs(service)
+    assert service.get_session(session.id).state is SessionState.CANCELLED
 
 
 @pytest.mark.parametrize(("state", "reported"), [("running", False), ("completed", True)])
@@ -416,7 +426,7 @@ def test_podman_is_never_asked_while_the_database_is_locked(
     monkeypatch.setattr(execution, "release_network", release_and_write)
     service.consume_logs(session.id)
 
-    assert len(written) == (1 if line == "done\n" else 2)
+    assert len(written) == 2
 
 
 def test_a_container_started_while_the_removal_looks_around_keeps_its_log(
@@ -461,7 +471,7 @@ def test_a_report_the_database_refuses_neither_stops_a_cancel_nor_gets_lost(
     cleanup = ContainerCleanup(service)
 
     _reject_reports(stored_session[0], reject=True)
-    assert service.cancel(session.id).state is SessionState.CANCELLED
+    assert cancel_now(service, session.id).state is SessionState.CANCELLED
     cleanup.remove_finished()
     assert execution.removed == []
 
@@ -476,7 +486,7 @@ def test_a_report_that_can_never_be_read_does_not_keep_the_container_for_ever(
 ) -> None:
     service, session, execution, _, _ = lifecycle
     service.start(session, "hello")
-    service.cancel(session.id)
+    cancel_now(service, session.id)
     cleanup = ContainerCleanup(service)
     monkeypatch.setattr(execution, "release_network", _refuse)
 

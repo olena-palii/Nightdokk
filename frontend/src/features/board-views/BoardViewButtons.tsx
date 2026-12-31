@@ -1,9 +1,10 @@
-import { ChartNoAxesGantt, Columns3, Layers, List, SignalHigh, type LucideIcon } from 'lucide-react';
+import { ChartNoAxesGantt, Columns3, Layers, List, SignalHigh, Split, type LucideIcon } from 'lucide-react';
 import { Button, cx } from '@/ui';
 
 const BOARD_VIEWS = [
   { id: 'story', label: 'Story', icon: Layers },
   { id: 'priority', label: 'Priority', icon: SignalHigh },
+  { id: 'blocks', label: 'Blocks', icon: Split },
   { id: 'status', label: 'Status', icon: Columns3 },
   { id: 'list', label: 'List', icon: List },
   { id: 'timeline', label: 'Timeline', icon: ChartNoAxesGantt },

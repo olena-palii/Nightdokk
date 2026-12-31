@@ -55,32 +55,35 @@ export const pageStates: PageState[] = [
       for (const name of ['containers', 'statements']) await page.getByRole('option', { name }).click();
     },
   },
-  { name: 'Design, the lines of a task', route: 'designs/note-28/1/12%2C44' },
-  { name: 'Design, unknown', route: 'designs/note-999' },
-  { name: 'Design with many details', route: 'designs/note-28' },
-  { name: 'Design, every proof open', route: 'designs/note-28', open: press(/^Done:\s*A file with 10,000 rows/) },
-  { name: 'Design, changes since the approval', route: 'designs/note-28', open: press('Show changes') },
-  { name: 'Idea', route: 'designs/note-43' },
-  { name: 'Idea, discussion with a manager', route: 'designs/note-43', open: press('Start discussion') },
-  { name: 'Design, not approved yet', route: 'designs/note-34' },
-  { name: 'Design, choosing its place', route: 'designs/note-34', open: press('Change') },
-  { name: 'Design, proofs to accept', route: 'designs/note-31' },
-  { name: 'Design, cancelling', route: 'designs/note-31', open: press('Cancel design'), modal: true },
-  { name: 'Design, implemented', route: 'designs/note-12' },
-  { name: 'Design, history', route: 'designs/note-12', open: tab(/^History/) },
-  { name: 'Design, cancelled', route: 'designs/note-17' },
+  { name: 'Design, the lines of a task', route: 'designs/design-28/1/12%2C44' },
+  { name: 'Design, unknown', route: 'designs/design-999' },
+  { name: 'Design with many details', route: 'designs/design-28' },
+  { name: 'Design, every proof open', route: 'designs/design-28', open: press(/^Done:\s*A file with 10,000 rows/) },
+  { name: 'Design, changes since the approval', route: 'designs/design-28', open: press('Show changes') },
+  { name: 'Idea', route: 'designs/design-43' },
+  { name: 'Idea, discussion with a manager', route: 'designs/design-43', open: press('Start discussion') },
+  { name: 'Design, not approved yet', route: 'designs/design-34' },
+  { name: 'Design, choosing its place', route: 'designs/design-34', open: press('Change place') },
+  { name: 'Design, choosing its manager', route: 'designs/design-34', open: press('Change manager') },
+  { name: 'Design, led by two managers', route: 'designs/design-23' },
+  { name: 'Design, proofs to accept', route: 'designs/design-31' },
+  { name: 'Design, cancelling', route: 'designs/design-31', open: press('Cancel design'), modal: true },
+  { name: 'Design, implemented', route: 'designs/design-12' },
+  { name: 'Design, plan', route: 'designs/design-28', open: tab('Plan') },
+  { name: 'Design, history', route: 'designs/design-12', open: tab(/^History/) },
+  { name: 'Design, cancelled', route: 'designs/design-17' },
   {
     name: 'Design, text of a version',
-    route: 'designs/note-28',
+    route: 'designs/design-28',
     open: async (page) => {
       await press('Show changes')(page);
       await press('Show the text')(page);
     },
   },
-  { name: 'Design, idea that mentions another design', route: 'designs/note-41' },
+  { name: 'Design, idea that mentions another design', route: 'designs/design-41' },
   {
     name: 'Manager, opened from a design',
-    route: 'designs/note-34',
+    route: 'designs/design-34',
     open: async (page) => {
       await page.getByRole('link', { name: 'Run reliability' }).click();
       await page.getByRole('button', { name: '← Back to Designs' }).waitFor();
@@ -152,7 +155,7 @@ export const pageStates: PageState[] = [
   { name: 'Skill, expected agents', route: 'library/code-review', open: press('Change agents') },
   { name: 'Skill, expected areas', route: 'library/design-review', open: press('Change areas') },
   { name: 'Skill without an expectation', route: 'library/repo-search' },
-  ...['Story', 'Priority', 'Status', 'List', 'Timeline'].map((name) => ({
+  ...['Story', 'Priority', 'Blocks', 'Status', 'List', 'Timeline'].map((name) => ({
     name: `Boards, ${name}`,
     route: 'boards',
     open: boardView(name),
@@ -171,7 +174,7 @@ export const pageStates: PageState[] = [
     route: 'boards/brd-3',
     open: async (page: Page) => {
       await boardView('Timeline')(page);
-      await page.getByRole('button', { name: 'Path to ND-63' }).click();
+      await page.getByRole('button', { name: 'Paths of ND-63' }).click();
     },
   },
   { name: 'Boards, story details', route: 'boards', open: press(/^Modular Feature Architecture/) },
@@ -274,7 +277,6 @@ export const pageStates: PageState[] = [
   { name: 'Manager setup, permanent manager', route: 'manager-setup/Prevention' },
   { name: 'Manager with regular work, plan', route: 'managers/documentation/plan' },
   { name: 'Manager plan', route: 'managers/run-reliability/plan' },
-  { name: 'Manager plan, done shown', route: 'managers/run-reliability/plan', open: press(/^Show \d+ done$/) },
   { name: 'Projects', route: 'projects' },
   { name: 'Project docs', route: 'docs' },
   { name: 'Project docs, a branch', route: 'docs/grand-capital/fix%2Fstatement-rounding' },

@@ -562,6 +562,9 @@ export interface components {
       kind: 'forbidden_mention';
       report: string;
     };
+    CancellingReason: {
+      kind: 'cancelling';
+    };
     ConnectedDevice: {
       connected_at: string;
       id: string;
@@ -833,8 +836,10 @@ export interface components {
           )
         | null;
       branch_name: string;
+      cancelling: boolean;
       container_id: string | null;
       created_at: string;
+      ending: boolean;
       error_message: string | null;
       finished_at: string | null;
       id: string;
@@ -879,6 +884,7 @@ export interface components {
       reason:
         | (
             | components['schemas']['SessionFailedReason']
+            | components['schemas']['CancellingReason']
             | components['schemas']['UsageLimitReason']
             | components['schemas']['NodeUnavailableReason']
             | components['schemas']['RetryingReason']
@@ -996,6 +1002,7 @@ export interface components {
             | components['schemas']['RetriesExhaustedReason']
             | components['schemas']['RoundsExhaustedReason']
             | components['schemas']['ProfileUnreadableReason']
+            | components['schemas']['CancellingReason']
             | components['schemas']['UsageLimitReason']
             | components['schemas']['NodeUnavailableReason']
             | components['schemas']['RetryingReason']

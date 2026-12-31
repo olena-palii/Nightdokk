@@ -25,6 +25,7 @@ from nightdokk.app.reconciler import StartupReconciler
 from nightdokk.app.session_host import SessionHost, SessionStorage
 from nightdokk.app.session_requests import RequestRepositories, SessionRequests
 from nightdokk.app.sessions import SessionService
+from nightdokk.app.waiting_actions import WaitingActions
 from nightdokk.core.models import (
     NetworkBlockedPayload,
     Session,
@@ -275,7 +276,9 @@ class World:
         self.gate.recover(lambda: None)
 
     def start_nightdokk(self) -> None:
-        self._patch.setattr("nightdokk.app.endings.Condition", lambda: TurnCondition(self._turns))
+        self._patch.setattr(
+            "nightdokk.app.session_turns.Condition", lambda: TurnCondition(self._turns)
+        )
         self._patch.setattr("nightdokk.app.sessions.Lock", lambda: TurnLock(self._turns))
         self._readers: list[Callable[[], None]] = []
         self.sessions = TurnSessions(self._database, self._turns)
@@ -294,6 +297,9 @@ class World:
         )
         self.requests = SessionRequests(self.service, catalog, self.session.node_id, self.gate)
         self.service.readers = LogReaders(self.service, self._start_reader, self._turns.sleep)
+        self.service.waiting_actions = WaitingActions(
+            self.service.executor, self.service.starts, self._start_cancel
+        )
         reconciler = StartupReconciler(self.service, self.gate)
         self.scheduler = LimitScheduler(self.service, self.clock)
         cleanup: ContainerCleanup = reconciler.cleanup
@@ -312,6 +318,7 @@ class World:
                 run_checks=lambda: None,
                 remove_containers=cleanup.remove_finished,
                 stop_containers=cleanup.stop_unneeded,
+                carry_out_actions=self.service.waiting_actions.carry_out_waiting,
             ),
         )
 
@@ -324,6 +331,12 @@ class World:
             if self._turns.fails("start a reader"):
                 raise RuntimeError("no thread for the reader")
             self._turns.add("reader", job)
+        else:
+            self._readers.append(job)
+
+    def _start_cancel(self, job: Callable[[], None]) -> None:
+        if self.racing:
+            self._turns.add("carry out the cancel", job, next_up=True)
         else:
             self._readers.append(job)
 
@@ -344,6 +357,18 @@ class World:
         query = "SELECT state FROM sessions WHERE id = ?"
         row = self._watching.execute(query, (str(self.session.id),)).fetchone()
         return None if row is None else str(row[0])
+
+    def saved_cancels(self) -> tuple[str, ...]:
+        query = "SELECT state FROM session_actions WHERE session_id = ? AND kind = 'cancel'"
+        rows = self._watching.execute(query, (str(self.session.id),)).fetchall()
+        return tuple(str(row[0]) for row in rows)
+
+    def endings_that_wait(self) -> int:
+        query = (
+            "SELECT COUNT(*) FROM session_actions"
+            " WHERE session_id = ? AND kind != 'cancel' AND state = 'waiting'"
+        )
+        return int(self._watching.execute(query, (str(self.session.id),)).fetchone()[0])
 
     def questions(self) -> int:
         events = self.service.events_after(self.session.id, 0)

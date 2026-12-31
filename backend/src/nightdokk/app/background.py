@@ -43,6 +43,7 @@ class Jobs:
     run_checks: Callable[[], None]
     remove_containers: Callable[[], None]
     stop_containers: Callable[[], None]
+    carry_out_actions: Callable[[], None]
 
 
 class BackgroundLoop:
@@ -115,6 +116,7 @@ class BackgroundLoop:
         _guarded(jobs.advance_workflows, "Orchestrator scheduler tick failed")
         _guarded(jobs.run_checks, "Local checks tick failed")
         if self._clock.now() >= self._next_container_check:
+            _guarded(jobs.carry_out_actions, "Waiting actions could not be listed")
             _guarded(jobs.stop_containers, "Unneeded containers could not be listed")
             self._next_container_check = self._clock.now() + _CONTAINER_CHECK
         if self._clock.now() >= self._next_cleanup:

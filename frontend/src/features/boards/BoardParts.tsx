@@ -6,6 +6,7 @@ import { FlatColumns } from '@/features/board-layouts/FlatColumns';
 import { StoryGrid } from '@/features/board-layouts/StoryGrid';
 import type { LanesProps, ParentOf } from '@/features/board-layouts/layout';
 import { BoardList } from '@/features/board-list/BoardList';
+import { BlocksGrid } from '@/features/board-blocks/BlocksGrid';
 import { PriorityGrid } from '@/features/board-priorities/PriorityGrid';
 import { BoardTimeline } from '@/features/board-timeline/BoardTimeline';
 import type { BoardView } from '@/features/board-views/BoardViewButtons';
@@ -49,6 +50,7 @@ export function BoardTasks({ board, view, stories, parentOf, laneOf, getCardProp
       <StoryGrid stories={stories} parentOf={parentOf} laneOf={laneOf} onOpenStory={onOpenStory} renderCard={renderCard} {...props} />
     ),
     priority: () => <PriorityGrid parentOf={parentOf} renderCard={renderCard} {...props} />,
+    blocks: () => <BlocksGrid parentOf={parentOf} renderCard={renderCard} {...props} />,
     status: () => <FlatColumns {...{ visibleTasks, parentOf, tasksInColumn, columnDropProps, renderCard }} />,
     list: () => <BoardList {...{ visibleTasks, parentOf, tasksInColumn, getCardProps }} />,
     timeline: () => <BoardTimeline items={visibleTasks.map(getCardProps).filter(isPlanned)} itemOf={getCardProps} />,

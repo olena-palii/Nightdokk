@@ -3,6 +3,7 @@ import shutil
 import sqlite3
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 from threading import Event, Thread, current_thread
@@ -14,15 +15,22 @@ from demo.fakes import NOW, FakeClock, FakeExecutionNode, FakeProvider
 from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository, SqliteSnapshotRepository
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.sessions import (
+    SqliteActionRepository,
     SqliteArtifactRepository,
     SqliteEventRepository,
     SqliteSessionRepository,
 )
 from nightdokk.adapters.sqlite.usage import SqliteLimitRepository, SqliteTokenUsageRepository
-from nightdokk.app.endings import Endings
 from nightdokk.app.session_repositories import SessionRepositories
+from nightdokk.app.session_turns import Outlasts, SessionTurns
 from nightdokk.app.sessions import SessionService
-from nightdokk.core.models import ConfigSnapshot, Project, Session
+from nightdokk.core.models import (
+    BlockedHost,
+    ConfigSnapshot,
+    NetworkBlockedPayload,
+    Project,
+    Session,
+)
 from nightdokk.core.ports import ContainerSpec
 from nightdokk.core.state_machine import SessionState
 
@@ -33,6 +41,8 @@ GIT: str = _GIT_BIN
 type Lifecycle = tuple[
     SessionService, Session, FakeExecutionNode, FakeClock, SqliteTokenUsageRepository
 ]
+
+BLOCKED = NetworkBlockedPayload(hosts=(BlockedHost(host="example.com", count=1),), more_hosts=0)
 
 
 def create_session(db: Database, tmp_path: Path) -> Session:
@@ -79,6 +89,7 @@ def session_repositories(db: Database) -> SessionRepositories:
     return SessionRepositories(
         sessions=SqliteSessionRepository(db),
         events=SqliteEventRepository(db),
+        actions=SqliteActionRepository(db),
         usage=SqliteTokenUsageRepository(db),
         limits=SqliteLimitRepository(db),
         artifacts=SqliteArtifactRepository(db),
@@ -135,13 +146,42 @@ def log_readers(service: SessionService) -> list[Callable[[], None]]:
     return jobs.waiting
 
 
+def come_back_to_life(execution: FakeExecutionNode) -> None:
+    execution.stopped.clear()
+    execution.released.clear()
+    execution.running = True
+
+
+def run_jobs(service: SessionService) -> None:
+    jobs = log_readers(service)
+    while jobs:
+        jobs.pop(0)()
+
+
 def after_a_restart(service: SessionService, database: Database) -> SessionService:
     return SessionService(
         repositories=session_repositories(database),
-        host=service.host,
+        host=replace(service.host, turns=SessionTurns()),
         providers={"codex": FakeProvider()},
         image="test-image",
     )
+
+
+def cancel_now(service: SessionService, session_id: UUID) -> Session:
+    service.executor.accept_cancel(session_id)
+    return service.executor.carry_out(session_id)
+
+
+def before_waiting(monkeypatch: pytest.MonkeyPatch, act: Callable[[], None]) -> None:
+    wait = SessionTurns.wait_for_turn
+
+    def act_and_wait(
+        turns: SessionTurns, session_id: UUID, ready: Callable[[], bool], outlasts: Outlasts
+    ) -> None:
+        act()
+        wait(turns, session_id, ready, outlasts)
+
+    monkeypatch.setattr(SessionTurns, "wait_for_turn", act_and_wait)
 
 
 class CancelDuringLaunch:
@@ -153,19 +193,16 @@ class CancelDuringLaunch:
         self._start = execution.start_container
         self.refused: list[RuntimeError] = []
         self.thread = Thread()
-        wait = Endings.wait_for_launch
-
-        def signal_and_wait(endings: Endings, session_id: UUID) -> None:
-            if current_thread() is self.thread:
-                self._waiting.set()
-            wait(endings, session_id)
-
-        monkeypatch.setattr(Endings, "wait_for_launch", signal_and_wait)
+        before_waiting(monkeypatch, self._signal)
         monkeypatch.setattr(execution, "start_container", self._cancel_and_start)
+
+    def _signal(self) -> None:
+        if current_thread() is self.thread:
+            self._waiting.set()
 
     def _cancel(self, session_id: UUID) -> None:
         try:
-            self._service.cancel(session_id)
+            cancel_now(self._service, session_id)
         except RuntimeError as exc:
             self.refused.append(exc)
 

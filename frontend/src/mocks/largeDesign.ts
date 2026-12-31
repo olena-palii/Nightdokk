@@ -21,7 +21,7 @@ My bank puts euros, dollars and crowns into one file. Now I fix them by hand.
 
 - Work goes in this order: checks, rounding, duplicates, account names.
 - The import runs in a worker, so the page stays quick.
-- Rows that were already there are found like in note-23.
+- Rows that were already there are found like in design-23.
 
 ## Guarantees
 
@@ -71,7 +71,7 @@ function fromFirst(...starts: string[]) {
 }
 
 export const MULTI_CURRENCY: Design = {
-  id: "note-28", title: "Import statements in several currencies", status: "in_progress", place: { kind: "ticket", id: "st-2" }, projectId: "grand-capital", manager: "Statement import",
+  id: "design-28", title: "Import statements in several currencies", status: "in_progress", place: { kind: "ticket", id: "st-2" }, projectId: "grand-capital", managers: [{ manager: "Statement import", from: "2026-12-01 09:00", to: null }],
   tags: ["area/data", "area/ui", "feature/statements"], createdAt: "2026-12-01 09:00", workedAt: "2026-12-13 12:00", images: [], pictures: {}, closing: null, history: [],
   versions: [
     { text: FIRST, author: "Statement import", reason: "The first text", at: "2026-12-01 09:00" },

@@ -12,9 +12,15 @@ from nightdokk.core.models import Artifact, Session
 from nightdokk.core.ports import (
     ArtifactRepositoryPort,
     ClockPort,
+    CompletedEvent,
+    ErrorEvent,
     EventRepositoryPort,
     ProviderEvent,
     ProviderPort,
+    RateLimitEvent,
+    RetryEvent,
+    StopEvent,
+    WaitingInputEvent,
     WarningEvent,
 )
 
@@ -241,11 +247,24 @@ class LogReader:
     saved: SavedLog
 
 
+_ENDING = (
+    WaitingInputEvent,
+    RateLimitEvent,
+    RetryEvent,
+    StopEvent,
+    CompletedEvent,
+    ErrorEvent,
+)
+
+
 @dataclass(frozen=True)
 class OutputLine:
     index: int
     raw: bytes
     events: tuple[ProviderEvent, ...]
+
+    def ending(self) -> ProviderEvent | None:
+        return next((event for event in self.events if isinstance(event, _ENDING)), None)
 
     def is_surely_from_the_agent(self) -> bool:
         return any(not isinstance(event, WarningEvent) for event in self.events)

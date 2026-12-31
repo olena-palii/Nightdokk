@@ -43,6 +43,7 @@ from nightdokk.adapters.sqlite.orchestrators import SqliteOrchestratorRepository
 from nightdokk.adapters.sqlite.retention import SqliteRetentionRepository
 from nightdokk.adapters.sqlite.runs import SqliteRunRepository
 from nightdokk.adapters.sqlite.sessions import (
+    SqliteActionRepository,
     SqliteArtifactRepository,
     SqliteEventRepository,
     SqliteSessionRepository,
@@ -211,6 +212,7 @@ def _compose(
     repositories = SessionRepositories(
         sessions=sessions,
         events=SqliteEventRepository(db),
+        actions=SqliteActionRepository(db),
         usage=usage,
         limits=limits,
         artifacts=SqliteArtifactRepository(db),
@@ -267,6 +269,7 @@ def _compose(
             run_checks=checks.tick,
             remove_containers=cleanup.remove_finished,
             stop_containers=cleanup.stop_unneeded,
+            carry_out_actions=service.waiting_actions.carry_out_waiting,
         ),
     )
     project_service = ProjectService(projects=projects, vcs=host.vcs, clock=clock)
@@ -287,11 +290,7 @@ def _compose(
         build_limits_router(catalog),
         build_nodes_router(catalog),
     ]
-    app = create_fastapi_app(
-        __version__,
-        routers,
-        lifespan=_lifespan(db, service, jobs),
-    )
+    app = create_fastapi_app(__version__, routers, lifespan=_lifespan(db, service, jobs))
     analytics.install(app, db)
     issues.install(app, db, clock)
     settings.install(app, db, retention)

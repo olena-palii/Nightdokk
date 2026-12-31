@@ -11,8 +11,8 @@ interface Span {
 }
 
 function spansOf(ticket: Ticket, { name, boards, archivedOn }: Manager, design: Design | null): Span[] {
+  if (design) return design.managers.filter(({ manager }) => manager === name);
   const end = archivedOn ?? null;
-  if (design) return design.manager === name ? [{ from: '', to: end }] : [];
   return boards.filter(({ boardId }) => boardId === ticket.boardId).map(({ from, to }) => ({ from, to: to ?? end }));
 }
 
@@ -24,7 +24,7 @@ function doneIn(ticket: Ticket, { from, to }: Span): DoneTicket[] {
 export function planOfManager(
   manager: Manager,
   { designs, tickets }: { designs: readonly Design[]; tickets: readonly Ticket[] },
-  book: Pick<TicketBook, 'columnOf' | 'partsOf' | 'workBefore'>,
+  book: Pick<TicketBook, 'columnOf' | 'partsOf' | 'workBefore' | 'blocksCount'>,
 ): WorkPlan {
   const open: Ticket[] = [];
   const done: DoneTicket[] = [];

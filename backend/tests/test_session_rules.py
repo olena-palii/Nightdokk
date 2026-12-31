@@ -1,12 +1,14 @@
 import logging
 import shutil
 import sqlite3
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import timedelta
 from itertools import accumulate, count
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from uuid import UUID
 
 import pytest
 from hypothesis import given, settings
@@ -14,17 +16,20 @@ from hypothesis import strategies as st
 
 from demo.fakes import FakeProvider
 from nightdokk.adapters.sqlite.database import Database
-from nightdokk.app import sessions
+from nightdokk.adapters.sqlite.sessions import SqliteActionRepository
+from nightdokk.app import session_states
 from nightdokk.app.background import BackgroundLoop
 from nightdokk.app.container_cleanup import ContainerCleanup
 from nightdokk.app.containers import SessionContainers
-from nightdokk.app.endings import Endings
 from nightdokk.app.failed_starts import FailedStarts, UnsavedFailedStartError
 from nightdokk.app.limits import LimitScheduler
 from nightdokk.app.log_readers import LogReaders
 from nightdokk.app.reconciler import StartupReconciler
+from nightdokk.app.session_executor import SessionExecutor
+from nightdokk.app.session_turns import SessionTurns
 from nightdokk.app.sessions import SessionService
 from nightdokk.app.stream_files import OutputLine
+from nightdokk.app.waiting_actions import WaitingActions
 from nightdokk.core.models import Recovery, Session
 from nightdokk.core.ports import (
     ContainerInfo,
@@ -66,8 +71,8 @@ def _reply(world: World) -> None:
 
 
 def _cancel(world: World) -> None:
-    cancelled = world.requests.cancel(world.session.id)
-    assert cancelled.state == "cancelled", "a cancel answered before the session was cancelled"
+    answer = world.requests.cancel(world.session.id)
+    assert answer.cancelling or answer.state == "cancelled", "a cancel was answered and forgotten"
 
 
 ACTIONS: dict[str, Act] = {
@@ -161,6 +166,7 @@ class Trial:
         self.world = World(folder, self.turns, patch)
         self._case = case
         self._state: str | None = None
+        self._cancel_waits = False
         self._before: dict[int, str | None] = {}
         self._workers: list[Worker] = []
 
@@ -177,6 +183,16 @@ class Trial:
         assert self._state in (before, *MOVES[before]), f"moved from {before} to {self._state}"
         assert len(running) <= 1, "two containers of one session run at once"
         assert self._state != "cancelled" or not running, "a cancelled session still runs"
+        cancels = self.world.saved_cancels()
+        lost = "waiting" in cancels and self._state in ENDED
+        assert not lost, f"a session became {self._state} while its cancel waits"
+        kept = not self._cancel_waits or self._state in (before, "cancelled")
+        assert kept, f"moved from {before} to {self._state} while a cancel waited"
+        self._cancel_waits = "waiting" in cancels
+        assert len(cancels) <= 1, "a second cancel was saved"
+        waits = self.world.endings_that_wait()
+        assert not waits or self._state == "running", f"an end waits while {self._state}"
+        assert ("carried_out" in cancels) == (self._state == "cancelled"), "a cancel is half saved"
 
     def _wait_until_created(self) -> bool:
         others = [one for one in self._workers if one.name == "start"]
@@ -230,10 +246,9 @@ class Trial:
         if worker.name != "cancel" or worker.abandoned or self._state is None:
             return
         if error is None:
-            assert self._state == "cancelled", f"a cancelled session is {self._state}"
+            assert self.world.saved_cancels(), "an accepted cancel was not saved"
         elif isinstance(error, InvalidTransitionError):
-            before = self._before.get(id(worker), self._state)
-            assert before in ENDED, f"a cancel sent while {before} lost to {self._state}"
+            assert self._state in ENDED, f"a cancel was refused while {self._state}"
         else:
             assert isinstance(error, REFUSED), repr(error)
             assert worker.failures, f"a cancel was refused although nothing failed: {error!r}"
@@ -276,6 +291,8 @@ class Trial:
                 self._check_now()
         assert self._state in (None, "waiting_input", *ENDED), f"stays {self._state} for ever"
         assert not self.world.podman.kept(), f"a container is left while {self._state}"
+        assert "waiting" not in self.world.saved_cancels(), "a cancel waits for ever"
+        assert not self.world.endings_that_wait(), "an end waits for ever"
         accepted = [one for one in self._workers if one.name == "reply" and self._succeeded(one)]
         assert len(accepted) <= self.world.questions(), "one question accepted two answers"
         if "cancel" not in self._case.actions and self._podman_only_cut_off_logs():
@@ -286,7 +303,9 @@ class Trial:
             self._check_the_work_is_done()
         if self._state == "waiting_input":
             _cancel(self.world)
+            self.world.read_logs()
             self._check_now()
+            assert self._state == "cancelled", f"after a cancel the session is {self._state}"
 
 
 @pytest.fixture(scope="module")
@@ -342,6 +361,15 @@ def _try_every_order(case: Case, empty_database: Path) -> None:
             return
 
 
+def _try_every_two_switches(case: Case, empty_database: Path) -> None:
+    for first in count(1):
+        for second in count(first + 1):
+            if _try(replace(case, switches=(first, second)), empty_database).steps <= second:
+                break
+        if _try(replace(case, switches=(first,)), empty_database).steps <= first:
+            return
+
+
 def _try_failures(case: Case, empty_database: Path) -> None:
     calls = _try(case, empty_database).calls
     for name in {name for name, _ in calls}:
@@ -363,6 +391,10 @@ def test_the_rules_hold_in_every_order_of_two_actions(
     situation: str, actions: tuple[str, ...], empty_database: Path
 ) -> None:
     _try_every_order(Case(situation, actions), empty_database)
+
+
+def test_a_cancel_wins_over_an_end_in_every_order_of_two_switches(empty_database: Path) -> None:
+    _try_every_two_switches(Case("running", ("read log", "cancel")), empty_database)
 
 
 @pytest.mark.parametrize(("situation", "actions"), ALONE)
@@ -595,6 +627,22 @@ def _fail_instead_of_completing(current: SessionState, target: SessionState) -> 
     return SessionState.FAILED if target is SessionState.COMPLETED else target
 
 
+@contextmanager
+def _without_a_turn(*_: object) -> Generator[bool]:
+    yield True
+
+
+def _end_without_a_second_look(executor: SessionExecutor, session_id: UUID) -> Session:
+    session = executor.sessions.get_session(session_id)
+    if not session.ending:
+        return session
+    executor.containers.stop_all(session_id)
+    current = executor.sessions.get_session(session_id)
+    if current.ending:
+        return executor.states.carry_out_ending(current)
+    return executor.states.move(current, SessionState.COMPLETED)
+
+
 BREAKS = {
     "every reply is refused": Break(
         SessionService,
@@ -605,36 +653,52 @@ BREAKS = {
         "reply was refused",
     ),
     "a finished task is not completed": Break(
-        sessions,
+        session_states,
         "transition",
         _fail_instead_of_completing,
         _try_every_order,
         Case("running", ("reply", "read log")),
         "a healthy session ended as failed",
     ),
-    "an ending forgets the cancel": Break(
-        Endings,
-        "is_cancelled",
-        lambda *_: False,
+    "a cancel is answered but not saved": Break(
+        SqliteActionRepository,
+        "save_cancel",
+        _nothing,
         _try_every_order,
         Case("running", ("cancel", "read log")),
-        "a cancel sent while running lost to completed",
+        "a cancel was answered and forgotten",
+    ),
+    "a restart forgets the cancel": Break(
+        WaitingActions,
+        "carry_out_waiting",
+        _nothing,
+        _try_every_crash,
+        Case("running", ("cancel",)),
+        "stays running for ever",
+    ),
+    "an ending forgets the cancel": Break(
+        SessionExecutor,
+        "_carry_out_ending",
+        _end_without_a_second_look,
+        _try_every_two_switches,
+        Case("running", ("read log", "cancel")),
+        "a session became completed while its cancel waits",
     ),
     "a start does not wait for a cancel": Break(
-        Endings,
-        "_is_free",
-        lambda *_: True,
+        SessionTurns,
+        "turn",
+        _without_a_turn,
         _try_every_order,
-        Case("new", ("cancel", "start")),
+        Case("new", ("start", "cancel")),
         "a cancelled session still runs",
     ),
     "an ending is never over": Break(
-        Endings,
-        "discard",
+        SessionTurns,
+        "_release",
         _nothing,
         _try_every_order,
         Case("new", ("start", "cancel")),
-        "All wait",
+        "All wait|nothing can end this wait",
     ),
     "a cancel leaves the container": Break(
         SessionContainers,

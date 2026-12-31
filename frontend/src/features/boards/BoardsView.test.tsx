@@ -114,6 +114,30 @@ describe('BoardsView', () => {
     expect(within(screen.getByRole('region', { name: 'P0 Doing' })).getByText(title)).toBeInTheDocument();
   });
 
+  it('groups tasks by how many others they block, and regroups them when one is done', () => {
+    render(
+      <PrototypeStoreProvider>
+        <BoardsView boardId="brd-3" onSelectBoard={vi.fn()} onOpenRun={vi.fn()} />
+      </PrototypeStoreProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Blocks' }));
+    const lane = (name: string) => within(screen.getByRole('region', { name: `Group: Blocks ${name}` }));
+    const lanes = screen.getAllByRole('region', { name: /^Group: / }).map((region) => region.getAttribute('aria-label'));
+    expect(lanes).toEqual(
+      ['Blocks 5 or more tasks', 'Blocks 2 to 4 tasks', 'Blocks 1 task', 'Blocks nothing'].map((name) => `Group: ${name}`),
+    );
+    const waiting = within(screen.getByRole('region', { name: 'Blocks 5 or more tasks Waiting' })).getAllByText(/^Blocks \d+ tasks$/);
+    const counts = waiting.map(({ textContent }) => Number(/\d+/.exec(textContent)?.[0]));
+    expect(counts.length).toBeGreaterThan(1);
+    expect(counts).toEqual([...counts].sort((a, b) => b - a));
+
+    const title = 'Freeze the list of changes';
+    fireEvent.click(lane('5 or more tasks').getByRole('button', { name: title }));
+    chooseValue(screen.getByRole('combobox', { name: `Status of ${title}` }), 'done');
+    expect(lane('nothing').getByRole('button', { name: title })).toBeInTheDocument();
+    expect(lane('5 or more tasks').queryByRole('button', { name: title })).not.toBeInTheDocument();
+  });
+
   it('lists tasks by status, and by priority inside a status', () => {
     render(
       <PrototypeStoreProvider>
@@ -213,7 +237,7 @@ describe('BoardsView', () => {
       within(timeline.getByRole('region', { name: step }))
         .getAllByRole('listitem')
         .map((card) => /ND-\d+/.exec(card.textContent)?.[0]);
-    expect(keys('Now')).toEqual(['ND-15', 'ND-7', 'ND-19', 'ND-26', 'ND-6', 'ND-23']);
+    expect(keys('Now')).toEqual(['ND-15', 'ND-7', 'ND-26', 'ND-19', 'ND-6', 'ND-23']);
     expect(keys('Can start')).toEqual(['ND-27', 'ND-11', 'ND-24']);
     expect(keys('Step 2')).toEqual(['ND-16', 'ND-8', 'ND-20']);
 

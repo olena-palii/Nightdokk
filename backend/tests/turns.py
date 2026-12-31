@@ -61,7 +61,7 @@ class Turns:
         self.crashed = False
         self.trace: list[str] = []
 
-    def add(self, name: str, action: Callable[[], object]) -> Worker:
+    def add(self, name: str, action: Callable[[], object], *, next_up: bool = False) -> Worker:
         def run() -> None:
             try:
                 self._wait_for_turn(worker)
@@ -76,7 +76,9 @@ class Turns:
 
         worker = Worker(name, Thread(target=run, daemon=True))
         if not self._abandoned:
-            self._order.append(worker)
+            adder = self._me() if next_up else None
+            place = len(self._order) if adder is None else self._order.index(adder) + 1
+            self._order.insert(place, worker)
             worker.thread.start()
         return worker
 

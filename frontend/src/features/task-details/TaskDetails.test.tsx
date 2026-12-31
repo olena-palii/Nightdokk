@@ -211,7 +211,7 @@ describe('task details', () => {
     const details = openDetails(title);
     fireEvent.click(within(details).getByRole('button', { name: 'Add description' }));
     fireEvent.change(within(details).getByRole('textbox', { name: 'Description text' }), { target: { value: 'Use the **short** name.' } });
-    fireEvent.click(within(details).getByRole('button', { name: 'Save description' }));
+    fireEvent.click(within(details).getByRole('button', { name: 'Save' }));
     fireEvent.change(within(details).getByLabelText('Files to attach'), {
       target: { files: [new File(['a'], 'names.csv'), new File(['b'], 'old.csv')] },
     });
@@ -230,13 +230,27 @@ describe('task details', () => {
     expect(within(again).queryByText('old.csv')).not.toBeInTheDocument();
   });
 
+  it('saves a description with Enter, but not with Shift+Enter or while a word is composed', () => {
+    renderBoard('brd-2');
+    const details = openDetails('Show account names in transfers');
+    fireEvent.click(within(details).getByRole('button', { name: 'Add description' }));
+    const field = within(details).getByRole('textbox', { name: 'Description text' });
+    fireEvent.change(field, { target: { value: 'Use the full name.' } });
+    expect(fireEvent.keyDown(field, { key: 'Enter', shiftKey: true })).toBe(true);
+    expect(fireEvent.keyDown(field, { key: 'Enter', isComposing: true })).toBe(true);
+    expect(field).toBeInTheDocument();
+    expect(fireEvent.keyDown(field, { key: 'Enter' })).toBe(false);
+    expect(field).not.toBeInTheDocument();
+    expect(within(details).getByText('Use the full name.')).toBeInTheDocument();
+  });
+
   it('keeps every version of a description and compares it with the one before', () => {
     renderBoard('brd-2');
     const details = openDetails('Show account names in transfers');
     const describe = (button: string, value: string) => {
       fireEvent.click(within(details).getByRole('button', { name: button }));
       fireEvent.change(within(details).getByRole('textbox', { name: 'Description text' }), { target: { value } });
-      fireEvent.click(within(details).getByRole('button', { name: 'Save description' }));
+      fireEvent.click(within(details).getByRole('button', { name: 'Save' }));
     };
     describe('Add description', 'Use the full name.');
     fireEvent.click(within(details).getByText('Use the full name.'));

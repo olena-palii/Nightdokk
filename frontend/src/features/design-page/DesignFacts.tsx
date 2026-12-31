@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { mentionedIn, type Design } from '@/domain/designs';
 import { DesignLink } from '@/features/design-parts/DesignLinks';
 import { DesignStatusBadge } from '@/features/design-parts/DesignStatusBadge';
-import { ManagerLink } from '@/features/design-parts/ManagerLink';
 import { ItemKey } from '@/features/item-keys/ItemKey';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
 import { useDesignsStore } from '@/store/designs';
@@ -27,13 +26,6 @@ export function DesignFacts({ design }: { design: Design }) {
       <ItemKey value={design.id} />
       <DesignStatusBadge status={design.status} />
       <ProjectLabel projectId={design.projectId} />
-      {design.manager ? (
-        <span>
-          Manager: <ManagerLink name={design.manager} />
-        </span>
-      ) : (
-        <span>No manager</span>
-      )}
       <Relation label="Mentioned in" designs={mentionedIn(designs, design.id)} />
       <TagList tags={design.tags} />
     </div>

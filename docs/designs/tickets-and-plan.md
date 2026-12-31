@@ -65,12 +65,14 @@ The Plan tab of a manager and of a design replaces the numbered waves:
 
 | Part | What it lists |
 |---|---|
-| Done | Finished tickets by day, folded |
 | In progress | Doing and Review, with the agent and the start time |
-| Can start | Everything in Ready, by priority. A manager starts these up to its limit of runs, except the ones "Cancelled by you" |
+| Can start | Everything in Ready. A manager starts these up to its limit of runs, except the ones "Cancelled by you" |
 | Next, step 1, 2, 3 | Blocked tickets in the order they get free. Each row names what it waits for |
+| Done | Finished tickets with their times, always shown, the latest first |
 
-Each row is a ticket without parts, and names its parent. A ticket with parts gets a row under **In progress** only when all its parts are closed and it waits to be closed itself, and under **Done** after that. A ticket that waits for one closed as "Won't do" cannot get free by itself, so it stands last, after the steps, and asks for a decision.
+In each part the higher priority comes first. With the same priority, the ticket that unblocks more open tickets comes first, also counting those that wait through others.
+
+Each row is a ticket without parts, and names its parent. A ticket with parts gets a row under **In progress** only when all its parts are closed and it waits to be closed itself, and under **Done** after that. A ticket that waits for one closed as "Won't do" cannot get free by itself, so it stands after the steps, above Done, and asks for a decision.
 
 The plan is computed from statuses, dependencies and the history each time and is never saved. A ticket that gets free moves to **Can start** at once. The timeline uses the same calculation: it draws the arrows for people, and the plan is the list for the manager. A blocker from another board is a pale card in the timeline, with an arrow and the name of its board.
 
@@ -82,6 +84,7 @@ The plan is computed from statuses, dependencies and the history each time and i
 - A manager can lead several designs and works on their boards. A ticket belongs to the manager of its design, or to the manager of its board if it has no design.
 - A board has one manager at most at a time. The board and the manager both show who led it before and when, also after another manager takes the board.
 - The plan of a manager who stopped leading a board, or is archived, keeps only what was closed before that moment, and later changes do not touch it. When the manager gets the board back, the plan also shows the work from then on. Everything closed in between belongs to the manager who led the board then.
+- The same rules hold for a design and its manager. You choose the manager of an open design among the active managers of its project. The designs of an archived manager have no manager until you choose another one or restore this one.
 
 ### Rules for actions
 

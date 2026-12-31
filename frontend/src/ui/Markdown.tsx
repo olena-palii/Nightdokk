@@ -3,6 +3,7 @@ import ReactMarkdown, { type Components, type ExtraProps } from 'react-markdown'
 import remarkGfm from 'remark-gfm';
 import { CodeBlock } from './CodeBlock';
 import { cx } from './cx';
+import { lineBreaks } from './lineBreaks';
 import { linkedPieces, type SplitText } from './linkedPieces';
 import { markedLines } from './markedLines';
 import { MermaidDiagram } from './MermaidDiagram';
@@ -68,6 +69,7 @@ export type RenderLink = (href: string, children: ReactNode) => ReactNode | unde
 
 interface MarkdownProps {
   children: string;
+  keepLines?: boolean;
   renderLink?: RenderLink;
   splitText?: SplitText;
   marked?: readonly string[];
@@ -85,12 +87,17 @@ function componentsWith(renderLink?: RenderLink, renderPicture?: MarkdownProps['
   return { ...COMPONENTS, a, p };
 }
 
-export function Markdown({ children, renderLink, splitText, marked = [], renderPicture }: MarkdownProps) {
+export function Markdown({ children, keepLines = false, renderLink, splitText, marked = [], renderPicture }: MarkdownProps) {
   const components = useMemo(() => componentsWith(renderLink, renderPicture), [renderLink, renderPicture]);
   return (
     <div className="[overflow-wrap:anywhere]">
       <ReactMarkdown
-        remarkPlugins={[remarkGfm, markedLines(marked), ...(splitText ? [linkedPieces(splitText)] : [])]}
+        remarkPlugins={[
+          remarkGfm,
+          markedLines(marked),
+          ...(keepLines ? [lineBreaks] : []),
+          ...(splitText ? [linkedPieces(splitText)] : []),
+        ]}
         components={components}>
         {children}
       </ReactMarkdown>

@@ -231,10 +231,28 @@ model {
             file 'backend/src/nightdokk/app/stops.py'
           }
         }
-        endings = module 'Endings' {
-          description 'Lets one action at a time change a session\'s containers, and lets a cancel win over the others'
+        sessionExecutor = module 'SessionExecutor' {
+          description 'The only code that starts, stops or removes a session\'s containers and saves its end'
           metadata {
-            file 'backend/src/nightdokk/app/endings.py'
+            file 'backend/src/nightdokk/app/session_executor.py'
+          }
+        }
+        waitingActions = module 'WaitingActions' {
+          description 'Carries out saved cancels and ends in the background, and tries again until each one is over'
+          metadata {
+            file 'backend/src/nightdokk/app/waiting_actions.py'
+          }
+        }
+        sessionTurns = module 'SessionTurns' {
+          description 'Lets one action at a time run for a session, and lets a cancel win over the others'
+          metadata {
+            file 'backend/src/nightdokk/app/session_turns.py'
+          }
+        }
+        sessionStates = module 'SessionStates' {
+          description 'Saves a new state of a session together with its event, and an end that waits for its container'
+          metadata {
+            file 'backend/src/nightdokk/app/session_states.py'
           }
         }
         replyQuestion = module 'ReplyQuestion' {

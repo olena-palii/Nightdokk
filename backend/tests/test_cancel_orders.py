@@ -4,12 +4,11 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from itertools import count
 from threading import Event, Thread, current_thread
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
 
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
-from nightdokk.app.endings import Endings
 from nightdokk.app.failed_starts import UnsavedFailedStartError
 from nightdokk.app.sessions import SessionService
 from nightdokk.core.models import NetworkBlockedPayload, Session, StopKind
@@ -20,7 +19,7 @@ from nightdokk.core.ports import (
     NodeUnavailableError,
 )
 from nightdokk.core.state_machine import TERMINAL_STATES, InvalidTransitionError, SessionState
-from support import Lifecycle, database_refuses
+from support import Lifecycle, before_waiting, cancel_now, database_refuses
 
 LET_THE_OTHER_BLOCK_SECONDS = 0.02
 
@@ -124,18 +123,11 @@ class Orders:
         monkeypatch.setattr(execution, "release_network", release_network)
         monkeypatch.setattr(execution, "inspect_container", inspect_container)
         monkeypatch.setattr(SqliteSessionRepository, "stream_transaction", stream_transaction)
-        for name in ("wait_for_launch", "wait_until_free"):
-            self._watch(name, monkeypatch)
+        before_waiting(monkeypatch, self._signal)
 
-    def _watch(self, name: str, monkeypatch: pytest.MonkeyPatch) -> None:
-        wait: Callable[[Endings, UUID], None] = getattr(Endings, name)
-
-        def signal_and_wait(endings: Endings, session_id: UUID) -> None:
-            if current_thread() is self.current.other:
-                self.current.other_is_on_its_way.set()
-            wait(endings, session_id)
-
-        monkeypatch.setattr(Endings, name, signal_and_wait)
+    def _signal(self) -> None:
+        if current_thread() is self.current.other:
+            self.current.other_is_on_its_way.set()
 
 
 type Action = Callable[[Lifecycle, Session], object]
@@ -165,11 +157,13 @@ def stop_stalled(lifecycle: Lifecycle, session: Session) -> object:
 
 
 def fail_reading(lifecycle: Lifecycle, session: Session) -> object:
-    return lifecycle[0].fail_reading(session.id, "cut off")
+    return lifecycle[0].fail_reading(lifecycle[0].get_session(session.id), "cut off")
 
 
 def record_outage(lifecycle: Lifecycle, session: Session) -> object:
-    return lifecycle[0].hold_for_problem(session.id, SessionState.RUNNING, NodeUnavailableError())
+    return lifecycle[0].hold_for_problem(
+        lifecycle[0].get_session(session.id), NodeUnavailableError()
+    )
 
 
 def save_failed_start(lifecycle: Lifecycle, _: Session) -> object:
@@ -177,7 +171,7 @@ def save_failed_start(lifecycle: Lifecycle, _: Session) -> object:
 
 
 def cancel(lifecycle: Lifecycle, session: Session) -> object:
-    return lifecycle[0].cancel(session.id)
+    return cancel_now(lifecycle[0], session.id)
 
 
 @dataclass(frozen=True)
@@ -250,30 +244,31 @@ def _prepare(lifecycle: Lifecycle, situation: Situation, order: Order) -> Sessio
 
 def _send_cancel(service: SessionService, session: Session) -> str:
     try:
-        before = service.get_session(session.id).state
+        service.executor.accept_cancel(session.id)
     except LookupError:
         return "unknown"
-    try:
-        service.cancel(session.id)
     except InvalidTransitionError:
-        return "too late" if before in TERMINAL_STATES else "lost"
-    except (NodeUnavailableError, NodeTimeoutError):
-        return "refused"
-    return "cancelled"
+        ended = service.get_session(session.id).state in TERMINAL_STATES
+        return "too late" if ended else "refused while it runs"
+    with suppress(NodeUnavailableError, NodeTimeoutError):
+        service.executor.carry_out(session.id)
+    return "accepted"
 
 
 def _problem(
     service: SessionService, session: Session, order: Order, answers: list[str]
 ) -> str | None:
+    order.refuses_new_stops = False
+    service.executor.carry_out(session.id)
     ended = service.get_session(session.id)
     story = f"point {order.point}: {answers}, {ended.state}, running {sorted(order.alive)}"
     cancelled = ended.state is SessionState.CANCELLED and not order.alive
-    if "lost" in answers or ("cancelled" in answers and not cancelled):
+    if "refused while it runs" in answers or ("accepted" in answers and not cancelled):
         return story
     if not order.alive <= {ended.container_id}:
         return story
     if ended.state not in TERMINAL_STATES:
-        service.cancel(session.id)
+        cancel_now(service, session.id)
         if order.alive:
             return f"{story}, then a second cancel left {sorted(order.alive)}"
     return None
@@ -286,7 +281,7 @@ def test_a_cancel_wins_at_every_point_of(
     service, situation = lifecycle[0], SITUATIONS[cell.name]
     orders = Orders(lifecycle, monkeypatch)
     problems: list[str] = []
-    points = 0
+    points, accepted = 0, 0
     for point in count(1):
         order = orders.current = Order(point, cell.refuses_new_stops)
         session = _prepare(lifecycle, situation, order)
@@ -306,7 +301,8 @@ def test_a_cancel_wins_at_every_point_of(
         if not order.run(first):
             break
         points = point
+        accepted += "accepted" in answers
         if (problem := _problem(service, session, order, answers)) is not None:
             problems.append(problem)
-    assert points > 1
+    assert points > 1 and accepted > 0
     assert problems == []

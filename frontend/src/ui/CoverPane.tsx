@@ -54,6 +54,7 @@ export function CoverPane({ label, width: { share, setShare }, children, classNa
         measure={measure}
         onChange={setShare}
         onReset={() => setShare(START_SHARE)}
+        bar="edge"
         className="left-0 z-10 no-split:hidden"
       />
       {children}

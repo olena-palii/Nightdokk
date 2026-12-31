@@ -14,6 +14,7 @@ from nightdokk.core.models import (
     ConfigSnapshot,
     DomainEvent,
     DomainEventKind,
+    Ending,
     LimitWindow,
     NetworkBlockedPayload,
     Node,
@@ -225,6 +226,20 @@ class SessionRepositoryPort(Protocol):
     ) -> list[Session]: ...
 
     def list_unfetched_sessions(self) -> list[Session]: ...
+
+
+class ActionRepositoryPort(Protocol):
+    def save_cancel(self, session_id: UUID, at: datetime) -> None: ...
+
+    def save_ending(
+        self, session_id: UUID, container_id: str, ending: Ending, at: datetime
+    ) -> None: ...
+
+    def waiting_ending(self, session_id: UUID) -> Ending: ...
+
+    def carried_out(self, session_id: UUID, at: datetime) -> None: ...
+
+    def waiting_sessions(self) -> list[UUID]: ...
 
 
 class EventRepositoryPort(Protocol):

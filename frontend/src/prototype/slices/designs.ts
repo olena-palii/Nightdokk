@@ -14,10 +14,11 @@ import {
 import { placeRefusal } from '@/domain/designPlaces';
 import { findByKey } from '@/domain/keys';
 import { updateById } from '@/domain/lists';
-import { renameManager } from '@/domain/managerDesigns';
+import { withManager } from '@/domain/managerDesigns';
 import { NOW, TODAY } from '@/domain/today';
 import { INITIAL_DESIGNS, LAST_DESIGN_NUMBER } from '@/mocks/designs';
 import type { BoardsStore } from '@/store/boards';
+import { momentNow } from '@/prototype/clock';
 import type { DesignsStore } from '@/store/designs';
 
 const AT = `${TODAY} ${NOW}`;
@@ -36,15 +37,15 @@ export function useMockDesigns({ boards, tickets }: Pick<BoardsStore, 'boards' |
     (input: NewIdea): string => {
       const next = addIdea(book, input, AT);
       setBook(next);
-      return `note-${String(next.lastNumber)}`;
+      return `design-${String(next.lastNumber)}`;
     },
     [book],
   );
 
   const removeIdea = useCallback((id: string) => setBook((previous) => withdrawIdea(previous, id)), []);
 
-  const renameManagerOf = useCallback(
-    (from: string, to: string) => setBook((previous) => ({ ...previous, designs: renameManager(previous.designs, from, to) })),
+  const changeDesigns = useCallback(
+    (next: (designs: readonly Design[]) => Design[]) => setBook((previous) => ({ ...previous, designs: next(previous.designs) })),
     [],
   );
 
@@ -67,6 +68,10 @@ export function useMockDesigns({ boards, tickets }: Pick<BoardsStore, 'boards' |
     () => ({
       write: (id, version) => change(id, (design) => writeDesign(design, { ...version, at: AT })),
       approveVersion: (id, version) => change(id, (design) => approveDesign(design, version, AT)),
+      changeManager: (id, manager) => {
+        const at = momentNow();
+        change(id, (design) => withManager(design, manager, at));
+      },
       acceptProof: (id, proofId) => change(id, (design) => acceptProof(design, proofId)),
       moveTo: (id, status, text = '') => change(id, (design) => moveDesign(design, status, text, AT)),
     }),
@@ -77,5 +82,5 @@ export function useMockDesigns({ boards, tickets }: Pick<BoardsStore, 'boards' |
     () => ({ designs: book.designs, createIdea, placeDesign, ...actions }),
     [book.designs, createIdea, placeDesign, actions],
   );
-  return { store, removeIdea, renameManager: renameManagerOf };
+  return { store, removeIdea, changeDesigns };
 }
