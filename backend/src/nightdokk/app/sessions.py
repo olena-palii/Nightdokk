@@ -298,7 +298,7 @@ class SessionService:
         return (
             session.state == SessionState.RUNNING
             and session.container_id == reader.container_id
-            and not self.executor.is_cancelled(session.id)
+            and not self.executor.is_ending(session.id)
         )
 
     def _consume_line(self, reader: LogReader, index: int, text: str) -> tuple[Session, bool]:

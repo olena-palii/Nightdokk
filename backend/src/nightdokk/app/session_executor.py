@@ -31,6 +31,9 @@ class SessionExecutor:
     def is_cancelled(self, session_id: UUID) -> bool:
         return self._turns.is_cancelled(session_id)
 
+    def is_ending(self, session_id: UUID) -> bool:
+        return self._turns.is_ending(session_id)
+
     def launch(self, session: Session, spec: ContainerSpec) -> Session:
         with self._turns.turn(session.id, Turn.CHANGE, NOTHING):
             current = self._sessions.get_session(session.id)
@@ -87,9 +90,11 @@ class SessionExecutor:
 
     def end(self, session_id: UUID, error: str | Stopped, still: Still) -> Session:
         with self._turns.turn_unless_cancelled(session_id, AN_END) as free:
-            session = self._sessions.get_session(session_id)
-            if not free or not still(session):
-                return session
+            with self._sessions.stream_transaction():
+                session = self._sessions.get_session(session_id)
+                if not free or not still(session):
+                    return session
+                self._turns.begin_stop(session_id)
             return self._stop_and_save(session_id, SessionState.FAILED, error)
 
     def _stop_and_save(

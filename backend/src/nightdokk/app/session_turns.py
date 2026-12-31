@@ -12,13 +12,14 @@ LAUNCH_WAIT_SECONDS = 60
 class Turn(Enum):
     CHANGE = auto()
     END = auto()
+    STOP = auto()
 
 
 type Outlasts = tuple[Turn | None, ...]
 
 NOTHING: Outlasts = ()
-AN_END: Outlasts = (Turn.END,)
-ANYTHING: Outlasts = (None, Turn.CHANGE, Turn.END)
+AN_END: Outlasts = (Turn.END, Turn.STOP)
+ANYTHING: Outlasts = (None, *Turn)
 
 
 class Cancel:
@@ -35,6 +36,15 @@ class SessionTurns:
     def is_cancelled(self, session_id: UUID) -> bool:
         with self._changed:
             return any(cancel.session_id == session_id for cancel in self._cancels)
+
+    def begin_stop(self, session_id: UUID) -> None:
+        with self._changed:
+            self._holders[session_id] = Turn.STOP
+
+    def is_ending(self, session_id: UUID) -> bool:
+        with self._changed:
+            stops = self._holders.get(session_id) is Turn.STOP
+            return stops or self.is_cancelled(session_id)
 
     def _is_free(self, session_id: UUID) -> bool:
         return session_id not in self._holders and not self.is_cancelled(session_id)
