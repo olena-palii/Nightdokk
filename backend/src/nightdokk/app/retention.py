@@ -35,6 +35,14 @@ def read_daily_backups(backups: Path) -> DailyBackups:
     return DailyBackups(tuple(days), tuple(invalid))
 
 
+def _has_backups(backups: Path) -> bool:
+    try:
+        names = [path.name for path in backups.iterdir()]
+    except OSError:
+        return False
+    return any(_DAILY.fullmatch(name) or _WEEKLY.fullmatch(name) for name in names)
+
+
 @dataclass(frozen=True)
 class RetentionPolicy:
     backups: Path
@@ -78,8 +86,17 @@ class RetentionService:
     def auto_backup(self) -> bool:
         return self._repository.auto_backup()
 
+    def backup_failure(self) -> str | None:
+        return self._repository.backup_failure()
+
+    def decide_auto_backup(self) -> None:
+        if self._repository.backup_choice_open():
+            self._repository.set_auto_backup(not _has_backups(self._backups))
+
     def set_auto_backup(self, enabled: bool) -> None:
-        if enabled:
+        if not enabled:
+            self._repository.set_backup_failure(None)
+        else:
             turning_on = not self._repository.auto_backup()
             self._back_up(self._clock.now().astimezone(UTC), refresh_daily=turning_on)
         self._repository.set_auto_backup(enabled)
@@ -92,7 +109,13 @@ class RetentionService:
             self._rotate(daily, _DAILY, 7, refresh=refresh_daily)
             self._rotate(weekly, _WEEKLY, 4)
         except OSError as exc:
-            raise BackupFailedError(f"The backup folder could not be written: {exc}") from exc
+            failure = f"The backup folder could not be written: {exc}"
+            self._repository.set_backup_failure(failure)
+            raise BackupFailedError(failure) from exc
+        except BackupFailedError as exc:
+            self._repository.set_backup_failure(str(exc))
+            raise
+        self._repository.set_backup_failure(None)
 
     def _prune(
         self, session: Session, workspace_cutoff: datetime, artifact_cutoff: datetime

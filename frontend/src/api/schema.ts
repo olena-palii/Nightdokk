@@ -569,6 +569,10 @@ export interface components {
     BackupSettings: {
       auto_backup: boolean;
     };
+    BackupState: {
+      auto_backup: boolean;
+      failure: string | null;
+    };
     BlockedHost: {
       count: number;
       host: string;
@@ -2085,7 +2089,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['BackupSettings'];
+          'application/json': components['schemas']['BackupState'];
         };
       };
     };
@@ -2108,7 +2112,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['BackupSettings'];
+          'application/json': components['schemas']['BackupState'];
         };
       };
       422: {

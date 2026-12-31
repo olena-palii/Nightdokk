@@ -3,6 +3,7 @@ import type { SavedSetting } from './savedSetting';
 
 export interface BackupsStore {
   autoBackup: SavedSetting<boolean>;
+  failure: string | null;
   setAutoBackup: (enabled: boolean) => Promise<void>;
 }
 

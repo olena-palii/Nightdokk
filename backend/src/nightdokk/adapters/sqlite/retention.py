@@ -1,4 +1,6 @@
+import logging
 import sqlite3
+from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 from uuid import UUID
@@ -9,6 +11,8 @@ from nightdokk.core.models import (
     Session,
 )
 from nightdokk.core.ports import BackupFailedError
+
+_logger = logging.getLogger(__name__)
 
 
 class SqliteRetentionRepository:
@@ -55,8 +59,12 @@ class SqliteRetentionRepository:
     def backup_to(self, dest_path: Path) -> None:
         try:
             self._database.backup_to(dest_path)
+            with closing(sqlite3.connect(dest_path)) as copy:
+                found = str(copy.execute("PRAGMA quick_check(1)").fetchone()[0])
         except sqlite3.Error as exc:
             raise BackupFailedError(f"The database could not be copied: {exc}") from exc
+        if found != "ok":
+            raise BackupFailedError(f"The copy did not pass SQLite's quick_check: {found}")
 
     def auto_backup(self) -> bool:
         with self._database.connect() as conn:
@@ -65,4 +73,24 @@ class SqliteRetentionRepository:
 
     def set_auto_backup(self, enabled: bool) -> None:
         with self._database.write() as conn:
-            conn.execute("UPDATE settings SET auto_backup = ? WHERE id = 1", (int(enabled),))
+            conn.execute(
+                "UPDATE settings SET auto_backup = ?, backup_choice_open = 0 WHERE id = 1",
+                (int(enabled),),
+            )
+
+    def backup_choice_open(self) -> bool:
+        with self._database.connect() as conn:
+            row = conn.execute("SELECT backup_choice_open FROM settings WHERE id = 1").fetchone()
+        return bool(row["backup_choice_open"])
+
+    def backup_failure(self) -> str | None:
+        with self._database.connect() as conn:
+            row = conn.execute("SELECT backup_failure FROM settings WHERE id = 1").fetchone()
+        return row["backup_failure"]
+
+    def set_backup_failure(self, failure: str | None) -> None:
+        try:
+            with self._database.write() as conn:
+                conn.execute("UPDATE settings SET backup_failure = ? WHERE id = 1", (failure,))
+        except sqlite3.Error:
+            _logger.exception("The result of the backup could not be saved")

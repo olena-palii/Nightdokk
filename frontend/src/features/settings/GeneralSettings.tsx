@@ -56,7 +56,7 @@ function useSaving() {
 }
 
 function BackupsGroup() {
-  const { autoBackup, setAutoBackup } = useBackupsStore();
+  const { autoBackup, failure, setAutoBackup } = useBackupsStore();
   const { saving, save, problem } = useSaving();
   const hintId = useId();
 
@@ -77,6 +77,7 @@ function BackupsGroup() {
         />
       </SettingRow>
       {autoBackup.status === 'unavailable' ? <Problem>Backup settings are unavailable: {autoBackup.reason}</Problem> : null}
+      {failure ? <Problem>The last backup failed: {failure}</Problem> : null}
       {problem}
     </SettingsGroup>
   );

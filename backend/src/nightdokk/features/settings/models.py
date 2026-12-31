@@ -11,6 +11,10 @@ class BackupSettings(BaseModel):
     auto_backup: StrictBool
 
 
+class BackupState(BackupSettings):
+    failure: str | None
+
+
 class ThemeSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 

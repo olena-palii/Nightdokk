@@ -204,7 +204,9 @@ CREATE INDEX sessions_by_run ON sessions (orchestrator_run_id);
 CREATE TABLE settings (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     auto_backup INTEGER NOT NULL CHECK (auto_backup IN (0, 1)),
-    default_theme TEXT
+    default_theme TEXT,
+    backup_choice_open INTEGER NOT NULL DEFAULT 0 CHECK (backup_choice_open IN (0, 1)),
+    backup_failure TEXT
 );
 
 CREATE TABLE "token_usage" (
