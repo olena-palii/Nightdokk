@@ -5,18 +5,18 @@ import { Button } from '@/ui';
 
 export function FinishButton({ design }: { design: Design }) {
   const { moveTo } = useDesignsStore();
-  const [refusal, setRefusal] = useState<string | null>(null);
+  const [asked, setAsked] = useState(false);
+  const refusal = moveRefusal(design, 'implemented');
   const finish = () => {
-    const refused = moveRefusal(design, 'implemented');
-    setRefusal(refused);
-    if (refused === null) moveTo(design.id, 'implemented', ownDecisions(design));
+    setAsked(true);
+    if (refusal === null) moveTo(design.id, 'implemented', ownDecisions(design));
   };
   return (
     <>
       <Button size="sm" onClick={finish}>
         Mark as implemented
       </Button>
-      {refusal ? (
+      {asked && refusal ? (
         <p role="alert" className="order-last basis-full text-style-caption">
           Not yet. {refusal}
         </p>

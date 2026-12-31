@@ -598,6 +598,19 @@ describe('the status of a design', () => {
     expect(screen.getByText(/ND-27 was started/)).toBeVisible();
   });
 
+  it('counts the missing proofs again after you accept one, and is implemented after the last', () => {
+    open('#/designs/design-31');
+    click('Mark as implemented');
+    expect(screen.getByRole('alert')).toHaveTextContent('Not yet. 2 criteria have no accepted proof.');
+    click('Accept proof-2');
+    expect(screen.getByRole('alert')).toHaveTextContent('Not yet. 1 criterion has no accepted proof.');
+    click('Accept proof-3');
+    expect(screen.queryByRole('alert')).toBeNull();
+    click('Mark as implemented');
+    expect(status('Implemented')).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: 'Mark as implemented' })).toBeNull();
+  });
+
   it('is changed with the buttons, and says why the design is not implemented yet', () => {
     open('#/designs/design-34');
     click('Start work');
