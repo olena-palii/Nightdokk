@@ -17,7 +17,7 @@ function connectionOf(answered: boolean, problem: unknown): OrchestratorRunsStor
 }
 
 export function useApiRuns(): OrchestratorRunsStore {
-  const { data, answered, problem, change } = useLiveData(loadRuns);
+  const { data, answered, problem, change, readAgain } = useLiveData(loadRuns);
 
   const start = useCallback(
     async (task: string, tags: readonly string[]) => {
@@ -27,5 +27,5 @@ export function useApiRuns(): OrchestratorRunsStore {
     [change],
   );
 
-  return { connection: connectionOf(answered, problem), answered, runs: data ?? NO_RUNS, start };
+  return { connection: connectionOf(answered, problem), answered, runs: data ?? NO_RUNS, readAgain, start };
 }
