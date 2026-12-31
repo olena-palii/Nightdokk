@@ -1,6 +1,6 @@
 # Mentions of a design
 
-Waits for your approval. Nothing of it is built yet, except that a design already names the designs that mention it. The prototype gets it first.
+Approved on 2026-12-31. Nothing of it is built yet, except that a design already names the designs that mention it. The prototype gets it first.
 
 ## Goal
 
