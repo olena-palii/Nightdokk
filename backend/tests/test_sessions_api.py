@@ -113,15 +113,15 @@ def _start(client: TestClient, project_id: str) -> str:
     return str(response.json()["id"])
 
 
-def _wait_for(client: TestClient, session_id: str, state: str) -> None:
+def _wait_for(client: TestClient, session_id: str, expected: object, field: str = "state") -> None:
     deadline = monotonic() + 30
     while monotonic() < deadline:
         response = client.get(f"/api/sessions/{session_id}")
         assert response.status_code == 200
-        if response.json()["state"] == state:
+        if response.json()[field] == expected:
             return
         sleep(0.01)
-    pytest.fail(f"Session did not reach {state}")
+    pytest.fail(f"Session did not reach {field} {expected}")
 
 
 def _question(client: TestClient, session_id: str) -> int:
@@ -266,6 +266,27 @@ def test_cancel_missing_and_provider_limits(
     (quota,) = client.get("/api/limits").json()
     assert quota["remaining_pct"] == 42
     assert quota["source"] == "provider_telemetry"
+
+
+def test_an_archive_closes_a_session(api: tuple[TestClient, FakeExecutionNode, str]) -> None:
+    client, execution, project_id = api
+    execution.lines = ["id\n", "wait\n"]
+    session_id = _start(client, project_id)
+    _wait_for(client, session_id, "waiting_input")
+    question = str(_question(client, session_id))
+
+    assert client.post(f"/api/sessions/{session_id}/archive").status_code == 200
+    _wait_for(client, session_id, False, "archiving")
+
+    ended = client.get(f"/api/sessions/{session_id}").json()
+    assert ended["state"] == "waiting_input"
+    assert ended["archived_at"]
+    assert client.get(f"/api/sessions/{session_id}/events/stream").status_code == 200
+    answer = {"question": question, "text": "this file"}
+    assert client.post(f"/api/sessions/{session_id}/reply", data=answer).status_code == 409
+    assert client.post(f"/api/sessions/{session_id}/cancel").status_code == 409
+    assert client.post(f"/api/sessions/{session_id}/archive").status_code == 200
+    assert client.post(f"/api/sessions/{uuid4()}/archive").status_code == 404
 
 
 def _still_run(execution: FakeExecutionNode) -> None:

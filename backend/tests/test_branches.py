@@ -148,6 +148,22 @@ def test_retention_keeps_workspace_with_commits_on_another_branch(harness: Harne
     assert git(harness.workspace, "rev-parse", "feature") == stray
 
 
+def test_the_files_of_a_session_that_is_not_archived_are_kept(harness: Harness) -> None:
+    harness.finish()
+    harness.branches.tick()
+    artifacts = harness.service.artifact_directory(harness.session.id)
+    harness.clock.offset = timedelta(days=60)
+    harness.retention.run()
+    assert harness.workspace.exists()
+    assert (artifacts / "stream.jsonl").exists()
+
+    archive_now(harness.service, harness.session.id)
+    harness.clock.offset = timedelta(days=120)
+    harness.retention.run()
+    assert not harness.workspace.exists()
+    assert not artifacts.exists()
+
+
 def test_retention_fetches_before_deleting_an_unattempted_session(harness: Harness) -> None:
     harness.finish()
     archive_now(harness.service, harness.session.id)
