@@ -125,8 +125,8 @@ A wave is the earliest moment a feature can start, not a deadline. Each mileston
 | mvp | 5 | `run-report`, `pr-problems` | – |
 | mvp | 6 | `merge-run`, `request-changes` | **report-ui:** `merge-run`, `request-changes` |
 | next | 1 | `boards`, `run-activity`, `agent-artifacts`, `saved-endings`, `inbox`, `run-diff`, `stage-proof`, `library`, `projects-page`, `speech-to-text`, `requests-list`, `load-test`, `limits-header`, `sessions-tab`, `correlated-types`, `login-broker`, `project-filter`, `run-retry`, `session-caches`, `run-timeline`, `worktree-cleanup`, `stage-columns`, `step-stats`, `review-status`, `review-queue`, `codex-signals`, `antigravity-signals`, `provider-quota`, `connection-wait`, `provider-sign-in`, `run-retro`, `local-agent-setup`, `mutation-tests`, `context-size`, `golden-scenarios`, `observability`, `auto-continue`, `migration-rollback` | **runs-ui:** `run-activity`, `stage-proof`, `sessions-tab`, `stage-columns`<br>**sessions:** `run-activity`, `agent-artifacts`, `saved-endings`, `load-test`, `run-retry`, `session-caches`, `connection-wait`, `observability`, `auto-continue`<br>**providers:** `run-activity`, `login-broker`, `codex-signals`, `antigravity-signals`, `provider-quota`, `connection-wait`, `provider-sign-in`, `context-size`<br>**shell:** `inbox`, `limits-header`, `project-filter`, `provider-sign-in`<br>**git:** `run-diff`, `worktree-cleanup`, `review-status`<br>**api:** `speech-to-text`, `correlated-types` |
-| next | 2 | `task-run-link`, `saved-starts`, `run-files`, `library-versions`, `item-keys`, `task-dependencies`, `inbox-images`, `task-priority`, `inbox-to-task`, `project-history`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `many-boards`, `task-details`, `inbox-to-issue`, `inbox-project`, `issue-task-link` | **boards-ui:** `task-run-link`, `item-keys`, `task-dependencies`, `task-priority`, `many-boards`, `task-details`, `issue-task-link`<br>**sessions:** `saved-starts`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
-| next | 3 | `delegate-task`, `report-page`, `run-message`, `run-pause`, `board-timeline`, `roadmap-import`, `board-badges`, `issue-keys`, `agent-evals` | **boards-ui:** `delegate-task`, `board-timeline`, `board-badges`<br>**sessions:** `run-message`, `run-pause` |
+| next | 2 | `task-run-link`, `saved-starts`, `run-files`, `library-versions`, `item-keys`, `task-dependencies`, `inbox-images`, `task-priority`, `task-details`, `inbox-to-task`, `project-history`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `many-boards`, `inbox-to-issue`, `inbox-project`, `issue-task-link` | **boards-ui:** `task-run-link`, `item-keys`, `task-dependencies`, `task-priority`, `task-details`, `many-boards`, `issue-task-link`<br>**sessions:** `saved-starts`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
+| next | 3 | `delegate-task`, `report-page`, `run-message`, `run-pause`, `ticket-parts`, `board-timeline`, `roadmap-import`, `board-badges`, `issue-keys`, `agent-evals` | **boards-ui:** `delegate-task`, `ticket-parts`, `board-timeline`, `board-badges`<br>**sessions:** `run-message`, `run-pause` |
 | next | 4 | `task-planning`, `chat-inputs`, `ready-list`, `run-takeover`, `multi-answer` | – |
 | next | 5 | `manager-boards`, `dictation`, `plan-in-run` | – |
 | next | 6 | `manager-agents`, `manager-inbox` | – |
@@ -618,7 +618,7 @@ flowchart LR
 
 You start an agent's task, its coordinator plans it with you in the chat of the run, and the card moves by itself.
 
-An [approved design](./designs/tickets-and-plan.md) changes the rules for types, stories and statuses, and replaces the waves of a manager. [Another one](./designs/design-links.md) says how designs, boards, tickets and managers belong together. Where the rows below differ from them, the designs win.
+An [approved design](./designs/tickets-and-plan.md) changes the rules for types, stories and statuses, and replaces the waves of a manager. [Another one](./designs/design-links.md) says how designs, boards, tickets and managers belong together, and [a third one](./designs/ticket-parts.md) how a ticket is split into parts. Where the rows below differ from them, the designs win.
 
 | Feature | What you get | Milestone | Needs | Touches |
 |---|---|---|---|---|
@@ -628,6 +628,7 @@ An [approved design](./designs/tickets-and-plan.md) changes the rules for types,
 | `task-priority` | Each task has a priority from P0 to P4, or none. A column lists its tasks by priority, and among equals the ones that need you first | next | `boards` | `boards-ui` |
 | `task-dependencies` | A task can wait for other tasks, and shows which ones it waits for | next | `boards` | `boards-ui` |
 | `task-details` | A task opens beside the board or on its own page, with its description, files, comments, type, status, and relations: its story, what it depends on, what it blocks, related tickets, the issues it fixes, and the issues found in its run. An attached file is a tile with a preview, a download, and a delete button. Every change of the description is kept as a version, and two versions can be compared. Only a bug offers to link an issue it fixes. A story opens the same way. A task becomes a story when it is in no story, has no agent, no dependencies, and no linked issue; a story without tasks becomes a task or a bug. The card shows the type as a colored icon. A comment can say what was learned or what must be checked, and the card shows how many checks are left | next | `boards` | `boards-ui` |
+| `ticket-parts` | You split any ticket into smaller ones, by the title of a new part or the key of an existing one. The status of the ticket follows its parts, its card shows how many are done, and the card of a part names the ticket it belongs to. If an agent works on the ticket, you choose whether the first part gets it or its run is cancelled | next | `task-details`, `task-run-link` | `boards-ui` |
 | `board-timeline` | A board shows its open tasks in steps from left to right: what is in progress, what can start, and what comes after, with an arrow from each task to those that wait for it. A chain has a column for every step, however long it is. Pointing at a task marks the path to it, and a click keeps it marked. Done tasks are folded | next | `task-dependencies`, `task-run-link` | `boards-ui` |
 | `roadmap-import` | The features of this roadmap become tasks on a board, with keys, priorities, and what they wait for | next | `item-keys`, `task-priority`, `task-dependencies` | – |
 | `task-run-link` | Link a task to a run, and its card follows the run | next | `boards`, `runs-list` | `boards-ui` |
@@ -647,6 +648,7 @@ flowchart LR
   task-priority["task-priority"]
   task-dependencies["task-dependencies"]
   task-details["task-details"]
+  ticket-parts["ticket-parts"]
   board-timeline["board-timeline"]
   roadmap-import["roadmap-import"]
   task-run-link["task-run-link"]
@@ -659,6 +661,8 @@ flowchart LR
   boards --> task-priority
   boards --> task-dependencies
   boards --> task-details
+  task-details --> ticket-parts
+  task-run-link --> ticket-parts
   task-dependencies --> board-timeline
   task-run-link --> board-timeline
   item-keys --> roadmap-import
