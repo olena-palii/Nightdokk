@@ -3,6 +3,7 @@ import subprocess
 from collections.abc import Iterator
 from datetime import timedelta
 from pathlib import Path
+from shutil import rmtree
 from threading import Event
 from time import monotonic, sleep
 from uuid import uuid4
@@ -287,6 +288,60 @@ def test_an_archive_closes_a_session(api: tuple[TestClient, FakeExecutionNode, s
     assert client.post(f"/api/sessions/{session_id}/cancel").status_code == 409
     assert client.post(f"/api/sessions/{session_id}/archive").status_code == 200
     assert client.post(f"/api/sessions/{uuid4()}/archive").status_code == 404
+
+
+def _preview(client: TestClient, session_id: str) -> tuple[bool, bool | None]:
+    response = client.get(f"/api/sessions/{session_id}/archive")
+    assert response.status_code == 200
+    return response.json()["stops_agent"], response.json()["uncommitted_changes"]
+
+
+def test_the_question_before_an_archive_knows_what_it_stops_and_deletes(
+    api: tuple[TestClient, FakeExecutionNode, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, execution, project_id = api
+    is_over = Event()
+
+    def work(_: str) -> Iterator[str]:
+        is_over.wait(5)
+        yield from ()
+
+    monkeypatch.setattr(execution, "stream_logs", work)
+    session_id = _start(client, project_id)
+    assert _preview(client, session_id) == (True, False)
+
+    workspace = execution.launched[0].workspace
+    (workspace / "draft.txt").write_text("not committed")
+    assert _preview(client, session_id) == (True, True)
+
+    assert client.post(f"/api/sessions/{session_id}/archive").status_code == 200
+    _wait_for(client, session_id, False, "archiving")
+    is_over.set()
+    assert _preview(client, session_id) == (False, True)
+
+    (workspace / ".git" / "HEAD").unlink()
+    assert _preview(client, session_id) == (False, None)
+    rmtree(workspace)
+    assert _preview(client, session_id) == (False, False)
+    assert client.get(f"/api/sessions/{uuid4()}/archive").status_code == 404
+
+
+def test_an_archived_pause_no_longer_says_when_it_resumes(
+    api: tuple[TestClient, FakeExecutionNode, str],
+) -> None:
+    client, execution, project_id = api
+    execution.lines = ["id\n", "quota\n"]
+    session_id = _start(client, project_id)
+    _wait_for(client, session_id, "paused_limit")
+    paused = client.get(f"/api/runs/{session_id}").json()
+    assert (paused["reason"]["kind"], paused["archived_at"]) == ("usage_limit", None)
+
+    assert client.post(f"/api/sessions/{session_id}/archive").status_code == 200
+    _wait_for(client, session_id, False, "archiving")
+
+    archived = client.get(f"/api/runs/{session_id}").json()
+    assert (archived["state"], archived["reason"]) == ("paused_limit", None)
+    assert archived["archived_at"]
 
 
 def _still_run(execution: FakeExecutionNode) -> None:

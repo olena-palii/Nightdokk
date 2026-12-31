@@ -1,4 +1,5 @@
 import hashlib
+import logging
 import os
 import stat
 from dataclasses import dataclass
@@ -13,13 +14,16 @@ from nightdokk.app.node_watch import require_node
 from nightdokk.app.sessions import SessionService
 from nightdokk.app.stream_files import ReplyFile
 from nightdokk.app.workspaces import UnknownSourceRefError
-from nightdokk.core.models import Artifact, ConfigSnapshot, Session
+from nightdokk.core.models import Artifact, ConfigSnapshot, DomainModel, Session
 from nightdokk.core.ports import (
     ProjectRepositoryPort,
     SnapshotRepositoryPort,
     UnknownProviderError,
+    VcsError,
 )
-from nightdokk.core.state_machine import SessionState
+from nightdokk.core.state_machine import WORKING_STATES, SessionState
+
+_logger = logging.getLogger(__name__)
 
 
 class CreateSessionRequest(BaseModel):
@@ -35,6 +39,11 @@ class CreateSessionRequest(BaseModel):
     tags: tuple[str, ...] = ()
     needs_graphics: bool = False
     source_ref: str | None = Field(default=None, min_length=1)
+
+
+class ArchivePreview(DomainModel):
+    stops_agent: bool
+    uncommitted_changes: bool | None
 
 
 class ArtifactUnavailableError(LookupError):
@@ -141,6 +150,24 @@ class SessionRequests:
 
     def archive(self, session_id: UUID) -> Session:
         return self._service.archive(session_id)
+
+    def preview_archive(self, session_id: UUID) -> ArchivePreview:
+        session = self._service.get_session(session_id)
+        return ArchivePreview(
+            stops_agent=session.state in WORKING_STATES,
+            uncommitted_changes=self._has_uncommitted_changes(session),
+        )
+
+    def _has_uncommitted_changes(self, session: Session) -> bool | None:
+        host = self._service.host
+        workspace = host.storage.workspace(session)
+        if not workspace.exists():
+            return False
+        try:
+            return host.vcs.has_uncommitted_changes(workspace)
+        except (VcsError, OSError):
+            _logger.exception("The changes of session %s cannot be read", session.id)
+            return None
 
     def acknowledge_stop(self, session_id: UUID, number: int) -> Session:
         self._gate.require_recovered()

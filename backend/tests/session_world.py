@@ -220,6 +220,9 @@ class TurnVcs:
     ) -> BranchAdditions:
         raise NotImplementedError
 
+    def has_uncommitted_changes(self, clone: Path) -> bool:
+        raise NotImplementedError
+
     def clone_commit(self, source_path: Path, commit: str, target_dir: Path) -> None:
         raise NotImplementedError
 

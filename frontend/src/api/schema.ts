@@ -326,7 +326,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get?: never;
+    get: operations['preview_archive_api_sessions__session_id__archive_get'];
     put?: never;
     post: operations['archive_api_sessions__session_id__archive_post'];
     delete?: never;
@@ -536,6 +536,10 @@ export interface components {
     };
     ApproveStep: {
       session_id: string;
+    };
+    ArchivePreview: {
+      stops_agent: boolean;
+      uncommitted_changes: boolean | null;
     };
     Artifact: {
       created_at: string;
@@ -891,6 +895,7 @@ export interface components {
     };
     SessionRun: {
       agent: string;
+      archived_at: string | null;
       created_at: string;
       finished_at: string | null;
       id: string;
@@ -1738,6 +1743,35 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['Session'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  preview_archive_api_sessions__session_id__archive_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        session_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ArchivePreview'];
         };
       };
       422: {

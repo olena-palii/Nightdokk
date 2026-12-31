@@ -9,7 +9,6 @@ from uuid import UUID
 from pydantic import ConfigDict
 
 from nightdokk.core.egress import EgressPolicy
-from nightdokk.core.endings import Closing, Ending
 from nightdokk.core.models import (
     Artifact,
     ConfigSnapshot,
@@ -197,6 +196,8 @@ class VcsPort(Protocol):
         self, target_repo: Path, source_clone: Path, branch_name: str
     ) -> BranchAdditions: ...
 
+    def has_uncommitted_changes(self, clone: Path) -> bool: ...
+
     def clone_commit(self, source_path: Path, commit: str, target_dir: Path) -> None: ...
 
     def remove_workspace(self, workspace_dir: Path) -> None: ...
@@ -226,20 +227,6 @@ class SessionRepositoryPort(Protocol):
     ) -> list[Session]: ...
 
     def list_unfetched_sessions(self) -> list[Session]: ...
-
-
-class ActionRepositoryPort(Protocol):
-    def save_closing(self, session_id: UUID, kind: Closing, at: datetime) -> None: ...
-
-    def save_ending(
-        self, session_id: UUID, container_id: str, ending: Ending, at: datetime
-    ) -> None: ...
-
-    def waiting_ending(self, session_id: UUID) -> Ending: ...
-
-    def carried_out(self, session_id: UUID, at: datetime) -> None: ...
-
-    def waiting_sessions(self) -> list[UUID]: ...
 
 
 class EventRepositoryPort(Protocol):

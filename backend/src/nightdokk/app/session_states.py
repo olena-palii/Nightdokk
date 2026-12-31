@@ -10,9 +10,7 @@ from nightdokk.core.models import (
     StateChangedPayload,
 )
 from nightdokk.core.ports import ClockPort
-from nightdokk.core.state_machine import SessionState, transition
-
-_WORKING = (SessionState.QUEUED, SessionState.PROVISIONING, SessionState.RUNNING)
+from nightdokk.core.state_machine import WORKING_STATES, SessionState, transition
 
 
 class SessionStates:
@@ -78,7 +76,7 @@ class SessionStates:
         with self._sessions.stream_transaction():
             self._actions.carried_out(session.id, now)
             current = session.validated_copy(cancelling=False, archiving=False)
-            if session.cancelling or session.state in _WORKING:
+            if session.cancelling or session.state in WORKING_STATES:
                 current = self.move(current, SessionState.CANCELLED)
             if session.archiving:
                 current = current.validated_copy(archived_at=now, updated_at=now)

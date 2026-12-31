@@ -10,7 +10,12 @@ from pydantic import Field
 
 from nightdokk.api.errors import UNAVAILABLE, http_errors
 from nightdokk.app.runs import RunService, SessionUsage
-from nightdokk.app.session_requests import REQUEST_ERRORS, CreateSessionRequest, SessionRequests
+from nightdokk.app.session_requests import (
+    REQUEST_ERRORS,
+    ArchivePreview,
+    CreateSessionRequest,
+    SessionRequests,
+)
 from nightdokk.app.sessions import SessionService
 from nightdokk.app.stream_files import ReplyFile
 from nightdokk.core.models import Artifact, DomainEvent, DomainModel, Session
@@ -94,6 +99,11 @@ def _build_end_router(requests: SessionRequests) -> APIRouter:
     def cancel(session_id: UUID) -> Session:
         with http_errors((LookupError, 404), (ValueError, 409)):
             return requests.cancel(session_id)
+
+    @router.get("/{session_id}/archive")
+    def preview_archive(session_id: UUID) -> ArchivePreview:
+        with http_errors((LookupError, 404)):
+            return requests.preview_archive(session_id)
 
     @router.post("/{session_id}/archive")
     def archive(session_id: UUID) -> Session:

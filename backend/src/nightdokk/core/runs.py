@@ -24,7 +24,7 @@ from nightdokk.core.models import (
 )
 from nightdokk.core.ports import RunRecords, TokenCounts
 from nightdokk.core.run_stages import RunStage, stage
-from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
+from nightdokk.core.state_machine import TERMINAL_STATES, WORKING_STATES, SessionState
 
 PauseReason = UsageLimitReason | NodeUnavailableReason | RetryingReason
 SessionReason = Annotated[
@@ -78,6 +78,7 @@ class SessionRun(RunBase):
     reason: SessionReason | None
     provider: str
     agent: str
+    archived_at: AwareDatetime | None
 
 
 class WorkflowRun(RunBase):
@@ -103,8 +104,7 @@ def add_counts(counts: Iterable[TokenCounts]) -> TokenCounts:
 
 
 def _is_being_stopped(session: Session) -> bool:
-    working = session.state in (SessionState.PROVISIONING, SessionState.RUNNING)
-    return session.cancelling or (session.archiving and working)
+    return session.cancelling or (session.archiving and session.state in WORKING_STATES)
 
 
 def _waits_for_podman(session: Session) -> bool:
@@ -128,7 +128,8 @@ def _pause_reason(session: Session) -> PauseReason | None:
 def _session_reason(session: Session) -> SessionReason | None:
     if _is_being_stopped(session):
         return CancellingReason()
-    if (paused := _pause_reason(session)) is not None:
+    paused = None if session.archived_at else _pause_reason(session)
+    if paused is not None:
         return paused
     if session.state == SessionState.FAILED:
         return SessionFailedReason(error=session.error_message)
@@ -163,6 +164,7 @@ def _session_run(session: Session, records: RunRecords) -> SessionRun:
         updated_at=session.updated_at,
         provider=session.provider,
         agent=session.agent,
+        archived_at=session.archived_at,
     )
 
 
@@ -230,10 +232,7 @@ def build_runs(records: RunRecords) -> list[SessionRun | WorkflowRun]:
     return sorted([*singles, *workflows], key=lambda run: (run.created_at, run.id), reverse=True)
 
 
-_STUCK_WITHOUT_NODE = (SessionState.QUEUED, SessionState.PROVISIONING, SessionState.RUNNING)
-
-
 def without_node(run: SessionRun | WorkflowRun) -> SessionRun | WorkflowRun:
-    if run.state not in _STUCK_WITHOUT_NODE or isinstance(run.reason, CancellingReason):
+    if run.state not in WORKING_STATES or isinstance(run.reason, CancellingReason):
         return run
     return run.validated_copy(reason=NodeUnavailableReason())

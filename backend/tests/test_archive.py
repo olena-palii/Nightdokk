@@ -69,7 +69,7 @@ def test_an_archived_session_refuses_everything_and_stays_as_it_is(lifecycle: Li
     archived = archive_now(service, session.id)
     clock.offset += timedelta(hours=1)
 
-    with pytest.raises(ValueError, match="no longer the current one"):
+    with pytest.raises(SessionArchivedError, match="The session is archived"):
         service.reply(session.id, question, "this file")
     with pytest.raises(SessionArchivedError, match="The session is archived"):
         service.cancel(session.id)
@@ -130,6 +130,7 @@ def test_a_cancelled_run_archives_its_steps_and_a_failed_one_does_not(
     if state is OrchestratorRunState.CANCELLED:
         cancel_now(direct.service, step.id)
     else:
+        execution.removed.append("1")
         direct.service.fail_missing_container(step)
 
     for _ in range(3):
@@ -206,13 +207,18 @@ def test_the_upgrade_archives_ended_sessions_but_none_of_a_run_that_is_not_over(
         return identifier
 
     ended = {run: add_ended(run) for run in (None, *OrchestratorRunState)}
+    without_an_end_time = add_ended(None)
     with database.write() as conn:
+        conn.execute(
+            "UPDATE sessions SET finished_at = NULL WHERE id = ?", (str(without_an_end_time),)
+        )
         conn.execute("ALTER TABLE sessions DROP COLUMN archived_at")
         conn.execute("DELETE FROM schema_migrations WHERE name LIKE '%archived_sessions%'")
 
     database.migrate()
 
     assert sessions.get_session(working.id).archived_at is None
+    assert sessions.get_session(without_an_end_time).archived_at is None
     archived = {run for run, one in ended.items() if sessions.get_session(one).archived_at}
     assert archived == {None, OrchestratorRunState.COMPLETED, OrchestratorRunState.CANCELLED}
     assert sessions.get_session(ended[None]).archived_at == ended_at

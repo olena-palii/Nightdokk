@@ -17,7 +17,7 @@ ALTER TABLE new_session_actions RENAME TO session_actions;
 CREATE UNIQUE INDEX one_waiting_action_per_session
     ON session_actions (session_id) WHERE state = 'waiting';
 ALTER TABLE sessions ADD COLUMN archived_at TEXT;
-UPDATE sessions SET archived_at = COALESCE(finished_at, updated_at)
+UPDATE sessions SET archived_at = finished_at
 WHERE state IN ('completed', 'failed', 'cancelled')
   AND NOT EXISTS (
       SELECT 1 FROM orchestrator_runs AS r

@@ -199,6 +199,10 @@ class GitVcsAdapter:
         self._clone(source_path, target_dir, "--no-checkout")
         self._git.check_out_agent_commit(target_dir, commit)
 
+    def has_uncommitted_changes(self, clone: Path) -> bool:
+        with self._git.agent_clone(clone) as agent:
+            return bool(agent.run("status", ["--porcelain"]).strip())
+
     def _has_commit(self, repo: Path, sha: str) -> bool:
         try:
             return bool(self._run(["for-each-ref", "--count=1", "--contains", sha], repo))
