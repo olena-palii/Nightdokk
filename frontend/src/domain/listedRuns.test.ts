@@ -74,6 +74,17 @@ describe('the trouble of an opened run', () => {
     expect(listedTrouble(run({ state: 'failed', reason }), [step('1', 'plan', null)])?.text).toBe('Step plan failed after its retries');
   });
 
+  it.each([
+    [{ kind: 'launch_failed', step_id: 'plan', error: 'disk full' }, 'Step plan could not start: disk full'],
+    [
+      { kind: 'branch_fetch_failed', step_id: 'plan', error: 'cannot fast-forward' },
+      'Step plan finished, but its commits could not be fetched: cannot fast-forward',
+    ],
+    [{ kind: 'rounds_exhausted', step_id: 'plan', rounds: 5, cause: 'checks' }, 'Step plan still failed its checks after 5 rounds'],
+  ] as const)('adds no error of an earlier attempt to %o', (reason, text) => {
+    expect(listedTrouble(run({ state: 'failed', reason }), [step('1', 'plan', 'container lost')])?.text).toBe(text);
+  });
+
   it('says when a paused run goes on', () => {
     const reason: ListedReason = { kind: 'usage_limit', resume_at: '2026-12-01T09:00:00Z' };
     expect(listedTrouble(run({ state: 'paused_limit', reason }), [])).toEqual({

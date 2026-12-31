@@ -119,7 +119,8 @@ export function listedStatus(run: ListedRun): ListedStatus {
 
 function stoppedText({ steps, reason }: { steps: readonly RunStep[]; reason: ListedReason | null }): string {
   const text = failureText(reason);
-  const failed = reason !== null && 'step_id' in reason ? steps.filter((step) => step.step_id === reason.step_id).at(-1) : undefined;
+  const ofStep = reason?.kind === 'step_failed' || reason?.kind === 'retries_exhausted' ? reason.step_id : null;
+  const failed = ofStep === null ? undefined : steps.filter((step) => step.step_id === ofStep).at(-1);
   return failed?.reason?.kind === 'session_failed' && failed.reason.error ? `${text}: ${failed.reason.error}` : text;
 }
 
