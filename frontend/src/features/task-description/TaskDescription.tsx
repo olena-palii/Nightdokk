@@ -33,7 +33,11 @@ export function TaskDescription({ ticket }: { ticket: Ticket }) {
       <h3 className="text-style-heading">Description</h3>
       {draft === null ? (
         <EditOnClick label={description ? 'Edit description' : 'Add description'} onEdit={() => setDraft(description)}>
-          {description ? <Markdown>{description}</Markdown> : <p className="text-style-body text-text-muted">Add a description…</p>}
+          {description ? (
+            <Markdown keepLines>{description}</Markdown>
+          ) : (
+            <p className="text-style-body text-text-muted">Add a description…</p>
+          )}
         </EditOnClick>
       ) : (
         <form
@@ -51,6 +55,11 @@ export function TaskDescription({ ticket }: { ticket: Ticket }) {
             maxRows={18}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }}
             className="-mx-2 block w-[calc(100%+1rem)]"
           />
           <div className="flex justify-end gap-2">
@@ -58,7 +67,7 @@ export function TaskDescription({ ticket }: { ticket: Ticket }) {
               Cancel
             </Button>
             <Button type="submit" size="sm" variant="primary">
-              Save description
+              Save
             </Button>
           </div>
         </form>

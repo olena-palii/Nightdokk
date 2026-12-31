@@ -33,7 +33,6 @@ const STATES_WITH_FIELDS = [
   'Boards, Story',
   'Boards, new board',
   'Boards, archived',
-  'Boards, task details',
   'Boards, task comments',
   'Task in full view',
   'Projects',
@@ -55,6 +54,7 @@ test.use({ hasTouch: true });
 
 async function fieldsOn(page: Page, name: string) {
   if (name === 'Knowledge, new tag') return page.getByRole('textbox', { name: 'New tag' });
+  if (name === 'Boards, task comments') return page.locator('[data-covers]').locator(FIELD);
   for (const place of ['[role="dialog"]', '.workspace-page', '.shift-mast']) {
     const fields = page.locator(place).last().locator(FIELD);
     if ((await fields.count()) > 0) return fields;
