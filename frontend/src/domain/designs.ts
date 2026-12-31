@@ -22,24 +22,12 @@ export interface DesignProof extends Proof {
   criterion: string;
 }
 
-export interface DesignPlace {
-  kind: 'board' | 'ticket';
-  id: string;
-}
-
-export interface DesignLead {
-  manager: string;
-  from: string;
-  to: string | null;
-}
-
 export interface Design extends DesignText {
   id: string;
   title: string;
   status: DesignStatus;
   projectId: string;
-  managers: readonly DesignLead[];
-  place: DesignPlace | null;
+  storyId: string | null;
   tags: readonly string[];
   createdAt: string;
   workedAt: string | null;
@@ -49,10 +37,6 @@ export interface Design extends DesignText {
   sources: readonly TicketSource[];
   closing: { at: string; text: string } | null;
   history: readonly StatusChange<DesignStatus>[];
-}
-
-export function managerOf({ managers }: Pick<Design, 'managers'>): string | null {
-  return managers.find(({ to }) => to === null)?.manager ?? null;
 }
 
 export interface DesignBook {
@@ -99,8 +83,6 @@ function unapproved(design: Design): string | null {
   return changesToApprove(design).length > 0 ? 'Approve the changes that wait for you first.' : null;
 }
 
-const unplaced = ({ place }: Design) => (place ? null : 'Choose its board or ticket first.');
-
 function unproven(design: Design): string | null {
   const left = criteriaOf(textOf(design)).filter((criterion) => proofOf(design, criterion)?.state !== 'proven').length;
   return left === 0 ? null : `${String(left)} ${left === 1 ? 'criterion has' : 'criteria have'} no accepted proof.`;
@@ -109,7 +91,7 @@ function unproven(design: Design): string | null {
 export function moveRefusal(design: Design, status: DesignStatus): string | null {
   if (!NEXT_STATUSES[design.status].includes(status)) return 'This step is not possible now.';
   if (isClosed(design)) return status === reopenStatus(design) ? null : 'This step is not possible now.';
-  if (status === 'in_progress') return approvalRefusal(design) ?? unapproved(design) ?? unplaced(design);
+  if (status === 'in_progress') return approvalRefusal(design) ?? unapproved(design);
   if (status === 'implemented') return missingText(design) ?? unproven(design) ?? unapproved(design);
   return null;
 }
@@ -132,7 +114,6 @@ export function moveDesign(design: Design, status: DesignStatus, text: string, a
   return {
     ...design,
     status,
-    place: status === 'cancelled' ? null : design.place,
     workedAt: at,
     closing: closes ? { at, text: text.trim() } : design.closing,
     history: [...design.history, designChange(design.status, status, at)],
@@ -183,8 +164,7 @@ export function addIdea(book: DesignBook, { title, projectId, text, images = [] 
     title: title.trim(),
     status: 'idea',
     projectId,
-    managers: [],
-    place: null,
+    storyId: null,
     tags: [],
     createdAt: at,
     workedAt: null,
@@ -220,10 +200,7 @@ export interface DesignFilter {
 
 export const EVERY_DESIGN: DesignFilter = { status: ANY, manager: ANY, areas: [], features: [], query: '' };
 
-const managerValue = (design: Design) => {
-  const manager = managerOf(design);
-  return manager === null ? NO_MANAGER : `${MANAGER}${manager}`;
-};
+const managerValue = (manager: string | null) => (manager === null ? NO_MANAGER : `${MANAGER}${manager}`);
 
 const TAG_GROUPS = { areas: 'area/', features: 'feature/' } as const;
 type TagGroup = keyof typeof TAG_GROUPS;
@@ -249,9 +226,9 @@ function hasAny(design: Design, group: TagGroup, wanted: readonly string[]): boo
   return wanted.length === 0 || tagsOf(design, group).some((tag) => wanted.includes(tag));
 }
 
-export function managerOptions(designs: readonly Design[], chosen: string = ANY): { value: string; label: string }[] {
+export function managerOptions(managers: readonly (string | null)[], chosen: string = ANY): { value: string; label: string }[] {
   const kept = chosen.startsWith(MANAGER) ? [chosen.slice(MANAGER.length)] : [];
-  const names = [...new Set([...designs.flatMap((design) => managerOf(design) ?? []), ...kept])].sort();
+  const names = [...new Set([...managers.flatMap((manager) => manager ?? []), ...kept])].sort();
   return [
     { value: ANY, label: 'Any manager' },
     { value: NO_MANAGER, label: 'No manager' },
@@ -259,9 +236,9 @@ export function managerOptions(designs: readonly Design[], chosen: string = ANY)
   ];
 }
 
-export function matchesDesign(design: Design, { status, manager, areas, features, query }: DesignFilter): boolean {
+export function matchesDesign(design: Design, leader: string | null, { status, manager, areas, features, query }: DesignFilter): boolean {
   if (status !== ANY && design.status !== status) return false;
-  if (manager !== ANY && managerValue(design) !== manager) return false;
+  if (manager !== ANY && managerValue(leader) !== manager) return false;
   if (!hasAny(design, 'areas', areas) || !hasAny(design, 'features', features)) return false;
   return matchesSearch(query, design.id, [design.title, ...design.tags, textOf(design)]);
 }

@@ -45,8 +45,8 @@ describe('the list of designs', () => {
     expect(listed()).toHaveLength(11);
 
     chooseValue(filter('Manager'), 'none');
-    openTab(/^Cancelled/);
-    expect(listed()).toEqual(['A separate app for the phone']);
+    openTab(/^Design/);
+    expect(listed()).toEqual(['Sort the inbox with the keyboard']);
 
     openTab(/^All/);
     chooseValue(filter('Manager'), 'any');
@@ -174,11 +174,11 @@ describe('links to a design', () => {
     expect(moved).toHaveTextContent('GC-8');
   });
 
-  it('leads from the details of a task to its design', () => {
+  it('leads from the details of a task to the design of its story', () => {
     open('#/boards/brd-1');
     click('Keyboard shortcut for inbox triage');
-    fireEvent.click(within(screen.getByRole('region', { name: /^Details of/ })).getByRole('link', { name: 'design-38' }));
-    expect(heading('Sort the inbox with the keyboard')).toBeVisible();
+    fireEvent.click(within(screen.getByRole('region', { name: /^Details of/ })).getByRole('link', { name: /^design-12/ }));
+    expect(heading('Reply to a run from the inbox')).toBeVisible();
     expect(screen.queryByRole('region', { name: /^Details of/ })).not.toBeInTheDocument();
   });
 });
@@ -275,18 +275,6 @@ describe('the discussion of an idea', () => {
     tell('Start work');
     expect(screen.getByText('Not yet. Approve the design first.')).toBeVisible();
     click('Approve');
-    tell('Починай');
-    expect(screen.getByText('Not yet. Choose its board or ticket first.')).toBeVisible();
-    const place = within(screen.getByRole('group', { name: 'Place of the design' }));
-    const choose = (key: string) => {
-      fireEvent.change(place.getByRole('textbox', { name: 'Key of a board or a ticket' }), { target: { value: key } });
-      fireEvent.click(place.getByRole('button', { name: 'Save' }));
-    };
-    fireEvent.click(place.getByRole('button', { name: 'Choose a place' }));
-    choose('GC-4');
-    expect(place.getByRole('alert')).toHaveTextContent('GC-4 already has the design design-28.');
-    choose('gc-3');
-    expect(place.getByRole('link', { name: 'GC-3 Statement Importer' })).toBeVisible();
     tell('Починай');
     expect(screen.getByText('I started the work on design-43.')).toBeVisible();
   });
@@ -481,7 +469,7 @@ describe('the proofs of a design', () => {
 
   it('lets the manager finish only after every proof is accepted, and open the design again', () => {
     open('#/designs/design-31');
-    click('Start discussion');
+    click('Continue discussion');
     tell('It is done');
     expect(screen.getByText('Not yet. 2 criteria have no accepted proof.')).toBeVisible();
     expect(region('Serious findings first')).toHaveTextContent('Already merged');
@@ -507,22 +495,6 @@ it('keeps the reason of a cancelled idea, and brings the idea back', () => {
   click('Reopen');
   expect(screen.queryByRole('region', { name: 'Why it was cancelled' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Start discussion' })).toBeVisible();
-});
-
-it('closes the form for the place when the design is cancelled, and keeps it closed after Reopen', () => {
-  open('#/designs/design-34');
-  const place = () => within(screen.getByRole('group', { name: 'Place of the design' }));
-  const key = () => place().queryByRole('textbox', { name: 'Key of a board or a ticket' });
-  fireEvent.click(place().getByRole('button', { name: 'Change place' }));
-  expect(key()).toBeVisible();
-  click('Cancel design');
-  const dialog = within(screen.getByRole('dialog'));
-  fireEvent.change(dialog.getByRole('textbox', { name: 'Why it was cancelled' }), { target: { value: 'Later.' } });
-  fireEvent.click(dialog.getByRole('button', { name: 'Cancel design' }));
-  expect(key()).not.toBeInTheDocument();
-  click('Reopen');
-  expect(key()).not.toBeInTheDocument();
-  expect(place().getByRole('button', { name: 'Choose a place' })).toBeVisible();
 });
 
 it('moves the text and the picture of an inbox note into the idea', () => {
@@ -559,50 +531,57 @@ it('leaves out a picture that does not exist, and shows the code of a picture as
   expect(article.getByText('![Folders](folders)')).toBeVisible();
 });
 
-it('hands a design to another manager, remembers who led it', () => {
-  open('#/designs/design-34');
-  const field = () => within(screen.getByRole('group', { name: 'Manager of the design' }));
-  const before = () =>
-    within(field().getByRole('list', { name: 'Managers before' }))
-      .getAllByRole('listitem')
+describe('the story of a design', () => {
+  const story = () => within(screen.getByRole('group', { name: 'Story of the design' }));
+  const details = () => within(screen.getByRole('region', { name: /^Details of/ }));
+  const section = () => within(details().getByRole('region', { name: 'Design' }));
+
+  it('leads from the design to its story, its board and its manager', () => {
+    open('#/designs/design-34');
+    expect(story().getByRole('link', { name: 'ND-25 Container Security & SQLite Hygiene' })).toHaveAttribute('href', '#/task/st-7');
+    expect(story().getByRole('link', { name: 'ND-3 Prototype Refactor' })).toHaveAttribute('href', '#/boards/brd-1');
+    expect(story().getByRole('link', { name: 'Run reliability' })).toBeVisible();
+  });
+
+  it('is chosen on the story, seen on its tasks, and removed on the story', () => {
+    open('#/boards/brd-1');
+    click('Modular Feature Architecture');
+    const choice = () => section().getByRole('combobox', { name: 'Design of Modular Feature Architecture' });
+    const offered = openList(choice())
+      .getAllByRole('option')
       .map(({ textContent }) => textContent);
-  expect(field().queryByRole('list')).not.toBeInTheDocument();
-  fireEvent.click(field().getByRole('button', { name: 'Change manager' }));
-  chooseValue(field().getByRole('combobox', { name: 'New manager' }), '');
-  expect(field().getByText('No manager')).toBeVisible();
-  expect(before()).toEqual([expect.stringMatching(/^Run reliability .*13 Dec$/)]);
-  fireEvent.click(field().getByRole('button', { name: 'Choose a manager' }));
-  chooseValue(field().getByRole('combobox', { name: 'New manager' }), 'Run reliability');
-  expect(field().getByText(/^Manager:/)).toHaveTextContent('Manager: Run reliability');
-  expect(before()).toHaveLength(1);
-});
+    expect(offered).toEqual(['Choose a design', 'design-38 Sort the inbox with the keyboard', 'design-41 Answer a run with a picture']);
+    fireEvent.keyDown(choice(), { key: 'Escape' });
+    chooseValue(choice(), 'design-38');
+    expect(details().getByTitle('Remove design-38 first to change the type.')).toBeVisible();
+    expect(details().queryByRole('combobox', { name: /^Type of/ })).toBeNull();
 
-it('shows the designs that a manager led before, with their dates', () => {
-  open('#/managers/csv-parser/overview');
-  const designs = within(screen.getByRole('region', { name: 'Designs before' }));
-  expect(designs.getByRole('listitem')).toHaveTextContent('Import a statement twice without duplicates21 Nov – 4 Dec');
-});
+    click('Add Playwright visual smoke test');
+    expect(section().getByText('of the story ND-4')).toBeVisible();
+    expect(section().queryByRole('button', { name: /^Remove/ })).toBeNull();
+    fireEvent.click(section().getByRole('link', { name: 'design-38 Sort the inbox with the keyboard' }));
+    fireEvent.click(story().getByRole('link', { name: 'ND-4 Modular Feature Architecture' }));
 
-it('does not let you change the manager of a closed design', () => {
-  open('#/designs/design-23');
-  const field = within(screen.getByRole('group', { name: 'Manager of the design' }));
-  expect(field.getByText(/^Manager:/)).toHaveTextContent('Manager: Statement import');
-  expect(field.queryByRole('button', { name: 'Change manager' })).not.toBeInTheDocument();
-});
+    fireEvent.click(screen.getByRole('button', { name: 'Remove design-38 from ND-4' }));
+    expect(screen.getByRole('combobox', { name: 'Design of Modular Feature Architecture' })).toBeVisible();
+    expect(screen.getByRole('combobox', { name: /^Type of/ })).toBeVisible();
+  });
 
-it('takes the design from an archived manager and returns it on restore', () => {
-  open('#/managers/run-reliability/settings');
-  fireEvent.click(screen.getByRole('button', { name: 'Archive the manager' }));
-  const go = (hash: string) => {
-    window.history.pushState(null, '', hash);
-    fireEvent(window, new PopStateEvent('popstate'));
-  };
-  const field = () => within(screen.getByRole('group', { name: 'Manager of the design' }));
-  go('#/designs/design-34');
-  expect(field().getByText('No manager')).toBeVisible();
-  go('#/managers/run-reliability/settings');
-  fireEvent.click(screen.getByRole('button', { name: 'Restore the manager' }));
-  go('#/designs/design-34');
-  expect(field().getByText(/^Manager:/)).toHaveTextContent('Manager: Run reliability');
-  expect(field().getAllByRole('listitem')).toHaveLength(1);
+  it('is missing until somebody chooses the design', () => {
+    open('#/designs/design-38');
+    expect(story().getByText('No story yet')).toBeVisible();
+    expect(story().queryByRole('link')).toBeNull();
+    openTab(/^Plan$/);
+    expect(screen.getByText('No plan yet.')).toBeVisible();
+  });
+
+  it('stays when the design is cancelled', () => {
+    open('#/designs/design-34');
+    click('Cancel design');
+    const dialog = within(screen.getByRole('dialog'));
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Why it was cancelled' }), { target: { value: 'Later.' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel design' }));
+    expect(region('Why it was cancelled')).toHaveTextContent('Later.');
+    expect(story().getByRole('link', { name: /^ND-25/ })).toBeVisible();
+  });
 });
