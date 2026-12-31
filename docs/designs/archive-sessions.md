@@ -108,7 +108,7 @@ Commits are not lost: the copy is deleted only after they are saved in your proj
 
 | What may happen | What we do about it |
 | --- | --- |
-| You archive a session by mistake and cannot write to it again | The confirmation says so before you archive. You can read the old session and start a new one |
+| You archive a session by mistake and cannot write to it again | The confirmation says that you cannot undo it. You can read the old session and start a new one |
 | Work that was not committed is deleted with the files | The confirmation warns you, and the copy of the project stays for 7 more days |
 
 **Decision:** approved
