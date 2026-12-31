@@ -103,6 +103,22 @@ def test_commits_on_another_branch_come_back_and_are_fetched_after_a_merge(
     assert loop.fetched()[0] == stray
 
 
+def test_a_retry_that_stops_before_the_merge_does_not_lose_a_detached_commit(loop: Loop) -> None:
+    _detached(loop.workspace)
+    stray = loop.commit("off the run branch")
+    loop.finish_round()
+    prompt = loop.last_prompt()
+    assert "you may switch branches" in prompt
+    assert -1 < prompt.index("git branch <new name>") < prompt.index("Check out the branch")
+
+    git(loop.workspace, "branch", "kept", stray)
+    git(loop.workspace, "checkout", loop.branch)
+    loop.finish_round()
+
+    assert len(loop.node.launched) == 3
+    assert f"Commit {stray} (refs/heads/kept)" in loop.last_prompt()
+
+
 def test_an_agent_that_stays_off_the_branch_fails_the_run_after_the_round_cap(loop: Loop) -> None:
     _own_branch(loop.workspace)
     stray = loop.commit("off the run branch")
