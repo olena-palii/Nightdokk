@@ -105,7 +105,7 @@ def _session(number: int, state: SessionState, run: UUID | None) -> Session:
 
 def _without_connection(session: Session) -> Session:
     problem = ResumeProblem(kind="no_connection", error="No connection.")
-    return Session.model_validate({**dict(session), "recovery": Recovery(problem=problem)})
+    return session.validated_copy(recovery=Recovery(problem=problem))
 
 
 def _waits_for_connection(session: Session) -> bool:
