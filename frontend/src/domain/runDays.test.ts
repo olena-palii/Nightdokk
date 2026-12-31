@@ -8,6 +8,14 @@ describe('the day a run finished', () => {
     expect([0, 1439, 1440].map((updatedMinAgo) => dayHeading(runDay({ updatedMinAgo })).name)).toEqual(['Today', 'Today', 'Yesterday']);
   });
 
+  it('is today or yesterday counted from the day it is given', () => {
+    expect(['2027-03-01', '2027-02-28', '2027-02-27'].map((day) => dayHeading(day, '2027-03-01').name)).toEqual([
+      'Today',
+      'Yesterday',
+      'Saturday',
+    ]);
+  });
+
   it('keeps the runs of the last days, today included', () => {
     const runs = [0, 1439, 1440, 10_079, 10_080].map((updatedMinAgo) => ({ updatedMinAgo }));
     expect(recentRuns(runs, 1).map((run) => run.updatedMinAgo)).toEqual([0, 1439]);

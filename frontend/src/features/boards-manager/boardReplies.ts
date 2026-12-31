@@ -1,3 +1,4 @@
+import { findByKey } from '@/domain/keys';
 import { taskRun } from '@/domain/tasks';
 import { ticketBook } from '@/domain/ticketBook';
 import type { Board, BoardColumn, BoardTask, PrototypeProject, Run, Story } from '@/domain/types';
@@ -100,8 +101,20 @@ function describeBlockers(ctx: BoardContext): string[] {
   });
 }
 
+type AddTask = (parentId: string, title: string) => string | null;
+
 interface BoardReplyContext extends BoardContext {
-  addTask: (storyId: string, title: string) => void;
+  addTask: AddTask;
+}
+
+function splitReply(prompt: Prompt, ctx: BoardReplyContext): string | null {
+  const [, key, title] = /^split (\S+):\s*(.+)$/i.exec(prompt.text) ?? [];
+  if (!key || !title) return null;
+  const ticket = findByKey([...ctx.stories, ...ctx.tasks], key);
+  if (!ticket) return `No ticket on ${scopeLabel(ctx)} has the key ${key.toUpperCase()}.`;
+  const refusal = ctx.addTask(ticket.id, title);
+  if (refusal) return `${refusal} Add the part in the ticket, and choose there what happens to the run.`;
+  return `Added "${title.trim()}" as a part of ${ticket.key} "${ticket.title}".`;
 }
 
 function addTaskReply(prompt: Prompt, ctx: BoardReplyContext): string | null {
@@ -145,8 +158,13 @@ function summaryReply(prompt: Prompt, ctx: BoardReplyContext): string | null {
 }
 
 const fallbackReply = (ctx: BoardReplyContext) =>
-  `I'm watching ${scopeLabel(ctx)} (${String(ctx.todo.length)} todo · ${String(ctx.doing.length)} doing · ${String(ctx.done.length)} done). Ask me to "summarize board", suggest "next priority", or type "add task: <title>" to create a task.`;
+  `I'm watching ${scopeLabel(ctx)} (${String(ctx.todo.length)} todo · ${String(ctx.doing.length)} doing · ${String(ctx.done.length)} done). Ask me to "summarize board", suggest "next priority", type "add task: <title>" to create a task, or "split <key>: <title>" to add a part to a ticket.`;
 
-export function boardReply(prompt: string, ctx: BoardContext, addTask: (storyId: string, title: string) => void): string {
-  return firstReply(readPrompt(prompt), { ...ctx, addTask }, [addTaskReply, nextTaskReply, blockersReply, summaryReply], fallbackReply);
+export function boardReply(prompt: string, ctx: BoardContext, addTask: AddTask): string {
+  return firstReply(
+    readPrompt(prompt),
+    { ...ctx, addTask },
+    [splitReply, addTaskReply, nextTaskReply, blockersReply, summaryReply],
+    fallbackReply,
+  );
 }
