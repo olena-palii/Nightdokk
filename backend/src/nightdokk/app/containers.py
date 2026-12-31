@@ -4,7 +4,6 @@ from uuid import UUID
 
 from nightdokk.app.node_watch import require_node
 from nightdokk.app.session_repositories import SessionRepositories
-from nightdokk.app.stream_files import LogReader, OutputLine
 from nightdokk.core.models import Session
 from nightdokk.core.ports import (
     ClockPort,
@@ -13,14 +12,10 @@ from nightdokk.core.ports import (
     ExecutionNodePort,
     NodeTimeoutError,
     NodeUnavailableError,
-    RateLimitEvent,
-    RetryEvent,
-    WaitingInputEvent,
 )
 from nightdokk.core.state_machine import SessionState
 
 _logger = logging.getLogger(__name__)
-_STILL_RUNNING = (WaitingInputEvent, RateLimitEvent, RetryEvent)
 
 
 def _asked_twice[Answer](execution: ExecutionNodePort, ask: Callable[[], Answer]) -> Answer:
@@ -95,13 +90,6 @@ class SessionContainers:
             self._execution.stop_container(container.id)
         if container.running or container.network_open:
             self._report_network(container.session_id, container.id)
-
-    def clean_up_before_ending(self, reader: LogReader, line: OutputLine, *, full: bool) -> None:
-        ending = line.ending()
-        if full or isinstance(ending, _STILL_RUNNING):
-            self.stop(reader.session_id, reader.container_id)
-        elif ending is not None:
-            self.close_network(reader.session_id, reader.container_id)
 
     def close_network(self, session_id: UUID, container_id: str) -> bool:
         try:

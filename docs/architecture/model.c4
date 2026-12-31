@@ -237,10 +237,10 @@ model {
             file 'backend/src/nightdokk/app/session_executor.py'
           }
         }
-        cancels = module 'Cancels' {
-          description 'Carries out saved cancels in the background, and tries again until each one is over'
+        waitingActions = module 'WaitingActions' {
+          description 'Carries out saved cancels and ends in the background, and tries again until each one is over'
           metadata {
-            file 'backend/src/nightdokk/app/cancels.py'
+            file 'backend/src/nightdokk/app/waiting_actions.py'
           }
         }
         sessionTurns = module 'SessionTurns' {
@@ -250,7 +250,7 @@ model {
           }
         }
         sessionStates = module 'SessionStates' {
-          description 'Saves a new state of a session together with its event'
+          description 'Saves a new state of a session together with its event, and an end that waits for its container'
           metadata {
             file 'backend/src/nightdokk/app/session_states.py'
           }

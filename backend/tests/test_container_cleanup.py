@@ -23,6 +23,7 @@ from support import (
     Lifecycle,
     before_waiting,
     cancel_now,
+    come_back_to_life,
     open_question,
     run_jobs,
     session_repositories,
@@ -66,19 +67,19 @@ def _lose_the_second_container(lifecycle: Lifecycle, monkeypatch: pytest.MonkeyP
     assert [container.running for container in execution.list_managed_containers()] == [False, True]
 
 
-def _end_without_stopping(lifecycle: Lifecycle) -> None:
+def _end_and_run_on(lifecycle: Lifecycle) -> None:
     service, session, execution, _, _ = lifecycle
     service.start(session, "hello")
-    execution.running = True
     execution.lines = ["id\n", "done\n"]
     service.consume_logs(session.id)
+    come_back_to_life(execution)
 
 
 def test_a_container_that_outlives_every_retry_is_stopped_once_podman_can(
     lifecycle: Lifecycle, stored_session: tuple[Database, Session], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     service, session, execution, clock, _ = lifecycle
-    _end_without_stopping(lifecycle)
+    _end_and_run_on(lifecycle)
     repositories = session_repositories(stored_session[0])
     branches = BranchFetcher(repositories=repositories, host=service.host, environment={})
     cleanup = ContainerCleanup(service)
@@ -105,7 +106,7 @@ def test_the_wait_between_tries_grows_and_starts_again_after_a_success(
     lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _, _, execution, clock, _ = lifecycle
-    _end_without_stopping(lifecycle)
+    _end_and_run_on(lifecycle)
     cleanup = ContainerCleanup(lifecycle[0])
     tries: list[float] = []
     began = clock.now()
@@ -321,7 +322,7 @@ def test_one_container_that_does_not_stop_does_not_hold_back_the_next(
 
 def test_no_cleanup_begins_once_nightdokk_is_stopping(lifecycle: Lifecycle) -> None:
     service, _, execution, _, _ = lifecycle
-    _end_without_stopping(lifecycle)
+    _end_and_run_on(lifecycle)
     service.starts.stop(1)
 
     with pytest.raises(StoppingError):
@@ -348,7 +349,7 @@ def test_a_failed_start_leaves_the_session_to_a_cancel_that_podman_holds_up(
     assert service.get_session(session.id).state is SessionState.PROVISIONING
 
     execution.available = True
-    service.cancels.carry_out_waiting()
+    service.waiting_actions.carry_out_waiting()
     run_jobs(service)
     assert service.get_session(session.id).state is SessionState.CANCELLED
 
@@ -426,7 +427,7 @@ def test_podman_is_never_asked_while_the_database_is_locked(
     monkeypatch.setattr(execution, "release_network", release_and_write)
     service.consume_logs(session.id)
 
-    assert len(written) == (1 if line == "done\n" else 2)
+    assert len(written) == 2
 
 
 def test_a_container_started_while_the_removal_looks_around_keeps_its_log(

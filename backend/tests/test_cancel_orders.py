@@ -157,11 +157,13 @@ def stop_stalled(lifecycle: Lifecycle, session: Session) -> object:
 
 
 def fail_reading(lifecycle: Lifecycle, session: Session) -> object:
-    return lifecycle[0].fail_reading(session.id, "cut off")
+    return lifecycle[0].fail_reading(lifecycle[0].get_session(session.id), "cut off")
 
 
 def record_outage(lifecycle: Lifecycle, session: Session) -> object:
-    return lifecycle[0].hold_for_problem(session.id, SessionState.RUNNING, NodeUnavailableError())
+    return lifecycle[0].hold_for_problem(
+        lifecycle[0].get_session(session.id), NodeUnavailableError()
+    )
 
 
 def save_failed_start(lifecycle: Lifecycle, _: Session) -> object:
@@ -249,7 +251,7 @@ def _send_cancel(service: SessionService, session: Session) -> str:
         ended = service.get_session(session.id).state in TERMINAL_STATES
         return "too late" if ended else "refused while it runs"
     with suppress(NodeUnavailableError, NodeTimeoutError):
-        service.executor.carry_out_cancel(session.id)
+        service.executor.carry_out(session.id)
     return "accepted"
 
 
@@ -257,7 +259,7 @@ def _problem(
     service: SessionService, session: Session, order: Order, answers: list[str]
 ) -> str | None:
     order.refuses_new_stops = False
-    service.executor.carry_out_cancel(session.id)
+    service.executor.carry_out(session.id)
     ended = service.get_session(session.id)
     story = f"point {order.point}: {answers}, {ended.state}, running {sorted(order.alive)}"
     cancelled = ended.state is SessionState.CANCELLED and not order.alive

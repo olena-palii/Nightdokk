@@ -271,6 +271,24 @@ class SessionStop(DomainModel):
     acknowledged: bool = False
 
 
+class Ending(DomainModel):
+    state: Literal[
+        SessionState.WAITING_INPUT,
+        SessionState.PAUSED_LIMIT,
+        SessionState.COMPLETED,
+        SessionState.FAILED,
+    ]
+    error: str | None = None
+    stop: StopKind | None = None
+    paused: PausedLimitInfo | None = None
+
+    @property
+    def kind(self) -> Literal["end", "failure", "pause"]:
+        if self.state == SessionState.FAILED:
+            return "failure"
+        return "pause" if self.state == SessionState.PAUSED_LIMIT else "end"
+
+
 class Session(DomainModel):
     id: UUID
     node_id: UUID
@@ -283,6 +301,7 @@ class Session(DomainModel):
     mode: str = Field(min_length=1)
     state: SessionState
     cancelling: bool = False
+    ending: bool = False
     paused_limit: PausedLimitInfo | None = None
     question_id: int | None = Field(default=None, ge=1)
     provider_session_id: str | None = None
@@ -304,6 +323,10 @@ class Session(DomainModel):
     finished_at: AwareDatetime | None = None
     created_at: AwareDatetime
     updated_at: AwareDatetime
+
+    @property
+    def is_finishing(self) -> bool:
+        return self.cancelling or self.ending
 
     def validated_copy(self, **changes: object) -> Self:
         state = changes.get("state", self.state)

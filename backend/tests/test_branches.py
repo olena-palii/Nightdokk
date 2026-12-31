@@ -13,7 +13,7 @@ from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.retention import RetentionPolicy, RetentionService
 from nightdokk.core.forbidden import ENV_VAR
 from nightdokk.core.models import BranchFetchDone, BranchFetchFailed, Session
-from support import GIT, Lifecycle, cancel_now, session_repositories
+from support import GIT, Lifecycle, cancel_now, come_back_to_life, session_repositories
 
 
 def git(repo: Path, *args: str) -> str:
@@ -226,6 +226,7 @@ def test_a_container_that_cannot_be_stopped_is_tried_in_two_rounds_before_the_fe
     harness: Harness, monkeypatch: pytest.MonkeyPatch, failures: int, kind: str
 ) -> None:
     harness.finish()
+    come_back_to_life(harness.execution)
     stop = harness.execution.stop_container
     refused: list[str] = []
 

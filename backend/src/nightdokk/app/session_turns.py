@@ -12,13 +12,12 @@ LAUNCH_WAIT_SECONDS = 60
 class Turn(Enum):
     CHANGE = auto()
     END = auto()
-    STOP = auto()
 
 
 type Outlasts = tuple[Turn | None, ...]
 
 NOTHING: Outlasts = ()
-AN_END: Outlasts = (Turn.END, Turn.STOP)
+AN_END: Outlasts = (Turn.END,)
 ANYTHING: Outlasts = (None, *Turn)
 
 
@@ -28,14 +27,6 @@ class SessionTurns:
         self._cancels: set[UUID] = set()
         self._reports: list[UUID] = []
         self._changed = Condition()
-
-    def begin_stop(self, session_id: UUID) -> None:
-        with self._changed:
-            self._holders[session_id] = Turn.STOP
-
-    def is_stopping(self, session_id: UUID) -> bool:
-        with self._changed:
-            return self._holders.get(session_id) is Turn.STOP
 
     def wait_for_turn(
         self, session_id: UUID, ready: Callable[[], bool], outlasts: Outlasts

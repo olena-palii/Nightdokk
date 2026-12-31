@@ -19,7 +19,6 @@ from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.sessions import SqliteActionRepository
 from nightdokk.app import session_states
 from nightdokk.app.background import BackgroundLoop
-from nightdokk.app.cancels import Cancels
 from nightdokk.app.container_cleanup import ContainerCleanup
 from nightdokk.app.containers import SessionContainers
 from nightdokk.app.failed_starts import FailedStarts, UnsavedFailedStartError
@@ -30,6 +29,7 @@ from nightdokk.app.session_executor import SessionExecutor
 from nightdokk.app.session_turns import SessionTurns
 from nightdokk.app.sessions import SessionService
 from nightdokk.app.stream_files import OutputLine
+from nightdokk.app.waiting_actions import WaitingActions
 from nightdokk.core.models import Recovery, Session
 from nightdokk.core.ports import (
     ContainerInfo,
@@ -190,6 +190,8 @@ class Trial:
         assert kept, f"moved from {before} to {self._state} while a cancel waited"
         self._cancel_waits = "waiting" in cancels
         assert len(cancels) <= 1, "a second cancel was saved"
+        waits = self.world.endings_that_wait()
+        assert not waits or self._state == "running", f"an end waits while {self._state}"
         assert ("carried_out" in cancels) == (self._state == "cancelled"), "a cancel is half saved"
 
     def _wait_until_created(self) -> bool:
@@ -290,6 +292,7 @@ class Trial:
         assert self._state in (None, "waiting_input", *ENDED), f"stays {self._state} for ever"
         assert not self.world.podman.kept(), f"a container is left while {self._state}"
         assert "waiting" not in self.world.saved_cancels(), "a cancel waits for ever"
+        assert not self.world.endings_that_wait(), "an end waits for ever"
         accepted = [one for one in self._workers if one.name == "reply" and self._succeeded(one)]
         assert len(accepted) <= self.world.questions(), "one question accepted two answers"
         if "cancel" not in self._case.actions and self._podman_only_cut_off_logs():
@@ -629,14 +632,15 @@ def _without_a_turn(*_: object) -> Generator[bool]:
     yield True
 
 
-def _report_without_a_check(
-    executor: SessionExecutor,
-    session_id: UUID,
-    _still: object,
-    _clean_up: object,
-    save: Callable[[Session], Session],
-) -> Session:
-    return save(executor.sessions.get_session(session_id))
+def _end_without_a_second_look(executor: SessionExecutor, session_id: UUID) -> Session:
+    session = executor.sessions.get_session(session_id)
+    if not session.ending:
+        return session
+    executor.containers.stop_all(session_id)
+    current = executor.sessions.get_session(session_id)
+    if current.ending:
+        return executor.states.carry_out_ending(current)
+    return executor.states.move(current, SessionState.COMPLETED)
 
 
 BREAKS = {
@@ -665,7 +669,7 @@ BREAKS = {
         "a cancel was answered and forgotten",
     ),
     "a restart forgets the cancel": Break(
-        Cancels,
+        WaitingActions,
         "carry_out_waiting",
         _nothing,
         _try_every_crash,
@@ -674,8 +678,8 @@ BREAKS = {
     ),
     "an ending forgets the cancel": Break(
         SessionExecutor,
-        "report",
-        _report_without_a_check,
+        "_carry_out_ending",
+        _end_without_a_second_look,
         _try_every_two_switches,
         Case("running", ("read log", "cancel")),
         "a session became completed while its cancel waits",

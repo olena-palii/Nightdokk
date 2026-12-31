@@ -138,6 +138,12 @@ def log_readers(service: SessionService) -> list[Callable[[], None]]:
     return jobs.waiting
 
 
+def come_back_to_life(execution: FakeExecutionNode) -> None:
+    execution.stopped.clear()
+    execution.released.clear()
+    execution.running = True
+
+
 def run_jobs(service: SessionService) -> None:
     jobs = log_readers(service)
     while jobs:
@@ -155,7 +161,7 @@ def after_a_restart(service: SessionService, database: Database) -> SessionServi
 
 def cancel_now(service: SessionService, session_id: UUID) -> Session:
     service.executor.accept_cancel(session_id)
-    return service.executor.carry_out_cancel(session_id)
+    return service.executor.carry_out(session_id)
 
 
 def before_waiting(monkeypatch: pytest.MonkeyPatch, act: Callable[[], None]) -> None:

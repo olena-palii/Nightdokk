@@ -5,7 +5,6 @@ from threading import Lock
 from uuid import UUID
 
 from nightdokk.app import recovery
-from nightdokk.app.cancels import Cancels
 from nightdokk.app.launching import LaunchPlace, container_spec
 from nightdokk.app.log_readers import LogReaders
 from nightdokk.app.reply_question import require_open_question
@@ -29,6 +28,7 @@ from nightdokk.app.stream_files import (
     UploadStore,
     new_warnings,
 )
+from nightdokk.app.waiting_actions import WaitingActions
 from nightdokk.app.workspaces import (
     CloneSource,
     SharedWorkspace,
@@ -38,6 +38,7 @@ from nightdokk.app.workspaces import (
 from nightdokk.core.models import (
     Artifact,
     DomainEvent,
+    Ending,
     InputRequestedPayload,
     Recovery,
     Session,
@@ -100,7 +101,7 @@ class SessionService:
         self.logs = self.executor.logs
         self.readers = LogReaders(self, host.spawn)
         self.failed_starts = self.executor.failed_starts
-        self.cancels = Cancels(self.executor, self.starts, host.spawn)
+        self.waiting_actions = WaitingActions(self.executor, self.starts, host.spawn)
 
     def _session_directory(self, session_id: UUID) -> Path:
         return self._storage.workspaces / str(session_id)
@@ -184,7 +185,7 @@ class SessionService:
     def cancel(self, session_id: UUID) -> Session:
         session, is_new = self.executor.accept_cancel(session_id)
         if is_new:
-            self.cancels.carry_out_soon(session_id)
+            self.waiting_actions.carry_out_soon(session_id)
         return session
 
     def stop(
@@ -218,11 +219,12 @@ class SessionService:
         with self.starts.starting():
             return self._resume(session, "Continue the previous task.")
 
-    def fail_reading(self, session_id: UUID, error: str) -> None:
-        self.executor.end(session_id, error, while_running(lambda _: True))
+    def fail_reading(self, read: Session, error: str) -> None:
+        same = while_running(lambda current: current.container_id == read.container_id)
+        self.executor.end(read.id, error, same)
 
-    def hold_for_problem(self, session_id: UUID, expected: SessionState, error: Exception) -> None:
-        self.executor.hold_for_problem(session_id, expected, error)
+    def hold_for_problem(self, expected: Session, error: Exception) -> None:
+        self.executor.hold_for_problem(expected, error)
 
     def _resume(self, session: Session, prompt: str) -> Session:
         if session.provider_session_id is None:
@@ -246,17 +248,17 @@ class SessionService:
             case ToolCallEvent(name=name):
                 self._states.event(session, ToolCallPayload(name=name))
             case StopEvent(stop=kind, message=message):
-                return self._states.move(session, SessionState.FAILED, error=Stopped(kind, message))
+                return self._states.save_failure(session, Stopped(kind, message))
             case WaitingInputEvent(prompt=prompt):
                 self._states.event(session, InputRequestedPayload(prompt=prompt))
-                return self._states.move(session, SessionState.WAITING_INPUT)
+                return self._states.save_ending(session, Ending(state=SessionState.WAITING_INPUT))
             case RateLimitEvent() | RetryEvent():
                 outcome = recovery.hold_for_event(self._limits, session, event, self._clock.now())
                 return self._states.hold(session, outcome)
             case CompletedEvent():
-                return self._states.move(session, SessionState.COMPLETED)
+                return self._states.save_ending(session, Ending(state=SessionState.COMPLETED))
             case ErrorEvent(message=message):
-                return self._states.move(session, SessionState.FAILED, error=message)
+                return self._states.save_failure(session, message)
             case WarningEvent() | ToolResultEvent():
                 pass
         return session
@@ -303,7 +305,7 @@ class SessionService:
         return (
             session.state == SessionState.RUNNING
             and session.container_id == reader.container_id
-            and not self.executor.is_ending(session)
+            and not session.is_finishing
         )
 
     def _consume_line(self, reader: LogReader, index: int, text: str) -> tuple[Session, bool]:
@@ -320,7 +322,7 @@ class SessionService:
                 return session, True
             if index >= session.stream_line_offset:
                 session = self._record_line(reader, session, line)
-        return session, session.state != SessionState.RUNNING
+        return session, session.ending
 
     def _report_end(self, reader: LogReader, line: OutputLine, *, full: bool) -> Session:
         def still(session: Session) -> bool:
@@ -328,11 +330,10 @@ class SessionService:
 
         def save(session: Session) -> Session:
             if full:
-                return self._states.move(session, SessionState.FAILED, error=OUTPUT_FULL)
+                return self._states.save_failure(session, OUTPUT_FULL)
             return self._record_line(reader, session, line)
 
-        clean_up = partial(self.containers.clean_up_before_ending, reader, line, full=full)
-        return self.executor.report(reader.session_id, still, clean_up, save)
+        return self.executor.report(reader.session_id, still, save)
 
     def _record_line(self, reader: LogReader, session: Session, line: OutputLine) -> Session:
         warnings = new_warnings(line.events, self._events, reader.session_id)
@@ -353,9 +354,9 @@ class SessionService:
         for event in events:
             tracked = track_tool_calls(session, event)
             session = self._handle(recovery.progressed(tracked, event), event)
-            if session.state != SessionState.RUNNING:
+            if session.ending:
                 break
-        if session.state == SessionState.RUNNING and session != written:
+        if not session.ending and session != written:
             self._sessions.update_session(session)
         return session
 
@@ -370,9 +371,8 @@ class SessionService:
 
         def save(session: Session) -> Session:
             if code == 0:
-                return self._states.move(session, SessionState.COMPLETED)
+                return self._states.save_ending(session, Ending(state=SessionState.COMPLETED))
             now = self._clock.now()
             return self._states.hold(session, recovery.hold_for_exit(session, code, now, available))
 
-        close = partial(self.containers.close_network, session.id, reader.container_id)
-        return self.executor.report(session.id, partial(self._reading, reader=reader), close, save)
+        return self.executor.report(session.id, partial(self._reading, reader=reader), save)
