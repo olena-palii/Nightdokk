@@ -149,7 +149,7 @@ export const pageStates: PageState[] = [
   { name: 'Skill, expected agents', route: 'library/code-review', open: press('Change agents') },
   { name: 'Skill, expected areas', route: 'library/design-review', open: press('Change areas') },
   { name: 'Skill without an expectation', route: 'library/repo-search' },
-  ...['Story', 'Priority', 'Status', 'List', 'Timeline'].map((name) => ({
+  ...['Story', 'Priority', 'Blocks', 'Status', 'List', 'Timeline'].map((name) => ({
     name: `Boards, ${name}`,
     route: 'boards',
     open: boardView(name),

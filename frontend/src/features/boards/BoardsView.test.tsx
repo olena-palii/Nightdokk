@@ -114,6 +114,30 @@ describe('BoardsView', () => {
     expect(within(screen.getByRole('region', { name: 'P0 Doing' })).getByText(title)).toBeInTheDocument();
   });
 
+  it('groups tasks by how many others they block, and regroups them when one is done', () => {
+    render(
+      <PrototypeStoreProvider>
+        <BoardsView boardId="brd-3" onSelectBoard={vi.fn()} onOpenRun={vi.fn()} />
+      </PrototypeStoreProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Blocks' }));
+    const lane = (name: string) => within(screen.getByRole('region', { name: `Group: Blocks ${name}` }));
+    const lanes = screen.getAllByRole('region', { name: /^Group: / }).map((region) => region.getAttribute('aria-label'));
+    expect(lanes).toEqual(
+      ['Blocks 5 or more tasks', 'Blocks 2 to 4 tasks', 'Blocks 1 task', 'Blocks nothing'].map((name) => `Group: ${name}`),
+    );
+    const waiting = within(screen.getByRole('region', { name: 'Blocks 5 or more tasks Waiting' })).getAllByText(/^Blocks \d+ tasks$/);
+    const counts = waiting.map(({ textContent }) => Number(/\d+/.exec(textContent)?.[0]));
+    expect(counts.length).toBeGreaterThan(1);
+    expect(counts).toEqual([...counts].sort((a, b) => b - a));
+
+    const title = 'Freeze the list of changes';
+    fireEvent.click(lane('5 or more tasks').getByRole('button', { name: title }));
+    chooseValue(screen.getByRole('combobox', { name: `Status of ${title}` }), 'done');
+    expect(lane('nothing').getByRole('button', { name: title })).toBeInTheDocument();
+    expect(lane('5 or more tasks').queryByRole('button', { name: title })).not.toBeInTheDocument();
+  });
+
   it('lists tasks by status, and by priority inside a status', () => {
     render(
       <PrototypeStoreProvider>

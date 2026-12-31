@@ -3,16 +3,15 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { matchesSearch } from '@/domain/keys';
 import { isTask, laneOf, parentsOf, type TicketsById } from '@/domain/tickets';
 import { TaskDetails } from '@/features/task-details/TaskDetails';
-import type { Board, BoardTask, Story } from '@/domain/types';
+import type { Board, BoardTask } from '@/domain/types';
 import { CoverPane, PageHeader, SPLIT_ROOM, SaveNoticeProvider, coveredList, cx, useMediaQuery, usePaneWidth } from '@/ui';
 import { useBoardLists } from '@/features/board-lists/useBoardLists';
 import type { RunFileTarget } from '@/features/task-card/TaskCard';
+import { useBoardLanes } from '@/features/board-lanes/useBoardLanes';
 import { BoardSummary } from '@/features/board-summary/BoardSummary';
 import { ActiveBoardTabs, BoardsArchive, NoActiveBoard } from './BoardsNavigation';
 import { useBoardCards } from '@/features/board-cards/useBoardCards';
-import { storyLaneIds } from '@/features/board-layouts/StoryGrid';
 import type { ParentOf } from '@/features/board-layouts/layout';
-import { priorityLaneIds } from '@/features/board-priorities/PriorityGrid';
 import { BoardViewButtons, type BoardView } from '@/features/board-views/BoardViewButtons';
 import { BoardTasks, TicketFacts } from './BoardParts';
 import { useTicketBook } from '@/features/ticket-book/useTicketBook';
@@ -32,19 +31,6 @@ function pickActiveBoard(boardId: string | null, displayed: Board[], archived: B
 
 function searchTasks(tasks: readonly BoardTask[], ticketsById: TicketsById, query: string) {
   return tasks.filter((task) => [task, ...parentsOf(task, ticketsById)].some(({ key, title }) => matchesSearch(query, key, [title])));
-}
-
-function useLaneCollapse(laneIds: readonly string[]) {
-  const [collapsedLanes, setCollapsedLanes] = useState<Record<string, boolean>>({});
-  const allCollapsed = laneIds.length > 0 && laneIds.every((id) => Boolean(collapsedLanes[id]));
-
-  const toggleLane = (id: string) => setCollapsedLanes((prev) => ({ ...prev, [id]: !prev[id] }));
-
-  const toggleAllLanes = () => {
-    setCollapsedLanes((prev) => ({ ...prev, ...Object.fromEntries(laneIds.map((id) => [id, !allCollapsed])) }));
-  };
-
-  return { collapsedLanes, allCollapsed, toggleLane, toggleAllLanes };
 }
 
 function useOpenTask(boardId: string | undefined) {
@@ -72,11 +58,6 @@ function useOpenTask(boardId: string | undefined) {
   }, [besideBoard, boardId, isOpen, taskId]);
 
   return { taskId, page, open, close: () => setOpened(null) };
-}
-
-function laneIdsOf(view: BoardView, stories: readonly Story[], tasks: readonly BoardTask[], laneOfTask: ParentOf): string[] {
-  if (view === 'story') return storyLaneIds(stories, tasks, laneOfTask);
-  return view === 'priority' ? priorityLaneIds(tasks) : [];
 }
 
 export function BoardsView(props: BoardsViewProps) {
@@ -109,8 +90,11 @@ function OpenBoards({ back, boardId, taskId, onSelectBoard, onOpenRun }: BoardsV
   const laneOfTask: ParentOf = (ticket) => (isTask(ticket) ? laneOf(ticket, ticketsById) : ticket);
   const boardTasks = tickets.filter((ticket) => ticket.boardId === activeBoard?.id && (isTask(ticket) || partsOf(ticket).length === 0));
   const openTicket = tickets.find(({ id }) => id === openTask.taskId);
-  const laneIds = laneIdsOf(view, boardStories, boardTasks, laneOfTask);
-  const { collapsedLanes, allCollapsed, toggleLane, toggleAllLanes } = useLaneCollapse(laneIds);
+  const { laneIds, collapsedLanes, allCollapsed, toggleLane, toggleAllLanes } = useBoardLanes(view, {
+    stories: boardStories,
+    tasks: boardTasks,
+    laneOfTask,
+  });
   const toggleArchived = () => setShowArchived((prev) => !prev);
   const closeArchived = () => setShowArchived(false);
 
