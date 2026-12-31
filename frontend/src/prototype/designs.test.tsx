@@ -183,14 +183,6 @@ describe('links to a design', () => {
   });
 });
 
-it('links designs that mention each other, both ways', () => {
-  open('#/designs/design-12');
-  fireEvent.click(screen.getByRole('link', { name: 'design-41' }));
-  expect(heading('Answer a run with a picture')).toBeVisible();
-  fireEvent.click(screen.getByRole('link', { name: 'design-12' }));
-  expect(heading('Reply to a run from the inbox')).toBeVisible();
-});
-
 const region = (name: string) => screen.getByRole('region', { name });
 const titles = () => screen.getAllByRole('heading', { level: 2 }).map((title) => title.textContent);
 
@@ -618,5 +610,37 @@ describe('the status of a design', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/^Not yet\. .*no accepted proof\.$/);
     expect(screen.queryByRole('button', { name: 'Start work' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Mark as implemented' })).toBeVisible();
+  });
+});
+
+describe('the mentions of a design', () => {
+  const mentions = () => within(region('Mentioned in'));
+
+  it('lead to every ticket and design that names it, and back from there', () => {
+    open('#/designs/design-12');
+    fireEvent.click(mentions().getByRole('link', { name: 'design-41 Answer a run with a picture' }));
+    fireEvent.click(within(screen.getByRole('article', { name: 'Text of the design' })).getByRole('link', { name: 'design-12' }));
+    fireEvent.click(mentions().getByRole('link', { name: 'ND-18 Inline reply box for waiting_input runs' }));
+    fireEvent.click(within(region('Description')).getByRole('link', { name: 'design-12' }));
+    fireEvent.click(mentions().getByRole('link', { name: 'ND-19 Quick capture form in top bar' }));
+    fireEvent.click(within(screen.getByRole('list', { name: 'Comments' })).getByRole('link', { name: 'design-12' }));
+    expect(heading('Reply to a run from the inbox')).toBeVisible();
+  });
+
+  it('follow the latest text, and leave an unknown id as plain text', () => {
+    open('#/task/tsk-12');
+    const write = (text: string) => {
+      click('Edit description');
+      fireEvent.change(screen.getByRole('textbox', { name: 'Description text' }), { target: { value: text } });
+      click('Save');
+    };
+    write('Like design-38, not like design-999.');
+    expect(within(region('Description')).queryByRole('link', { name: 'design-999' })).toBeNull();
+    fireEvent.click(within(region('Description')).getByRole('link', { name: 'design-38' }));
+    fireEvent.click(mentions().getByRole('link', { name: /^ND-18/ }));
+    write('On its own.');
+    fireEvent.click(within(region('Design')).getByRole('link', { name: /^design-12/ }));
+    expect(mentions().queryByRole('link', { name: /^ND-18/ })).toBeNull();
+    expect(mentions().getByRole('link', { name: /^ND-19/ })).toBeVisible();
   });
 });
