@@ -1,24 +1,31 @@
 import sqlite3
 from contextlib import suppress
 from datetime import timedelta
-from threading import Barrier, Event, Thread
+from threading import Barrier, Event, Thread, current_thread
 from uuid import UUID
 
 import pytest
 
 from nightdokk.adapters.sqlite.database import Database, migration_directories
 from nightdokk.adapters.sqlite.sessions import SqliteEventRepository, SqliteSessionRepository
+from nightdokk.app import session_turns
 from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.container_cleanup import ContainerCleanup
-from nightdokk.app.endings import Endings
 from nightdokk.app.reconciler import StartupReconciler
+from nightdokk.app.session_executor import SessionExecutor
 from nightdokk.app.sessions import SessionService
 from nightdokk.app.stopping import StoppingError
 from nightdokk.core.egress import EgressPolicy
 from nightdokk.core.models import BlockedHost, NetworkBlockedPayload, Session
 from nightdokk.core.ports import ContainerInfo, ContainerSpec, NodeUnavailableError
 from nightdokk.core.state_machine import SessionState
-from support import CancelDuringLaunch, Lifecycle, open_question, session_repositories
+from support import (
+    CancelDuringLaunch,
+    Lifecycle,
+    before_waiting,
+    open_question,
+    session_repositories,
+)
 
 BLOCKED = NetworkBlockedPayload(hosts=(BlockedHost(host="example.com", count=1),), more_hosts=0)
 
@@ -240,13 +247,13 @@ def test_a_reply_waits_for_the_cleanup_of_its_session(
     _lose_the_second_container(lifecycle, monkeypatch)
     question = open_question(service, session.id)
     waiting = Event()
-    wait, stop = Endings.wait_until_free, execution.stop_container
+    stop = execution.stop_container
     reply = Thread(target=service.reply, args=(session.id, question, "go on"))
     launched_meanwhile: list[int] = []
 
-    def signal_and_wait(endings: Endings, session_id: UUID) -> None:
-        waiting.set()
-        wait(endings, session_id)
+    def signal() -> None:
+        if current_thread() is reply:
+            waiting.set()
 
     def reply_meanwhile(container_id: str) -> None:
         reply.start()
@@ -254,7 +261,7 @@ def test_a_reply_waits_for_the_cleanup_of_its_session(
         launched_meanwhile.append(len(execution.launched))
         stop(container_id)
 
-    monkeypatch.setattr(Endings, "wait_until_free", signal_and_wait)
+    before_waiting(monkeypatch, signal)
     monkeypatch.setattr(execution, "stop_container", reply_meanwhile)
     ContainerCleanup(service).stop_unneeded()
     reply.join(5)
@@ -262,6 +269,33 @@ def test_a_reply_waits_for_the_cleanup_of_its_session(
     assert launched_meanwhile == [2]
     assert service.get_session(session.id).container_id == "3"
     assert execution.stopped == ["1", "2"]
+
+
+def test_a_finished_turn_is_saved_after_a_cleanup_that_takes_longer_than_a_launch_may(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    execution.lines = ["id\n", "done\n"]
+    monkeypatch.setattr(session_turns, "LAUNCH_WAIT_SECONDS", 0.01)
+    waiting = Event()
+    reader = Thread(target=service.consume_logs, args=(session.id,))
+
+    def signal() -> None:
+        if current_thread() is reader:
+            waiting.set()
+
+    def clean_up_slowly(_: Session) -> None:
+        reader.start()
+        assert waiting.wait(5)
+        reader.join(0.2)
+        assert reader.is_alive()
+
+    before_waiting(monkeypatch, signal)
+    service.change_containers(session.id, clean_up_slowly)
+    reader.join(5)
+
+    assert service.get_session(session.id).state is SessionState.COMPLETED
 
 
 def test_one_container_that_does_not_stop_does_not_hold_back_the_next(
@@ -300,15 +334,16 @@ def test_a_failed_start_waits_for_the_cancel_and_never_stays_in_provisioning(
     lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, *, cancel_fails: bool
 ) -> None:
     service, session, execution, _, _ = lifecycle
-    settling, listed = Event(), execution.list_managed_containers
-    settle = Endings.wait_until_settled
+    failed, settling = Event(), Event()
+    listed, starter = execution.list_managed_containers, current_thread()
 
     def fail(_: ContainerSpec) -> str:
+        failed.set()
         raise RuntimeError("no such image")
 
-    def signal_and_settle(endings: Endings, session_id: UUID) -> None:
-        settling.set()
-        settle(endings, session_id)
+    def signal() -> None:
+        if failed.is_set() and current_thread() is starter:
+            settling.set()
 
     def answer_late() -> object:
         assert settling.wait(5)
@@ -318,7 +353,7 @@ def test_a_failed_start_waits_for_the_cancel_and_never_stays_in_provisioning(
 
     monkeypatch.setattr(execution, "start_container", fail)
     monkeypatch.setattr(execution, "list_managed_containers", answer_late)
-    monkeypatch.setattr(Endings, "wait_until_settled", signal_and_settle)
+    before_waiting(monkeypatch, signal)
     cancel = CancelDuringLaunch(service, execution, monkeypatch)
 
     with suppress(RuntimeError):
@@ -334,30 +369,33 @@ def test_a_cancel_sent_just_before_a_failed_start_is_recorded_still_wins(
     lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     service, session, execution, _, _ = lifecycle
-    settle, listed = Endings.wait_until_settled, execution.list_managed_containers
-    sent, settled_again = Event(), Event()
+    save, listed = SessionExecutor.save_failed_start, execution.list_managed_containers
+    sent, settling, starter = Event(), Event(), current_thread()
     cancel = Thread(target=service.cancel, args=(session.id,))
 
     def fail(_: ContainerSpec) -> str:
         raise RuntimeError("no such image")
 
     def answer_late() -> list[ContainerInfo]:
-        sent.set()
-        assert settled_again.wait(5)
+        assert settling.wait(5)
         return listed()
 
-    def cancel_after_settling(endings: Endings, session_id: UUID) -> None:
-        if sent.is_set():
-            settled_again.set()
-            settle(endings, session_id)
-            return
-        settle(endings, session_id)
-        cancel.start()
-        assert sent.wait(5)
+    def signal() -> None:
+        if current_thread() is cancel:
+            sent.set()
+        elif sent.is_set() and current_thread() is starter:
+            settling.set()
+
+    def cancel_and_save(executor: SessionExecutor, session_id: UUID, error: str) -> Session | None:
+        if not sent.is_set():
+            cancel.start()
+            assert sent.wait(5)
+        return save(executor, session_id, error)
 
     monkeypatch.setattr(execution, "start_container", fail)
     monkeypatch.setattr(execution, "list_managed_containers", answer_late)
-    monkeypatch.setattr(Endings, "wait_until_settled", cancel_after_settling)
+    before_waiting(monkeypatch, signal)
+    monkeypatch.setattr(SessionExecutor, "save_failed_start", cancel_and_save)
 
     assert service.start(session, "hello").state is SessionState.CANCELLED
     cancel.join(5)

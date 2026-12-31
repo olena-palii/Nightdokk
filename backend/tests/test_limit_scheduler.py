@@ -246,7 +246,7 @@ def test_a_container_whose_start_cannot_be_stored_is_stopped_and_counted(
     def refuse(*_: object, **__: object) -> Session:
         raise RuntimeError("database is locked")
 
-    monkeypatch.setattr(service, "_move", refuse)
+    monkeypatch.setattr(service.executor.states, "move", refuse)
     scheduler = LimitScheduler(service, clock)
     for _ in range(3):
         _wait_for_resume(lifecycle)

@@ -4,12 +4,11 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from itertools import count
 from threading import Event, Thread, current_thread
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
 
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
-from nightdokk.app.endings import Endings
 from nightdokk.app.failed_starts import UnsavedFailedStartError
 from nightdokk.app.sessions import SessionService
 from nightdokk.core.models import NetworkBlockedPayload, Session, StopKind
@@ -20,7 +19,7 @@ from nightdokk.core.ports import (
     NodeUnavailableError,
 )
 from nightdokk.core.state_machine import TERMINAL_STATES, InvalidTransitionError, SessionState
-from support import Lifecycle, database_refuses
+from support import Lifecycle, before_waiting, database_refuses
 
 LET_THE_OTHER_BLOCK_SECONDS = 0.02
 
@@ -124,18 +123,11 @@ class Orders:
         monkeypatch.setattr(execution, "release_network", release_network)
         monkeypatch.setattr(execution, "inspect_container", inspect_container)
         monkeypatch.setattr(SqliteSessionRepository, "stream_transaction", stream_transaction)
-        for name in ("wait_for_launch", "wait_until_free"):
-            self._watch(name, monkeypatch)
+        before_waiting(monkeypatch, self._signal)
 
-    def _watch(self, name: str, monkeypatch: pytest.MonkeyPatch) -> None:
-        wait: Callable[[Endings, UUID], None] = getattr(Endings, name)
-
-        def signal_and_wait(endings: Endings, session_id: UUID) -> None:
-            if current_thread() is self.current.other:
-                self.current.other_is_on_its_way.set()
-            wait(endings, session_id)
-
-        monkeypatch.setattr(Endings, name, signal_and_wait)
+    def _signal(self) -> None:
+        if current_thread() is self.current.other:
+            self.current.other_is_on_its_way.set()
 
 
 type Action = Callable[[Lifecycle, Session], object]

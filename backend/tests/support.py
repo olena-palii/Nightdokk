@@ -19,8 +19,8 @@ from nightdokk.adapters.sqlite.sessions import (
     SqliteSessionRepository,
 )
 from nightdokk.adapters.sqlite.usage import SqliteLimitRepository, SqliteTokenUsageRepository
-from nightdokk.app.endings import Endings
 from nightdokk.app.session_repositories import SessionRepositories
+from nightdokk.app.session_turns import Outlasts, SessionTurns
 from nightdokk.app.sessions import SessionService
 from nightdokk.core.models import ConfigSnapshot, Project, Session
 from nightdokk.core.ports import ContainerSpec
@@ -144,6 +144,18 @@ def after_a_restart(service: SessionService, database: Database) -> SessionServi
     )
 
 
+def before_waiting(monkeypatch: pytest.MonkeyPatch, act: Callable[[], None]) -> None:
+    wait = SessionTurns.wait_for_turn
+
+    def act_and_wait(
+        turns: SessionTurns, session_id: UUID, ready: Callable[[], bool], outlasts: Outlasts
+    ) -> None:
+        act()
+        wait(turns, session_id, ready, outlasts)
+
+    monkeypatch.setattr(SessionTurns, "wait_for_turn", act_and_wait)
+
+
 class CancelDuringLaunch:
     def __init__(
         self, service: SessionService, execution: FakeExecutionNode, monkeypatch: pytest.MonkeyPatch
@@ -153,15 +165,12 @@ class CancelDuringLaunch:
         self._start = execution.start_container
         self.refused: list[RuntimeError] = []
         self.thread = Thread()
-        wait = Endings.wait_for_launch
-
-        def signal_and_wait(endings: Endings, session_id: UUID) -> None:
-            if current_thread() is self.thread:
-                self._waiting.set()
-            wait(endings, session_id)
-
-        monkeypatch.setattr(Endings, "wait_for_launch", signal_and_wait)
+        before_waiting(monkeypatch, self._signal)
         monkeypatch.setattr(execution, "start_container", self._cancel_and_start)
+
+    def _signal(self) -> None:
+        if current_thread() is self.thread:
+            self._waiting.set()
 
     def _cancel(self, session_id: UUID) -> None:
         try:
