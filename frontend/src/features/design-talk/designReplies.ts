@@ -1,14 +1,5 @@
-import { moveRefusal, reopenStatus, type Design, type DesignStatus } from '@/domain/designs';
-import {
-  changesSinceApproval,
-  criteriaOf,
-  sectionBody,
-  sectionsOf,
-  textOf,
-  writeSection,
-  type DesignSection,
-  type DesignVersion,
-} from '@/domain/designText';
+import { moveRefusal, ownDecisions, reopenStatus, type Design, type DesignStatus } from '@/domain/designs';
+import { criteriaOf, sectionBody, sectionsOf, textOf, writeSection, type DesignSection, type DesignVersion } from '@/domain/designText';
 import { firstReply, mentions, readPrompt, type Prompt } from '@/features/manager-chat/replyRules';
 
 export interface TalkContext {
@@ -132,8 +123,6 @@ function cancelReply(prompt: Prompt, { design, lastReply, moveTo }: TalkContext)
 
 function startReply(prompt: Prompt, { design, moveTo }: TalkContext): string | null {
   if (design.status !== 'design' || !mentions(prompt, ...START)) return null;
-  const refusal = moveRefusal(design, 'in_progress');
-  if (refusal) return `Not yet. ${refusal}`;
   moveTo('in_progress');
   return `I started the work on ${design.id}.`;
 }
@@ -149,15 +138,14 @@ function answerReply(prompt: Prompt, context: TalkContext): string | null {
   write({ text: withAnswer(textOf(design), asked.section, prompt.text), author: manager, reason: reasonFor(asked.section) });
   if (next) return `I wrote that down. ${next.ask}`;
   moveTo('design');
-  return `I have what I need, so ${design.id} is a design now. Read it and approve it, or tell me what to change.`;
+  return `I have what I need, so ${design.id} is a design now. Read it when it suits you, and tell me what to change.`;
 }
 
 function finishReply(prompt: Prompt, { design, moveTo }: TalkContext): string | null {
   if (design.status !== 'in_progress' || !mentions(prompt, ...FINISH)) return null;
   const refusal = moveRefusal(design, 'implemented');
   if (refusal) return `Not yet. ${refusal}`;
-  const own = changesSinceApproval(design).map(({ reason, author }) => `- ${reason}${author.startsWith('run-') ? ` See ${author}.` : ''}`);
-  moveTo('implemented', own.length > 0 ? own.join('\n') : 'Nothing.');
+  moveTo('implemented', ownDecisions(design));
   return `${design.id} is implemented. If we forgot something, tell me and I will reopen it.`;
 }
 

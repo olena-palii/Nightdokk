@@ -6,6 +6,7 @@ import { DesignTabs } from '@/features/design-list/DesignTabs';
 import type { OpenedPlace } from '@/features/design-versions/DesignVersions';
 import { DesignPage } from '@/features/design-page/DesignPage';
 import { NewIdeaButton } from '@/features/new-idea/NewIdeaButton';
+import { useDesignManager } from '@/features/design-parts/useDesignManager';
 import { useDesignsStore } from '@/store/designs';
 import { useProjectsStore } from '@/store/projects';
 import { BackRow, EmptyState, Input, PageHeader, Panel } from '@/ui';
@@ -20,6 +21,7 @@ export interface DesignsViewProps {
 
 export function DesignsView({ designId, place, backLabel, onBack, onOpen }: DesignsViewProps) {
   const { designs } = useDesignsStore();
+  const managerOf = useDesignManager();
   const { isProjectVisible } = useProjectsStore();
   const [filter, setFilter] = useState(EVERY_DESIGN);
 
@@ -40,7 +42,7 @@ export function DesignsView({ designId, place, backLabel, onBack, onOpen }: Desi
 
   const visible = designs.filter(({ projectId }) => isProjectVisible(projectId));
   const applied = withoutFullGroups(filter, visible);
-  const listed = visible.filter((design) => matchesDesign(design, applied)).sort(byNewest);
+  const listed = visible.filter((design) => matchesDesign(design, managerOf(design)?.name ?? null, applied)).sort(byNewest);
   return (
     <section aria-label="Designs" className="space-y-4">
       <PageHeader

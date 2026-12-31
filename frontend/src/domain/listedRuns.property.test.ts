@@ -5,6 +5,7 @@ import {
   listedStages,
   listedStatus,
   listedTab,
+  listedTrouble,
   localDay,
   runsOnTab,
   secondsSoFar,
@@ -90,6 +91,15 @@ it('names the day of the moment in local time', () => {
       const moment = new Date(at);
       const [year, month, day] = localDay(moment).split('-').map(Number);
       expect([year, month, day]).toEqual([moment.getFullYear(), moment.getMonth() + 1, moment.getDate()]);
+    }),
+  );
+});
+
+it('marks trouble exactly on a run that failed, waits for you or is held up', () => {
+  fc.assert(
+    fc.property(listedRun, (run) => {
+      const troubled = ['failed', 'waiting_input', 'paused_limit'].includes(shownState(run));
+      expect(listedTrouble(run, []) !== null).toBe(troubled);
     }),
   );
 });

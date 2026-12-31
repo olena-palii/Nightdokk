@@ -10,7 +10,6 @@ import {
   EVERY_DESIGN,
   isClosed,
   managerOptions,
-  managerOf,
   matchesDesign,
   mentionedIn,
   moveDesign,
@@ -43,7 +42,11 @@ const action = fc.oneof(
   fc.record({ do: fc.constant('approve' as const) }),
   fc.record({ do: fc.constant('accept' as const) }),
   fc.record({ do: fc.constant('prove' as const) }),
-  fc.record({ do: fc.constant('move' as const), status: fc.constantFrom(...designStatuses), text: fc.constantFrom('', ' ', 'Because') }),
+  fc.record({
+    do: fc.constant('move' as const),
+    status: fc.constantFrom(...designStatuses),
+    text: fc.constantFrom('', ' ', 'Because', 'Nothing.'),
+  }),
 );
 type Action = typeof action extends fc.Arbitrary<infer T> ? T : never;
 
@@ -131,34 +134,30 @@ it('never changes anything in a closed design until it is reopened', () => {
   );
 });
 
-it('is implemented only with an accepted proof of every criterion, approved text and a word on what differs', () => {
+it('is implemented only with an accepted proof of every criterion and a word on what differs', () => {
   fc.assert(
     fc.property(anyDesign, (design) => {
       if (design.status !== 'implemented') return;
       const criteria = criteriaOf(textOf(design));
       expect(criteria.length).toBeGreaterThan(0);
       expect(criteria.filter((criterion) => proofOf(design, criterion)?.state !== 'proven')).toEqual([]);
-      expect(lastApproval(design)).not.toBeNull();
-      expect(changesToApprove(design)).toEqual([]);
       expect(design.closing?.text.trim()).toBeTruthy();
     }),
   );
 });
 
-it('neither starts nor finishes a design that was never approved', () => {
-  const steps = fc.constantFrom(
-    { from: 'design' as const, to: 'in_progress' as const },
-    { from: 'in_progress' as const, to: 'implemented' as const },
-  );
+it('can go all the way to implemented without an approval', () => {
   fc.assert(
-    fc.property(fc.constantFrom(...INITIAL_DESIGNS), steps, (design, { from, to }) => {
+    fc.property(fc.constantFrom(...INITIAL_DESIGNS), (design) => {
       const written = writeSection(writeSection(textOf(design), 'Goal', 'A goal'), 'Acceptance criteria', '- One');
-      const open = withProofs({ ...design, status: from, approvals: [], versions: [{ text: written, author: 'You', reason: '', at: AT }] });
-      const proven = act(open, { do: 'accept' });
-      expect(moveRefusal(proven, to)).toBe('Approve the design first.');
-      const approved = act(proven, { do: 'approve' });
-      expect(moveRefusal({ ...approved, place: { kind: 'board', id: 'brd-1' } }, to)).toBeNull();
-      expect(moveRefusal({ ...approved, place: null }, to)).toBe(to === 'in_progress' ? 'Choose its board or ticket first.' : null);
+      const versions = [{ text: written, author: 'You', reason: '', at: AT }];
+      const open: Design = { ...design, status: 'design', storyId: null, approvals: [], versions };
+      const started = act(open, { do: 'move', status: 'in_progress', text: '' });
+      expect(started.status).toBe('in_progress');
+      expect(moveRefusal(withProofs(started), 'implemented')).toBe('1 criterion has no accepted proof.');
+      const proven = act(withProofs(started), { do: 'accept' });
+      const done = act(proven, { do: 'move', status: 'implemented', text: 'Nothing.' });
+      expect([done.status, lastApproval(done)]).toEqual(['implemented', null]);
     }),
   );
 });
@@ -272,10 +271,12 @@ it('withdraws only an idea nobody has worked on', () => {
 
 it('puts every design under exactly one status and one manager filter', () => {
   fc.assert(
-    fc.property(anyDesign, (design) => {
-      expect(designStatuses.filter((status) => matchesDesign(design, { ...EVERY_DESIGN, status }))).toEqual([design.status]);
-      const managers = managerOptions(INITIAL_DESIGNS).filter(({ value }) => matchesDesign(design, { ...EVERY_DESIGN, manager: value }));
-      expect(managers.map(({ label }) => label)).toEqual(['Any manager', managerOf(design) ?? 'No manager']);
+    fc.property(anyDesign, fc.constantFrom('First', 'Second', null), (design, leader) => {
+      expect(designStatuses.filter((status) => matchesDesign(design, leader, { ...EVERY_DESIGN, status }))).toEqual([design.status]);
+      const managers = managerOptions(['First', null, 'Second', 'First']).filter(({ value }) =>
+        matchesDesign(design, leader, { ...EVERY_DESIGN, manager: value }),
+      );
+      expect(managers.map(({ label }) => label)).toEqual(['Any manager', leader ?? 'No manager']);
     }),
   );
 });
@@ -286,7 +287,7 @@ it('finds a design by any chosen area and any chosen feature, but needs both gro
   fc.assert(
     fc.property(anyDesign, groups, groups, (design, own, wanted) => {
       const tags = [...own.areas.map((name) => `area/${name}`), ...own.features.map((name) => `feature/${name}`)];
-      expect(matchesDesign({ ...design, tags }, { ...EVERY_DESIGN, ...wanted })).toBe(
+      expect(matchesDesign({ ...design, tags }, null, { ...EVERY_DESIGN, ...wanted })).toBe(
         fits(own.areas, wanted.areas) && fits(own.features, wanted.features),
       );
     }),
@@ -296,7 +297,7 @@ it('finds a design by any chosen area and any chosen feature, but needs both gro
 it('keeps a chosen value among the choices when no listed design has it', () => {
   const chosen = { ...EVERY_DESIGN, manager: 'manager:Gone', areas: ['gone'] };
   expect(tagChoices(INITIAL_DESIGNS, 'areas', chosen)).toEqual(['data', 'gone', 'infra', 'ui']);
-  expect(managerOptions(INITIAL_DESIGNS, chosen.manager).map(({ label }) => label)).toContain('Gone');
+  expect(managerOptions(['First', null], chosen.manager).map(({ label }) => label)).toContain('Gone');
 });
 
 it('lists the newest first', () => {
@@ -314,7 +315,7 @@ it('lists the same designs when every area is chosen as when none is, and keeps 
     fc.property(fc.uniqueArray(fc.constantFrom(...all)), (areas) => {
       const applied = withoutFullGroups({ ...EVERY_DESIGN, areas }, INITIAL_DESIGNS);
       expect(applied.areas).toEqual(areas.length === all.length ? [] : areas);
-      if (areas.length === all.length) expect(INITIAL_DESIGNS.every((design) => matchesDesign(design, applied))).toBe(true);
+      if (areas.length === all.length) expect(INITIAL_DESIGNS.every((design) => matchesDesign(design, null, applied))).toBe(true);
     }),
   );
 });

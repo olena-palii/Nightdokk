@@ -154,4 +154,25 @@ describe('useApiRunDetails', () => {
     rerender('a');
     expect(result.current.load).toMatchObject({ phase: 'found', run: { id: 'a' } });
   });
+
+  it('calls a run missing when its address holds no id', async () => {
+    vi.spyOn(api, 'run').mockRejectedValue(new ApiError(422, 'Input should be a valid UUID'));
+    const { result } = openRun('nothing');
+    await seconds(0);
+    expect(result.current.load).toEqual({ phase: 'missing' });
+  });
+
+  it('stops asking while its page is hidden, and keeps what it knows', async () => {
+    const read = vi.spyOn(api, 'run').mockResolvedValue(run('a'));
+    const { result, rerender } = renderHook((shown: boolean) => useApiRunDetails('a', shown), { initialProps: true });
+    await seconds(0);
+    const before = read.mock.calls.length;
+    rerender(false);
+    await seconds(30);
+    expect(read).toHaveBeenCalledTimes(before);
+    expect(result.current.load).toMatchObject({ phase: 'found', run: { id: 'a' } });
+    rerender(true);
+    await seconds(0);
+    expect(read).toHaveBeenCalledTimes(before + 1);
+  });
 });

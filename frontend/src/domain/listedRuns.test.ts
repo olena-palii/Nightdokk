@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { finishDay, listedSignal, listedStages, listedStatus, runsOnTab, secondsSoFar } from './listedRuns';
+import { finishDay, listedSignal, listedStages, listedStatus, listedTrouble, runsOnTab, secondsSoFar } from './listedRuns';
 import type { ListedReason, ListedRun } from './orchestratorRuns';
+import type { RunStep } from './runDetails';
 
 const base: ListedRun = {
   id: '4f1c2ad8-0000-4000-8000-000000000001',
@@ -61,6 +62,40 @@ describe('the status of a listed run', () => {
     expect(listedStatus(run({ state: 'paused_limit', reason: { kind: 'retrying', resume_at, error: 'no answer' } })).text).toBe(
       'Will try again: no answer',
     );
+  });
+});
+
+describe('the trouble of an opened run', () => {
+  const step = (id: string, step_id: string, error: string | null) =>
+    ({ id, step_id, state: 'failed', reason: { kind: 'session_failed', error } }) as RunStep;
+
+  it('adds the last error of the step that failed', () => {
+    const reason: ListedReason = { kind: 'retries_exhausted', step_id: 'plan' };
+    const steps = [step('1', 'plan', 'first'), step('2', 'plan', 'no space left'), step('3', 'review', 'other')];
+    expect(listedTrouble(run({ state: 'failed', reason }), steps)).toEqual({
+      tone: 'danger',
+      text: 'Step plan failed after its retries: no space left',
+    });
+    expect(listedTrouble(run({ state: 'failed', reason }), [step('1', 'plan', null)])?.text).toBe('Step plan failed after its retries');
+  });
+
+  it.each([
+    [{ kind: 'launch_failed', step_id: 'plan', error: 'disk full' }, 'Step plan could not start: disk full'],
+    [
+      { kind: 'branch_fetch_failed', step_id: 'plan', error: 'cannot fast-forward' },
+      'Step plan finished, but its commits could not be fetched: cannot fast-forward',
+    ],
+    [{ kind: 'rounds_exhausted', step_id: 'plan', rounds: 5, cause: 'checks' }, 'Step plan still failed its checks after 5 rounds'],
+  ] as const)('adds no error of an earlier attempt to %o', (reason, text) => {
+    expect(listedTrouble(run({ state: 'failed', reason }), [step('1', 'plan', 'container lost')])?.text).toBe(text);
+  });
+
+  it('says when a paused run goes on', () => {
+    const reason: ListedReason = { kind: 'usage_limit', resume_at: '2026-12-01T09:00:00Z' };
+    expect(listedTrouble(run({ state: 'paused_limit', reason }), [])).toEqual({
+      tone: 'quiet',
+      text: expect.stringMatching(/^Waits for a usage limit to reset\. Resumes 1 Dec/) as string,
+    });
   });
 });
 

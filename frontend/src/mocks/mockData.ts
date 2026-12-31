@@ -115,6 +115,7 @@ const STORIES: readonly Parameters<typeof newTicket>[0][] = [
   { id: "st-2", key: "GC-4", boardId: "brd-2", title: "Multi-currency Validation" },
   { id: "st-8", key: "OA-2", boardId: "brd-5", title: "Notification Chimes" },
   { id: "st-9", key: "ND-32", boardId: "brd-4", title: "Secondary Buttons" },
+  { id: "st-11", key: "GC-2", boardId: "brd-arch-2", title: "Import the Same File Twice", work: { kind: "human", column: "done" } },
   RELEASE_STORY,
 ];
 
@@ -174,8 +175,8 @@ const STORY_TASKS: readonly Omit<BoardTask, "boardId">[] = [
 ];
 
 const CSV_PARSER_TASKS: readonly BoardTask[] = [
-  { id: "tsk-121", key: "GC-17", boardId: "brd-arch-2", parentId: null, title: "Make the transfer import idempotent", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-061" } },
-  { id: "tsk-122", key: "GC-18", boardId: "brd-arch-2", parentId: null, title: "Store amounts in minor units", priority: "P1", waitsFor: ["tsk-121"], work: { kind: "agent", runId: "run-064" } },
+  { id: "tsk-121", key: "GC-17", boardId: "brd-arch-2", parentId: "st-11", title: "Make the transfer import idempotent", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-061" } },
+  { id: "tsk-122", key: "GC-18", boardId: "brd-arch-2", parentId: "st-11", title: "Store amounts in minor units", priority: "P1", waitsFor: ["tsk-121"], work: { kind: "agent", runId: "run-064" } },
 ];
 
 const BOARD_OF_STORY = new Map(INITIAL_STORIES.map(({ id, boardId }) => [id, boardId]));
