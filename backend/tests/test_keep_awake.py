@@ -1,6 +1,8 @@
 import itertools
 import os
+import sqlite3
 import subprocess
+from contextlib import AbstractContextManager
 from datetime import UTC, datetime
 
 import pytest
@@ -41,6 +43,26 @@ def test_the_computer_may_sleep_while_podman_does_not_answer(
     held: list[bool] = []
     KeepAwake(SqliteSessionRepository(database), node, held.append).tick()
     assert held == [False]
+
+
+def test_one_snapshot_of_the_database_decides(
+    stored_session: tuple[Database, Session], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    database, _ = stored_session
+    opened: list[None] = []
+    connect = database.connect
+
+    def counted() -> AbstractContextManager[sqlite3.Connection]:
+        opened.append(None)
+        return connect()
+
+    monkeypatch.setattr(database, "connect", counted)
+    KeepAwake(SqliteSessionRepository(database), NodeWatch(FakeExecutionNode()), _ignore).tick()
+    assert len(opened) == 1
+
+
+def _ignore(awake: bool) -> None:
+    pass
 
 
 class _Process:

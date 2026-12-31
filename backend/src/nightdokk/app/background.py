@@ -9,7 +9,6 @@ from nightdokk.app.limits import LimitScheduler
 from nightdokk.app.node_watch import NodeWatch
 from nightdokk.app.stopping import StoppingError
 from nightdokk.core.ports import ClockPort, NodeUnavailableError, SessionRepositoryPort
-from nightdokk.core.state_machine import WORKING_STATES
 
 _logger = logging.getLogger(__name__)
 _QUOTA_REFRESH = timedelta(minutes=1)
@@ -44,8 +43,7 @@ class KeepAwake:
         self._hold = hold
 
     def tick(self) -> None:
-        working = any(self._sessions.list_sessions(state=state) for state in WORKING_STATES)
-        self._hold(working and not self._node.down)
+        self._hold(self._sessions.has_working_session() and not self._node.down)
 
 
 @dataclass(frozen=True)

@@ -230,6 +230,8 @@ class SessionRepositoryPort(Protocol):
 
     def list_unfetched_sessions(self) -> list[Session]: ...
 
+    def has_working_session(self) -> bool: ...
+
 
 class EventRepositoryPort(Protocol):
     def append_event(
