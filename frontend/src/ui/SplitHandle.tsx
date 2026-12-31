@@ -39,10 +39,11 @@ export interface SplitHandleProps {
   measure: (handle: HTMLElement) => SplitRange;
   onChange: (share: number) => void;
   onReset: () => void;
+  bar?: 'middle' | 'edge';
   className?: string;
 }
 
-export function SplitHandle({ label, title, share, grows, measure, onChange, onReset, className }: SplitHandleProps) {
+export function SplitHandle({ label, title, share, grows, measure, onChange, onReset, bar = 'middle', className }: SplitHandleProps) {
   const sign = grows === 'left' ? -1 : 1;
   const resize = ({ min, max, whole }: SplitRange, size: number) => onChange(Math.min(Math.max(size, min), max) / whole);
 
@@ -79,7 +80,7 @@ export function SplitHandle({ label, title, share, grows, measure, onChange, onR
       onDoubleClick={onReset}
       onKeyDown={onKeyDown}
       className={cx('absolute inset-y-0 w-4 cursor-ew-resize touch-none text-text-muted hover:text-accent-text', focusRing, className)}>
-      <span className="sticky top-1/2 mx-auto block h-12 w-1 -translate-y-1/2 bg-current" />
+      <span className={cx('sticky top-1/2 block h-12 w-1 -translate-y-1/2 bg-current', bar === 'middle' && 'mx-auto')} />
     </div>
   );
 }
