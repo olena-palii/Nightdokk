@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { isClosed, type Design } from '@/domain/designs';
+import type { Design } from '@/domain/designs';
 import { currentVersion, textOf } from '@/domain/designText';
 import { ClosingNote } from '@/features/design-steps/ClosingNote';
 import { DesignSteps } from '@/features/design-steps/DesignSteps';
@@ -11,8 +11,7 @@ import { DesignHistory } from '@/features/status-history/DesignHistory';
 import { BackRow, PageHeader, Panel, Tabs } from '@/ui';
 import { ApprovalPanel } from './ApprovalPanel';
 import { DesignFacts } from './DesignFacts';
-import { DesignManagerField } from './DesignManagerField';
-import { DesignPlaceField } from './DesignPlaceField';
+import { DesignStory } from './DesignStory';
 import { PlanTab } from './PlanTab';
 
 interface DesignPageProps {
@@ -37,8 +36,7 @@ export function DesignPage({ design, place, backLabel, onBack }: DesignPageProps
       <BackRow destination={backLabel} onBack={onBack} />
       <PageHeader title={design.title} />
       <DesignFacts design={design} />
-      <DesignManagerField key={`manager-${String(isClosed(design))}`} design={design} />
-      <DesignPlaceField key={isClosed(design) ? 'closed' : 'open'} design={design} />
+      <DesignStory design={design} />
       <DesignSteps design={design} onTalk={() => setTalking(true)} />
       <DesignTalk design={design} open={talking} onOpenChange={setTalking} />
       <ApprovalPanel design={design} onCompare={showChanges} />

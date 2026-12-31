@@ -5,6 +5,7 @@ export interface OrchestratorRunsStore {
   connection: Connection;
   answered: boolean;
   runs: readonly ListedRun[];
+  readAgain: () => void;
   start: (task: string, tags: readonly string[]) => Promise<void>;
 }
 
