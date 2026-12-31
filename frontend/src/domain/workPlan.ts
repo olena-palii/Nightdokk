@@ -1,9 +1,7 @@
 import { comparePriority } from './priority';
-import { groupByDay } from './runDays';
 import { isStartColumn } from './tasks';
 import type { TicketBook } from './ticketBook';
 import { isWontDo } from './tickets';
-import { dayOf } from './today';
 import type { BoardColumn, StatusChange, Ticket } from './types';
 
 export interface DoneTicket {
@@ -12,7 +10,7 @@ export interface DoneTicket {
 }
 
 export interface WorkPlan {
-  done: readonly { day: string; items: readonly DoneTicket[] }[];
+  done: readonly DoneTicket[];
   inProgress: readonly Ticket[];
   canStart: readonly Ticket[];
   next: readonly (readonly Ticket[])[];
@@ -69,7 +67,7 @@ export function workPlan(
   const waiting = inColumns('backlog');
   const numbers = [...new Set(waiting.map(({ id }) => steps.get(id) ?? NEVER))].filter((step) => step !== NEVER).sort((a, b) => a - b);
   return {
-    done: groupByDay([...done].sort(latestFirst), ({ change }) => dayOf(change.at)),
+    done: [...done].sort(latestFirst),
     inProgress: inColumns('doing', 'review'),
     canStart: inColumns('ready'),
     next: numbers.map((number) => waiting.filter(({ id }) => steps.get(id) === number)),

@@ -165,6 +165,7 @@ describe('links to a design', () => {
 
   it('lists the points of a design that have no task, and the tasks whose line changed', () => {
     open('#/designs/note-28');
+    openTab(/^Plan$/);
     const uncovered = screen.getByRole('region', { name: 'Points without a task' });
     expect(uncovered).toHaveTextContent('The page works on a phone');
     expect(uncovered).not.toHaveTextContent('Totals match');
@@ -193,21 +194,20 @@ it('links designs that mention each other, both ways', () => {
 const region = (name: string) => screen.getByRole('region', { name });
 const titles = () => screen.getAllByRole('heading', { level: 2 }).map((title) => title.textContent);
 
-it('reads as one document that ends with the criteria, and then shows the plan', () => {
+it('reads as one document that ends with the criteria, and shows the plan on its own tab', () => {
   open('#/designs/note-34');
-  expect(titles()).toEqual([
-    'Not approved yet',
-    'Goal',
-    'Design',
-    'Guarantees',
-    'Out of scope',
-    'Accepted limits',
-    'Acceptance criteria',
-    'In progress',
-    'Can start',
-  ]);
+  expect(titles()).toEqual(['Not approved yet', 'Goal', 'Design', 'Guarantees', 'Out of scope', 'Accepted limits', 'Acceptance criteria']);
   expect(within(region('Design')).getByRole('slider', { name: 'Folders, before and after' })).toBeVisible();
+  openTab(/^Plan$/);
+  expect(titles()).toEqual(['Not approved yet', 'In progress', 'Can start', 'Done']);
   expect(within(region('Can start')).getByRole('row', { name: /ND-27/ })).toBeVisible();
+  expect(screen.queryByRole('article', { name: 'Text of the design' })).not.toBeInTheDocument();
+});
+
+it('says that a design without tickets has no plan yet', () => {
+  open('#/designs/note-43');
+  openTab(/^Plan$/);
+  expect(screen.getByText('No plan yet.')).toBeVisible();
 });
 
 describe('approval', () => {
@@ -447,9 +447,9 @@ describe('the proofs of a design', () => {
     const card = within(region('Mixed currencies'));
     fireEvent.click(card.getByRole('button', { name: 'Accept proof-5' }));
     expect(card.getByText('Proven')).toBeVisible();
-    expect(screen.queryByRole('row', { name: /GC-5/ })).not.toBeInTheDocument();
-    click(/^Show \d+ done$/);
+    openTab(/^Plan$/);
     expect(row('GC-5').getByRole('img', { name: 'Done' })).toBeVisible();
+    expect(region('In progress')).not.toHaveTextContent('GC-5');
   });
 
   it('does not merge a run with a conflict', () => {
@@ -458,6 +458,7 @@ describe('the proofs of a design', () => {
     expect(card.getByRole('slider', { name: 'Transfers, before and after' })).toBeVisible();
     expect(card.getByText('run-115 has a conflict')).toBeVisible();
     expect(card.queryByRole('button', { name: 'Accept proof-1' })).not.toBeInTheDocument();
+    openTab(/^Plan$/);
     expect(row('GC-8').getByRole('img', { name: 'Needs you' })).toBeVisible();
   });
 
@@ -489,7 +490,6 @@ describe('the proofs of a design', () => {
     click('Accept proof-3');
     tell('It is done');
     expect(region('What turned out differently')).toHaveTextContent('The run asked what counts as long');
-    expect(titles().at(-1)).toMatch(/^Next, step/);
 
     tell('We forgot the colours');
     expect(screen.queryByRole('region', { name: 'What turned out differently' })).not.toBeInTheDocument();

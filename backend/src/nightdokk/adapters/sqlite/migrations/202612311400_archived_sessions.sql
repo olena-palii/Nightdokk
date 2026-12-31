@@ -22,5 +22,5 @@ WHERE state IN ('completed', 'failed', 'cancelled')
   AND NOT EXISTS (
       SELECT 1 FROM orchestrator_runs AS r
       WHERE r.id = sessions.orchestrator_run_id
-        AND r.state IN ('queued', 'running', 'waiting_input', 'paused_limit')
+        AND r.state NOT IN ('completed', 'cancelled')
   );
