@@ -10,14 +10,14 @@ const document = (texts: Texts): string =>
 
 const list = (...items: readonly string[]): string => items.map((item) => `- ${item}`).join("\n");
 
-type Seed = Pick<Design, "id" | "title" | "status" | "projectId" | "createdAt"> & Partial<Design> & { text: string };
+type Seed = Pick<Design, "id" | "title" | "status" | "projectId" | "createdAt"> & Partial<Design> & { text: string; manager?: string };
 
-const design = ({ text, ...seed }: Seed): Design => ({
-  manager: null,
+const design = ({ text, manager, ...seed }: Seed): Design => ({
+  managers: manager ? [{ manager, from: seed.createdAt, to: null }] : [],
   place: null,
   tags: [],
   workedAt: null,
-  versions: [{ text, author: seed.manager ?? "You", reason: seed.status === "idea" ? "The idea" : "The first text", at: seed.createdAt }],
+  versions: [{ text, author: manager ?? "You", reason: seed.status === "idea" ? "The idea" : "The first text", at: seed.createdAt }],
   approvals: [],
   proofs: [],
   images: [],
@@ -95,7 +95,8 @@ const DESIGNS: readonly Design[] = [
     closing: { at: "2026-12-06 09:30", text: "The page in the browser already does everything I need on the phone." },
   }),
   design({
-    id: "note-23", title: "Import a statement twice without duplicates", status: "implemented", place: { kind: "board", id: "brd-arch-2" }, projectId: "grand-capital", manager: "Statement import",
+    id: "note-23", title: "Import a statement twice without duplicates", status: "implemented", place: { kind: "board", id: "brd-arch-2" }, projectId: "grand-capital", manager: "CSV parser",
+    managers: [{ manager: "CSV parser", from: "2026-11-21 11:00", to: "2026-12-04 09:00" }, { manager: "Statement import", from: "2026-12-04 09:00", to: null }],
     tags: ["area/data", "feature/statements"], createdAt: "2026-11-21 11:00",
     text: document({
       Goal: "I can import the same file again and nothing doubles.",

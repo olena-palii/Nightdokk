@@ -1,4 +1,4 @@
-import { isClosed, type Design } from '@/domain/designs';
+import { isClosed, managerOf, type Design } from '@/domain/designs';
 import { STATUS_LABELS } from '@/features/design-parts/labels';
 import { useChatLog } from '@/features/manager-chat/useChatLog';
 import { useChatsStore } from '@/store/chats';
@@ -19,14 +19,15 @@ const KEEP = { label: 'Keep it', prompt: 'Keep it' };
 
 export function DesignTalk({ design, open, onOpenChange }: DesignTalkProps) {
   const { write, moveTo } = useDesignsStore();
-  const title = design.manager ?? design.title;
-  const lead = useManagersStore().managers.find(({ name }) => name === design.manager);
+  const manager = managerOf(design);
+  const title = manager ?? design.title;
+  const lead = useManagersStore().managers.find(({ name }) => name === manager);
   const thread = `design:${design.id}`;
   const lastReply = useChatsStore().managerChatThreads[thread]?.at(-1)?.text;
   const { messages, send } = useChatLog(thread, (prompt) =>
     designReply(prompt, {
       design,
-      manager: design.manager ?? MANAGER,
+      manager: manager ?? MANAGER,
       lastReply,
       write: (version) => write(design.id, version),
       moveTo: (status, text) => moveTo(design.id, status, text),

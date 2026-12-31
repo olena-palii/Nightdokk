@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { updatedAt, type Design } from '@/domain/designs';
+import { managerOf, updatedAt, type Design } from '@/domain/designs';
 import { formatRoute } from '@/domain/route';
 import { groupByDay } from '@/domain/runDays';
 import { ApprovalNote } from '@/features/design-parts/ApprovalNote';
@@ -52,12 +52,16 @@ const COLUMNS: readonly Column[] = [
     id: 'manager',
     label: 'Manager',
     width: 'w-44',
-    cell: ({ manager }) =>
-      manager && (
-        <span title={manager} className="block truncate text-style-caption">
-          {manager}
-        </span>
-      ),
+    cell: (design) => {
+      const manager = managerOf(design);
+      return (
+        manager && (
+          <span title={manager} className="block truncate text-style-caption">
+            {manager}
+          </span>
+        )
+      );
+    },
   },
   {
     id: 'time',

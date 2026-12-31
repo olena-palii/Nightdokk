@@ -10,6 +10,7 @@ import {
   EVERY_DESIGN,
   isClosed,
   managerOptions,
+  managerOf,
   matchesDesign,
   mentionedIn,
   moveDesign,
@@ -274,7 +275,7 @@ it('puts every design under exactly one status and one manager filter', () => {
     fc.property(anyDesign, (design) => {
       expect(designStatuses.filter((status) => matchesDesign(design, { ...EVERY_DESIGN, status }))).toEqual([design.status]);
       const managers = managerOptions(INITIAL_DESIGNS).filter(({ value }) => matchesDesign(design, { ...EVERY_DESIGN, manager: value }));
-      expect(managers.map(({ label }) => label)).toEqual(['Any manager', design.manager ?? 'No manager']);
+      expect(managers.map(({ label }) => label)).toEqual(['Any manager', managerOf(design) ?? 'No manager']);
     }),
   );
 });
