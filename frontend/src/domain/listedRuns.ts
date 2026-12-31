@@ -1,7 +1,9 @@
 import { formatMoment } from './format';
 import { RUN_STAGE_LABELS, RUN_STAGES, STATE_LABEL, type ListedReason, type ListedRun, type ListedState } from './orchestratorRuns';
 import { OWNER_MOVE_LABELS } from './ownerMove';
+import type { RunStep } from './runDetails';
 import type { AgentTab } from './route';
+import type { RunTrouble } from './runTrouble';
 import { STAGE_STATES, type StageBoxState } from './stages';
 
 export type ListedTab = Exclude<AgentTab, 'ready'>;
@@ -119,6 +121,20 @@ const HELD_UP: Partial<Record<ListedReason['kind'], string>> = {
 export function listedStatus(run: ListedRun): ListedStatus {
   const heldUp = run.reason && listedTab(run) !== 'done' ? HELD_UP[run.reason.kind] : undefined;
   return heldUp === undefined ? STATUS_OF[run.state](run) : { lead: null, text: heldUp };
+}
+
+function stoppedText({ steps, reason }: { steps: readonly RunStep[]; reason: ListedReason | null }): string {
+  const text = failureText(reason);
+  const ofStep = reason?.kind === 'step_failed' || reason?.kind === 'retries_exhausted' ? reason.step_id : null;
+  const failed = ofStep === null ? undefined : steps.filter((step) => step.step_id === ofStep).at(-1);
+  return failed?.reason?.kind === 'session_failed' && failed.reason.error ? `${text}: ${failed.reason.error}` : text;
+}
+
+export function listedTrouble(run: ListedRun, steps: readonly RunStep[]): RunTrouble | null {
+  if (run.state === 'failed') return { tone: 'danger', text: stoppedText({ steps, reason: run.reason }) };
+  const { lead, text } = listedStatus(run);
+  if (shownState(run) === 'paused_limit') return { tone: 'quiet', text: lead === null ? text : `${text}. ${lead}` };
+  return run.state === 'waiting_input' ? { tone: 'attention', text } : null;
 }
 
 export function secondsSoFar({ started_at, finished_at }: Pick<ListedRun, 'started_at' | 'finished_at'>, now: number): number | null {

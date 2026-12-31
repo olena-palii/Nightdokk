@@ -96,6 +96,8 @@ export const backTransitions: Transition[] = [
   { from: 'agents/orchestrators', leave: exactButton('Setup'), to: 'stages', back: 'Agents' },
   { from: 'managers/run-reliability/overview', leave: link(/^A container sees only/), to: 'designs', back: 'Managers' },
   { from: 'designs/design-34', leave: link('Run reliability'), to: 'managers', back: 'Designs' },
+  { from: 'designs/design-34', leave: link(/^ND-25/), to: 'task', back: 'Designs' },
+  { from: 'task/st-4', leave: link(/^design-31/), to: 'designs', back: 'Task' },
   { from: 'managers', leave: exactButton('Setup'), to: 'manager-setup', back: 'Managers' },
   { from: 'managers/run-reliability/settings', leave: link('Feature lead'), to: 'manager-setup', back: 'Managers' },
   { from: 'managers/run-reliability/plan', leave: link('ND-26'), to: 'boards', back: 'Managers' },

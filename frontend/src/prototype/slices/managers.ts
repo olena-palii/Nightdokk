@@ -10,7 +10,6 @@ import {
 } from '@/domain/managers';
 import { emojiFor } from '@/domain/emojis';
 import { leadRefusal } from '@/domain/managerBoards';
-import { renameManager } from '@/domain/managerDesigns';
 import { patchById, updateById } from '@/domain/lists';
 import { newId } from '@/domain/newId';
 import { TODAY } from '@/domain/today';
@@ -18,7 +17,7 @@ import { DEFAULT_MANAGER_PROFILE, MANAGER_PROFILES, RUN_ADVICE } from '@/mocks/m
 import { INITIAL_MANAGERS } from '@/mocks/managers';
 import type { Board } from '@/domain/types';
 import type { ManagersStore, NewManager } from '@/store/managers';
-import { managerById, useMockArchive, type ArchiveSources } from './archive';
+import { useMockArchive, type ArchiveSources } from './archive';
 
 const logged = (entry: Pick<LogEntry, 'by' | 'kind' | 'what' | 'result'>): LogEntry => ({
   id: newId(),
@@ -57,9 +56,9 @@ function withGoal(manager: Manager, goal: string): Manager {
   return { ...manager, goal, log: [...manager.log, entry] };
 }
 
-type ManagerSources = Pick<ArchiveSources, 'setBoards' | 'changeDesigns'> & { boards: readonly Board[] };
+type ManagerSources = Pick<ArchiveSources, 'setBoards'> & { boards: readonly Board[] };
 
-export function useMockManagers({ boards, setBoards, changeDesigns }: ManagerSources) {
+export function useMockManagers({ boards, setBoards }: ManagerSources) {
   const [managers, setManagers] = useState<readonly Manager[]>(() =>
     INITIAL_MANAGERS.map((manager) => withOwnModel(manager, MANAGER_PROFILES)),
   );
@@ -71,7 +70,7 @@ export function useMockManagers({ boards, setBoards, changeDesigns }: ManagerSou
   const chosen = active.find(({ id }) => id === chosenId) ?? active[0];
   if (!chosen) throw new Error('The last manager cannot be archived');
   if (chosen.id !== chosenId) setChosenId(chosen.id);
-  const archive = useMockArchive({ managers, setManagers, setBoards, changeDesigns });
+  const archive = useMockArchive({ managers, setManagers, setBoards });
   const store = useMemo<ManagersStore>(
     () => ({
       managers,
@@ -92,11 +91,7 @@ export function useMockManagers({ boards, setBoards, changeDesigns }: ManagerSou
         setChosenId(manager.id);
         return manager.id;
       },
-      renameManager: (id, name) => {
-        const renamed = managerById(managers, id);
-        changeDesigns((designs) => renameManager(designs, renamed.name, name));
-        setManagers((current) => patchById(current, id, { name }));
-      },
+      renameManager: (id, name) => setManagers((current) => patchById(current, id, { name })),
       changeEmoji: (id, emoji) => setManagers((current) => patchById(current, id, { emoji })),
       changeSettings: (id, patch) =>
         setManagers((current) => updateById(current, id, (manager) => ({ ...manager, overrides: { ...manager.overrides, ...patch } }))),
@@ -126,7 +121,7 @@ export function useMockManagers({ boards, setBoards, changeDesigns }: ManagerSou
           })),
         ),
     }),
-    [boards, managers, profiles, chosen, chatOpen, language, archive, changeDesigns],
+    [boards, managers, profiles, chosen, chatOpen, language, archive],
   );
   return { store, boardArchive: archive.ofBoards };
 }

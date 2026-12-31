@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { designStatuses, isClosed, managerOf } from '@/domain/designs';
-import { designOfTicket } from '@/domain/designPlaces';
+import { designStatuses, isClosed } from '@/domain/designs';
+import { designOfTicket } from '@/domain/designStories';
 import { runIdsOf } from '@/domain/tasks';
 import { changesSinceApproval, criteriaOf, designSections, sectionsOf, textOf } from '@/domain/designText';
 import { INITIAL_DESIGNS, LAST_DESIGN_NUMBER } from './designs';
@@ -8,9 +8,9 @@ import { INITIAL_NOTES, INITIAL_TASKS, INITIAL_TICKETS } from './mockData';
 
 const repeated = (ids: readonly string[]) => ids.filter((id, index) => ids.indexOf(id) !== index);
 
-it('shows every status, a design without a manager, and one that changed after its approval', () => {
+it('shows every status, an open design without a story, and one that changed after its approval', () => {
   expect(new Set(INITIAL_DESIGNS.map(({ status }) => status))).toEqual(new Set(designStatuses));
-  expect(INITIAL_DESIGNS.some((design) => managerOf(design) === null && !isClosed(design))).toBe(true);
+  expect(INITIAL_DESIGNS.some((design) => design.status === 'design' && design.storyId === null && !isClosed(design))).toBe(true);
   expect(INITIAL_DESIGNS.some((design) => changesSinceApproval(design).length > 0)).toBe(true);
 });
 

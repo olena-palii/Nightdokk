@@ -1,0 +1,194 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '@/App';
+import { api } from '@/api/client';
+
+type Run = Awaited<ReturnType<typeof api.run>>;
+type Session = Awaited<ReturnType<typeof api.session>>;
+
+const usage = { input_tokens: 80_000, output_tokens: 10_000 };
+const run = (id: string, title: string, fields: object = {}) =>
+  ({
+    id,
+    title,
+    kind: 'workflow',
+    state: 'running',
+    stage: 'work',
+    reason: null,
+    approval: null,
+    question: null,
+    current_step_id: 'implement',
+    usage,
+    tags: ['login'],
+    session_ids: ['step-1'],
+    steps: [{ session_id: 'step-1', usage, models: ['claude-opus-5-6'] }],
+    created_at: '2026-12-05T11:00:00Z',
+    started_at: '2026-12-05T11:00:00Z',
+    finished_at: null,
+    updated_at: '2026-12-05T11:00:00Z',
+    ...fields,
+  }) as unknown as Run;
+
+const question = { session_id: 'step-1', id: 7, prompt: 'Which file?\nA) The first\nB) The second' };
+const asking = run('aaaaaaaa-1', 'Fix the login', { state: 'waiting_input', question });
+const waiting = run('bbbbbbbb-2', 'Add a map', { state: 'waiting_input', stage: 'agent_review', approval: { session_id: 'step-1' } });
+const broken = run('cccccccc-3', 'Export the numbers', { state: 'failed', reason: { kind: 'step_failed', step_id: 'implement' } });
+const step = {
+  id: 'step-1',
+  title: 'Implement',
+  agent: 'coder',
+  state: 'completed',
+  orchestrator: { step_id: 'implement' },
+  started_at: '2026-12-05T11:00:00Z',
+  finished_at: '2026-12-05T11:12:00Z',
+  error_message: null,
+  cancelling: false,
+  paused_limit: null,
+};
+
+let runs: Run[];
+const settle = () => act(() => vi.advanceTimersByTimeAsync(0));
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: new Date('2026-12-05T12:00:00Z') });
+  vi.stubGlobal('fetch', () => new Promise(() => undefined));
+  runs = [asking, waiting, broken];
+  vi.spyOn(api, 'runs').mockImplementation(() => Promise.resolve(runs));
+  vi.spyOn(api, 'run').mockImplementation((id) => Promise.resolve(runs.find((item) => item.id === id) as Run));
+  vi.spyOn(api, 'session').mockResolvedValue(step as unknown as Session);
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  window.innerWidth = 1440;
+});
+
+async function open(hash: string) {
+  window.location.hash = hash;
+  render(<App />);
+  await settle();
+  await settle();
+}
+const press = async (name: string | RegExp) => {
+  fireEvent.click(screen.getByRole('button', { name }));
+  await settle();
+  await settle();
+};
+const change = (id: string, fields: object) => {
+  runs = runs.map((item) => (item.id === id ? { ...item, ...fields } : item));
+};
+const answerBox = () => screen.getByRole('textbox', { name: 'Reply to Fix the login' });
+
+describe('an opened run', () => {
+  it('approves the step it shows, and stays open when the run is done', async () => {
+    const approve = vi.spyOn(api, 'approve').mockImplementation(() => {
+      change(waiting.id, { state: 'completed', approval: null });
+      return Promise.resolve({} as Awaited<ReturnType<typeof api.approve>>);
+    });
+    await open('#/agents/requests');
+    await press('Add a map');
+    expect(screen.getByRole('region', { name: 'Decision' })).toHaveTextContent('Step implement waits for your approval');
+    await press('Approve');
+    expect(approve).toHaveBeenCalledExactlyOnceWith(waiting.id, 'step-1');
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Run status' })).toHaveTextContent('Done');
+    expect(screen.getByRole('tab', { name: /Requests/ })).toHaveTextContent('2');
+  });
+
+  it('says why an approval was refused, and lets you try again', async () => {
+    vi.spyOn(api, 'approve').mockRejectedValue(new Error('The run moved on'));
+    await open(`#/agents/requests/${waiting.id}/overview`);
+    await press('Approve');
+    expect(screen.getByRole('region', { name: 'Decision' })).toHaveTextContent('Approving failed: The run moved on');
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
+  });
+
+  it.each([
+    ['waits for nothing any more', { state: 'running', approval: null }],
+    ['waits with a new attempt', { approval: { session_id: 'step-2', step_id: 'implement' } }],
+    ['asks a question now', { approval: null, question: { session_id: 'step-2', id: 9, prompt: 'Which color?' } }],
+  ])('still says why an approval was refused when the run %s', async (_case, fields) => {
+    vi.spyOn(api, 'approve').mockImplementation(() => {
+      change(waiting.id, fields);
+      return Promise.reject(new Error('The run moved on'));
+    });
+    await open(`#/agents/requests/${waiting.id}/overview`);
+    await press('Approve');
+    expect(screen.getByRole('region', { name: /^(Decision|Run note)$/ })).toHaveTextContent('Approving failed: The run moved on');
+  });
+
+  it.each([
+    ['is gone', null],
+    ['is another one', { session_id: 'step-1', id: 8, prompt: 'And the color?' }],
+  ])('still says why an answer was refused when the question %s', async (_case, question) => {
+    vi.spyOn(api, 'reply').mockImplementation(() => {
+      change(asking.id, { question });
+      return Promise.reject(new Error('This question is closed'));
+    });
+    await open(`#/agents/requests/${asking.id}/chat`);
+    fireEvent.change(answerBox(), { target: { value: 'The first one' } });
+    await press('Reply');
+    expect(screen.getByRole('region', { name: /^(Decision|Run note)$/ })).toHaveTextContent(
+      'The answer was not sent: This question is closed',
+    );
+  });
+
+  it('sends one approval, however often you press', async () => {
+    const approve = vi.spyOn(api, 'approve').mockReturnValue(new Promise(() => undefined));
+    await open(`#/agents/requests/${waiting.id}/overview`);
+    await press('Approve');
+    await press('Approve');
+    expect(approve).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers the question, and keeps the text when it was not sent', async () => {
+    const reply = vi.spyOn(api, 'reply').mockRejectedValueOnce(new Error('offline'));
+    await open('#/agents/requests');
+    await press('Fix the login');
+    await press(/The second/);
+    await press('Reply');
+    expect(screen.getByRole('alert')).toHaveTextContent('The answer was not sent: offline');
+    expect(answerBox()).toHaveValue('B) The second');
+    reply.mockImplementation(() => {
+      change(asking.id, { state: 'running', question: null });
+      return Promise.resolve({} as Awaited<ReturnType<typeof api.reply>>);
+    });
+    await press('Reply');
+    expect(reply).toHaveBeenLastCalledWith('step-1', 7, 'B) The second', []);
+    expect(screen.queryByRole('tab', { name: 'Chat' })).not.toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Run status' })).toHaveTextContent('Working');
+  });
+
+  it('keeps an unsent answer while you look at another tab or run', async () => {
+    await open(`#/agents/requests/${asking.id}/chat`);
+    fireEvent.change(answerBox(), { target: { value: 'The first one' } });
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+    await settle();
+    expect(screen.getByRole('region', { name: 'Run note' })).toHaveTextContent('The agent asks: Which file?');
+    await press('Add a map');
+    await press('Fix the login');
+    expect(answerBox()).toHaveValue('The first one');
+  });
+
+  it('shows why a step failed, and what each step took', async () => {
+    vi.mocked(api.session).mockResolvedValue({ ...step, state: 'failed', error_message: 'No space left' } as unknown as Session);
+    await open(`#/agents/requests/${broken.id}/effort`);
+    expect(screen.getByRole('note', { name: 'Run failure' })).toHaveTextContent('Step implement failed: No space left');
+    const row = within(screen.getByRole('region', { name: 'Step times' })).getByRole('listitem');
+    expect(row).toHaveTextContent('coder · claude-opus-5-6');
+    expect(row).toHaveTextContent('12m · 90k tokens');
+  });
+
+  it('opens on its own page in a small window, with the way back to the list', async () => {
+    window.innerWidth = 390;
+    await open('#/agents/requests');
+    await press('Add a map');
+    expect(window.location.hash).toBe(`#/run/${waiting.id}`);
+    expect(screen.getByRole('heading', { level: 1, name: 'Add a map' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Close run details' })).not.toBeInTheDocument();
+    vi.mocked(api.run).mockRejectedValue(new Error('offline'));
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(screen.getAllByRole('note', { name: 'Connection' }).at(-1)).toHaveTextContent('This is the last state it sent.');
+  });
+});

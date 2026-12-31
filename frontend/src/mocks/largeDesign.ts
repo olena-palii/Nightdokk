@@ -71,7 +71,7 @@ function fromFirst(...starts: string[]) {
 }
 
 export const MULTI_CURRENCY: Design = {
-  id: "design-28", title: "Import statements in several currencies", status: "in_progress", place: { kind: "ticket", id: "st-2" }, projectId: "grand-capital", managers: [{ manager: "Statement import", from: "2026-12-01 09:00", to: null }],
+  id: "design-28", title: "Import statements in several currencies", status: "in_progress", storyId: "st-2", projectId: "grand-capital",
   tags: ["area/data", "area/ui", "feature/statements"], createdAt: "2026-12-01 09:00", workedAt: "2026-12-13 12:00", images: [], pictures: {}, closing: null, history: [],
   versions: [
     { text: FIRST, author: "Statement import", reason: "The first text", at: "2026-12-01 09:00" },

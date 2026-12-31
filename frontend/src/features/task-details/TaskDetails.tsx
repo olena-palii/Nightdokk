@@ -1,13 +1,13 @@
 import { useState, type ReactNode } from 'react';
 import { formatRoute } from '@/domain/route';
 import { ticketProjectId } from '@/domain/tasks';
-import { DesignOf } from '@/features/design-parts/DesignLinks';
 import { TypePicker } from '@/features/ticket-type/TypePicker';
 import { useTicketType } from '@/features/ticket-type/useTicketType';
 import type { BoardTask } from '@/domain/types';
 import { ItemKey } from '@/features/item-keys/ItemKey';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
 import { TaskComments } from '@/features/task-comments/TaskComments';
+import { StoryDesign } from '@/features/story-design/StoryDesign';
 import { TaskDescription } from '@/features/task-description/TaskDescription';
 import { TaskFiles } from '@/features/task-files/TaskFiles';
 import { TaskRelations } from '@/features/task-relations/TaskRelations';
@@ -49,6 +49,7 @@ export function TaskDetails({ ticket, facts, onOpenTicket, onClose }: TaskDetail
     overview: () => (
       <>
         <TaskDescription ticket={ticket} />
+        <StoryDesign ticket={ticket} />
         <DesignPlaces ticket={ticket} />
         <TaskFiles ticket={ticket} />
       </>
@@ -72,7 +73,6 @@ export function TaskDetails({ ticket, facts, onOpenTicket, onClose }: TaskDetail
               <ItemKey value={ticket.key} />
             </span>
             <ProjectLabel projectId={ticketProjectId(ticket, boards)} />
-            <DesignOf taskIds={[ticket.id]} />
           </div>
           <div className="flex shrink-0 items-center gap-1">
             <Button variant="secondary" size="sm" onClick={openFullView}>
