@@ -88,7 +88,6 @@ describe('managers', () => {
     expect(screen.queryByRole('button', { name: 'Accept proof-1' })).toBeNull();
     press('Accept proof-5');
     fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
-    press(/^Show \d+ done$/);
     const status = (ticket: string) =>
       within(within(details()).getByRole('row', { name: (name) => name.includes(ticket) })).queryByRole('img', { name: 'Done' });
     expect(status('GC-5')).toBeVisible();
@@ -453,9 +452,10 @@ it('plans the tickets of every board of the manager, and says why one cannot sta
   expect(part('Can start')).toHaveTextContent('ND-72');
   expect(part('Can start')).toHaveTextContent('up to 5 runs at once');
   expect(part('Next, step 1')).toHaveTextContent(/ND-8.*Waits for ND-7/);
-  expect(within(details()).queryByRole('region', { name: /^Done/ })).not.toBeInTheDocument();
-  fireEvent.click(within(details()).getByRole('button', { name: /^Show \d+ done$/ }));
-  expect(within(details()).getAllByRole('region', { name: /^Done: / }).length).toBeGreaterThan(1);
+  const done = within(part('Done'))
+    .getAllByRole('link', { name: /^ND-/ })
+    .map((link) => link.textContent);
+  expect(done).toEqual(['ND-5', 'ND-55', 'ND-10']);
 });
 
 it('marks a ticket whose run you cancelled, and puts each waiting ticket after the one it waits for', () => {
@@ -474,16 +474,17 @@ it('keeps in the old plan only what was closed before the board went away, and b
   const boards = () => within(screen.getByRole('region', { name: 'Boards' }));
   tab('Plan');
   expect(within(details()).getByRole('region', { name: 'Can start' })).toHaveTextContent('ND-11');
-  const done = within(details()).getByRole('button', { name: /^Show \d+ done$/ }).textContent;
+  const done = () => within(details()).getByRole('region', { name: 'Done' }).textContent;
+  const before = done();
   tab('Settings');
   fireEvent.click(boards().getByRole('button', { name: 'Stop leading ND-3' }));
   tab('Plan');
   expect(details()).not.toHaveTextContent('ND-11');
-  expect(within(details()).getByRole('button', { name: /^Show \d+ done$/ })).toHaveTextContent(done);
+  expect(done()).toBe(before);
   tab('Settings');
   fireEvent.change(boards().getByRole('textbox', { name: 'Key of a board' }), { target: { value: 'ND-3' } });
   fireEvent.click(boards().getByRole('button', { name: 'Add' }));
   tab('Plan');
   expect(within(details()).getByRole('region', { name: 'Can start' })).toHaveTextContent('ND-11');
-  expect(within(details()).getByRole('button', { name: /^Show \d+ done$/ })).toHaveTextContent(done);
+  expect(done()).toBe(before);
 });
