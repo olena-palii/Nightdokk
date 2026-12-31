@@ -1,14 +1,13 @@
 import { Fragment, useMemo, useState, type CSSProperties } from 'react';
 import type { BoardTask } from '@/domain/types';
 import { NEVER, plannedSteps } from '@/domain/workPlan';
-import { DependencyArrows, type Dependency } from '@/features/dependency-arrows/DependencyArrows';
-import { ItemKey } from '@/features/item-keys/ItemKey';
-import { TypeIcon } from '@/features/task-type/TypeIcon';
+import { DoneTasks } from '@/features/board-done/DoneTasks';
+import { DependencyArrows, type Dependency, type DependencyPaths } from '@/features/dependency-arrows/DependencyArrows';
 import { useTicketBook } from '@/features/ticket-book/useTicketBook';
 import { useBoardsStore } from '@/store/boards';
-import { Button, EmptyState, Panel, cx, focusRing } from '@/ui';
+import { Button, EmptyState, Panel, cx } from '@/ui';
 import { PlanCard, type PlanCardProps } from './PlanCard';
-import { buildStepPlan, pathTo, type PlanColumn, type PlanItem, type StepPlan } from './stepPlan';
+import { buildStepPlan, pathFrom, pathTo, type PlanColumn, type PlanItem, type StepPlan } from './stepPlan';
 
 const ofThisBoard = (cells: PlanColumn<PlanItem>['cells']) => cells.filter(({ item }) => !item.otherBoard).length;
 
@@ -27,40 +26,19 @@ function StepHeading({ label, count, row, column }: { label: string; count: numb
   );
 }
 
-function DoneTasks({ items }: { items: readonly PlanItem[] }) {
-  return (
-    <ul
-      aria-label="Done tasks"
-      className="grid gap-x-6 border-b border-divider px-4 py-2 @min-[40rem]:grid-cols-2 @min-[70rem]:grid-cols-3">
-      {items.map(({ task, onOpenDetails }) => (
-        <li key={task.id} className="flex min-h-9 min-w-0 items-center gap-1.5">
-          <TypeIcon type={task.type} />
-          <ItemKey value={task.key} />
-          <button
-            type="button"
-            title={task.title}
-            onClick={onOpenDetails}
-            className={cx('min-w-0 cursor-pointer truncate text-left text-style-body hover:underline', focusRing)}>
-            {task.title}
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 interface PathPick {
   picked: string | null;
-  path: ReadonlySet<string> | null;
-  waiting: ReadonlySet<string>;
+  paths: DependencyPaths | null;
+  linked: ReadonlySet<string>;
   choose: (taskId: string, toggles: boolean) => void;
   hover: (taskId: string | null) => void;
 }
 
-function lookOf(taskId: string, { picked, path }: PathPick): PlanCardProps['look'] {
+function lookOf(taskId: string, { picked, paths }: PathPick): PlanCardProps['look'] {
   if (taskId === picked) return 'picked';
-  if (path === null) return 'plain';
-  return path.has(taskId) ? 'on-path' : 'aside';
+  if (paths === null) return 'plain';
+  if (paths.before.has(taskId)) return 'before';
+  return paths.after.has(taskId) ? 'after' : 'aside';
 }
 
 interface StepProps {
@@ -83,7 +61,7 @@ function StepCells({
           key={item.task.id}
           item={item}
           style={place(rowOf(row), index + 1)}
-          hasPath={pick.waiting.has(item.task.id)}
+          hasPath={pick.linked.has(item.task.id)}
           look={lookOf(item.task.id, pick)}
           onPick={(toggles) => pick.choose(item.task.id, toggles)}
           onHover={(over) => pick.hover(over ? item.task.id : null)}
@@ -124,12 +102,13 @@ function Steps({ plan }: { plan: StepPlan<PlanItem> }) {
   const [hovered, hover] = useState<string | null>(null);
   const links = JSON.stringify(plan.links);
   const dependencies = useMemo(() => JSON.parse(links) as Dependency[], [links]);
-  const waiting = new Set(plan.links.map(({ to }) => to));
-  const picked = chosen !== null && waiting.has(chosen) ? chosen : null;
+  const linked = new Set(plan.links.flatMap(({ from, to }) => [from, to]));
+  const picked = chosen !== null && linked.has(chosen) ? chosen : null;
   const focused = picked ?? hovered;
-  const path = focused !== null && waiting.has(focused) ? pathTo(focused, plan.links) : null;
-  const choose = (taskId: string, toggles: boolean) => setChosen(waiting.has(taskId) && !(toggles && taskId === picked) ? taskId : null);
-  const pick: PathPick = { picked, path, waiting, choose, hover };
+  const paths =
+    focused !== null && linked.has(focused) ? { before: pathTo(focused, plan.links), after: pathFrom(focused, plan.links) } : null;
+  const choose = (taskId: string, toggles: boolean) => setChosen(linked.has(taskId) && !(toggles && taskId === picked) ? taskId : null);
+  const pick: PathPick = { picked, paths, linked, choose, hover };
   return (
     <div data-steps-scroll className="overflow-x-auto p-4 pt-2">
       <div
@@ -140,7 +119,7 @@ function Steps({ plan }: { plan: StepPlan<PlanItem> }) {
             <Step column={column} index={index} readyRow={plan.readyRow} pick={pick} />
           </Fragment>
         ))}
-        <DependencyArrows dependencies={dependencies} path={path} />
+        <DependencyArrows dependencies={dependencies} paths={paths} />
       </div>
     </div>
   );
@@ -171,7 +150,8 @@ export function BoardTimeline({ items, itemOf }: BoardTimelineProps) {
     <Panel as="section" aria-label="Timeline" className="overflow-x-clip">
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 border-b border-divider px-4 py-1">
         <p className="text-style-caption">
-          A task can start when every task it waits for is done. Point at a card to see the path to it, click to keep it.
+          A task can start when every task it waits for is done. Point at a card to see what it waits for and, in red, what waits for it.
+          Click to keep it.
         </p>
         {done.length > 0 ? (
           <Button size="sm" variant="ghost" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>

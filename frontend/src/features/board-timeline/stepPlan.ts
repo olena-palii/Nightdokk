@@ -8,6 +8,7 @@ export interface PlanItem {
   run: Run | null;
   column: BoardColumn;
   waitsFor: readonly string[];
+  blocksCount: number;
   otherBoard?: string;
   onOpenRun: (runId: string) => void;
   onOpenDetails: () => void;
@@ -92,8 +93,17 @@ export function buildStepPlan<T extends Placed>(
   return { columns, readyRow: now.length, links };
 }
 
-export function pathTo(id: string, links: StepPlan<unknown>['links']): ReadonlySet<string> {
+type Links = StepPlan<unknown>['links'];
+
+export function pathTo(id: string, links: Links): ReadonlySet<string> {
   const path = new Set([id]);
   for (const task of path) links.filter(({ to }) => to === task).forEach(({ from }) => path.add(from));
   return path;
+}
+
+export function pathFrom(id: string, links: Links): ReadonlySet<string> {
+  return pathTo(
+    id,
+    links.map(({ from, to, adjacent }) => ({ from: to, to: from, adjacent })),
+  );
 }

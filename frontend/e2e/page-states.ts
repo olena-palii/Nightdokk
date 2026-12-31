@@ -168,7 +168,7 @@ export const pageStates: PageState[] = [
     route: 'boards/brd-3',
     open: async (page: Page) => {
       await boardView('Timeline')(page);
-      await page.getByRole('button', { name: 'Path to ND-63' }).click();
+      await page.getByRole('button', { name: 'Paths of ND-63' }).click();
     },
   },
   { name: 'Boards, story details', route: 'boards', open: press(/^Modular Feature Architecture/) },

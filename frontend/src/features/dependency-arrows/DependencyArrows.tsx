@@ -1,5 +1,4 @@
 import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
-import { cx } from '@/ui';
 
 export interface Dependency {
   from: string;
@@ -62,6 +61,11 @@ function arrowPath(area: HTMLElement, { from, to, adjacent }: Dependency, lane: 
   return roundedPath([[startX, fromY], [turn, fromY], [turn, above], [tip - ENTRY_PX, above], [tip - ENTRY_PX, toY], finish]);
 }
 
+export interface DependencyPaths {
+  before: ReadonlySet<string>;
+  after: ReadonlySet<string>;
+}
+
 interface Arrow {
   id: string;
   path: string;
@@ -93,15 +97,26 @@ function ArrowHead({ id, className }: { id: string; className: string }) {
   );
 }
 
-export function DependencyArrows({
-  dependencies,
-  path: chosen,
-}: {
-  dependencies: readonly Dependency[];
-  path: ReadonlySet<string> | null;
-}) {
-  const head = useId();
-  const chosenHead = useId();
+type ArrowLook = 'plain' | 'before' | 'after' | 'aside';
+
+const HEADS = { plain: 'fill-text-muted', before: 'fill-highlight-border', after: 'fill-danger' };
+
+const LINES: Record<ArrowLook, { className: string; width: number; head: keyof typeof HEADS }> = {
+  plain: { className: 'stroke-text-muted', width: 1.25, head: 'plain' },
+  before: { className: 'stroke-highlight-border', width: 2, head: 'before' },
+  after: { className: 'stroke-danger', width: 2, head: 'after' },
+  aside: { className: 'stroke-text-muted opacity-20', width: 1.25, head: 'plain' },
+};
+
+function lookOf({ ends }: Arrow, paths: DependencyPaths | null): ArrowLook {
+  if (!paths) return 'plain';
+  if (ends.every((id) => paths.before.has(id))) return 'before';
+  return ends.every((id) => paths.after.has(id)) ? 'after' : 'aside';
+}
+
+export function DependencyArrows({ dependencies, paths }: { dependencies: readonly Dependency[]; paths: DependencyPaths | null }) {
+  const id = useId();
+  const headId = (head: keyof typeof HEADS) => `${id}-${head}`;
   const svg = useRef<SVGSVGElement>(null);
   const [arrows, setArrows] = useState<readonly Arrow[]>([]);
 
@@ -122,28 +137,28 @@ export function DependencyArrows({
     return () => observer.disconnect();
   }, [draw]);
 
-  const isChosen = ({ ends }: Arrow) => chosen !== null && ends.every((id) => chosen.has(id));
-  const drawn = [...arrows.filter((arrow) => !isChosen(arrow)), ...arrows.filter(isChosen)];
+  const looks = arrows.map((arrow) => ({ arrow, look: lookOf(arrow, paths) }));
+  const isOnPath = ({ look }: { look: ArrowLook }) => look === 'before' || look === 'after';
+  const drawn = [...looks.filter((item) => !isOnPath(item)), ...looks.filter(isOnPath)];
 
   return (
     <svg ref={svg} aria-hidden className="pointer-events-none absolute inset-0 hidden h-full w-full @min-[40rem]:block">
       <defs>
-        <ArrowHead id={head} className="fill-text-muted" />
-        <ArrowHead id={chosenHead} className="fill-highlight-border" />
+        {(['plain', 'before', 'after'] as const).map((head) => (
+          <ArrowHead key={head} id={headId(head)} className={HEADS[head]} />
+        ))}
       </defs>
-      {drawn.map((arrow) => {
-        const onPath = isChosen(arrow);
-        return (
-          <path
-            key={arrow.id}
-            d={arrow.path}
-            fill="none"
-            strokeWidth={onPath ? 2 : 1.25}
-            markerEnd={`url(#${onPath ? chosenHead : head})`}
-            className={cx(onPath ? 'stroke-highlight-border' : 'stroke-text-muted', chosen !== null && !onPath && 'opacity-20')}
-          />
-        );
-      })}
+      {drawn.map(({ arrow, look }) => (
+        <path
+          key={arrow.id}
+          d={arrow.path}
+          fill="none"
+          data-look={look}
+          strokeWidth={LINES[look].width}
+          markerEnd={`url(#${headId(LINES[look].head)})`}
+          className={LINES[look].className}
+        />
+      ))}
     </svg>
   );
 }
