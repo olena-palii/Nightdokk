@@ -1,6 +1,6 @@
 # Tickets without type limits, status history, and a plan from dependencies
 
-Approved on 2026-12-30. Nothing of it is built yet. The prototype gets it first.
+Approved on 2026-12-30. The prototype has it, the product does not yet.
 
 ## Goal
 
@@ -78,13 +78,7 @@ The plan is computed from statuses, dependencies and the history each time and i
 
 ### Designs, boards and managers
 
-- A design belongs to one place: a whole board or one ticket, usually a story. A board can hold several designs, one for each story.
-- You choose the place before the work on the design starts. A cancelled design gives its place up, so another design can take it.
-- A ticket belongs to the nearest design above it: first its parents, then its board.
-- A manager can lead several designs and works on their boards. A ticket belongs to the manager of its design, or to the manager of its board if it has no design.
-- A board has one manager at most at a time. The board and the manager both show who led it before and when, also after another manager takes the board.
-- The plan of a manager who stopped leading a board, or is archived, keeps only what was closed before that moment, and later changes do not touch it. When the manager gets the board back, the plan also shows the work from then on. Everything closed in between belongs to the manager who led the board then.
-- The same rules hold for a design and its manager. You choose the manager of an open design among the active managers of its project. The designs of an archived manager have no manager until you choose another one or restore this one.
+How designs, boards, tickets and managers belong together, and which tickets a plan lists, is a [design of its own](./design-links.md).
 
 ### Rules for actions
 
@@ -130,30 +124,24 @@ Agents:
 17. A ticket with an active run is in Doing or Review.
 18. A ticket with parts has no active run.
 
-Designs and managers:
-
-19. A design that is in progress or implemented belongs to exactly one board or one ticket.
-20. A board or a ticket has at most one design of its own.
-21. A ticket has at most one manager.
-
 History:
 
-22. The last entry of a ticket ends in its current status.
-23. Each entry starts from the status where the one before it ended.
-24. Every entry has a time, an author and a reason.
+19. The last entry of a ticket ends in its current status.
+20. Each entry starts from the status where the one before it ended.
+21. Every entry has a time, an author and a reason.
 
 Plan:
 
-25. Every ticket without parts is in exactly one part of the plan.
-26. **Done** lists only tickets in Done.
-27. **In progress** lists only tickets in Doing or Review.
-28. **Can start** lists only tickets in Ready.
-29. **Next** lists only tickets in Backlog.
-30. A ticket in a step of **Next** stands in a later step than every ticket there that it waits for.
+22. Every ticket without parts is in exactly one part of the plan.
+23. **Done** lists only tickets in Done.
+24. **In progress** lists only tickets in Doing or Review.
+25. **Can start** lists only tickets in Ready.
+26. **Next** lists only tickets in Backlog.
+27. A ticket in a step of **Next** stands in a later step than every ticket there that it waits for.
 
 Progress:
 
-31. If a project has an open ticket, at least one of its tickets is in Ready, Doing or Review, or waits for a ticket closed as "Won't do".
+28. If a project has an open ticket, at least one of its tickets is in Ready, Doing or Review, or waits for a ticket closed as "Won't do".
 
 ## Out of scope
 
@@ -176,8 +164,6 @@ Progress:
 - A manager does not start a ticket "Cancelled by you" until you allow it
 - A blocked ticket that nobody started cannot be dragged out of Backlog
 - Opening a part again opens every closed ticket above it
-- A ticket belongs to the design of its story, or to the design of its board if the story has none
-- The plan of a manager with two boards shows the Ready tickets of both
 - The timeline shows a blocker from another board with the name of that board
 - Every entry in the history shows its time, both statuses, author and reason
 - The History and Plan tabs pass the layout tests on every screen size

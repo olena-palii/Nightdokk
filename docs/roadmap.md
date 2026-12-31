@@ -619,7 +619,7 @@ flowchart LR
 
 You start an agent's task, its coordinator plans it with you in the chat of the run, and the card moves by itself.
 
-An [approved design](./designs/tickets-and-plan.md) changes the rules for types, stories and statuses, and replaces the waves of a manager. Where the rows below differ from it, the design wins.
+An [approved design](./designs/tickets-and-plan.md) changes the rules for types, stories and statuses, and replaces the waves of a manager. [Another one](./designs/design-links.md) says how designs, boards, tickets and managers belong together. Where the rows below differ from them, the designs win.
 
 | Feature | What you get | Milestone | Needs | Touches |
 |---|---|---|---|---|
