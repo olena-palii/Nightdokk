@@ -78,15 +78,3 @@
     font-weight: var(--font-weight-normal);
   }
 }
-
-.report-copy {
-  max-width: 70ch;
-  font: var(--font-weight-normal) var(--token-size-heading) / 1.6 var(--font-sans);
-  color: var(--color-text);
-}
-.report-copy :is(p, ul, ol) {
-  margin-block: 0.65em;
-}
-.report-copy li::marker {
-  color: var(--color-accent);
-}
