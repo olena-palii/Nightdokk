@@ -10,9 +10,9 @@ import { withHistory, type TicketsAndRuns } from '@/domain/ticketHistory';
 import { momentNow } from '@/prototype/clock';
 import { withMockHistory } from '@/mocks/ticketHistory';
 import { INITIAL_BOARDS, INITIAL_TICKETS } from '@/mocks/mockData';
-import type { Priority } from '@/domain/priority';
 import { type Board, type BoardColumn, type BoardTask, type Run, type Ticket, type TaskAssignee, type TaskWork } from '@/domain/types';
 import type { BoardsStore } from '@/store/boards';
+import type { RunsStore } from '@/store/runs';
 import type { Setter } from './setter';
 import { useTickets } from './tickets';
 import { useProjectOfTask } from './useProjectOfTask';
@@ -20,13 +20,12 @@ import { useProjectOfTask } from './useProjectOfTask';
 interface BoardSources {
   runs: readonly Run[];
   boards: readonly Board[];
-  tickets: readonly Ticket[];
   nextKey: (projectId: string) => string;
   setBoards: Setter<Board[]>;
   setTickets: Setter<Ticket[]>;
 }
 
-function useBoardActions({ runs, boards, tickets, nextKey, setBoards, setTickets }: BoardSources) {
+function useBoardActions({ runs, boards, nextKey, setBoards, setTickets }: BoardSources) {
   const projectOfBoard = useCallback(
     (boardId: string): string => {
       const board = boards.find((item) => item.id === boardId);
@@ -95,30 +94,9 @@ function useBoardActions({ runs, boards, tickets, nextKey, setBoards, setTickets
     [runs, setTickets],
   );
 
-  const setTaskPriority = useCallback(
-    (taskId: string, priority: Priority | null) => setTickets((previous) => patchById(previous, taskId, { priority })),
-    [setTickets],
-  );
-
-  const addTask = useCallback(
-    (parentId: string, title: string) => {
-      const trimmed = title.trim();
-      if (!trimmed) return;
-      const parent = tickets.find((ticket) => ticket.id === parentId);
-      if (!parent) throw new Error(`Unknown ticket ${parentId}`);
-      const refusal = ticketBook(tickets, runs).splitRefusal(parent);
-      if (refusal) throw new Error(refusal);
-      const { boardId } = parent;
-      const key = nextKey(projectOfBoard(boardId));
-      const id = `tsk-${newId()}`;
-      setTickets((previous) => [...previous, newTicket({ id, key, boardId, parentId, title: trimmed })]);
-    },
-    [nextKey, projectOfBoard, runs, setTickets, tickets],
-  );
-
   return useMemo(
-    () => ({ addBoard, archiveBoard, unarchiveBoard, addStory, moveTask, closeAsWontDo, addTask, setTaskPriority }),
-    [addBoard, archiveBoard, unarchiveBoard, addStory, moveTask, closeAsWontDo, addTask, setTaskPriority],
+    () => ({ addBoard, archiveBoard, unarchiveBoard, addStory, moveTask, closeAsWontDo }),
+    [addBoard, archiveBoard, unarchiveBoard, addStory, moveTask, closeAsWontDo],
   );
 }
 
@@ -232,16 +210,17 @@ function useRecordedTickets(runs: readonly Run[]): [Ticket[], Setter<Ticket[]>] 
 export function useMockBoards({
   runs,
   cancelRun,
+  messageRun,
   nextKey,
-}: Pick<WorkSources, 'runs'> & { cancelRun: (runId: string) => void; nextKey: (projectId: string) => string }) {
+}: Pick<WorkSources, 'runs'> & Pick<RunsStore, 'cancelRun' | 'messageRun'> & { nextKey: (projectId: string) => string }) {
   const [boards, setBoards] = useState<Board[]>(INITIAL_BOARDS);
   const [tickets, setTickets] = useRecordedTickets(runs);
   const stories = useMemo(() => tickets.filter((ticket) => !isTask(ticket)), [tickets]);
   const tasks = useMemo(() => tickets.filter(isTask), [tickets]);
-  const actions = useBoardActions({ runs, boards, tickets, nextKey, setBoards, setTickets });
+  const actions = useBoardActions({ runs, boards, nextKey, setBoards, setTickets });
   const dependencies = useTaskDependencies({ boards, tickets, setTickets });
   const work = useTaskWork({ runs, boards, setTickets });
-  const details = useTickets({ runs, cancelRun, boards, tickets, setTickets });
+  const details = useTickets({ runs, cancelRun, messageRun, nextKey, boards, tickets, setTickets });
   const store = useMemo<BoardsStore>(
     () => ({ boards, tickets, stories, tasks, ...actions, ...dependencies, ...work, ...details }),
     [boards, tickets, stories, tasks, actions, dependencies, work, details],

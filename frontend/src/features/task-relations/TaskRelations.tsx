@@ -31,7 +31,8 @@ function AddRelation({ relations, usual }: { relations: readonly Relation[]; usu
       <h3 className="text-style-subheading">Add a relation</h3>
       <KeyForm
         key={added}
-        label="Key of the ticket"
+        label={relation.takesTitle ? 'Title of a new ticket, or a key' : 'Key of the ticket'}
+        takesTitle={relation.takesTitle}
         submitLabel="Add"
         refusal={refusal}
         onDraftChange={clear}
@@ -69,6 +70,7 @@ function AddRelation({ relations, usual }: { relations: readonly Relation[]; usu
 export function TaskRelations({ ticket, onOpenTicket }: { ticket: BoardTask; onOpenTicket?: OpenTicket }) {
   const relations = useRelations(ticket, onOpenTicket);
   const present = relations.filter(({ rows }) => rows.length > 0);
+  const hasParts = present.some(({ id }) => id === 'parts');
   return (
     <div className="space-y-5">
       {present.length === 0 ? (
@@ -80,7 +82,7 @@ export function TaskRelations({ ticket, onOpenTicket }: { ticket: BoardTask; onO
           ))}
         </div>
       )}
-      <AddRelation relations={relations} usual={isTask(ticket) ? 'depends-on' : 'parts'} />
+      <AddRelation relations={relations} usual={isTask(ticket) && !hasParts ? 'depends-on' : 'parts'} />
     </div>
   );
 }

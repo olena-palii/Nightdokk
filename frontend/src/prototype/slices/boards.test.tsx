@@ -123,14 +123,14 @@ it('reopens a closed story when it gets an open task, and keeps it open after th
     const story = stories.find(({ id }) => id === storyId);
     return story && ticketBook(tickets, runs).columnOf(story);
   };
-  act(() => store().addTask(storyId, 'First'));
+  act(() => void store().addTask(storyId, 'First'));
   act(() => store().moveTask(storyId, 'done'));
   expect(status()).toBe('ready');
   act(() => partIds().forEach((id) => store().moveTask(id, 'done')));
   expect(status()).toBe('review');
   act(() => store().moveTask(storyId, 'done'));
   expect(status()).toBe('done');
-  act(() => store().addTask(storyId, 'Second'));
+  act(() => void store().addTask(storyId, 'Second'));
   expect(status()).toBe('doing');
   act(() => store().takeOut(partIds()[1] ?? ''));
   expect(status()).toBe('review');
@@ -162,13 +162,13 @@ it('moves a ticket with all its parts to the board of its new parent', () => {
 it('gives no parts to a ticket that an agent works on, and no agent to a ticket with parts', () => {
   const store = renderStore();
   const refusals: (string | null)[] = [];
+  const before = { tickets: store().tickets, runs: store().runs };
   act(() => {
-    refusals.push(store().putInside('ND-27', 'ND-26'));
+    refusals.push(store().putInside('ND-27', 'ND-26'), store().addTask('tsk-18', 'Part'));
   });
-  expect(refusals).toEqual(['ND-26 has an agent, and only a ticket without parts can have one.']);
-  expect(() => {
-    act(() => store().addTask('tsk-18', 'Part'));
-  }).toThrow('ND-26 has an agent');
+  const refusal = 'ND-26 has an agent, and only a ticket without parts can have one.';
+  expect(refusals).toEqual([refusal, refusal]);
+  expect({ tickets: store().tickets, runs: store().runs }).toEqual(before);
   act(() => void store().putInside('ND-27', 'ND-11'));
   expect(() => {
     act(() => store().setRunTask('run-106', 'tsk-7'));
@@ -192,6 +192,23 @@ it('moves the run of a split ticket to its first part, or cancels it', () => {
   expect(ticket('ND-11')?.parentId).toBe(ticket('ND-27')?.id);
   expect(ticket('ND-27')?.pastRunIds).toEqual(['run-104']);
   expect(ticket(owner.key)?.pastRunIds).toBeUndefined();
+});
+
+it.each(['move', 'cancel'] as const)('splits a ticket with an agent by the title of its first part: %s', (parentRun) => {
+  const store = renderStore();
+  const run = () => store().runs.find(({ id }) => id === 'run-104');
+  const owner = store().tickets.find(({ work }) => work.kind === 'agent' && work.runId === 'run-104');
+  if (!owner) throw new Error('The mocks need a ticket with run-104');
+  act(() => void store().addTask(owner.id, ' Write the test ', parentRun));
+  const part = store().tickets.find(({ title }) => title === 'Write the test');
+  expect(part).toMatchObject({ parentId: owner.id, boardId: owner.boardId });
+  expect(store().tickets.find(({ id }) => id === owner.id)?.work.kind).toBe('human');
+  const told = run()?.stream.filter(
+    (entry) => entry.kind === 'message' && entry.text.includes(`only on ${part?.key ?? ''} "Write the test"`),
+  );
+  expect(told).toHaveLength(parentRun === 'move' ? 1 : 0);
+  expect(run()?.status.state === 'cancelled').toBe(parentRun === 'cancel');
+  expect(part?.work.kind).toBe(parentRun === 'move' ? 'agent' : 'human');
 });
 
 it('keeps the finished run of a ticket that opens again because of a new part, and lets you close it and unlink the run', () => {
