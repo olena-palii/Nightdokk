@@ -128,7 +128,7 @@ Managers and plans:
 
 12. A board has at most one manager.
 13. The page of a design shows as its current managers exactly the managers that now lead a board that is linked to the design or has a ticket linked to it.
-14. An open ticket without open parts is in In progress, Can start or Next of a manager exactly when that manager leads its board.
+14. An open ticket without open parts is in the plan of a manager, outside Done, exactly when that manager leads its board.
 15. A ticket without open parts is in Done of a manager exactly when it was closed while that manager led its board, and was still closed when that time ended. If the manager still leads the board, the ticket is closed now.
 16. A ticket without open parts is in the plan of a design exactly when the design is in its Design section.
 
