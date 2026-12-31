@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { TaskField } from '@/features/new-run/TaskField';
 import { useSending } from '@/features/sending/useSending';
 import { useOrchestratorRunsStore } from '@/store/orchestratorRuns';
@@ -10,14 +10,36 @@ export interface StartRunDialogProps {
   onClose: () => void;
 }
 
-function StartRunForm({ onStarted, onClose }: Omit<StartRunDialogProps, 'open'>) {
+function useOpening(open: boolean) {
+  const opening = useRef(0);
+  useEffect(
+    () => () => {
+      opening.current += 1;
+    },
+    [open],
+  );
+  return opening;
+}
+
+function useStart(open: boolean, onStarted: (runId: string) => void) {
   const { start } = useOrchestratorRunsStore();
   const [task, setTask] = useState('');
   const { sending, problem, send } = useSending('new run');
+  const opening = useOpening(open);
   const ready = task.trim() !== '' && !sending;
   const submit = () => {
-    if (ready) void send(async () => onStarted(await start(task, [])));
+    if (!ready) return;
+    const startedIn = opening.current;
+    void send(async () => {
+      const runId = await start(task, []);
+      setTask((latest) => (latest === task ? '' : latest));
+      if (opening.current === startedIn) onStarted(runId);
+    });
   };
+  return { task, setTask, problem, ready, submit };
+}
+
+function StartRunForm({ task, setTask, problem, ready, submit, onClose }: ReturnType<typeof useStart> & { onClose: () => void }) {
   return (
     <form
       className="@container space-y-4"
@@ -48,9 +70,10 @@ function StartRunForm({ onStarted, onClose }: Omit<StartRunDialogProps, 'open'>)
 }
 
 export function StartRunDialog({ open, onStarted, onClose }: StartRunDialogProps) {
+  const form = useStart(open, onStarted);
   return (
     <Dialog open={open} title="Create new" onClose={onClose} className="max-w-2xl">
-      <StartRunForm onStarted={onStarted} onClose={onClose} />
+      <StartRunForm {...form} onClose={onClose} />
     </Dialog>
   );
 }

@@ -133,4 +133,57 @@ describe('the runs on the Agents page', () => {
     expect(window.location.hash).toBe('#/agents/orchestrators/44444444-dddd/chat');
     expect(screen.getByRole('heading', { level: 2, name: 'Sort the projects' })).toBeInTheDocument();
   });
+
+  it.each([
+    ['closed', false],
+    ['closed and opened again', true],
+  ])('leaves you where you are when the dialog was %s before the run started', async (_case, again) => {
+    const started = run('44444444-dddd', 'Sort the projects', { state: 'queued', started_at: null, steps: [], tags: [] });
+    let answer: () => void = () => undefined;
+    const start = vi.spyOn(api, 'startRun').mockReturnValue(
+      new Promise((done) => {
+        answer = () => done(started);
+      }),
+    );
+    await open([finished]);
+    const place = window.location.hash;
+    const openDialog = () => fireEvent.click(screen.getByRole('button', { name: 'Create new' }));
+    const box = () => screen.getByRole('textbox', { name: 'Task' });
+    openDialog();
+    fireEvent.change(box(), { target: { value: 'Sort the projects' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Start orchestrator' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+    if (again) {
+      openDialog();
+      expect(screen.getByRole('button', { name: 'Start orchestrator' })).toBeDisabled();
+      fireEvent.change(box(), { target: { value: 'Something else' } });
+    }
+    vi.mocked(api.runs).mockResolvedValue([started, finished]);
+    answer();
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(window.location.hash).toBe(place);
+    expect(titles()).toContain('Sort the projects');
+    expect(start).toHaveBeenCalledTimes(1);
+    if (!again) openDialog();
+    expect(box()).toHaveValue(again ? 'Something else' : '');
+  });
+
+  it('shows a failed start when you open the dialog again', async () => {
+    let fail: () => void = () => undefined;
+    vi.spyOn(api, 'startRun').mockReturnValue(
+      new Promise((_done, reject) => {
+        fail = () => reject(new Error('offline'));
+      }),
+    );
+    await open([finished]);
+    fireEvent.click(screen.getByRole('button', { name: 'Create new' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Task' }), { target: { value: 'Sort the projects' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Start orchestrator' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+    fail();
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    fireEvent.click(screen.getByRole('button', { name: 'Create new' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('The run was not started: offline');
+    expect(screen.getByRole('textbox', { name: 'Task' })).toHaveValue('Sort the projects');
+  });
 });
