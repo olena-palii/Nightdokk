@@ -253,9 +253,9 @@ describe('approval', () => {
   });
 });
 
-it.each(['design-12', 'design-28', 'design-43'])('leaves the text and the status of %s to the manager', (id) => {
+it.each(['design-12', 'design-28', 'design-43'])('leaves the text of %s to the manager', (id) => {
   open(`#/designs/${id}`);
-  expect(screen.queryByRole('button', { name: /^Edit|^Start work|^Mark as|^New idea/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /^Edit|^New idea/ })).not.toBeInTheDocument();
 });
 
 describe('the discussion of an idea', () => {
@@ -272,9 +272,6 @@ describe('the discussion of an idea', () => {
 
     tell('Reminders by email');
     expect(screen.getByRole('heading', { name: 'Not approved yet' })).toBeVisible();
-    tell('Start work');
-    expect(screen.getByText('Not yet. Approve the design first.')).toBeVisible();
-    click('Approve');
     tell('Починай');
     expect(screen.getByText('I started the work on design-43.')).toBeVisible();
   });
@@ -382,10 +379,10 @@ describe('the discussion of an idea', () => {
       expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
     });
 
-    it('does not start the work before the approval, and does not write the request into the text', () => {
+    it('starts the work without the approval, and does not write the request into the text', () => {
       discuss(FULL);
       tell('Start work');
-      expect(screen.getByText('Not yet. Approve the design first.')).toBeVisible();
+      expect(screen.getByText(/^I started the work on design-/)).toBeVisible();
       expect(region('Design')).not.toHaveTextContent('Start work');
       expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
     });
@@ -583,5 +580,43 @@ describe('the story of a design', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Cancel design' }));
     expect(region('Why it was cancelled')).toHaveTextContent('Later.');
     expect(story().getByRole('link', { name: /^ND-25/ })).toBeVisible();
+  });
+});
+
+describe('the status of a design', () => {
+  const status = (name: string) => screen.getAllByText(name, { selector: '[data-tone]' }).length;
+
+  it('becomes In progress when a task of its story starts, without the approval', () => {
+    open('#/designs/design-34');
+    expect(heading('Not approved yet', 2)).toBeVisible();
+    fireEvent.click(screen.getByRole('link', { name: /^ND-25/ }));
+    fireEvent.click(screen.getByRole('link', { name: /Audit container mount exclusions/ }));
+    chooseValue(screen.getByRole('combobox', { name: /^Status of Audit/ }), 'doing');
+    fireEvent.click(screen.getByRole('link', { name: /^design-34/ }));
+    expect(status('In progress')).toBeGreaterThan(0);
+    openTab(/^History/);
+    expect(screen.getByText(/ND-27 was started/)).toBeVisible();
+  });
+
+  it('counts the missing proofs again after you accept one, and is implemented after the last', () => {
+    open('#/designs/design-31');
+    click('Mark as implemented');
+    expect(screen.getByRole('alert')).toHaveTextContent('Not yet. 2 criteria have no accepted proof.');
+    click('Accept proof-2');
+    expect(screen.getByRole('alert')).toHaveTextContent('Not yet. 1 criterion has no accepted proof.');
+    click('Accept proof-3');
+    expect(screen.queryByRole('alert')).toBeNull();
+    click('Mark as implemented');
+    expect(status('Implemented')).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: 'Mark as implemented' })).toBeNull();
+  });
+
+  it('is changed with the buttons, and says why the design is not implemented yet', () => {
+    open('#/designs/design-34');
+    click('Start work');
+    click('Mark as implemented');
+    expect(screen.getByRole('alert')).toHaveTextContent(/^Not yet\. .*no accepted proof\.$/);
+    expect(screen.queryByRole('button', { name: 'Start work' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Mark as implemented' })).toBeVisible();
   });
 });
