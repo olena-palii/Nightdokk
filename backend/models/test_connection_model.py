@@ -13,9 +13,10 @@ PROTECTS = {
     Rule.MINUTE: design.HELD,
     Rule.LIMIT_TOO: design.HELD,
     Rule.GAP: design.HELD,
-    Rule.FRESH: design.HELD,
     Rule.KEEP_CHECKING: design.WAITS,
     Rule.HOLDS_AT_START: design.HELD,
+    Rule.ANSWERED: design.HELD,
+    Rule.LOOK_AGAIN: design.NO_FAILURE,
     Rule.CHECK_CLOSING: design.CLOSED_STAYS,
     Rule.CHECK_PAUSE: design.ONE_AGENT,
 }

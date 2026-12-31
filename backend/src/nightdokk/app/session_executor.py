@@ -12,6 +12,7 @@ from nightdokk.app.session_repositories import SessionRepositories
 from nightdokk.app.session_states import SessionStates
 from nightdokk.app.session_turns import AN_END, ANYTHING, NOTHING, Turn
 from nightdokk.app.stops import Stopped, can_cancel
+from nightdokk.core.connection import ConnectionNotHeldError
 from nightdokk.core.models import Session
 from nightdokk.core.ports import (
     ContainerInfo,
@@ -38,9 +39,7 @@ class SessionExecutor:
         self.logs = LogArchive(host)
         self.failed_starts = FailedStarts(self._save_failed_start_if_free)
 
-    def launch(
-        self, session: Session, spec: ContainerSpec, may_start: Callable[[], bool] = lambda: True
-    ) -> Session:
+    def launch(self, session: Session, spec: ContainerSpec) -> Session:
         with self._turns.turn(session.id, Turn.CHANGE, NOTHING) as free:
             current = self.sessions.get_session(session.id)
             refuses = current.is_closing or current.archived_at is not None
@@ -49,9 +48,12 @@ class SessionExecutor:
             if session.state != SessionState.PROVISIONING:
                 self.containers.stop_all(session.id)
             current = self.sessions.get_session(session.id)
-            if current.is_closing or not may_start():
+            if current.is_closing:
                 return current
-            new = self._execution.start_container(spec)
+            try:
+                new = self._execution.start_container(spec)
+            except ConnectionNotHeldError:
+                return self.sessions.get_session(session.id)
             clean = session.recovery.validated_copy(failed_resumes=0, problem=None)
             started = session.validated_copy(container_id=new, recovery=clean, stream_line_offset=0)
             try:

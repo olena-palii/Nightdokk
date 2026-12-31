@@ -29,6 +29,7 @@ from nightdokk.adapters.podman_commands import (
     follow_within,
     run_within,
 )
+from nightdokk.core.connection import ConnectionNotHeldError
 from nightdokk.core.egress import EgressPolicy
 from nightdokk.core.models import BlockedHost, NetworkBlockedPayload
 from nightdokk.core.ports import (
@@ -675,6 +676,23 @@ def test_a_discard_that_failed_halfway_can_be_repeated_until_the_proxy_is_gone(
     assert "one" in left
     node.discard_container("one")
     assert left == []
+
+
+def test_a_container_that_may_not_start_is_removed_without_a_start(tmp_path: Path) -> None:
+    fake = FakePodman()
+    fake.responses |= {"create": "container\n", "rm": ""}
+    asked_after: list[str] = []
+
+    def refuse() -> bool:
+        asked_after.extend(call[1] for call in fake.calls)
+        return False
+
+    with pytest.raises(ConnectionNotHeldError):
+        _node(fake).start_container(replace(_spec(tmp_path), may_start=refuse))
+    assert asked_after[-1] == "create"
+    network = fake.calls[0][-1]
+    assert fake.calls[len(asked_after) :][:2] == _removal(network)
+    assert [call[1] for call in fake.calls].count("start") == 1
 
 
 def test_a_proxy_that_does_not_start_fails_the_launch_and_is_removed(tmp_path: Path) -> None:

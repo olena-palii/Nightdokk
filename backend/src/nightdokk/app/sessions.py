@@ -1,4 +1,5 @@
 from collections.abc import Callable, Generator, Iterable, Mapping
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from threading import Lock
@@ -191,7 +192,7 @@ class SessionService:
             self._image,
         )
         spec = container_spec(session, self._providers[session.provider], command, place)
-        session = self.executor.launch(session, spec, may_start)
+        session = self.executor.launch(session, replace(spec, may_start=may_start))
         if session.state == SessionState.RUNNING and session.container_id is not None:
             self.readers.start(session.id, session.container_id)
         return session
@@ -251,8 +252,15 @@ class SessionService:
             return self._resume(
                 session,
                 CONTINUE_A_CUT_OFF_ANSWER if cut_off else CONTINUE,
-                lambda: self.host.connections.holds(session.provider),
+                lambda: self._still_holds(session.provider),
             )
+
+    def _still_holds(self, provider: str) -> bool:
+        connections = self.host.connections
+        if connections.is_checking(provider):
+            return False
+        connections.check_now(provider)
+        return connections.holds(provider)
 
     def fail_reading(self, read: Session, error: str) -> None:
         same = while_running(lambda current: current.container_id == read.container_id)

@@ -2,7 +2,7 @@ import inspect
 import json
 import shutil
 import subprocess
-from collections.abc import Generator, Iterator, Mapping
+from collections.abc import Callable, Generator, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryFile
@@ -17,6 +17,7 @@ from nightdokk.adapters.podman_commands import (
     PodmanCommands,
     run_within,
 )
+from nightdokk.core.connection import ConnectionNotHeldError
 from nightdokk.core.models import BlockedHost, NetworkBlockedPayload
 from nightdokk.core.ports import ContainerInfo, ContainerSpec, EmptyFolder, NodeTimeoutError
 
@@ -262,6 +263,7 @@ class LocalPodmanNode:
                 "--",
                 spec.image,
                 *command,
+                may_start=spec.may_start,
             )
         except BaseException as exc:
             try:
@@ -376,9 +378,11 @@ class LocalPodmanNode:
         self._invoke("stop", "--ignore", "--time", str(PROXY_STOP_SECONDS), "--", network)
         return _summary(network, self._invoke("logs", "--tail", "1", "--", network).strip())
 
-    def _start(self, *arguments: str) -> str:
+    def _start(self, *arguments: str, may_start: Callable[[], bool] = lambda: True) -> str:
         try:
             container_id = self._invoke("create", *arguments).strip()
+            if not may_start():
+                raise ConnectionNotHeldError
             self._invoke("start", "--", container_id)
             return container_id
         except NodeTimeoutError:

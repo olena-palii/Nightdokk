@@ -42,6 +42,32 @@ def test_the_connection_holds_after_one_minute_of_good_checks(watched: Watched) 
     assert not watched.watch.holds("claude")
 
 
+def test_the_checks_themselves_have_to_cover_the_minute(watched: Watched) -> None:
+    watched.pass_time(60)
+    watched.clock.offset += 5 * SECOND
+    assert not watched.watch.holds("codex")
+
+
+def test_a_check_without_an_answer_yet_holds_nothing(watched: Watched) -> None:
+    watched.pass_time(90)
+    watched.clock.offset += 10 * SECOND
+    watched.connection.up = False
+    watched.watch.check(["codex"])
+    assert watched.watch.is_checking("codex")
+    assert not watched.watch.holds("codex")
+    watched.answer()
+    assert not watched.watch.is_checking("codex")
+    assert not watched.watch.holds("codex")
+
+
+def test_a_check_right_now_does_not_wait_for_the_next_one(watched: Watched) -> None:
+    watched.pass_time(90)
+    watched.connection.up = False
+    watched.watch.check_now("codex")
+    assert not watched.watch.holds("codex")
+    assert watched.watch.broke_since("codex", watched.clock.now())
+
+
 def test_a_failed_check_starts_the_minute_again(watched: Watched) -> None:
     watched.pass_time(90)
     watched.connection.up = False

@@ -1,6 +1,6 @@
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path, PurePosixPath
 from typing import Literal, Protocol
@@ -335,6 +335,7 @@ class ContainerSpec:
     egress: EgressPolicy
     needs_graphics: bool = False
     locked: tuple[LockedPath, ...] = ()
+    may_start: Callable[[], bool] = field(default=lambda: True, compare=False)
 
 
 @dataclass(frozen=True)

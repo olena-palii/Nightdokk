@@ -28,9 +28,10 @@ class Rule(StrEnum):
     MINUTE = "the connection has to hold for one minute"
     LIMIT_TOO = "a pause for a usage limit waits for the connection too"
     GAP = "a gap between two checks counts as a break"
-    FRESH = "a resume needs a recent check"
     KEEP_CHECKING = "the connection is checked while a session waits, not only while one runs"
     HOLDS_AT_START = "a resume looks at the connection again right before the agent starts"
+    ANSWERED = "a resume waits for the answer of a check that is under way"
+    LOOK_AGAIN = "the connection is checked again before a silent agent stops"
     CHECK_CLOSING = "a resume looks for a cancel and an archive when it is saved"
     CHECK_PAUSE = "a resume is saved only for the pause it was decided on"
 
@@ -110,31 +111,40 @@ class Model:
         if not s.asked:
             if not s.has_asked and self._checks(s):
                 answer = "up" if s.up else "down"
-                yield Step("a check is asked", s._replace(asked=answer, has_asked=True))
+                asked = s._replace(asked=answer, has_asked=True)
+                if not s.up:
+                    cut = s.was_cut or s.session == "running"
+                    asked = asked._replace(clean=0, was_cut=cut)
+                yield Step("a check is asked", asked)
             return
+        answered = self._answered(s, s.asked)
+        yield Step("a check fails" if s.asked == "down" else "a check succeeds", answered)
+
+    def _answered(self, s: State, answer: str) -> State:
         answered = s._replace(asked="")
         running = s.session == "running"
-        if s.asked == "down":
+        if answer == "down":
             down = answered._replace(since=NEVER, clean=0)
             if running:
                 down = down._replace(was_cut=True, saw_break=True)
-            yield Step("a check fails", down)
-            return
+            return down
         gap = s.checked >= MINUTE and self.has(Rule.GAP)
         if gap and running:
             answered = answered._replace(saw_break=True)
         since = 0 if gap or s.since == NEVER else s.since
-        yield Step("a check succeeds", answered._replace(since=since, checked=0))
+        return answered._replace(since=since, checked=0)
+
+    def _look(self, s: State) -> State:
+        return self._answered(s, "up" if s.up else "down")
 
     def holds(self, s: State) -> bool:
-        recent = s.checked < MINUTE or not self.has(Rule.FRESH)
         held = s.since >= (MINUTE if self.has(Rule.MINUTE) else 0)
-        return recent and held
+        answered = not s.asked or not self.has(Rule.ANSWERED)
+        return held and answered
 
     def agent(self, s: State) -> Iterator[Step]:
         if s.session != "running":
             return
-        known = s.checked < MINUTE and not s.asked
         if s.was_cut or not s.up:
             yield Step("the agent reports a lost connection", self._lost(s))
         if s.was_cut and not s.silent:
@@ -147,8 +157,10 @@ class Model:
                 if s.limits:
                     limited = s.rests("limit")._replace(limits=s.limits - 1)
                     yield Step("the usage limit is reached", limited, optional=True)
-        if known:
+        if not self.has(Rule.LOOK_AGAIN):
             yield Step("it stays silent too long", self._silent(s), optional=True)
+        elif not s.asked:
+            yield Step("it stays silent too long", self._silent(self._look(s)), optional=True)
         if s.up:
             yield Step("the service refuses the agent", self._refused(s), optional=True)
 
@@ -186,8 +198,8 @@ class Model:
             yield Step("the resume finds a cancel", over)
         elif s.session != s.resume and self.has(Rule.CHECK_PAUSE):
             yield Step("the resume finds the session changed", over)
-        elif self.has(Rule.HOLDS_AT_START) and not self._may_continue(s):
-            yield Step("the resume finds the connection gone", over)
+        elif self.has(Rule.HOLDS_AT_START) and not self._may_continue(self._look_at_start(s)):
+            yield Step("the resume finds the connection gone", self._look_at_start(over))
         elif s.session not in OVER:
             yield Step("the agent continues", self._continues(s, over))
             if s.faults:
@@ -195,9 +207,12 @@ class Model:
         else:
             yield Step("the resume finds the session over", over)
 
+    def _look_at_start(self, s: State) -> State:
+        return s if s.asked and self.has(Rule.ANSWERED) else self._look(s)
+
     def _continues(self, s: State, over: State) -> State:
         started = over.rests("running")
-        if s.clean < MINUTE:
+        if s.clean < MINUTE or not s.up:
             started = started.breaks_rule(HELD)
         if s.closing:
             started = started.breaks_rule(CLOSED_STAYS)

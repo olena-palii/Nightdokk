@@ -64,6 +64,13 @@ class ConnectionWatch:
                 self._under_way.discard(name)
                 _logger.exception("The connection of %s could not be checked", name)
 
+    def check_now(self, name: str) -> None:
+        self._asked_at[name] = self._clock.now()
+        self._ask(name)
+
+    def is_checking(self, name: str) -> bool:
+        return name in self._under_way
+
     def _ask(self, name: str) -> None:
         reached = False
         try:
@@ -77,9 +84,9 @@ class ConnectionWatch:
 
     def holds(self, name: str) -> bool:
         seen, now = self._seen.get(name), self._clock.now()
-        if seen is None or seen.holds_since is None:
+        if seen is None or seen.holds_since is None or self.is_checking(name):
             return False
-        return now - seen.checked_at < _GAP and now - seen.holds_since >= MUST_HOLD
+        return now - seen.checked_at < _GAP and seen.checked_at - seen.holds_since >= MUST_HOLD
 
     def is_down(self, name: str) -> bool:
         seen = self._seen.get(name)

@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from datetime import timedelta
 
 import pytest
@@ -130,6 +131,32 @@ def test_a_connection_that_breaks_before_the_start_keeps_the_session_waiting(
     assert len(execution.launched) == 1
 
 
+def test_a_check_without_an_answer_at_the_start_keeps_the_session_waiting(
+    lifecycle: Lifecycle,
+) -> None:
+    service, session, execution, clock, _ = lifecycle
+    paused = _lose(lifecycle)
+    connections = _connections(service)
+    connections.down, connections.checking = False, True
+    LimitScheduler(service, clock).tick()
+    assert service.get_session(session.id) == paused
+    assert len(execution.launched) == 1
+    assert connections.looked == []
+
+
+def test_a_break_found_by_the_look_at_the_start_keeps_the_session_waiting(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, _, execution, clock, _ = lifecycle
+    _lose(lifecycle)
+    connections = _connections(service)
+    connections.down = False
+    monkeypatch.setattr(connections, "check_now", _fails_the_next_look(connections))
+    LimitScheduler(service, clock).tick()
+    assert _state(lifecycle) is SessionState.PAUSED_LIMIT
+    assert len(execution.launched) == 1
+
+
 def test_tries_without_progress_come_less_often_and_never_end(lifecycle: Lifecycle) -> None:
     session = lifecycle[1].validated_copy(provider_session_id="provider-id")
     delays: list[timedelta] = []
@@ -214,6 +241,36 @@ def test_a_silent_agent_waits_if_the_connection_broke(lifecycle: Lifecycle) -> N
     assert _problem(lifecycle) == "no_connection"
     assert execution.stopped == ["1"]
     assert service.get_session(session.id).stop is None
+
+
+def _fails_the_next_look(connections: FakeConnections) -> Callable[[str], None]:
+    def look(_: str) -> None:
+        connections.broke_at, connections.steady = NOW + timedelta(hours=1), False
+
+    return look
+
+
+def test_a_silent_agent_waits_if_only_the_last_look_finds_the_break(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _start_and_print_once(lifecycle)
+    connections = _connections(lifecycle[0])
+    monkeypatch.setattr(connections, "check_now", _fails_the_next_look(connections))
+    _stay_silent(lifecycle)
+    assert _state(lifecycle) is SessionState.PAUSED_LIMIT
+    assert _problem(lifecycle) == "no_connection"
+
+
+def test_a_silent_agent_is_not_stopped_while_a_check_has_no_answer(lifecycle: Lifecycle) -> None:
+    _start_and_print_once(lifecycle)
+    connections = _connections(lifecycle[0])
+    connections.checking = True
+    _stay_silent(lifecycle)
+    assert _state(lifecycle) is SessionState.RUNNING
+    connections.checking = False
+    LimitScheduler(lifecycle[0], lifecycle[3]).restart_silence()
+    _stay_silent(lifecycle)
+    assert _state(lifecycle) is SessionState.FAILED
 
 
 def test_a_silent_agent_without_a_break_stops_as_stalled(lifecycle: Lifecycle) -> None:

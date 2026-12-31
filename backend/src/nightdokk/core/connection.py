@@ -16,12 +16,20 @@ class ReconnectingEvent:
     kind: Literal["reconnecting"] = "reconnecting"
 
 
+class ConnectionNotHeldError(Exception):
+    pass
+
+
 class ConnectionPort(Protocol):
     def reaches(self, host: str) -> bool: ...
 
 
 class ConnectionsPort(Protocol):
     def check(self, names: Collection[str]) -> None: ...
+
+    def check_now(self, name: str) -> None: ...
+
+    def is_checking(self, name: str) -> bool: ...
 
     def holds(self, name: str) -> bool: ...
 
