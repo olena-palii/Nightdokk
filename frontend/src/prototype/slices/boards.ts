@@ -13,6 +13,7 @@ import { INITIAL_BOARDS, INITIAL_TICKETS } from '@/mocks/mockData';
 import type { Priority } from '@/domain/priority';
 import { type Board, type BoardColumn, type BoardTask, type Run, type Ticket, type TaskAssignee, type TaskWork } from '@/domain/types';
 import type { BoardsStore } from '@/store/boards';
+import type { BoardArchive } from './archive';
 import type { Setter } from './setter';
 import { useTickets } from './tickets';
 import { useProjectOfTask } from './useProjectOfTask';
@@ -46,16 +47,6 @@ function useBoardActions({ runs, boards, tickets, nextKey, setBoards, setTickets
       return id;
     },
     [nextKey, setBoards],
-  );
-
-  const archiveBoard = useCallback(
-    (boardId: string) => setBoards((previous) => patchById(previous, boardId, { archived: true })),
-    [setBoards],
-  );
-
-  const unarchiveBoard = useCallback(
-    (boardId: string) => setBoards((previous) => patchById(previous, boardId, { archived: false })),
-    [setBoards],
   );
 
   const addStory = useCallback(
@@ -117,8 +108,8 @@ function useBoardActions({ runs, boards, tickets, nextKey, setBoards, setTickets
   );
 
   return useMemo(
-    () => ({ addBoard, archiveBoard, unarchiveBoard, addStory, moveTask, closeAsWontDo, addTask, setTaskPriority }),
-    [addBoard, archiveBoard, unarchiveBoard, addStory, moveTask, closeAsWontDo, addTask, setTaskPriority],
+    () => ({ addBoard, addStory, moveTask, closeAsWontDo, addTask, setTaskPriority }),
+    [addBoard, addStory, moveTask, closeAsWontDo, addTask, setTaskPriority],
   );
 }
 
@@ -242,7 +233,7 @@ export function useMockBoards({
   const dependencies = useTaskDependencies({ boards, tickets, setTickets });
   const work = useTaskWork({ runs, boards, setTickets });
   const details = useTickets({ runs, cancelRun, boards, tickets, setTickets });
-  const store = useMemo<BoardsStore>(
+  const store = useMemo<Omit<BoardsStore, keyof BoardArchive>>(
     () => ({ boards, tickets, stories, tasks, ...actions, ...dependencies, ...work, ...details }),
     [boards, tickets, stories, tasks, actions, dependencies, work, details],
   );

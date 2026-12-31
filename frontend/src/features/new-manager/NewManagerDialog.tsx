@@ -1,19 +1,26 @@
 import { useState } from 'react';
 import { nameProblem } from '@/domain/managers';
+import type { Board } from '@/domain/types';
 import { ManagerNameField } from '@/features/manager-name/ManagerNameField';
 import { useBoardsStore } from '@/store/boards';
 import { useManagersStore } from '@/store/managers';
 import { useProjectsStore } from '@/store/projects';
 import { Button, Dialog, Select, TextArea } from '@/ui';
 
-export function NewManagerDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
+interface NewManagerDialogProps {
+  board?: Board;
+  onClose: () => void;
+  onCreated: (id: string) => void;
+}
+
+export function NewManagerDialog({ board, onClose, onCreated }: NewManagerDialogProps) {
   const { managers, addManager } = useManagersStore();
   const { addBoard } = useBoardsStore();
   const { projects, isProjectVisible } = useProjectsStore();
   const offered = projects.filter(({ id }) => isProjectVisible(id));
   const [name, setName] = useState('');
   const [goal, setGoal] = useState('');
-  const [projectId, setProjectId] = useState(offered[0]?.id ?? '');
+  const [projectId, setProjectId] = useState(board?.projectId ?? offered[0]?.id ?? '');
   const problem = nameProblem(
     name,
     managers.map((manager) => manager.name),
@@ -21,13 +28,13 @@ export function NewManagerDialog({ onClose, onCreated }: { onClose: () => void; 
   const ready = !problem && goal.trim() !== '' && projectId !== '';
   const create = () => {
     if (!ready) return;
-    const boardId = addBoard(projectId, name.trim());
-    onCreated(addManager({ name: name.trim(), goal: goal.trim(), projectId, boardIds: [boardId] }));
+    const boardId = board?.id ?? addBoard(projectId, name.trim());
+    onCreated(addManager({ name: name.trim(), goal: goal.trim(), projectId, boardId }));
   };
   return (
     <Dialog
       open
-      title="New manager"
+      title={board ? `New manager for ${board.name}` : 'New manager'}
       onClose={onClose}
       footer={
         <>
@@ -53,16 +60,22 @@ export function NewManagerDialog({ onClose, onCreated }: { onClose: () => void; 
             onChange={(event) => setGoal(event.target.value)}
           />
         </label>
-        <div className="space-y-1">
-          <p className="text-style-label">Project</p>
-          <Select
-            aria-label="Project"
-            value={projectId}
-            options={offered.map((project) => ({ value: project.id, label: project.name }))}
-            onChange={setProjectId}
-          />
-        </div>
-        <p className="text-style-caption">The manager gets a board of its own. You cannot change the project later.</p>
+        {board ? (
+          <p className="text-style-caption">The manager stays with this board. You cannot give the board another one later.</p>
+        ) : (
+          <>
+            <div className="space-y-1">
+              <p className="text-style-label">Project</p>
+              <Select
+                aria-label="Project"
+                value={projectId}
+                options={offered.map((project) => ({ value: project.id, label: project.name }))}
+                onChange={setProjectId}
+              />
+            </div>
+            <p className="text-style-caption">The manager gets a board of its own. You cannot change the project later.</p>
+          </>
+        )}
       </form>
     </Dialog>
   );

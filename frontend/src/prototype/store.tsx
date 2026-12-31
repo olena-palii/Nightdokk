@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import type { ProjectClone } from '@/domain/newProject';
 import type { Run } from '@/domain/types';
 import { PROJECT_DOCS } from '@/mocks/projectDocs';
@@ -80,7 +80,8 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
     nextKey,
   });
   const designs = useMockDesigns(boards.store);
-  const managers = useMockManagers({ boards: boards.store.boards, changeDesigns: designs.changeDesigns });
+  const managers = useMockManagers({ boards: boards.store.boards, setBoards: boards.setBoards, changeDesigns: designs.changeDesigns });
+  const boardsStore = useMemo(() => ({ ...boards.store, ...managers.boardArchive }), [boards.store, managers.boardArchive]);
   const issues = useMockIssues({ ...boards.store, runs: runs.store.runs, nextKey });
   const inbox = useMockInbox({
     projects: projectList,
@@ -114,7 +115,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
     provideLimits(limits.store),
     provideProfiles(profiles),
     provideNotes(notes.store),
-    provideBoards(boards.store),
+    provideBoards(boardsStore),
     provideDesigns(designs.store),
     provideIssues(issues.store),
     provideInbox(inbox.store),

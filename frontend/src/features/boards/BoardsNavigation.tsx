@@ -1,10 +1,15 @@
+import { useState } from 'react';
+import { isLastActive, managerOfBoard } from '@/domain/managerBoards';
 import type { Board, Story } from '@/domain/types';
+import { ArchiveBoardDialog } from '@/features/archive-board/ArchiveBoardDialog';
+import { NewManagerDialog } from '@/features/new-manager/NewManagerDialog';
 import { EmptyState, PageHeader, Panel } from '@/ui';
 import { BoardTabsBar } from '@/features/board-tabs/BoardTabsBar';
 import { useBoardLists } from '@/features/board-lists/useBoardLists';
 import { ArchivedBoardsPanel } from '@/features/archived-boards/ArchivedBoardsPanel';
 import { getBoardNotificationCounts } from '@/features/board-tabs/boardNotifications';
 import { useBoardsStore } from '@/store/boards';
+import { useManagersStore } from '@/store/managers';
 import { useRunsStore } from '@/store/runs';
 import { useChatsStore } from '@/store/chats';
 
@@ -95,6 +100,10 @@ export function ActiveBoardTabs({
   const { tickets, addBoard, archiveBoard } = useBoardsStore();
   const { runs } = useRunsStore();
   const { unreadBoardChatCounts } = useChatsStore();
+  const { managers } = useManagersStore();
+  const [dialog, setDialog] = useState<'archive' | 'manager' | null>(null);
+  const manager = managerOfBoard(managers, activeBoard.id);
+  const closeDialog = () => setDialog(null);
   const { displayedBoards, archivedBoards } = useBoardLists();
   const notificationsByBoardId = Object.fromEntries(
     displayedBoards.map((board) => [
@@ -103,27 +112,32 @@ export function ActiveBoardTabs({
     ]),
   );
 
+  const archive = () => {
+    const nextBoard = displayedBoards.find((board) => board.id !== activeBoard.id);
+    archiveBoard(activeBoard.id);
+    if (nextBoard) onSelectBoard(nextBoard.id);
+  };
+
   return (
-    <BoardTabsBar
-      boards={displayedBoards}
-      activeBoardId={activeBoard.id}
-      archivedCount={archivedBoards.length}
-      showArchived={showArchived}
-      canArchiveActive={!activeBoard.archived}
-      notifications={notificationsByBoardId}
-      onSelect={onSelectBoard}
-      onAdd={(name) => {
-        const newId = addBoard(activeBoard.projectId, name);
-        onSelectBoard(newId);
-      }}
-      onArchiveActive={() => {
-        const nextBoard = displayedBoards.find((board) => board.id !== activeBoard.id);
-        archiveBoard(activeBoard.id);
-        if (nextBoard) {
-          onSelectBoard(nextBoard.id);
-        }
-      }}
-      onToggleArchived={onToggleArchived}
-    />
+    <>
+      <BoardTabsBar
+        boards={displayedBoards}
+        activeBoardId={activeBoard.id}
+        archivedCount={archivedBoards.length}
+        showArchived={showArchived}
+        canArchiveActive={!activeBoard.archived && !(manager && isLastActive(managers, manager))}
+        notifications={notificationsByBoardId}
+        onSelect={onSelectBoard}
+        onAdd={(name) => {
+          const newId = addBoard(activeBoard.projectId, name);
+          onSelectBoard(newId);
+        }}
+        onAddManager={manager || activeBoard.archived ? undefined : () => setDialog('manager')}
+        onArchiveActive={() => setDialog('archive')}
+        onToggleArchived={onToggleArchived}
+      />
+      {dialog === 'archive' ? <ArchiveBoardDialog board={activeBoard} onClose={closeDialog} onArchive={archive} /> : null}
+      {dialog === 'manager' ? <NewManagerDialog board={activeBoard} onClose={closeDialog} onCreated={closeDialog} /> : null}
+    </>
   );
 }

@@ -58,7 +58,6 @@ const latestFirst = (a: DoneTicket, b: DoneTicket) =>
 export function workPlan(
   tickets: readonly Ticket[],
   book: Pick<TicketBook, 'columnOf' | 'partsOf' | 'workBefore' | 'blocksCount'>,
-  done: readonly DoneTicket[] = doneTickets(tickets, book),
 ): WorkPlan {
   const listed = tickets.filter((ticket) => book.partsOf(ticket).length === 0 || book.columnOf(ticket) === 'review');
   const rows = inWorkOrder(listed, (ticket) => ticket, book);
@@ -67,7 +66,7 @@ export function workPlan(
   const waiting = inColumns('backlog');
   const numbers = [...new Set(waiting.map(({ id }) => steps.get(id) ?? NEVER))].filter((step) => step !== NEVER).sort((a, b) => a - b);
   return {
-    done: [...done].sort(latestFirst),
+    done: doneTickets(tickets, book).sort(latestFirst),
     inProgress: inColumns('doing', 'review'),
     canStart: inColumns('ready'),
     next: numbers.map((number) => waiting.filter(({ id }) => steps.get(id) === number)),

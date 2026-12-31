@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, ChevronLeft, ChevronRight, List, Pin, PinOff, Plus } from 'lucide-react';
+import { Archive, ArchiveRestore, ChevronLeft, ChevronRight, List, Pin, PinOff, Plus, UserRoundPlus } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { Board } from '@/domain/types';
 import { ActionMenu, Button, CountBadge, Input, Select, cx, focusRing, type ActionMenuItem } from '@/ui';
@@ -112,17 +112,19 @@ interface BoardMenuProps {
   canArchive: boolean;
   onTogglePin: () => void;
   onCreate: () => void;
+  onAddManager?: () => void;
   onArchive: () => void;
   onToggleArchived: () => void;
 }
 
 function BoardMenu(props: BoardMenuProps) {
-  const { pinned, archivedCount, showArchived, canArchive, onTogglePin, onCreate, onArchive, onToggleArchived } = props;
+  const { pinned, archivedCount, showArchived, canArchive, onTogglePin, onCreate, onAddManager, onArchive, onToggleArchived } = props;
   const items: ActionMenuItem[] = [
     ...(pinned === null
       ? []
       : [{ id: 'pin', label: pinned ? 'Unpin board' : 'Pin board', icon: pinned ? PinOff : Pin, onSelect: onTogglePin }]),
     { id: 'new', label: 'New board', icon: Plus, onSelect: onCreate },
+    ...(onAddManager ? [{ id: 'manager', label: 'Add a manager', icon: UserRoundPlus, onSelect: onAddManager }] : []),
     ...(canArchive ? [{ id: 'archive', label: 'Archive board', icon: Archive, onSelect: onArchive }] : []),
     {
       id: 'archived',
@@ -144,6 +146,7 @@ export function BoardTabsBar({
   notifications,
   onSelect,
   onAdd,
+  onAddManager,
   onArchiveActive,
   onToggleArchived,
 }: {
@@ -155,6 +158,7 @@ export function BoardTabsBar({
   notifications: Record<string, BoardNotificationCounts>;
   onSelect: (id: string) => void;
   onAdd: (name: string) => void;
+  onAddManager?: () => void;
   onArchiveActive: () => void;
   onToggleArchived: () => void;
 }) {
@@ -216,6 +220,7 @@ export function BoardTabsBar({
           canArchive={canArchiveActive}
           onTogglePin={() => pinnableId && togglePin(pinnableId)}
           onCreate={() => setCreating(true)}
+          onAddManager={onAddManager}
           onArchive={onArchiveActive}
           onToggleArchived={onToggleArchived}
         />

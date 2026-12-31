@@ -180,6 +180,8 @@ export const pageStates: PageState[] = [
   { name: 'Boards, story details', route: 'boards', open: press(/^Modular Feature Architecture/) },
   { name: 'Boards, tasks without a story', route: 'boards/brd-3' },
   { name: 'Boards, board actions', route: 'boards', open: press('Board actions'), closesOnEscape: '[data-popover]' },
+  { name: 'Boards, archiving a board with its manager', route: 'boards/brd-2', open: boardAction('Archive board'), modal: true },
+  { name: 'Boards, new manager of a board', route: 'boards/brd-3', open: boardAction('Add a manager'), modal: true },
   { name: 'Boards, new board', route: 'boards', open: boardAction('New board'), closesOnEscape: '[aria-label="New board name"]' },
   { name: 'Boards, archived', route: 'boards', open: boardAction(/^Archived boards/) },
   {
