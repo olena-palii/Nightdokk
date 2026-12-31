@@ -81,6 +81,16 @@ Keeping a finished session's commits:
 - **Environment:** `container_environment` in `adapters/podman.py` is the only way a variable is set, and it refuses any name outside `CONTAINER_ENVIRONMENT`: the six proxy variables and `DISPLAY`. `--http-proxy=false` stops Podman from copying your proxy variables, and nothing passes `--env-host`, `--env-file`, or `--secret`, so no variable of yours or of Nightdokk's configuration, such as a `*_TOKEN`, `*_SECRET`, or `*_KEY`, reaches the container. Podman's own configuration is the exception: variables under `env` in the `[containers]` section of your `containers.conf` (inside the Podman machine on macOS), or all of them with `env_host = true` there, still reach it. `--env-host=false` would turn off the second, but the macOS client of Podman 6.2 refuses the flag. The image's own `ENV` holds only settings; a test checks that none of these names ends in `_TOKEN`, `_SECRET`, `_KEY`, `_PASSWORD`, or `_CREDENTIALS`.
 - **Sizes and memory:** the four caps add up to less than the memory limit, so files alone cannot use it up: a full folder gives "no space left". Their contents and the processes still share the limit, so processes that need the rest can be killed for memory.
 
+#### Claude Code's settings
+
+The image has [`containers/claude/managed-settings.json`](./containers/claude/managed-settings.json) at `/etc/claude-code/managed-settings.json`, owned by root on the read-only root. Claude Code reads it as [managed settings](https://code.claude.com/docs/en/managed-settings), which no user or project settings override, so an agent cannot undo them.
+
+| Setting | Why |
+|---|---|
+| `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` | Nightdokk stops the container when the answer ends, which would cut off a command or a subagent that still runs in the background. The `Monitor` tool and MCP tasks can still run there |
+| `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` | Every clone is at `/workspace` on one state volume, so Claude's automatic memory would be shared by all projects |
+| `cleanupPeriodDays: 36500` | Claude Code deletes conversations after 30 days, and has no value for never |
+
 #### The provider login
 
 Each provider's login is a file in its state volume, which `npm run auth:<provider>` writes. Only the session's provider's volume is mounted. The CLI runs as the same user as every command the agent runs, so any file the CLI can read, the agent can read and send out through an [allowed host](#25-the-network). Mounting the file read-only would not hide it, and each CLI rewrites it when it refreshes its token. Hiding the token needs a broker outside the container, which Nightdokk does not have ([known issues](./docs/known-issues.md#fix-first)). So **sign each CLI in with an account used for nothing else**, and treat what it can reach as readable by every agent.

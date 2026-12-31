@@ -830,3 +830,18 @@ def test_neither_the_allowlist_nor_the_image_names_a_secret() -> None:
     }
     assert {"CLAUDE_CONFIG_DIR", "DISABLE_AUTOUPDATER"} <= image_names
     assert not [n for n in CONTAINER_ENVIRONMENT | image_names if SECRET_NAME.search(n)]
+
+
+def test_the_image_locks_claude_settings_where_claude_reads_them_first() -> None:
+    text = CONTAINERFILE.read_text(encoding="utf-8")
+    target = "/etc/claude-code/managed-settings.json"
+    copies = [line.split() for line in text.splitlines() if line.endswith(f" {target}")]
+    assert [copy[:-2] for copy in copies] == [["COPY", "--chmod=0644"]]
+    settings = json.loads((CONTAINERFILE.parent / copies[0][-2]).read_text(encoding="utf-8"))
+    assert settings == {
+        "cleanupPeriodDays": 36500,
+        "env": {
+            "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+            "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",
+        },
+    }
