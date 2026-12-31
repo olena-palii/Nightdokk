@@ -16,10 +16,11 @@ from nightdokk.app.session_executor import SessionExecutor
 from nightdokk.app.sessions import SessionService
 from nightdokk.app.stopping import StoppingError
 from nightdokk.core.egress import EgressPolicy
-from nightdokk.core.models import BlockedHost, NetworkBlockedPayload, Session
+from nightdokk.core.models import NetworkBlockedPayload, Session
 from nightdokk.core.ports import ContainerInfo, ContainerSpec
 from nightdokk.core.state_machine import SessionState
 from support import (
+    BLOCKED,
     Lifecycle,
     before_waiting,
     cancel_now,
@@ -28,8 +29,6 @@ from support import (
     run_jobs,
     session_repositories,
 )
-
-BLOCKED = NetworkBlockedPayload(hosts=(BlockedHost(host="example.com", count=1),), more_hosts=0)
 
 
 def _reports(service: SessionService, session: Session) -> int:

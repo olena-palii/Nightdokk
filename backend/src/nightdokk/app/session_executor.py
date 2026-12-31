@@ -139,7 +139,7 @@ class SessionExecutor:
         session = self.sessions.get_session(session_id)
         if not session.ending:
             return session
-        self.containers.stop_all(session_id)
+        self.containers.stop_all(session_id, ended=session.container_id)
         with self.sessions.stream_transaction():
             session = self.sessions.get_session(session_id)
             if not session.ending:

@@ -14,7 +14,7 @@ from nightdokk.app.sessions import SessionService
 from nightdokk.core.models import Session, StopKind
 from nightdokk.core.ports import NodeUnavailableError
 from nightdokk.core.state_machine import SessionState
-from support import Lifecycle, after_a_restart, log_readers, open_question, run_jobs
+from support import BLOCKED, Lifecycle, after_a_restart, log_readers, open_question, run_jobs
 
 type Report = Callable[[SessionService, Session], object]
 
@@ -108,6 +108,33 @@ def test_a_question_is_kept_when_its_event_expires_before_its_container_stops(
 
     waiting = service.get_session(session.id)
     assert (waiting.state, waiting.question_id) == (SessionState.WAITING_INPUT, asked.id)
+
+
+def test_an_end_cut_off_after_its_container_stopped_still_reports_the_refused_hosts(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    service.start(session, "hello")
+    execution.lines = ["id\n", "done\n"]
+    execution.running = True
+    execution.blocked = BLOCKED
+    release = execution.release_network
+
+    def release_and_die(container_id: str) -> None:
+        release(container_id)
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch, pytest.raises(KeyboardInterrupt):
+        patch.setattr(execution, "release_network", release_and_die)
+        service.consume_logs(session.id)
+    execution.running = None
+
+    service = after_a_restart(service, stored_session[0])
+    _carry_out_waiting(service)
+
+    assert service.get_session(session.id).state is SessionState.COMPLETED
+    kinds = [event.kind for event in service.events_after(session.id, 0)]
+    assert kinds.count("network_blocked") == 1
 
 
 def test_a_cancel_replaces_an_end_that_waits(

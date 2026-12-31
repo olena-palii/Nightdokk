@@ -48,13 +48,13 @@ class SessionContainers:
             if container.session_id == session_id
         ]
 
-    def stop_all(self, session_id: UUID) -> None:
+    def stop_all(self, session_id: UUID, *, ended: str | None = None) -> None:
         for container in _asked_twice(self._execution, lambda: self.of_session(session_id)):
             if not container.started:
                 self._discard(container.id)
             elif container.running:
                 self.stop(session_id, container.id)
-            elif container.network_open:
+            elif container.network_open or container.id == ended:
                 self.close_network(session_id, container.id)
 
     def stop(self, session_id: UUID, container_id: str) -> None:

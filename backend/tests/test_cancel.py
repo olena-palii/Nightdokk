@@ -30,6 +30,7 @@ from nightdokk.core.ports import (
 )
 from nightdokk.core.state_machine import InvalidTransitionError, SessionState
 from support import (
+    BLOCKED,
     CancelDuringLaunch,
     Lifecycle,
     after_a_restart,
@@ -268,9 +269,6 @@ def test_a_cancel_is_answered_at_once_while_the_container_starts(
     run_jobs(service)
     assert service.get_session(session.id).state is SessionState.CANCELLED
     assert execution.stopped == ["1"]
-
-
-BLOCKED = NetworkBlockedPayload(hosts=(BlockedHost(host="example.com", count=1),), more_hosts=0)
 
 
 def _network_reports(service: SessionService, session: Session) -> int:
