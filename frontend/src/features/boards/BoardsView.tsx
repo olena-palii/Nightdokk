@@ -4,7 +4,7 @@ import { matchesSearch } from '@/domain/keys';
 import { isTask, laneOf, parentsOf, type TicketsById } from '@/domain/tickets';
 import { TaskDetails } from '@/features/task-details/TaskDetails';
 import type { Board, BoardTask, Story } from '@/domain/types';
-import { CoverPane, PageHeader, SPLIT_ROOM, SaveNoticeProvider, coveredList, cx, uncoveredWidth, useMediaQuery, usePaneWidth } from '@/ui';
+import { CoverPane, PageHeader, SPLIT_ROOM, SaveNoticeProvider, coveredList, cx, useMediaQuery, usePaneWidth } from '@/ui';
 import { useBoardLists } from '@/features/board-lists/useBoardLists';
 import type { RunFileTarget } from '@/features/task-card/TaskCard';
 import { BoardSummary } from '@/features/board-summary/BoardSummary';
@@ -132,7 +132,7 @@ function OpenBoards({ back, boardId, taskId, onSelectBoard, onOpenRun }: BoardsV
     <div ref={openTask.page} style={width.style} className="grid grid-cols-1 grid-rows-1">
       <PageHeader title="Boards" actions={<BoardViewButtons view={view} onChange={setView} />} />
       <div className={cx('isolate min-w-0 space-y-4', openTicket && cx('no-split:hidden', coveredList))}>
-        <div className={cx('space-y-4', openTicket && uncoveredWidth)}>
+        <div className="space-y-4">
           {back}
           <ActiveBoardTabs
             activeBoard={activeBoard}
