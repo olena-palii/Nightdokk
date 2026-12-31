@@ -1,6 +1,6 @@
 import { CopyButton } from './CopyButton';
 import { PullRequestLink } from '@/features/pull-request-link/PullRequestLink';
-import { hasWorktree } from '@/domain/format';
+import { hasUncommittedChanges } from '@/domain/format';
 import type { PullRequestSummary, Run } from '@/domain/types';
 import { Badge, type StatusTone } from '@/ui';
 import { RunStory } from '@/features/agent-stages/RunStory';
@@ -37,7 +37,6 @@ interface RunOverviewProps {
 }
 
 export function RunOverview({ run, onTabChange, onOpenPlan }: RunOverviewProps) {
-  const dirty = run.files.some((file) => file.uncommitted);
   return (
     <div className="space-y-5">
       <RunAgentCard run={run} />
@@ -69,7 +68,7 @@ export function RunOverview({ run, onTabChange, onOpenPlan }: RunOverviewProps) 
         <Fact label="Head">
           <span className="text-style-code">
             {run.head}
-            {hasWorktree(run) && dirty ? (
+            {hasUncommittedChanges(run) ? (
               <>
                 {' '}
                 <Badge tone="quiet">Dirty</Badge>

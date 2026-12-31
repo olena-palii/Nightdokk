@@ -118,7 +118,7 @@ A session can be archived at any time. The archive is an action like the others:
 Only the one who started a session archives it, never the agent in it:
 
 - **You**, for a session in which you talk to an agent directly. Until then it stays in the list of active sessions. It has no running container unless its agent works, so an open session only takes up disk space.
-- **The orchestrator**, for the sessions of a run. A run is over when it is Done or Cancelled. Then the archive of each of its sessions is saved together with the end of the run, so none is forgotten. A run in Review still waits for you, and a Failed run can be tried again, so neither is over, and their sessions stay open.
+- **The orchestrator**, for the sessions of a run. A run is over when it is Done or Cancelled. Then the archive of each of its sessions is saved together with the end of the run, so none is forgotten. A run in Review still waits for you, and a Failed run can be tried again, so neither is over, and their sessions stay open. To close a Failed run, you cancel it: it becomes Cancelled, and its sessions are archived with it.
 
 ### Containers
 
@@ -217,7 +217,7 @@ At every change of a session or an action:
 27. An action is never Given up after an agent got its message.
 28. A reply to a question is saved only while that question is open.
 29. A session is archived only by the one who started it.
-30. The system never deletes or overwrites the files or the conversation of a session that is not archived.
+30. The system never deletes or overwrites the files or the conversation of a session that is not archived, except messages that are more than 90 days old.
 
 At every refused action:
 

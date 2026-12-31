@@ -1,5 +1,6 @@
 import logging
 import subprocess
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 
@@ -11,9 +12,18 @@ from nightdokk.adapters.sqlite.retention import SqliteRetentionRepository
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
 from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.retention import RetentionPolicy, RetentionService
+from nightdokk.app.session_turns import SessionTurns
 from nightdokk.core.forbidden import ENV_VAR
 from nightdokk.core.models import BranchFetchDone, BranchFetchFailed, Session
-from support import GIT, Lifecycle, cancel_now, come_back_to_life, session_repositories
+from support import (
+    GIT,
+    Lifecycle,
+    archive_now,
+    cancel_now,
+    come_back_to_life,
+    run_jobs,
+    session_repositories,
+)
 
 
 def git(repo: Path, *args: str) -> str:
@@ -72,7 +82,9 @@ def harness(
     return Harness(lifecycle, stored_session[0], tmp_path)
 
 
-@pytest.mark.parametrize("outcome", ["completed", "failed", "cancelled", "container_lost"])
+@pytest.mark.parametrize(
+    "outcome", ["completed", "failed", "cancelled", "container_lost", "archived"]
+)
 def test_every_finished_session_is_fetched(harness: Harness, outcome: str) -> None:
     harness.branches.tick()
     assert harness.stored().branch_fetch is None
@@ -86,6 +98,12 @@ def test_every_finished_session_is_fetched(harness: Harness, outcome: str) -> No
             harness.service.consume_logs(harness.session.id)
         case "cancelled":
             cancel_now(harness.service, harness.session.id)
+        case "archived":
+            harness.execution.lines = ["id\n", "wait\n"]
+            harness.service.consume_logs(harness.session.id)
+            harness.branches.tick()
+            assert harness.branch_heads() == []
+            archive_now(harness.service, harness.session.id)
         case _:
             harness.service.fail_missing_container(harness.stored())
     harness.branches.tick()
@@ -98,11 +116,55 @@ def test_every_finished_session_is_fetched(harness: Harness, outcome: str) -> No
     assert harness.workspace.exists()
 
 
+def _refuse(_: str) -> None:
+    raise RuntimeError("podman stop failed")
+
+
+def test_an_archive_that_waits_never_makes_the_fetch_fail(
+    harness: Harness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    harness.finish()
+    come_back_to_life(harness.execution)
+    with monkeypatch.context() as patch:
+        patch.setattr(harness.execution, "stop_container", _refuse)
+        assert harness.service.archive(harness.session.id).archiving
+        run_jobs(harness.service)
+        for _ in range(3):
+            harness.branches.tick()
+            harness.branches.fetch_once(harness.session.id)
+        assert harness.stored().archiving
+        assert harness.stored().branch_fetch is None
+
+    harness.service.waiting_actions.carry_out_waiting()
+    run_jobs(harness.service)
+    assert harness.stored().archived_at is not None
+    harness.branches.tick()
+    assert harness.branch_heads() == [harness.commit]
+
+
+def test_after_a_restart_the_fetch_waits_for_the_archive(harness: Harness) -> None:
+    harness.finish()
+    assert harness.service.archive(harness.session.id).archiving
+    restarted = BranchFetcher(
+        repositories=session_repositories(harness.db),
+        host=replace(harness.service.host, turns=SessionTurns()),
+        environment={},
+    )
+
+    restarted.tick()
+    assert harness.stored().branch_fetch is None
+
+    run_jobs(harness.service)
+    restarted.tick()
+    assert harness.branch_heads() == [harness.commit]
+
+
 def test_fetched_branch_is_not_recreated_after_the_user_deletes_it(harness: Harness) -> None:
     harness.finish()
     harness.branches.tick()
     git(harness.repo, "branch", "-D", harness.session.branch_name)
     harness.branches.tick()
+    archive_now(harness.service, harness.session.id)
     harness.clock.offset = timedelta(days=8)
     harness.retention.run()
     assert harness.branch_heads() == []
@@ -120,6 +182,7 @@ def test_failed_fetch_is_recorded_and_keeps_workspace_until_a_retry_succeeds(
     assert isinstance(harness.stored().branch_fetch, BranchFetchFailed)
     assert str(harness.session.id) in caplog.text
 
+    archive_now(harness.service, harness.session.id)
     harness.clock.offset = timedelta(days=8)
     harness.retention.run()
     assert git(harness.workspace, "rev-parse", "HEAD") == harness.commit
@@ -135,6 +198,7 @@ def test_retention_keeps_workspace_with_commits_on_another_branch(harness: Harne
     stray = harness.commit_work()
     harness.finish()
     harness.branches.tick()
+    archive_now(harness.service, harness.session.id)
     harness.clock.offset = timedelta(days=8)
     harness.retention.run()
 
@@ -145,8 +209,27 @@ def test_retention_keeps_workspace_with_commits_on_another_branch(harness: Harne
     assert git(harness.workspace, "rev-parse", "feature") == stray
 
 
+def test_the_files_of_a_session_expire_only_after_its_archive(harness: Harness) -> None:
+    harness.finish()
+    harness.branches.tick()
+    artifacts = harness.service.artifact_directory(harness.session.id)
+    harness.clock.offset = timedelta(days=60)
+    harness.retention.run()
+    assert harness.workspace.exists()
+    assert (artifacts / "stream.jsonl").exists()
+
+    archive_now(harness.service, harness.session.id)
+    kept: list[tuple[int, bool, bool]] = []
+    for days in (6, 8, 29, 31):
+        harness.clock.offset = timedelta(days=60 + days)
+        harness.retention.run()
+        kept.append((days, harness.workspace.exists(), artifacts.exists()))
+    assert kept == [(6, True, True), (8, False, True), (29, False, True), (31, False, False)]
+
+
 def test_retention_fetches_before_deleting_an_unattempted_session(harness: Harness) -> None:
     harness.finish()
+    archive_now(harness.service, harness.session.id)
     harness.clock.offset = timedelta(days=8)
     harness.retention.run()
     assert harness.branch_heads() == [harness.commit]
@@ -161,6 +244,7 @@ def test_uncommitted_changes_are_not_fetched_and_expire_with_the_workspace(
     harness.branches.tick()
     assert (harness.workspace / "draft.txt").exists()
     assert git(harness.repo, "ls-tree", "--name-only", harness.session.branch_name) == ""
+    archive_now(harness.service, harness.session.id)
     harness.clock.offset = timedelta(days=8)
     harness.retention.run()
     assert not harness.workspace.exists()

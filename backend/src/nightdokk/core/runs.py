@@ -24,7 +24,7 @@ from nightdokk.core.models import (
 )
 from nightdokk.core.ports import RunRecords, TokenCounts
 from nightdokk.core.run_stages import RunStage, stage
-from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
+from nightdokk.core.state_machine import TERMINAL_STATES, WORKING_STATES, SessionState
 
 PauseReason = UsageLimitReason | NodeUnavailableReason | RetryingReason
 SessionReason = Annotated[
@@ -78,6 +78,8 @@ class SessionRun(RunBase):
     reason: SessionReason | None
     provider: str
     agent: str
+    archiving: bool
+    archived_at: AwareDatetime | None
 
 
 class WorkflowRun(RunBase):
@@ -102,12 +104,18 @@ def add_counts(counts: Iterable[TokenCounts]) -> TokenCounts:
     )
 
 
+def _is_being_stopped(session: Session) -> bool:
+    return session.cancelling or (session.archiving and session.state in WORKING_STATES)
+
+
 def _waits_for_podman(session: Session) -> bool:
     problem = session.recovery.problem
     return session.ending and problem is not None and problem.kind == "node_unavailable"
 
 
 def _pause_reason(session: Session) -> PauseReason | None:
+    if session.archiving or session.archived_at is not None:
+        return None
     if _waits_for_podman(session):
         return NodeUnavailableReason()
     if session.paused_limit is None:
@@ -121,9 +129,10 @@ def _pause_reason(session: Session) -> PauseReason | None:
 
 
 def _session_reason(session: Session) -> SessionReason | None:
-    if session.cancelling:
+    if _is_being_stopped(session):
         return CancellingReason()
-    if (paused := _pause_reason(session)) is not None:
+    paused = _pause_reason(session)
+    if paused is not None:
         return paused
     if session.state == SessionState.FAILED:
         return SessionFailedReason(error=session.error_message)
@@ -158,11 +167,13 @@ def _session_run(session: Session, records: RunRecords) -> SessionRun:
         updated_at=session.updated_at,
         provider=session.provider,
         agent=session.agent,
+        archiving=session.archiving,
+        archived_at=session.archived_at,
     )
 
 
 def _workflow_reason(run: OrchestratorRun, steps: Sequence[Session]) -> WorkflowReason | None:
-    if steps and steps[-1].cancelling:
+    if steps and _is_being_stopped(steps[-1]):
         return CancellingReason()
     latest = _pause_reason(steps[-1]) if steps else None
     paused = run.state == OrchestratorRunState.PAUSED_LIMIT
@@ -225,10 +236,7 @@ def build_runs(records: RunRecords) -> list[SessionRun | WorkflowRun]:
     return sorted([*singles, *workflows], key=lambda run: (run.created_at, run.id), reverse=True)
 
 
-_STUCK_WITHOUT_NODE = (SessionState.QUEUED, SessionState.PROVISIONING, SessionState.RUNNING)
-
-
 def without_node(run: SessionRun | WorkflowRun) -> SessionRun | WorkflowRun:
-    if run.state not in _STUCK_WITHOUT_NODE or isinstance(run.reason, CancellingReason):
+    if run.state not in WORKING_STATES or isinstance(run.reason, CancellingReason):
         return run
     return run.validated_copy(reason=NodeUnavailableReason())
