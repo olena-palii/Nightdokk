@@ -12,6 +12,7 @@ CHANGING = frozenset({"stop", "create", "start", "remove"})
 EXECUTORS = ("executor", "other")
 DECIDERS = ("reader", "stop", "pause", "message")
 GIVES_UP = "give up"
+ANY_REST = "any rest"
 ONCE = frozenset({"stop", "pause"})
 
 AT_ONCE = "two actions never change the containers at once"
@@ -350,7 +351,9 @@ class Model:
                 yield Step(f"a {name} is decided", decided, optional=True)
         if s.message == NOTHING and s.session in REST and s.launch < self.most_launches:
             decided = s.decides("message", Decision("write", "run", s.saved, s.session))
-            yield Step("a reply or a resume is decided", decided, optional=True)
+            yield Step("an answer or a resume is decided", decided, optional=True)
+            written = s.decides("message", Decision("write", "run", seen=ANY_REST))
+            yield Step("an ordinary message is written", written, optional=True)
         for name in DECIDERS:
             if getattr(s, name).at == "write":
                 yield from self._writes_action(s, name)
@@ -358,8 +361,9 @@ class Model:
     def _writes_action(self, s: State, name: str) -> Iterator[Step]:
         decision: Decision = getattr(s, name)
         over = s.decides(name, OVER if name in ONCE else NOTHING)
-        right_state = s.session == decision.seen
-        right_container = s.saved == decision.container
+        ordinary = decision.seen == ANY_REST
+        right_state = s.session in REST if ordinary else s.session == decision.seen
+        right_container = ordinary or s.saved == decision.container
         busy = s.action and self.has(Rule.CANCEL_STAYS)
         outdated = not right_state and self.has(Rule.CHECK_STATE)
         other = not right_container and self.has(Rule.CHECK_CONTAINER)
