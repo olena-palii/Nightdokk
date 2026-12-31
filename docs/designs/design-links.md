@@ -19,7 +19,7 @@ Today a design in the prototype has one place, which you choose on its own page.
 ### Link and mention
 
 - A **link** says that a board or a ticket carries out a design.
-- A **mention** says that a text only touches a design. It is the whole ID of the design in the description or a comment of a ticket, or in the latest text of another design, approved or not. It opens the design with a click. The discussion of a design does not count.
+- A **mention** says that a text only touches a design. It is the whole ID of the design in the description or a comment of a ticket, or in the latest text of another design. It opens the design with a click. The discussion of a design does not count.
 - You can mention a design in any status, also an implemented or a cancelled one.
 - A mention never becomes a link by itself. It changes no status and no plan.
 - The overview of a design ends with the section **Mentioned in**. It lists the designs and the tickets that mention the design, with their names and statuses, and stands apart from the links. A ticket that already has the design in its Design section is left out. Without mentions there is no section.
@@ -53,11 +53,12 @@ The page of a design shows its links and does not change them.
 ### Managers
 
 - A board has one manager at most at a time. The manager of a ticket is the manager of its board. A design changes nothing about that.
+- A plan has a row for every ticket without open parts. A ticket with open parts is there through its parts.
 - The plan of a manager lists the open tickets of the boards it leads, and the tickets that were closed there while it led them.
 - An archived manager leads no board until you restore it.
 - The board and the manager both show who led it before and when, also after another manager takes the board.
 - The plan of a manager who stopped leading a board, or is archived, keeps only what was closed before that moment, and later changes do not touch it. When the manager gets the board back, the plan also shows the work from then on. Everything closed in between belongs to the manager who led the board then.
-- Nobody chooses a manager for a design. The design shows the managers of the boards where it has a link, on the board itself or on one of its tickets.
+- Nobody chooses a manager for a design. The boards of a design are the ones that are linked to it or have a ticket linked to it, and the design shows their managers.
 - A manager leads a design for as long as it leads such a board and the link is there. The design and the manager both show the earlier times, with their dates.
 - You can discuss a design before it has a link or a manager. The discussion belongs to the design, so it goes on when the managers change.
 
@@ -67,15 +68,16 @@ The page of a design shows its links and does not change them.
 |---|---|
 | Idea | You write it down |
 | Design | The discussion has an answer to every question |
-| In progress | By itself, when the first of its tickets starts after your approval. You can also start the work yourself |
-| Implemented | Only you decide it |
-| Cancelled | Only you decide it, and you give the reason |
+| In progress | By itself, when the first of its tickets starts while it is in Design. You or a manager can also start it |
+| Implemented | You or a manager of the design decide it |
+| Cancelled | You or a manager of the design decide it, and give the reason |
 
 - A ticket of a design is a ticket that shows it in its Design section. It starts when it moves to Doing. Only tickets without parts count, because a ticket with parts can move there when a part is closed as "Won't do".
-- A ticket that started before the approval changes nothing, because it may be the one that writes the design. The same holds while a change of the text waits for your approval.
+- A ticket that started while the design was still an idea changes nothing, because it may be the one that writes the design.
+- Your approval blocks nothing. A design can go all the way to Implemented without you. Its page shows whether you approved the text and what changed since then.
 - A design stays in progress during a pause and also when all its tickets are closed. Its page then says that all the work is closed and offers to close the design.
 - No status needs a link. You can start or close a design that has none, for example one that was built before it was written down here.
-- The other conditions stay: a design gets In progress only when its text is approved, and it is implemented only when every criterion has an accepted proof.
+- A design is implemented only when every criterion has an accepted proof. You or a manager of the design can accept it.
 - Implementing or cancelling a design changes no ticket and no board. Before you cancel, you see how many of its tickets are still open.
 - Archiving a board changes no ticket and no design. The design shows the board as archived. When the board comes back, everything has the status it had.
 
@@ -100,37 +102,35 @@ The page of a design shows its links and does not change them.
 
 ## Guarantees
 
-Each one is a single statement about the saved data, with its history, or about what a page shows. It is true at any moment. A page is checked right after it has loaded its data.
-
-"Above" a ticket are its parent, the parent of that one, and so on. A ticket without open parts has no parts, or all of them are closed.
+Each one is always true. The rules above say what the words mean.
 
 Links:
 
-1. A design and every board and ticket linked to it are in the same project.
-2. A board or a ticket has at most one link to the same design.
-3. The links of a design are exactly the ones that its history shows as added and not removed since.
-4. Every link was added and removed only by you or by the manager that led the board at that time.
-5. Every link was added while its design was not closed.
+1. A design is linked only to boards and tickets of its own project.
+2. A board or a ticket is linked to the same design at most once.
+3. A closed design gets no new links.
+4. Nightdokk never adds or removes a link by itself.
+5. Every added or removed link is in the history of the design.
 
 Pages:
 
-6. The Design section of a ticket lists exactly the designs linked to the ticket, to a ticket above it, or to its board, each of them once.
-7. The links on the page of a design are exactly the boards linked to it, and the tickets linked to it that have no linked board and no linked ticket above them.
-8. The list of designs to link to a board or a ticket has exactly the designs of its project that are not closed and are not linked to that board or ticket itself.
-9. **Mentioned in** on the page of a design lists exactly the other designs and the tickets that mention it, except the tickets that have it in their Design section.
+6. A ticket shows its own designs, those of its parents and those of its board, and no others.
+7. The page of a design shows only boards and tickets that are linked to it.
+8. If a linked ticket is not on the page of the design, its board or a parent is there instead.
+9. A mention is never shown as a link.
 
 Status:
 
-10. Every change of a design to Implemented or Cancelled was made by you.
-11. A design in progress has a text that you approved. A newer change of it may still wait for your approval.
+10. Nightdokk never implements or cancels a design by itself.
+11. Closing a design changes none of its tickets.
 
 Managers and plans:
 
 12. A board has at most one manager.
-13. The page of a design shows as its current managers exactly the managers that now lead a board that is linked to the design or has a ticket linked to it.
-14. An open ticket without open parts is in the plan of a manager, outside Done, exactly when that manager leads its board.
-15. A ticket without open parts is in Done of a manager exactly when it was closed while that manager led its board, and was still closed when that time ended. If the manager still leads the board, the ticket is closed now.
-16. A ticket without open parts is in the plan of a design exactly when the design is in its Design section.
+13. The managers of a design are the managers of its boards.
+14. An open ticket is in the plan of the manager of its board, and of no other manager.
+15. Finished work stays in the plan of the manager who led it.
+16. The plan of a design has the tickets that show this design, and no others.
 
 ## Out of scope
 
@@ -140,7 +140,7 @@ Managers and plans:
 
 - A mention is found by the ID of the design. A text that only describes the design is not found.
 - A closed design cannot get a link that someone forgot. Open it again to add one.
-- A design whose tickets all started before the approval stays in Design until another one starts or you start the work yourself.
+- A design whose tickets all started while it was an idea stays in Design until another one starts, or you or a manager start it.
 - Cancelling a design does not stop the agents that work on its tickets. You see how many tickets are open before you cancel.
 
 ## Acceptance criteria
@@ -151,8 +151,10 @@ Managers and plans:
 - A design linked to a story and then to its board shows only the board, and shows the story again when the link of the board is removed
 - A design linked to a board and to a story of another board shows both
 - A design with 4 links shows 4 keys without names
-- An approved design gets In progress when its first ticket moves to Doing, and stays so when that ticket is closed
-- A ticket that was in Doing before the approval does not put the design in progress
+- A design that you never approved gets In progress when its first ticket moves to Doing, and stays so when that ticket is closed
+- A ticket that was in Doing while the design was an idea does not put it in progress
+- A manager can implement and cancel a design of its boards
+- The list of designs to link has no closed design
 - A design without links can be started and implemented
 - An implemented or cancelled design cannot be chosen for a link, and its old links stay
 - Archiving a board and bringing it back changes no status
