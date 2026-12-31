@@ -191,7 +191,7 @@ export function ManagerWindow({ anchor, label, children }: ManagerWindowProps) {
         }}
         onKeyDown={onKeyDown}
         className={cx(
-          'absolute -top-2 left-1/2 z-10 grid h-3.5 w-24 -translate-x-1/2 cursor-ns-resize touch-none items-end justify-items-center text-text-muted hover:text-accent-text',
+          'absolute -top-2.5 left-1/2 z-10 grid h-3.5 w-24 -translate-x-1/2 cursor-ns-resize touch-none items-end justify-items-center text-text-muted hover:text-accent-text',
           focusRing,
         )}>
         <span className="h-1 w-12 bg-current" />
