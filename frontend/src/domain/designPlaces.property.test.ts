@@ -21,7 +21,7 @@ const place = fc.constantFrom<DesignPlace>(
   ...tickets.map(({ id }) => ({ kind: 'ticket' as const, id })),
 );
 const design = (id: string, projectId: string): Design => ({ ...seed, id, projectId, status: 'design', place: null });
-const START = [design('note-1', 'a'), design('note-2', 'a'), design('note-3', 'b')];
+const START = [design('design-1', 'a'), design('design-2', 'a'), design('design-3', 'b')];
 const step = fc.record({ index: fc.nat({ max: 2 }), place, cancel: fc.boolean() });
 
 function follow(steps: readonly { index: number; place: DesignPlace; cancel: boolean }[]): Design[] {
@@ -69,8 +69,8 @@ it('says why a place is not possible', () => {
   const [first, second, other] = START as [Design, Design, Design];
   const at: DesignPlace = { kind: 'ticket', id: '1' };
   const designs = [{ ...first, place: at }, second, other];
-  expect(placeRefusal(second, at, { designs, boards, tickets })).toBe('T-1 already has the design note-1.');
-  expect(placeRefusal(other, at, { designs, boards, tickets })).toBe('T-1 is in another project than note-3.');
+  expect(placeRefusal(second, at, { designs, boards, tickets })).toBe('T-1 already has the design design-1.');
+  expect(placeRefusal(other, at, { designs, boards, tickets })).toBe('T-1 is in another project than design-3.');
   expect(placeRefusal({ ...second, status: 'implemented' }, at, { designs, boards, tickets })).toBe('A closed design does not change.');
 });
 

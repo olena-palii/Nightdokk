@@ -34,7 +34,7 @@ it('links every run that wrote a version of a design to a ticket of that design'
 
 it('shares its numbers with the notes in Knowledge without repeating one', () => {
   expect(repeated([...INITIAL_DESIGNS, ...INITIAL_NOTES].map(({ id }) => id))).toEqual([]);
-  expect(Math.max(...INITIAL_DESIGNS.map(({ id }) => Number(id.replace('note-', ''))))).toBe(LAST_DESIGN_NUMBER);
+  expect(Math.max(...INITIAL_DESIGNS.map(({ id }) => Number(id.replace('design-', ''))))).toBe(LAST_DESIGN_NUMBER);
 });
 
 it('changes the text in every version, and uses only the known sections', () => {
