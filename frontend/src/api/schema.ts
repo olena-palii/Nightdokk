@@ -896,6 +896,7 @@ export interface components {
     SessionRun: {
       agent: string;
       archived_at: string | null;
+      archiving: boolean;
       created_at: string;
       finished_at: string | null;
       id: string;

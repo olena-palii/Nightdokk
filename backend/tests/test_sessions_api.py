@@ -339,7 +339,7 @@ def test_the_question_before_an_archive_knows_what_it_stops_and_deletes(
     assert client.get(f"/api/sessions/{uuid4()}/archive").status_code == 404
 
 
-def test_an_archived_pause_no_longer_says_when_it_resumes(
+def test_a_pause_no_longer_says_when_it_resumes_once_an_archive_is_accepted(
     api: tuple[TestClient, FakeExecutionNode, str], clock: FakeClock
 ) -> None:
     client, execution, project_id = api
@@ -352,13 +352,15 @@ def test_an_archived_pause_no_longer_says_when_it_resumes(
     execution.available = False
     assert client.post(f"/api/sessions/{session_id}/archive").json()["archiving"] is True
     waiting = client.get(f"/api/runs/{session_id}").json()
-    assert (waiting["reason"]["kind"], waiting["archived_at"]) == ("usage_limit", None)
+    assert (waiting["state"], waiting["reason"]) == ("paused_limit", None)
+    assert (waiting["archiving"], waiting["archived_at"]) == (True, None)
     execution.available = True
     clock.offset += timedelta(seconds=10)
     _wait_for(client, session_id, False, "archiving")
 
     archived = client.get(f"/api/runs/{session_id}").json()
     assert (archived["state"], archived["reason"]) == ("paused_limit", None)
+    assert archived["archiving"] is False
     assert archived["archived_at"]
 
 

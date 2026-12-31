@@ -13,7 +13,12 @@ from nightdokk.app.session_states import SessionStates
 from nightdokk.app.session_turns import AN_END, ANYTHING, NOTHING, Turn
 from nightdokk.app.stops import Stopped, can_cancel
 from nightdokk.core.models import Session
-from nightdokk.core.ports import ContainerInfo, ContainerSpec, NodeUnavailableError
+from nightdokk.core.ports import (
+    ContainerInfo,
+    ContainerSpec,
+    NodeUnavailableError,
+    SessionIsClosingError,
+)
 from nightdokk.core.state_machine import SessionState
 
 _logger = logging.getLogger(__name__)
@@ -204,7 +209,7 @@ class SessionExecutor:
     def stop_containers(self, session_id: UUID) -> None:
         with self._turns.turn(session_id, Turn.END, AN_END) as free:
             if not free:
-                raise NodeUnavailableError
+                raise SessionIsClosingError
             self.containers.stop_all(session_id)
 
     @contextmanager

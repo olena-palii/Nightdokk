@@ -355,6 +355,11 @@ class NodeUnavailableError(RuntimeError):
         super().__init__("Podman is not responding")
 
 
+class SessionIsClosingError(RuntimeError):
+    def __init__(self) -> None:
+        super().__init__("The session is being closed")
+
+
 class ContainerNotStoppedError(RuntimeError):
     def __init__(self, reason: Exception) -> None:
         super().__init__(f"The container did not stop: {reason}")

@@ -1,5 +1,6 @@
 import logging
 import subprocess
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 
@@ -11,9 +12,18 @@ from nightdokk.adapters.sqlite.retention import SqliteRetentionRepository
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
 from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.retention import RetentionPolicy, RetentionService
+from nightdokk.app.session_turns import SessionTurns
 from nightdokk.core.forbidden import ENV_VAR
 from nightdokk.core.models import BranchFetchDone, BranchFetchFailed, Session
-from support import GIT, Lifecycle, archive_now, cancel_now, come_back_to_life, session_repositories
+from support import (
+    GIT,
+    Lifecycle,
+    archive_now,
+    cancel_now,
+    come_back_to_life,
+    run_jobs,
+    session_repositories,
+)
 
 
 def git(repo: Path, *args: str) -> str:
@@ -104,6 +114,49 @@ def test_every_finished_session_is_fetched(harness: Harness, outcome: str) -> No
     )
     assert "1" in harness.execution.stopped
     assert harness.workspace.exists()
+
+
+def _refuse(_: str) -> None:
+    raise RuntimeError("podman stop failed")
+
+
+def test_an_archive_that_waits_never_makes_the_fetch_fail(
+    harness: Harness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    harness.finish()
+    come_back_to_life(harness.execution)
+    with monkeypatch.context() as patch:
+        patch.setattr(harness.execution, "stop_container", _refuse)
+        assert harness.service.archive(harness.session.id).archiving
+        run_jobs(harness.service)
+        for _ in range(3):
+            harness.branches.tick()
+            harness.branches.fetch_once(harness.session.id)
+        assert harness.stored().archiving
+        assert harness.stored().branch_fetch is None
+
+    harness.service.waiting_actions.carry_out_waiting()
+    run_jobs(harness.service)
+    assert harness.stored().archived_at is not None
+    harness.branches.tick()
+    assert harness.branch_heads() == [harness.commit]
+
+
+def test_after_a_restart_the_fetch_waits_for_the_archive(harness: Harness) -> None:
+    harness.finish()
+    assert harness.service.archive(harness.session.id).archiving
+    restarted = BranchFetcher(
+        repositories=session_repositories(harness.db),
+        host=replace(harness.service.host, turns=SessionTurns()),
+        environment={},
+    )
+
+    restarted.tick()
+    assert harness.stored().branch_fetch is None
+
+    run_jobs(harness.service)
+    restarted.tick()
+    assert harness.branch_heads() == [harness.commit]
 
 
 def test_fetched_branch_is_not_recreated_after_the_user_deletes_it(harness: Harness) -> None:

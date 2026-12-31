@@ -157,7 +157,7 @@ class SqliteSessionRepository:
             rows = conn.execute(
                 f"""
                 SELECT {SESSION_COLUMNS} FROM sessions
-                WHERE branch_fetch_json IS NULL
+                WHERE branch_fetch_json IS NULL AND NOT archiving
                   AND (archived_at IS NOT NULL OR state IN (SELECT value FROM json_each(?)))
                 ORDER BY created_at, id
                 """,  # noqa: S608

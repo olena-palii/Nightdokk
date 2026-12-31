@@ -78,6 +78,7 @@ class SessionRun(RunBase):
     reason: SessionReason | None
     provider: str
     agent: str
+    archiving: bool
     archived_at: AwareDatetime | None
 
 
@@ -113,6 +114,8 @@ def _waits_for_podman(session: Session) -> bool:
 
 
 def _pause_reason(session: Session) -> PauseReason | None:
+    if session.archiving or session.archived_at is not None:
+        return None
     if _waits_for_podman(session):
         return NodeUnavailableReason()
     if session.paused_limit is None:
@@ -128,7 +131,7 @@ def _pause_reason(session: Session) -> PauseReason | None:
 def _session_reason(session: Session) -> SessionReason | None:
     if _is_being_stopped(session):
         return CancellingReason()
-    paused = None if session.archived_at else _pause_reason(session)
+    paused = _pause_reason(session)
     if paused is not None:
         return paused
     if session.state == SessionState.FAILED:
@@ -164,6 +167,7 @@ def _session_run(session: Session, records: RunRecords) -> SessionRun:
         updated_at=session.updated_at,
         provider=session.provider,
         agent=session.agent,
+        archiving=session.archiving,
         archived_at=session.archived_at,
     )
 

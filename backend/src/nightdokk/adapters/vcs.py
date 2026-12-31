@@ -201,7 +201,7 @@ class GitVcsAdapter:
 
     def has_uncommitted_changes(self, clone: Path) -> bool:
         with self._git.agent_clone(clone) as agent:
-            return bool(agent.run("status", ["--porcelain"]).strip())
+            return bool(agent.uncommitted_changes().strip())
 
     def _has_commit(self, repo: Path, sha: str) -> bool:
         try:
