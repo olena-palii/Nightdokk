@@ -93,7 +93,11 @@ def test_the_whole_backend_starts_on_an_older_copy_and_touches_nothing_else(tmp_
     *older, newest = migration_files(migration_directories())
     with copy.connect() as conn:
         apply_migrations(conn, older)
+    with copy.write() as conn:
+        conn.execute("ALTER TABLE sessions ADD COLUMN archived_at TEXT")
     session = _saved_session(copy, tmp_path)
+    with copy.write() as conn:
+        conn.execute("ALTER TABLE sessions DROP COLUMN archived_at")
     copy.close()
     before = trial.files_outside()
 

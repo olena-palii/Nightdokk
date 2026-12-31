@@ -3,6 +3,7 @@ import subprocess
 from collections.abc import Iterator
 from datetime import timedelta
 from pathlib import Path
+from shutil import rmtree
 from threading import Event
 from time import monotonic, sleep
 from uuid import uuid4
@@ -113,15 +114,15 @@ def _start(client: TestClient, project_id: str) -> str:
     return str(response.json()["id"])
 
 
-def _wait_for(client: TestClient, session_id: str, state: str) -> None:
+def _wait_for(client: TestClient, session_id: str, expected: object, field: str = "state") -> None:
     deadline = monotonic() + 30
     while monotonic() < deadline:
         response = client.get(f"/api/sessions/{session_id}")
         assert response.status_code == 200
-        if response.json()["state"] == state:
+        if response.json()[field] == expected:
             return
         sleep(0.01)
-    pytest.fail(f"Session did not reach {state}")
+    pytest.fail(f"Session did not reach {field} {expected}")
 
 
 def _question(client: TestClient, session_id: str) -> int:
@@ -266,6 +267,116 @@ def test_cancel_missing_and_provider_limits(
     (quota,) = client.get("/api/limits").json()
     assert quota["remaining_pct"] == 42
     assert quota["source"] == "provider_telemetry"
+
+
+def test_an_archive_closes_a_session(api: tuple[TestClient, FakeExecutionNode, str]) -> None:
+    client, execution, project_id = api
+    execution.lines = ["id\n", "wait\n"]
+    session_id = _start(client, project_id)
+    _wait_for(client, session_id, "waiting_input")
+    question = str(_question(client, session_id))
+
+    assert client.post(f"/api/sessions/{session_id}/archive").status_code == 200
+    _wait_for(client, session_id, False, "archiving")
+
+    ended = client.get(f"/api/sessions/{session_id}").json()
+    assert ended["state"] == "waiting_input"
+    assert ended["archived_at"]
+    assert client.get(f"/api/sessions/{session_id}/events/stream").status_code == 200
+    answer = {"question": question, "text": "this file"}
+    assert client.post(f"/api/sessions/{session_id}/reply", data=answer).status_code == 409
+    assert client.post(f"/api/sessions/{session_id}/cancel").status_code == 409
+    assert client.post(f"/api/sessions/{session_id}/archive").status_code == 200
+    assert client.post(f"/api/sessions/{uuid4()}/archive").status_code == 404
+
+
+def _preview(client: TestClient, session_id: str) -> tuple[bool, bool | None]:
+    response = client.get(f"/api/sessions/{session_id}/archive")
+    assert response.status_code == 200
+    return response.json()["stops_agent"], response.json()["uncommitted_changes"]
+
+
+def test_a_single_session_is_not_cancelled_as_a_run(
+    api: tuple[TestClient, FakeExecutionNode, str],
+) -> None:
+    client, execution, project_id = api
+    execution.lines = ["id\n", "wait\n"]
+    session_id = _start(client, project_id)
+    _wait_for(client, session_id, "waiting_input")
+
+    refused = client.post(f"/api/runs/{session_id}/cancel")
+
+    assert refused.status_code == 409
+    assert "POST /api/sessions/{id}/cancel" in refused.json()["detail"]
+    assert client.get(f"/api/runs/{session_id}").json()["state"] == "waiting_input"
+
+
+def _refuse(_: str) -> None:
+    raise RuntimeError("podman stop failed")
+
+
+def test_the_question_before_an_archive_knows_what_it_stops_and_deletes(
+    api: tuple[TestClient, FakeExecutionNode, str],
+    monkeypatch: pytest.MonkeyPatch,
+    clock: FakeClock,
+) -> None:
+    client, execution, project_id = api
+    is_over = Event()
+
+    def work(_: str) -> Iterator[str]:
+        is_over.wait(5)
+        yield from ()
+
+    monkeypatch.setattr(execution, "stream_logs", work)
+    session_id = _start(client, project_id)
+    assert _preview(client, session_id) == (True, False)
+
+    workspace = execution.launched[0].workspace
+    (workspace / "draft.txt").write_text("not committed")
+    assert _preview(client, session_id) == (True, True)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(execution, "stop_container", _refuse)
+        accepted = client.post(f"/api/sessions/{session_id}/archive")
+        assert (accepted.status_code, accepted.json()["archiving"]) == (200, True)
+        shown = client.get(f"/api/runs/{session_id}").json()
+        assert (shown["state"], shown["reason"]) == ("running", {"kind": "cancelling"})
+        assert shown["archived_at"] is None
+    clock.offset += timedelta(seconds=10)
+    _wait_for(client, session_id, False, "archiving")
+    is_over.set()
+    assert _preview(client, session_id) == (False, True)
+
+    (workspace / ".git" / "HEAD").unlink()
+    assert _preview(client, session_id) == (False, None)
+    rmtree(workspace)
+    assert _preview(client, session_id) == (False, False)
+    assert client.get(f"/api/sessions/{uuid4()}/archive").status_code == 404
+
+
+def test_a_pause_no_longer_says_when_it_resumes_once_an_archive_is_accepted(
+    api: tuple[TestClient, FakeExecutionNode, str], clock: FakeClock
+) -> None:
+    client, execution, project_id = api
+    execution.lines = ["id\n", "quota\n"]
+    session_id = _start(client, project_id)
+    _wait_for(client, session_id, "paused_limit")
+    paused = client.get(f"/api/runs/{session_id}").json()
+    assert (paused["reason"]["kind"], paused["archived_at"]) == ("usage_limit", None)
+
+    execution.available = False
+    assert client.post(f"/api/sessions/{session_id}/archive").json()["archiving"] is True
+    waiting = client.get(f"/api/runs/{session_id}").json()
+    assert (waiting["state"], waiting["reason"]) == ("paused_limit", None)
+    assert (waiting["archiving"], waiting["archived_at"]) == (True, None)
+    execution.available = True
+    clock.offset += timedelta(seconds=10)
+    _wait_for(client, session_id, False, "archiving")
+
+    archived = client.get(f"/api/runs/{session_id}").json()
+    assert (archived["state"], archived["reason"]) == ("paused_limit", None)
+    assert archived["archiving"] is False
+    assert archived["archived_at"]
 
 
 def _still_run(execution: FakeExecutionNode) -> None:

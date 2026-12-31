@@ -292,7 +292,7 @@ model {
           }
         }
         logArchive = module 'LogArchive' {
-          description 'Compresses the log of an ended session, and at a start the logs left uncompressed'
+          description 'Compresses the log of an archived session, and at a start the logs left uncompressed'
           metadata {
             file 'backend/src/nightdokk/app/log_archive.py'
           }
@@ -328,7 +328,7 @@ model {
           }
         }
         retention = module 'RetentionService' {
-          description 'Removes old events and workspaces; daily backups when turned on'
+          description 'Removes old events and the files of archived sessions; daily backups when turned on'
           metadata {
             file 'backend/src/nightdokk/app/retention.py'
           }
@@ -465,6 +465,9 @@ model {
 
         models = module 'Models and state machine' {
           description 'Sessions, projects, runs and the allowed state changes'
+        }
+        endings = module 'endings' {
+          description 'How a session comes to rest: how an answer ended, which is saved before its container stops, what closes a session, a cancel or an archive, and the interface that saves both'
         }
         flags = module 'Feature flags' {
           description 'Which optional parts are switched on'
