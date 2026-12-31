@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { expect, it } from 'vitest';
 import { splitReferences } from './references';
 
-const reference = fc.constantFrom('run-105', 'proof-1', 'note-12', 'GC-6', 'run-routing');
+const reference = fc.constantFrom('run-105', 'proof-1', 'design-12', 'GC-6', 'run-routing');
 
 it('never loses or adds a character', () => {
   fc.assert(

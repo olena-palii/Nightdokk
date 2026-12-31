@@ -179,7 +179,7 @@ export interface NewIdea {
 export function addIdea(book: DesignBook, { title, projectId, text, images = [] }: NewIdea, at: string): DesignBook {
   const lastNumber = book.lastNumber + 1;
   const idea: Design = {
-    id: `note-${String(lastNumber)}`,
+    id: `design-${String(lastNumber)}`,
     title: title.trim(),
     status: 'idea',
     projectId,

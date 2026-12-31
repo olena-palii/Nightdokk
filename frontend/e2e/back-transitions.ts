@@ -88,7 +88,7 @@ export const backTransitions: Transition[] = [
   { from: 'blind-tests', leave: button('Review results'), to: 'blind-tests', back: 'Blind test' },
   { from: 'agents/orchestrators', leave: exactButton('Setup'), to: 'stages', back: 'Agents' },
   { from: 'managers/run-reliability/overview', leave: link(/^A container sees only/), to: 'designs', back: 'Managers' },
-  { from: 'designs/note-34', leave: link('Run reliability'), to: 'managers', back: 'Designs' },
+  { from: 'designs/design-34', leave: link('Run reliability'), to: 'managers', back: 'Designs' },
   { from: 'managers', leave: exactButton('Setup'), to: 'manager-setup', back: 'Managers' },
   { from: 'managers/run-reliability/settings', leave: link('Feature lead'), to: 'manager-setup', back: 'Managers' },
   { from: 'managers/run-reliability/plan', leave: link('ND-26'), to: 'boards', back: 'Managers' },
@@ -113,10 +113,10 @@ export const backTransitions: Transition[] = [
   { from: 'task/tsk-4', leave: link('Build standalone component gallery'), to: 'task', back: 'Task' },
   {
     from: 'boards/brd-2',
-    leave: (page) => page.getByRole('group', { name: 'Show account names in transfers' }).getByRole('link', { name: 'note-28' }),
+    leave: (page) => page.getByRole('group', { name: 'Show account names in transfers' }).getByRole('link', { name: 'design-28' }),
     to: 'designs',
     back: 'Boards',
   },
-  { from: 'run/run-103/overview', leave: link('note-28'), to: 'designs', back: 'Run' },
-  { from: 'designs/note-28', leave: link(/^run-\d+$/), to: 'run', back: 'Designs' },
+  { from: 'run/run-103/overview', leave: link('design-28'), to: 'designs', back: 'Run' },
+  { from: 'designs/design-28', leave: link(/^run-\d+$/), to: 'run', back: 'Designs' },
 ];

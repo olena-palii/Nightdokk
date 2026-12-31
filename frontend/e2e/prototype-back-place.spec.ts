@@ -6,7 +6,7 @@ import { pageStates } from './page-states';
 import { laptop, monitor, phone, tabletPortrait } from './screens';
 import { scrollEverything } from './view-state';
 
-const FROM_DESIGN_TO_MANAGER_TO_BOARD = ['designs/note-34', 'managers/run-reliability/overview', 'boards/brd-1'];
+const FROM_DESIGN_TO_MANAGER_TO_BOARD = ['designs/design-34', 'managers/run-reliability/overview', 'boards/brd-1'];
 const visited = new Set([...pageStates.map(({ route }) => route), ...backTransitions.map(({ from }) => from)]);
 const routes = [...visited, ...FROM_DESIGN_TO_MANAGER_TO_BOARD].map((route) => `#/${route}`);
 

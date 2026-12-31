@@ -1012,7 +1012,7 @@ Update Nightdokk while agents keep working. Their containers already survive a r
 
 - The private key is in the keychain of your computer, never on GitHub or in the container of an agent.
 - The signature covers the changes, whitespace included, the number of the pull request, and its design note. It is made right before the merge, because a new commit makes it invalid.
-- It is a hidden mark in the description, such as `<!-- nightdokk design=note-41 sign=... -->`. The description becomes the body of the squash commit, so an update can check every new commit of `main` against its own changes. The check of descriptions must then allow the mark.
+- It is a hidden mark in the description, such as `<!-- nightdokk design=design-41 sign=... -->`. The description becomes the body of the squash commit, so an update can check every new commit of `main` against its own changes. The check of descriptions must then allow the mark.
 - Without a valid signature nothing is installed by itself. With the button it is, after you confirm the warning.
 - A pull request made on another computer has no signature. If `main` changed near the same lines, the pull request is signed again.
 - It does not help if the computer itself is broken into, if an agent there is tricked into a harmful change, or if a package is harmful.
