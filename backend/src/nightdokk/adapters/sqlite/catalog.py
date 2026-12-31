@@ -2,7 +2,7 @@ import json
 import sqlite3
 from datetime import datetime
 from pathlib import Path
-from uuid import UUID
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.core.models import ConfigSnapshot, Node, Project, ProjectTheme, SnapshotKind
@@ -43,6 +43,20 @@ def _row_to_snapshot(row: sqlite3.Row) -> ConfigSnapshot:
         payload_json=bytes(row["payload"]).decode(),
         created_at=datetime.fromisoformat(str(row["created_at"])),
     )
+
+
+def register_local_node(database: Database, now: datetime) -> UUID:
+    node_id = uuid5(NAMESPACE_URL, "nightdokk:local-execution-node")
+    with database.write() as conn:
+        conn.execute(
+            """
+            INSERT INTO nodes (id, name, transport, capabilities_json, status, created_at)
+            VALUES (?, 'local', 'local', '["cpu","xvfb"]', 'online', ?)
+            ON CONFLICT(id) DO NOTHING
+            """,
+            (str(node_id), now.isoformat()),
+        )
+    return node_id
 
 
 class SqliteNodeRepository:

@@ -1,18 +1,16 @@
 import hashlib
 import logging
-import os
-import shutil
-import stat
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
-from pathlib import Path
 from threading import RLock
 from uuid import UUID, uuid4
 
 from nightdokk.app.node_watch import require_node
+from nightdokk.app.queue_gate import QueueGate
 from nightdokk.app.run_profiles import ProfileUnreadableError, read_profile
 from nightdokk.app.sessions import SessionService
+from nightdokk.app.step_artifacts import copy_artifacts
 from nightdokk.app.stopping import StoppingError
 from nightdokk.app.workspaces import CloneSource, SharedWorkspace
 from nightdokk.core.approvals import require_moved, require_open_approval
@@ -42,6 +40,7 @@ from nightdokk.core.ports import (
     ProjectRepositoryPort,
     SnapshotRepositoryPort,
 )
+from nightdokk.core.queue_holds import QueueHold
 from nightdokk.core.run_capacity import free_places
 from nightdokk.core.run_stages import (
     MAX_WORK_ROUNDS,
@@ -56,40 +55,6 @@ from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
 _logger = logging.getLogger(__name__)
 _OVER = (OrchestratorRunState.COMPLETED, OrchestratorRunState.CANCELLED)
 _START_ERRORS = (LookupError, ValueError, OSError, RuntimeError)
-_STREAM_FILES = {"stream.jsonl", "stream.jsonl.gz", "stream.jsonl.gz.tmp", "stream.pending"}
-
-
-def _copy_artifacts(source: Path, destination: Path) -> None:
-    fd = os.open(source, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    try:
-        _copy_artifact_entries(fd, destination)
-    finally:
-        os.close(fd)
-
-
-def _copy_artifact_entries(directory: int, destination: Path) -> None:
-    for name in os.listdir(directory):
-        if name in _STREAM_FILES:
-            continue
-        metadata = os.stat(name, dir_fd=directory, follow_symlinks=False)
-        target = destination / name
-        if stat.S_ISDIR(metadata.st_mode):
-            child = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory)
-            try:
-                target.mkdir()
-                _copy_artifact_entries(child, target)
-            finally:
-                os.close(child)
-        elif stat.S_ISREG(metadata.st_mode):
-            _copy_artifact_file(directory, name, target)
-
-
-def _copy_artifact_file(directory: int, name: str, target: Path) -> None:
-    fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
-    with os.fdopen(fd, "rb") as source:
-        if stat.S_ISREG(os.fstat(source.fileno()).st_mode):
-            with target.open("xb") as output:
-                shutil.copyfileobj(source, output)
 
 
 @dataclass(frozen=True)
@@ -111,6 +76,7 @@ class StepHooks:
 class Placement:
     node_id: UUID
     capacity: int
+    gate: QueueGate
 
 
 @dataclass(frozen=True)
@@ -147,7 +113,9 @@ class OrchestratorRunner:
         self._node_id = placement.node_id
         self._hooks = hooks
         self._capacity = placement.capacity
+        self._gate = placement.gate
         self._lock = RLock()
+        self.queue_holds: tuple[QueueHold, ...] = ()
 
     def start(
         self,
@@ -187,6 +155,8 @@ class OrchestratorRunner:
             line_is_empty = not self._runs.list_queued_runs()
             self._runs.create_run(run, tags)
             if not (line_is_empty and self._free_places() > 0):
+                return run
+            if self._hold_of(spec) is not None:
                 return run
             try:
                 return self._launch(run, spec, self._first_start(run, spec))
@@ -228,13 +198,30 @@ class OrchestratorRunner:
             if self._runs.step_sessions(run.id):
                 self._state(run, OrchestratorRunState.RUNNING, run.current_step_id)
 
+    def _hold_of(self, spec: OrchestratorSpec) -> QueueHold | None:
+        return self._gate.hold(spec.steps[0].provider or spec.defaults.provider or "")
+
     def _start_queued(self) -> None:
+        holds: list[QueueHold] = []
+        try:
+            self._launch_queued(holds)
+        finally:
+            self.queue_holds = tuple(dict.fromkeys(holds))
+
+    def _launch_queued(self, holds: list[QueueHold]) -> None:
         queued, free = self._runs.list_queued_runs(), self._free_places()
         for run in queued:
             if free <= 0 or not self._execution.is_available():
                 return
             try:
-                self._launch_first(run)
+                spec = read_profile(self._snapshots, run.snapshot_id)
+                hold = self._hold_of(spec)
+                if hold is not None:
+                    holds.append(hold)
+                    if hold.provider is None:
+                        return
+                    continue
+                self._launch(run, spec, self._first_start(run, spec))
             except _START_ERRORS as exc:
                 self._fail_unstarted(run, exc)
                 continue
@@ -487,7 +474,7 @@ class OrchestratorRunner:
         if not self._execution.is_available():
             return run
         workspace = self._sessions.host.storage.workspace(previous)
-        stage = partial(_copy_artifacts, self._sessions.artifact_directory(previous.id))
+        stage = partial(copy_artifacts, self._sessions.artifact_directory(previous.id))
         return self._launch(
             run,
             spec,

@@ -175,6 +175,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/queue': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['get_queue_api_queue_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/remote-access': {
     parameters: {
       query?: never;
@@ -819,6 +835,12 @@ export interface components {
       background_style: ('solid' | 'tint' | 'gradient') | null;
       badge_icon: string | null;
     };
+    QueueHold: {
+      kind: 'disk_full' | 'image_missing' | 'signed_out' | 'usage_limit';
+      message: string;
+      provider: string | null;
+      until: string | null;
+    };
     Recovery: {
       continued: boolean;
       failed_resumes: number;
@@ -860,6 +882,9 @@ export interface components {
       kind: 'rounds_exhausted';
       rounds: number;
       step_id: string;
+    };
+    RunQueue: {
+      holds: components['schemas']['QueueHold'][];
     };
     RunStage: 'work' | 'checks' | 'agent_review' | 'review';
     Session: {
@@ -1416,6 +1441,25 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_queue_api_queue_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RunQueue'];
         };
       };
     };

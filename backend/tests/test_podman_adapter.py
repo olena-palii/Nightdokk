@@ -263,6 +263,22 @@ def test_podman_is_available_only_while_it_answers_in_time(
     assert node.is_available() is available
 
 
+@pytest.mark.parametrize(
+    ("image", "found"), [("localhost/built:dev", True), ("localhost/gone:dev", False)]
+)
+def test_only_an_image_that_podman_cannot_download_counts_as_missing(
+    tmp_path: Path, image: str, found: bool
+) -> None:
+    podman = tmp_path / "podman"
+    podman.write_text(
+        '#!/bin/sh\n[ "$1 $2" = "image exists" ] || exit 125\n[ "$3" = localhost/built:dev ]\n'
+    )
+    podman.chmod(0o755)
+    node = LocalPodmanNode(podman, INSTANCE, limits=NO_DISK_GUARD)
+    assert node.has_image(image) is found
+    assert node.has_image("quay.io/not/here:yet")
+
+
 def test_a_stop_that_hangs_times_out(tmp_path: Path) -> None:
     podman = tmp_path / "podman"
     podman.write_text("#!/bin/sh\nexec sleep 60\n")
