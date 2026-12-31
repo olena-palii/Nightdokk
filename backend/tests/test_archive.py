@@ -156,6 +156,22 @@ def test_a_limit_does_not_bring_an_archived_session_back(lifecycle: Lifecycle) -
     assert len(execution.launched) == 1
 
 
+def test_the_timer_reads_a_paused_session_only_until_it_is_closed(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session]
+) -> None:
+    service, session, _, _, _ = lifecycle
+    sessions = SqliteSessionRepository(stored_session[0])
+    assert sessions.list_resumable_sessions() == []
+    _end(lifecycle, "quota")
+    assert sessions.list_resumable_sessions() == [service.get_session(session.id)]
+
+    assert service.archive(session.id).archiving
+    assert sessions.list_resumable_sessions() == []
+    run_jobs(service)
+    assert service.get_session(session.id).state is SessionState.PAUSED_LIMIT
+    assert sessions.list_resumable_sessions() == []
+
+
 def _archived_steps(direct: DirectRun) -> list[bool]:
     steps = direct.runs.step_sessions(direct.run.id)
     return [step.archiving or step.archived_at is not None for step in steps]

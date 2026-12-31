@@ -152,6 +152,18 @@ class SqliteSessionRepository:
             ).fetchall()
         return [row_to_session(row) for row in rows]
 
+    def list_resumable_sessions(self) -> list[Session]:
+        with self._database.connect() as conn:
+            rows = conn.execute(
+                f"""
+                SELECT {SESSION_COLUMNS} FROM sessions
+                WHERE state = ? AND archived_at IS NULL AND NOT archiving AND NOT cancelling
+                ORDER BY created_at, id
+                """,  # noqa: S608
+                (SessionState.PAUSED_LIMIT,),
+            ).fetchall()
+        return [row_to_session(row) for row in rows]
+
     def list_unfetched_sessions(self) -> list[Session]:
         with self._database.connect() as conn:
             rows = conn.execute(

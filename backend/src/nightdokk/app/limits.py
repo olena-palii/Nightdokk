@@ -60,10 +60,9 @@ class LimitScheduler:
         self._quiet_from = self._clock.now()
 
     def _resume_due(self, now: datetime) -> None:
-        for session in self._sessions.list_sessions(state=SessionState.PAUSED_LIMIT):
+        for session in self._sessions.list_resumable_sessions():
             paused = session.paused_limit
-            closed = session.is_closing or session.archived_at is not None
-            if paused is not None and paused.resume_at <= now and not closed:
+            if paused is not None and paused.resume_at <= now:
                 with _one_session(session.id):
                     self._resume(session)
 

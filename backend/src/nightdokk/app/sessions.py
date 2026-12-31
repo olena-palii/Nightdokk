@@ -121,6 +121,9 @@ class SessionService:
     ) -> list[Session]:
         return self._sessions.list_sessions(project_id=project_id, state=state, tag=tag)
 
+    def list_resumable_sessions(self) -> list[Session]:
+        return self._sessions.list_resumable_sessions()
+
     def events_after(self, session_id: UUID, after_id: int) -> list[DomainEvent]:
         return self._events.list_events(session_id, after_id=after_id)
 
