@@ -73,7 +73,7 @@ const planOf = (manager: Manager, { design, tickets }: World) =>
 
 const doneOf = (manager: Manager, world: World) =>
   planOf(manager, world)
-    .done.flatMap(({ items }) => items.map(({ ticket, change }) => `${ticket.id} ${change.at}`))
+    .done.map(({ ticket, change }) => `${ticket.id} ${change.at}`)
     .sort();
 
 const isLeading = (manager: Manager, { design }: World, ticketId: string) =>
