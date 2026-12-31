@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { auditNpm, auditUv, npmLockFolders } from './audit.mjs';
+import { auditLock, changedSinceMain, npmFindings, npmLockFolders, uvFindings } from './audit.mjs';
 import { install, installPinned, platform, scan } from './gitleaks.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -65,7 +65,7 @@ test('every tracked package-lock.json is audited', () => {
   assert.deepEqual(npmLockFolders().sort(), ['docs/architecture', 'frontend']);
 });
 
-test('npm audit rejects a lock file with a vulnerable package', () => {
+test('npm audit names a vulnerable package with its severity', () => {
   const folder = temporary();
   const lock = {
     name: 'planted',
@@ -82,10 +82,12 @@ test('npm audit rejects a lock file with a vulnerable package', () => {
   };
   fs.writeFileSync(path.join(folder, 'package.json'), JSON.stringify({ name: 'planted', dependencies: { minimist: '1.2.5' } }));
   fs.writeFileSync(path.join(folder, 'package-lock.json'), JSON.stringify(lock));
-  assert.equal(auditNpm(folder), false);
+  assert.deepEqual(npmFindings(folder), [
+    { name: 'minimist', url: 'https://github.com/advisories/GHSA-xvch-5gv4-984h', severity: 'critical' },
+  ]);
 });
 
-test('pip-audit rejects a uv.lock with a vulnerable package', () => {
+test('pip-audit names a vulnerable package of a uv.lock with its severity', async () => {
   const folder = temporary();
   fs.writeFileSync(
     path.join(folder, 'pyproject.toml'),
@@ -94,7 +96,7 @@ test('pip-audit rejects a uv.lock with a vulnerable package', () => {
       'name = "planted"',
       'version = "0.0.0"',
       'requires-python = ">=3.12"',
-      'dependencies = ["requests==2.25.0"]',
+      'dependencies = ["h11==0.14.0"]',
       '',
       '[tool.uv]',
       'exclude-newer = "7 days"',
@@ -102,7 +104,45 @@ test('pip-audit rejects a uv.lock with a vulnerable package', () => {
     ].join('\n'),
   );
   execFileSync('uv', ['lock', '--quiet'], { cwd: folder });
-  assert.equal(auditUv(folder), false);
+  assert.deepEqual(await uvFindings(folder), [
+    { name: 'h11', url: 'https://github.com/advisories/GHSA-vqfr-h8mv-ghfj', severity: 'critical' },
+  ]);
+});
+
+test('an audit without a result fails instead of finding nothing', () => {
+  assert.throws(() => npmFindings(temporary()), /npm audit gave no result/);
+});
+
+const audited = async (changed, findings) => {
+  const said = [];
+  const passed = await auditLock({ lockFile: 'package-lock.json', changed, findings }, (text) => said.push(text));
+  return { passed, said: said.join('\n') };
+};
+
+test('only a critical vulnerability in a changed lock file blocks, and less serious ones are not listed', async () => {
+  const finding = (severity) => ({ name: `${severity}-package`, url: 'https://example.com', severity });
+  const less = ['low', 'moderate', 'high'].map(finding);
+  const changed = await audited(true, async () => [...less, finding('critical')]);
+  assert.equal(changed.passed, false);
+  assert.match(changed.said, /critical-package/);
+  assert.doesNotMatch(changed.said, /(low|moderate|high)-package/);
+  assert.equal((await audited(true, async () => less)).passed, true);
+  const unchanged = await audited(false, async () => [finding('critical')]);
+  assert.equal(unchanged.passed, true);
+  assert.match(unchanged.said, /critical-package/);
+  const unrated = await audited(true, async () => [finding(null)]);
+  assert.equal(unrated.passed, true);
+  assert.match(unrated.said, /without a severity.*null-package/);
+});
+
+test('an audit that cannot run blocks only a changed lock file', async () => {
+  const broken = async () => {
+    throw new Error('no network');
+  };
+  await assert.rejects(audited(true, broken), /no network/);
+  const { passed, said } = await audited(false, broken);
+  assert.equal(passed, true);
+  assert.match(said, /was not checked.*no network/);
 });
 
 let gitleaks;
@@ -143,6 +183,25 @@ test('gitleaks rejects a secret in a changed file, a staged one, and one in an e
   git('commit', '-q', '-am', 'remove the token');
   assert.equal(scan(gitleaks, 'staged', folder), true, 'nothing staged');
   assert.equal(scan(gitleaks, 'all', folder), false, 'history');
+});
+
+test('a lock file is changed when it differs from the place where the branch left main, or when main is unknown', () => {
+  const { folder, git } = repository();
+  const write = (text) => fs.writeFileSync(path.join(folder, 'package-lock.json'), text);
+  const isChanged = () => changedSinceMain('package-lock.json', folder);
+  write('one');
+  git('add', '.');
+  git('commit', '-q', '-m', 'lock');
+  assert.equal(isChanged(), true, 'main is unknown');
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  assert.equal(isChanged(), false, 'the same');
+  write('two');
+  assert.equal(isChanged(), true, 'uncommitted');
+  git('commit', '-q', '-am', 'update');
+  assert.equal(isChanged(), true, 'committed');
+  git('checkout', '-q', '-b', 'topic', 'HEAD~1');
+  git('update-ref', 'refs/remotes/origin/main', 'main');
+  assert.equal(isChanged(), false, 'only main changed it');
 });
 
 let server;
