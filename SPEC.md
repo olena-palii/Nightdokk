@@ -249,7 +249,7 @@ The schema is defined by the [engine migrations](./backend/src/nightdokk/adapter
 |---|---|
 | Sessions, usage, tags, and snapshots | Forever |
 | Events | 90 days |
-| Clones | 7 days after the session was [archived](#archiving-a-session), and until their commits are fetched; failed fetches are retried first. Changes that are not committed are deleted with the clone. A run's clone is kept until its last step was archived that long ago |
+| Clones | 7 days after the session was [archived](#archiving-a-session), and until their commits are fetched; failed fetches are retried first. Changes that are not committed are deleted with the clone. All sessions of a run share its clone, so it is kept until every one of them was archived that long ago. `models/shared_copy_model.py` tries the orders of a waiting archive, a new session and the cleanup |
 | Artifacts, with the log | 30 days after the session was archived, unless it is pinned |
 | Backups, if `auto_backup` is on | 7 daily and 4 weekly |
 | Copies made before a schema change | The 3 newest |

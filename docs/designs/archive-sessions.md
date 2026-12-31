@@ -100,7 +100,7 @@ Archiving itself deletes nothing. The daily cleanup later deletes the files of t
 | The session's copy of the project, with changes that are not committed | After 7 days |
 | What the agent saved, such as screenshots and reports | After 30 days |
 
-Commits are not lost: the copy is deleted only after they are saved in your project.
+Commits are not lost: the copy is deleted only after they are saved in your project. The sessions of a run share one copy, so its 7 days count from the session that was archived last.
 
 **Decision:** approved
 

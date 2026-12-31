@@ -33,18 +33,19 @@ class SqliteRetentionRepository:
             ).fetchall()
         return [row_to_session(row) for row in rows]
 
-    def is_last_in_workspace(self, session_id: UUID) -> bool:
+    def is_last_in_expired_workspace(self, session_id: UUID, cutoff: datetime) -> bool:
         with self._database.connect() as conn:
             row = conn.execute(
                 """
                 SELECT 1 FROM sessions AS s
-                JOIN sessions AS later
-                  ON later.branch_name = s.branch_name
-                 AND (later.created_at, later.id) > (s.created_at, s.id)
+                JOIN sessions AS one ON one.branch_name = s.branch_name
                 WHERE s.id = ?
+                  AND ((one.created_at, one.id) > (s.created_at, s.id)
+                       OR one.archived_at IS NULL
+                       OR julianday(one.archived_at) >= julianday(?))
                 LIMIT 1
                 """,
-                (str(session_id),),
+                (str(session_id), cutoff.isoformat()),
             ).fetchone()
         return row is None
 

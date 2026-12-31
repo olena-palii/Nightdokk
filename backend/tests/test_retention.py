@@ -1,8 +1,10 @@
 import subprocess
+from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
+import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
@@ -11,13 +13,19 @@ from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository, SqliteSna
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.orchestrators import SqliteOrchestratorRepository
 from nightdokk.adapters.sqlite.retention import SqliteRetentionRepository
-from nightdokk.adapters.sqlite.sessions import SqliteEventRepository, SqliteSessionRepository
+from nightdokk.adapters.sqlite.sessions import (
+    SqliteActionRepository,
+    SqliteEventRepository,
+    SqliteSessionRepository,
+)
 from nightdokk.adapters.sqlite.usage import SqliteTokenUsageRepository
 from nightdokk.adapters.vcs import GitVcsAdapter
 from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.retention import RetentionPolicy, RetentionService
 from nightdokk.app.session_host import SessionHost, SessionStorage
+from nightdokk.app.session_states import SessionStates
 from nightdokk.core.models import (
+    BranchFetchDone,
     BranchFetchRefused,
     OrchestratorLink,
     OrchestratorRun,
@@ -127,11 +135,29 @@ def test_prunes_expired_storage_and_preserves_analytics(
     assert not backups.exists()
 
 
-def test_keeps_a_run_workspace_until_its_last_session_expires(
-    stored_session: tuple[Database, Session], tmp_path: Path
-) -> None:
+@dataclass(frozen=True)
+class SharedRun:
+    db: Database
+    steps: tuple[UUID, UUID]
+    clock: FakeClock
+    storage: SessionStorage
+    workspace: Path
+    retention: RetentionService
+
+    def left_after(self, days: float) -> tuple[bool, bool, bool]:
+        self.clock.offset = timedelta(days=days)
+        self.retention.run()
+        saved = [(self.storage.artifacts / str(one)).exists() for one in self.steps]
+        return self.workspace.exists(), saved[0], saved[1]
+
+
+type ArchivedDaysAgo = tuple[int | None, int | None]
+
+
+def _shared_run(
+    stored_session: tuple[Database, Session], folder: Path, archived: ArchivedDaysAgo
+) -> SharedRun:
     db, initial = stored_session
-    sessions = SqliteSessionRepository(db)
     repo = SqliteProjectRepository(db).get_project(initial.project_id).repo_path
     git = [GIT, "-c", "user.name=Test", "-c", "user.email=t@example.com"]
     for arguments in (["init", "-b", "main"], ["commit", "--allow-empty", "-m", "initial"]):
@@ -148,36 +174,82 @@ def test_keeps_a_run_workspace_until_its_last_session_expires(
         updated_at=NOW,
     )
     SqliteOrchestratorRepository(db).create_run(run)
-    for step_id, age in [("verify", 1), ("implement", 30)]:
-        sessions.create_session(
+    clock = FakeClock()
+    host = _host(clock, folder / "sessions", folder / "artifacts")
+    steps = (uuid4(), uuid4())
+    for step, name, age in zip(steps, ("implement", "verify"), archived, strict=True):
+        SqliteSessionRepository(db).create_session(
             session_like(
                 initial,
-                id=uuid4(),
-                orchestrator=OrchestratorLink(run_id=run.id, step_id=step_id),
+                id=step,
+                orchestrator=OrchestratorLink(run_id=run.id, step_id=name),
                 branch_name=f"nightdokk/{run.id}",
                 state=SessionState.COMPLETED,
-                created_at=NOW - timedelta(days=age),
-                finished_at=NOW - timedelta(days=age),
-                archived_at=NOW - timedelta(days=age),
+                created_at=NOW - timedelta(days=50 if name == "implement" else 49),
+                finished_at=NOW - timedelta(days=40),
+                archived_at=None if age is None else NOW - timedelta(days=age),
             )
         )
-    clock = FakeClock()
-    host = _host(clock, tmp_path / "sessions", tmp_path / "artifacts")
+        (host.storage.artifacts / str(step)).mkdir(parents=True)
     workspace = host.storage.workspaces / str(run.id) / "workspace"
     GitVcsAdapter(Path(GIT)).create_isolated_clone(repo, f"nightdokk/{run.id}", workspace)
     retention = RetentionService(
         repository=SqliteRetentionRepository(db),
         branches=_branches(db, host),
         host=host,
-        policy=RetentionPolicy(backups=tmp_path / "backups"),
+        policy=RetentionPolicy(backups=folder / "backups"),
     )
+    return SharedRun(db, steps, clock, host.storage, workspace, retention)
 
-    retention.run()
-    assert workspace.exists()
 
-    clock.offset = timedelta(days=8)
-    retention.run()
-    assert not workspace.exists()
+@pytest.mark.parametrize("archived", [(35, 1), (1, 35)], ids=["last", "earlier"])
+def test_a_run_keeps_its_copy_until_the_session_archived_latest_expires(
+    stored_session: tuple[Database, Session], tmp_path: Path, archived: ArchivedDaysAgo
+) -> None:
+    run = _shared_run(stored_session, tmp_path, archived)
+    kept = (archived[0] == 1, archived[1] == 1)
+
+    assert run.left_after(0) == (True, *kept)
+    assert run.left_after(6) == (True, *kept)
+    assert run.left_after(6.01) == (False, *kept)
+    assert run.left_after(29) == (False, *kept)
+    assert run.left_after(29.01) == (False, False, False)
+
+
+def test_a_run_keeps_its_copy_while_the_commits_of_its_last_session_are_not_fetched(
+    stored_session: tuple[Database, Session], tmp_path: Path
+) -> None:
+    run = _shared_run(stored_session, tmp_path, (35, 35))
+    sessions = SqliteSessionRepository(run.db)
+    fetched = BranchFetchDone(kind="fetched", at=NOW, head="a" * 40)
+    first = sessions.get_session(run.steps[0])
+    sessions.update_session(first.validated_copy(branch_fetch=fetched))
+    repo = SqliteProjectRepository(run.db).get_project(first.project_id).repo_path
+    git_directory, hidden = repo / ".git", repo / "unavailable"
+    git_directory.rename(hidden)
+
+    assert run.left_after(0)[0]
+
+    hidden.rename(git_directory)
+    assert not run.left_after(0)[0]
+
+
+def test_an_archive_that_waits_keeps_the_copy_of_the_run_and_its_own_files(
+    stored_session: tuple[Database, Session], tmp_path: Path
+) -> None:
+    run = _shared_run(stored_session, tmp_path, (None, 35))
+    SqliteActionRepository(run.db).save_closing(run.steps[0], "archive", NOW)
+    sessions = SqliteSessionRepository(run.db)
+    waiting = sessions.get_session(run.steps[0])
+    assert waiting.archiving
+
+    assert run.left_after(100) == (True, True, False)
+
+    closed = SessionStates(session_repositories(run.db), run.clock).close(waiting)
+    assert closed.archived_at == run.clock.now()
+    assert run.left_after(107) == (True, True, False)
+    assert run.left_after(107.01) == (False, True, False)
+    assert run.left_after(130.01) == (False, False, False)
 
 
 def test_rotates_online_backups_by_day_and_iso_week(
