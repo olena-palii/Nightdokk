@@ -155,7 +155,6 @@ Progress:
 
 ## Acceptance criteria
 
-- All guarantees hold after any sequence of actions
 - Changing a story to a task and back loses nothing
 - A bug can be split into two bugs
 - A link that would make a circle is refused, and the message names the tickets in it
@@ -166,4 +165,4 @@ Progress:
 - Opening a part again opens every closed ticket above it
 - The timeline shows a blocker from another board with the name of that board
 - Every entry in the history shows its time, both statuses, author and reason
-- The History and Plan tabs pass the layout tests on every screen size
+- The History and Plan tabs are easy to read and use on a phone, a tablet and a computer

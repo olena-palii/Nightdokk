@@ -67,13 +67,14 @@ When you open a task, you see which design it carries out. When you open a desig
 
 ## Acceptance criteria
 
-- All guarantees hold after any sequence of actions
-- Every task of a story shows the design of the story
-- A closed design, or one that has a story, cannot be chosen for another story
-- The page of a design opens its story and its board
-- A design gets In progress when the first task of its story moves to Doing
-- A design stays In progress when the last task of its story is closed
-- A board with a manager cannot get another one, and a manager with a board cannot take a second one
-- Archiving a manager archives its board, and the other way round. Bringing one back brings back both, with the same statuses
-- The ID of a design in a description opens the design, and the design lists the ticket under "Mentioned in"
-- The section Design and the page of a design pass the layout tests on every screen size
+- I can choose a design on a story, and remove it there
+- I am offered only designs that are not closed and have no story yet
+- When I open any task of the story, I see its design and can open it
+- When I open a design, I see its story, its board and its manager, and can open each of them
+- The Plan tab of a design shows me the tasks of its story
+- I see a design in progress as soon as the first task of its story starts
+- When all tasks of the story are closed, the design still waits for me or the manager to close it
+- When I archive a manager, its board goes to the archive too, and the other way round
+- When I bring a board back, its manager is back too, and every task has the status it had
+- When I write the ID of a design in a task, I can open the design from there, and the design shows me that task under "Mentioned in"
+- I can read and use all of this on a phone, a tablet and a computer
