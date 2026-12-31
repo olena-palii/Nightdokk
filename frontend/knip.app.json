@@ -1,7 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  // The hooks that read one orchestrator run from the API. Nothing imports them until the opened run moves from the prototype into the product.
-  "entry": ["src/main.tsx", "src/prototype/main.tsx", "src/hooks/useApiRunDetails.ts", "src/hooks/useApiRunIssues.ts"],
+  // The hook that reads the issues of a run from the API. Nothing imports it until the Issues tab of a run moves from the prototype into the product.
+  "entry": ["src/main.tsx", "src/prototype/main.tsx", "src/hooks/useApiRunIssues.ts"],
   "project": ["src/**/*.{ts,tsx}", "!src/gallery/**", "!src/test/**", "!src/**/*.test.{ts,tsx}"],
   "include": ["files", "exports", "types"],
   // The live event stream, which nothing imports until sessions move from the prototype into the product.

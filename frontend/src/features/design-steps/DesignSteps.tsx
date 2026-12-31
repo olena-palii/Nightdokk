@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { managerOf, reopenStatus, type Design, type DesignStatus } from '@/domain/designs';
+import { reopenStatus, type Design, type DesignStatus } from '@/domain/designs';
+import { useDesignManager } from '@/features/design-parts/useDesignManager';
 import { reopenedReply } from '@/features/design-talk/designReplies';
 import { timeNow } from '@/features/manager-chat/useChatLog';
 import { useChatsStore } from '@/store/chats';
 import { useDesignsStore } from '@/store/designs';
 import { Button } from '@/ui';
 import { CancelDialog } from './CancelDialog';
+import { FinishButton } from './FinishButton';
 
 export function DesignSteps({ design, onTalk }: { design: Design; onTalk: () => void }) {
   const { moveTo } = useDesignsStore();
@@ -14,7 +16,7 @@ export function DesignSteps({ design, onTalk }: { design: Design; onTalk: () => 
   const reopened = reopenStatus(design);
   const thread = `design:${design.id}`;
   const messages = managerChatThreads[thread] ?? [];
-  const talked = managerOf(design) !== null || messages.length > 0;
+  const talked = useDesignManager()(design) !== null || messages.length > 0;
   const reopen = (status: DesignStatus) => {
     moveTo(design.id, status);
     if (messages.length === 0) return;
@@ -26,6 +28,12 @@ export function DesignSteps({ design, onTalk }: { design: Design; onTalk: () => 
       <Button size="sm" variant={design.status === 'idea' ? 'primary' : undefined} aria-haspopup="dialog" onClick={onTalk}>
         {talked ? 'Continue discussion' : 'Start discussion'}
       </Button>
+      {design.status === 'design' ? (
+        <Button size="sm" onClick={() => moveTo(design.id, 'in_progress')}>
+          Start work
+        </Button>
+      ) : null}
+      {design.status === 'in_progress' ? <FinishButton design={design} /> : null}
       {reopened ? (
         <Button size="sm" onClick={() => reopen(reopened)}>
           Reopen

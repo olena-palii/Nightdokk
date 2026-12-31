@@ -5,7 +5,8 @@ export interface OrchestratorRunsStore {
   connection: Connection;
   answered: boolean;
   runs: readonly ListedRun[];
-  start: (task: string, tags: readonly string[]) => Promise<void>;
+  readAgain: () => void;
+  start: (task: string, tags: readonly string[]) => Promise<string>;
 }
 
 export const [useOrchestratorRunsStore, provideOrchestratorRuns] = createSlice<OrchestratorRunsStore>('orchestrator runs');

@@ -1,9 +1,8 @@
 import { useState, type ReactNode } from 'react';
-import { managerOfTicket } from '@/domain/managerBoards';
+import { managerOfBoard } from '@/domain/managerBoards';
 import { ticketProjectId } from '@/domain/tasks';
 import type { BoardTask } from '@/domain/types';
 import { useBoardCards } from '@/features/board-cards/useBoardCards';
-import { DesignOf } from '@/features/design-parts/DesignLinks';
 import { ManagerLink } from '@/features/design-parts/ManagerLink';
 import { TypeIcon } from '@/features/task-type/TypeIcon';
 import { ItemKey } from '@/features/item-keys/ItemKey';
@@ -11,6 +10,7 @@ import { ProjectLabel } from '@/features/projects/ProjectLabel';
 import { TaskLabels, TaskOwner, type RunFileTarget } from '@/features/task-card/TaskCard';
 import { DesignPlaces } from '@/features/task-details/DesignPlaces';
 import { TaskComments } from '@/features/task-comments/TaskComments';
+import { StoryDesign } from '@/features/story-design/StoryDesign';
 import { TaskDescription } from '@/features/task-description/TaskDescription';
 import { TaskFiles } from '@/features/task-files/TaskFiles';
 import { PriorityPicker } from '@/features/task-priority/PriorityPicker';
@@ -24,7 +24,6 @@ import { useTicketType } from '@/features/ticket-type/useTicketType';
 import { TicketHistory } from '@/features/status-history/TicketHistory';
 import { TicketVersions } from '@/features/ticket-versions/TicketVersions';
 import { useBoardsStore } from '@/store/boards';
-import { useDesignsStore } from '@/store/designs';
 import { useManagersStore } from '@/store/managers';
 import { BackRow, EmptyState, PageHeadTrailing, Panel, Tabs } from '@/ui';
 
@@ -49,10 +48,9 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 
 function TicketSummary({ card, typeField }: { card: CardProps; typeField: ReactNode }) {
   const { tickets, boards } = useBoardsStore();
-  const { designs } = useDesignsStore();
   const { managers } = useManagersStore();
   const { task: ticket } = card;
-  const manager = managerOfTicket(ticket, { managers, designs, tickets });
+  const manager = managerOfBoard(managers, ticket.boardId);
   const parent = tickets.find(({ id }) => id === ticket.parentId);
   return (
     <>
@@ -99,11 +97,11 @@ function OpenTicketPage({ ticket, onOpenRun }: { ticket: BoardTask; onOpenRun: T
           <dl className="space-y-1">
             <TicketSummary card={card} typeField={typeField} />
           </dl>
-          <DesignOf taskIds={[ticket.id]} />
         </Panel>
         <div className="min-w-0 space-y-4 @min-[52rem]:col-start-1 @min-[52rem]:row-start-1">
           <Panel padding="md" className="space-y-6">
             <TaskDescription ticket={ticket} />
+            <StoryDesign ticket={ticket} />
             <DesignPlaces ticket={ticket} />
             <TaskFiles ticket={ticket} />
           </Panel>

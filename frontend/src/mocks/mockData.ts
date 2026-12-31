@@ -115,6 +115,7 @@ const STORIES: readonly Parameters<typeof newTicket>[0][] = [
   { id: "st-2", key: "GC-4", boardId: "brd-2", title: "Multi-currency Validation" },
   { id: "st-8", key: "OA-2", boardId: "brd-5", title: "Notification Chimes" },
   { id: "st-9", key: "ND-32", boardId: "brd-4", title: "Secondary Buttons" },
+  { id: "st-11", key: "GC-2", boardId: "brd-arch-2", title: "Import the Same File Twice", work: { kind: "human", column: "done" } },
   RELEASE_STORY,
 ];
 
@@ -141,8 +142,10 @@ const STORY_TASKS: readonly Omit<BoardTask, "boardId">[] = [
   { id: "tsk-9", key: "ND-14", parentId: "st-4", title: "Add swipe comparison slider for MockShot", priority: "P3", waitsFor: [], work: { kind: "human", column: "done", wontDo: true } },
   { id: "tsk-10", key: "ND-15", parentId: "st-4", title: "Highlight P0/P1 findings in decision rail", priority: "P0", waitsFor: [], work: { kind: "agent", runId: "run-107" } },
   { id: "tsk-11", key: "ND-16", parentId: "st-4", title: "Persist reviewer PR decision state", priority: "P2", waitsFor: ["tsk-8", "tsk-10"], work: { kind: "human", column: "ready" } },
-  { id: "tsk-12", key: "ND-18", parentId: "st-5", title: "Inline reply box for waiting_input runs", priority: "P0", waitsFor: [], work: { kind: "agent", runId: "run-113" } },
-  { id: "tsk-13", key: "ND-19", parentId: "st-5", title: "Quick capture form in top bar", priority: "P2", waitsFor: [], work: { kind: "human", column: "doing" } },
+  { id: "tsk-12", key: "ND-18", parentId: "st-5", title: "Inline reply box for waiting_input runs", priority: "P0", waitsFor: [], work: { kind: "agent", runId: "run-113" },
+    versions: [{ text: "Answer a run without leaving the inbox. The reply box looks and works as in design-12.", author: "You", at: "2026-12-09 10:15" }] },
+  { id: "tsk-13", key: "ND-19", parentId: "st-5", title: "Quick capture form in top bar", priority: "P2", waitsFor: [], work: { kind: "human", column: "doing" },
+    comments: [{ id: "cmt-4", kind: "note", author: "You", createdMinAgo: 90, text: "Give it the same keys as the reply box in design-12." }] },
   { id: "tsk-14", key: "ND-20", parentId: "st-5", title: "Keyboard shortcut for inbox triage", priority: "P3", waitsFor: ["tsk-13"], work: { kind: "to_start" } },
   { id: "tsk-15", key: "ND-22", parentId: "st-6", title: "Status filter chips for Obsidian notes", priority: null, waitsFor: [], work: { kind: "human", column: "done" } },
   { id: "tsk-16", key: "ND-23", parentId: "st-6", title: "Track tag recurrence after prevention measure", priority: "P2", waitsFor: [], work: { kind: "human", column: "doing" } },
@@ -174,8 +177,8 @@ const STORY_TASKS: readonly Omit<BoardTask, "boardId">[] = [
 ];
 
 const CSV_PARSER_TASKS: readonly BoardTask[] = [
-  { id: "tsk-121", key: "GC-17", boardId: "brd-arch-2", parentId: null, title: "Make the transfer import idempotent", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-061" } },
-  { id: "tsk-122", key: "GC-18", boardId: "brd-arch-2", parentId: null, title: "Store amounts in minor units", priority: "P1", waitsFor: ["tsk-121"], work: { kind: "agent", runId: "run-064" } },
+  { id: "tsk-121", key: "GC-17", boardId: "brd-arch-2", parentId: "st-11", title: "Make the transfer import idempotent", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-061" } },
+  { id: "tsk-122", key: "GC-18", boardId: "brd-arch-2", parentId: "st-11", title: "Store amounts in minor units", priority: "P1", waitsFor: ["tsk-121"], work: { kind: "agent", runId: "run-064" } },
 ];
 
 const BOARD_OF_STORY = new Map(INITIAL_STORIES.map(({ id, boardId }) => [id, boardId]));

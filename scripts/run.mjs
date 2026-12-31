@@ -7,7 +7,7 @@ import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { AUTH_PROVIDERS, probeSignIns } from './auth-status.mjs';
 import { backendEnv } from './backend-env.mjs';
-import { IMAGE_LABEL } from './image-label.mjs';
+import { IMAGE_LABEL, removeOldImages } from './image-label.mjs';
 import { freePort } from './ports.mjs';
 import { buildPages, Site } from './site.mjs';
 import { Supervisor } from './supervisor.mjs';
@@ -103,6 +103,8 @@ async function buildImage({ ifNeeded }) {
   else if (sourceOfImage(image) === source) return;
   const label = `${IMAGE_LABEL}=${source}`;
   runSyncOrExit('podman', ['build', '-t', image, '--label', label, '-f', 'containers/Containerfile', 'containers']);
+  const removed = removeOldImages();
+  if (removed > 0) console.log(`Removed ${removed} old session image(s) that no container used.`);
 }
 
 function runAuth(provider) {

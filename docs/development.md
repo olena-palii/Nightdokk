@@ -61,6 +61,7 @@ Internal commands for running the mock UI server, individual services, linters, 
 | git | Git is missing | – |
 | podman | Podman is missing, does not answer, or is not rootless | – |
 | session memory | – | a session's memory limit (`NIGHTDOKK_SESSION_MEMORY_MB`, 4096 by default) is more than the Podman machine has; skipped on Linux, which has no machine |
+| container disk space | – | less than 5 GB is free where Podman keeps containers and images, on macOS the disk of the Podman machine |
 | session image | the image is missing, or was not built from the current `containers/` | – |
 | database | it cannot be read and written, or its migrations differ from the code's | it does not exist yet, or another write keeps it busy |
 | backups | daily backups are on, the newest is older than yesterday (UTC) and Nightdokk is running, or there is none | the newest is old but Nightdokk is not running, or a file is named for no real past date |
@@ -380,7 +381,7 @@ To check the [container sandbox](../SPEC.md#24-the-container-sandbox) in a real 
 NIGHTDOKK_SMOKE_IMAGE=localhost/nightdokk-session:dev uv --directory backend run pytest tests/test_podman_smoke.py
 ```
 
-`npm run image:build` builds [`containers/Containerfile`](../containers/Containerfile), the image agents run in, and labels it `nightdokk.image_source` with a hash of the files in `containers/` and its subfolders, so [`npm run doctor`](#doctor) can tell an image built from older files. What it pins, and where a new value comes from:
+`npm run image:build` builds [`containers/Containerfile`](../containers/Containerfile), the image agents run in, and labels it `nightdokk.image_source` with a hash of the files in `containers/` and its subfolders, so [`npm run doctor`](#doctor) can tell an image built from older files. After a build, also the one an [update](../SPEC.md#29-updating-nightdokk) runs, it removes earlier session images: those with that label that lost their name and that no container uses. What it pins, and where a new value comes from:
 
 | What | Pinned as | Release and checksums |
 |---|---|---|
