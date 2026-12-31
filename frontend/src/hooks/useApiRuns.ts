@@ -27,5 +27,5 @@ export function useApiRuns(): OrchestratorRunsStore {
     [change],
   );
 
-  return { connection: connectionOf(answered, problem), runs: data ?? NO_RUNS, start };
+  return { connection: connectionOf(answered, problem), answered, runs: data ?? NO_RUNS, start };
 }
