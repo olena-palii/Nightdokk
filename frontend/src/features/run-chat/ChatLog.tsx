@@ -8,6 +8,19 @@ import { ChatArtifacts } from '@/features/chat-artifacts/ChatArtifacts';
 
 const deliveryLabel = { queued: 'Queued', sent: 'Sent', interrupt: 'Interrupted and sent', cancelled: 'Not sent' };
 
+function SentMessage({ event }: { event: StreamEvent & { kind: 'message' } }) {
+  const time = event.at.slice(0, 5);
+  const { from } = event;
+  return (
+    <Message author={from ?? 'You'} mine={!from} meta={from ? time : time + ' · ' + deliveryLabel[event.delivery]}>
+      {event.text}
+      {event.files.map((file, i) => (
+        <Attachment key={i} file={file} />
+      ))}
+    </Message>
+  );
+}
+
 function ChatEvent({
   event,
   author,
@@ -22,14 +35,7 @@ function ChatEvent({
   const time = event.at.slice(0, 5);
   switch (event.kind) {
     case 'message':
-      return (
-        <Message author="You" mine meta={time + ' · ' + deliveryLabel[event.delivery]}>
-          {event.text}
-          {event.files.map((file, i) => (
-            <Attachment key={i} file={file} />
-          ))}
-        </Message>
-      );
+      return <SentMessage event={event} />;
     case 'reply':
       return (
         <Message author="You" mine meta={time + ' · Answer'}>
@@ -89,13 +95,15 @@ export function ChatLog({
   return (
     <ChatScroll follow={follow} frameClassName="chat-log-frame min-h-0 flex-[1_1_0]" className="chat-log h-full">
       {header}
-      <Message author="You" mine meta="Task">
-        {run.title}
+      <Message author={run.agentOf?.task ? 'Coordinator' : 'You'} mine={!run.agentOf?.task} meta="Task">
+        {run.agentOf?.task ?? run.title}
       </Message>
-      <Message author={author} meta={modelEffortText(run)}>
-        {run.review.summary}
-        {run.artifacts.length > 0 && <ChatArtifacts run={run} onChanges={onChanges} />}
-      </Message>
+      {!run.agentOf?.task && (
+        <Message author={author} meta={modelEffortText(run)}>
+          {run.review.summary}
+          {run.artifacts.length > 0 && <ChatArtifacts run={run} onChanges={onChanges} />}
+        </Message>
+      )}
       {run.stream.map((event, index) => (
         <ChatEvent key={index} event={event} author={author} question={index === lastAsk && question} answers={answers} />
       ))}

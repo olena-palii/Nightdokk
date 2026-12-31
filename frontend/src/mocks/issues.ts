@@ -91,7 +91,7 @@ export const INITIAL_ISSUES: IssueRecord[] = [
     key: "OA-10",
     source: "review",
     projectId: "orbit-audio",
-    runId: "run-101",
+    runId: "session-41",
     title: "Agent looped 3× on WebAudio gain ramp without failing fast",
     severity: "P1",
     tags: ["agent-loop", "audio"],

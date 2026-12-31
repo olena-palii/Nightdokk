@@ -1,5 +1,5 @@
 import { Download } from 'lucide-react';
-import { useId, useRef, type ReactNode } from 'react';
+import { useId, useRef } from 'react';
 
 import { formatElapsed, formatUsage, runTotals } from '@/domain/format';
 import { stepName } from '@/domain/stages';
@@ -13,33 +13,21 @@ import { ChatComposer } from './ChatComposer';
 import { ChatLog } from './ChatLog';
 import { conversationMarkdown } from '@/features/chat-export/exportChat';
 import { useManagersStore } from '@/store/managers';
-import { useRunsStore } from '@/store/runs';
-import { canCancelRun } from '@/domain/runState';
+import { useRunsStore, type RunsStore } from '@/store/runs';
+import type { DecideCall } from '@/features/agent-activity/ApprovalPrompt';
+import { canWrite, wakesOnMessage } from '@/domain/sessions';
+import { ChatFooter } from '@/features/chat-footer/ChatFooter';
 import { useChatDraft } from '@/store/chatDrafts';
 
 export function chatTab(run: Run, selected: boolean): TabItem<'chat'> {
   const { status, question } = run;
-  const waits = status.state === 'waiting_input' && (question !== null || status.reason === 'plan_approval');
+  const waits =
+    !run.agentOf && !run.archived && status.state === 'waiting_input' && (question !== null || status.reason === 'plan_approval');
   return {
     id: 'chat',
     label: 'Chat',
     count: waits && !selected ? 1 : undefined,
   };
-}
-
-function ChatFooter({ run, composer }: { run: Run; composer: ReactNode }) {
-  const origin = run.origin ?? 'nightdokk';
-  if (origin !== 'nightdokk') return <ReadOnlyNote origin={origin} />;
-  if (!canCancelRun(run)) return <p className="border-t border-divider pt-3 text-style-caption">Session ended · Read-only conversation</p>;
-  return composer;
-}
-
-function ReadOnlyNote({ origin }: { origin: Exclude<NonNullable<Run['origin']>, 'nightdokk'> }) {
-  return (
-    <p className="border-t border-divider pt-3 text-style-caption">
-      Started in {origin === 'claude-desktop' ? 'Claude Desktop' : 'a terminal'} · Nightdokk shows it read-only; write to it there.
-    </p>
-  );
 }
 
 function ExportLink({ run, author }: { run: Run; author: string }) {
@@ -67,7 +55,8 @@ function ChatHeader({ run, session, author }: { run: Run; session: boolean; auth
         {run.contextPercent === null ? 'Context unavailable' : `${String(run.contextPercent)}% context`}
       </span>
       <span className="ml-auto text-style-caption text-text-faint tabular-nums">
-        {formatUsage(runTotals(run))} · {formatElapsed(run.elapsedSec)}
+        {run.agentOf && !run.steps.length ? null : `${formatUsage(runTotals(run))} · `}
+        {formatElapsed(run.elapsedSec)}
       </span>
       <ExportLink run={run} author={author} />
     </div>
@@ -82,17 +71,33 @@ function PlanDecision({ run }: { run: Run }) {
   );
 }
 
+function chatAuthor(run: Run): string {
+  if (run.agentOf) return run.agentOf.role;
+  return run.kind === 'job' ? 'Session agent' : 'Coordinator';
+}
+
+function decideFor(run: Run, decide: RunsStore['decideToolCall']): DecideCall | undefined {
+  return canWrite(run) ? (callId, approved, reason) => decide(run.id, callId, approved, reason) : undefined;
+}
+
+function approvalNote(run: Run): string | undefined {
+  if (run.archived) return 'Not answered; the session is archived.';
+  if (run.agentOf) return `Answer it in ${run.agentOf.runId}.`;
+  const ours = (run.origin ?? 'nightdokk') === 'nightdokk';
+  return ours && !canWrite(run) ? 'Not answered; the session ended.' : undefined;
+}
+
 export function RunChat({ run, session, onChanges }: { run: Run; session: boolean; onChanges: () => void }) {
   const { messageRun, replyToRun, decideToolCall } = useRunsStore();
   const chat = useChatDraft(run.id);
   const { draft, files, answer, correction, update } = chat;
   const follow = useFollowLatest(run.stream.length);
-  const author = run.kind === 'job' ? 'Session agent' : 'Coordinator';
+  const author = chatAuthor(run);
   const speaker = runRole(run) ?? author;
   const running = run.status.state === 'running';
   const input = useRef<HTMLTextAreaElement>(null);
   const promptId = useId();
-  const pending = run.status.state === 'waiting_input' && run.question;
+  const pending = !run.archived && run.status.state === 'waiting_input' && run.question;
 
   const { managers, advice } = useManagersStore();
   const given = advice[run.id];
@@ -141,7 +146,7 @@ export function RunChat({ run, session, onChanges }: { run: Run; session: boolea
         question={question}
         approval={<PlanDecision run={run} />}
         onChanges={onChanges}
-        answers={{ origin: run.origin, onDecide: (callId, approved, reason) => decideToolCall(run.id, callId, approved, reason) }}
+        answers={{ origin: run.origin, onDecide: decideFor(run, decideToolCall), note: approvalNote(run) }}
       />
       <div className="shrink-0" data-chat-footer>
         <ChatFooter
@@ -154,7 +159,7 @@ export function RunChat({ run, session, onChanges }: { run: Run; session: boolea
               promptId={promptId}
               chat={chat}
               onSend={send}
-              mode={{ answering, pending: Boolean(pending), running, ready }}
+              mode={{ answering, pending: Boolean(pending), running, finished: wakesOnMessage(run), ready }}
             />
           }
         />

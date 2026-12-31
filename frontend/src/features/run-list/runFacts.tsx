@@ -67,6 +67,7 @@ export function RunModelIcon({ run }: { run: Run }) {
 }
 
 export function RunStages({ run }: { run: Run }) {
+  if (run.agentOf) return null;
   const { current, max, description } = roundSummary(run);
   return (
     <div className="flex items-center gap-3">
@@ -84,6 +85,7 @@ export function RunTimeCost({ run }: { run: Run }) {
   const { costComplete, costUsd, tokens } = runTotals(run);
   const time = run.elapsedSec < 60 ? formatElapsed(run.elapsedSec) : formatMinutes(Math.floor(run.elapsedSec / 60));
   const usage = `${formatTokens(tokens)} tokens`;
+  if (run.agentOf && !run.steps.length) return <span className="text-style-caption whitespace-nowrap">{time}</span>;
   return (
     <span title={`${formatElapsed(run.elapsedSec)}, ${usage}`} className="text-style-caption whitespace-nowrap">
       {time}
@@ -104,6 +106,16 @@ export function PullRequestLink({ run, onOpen }: { run: Run; onOpen: (runId: str
   return (
     <RowLink title={`Pull request #${String(number)}: ${pullRequestLabel(state)}`} onClick={() => onOpen(run.id)}>
       <PullRequestMark state={state}>{`#${String(number)}`}</PullRequestMark>
+    </RowLink>
+  );
+}
+
+export function SessionRunLink({ run, onOpen }: { run: Run; onOpen: (runId: string) => void }) {
+  if (!run.agentOf) return null;
+  const { runId } = run.agentOf;
+  return (
+    <RowLink title={`Open ${runId}`} onClick={() => onOpen(runId)}>
+      <span className="text-style-code whitespace-nowrap">{runId}</span>
     </RowLink>
   );
 }

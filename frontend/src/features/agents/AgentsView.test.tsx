@@ -308,7 +308,7 @@ describe('AgentsView', () => {
   it('shows loops and limits in the order they happened in Effort', () => {
     render(
       <PrototypeStoreProvider>
-        <AgentsViewHarness initialSelectedRunId="run-101" initialDetailTab="effort" />
+        <AgentsViewHarness initialSelectedRunId="session-41" initialDetailTab="effort" />
       </PrototypeStoreProvider>,
     );
 
@@ -354,7 +354,7 @@ describe('AgentsView', () => {
   it('pauses a running run from its details and explains what resume does', () => {
     render(
       <PrototypeStoreProvider>
-        <AgentsViewHarness initialSelectedRunId="run-102" />
+        <AgentsViewHarness initialSelectedRunId="session-57" />
       </PrototypeStoreProvider>,
     );
 
@@ -368,7 +368,7 @@ describe('AgentsView', () => {
   it('measures a Codex run against a token limit instead of inventing a price', () => {
     render(
       <PrototypeStoreProvider>
-        <AgentsViewHarness initialSelectedRunId="run-101" />
+        <AgentsViewHarness initialSelectedRunId="session-41" />
       </PrototypeStoreProvider>,
     );
 
@@ -404,7 +404,7 @@ describe('AgentsView', () => {
   it('shows stages, proof, findings and artifacts in Overview', () => {
     render(
       <PrototypeStoreProvider>
-        <AgentsViewHarness initialSelectedRunId="run-101" />
+        <AgentsViewHarness initialSelectedRunId="session-41" />
       </PrototypeStoreProvider>,
     );
 
@@ -421,13 +421,13 @@ describe('AgentsView', () => {
   it('confirms cancellation and keeps the stopped run in the Done table and timeline', () => {
     render(
       <PrototypeStoreProvider>
-        <AgentsViewHarness initialSelectedRunId="run-102" />
+        <AgentsViewHarness initialSelectedRunId="session-57" />
       </PrototypeStoreProvider>,
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     const dialog = screen.getByRole('dialog', { name: 'Cancel run?' });
-    expect(dialog).toHaveTextContent('run-102');
+    expect(dialog).toHaveTextContent('session-57');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Keep run' }));
     expect(screen.getByRole('button', { name: 'Pause' })).toBeVisible();
 
@@ -444,12 +444,12 @@ describe('AgentsView', () => {
     expect(screen.getByRole('region', { name: 'Timeline events' })).toHaveTextContent('Cancelled by you');
     expect(screen.getByRole('region', { name: 'Step times' })).toHaveTextContent('cancelled');
     fireEvent.click(screen.getByRole('button', { name: 'Close run details' }));
-    expect(screen.queryByRole('row', { name: /run-102/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /session-57/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: /^Done/ }));
-    expect(screen.getByRole('row', { name: /run-102/ })).toHaveTextContent('Cancelled');
+    expect(screen.getByRole('row', { name: /session-57/ })).toHaveTextContent('Cancelled');
   });
 
-  it.each(['run-104', 'run-109', 'run-101'])('can cancel a waiting, queued or limited run %s', (id) => {
+  it.each(['run-104', 'run-109', 'session-41'])('can cancel a waiting, queued or limited run %s', (id) => {
     render(
       <PrototypeStoreProvider>
         <AgentsViewHarness initialSelectedRunId={id} />
@@ -497,7 +497,7 @@ describe('AgentsView', () => {
     );
 
     expect(screen.getByText('run-111')).toBeVisible();
-    for (const id of ['mgr-inbox', 'bt-1-r1-v1', 'term-91c2']) expect(screen.queryByText(id)).not.toBeInTheDocument();
+    for (const id of ['mgr-inbox', 'session-61', 'term-91c2']) expect(screen.queryByText(id)).not.toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: /Sessions/ })).not.toBeInTheDocument();
   });
 

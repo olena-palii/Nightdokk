@@ -1,24 +1,30 @@
 import { canFixConflict } from '@/domain/format';
+import { wakesOnMessage } from '@/domain/sessions';
 import type { Run, RunEvent } from '@/domain/types';
 import { elapsedMinutes, settleMessages } from './runHelpers';
 import type { PrDecision } from '@/store/runs';
 
+function acknowledgement(run: Run): string {
+  if (run.kind === 'job') return 'I’ll apply your correction in this worktree and check the affected files.';
+  const worker = run.steps.find((step) => step.state === 'running')?.agent;
+  return `I’ll pass your instructions to the ${worker ?? 'active worker'} and include them in the next review.`;
+}
+
 export function withMessage(run: Run, input: { text: string; files: readonly File[]; interrupt: boolean; at: string }): Run {
   const { text, files, interrupt, at } = input;
-  const queued = run.status.state !== 'running';
+  const wakes = wakesOnMessage(run);
+  const queued = run.status.state !== 'running' && !wakes;
   const stamp = { stage: run.stage, minutesAgo: 0, at };
-  const worker = run.steps.find((step) => step.state === 'running')?.agent;
-  const response =
-    run.kind === 'job'
-      ? 'I’ll apply your correction in this worktree and check the affected files.'
-      : `I’ll pass your instructions to the ${worker ?? 'active worker'} and include them in the next review.`;
   return {
     ...run,
+    ...(wakes && { status: { state: 'running' as const }, question: null, now: 'Working on your message' }),
     updatedMinAgo: 0,
     stream: [
       ...run.stream,
       { ...stamp, kind: 'message', text: text.trim(), files, delivery: queued ? 'queued' : interrupt ? 'interrupt' : 'sent' },
-      ...(queued ? [] : [{ ...stamp, kind: 'text' as const, text: (interrupt ? 'I stopped the current action. ' : '') + response }]),
+      ...(queued
+        ? []
+        : [{ ...stamp, kind: 'text' as const, text: (interrupt ? 'I stopped the current action. ' : '') + acknowledgement(run) }]),
     ],
   };
 }

@@ -41,7 +41,7 @@ export function runStatus(run: Run): { label: string; tone: StatusTone } {
     case 'waiting_input':
       return { label: WAITING_LABELS[status.reason], tone: 'attention' };
     case 'paused_limit':
-      return { label: `Resumes ${status.resumeAt}`, tone: 'quiet' };
+      return { label: run.archived ? STATE_LABEL.paused_limit : `Resumes ${status.resumeAt}`, tone: 'quiet' };
     case 'completed':
       return run.pr?.review === 'awaiting_you' ? reviewStatus(run.pr) : { label: STATE_LABEL.completed, tone: 'done' };
     default:
@@ -60,6 +60,7 @@ const TONE_RANK: Record<StatusTone, number> = {
 };
 
 export function needsAttention(run: Run): boolean {
+  if (run.archived) return false;
   const { tone } = runStatus(run);
   return tone === 'attention' || tone === 'danger' || tone === 'review';
 }

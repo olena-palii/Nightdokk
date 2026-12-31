@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { laptop, monitor, phone, tabletLandscape } from './screens';
+import { showLongSessionList } from './sessions-list';
 
 const SIZES = [laptop, phone] as const;
 
@@ -10,11 +11,13 @@ for (const { width, height } of SIZES) {
     await page.setViewportSize({ width, height });
     for (const list of ['agents/requests', 'agents/ready', 'agents/orchestrators', 'sessions/active']) {
       await page.goto(`/prototype.html#/${list}`);
+      await showLongSessionList(page, list);
       await expect(page.getByRole('table')).toBeVisible();
       await expect(days(page)).toHaveCount(0);
     }
     for (const list of ['agents/done', 'sessions/archived']) {
       await page.goto(`/prototype.html#/${list}`);
+      await showLongSessionList(page, list);
       await expect(days(page).first()).toContainText('Today');
       await expect(days(page).nth(1)).toContainText('Yesterday');
       const overflow = await days(page)
@@ -48,6 +51,7 @@ for (const { width, height } of [monitor, laptop, tabletLandscape]) {
     test(`opening a run in ${list} moves nothing in the list at ${String(width)}x${String(height)}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await page.goto(`/prototype.html#/${list}`);
+      await showLongSessionList(page, list);
       const row = page.locator('tbody tr[aria-selected]').nth(4);
       await expect(row).toBeVisible();
       const before = await cellBoxes(page);
@@ -101,6 +105,7 @@ for (const list of ['agents/requests', 'sessions/active'] as const) {
   test(`no row of ${list} changes height when another run is opened`, async ({ page }) => {
     await page.setViewportSize(laptop);
     await page.goto(`/prototype.html#/${list}`);
+    await showLongSessionList(page, list);
     const rows = page.getByRole('table').locator('tbody tr');
     const heights = () => rows.evaluateAll((all) => all.map((row) => Math.round(row.getBoundingClientRect().height)));
     await rows.first().click();

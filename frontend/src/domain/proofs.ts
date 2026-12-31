@@ -21,7 +21,7 @@ export interface Proof {
 }
 
 export function runsOfProof(proof: Pick<Proof, 'refs'>): string[] {
-  return splitReferences(proof.refs).flatMap(({ text }) => (/^run-\d+$/.test(text) ? [text] : []));
+  return splitReferences(proof.refs).flatMap(({ text }) => (/^(?:run|session)-\d+$/.test(text) ? [text] : []));
 }
 
 export function needsMerge({ pr }: Pick<Run, 'pr'>): boolean {

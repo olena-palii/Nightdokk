@@ -39,7 +39,7 @@ export function runFromInput(input: NewRunInput, id: string): Run {
     ...pipeline,
     status: { state: 'queued' },
     now: 'Waiting for a free agent',
-    branch: `run/${id}`,
+    branch: `${input.kind === 'job' ? 'nightdokk' : 'run'}/${id}`,
     base: input.base,
     maxRounds: input.limits.maxRounds,
     budget: startingBudget(input.limits, runProvider(pipeline)),

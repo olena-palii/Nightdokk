@@ -1,4 +1,4 @@
-const REFERENCE = /\b(?:(?:run|proof|design)-\d+|[A-Z][A-Z0-9]*-[1-9]\d*|[a-z]+(?:-[a-z]+)+)\b/g;
+const REFERENCE = /\b(?:(?:run|proof|design|session)-\d+|[A-Z][A-Z0-9]*-[1-9]\d*|[a-z]+(?:-[a-z]+)+)\b/g;
 
 export interface TextPart {
   text: string;

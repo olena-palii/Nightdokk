@@ -74,6 +74,7 @@ function scopeLabel(ctx: BoardContext): string {
 }
 
 function runBlocker(run: Run): string | null {
+  if (run.archived) return null;
   switch (run.status.state) {
     case 'waiting_input':
       return `waiting for your input on ${run.id}`;

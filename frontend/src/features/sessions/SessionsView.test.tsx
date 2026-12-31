@@ -3,6 +3,8 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { DetailTab } from '@/domain/detailTabs';
 import type { SessionTab } from '@/domain/route';
+import { agentSessionRuns } from '@/domain/agentSessions';
+import { INITIAL_RUNS } from '@/mocks/mockData';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { SessionsView } from './SessionsView';
 
@@ -54,23 +56,25 @@ describe('SessionsView', () => {
     const activeCount = () => Number(/\d+$/.exec(screen.getByRole('tab', { name: /^Active/ }).textContent)?.[0]);
     const internal = activeCount();
     expect(chip('Internal')).toHaveAttribute('aria-pressed', 'true');
-    expect(listed('run-104')).toBeVisible();
+    expect(listed('session-57')).toBeVisible();
+    expect(listed('run-104')).not.toBeInTheDocument();
     expect(listed('term-91c2')).not.toBeInTheDocument();
-    expect(listed('bt-1-r1-v1')).not.toBeInTheDocument();
+    expect(listed('session-61')).not.toBeInTheDocument();
 
     fireEvent.click(chip('External'));
     const external = activeCount();
     expect(chip('Internal')).toHaveAttribute('aria-pressed', 'false');
     expect(listed('term-91c2')).toBeVisible();
-    expect(listed('run-104')).not.toBeInTheDocument();
+    expect(listed('session-57')).not.toBeInTheDocument();
 
     fireEvent.click(chip('Blind tests'));
     const blind = activeCount();
-    expect(listed('bt-1-r1-v1')).toBeVisible();
+    expect(listed('session-61')).toBeVisible();
     expect(listed('term-91c2')).not.toBeInTheDocument();
 
     fireEvent.click(chip('All'));
-    for (const id of ['run-104', 'term-91c2', 'bt-1-r1-v1']) expect(listed(id)).toBeVisible();
+    for (const id of ['session-57', 'term-91c2', 'session-61']) expect(listed(id)).toBeVisible();
+    expect(listed('run-104')).not.toBeInTheDocument();
     expect(listed('mgr-inbox')).not.toBeInTheDocument();
     expect(activeCount()).toBe(internal + external + blind);
   });
@@ -94,7 +98,111 @@ describe('SessionsView', () => {
     openTab(/^Archived/);
     expect(listed('desk-2c18')).toBeVisible();
     expect(listed('term-91c2')).not.toBeInTheDocument();
+    expect(days()).toEqual([expect.stringMatching(/^Yesterday/)]);
+
+    fireEvent.click(chip('Orchestrator'));
     expect(days().slice(0, 2)).toEqual([expect.stringMatching(/^Today/), expect.stringMatching(/^Yesterday/)]);
+  });
+
+  it('lists the sessions of the agents of runs apart, each with its role and a link to its run', () => {
+    show();
+    fireEvent.click(chip('Orchestrator'));
+    expect(listed('session-57')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Filter sessions' }), { target: { value: 'run-103' } });
+    const rows = screen.getAllByRole('row').slice(1);
+    expect(rows).toHaveLength(4);
+    for (const role of ['Coordinator', 'Reproduce', 'Implement', 'Verify'])
+      expect(screen.getByRole('button', { name: `${role} · Add CSV import validation for multi-currency statements` })).toBeVisible();
+    expect(screen.getAllByRole('button', { name: 'run-103' })).toHaveLength(4);
+
+    fireEvent.click(chip('All'));
+    expect(screen.queryAllByRole('button', { name: 'run-103' })).toEqual([]);
+  });
+
+  it('shows the session of a run’s agent read-only', () => {
+    show();
+    fireEvent.click(chip('Orchestrator'));
+    fireEvent.click(screen.getByRole('button', { name: /^Implement · Add CSV import validation/ }));
+    const panel = within(screen.getByRole('tabpanel', { name: 'Run details' }));
+    expect(panel.getByText(/The verify step failed/)).toBeVisible();
+    expect(panel.getByText(/Write to the run’s coordinator instead/)).toBeVisible();
+    expect(panel.getByRole('link', { name: 'run-103' })).toHaveAttribute('href', '#/run/run-103/chat');
+    expect(screen.queryByRole('textbox', { name: /^Message/ })).not.toBeInTheDocument();
+    for (const name of ['Archive', 'Pause', 'Cancel']) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    const sections = within(screen.getByRole('tablist', { name: 'Run detail sections' })).getAllByRole('tab');
+    expect(sections.map((tab) => tab.textContent)).toEqual(['Chat', 'Stream']);
+  });
+
+  it('sends a permission request of an agent session to its run', () => {
+    const asking = agentSessionRuns(INITIAL_RUNS).find(
+      (session) => session.agentOf?.runId === 'run-110' && session.agentOf.role === 'Coordinator',
+    );
+    render(
+      <PrototypeStoreProvider>
+        <SessionsViewHarness initialSelectedRunId={asking?.id ?? ''} />
+      </PrototypeStoreProvider>,
+    );
+    const request = within(screen.getByRole('group', { name: 'Permission request' }));
+    expect(request.getByText('Answer it in run-110.')).toBeVisible();
+    expect(request.queryByRole('button', { name: 'Allow' })).not.toBeInTheDocument();
+  });
+
+  it('archives a session, which then can be read but not written to', () => {
+    render(
+      <PrototypeStoreProvider>
+        <SessionsViewHarness initialSelectedRunId="session-41" />
+      </PrototypeStoreProvider>,
+    );
+    expect(screen.getByRole('textbox', { name: 'Message Session agent' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Archive session' }));
+
+    expect(screen.queryByRole('textbox', { name: 'Message Session agent' })).not.toBeInTheDocument();
+    expect(screen.getByText('Archived · Read-only conversation')).toBeVisible();
+    expect(screen.getByRole('group', { name: 'Run status' })).toHaveTextContent('Paused');
+    for (const name of ['Archive', 'Resume', 'Cancel']) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /session-41/ })).not.toBeInTheDocument();
+    openTab(/^Archived/);
+    expect(screen.getByRole('row', { name: /session-41/ })).toBeVisible();
+  });
+
+  it('goes on with a finished session at your next message, and can archive it while it works', () => {
+    render(
+      <PrototypeStoreProvider>
+        <SessionsViewHarness initialSelectedRunId="session-58" />
+      </PrototypeStoreProvider>,
+    );
+    const status = () => screen.getByRole('group', { name: 'Run status' });
+    expect(status()).toHaveTextContent('Done');
+    expect(screen.getByRole('button', { name: 'Archive' })).toBeVisible();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message Session agent' }), { target: { value: 'Write that task' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(status()).toHaveTextContent('Working');
+    expect(screen.getByText('Write that task')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText(/Archiving stops it/)).toBeVisible();
+    fireEvent.click(dialog.getByRole('button', { name: 'Archive session' }));
+    expect(status()).toHaveTextContent('Cancelled');
+    expect(screen.queryByRole('textbox', { name: 'Message Session agent' })).not.toBeInTheDocument();
+  });
+
+  it('takes a message in a cancelled session, which then shows Working', () => {
+    render(
+      <PrototypeStoreProvider>
+        <SessionsViewHarness initialSelectedRunId="session-57" />
+      </PrototypeStoreProvider>,
+    );
+    const status = () => screen.getByRole('group', { name: 'Run status' });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText(/You can still write to it/)).toBeVisible();
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel run' }));
+    expect(status()).toHaveTextContent('Cancelled');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message Session agent' }), { target: { value: 'Try again' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(status()).toHaveTextContent('Working');
   });
 
   it('creates an agent session and shows it while it waits for a free agent', () => {
@@ -119,19 +227,18 @@ describe('SessionsView', () => {
     expect(screen.getByRole('row', { name: /Check the backup script/ })).toBeVisible();
   });
 
-  it('marks a session with uncommitted changes and links its pull request', () => {
+  it('marks a session with uncommitted changes', () => {
     show();
-    const dirty = within(screen.getByRole('row', { name: /run-104/ }));
+    const dirty = within(screen.getByRole('row', { name: /session-57/ }));
     expect(dirty.getByRole('button', { name: 'Dirty' })).toBeVisible();
-    const ready = within(screen.getByRole('row', { name: /run-103/ }));
-    expect(ready.getByRole('button', { name: '#218' })).toBeVisible();
-    expect(ready.queryByRole('button', { name: 'Dirty' })).not.toBeInTheDocument();
+    const clean = within(screen.getByRole('row', { name: /session-58/ }));
+    expect(clean.queryByRole('button', { name: 'Dirty' })).not.toBeInTheDocument();
   });
 
   it('keeps session messages and drafts across detail tabs', () => {
     render(
       <PrototypeStoreProvider>
-        <SessionsViewHarness initialSelectedRunId="run-102" />
+        <SessionsViewHarness initialSelectedRunId="session-57" />
       </PrototypeStoreProvider>,
     );
     const input = screen.getByLabelText('Message Session agent');
@@ -148,7 +255,7 @@ describe('SessionsView', () => {
   it('corrects an existing worktree link using the task ID', () => {
     render(
       <PrototypeStoreProvider>
-        <SessionsViewHarness initialSelectedRunId="run-102" initialDetailTab="overview" />
+        <SessionsViewHarness initialSelectedRunId="session-57" initialDetailTab="overview" />
       </PrototypeStoreProvider>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Unlink board task' }));

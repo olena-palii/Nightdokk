@@ -24,7 +24,7 @@ it('opens Prevention for the tag pressed on an issue of the run', () => {
   render(
     <PrototypeStoreProvider>
       <LoopLinksProvider value={links}>
-        <IssuesOfRun runId="run-101" />
+        <IssuesOfRun runId="session-41" />
       </LoopLinksProvider>
     </PrototypeStoreProvider>,
   );

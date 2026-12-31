@@ -356,7 +356,7 @@ test('a paused run shows a note and no decision to open', async ({ page }) => {
   await page.setViewportSize(laptop);
   await page.goto('/prototype.html#/agents/orchestrators');
   for (const path of ['agents/orchestrators', 'run']) {
-    await page.goto(`/prototype.html#/${path}/run-102/overview`);
+    await page.goto(`/prototype.html#/${path}/session-57/overview`);
     const pause = page.getByRole('button', { name: 'Pause', exact: true });
     if (await pause.isVisible()) await pause.click();
     await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();

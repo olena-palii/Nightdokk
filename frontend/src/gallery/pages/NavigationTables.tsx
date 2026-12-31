@@ -26,7 +26,7 @@ const NAV_DEMO_GROUPS: readonly {
 
 const TABLE_DEMO_ROWS = [
   {
-    id: 'run-101',
+    id: 'session-41',
     title: 'Verify dark theme contrast',
     tag: 'ui-tokens',
     status: 'Running',
@@ -34,7 +34,7 @@ const TABLE_DEMO_ROWS = [
     updated: '2 minutes ago',
   },
   {
-    id: 'run-102',
+    id: 'session-57',
     title: 'Audit shared table header',
     tag: 'tables',
     status: 'Review',
@@ -70,7 +70,7 @@ function WorkspaceExample() {
 }
 
 function TableExample() {
-  const [selectedRow, setSelectedRow] = useState('run-101');
+  const [selectedRow, setSelectedRow] = useState('session-41');
   return (
     <Panel className="overflow-x-auto">
       <Table>
