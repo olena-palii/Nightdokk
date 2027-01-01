@@ -62,6 +62,10 @@ def _whole_number(name: str, raw: str) -> int:
     return int(raw)
 
 
+def logs_requests_from_env(environment: Mapping[str, str]) -> bool:
+    return environment.get("NIGHTDOKK_REQUEST_LOG") != "off"
+
+
 def load_podman_limits_from_env(environment: Mapping[str, str]) -> PodmanLimits:
     return PodmanLimits(
         **{

@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { endGroup } from '../supervisor.mjs';
+import { endGroup } from '../process-groups.mjs';
 
 const END_MS = 5_000;
 const SHOWN_LINES = 15;

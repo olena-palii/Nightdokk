@@ -22,6 +22,7 @@ class DockServer(uvicorn.Server):
                 port=address.port,
                 timeout_graceful_shutdown=address.stop_seconds,
                 headers=headers,
+                access_log=address.logs_requests,
             )
         )
         self._sessions = sessions
