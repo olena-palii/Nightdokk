@@ -14,6 +14,7 @@ from nightdokk.app.session_requests import (
     REQUEST_ERRORS,
     ArchivePreview,
     CreateSessionRequest,
+    SessionFiles,
     SessionRequests,
 )
 from nightdokk.app.sessions import SessionService
@@ -99,6 +100,11 @@ def _build_end_router(requests: SessionRequests) -> APIRouter:
     def cancel(session_id: UUID) -> Session:
         with http_errors((LookupError, 404), (ValueError, 409)):
             return requests.cancel(session_id)
+
+    @router.get("/{session_id}/files")
+    def files(session_id: UUID) -> SessionFiles:
+        with http_errors((LookupError, 404)):
+            return requests.files(session_id)
 
     @router.get("/{session_id}/archive")
     def preview_archive(session_id: UUID) -> ArchivePreview:

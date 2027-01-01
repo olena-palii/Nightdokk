@@ -174,6 +174,7 @@ export const api = {
     return request<Post<'/api/sessions/{session_id}/reply'>>(`${sessionPath(id)}/reply`, { method: 'POST', body });
   },
   cancel: (id: string) => request<Post<'/api/sessions/{session_id}/cancel'>>(`${sessionPath(id)}/cancel`, { method: 'POST' }),
+  sessionFiles: (id: string) => request<Get<'/api/sessions/{session_id}/files'>>(`${sessionPath(id)}/files`),
   previewArchive: (id: string) => request<Get<'/api/sessions/{session_id}/archive'>>(`${sessionPath(id)}/archive`),
   archive: (id: string) => request<Post<'/api/sessions/{session_id}/archive'>>(`${sessionPath(id)}/archive`, { method: 'POST' }),
   artifacts: (id: string) => request<Get<'/api/sessions/{session_id}/artifacts'>>(`${sessionPath(id)}/artifacts`),

@@ -100,7 +100,11 @@ export function OpenedSession({ sessionId, tab, onTabChange, level, actions }: O
       onTabChange={onTabChange}
       fills={tab === 'chat'}
       decision={questionBar(session, tab, () => onTabChange('chat'))}>
-      {tab === 'chat' ? <SessionChat session={session} /> : <WorkFacts tags={session.tags} branch={session.branch} />}
+      {tab === 'chat' ? (
+        <SessionChat session={session} />
+      ) : (
+        <WorkFacts tags={session.tags} branch={session.branch} files={{ sessionId: session.id, changedAt: session.updated_at }} />
+      )}
     </RunPanelFrame>
   );
 }

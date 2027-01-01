@@ -16,6 +16,7 @@ import { RemoteAccessPanel } from '@/features/remote-access/RemoteAccessPanel';
 import { GeneralSettings } from '@/features/settings/GeneralSettings';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import { UpdatePanel } from '@/features/updates/UpdatePanel';
+import { API_SESSION_FILES } from '@/hooks/apiSessionFiles';
 import { useApiBackups } from '@/hooks/useApiBackups';
 import { useApiDefaultTheme } from '@/hooks/useApiDefaultTheme';
 import { useApiInbox } from '@/hooks/useApiInbox';
@@ -37,6 +38,7 @@ import { provideOrchestratorRuns, type OrchestratorRunsStore } from '@/store/orc
 import { provideRemoteAccess } from '@/store/remoteAccess';
 import { provideRunDetails } from '@/store/runDetails';
 import { provideRunResources } from '@/store/runResources';
+import { provideSessionFiles } from '@/store/sessionFiles';
 import { provideSessionLog } from '@/store/sessionLog';
 import { provideSessions } from '@/store/sessions';
 import { provideUpdates } from '@/store/updates';
@@ -309,6 +311,7 @@ export function App() {
     provideCapturedInbox(inbox),
     provideUpdates(updates),
     provideInstallation(installation),
+    provideSessionFiles(API_SESSION_FILES),
   ];
   return (
     <StoreProviders slices={stores}>
