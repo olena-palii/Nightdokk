@@ -2,6 +2,7 @@ import re
 import subprocess
 from collections import Counter
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 from time import monotonic, sleep
 from typing import Any
@@ -17,7 +18,13 @@ from nightdokk.adapters.sqlite.orchestrators import SqliteOrchestratorRepository
 from nightdokk.app.session_host import SessionStorage
 from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
 from nightdokk.core.flags import FeatureFlags
-from nightdokk.core.ports import ContainerSpec, ErrorEvent, ProviderEvent, TokenUsageEvent
+from nightdokk.core.ports import (
+    ContainerInfo,
+    ContainerSpec,
+    ErrorEvent,
+    ProviderEvent,
+    TokenUsageEvent,
+)
 from support import GIT
 from test_orchestrator_runner import BROKEN, CheckedNode
 
@@ -330,9 +337,9 @@ def test_a_run_carries_the_tags_its_session_was_started_with(
 
 
 class CommittingNode(ScriptedNode):
-    def __init__(self) -> None:
-        super().__init__()
-        self.check_exit_code = None
+    def inspect_container(self, container_id: str) -> ContainerInfo:
+        found = super().inspect_container(container_id)
+        return replace(found, exit_code=None) if container_id.startswith("check-") else found
 
     def stream_logs(self, container_id: str) -> Iterator[str]:
         if container_id.startswith("check-"):
