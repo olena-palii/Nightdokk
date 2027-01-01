@@ -49,6 +49,7 @@ function causeOf(to: BoardColumn, run: Run | undefined, parts: readonly Ticket[]
 export function withMockHistory({ tickets, runs }: TicketsAndRuns): Ticket[] {
   const { columnOf, partsOf } = ticketBook(tickets, runs);
   return tickets.map((ticket, index) => {
+    if (ticket.history) return ticket;
     const { work } = ticket;
     const run = work.kind === 'agent' ? runs.find(({ id }) => id === work.runId) : undefined;
     const now = columnOf(ticket);

@@ -7,6 +7,7 @@ import { formatRoute } from '@/domain/route';
 import type { Run } from '@/domain/types';
 import { Dialog, Input, cx, focusRing } from '@/ui';
 import { useBoardLists } from '@/features/board-lists/useBoardLists';
+import { useBoardName } from '@/features/board-lists/useBoardName';
 import { useBoardsStore } from '@/store/boards';
 import { useTicketBook } from '@/features/ticket-book/useTicketBook';
 
@@ -14,6 +15,7 @@ function TaskPicker({ run, onClose }: { run: Run; onClose: () => void }) {
   const { tickets, setRunTask } = useBoardsStore();
   const { columnOf, canTakeRun } = useTicketBook();
   const { displayedBoards } = useBoardLists();
+  const nameOf = useBoardName();
   const [query, setQuery] = useState('');
   function link(taskId: string) {
     setRunTask(run.id, taskId);
@@ -60,7 +62,7 @@ function TaskPicker({ run, onClose }: { run: Run; onClose: () => void }) {
                 onClick={() => link(task.id)}>
                 <span className="block text-style-label text-heading wrap-anywhere">{task.title}</span>
                 <span className="text-style-caption text-text-muted">
-                  {task.id} · {[board.name, ...(parent ? [parent.title] : [])].join(' / ')}
+                  {task.id} · {[nameOf(board), ...(parent ? [parent.title] : [])].join(' / ')}
                 </span>
               </button>
             </li>

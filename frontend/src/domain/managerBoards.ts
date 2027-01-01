@@ -8,6 +8,7 @@ export function managerOfBoard(managers: readonly Manager[], boardId: string | u
 
 export function leadRefusal(managers: readonly Manager[], board: Board): string | null {
   if (board.archived) return `${board.key} is in the archive.`;
+  if (board.small) return `${board.key} holds small tasks and needs no manager.`;
   const leader = managerOfBoard(managers, board.id);
   return leader ? `${board.key} already has the manager ${leader.name}.` : null;
 }
