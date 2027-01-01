@@ -61,6 +61,16 @@ class SqliteRequestChecksRepository:
             raise ValueError("Only a pull request that was read has a judgement")
         ended = judgement.verdict in (Verdict.CLOSED, Verdict.MERGED)
         with self._database.write() as conn:
+            if judgement.verdict == Verdict.PASSED:
+                conn.execute(
+                    """
+                    DELETE FROM run_approvals WHERE run_id = :run AND state = 'refused' AND EXISTS (
+                        SELECT 1 FROM run_pull_requests WHERE run_id = :run
+                          AND json_extract(judgement_json, '$.verdict') != 'passed'
+                    )
+                    """,
+                    {"run": str(judged.run_id)},
+                )
             conn.execute(
                 """
                 UPDATE run_pull_requests
@@ -101,6 +111,10 @@ class SqliteRequestChecksRepository:
                 WHERE run_id = ? AND wanted_commit = ? AND recheck IS NULL
                 """,
                 (judgement.model_dump_json(), str(published.run_id), published.commit),
+            )
+            conn.execute(
+                "DELETE FROM run_approvals WHERE run_id = ? AND state = 'refused'",
+                (str(published.run_id),),
             )
 
     def save_reopening(self, published: Published) -> bool:

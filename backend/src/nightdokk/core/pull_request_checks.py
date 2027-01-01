@@ -161,6 +161,7 @@ def judge_wait(
     judgement = judge(reading, wait.commit, now - wait.since)
     before = Verdict.WAITING if wait.judgement is None else wait.judgement.verdict
     is_still_late = before in _LATE and before == judgement.verdict
-    if before == Verdict.WAITING or is_still_late:
+    has_failed_late = before == Verdict.SILENT and judgement.verdict == Verdict.FAILED
+    if before == Verdict.WAITING or is_still_late or has_failed_late:
         return judgement, wait.since
     return judge(reading, wait.commit, timedelta()), now

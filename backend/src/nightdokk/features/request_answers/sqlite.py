@@ -1,4 +1,5 @@
 from datetime import datetime
+from sqlite3 import Connection
 from uuid import UUID
 
 from nightdokk.adapters.sqlite.database import Database
@@ -11,6 +12,11 @@ _HAS_NO_ANSWER = """
 """
 
 
+def _forget_refusal(conn: Connection, run_id: UUID) -> bool:
+    conn.execute("DELETE FROM run_approvals WHERE run_id = ? AND state = 'refused'", (str(run_id),))
+    return True
+
+
 class SqliteRequestAnswersRepository:
     def __init__(self, database: Database) -> None:
         self._database = database
@@ -19,12 +25,12 @@ class SqliteRequestAnswersRepository:
         with self._database.write() as conn:
             done = conn.execute(
                 f"""
-                UPDATE run_commits SET unchecked = 1
+                UPDATE run_commits SET unchecked = 1, checks_passed = NULL
                 WHERE run_id = :run AND commit_sha = :commit AND EXISTS ({_HAS_NO_ANSWER})
                 """,  # noqa: S608
                 {"run": str(run_id), "commit": commit},
             )
-            return done.rowcount == 1
+            return done.rowcount == 1 and _forget_refusal(conn, run_id)
 
     def check_again(self, run_id: UUID, commit: str) -> bool:
         with self._database.write() as conn:
@@ -38,7 +44,7 @@ class SqliteRequestAnswersRepository:
                 """,  # noqa: S608
                 {"run": str(run_id), "commit": commit},
             )
-            return done.rowcount == 1
+            return done.rowcount == 1 and _forget_refusal(conn, run_id)
 
     def approve(self, run_id: UUID, commit: str, at: datetime) -> bool:
         with self._database.write() as conn:

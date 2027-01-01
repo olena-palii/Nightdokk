@@ -110,8 +110,8 @@ class SqliteRequestMergesRepository:
     def save_not_sent(self, approval: Approval) -> None:
         with self._database.write() as conn:
             conn.execute(
-                "UPDATE run_approvals SET state = 'wanted' "
-                "WHERE run_id = ? AND commit_sha = ? AND state = 'sending'",
+                "UPDATE run_approvals SET state = 'wanted', message = NULL "
+                "WHERE run_id = ? AND commit_sha = ? AND state IN ('wanted', 'sending')",
                 (str(approval.run_id), approval.commit),
             )
 

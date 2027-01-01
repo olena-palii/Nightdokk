@@ -123,6 +123,7 @@ class SqlitePullRequestRepository:
                 SELECT 1 FROM run_approvals AS a
                 JOIN run_pull_requests AS q ON q.run_id = a.run_id
                 WHERE a.run_id = ? AND a.state = 'sending' AND q.state = 'open'
+                  AND a.commit_sha = q.wanted_commit
                 """,
                 (str(run_id),),
             ).fetchone()

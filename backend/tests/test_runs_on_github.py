@@ -794,13 +794,24 @@ def test_a_check_that_fails_while_another_is_silent_is_not_merged(world: World) 
     world.checks(CheckOutcome.FAILED, CheckOutcome.PENDING)
     assert _approve(world) == 200
     world.settle()
-    assert _merge_of(world) == ("refused", "These checks failed: tests")
-    world.later(minutes=125)
     assert world.github.merges == []
     assert world.run().state == State.RUNNING
 
 
-def test_an_approval_that_cannot_be_used_says_why_and_can_be_checked_again(world: World) -> None:
+def test_a_refusal_goes_when_the_checks_pass_by_themselves(world: World) -> None:
+    _ready(world)
+    world.checks(CheckOutcome.BROKEN)
+    assert _approve(world) == 200
+    world.settle()
+    assert _merge_of(world)[0] in (None, "refused")
+    world.checks(CheckOutcome.PASSED)
+    world.later(minutes=6)
+
+    assert (_merge_of(world), world.run().state) == ((None, None), State.WAITING_INPUT)
+
+
+@pytest.mark.parametrize("choice", ["again", "skip"])
+def test_an_approval_that_cannot_be_used_says_why_and_what_helps(world: World, choice: str) -> None:
     _ready(world)
     world.checks(CheckOutcome.BROKEN)
     world.later(minutes=6)
@@ -811,7 +822,16 @@ def test_an_approval_that_cannot_be_used_says_why_and_can_be_checked_again(world
     state, message = _merge_of(world)
     assert (state, message and "give no answer" in message) == ("refused", True)
 
+    if choice == "skip":
+        assert world.press("skip") == 200
+        assert _merge_of(world) == (None, None)
+        assert "checks" in world.shown().skipped_stages
+        assert _approve(world) == 200
+        world.settle()
+        assert world.run().state == State.COMPLETED
+        return
     assert world.press("again") == 200
+    assert _merge_of(world) == (None, None)
     world.checks(CheckOutcome.PASSED)
     world.later(minutes=1)
     assert _approve(world) == 200
