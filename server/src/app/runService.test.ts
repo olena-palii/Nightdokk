@@ -43,8 +43,9 @@ it('a queued run says what holds it, unless podman is down', async () => {
   const world = new RunWorld();
   world.computer.diskFull = true;
   const held = await world.start();
-  await world.tick();
   const service = serviceOf(world);
+  expect(service.getRun(held)).toMatchObject({ state: 'queued', reason: null });
+  await world.tick();
   const [hold] = world.queue.queueHolds(ID);
   expect(hold).toBeDefined();
   expect(service.getRun(held).reason).toEqual({ kind: 'held', hold });

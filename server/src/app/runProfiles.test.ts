@@ -53,6 +53,12 @@ it('names every broken field in one line', () => {
   expect(problemOf(stored('{\n  broken\n}'))).toMatch(/^Not JSON: [^\n]+$/);
 });
 
+it('a step is named as it is stored', () => {
+  const payload = '{"version": 1, "name": "build", "steps": []}';
+  const run = aRun(2, { current_step_id: 'a\nb' });
+  expect(() => readProfile(stored(payload), run)).toThrow("The workflow has no step 'a\nb'");
+});
+
 it('an error of the database is not taken for a broken profile', () => {
   expect(() => problemOf(failing(new Error('database is locked')))).toThrow('database is locked');
 });

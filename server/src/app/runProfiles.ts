@@ -16,10 +16,9 @@ export class ProfileUnreadableError extends InvalidValueError {
 }
 
 function inOneLine(cause: Error): string {
-  if (cause instanceof InvalidDataError && cause.cause instanceof z.ZodError) {
-    return cause.cause.issues.map(({ path, message }) => [...path.map(String), message].join(': ')).join('; ');
-  }
-  return cause.message.replace(/\s*\n\s*/g, ' ');
+  if (!(cause instanceof InvalidDataError)) return cause.message;
+  if (!(cause.cause instanceof z.ZodError)) return cause.message.replace(/\s*\n\s*/g, ' ');
+  return cause.cause.issues.map(({ path, message }) => [...path.map(String), message].join(': ')).join('; ');
 }
 
 export function readProfile(snapshots: SnapshotRepositoryPort, run: OrchestratorRun): RunProfile {

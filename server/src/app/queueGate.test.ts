@@ -1,8 +1,10 @@
 import { expect, it } from 'vitest';
+import { Ending } from '../core/endings.ts';
 import { DiskFullError, ExecutorFailedError } from '../core/errors.ts';
 import { create } from '../core/model.ts';
 import { QueueHold } from '../core/starts.ts';
 import { later } from '../core/time.ts';
+import { SqliteActionRepository } from '../database/actions.ts';
 import { fullWorld, MINUTE, notAllowed, OTHER, repeated, RunWorld } from '../test/runWorld.ts';
 import { ID, NOW } from '../test/samples.ts';
 
@@ -58,9 +60,9 @@ it('a limit without a known reset holds the queue until the paused run continues
   expect(world.statesOf([waiting])).toEqual(['queued']);
 
   world.finish(...others);
+  world.changeStep(first, { state: 'running', paused_limit: null });
   await world.tick(MINUTE);
-  expect(world.statesOf([first, waiting])).toEqual(['paused_limit', 'queued']);
-  world.goOn(first);
+  expect(world.statesOf([first, waiting])).toEqual(['running', 'queued']);
   await world.tick(MINUTE);
   expect(world.statesOf([first, waiting])).toEqual(['running', 'running']);
 });
@@ -260,10 +262,14 @@ it('no problem is shown once the last place is taken', async () => {
 it('a pause that is saved but not carried out holds the queue', async () => {
   const { world, working } = await fullWorld();
   const waiting = await world.start();
-  world.changeStep(working[0] ?? '', { recovery: { ...world.step(working[0] ?? '').recovery, next_limit_try: later(NOW, HOUR) } });
+  const nextTry = later(NOW, HOUR);
+  const step = world.step(working[0] ?? '');
+  const ending = create(Ending, { state: 'paused_limit', paused: { resume_at: nextTry } });
+  new SqliteActionRepository(world.stored.database).saveEnding(step.id, 'container', ending, NOW);
+  world.changeStep(working[0] ?? '', { recovery: { ...step.recovery, next_limit_try: nextTry } });
   world.finish(working[1] ?? '');
   await world.tick();
-  expect(world.step(working[0] ?? '').state).toBe('running');
+  expect(world.step(working[0] ?? '')).toMatchObject({ state: 'running', ending: true });
   expect(world.statesOf([working[1] ?? '', waiting])).toEqual(['completed', 'queued']);
 });
 
@@ -280,6 +286,29 @@ it('only the runs that a hold keeps waiting are named while places are free', as
   expect(hold?.until).toBe(later(NOW, 181 * MINUTE));
   expect(world.queue.heldRuns(ID)).toEqual(new Map([[held, hold]]));
   expect(world.statesOf([other])).not.toEqual(['queued']);
+});
+
+it('another provider goes on', async () => {
+  const world = new RunWorld();
+  world.providers = new Set(['codex', 'claude']);
+  world.signInHold.of = (provider) => (provider === 'codex' ? SIGNED_OUT : null);
+  const held = await world.start();
+  const other = await world.start(OTHER);
+  await world.tick();
+  expect(world.statesOf([held, other])).toEqual(['queued', 'running']);
+  expect(world.shownHolds()).toEqual([['signed_out', 'codex', null]]);
+});
+
+it('a sign out and a usage limit are shown together', async () => {
+  const world = new RunWorld();
+  world.useUp('codex', later(NOW, HOUR));
+  world.signInHold.of = () => SIGNED_OUT;
+  await world.start();
+  await world.tick();
+  expect(world.shownHolds()).toEqual([
+    ['usage_limit', 'codex', later(NOW, 61 * MINUTE)],
+    ['signed_out', 'codex', null],
+  ]);
 });
 
 it('a new run of a signed out provider waits at once', async () => {

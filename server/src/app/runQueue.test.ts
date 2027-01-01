@@ -48,6 +48,7 @@ it('a run that waits for its checks gives its place to the queue', async () => {
   const waiting = await world.start();
   world.finish(working[0] ?? '');
   await world.queue.tick(ID, () => Promise.resolve());
+  expect(world.step(working[0] ?? '').state).toBe('completed');
   expect(world.statesOf([working[0] ?? '', waiting])).toEqual(['running', 'running']);
 });
 
@@ -166,6 +167,7 @@ it('a container that does not start fails both the step and the run', async () =
   const key = idOf(50);
   const wanted = { node_id: ID, project_id: ID, key, tags: [] };
   await expect(world.queue.start(WORK, wanted)).rejects.toThrow('podman refused');
+  expect(world.runs.stepSessions(key)).toHaveLength(1);
   expect(world.step(key)).toMatchObject({ state: 'failed', error_message: 'podman refused the container' });
   const failure = { kind: 'launch_failed', step_id: 'implement', error: 'podman refused the container' };
   expect(world.runs.getRun(key)).toMatchObject({ state: 'failed', failure });
