@@ -1,9 +1,10 @@
 import shutil
 import sqlite3
-from contextlib import AbstractContextManager, closing
+from collections.abc import Generator
+from contextlib import AbstractContextManager, closing, contextmanager
 from datetime import timedelta
 from pathlib import Path
-from threading import Event, Thread
+from threading import Event, Thread, current_thread
 from uuid import uuid4
 
 import pytest
@@ -259,3 +260,41 @@ def test_the_switch_and_the_failure_are_read_at_one_moment(
     client.get("/api/settings/backup")
 
     assert len(opened) == 1
+
+
+def test_a_read_during_a_switch_off_does_not_mix_the_two_moments(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    database = Database(tmp_path / "test.db")
+    database.migrate()
+    repository = SqliteRetentionRepository(database)
+    repository.set_auto_backup(True)
+    with monkeypatch.context() as full:
+        full.setattr(Database, "write", _read_only)
+        repository.set_backup_failure("the disk is full")
+    connect = Database.connect
+    read, resume = Event(), Event()
+    seen: list[tuple[bool, str | None]] = []
+
+    @contextmanager
+    def paused(database: Database) -> Generator[sqlite3.Connection]:
+        with connect(database) as conn:
+            yield conn
+        if current_thread() is reader:
+            read.set()
+            assert resume.wait(10)
+
+    monkeypatch.setattr(Database, "connect", paused)
+    reader = Thread(target=lambda: seen.append(repository.backup_state()))
+    reader.start()
+    assert read.wait(10)
+    switch = Thread(target=repository.set_auto_backup, args=(False,))
+    switch.start()
+    switch.join(0.2)
+
+    resume.set()
+    reader.join(10)
+    switch.join(10)
+
+    assert seen == [(True, "the disk is full")]
+    assert repository.backup_state() == (False, None)
