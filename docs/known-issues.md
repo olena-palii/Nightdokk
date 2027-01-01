@@ -29,7 +29,8 @@ Last checked against the code: 2026-12-22.
 | On macOS a session can start with only 1 GB free right now, counting on macOS to free the rest. Apple does not say that a plain write gets that space in time, so an agent, or the disk of the Podman machine, may still run out of space during a burst of writing. | `adapters/disk_space.py` | – |
 | The update command counts only the space that is free right now and asks for 2 GB, so on macOS it can refuse an update although Finder shows far more. | `scripts/updates/install.mjs` | – |
 | Token totals are missing while a turn is running, and no price is stored. | `adapters/providers/` | `run-budget` |
-| `pr_url` is never set. | `core/models.py` | `pr-create` |
+| `pr_url` of a session is never set. The pull request belongs to the run. | `core/models.py` | – |
+| A project without GitHub, and a run from before pull requests, still use the check set in a container. It goes when checks on GitHub have worked for real runs. | `features/local_checks/` | – |
 | A session whose prompt a `UserPromptSubmit` hook refused shows as Done, although the agent did nothing. Claude reports it like the answer to a command such as `/context`. | `adapters/providers/claude.py` | – |
 | The Claude parser has no recording of a successful run, only of ones that a hook stopped, that lost the connection or that were signed out; the successful sample is written from the documented message shapes. | `backend/tests/fixtures/providers/claude/` | – |
 | The session image pins Claude Code 2.1.346, where `opus` and `sonnet` still mean 5.5: 5.6 needs [2.1.354 or later](https://code.claude.com/docs/en/model-config). A family means the newest version that the pinned CLI knows, so each release needs a new pin. | `containers/Containerfile` | – |
