@@ -1,5 +1,6 @@
+import { create } from './model.ts';
 import type { PullRequestFacts } from './pullRequests.ts';
-import type { OrchestratorRunState, RunFacts, WorkflowFailure } from './run.ts';
+import { type OrchestratorRunState, type RunFacts, WorkflowFailure } from './run.ts';
 import { MAX_RETURNS, type MentionRefused, type ReturnReason, sourceOf } from './runReturns.ts';
 import { workOutcome } from './runStages.ts';
 import type { BranchFetch } from './session.ts';
@@ -50,7 +51,7 @@ const WAIT: Move = { kind: 'wait' };
 const COMPLETE: Move = { kind: 'complete' };
 const CANCEL: Move = { kind: 'cancel' };
 
-const fail = (reason: WorkflowFailure): Move => ({ kind: 'fail', reason });
+const fail = (reason: WorkflowFailure): Move => ({ kind: 'fail', reason: create(WorkflowFailure, reason) });
 
 const startNewAgent = (agent: Pick<StartNewAgent, 'reason' | 'is_return'> & Partial<StartNewAgent>): Move => ({
   refused_since: null,

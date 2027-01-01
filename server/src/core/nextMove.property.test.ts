@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
 import { NOW } from '../test/samples.ts';
+import { InvalidDataError } from './model.ts';
 import { type Move, type MoveFacts, nextMove, type StartNewAgent, type WorkFacts } from './nextMove.ts';
 import { type PullRequestFacts, PullRequestState } from './pullRequests.ts';
 import type { OrchestratorRunState, RunFacts } from './run.ts';
@@ -245,6 +246,10 @@ it('each reason to fail is named', () => {
     kind: 'fail',
     reason: { kind: 'rounds_exhausted', step_id: 'implement', rounds: 7, cause: 'checks' },
   });
+});
+
+it('a failure without the name of its step is refused', () => {
+  expect(() => moveOf({ step_id: '', work: workIn('failed', { fetch: DONE }) })).toThrow(InvalidDataError);
 });
 
 it('a cancelled agent cancels its run', () => {

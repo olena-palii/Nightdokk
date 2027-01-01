@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
 import { aSession, ID, idOf, NOW } from '../test/samples.ts';
+import { InvalidValueError } from './errors.ts';
 import { inOneLine, lostRemark, reasonOf, type ReturnReason, returnsInARow, runReturn } from './runReturns.ts';
 
 const commits = fc.string({ unit: fc.constantFrom('0', '1', '7', 'a', 'f'), minLength: 40, maxLength: 40 });
@@ -54,7 +55,9 @@ it('an earlier return is named in one line without its report', () => {
 it('a session of no run cannot take work back', () => {
   fc.assert(
     fc.property(reasons, (reason) => {
-      expect(() => runReturn(reason, 1, { session: aSession(), new_agent: true }, NOW)).toThrow('Only the session of a run');
+      const take = () => runReturn(reason, 1, { session: aSession(), new_agent: true }, NOW);
+      expect(take).toThrow(InvalidValueError);
+      expect(take).toThrow('Only the session of a run');
     }),
   );
 });
@@ -70,6 +73,8 @@ it('rounds count again after comments and after checks that passed', () => {
 
       const count = returnsInARow(saved, checks);
 
+      expect(count).toBeGreaterThanOrEqual(0);
+      expect(count).toBeLessThanOrEqual(saved.length);
       const passed = (commit: string | null) => commit !== null && checks.get(commit) === true;
       const counted = saved.slice(saved.length - count);
       expect(counted.every(({ source, commit_sha }) => source !== 'comments' && !passed(commit_sha))).toBe(true);

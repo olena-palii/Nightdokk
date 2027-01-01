@@ -110,68 +110,69 @@ describe.each([false, true])('the agent review is built: %s', (agentReviewIsBuil
       }),
     );
   });
-});
 
-it('agent review starts only after green checks or your word', () => {
-  fc.assert(
-    fc.property(factSets, (facts) => {
-      if (stage(facts) === 'agent_review') expect(mayPass(facts)).toBe(true);
-    }),
-  );
-});
+  it('agent review starts only after green checks or your word', () => {
+    fc.assert(
+      fc.property(factSets, (facts) => {
+        if (stage(facts, { agentReviewIsBuilt }) === 'agent_review') expect(mayPass(facts)).toBe(true);
+      }),
+    );
+  });
 
-it('checks always follow handed over work', () => {
-  fc.assert(
-    fc.property(factSets, (facts) => {
-      if (stage(facts) !== 'work') expect(isIn(facts, facts.handed_over)).toBe(true);
-    }),
-  );
-});
+  it('checks always follow handed over work', () => {
+    fc.assert(
+      fc.property(factSets, (facts) => {
+        if (stage(facts, { agentReviewIsBuilt }) !== 'work') expect(isIn(facts, facts.handed_over)).toBe(true);
+      }),
+    );
+  });
 
-it('without a verdict for the current commit the run stays in checks', () => {
-  fc.assert(
-    fc.property(factSets, (facts) => {
-      const head = facts.head ?? COMMIT;
-      const pending = {
-        ...facts,
-        head,
-        handed_over: new Set([...facts.handed_over, head]),
-        checks_passed: withVerdict(facts, head, null),
-        unchecked: without(facts.unchecked, head),
-      };
-      expect(stage(pending)).toBe('checks');
-    }),
-  );
-});
+  it('without a verdict for the current commit the run stays in checks', () => {
+    fc.assert(
+      fc.property(factSets, (facts) => {
+        const head = facts.head ?? COMMIT;
+        const pending = {
+          ...facts,
+          head,
+          handed_over: new Set([...facts.handed_over, head]),
+          checks_passed: withVerdict(facts, head, null),
+          unchecked: without(facts.unchecked, head),
+        };
+        expect(stage(pending, { agentReviewIsBuilt })).toBe('checks');
+      }),
+    );
+  });
 
-it('a red verdict sends the run back to work until it is recorded green', () => {
-  fc.assert(
-    fc.property(factSets, (facts) => {
-      const head = facts.head ?? COMMIT;
-      const handedOver = { ...facts, head, handed_over: new Set([...facts.handed_over, head]) };
-      expect(stage({ ...handedOver, checks_passed: withVerdict(facts, head, false) })).toBe('work');
-      const green = { ...handedOver, checks_passed: withVerdict(facts, head, true) };
-      expect(['agent_review', 'review']).toContain(stage(green, { finished: true }));
-    }),
-  );
-});
+  it('a red verdict sends the run back to work until it is recorded green', () => {
+    fc.assert(
+      fc.property(factSets, (facts) => {
+        const head = facts.head ?? COMMIT;
+        const handedOver = { ...facts, head, handed_over: new Set([...facts.handed_over, head]) };
+        expect(stage({ ...handedOver, checks_passed: withVerdict(facts, head, false) }, { agentReviewIsBuilt })).toBe('work');
+        const green = { ...handedOver, checks_passed: withVerdict(facts, head, true) };
+        expect(['agent_review', 'review']).toContain(stage(green, finished));
+      }),
+    );
+  });
 
-it('facts for other commits do not count', () => {
-  fc.assert(
-    fc.property(factSets, fc.boolean(), (facts, finished) => {
-      expect(stage(facts, { finished })).toBe(stage(onlyHead(facts), { finished }));
-    }),
-  );
-});
+  it('facts for other commits do not count', () => {
+    fc.assert(
+      fc.property(factSets, fc.boolean(), (facts, isFinished) => {
+        const options = { finished: isFinished, agentReviewIsBuilt };
+        expect(stage(facts, options)).toBe(stage(onlyHead(facts), options));
+      }),
+    );
+  });
 
-it('a new commit cancels checks and review', () => {
-  fc.assert(
-    fc.property(factSets, (facts) => {
-      const moved = { ...facts, head: NEW_COMMIT };
-      expect(stage(moved)).toBe('work');
-      expect(stage({ ...moved, handed_over: new Set([...facts.handed_over, NEW_COMMIT]) })).toBe('checks');
-    }),
-  );
+  it('a new commit cancels checks and review', () => {
+    fc.assert(
+      fc.property(factSets, (facts) => {
+        const moved = { ...facts, head: NEW_COMMIT };
+        expect(stage(moved, { agentReviewIsBuilt })).toBe('work');
+        expect(stage({ ...moved, handed_over: new Set([...facts.handed_over, NEW_COMMIT]) }, { agentReviewIsBuilt })).toBe('checks');
+      }),
+    );
+  });
 });
 
 it('run state changes only through the table', () => {

@@ -26,10 +26,9 @@ it('runs that hold no place never change the free places', () => {
 });
 
 it('only a running run whose step neither waits nor ended well holds a place', () => {
-  fc.assert(
-    fc.property(fc.constantFrom(...OrchestratorRunState.options), steps, (run, step) => {
-      const isIdle = step !== null && ['waiting_input', 'completed'].includes(step);
-      expect(holdsPlace([run, step])).toBe(run === 'running' && !isIdle);
-    }),
-  );
+  const pairs = OrchestratorRunState.options.flatMap((run) => [null, ...SessionState.options].map((step) => [run, step] as const));
+  for (const [run, step] of pairs) {
+    const isIdle = step !== null && ['waiting_input', 'completed'].includes(step);
+    expect(holdsPlace([run, step]), `${run} ${String(step)}`).toBe(run === 'running' && !isIdle);
+  }
 });

@@ -263,6 +263,11 @@ function workflowRun(run: OrchestratorRun, steps: readonly Session[], records: R
 
 const placeOf = ({ created_at, id }: Run): string => `${created_at} ${id}`;
 
+function newestFirst(one: Run, other: Run): number {
+  if (placeOf(one) === placeOf(other)) return 0;
+  return placeOf(one) < placeOf(other) ? 1 : -1;
+}
+
 export function buildRuns(records: RunRecords): Run[] {
   const steps = new Map<string, Session[]>(records.workflows.map(({ id }) => [id, []]));
   const runs: Run[] = [];
@@ -276,7 +281,7 @@ export function buildRuns(records: RunRecords): Run[] {
     own.push(session);
   }
   runs.push(...records.workflows.map((run) => workflowRun(run, steps.get(run.id) ?? [], records)));
-  return runs.sort((one, other) => (placeOf(one) < placeOf(other) ? 1 : -1));
+  return runs.sort(newestFirst);
 }
 
 export function withHold(run: Run, holds: ReadonlyMap<string, QueueHold>): Run {

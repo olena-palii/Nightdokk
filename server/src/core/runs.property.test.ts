@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
 import { aSession, idOf, NOW, runFields } from '../test/samples.ts';
+import { InvalidValueError } from './errors.ts';
 import { create } from './model.ts';
 import { RunPullRequest } from './pullRequests.ts';
 import type { RunRecords } from './repositories.ts';
@@ -207,9 +208,25 @@ it('runs are listed newest first', () => {
   });
 });
 
+it('a session comes before a run with the same id and time', () => {
+  const facts: RunFacts = {
+    head: null,
+    handed_over: new Set(),
+    checks_passed: new Map(),
+    unchecked: new Set(),
+    reviewed: new Set(),
+    issues: [],
+  };
+  const workflows = [create(OrchestratorRun, runFields)];
+  const runs = buildRuns({ ...NOTHING, sessions: [aSession()], workflows, facts: new Map([[runFields.id, facts]]) });
+  expect(runs.map(({ kind }) => kind)).toEqual(['session', 'workflow']);
+});
+
 it('a step of a run that was not read is rejected', () => {
   const orphan = sessionOf(0, { state: 'running', isOffline: false, usage: [] }, idOf(99));
-  expect(() => buildRuns({ ...NOTHING, sessions: [orphan] })).toThrow(`Session ${orphan.id} belongs to a run that was not read`);
+  const build = () => buildRuns({ ...NOTHING, sessions: [orphan] });
+  expect(build).toThrow(InvalidValueError);
+  expect(build).toThrow(`Session ${orphan.id} belongs to a run that was not read`);
 });
 
 it('a run shows the question of the step that waits for you', () => {
