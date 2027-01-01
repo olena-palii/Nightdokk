@@ -412,3 +412,15 @@ def test_a_pull_request_in_another_repository_is_not_forgotten(
     assert world.row() == (ONE, 7, "open", "elsewhere")
     assert world.states() == []
     assert len(world.git.pushes) == 1
+
+
+def test_a_pull_request_is_read_where_it_is_after_the_project_got_another_address(
+    world: World,
+) -> None:
+    world.service.add(world.run.id, ONE)
+    world.tick()
+    world.remote = "https://github.com/someone/copy.git"
+    world.github.end(7, PullRequestState.MERGED)
+    world.after(seconds=30)
+
+    assert world.row() == (ONE, 7, "merged", None)

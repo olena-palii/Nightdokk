@@ -88,7 +88,8 @@ def judge(reading: PullRequestReading, commit: CommitSha, waited: timedelta) -> 
         return Judgement(verdict=Verdict.OTHER_HEAD if late else Verdict.WAITING)
     if reading.has_conflict:
         return Judgement(verdict=Verdict.CONFLICT)
-    if not reading.checks or not reading.all_listed or _unfinished(reading):
+    is_known = reading.has_conflict is not None and reading.all_listed
+    if not is_known or not reading.checks or _unfinished(reading):
         return _while_unfinished(reading, waited)
     for outcome, verdict in (
         (CheckOutcome.FAILED, Verdict.FAILED),
@@ -96,6 +97,4 @@ def judge(reading: PullRequestReading, commit: CommitSha, waited: timedelta) -> 
     ):
         if names := _named(reading, outcome):
             return Judgement(verdict=verdict, checks=names)
-    if reading.has_conflict is None:
-        return Judgement(verdict=Verdict.WAITING)
     return Judgement(verdict=Verdict.PASSED)

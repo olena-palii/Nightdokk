@@ -59,7 +59,7 @@ class NewPullRequest:
 
 class GitHubPort(Protocol):
     def read(
-        self, repository: GitHubRepository, number: int, base: str, is_stopped: IsStopped
+        self, repository: GitHubRepository, number: int, is_stopped: IsStopped
     ) -> PullRequestReading: ...
 
     def find(
@@ -87,6 +87,10 @@ class PushPort(Protocol):
     def push(self, push: BranchPush, is_stopped: IsStopped) -> bool: ...
 
     def new_subjects(self, folder: Path, commit: str) -> list[str]: ...
+
+
+def repository_of(pull_request_url: str) -> GitHubRepository | None:
+    return github_repository(pull_request_url.rpartition("/pull/")[0])
 
 
 def github_repository(remote: str | None) -> GitHubRepository | None:

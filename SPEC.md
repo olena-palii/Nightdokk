@@ -446,13 +446,13 @@ The same thread reads each open pull request whose commit is on GitHub: every 30
 | `other_head` | The branch has had another commit for 5 minutes. |
 | `conflict` | The branch does not merge into the main branch. |
 | `no_checks` | No check has appeared for 15 minutes. |
-| `silent` | A check has not ended for 2 hours. |
-| `waiting` | A check runs, a check that the project requires has not appeared, a workflow has not ended, or GitHub still looks for conflicts. |
+| `silent` | For 2 hours a check has not ended, or GitHub has not said whether there is a conflict. |
+| `waiting` | A check runs, a check that the target branch of the pull request requires has not appeared, a workflow has not ended, or GitHub still looks for conflicts. |
 | `failed` | Every check ended, and at least one failed. |
-| `broken` | Every check ended, and none failed, but at least one never did its work: it was cancelled, ran out of time, or did not start. |
+| `broken` | Every check ended, and none failed, but a check or a whole workflow never did its work: it was cancelled, ran out of time, or did not start. |
 | `passed` | Every check ended well, and there is no conflict. |
 
-The times count from the moment the commit got to GitHub and go on after a restart. A read that fails keeps the last answer and is tried again after a minute. An answer belongs to one commit: a newer commit starts without one.
+The times count from the moment the commit was on GitHub and its pull request open, because its checks start then, and go on after a restart. A read that fails keeps the last answer and is tried again after a minute. An answer belongs to one commit: a newer commit starts without one.
 
 ## 7. Providers and limits
 

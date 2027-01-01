@@ -33,8 +33,10 @@ def _status(state: str) -> dict[str, object]:
     return {"__typename": "StatusContext", "context": "ci", "state": state, "targetUrl": None}
 
 
-def _suite(status: str, conclusion: str | None, workflow: str | None) -> dict[str, object]:
-    run = None if workflow is None else {"workflow": {"name": workflow}}
+def _suite(
+    status: str, conclusion: str | None, workflow: str | None, run_id: int = 5
+) -> dict[str, object]:
+    run = None if workflow is None else {"databaseId": run_id, "workflow": {"name": workflow}}
     return {"status": status, "conclusion": conclusion, "workflowRun": run}
 
 
@@ -53,6 +55,8 @@ def _answer(
     }
     request = {
         "state": "OPEN",
+        "baseRefName": "release/1",
+        "baseRef": {"refUpdateRule": None},
         "headRefOid": HEAD,
         "mergeable": mergeable,
         "commits": {"nodes": [{"commit": commit}]},
@@ -68,9 +72,7 @@ def _read(answer: Completed, rules: Completed | None = None) -> PullRequestReadi
         commands.append(command)
         return answers[len(commands) - 1]
 
-    found = GitHubCli(gh).read(
-        GitHubRepository("someone", "project"), 12, "release/1", lambda: False
-    )
+    found = GitHubCli(gh).read(GitHubRepository("someone", "project"), 12, lambda: False)
     assert "number=12" in commands[0]
     assert any("repos/someone/project/rules/branches/release%2F1" in part for part in commands[1])
     return found
@@ -132,8 +134,43 @@ def test_a_workflow_that_could_not_start_is_a_broken_check() -> None:
     assert (check.name, check.outcome) == ("CI", "broken")
 
 
+def test_a_workflow_cancelled_before_its_first_job_is_a_broken_check() -> None:
+    passed, cancelled = (
+        _suite("COMPLETED", "SUCCESS", "CI"),
+        _suite("COMPLETED", "CANCELLED", "B", 6),
+    )
+    again = _suite("COMPLETED", "SUCCESS", "B", 7)
+
+    found = _read(_answer(_job("SUCCESS"), suites=(passed, cancelled))).checks
+    assert [(check.name, check.outcome) for check in found] == [
+        ("tests", "passed"),
+        ("B", "broken"),
+    ]
+    found = _read(_answer(_job("SUCCESS"), suites=(passed, cancelled, again))).checks
+    assert [check.name for check in found] == ["tests"]
+    with_job = _suite("COMPLETED", "CANCELLED", "CI")
+    assert len(_read(_answer(_job("CANCELLED"), suites=(with_job,))).checks) == 1
+
+
 def test_the_checks_that_the_project_requires_are_read() -> None:
     assert _read(_answer()).required == {"tests"}
+    said = json.loads(_answer().stdout)
+    rule = {"refUpdateRule": {"requiredStatusCheckContexts": ["old"]}}
+    said["data"]["repository"]["pullRequest"] |= {"baseRef": rule}
+    assert _read(Completed(0, json.dumps(said), "")).required == {"old", "tests"}
+
+
+@pytest.mark.parametrize("state", ["MERGED", "CLOSED"])
+def test_a_pull_request_that_ended_is_read_without_the_rules_of_its_branch(state: str) -> None:
+    said = json.loads(_answer().stdout)
+    said["data"]["repository"]["pullRequest"] |= {"state": state, "baseRef": None}
+    answers = iter([Completed(0, json.dumps(said), "")])
+
+    found = GitHubCli(lambda _stopped, _command: next(answers)).read(
+        GitHubRepository("someone", "project"), 12, lambda: False
+    )
+
+    assert found.state == state.lower()
 
 
 def test_an_answer_that_cannot_be_read_is_no_answer() -> None:

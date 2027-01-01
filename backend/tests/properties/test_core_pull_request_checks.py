@@ -114,3 +114,13 @@ def test_a_project_without_checks_is_told_after_15_minutes() -> None:
 
     assert judge(reading, COMMIT, timedelta(minutes=14)).verdict == Verdict.WAITING
     assert judge(reading, COMMIT, timedelta(minutes=15)).verdict == Verdict.NO_CHECKS
+
+
+def test_a_failed_check_waits_until_github_knows_about_a_conflict() -> None:
+    failed = CheckResult(name="tests", outcome=CheckOutcome.FAILED)
+    reading = PullRequestReading(
+        state=PullRequestState.OPEN, head=COMMIT, has_conflict=None, checks=(failed,)
+    )
+
+    assert judge(reading, COMMIT, timedelta(minutes=5)).verdict == Verdict.WAITING
+    assert judge(reading, COMMIT, timedelta(hours=2)).verdict == Verdict.SILENT
