@@ -72,7 +72,7 @@ def test_a_finding_names_the_place_of_its_line(program: Program) -> None:
     found = _ready(program).find(TEXTS)
 
     (searched,) = program.searched
-    assert searched.split("\n")[1:-1] == ["fix: one", "", "and two", "KEY = 1", "OTHER = 2"]
+    assert searched.split("\n")[1:-2] == ["fix: one", "", "and two", "KEY = 1", "OTHER = 2"]
     assert found == [
         FoundSecret("one", "the message of commit aaaaaaaa"),
         FoundSecret("two", "app.py:4 (commit aaaaaaaa)"),
@@ -245,3 +245,8 @@ def test_rules_of_the_computer_do_not_replace_the_own_ones(
 
     assert real.find([AddedText("the message", "%PDF-1.4")]) == []
     assert len(real.find([AddedText("the message", _token())])) == 1
+
+
+@pytest.mark.parametrize("last", ["API_KEY=", "password:", '"token": "'])
+def test_an_empty_key_at_the_end_is_no_secret(real: Gitleaks, last: str) -> None:
+    assert real.find([AddedText(".env.example:1", last)]) == []
