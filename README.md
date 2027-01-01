@@ -5,7 +5,7 @@ Nightdokk is a local web dashboard for running Claude Code, Codex, and Antigravi
 ## Prerequisites
 
 - [Git](https://git-scm.com/)
-- Python 3.12+ and [uv](https://docs.astral.sh/uv/)
+- Python 3.12+ and [uv](https://docs.astral.sh/uv/). The `uv` package of Fedora does not download Python by itself, so run `uv python install 3.12` there before `npm run setup`
 - Node.js 22.13+ and npm 10+. The `npm` package of Ubuntu 26.04 is older, so install Node.js from [nodejs.org](https://nodejs.org/) there
 - Rootless [Podman](https://podman.io/)
 

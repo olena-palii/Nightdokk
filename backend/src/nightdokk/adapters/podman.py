@@ -131,7 +131,7 @@ def _summary(network: str, last_line: str) -> NetworkBlockedPayload | None:
     return NetworkBlockedPayload(hosts=tuple(summary.refused), more_hosts=summary.more_hosts)
 
 
-def _locked_paths(spec: ContainerSpec, directory: Path) -> tuple[str, ...]:
+def _locked_paths(spec: ContainerSpec, directory: Path, *, relabel: bool) -> tuple[str, ...]:
     options: list[str] = []
     for index, locked in enumerate(spec.locked):
         source = directory / f"{index}-{locked.path.name}"
@@ -140,7 +140,8 @@ def _locked_paths(spec: ContainerSpec, directory: Path) -> tuple[str, ...]:
         else:
             directory.mkdir(parents=True, exist_ok=True)
             source.write_text(locked.content, encoding="utf-8")
-        options.extend(("--mount", f"type=bind,src={source},dst={locked.path},ro"))
+        mount = f"type=bind,src={source},dst={locked.path},ro"
+        options.extend(("--mount", f"{mount},relabel=private" if relabel else mount))
     return tuple(options)
 
 
@@ -244,7 +245,11 @@ class LocalPodmanNode:
                 "--label",
                 f"{EGRESS_LABEL}={network}",
                 *self._mounts(spec, workspace, artifacts),
-                *_locked_paths(spec, workspace.parent / "launch-files" / network),
+                *_locked_paths(
+                    spec,
+                    workspace.parent / "launch-files" / network,
+                    relabel=self._commands.selinux,
+                ),
                 "--",
                 spec.image,
                 *command,
@@ -288,11 +293,12 @@ class LocalPodmanNode:
         return found
 
     def _mounts(self, spec: ContainerSpec, workspace: Path, artifacts: Path) -> tuple[str, ...]:
+        suffix = ":Z" if self._commands.selinux else ""
         return (
             "--volume",
-            f"{workspace}:/workspace",
+            f"{workspace}:/workspace{suffix}",
             "--volume",
-            f"{artifacts}:/artifacts",
+            f"{artifacts}:/artifacts{suffix}",
             *_state_mount(spec.provider),
         )
 

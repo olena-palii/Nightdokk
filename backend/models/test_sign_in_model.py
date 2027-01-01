@@ -7,6 +7,15 @@ EARLIER_SIGN_IN = EVERY_PROBLEM._replace(
     waiting=0, starts=1, mark=True, is_told=True, truth=Known(sign_in=1)
 )
 SIGNED_OUT_SINCE = EARLIER_SIGN_IN._replace(signed_in=False, is_told=False)
+OVERLOADS = State(
+    waiting=0,
+    places=3,
+    overloads=3,
+    crashes=1,
+    starts=3,
+    agents=(Agent(1, True), Agent(2, True), Agent(3, True, is_proven=True)),
+)
+OVERLOAD_AND_SIGN_OUT = State(queue=1, overloads=2, sign_outs=1, crashes=1)
 WRONG = "what is stored is not what the newest agent showed"
 TWO_TRIES = "two tries ran at once"
 NO_SIGN_IN = "held work started without a sign-in"
@@ -31,9 +40,26 @@ BROKEN_WITHOUT = {
     Protection.WAITING_MAY_TRY: FOR_EVER,
     Protection.ONE_MOMENT: QUEUE_FIRST,
 }
+TOO_MANY = "too many agents started at once after an overload"
+NEEDLESS = "work waits although the overload lets it start"
+OVERLOAD_BROKEN_WITHOUT = {
+    Protection.PAUSE: "held work started right after an overload",
+    Protection.FEWER_STARTS: TOO_MANY,
+    Protection.ONCE_A_BURST: "fewer agents may start than the overload asks for",
+    Protection.STAYS_KNOWN: "fewer agents may start than the overload asks for",
+    Protection.ASKED_AGAIN: "an agent started although an overload came before it",
+    Protection.NEVER_ZERO: "no agent may start any more",
+    Protection.MORE_AGAIN: "fewer agents may start than the overload asks for",
+    Protection.PACE_STORED: TOO_MANY,
+    Protection.PROOF_MAKES_ROOM: NEEDLESS,
+    Protection.PACE_FIRST: FOR_EVER,
+}
 
 
-@pytest.mark.parametrize("start", [EVERY_PROBLEM, EARLIER_SIGN_IN, SIGNED_OUT_SINCE])
+@pytest.mark.parametrize(
+    "start",
+    [EVERY_PROBLEM, EARLIER_SIGN_IN, SIGNED_OUT_SINCE, OVERLOADS, OVERLOAD_AND_SIGN_OUT],
+)
 def test_every_order_of_sign_outs_sign_ins_tries_and_restarts_keeps_every_guarantee(
     start: State,
 ) -> None:
@@ -59,6 +85,18 @@ def test_reading_before_the_write_lets_a_queued_run_try_first(start: State) -> N
     assert QUEUE_FIRST in explore(Model(without=Protection.ONE_MOMENT), start).broken
 
 
-@pytest.mark.parametrize("protection", list(Protection))
+@pytest.mark.parametrize("protection", list(BROKEN_WITHOUT))
 def test_the_model_notices_a_missing_protection(protection: Protection) -> None:
     assert BROKEN_WITHOUT[protection] in explore(Model(without=protection), SIGNED_OUT_SINCE).broken
+
+
+@pytest.mark.parametrize("protection", list(OVERLOAD_BROKEN_WITHOUT))
+def test_the_model_notices_a_missing_protection_after_an_overload(protection: Protection) -> None:
+    start = OVERLOAD_AND_SIGN_OUT if protection is Protection.PACE_FIRST else OVERLOADS
+    broken = explore(Model(without=protection), start).broken
+
+    assert OVERLOAD_BROKEN_WITHOUT[protection] in broken
+
+
+def test_every_protection_is_switched_off_once() -> None:
+    assert {*BROKEN_WITHOUT, *OVERLOAD_BROKEN_WITHOUT} == set(Protection)
