@@ -1,0 +1,47 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { expect, it } from 'vitest';
+import { ExpectedError } from '../core/errors.ts';
+import { InvalidDataError } from '../core/model.ts';
+import { ID } from '../test/samples.ts';
+import { temporaryFolder } from '../test/storedSession.ts';
+import { CheckLogFiles } from './checkLogs.ts';
+
+const COMMIT = 'a'.repeat(40);
+
+it('keeps the newest log of each commit of a run', async () => {
+  const folder = temporaryFolder();
+  const logs = new CheckLogFiles(folder);
+  expect(await logs.read(ID, COMMIT)).toBeNull();
+  await logs.write(ID, COMMIT, ['first']);
+  await logs.write(ID, COMMIT, ['$ npm test', 'FAILED']);
+  await logs.write(ID, 'b'.repeat(40), ['other']);
+  expect(await logs.read(ID, COMMIT)).toBe('$ npm test\nFAILED\n');
+  expect(fs.readdirSync(path.join(folder, ID)).sort()).toEqual([`${COMMIT}.log`, `${'b'.repeat(40)}.log`]);
+});
+
+it('reads line ends of every kind and broken bytes', async () => {
+  const folder = temporaryFolder();
+  fs.mkdirSync(path.join(folder, ID));
+  fs.writeFileSync(path.join(folder, ID, `${COMMIT}.log`), Buffer.from([0x61, 13, 10, 0x62, 13, 0xff, 10]));
+  expect(await new CheckLogFiles(folder).read(ID, COMMIT)).toBe('a\nb\n\uFFFD\n');
+});
+
+it('a log that cannot be read is missing, and one that cannot be written is an error', async () => {
+  const folder = temporaryFolder();
+  fs.mkdirSync(path.join(folder, ID, `${COMMIT}.log`), { recursive: true });
+  const logs = new CheckLogFiles(folder);
+  expect(await logs.read(ID, COMMIT)).toBeNull();
+  await expect(logs.write(ID, COMMIT, ['line'])).rejects.toThrow(ExpectedError);
+});
+
+it.each([
+  ['../..', COMMIT],
+  [ID, '../../secret'],
+])('a path is made only of an id and a commit: %s, %s', async (runId, commit) => {
+  const folder = temporaryFolder();
+  const logs = new CheckLogFiles(folder);
+  await expect(logs.read(runId, commit)).rejects.toThrow(InvalidDataError);
+  await expect(logs.write(runId, commit, ['line'])).rejects.toThrow(InvalidDataError);
+  expect(fs.readdirSync(folder)).toEqual([]);
+});

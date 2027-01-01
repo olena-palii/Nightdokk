@@ -1,0 +1,80 @@
+backend/src/nightdokk/app/check_logs.py | 0301df22a07b | moved to server/src/app/checkLogs.ts
+  check_log | replaced by CheckLogFiles in server/src/app/checkLogs.ts
+  read_check_log | moved to server/src/app/checkLogs.ts CheckLogFiles.read
+  write_check_log | moved to server/src/app/checkLogs.ts CheckLogFiles.write
+backend/src/nightdokk/app/run_remarks.py | 6d81f28058f8 | moved to server/src/app/runRemarks.ts
+backend/src/nightdokk/app/orchestrator_runner.py | 476c59c70b87 | parts moved to server/src/app/runMoves.ts, server/src/app/runMoveFacts.ts, server/src/app/runReturns.ts, server/src/app/runDecisions.ts
+  StepHooks | replaced by MoveFactParts, MoveParts and ReturnParts in server/src/app/
+  OrchestratorRunner | replaced by RunQueue, RunMoves and RunDecisions in server/src/app/
+  OrchestratorRunner.get_run | replaced by getRun of the repository
+  OrchestratorRunner.tick | replaced by RunQueue.tick in server/src/app/runQueue.ts and RunMoves.moveAll in server/src/app/runMoves.ts
+  OrchestratorRunner._waiting_for_github | moved to server/src/app/runMoves.ts RunMoves.waitingForGitHub
+  OrchestratorRunner._is_on_github | replaced by facts of RunPullRequestsPort in server/src/app/runs.ts
+  OrchestratorRunner.approve | moved to server/src/app/runDecisions.ts RunDecisions.approve
+  OrchestratorRunner.cancel | moved to server/src/app/runDecisions.ts RunDecisions.cancel
+  OrchestratorRunner._move_on | moved to server/src/app/runMoves.ts RunMoves.moveOn
+  OrchestratorRunner._facts | moved to server/src/app/runMoveFacts.ts MoveFactsReader.read
+  OrchestratorRunner._may_still_run | replaced by mayStillRun of SessionsForRuns in server/src/app/sessions.ts
+  OrchestratorRunner._carry_out | moved to server/src/app/runMoves.ts RunMoves.carryOut
+  OrchestratorRunner._start_lost_work | moved to server/src/app/runMoves.ts RunMoves.startLostWork
+  OrchestratorRunner._remark | replaced by RunRemarks.write in server/src/app/runRemarks.ts
+  OrchestratorRunner._save_return | replaced by #save in server/src/app/runReturns.ts
+  OrchestratorRunner._continue_work | moved to server/src/app/runReturns.ts RunReturns.continueWork
+  OrchestratorRunner._start_new_agent | moved to server/src/app/runReturns.ts RunReturns.startNewAgent
+backend/tests/test_orchestrator_runner.py | 7e298f8780a1 | parts moved to server/src/app/runMoves.test.ts
+  test_the_next_agent_gets_the_clone_only_after_the_previous_fetch_is_recorded
+  test_a_run_waiting_for_a_usage_limit_is_left_as_it_is_on_every_tick
+  test_a_run_moves_on_after_podman_was_down_when_its_agent_finished
+  test_work_that_comes_back_waits_while_podman_is_away
+  test_a_step_cancelled_while_its_container_starts_cancels_the_run
+  test_a_new_commit_of_a_failed_agent_sends_the_run_back_to_work
+  test_run_fails_when_the_commits_cannot_be_fetched
+backend/tests/test_continued_work.py | 2bae8583cbe8 | parts moved to server/src/app/runReturns.test.ts
+  test_the_same_agent_continues_with_the_reason_alone
+  test_one_agent_works_seven_rounds_and_then_the_run_fails
+  test_a_move_cut_off_at_any_point_is_counted_once_and_leaves_one_agent
+  test_a_run_waits_for_a_new_container_that_was_not_saved_and_does_not_stop
+  test_a_return_waits_for_podman_and_then_goes_on
+  test_a_return_that_cannot_start_fails_the_run_with_its_reason
+  test_a_new_agent_takes_over_a_lost_conversation_once_and_counts_no_round
+  test_a_new_agent_that_took_a_return_over_is_not_replaced
+  test_a_new_agent_also_reads_why_the_work_came_back_before
+  test_a_cancelled_run_sends_nothing_back
+  test_a_return_is_saved_only_with_its_session
+backend/tests/test_run_returns.py | cfdecca9bed4 | moved to server/src/app/runReturns.test.ts
+  test_the_upgrade_counts_the_returns_of_older_runs | left out, because it moves old data
+backend/tests/test_stage_loops.py | ab45d985627f | moved to server/src/app/runMoves.test.ts
+backend/tests/test_workflow_step_orders.py | ec3bf2cc2dc0 | parts moved to server/src/app/runMoves.test.ts
+  test_a_run_starts_one_agent_and_ends_only_after_your_approval
+  test_a_first_step_that_was_cut_off_waits_for_podman
+  test_a_run_whose_profile_cannot_be_read_does_not_stop_the_others
+  test_a_first_step_that_was_cut_off_waits_for_the_next_start_of_nightdokk
+backend/tests/test_unreadable_profiles.py | 53c0659aee2d | parts moved to server/src/app/runMoves.test.ts
+  test_a_run_whose_profile_cannot_be_read_after_the_work_fails_with_the_reason
+  test_an_agent_that_still_works_is_left_alone_when_its_profile_cannot_be_read
+  test_a_database_that_does_not_answer_is_asked_again
+backend/tests/test_approvals.py | e6457a520270 | parts moved to server/src/app/runDecisions.test.ts
+  test_an_approval_completes_the_run_and_a_repeated_one_is_refused
+  test_two_copies_that_arrive_together_complete_the_run_once
+  test_a_tick_during_an_approval_does_not_ask_for_it_again
+  test_an_approval_of_an_unknown_attempt_is_refused
+  test_a_cut_off_approval_changes_nothing_and_can_be_sent_again
+  test_an_approval_of_a_run_whose_profile_cannot_be_read_fails_the_run
+  test_a_run_that_waited_during_the_update_can_still_be_approved
+  test_a_run_that_worked_during_the_update_still_waits_for_approval
+  test_an_older_workflow_with_more_steps_to_go_fails_and_says_why
+  test_an_update_between_two_steps_does_not_skip_the_last_one
+  test_a_run_queued_before_the_update_with_a_source_starts_from_it
+backend/tests/test_run_capacity.py | f15ac48dd277 | parts moved to server/src/app/runMoves.test.ts
+  test_a_step_sent_back_to_work_goes_over_the_limit_and_the_queue_neither_jumps_nor_stalls
+  test_runs_whose_profile_cannot_be_read_give_their_places_to_the_queue
+backend/tests/test_run_launch.py | 68f7b71c9189 | parts moved to server/src/app/runMoves.test.ts
+  test_work_that_comes_back_and_cannot_launch_fails_the_run
+backend/tests/test_signed_out_queue.py | bf1a95aaa78d | parts moved to server/src/app/runMoves.test.ts
+  test_a_lost_first_session_waits_in_the_queue_and_takes_no_place
+backend/tests/test_cancel_run.py | 7b0f337966d2 | parts moved to server/src/app/runDecisions.test.ts
+  test_a_cancel_during_the_tick_that_fails_the_run_waits_for_the_tick
+  test_a_failed_run_without_a_session_can_be_cancelled
+  test_a_completed_run_is_not_cancelled
+  test_a_queued_run_that_you_cancel_never_starts
+  test_a_run_that_waits_for_your_approval_can_be_cancelled_and_not_approved_after
