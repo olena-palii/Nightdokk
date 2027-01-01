@@ -157,8 +157,10 @@ function summaryReply(prompt: Prompt, ctx: BoardReplyContext): string | null {
   return `${scopeLabel(ctx)}: ${String(ctx.stories.length)} stories, ${String(ctx.todo.length)} todo, ${String(ctx.doing.length)} doing, ${String(ctx.done.length)} done.`;
 }
 
+export const offersNewTask = ({ board, stories }: BoardContext) => !board?.small || stories.length > 0;
+
 const fallbackReply = (ctx: BoardReplyContext) =>
-  `I'm watching ${scopeLabel(ctx)} (${String(ctx.todo.length)} todo · ${String(ctx.doing.length)} doing · ${String(ctx.done.length)} done). Ask me to "summarize board", suggest "next priority", type "add task: <title>" to create a task, or "split <key>: <title>" to add a part to a ticket.`;
+  `I'm watching ${scopeLabel(ctx)} (${String(ctx.todo.length)} todo · ${String(ctx.doing.length)} doing · ${String(ctx.done.length)} done). Ask me to "summarize board", suggest "next priority", ${offersNewTask(ctx) ? 'type "add task: <title>" to create a task, ' : ''}or "split <key>: <title>" to add a part to a ticket.`;
 
 export function boardReply(prompt: string, ctx: BoardContext, addTask: AddTask): string {
   return firstReply(

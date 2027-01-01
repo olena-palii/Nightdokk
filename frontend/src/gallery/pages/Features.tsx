@@ -48,6 +48,11 @@ export function HeaderWidgetsPage() {
             <AiLimitsBar limits={INITIAL_LIMITS} node="offline" />
           </Panel>
         </Example>
+        <Example title="Signed-out provider">
+          <Panel padding="sm">
+            <AiLimitsBar limits={INITIAL_LIMITS.map((limit, index) => (index === 0 ? { ...limit, signIn: 'missing' } : limit))} />
+          </Panel>
+        </Example>
       </Section>
 
       <Section title="Project Filter" className="flex-col items-stretch">

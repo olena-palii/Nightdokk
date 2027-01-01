@@ -162,7 +162,7 @@ describe('the chat with a manager', () => {
     open('#/boards/brd-2');
     expect(screen.getByRole('button', { name: 'Open Statement import · Manager' })).toBeInTheDocument();
     fireEvent.click(within(screen.getByRole('group', { name: 'Project filter' })).getByRole('button', { name: 'OrbitAudio' }));
-    expect(screen.getByRole('button', { name: 'Open Notification chimes · Manager' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open OrbitAudio lead' })).toBeInTheDocument();
   });
 
   it('shows the news of a board only in the chat with its own manager', () => {

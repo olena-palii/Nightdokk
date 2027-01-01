@@ -384,7 +384,7 @@ describe('PrototypeApp', () => {
     expect(screen.getByRole('tab', { name: 'Statement Importer' })).toHaveTextContent('4');
     fireEvent.click(releaseTab);
 
-    fireEvent.click(screen.getByRole('button', { name: /Open Run reliability · Manager/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open Nightdokk lead' }));
     expect(screen.getByRole('tab', { name: 'Release v0.2' })).not.toHaveTextContent('1');
     expect(screen.getByRole('button', { name: 'Boards' })).toHaveTextContent('9');
 
