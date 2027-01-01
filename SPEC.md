@@ -587,6 +587,7 @@ Every open page of the product asks `GET /api/health` every 5 seconds, and every
 | `NIGHTDOKK_SESSION_CPUS` | CPUs of one session container, a whole number from 1. Default: 2 |
 | `NIGHTDOKK_SESSION_MEMORY_MB` | Memory of one session container in MB, a whole number from 512. Default: 4096 |
 | `NIGHTDOKK_BACKUP_DIR` | Folder for backups and for copies made before a schema change. Default: `backups/` next to the database |
+| `NIGHTDOKK_REQUEST_LOG` | `on` or `off`: whether the terminal shows every request. `npm start` uses `off`, so that its own lines stay visible. Everything else uses `on`. Warnings and errors always appear |
 | `NIGHTDOKK_FF_<NAME>` | Feature flag, for example `NIGHTDOKK_FF_AUDIO_NOTIFICATIONS=0` |
 
 | Flag | Default | Controls |

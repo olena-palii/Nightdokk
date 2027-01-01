@@ -291,7 +291,8 @@ async function runStack(mode, { own = false, kept = null } = {}) {
   const settings = mode === 'demo' ? process.env : backendEnv(process.env, folder);
   const startedAt = kept?.startedAt ?? new Date().toISOString();
   const updates = { NIGHTDOKK_UPDATES: mode === 'start' ? 'on' : 'off', NIGHTDOKK_STARTED_AT: startedAt };
-  const env = { ...settings, NIGHTDOKK_BACKEND_PORT: port, ...updates };
+  const requestLog = mode === 'start' && { NIGHTDOKK_REQUEST_LOG: process.env.NIGHTDOKK_REQUEST_LOG || 'off' };
+  const env = { ...settings, NIGHTDOKK_BACKEND_PORT: port, ...updates, ...requestLog };
   const versions = mode === 'demo' ? null : await openVersions(env, folder, { follow: mode === 'start', own, kept });
   if (versions) {
     env.NIGHTDOKK_START_SCRIPTS = JSON.stringify(versions.loadedScripts);
