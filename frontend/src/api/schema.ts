@@ -351,6 +351,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/runs/{run_id}/resources': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['run_resources_api_runs__run_id__resources_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/sessions': {
     parameters: {
       query?: never;
@@ -656,6 +672,14 @@ export interface components {
       name: string;
       this_device: boolean;
     };
+    ContainerCeiling: {
+      cpus: number;
+      memory_bytes: number;
+    };
+    ContainerLoad: {
+      cpu: number | null;
+      memory_bytes: number | null;
+    };
     CreateOrchestratorRun: {
       project_id: string;
       source_ref?: string | null;
@@ -926,6 +950,10 @@ export interface components {
     RunQueue: {
       holds: components['schemas']['QueueHold'][];
     };
+    RunResources: {
+      ceiling: components['schemas']['ContainerCeiling'] | null;
+      sessions: components['schemas']['SessionLoad'][];
+    };
     RunStage: 'work' | 'checks' | 'agent_review' | 'review';
     Session: {
       agent: string;
@@ -973,6 +1001,11 @@ export interface components {
     SessionFailedReason: {
       error: string | null;
       kind: 'session_failed';
+    };
+    SessionLoad: {
+      current: components['schemas']['ContainerLoad'] | null;
+      peak: components['schemas']['ContainerLoad'];
+      session_id: string;
     };
     SessionRun: {
       agent: string;
@@ -1861,6 +1894,35 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['Issue'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  run_resources_api_runs__run_id__resources_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RunResources'];
         };
       };
       422: {
