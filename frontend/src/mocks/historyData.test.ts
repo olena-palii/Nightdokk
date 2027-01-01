@@ -19,6 +19,13 @@ describe("project history data", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  it("lists each agent and provider of an entry once", () => {
+    const twice = PROJECT_HISTORY.filter(
+      (entry) => new Set(entry.contributions.map(({ agent, provider }) => `${agent} ${provider}`)).size < entry.contributions.length,
+    );
+    expect(twice.map((entry) => entry.runId)).toEqual([]);
+  });
+
   it.each(INITIAL_PROJECTS)("covers several days up to today for $name", ({ id }) => {
     const entries = PROJECT_HISTORY.filter((entry) => entry.projectId === id);
     const days = groupByDay(entries);

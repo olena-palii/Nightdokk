@@ -42,7 +42,7 @@ export const PROJECT_HISTORY: readonly HistoryEntry[] = [
   { id: "h-15", projectId: "grand-capital", date: TODAY, time: "08:22", kind: "started", title: "Fix duplicate rows after re-importing a statement", runId: "run-114", contributions: [by("coder", "codex", 118_000)] },
   { id: "h-16", projectId: "grand-capital", date: TODAY, time: "02:14", kind: "ready", title: "Add CSV import validation for multi-currency statements", runId: "run-103", contributions: [by("coder", "codex", 85_000), by("reviewer", "claude", 19_200)] },
   { id: "h-17", projectId: "grand-capital", date: "2026-12-11", time: "15:30", kind: "merged", title: "Import holdings from a bank statement", runId: "run-094", contributions: [by("reviewer", "claude", 58_000)] },
-  { id: "h-18", projectId: "grand-capital", date: "2026-12-10", time: "18:10", kind: "ready", title: "Import holdings from a bank statement", runId: "run-094", contributions: [by("coder", "claude", 74_000), by("coder", "codex", 286_000)], reviewRejections: 1 },
+  { id: "h-18", projectId: "grand-capital", date: "2026-12-10", time: "18:10", kind: "ready", title: "Import holdings from a bank statement", runId: "run-094", contributions: [by("coder", "codex", 360_000)], reviewRejections: 1 },
   { id: "h-19", projectId: "grand-capital", date: "2026-12-07", time: "10:40", kind: "failed", title: "Chart export ran out of memory", runId: "run-085", contributions: [by("coder", "codex", 121_000)], reviewRejections: 1 },
 
   { id: "h-26", projectId: "grand-capital", date: TODAY, time: "09:40", kind: "waiting", title: "Match transfers that arrive split into several payments", runId: "run-117", contributions: [by("coder", "codex", 443_000), by("verifier", "codex", 88_000)] },
