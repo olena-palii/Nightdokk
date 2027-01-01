@@ -11,6 +11,7 @@ const base = {
   stage: 'work',
   reason: null,
   approval: null,
+  skipped_stages: [],
   question: null,
   current_step_id: 'implement',
   usage: { input_tokens: 0, output_tokens: 0 },
@@ -87,7 +88,7 @@ describe('the runs on the Agents page', () => {
     fireEvent.change(screen.getByRole('searchbox', { name: 'Filter runs' }), { target: { value: 'nothing like it' } });
     expect(screen.getByText('No matching requests.')).toBeInTheDocument();
     const tabs = within(screen.getByRole('tablist', { name: 'Agents view sections' })).getAllByRole('tab');
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['Requests1', 'Running1', 'Done1']);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Requests1', 'Ready for reviewReady0', 'Running1', 'Done1']);
   });
 
   it('never calls the list empty before the first answer', async () => {

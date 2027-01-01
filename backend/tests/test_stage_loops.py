@@ -111,7 +111,7 @@ def test_a_red_verdict_starts_the_next_work_step_with_the_log_and_new_facts_star
     direct.runner.tick()
 
     assert _state(direct) == OrchestratorRunState.COMPLETED
-    assert run_stage(database, direct.run.id) == "agent_review"
+    assert run_stage(database, direct.run.id) == "review"
     assert len(execution.launched) == 2
 
 

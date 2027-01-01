@@ -90,7 +90,7 @@ def test_only_the_latest_attempt_of_a_waiting_run_can_be_approved(
 def test_a_refusal_says_whether_the_run_waits_for_something_else() -> None:
     sessions = _sessions(["plan", "plan"])
 
-    with pytest.raises(ApprovalNotCurrentError, match="another step"):
+    with pytest.raises(ApprovalNotCurrentError, match="newer work"):
         require_open_approval(_run(OrchestratorRunState.WAITING_INPUT), sessions, sessions[0].id)
     with pytest.raises(ValueError, match="not waiting for approval"):
         require_open_approval(_run(OrchestratorRunState.RUNNING), sessions, sessions[1].id)
