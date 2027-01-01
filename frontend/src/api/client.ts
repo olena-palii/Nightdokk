@@ -123,6 +123,8 @@ export const api = {
     }),
   cancelRun: (runId: string) =>
     request<Post<'/api/runs/{run_id}/cancel'>>(`/api/runs/${encodeURIComponent(runId)}/cancel`, { method: 'POST' }),
+  runResources: (runId: string, signal: AbortSignal) =>
+    request<Get<'/api/runs/{run_id}/resources'>>(`/api/runs/${encodeURIComponent(runId)}/resources`, { signal }),
   runIssues: (runId: string, signal: AbortSignal) => request<Get<'/api/runs/{run_id}/issues'>>(runIssuesPath(runId), { signal }),
   addIssue: (runId: string, body: NewIssue) =>
     request<Post<'/api/runs/{run_id}/issues'>>(runIssuesPath(runId), {

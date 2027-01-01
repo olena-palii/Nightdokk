@@ -43,3 +43,15 @@ describe('run load', () => {
     expect(stepPlace({ agent: null, label: 'Sweep' })).toBe('Sweep');
   });
 });
+
+describe('a load that was not measured', () => {
+  it('stays out of the peak, and is not shown as zero', () => {
+    const unmeasured = { cpu: null, memoryGb: null };
+    const load = summarizeLoad(ceiling, [
+      { stepId: 's1', peak: { cpu: null, memoryGb: 2 }, current: null },
+      { stepId: 's2', peak: unmeasured, current: { cpu: null, memoryGb: 1 } },
+    ]);
+    expect(load?.peak).toEqual({ cpu: { value: null, stepId: null }, memoryGb: { value: 2, stepId: 's1' } });
+    expect(formatLoad('cpu', null, ceiling)).toBe('Not measured');
+  });
+});
