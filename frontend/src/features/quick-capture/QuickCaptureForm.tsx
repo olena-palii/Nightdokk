@@ -1,5 +1,5 @@
 import { Check, X } from 'lucide-react';
-import { useRef, useState, type ClipboardEvent, type DragEvent } from 'react';
+import { useState, type ClipboardEvent, type DragEvent } from 'react';
 import { Glyph, Input, addAttachments, cx, focusRing } from '@/ui';
 
 export interface QuickCaptureFormProps {
@@ -37,7 +37,6 @@ export function QuickCaptureForm({ onCapture, placeholder = 'Capture to inbox…
   const [images, setImages] = useState<File[]>([]);
   const [saved, setSaved] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const written = useRef('');
 
   const addImages = (incoming: File[]) => {
     if (!pictures || incoming.length === 0) return;
@@ -57,28 +56,21 @@ export function QuickCaptureForm({ onCapture, placeholder = 'Capture to inbox…
     addImages(onlyImages(event.dataTransfer.files));
   };
   const empty = !draft.trim() && images.length === 0;
-  const showSaved = (sent: string) => {
+  const showSaved = () => {
     setImages([]);
     setProblem(null);
-    if (written.current !== sent) return;
     setDraft('');
     setSaved(true);
   };
   const save = () => {
-    const sent = draft;
-    const pending = onCapture(sent.trim(), images);
+    const pending = onCapture(draft.trim(), images);
     if (!pending) {
-      showSaved(sent);
+      showSaved();
       return;
     }
     setSaving(true);
     setProblem(null);
-    void pending
-      .then(
-        () => showSaved(sent),
-        (error: unknown) => setProblem(notSaved(error)),
-      )
-      .finally(() => setSaving(false));
+    void pending.then(showSaved, (error: unknown) => setProblem(notSaved(error))).finally(() => setSaving(false));
   };
 
   return (
@@ -96,9 +88,9 @@ export function QuickCaptureForm({ onCapture, placeholder = 'Capture to inbox…
         onBlur={() => setSaved(false)}
         onPaste={onPaste}
         value={draft}
+        readOnly={saving}
         onChange={(event) => {
           setSaved(false);
-          written.current = event.target.value;
           setDraft(event.target.value);
         }}
         className={cx('w-56 pl-9', images.length > 0 ? 'pr-16' : 'pr-2')}

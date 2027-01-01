@@ -90,7 +90,7 @@ describe('the product inbox', () => {
     expect(kept.map(({ text }) => text)).toEqual(['Do not lose me']);
   });
 
-  it('keeps what you type while an earlier thought is still being saved, and sends it once', async () => {
+  it('holds the field while a thought is being saved, and sends it once', async () => {
     const posts = vi.fn();
     vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
       if (init?.method !== 'POST') return url === '/api/inbox' ? reply(kept) : new Promise<Response>(() => undefined);
@@ -106,7 +106,7 @@ describe('the product inbox', () => {
     render(<App />);
     write('first');
     fireEvent.click(save());
-    write('first and more');
+    expect(field()).toHaveAttribute('readonly');
     fireEvent.submit(field());
     await act(async () => {
       answer();
@@ -115,9 +115,8 @@ describe('the product inbox', () => {
 
     openInbox();
     expect(await screen.findByText('first')).toBeVisible();
-    expect(save()).toBeEnabled();
-    expect(field().value).toBe('first and more');
-    expect(screen.queryByText('Saved to inbox')).not.toBeInTheDocument();
+    expect(field()).not.toHaveAttribute('readonly');
+    expect(field().value).toBe('');
     expect(posts).toHaveBeenCalledTimes(1);
   });
 
