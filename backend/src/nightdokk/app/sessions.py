@@ -281,6 +281,12 @@ class SessionService:
     def wait_for_connection(self, session_id: UUID, still: Callable[[Session], bool]) -> Session:
         return self.executor.wait_for_connection(session_id, SILENT, while_running(still))
 
+    def wait_for_learned_reset(self, expected: Session) -> bool:
+        hold = recovery.hold_for_learned_reset(self._limits, expected, self._clock.now())
+        if hold is not None:
+            self.executor.change_pause(expected, hold)
+        return hold is not None
+
     def note_no_connection(self, expected: Session) -> None:
         self.executor.note_no_connection(expected)
 

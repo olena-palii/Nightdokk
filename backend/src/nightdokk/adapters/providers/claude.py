@@ -8,7 +8,7 @@ from nightdokk.adapters.providers import TokenCount
 from nightdokk.adapters.providers.claude_limits import claude_limit_question
 from nightdokk.adapters.providers.lines import parse_line, tag, warning_for
 from nightdokk.core.connection import ConnectionLostEvent
-from nightdokk.core.models import StopKind
+from nightdokk.core.models import LimitWindowKind, StopKind
 from nightdokk.core.ports import (
     CompletedEvent,
     ConversationLostEvent,
@@ -62,10 +62,15 @@ _NOTICES = frozenset(
         "tool_use_summary",
     }
 )
-_CONVERSATION_LOST = "No conversation found with session ID"
 _SIGNED_OUT = ("Failed to authenticate", "Not logged in")
 _TOO_MANY_REQUESTS = 429
 _NO_CONNECTION = "connection_failed"
+_CONVERSATION_GONE = "resume_target_not_found"
+_GONE_MESSAGE = (
+    "Claude could not find the conversation of this session, so the session cannot continue. "
+    "The agent's files and commits are still in the session's folder. "
+    "Start a new session and tell it what is left to do."
+)
 _FINISHED = (None, "completed", "stop_hook_prevented")
 _WEB_TOOLS = ("WebFetch", "WebSearch")
 _TOOLS_THAT_OUTLIVE_THE_ANSWER = ("Monitor", "ScheduleWakeup", "CronCreate", "Workflow")
@@ -100,9 +105,13 @@ class _Message(BaseModel):
     content: list[_Block] | str
 
 
+_WINDOWS: dict[str | None, LimitWindowKind] = {"five_hour": "5h", "seven_day": "7d"}
+
+
 class _RateLimitInfo(BaseModel):
     status: Literal["allowed", "allowed_warning", "rejected"]
     resetsAt: int | None = None
+    rateLimitType: str | None = None
 
 
 class _Line(BaseModel):
@@ -119,6 +128,7 @@ class _Line(BaseModel):
     stop_reason: str | None = None
     terminal_reason: str | None = None
     num_turns: int | None = None
+    startup_failure_reason: str | None = None
     rate_limit_info: _RateLimitInfo | None = None
 
 
@@ -155,9 +165,10 @@ def _limit_events(line: str, info: _RateLimitInfo) -> tuple[ProviderEvent, ...]:
     if info.resetsAt is None:
         return (warning_for(line, "without resetsAt"),)
     try:
-        return (RateLimitEvent(datetime.fromtimestamp(info.resetsAt, UTC)),)
+        resets_at = datetime.fromtimestamp(info.resetsAt, UTC)
     except (OverflowError, OSError, ValueError):
         return (warning_for(line, "with an impossible resetsAt"),)
+    return (RateLimitEvent(resets_at, _WINDOWS.get(info.rateLimitType)),)
 
 
 def _results_closed(message: _Message | str | None) -> tuple[ProviderEvent, ...]:
@@ -168,14 +179,14 @@ def _results_closed(message: _Message | str | None) -> tuple[ProviderEvent, ...]
 
 
 def _error_event(result: _Line) -> ProviderEvent:
+    if result.startup_failure_reason == _CONVERSATION_GONE:
+        return ConversationLostEvent(_GONE_MESSAGE)
     message = "\n".join(result.errors or ()) or result.result or result.subtype
     if result.subtype == "error_max_budget_usd":
         return StopEvent(StopKind.COST_LIMIT, message or "Claude reached its cost limit")
     if message is not None and message.startswith(_SIGNED_OUT):
         return StopEvent(StopKind.SIGN_IN, message)
     text = message or "Claude reported an error"
-    if text.startswith(_CONVERSATION_LOST):
-        return ConversationLostEvent(text)
     status = result.api_error_status
     if result.subtype == "error_max_turns":
         return RetryEvent("turn_limit", text)

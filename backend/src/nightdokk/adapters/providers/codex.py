@@ -4,6 +4,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from nightdokk.adapters.providers import TokenCount
+from nightdokk.adapters.providers.codex_limits import codex_limit_question
 from nightdokk.adapters.providers.lines import parse_line, warning_for
 from nightdokk.core.connection import ReconnectingEvent
 from nightdokk.core.ports import (
@@ -132,5 +133,5 @@ class CodexProvider:
     def workspace_problem(self, workspace: Path) -> str | None:
         return None
 
-    def limit_question(self) -> LimitQuestion | None:
-        return None
+    def limit_question(self) -> LimitQuestion:
+        return codex_limit_question(self._binary)

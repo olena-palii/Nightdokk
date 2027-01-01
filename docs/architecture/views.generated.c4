@@ -38,6 +38,7 @@ model {
   nightdokk.control.services.limits -[importsModule]-> nightdokk.control.services.nodeWatch 'require_node'
   nightdokk.control.services.limitReader -[importsModule]-> nightdokk.control.services.sessionRepositories 'SessionRepositories'
   nightdokk.control.services.limitReader -[importsModule]-> nightdokk.control.services.sessionHost 'SessionHost'
+  nightdokk.control.services.limitReader -[importsModule]-> nightdokk.control.services.recovery 'UNKNOWN_RESET'
   nightdokk.control.services.connections -[importsModule]-> nightdokk.control.services.sessionHost 'Spawn'
   nightdokk.control.services.reconciler -[importsModule]-> nightdokk.control.services.sessions 'SessionService'
   nightdokk.control.services.reconciler -[importsModule]-> nightdokk.control.services.containerCleanup 'ContainerCleanup'

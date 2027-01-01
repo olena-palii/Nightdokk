@@ -53,9 +53,11 @@ class LimitScheduler:
 
     def _resume_due(self, now: datetime, waiting: list[Session], node_down: bool) -> None:
         for session in waiting:
-            paused = session.paused_limit
-            if paused is not None and paused.resume_at <= now:
-                with _one_session(session.id):
+            with _one_session(session.id):
+                if self._sessions.wait_for_learned_reset(session):
+                    continue
+                paused = session.paused_limit
+                if paused is not None and paused.resume_at <= now:
                     self._resume_with_connection(session, node_down)
 
     def _resume_with_connection(self, session: Session, node_down: bool) -> None:

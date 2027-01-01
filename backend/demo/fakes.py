@@ -36,6 +36,8 @@ _SIGNALS: dict[str, ProviderEvent] = {
     "flaky": RetryEvent("transient", "Overloaded"),
     "turns": RetryEvent("turn_limit", "Too many turns"),
     "unknown reset": RateLimitEvent(None),
+    "week used up": RateLimitEvent(NOW + timedelta(days=2), "7d"),
+    "model used up": RateLimitEvent(NOW + timedelta(days=2)),
     "lost": ConnectionLostEvent("Could not connect"),
     "reconnecting": ReconnectingEvent("Reconnecting"),
     "forgotten": ConversationLostEvent("No such conversation"),
@@ -252,7 +254,7 @@ class FakeProvider:
             case "wait":
                 return (WaitingInputEvent("Which file?"),)
             case "quota":
-                return (RateLimitEvent(NOW + timedelta(minutes=5)),)
+                return (RateLimitEvent(NOW + timedelta(minutes=5), "5h"),)
             case "progress":
                 return (ToolCallEvent("read"), TokenUsageEvent(None, TokenCounts(5, 3)))
             case "done":

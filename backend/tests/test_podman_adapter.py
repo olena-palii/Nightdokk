@@ -109,11 +109,11 @@ def _removal(network: str) -> list[tuple[str, ...]]:
     return [(*remove, "--ignore", "--", network), (*remove, "--filter", label)]
 
 
-def _limit_request() -> LimitRequest:
+def _limit_request(*typed: str) -> LimitRequest:
     def read(line: str) -> tuple[LimitReading, ...] | None:
         return (LimitReading("5h", float(line), None),) if line.strip().isdigit() else None
 
-    question = LimitQuestion(("claude", "--ask"), ("limits?",), read)
+    question = LimitQuestion(("claude", "--ask"), typed, read)
     return LimitRequest("claude", "image", frozenset({"api.anthropic.com"}), question)
 
 
@@ -122,7 +122,7 @@ def test_limits_are_asked_behind_a_proxy_with_only_the_sign_in() -> None:
     fake.responses |= {"create": "proxy\n", "rm": ""}
     fake.answers = ["hello\n", "42\n", "7\n"]
 
-    assert _node(fake).ask_limits(_limit_request()) == (LimitReading("5h", 42, None),)
+    assert _node(fake).ask_limits(_limit_request("limits?")) == (LimitReading("5h", 42, None),)
 
     network = fake.calls[0][-1]
     (proxy,) = [call for call in fake.calls if call[1] == "create"]
@@ -132,7 +132,9 @@ def test_limits_are_asked_behind_a_proxy_with_only_the_sign_in() -> None:
     assert fake.typed == [("limits?",)]
     options = {name: value for name, value in itertools.pairwise(asked) if name.startswith("--")}
     assert options["--network"] == network
-    assert {"--rm", "--cap-drop=ALL", "--read-only", "no-new-privileges"} <= set(asked)
+    assert {"--interactive", "--rm", "--cap-drop=ALL", "--read-only", "no-new-privileges"} <= set(
+        asked
+    )
     mounts = [part for part in asked if part.startswith("type=")]
     assert [mount for mount in mounts if not mount.startswith("type=tmpfs")] == [
         "type=volume,src=nightdokk-claude-state,dst=/home/agent/.claude"
@@ -153,6 +155,15 @@ def test_a_question_without_an_answer_leaves_no_network_behind() -> None:
         node.ask_limits(_limit_request())
 
     assert fake.calls[-3:-1] == _removal(fake.calls[0][-1])
+
+
+def test_a_question_without_input_leaves_the_input_of_nightdokk_alone() -> None:
+    fake = FakePodman()
+    fake.responses |= {"create": "proxy\n", "rm": ""}
+    fake.answers = ["42\n"]
+    _node(fake).ask_limits(_limit_request())
+    (asked,) = [call for call in fake.calls if call[1] == "run"]
+    assert "--interactive" not in asked
 
 
 def test_a_conversation_keeps_the_input_open_until_it_is_closed() -> None:
@@ -941,16 +952,20 @@ def test_a_variable_outside_the_allowlist_is_refused(name: str) -> None:
         container_environment({"DISPLAY": ":99", name: "value"})
 
 
-def test_neither_the_allowlist_nor_the_image_names_a_secret() -> None:
+def _image_environment() -> dict[str, str]:
     text = CONTAINERFILE.read_text(encoding="utf-8").replace("\\\n", " ")
-    instructions = [shlex.split(line) for line in re.findall(r"^ENV\s+(.*)$", text, re.MULTILINE)]
-    image_names = {
-        word.partition("=")[0] if "=" in words[0] else words[0]
-        for words in instructions
-        for word in words
-    }
+    lines = re.findall(r"^ENV\s+(.*)$", text, re.MULTILINE)
+    return dict(word.split("=", 1) for line in lines for word in shlex.split(line))
+
+
+def test_neither_the_allowlist_nor_the_image_names_a_secret() -> None:
+    image_names = _image_environment().keys()
     assert {"CLAUDE_CONFIG_DIR", "DISABLE_AUTOUPDATER"} <= image_names
     assert not [n for n in CONTAINER_ENVIRONMENT | image_names if SECRET_NAME.search(n)]
+
+
+def test_the_image_makes_claude_say_why_it_could_not_start() -> None:
+    assert _image_environment()["CLAUDE_CODE_STARTUP_FAILURE_RESULTS"] == "1"
 
 
 def test_the_image_locks_claude_settings_where_claude_reads_them_first() -> None:

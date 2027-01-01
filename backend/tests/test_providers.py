@@ -10,7 +10,7 @@ from nightdokk.adapters.providers.antigravity import AntigravityProvider
 from nightdokk.adapters.providers.claude import ClaudeProvider
 from nightdokk.adapters.providers.codex import CodexProvider
 from nightdokk.core.connection import ConnectionLostEvent, ReconnectingEvent
-from nightdokk.core.models import StopKind
+from nightdokk.core.models import LimitWindowKind, StopKind
 from nightdokk.core.ports import (
     CompletedEvent,
     ConversationLostEvent,
@@ -36,7 +36,6 @@ ANTIGRAVITY = AntigravityProvider("/opt/bin/agy")
 FIXTURES = Path(__file__).parent / "fixtures" / "providers"
 RECORDED_WARNINGS = {
     "codex/unsupported-model.jsonl": {WarningEvent("item.completed/error")},
-    "claude/lost-conversation.jsonl": {WarningEvent("non_json")},
     "antigravity/connection-lost.jsonl": {WarningEvent("step_update/error_message")},
     "codex/reconnected.jsonl": {
         WarningEvent("error reconnecting"),
@@ -98,6 +97,16 @@ def test_claude_budget_error_is_a_cost_stop() -> None:
     assert CLAUDE.parse_stream_line(
         '{"type":"result","subtype":"error_max_budget_usd","is_error":true}'
     ) == (StopEvent(StopKind.COST_LIMIT, "error_max_budget_usd"),)
+
+
+@pytest.mark.parametrize(
+    ("name", "window"), [("five_hour", "5h"), ("seven_day", "7d"), ("seven_day_opus", None)]
+)
+def test_claude_names_the_window_that_is_used_up(name: str, window: LimitWindowKind | None) -> None:
+    info = {"status": "rejected", "resetsAt": 1760000000, "rateLimitType": name}
+    line = json.dumps({"type": "rate_limit_event", "rate_limit_info": info})
+    reset = datetime.fromtimestamp(1760000000, UTC)
+    assert CLAUDE.parse_stream_line(line) == (RateLimitEvent(reset, window),)
 
 
 def test_claude_rejected_limit_with_reset() -> None:
@@ -332,16 +341,25 @@ def test_each_provider_says_that_a_conversation_is_lost(
     assert provider.parse_stream_line(line) == (ConversationLostEvent(message),)
 
 
-def test_claude_says_that_a_conversation_is_lost() -> None:
-    lost = parse_fixture(CLAUDE, "claude/lost-conversation.jsonl")[-1]
-    assert isinstance(lost, ConversationLostEvent)
-    assert lost.message.startswith("No conversation found with session ID")
-
-
 def test_an_agent_that_reads_about_a_lost_conversation_has_not_lost_its_own() -> None:
     item = {"type": "command_execution", "aggregated_output": LOST_THREAD}
     line = json.dumps({"type": "item.completed", "item": item})
     assert CODEX.parse_stream_line(line) == (ToolResultEvent(1),)
+
+
+def test_claude_explains_that_the_conversation_is_gone() -> None:
+    [gone] = parse_fixture(CLAUDE, "claude/conversation-gone.jsonl")
+    assert isinstance(gone, ConversationLostEvent)
+    assert "could not find the conversation" in gone.message
+    assert "files and commits are still in the session's folder" in gone.message
+    assert "branch" not in gone.message
+    assert "Start a new session" in gone.message
+    assert "session ID" not in gone.message
+
+
+def test_claude_says_why_it_could_not_start() -> None:
+    reason = "EEXIST: file already exists, mkdir '/tmp/claude-1000'"
+    assert parse_fixture(CLAUDE, "claude/failed-start.jsonl") == [ErrorEvent(reason)]
 
 
 def _claude_result(**fields: object) -> tuple[ProviderEvent, ...]:

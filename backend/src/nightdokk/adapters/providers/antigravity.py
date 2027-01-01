@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from nightdokk.adapters.providers import TokenCount
+from nightdokk.adapters.providers.antigravity_limits import antigravity_limit_question
 from nightdokk.adapters.providers.lines import parse_line, warning_for
 from nightdokk.core.connection import ConnectionLostEvent
 from nightdokk.core.ports import (
@@ -202,5 +203,5 @@ class AntigravityProvider:
             f"its web tools back on: {', '.join(found)}. Remove them from the branch to run agy."
         )
 
-    def limit_question(self) -> LimitQuestion | None:
-        return None
+    def limit_question(self) -> LimitQuestion:
+        return antigravity_limit_question(self._binary)
