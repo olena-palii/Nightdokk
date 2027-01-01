@@ -8,10 +8,14 @@ const exactButton = (name: string) => (page: Page) => page.getByRole('button', {
 const SETUP = /^← Back to (Agent|Manager) setup$/;
 
 export const backTransitions: Transition[] = [
-  { from: 'home', leave: exactButton('Count tokens once'), to: 'task', back: 'Home' },
-  { from: 'home', leave: button('Review: Issues: same button as other pages'), to: 'task', back: 'Home' },
-  { from: 'home', leave: button('Answer: Extract AI Limits header widget'), to: 'run', back: 'Home' },
-  { from: 'home', leave: button('Read: Design: A container sees only the folders it needs'), to: 'designs', back: 'Home' },
+  {
+    from: 'home',
+    open: (page) => page.getByRole('button', { name: 'Nightdokk lead, 4 tasks' }).click(),
+    leave: exactButton('Count tokens once'),
+    to: 'task',
+    back: 'Home',
+  },
+  { from: 'home', leave: button('Read: A container sees only the folders it needs'), to: 'designs', back: 'Home' },
   { from: 'agents/orchestrators', leave: button(/^#\d+$/), to: 'run', back: 'Agents' },
   { from: 'agents/orchestrators/run-104/overview', leave: button('Full view'), to: 'run', back: 'Agents' },
   {
