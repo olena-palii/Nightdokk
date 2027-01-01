@@ -95,11 +95,19 @@ it('a session that does not exist is not found at any address', async () => {
   }
 });
 
-it('the folder is unavailable while the computer does not answer', async () => {
+it('what needs the disk of the computer is unavailable while the executor does not answer', async () => {
   const { ask, files } = storedApi(storedSession().database);
-  files.files.mockRejectedValue(new NodeUnavailableError());
+  for (const part of Object.values(files)) part.mockRejectedValue(new NodeUnavailableError());
 
-  expect(await ask(`${SESSION}/files`)).toEqual({ status: 503, body: { detail: 'Podman is not responding' } });
+  for (const address of [`${SESSION}/files`, `${SESSION}/archive`, CONTENT]) {
+    expect(await ask(address)).toEqual({ status: 503, body: { detail: 'Podman is not responding' } });
+  }
+});
+
+it('a query parameter given twice is refused', async () => {
+  const { ask } = storedApi(storedSession().database);
+
+  expect((await ask('/api/sessions?tag=before&tag=before')).status).toBe(422);
 });
 
 it('artifacts are listed and downloaded', async () => {

@@ -73,6 +73,8 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **A body that is not JSON** gets 400, and a JSON body sent as another type gets 415. Python answers 422 for both. Invalid UTF-8 in a JSON body gets 400 in both, and is never replaced by `�`. The pages and the commands in the README send JSON as JSON.
 - **A form that ends in the middle** gets 400. Python takes the fields that arrived whole and drops the rest, so an upload could be missing without an error.
 - **A wrong method on a known path** gets 404 instead of 405, and a path with a slash at its end gets 404 instead of a redirect. `HEAD` on the path of a `GET` gets 200 instead of 405. The pages use none of them.
+- **While the executor does not answer**, the endpoints that need the disk of its computer answer 503: the worktrees of a project, and the folder, the archive question and the content of an artifact of a session. In Python the server reads that disk itself, so this cannot happen there.
+- **A query parameter given twice**, such as `?tag=a&tag=b`, is refused with 422. Python takes the last one. The pages never send one twice.
 
 ## Several computers
 
