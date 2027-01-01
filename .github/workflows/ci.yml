@@ -215,6 +215,10 @@ jobs:
       - name: Test hygiene
         run: npm run check:test-hygiene
 
+      # What the Python server has and the TypeScript server has no partner for yet.
+      - name: List of what moves to TypeScript
+        run: npm run check:moved
+
       - name: Comments in root scripts
         run: npm run check:comments
 

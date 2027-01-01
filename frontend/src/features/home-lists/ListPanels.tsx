@@ -1,8 +1,9 @@
 import { ChevronRight, CircleQuestionMark, ClipboardCheck, FileText } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
+import { StateIcon } from '@/features/row-parts/StateIcon';
 import { useHomeStore } from '@/store/home';
 import { Button, EmptyState, Panel, Portrait, cx, focusRing } from '@/ui';
-import type { HomeTarget, ManagerTasks, NeedsYouItem } from './homeLists';
+import { STANDINGS, type HomeTarget, type ManagerTasks, type NeedsYouItem } from './homeLists';
 
 export const NEEDS_YOU_TITLE = 'needs-you';
 
@@ -118,10 +119,22 @@ export function TaskList({
   );
 }
 
-function ManagerGroup({ group: { manager, small, tasks }, gotIt, onOpen }: { group: ManagerTasks; gotIt: boolean; onOpen: Open }) {
+function doneLine({ small, tasks }: ManagerTasks): string {
+  return `${String(tasks.length)} ${small ? 'small ' : ''}${tasks.length === 1 ? 'task' : 'tasks'}`;
+}
+
+function workingLine({ tasks }: ManagerTasks): string {
+  return STANDINGS.map((standing) => ({ standing, count: tasks.filter((task) => task.standing === standing).length }))
+    .filter(({ count }) => count > 0)
+    .map(({ standing, count }) => `${String(count)} ${standing}`)
+    .join(', ');
+}
+
+function ManagerGroup({ group, gotIt, onOpen }: { group: ManagerTasks; gotIt: boolean; onOpen: Open }) {
+  const { manager, tasks } = group;
   const { takeOffHome } = useHomeStore();
   const [open, setOpen] = useState(false);
-  const count = `${String(tasks.length)} ${small ? 'small ' : ''}${tasks.length === 1 ? 'task' : 'tasks'}`;
+  const count = gotIt ? doneLine(group) : workingLine(group);
   return (
     <li className={DIVIDED}>
       <div className={ROW}>
@@ -157,15 +170,18 @@ function ManagerGroup({ group: { manager, small, tasks }, gotIt, onOpen }: { gro
         <ul className="mt-2.5">
           {tasks.map((task) => (
             <li key={task.id} data-home-row={task.id} className={cx(ROW, DIVIDED, 'pl-6')}>
-              <button
-                type="button"
-                onClick={() => onOpen(task.id, task.target)}
-                className={cx(
-                  'touch-target min-w-0 cursor-pointer text-left text-style-body text-heading [overflow-wrap:anywhere] hover:underline',
-                  focusRing,
-                )}>
-                {task.title}
-              </button>
+              <span className="flex min-w-0 flex-1 items-center gap-2">
+                <StateIcon {...task.signal} />
+                <button
+                  type="button"
+                  onClick={() => onOpen(task.id, task.target)}
+                  className={cx(
+                    'touch-target min-w-0 cursor-pointer text-left text-style-body text-heading [overflow-wrap:anywhere] hover:underline',
+                    focusRing,
+                  )}>
+                  {task.title}
+                </button>
+              </span>
               {gotIt ? (
                 <Button
                   size="sm"

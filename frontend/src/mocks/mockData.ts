@@ -23,7 +23,7 @@ import { MANAGER_TASKS } from "./managerTasks";
 import { RELEASE_STORY, RELEASE_TASKS } from "./releaseTasks";
 import { PAST_RUNS } from "./pastRuns";
 import { withAgentSessions } from "./agentSessions";
-import { FINISHED_TASKS } from "./homeRuns";
+import { FINISHED_TASKS, QUEUED_RUNS, WAITING_TASKS } from "./homeRuns";
 
 export const VAULT_NAME = "Nightdokk-Vault";
 
@@ -78,7 +78,7 @@ export const INITIAL_LIMITS: ProviderLimit[] = [
   },
 ];
 
-export const INITIAL_RUNS: Run[] = withAgentSessions([...ORCHESTRATOR_RUNS, ...JOB_RUNS, ...CREATED_RUNS, ...PLANNING_RUNS, ...CONFLICT_RUNS, ...LIMIT_RUNS, ...EXTERNAL_SESSIONS, ...PAST_RUNS]).map(withSeededVerdict);
+export const INITIAL_RUNS: Run[] = withAgentSessions([...ORCHESTRATOR_RUNS, ...JOB_RUNS, ...CREATED_RUNS, ...PLANNING_RUNS, ...CONFLICT_RUNS, ...LIMIT_RUNS, ...EXTERNAL_SESSIONS, ...PAST_RUNS, ...QUEUED_RUNS]).map(withSeededVerdict);
 
 export const INITIAL_BOARDS: Board[] = [
   { id: "brd-1", key: "ND-3", projectId: "nightdokk", name: "Prototype Refactor" },
@@ -187,6 +187,7 @@ export const INITIAL_TASKS: BoardTask[] = [
   ...RELEASE_TASKS,
   ...CSV_PARSER_TASKS,
   ...FINISHED_TASKS,
+  ...WAITING_TASKS,
   ...SMALL_TASKS,
 ];
 

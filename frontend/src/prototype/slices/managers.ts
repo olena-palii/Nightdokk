@@ -66,7 +66,7 @@ function projectLead(project: Pick<PrototypeProject, 'id' | 'name'>, profile: st
     lead: true,
     projectId: project.id,
     boardId: null,
-    goal: '',
+    goal: `What you say about ${project.name} gets to the right agent.`,
     profile,
     overrides: {},
     approver: 'auto',

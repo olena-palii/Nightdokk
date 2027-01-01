@@ -26,8 +26,9 @@ const TABS: readonly TabItem<ManagerTab>[] = [
   { id: 'settings', label: 'Settings', icon: <Glyph name="settings" size={16} />, atEnd: true },
 ];
 
-function tabsOf({ questions, archivedOn }: Manager): readonly TabItem<ManagerTab>[] {
-  return TABS.map((tab) => (tab.id === 'questions' && questions.length > 0 && !archivedOn ? { ...tab, count: questions.length } : tab));
+function tabsOf({ questions, archivedOn, lead }: Manager): readonly TabItem<ManagerTab>[] {
+  const tabs = lead ? TABS.filter(({ id }) => id !== 'plan') : TABS;
+  return tabs.map((tab) => (tab.id === 'questions' && questions.length > 0 && !archivedOn ? { ...tab, count: questions.length } : tab));
 }
 
 interface OpenTab {

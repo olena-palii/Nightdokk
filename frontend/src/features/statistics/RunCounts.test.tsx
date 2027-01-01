@@ -23,7 +23,7 @@ it('shows the same counts on the Agents page, in the mast and on Statistics', ()
 
   window.location.hash = '#/statistics/overview';
   render(<PrototypeApp />);
-  expect(screen.getByText('38 runs in the last 7 days')).toBeVisible();
+  expect(screen.getByText('40 runs in the last 7 days')).toBeVisible();
   const trend = within(screen.getByRole('group', { name: /Is this week better/ }));
   fireEvent.click(trend.getByRole('button', { name: 'Day' }));
   expect(screen.getByText(`${String(counts.working)} runs of all time`)).toBeVisible();
