@@ -277,10 +277,17 @@ def test_claude_runs() -> None:
         TokenUsageEvent("claude-haiku-5-5", TokenCounts(12, 8, 4, 2)),
         CompletedEvent(),
     ]
-    signed_out = parse_fixture(CLAUDE, "claude/signed-out.jsonl")[-1]
+
+
+@pytest.mark.parametrize(
+    ("recording", "message"),
+    [("signed-out", "Failed to authenticate"), ("not-logged-in", "Not logged in")],
+)
+def test_claude_says_in_two_ways_that_it_is_signed_out(recording: str, message: str) -> None:
+    signed_out = parse_fixture(CLAUDE, f"claude/{recording}.jsonl")[-1]
     assert isinstance(signed_out, StopEvent)
     assert signed_out.stop is StopKind.SIGN_IN
-    assert signed_out.message.startswith("Failed to authenticate")
+    assert signed_out.message.startswith(message)
 
 
 def _claude_result(**fields: object) -> tuple[ProviderEvent, ...]:

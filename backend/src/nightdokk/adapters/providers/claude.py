@@ -59,7 +59,7 @@ _NOTICES = frozenset(
         "tool_use_summary",
     }
 )
-_SIGNED_OUT = "Failed to authenticate"
+_SIGNED_OUT = ("Failed to authenticate", "Not logged in")
 _TOO_MANY_REQUESTS = 429
 _NO_CONNECTION = "connection_failed"
 _FINISHED = (None, "completed", "stop_hook_prevented")
