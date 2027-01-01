@@ -139,6 +139,31 @@ describe('the connection', () => {
     fresh.stop();
   });
 
+  it('does not cut off a slow answer again and again when only its own question always fails', async () => {
+    vi.spyOn(api, 'health').mockRejectedValue(new NoAnswerError());
+    renderHook(() => useApiConnection());
+    const poll = () => {
+      announceAnswer();
+      return Promise.resolve('data');
+    };
+    const ignore = () => undefined;
+    const polled = keepFresh({ read: poll, everyMs: 2_000, onData: ignore, onProblem: ignore });
+    const shown = vi.fn();
+    const slowly = (signal: AbortSignal) =>
+      new Promise<string>((resolve, reject) => {
+        const timer = setTimeout(() => resolve('late'), 6_000);
+        signal.addEventListener('abort', () => {
+          clearTimeout(timer);
+          reject(signal.reason as Error);
+        });
+      });
+    const slow = keepFresh({ read: slowly, everyMs: null, onData: shown, onProblem: ignore });
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    expect(shown).toHaveBeenCalledWith('late');
+    polled.stop();
+    slow.stop();
+  });
+
   it('reads everything again also when the answer follows the silence at once', async () => {
     vi.spyOn(api, 'health').mockImplementation(healthy);
     renderHook(() => useApiConnection());
@@ -213,4 +238,20 @@ it('the last setting is shown again when a problem of its own turns out to be a 
     await vi.advanceTimersByTimeAsync(0);
   });
   expect(result.current[0]).toEqual({ status: 'ready', value: 'first' });
+});
+
+it('an older explanation does not replace the one of a newer request', async () => {
+  vi.spyOn(api, 'health').mockImplementationOnce(never).mockRejectedValue(new NoAnswerError());
+  const problems: string[] = [];
+  const fresh = keepFresh({
+    read: () => Promise.reject(new NoAnswerError()),
+    everyMs: 1_000,
+    onData: () => undefined,
+    onProblem: (problem) => problems.push((problem as Error).message),
+  });
+  await vi.advanceTimersByTimeAsync(500);
+  announceAnswer();
+  await vi.advanceTimersByTimeAsync(2_000);
+  expect(new Set(problems)).toEqual(new Set([SILENT]));
+  fresh.stop();
 });

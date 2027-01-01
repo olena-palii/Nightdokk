@@ -20,10 +20,10 @@ export interface FreshData {
   stop: () => void;
 }
 
-const kept = new Set<FreshData>();
+const kept = new Set<() => void>();
 
 export function readAllAgain() {
-  for (const fresh of kept) fresh.readAgain();
+  for (const recover of kept) recover();
 }
 
 function explained(onProblem: (problem: unknown) => void) {
@@ -36,6 +36,7 @@ function explained(onProblem: (problem: unknown) => void) {
   };
 
   const explain = async (problem: NoAnswerError) => {
+    round += 1;
     const asked = round;
     const answers = await nightdokkAnswers();
     if (asked !== round) return;
@@ -70,6 +71,7 @@ export function keepFresh<T>({
   let answerTimer: ReturnType<typeof setTimeout> | undefined;
   let nextTimer: ReturnType<typeof setTimeout> | undefined;
   let overdue = false;
+  let isRecovering = false;
   let stopped = false;
   let waiting: (() => void)[] = [];
   const { showProblem, settle } = explained(onProblem);
@@ -88,7 +90,8 @@ export function keepFresh<T>({
     overdue = false;
   };
 
-  const ask = () => {
+  const ask = (recovering = false) => {
+    isRecovering = recovering;
     const request = new AbortController();
     current = request;
     overdue = false;
@@ -125,6 +128,15 @@ export function keepFresh<T>({
     );
   };
 
+  const recover = () => {
+    if (current !== null && isRecovering) {
+      overdue = true;
+      return;
+    }
+    drop();
+    ask(true);
+  };
+
   const fresh: FreshData = {
     readAgain: () => {
       if (stopped) return;
@@ -134,12 +146,12 @@ export function keepFresh<T>({
     nextAnswer: () => (stopped ? Promise.resolve() : new Promise((resolve) => waiting.push(resolve))),
     stop: () => {
       stopped = true;
-      kept.delete(fresh);
+      kept.delete(recover);
       drop();
       tellWaiting();
     },
   };
-  if (readsAgainWithAll) kept.add(fresh);
+  if (readsAgainWithAll) kept.add(recover);
   ask();
   return fresh;
 }
