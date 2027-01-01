@@ -142,6 +142,12 @@ Useful simulated prompts with **Codex**:
 - `Capture a screenshot` — writes a sample PNG artifact.
 - `Read the worktree` — verifies that the selected worktree was cloned.
 
+## Processes that tests start
+
+A backend test run fails when a process that it started is still alive at its end, and ends that process. A separate watcher (`backend/tests/leftovers.py`) does both, also after pytest is interrupted or killed. It looks only at the run's own processes: those with their working directory in the run's temporary folder, and those that inherited the run's environment mark. So a test that starts a program with another working directory must not clear its environment.
+
+A test that starts Nightdokk itself gives it its own process group and ends the whole group, as `npm start` does.
+
 ## Session rules test
 
 `backend/tests/test_session_rules.py` runs the real session code in many situations and checks that a few rules always hold, such as "a cancel wins" and "no session waits for ever". It works like the layout tests: the lists say what to try, and one shared test tries it.

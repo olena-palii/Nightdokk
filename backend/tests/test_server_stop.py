@@ -256,6 +256,7 @@ def start(tmp_path: Path) -> Iterator[Start]:
             },
             stderr=subprocess.PIPE,
             text=True,
+            start_new_session=True,
         )
         processes.append(process)
         running = Server(process, fifos)
@@ -266,11 +267,9 @@ def start(tmp_path: Path) -> Iterator[Start]:
         yield start
     finally:
         for process in processes:
-            process.kill()
+            with suppress(ProcessLookupError, PermissionError):
+                os.killpg(process.pid, signal.SIGKILL)
             process.wait(_SAFETY)
-        for name in ("release", "logs"):
-            with suppress(OSError):
-                os.close(os.open(fifos / name, os.O_WRONLY | os.O_NONBLOCK))
 
 
 @pytest.fixture
