@@ -10,7 +10,7 @@ export interface RunCells<Row> {
   id: Cell<Row>;
   name: Cell<Row>;
   status: Cell<Row>;
-  stage: Cell<Row>;
+  stage?: Cell<Row>;
   project?: Cell<Row>;
   ai?: Cell<Row>;
   time: Cell<Row>;
@@ -22,13 +22,16 @@ export interface RunTableProps<Row extends RowItem> {
   cells: RunCells<Row>;
   nameLabel: string;
   timeLabel: string;
+  wideStatus?: boolean;
   days?: RowDays<Row>;
   selectedId: string | undefined;
   onSelect?: (id: string) => void;
 }
 
-function runColumns<Row>(cells: RunCells<Row>, nameLabel: string, timeLabel: string): RowColumn<Row>[] {
-  const { project, ai, merged } = cells;
+type Heads = Pick<RunTableProps<RowItem>, 'nameLabel' | 'timeLabel' | 'wideStatus'>;
+
+function runColumns<Row>(cells: RunCells<Row>, { nameLabel, timeLabel, wideStatus }: Heads): RowColumn<Row>[] {
+  const { stage, project, ai, merged } = cells;
   const columns: (RowColumn<Row> | undefined)[] = [
     { id: 'state', label: 'State', width: 'w-12', cell: cells.state },
     {
@@ -37,9 +40,14 @@ function runColumns<Row>(cells: RunCells<Row>, nameLabel: string, timeLabel: str
       width: 'w-20',
       cell: (row) => <span className="text-style-code whitespace-nowrap text-text-muted">{cells.id(row)}</span>,
     },
-    { id: 'name', label: nameLabel, width: cx('w-[33%]', !project && '@min-[960px]/run-list:w-[42%]'), cell: cells.name },
+    {
+      id: 'name',
+      label: nameLabel,
+      width: cx(wideStatus ? 'w-[26%]' : 'w-[33%]', !project && '@min-[960px]/run-list:w-[42%]'),
+      cell: cells.name,
+    },
     { id: 'status', label: 'Status', cell: cells.status },
-    { id: 'stage', label: 'Stage', width: 'w-34', cell: cells.stage },
+    stage && { id: 'stage', label: 'Stage', width: 'w-34', cell: stage },
     project && { id: 'project', label: 'Project', width: 'w-32', cell: project },
     ai && { id: 'ai', label: 'AI', width: 'w-12', cell: ai },
     { id: 'time', label: timeLabel, width: 'w-36', align: 'right', cell: cells.time },
@@ -48,6 +56,6 @@ function runColumns<Row>(cells: RunCells<Row>, nameLabel: string, timeLabel: str
   return columns.filter((column) => column !== undefined);
 }
 
-export function RunTable<Row extends RowItem>({ rows, cells, nameLabel, timeLabel, days, selectedId, onSelect }: RunTableProps<Row>) {
-  return <RowList rows={rows} columns={runColumns(cells, nameLabel, timeLabel)} days={days} selectedId={selectedId} onSelect={onSelect} />;
+export function RunTable<Row extends RowItem>({ rows, cells, days, selectedId, onSelect, ...heads }: RunTableProps<Row>) {
+  return <RowList rows={rows} columns={runColumns(cells, heads)} days={days} selectedId={selectedId} onSelect={onSelect} />;
 }

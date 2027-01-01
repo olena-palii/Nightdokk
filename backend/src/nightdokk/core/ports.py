@@ -25,6 +25,7 @@ from nightdokk.core.models import (
     WorktreeInfo,
     WorktreeStatus,
 )
+from nightdokk.core.run_query import RunQuery
 from nightdokk.core.run_stages import RunFacts
 from nightdokk.core.state_machine import SessionState
 
@@ -76,6 +77,8 @@ class UpdateCommandError(RuntimeError):
 
 class NodeRepositoryPort(Protocol):
     def list_nodes(self) -> list[Node]: ...
+
+    def save_heartbeat(self, node_id: UUID, online: bool, at: datetime) -> None: ...
 
 
 class ProjectRepositoryPort(Protocol):
@@ -230,6 +233,8 @@ class SessionRepositoryPort(Protocol):
 
     def list_unfetched_sessions(self) -> list[Session]: ...
 
+    def has_working_session(self) -> bool: ...
+
 
 class EventRepositoryPort(Protocol):
     def append_event(
@@ -280,14 +285,6 @@ class RunRecords:
     tags: Mapping[UUID, tuple[str, ...]]
     facts: Mapping[UUID, RunFacts]
     questions: Mapping[UUID, str]
-
-
-@dataclass(frozen=True)
-class RunQuery:
-    limit: int
-    project_id: UUID | None = None
-    before: UUID | None = None
-    kind: Literal["session", "workflow"] | None = None
 
 
 class RunRepositoryPort(Protocol):

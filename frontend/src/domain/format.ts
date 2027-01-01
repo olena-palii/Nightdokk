@@ -127,6 +127,10 @@ export function formatAgo(minutes: number, now = Date.now()): string {
 
 const MOMENT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
+const CLOCK = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+export const localTime = (at: string) => CLOCK.format(new Date(at));
+
 export function formatMoment(date: Date): string {
   return MOMENT.format(date);
 }

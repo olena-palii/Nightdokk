@@ -4,7 +4,7 @@ import { mentionsOf } from '@/domain/mentions';
 import type { PrototypeRoute } from '@/domain/route';
 import { ticketType } from '@/domain/tickets';
 import { DesignStatusIcon } from '@/features/design-parts/DesignStatusIcon';
-import { RecordLink } from '@/features/linked-text/LinkedText';
+import { RecordLink } from '@/features/linked-text/RecordLink';
 import { Part } from '@/features/page-part/Part';
 import { TypeIcon } from '@/features/task-type/TypeIcon';
 import { useBoardsStore } from '@/store/boards';

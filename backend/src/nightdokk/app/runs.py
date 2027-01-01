@@ -1,16 +1,15 @@
 from dataclasses import dataclass
-from typing import Literal
 from uuid import UUID
 
 from nightdokk.app.node_watch import NodeWatch
 from nightdokk.core.ports import (
-    RunQuery,
     RunRecords,
     RunRepositoryPort,
     SessionRepositoryPort,
     TokenCounts,
     TokenUsageRepositoryPort,
 )
+from nightdokk.core.run_query import RunQuery
 from nightdokk.core.runs import SessionRun, WorkflowRun, add_counts, build_runs, without_node
 
 
@@ -42,14 +41,7 @@ class RunService:
         runs = build_runs(records)
         return [without_node(run) for run in runs] if self._node.down else runs
 
-    def list_runs(
-        self,
-        limit: int,
-        project_id: UUID | None = None,
-        before: UUID | None = None,
-        kind: Literal["session", "workflow"] | None = None,
-    ) -> list[SessionRun | WorkflowRun]:
-        query = RunQuery(limit=limit, project_id=project_id, before=before, kind=kind)
+    def list_runs(self, query: RunQuery) -> list[SessionRun | WorkflowRun]:
         return self._build(self._runs.list_run_records(query))
 
     def get_run(self, run_id: UUID) -> SessionRun | WorkflowRun:

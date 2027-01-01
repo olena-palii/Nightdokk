@@ -3,6 +3,7 @@ import type {
   BackupSettings,
   CreateSessionRequest,
   IssueDecision,
+  NewInboxItem,
   NewIssue,
   RemoteAccessChange,
   SessionState,
@@ -17,6 +18,8 @@ type Post<Path extends keyof paths> = Reply<paths[Path]['post']>;
 type Delete<Path extends keyof paths> = Reply<paths[Path]['delete']>;
 type Put<Path extends keyof paths> = Reply<paths[Path]['put']>;
 
+type Timed<Body> = Promise<{ body: Body; at: number }>;
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
@@ -27,7 +30,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function answered(path: string, init?: RequestInit): Promise<{ body: unknown; at: number }> {
   const response = await fetch(path, init);
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => undefined);
@@ -44,7 +47,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(response.status, message || `Request failed (HTTP ${String(response.status)})`);
   }
   const body: unknown = await response.json();
-  return body as T;
+  const sent = Date.parse(response.headers.get('date') ?? '');
+  return { body, at: Number.isNaN(sent) ? Date.now() : sent };
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  return (await answered(path, init)).body as T;
 }
 
 function sessionPath(id: string) {
@@ -60,6 +68,20 @@ function tagAnalytics(tags: string[]): Promise<TagComparison>;
 function tagAnalytics(tags?: string[]): Promise<Get<'/api/analytics/tags'>> {
   const path = '/api/analytics/tags';
   return request<Get<'/api/analytics/tags'>>(tags === undefined ? path : `${path}?${new URLSearchParams({ tags: tags.join(',') })}`);
+}
+
+const RUNS_ON_A_PAGE = 500;
+
+async function sessionRuns(signal: AbortSignal): Promise<Get<'/api/runs'>> {
+  const all: Get<'/api/runs'> = [];
+  let before = '';
+  for (;;) {
+    const page = await request<Get<'/api/runs'>>(`/api/runs?kind=session&limit=${String(RUNS_ON_A_PAGE)}${before}`, { signal });
+    all.push(...page);
+    const last = page.at(-1);
+    if (last === undefined || page.length < RUNS_ON_A_PAGE) return all;
+    before = `&before=${encodeURIComponent(last.id)}`;
+  }
 }
 
 export const api = {
@@ -91,12 +113,16 @@ export const api = {
   disconnectThisDevice: () =>
     request<Delete<'/api/remote-access/devices/current'>>('/api/remote-access/devices/current', { method: 'DELETE' }),
   runs: (signal: AbortSignal) => request<Get<'/api/runs'>>('/api/runs?kind=workflow&limit=500', { signal }),
+  sessionRuns,
+  askingSessionRuns: (signal: AbortSignal) =>
+    request<Get<'/api/runs'>>(`/api/runs?kind=session&asking=true&limit=${String(RUNS_ON_A_PAGE)}`, { signal }),
+  allSessions: (signal: AbortSignal) => request<Get<'/api/sessions'>>('/api/sessions', { signal }),
   run: (id: string, signal: AbortSignal) => request<Get<'/api/runs/{run_id}'>>(`/api/runs/${encodeURIComponent(id)}`, { signal }),
-  startRun: (task: string, tags: readonly string[]) =>
+  startRun: (task: string, tags: readonly string[], key: string) =>
     request<Post<'/api/runs'>>('/api/runs', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ task, tags }),
+      body: JSON.stringify({ task, tags, key }),
     }),
   approve: (runId: string, sessionId: string) =>
     request<Post<'/api/orchestrators/{run_id}/approve'>>(`/api/orchestrators/${encodeURIComponent(runId)}/approve`, {
@@ -104,6 +130,10 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ session_id: sessionId }),
     }),
+  cancelRun: (runId: string) =>
+    request<Post<'/api/runs/{run_id}/cancel'>>(`/api/runs/${encodeURIComponent(runId)}/cancel`, { method: 'POST' }),
+  runResources: (runId: string, signal: AbortSignal) =>
+    request<Get<'/api/runs/{run_id}/resources'>>(`/api/runs/${encodeURIComponent(runId)}/resources`, { signal }),
   runIssues: (runId: string, signal: AbortSignal) => request<Get<'/api/runs/{run_id}/issues'>>(runIssuesPath(runId), { signal }),
   addIssue: (runId: string, body: NewIssue) =>
     request<Post<'/api/runs/{run_id}/issues'>>(runIssuesPath(runId), {
@@ -117,12 +147,20 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     }),
+  inbox: (signal: AbortSignal) => request<Get<'/api/inbox'>>('/api/inbox', { signal }),
+  captureToInbox: (body: NewInboxItem) =>
+    request<Post<'/api/inbox'>>('/api/inbox', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+  dismissInboxItem: (id: string) => request<Delete<'/api/inbox/{item_id}'>>(`/api/inbox/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   updates: (signal: AbortSignal) => request<Get<'/api/updates'>>('/api/updates', { signal }),
   checkForUpdates: (signal: AbortSignal) => request<Post<'/api/updates/check'>>('/api/updates/check', { method: 'POST', signal }),
   installation: (signal: AbortSignal) => request<Get<'/api/updates/installation'>>('/api/updates/installation', { signal }),
   startUpdate: (signal: AbortSignal) => request<Post<'/api/updates/installation'>>('/api/updates/installation', { method: 'POST', signal }),
-  nodes: () => request<Get<'/api/nodes'>>('/api/nodes'),
-  limits: () => request<Get<'/api/limits'>>('/api/limits'),
+  nodes: (signal?: AbortSignal) => answered('/api/nodes', { signal: signal ?? null }) as Timed<Get<'/api/nodes'>>,
+  limits: (signal?: AbortSignal) => answered('/api/limits', { signal: signal ?? null }) as Timed<Get<'/api/limits'>>,
   projects: () => request<Get<'/api/projects'>>('/api/projects'),
   worktrees: (id: string) => request<Get<'/api/projects/{project_id}/worktrees'>>(`/api/projects/${encodeURIComponent(id)}/worktrees`),
   sessions: (filters: { project_id?: string; state?: SessionState; tag?: string } = {}) => {
@@ -145,6 +183,10 @@ export const api = {
     return request<Post<'/api/sessions/{session_id}/reply'>>(`${sessionPath(id)}/reply`, { method: 'POST', body });
   },
   cancel: (id: string) => request<Post<'/api/sessions/{session_id}/cancel'>>(`${sessionPath(id)}/cancel`, { method: 'POST' }),
+  sessionFiles: (id: string, signal: AbortSignal) =>
+    request<Get<'/api/sessions/{session_id}/files'>>(`${sessionPath(id)}/files`, { signal }),
+  previewArchive: (id: string) => request<Get<'/api/sessions/{session_id}/archive'>>(`${sessionPath(id)}/archive`),
+  archive: (id: string) => request<Post<'/api/sessions/{session_id}/archive'>>(`${sessionPath(id)}/archive`, { method: 'POST' }),
   artifacts: (id: string) => request<Get<'/api/sessions/{session_id}/artifacts'>>(`${sessionPath(id)}/artifacts`),
   artifactContentUrl: (id: string, artifactId: string) => `${sessionPath(id)}/artifacts/${encodeURIComponent(artifactId)}/content`,
   eventStream: (id: string) => new EventSource(`${sessionPath(id)}/events/stream`),

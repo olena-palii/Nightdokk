@@ -25,7 +25,7 @@ export function addUsage(rows: Usage[], row: Usage): void {
 }
 
 export function reviewRejections(run: Run): number {
-  return run.loops.filter((loop) => loop.from === 'review' && !loop.byOwner).length;
+  return run.loops.filter((loop) => loop.from === 'review' && !loop.byOwner && !loop.byManager).length;
 }
 
 export interface RunAverages {

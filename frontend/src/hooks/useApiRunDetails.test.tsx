@@ -5,7 +5,8 @@ import { useApiRunDetails } from './useApiRunDetails';
 
 type Run = Awaited<ReturnType<typeof api.run>>;
 
-const run = (id: string, finished_at: string | null = null) => ({ id, kind: 'workflow', steps: [], finished_at }) as unknown as Run;
+const run = (id: string, finished_at: string | null = null) =>
+  ({ id, kind: 'workflow', steps: [], state: finished_at === null ? 'running' : 'completed', finished_at }) as unknown as Run;
 
 function lateAnswer() {
   let answer: (run: Run) => void = () => undefined;
@@ -68,7 +69,9 @@ describe('useApiRunDetails', () => {
     };
     vi.spyOn(api, 'run').mockResolvedValue({ ...run('a'), steps } as unknown as Run);
     vi.spyOn(api, 'session').mockImplementation((id) =>
-      Promise.resolve({ id, title: `Step ${id}`, agent: 'coder', ...sessions[id] } as unknown as Awaited<ReturnType<typeof api.session>>),
+      Promise.resolve({ id, title: `Step ${id}`, agent: 'coder', archived_at: null, ...sessions[id] } as unknown as Awaited<
+        ReturnType<typeof api.session>
+      >),
     );
     const { result } = openRun('a');
     await seconds(0);

@@ -40,6 +40,7 @@ export { FileDropZone, type FileDropZoneProps } from './FileDropZone';
 export { InfoHint } from './InfoHint';
 export { Popover, type PopoverProps } from './Popover';
 export { CodeBlock } from './CodeBlock';
+export { copyText } from './copyText';
 export { SwipeCompare } from './SwipeCompare';
 export { MultiSelect, type MultiSelectProps } from './MultiSelect';
 export { Select, type SelectProps } from './Select';

@@ -1,10 +1,11 @@
 import { settingsOf, type Manager } from '@/domain/managers';
-import { RecordLink } from '@/features/linked-text/LinkedText';
+import { RecordLink } from '@/features/linked-text/RecordLink';
 import { useModelOptions } from '@/features/model-options/useModelOptions';
 import { Part } from '@/features/page-part/Part';
 import { EffortSelect, withModel } from '@/features/stage-config/stepEffort';
 import { useManagersStore } from '@/store/managers';
 import { Select } from '@/ui';
+import { ApproverPart } from './ApproverPart';
 import { MAX_RUNS, MaxRunsField, RUN_ASKS, RunAsksField } from './SettingField';
 
 export function WorkSettings({ manager }: { manager: Manager }) {
@@ -41,6 +42,7 @@ export function WorkSettings({ manager }: { manager: Manager }) {
       <Part title={RUN_ASKS}>
         <RunAsksField value={settings.whenRunAsks} onChange={change} />
       </Part>
+      <ApproverPart manager={manager} />
     </>
   );
 }

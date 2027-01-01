@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { lineDiff } from '@/domain/lineDiff';
 import { linkedDoc, type DocState, type ProjectDoc } from '@/domain/projectDocs';
-import { RecordLink } from '@/features/linked-text/LinkedText';
+import { RecordLink } from '@/features/linked-text/RecordLink';
 import { ChangeCounts, ChangedLines } from '@/features/version-compare/ChangedLines';
 import { Badge, Button, DocumentSheet, DocumentText, type RenderLink, type StatusTone } from '@/ui';
 

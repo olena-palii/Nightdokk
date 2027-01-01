@@ -35,6 +35,7 @@ const startManager = (input: NewManager, managers: readonly Manager[]): Manager 
   ),
   profile: DEFAULT_MANAGER_PROFILE,
   overrides: {},
+  approver: 'auto',
   criteria: [],
   outOfScope: [],
   regularWork: [],
@@ -56,9 +57,12 @@ function withGoal(manager: Manager, goal: string): Manager {
   return { ...manager, goal, log: [...manager.log, entry] };
 }
 
-type ManagerSources = Pick<ArchiveSources, 'setBoards'> & { boards: readonly Board[] };
+type ManagerSources = Pick<ArchiveSources, 'setBoards'> & {
+  boards: readonly Board[];
+  reviewWaitingRuns: (managers: readonly Manager[], managerId: string) => void;
+};
 
-export function useMockManagers({ boards, setBoards }: ManagerSources) {
+export function useMockManagers({ boards, setBoards, reviewWaitingRuns }: ManagerSources) {
   const [managers, setManagers] = useState<readonly Manager[]>(() =>
     INITIAL_MANAGERS.map((manager) => withOwnModel(manager, MANAGER_PROFILES)),
   );
@@ -95,6 +99,11 @@ export function useMockManagers({ boards, setBoards }: ManagerSources) {
       changeEmoji: (id, emoji) => setManagers((current) => patchById(current, id, { emoji })),
       changeSettings: (id, patch) =>
         setManagers((current) => updateById(current, id, (manager) => ({ ...manager, overrides: { ...manager.overrides, ...patch } }))),
+      setApprover: (id, approver) => {
+        const next = patchById(managers, id, { approver });
+        setManagers(next);
+        reviewWaitingRuns(next, id);
+      },
       updateProfile: (name, patch) =>
         setProfiles((current) => current.map((profile) => (profile.name === name ? { ...profile, ...patch } : profile))),
       changeGoal: (id, goal) => setManagers((current) => updateById(current, id, (manager) => withGoal(manager, goal))),
@@ -121,7 +130,7 @@ export function useMockManagers({ boards, setBoards }: ManagerSources) {
           })),
         ),
     }),
-    [boards, managers, profiles, chosen, chatOpen, language, archive],
+    [boards, managers, profiles, chosen, chatOpen, language, archive, reviewWaitingRuns],
   );
   return { store, boardArchive: archive.ofBoards };
 }

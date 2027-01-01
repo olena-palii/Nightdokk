@@ -32,9 +32,10 @@ export interface HeadFrameProps {
   progress: RunProgressProps;
   trouble: RunTrouble | null;
   now: string | null;
+  note?: ReactNode;
 }
 
-export function HeadFrame({ title, level, actions, agent, meta, progress, trouble, now }: HeadFrameProps) {
+export function HeadFrame({ title, level, actions, agent, meta, progress, trouble, now, note }: HeadFrameProps) {
   const Title = level === 1 ? 'h1' : 'h2';
   return (
     <div className="run-head-bar shrink-0 space-y-1.5 border-b border-divider px-3 py-2">
@@ -58,11 +59,12 @@ export function HeadFrame({ title, level, actions, agent, meta, progress, troubl
           {trouble.text}
         </TroubleNote>
       ) : (
-        now !== null && (
+        note ||
+        (now !== null && (
           <p title={now} className="run-head-now line-clamp-2 text-style-caption text-text-secondary">
             {now}
           </p>
-        )
+        ))
       )}
     </div>
   );
