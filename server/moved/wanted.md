@@ -4,7 +4,11 @@ The TypeScript server differs from the Python one in these points, and a review 
 
 ## Reading text and numbers
 
-- **`1000.0` as a token count** is accepted, Python refuses it. No agent prints it, and JavaScript cannot tell it from `1000`.
+- **A whole number written as `1000.0`** is accepted wherever a whole number is expected, such as a token count, a status, the number of turns or a reset time. Python refuses it. No agent prints it, and JavaScript cannot tell it from `1000`.
+- **JSON nested more than about 200 levels deep** is read. Python refuses it, in the stream as `non_json`. No agent prints it.
+- **The names in `modelUsage` of Claude:** a name that is a whole number comes first, and `__proto__` is left out. No model has such a name.
+- **A number with more than about 300 digits** as a `resetsAt`, a status or a number of turns gives a warning with the plain shape of the line, because JavaScript reads it as infinite. Python reads the line, and for a `resetsAt` adds "with an impossible resetsAt".
+- **A reset time in the answer about Claude's limits** is read only as a date with a time and a zone. Python also takes seconds or milliseconds since 1970 in a string, a minus sign as U+2212, and a time that is outside the years 1 to 9999 in UTC. The other way round, a time written in the year 0000 that is in year 1 in UTC is read, and Python refuses it. One time that is not read makes the whole answer count as none, with the other window. We know of no answer of Claude with such a time.
 - **Half of a surrogate pair** in JSON is accepted, for Python it is not JSON. `JSON.parse` takes it, and no agent prints it.
 - **A byte order mark before a line** of an agent gives a warning with the real shape of the line instead of `non_json`, because `trim()` removes the mark.
 - **Blank characters:** `trim()` and `\s` keep `\x1c` to `\x1f` and `\x85`, which Python takes as blank, and take a byte order mark as blank, which Python does not. This holds wherever a text is trimmed, split or matched at blanks. `\x1c` to `\x1e` do not end a line in the title of a run. They are rare in any text. The check for forbidden phrases is not covered: it has to find all that Python finds, except beside a letter that is newer than Unicode 15.0, or for an entry with such a letter.
@@ -53,6 +57,13 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **The disk of the server has its own check for free space.** The check of the node no longer covers it.
 - **Half a line at the end of a saved log is removed** when the log is opened or archived, also one that another container wrote. Order: cut the line, flush the file, then remove the marker.
 - **The folder of the log is flushed** after the marker is renamed and before the line is written, and when the first line creates the log. Without this and the line above, a power cut can damage the log. Both are in [python-mistakes.md](./python-mistakes.md).
+- **A log that has a marker is flushed when it is opened.** A line can be written whole while its flush failed or the server stopped before it. The next reader finds that line and the database moves past it, so without the flush a power cut could lose a saved line.
+- **The folder is flushed after the archive gets its name and before the log is deleted.** Without it, a power cut could leave neither of them.
+- **`archive_stream` always keeps an archive that is there.** Python has a second way that replaces it, which only tests use.
+- **The markers of Python are not read**, neither those with two numbers nor those with four. The logs of the new server start empty, and the marker is JSON now.
+- **The text of an error of the disk** is the one of Node, such as `ENOSPC: no space left on device, write`. Python writes `[Errno 28] No space left on device`. It can appear in the error of a session.
+- **The first line creates the folder and an empty log before the marker**, so that one flush of the folder covers the log and its marker. After a stop before the first line is written, the archive holds an empty log, where Python makes none.
+- **A `SavedLog` refuses a line until it is opened, and again after a failed write.** Python allows both, but no code does it. The model needs the log to be opened again.
 
 ## HTTP
 
