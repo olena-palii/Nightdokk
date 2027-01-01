@@ -7,3 +7,12 @@ The move carries these over as they are, so that a difference always means a mis
 | Half a line at the end of a saved log stays when another container wrote it, and when the log is archived | `SavedLog.open`, `LogArchive.compress` | done right in E8 |
 | The folder is not flushed after the marker is renamed, nor when the first line creates the log | `SavedLog._announce`, `SavedLog.append` | done right in E8 |
 | The error says "failure must only be set when the run failed", but a cancelled run may have one too | `OrchestratorRun` | kept |
+| The Git remote `C:\repo` gives the host `c` | `remote_host` | kept |
+| A Git remote with a line break after `https:` gives the host `https` | `remote_host` | kept |
+| A host name with an empty part, such as `a..b`, is accepted | `EgressPolicy` | kept |
+| Only the exact end marker of a log, a report or comments is made harmless. `</CHECK-LOG>` stays in the text for the agent | `checks_remark`, `mention_remark`, `comments_remark` | kept |
+| The mark of an answer is read only for an id of letters, digits, `_`, `=` and `-`, but written for any id | `_MARK`, `answer_text` | kept |
+| The time at the start of a line of a log stays if a color code stands before it | `_NOISE` in `pull_request_checks.py` | kept |
+| A byte order mark before `# comment` in the first line of the list of forbidden phrases makes that line a phrase | `parse_phrases` | kept |
+| If the path to the list of forbidden phrases leads to a folder, everything is allowed without a warning | `ForbiddenPhrases.load` | kept |
+| The forbidden phrase `straße` does not find `STRASSE` | `ForbiddenPhrases.mentions` | kept |

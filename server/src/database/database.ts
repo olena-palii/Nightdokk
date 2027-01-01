@@ -7,6 +7,7 @@ import type { Sql } from './sql.ts';
 
 const BUSY = 5;
 const CONSTRAINT = 19;
+const CONSTRAINT_FOREIGNKEY = 787;
 const BUSY_TIMEOUT_MS = 5000;
 const LOCK_TIMEOUT_MS = 500;
 const ALL_PAGES = 2 ** 31 - 1;
@@ -19,6 +20,8 @@ export const isDatabaseError = (error: unknown): error is Error & { readonly err
 const hasResult = (error: unknown, result: number): boolean => isDatabaseError(error) && (error.errcode & 0xff) === result;
 
 export const isConstraintError = (error: unknown): boolean => hasResult(error, CONSTRAINT);
+
+export const isForeignKeyError = (error: unknown): boolean => isDatabaseError(error) && error.errcode === CONSTRAINT_FOREIGNKEY;
 
 const isThenable = (value: unknown): boolean =>
   typeof value === 'object' && value !== null && 'then' in value && typeof value.then === 'function';
