@@ -68,6 +68,7 @@ from nightdokk.api.sessions import SessionApi, build_sessions_router
 from nightdokk.app.background import BackgroundLoop, Jobs, KeepAwake
 from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.catalog import CatalogService
+from nightdokk.app.check_logs import read_check_log
 from nightdokk.app.health import HealthService
 from nightdokk.app.limits import LimitScheduler, QuotaRefresher
 from nightdokk.app.node_gate import NodeGate
@@ -215,7 +216,6 @@ def _compose(
     nodes = SqliteNodeRepository(db)
     branches = BranchFetcher(repositories=repositories, host=host, environment=os.environ)
     reconciler = StartupReconciler(service, execution)
-    cleanup = reconciler.cleanup
     home = runtime.home.resolve()
     runner = OrchestratorRunner(
         repositories=OrchestratorRepositories(
@@ -232,7 +232,7 @@ def _compose(
         ),
         hooks=StepHooks(
             branches.fetch_once,
-            local_checks.log_reader(host.storage.artifacts),
+            partial(read_check_log, host.storage.artifacts),
             local_checks.run_is_checked(db, home),
         ),
     )
@@ -259,8 +259,8 @@ def _compose(
             fetch_branches=branches.tick,
             advance_workflows=runner.tick,
             run_checks=checks.tick,
-            remove_containers=cleanup.remove_finished,
-            stop_containers=cleanup.stop_unneeded,
+            remove_containers=reconciler.cleanup.remove_finished,
+            stop_containers=reconciler.cleanup.stop_unneeded,
             carry_out_actions=service.waiting_actions.carry_out_waiting,
         ),
     )

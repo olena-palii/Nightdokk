@@ -334,8 +334,8 @@ class OrchestratorRunner:
             run = self._runs.get_run(run_id)
             if run.state == OrchestratorRunState.CANCELLED:
                 return run
-            if run.state != OrchestratorRunState.FAILED:
-                raise ValueError(f"Only a failed run can be cancelled, and this one is {run.state}")
+            if run.state == OrchestratorRunState.COMPLETED:
+                raise ValueError("The run is completed, so it cannot be cancelled")
             return self._state(run, OrchestratorRunState.CANCELLED, None, run.failure)
 
     def _move_on(self, run: OrchestratorRun, *, approved: bool = False) -> OrchestratorRun:

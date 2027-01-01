@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
-import { api } from '@/api/client';
+import { api, ApiError } from '@/api/client';
 
 type Run = Awaited<ReturnType<typeof api.run>>;
 type Session = Awaited<ReturnType<typeof api.session>>;
@@ -132,6 +132,112 @@ describe('an opened run', () => {
     expect(screen.getByRole('region', { name: /^(Decision|Run note)$/ })).toHaveTextContent(
       'The answer was not sent: This question is closed',
     );
+  });
+
+  it('cancels a run after asking, and follows it until its agent has stopped', async () => {
+    const cancel = vi.spyOn(api, 'cancelRun').mockImplementation(() => {
+      change(asking.id, { state: 'cancelled', question: null, reason: { kind: 'cancelling' }, finished_at: '2026-12-05T12:00:00Z' });
+      return Promise.resolve({} as Awaited<ReturnType<typeof api.cancelRun>>);
+    });
+    await open(`#/agents/requests/${asking.id}/overview`);
+    await press('Cancel');
+    expect(screen.getByRole('dialog', { name: 'Cancel run?' })).toHaveTextContent('This will stop aaaaaaaa.');
+    expect(cancel).not.toHaveBeenCalled();
+    await press('Cancel run');
+    expect(cancel).toHaveBeenCalledExactlyOnceWith(asking.id);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+    expect(screen.getByText('The agent is being stopped')).toBeInTheDocument();
+    change(asking.id, { reason: null });
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(screen.queryByText('The agent is being stopped')).not.toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Run status' })).toHaveTextContent('Cancelled');
+  });
+
+  it('keeps the question open and says why when a run was not cancelled', async () => {
+    vi.spyOn(api, 'cancelRun').mockRejectedValue(new ApiError(409, 'The run is completed'));
+    await open(`#/agents/requests/${broken.id}/overview`);
+    await press('Cancel');
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('This will stop');
+    await press('Cancel run');
+    expect(screen.getByRole('alert')).toHaveTextContent('The run was not cancelled: The run is completed');
+  });
+
+  it('offers no way back while a cancel is on its way, and asks again when it fails', async () => {
+    let fail: () => void = () => undefined;
+    vi.spyOn(api, 'cancelRun').mockReturnValue(
+      new Promise((_done, reject) => {
+        fail = () => reject(new ApiError(409, 'The run is completed'));
+      }),
+    );
+    await open(`#/agents/requests/${asking.id}/overview`);
+    await press('Cancel');
+    await press('Cancel run');
+    expect(screen.getByRole('button', { name: 'Keep run' })).toBeDisabled();
+    await press('Close dialog');
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    fail();
+    await settle();
+    await settle();
+    expect(screen.getByRole('alert')).toHaveTextContent('The run was not cancelled: The run is completed');
+    expect(screen.getByRole('button', { name: 'Keep run' })).toBeEnabled();
+  });
+
+  it.each([new TypeError('Failed to fetch'), new ApiError(502, 'Bad gateway')])(
+    'does not say that the run goes on when the answer was lost: %s',
+    async (lost) => {
+      vi.spyOn(api, 'cancelRun').mockRejectedValue(lost);
+      await open(`#/agents/requests/${asking.id}/overview`);
+      vi.mocked(api.run).mockRejectedValueOnce(new Error('offline'));
+      await press('Cancel');
+      await press('Cancel run');
+      expect(screen.getByRole('alert')).toHaveTextContent('the run may already be cancelled');
+      expect(screen.getByRole('button', { name: 'Keep run' })).toBeDisabled();
+      change(asking.id, { state: 'cancelled', question: null, finished_at: '2026-12-05T12:00:00Z' });
+      await act(() => vi.advanceTimersByTimeAsync(5_000));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.getByRole('group', { name: 'Run status' })).toHaveTextContent('Cancelled');
+    },
+  );
+
+  it('stops the time of a step that waited when its run is cancelled', async () => {
+    const waits = { ...step, state: 'waiting_input', finished_at: null };
+    vi.mocked(api.session).mockResolvedValue(waits as unknown as Session);
+    const cancelled = { state: 'cancelled', question: null, finished_at: '2026-12-05T11:30:00Z' };
+    change(asking.id, { ...cancelled, reason: { kind: 'cancelling' } });
+    await open(`#/run/${asking.id}/effort`);
+    expect(screen.getByText(/^(1h|60m)/, { selector: 'strong' }).closest('li')).not.toHaveTextContent('Cancelled');
+    change(asking.id, { ...cancelled, reason: null });
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    const row = screen.getByText('30m', { selector: 'strong' }).closest('li');
+    expect(row).toHaveTextContent('Cancelled');
+  });
+
+  it('shows the cancelled run from the answer itself, also when nothing can be read after it', async () => {
+    await open(`#/agents/requests/${waiting.id}/overview`);
+    vi.spyOn(api, 'cancelRun').mockImplementation(() => {
+      vi.mocked(api.run).mockRejectedValue(new Error('offline'));
+      return Promise.resolve({ ...waiting, state: 'cancelled', approval: null, finished_at: '2026-12-05T12:00:00Z' } as Run);
+    });
+    await press('Cancel');
+    await press('Cancel run');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Run status' })).toHaveTextContent('Cancelled');
+  });
+
+  it('notices later that a failed run was cancelled', async () => {
+    change(broken.id, { finished_at: '2026-12-05T11:30:00Z' });
+    await open(`#/agents/requests/${broken.id}/overview`);
+    vi.spyOn(api, 'cancelRun').mockRejectedValue(new TypeError('Failed to fetch'));
+    await press('Cancel');
+    await press('Cancel run');
+    expect(screen.getByRole('alert')).toHaveTextContent('the run may already be cancelled');
+    change(broken.id, { state: 'cancelled' });
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Run status' })).toHaveTextContent('Cancelled');
   });
 
   it('sends one approval, however often you press', async () => {

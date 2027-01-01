@@ -10,14 +10,15 @@ export interface StepTime {
 const minutesBetween = (from: number, to: number) => Math.max(0, Math.floor((to - from) / 60_000));
 
 export function stepTime(
-  run: Pick<RunDetail, 'started_at'>,
+  run: Pick<RunDetail, 'started_at' | 'finished_at'>,
   step: Pick<RunStep, 'started_at' | 'finished_at'>,
   now: number,
 ): StepTime | null {
   if (step.started_at === null) return null;
   const began = Date.parse(step.started_at);
   const start = minutesBetween(run.started_at === null ? began : Date.parse(run.started_at), began);
-  return { start, minutes: minutesBetween(began, step.finished_at === null ? now : Date.parse(step.finished_at)) };
+  const ended = step.finished_at ?? run.finished_at;
+  return { start, minutes: minutesBetween(began, ended === null ? now : Date.parse(ended)) };
 }
 
 export const STEP_STATE: Record<ListedState, StepState> = {

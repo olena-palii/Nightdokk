@@ -219,6 +219,12 @@ model {
             file 'backend/src/nightdokk/app/containers_in_use.py'
           }
         }
+        checkLogs = module 'Check logs' {
+          description 'Writes the output of a run\'s checks to a file and reads it for the agent that fixes them'
+          metadata {
+            file 'backend/src/nightdokk/app/check_logs.py'
+          }
+        }
         branches = module 'BranchFetcher' {
           description 'Copies a finished session\'s commits into your repository'
           metadata {
