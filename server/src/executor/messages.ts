@@ -2,6 +2,14 @@ export const MAX_LINE_BYTES = 8388608;
 
 export interface components {
   schemas: {
+    AnswerOrder: {
+      repository: components['schemas']['Repository'];
+      number: number;
+      comment: string;
+      thread: string | null;
+      url: string;
+      text: string | null;
+    };
     ArtifactCopy: {
       source: string;
       target: string;
@@ -19,8 +27,18 @@ export interface components {
     Availability: {
       available: boolean;
     };
-    BranchFetch: {
+    BaseAnswer: {
+      made: boolean;
+    };
+    BaseOrder: {
       project: string;
+      base: string;
+      known: string;
+      session: string;
+      name: string;
+    };
+    BranchFetch: {
+      project: components['schemas']['ProjectPlace'];
       workspace: components['schemas']['Place'];
       branch: string;
       checked: string | null;
@@ -33,7 +51,7 @@ export interface components {
       head: string;
     };
     BranchPushOrder: {
-      project: string;
+      project: components['schemas']['ProjectPlace'];
       url: string;
       branch: string;
       commit: string;
@@ -57,14 +75,18 @@ export interface components {
       url: string | null;
       may_be_required: boolean;
     };
+    CheckLogRequest: {
+      repository: components['schemas']['Repository'];
+      url: string;
+    };
     CloneOrder: {
-      project: string;
+      project: components['schemas']['ProjectPlace'];
       worktree: string | null;
       branch: string;
       workspace: components['schemas']['Place'];
     };
     CommitCloneOrder: {
-      project: string;
+      project: components['schemas']['ProjectPlace'];
       commit: string;
       workspace: components['schemas']['Place'];
     };
@@ -92,6 +114,18 @@ export interface components {
     };
     ContainerStates: {
       containers: components['schemas']['ContainerState'][];
+    };
+    Conversation: {
+      url: string;
+      said: components['schemas']['Said'][];
+      thread: string | null;
+      resolved: boolean;
+      place: string | null;
+    };
+    CopyOrder: {
+      project: string;
+      url: string;
+      base: string;
     };
     Echo: {
       lines: string[];
@@ -142,6 +176,9 @@ export interface components {
     FoundSecret: {
       rule: string;
       where: string;
+    };
+    FoundSecrets: {
+      secrets: components['schemas']['FoundSecret'][];
     };
     FreeSpace: {
       free_bytes: number;
@@ -199,6 +236,15 @@ export interface components {
       after: number;
       follow: boolean;
       max_bytes: number | null;
+    };
+    MergeAnswer: {
+      commit: string;
+    };
+    MergeOrder: {
+      repository: components['schemas']['Repository'];
+      number: number;
+      commit: string;
+      title: string;
     };
     Methods: {
       'executor.echo': {
@@ -309,12 +355,16 @@ export interface components {
         params: components['schemas']['SecretSearch'];
         result: components['schemas']['SecretReport'];
       };
+      'secrets.find_in_texts': {
+        params: components['schemas']['TextSearch'];
+        result: components['schemas']['FoundSecrets'];
+      };
       'git.remote_url': {
-        params: components['schemas']['ProjectId'];
+        params: components['schemas']['ProjectQuestion'];
         result: components['schemas']['RemoteUrl'];
       };
       'git.manifest_names': {
-        params: components['schemas']['ProjectId'];
+        params: components['schemas']['ProjectQuestion'];
         result: components['schemas']['FileNames'];
       };
       'git.push': {
@@ -324,6 +374,18 @@ export interface components {
       'git.new_subjects': {
         params: components['schemas']['ProjectCommit'];
         result: components['schemas']['Subjects'];
+      };
+      'git.has_work': {
+        params: components['schemas']['WorkQuestion'];
+        result: components['schemas']['WorkAnswer'];
+      };
+      'git.refresh_copy': {
+        params: components['schemas']['CopyOrder'];
+        result: components['schemas']['Nothing'];
+      };
+      'git.write_newest_base': {
+        params: components['schemas']['BaseOrder'];
+        result: components['schemas']['BaseAnswer'];
       };
       'github.read_pull_request': {
         params: components['schemas']['PullRequestNumber'];
@@ -340,6 +402,35 @@ export interface components {
       'github.close_pull_request': {
         params: components['schemas']['PullRequestNumber'];
         result: components['schemas']['PullRequestInfo'];
+      };
+      'github.reopen_pull_request': {
+        params: components['schemas']['PullRequestNumber'];
+        result: components['schemas']['PullRequestInfo'];
+      };
+      'github.merge_pull_request': {
+        params: components['schemas']['MergeOrder'];
+        result: components['schemas']['MergeAnswer'];
+      };
+      'github.rerun_checks': {
+        params: components['schemas']['RerunOrder'];
+        result: components['schemas']['RerunAnswer'];
+      };
+      'github.read_check_log': {
+        params: components['schemas']['CheckLogRequest'];
+        result: components['schemas']['LineCount'];
+      };
+      'github.read_comments': {
+        params: components['schemas']['PullRequestNumber'];
+        result: components['schemas']['LineCount'];
+        line: components['schemas']['Conversation'];
+      };
+      'github.answer_comment': {
+        params: components['schemas']['AnswerOrder'];
+        result: components['schemas']['Nothing'];
+      };
+      'github.set_resolved': {
+        params: components['schemas']['ThreadOrder'];
+        result: components['schemas']['Nothing'];
       };
       'workspace.look': {
         params: components['schemas']['WorkspaceId'];
@@ -399,7 +490,7 @@ export interface components {
       id: string;
     };
     ProjectCommit: {
-      project: string;
+      project: components['schemas']['ProjectPlace'];
       commit: string;
     };
     ProjectFolder: {
@@ -410,6 +501,13 @@ export interface components {
     ProjectId: {
       project: string;
     };
+    ProjectPlace: {
+      id: string;
+      folder: 'owner' | 'copy';
+    };
+    ProjectQuestion: {
+      project: components['schemas']['ProjectPlace'];
+    };
     PullRequestChecks: {
       state: 'open' | 'closed' | 'merged';
       head: string;
@@ -417,6 +515,8 @@ export interface components {
       checks: components['schemas']['CheckInfo'][];
       all_listed: boolean;
       required: string[];
+      title: string;
+      merged_as: string | null;
     };
     PullRequestFound: {
       pull_request: components['schemas']['PullRequestInfo'] | null;
@@ -467,18 +567,34 @@ export interface components {
         [key: string]: unknown;
       };
     };
+    RerunAnswer: {
+      started: boolean;
+    };
+    RerunOrder: {
+      repository: components['schemas']['Repository'];
+      commit: string;
+    };
     ResultMessage: {
       id: number;
       result: {
         [key: string]: unknown;
       };
     };
+    Said: {
+      id: string;
+      author: string;
+      body: string;
+      at: string;
+      may_change: boolean;
+      by_this_account: boolean;
+      is_draft: boolean;
+    };
     SecretReport: {
       head: string;
       secrets: components['schemas']['FoundSecret'][];
     };
     SecretSearch: {
-      project: string;
+      project: components['schemas']['ProjectPlace'];
       workspace: components['schemas']['Place'];
       branch: string;
       limit: number;
@@ -489,12 +605,32 @@ export interface components {
     Subjects: {
       subjects: string[];
     };
+    TextSearch: {
+      texts: components['schemas']['TextToSearch'][];
+    };
+    TextToSearch: {
+      where: string;
+      text: string;
+      path: string | null;
+    };
+    ThreadOrder: {
+      thread: string;
+      resolved: boolean;
+    };
     ToExecutor: components['schemas']['RequestMessage'] | components['schemas']['CancelMessage'];
+    WorkAnswer: {
+      has_work: boolean;
+    };
+    WorkQuestion: {
+      project: components['schemas']['ProjectPlace'];
+      commit: string;
+      base: string;
+    };
     WorkspaceAnswer: {
       problem: string | null;
     };
     WorkspaceBranch: {
-      project: string;
+      project: components['schemas']['ProjectPlace'];
       workspace: components['schemas']['Place'];
       branch: string;
     };

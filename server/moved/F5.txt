@@ -6,3 +6,6 @@ backend/tests/test_executor_channel.py | stays
 backend/src/nightdokk/executor/errors.py | stays
 backend/tests/test_executor_messages.py | stays
 backend/src/nightdokk/executor/fields.py | stays
+backend/src/nightdokk/executor/git_messages.py | stays
+backend/src/nightdokk/executor/github_messages.py | stays
+backend/tests/test_executor_ports.py | stays

@@ -93,7 +93,7 @@ ban-relative-imports = "all"
 [tool.vulture]
 paths = ["src"]
 # Every message to the executor is described before the code that answers it exists.
-exclude = ["*/nightdokk/executor/messages.py", "*/nightdokk/executor/fields.py"]
+exclude = ["*/nightdokk/executor/*messages.py", "*/nightdokk/executor/fields.py"]
 min_confidence = 60
 ignore_decorators = ["@router.*", "@field_validator", "@model_validator"]
 ignore_names = [

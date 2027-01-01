@@ -222,12 +222,22 @@ npm run api-types
 
 The TypeScript server will leave Podman, Git and the files of sessions to a Python process, the executor in `backend/src/nightdokk/executor/`. So far the executor only sends lines back, and nothing starts it except the tests.
 
-- **Where they are described.** [`messages.py`](../backend/src/nightdokk/executor/messages.py) has every message and the list of methods. After a change, raise `PROTOCOL` in `fields.py`, run `npm run executor-messages` and commit `messages.schema.json` and `messages.ts` in `server/src/executor/`. Never edit those two by hand. `npm run check:executor-messages`, part of `npm run check`, the commit hook and CI's Repository checks job, fails when they are out of date.
+- **Where they are described.** [`messages.py`](../backend/src/nightdokk/executor/messages.py) has the list of methods. The messages are there, in `git_messages.py` and in `github_messages.py`. After a change, raise `PROTOCOL` in `fields.py`, run `npm run executor-messages` and commit `messages.schema.json` and `messages.ts` in `server/src/executor/`. Never edit those two by hand. `npm run check:executor-messages`, part of `npm run check`, the commit hook and CI's Repository checks job, fails when they are out of date.
 - **Examples.** [`executor_messages.json`](../backend/tests/fixtures/executor_messages.json) has valid and broken messages, with the answer written by hand. The tests of both sides read it. Zod ignores a keyword of JSON Schema that it does not know, so a keyword fails the server's tests until an example breaks it and both sides refuse that example. A rule for a value belongs in a named type in `fields.py`, because a validator never reaches Zod.
+- **Ports.** `npm run check:executor-messages` also compares the ports that stay in Python with the messages. It fails when a method has no message, or when a parameter or an answer no longer matches. [`executor_port_table.py`](../backend/src/repo_checks/executor_port_table.py) says which message belongs to which method, what differs and why, and which ports need no message. A new `Protocol` class in `backend/src/nightdokk/` has to be added there.
 - **How they travel.** One JSON object per line, at most 8 MiB, over the standard input and output of the executor. Its first line is `hello`. Each request has an id, and its answer is a result or an error with a kind. Some methods send lines before the result. A long line travels in pieces.
 - **Cancel.** The answer still comes after a cancel, and says what was done.
 - **The end.** When one side ends, the other notices that the connection closed. The executor then ends too. In the server every waiting request fails with "Podman is not responding". The same happens after a message that cannot be read.
 - **Paths.** A message names a session, a check or a project by its id. Only a field whose description says so holds a path, and it belongs to the computer of that executor.
+- **Two folders of a project.** A Git message says `owner` for the folder that you chose, or `copy` for the copy that the executor fetches from GitHub for runs. A message that has only the id of a project says in its name or its description which folder it means.
+
+The code that uses these messages has to follow these rules:
+
+- **Files.** Compare `version` between the pieces of a file. When it changes, the file was replaced during the download, so start again.
+- **Secrets and forbidden phrases.** `secrets.find_in_branch` and `git.added_by_branch` read the branch one after the other. Compare the `head` of both answers, and fetch the branch only with that commit as `checked`.
+- **Time limits.** The client waits for an answer without a limit. Each caller needs its own.
+- **A new start.** Nothing starts the executor again after it ends. Until the new one has said `hello`, the server treats it as "Podman is not responding".
+- **Errors.** `errors.py` turns the exception classes of `core/` into kinds of errors. Move those classes together with the Podman and Git code.
 
 The tests in `server/src/executor/` start the real Python process from `backend/.venv`, which `npm run setup` creates.
 
