@@ -43,6 +43,8 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **One connection instead of several**, because the server has one thread. Only the check before the start and a backup open their own. After `close` no call that reads or writes works, while Python opens a new connection for work that still runs. So the stop (N1) closes the database last.
 - **After an error that ends the whole transaction**, such as a full disk, every later call in the same transaction fails. Python would save what the code writes after it caught the error. No code does that today.
 - **The lock of the database is an open SQLite transaction** on `<database>.lock` instead of `flock`, which Node does not have. A start waits for it for half a second, because two starts at the same moment could otherwise refuse each other.
+- **Compacting the database waits for a running backup**, and a backup for compacting. Python runs both at once if the owner switches backups on at that moment, and the compacting fails if the backup takes longer than 5 seconds. Here those 5 seconds would block the whole server.
+- **The reason in "The backup folder could not be written"** has the words of Node instead of Python, such as `EEXIST: file already exists`.
 
 ## The executor
 
