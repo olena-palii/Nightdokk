@@ -17,12 +17,14 @@ function TimelineRow({
   row,
   withActions,
   takesFocus,
+  onTookFocus,
   onOpenRun,
   onAsk,
 }: {
   row: HistoryRow;
   withActions: boolean;
   takesFocus: boolean;
+  onTookFocus: () => void;
   onOpenRun: (runId: string) => void;
   onAsk: (row: HistoryRow) => void;
 }) {
@@ -31,8 +33,10 @@ function TimelineRow({
   const reasonId = useId();
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (takesFocus) button.current?.focus();
-  }, [takesFocus]);
+    if (!takesFocus) return;
+    button.current?.focus();
+    onTookFocus();
+  }, [takesFocus, onTookFocus]);
   const blocker = blockerOf(row);
   const reason = blocker ? blockerReason(blocker) : row.offered ? failures[row.id] : undefined;
   const action = !withActions ? undefined : row.offered ? (
@@ -100,6 +104,7 @@ export function Timeline({ days, onOpenRun }: { days: readonly TimelineDay[]; on
                 row={row}
                 withActions={withActions}
                 takesFocus={row.kind === 'rollback' && row.rollback.target === rolledBackId}
+                onTookFocus={() => setRolledBackId(null)}
                 onOpenRun={onOpenRun}
                 onAsk={setAsked}
               />

@@ -36,7 +36,7 @@ export function HistoryEntryItem({ entry, run, onOpenRun, action, note }: Histor
       tokens={
         <>
           {formatTokens(entryTokens(entry))}
-          <span className="sr-only"> tokens</span>
+          <span className="@lg:sr-only"> tokens</span>
         </>
       }
       action={action}>

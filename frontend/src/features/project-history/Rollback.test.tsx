@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { PrototypeApp } from '@/prototype/PrototypeShell';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { useProjectsStore } from '@/store/projects';
 import { HistoryPage } from './ProjectHistory';
@@ -66,6 +67,18 @@ describe('rollback in Project history', () => {
     expect(screen.getByRole('status')).toHaveTextContent('2 rollbacks wait for the next update.');
     expect(buttonOf('Rollback of “Show the queue on the page of a run”')).toHaveFocus();
     expect(screen.getByRole('link', { name: 'Open Update' })).toHaveAttribute('href', '#/settings/update');
+  });
+
+  it('takes the focus once, not again when the row is shown anew', () => {
+    window.location.hash = '#/history';
+    render(<PrototypeApp />);
+    rollBack('Show the queue on the page of a run', '');
+    const added = 'Rollback of “Show the queue on the page of a run”';
+    expect(buttonOf(added)).toHaveFocus();
+    const filter = within(screen.getByRole('group', { name: 'Project filter' }));
+    fireEvent.click(filter.getByRole('button', { name: 'OrbitAudio' }));
+    fireEvent.click(filter.getByRole('button', { name: 'Nightdokk' }));
+    expect(buttonOf(added)).not.toHaveFocus();
   });
 
   it('brings a change back by rolling back its rollback, also without a reason', () => {

@@ -17,13 +17,15 @@ export function HistoryRowShell({ mark, date, time, title, tokens, action, child
       <time dateTime={`${date}T${time}`} className="w-9 shrink-0 pt-0.5 text-style-caption tabular-nums">
         {time}
       </time>
-      <div className="min-w-0 flex-1">
-        <h3 className="text-style-subheading wrap-anywhere">{title}</h3>
-        {children}
-      </div>
-      <div className="flex shrink-0 flex-col items-end gap-2 @xl:flex-row @xl:items-start @xl:gap-4">
-        <span className="w-14 pt-0.5 text-right text-style-caption tabular-nums">{tokens}</span>
-        {action === undefined ? null : <div className="flex justify-end empty:hidden @xl:w-24 @xl:empty:block">{action}</div>}
+      <div className="flex min-w-0 flex-1 flex-col gap-2 @lg:flex-row @lg:gap-3">
+        <div className="min-w-0 flex-1">
+          <h3 className="text-style-subheading wrap-anywhere">{title}</h3>
+          {children}
+        </div>
+        <div className="flex shrink-0 items-start justify-between gap-3 empty:hidden @lg:justify-end @lg:gap-4">
+          <span className="pt-0.5 text-style-caption tabular-nums @lg:w-14 @lg:text-right">{tokens}</span>
+          {action === undefined ? null : <div className="flex justify-end empty:hidden @lg:w-24 @lg:empty:block">{action}</div>}
+        </div>
       </div>
     </li>
   );
