@@ -85,7 +85,7 @@ Keeping a finished session's commits:
 
 #### Claude Code's settings
 
-The image has [`containers/claude/managed-settings.json`](./containers/claude/managed-settings.json) at `/etc/claude-code/managed-settings.json`, owned by root on the read-only root. Claude Code reads it as [managed settings](https://code.claude.com/docs/en/managed-settings), which no user or project settings override, so an agent cannot undo them.
+The image has [`containers/claude/managed-settings.json`](./containers/claude/managed-settings.json) at `/etc/claude-code/managed-settings.json`, owned by root on the read-only root. Claude Code reads it as [managed settings](https://code.claude.com/docs/en/managed-settings), which no user or project settings override. This holds for the settings in this file only: an agent can still change or delete what lies in the state volume, conversations included ([known issues](./docs/known-issues.md#fix-first)).
 
 | Setting | Why |
 |---|---|
