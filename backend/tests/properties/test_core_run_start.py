@@ -2,7 +2,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from nightdokk.core.run_start import (
-    built_in_workflow,
+    built_in_profile,
     normalize_tags,
     run_prompt,
     run_title,
@@ -45,6 +45,7 @@ def test_the_agent_is_told_to_stay_on_its_branch_before_it_reads_the_task(task: 
 
 
 @given(TASKS)
-def test_the_only_step_of_the_built_in_workflow_gets_the_prompt(task: str) -> None:
-    (step,) = built_in_workflow(task).steps
-    assert step.prompt == run_prompt(task)
+def test_the_built_in_profile_gets_the_prompt_and_asks_for_approval(task: str) -> None:
+    profile = built_in_profile(task)
+    assert profile.prompt == run_prompt(task)
+    assert profile.needs_approval

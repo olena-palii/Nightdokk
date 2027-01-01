@@ -7,7 +7,7 @@ from threading import RLock
 from uuid import UUID, uuid4
 
 from nightdokk.app.node_watch import require_node
-from nightdokk.app.queue_gate import QueueGate, QueueRound, first_provider
+from nightdokk.app.queue_gate import QueueGate, QueueRound
 from nightdokk.app.run_profiles import ProfileUnreadableError, read_profile
 from nightdokk.app.sessions import SessionService
 from nightdokk.app.step_artifacts import copy_artifacts
@@ -21,27 +21,24 @@ from nightdokk.core.models import (
     BranchFetchRefused,
     ConfigSnapshot,
     LaunchFailedReason,
-    Node,
     OrchestratorLink,
     OrchestratorRun,
     OrchestratorRunState,
     ProfileUnreadableReason,
-    RetriesExhaustedReason,
     RoundsCause,
     RoundsExhaustedReason,
     Session,
     StepFailedReason,
     WorkflowFailure,
 )
-from nightdokk.core.orchestrator import DONE, OrchestratorSpec, OrchestratorStep
 from nightdokk.core.ports import (
-    NodeRepositoryPort,
     OrchestratorRepositoryPort,
     ProjectRepositoryPort,
     SnapshotRepositoryPort,
 )
 from nightdokk.core.queue_holds import QueueHold
 from nightdokk.core.run_capacity import free_places
+from nightdokk.core.run_profile import WORK_STEP, RunProfile
 from nightdokk.core.run_stages import (
     MAX_WORK_ROUNDS,
     WorkOutcome,
@@ -63,7 +60,6 @@ class OrchestratorRepositories:
     runs: OrchestratorRepositoryPort
     snapshots: SnapshotRepositoryPort
     projects: ProjectRepositoryPort
-    nodes: NodeRepositoryPort
 
 
 @dataclass(frozen=True)
@@ -81,19 +77,12 @@ class Placement:
 
 
 @dataclass(frozen=True)
-class _StepStart:
-    step: OrchestratorStep
+class _WorkStart:
+    prompt: str
     source_ref: str
     source: CloneSource | SharedWorkspace | None
+    needs_graphics: bool = False
     session_id: UUID = field(default_factory=uuid4)
-
-
-def _retries_exhausted(
-    spec: OrchestratorSpec, step: OrchestratorStep, run: OrchestratorRun, attempts: list[Session]
-) -> bool:
-    retries = spec.retry_limit(step)
-    link = OrchestratorLink(run_id=run.id, step_id=step.id)
-    return bool(retries) and sum(attempt.orchestrator == link for attempt in attempts) > retries
 
 
 class OrchestratorRunner:
@@ -105,32 +94,28 @@ class OrchestratorRunner:
         placement: Placement,
         hooks: StepHooks,
     ) -> None:
+        self._sessions = sessions
         self._runs = repositories.runs
         self._snapshots = repositories.snapshots
         self._projects = repositories.projects
-        self._nodes = repositories.nodes
-        self._sessions = sessions
-        self._execution = sessions.host.execution
-        self._clock = sessions.host.clock
         self._node_id = placement.node_id
-        self._hooks = hooks
         self._capacity = placement.capacity
         self._gate = placement.gate
+        self._hooks = hooks
+        self._execution = sessions.host.execution
+        self._clock = sessions.host.clock
         self._lock = RLock()
         self.queue_holds: tuple[QueueHold, ...] = ()
 
     def start(
         self,
-        spec: OrchestratorSpec,
+        profile: RunProfile,
         project_id: UUID,
-        source_ref: str | None,
         new: NewRun = UNNAMED,
     ) -> OrchestratorRun:
         self._projects.get_project(project_id)
         require_node(self._execution)
-        node = next(node for node in self._nodes.list_nodes() if node.id == self._node_id)
-        self._require_capabilities(spec, node)
-        payload = spec.model_dump_json()
+        payload = profile.model_dump_json()
         now = self._clock.now()
         snapshot = self._snapshots.save_or_get_snapshot(
             ConfigSnapshot(
@@ -144,12 +129,11 @@ class OrchestratorRunner:
         run = OrchestratorRun(
             id=new.id or uuid4(),
             project_id=project_id,
-            node_id=node.id,
+            node_id=self._node_id,
             snapshot_id=snapshot.id,
-            name=spec.name,
-            current_step_id=spec.steps[0].id,
+            name=profile.name,
+            current_step_id=WORK_STEP,
             state=OrchestratorRunState.QUEUED,
-            source_ref=source_ref,
             created_at=now,
             updated_at=now,
         )
@@ -157,10 +141,10 @@ class OrchestratorRunner:
             line_is_empty = not self._runs.list_queued_runs()
             self._runs.create_run(run, new.tags)
             may_start = line_is_empty and self._free_places() > 0 and not self._has_paused_run()
-            if not may_start or QueueRound(self._gate).is_held(spec):
+            if not may_start or QueueRound(self._gate).is_held(profile.provider):
                 return run
             try:
-                return self._launch(run, spec, self._first_start(run, spec))
+                return self._launch(run, profile, self._first_start(run, profile))
             except _START_ERRORS as exc:
                 self._fail_unstarted(run, exc)
                 raise
@@ -179,10 +163,10 @@ class OrchestratorRunner:
         attempts = self._runs.step_sessions(run.id)
         return attempts[-1].state if attempts else None
 
-    def _first_start(self, run: OrchestratorRun, spec: OrchestratorSpec) -> _StepStart:
+    def _first_start(self, run: OrchestratorRun, profile: RunProfile) -> _WorkStart:
         project = self._projects.get_project(run.project_id)
-        return _StepStart(
-            spec.steps[0],
+        return _WorkStart(
+            profile.prompt,
             run.source_ref or str(project.repo_path),
             CloneSource(project.repo_path) if run.source_ref is None else None,
         )
@@ -218,14 +202,14 @@ class OrchestratorRunner:
     def _launch_queued(self, round_: QueueRound, queued: list[OrchestratorRun], free: int) -> None:
         for run in queued:
             try:
-                spec = read_profile(self._snapshots, run.snapshot_id)
-                start = self._first_start(run, spec)
-                if round_.is_held(spec, start.session_id):
+                profile = read_profile(self._snapshots, run)
+                start = self._first_start(run, profile)
+                if round_.is_held(profile.provider, start.session_id):
                     continue
                 if not self._execution.is_available():
                     round_.holds.clear()
                     break
-                self._launch(run, spec, start)
+                self._launch(run, profile, start)
             except _START_ERRORS as exc:
                 self._fail_unstarted(run, exc)
                 continue
@@ -238,21 +222,13 @@ class OrchestratorRunner:
         if not self._execution.is_available():
             return run
         try:
-            spec = read_profile(self._snapshots, run.snapshot_id)
-            start = self._first_start(run, spec)
-            if not self._sessions.sign_ins.may_start(first_provider(spec), start.session_id):
-                return run
-            return self._launch(run, spec, start)
+            profile = read_profile(self._snapshots, run)
+            if not self._sessions.sign_ins.may_start(profile.provider, None):
+                return self._state(run, OrchestratorRunState.QUEUED, run.current_step_id)
+            return self._launch(run, profile, self._first_start(run, profile))
         except _START_ERRORS as exc:
             self._fail_unstarted(run, exc)
             return self._runs.get_run(run.id)
-
-    @staticmethod
-    def _require_capabilities(spec: OrchestratorSpec, node: Node) -> None:
-        if any(step.needs_graphics for step in spec.steps) and not (
-            "xvfb" in node.capabilities or "gpu" in node.capabilities
-        ):
-            raise ValueError(f"Node {node.name!r} requires xvfb or gpu capability")
 
     def get_run(self, run_id: UUID) -> OrchestratorRun:
         return self._runs.get_run(run_id)
@@ -278,38 +254,34 @@ class OrchestratorRunner:
         return updated
 
     def _launch(
-        self, run: OrchestratorRun, spec: OrchestratorSpec, start: _StepStart
+        self, run: OrchestratorRun, profile: RunProfile, start: _WorkStart
     ) -> OrchestratorRun:
-        step = start.step
-        provider = step.provider or spec.defaults.provider
-        mode = step.mode or spec.defaults.mode
-        if provider is None or mode is None:
-            raise ValueError("Validated orchestrator step requires a provider and mode")
+        step_id = run.current_step_id or WORK_STEP
         now = self._clock.now()
         session = Session(
             id=start.session_id,
             node_id=run.node_id,
             project_id=run.project_id,
             snapshot_id=run.snapshot_id,
-            orchestrator=OrchestratorLink(run_id=run.id, step_id=step.id),
-            title=f"{run.name}: {step.id}",
-            provider=provider,
-            agent=step.agent,
-            mode=mode,
+            orchestrator=OrchestratorLink(run_id=run.id, step_id=step_id),
+            title=f"{run.name}: {step_id}",
+            provider=profile.provider,
+            agent=profile.agent,
+            mode=profile.mode,
             source_ref=start.source_ref,
             branch_name=f"nightdokk/{run.id}",
+            needs_graphics=start.needs_graphics,
             state=SessionState.QUEUED,
-            needs_graphics=step.needs_graphics,
             created_at=now,
             updated_at=now,
         )
         with self._sessions.starts.starting():
-            run = self._state(run, OrchestratorRunState.RUNNING, step.id)
+            run = self._state(run, OrchestratorRunState.RUNNING, step_id)
             try:
-                self._sessions.start(session, step.prompt, source=start.source)
+                self._sessions.start(session, start.prompt, source=start.source)
             except (LookupError, ValueError, OSError, RuntimeError) as exc:
-                failure = LaunchFailedReason(step_id=step.id, error=str(exc))
-                self._state(run, OrchestratorRunState.FAILED, step.id, failure)
+                failure = LaunchFailedReason(step_id=step_id, error=str(exc))
+                self._state(run, OrchestratorRunState.FAILED, step_id, failure)
                 raise
         return run
 
@@ -397,10 +369,9 @@ class OrchestratorRunner:
         exhausted = self._exhausted(run, attempts, step_id, "forbidden_mention")
         if exhausted is not None:
             return exhausted
-        spec = read_profile(self._snapshots, run.snapshot_id)
-        step = next(step for step in spec.steps if step.id == step_id)
-        prompt = refused_prompt(step.prompt, report)
-        return self._hand_on(run, spec, step.validated_copy(prompt=prompt), attempts[-1])
+        profile = read_profile(self._snapshots, run)
+        prompt = refused_prompt(profile.prompt, report)
+        return self._hand_on(run, profile, prompt, attempts[-1])
 
     def _exhausted(
         self,
@@ -424,65 +395,44 @@ class OrchestratorRunner:
         link = previous.orchestrator
         if link is None:
             raise ValueError("Orchestrator session is missing its step link")
+        run = run.validated_copy(current_step_id=link.step_id)
         held = self._held(run, previous, link.step_id)
         if held is not None:
             return held
-        spec = read_profile(self._snapshots, run.snapshot_id)
-        steps = {step.id: step for step in spec.steps}
-        step = steps[link.step_id]
-        succeeded = previous.state == SessionState.COMPLETED
-        target = step.on_success if succeeded else step.on_failure
-        if target == DONE and succeeded:
-            return self._finish_work(run, spec, step, (attempts, approved))
-        if succeeded and step.human_gate and not approved:
-            return self._state(run, OrchestratorRunState.WAITING_INPUT, step.id)
-        if target == DONE:
-            failure = StepFailedReason(step_id=step.id)
+        profile = read_profile(self._snapshots, run)
+        if previous.state != SessionState.COMPLETED:
+            failure = StepFailedReason(step_id=link.step_id)
             return self._state(run, OrchestratorRunState.FAILED, None, failure)
-        next_step = steps[target]
-        if _retries_exhausted(spec, next_step, run, attempts):
-            failure = RetriesExhaustedReason(step_id=target)
-            return self._state(run, OrchestratorRunState.FAILED, target, failure)
-        return self._hand_on(run, spec, next_step, previous)
+        return self._finish_work(run, profile, attempts, approved=approved)
 
     def _finish_work(
-        self,
-        run: OrchestratorRun,
-        spec: OrchestratorSpec,
-        step: OrchestratorStep,
-        attempted: tuple[list[Session], bool],
+        self, run: OrchestratorRun, profile: RunProfile, attempts: list[Session], *, approved: bool
     ) -> OrchestratorRun:
-        attempts, approved = attempted
+        step_id = run.current_step_id or WORK_STEP
         facts = self._runs.run_facts(run.id)
         outcome = work_outcome(facts) if self._hooks.is_checked(run.id) else WorkOutcome.FINISH
         if outcome == WorkOutcome.WAIT_FOR_CHECKS:
             return run
         if outcome == WorkOutcome.FINISH:
-            if step.human_gate and not approved:
-                return self._state(run, OrchestratorRunState.WAITING_INPUT, step.id)
+            if profile.needs_approval and not approved:
+                return self._state(run, OrchestratorRunState.WAITING_INPUT, step_id)
             return self._state(run, OrchestratorRunState.COMPLETED, None)
-        exhausted = self._exhausted(run, attempts, step.id, "checks")
+        exhausted = self._exhausted(run, attempts, step_id, "checks")
         if exhausted is not None:
             return exhausted
         if facts.head is None:
             raise ValueError("A red verdict needs a commit")
         log = self._hooks.check_log(run.id, facts.head)
-        prompt = rework_prompt(step.prompt, facts.head, log)
-        return self._hand_on(run, spec, step.validated_copy(prompt=prompt), attempts[-1])
+        prompt = rework_prompt(profile.prompt, facts.head, log)
+        return self._hand_on(run, profile, prompt, attempts[-1])
 
     def _hand_on(
-        self,
-        run: OrchestratorRun,
-        spec: OrchestratorSpec,
-        step: OrchestratorStep,
-        previous: Session,
+        self, run: OrchestratorRun, profile: RunProfile, prompt: str, previous: Session
     ) -> OrchestratorRun:
         if not self._execution.is_available():
             return run
         workspace = self._sessions.host.storage.workspace(previous)
         stage = partial(copy_artifacts, self._sessions.artifact_directory(previous.id))
-        return self._launch(
-            run,
-            spec,
-            _StepStart(step, str(workspace), SharedWorkspace(stage)),
-        )
+        source = SharedWorkspace(stage)
+        start = _WorkStart(prompt, str(workspace), source, previous.needs_graphics)
+        return self._launch(run, profile, start)

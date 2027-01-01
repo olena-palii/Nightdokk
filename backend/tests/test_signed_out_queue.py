@@ -11,7 +11,7 @@ from nightdokk.core.runs import build_runs
 from nightdokk.core.sign_ins import SignedOutReason
 from support import Lifecycle, younger
 from test_orchestrator_runner import runner_api
-from test_queue_holds import OTHER, Line, parsed
+from test_queue_holds import OTHER, Line
 
 __all__ = ["runner_api"]
 
@@ -224,7 +224,7 @@ def test_another_provider_goes_on(line: SignedOut) -> None:
     for run_id in line.queued:
         line.runner.cancel(run_id)
     line.sign_out(*line.working)
-    held, other = line.start(), line.start(parsed(OTHER))
+    held, other = line.start(), line.start(OTHER)
     line.after(seconds=1)
 
     assert line.states([held]) == [State.QUEUED]
@@ -251,23 +251,52 @@ def test_a_session_paused_for_another_reason_waits_for_the_sign_in_too(line: Sig
     assert paused.recovery.problem.kind == "signed_out"
 
 
-def test_the_queue_starts_no_lost_first_step_while_the_provider_is_signed_out(
-    line: SignedOut,
-) -> None:
+def test_a_lost_first_session_waits_in_the_queue_and_takes_no_place(line: SignedOut) -> None:
     line.sign_out(*line.working)
     line.after(seconds=1)
+    others = [line.start(OTHER) for _ in range(3)]
     lost = line.direct.runs.get_run(line.queued[0])
     line.direct.runs.update_run(lost.validated_copy(state=State.RUNNING))
 
     line.after(seconds=1)
-    assert line.direct.runs.step_sessions(lost.id) == []
 
+    assert line.direct.runs.step_sessions(lost.id) == []
+    assert line.states([lost.id]) == [State.QUEUED]
+    assert State.QUEUED not in line.states(others)
+
+
+def test_a_queued_run_leaves_the_try_to_a_paused_one_that_cannot_continue_yet(
+    line: SignedOut,
+) -> None:
+    line.sign_out(*line.working)
+    line.after(seconds=1)
     line.sign_in("new")
+    line.service.sign_ins.read_marks()
+
+    line.runner.tick()
+    assert line.working_now() == []
+
     line.after(seconds=1)
-    [tried] = [run_id for run_id in line.working_now() if run_id != lost.id]
-    line.print(tried, "done")
+    assert len(line.working_now()) == 1
+    assert line.working_now()[0] in line.working
+
+
+def test_a_signed_out_queue_asks_the_computer_once_for_all_its_runs(
+    line: SignedOut, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    line.sign_out(*line.working)
     line.after(seconds=1)
-    assert len(line.direct.runs.step_sessions(lost.id)) == 1
+    asked: list[str] = []
+    answer = line.node.has_image
+
+    def ask(image: str) -> bool | None:
+        asked.append(image)
+        return answer(image)
+
+    monkeypatch.setattr(line.node, "has_image", ask)
+    line.runner.tick()
+
+    assert len(asked) == 1
 
 
 def test_the_sign_out_is_shown_next_to_a_problem_of_the_computer(line: SignedOut) -> None:

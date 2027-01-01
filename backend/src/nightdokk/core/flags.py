@@ -20,7 +20,6 @@ def _parse_bool(name: str, raw: str) -> bool:
 
 @dataclass(frozen=True, slots=True)
 class FeatureFlags:
-    yaml_orchestrator: bool = True
     audio_notifications: bool = True
 
     @classmethod
@@ -36,12 +35,10 @@ class FeatureFlags:
             return _parse_bool(key, env[key])
 
         return cls(
-            yaml_orchestrator=read("yaml_orchestrator", defaults.yaml_orchestrator),
             audio_notifications=read("audio_notifications", defaults.audio_notifications),
         )
 
     def as_dict(self) -> dict[str, bool]:
         return {
-            "yaml_orchestrator": self.yaml_orchestrator,
             "audio_notifications": self.audio_notifications,
         }

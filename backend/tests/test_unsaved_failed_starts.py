@@ -4,7 +4,6 @@ from contextlib import contextmanager
 from uuid import UUID, uuid4
 
 import pytest
-from yaml import safe_load
 
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
@@ -12,11 +11,10 @@ from nightdokk.app.container_cleanup import ContainerCleanup
 from nightdokk.app.failed_starts import UnsavedFailedStartError
 from nightdokk.app.limits import LimitScheduler
 from nightdokk.core.models import OrchestratorRunState, Session
-from nightdokk.core.orchestrator import parse_orchestrator_data
 from nightdokk.core.ports import ContainerNotStoppedError, ContainerSpec
 from nightdokk.core.state_machine import SessionState
 from support import Lifecycle, cancel_now, database_refuses
-from test_orchestrator_runner import TWO_STEP_PIPELINE, LoggingNode, start_direct_run
+from test_orchestrator_runner import WORK, LoggingNode, start_direct_run
 from test_workflow_step_orders import cut_off_before_the_first_step
 
 
@@ -192,8 +190,7 @@ def test_a_run_waits_for_a_step_that_is_not_saved_as_failed(
     lifecycle: Lifecycle, stored_session: tuple[Database, Session], *, cut_off_before: bool
 ) -> None:
     execution = LoggingNode()
-    direct = start_direct_run(lifecycle[0], stored_session, execution, TWO_STEP_PIPELINE)
-    spec = parse_orchestrator_data(safe_load(TWO_STEP_PIPELINE))
+    direct = start_direct_run(lifecycle[0], stored_session, execution)
     if cut_off_before:
         cut_off_before_the_first_step(direct, stored_session[0])
 
@@ -206,7 +203,7 @@ def test_a_run_waits_for_a_step_that_is_not_saved_as_failed(
             direct.runner.tick()
         else:
             with pytest.raises(UnsavedFailedStartError, match="no such image"):
-                direct.runner.start(spec, direct.run.project_id, None)
+                direct.runner.start(WORK, direct.run.project_id)
         direct.runner.tick()
     (waiting,) = [run for run in direct.runs.list_running_runs() if run.id != direct.run.id]
     (step,) = direct.runs.step_sessions(waiting.id)
