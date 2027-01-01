@@ -9,6 +9,7 @@ import pytest
 
 from nightdokk.adapters.podman import SESSION_LABEL, LocalPodmanNode, PodmanLimits
 from nightdokk.adapters.podman_commands import PodmanCommands
+from nightdokk.adapters.providers.antigravity import AntigravityProvider
 from nightdokk.adapters.providers.claude import ClaudeProvider
 from nightdokk.adapters.providers.codex import CodexProvider
 from nightdokk.core.egress import EgressPolicy
@@ -156,10 +157,15 @@ def test_what_a_cut_off_launch_left_is_found_and_removed(tmp_path: Path) -> None
 
 
 @pytest.mark.parametrize(
-    ("name", "provider"), [("claude", ClaudeProvider("claude")), ("codex", CodexProvider("codex"))]
+    ("name", "provider"),
+    [
+        ("claude", ClaudeProvider("claude")),
+        ("codex", CodexProvider("codex")),
+        ("antigravity", AntigravityProvider("agy")),
+    ],
 )
 def test_a_signed_out_provider_says_it_has_no_limits_and_leaves_nothing_behind(
-    name: str, provider: ClaudeProvider | CodexProvider
+    name: str, provider: ClaudeProvider | CodexProvider | AntigravityProvider
 ) -> None:
     assert PODMAN is not None
     volume = f"nightdokk-smoke-{uuid4()}"
