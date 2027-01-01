@@ -111,38 +111,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/api/orchestrators': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post: operations['create_run_api_orchestrators_post'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/orchestrators/{run_id}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get: operations['get_run_api_orchestrators__run_id__get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   '/api/projects': {
     parameters: {
       query?: never;
@@ -700,11 +668,6 @@ export interface components {
       cpu: number | null;
       memory_bytes: number | null;
     };
-    CreateOrchestratorRun: {
-      project_id: string;
-      source_ref?: string | null;
-      yaml: string;
-    };
     CreateProjectRequest: {
       default_branch?: string;
       name: string;
@@ -870,29 +833,6 @@ export interface components {
       run_id: string;
       step_id: string;
     };
-    OrchestratorRun: {
-      created_at: string;
-      current_step_id: string | null;
-      failure:
-        | (
-            | components['schemas']['LaunchFailedReason']
-            | components['schemas']['StepFailedReason']
-            | components['schemas']['BranchFetchFailedReason']
-            | components['schemas']['RetriesExhaustedReason']
-            | components['schemas']['RoundsExhaustedReason']
-            | components['schemas']['ProfileUnreadableReason']
-          )
-        | null;
-      id: string;
-      name: string;
-      node_id: string;
-      project_id: string;
-      snapshot_id: string;
-      source_ref: string | null;
-      state: components['schemas']['OrchestratorRunState'];
-      updated_at: string;
-    };
-    OrchestratorRunState: 'queued' | 'running' | 'waiting_input' | 'paused_limit' | 'completed' | 'failed' | 'cancelled';
     PausedLimitInfo: {
       resume_at: string;
     };
@@ -1389,66 +1329,6 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['Node'][];
-        };
-      };
-    };
-  };
-  create_run_api_orchestrators_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['CreateOrchestratorRun'];
-      };
-    };
-    responses: {
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OrchestratorRun'];
-        };
-      };
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  get_run_api_orchestrators__run_id__get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        run_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OrchestratorRun'];
-        };
-      };
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
         };
       };
     };

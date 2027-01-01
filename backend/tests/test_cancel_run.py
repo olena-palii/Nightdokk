@@ -23,20 +23,19 @@ from nightdokk.core.runs import CancellingReason, build_runs
 from nightdokk.core.state_machine import SessionState
 from support import Lifecycle, after_a_restart, run_jobs
 from test_orchestrator_runner import (
-    TWO_STEP_PIPELINE,
+    GATED,
     DirectRun,
     LoggingNode,
     git,
     start_direct_run,
 )
-from test_stage_loops import GATED
 
 
 @pytest.fixture
 def direct(lifecycle: Lifecycle, stored_session: tuple[Database, Session]) -> DirectRun:
     execution = LoggingNode()
     execution.checked = False
-    return start_direct_run(lifecycle[0], stored_session, execution, TWO_STEP_PIPELINE)
+    return start_direct_run(lifecycle[0], stored_session, execution)
 
 
 def _lose_the_container(direct: DirectRun) -> None:

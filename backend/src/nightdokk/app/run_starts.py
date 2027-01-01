@@ -10,7 +10,7 @@ from nightdokk.core.run_start import (
     MAX_TAG,
     MAX_TAGS,
     NewRun,
-    built_in_workflow,
+    built_in_profile,
     normalize_tags,
 )
 
@@ -44,4 +44,4 @@ class RunStarter:
         )
         if project is None:
             raise LookupError("Nightdokk has no project to run in")
-        return self._runner.start(built_in_workflow(text), project.id, None, NewRun(key, names))
+        return self._runner.start(built_in_profile(text), project.id, NewRun(key, names))

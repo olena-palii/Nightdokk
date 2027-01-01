@@ -36,7 +36,7 @@ def _build(tmp_path: Path) -> TestClient:
     node = FakeExecutionNode()
     node.lines = ["done"]
     app = build_app(
-        flags=FeatureFlags(yaml_orchestrator=False),
+        flags=FeatureFlags(),
         database=DatabaseFiles(tmp_path / "dock.db"),
         git_binary=Path(GIT),
         runtime=SessionRuntime(

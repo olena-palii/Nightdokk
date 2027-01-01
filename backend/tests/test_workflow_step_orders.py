@@ -4,7 +4,6 @@ from typing import Literal
 from uuid import UUID
 
 import pytest
-from yaml import safe_load
 
 from nightdokk.adapters.sqlite.catalog import SqliteSnapshotRepository
 from nightdokk.adapters.sqlite.database import Database
@@ -12,37 +11,13 @@ from nightdokk.adapters.sqlite.orchestrators import SqliteOrchestratorRepository
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
 from nightdokk.app.sessions import SessionService
 from nightdokk.app.stopping import StoppingError
-from nightdokk.core.approvals import ApprovalNotCurrentError
 from nightdokk.core.models import ConfigSnapshot, OrchestratorRun, OrchestratorRunState, Session
-from nightdokk.core.orchestrator import parse_orchestrator_data
 from nightdokk.core.state_machine import SessionState
 from support import Lifecycle, log_readers
-from test_orchestrator_runner import DirectRun, LoggingNode, start_direct_run
-
-GATED_PIPELINE = """\
-version: 1
-name: gated
-defaults:
-  provider: codex
-  mode: autonomous
-steps:
-  - id: plan
-    agent: planner
-    prompt: Plan it.
-    human_gate: true
-    on_success: implement
-  - id: implement
-    agent: coder
-    prompt: Implement it.
-    human_gate: true
-    on_success: verify
-  - id: verify
-    agent: reviewer
-    prompt: Verify it.
-"""
+from test_orchestrator_runner import GATED, DirectRun, LoggingNode, start_direct_run
 
 type Moment = Literal["before", "after"]
-RUN_WRITES = 5
+RUN_WRITES = 3
 
 
 class _BrokenOnce:
@@ -85,30 +60,22 @@ def _finish_working_steps(service: SessionService) -> None:
         readers.pop()()
 
 
-def _refuses_late_copies(direct: DirectRun, run_id: UUID, copies: set[UUID]) -> None:
-    for copy in copies:
-        with pytest.raises(ApprovalNotCurrentError):
-            direct.runner.approve(run_id, copy)
-
-
 @pytest.mark.parametrize("moment", ["before", "after"])
 @pytest.mark.parametrize("broken", range(1, RUN_WRITES + 1))
-def test_a_step_starts_once_and_only_after_the_step_you_saw_was_approved(
+def test_a_run_starts_one_agent_and_ends_only_after_your_approval(
     lifecycle: Lifecycle, stored_session: tuple[Database, Session], broken: int, moment: Moment
 ) -> None:
     service, execution = lifecycle[0], LoggingNode()
     execution.checked, execution.lines = False, ["done"]
-    direct = start_direct_run(service, stored_session, execution, GATED_PIPELINE)
+    direct = start_direct_run(service, stored_session, execution, GATED)
     log_readers(service).clear()
     breaks = _BrokenOnce(broken, moment)
-    approved: list[str | None] = []
-    sent: list[UUID] = []
-    spec = parse_orchestrator_data(safe_load(GATED_PIPELINE))
+    approved: set[UUID] = set()
 
     with pytest.MonkeyPatch.context() as patch:
         breaks.replace_on(patch)
         with suppress(OSError):
-            direct.runner.start(spec, direct.run.project_id, None)
+            direct.runner.start(GATED, direct.run.project_id)
         run = direct.runs.get_run(_newest_run(stored_session[0]))
         for _ in range(20):
             _finish_working_steps(service)
@@ -116,9 +83,7 @@ def test_a_step_starts_once_and_only_after_the_step_you_saw_was_approved(
             with suppress(OSError):
                 if run.state == OrchestratorRunState.WAITING_INPUT:
                     shown = direct.runs.step_sessions(run.id)[-1].id
-                    _refuses_late_copies(direct, run.id, set(sent) - {shown})
-                    approved.append(run.current_step_id)
-                    sent.append(shown)
+                    approved.add(shown)
                     direct.runner.approve(run.id, shown)
                 else:
                     direct.runner.tick()
@@ -129,17 +94,15 @@ def test_a_step_starts_once_and_only_after_the_step_you_saw_was_approved(
         assert (broken, moment, steps) == (1, "before", [])
         return
     assert run.state == OrchestratorRunState.COMPLETED
-    assert steps == ["plan", "implement", "verify"]
-    assert set(approved) == {"plan", "implement"}
-    assert len(set(sent)) == 2
+    assert steps == ["implement"]
+    assert len(approved) == 1
 
 
 def cut_off_before_the_first_step(direct: DirectRun, database: Database) -> UUID:
-    spec = parse_orchestrator_data(safe_load(GATED_PIPELINE))
     with pytest.MonkeyPatch.context() as patch:
         _BrokenOnce(1, "after").replace_on(patch)
         with pytest.raises(OSError, match="cut off"):
-            direct.runner.start(spec, direct.run.project_id, None)
+            direct.runner.start(GATED, direct.run.project_id)
     return _newest_run(database)
 
 
@@ -148,7 +111,7 @@ def test_a_first_step_that_was_cut_off_waits_for_podman(
 ) -> None:
     execution = LoggingNode()
     execution.checked = False
-    direct = start_direct_run(lifecycle[0], stored_session, execution, GATED_PIPELINE)
+    direct = start_direct_run(lifecycle[0], stored_session, execution, GATED)
     run_id = cut_off_before_the_first_step(direct, stored_session[0])
 
     execution.available = False
@@ -158,7 +121,7 @@ def test_a_first_step_that_was_cut_off_waits_for_podman(
 
     execution.available = True
     direct.runner.tick()
-    assert _steps(direct, waiting) == ["plan"]
+    assert _steps(direct, waiting) == ["implement"]
 
 
 @pytest.mark.parametrize("cut_off", [True, False])
@@ -167,15 +130,14 @@ def test_a_run_whose_profile_cannot_be_read_does_not_stop_the_others(
 ) -> None:
     execution = LoggingNode()
     execution.checked = False
-    direct = start_direct_run(lifecycle[0], stored_session, execution, GATED_PIPELINE)
-    unreadable = parse_orchestrator_data(safe_load(GATED_PIPELINE.replace("gated", "other", 1)))
+    direct = start_direct_run(lifecycle[0], stored_session, execution, GATED)
+    unreadable = GATED.validated_copy(name="other")
     with pytest.MonkeyPatch.context() as patch, suppress(OSError):
         if cut_off:
             _BrokenOnce(1, "after").replace_on(patch)
-        direct.runner.start(unreadable, direct.run.project_id, None)
+        direct.runner.start(unreadable, direct.run.project_id)
     broken = direct.runs.get_run(_newest_run(stored_session[0]))
-    spec = parse_orchestrator_data(safe_load(GATED_PIPELINE))
-    later = direct.runner.start(spec, direct.run.project_id, None)
+    later = direct.runner.start(GATED, direct.run.project_id)
     _finish_working_steps(direct.service)
     get_snapshot = SqliteSnapshotRepository.get_snapshot
 
@@ -200,7 +162,7 @@ def test_a_step_that_the_database_does_not_save_as_running_fails_its_run(
 ) -> None:
     execution = LoggingNode()
     execution.checked = False
-    direct = start_direct_run(lifecycle[0], stored_session, execution, GATED_PIPELINE)
+    direct = start_direct_run(lifecycle[0], stored_session, execution, GATED)
     update = SqliteSessionRepository.update_session
 
     def refuse_to_run(sessions: SqliteSessionRepository, changed: Session) -> None:
@@ -208,11 +170,10 @@ def test_a_step_that_the_database_does_not_save_as_running_fails_its_run(
             raise sqlite3.OperationalError("database is locked")
         update(sessions, changed)
 
-    spec = parse_orchestrator_data(safe_load(GATED_PIPELINE))
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(SqliteSessionRepository, "update_session", refuse_to_run)
         with pytest.raises(sqlite3.OperationalError):
-            direct.runner.start(spec, direct.run.project_id, None)
+            direct.runner.start(GATED, direct.run.project_id)
     run_id = _newest_run(stored_session[0])
 
     assert [step.state for step in direct.runs.step_sessions(run_id)] == [SessionState.FAILED]
@@ -226,7 +187,7 @@ def test_a_first_step_that_was_cut_off_waits_for_the_next_start_of_nightdokk(
 ) -> None:
     execution = LoggingNode()
     execution.checked = False
-    direct = start_direct_run(lifecycle[0], stored_session, execution, GATED_PIPELINE)
+    direct = start_direct_run(lifecycle[0], stored_session, execution, GATED)
     run_id = cut_off_before_the_first_step(direct, stored_session[0])
     direct.service.starts.stop(60)
 

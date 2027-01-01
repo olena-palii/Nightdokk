@@ -3,7 +3,6 @@ from functools import partial
 
 from nightdokk.app.session_host import SessionHost
 from nightdokk.core.models import DiskFullError
-from nightdokk.core.orchestrator import OrchestratorSpec
 from nightdokk.core.ports import LimitRepositoryPort, SessionRepositoryPort
 from nightdokk.core.queue_holds import QueueHold, limit_hold
 
@@ -59,8 +58,7 @@ class QueueRound:
         self._limit_of = gate.limits_now()
         self._computer: tuple[QueueHold, ...] | None = None
 
-    def is_held(self, spec: OrchestratorSpec) -> bool:
-        provider = spec.steps[0].provider or spec.defaults.provider or ""
+    def is_held(self, provider: str) -> bool:
         limit = self._limit_of(provider)
         if self._computer is None or not (limit or self._computer):
             self._computer = self._gate.computer_holds()

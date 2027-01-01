@@ -1,3 +1,4 @@
+import re
 import subprocess
 from collections import Counter
 from collections.abc import Iterator
@@ -10,74 +11,32 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from demo.fakes import FakeClock, FakeExecutionNode, FakeProvider
+from demo.fakes import FakeClock, FakeProvider
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.orchestrators import SqliteOrchestratorRepository
 from nightdokk.app.session_host import SessionStorage
 from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
 from nightdokk.core.flags import FeatureFlags
-from nightdokk.core.ports import ErrorEvent, ProviderEvent, TokenUsageEvent
+from nightdokk.core.ports import ContainerSpec, ErrorEvent, ProviderEvent, TokenUsageEvent
 from support import GIT
+from test_orchestrator_runner import BROKEN, CheckedNode
 
 IDENTITY = (GIT, "-c", "user.name=T", "-c", "user.email=t@example.com")
 COUNTS = ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens")
 
-BUILD = """\
-version: 1
-name: build
-defaults:
-  provider: codex
-  mode: autonomous
-steps:
-  - id: implement
-    agent: coder
-    prompt: Implement it.
-    on_success: verify
-  - id: verify
-    agent: reviewer
-    prompt: Verify it.
-    on_failure: verify
-    max_retries: 1
-"""
-
-RETRY = """\
-version: 1
-name: retry
-defaults:
-  provider: codex
-  mode: autonomous
-steps:
-  - id: fix_loop
-    agent: coder
-    prompt: Fix the failure.
-    on_failure: fix_loop
-    max_retries: 1
-"""
-
-ONE_STEP = """\
-version: 1
-name: single
-defaults:
-  provider: codex
-  mode: autonomous
-steps:
-  - id: try
-    agent: coder
-    prompt: Break it.
-"""
+TASK = re.compile(r"<task>\n(.*?)\n</task>", re.DOTALL)
 
 
-ASKING = """\
-version: 1
-name: asking
-defaults:
-  provider: codex
-  mode: autonomous
-steps:
-  - id: ask
-    agent: coder
-    prompt: Ask
-"""
+def _prompt(spec: ContainerSpec) -> str:
+    prompt = spec.command[-1]
+    task = TASK.search(prompt)
+    return prompt if task is None else task[1]
+
+
+def _start_run(client: TestClient, task: str) -> dict[str, Any]:
+    created = client.post("/api/runs", json={"task": task})
+    assert created.status_code == 201, created.text
+    return created.json()
 
 
 class FailingProvider(FakeProvider):
@@ -99,7 +58,17 @@ class FailingProvider(FakeProvider):
         )
 
 
-class ScriptedNode(FakeExecutionNode):
+def _commit_for_checks(workspace: Path) -> None:
+    broken = workspace / BROKEN
+    if broken.exists():
+        broken.unlink()
+    else:
+        broken.write_text("broken")
+    subprocess.run([GIT, "add", "--all"], cwd=workspace, check=True)
+    subprocess.run([*IDENTITY, "commit", "-q", "-m", "work"], cwd=workspace, check=True)
+
+
+class ScriptedNode(CheckedNode):
     def __init__(self) -> None:
         super().__init__()
         self.check_exit_code = 0
@@ -108,32 +77,33 @@ class ScriptedNode(FakeExecutionNode):
         if container_id.startswith("check-"):
             yield from super().stream_logs(container_id)
             return
-        prompt = self.launched[int(container_id) - 1].command[-1]
-        attempts = sum(spec.command[-1] == prompt for spec in self.launched)
+        spec = self.launched[int(container_id) - 1]
+        prompt = _prompt(spec)
+        if prompt == "Build it.":
+            _commit_for_checks(spec.workspace)
         script = {
             "Finish": ["progress", "progress", "done"],
             "Ask": ["id", "progress", "wait"],
             "yes": ["progress", "done"],
             "Break it.": ["progress", "failure"],
-            "Implement it.": ["progress", "done"],
-            "Verify it.": ["progress", "failure"] if attempts == 1 else ["done"],
-            "Fix the failure.": ["progress", "failure"],
+            "Stop it.": ["progress", "failure"],
+            "Build it.": ["progress", "done"],
         }
         yield from script[prompt]
 
 
-def _app(tmp_path: Path, flags: FeatureFlags) -> FastAPI:
+def _app(tmp_path: Path) -> FastAPI:
     return build_app(
-        flags=flags,
+        flags=FeatureFlags(),
         database=DatabaseFiles(tmp_path / "dock.db"),
         git_binary=Path(GIT),
         runtime=SessionRuntime(
             execution=ScriptedNode(),
-            providers={"codex": FailingProvider()},
+            providers={"codex": FailingProvider(), "claude": FailingProvider()},
             storage=SessionStorage(tmp_path / "sessions", tmp_path / "artifacts", 100, 4096),
             image="test-image",
             clock=FakeClock(),
-            home=Path("/nonexistent-home"),
+            home=tmp_path / "repo",
         ),
     )
 
@@ -148,10 +118,9 @@ def runs_api(tmp_path: Path) -> Iterator[tuple[TestClient, str, Database]]:
         check=True,
         capture_output=True,
     )
-    with TestClient(_app(tmp_path, FeatureFlags())) as client:
-        project = client.post("/api/projects", json={"name": "Test", "repo_path": str(repo)})
-        assert project.status_code == 201
-        yield client, str(project.json()["id"]), Database(tmp_path / "dock.db")
+    with TestClient(_app(tmp_path)) as client:
+        (project,) = client.get("/api/projects").json()
+        yield client, str(project["id"]), Database(tmp_path / "dock.db")
 
 
 def _settled(
@@ -189,11 +158,8 @@ def test_every_session_and_workflow_run_is_returned_with_its_usage(
         body = {"project_id": project_id, "title": title, "provider": "codex"}
         created = client.post("/api/sessions", json={**body, "agent": "coder", "prompt": title})
         assert created.status_code == 201, created.text
-    for pipeline in (BUILD, RETRY, ONE_STEP):
-        created = client.post(
-            "/api/orchestrators", json={"project_id": project_id, "yaml": pipeline}
-        )
-        assert created.status_code == 201, created.text
+    for task in ("Build it.", "Stop it."):
+        _start_run(client, task)
 
     runs = _settled(
         client,
@@ -201,9 +167,8 @@ def test_every_session_and_workflow_run_is_returned_with_its_usage(
             "Finish": "completed",
             "Ask": "waiting_input",
             "Break it.": "failed",
-            "build": "completed",
-            "retry": "failed",
-            "single": "failed",
+            "Stop it.": "failed",
+            "Build it.": "waiting_input",
         },
     )
 
@@ -212,55 +177,40 @@ def test_every_session_and_workflow_run_is_returned_with_its_usage(
     assert owners == Counter(session["id"] for session in sessions)
     by_title = {run["title"]: run for run in runs}
     with database.connect() as conn, conn:
-        conn.execute("INSERT INTO run_tags VALUES (?, 'ci')", (by_title["build"]["id"],))
-    tagged = client.get(f"/api/runs/{by_title['build']['id']}").json()
+        conn.execute("INSERT INTO run_tags VALUES (?, 'ci')", (by_title["Build it."]["id"],))
+    tagged = client.get(f"/api/runs/{by_title['Build it.']['id']}").json()
     assert tagged["tags"] == ["ci"]
-    assert [len(by_title[name]["session_ids"]) for name in ("build", "retry", "single")] == [
-        3,
-        2,
-        1,
-    ]
+    assert len(by_title["Build it."]["session_ids"]) == 2
     usage = _token_usage(database)
     assert _total([run["usage"] for run in runs]) == _total(list(usage.values()))
     for run in runs:
         rows = [usage[session_id] for session_id in run["session_ids"] if session_id in usage]
         assert run["usage"] == _total(rows)
-    assert by_title["build"]["usage"]["input_tokens"] == 5 + 2 + 5 + 2
+    assert by_title["Build it."]["usage"]["input_tokens"] == 2 * (5 + 2)
     assert by_title["Finish"]["usage"] == {**_total([]), "input_tokens": 12, "output_tokens": 7}
 
 
 def test_each_run_says_why_it_stopped(runs_api: tuple[TestClient, str, Database]) -> None:
     client, project_id, _ = runs_api
-    body = {"project_id": project_id, "title": "Break it.", "provider": "codex", "agent": "coder"}
+    body = {"project_id": project_id, "title": "session", "provider": "codex", "agent": "coder"}
     assert client.post("/api/sessions", json={**body, "prompt": "Break it."}).status_code == 201
-    for pipeline in (RETRY, ONE_STEP):
-        created = client.post(
-            "/api/orchestrators", json={"project_id": project_id, "yaml": pipeline}
-        )
-        assert created.status_code == 201, created.text
+    _start_run(client, "Break it.")
 
-    runs = _settled(client, {"Break it.": "failed", "retry": "failed", "single": "failed"})
+    runs = _settled(client, {"session": "failed", "Break it.": "failed"})
 
     reasons = {run["title"]: run["reason"] for run in runs}
     assert reasons == {
-        "Break it.": {"kind": "session_failed", "error": "failed"},
-        "retry": {"kind": "retries_exhausted", "step_id": "fix_loop"},
-        "single": {"kind": "step_failed", "step_id": "try"},
+        "session": {"kind": "session_failed", "error": "failed"},
+        "Break it.": {"kind": "step_failed", "step_id": "implement"},
     }
-    retry = next(run for run in runs if run["title"] == "retry")
-    stored = client.get(f"/api/orchestrators/{retry['id']}").json()
-    assert stored["failure"] == reasons["retry"]
-    assert retry["finished_at"] == stored["updated_at"]
-    assert retry["current_step_id"] == "fix_loop"
 
 
 def test_one_run_is_found_by_its_id_and_steps_are_not_runs(
     runs_api: tuple[TestClient, str, Database],
 ) -> None:
     client, project_id, _ = runs_api
-    created = client.post("/api/orchestrators", json={"project_id": project_id, "yaml": ONE_STEP})
-    assert created.status_code == 201, created.text
-    (run,) = _settled(client, {"single": "failed"})
+    _start_run(client, "Break it.")
+    (run,) = _settled(client, {"Break it.": "failed"})
 
     assert client.get(f"/api/runs/{run['id']}").json() == run
     assert client.get(f"/api/runs/{run['session_ids'][0]}").status_code == 404
@@ -285,17 +235,17 @@ def test_only_runs_with_a_question_you_can_still_answer_are_listed_as_asking(
     for title, prompt in (("open", "Ask"), ("put away", "Ask"), ("over", "Finish")):
         created = client.post("/api/sessions", json={**body, "title": title, "prompt": prompt})
         assert created.status_code == 201, created.text
-    client.post("/api/orchestrators", json={"project_id": project_id, "yaml": ASKING})
-    waiting = {"open": "waiting_input", "asking": "waiting_input", "over": "completed"}
+    _start_run(client, "Ask")
+    waiting = {"open": "waiting_input", "Ask": "waiting_input", "over": "completed"}
     runs = _settled(client, {**waiting, "put away": "waiting_input"})
     with database.write() as conn:
         conn.execute("UPDATE sessions SET archived_at = created_at WHERE title = 'put away'")
-    assert {run["title"] for run in runs if run["question"]} == {"open", "asking", "put away"}
+    assert {run["title"] for run in runs if run["question"]} == {"open", "Ask", "put away"}
 
     asking = client.get("/api/runs?asking=true").json()
     sessions = client.get("/api/runs?asking=true&kind=session").json()
 
-    assert {run["title"] for run in asking} == {"open", "asking"}
+    assert {run["title"] for run in asking} == {"open", "Ask"}
     assert all(run["question"] for run in asking)
     assert [run["title"] for run in sessions] == ["open"]
 
@@ -325,7 +275,7 @@ def test_only_mistakes_in_a_session_request_are_client_errors(
     unknown_ref = client.post(
         "/api/sessions", json={**body, "provider": "codex", "source_ref": "nowhere"}
     )
-    unconfigured = client.post("/api/sessions", json={**body, "provider": "claude"})
+    unconfigured = client.post("/api/sessions", json={**body, "provider": "missing"})
     missing = client.post(
         "/api/sessions", json={**body, "provider": "codex", "project_id": str(uuid4())}
     )
@@ -338,28 +288,23 @@ def test_only_mistakes_in_a_session_request_are_client_errors(
         client.post("/api/sessions", json={**body, "provider": "codex", "prompt": "Explode"})
 
 
-def test_workflow_history_stays_listed_after_a_restart_with_workflows_off(tmp_path: Path) -> None:
+def test_workflow_history_stays_listed_after_a_restart(tmp_path: Path) -> None:
     repo = tmp_path / "repo"
     subprocess.run([GIT, "init", "-b", "main", repo], check=True, capture_output=True)
     subprocess.run([*IDENTITY, "commit", "--allow-empty", "-m", "initial"], cwd=repo, check=True)
-    with TestClient(_app(tmp_path, FeatureFlags())) as client:
-        project = client.post("/api/projects", json={"name": "Test", "repo_path": str(repo)})
-        body = {"project_id": project.json()["id"], "yaml": ONE_STEP}
-        assert client.post("/api/orchestrators", json=body).status_code == 201
-        (run,) = _settled(client, {"single": "failed"})
+    with TestClient(_app(tmp_path)) as client:
+        _start_run(client, "Break it.")
+        (run,) = _settled(client, {"Break it.": "failed"})
 
-    with TestClient(_app(tmp_path, FeatureFlags(yaml_orchestrator=False))) as client:
+    with TestClient(_app(tmp_path)) as client:
         assert client.get("/api/runs").json() == [run]
         assert client.get(f"/api/runs/{run['id']}").json() == run
-        assert client.get(f"/api/orchestrators/{run['id']}").status_code == 403
 
 
 def test_runs_can_be_listed_by_kind(runs_api: tuple[TestClient, str, Database]) -> None:
     client, project_id, _ = runs_api
     _start_sessions(client, project_id, 2)
-    created = client.post("/api/orchestrators", json={"project_id": project_id, "yaml": ONE_STEP})
-    assert created.status_code == 201
-    workflow_id = created.json()["id"]
+    workflow_id = _start_run(client, "Break it.")["id"]
 
     workflows = client.get("/api/runs?kind=workflow&limit=1").json()
     sessions = client.get("/api/runs?kind=session").json()
@@ -398,7 +343,7 @@ class CommittingNode(ScriptedNode):
             cwd=spec.workspace,
             check=True,
         )
-        yield "failure" if spec.command[-1] == "Fix the failure." else "done"
+        yield "failure" if _prompt(spec) == "Break it." else "done"
 
 
 def _committing_app(tmp_path: Path) -> FastAPI:
@@ -408,7 +353,7 @@ def _committing_app(tmp_path: Path) -> FastAPI:
         git_binary=Path(GIT),
         runtime=SessionRuntime(
             execution=CommittingNode(),
-            providers={"codex": FailingProvider()},
+            providers={"codex": FailingProvider(), "claude": FailingProvider()},
             storage=SessionStorage(tmp_path / "sessions", tmp_path / "artifacts", 100, 4096),
             image="test-image",
             clock=FakeClock(),
@@ -433,34 +378,31 @@ def _pass_checks_and_review(database: Database, run_id: str, commit: str) -> Non
         )
 
 
-def _committing_run(tmp_path: Path, pipeline: str, settled: dict[str, str]) -> dict[str, Any]:
+def _committing_run(tmp_path: Path, task: str, settled: dict[str, str]) -> dict[str, Any]:
     repo = tmp_path / "repo"
     subprocess.run([GIT, "init", "-b", "main", repo], check=True, capture_output=True)
     subprocess.run([*IDENTITY, "commit", "--allow-empty", "-m", "initial"], cwd=repo, check=True)
     with TestClient(_committing_app(tmp_path)) as client:
-        project = client.post("/api/projects", json={"name": "Test", "repo_path": str(repo)})
-        body = {"project_id": project.json()["id"], "yaml": pipeline}
-        created = client.post("/api/orchestrators", json=body)
-        assert created.status_code == 201, created.text
+        _start_run(client, task)
         waiting = {title: "checks" for title, state in settled.items() if state == "running"}
         (run,) = _settled(client, settled, waiting)
     return run
 
 
 def test_a_run_whose_last_step_failed_stays_in_work(tmp_path: Path) -> None:
-    run = _committing_run(tmp_path, RETRY, {"retry": "failed"})
+    run = _committing_run(tmp_path, "Break it.", {"Break it.": "failed"})
 
     assert run["stage"] == "work"
     with Database(tmp_path / "dock.db").connect() as conn:
         rows = conn.execute("SELECT handed_over FROM run_commits").fetchall()
-    assert [row[0] for row in rows] == [0, 0]
+    assert [row[0] for row in rows] == [0]
 
 
 def test_a_run_keeps_its_stage_across_a_restart_and_a_new_commit_resets_it(
     tmp_path: Path,
 ) -> None:
     database = Database(tmp_path / "dock.db")
-    run = _committing_run(tmp_path, ONE_STEP, {"single": "running"})
+    run = _committing_run(tmp_path, "Finish", {"Finish": "running"})
     run_id = str(run["id"])
     head = subprocess.run(
         [GIT, "rev-parse", f"nightdokk/{run_id}"],
@@ -489,10 +431,9 @@ def test_a_run_keeps_its_stage_across_a_restart_and_a_new_commit_resets_it(
 def test_a_run_whose_step_asks_is_waiting_for_you_with_the_question_to_answer(
     runs_api: tuple[TestClient, str, Database],
 ) -> None:
-    client, project_id, _ = runs_api
-    created = client.post("/api/orchestrators", json={"project_id": project_id, "yaml": ASKING})
-    assert created.status_code == 201, created.text
-    (run,) = _settled(client, {"asking": "waiting_input"})
+    client, _, _ = runs_api
+    _start_run(client, "Ask")
+    (run,) = _settled(client, {"Ask": "waiting_input"})
 
     step = client.get(f"/api/sessions/{run['session_ids'][0]}").json()
     question = run["question"]
@@ -507,16 +448,17 @@ def test_a_run_whose_step_asks_is_waiting_for_you_with_the_question_to_answer(
         f"/api/sessions/{step['id']}/reply", data={"question": question["id"], "text": "yes"}
     )
     assert answered.status_code == 200, answered.text
-    (finished,) = _settled(client, {"asking": "completed"})
+    (finished,) = _settled(client, {"Ask": "waiting_input"}, {"Ask": "agent_review"})
     assert finished["question"] is None
+    assert finished["approval"] == {"session_id": step["id"]}
 
 
 def test_a_question_whose_event_was_pruned_still_lists_the_run(
     runs_api: tuple[TestClient, str, Database],
 ) -> None:
-    client, project_id, database = runs_api
-    client.post("/api/orchestrators", json={"project_id": project_id, "yaml": ASKING})
-    (run,) = _settled(client, {"asking": "waiting_input"})
+    client, _, database = runs_api
+    _start_run(client, "Ask")
+    (run,) = _settled(client, {"Ask": "waiting_input"})
     with database.write() as conn:
         conn.execute("DELETE FROM events WHERE kind = 'input_requested'")
     listed = client.get("/api/runs")
@@ -529,10 +471,9 @@ def test_a_question_whose_event_was_pruned_still_lists_the_run(
 def test_each_step_of_a_run_lists_its_models_and_tokens(
     runs_api: tuple[TestClient, str, Database],
 ) -> None:
-    client, project_id, _ = runs_api
-    created = client.post("/api/orchestrators", json={"project_id": project_id, "yaml": BUILD})
-    assert created.status_code == 201, created.text
-    (run,) = _settled(client, {"build": "completed"})
+    client, _, _ = runs_api
+    _start_run(client, "Build it.")
+    (run,) = _settled(client, {"Build it.": "waiting_input"})
 
     steps = client.get(f"/api/runs/{run['id']}").json()["steps"]
     assert [step["session_id"] for step in steps] == run["session_ids"]

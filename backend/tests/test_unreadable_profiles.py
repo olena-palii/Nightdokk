@@ -13,7 +13,6 @@ from nightdokk.core.models import ConfigSnapshot, OrchestratorRunState, Session
 from nightdokk.core.runs import build_runs
 from support import Lifecycle
 from test_orchestrator_runner import (
-    TWO_STEP_PIPELINE,
     DirectRun,
     LoggingNode,
     git,
@@ -27,7 +26,7 @@ DAMAGE = {
     "changed": (f"{PROFILES}'{{}}'", "sha256 does not match payload_json digest"),
     "against today's rules": (
         f"{PROFILES}'{NO_STEPS}', sha256 = '{hashlib.sha256(NO_STEPS.encode()).hexdigest()}'",
-        "steps: Tuple should have at least 1 item",
+        "The workflow has no step 'implement'",
     ),
     "not text": (f"{PROFILES}CAST(x'7bff' AS TEXT)", "can't decode byte 0xff"),
 }
@@ -44,7 +43,7 @@ def started(
 ) -> tuple[DirectRun, LoggingNode, Database]:
     execution = LoggingNode()
     execution.checked = False
-    direct = start_direct_run(lifecycle[0], stored_session, execution, TWO_STEP_PIPELINE)
+    direct = start_direct_run(lifecycle[0], stored_session, execution)
     return direct, execution, stored_session[0]
 
 
@@ -53,19 +52,16 @@ def _state(direct: DirectRun) -> OrchestratorRunState:
 
 
 @pytest.mark.parametrize("damage", DAMAGE.values(), ids=DAMAGE)
-@pytest.mark.parametrize("line", ["done", "failure"])
-def test_a_run_whose_profile_cannot_be_read_after_a_step_fails_with_the_reason(
+def test_a_run_whose_profile_cannot_be_read_after_the_work_fails_with_the_reason(
     started: tuple[DirectRun, LoggingNode, Database],
     caplog: pytest.LogCaptureFixture,
-    line: str,
     damage: tuple[str, str],
 ) -> None:
     statement, error = damage
     direct, execution, database = started
     workspace = execution.launched[0].workspace
     git(workspace, "commit", "--allow-empty", "-m", "first step")
-    execution.lines = [line]
-    direct.service.consume_logs(direct.first().id)
+    direct.finish_first(execution)
     _damage(database, statement)
 
     with caplog.at_level(logging.ERROR):
@@ -86,10 +82,13 @@ def test_a_run_whose_profile_cannot_be_read_after_a_step_fails_with_the_reason(
 
 
 def test_a_profile_that_is_not_stored_cannot_be_read(
-    stored_session: tuple[Database, Session],
+    started: tuple[DirectRun, LoggingNode, Database],
 ) -> None:
+    direct, _, database = started
     with pytest.raises(ProfileUnreadableError, match="Config snapshot not found"):
-        read_profile(SqliteSnapshotRepository(stored_session[0]), uuid4())
+        read_profile(
+            SqliteSnapshotRepository(database), direct.run.validated_copy(snapshot_id=uuid4())
+        )
 
 
 def test_an_agent_that_still_works_is_left_alone_when_its_profile_cannot_be_read(
@@ -128,5 +127,4 @@ def test_a_database_that_does_not_answer_is_asked_again(
 
     direct.runner.tick()
 
-    assert _state(direct) == OrchestratorRunState.RUNNING
-    assert len(execution.launched) == 2
+    assert _state(direct) == OrchestratorRunState.COMPLETED
