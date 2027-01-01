@@ -60,6 +60,8 @@ class SqliteRetentionRepository:
         try:
             self._database.backup_to(dest_path)
             with closing(sqlite3.connect(dest_path)) as copy:
+                with copy:
+                    copy.execute("UPDATE settings SET backup_failure = NULL")
                 found = str(copy.execute("PRAGMA quick_check(1)").fetchone()[0])
         except sqlite3.Error as exc:
             raise BackupFailedError(f"The database could not be copied: {exc}") from exc
@@ -73,7 +75,10 @@ class SqliteRetentionRepository:
 
     def set_auto_backup(self, enabled: bool) -> None:
         with self._database.write() as conn:
-            conn.execute("UPDATE settings SET auto_backup = ? WHERE id = 1", (int(enabled),))
+            conn.execute(
+                "UPDATE settings SET auto_backup = ?, backup_failure = NULL WHERE id = 1",
+                (int(enabled),),
+            )
 
     def backup_failure(self) -> str | None:
         with self._database.connect() as conn:

@@ -188,3 +188,35 @@ def test_switching_off_during_a_copy_that_fails_leaves_no_failure(
     assert sorted(statuses) == [200, 503]
     saved = client.get("/api/settings/backup").json()
     assert saved == {"auto_backup": False, "failure": None}
+
+
+def test_a_copy_does_not_carry_the_failure_of_an_earlier_one(tmp_path: Path) -> None:
+    client = _client(tmp_path)
+    client.put("/api/settings/backup", json={"auto_backup": False})
+    (tmp_path / "backups").write_text("not a folder")
+    assert _turn_on(client)[0] == 503
+    (tmp_path / "backups").unlink()
+
+    assert _turn_on(client)[0] == 200
+
+    for copy in (tmp_path / "backups").iterdir():
+        with closing(sqlite3.connect(copy)) as conn:
+            assert conn.execute("SELECT backup_failure FROM settings").fetchone() == (None,)
+
+
+def test_a_switch_off_that_cannot_be_saved_keeps_the_failure_shown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = _client(tmp_path)
+    client.put("/api/settings/backup", json={"auto_backup": False})
+    (tmp_path / "backups").write_text("not a folder")
+    assert _turn_on(client)[0] == 503
+
+    def full(repository: SqliteRetentionRepository, enabled: bool) -> None:
+        raise sqlite3.OperationalError("disk full")
+
+    monkeypatch.setattr(SqliteRetentionRepository, "set_auto_backup", full)
+    with pytest.raises(sqlite3.OperationalError):
+        client.put("/api/settings/backup", json={"auto_backup": False})
+
+    assert client.get("/api/settings/backup").json()["failure"] is not None

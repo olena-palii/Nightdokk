@@ -25,6 +25,18 @@ describe('the backup settings', () => {
     expect(result.current.autoBackup).toEqual({ status: 'ready', value: true });
   });
 
+  it('are not shown as current after a later read fails', async () => {
+    const read = vi.spyOn(api, 'backupSettings').mockResolvedValue({ auto_backup: true, failure: null });
+    const { result } = renderHook(() => useApiBackups());
+    act(() => {
+      result.current.watch();
+    });
+    await seconds(0);
+    read.mockRejectedValue(new Error('offline'));
+    await seconds(30);
+    expect(result.current.autoBackup).toEqual({ status: 'unavailable', reason: 'offline' });
+  });
+
   it('say why they could not be read', async () => {
     vi.spyOn(api, 'backupSettings').mockRejectedValue(new Error('offline'));
     const { result } = renderHook(() => useApiBackups());

@@ -89,9 +89,7 @@ class RetentionService:
             self._change(enabled)
 
     def _change(self, enabled: bool) -> None:
-        if not enabled:
-            self._repository.set_backup_failure(None)
-        else:
+        if enabled:
             turning_on = not self._repository.auto_backup()
             self._back_up(self._clock.now().astimezone(UTC), refresh_daily=turning_on)
         self._repository.set_auto_backup(enabled)

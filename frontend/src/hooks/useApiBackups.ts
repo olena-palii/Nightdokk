@@ -31,7 +31,7 @@ export function useApiBackups(): BackupsStore {
       onData: show,
       onProblem: (error) => {
         const reason = error instanceof Error ? error.message : String(error);
-        setBackups((shown) => (shown.status === 'ready' ? shown : { status: 'unavailable', reason }));
+        setBackups({ status: 'unavailable', reason });
       },
     });
     reading.current = fresh;

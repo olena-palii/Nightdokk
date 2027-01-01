@@ -803,7 +803,9 @@ describe('the product Settings page', () => {
   it('says the change was not saved, and why, when the backend cannot make the copy', async () => {
     await openSettings();
     const toggle = await screen.findByRole('switch', { name: 'Daily backups', checked: false });
-    vi.stubGlobal('fetch', () => reply({ detail: 'The backup folder could not be written: disk full' }, 503));
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+      init?.method === 'PUT' ? reply({ detail: 'The backup folder could not be written: disk full' }, 503) : reply(settings[url]),
+    );
     fireEvent.click(toggle);
     expect(await screen.findByRole('alert')).toHaveTextContent('disk full');
     expect(toggle).not.toBeChecked();
