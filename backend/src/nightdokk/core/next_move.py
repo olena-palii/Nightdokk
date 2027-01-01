@@ -112,6 +112,8 @@ def _after_work(facts: MoveFacts, work: WorkFacts) -> Move:
     if isinstance(work.fetch, BranchFetchFailed):
         return Fail(BranchFetchFailedReason(step_id=facts.step_id, error=work.fetch.error))
     if work.state != SessionState.COMPLETED:
+        if facts.profile_error is not None:
+            return Fail(ProfileUnreadableReason(error=facts.profile_error))
         return Fail(StepFailedReason(step_id=facts.step_id))
     if isinstance(work.fetch, BranchFetchRefused):
         return _send_back(facts, MentionRefused(work.fetch.report))
