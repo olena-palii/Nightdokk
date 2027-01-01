@@ -46,7 +46,7 @@ If you sign in another way, or the mark cannot be written, **Try again** does th
 
 ### Guarantees
 
-1. After a known sign-out, no queued run and no waiting session of the provider starts before a sign-in or **Try again**. The one exception is a mark that could not be read in time, see [What can fail](#what-can-fail).
+1. After a known sign-out, no queued run and no waiting session of the provider starts before a sign-in or **Try again**. Two exceptions are accepted, because each costs one try for nothing, after which everything waits again: a mark that could not be read in time, and a sign-in within the few milliseconds between reading the mark and giving the agent its number. Only a lock shared by the command and Nightdokk would close the second one.
 2. Only one of them tries at a time, until an agent has shown that the sign-in works.
 3. What an agent showed stays known, whatever happens to its session, its run or Nightdokk. The newest agent decides. A session with a conversation that meets a sign-out waits and does not fail.
 4. After a sign-in that Nightdokk was told of, the work goes on without you, also after a restart in between.
@@ -92,7 +92,7 @@ Nothing is created that somebody has to clean up. Nothing waits for an outside c
 
 It changed the design: a try has to end when another agent proves the sign-in, or it would block a later one. The review of this design added to the model that every session that meets a sign-out waits, that a mark is read late or by two readers, that a paused try is cancelled, and that no session gets lost and no more agents run than there are places.
 
-It leaves out: other providers, because each has its own row; a refused write, because it changes nothing and is done again; a mark that cannot be read; and more than one restart.
+It leaves out: other providers, because each has its own row; a refused write, because it changes nothing and is done again; a mark that cannot be read, and a sign-in between reading the mark and numbering the agent, which are the two accepted exceptions; and more than one restart.
 
 ## Order of the pull requests
 
