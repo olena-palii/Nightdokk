@@ -173,14 +173,14 @@ class BaseAnswer(Message):
     made: bool = Field(description="False when there is nothing newer")
 
 
-class TextToSearch(Message):
+class AddedText(Message):
     where: str
     text: str
     path: str | None
 
 
 class TextSearch(Message):
-    texts: tuple[TextToSearch, ...]
+    texts: tuple[AddedText, ...]
 
 
 class FoundSecrets(Message):

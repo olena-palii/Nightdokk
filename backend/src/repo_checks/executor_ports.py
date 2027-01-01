@@ -1,6 +1,7 @@
 import ast
 import dataclasses
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+import inspect
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
@@ -30,23 +31,25 @@ type Renamed = Mapping[str, str | tuple[str, ...]]
 
 
 @dataclass(frozen=True)
-class Differs:
-    renamed: Renamed = field(default_factory=dict[str, str | tuple[str, ...]])
-    left_out: Mapping[str, str] = field(default_factory=dict[str, str])
-    added: Mapping[str, str] = field(default_factory=dict[str, str])
+class NotSent:
+    of_port: object
+    why: str
 
 
 @dataclass(frozen=True)
-class OtherAnswer:
-    of_port: object
-    why: str
+class Differs:
+    renamed: Renamed = field(default_factory=dict[str, str | tuple[str, ...]])
+    left_out: Mapping[str, NotSent] = field(default_factory=dict[str, NotSent])
+    added: Mapping[str, str] = field(default_factory=dict[str, str])
+    also_null: Mapping[str, str] = field(default_factory=dict[str, str])
 
 
 @dataclass(frozen=True)
 class Sent:
     method: str
     params: Differs = field(default_factory=Differs)
-    answer: str | OtherAnswer | None = None
+    answer: str | NotSent | None = None
+    lines: str | None = None
 
 
 @dataclass(frozen=True)
@@ -58,8 +61,8 @@ class Table:
 
 
 _EVERYWHERE = {
-    "is_stopped": "It becomes a cancel",
-    "node_id": "One connection belongs to one node",
+    "is_stopped": NotSent(Callable[[], bool], "It becomes a cancel"),
+    "node_id": NotSent(UUID, "One connection belongs to one node"),
 }
 _OWN_PATH = "path on the computer of this executor"
 _COLLECTIONS = (tuple, list, frozenset, set, Iterable, Sequence, Iterator)
@@ -127,12 +130,18 @@ def _shown(annotation: Any) -> str:
     return annotation.__name__ if isinstance(annotation, type) else str(annotation)
 
 
-def _expanded(of_port: Fields, renamed: Renamed, sent: Fields) -> Fields:
-    found: Fields = {}
+def _expanded(of_port: Fields, renamed: Renamed, sent: Fields) -> list[tuple[str, Any]]:
+    found: list[tuple[str, Any]] = []
     for name, annotation in of_port.items():
         inside = None if name in sent or name in renamed else _fields(_plain(annotation))
-        found |= {name: annotation} if inside is None else _expanded(inside, renamed, sent)
+        found += [(name, annotation)] if inside is None else _expanded(inside, renamed, sent)
     return found
+
+
+def _changed(where: str, annotation: Any, expected: NotSent) -> list[str]:
+    if _plain(annotation) == expected.of_port:
+        return []
+    return [f"{where}: the port has {_shown(annotation)} now. {expected.why}"]
 
 
 def _targets(name: str, annotation: Any, renamed: Renamed) -> list[tuple[str, Any]]:
@@ -151,8 +160,8 @@ class _Comparison:
 
     def value(self, where: str, of_port: Any, sent: Any) -> list[str]:
         (port, may_be_none), (message, takes_none) = _without_none(of_port), _without_none(sent)
-        if may_be_none and not takes_none:
-            return [f"{where}: the port may give None, the message may not"]
+        if may_be_none != takes_none:
+            return [f"{where}: only the {'port' if may_be_none else 'message'} may be null"]
         items = _items(port), _items(message)
         if None not in items:
             return self.value(f"{where}[]", *items)
@@ -174,17 +183,22 @@ class _Comparison:
         self, where: str, of_port: Fields, message: type[Message], differs: Differs
     ) -> list[str]:
         given = _expanded(of_port, differs.renamed, _fields(message) or {})
-        known = {*given, *of_port}
+        known = {*of_port, *(name for name, _ in given)}
         problems = [
             f"{where}: the table names {name}, the port does not have it"
-            for name in [*differs.left_out, *differs.renamed]
+            for name in [*differs.left_out, *differs.renamed, *differs.also_null]
             if name not in known
         ]
         filled = set(differs.added)
-        for name, annotation in given.items():
-            if name in differs.left_out or name in _EVERYWHERE:
+        left_out = {**_EVERYWHERE, **differs.left_out}
+        for name, annotation in given:
+            if name in left_out:
+                problems += _changed(f"{where}.{name}", annotation, left_out[name])
                 continue
-            for target, kind in _targets(name, annotation, differs.renamed):
+            kinds = annotation | None if name in differs.also_null else annotation
+            for target, kind in _targets(name, kinds, differs.renamed):
+                if target in filled:
+                    problems.append(f"{where}.{name}: the field {target} has a value already")
                 filled.add(target)
                 problems += self._field(f"{where}.{name}", kind, message, target)
         names = message.model_fields.keys()
@@ -202,11 +216,9 @@ class _Comparison:
         return self.value(where, kind, found.annotation)
 
     def _answer(self, where: str, returned: Any, sent: Sent, method: Method[Any, Any]) -> list[str]:
-        if isinstance(sent.answer, OtherAnswer):
-            same = sent.answer.of_port == returned
-            changed = f"{where}: the port returns {_shown(returned)} now. {sent.answer.why}"
-            return [] if same else [changed]
-        if method.line is not None:
+        if isinstance(sent.answer, NotSent):
+            return _changed(where, returned, sent.answer)
+        if method.line is not None and sent.lines is None:
             return self.value(where, _items(returned), method.line)
         if method.sends is not None and returned in (str, Iterator[str]):
             return []
@@ -220,6 +232,12 @@ class _Comparison:
             return [f"{where}: {result.__name__} needs exactly one field for the answer"]
         return self._field(where, returned, result, names[0])
 
+    def _lines(self, where: str, returned: Any, sent: Sent, method: Method[Any, Any]) -> list[str]:
+        if sent.lines is None:
+            return []
+        lines = (_fields(returned) or {}).get(sent.lines)
+        return self.value(where, _items(lines), method.line)
+
     def method(self, port: type, name: str, sent: Sent) -> list[str]:
         where = f"{port.__name__}.{name}"
         method = self._methods.get(sent.method)
@@ -231,6 +249,7 @@ class _Comparison:
         return [
             *self.fields(where, hints, method.params, sent.params),
             *self._answer(f"{where} answer", returned, sent, method),
+            *self._lines(f"{where} lines", returned, sent, method),
         ]
 
     def unused(self) -> list[str]:
@@ -245,11 +264,20 @@ class _Comparison:
 
 
 def _methods_of(port: type) -> set[str]:
-    return {
+    values = {name for name in inspect.get_annotations(port) if not name.startswith("_")}
+    return values | {
         name
         for name, each in vars(port).items()
         if not name.startswith("_") and (callable(each) or isinstance(each, property))
     }
+
+
+def _name_of(base: ast.expr) -> str | None:
+    if isinstance(base, ast.Subscript):
+        return _name_of(base.value)
+    if isinstance(base, ast.Attribute):
+        return base.attr
+    return base.id if isinstance(base, ast.Name) else None
 
 
 def port_names(package: Path) -> set[str]:
@@ -258,15 +286,14 @@ def port_names(package: Path) -> set[str]:
         for path in package.rglob("*.py")
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
         if isinstance(node, ast.ClassDef)
-        and any(isinstance(base, ast.Name) and base.id == "Protocol" for base in node.bases)
+        and any(_name_of(base) == "Protocol" for base in node.bases)
     }
 
 
 def _list_problems(table: Table, names: set[str]) -> list[str]:
     sent = {port.__name__ for port in table.ports}
     stay_out = {name for each in table.stay_out.values() for name in each}
-    databases = {name for name in names if name.endswith("RepositoryPort")}
-    unknown, gone = names - sent - stay_out - databases, (sent | stay_out) - names
+    unknown, gone = names - sent - stay_out, (sent | stay_out) - names
     return [
         *(f"{name}: send its methods, or say why not" for name in unknown),
         *(f"{name}: the table names it, but there is no such port" for name in gone),

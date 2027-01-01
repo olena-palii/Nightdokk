@@ -2,6 +2,11 @@ export const MAX_LINE_BYTES = 8388608;
 
 export interface components {
   schemas: {
+    AddedText: {
+      where: string;
+      text: string;
+      path: string | null;
+    };
     AnswerOrder: {
       repository: components['schemas']['Repository'];
       number: number;
@@ -346,6 +351,7 @@ export interface components {
       'git.added_by_branch': {
         params: components['schemas']['WorkspaceBranch'];
         result: components['schemas']['BranchHead'];
+        line: components['schemas']['AddedText'];
       };
       'secrets.check': {
         params: components['schemas']['Nothing'];
@@ -606,12 +612,7 @@ export interface components {
       subjects: string[];
     };
     TextSearch: {
-      texts: components['schemas']['TextToSearch'][];
-    };
-    TextToSearch: {
-      where: string;
-      text: string;
-      path: string | null;
+      texts: components['schemas']['AddedText'][];
     };
     ThreadOrder: {
       thread: string;

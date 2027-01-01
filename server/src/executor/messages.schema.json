@@ -4,6 +4,17 @@
   "max_line_bytes": 8388608,
   "anyOf": [{ "$ref": "#/$defs/ToExecutor" }, { "$ref": "#/$defs/FromExecutor" }],
   "$defs": {
+    "AddedText": {
+      "additionalProperties": false,
+      "properties": {
+        "where": { "title": "Where", "type": "string" },
+        "text": { "title": "Text", "type": "string" },
+        "path": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Path" }
+      },
+      "required": ["where", "text", "path"],
+      "title": "AddedText",
+      "type": "object"
+    },
     "AnswerOrder": {
       "additionalProperties": false,
       "properties": {
@@ -730,10 +741,14 @@
         },
         "git.added_by_branch": {
           "type": "object",
-          "properties": { "params": { "$ref": "#/$defs/WorkspaceBranch" }, "result": { "$ref": "#/$defs/BranchHead" } },
-          "required": ["params", "result"],
+          "properties": {
+            "params": { "$ref": "#/$defs/WorkspaceBranch" },
+            "result": { "$ref": "#/$defs/BranchHead" },
+            "line": { "$ref": "#/$defs/AddedText" }
+          },
+          "required": ["params", "result", "line"],
           "additionalProperties": false,
-          "description": "Sends lines. Two lines for each text: where it is, then the text"
+          "description": "Sends lines. One added text in each line, as JSON"
         },
         "secrets.check": {
           "type": "object",
@@ -1289,20 +1304,9 @@
     },
     "TextSearch": {
       "additionalProperties": false,
-      "properties": { "texts": { "items": { "$ref": "#/$defs/TextToSearch" }, "title": "Texts", "type": "array" } },
+      "properties": { "texts": { "items": { "$ref": "#/$defs/AddedText" }, "title": "Texts", "type": "array" } },
       "required": ["texts"],
       "title": "TextSearch",
-      "type": "object"
-    },
-    "TextToSearch": {
-      "additionalProperties": false,
-      "properties": {
-        "where": { "title": "Where", "type": "string" },
-        "text": { "title": "Text", "type": "string" },
-        "path": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Path" }
-      },
-      "required": ["where", "text", "path"],
-      "title": "TextToSearch",
       "type": "object"
     },
     "ThreadOrder": {

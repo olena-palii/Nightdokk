@@ -1,10 +1,12 @@
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import BinaryIO
 
 from nightdokk.core.container_load import ContainerLoadPort, ContainerReading
 from nightdokk.core.models import WorktreeInfo, WorktreeStatus
 from nightdokk.core.ports import (
+    AddedText,
     BranchAdditions,
     ContainerInfo,
     ExecutionNodePort,
@@ -16,16 +18,16 @@ from nightdokk.core.secret_search import SecretSearchPort
 from nightdokk.core.session_files import SavedAttachment, SessionFilesPort
 from nightdokk.executor.git_messages import BranchHead, Worktree, WorktreeState
 from nightdokk.executor.messages import ContainerState, LoadReading
-from repo_checks.executor_ports import Differs, OtherAnswer, Sent, Table, find_problems, port_names
+from repo_checks.executor_ports import Differs, NotSent, Sent, Table, find_problems, port_names
 
 _CONTAINER = Differs(renamed={"container_id": "container"})
 _SESSION = Differs(renamed={"session_id": "session"})
 _CHECK = Differs(renamed={"check_id": "check"})
 _OWN_FOLDER = Differs(
     renamed={"repo_path": "project"},
-    left_out={"worktrees_root": "project.set_folder told it to the executor"},
+    left_out={"worktrees_root": NotSent(Path | None, "project.set_folder told it to the executor")},
 )
-_NO_FOLDER = OtherAnswer(Path, "The server names the check, not its folder")
+_NO_FOLDER = NotSent(Path, "The server names the check, not its folder")
 _HEAD = Differs(renamed={"head_sha": "head"})
 
 TABLE = Table(
@@ -37,8 +39,11 @@ TABLE = Table(
                 Differs(
                     renamed={"session_id": "owner"},
                     left_out={
-                        "artifacts": "They are those of the owner",
-                        "may_start": "The server decides between container.create and .start",
+                        "artifacts": NotSent(Path, "They are those of the owner"),
+                        "may_start": NotSent(
+                            Callable[[], bool],
+                            "The server decides between container.create and .start",
+                        ),
                     },
                     added={"attempt": "It finds the container again after a lost answer"},
                 ),
@@ -67,6 +72,7 @@ TABLE = Table(
                 "container.read_lines",
                 Differs(
                     renamed={"container_id": "container"},
+                    also_null={"max_bytes": "The output of a running container has no limit"},
                     added={
                         "after": "The server goes on after its last line",
                         "follow": "One message for a running and an ended container",
@@ -75,14 +81,21 @@ TABLE = Table(
             ),
             "check_disk_space_bytes": Sent(
                 "node.check_free_space",
-                Differs(left_out={"path": "The executor knows its own folders"}),
+                Differs(left_out={"path": NotSent(Path, "The executor knows its own folders")}),
             ),
         },
         LimitAskerPort: {
             "ask_limits": Sent(
                 "limits.ask",
-                Differs(left_out={"read_answer": "The server reads the lines"}),
-                OtherAnswer(tuple[LimitReading, ...], "The server reads the lines"),
+                Differs(
+                    left_out={
+                        "read_answer": NotSent(
+                            Callable[[str], tuple[LimitReading, ...] | None],
+                            "The server reads the lines",
+                        )
+                    }
+                ),
+                NotSent(tuple[LimitReading, ...], "The server reads the lines"),
             ),
         },
         ContainerLoadPort: {
@@ -126,6 +139,7 @@ TABLE = Table(
                         "branch_name": "branch",
                     }
                 ),
+                lines="texts",
             ),
             "has_uncommitted_changes": Sent(
                 "workspace.has_uncommitted_changes", Differs(renamed={"clone": "workspace"})
@@ -152,7 +166,7 @@ TABLE = Table(
                     renamed={"session_id": "session", "relative_path": "path"},
                     added={"offset": "A file travels in pieces", "size": "The same"},
                 ),
-                OtherAnswer(BinaryIO, "A file travels in pieces"),
+                NotSent(BinaryIO, "A file travels in pieces"),
             ),
             "save_attachment": Sent(
                 "files.write_attachment",
@@ -160,7 +174,7 @@ TABLE = Table(
                     renamed={"session_id": "session"},
                     added={"offset": "A file travels in pieces"},
                 ),
-                OtherAnswer(SavedAttachment, "The server chooses the id and the name"),
+                NotSent(SavedAttachment, "The server chooses the id and the name"),
             ),
             "remove_attachment": Sent(
                 "files.remove_attachment",
@@ -217,7 +231,11 @@ TABLE = Table(
             }
         ),
         (BranchAdditions, BranchHead): Differs(
-            left_out={"texts": "They travel as lines, because a branch can be large"}
+            left_out={
+                "texts": NotSent(
+                    tuple[AddedText, ...], "They travel as lines, because a branch can be large"
+                )
+            }
         ),
         (WorktreeInfo, Worktree): _HEAD,
         (WorktreeStatus, WorktreeState): _HEAD,
@@ -230,13 +248,36 @@ TABLE = Table(
     },
     stay_out={
         "The server keeps the data": (
+            "ActionRepositoryPort",
+            "AnalyticsRepositoryPort",
+            "ArtifactRepositoryPort",
             "BackupSwitch",
+            "CheckRepositoryPort",
             "DatabaseProbe",
             "DeviceStore",
+            "EventRepositoryPort",
+            "IssueRepositoryPort",
+            "LimitRepositoryPort",
+            "NodeRepositoryPort",
+            "OrchestratorRepositoryPort",
+            "ProjectRepositoryPort",
+            "PullRequestRepositoryPort",
             "RemoteAccessStore",
+            "RequestAnswersRepositoryPort",
+            "RequestChecksRepositoryPort",
+            "RequestCommentsRepositoryPort",
+            "RequestMergesRepositoryPort",
+            "ResourceUsageRepositoryPort",
+            "RetentionRepositoryPort",
             "RunCommentsPort",
+            "RunCopyRepositoryPort",
             "RunPullRequestsPort",
+            "RunRepositoryPort",
+            "SessionRepositoryPort",
+            "SignInRepositoryPort",
+            "SnapshotRepositoryPort",
             "ThemeRepository",
+            "TokenUsageRepositoryPort",
         ),
         "The server does it itself": (
             "AwakeClockPort",

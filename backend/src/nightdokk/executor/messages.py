@@ -13,6 +13,7 @@ from nightdokk.executor.fields import (
     Version,
 )
 from nightdokk.executor.git_messages import (
+    AddedText,
     BaseAnswer,
     BaseOrder,
     BranchFetch,
@@ -333,7 +334,8 @@ METHODS: tuple[Method[Any, Any], ...] = (
         "git.added_by_branch",
         WorkspaceBranch,
         BranchHead,
-        sends="Two lines for each text: where it is, then the text",
+        sends="One added text in each line, as JSON",
+        line=AddedText,
     ),
     Method("secrets.check", Nothing, Availability),
     Method("secrets.find_in_branch", SecretSearch, SecretReport),
