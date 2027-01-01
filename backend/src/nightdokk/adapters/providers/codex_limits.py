@@ -1,6 +1,7 @@
 import json
+from typing import Annotated
 
-from pydantic import AwareDatetime, BaseModel, Field, ValidationError
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
 
 from nightdokk.core.models import LimitWindowKind
 from nightdokk.core.provider_limits import LimitQuestion, LimitReading
@@ -14,44 +15,47 @@ _INPUT = (
     {"method": "account/rateLimits/read", "id": _REQUEST_ID},
 )
 _AGENTS_LIMIT = "codex"
-_FIVE_HOURS = 5 * 60
-_WEEK = 7 * 24 * 60
-_KINDS: dict[int | None, LimitWindowKind] = {_FIVE_HOURS: "5h", _WEEK: "7d"}
-_MONTHLY_PLANS = frozenset({"free", "go"})
+_KINDS: dict[int | None, LimitWindowKind] = {5 * 60: "5h", 7 * 24 * 60: "7d"}
 
 
-class _Window(BaseModel):
+_Seconds = Annotated[AwareDatetime, Field(strict=False)]
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(strict=True)
+
+
+class _Window(_Strict):
     used: float = Field(alias="usedPercent", ge=0, allow_inf_nan=False)
-    resets_at: AwareDatetime | None = Field(default=None, alias="resetsAt")
+    resets_at: _Seconds | None = Field(default=None, alias="resetsAt")
     minutes: int | None = Field(default=None, alias="windowDurationMins")
 
 
-class _Limit(BaseModel):
+class _Limit(_Strict):
     limit_id: str | None = Field(default=None, alias="limitId")
-    plan: str | None = Field(default=None, alias="planType")
     primary: _Window | None = None
     secondary: _Window | None = None
 
 
-class _Limits(BaseModel):
+class _Limits(_Strict):
     main: _Limit | None = Field(default=None, alias="rateLimits")
     by_id: dict[str, _Limit | None] | None = Field(default=None, alias="rateLimitsByLimitId")
 
 
-class _Failure(BaseModel):
+class _Failure(_Strict):
     message: str
 
 
-class _Reply(BaseModel):
-    id: int = Field(strict=True)
+class _Reply(_Strict):
+    id: int
     result: _Limits | None = None
     error: _Failure | None = None
 
 
-def _reading(window: _Window | None, usual: int | None) -> tuple[LimitReading, ...]:
+def _reading(window: _Window | None) -> tuple[LimitReading, ...]:
     if window is None:
         return ()
-    kind = _KINDS.get(usual if window.minutes is None else window.minutes)
+    kind = _KINDS.get(window.minutes)
     if kind is None:
         return ()
     return (LimitReading(kind, max(0.0, 100 - window.used), window.resets_at),)
@@ -77,8 +81,7 @@ def _read_answer(line: str) -> tuple[LimitReading, ...] | None:
     limit = None if reply.result is None else _agents_limit(reply.result)
     if limit is None:
         return ()
-    first, second = (None, None) if limit.plan in _MONTHLY_PLANS else (_FIVE_HOURS, _WEEK)
-    return (*_reading(limit.primary, first), *_reading(limit.secondary, second))
+    return (*_reading(limit.primary), *_reading(limit.secondary))
 
 
 def codex_limit_question(binary: str) -> LimitQuestion:
