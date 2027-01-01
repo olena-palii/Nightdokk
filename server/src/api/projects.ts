@@ -1,5 +1,5 @@
 import { createRoute, type OpenAPIHono, z } from '@hono/zod-openapi';
-import { ProjectNotFoundError, VcsError } from '../core/errors.ts';
+import { NodeUnavailableError, ProjectNotFoundError, VcsError } from '../core/errors.ts';
 import { Id } from '../core/ids.ts';
 import type { WorktreeStatus } from '../core/project.ts';
 import type { ProjectRepositoryPort } from '../core/repositories.ts';
@@ -7,7 +7,7 @@ import { Time } from '../core/time.ts';
 import { ThemeAnswer } from './answers.ts';
 import { newRoutes } from './app.ts';
 import { answer, INVALID_INPUT, named, operation } from './describe.ts';
-import { httpErrors, UNAVAILABLE } from './errors.ts';
+import { httpErrors } from './errors.ts';
 
 export interface ProjectParts {
   readonly projects: Pick<ProjectRepositoryPort, 'getProject' | 'listProjects'>;
@@ -65,7 +65,7 @@ export function projectRoutes({ projects, worktrees }: ProjectParts): OpenAPIHon
       [
         [ProjectNotFoundError, 404],
         [VcsError, 409],
-        [UNAVAILABLE, 503],
+        [NodeUnavailableError, 503],
       ],
       () => worktrees.worktreeStatuses(id),
     );

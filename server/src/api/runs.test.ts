@@ -2,6 +2,7 @@ import path from 'node:path';
 import { expect, it } from 'vitest';
 import { addCounts, type Run } from '../core/runs.ts';
 import { create } from '../core/model.ts';
+import type { RunQueue } from '../core/queueHolds.ts';
 import { QueueHold } from '../core/starts.ts';
 import type { TokenCounts } from '../core/usage.ts';
 import { Database } from '../database/database.ts';
@@ -138,10 +139,12 @@ it('workflow history stays listed after a restart', async () => {
 
   const again = new Database(path.resolve(file ?? ''));
   const after = await listerOf({ ...stored, database: again })();
+  const one = await storedApi(again).ask(`/api/runs/${idOf(2)}`);
   again.close();
 
   expect(idsOf(after)).toEqual([idOf(2), ID]);
   expect(after).toEqual(before);
+  expect(one).toEqual({ status: 200, body: before[0] });
 });
 
 it('a run carries the tags its session was started with', async () => {
@@ -180,18 +183,20 @@ it('each step of a run lists its models and tokens', async () => {
   });
 });
 
-it('the queue shows what holds it on each computer', async () => {
+it('the queue shows what holds it on each computer that answers', async () => {
   const { database } = storedRuns();
-  const { ask, queueHolds } = storedApi(database);
+  const { ask, queueHolds, world } = storedApi(database);
   const second = { id: idOf(2), name: 'second', transport: 'local', capabilities_json: '["cpu"]', status: 'online', created_at: NOW };
   database.run(sql`INSERT INTO nodes ${inserted(second)}`);
   const holdOf = (message: string) => create(QueueHold, { kind: 'disk_full', message });
   queueHolds.mockImplementation((nodeId) => (nodeId === ID ? [holdOf('first')] : [holdOf('second'), holdOf('third')]));
 
-  const { body } = await ask('/api/queue');
+  const shown = async () => ((await ask('/api/queue')).body as RunQueue).holds;
 
-  const shown = { kind: 'disk_full', provider: null, until: null };
-  expect(body).toEqual({ holds: ['first', 'second', 'third'].map((message) => ({ ...shown, message })) });
+  const known = { kind: 'disk_full', provider: null, until: null };
+  expect(await shown()).toEqual(['first', 'second', 'third'].map((message) => ({ ...known, message })));
+  world.down.add(idOf(2));
+  expect(await shown()).toEqual([{ ...known, message: 'first' }]);
 });
 
 it('an empty database has no runs and nothing that holds the queue', async () => {

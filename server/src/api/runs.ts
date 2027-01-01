@@ -1,4 +1,5 @@
 import { createRoute, type OpenAPIHono, z } from '@hono/zod-openapi';
+import type { NodeStates } from '../app/nodes.ts';
 import type { RunActions } from '../app/runs.ts';
 import { NotFoundError } from '../core/errors.ts';
 import { Id } from '../core/ids.ts';
@@ -13,6 +14,7 @@ import { QueueAnswer, RunAnswer } from './runSchemas.ts';
 export interface RunParts {
   readonly runs: { listRuns(query: RunQuery): Run[]; getRun(runId: string): Run };
   readonly nodes: Pick<NodeRepositoryPort, 'listNodes'>;
+  readonly states: Pick<NodeStates, 'isDown'>;
   readonly queue: Pick<RunActions, 'queueHolds'>;
 }
 
@@ -44,7 +46,7 @@ const getQueue = createRoute({
   responses: { 200: answer(QueueAnswer) },
 });
 
-export function runRoutes({ runs, nodes, queue }: RunParts): OpenAPIHono {
+export function runRoutes({ runs, nodes, states, queue }: RunParts): OpenAPIHono {
   const routes = newRoutes();
 
   routes.openapi(listRuns, async (c) => {
@@ -57,7 +59,10 @@ export function runRoutes({ runs, nodes, queue }: RunParts): OpenAPIHono {
     return c.json(await httpErrors([[NotFoundError, 404]], () => runs.getRun(run_id)), 200);
   });
 
-  routes.openapi(getQueue, (c) => c.json({ holds: nodes.listNodes().flatMap(({ id }) => queue.queueHolds(id)) }, 200));
+  routes.openapi(getQueue, (c) => {
+    const answering = nodes.listNodes().filter(({ id }) => !states.isDown(id));
+    return c.json({ holds: answering.flatMap(({ id }) => queue.queueHolds(id)) }, 200);
+  });
 
   return routes;
 }

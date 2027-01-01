@@ -1,6 +1,6 @@
 import { createRoute, type OpenAPIHono, z } from '@hono/zod-openapi';
 import type { SessionActions } from '../app/sessions.ts';
-import { NotFoundError } from '../core/errors.ts';
+import { NodeUnavailableError, NotFoundError } from '../core/errors.ts';
 import { Id } from '../core/ids.ts';
 import type { Log } from '../core/log.ts';
 import type { ArtifactRepositoryPort, SessionRepositoryPort } from '../core/repositories.ts';
@@ -9,7 +9,7 @@ import { ArtifactAnswer, SessionUsage } from './answers.ts';
 import { newRoutes } from './app.ts';
 import { answer, INVALID_INPUT, named, operation, orNull } from './describe.ts';
 import { download } from './download.ts';
-import { httpErrors, UNAVAILABLE } from './errors.ts';
+import { httpErrors } from './errors.ts';
 import { answerOf, SessionAnswer } from './sessionSchemas.ts';
 
 export interface SessionReadingParts {
@@ -75,14 +75,9 @@ const artifactContent = createRoute({
   responses: { 200: { description: 'Successful Response', content: ANY_TYPE }, ...INVALID_INPUT },
 });
 
-const found = <T>(work: () => T | Promise<T>): Promise<T> =>
-  httpErrors(
-    [
-      [NotFoundError, 404],
-      [UNAVAILABLE, 503],
-    ],
-    work,
-  );
+const found = <T>(work: () => T | Promise<T>): Promise<T> => httpErrors([[NotFoundError, 404]], work);
+
+const foundOnNode = <T>(work: () => Promise<T>): Promise<T> => httpErrors([[NodeUnavailableError, 503]], () => found(work));
 
 export function sessionReadingRoutes(parts: SessionReadingParts): OpenAPIHono {
   const { sessions, artifacts, usage, files: folder, log } = parts;
@@ -106,12 +101,12 @@ export function sessionReadingRoutes(parts: SessionReadingParts): OpenAPIHono {
 
   routes.openapi(files, async (c) => {
     const { session_id } = c.req.valid('param');
-    return c.json(await found(() => folder.files(session_id)), 200);
+    return c.json(await foundOnNode(() => folder.files(session_id)), 200);
   });
 
   routes.openapi(previewArchive, async (c) => {
     const { session_id } = c.req.valid('param');
-    return c.json(await found(() => folder.previewArchive(session_id)), 200);
+    return c.json(await foundOnNode(() => folder.previewArchive(session_id)), 200);
   });
 
   routes.openapi(listArtifacts, async (c) => {
@@ -122,7 +117,7 @@ export function sessionReadingRoutes(parts: SessionReadingParts): OpenAPIHono {
 
   routes.openapi(artifactContent, async (c) => {
     const { session_id, artifact_id } = c.req.valid('param');
-    const { artifact, content } = await found(() => folder.openArtifact(session_id, artifact_id));
+    const { artifact, content } = await foundOnNode(() => folder.openArtifact(session_id, artifact_id));
     return download(c, artifact.mime_type, content, log);
   });
 

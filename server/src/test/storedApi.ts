@@ -20,7 +20,7 @@ import { ID } from './samples.ts';
 const notPretended = (name: string) => () => Promise.reject(new Error(`The test did not say what ${name} answers`));
 
 export function storedApi(database: Database) {
-  const world = { signIns: [] as SignIn[] };
+  const world = { signIns: [] as SignIn[], down: new Set<string>() };
   const files = {
     files: vi.fn<SessionReadingParts['files']['files']>(notPretended('files')),
     previewArchive: vi.fn<SessionReadingParts['files']['previewArchive']>(notPretended('previewArchive')),
@@ -48,7 +48,7 @@ export function storedApi(database: Database) {
     routes: [
       catalogRoutes({ nodes, limits: new SqliteLimitRepository(database), signIns: { listSignIns: () => world.signIns } }),
       projectRoutes({ projects: new SqliteProjectRepository(database), worktrees: { worktreeStatuses } }),
-      runRoutes({ runs, nodes, queue: { queueHolds } }),
+      runRoutes({ runs, nodes, states: { isDown: (id) => world.down.has(id) }, queue: { queueHolds } }),
       sessionReadingRoutes({
         sessions: new SqliteSessionRepository(database),
         artifacts: new SqliteArtifactRepository(database),
