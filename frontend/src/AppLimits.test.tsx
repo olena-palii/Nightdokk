@@ -190,7 +190,7 @@ describe('the limits and the node in the product footer', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Show provider limits' }));
     expect(screen.getByText('npm run auth:claude')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Try claude again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again with claude' }));
     await seconds(1);
 
     expect(tried).toEqual(['/api/sign-ins/claude/try-again']);
@@ -206,11 +206,11 @@ describe('the limits and the node in the product footer', () => {
     await open();
     down = '/api/sign-ins/claude/try-again';
     fireEvent.click(screen.getByRole('button', { name: 'Show provider limits' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Try claude again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again with claude' }));
     await seconds(1);
 
     expect(screen.getByRole('alert')).toHaveTextContent('could not be told');
-    expect(screen.getByRole('button', { name: 'Try claude again' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Try again with claude' })).toBeEnabled();
   });
 
   it('shows a stopped Podman at the next look', async () => {

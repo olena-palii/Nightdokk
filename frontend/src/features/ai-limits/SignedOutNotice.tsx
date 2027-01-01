@@ -31,7 +31,7 @@ export function SignedOutNotice({ provider, isTrying, onTryAgain }: SignedOutNot
       <p>Signed out. Its work waits until you sign in:</p>
       <code className="text-style-code">npm run auth:{provider}</code>
       <p>Signed in another way?</p>
-      <Button size="sm" disabled={sending} aria-label={`Try ${provider} again`} onClick={() => void tryAgain()}>
+      <Button size="sm" disabled={sending} aria-label={`Try again with ${provider}`} onClick={() => void tryAgain()}>
         Try again
       </Button>
       {failed && <p role="alert">Nightdokk could not be told. Press the button again.</p>}
