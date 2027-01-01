@@ -111,3 +111,33 @@ def test_only_the_subjects_that_github_does_not_have_are_listed(
     last = _commit(folder, "docs: two")
 
     assert GitPush(Path(GIT)).new_subjects(folder, last) == ["fix: one", "docs: two"]
+
+
+def test_a_replacement_in_the_project_does_not_make_a_foreign_commit_an_own_one(
+    project: tuple[Path, Path], tmp_path: Path
+) -> None:
+    github, folder = project
+    assert _push(project, _commit(folder, "fix: one"))
+    other = tmp_path / "other"
+    _git(tmp_path, "clone", "--quiet", "--branch", BRANCH, str(github), str(other))
+    foreign = _commit(other, "fix: by hand")
+    _git(other, "push", "--quiet", "origin", BRANCH)
+    _git(folder, "fetch", "--quiet", "origin")
+    newest = _commit(folder, "fix: two")
+    _git(folder, "replace", "--graft", newest, foreign)
+
+    assert not _push(project, newest)
+    assert _pushed(github) == foreign
+
+
+def test_a_fetch_after_the_push_keeps_the_subjects_and_a_signature_is_none(
+    project: tuple[Path, Path],
+) -> None:
+    _, folder = project
+    commit = _commit(folder, "fix: one")
+    assert _push(project, commit)
+    _git(folder, "fetch", "--quiet", "origin")
+    assert _git(folder, "rev-parse", f"refs/remotes/origin/{BRANCH}") == commit
+    _git(folder, "config", "log.showSignature", "true")
+
+    assert GitPush(Path(GIT)).new_subjects(folder, commit) == ["fix: one"]

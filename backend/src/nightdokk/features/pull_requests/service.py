@@ -6,7 +6,7 @@ from pathlib import Path
 from threading import Event
 from uuid import UUID
 
-from nightdokk.core.ports import ClockPort
+from nightdokk.core.ports import ClockPort, VcsError
 from nightdokk.core.pull_requests import (
     BranchPush,
     GitHubPort,
@@ -79,9 +79,10 @@ class PullRequests:
         self._try_at[_key(publication)] = self._clock.now() + _TRY_AGAIN
         try:
             self._publish(publication, is_stopped)
-        except RemoteError as exc:
+        except (RemoteError, VcsError) as exc:
+            problem = exc.problem if isinstance(exc, RemoteError) else RemoteProblem.LOCAL_GIT
             if not is_stopped():
-                self._repository.save_problem(publication.run_id, exc.problem, str(exc))
+                self._repository.save_problem(publication.run_id, problem, str(exc))
         except Exception:
             _logger.exception("The pull request of run %s was not changed", publication.run_id)
 
@@ -90,22 +91,32 @@ class PullRequests:
         if remote is None:
             raise RemoteError(RemoteProblem.NO_GITHUB, "The project has no address on GitHub")
         found = self._remotes.github.find(remote, publication.branch, is_stopped)
+        if found is None and publication.url is not None:
+            message = f"{publication.url} is not a pull request of {remote.owner}/{remote.name}"
+            raise RemoteError(RemoteProblem.ELSEWHERE, message)
         if publication.cancelled and found is not None and found.state not in _ENDED:
             found = self._remotes.github.close(remote, found.number, is_stopped)
         if publication.cancelled or (found is not None and found.state in _ENDED):
             self._repository.save_ended(publication.run_id, found)
             return
+        if not self._is_current(publication):
+            return
         self._push(publication, remote, is_stopped)
         if found is None:
+            if not self._is_current(publication):
+                return
             found = self._open(publication, remote, is_stopped)
         self._repository.save_published(publication, found)
+
+    def _is_current(self, publication: Publication) -> bool:
+        return publication in self._repository.unfinished()
 
     def _push(
         self, publication: Publication, remote: GitHubRepository, is_stopped: IsStopped
     ) -> None:
         folder, branch, commit = publication.folder, publication.branch, publication.commit
         if not self._remotes.git.push(BranchPush(folder, remote.url, branch, commit), is_stopped):
-            message = f"The branch {branch} on GitHub has a commit that is not from this run"
+            message = f"The branch {branch} on GitHub has a commit that the newest work lacks"
             raise RemoteError(RemoteProblem.BRANCH_MOVED, message)
 
     def _open(

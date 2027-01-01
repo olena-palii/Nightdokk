@@ -122,6 +122,7 @@ def test_opening_sends_the_branch_and_the_text_and_closing_names_the_number() ->
     [
         "https://github.com/someone/project.git",
         "https://github.com/someone/project",
+        "https://someone@github.com/someone/project.git",
         "git@github.com:someone/project.git",
         "ssh://git@github.com/someone/project.git",
     ],

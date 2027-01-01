@@ -11,3 +11,4 @@ class Publication:
     folder: Path
     base: str
     cancelled: bool
+    url: str | None
