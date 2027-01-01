@@ -2,7 +2,7 @@ const SOURCE = 'backend/src/nightdokk/';
 const TESTS = 'backend/tests/';
 
 const RUN_MODULES = 'orchestrator_runner|queue_gate|run_starts|runs|run_profiles|check_logs|run_remarks|repeated_looks';
-const PODMAN_AND_GIT = 'podman\\w*|git\\w*|agent_files/.*|vcs|push|egress_proxy|host|disk_space|code_repository|remote_errors';
+const PODMAN_AND_GIT = 'podman\\w*|git\\w*|agent_files/.*|vcs|push|egress_proxy|host|disk_space|manifests|code_repository|remote_errors';
 
 const PLAN = [
   ['F2', 'core/(models|ports)', 'test_models|test_event_payloads|properties/test_core_models'],
@@ -12,7 +12,7 @@ const PLAN = [
     'test_sqlite_(database|sessions)|test_schema|test_migration_backup|test_known_database',
   ],
   ['F4', 'api/(errors|routes)|api_schema', 'test_health_api'],
-  ['N1', 'bootstrap|server|__main__|__init__', 'test_graceful_stop|test_server_stop|test_instances|test_background'],
+  ['N1', 'bootstrap|server|__main__|__init__', 'test_graceful_stop|test_server(_stop)?|test_instances|test_background'],
   ['A', 'core/.*', 'properties/test_core_.*|test_session_rules|test_state_machine|test_flags|test_forbidden_phrases|test_egress_policy'],
   ['B', 'adapters/providers/.*', 'properties/test_adapters_providers_.*|test_providers|test_learned_reset'],
   [
