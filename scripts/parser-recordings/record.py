@@ -5,11 +5,17 @@ from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
 
+from nightdokk.adapters.providers.antigravity import AntigravityProvider
 from nightdokk.adapters.providers.claude import ClaudeProvider
+from nightdokk.adapters.providers.codex import CodexProvider
+from nightdokk.core.ports import ProviderPort
+from nightdokk.core.provider_limits import LimitQuestion
 
 FOLDER = Path(__file__).parent
 FIXTURES = FOLDER.parents[1] / "backend" / "tests" / "fixtures" / "providers"
 CLAUDE = ClaudeProvider("claude")
+CODEX = CodexProvider("codex")
+ANTIGRAVITY = AntigravityProvider("agy")
 
 
 def _time(value: object) -> str:
@@ -18,21 +24,28 @@ def _time(value: object) -> str:
     return value.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
-def _events(line: str) -> object:
-    return [asdict(event) for event in CLAUDE.parse_stream_line(line)]
+def _events(provider: ProviderPort) -> Callable[[str], object]:
+    return lambda line: [asdict(event) for event in provider.parse_stream_line(line)]
 
 
-def _limits(line: str) -> object:
-    try:
-        readings = CLAUDE.limit_question().read_answer(line)
-    except RuntimeError as error:
-        return {"error": str(error)}
-    return None if readings is None else [asdict(reading) for reading in readings]
+def _limits(question: LimitQuestion) -> Callable[[str], object]:
+    def read(line: str) -> object:
+        try:
+            readings = question.read_answer(line)
+        except RuntimeError as error:
+            return {"error": str(error)}
+        return None if readings is None else [asdict(reading) for reading in readings]
+
+    return read
 
 
 PARSERS: dict[str, tuple[Callable[[str], object], str | None]] = {
-    "claude": (_events, "claude"),
-    "claude-limits": (_limits, None),
+    "claude": (_events(CLAUDE), "claude"),
+    "claude-limits": (_limits(CLAUDE.limit_question()), None),
+    "codex": (_events(CODEX), "codex"),
+    "codex-limits": (_limits(CODEX.limit_question()), None),
+    "antigravity": (_events(ANTIGRAVITY), "antigravity"),
+    "antigravity-limits": (_limits(ANTIGRAVITY.limit_question()), None),
 }
 
 

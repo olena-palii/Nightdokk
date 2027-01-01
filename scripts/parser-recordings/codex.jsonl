@@ -1,0 +1,181 @@
+{"fixture": "codex/failed-command.jsonl", "parser": "codex"}
+{"line": "{\"type\":\"thread.started\",\"thread_id\":\"01a29813-f900-7382-a1d8-9e82c3b61162\"}", "result": [{"session_id": "01a29813-f900-7382-a1d8-9e82c3b61162", "kind": "session_id"}]}
+{"line": "{\"type\":\"turn.started\"}", "result": []}
+{"line": "{\"type\":\"item.completed\",\"item\":{\"id\":\"item_0\",\"type\":\"agent_message\",\"text\":\"I\u2019ll create `made.txt`, then run `exit 3`.\",\"phase\":\"commentary\"}}", "result": []}
+{"line": "{\"type\":\"item.started\",\"item\":{\"id\":\"item_1\",\"type\":\"command_execution\",\"command\":\"/bin/zsh -lc 'printf made > made.txt && exit 3'\",\"aggregated_output\":\"\",\"exit_code\":null,\"status\":\"in_progress\"}}", "result": [{"name": "command_execution", "running": true, "kind": "tool_call"}]}
+{"line": "{\"type\":\"item.completed\",\"item\":{\"id\":\"item_1\",\"type\":\"command_execution\",\"command\":\"/bin/zsh -lc 'printf made > made.txt && exit 3'\",\"aggregated_output\":\"\",\"exit_code\":3,\"status\":\"failed\"}}", "result": [{"count": 1, "kind": "tool_result"}]}
+{"line": "{\"type\":\"item.completed\",\"item\":{\"id\":\"item_2\",\"type\":\"agent_message\",\"text\":\"done\",\"phase\":\"final_answer\"}}", "result": []}
+{"line": "{\"type\":\"turn.completed\",\"usage\":{\"input_tokens\":24791,\"cached_input_tokens\":21811,\"cache_write_input_tokens\":0,\"output_tokens\":55,\"reasoning_output_tokens\":0}}", "result": [{"model": null, "counts": {"input_tokens": 24791, "output_tokens": 55, "cache_read_tokens": 21811, "cache_write_tokens": 0}, "total_of": "", "kind": "token_usage"}, {"kind": "completed"}]}
+{"fixture": "codex/reconnected.jsonl", "parser": "codex"}
+{"line": "{\"type\":\"thread.started\",\"thread_id\":\"01a2cdf0-e5ea-7ed2-93d4-e060aca83e7d\"}", "result": [{"session_id": "01a2cdf0-e5ea-7ed2-93d4-e060aca83e7d", "kind": "session_id"}]}
+{"line": "{\"type\":\"turn.started\"}", "result": []}
+{"line": "{\"type\":\"error\",\"message\":\"Reconnecting... 2/5 (stream disconnected before completion: URL error: Proxy connection failed: HTTP CONNECT failed with status 502)\"}", "result": [{"shape": "error reconnecting", "kind": "warning"}, {"message": "Reconnecting... 2/5 (stream disconnected before completion: URL error: Proxy connection failed: HTTP CONNECT failed with status 502)", "kind": "reconnecting"}]}
+{"line": "{\"type\":\"error\",\"message\":\"Reconnecting... 3/5 (stream disconnected before completion: URL error: Proxy connection failed: HTTP CONNECT failed with status 502)\"}", "result": [{"shape": "error reconnecting", "kind": "warning"}, {"message": "Reconnecting... 3/5 (stream disconnected before completion: URL error: Proxy connection failed: HTTP CONNECT failed with status 502)", "kind": "reconnecting"}]}
+{"line": "{\"type\":\"error\",\"message\":\"Reconnecting... 4/5 (stream disconnected before completion: URL error: Proxy connection failed: HTTP CONNECT failed with status 502)\"}", "result": [{"shape": "error reconnecting", "kind": "warning"}, {"message": "Reconnecting... 4/5 (stream disconnected before completion: URL error: Proxy connection failed: HTTP CONNECT failed with status 502)", "kind": "reconnecting"}]}
+{"line": "{\"type\":\"error\",\"message\":\"Reconnecting... 5/5 (stream disconnected before completion: URL error: Proxy connection failed: HTTP CONNECT failed with status 502)\"}", "result": [{"shape": "error reconnecting", "kind": "warning"}, {"message": "Reconnecting... 5/5 (stream disconnected before completion: URL error: Proxy connection failed: HTTP CONNECT failed with status 502)", "kind": "reconnecting"}]}
+{"line": "{\"type\":\"item.completed\",\"item\":{\"id\":\"item_0\",\"type\":\"error\",\"message\":\"Falling back from WebSockets to HTTPS transport. stream disconnected before completion: URL error: Proxy connection failed: HTTP CONNECT failed with status 502\"}}", "result": [{"shape": "item.completed/error", "kind": "warning"}]}
+{"line": "{\"type\":\"error\",\"message\":\"Reconnecting... waiting for network (Connection failed: error sending request)\"}", "result": [{"shape": "error reconnecting", "kind": "warning"}, {"message": "Reconnecting... waiting for network (Connection failed: error sending request)", "kind": "reconnecting"}]}
+{"line": "{\"type\":\"error\",\"message\":\"Reconnecting... waiting for network (Connection failed: error sending request)\"}", "result": [{"shape": "error reconnecting", "kind": "warning"}, {"message": "Reconnecting... waiting for network (Connection failed: error sending request)", "kind": "reconnecting"}]}
+{"line": "{\"type\":\"error\",\"message\":\"Reconnecting... waiting for network (Connection failed: error sending request)\"}", "result": [{"shape": "error reconnecting", "kind": "warning"}, {"message": "Reconnecting... waiting for network (Connection failed: error sending request)", "kind": "reconnecting"}]}
+{"line": "{\"type\":\"error\",\"message\":\"Reconnecting... waiting for network (Connection failed: error sending request)\"}", "result": [{"shape": "error reconnecting", "kind": "warning"}, {"message": "Reconnecting... waiting for network (Connection failed: error sending request)", "kind": "reconnecting"}]}
+{"line": "{\"type\":\"item.completed\",\"item\":{\"id\":\"item_1\",\"type\":\"agent_message\",\"text\":\"first half second half\"}}", "result": []}
+{"line": "{\"type\":\"turn.completed\",\"usage\":{\"input_tokens\":10,\"cached_input_tokens\":0,\"cache_write_input_tokens\":0,\"output_tokens\":5,\"reasoning_output_tokens\":0}}", "result": [{"model": null, "counts": {"input_tokens": 10, "output_tokens": 5, "cache_read_tokens": 0, "cache_write_tokens": 0}, "total_of": "", "kind": "token_usage"}, {"kind": "completed"}]}
+{"fixture": "codex/run.jsonl", "parser": "codex"}
+{"line": "Reading additional input from stdin...", "result": []}
+{"line": "{\"type\":\"thread.started\",\"thread_id\":\"01a29813-5f56-79e3-84d8-56acc57311b7\"}", "result": [{"session_id": "01a29813-5f56-79e3-84d8-56acc57311b7", "kind": "session_id"}]}
+{"line": "{\"type\":\"turn.started\"}", "result": []}
+{"line": "{\"type\":\"item.completed\",\"item\":{\"id\":\"item_0\",\"type\":\"agent_message\",\"text\":\"I\u2019ll read `note.txt` and then run `echo hello`.\",\"phase\":\"commentary\"}}", "result": []}
+{"line": "{\"type\":\"item.started\",\"item\":{\"id\":\"item_1\",\"type\":\"command_execution\",\"command\":\"/bin/zsh -lc 'cat note.txt && echo hello'\",\"aggregated_output\":\"\",\"exit_code\":null,\"status\":\"in_progress\"}}", "result": [{"name": "command_execution", "running": true, "kind": "tool_call"}]}
+{"line": "{\"type\":\"item.completed\",\"item\":{\"id\":\"item_1\",\"type\":\"command_execution\",\"command\":\"/bin/zsh -lc 'cat note.txt && echo hello'\",\"aggregated_output\":\"hello\\nhello\\n\",\"exit_code\":0,\"status\":\"completed\"}}", "result": [{"count": 1, "kind": "tool_result"}]}
+{"line": "{\"type\":\"item.completed\",\"item\":{\"id\":\"item_2\",\"type\":\"agent_message\",\"text\":\"done\",\"phase\":\"final_answer\"}}", "result": []}
+{"line": "{\"type\":\"turn.completed\",\"usage\":{\"input_tokens\":24324,\"cached_input_tokens\":21578,\"cache_write_input_tokens\":0,\"output_tokens\":52,\"reasoning_output_tokens\":0}}", "result": [{"model": null, "counts": {"input_tokens": 24324, "output_tokens": 52, "cache_read_tokens": 21578, "cache_write_tokens": 0}, "total_of": "", "kind": "token_usage"}, {"kind": "completed"}]}
+{"fixture": "codex/search-and-edit.jsonl", "parser": "codex"}
+{"line": "{\"type\":\"thread.started\",\"thread_id\":\"01a29815-010f-7c01-b717-1a071c134839\"}", "result": [{"session_id": "01a29815-010f-7c01-b717-1a071c134839", "kind": "session_id"}]}
+{"line": "{\"type\":\"turn.started\"}", "result": []}
+{"line": "{\"type\":\"item.completed\",\"item\":{\"id\":\"item_0\",\"type\":\"agent_message\",\"text\":\"I\u2019ll check for a task list tool, then search the web and create `made.txt` with the file editor.\",\"phase\":\"commentary\"}}", "result": []}
+{"line": "{\"type\":\"item.started\",\"item\":{\"id\":\"item_1\",\"type\":\"web_search\",\"call_id\":\"exec-3d734943-1738-4168-bac1-8b8870d57aff\",\"query\":\"\",\"action\":{\"type\":\"other\"}}}", "result": [{"name": "web_search", "running": true, "kind": "tool_call"}]}
+{"line": "{\"type\":\"item.completed\",\"item\":{\"id\":\"item_1\",\"type\":\"web_search\",\"call_id\":\"exec-3d734943-1738-4168-bac1-8b8870d57aff\",\"query\":\"python 3.14 release date\",\"action\":{\"type\":\"search\",\"query\":\"python 3.14 release date\"},\"results\":[{\"type\":\"text_result\",\"snippet\":\"(removed)\"}]}}", "result": [{"count": 1, "kind": "tool_result"}]}
+{"line": "{\"type\":\"item.started\",\"item\":{\"id\":\"item_2\",\"type\":\"file_change\",\"changes\":[{\"path\":\"/workspace/made.txt\",\"kind\":\"add\"}],\"status\":\"in_progress\"}}", "result": [{"name": "file_change", "running": true, "kind": "tool_call"}]}
+{"line": "{\"type\":\"item.completed\",\"item\":{\"id\":\"item_2\",\"type\":\"file_change\",\"changes\":[{\"path\":\"/workspace/made.txt\",\"kind\":\"add\"}],\"status\":\"completed\"}}", "result": [{"count": 1, "kind": "tool_result"}]}
+{"line": "{\"type\":\"item.completed\",\"item\":{\"id\":\"item_3\",\"type\":\"agent_message\",\"text\":\"done\",\"phase\":\"final_answer\"}}", "result": []}
+{"line": "{\"type\":\"turn.completed\",\"usage\":{\"input_tokens\":76323,\"cached_input_tokens\":72754,\"cache_write_input_tokens\":0,\"output_tokens\":222,\"reasoning_output_tokens\":0}}", "result": [{"model": null, "counts": {"input_tokens": 76323, "output_tokens": 222, "cache_read_tokens": 72754, "cache_write_tokens": 0}, "total_of": "", "kind": "token_usage"}, {"kind": "completed"}]}
+{"fixture": "codex/unsupported-model.jsonl", "parser": "codex"}
+{"line": "{\"type\":\"thread.started\",\"thread_id\":\"01a29814-2097-75c2-9613-344b6c4f1c57\"}", "result": [{"session_id": "01a29814-2097-75c2-9613-344b6c4f1c57", "kind": "session_id"}]}
+{"line": "{\"type\":\"item.completed\",\"item\":{\"id\":\"item_0\",\"type\":\"error\",\"message\":\"Model metadata for `no-such-model` not found. Defaulting to fallback metadata; this can degrade performance and cause issues.\"}}", "result": [{"shape": "item.completed/error", "kind": "warning"}]}
+{"line": "{\"type\":\"turn.started\"}", "result": []}
+{"line": "{\"type\":\"error\",\"message\":\"The 'no-such-model' model is not supported when using Codex with a ChatGPT account.\"}", "result": [{"message": "The 'no-such-model' model is not supported when using Codex with a ChatGPT account.", "kind": "error"}]}
+{"line": "{\"type\":\"turn.failed\",\"error\":{\"message\":\"The 'no-such-model' model is not supported when using Codex with a ChatGPT account.\"}}", "result": [{"message": "The 'no-such-model' model is not supported when using Codex with a ChatGPT account.", "kind": "error"}]}
+{"fixture": "codex.lines.json", "parser": "codex"}
+{"line": "{\"type\": \"thread.started\", \"thread_id\": \"thread-1\"}", "result": [{"session_id": "thread-1", "kind": "session_id"}]}
+{"line": "{\"type\": \"thread.started\"}", "result": [{"shape": "thread.started", "kind": "warning"}]}
+{"line": "{\"type\": \"thread.started\", \"thread_id\": \"\"}", "result": [{"session_id": "", "kind": "session_id"}]}
+{"line": "{\"type\": \"thread.started\", \"thread_id\": 1}", "result": [{"shape": "thread.started", "kind": "warning"}]}
+{"line": "{\"type\": \"turn.started\"}", "result": []}
+{"line": "{\"type\": \"turn.started\", \"message\": 5}", "result": [{"shape": "turn.started", "kind": "warning"}]}
+{"line": "{\"type\": \"turn.started\", \"item\": {}}", "result": [{"shape": "turn.started", "kind": "warning"}]}
+{"line": "{\"type\": \"turn.started\", \"usage\": null, \"error\": null}", "result": []}
+{"line": "{\"type\": \"item.started\", \"item\": {\"type\": \"command_execution\"}}", "result": [{"name": "command_execution", "running": true, "kind": "tool_call"}]}
+{"line": "{\"type\": \"item.started\", \"item\": {\"type\": \"mcp_tool_call\"}}", "result": [{"name": "mcp_tool_call", "running": true, "kind": "tool_call"}]}
+{"line": "{\"type\": \"item.started\", \"item\": {\"type\": \"file_change\"}}", "result": [{"name": "file_change", "running": true, "kind": "tool_call"}]}
+{"line": "{\"type\": \"item.started\", \"item\": {\"type\": \"web_search\"}}", "result": [{"name": "web_search", "running": true, "kind": "tool_call"}]}
+{"line": "{\"type\": \"item.started\", \"item\": {\"type\": \"agent_message\"}}", "result": []}
+{"line": "{\"type\": \"item.started\", \"item\": {\"type\": \"reasoning\"}}", "result": []}
+{"line": "{\"type\": \"item.started\", \"item\": {\"type\": \"collab_tool_call\"}}", "result": []}
+{"line": "{\"type\": \"item.started\", \"item\": {\"type\": \"todo_list\"}}", "result": []}
+{"line": "{\"type\": \"item.started\", \"item\": {\"type\": \"error\"}}", "result": [{"shape": "item.started/error", "kind": "warning"}]}
+{"line": "{\"type\": \"item.started\", \"item\": {\"type\": \"hologram\"}}", "result": [{"shape": "item.started/hologram", "kind": "warning"}]}
+{"line": "{\"type\": \"item.started\", \"item\": {\"type\": \"not a tag\"}}", "result": [{"shape": "item.started", "kind": "warning"}]}
+{"line": "{\"type\": \"item.started\"}", "result": [{"shape": "item.started", "kind": "warning"}]}
+{"line": "{\"type\": \"item.started\", \"item\": null}", "result": [{"shape": "item.started", "kind": "warning"}]}
+{"line": "{\"type\": \"item.started\", \"item\": {\"type\": 1}}", "result": [{"shape": "item.started", "kind": "warning"}]}
+{"line": "{\"type\": \"item.updated\", \"item\": {\"type\": \"command_execution\"}}", "result": []}
+{"line": "{\"type\": \"item.updated\", \"item\": {\"type\": \"mcp_tool_call\"}}", "result": []}
+{"line": "{\"type\": \"item.updated\", \"item\": {\"type\": \"file_change\"}}", "result": []}
+{"line": "{\"type\": \"item.updated\", \"item\": {\"type\": \"web_search\"}}", "result": []}
+{"line": "{\"type\": \"item.updated\", \"item\": {\"type\": \"agent_message\"}}", "result": []}
+{"line": "{\"type\": \"item.updated\", \"item\": {\"type\": \"reasoning\"}}", "result": []}
+{"line": "{\"type\": \"item.updated\", \"item\": {\"type\": \"collab_tool_call\"}}", "result": []}
+{"line": "{\"type\": \"item.updated\", \"item\": {\"type\": \"todo_list\"}}", "result": []}
+{"line": "{\"type\": \"item.updated\", \"item\": {\"type\": \"error\"}}", "result": [{"shape": "item.updated/error", "kind": "warning"}]}
+{"line": "{\"type\": \"item.updated\", \"item\": {\"type\": \"hologram\"}}", "result": [{"shape": "item.updated/hologram", "kind": "warning"}]}
+{"line": "{\"type\": \"item.updated\", \"item\": {\"type\": \"not a tag\"}}", "result": [{"shape": "item.updated", "kind": "warning"}]}
+{"line": "{\"type\": \"item.updated\"}", "result": [{"shape": "item.updated", "kind": "warning"}]}
+{"line": "{\"type\": \"item.updated\", \"item\": null}", "result": [{"shape": "item.updated", "kind": "warning"}]}
+{"line": "{\"type\": \"item.updated\", \"item\": {\"type\": 1}}", "result": [{"shape": "item.updated", "kind": "warning"}]}
+{"line": "{\"type\": \"item.completed\", \"item\": {\"type\": \"command_execution\"}}", "result": [{"count": 1, "kind": "tool_result"}]}
+{"line": "{\"type\": \"item.completed\", \"item\": {\"type\": \"mcp_tool_call\"}}", "result": [{"count": 1, "kind": "tool_result"}]}
+{"line": "{\"type\": \"item.completed\", \"item\": {\"type\": \"file_change\"}}", "result": [{"count": 1, "kind": "tool_result"}]}
+{"line": "{\"type\": \"item.completed\", \"item\": {\"type\": \"web_search\"}}", "result": [{"count": 1, "kind": "tool_result"}]}
+{"line": "{\"type\": \"item.completed\", \"item\": {\"type\": \"agent_message\"}}", "result": []}
+{"line": "{\"type\": \"item.completed\", \"item\": {\"type\": \"reasoning\"}}", "result": []}
+{"line": "{\"type\": \"item.completed\", \"item\": {\"type\": \"collab_tool_call\"}}", "result": []}
+{"line": "{\"type\": \"item.completed\", \"item\": {\"type\": \"todo_list\"}}", "result": []}
+{"line": "{\"type\": \"item.completed\", \"item\": {\"type\": \"error\"}}", "result": [{"shape": "item.completed/error", "kind": "warning"}]}
+{"line": "{\"type\": \"item.completed\", \"item\": {\"type\": \"hologram\"}}", "result": [{"shape": "item.completed/hologram", "kind": "warning"}]}
+{"line": "{\"type\": \"item.completed\", \"item\": {\"type\": \"not a tag\"}}", "result": [{"shape": "item.completed", "kind": "warning"}]}
+{"line": "{\"type\": \"item.completed\"}", "result": [{"shape": "item.completed", "kind": "warning"}]}
+{"line": "{\"type\": \"item.completed\", \"item\": null}", "result": [{"shape": "item.completed", "kind": "warning"}]}
+{"line": "{\"type\": \"item.completed\", \"item\": {\"type\": 1}}", "result": [{"shape": "item.completed", "kind": "warning"}]}
+{"line": "{\"type\": \"item.other\", \"item\": {\"type\": \"reasoning\"}}", "result": [{"shape": "item.other/reasoning", "kind": "warning"}]}
+{"line": "{\"type\": \"turn.completed\", \"usage\": {\"input_tokens\": 100, \"cached_input_tokens\": 50, \"output_tokens\": 20}}", "result": [{"model": null, "counts": {"input_tokens": 100, "output_tokens": 20, "cache_read_tokens": 50, "cache_write_tokens": 0}, "total_of": "", "kind": "token_usage"}, {"kind": "completed"}]}
+{"line": "{\"type\": \"turn.completed\", \"usage\": {\"input_tokens\": 100, \"cached_input_tokens\": 50, \"output_tokens\": 20, \"cache_write_input_tokens\": 7}}", "result": [{"model": null, "counts": {"input_tokens": 100, "output_tokens": 20, "cache_read_tokens": 50, "cache_write_tokens": 7}, "total_of": "", "kind": "token_usage"}, {"kind": "completed"}]}
+{"line": "{\"type\": \"turn.completed\", \"usage\": {\"input_tokens\": 100, \"cached_input_tokens\": 50, \"output_tokens\": 20, \"cache_write_input_tokens\": null}}", "result": [{"shape": "turn.completed", "kind": "warning"}]}
+{"line": "{\"type\": \"turn.completed\", \"usage\": {\"input_tokens\": -1, \"cached_input_tokens\": 50, \"output_tokens\": 20}}", "result": [{"shape": "turn.completed", "kind": "warning"}]}
+{"line": "{\"type\": \"turn.completed\", \"usage\": {\"input_tokens\": \"100\", \"cached_input_tokens\": 50, \"output_tokens\": 20}}", "result": [{"shape": "turn.completed", "kind": "warning"}]}
+{"line": "{\"type\": \"turn.completed\", \"usage\": {\"input_tokens\": true, \"cached_input_tokens\": 50, \"output_tokens\": 20}}", "result": [{"shape": "turn.completed", "kind": "warning"}]}
+{"line": "{\"type\": \"turn.completed\", \"usage\": {\"input_tokens\": 1.5, \"cached_input_tokens\": 50, \"output_tokens\": 20}}", "result": [{"shape": "turn.completed", "kind": "warning"}]}
+{"line": "{\"type\": \"turn.completed\", \"usage\": {\"input_tokens\": 1, \"output_tokens\": 1}}", "result": [{"shape": "turn.completed", "kind": "warning"}]}
+{"line": "{\"type\": \"turn.completed\", \"usage\": {}}", "result": [{"shape": "turn.completed", "kind": "warning"}]}
+{"line": "{\"type\": \"turn.completed\"}", "result": [{"shape": "turn.completed", "kind": "warning"}]}
+{"line": "{\"type\": \"turn.completed\", \"usage\": {\"input_tokens\": 100, \"cached_input_tokens\": 50, \"output_tokens\": 20}, \"item\": {\"type\": \"x\"}}", "result": [{"model": null, "counts": {"input_tokens": 100, "output_tokens": 20, "cache_read_tokens": 50, "cache_write_tokens": 0}, "total_of": "", "kind": "token_usage"}, {"kind": "completed"}]}
+{"line": "{\"type\": \"turn.failed\"}", "result": [{"shape": "turn.failed", "kind": "warning"}]}
+{"line": "{\"type\": \"turn.failed\", \"error\": {}}", "result": [{"shape": "turn.failed", "kind": "warning"}]}
+{"line": "{\"type\": \"turn.failed\", \"error\": \"x\"}", "result": [{"shape": "turn.failed", "kind": "warning"}]}
+{"line": "{\"type\": \"turn.failed\", \"message\": \"x\"}", "result": [{"shape": "turn.failed", "kind": "warning"}]}
+{"line": "{\"type\": \"error\"}", "result": [{"shape": "error", "kind": "warning"}]}
+{"line": "{\"type\": \"error\", \"message\": null}", "result": [{"shape": "error", "kind": "warning"}]}
+{"line": "{\"type\": \"error\", \"error\": {\"message\": \"x\"}}", "result": [{"shape": "error", "kind": "warning"}]}
+{"line": "{\"type\": \"error\", \"message\": \"\"}", "result": [{"message": "", "kind": "error"}]}
+{"line": "{\"type\": \"turn.failed\", \"error\": {\"message\": \"\"}}", "result": [{"message": "", "kind": "error"}]}
+{"line": "{\"type\": \"error\", \"message\": \"connection closed\"}", "result": [{"message": "connection closed", "kind": "error"}]}
+{"line": "{\"type\": \"turn.failed\", \"error\": {\"message\": \"connection closed\"}}", "result": [{"message": "connection closed", "kind": "error"}]}
+{"line": "{\"type\": \"error\", \"message\": \"You\\u2019ve hit your usage limit. Upgrade to Pro, or try again at 3:05 PM.\"}", "result": [{"resets_at": null, "window": null, "overloaded": false, "kind": "rate_limit"}]}
+{"line": "{\"type\": \"turn.failed\", \"error\": {\"message\": \"You\\u2019ve hit your usage limit. Upgrade to Pro, or try again at 3:05 PM.\"}}", "result": [{"resets_at": null, "window": null, "overloaded": false, "kind": "rate_limit"}]}
+{"line": "{\"type\": \"error\", \"message\": \"You've hit your usage limit.\"}", "result": [{"resets_at": null, "window": null, "overloaded": false, "kind": "rate_limit"}]}
+{"line": "{\"type\": \"turn.failed\", \"error\": {\"message\": \"You've hit your usage limit.\"}}", "result": [{"resets_at": null, "window": null, "overloaded": false, "kind": "rate_limit"}]}
+{"line": "{\"type\": \"error\", \"message\": \"you've hit your usage limit\"}", "result": [{"message": "you've hit your usage limit", "kind": "error"}]}
+{"line": "{\"type\": \"turn.failed\", \"error\": {\"message\": \"you've hit your usage limit\"}}", "result": [{"message": "you've hit your usage limit", "kind": "error"}]}
+{"line": "{\"type\": \"error\", \"message\": \" You've hit your usage limit\"}", "result": [{"message": " You've hit your usage limit", "kind": "error"}]}
+{"line": "{\"type\": \"turn.failed\", \"error\": {\"message\": \" You've hit your usage limit\"}}", "result": [{"message": " You've hit your usage limit", "kind": "error"}]}
+{"line": "{\"type\": \"error\", \"message\": \"Selected model is at capacity. Please try a different model.\"}", "result": [{"resets_at": null, "window": null, "overloaded": true, "kind": "rate_limit"}]}
+{"line": "{\"type\": \"turn.failed\", \"error\": {\"message\": \"Selected model is at capacity. Please try a different model.\"}}", "result": [{"resets_at": null, "window": null, "overloaded": true, "kind": "rate_limit"}]}
+{"line": "{\"type\": \"error\", \"message\": \"exceeded retry limit, last status: 429 Too Many Requests, request id: 1\"}", "result": [{"resets_at": null, "window": null, "overloaded": true, "kind": "rate_limit"}]}
+{"line": "{\"type\": \"turn.failed\", \"error\": {\"message\": \"exceeded retry limit, last status: 429 Too Many Requests, request id: 1\"}}", "result": [{"resets_at": null, "window": null, "overloaded": true, "kind": "rate_limit"}]}
+{"line": "{\"type\": \"error\", \"message\": \"exceeded retry limit, last status: 500\"}", "result": [{"message": "exceeded retry limit, last status: 500", "kind": "error"}]}
+{"line": "{\"type\": \"turn.failed\", \"error\": {\"message\": \"exceeded retry limit, last status: 500\"}}", "result": [{"message": "exceeded retry limit, last status: 500", "kind": "error"}]}
+{"line": "{\"type\": \"error\", \"message\": \"Your workspace is out of credits.\"}", "result": [{"message": "Your workspace is out of credits.", "kind": "error"}]}
+{"line": "{\"type\": \"turn.failed\", \"error\": {\"message\": \"Your workspace is out of credits.\"}}", "result": [{"message": "Your workspace is out of credits.", "kind": "error"}]}
+{"line": "{\"type\": \"error\", \"message\": \"no rollout found for thread id 0199\"}", "result": [{"message": "no rollout found for thread id 0199", "kind": "conversation_lost"}]}
+{"line": "{\"type\": \"turn.failed\", \"error\": {\"message\": \"no rollout found for thread id 0199\"}}", "result": [{"message": "no rollout found for thread id 0199", "kind": "conversation_lost"}]}
+{"line": "{\"type\": \"error\", \"message\": \"Error: no rollout found for conversation id 0199\"}", "result": [{"message": "Error: no rollout found for conversation id 0199", "kind": "conversation_lost"}]}
+{"line": "{\"type\": \"turn.failed\", \"error\": {\"message\": \"Error: no rollout found for conversation id 0199\"}}", "result": [{"message": "Error: no rollout found for conversation id 0199", "kind": "conversation_lost"}]}
+{"line": "{\"type\": \"error\", \"message\": \"no rollout found for thread id\"}", "result": [{"message": "no rollout found for thread id", "kind": "error"}]}
+{"line": "{\"type\": \"turn.failed\", \"error\": {\"message\": \"no rollout found for thread id\"}}", "result": [{"message": "no rollout found for thread id", "kind": "error"}]}
+{"line": "{\"type\": \"error\", \"message\": \"no rollout found for session id 1\"}", "result": [{"message": "no rollout found for session id 1", "kind": "error"}]}
+{"line": "{\"type\": \"turn.failed\", \"error\": {\"message\": \"no rollout found for session id 1\"}}", "result": [{"message": "no rollout found for session id 1", "kind": "error"}]}
+{"line": "{\"type\": \"error\", \"message\": \"Reconnecting... 1/5 (timeout)\"}", "result": [{"shape": "error reconnecting", "kind": "warning"}, {"message": "Reconnecting... 1/5 (timeout)", "kind": "reconnecting"}]}
+{"line": "{\"type\": \"turn.failed\", \"error\": {\"message\": \"Reconnecting... 1/5 (timeout)\"}}", "result": [{"message": "Reconnecting... 1/5 (timeout)", "kind": "error"}]}
+{"line": "{\"type\": \"error\", \"message\": \"Reconnecting...\"}", "result": [{"message": "Reconnecting...", "kind": "error"}]}
+{"line": "{\"type\": \"turn.failed\", \"error\": {\"message\": \"Reconnecting...\"}}", "result": [{"message": "Reconnecting...", "kind": "error"}]}
+{"line": "{\"type\": \"error\", \"message\": \"Gave up. Reconnecting... 5/5\"}", "result": [{"message": "Gave up. Reconnecting... 5/5", "kind": "error"}]}
+{"line": "{\"type\": \"turn.failed\", \"error\": {\"message\": \"Gave up. Reconnecting... 5/5\"}}", "result": [{"message": "Gave up. Reconnecting... 5/5", "kind": "error"}]}
+{"line": "{\"type\": \"error\", \"message\": \"You've hit your usage limit: no rollout found for thread id 1\"}", "result": [{"resets_at": null, "window": null, "overloaded": false, "kind": "rate_limit"}]}
+{"line": "{\"type\": \"turn.failed\", \"error\": {\"message\": \"You've hit your usage limit: no rollout found for thread id 1\"}}", "result": [{"resets_at": null, "window": null, "overloaded": false, "kind": "rate_limit"}]}
+{"line": "{\"type\": \"error\", \"message\": \"Reconnecting... no rollout found for thread id 1\"}", "result": [{"shape": "error reconnecting", "kind": "warning"}, {"message": "Reconnecting... no rollout found for thread id 1", "kind": "reconnecting"}]}
+{"line": "{\"type\": \"turn.failed\", \"error\": {\"message\": \"Reconnecting... no rollout found for thread id 1\"}}", "result": [{"message": "Reconnecting... no rollout found for thread id 1", "kind": "conversation_lost"}]}
+{"line": "{\"type\": \"item.completed\", \"item\": {\"type\": \"command_execution\", \"aggregated_output\": \"no rollout found for thread id 0199\"}}", "result": [{"count": 1, "kind": "tool_result"}]}
+{"line": "{\"type\": \"future\"}", "result": [{"shape": "future", "kind": "warning"}]}
+{"line": "{\"type\": 1}", "result": [{"shape": "object_without_type", "kind": "warning"}]}
+{"line": "{\"event\": \"turn.started\"}", "result": [{"shape": "turn.started", "kind": "warning"}]}
+{"line": "{}", "result": [{"shape": "object_without_type", "kind": "warning"}]}
+{"line": "", "result": []}
+{"line": "  ", "result": []}
+{"line": "not JSON", "result": [{"shape": "non_json", "kind": "warning"}]}
+{"line": "null", "result": [{"shape": "null", "kind": "warning"}]}
+{"line": "1", "result": [{"shape": "number", "kind": "warning"}]}
+{"line": "true", "result": [{"shape": "boolean", "kind": "warning"}]}
+{"line": "\"text\"", "result": [{"shape": "string", "kind": "warning"}]}
+{"line": "[1]", "result": [{"shape": "array", "kind": "warning"}]}
+{"line": "Reading additional input from stdin...", "result": []}
+{"line": "  Reading additional input from stdin...\r", "result": []}
+{"line": "Reading additional input from stdin... now", "result": [{"shape": "non_json", "kind": "warning"}]}
+{"line": "Error: no rollout found for thread id 0199", "result": [{"message": "Error: no rollout found for thread id 0199", "kind": "conversation_lost"}]}
+{"line": "  Error: no rollout found for conversation id 1  \r", "result": [{"message": "Error: no rollout found for conversation id 1", "kind": "conversation_lost"}]}
+{"line": "no rollout found for thread id", "result": [{"shape": "non_json", "kind": "warning"}]}
+{"line": "\"no rollout found for thread id 1\"", "result": [{"message": "\"no rollout found for thread id 1\"", "kind": "conversation_lost"}]}
+{"line": "[\"no rollout found for thread id 1\"]", "result": [{"message": "[\"no rollout found for thread id 1\"]", "kind": "conversation_lost"}]}
+{"line": "{ no rollout found for thread id 1", "result": [{"shape": "non_json", "kind": "warning"}]}
+{"line": "  {\"note\": \"no rollout found for thread id 1\"}", "result": [{"shape": "object_without_type", "kind": "warning"}]}
+{"line": "x {\"a\": \"no rollout found for thread id 1\"}", "result": [{"message": "x {\"a\": \"no rollout found for thread id 1\"}", "kind": "conversation_lost"}]}
+{"line": "{\"type\":\"turn.started\"", "result": [{"shape": "non_json", "kind": "warning"}]}
+{"line": "  {\"type\": \"turn.started\"}\r", "result": []}
