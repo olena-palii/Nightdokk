@@ -2,9 +2,9 @@ backend/src/nightdokk/core/models.py | 3bab398813f0 | moved to server/src/core/p
   DomainModel | replaced by model in server/src/core/model.ts
   DomainModel.validated_copy | replaced by change in server/src/core/model.ts
   Node._must_include_cpu | replaced by a rule of capabilities in server/src/core/project.ts
-  Project._repo_path_must_be_absolute | replaced by AbsolutePath in server/src/core/project.ts
-  Project._worktrees_root_must_be_absolute | replaced by AbsolutePath in server/src/core/project.ts
-  WorktreeInfo._path_must_be_absolute | replaced by AbsolutePath in server/src/core/project.ts
+  Project._repo_path_must_be_absolute | replaced by absolutePath in server/src/core/project.ts
+  Project._worktrees_root_must_be_absolute | replaced by absolutePath in server/src/core/project.ts
+  WorktreeInfo._path_must_be_absolute | replaced by absolutePath in server/src/core/project.ts
   ConfigSnapshot._verify_sha256 | replaced by a rule of ConfigSnapshot in server/src/core/project.ts
   OrchestratorRun._failure_only_after_it_failed | replaced by a rule of OrchestratorRun in server/src/core/run.ts
   Session.validated_copy | replaced by changeSession in server/src/core/session.ts

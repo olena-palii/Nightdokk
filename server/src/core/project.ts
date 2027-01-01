@@ -11,7 +11,7 @@ const withoutEmptyParts = (path: string): string =>
     .filter((part) => part !== '' && part !== '.')
     .join('/')}`;
 
-const AbsolutePath = z.string().startsWith('/', 'The path must be absolute').overwrite(withoutEmptyParts);
+const absolutePath = (name: string) => z.string().startsWith('/', `${name} must be an absolute path`).overwrite(withoutEmptyParts);
 
 export const CommitSha = z.string().regex(/^[0-9a-f]{40}$/);
 
@@ -57,15 +57,15 @@ export type ProjectTheme = z.infer<typeof ProjectTheme>;
 export const Project = model({
   id: Id,
   name: textOf(1, 100),
-  repo_path: AbsolutePath,
-  worktrees_root: AbsolutePath.nullable().default(null),
+  repo_path: absolutePath('repo_path'),
+  worktrees_root: absolutePath('worktrees_root').nullable().default(null),
   default_branch: z.string().min(1).default('main'),
   theme: ProjectTheme.prefault({}),
   created_at: Time,
 });
 export type Project = z.infer<typeof Project>;
 
-const worktreeShape = { path: AbsolutePath, branch: z.string().nullable().default(null), head_sha: CommitSha };
+const worktreeShape = { path: absolutePath('WorktreeInfo.path'), branch: z.string().nullable().default(null), head_sha: CommitSha };
 export const WorktreeInfo = model(worktreeShape);
 export type WorktreeInfo = z.infer<typeof WorktreeInfo>;
 export const WorktreeStatus = model({ ...worktreeShape, is_dirty: z.boolean() });

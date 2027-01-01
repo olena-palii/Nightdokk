@@ -48,6 +48,10 @@ export class Lock {
     signal?.throwIfAborted();
     if (this.#isHeld) await this.#wait(signal);
     else this.#isHeld = true;
+    if (signal?.aborted) {
+      this.#passOn();
+      signal.throwIfAborted();
+    }
     return this.#run(work);
   }
 

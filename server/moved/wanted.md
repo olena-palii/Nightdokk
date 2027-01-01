@@ -12,9 +12,13 @@ The TypeScript server differs from the Python one in these points, and a review 
 - **Whole numbers over 2^53** are refused as a count, because JavaScript would round them.
 - **`\d` in a regular expression** means only 0 to 9, not the digits of other scripts.
 - **Ids** are accepted only as 8-4-4-4-12 characters with hyphens, in small or capital letters. Python also takes them without hyphens or in braces. No page writes them so.
-- **Times** have milliseconds, Python has microseconds. Nothing may depend on two events having different times: order by id.
+- **Times** have milliseconds, Python has microseconds. Nothing may depend on two events having different times: order by id. `Time` takes only the form with `T`, `:` in the offset and a zone. Python also takes a space, small letters, `+0000`, a comma or seconds since 1970. What an agent prints in another form, its parser turns into a date first and then calls `timeOf`.
 - **The text of an error about wrong data** comes from Zod, not from Pydantic. Our own rules in it, such as `stop must be the latest stop`, keep their words, and all broken rules are named, not only the first.
-- **The name in "No provider is configured as"** is always in single quotes. Python changes the quotes for a name with a quote in it.
+- **The name in "No provider is configured as"** is printed as it is, in single quotes. Python changes the quotes for a name with a quote in it, and escapes a backslash or a line break. The API cannot send such a name.
+
+- **Two slashes at the start of a path** become one. Python keeps exactly two. They mean the same folder on macOS and Linux.
+- **`RunFacts`, `IssueFact` and `PullRequestReading`** have no rules of their own, because our code makes them. The database and the messages of the executor check a commit.
+- **`TokenCounts`** refuses a number below 0 everywhere. In Python only the parsers do.
 
 The length of a text is not a difference: an emoji counts as one character in both. Use `countCharacters` and `textOf`, because `length` and `max` of Zod count it as two.
 
@@ -25,6 +29,9 @@ The length of a text is not a difference: an emoji counts as one character in bo
 
 ## The executor
 
+- **A container has no `node_id`.** An executor belongs to one node and lists only the containers of that node. One whose label names another node is left out, so its session counts as missing, as today.
+- **Times of the processor** are in microseconds instead of nanoseconds, because nanoseconds since the start can pass 2^53.
+- **A failed look at the free space** holds the queue as `disk_unchecked`, whatever the reason was. Python holds it only for an `OSError`, and the message does not say which kind it was.
 - **`create` and `start` are two calls.** A function that decides in between, such as `may_start`, cannot be sent to another process.
 - **The lines of a log come after an offset.** The executor keeps no position, so a new connection can go on.
 - **The saved log is written before the transaction**, not inside it, because a flush blocks Node for too long.
@@ -41,4 +48,10 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **"Recovered" and "down" belong to a node.** One computer that does not answer must not hold up the others.
 - **The recovery judges only sessions whose node has answered.** The others would fail as missing.
 - **No call hands over a path of the executor.** It names a session, a check or a project, and a name inside the folder. Four calls keep a path, because the owner chose or sees it: `setFolder`, `lookAt`, the list of worktrees with the `worktree` of `clone`, and the folder that `look` shows.
-- **`source_ref` of a session that starts from the copy of a project, or takes over a workspace, is the name of its branch.** Python writes the path of the folder. No page shows it, and nothing reads it after the start.
+- **`source_ref` of a session that starts from the owner's folder** is that path, as in Python, because the project has it. Of one that starts from the copy of a project, or takes over a workspace, it is the name of its branch. Python writes the path of the folder. No page shows it, and nothing reads it after the start.
+
+## Overlapping work
+
+- **Taking the same lock twice fails at once.** Python has an `RLock` for the branches and for the runs, and `fetch_once` takes the first one twice through `fetch`. In TypeScript the inner function does not take the lock.
+- **A session turn inside a log turn fails at once**, and so do two turns of one kind, because they could wait for each other for ever.
+- **Spawned work that fails is logged.** In Python the thread ends, and the error is only printed.

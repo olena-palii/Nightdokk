@@ -83,3 +83,29 @@ it('a key stays taken while somebody who waited for it works', async () => {
   await second;
   expect(locks.isHeld('a')).toBe(false);
 });
+
+it('the same lock twice fails also with another lock in between', async () => {
+  const sessions = new Locks('session');
+  const other = new Lock('other');
+  const twice = sessions.hold('a', () => other.hold(() => sessions.hold('a', nothing)));
+  await expect(twice).rejects.toThrow('This work holds the session lock already');
+});
+
+it.each([0, 1, 2, 3, 4, 5, 6, 7, 8])('who gives up %i steps after the holder ends never works with an aborted signal', async (steps) => {
+  const lock = new Lock('session');
+  const gate = Promise.withResolvers<undefined>();
+  const leaving = new AbortController();
+  const startedAborted: boolean[] = [];
+  const first = lock.hold(() => gate.promise);
+  const second = lock.hold(() => startedAborted.push(leaving.signal.aborted), leaving);
+  const third = lock.hold(() => 'third');
+  const released = gate.promise.then(async () => {
+    for (let step = 0; step < steps; step += 1) await Promise.resolve();
+    leaving.abort(new Error('given up'));
+  });
+  gate.resolve(undefined);
+  await Promise.allSettled([first, released, second]);
+  expect(startedAborted).not.toContain(true);
+  expect(await third).toBe('third');
+  expect(lock.isHeld).toBe(false);
+});

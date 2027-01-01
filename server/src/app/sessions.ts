@@ -1,5 +1,6 @@
 import type { Artifact } from '../core/artifact.ts';
 import type { Executors, ProjectPlace } from '../core/executor.ts';
+import type { Locks } from '../core/lock.ts';
 import type { ClockPort, ConnectionsPort } from '../core/providers.ts';
 import type { BranchFetch, Session } from '../core/session.ts';
 import type { QueueHold } from '../core/starts.ts';
@@ -79,6 +80,7 @@ export interface SessionHost {
   readonly clock: ClockPort;
   readonly connections: ConnectionsPort;
   readonly containersInUse: ContainersInUse;
+  readonly logTurns: Locks;
   readonly spawn: Spawn;
   readonly projectPlaceOf: ProjectPlaceOf;
 }

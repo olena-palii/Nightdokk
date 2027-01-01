@@ -38,6 +38,7 @@ const limit: z.input<typeof LimitWindow> = {
 
 it('valid construction of all domain models', () => {
   expect(create(Node, { ...node, capabilities: ['cpu', 'xvfb', 'cpu'], last_heartbeat_at: NOW }).capabilities).toEqual(['cpu', 'xvfb']);
+  expect(create(Node, node).transport.kind).toBe('local');
   const transport = { kind: 'remote_agent', endpoint: 'https://node.internal:8443' } as const;
   expect(create(Node, { ...node, transport, capabilities: ['cpu', 'gpu'], status: 'degraded' }).transport.kind).toBe('remote_agent');
   const theme = { accent_color: '#3B82F6', background_style: 'tint', badge_icon: 'cpu' } as const;
@@ -54,6 +55,7 @@ it('valid construction of all domain models', () => {
   ).not.toThrow();
   const link = { run_id: idOf(2), step_id: 'plan' };
   expect(aSession({ state: 'paused_limit', paused_limit: { resume_at: NOW }, orchestrator: link }).orchestrator).toEqual(link);
+  expect(aSession({ state: 'paused_limit', paused_limit: { resume_at: NOW } }).paused_limit).toEqual({ resume_at: NOW });
   const event = { id: 1, session_id: ID, kind: 'state_changed', payload_json: '{"to":"paused_limit"}', created_at: NOW } as const;
   expect(create(DomainEvent, event)).toEqual(event);
   const usage = {
@@ -109,9 +111,11 @@ it('naive datetime rejected', () => {
 });
 
 it('relative paths rejected', () => {
-  expect(() => create(Project, { ...project, repo_path: 'relative/repo' })).toThrow('repo_path');
-  expect(() => create(Project, { ...project, worktrees_root: 'relative/wt' })).toThrow('worktrees_root');
-  expect(() => create(WorktreeInfo, { path: 'relative/wt', branch: 'main', head_sha: 'a'.repeat(40) })).toThrow('path');
+  expect(() => create(Project, { ...project, repo_path: 'relative/repo' })).toThrow('repo_path must be an absolute path');
+  expect(() => create(Project, { ...project, worktrees_root: 'relative/wt' })).toThrow('worktrees_root must be an absolute path');
+  expect(() => create(WorktreeInfo, { path: 'relative/wt', branch: 'main', head_sha: 'a'.repeat(40) })).toThrow(
+    'WorktreeInfo.path must be an absolute path',
+  );
 });
 
 it('artifact invalid paths rejected', () => {
@@ -134,8 +138,19 @@ it('models are frozen', () => {
 });
 
 it('every event kind has a payload model', () => {
-  expect(Object.keys(EVENT_PAYLOADS).toSorted()).toEqual(DomainEvent.unwrap().shape.kind.options.toSorted());
+  const kinds = ['state_changed', 'tool_call', 'input_requested', 'user_reply', 'warning', 'network_blocked'];
+  expect(Object.keys(EVENT_PAYLOADS)).toEqual(kinds);
+  expect(DomainEvent.unwrap().shape.kind.options).toEqual(kinds);
   expect(JSON.stringify(create(TruncatedPayload, {}))).toBe('{"truncated":true}');
+});
+
+it('a report about the network names 1 to 20 hosts', () => {
+  const report = (length: number) => () =>
+    create(EVENT_PAYLOADS.network_blocked, { hosts: Array.from({ length }, () => ({ host: 'example.com', count: 1 })), more_hosts: 0 });
+  expect(report(0)).toThrow('hosts');
+  expect(report(1)().hosts).toHaveLength(1);
+  expect(report(20)().hosts).toHaveLength(20);
+  expect(report(21)).toThrow('hosts');
 });
 
 it('the kind decides the shape of a fetched branch and of a failure', () => {
