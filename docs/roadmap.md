@@ -88,7 +88,7 @@ One row is one feature, small enough for one pull request, with a result you can
 | `lab-ui` | `features/issues/`, `features/experiments/`, `features/experiment-form/`, `features/prevention-report/` |
 | `sessions` | `app/sessions.py`, `core/state_machine.py` |
 | `runner` | `app/orchestrator_runner.py`, `core/orchestrator.py` |
-| `providers` | `adapters/providers/` |
+| `providers` | `adapters/providers/`, `adapters/agent_files/` |
 | `sandbox` | `adapters/podman*.py`, `containers/` |
 | `git` | `adapters/vcs.py`, `app/branches.py` |
 
