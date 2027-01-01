@@ -1,5 +1,6 @@
 import logging
 import subprocess
+from collections.abc import Iterable
 from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
@@ -15,6 +16,8 @@ from nightdokk.app.retention import RetentionPolicy, RetentionService
 from nightdokk.app.session_turns import SessionTurns
 from nightdokk.core.forbidden import ENV_VAR
 from nightdokk.core.models import BranchFetchDone, BranchFetchFailed, Session
+from nightdokk.core.ports import AddedText
+from nightdokk.core.secret_search import FoundSecret
 from support import (
     GIT,
     Lifecycle,
@@ -114,6 +117,28 @@ def test_every_finished_session_is_fetched(harness: Harness, outcome: str) -> No
     )
     assert "1" in harness.execution.stopped
     assert harness.workspace.exists()
+
+
+class NoSearch:
+    def is_ready(self) -> bool:
+        return False
+
+    def find(self, texts: Iterable[AddedText]) -> list[FoundSecret]:
+        raise AssertionError("A session of its own is not searched")
+
+
+def test_a_session_of_its_own_does_not_wait_for_the_search_for_secrets(harness: Harness) -> None:
+    fetcher = BranchFetcher(
+        repositories=session_repositories(harness.db),
+        host=harness.service.host,
+        environment={},
+        secrets=NoSearch(),
+    )
+    harness.finish()
+
+    fetcher.tick()
+
+    assert harness.branch_heads() == [harness.commit]
 
 
 def _refuse(_: str) -> None:
