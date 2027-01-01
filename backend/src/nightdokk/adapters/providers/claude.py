@@ -64,6 +64,12 @@ _NOTICES = frozenset(
 _SIGNED_OUT = ("Failed to authenticate", "Not logged in")
 _TOO_MANY_REQUESTS = 429
 _NO_CONNECTION = "connection_failed"
+_CONVERSATION_GONE = "resume_target_not_found"
+_GONE_MESSAGE = (
+    "Claude could not find the conversation of this session, so the session cannot continue. "
+    "The agent's files and commits are still in the session's folder. "
+    "Start a new session and tell it what is left to do."
+)
 _FINISHED = (None, "completed", "stop_hook_prevented")
 _WEB_TOOLS = ("WebFetch", "WebSearch")
 _TOOLS_THAT_OUTLIVE_THE_ANSWER = ("Monitor", "ScheduleWakeup", "CronCreate", "Workflow")
@@ -121,6 +127,7 @@ class _Line(BaseModel):
     stop_reason: str | None = None
     terminal_reason: str | None = None
     num_turns: int | None = None
+    startup_failure_reason: str | None = None
     rate_limit_info: _RateLimitInfo | None = None
 
 
@@ -171,6 +178,8 @@ def _results_closed(message: _Message | str | None) -> tuple[ProviderEvent, ...]
 
 
 def _error_event(result: _Line) -> ProviderEvent:
+    if result.startup_failure_reason == _CONVERSATION_GONE:
+        return ErrorEvent(_GONE_MESSAGE)
     message = "\n".join(result.errors or ()) or result.result or result.subtype
     if result.subtype == "error_max_budget_usd":
         return StopEvent(StopKind.COST_LIMIT, message or "Claude reached its cost limit")
