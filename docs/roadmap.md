@@ -90,7 +90,7 @@ One row is one feature, small enough for one pull request, with a result you can
 | `sessions` | `app/sessions.py`, `core/state_machine.py` |
 | `runner` | `app/orchestrator_runner.py`, `core/orchestrator.py` |
 | `providers` | `adapters/providers/` |
-| `sandbox` | `adapters/podman.py`, `containers/` |
+| `sandbox` | `adapters/podman*.py`, `containers/` |
 | `git` | `adapters/vcs.py`, `app/branches.py` |
 
 ### Phases

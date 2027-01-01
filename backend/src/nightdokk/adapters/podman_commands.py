@@ -4,6 +4,9 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from functools import partial
 
+from pydantic import TypeAdapter
+
+from nightdokk.core.connection import StartRefusedError
 from nightdokk.core.ports import NodeTimeoutError
 
 ANSWER_SECONDS = 5
@@ -11,6 +14,8 @@ COMMAND_SECONDS = 30
 TERMINATE_SECONDS = 5
 _LONGEST_PIECE = 64 * 1024
 _LONGER_LIMITS = {"create": 300, "start": 60}
+_CGROUP_CONTROLLERS = frozenset({"cpu", "memory", "pids"})
+_Controllers = TypeAdapter(list[str])
 
 type PodmanRunner = Callable[[tuple[str, ...]], str]
 type PodmanFollower = Callable[[tuple[str, ...], float | None], Iterator[str]]
@@ -106,3 +111,39 @@ class PodmanCommands:
     follow: PodmanFollower = follow_within
     answers: Callable[[tuple[str, ...]], bool] = _answers
     read: PodmanFollower = _read
+
+
+class PodmanCli:
+    def __init__(self, binary: str, commands: PodmanCommands) -> None:
+        self._binary = binary
+        self._commands = commands
+
+    def invoke(self, *arguments: str) -> str:
+        return self._commands.run((self._binary, *arguments))
+
+    def follow(self, seconds: float, *arguments: str) -> Iterator[str]:
+        return self._commands.follow((self._binary, *arguments), seconds)
+
+    def start(self, *arguments: str, may_start: Callable[[], bool] = lambda: True) -> str:
+        try:
+            container_id = self.invoke("create", *arguments).strip()
+            if not may_start():
+                raise StartRefusedError
+            self.invoke("start", "--", container_id)
+            return container_id
+        except NodeTimeoutError:
+            raise
+        except RuntimeError as exc:
+            self._require_cgroup_controllers(exc)
+            raise
+
+    def _require_cgroup_controllers(self, cause: RuntimeError) -> None:
+        raw = self.invoke("info", "--format", "{{json .Host.CgroupControllers}}")
+        missing = sorted(_CGROUP_CONTROLLERS.difference(_Controllers.validate_json(raw)))
+        if missing:
+            raise RuntimeError(
+                f"Rootless Podman cannot limit sessions: the cgroup controllers "
+                f"{', '.join(missing)} are not delegated to your user. Run "
+                "'sudo systemctl edit user@.service', add 'Delegate=cpu cpuset io memory pids' "
+                "under [Service], then sign out and in again."
+            ) from cause
