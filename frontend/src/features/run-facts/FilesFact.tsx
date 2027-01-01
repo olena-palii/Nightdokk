@@ -34,6 +34,9 @@ export function FilesFact({ sessionId }: { sessionId: string }) {
           {path} <CopyButton key={path} label="Copy path of the files" getText={() => path} iconOnly="inline" />
         </span>
       )}
+      {path !== null && problem !== null && (
+        <p className="text-style-caption text-text-muted">This is the last known path. It could not be read again: {problem}</p>
+      )}
     </Fact>
   );
 }

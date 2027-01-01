@@ -57,11 +57,15 @@ it('never shows the folder of another session, and stops watching it', () => {
   expect(screen.getByText('/data/b')).toBeInTheDocument();
 });
 
-it('says when the path cannot be read, but keeps one it knows', () => {
+it('says when the path cannot be read, and that one it knows may be old', () => {
   render(view('a'));
   fail('a');
   expect(screen.getByText('The path could not be read: offline')).toBeInTheDocument();
   answer('a', '/data/a');
+  expect(screen.queryByText(/last known path/)).not.toBeInTheDocument();
   fail('a');
   expect(screen.getByText('/data/a')).toBeInTheDocument();
+  expect(screen.getByText('This is the last known path. It could not be read again: offline')).toBeInTheDocument();
+  answer('a', '/data/a');
+  expect(screen.queryByText(/last known path/)).not.toBeInTheDocument();
 });
