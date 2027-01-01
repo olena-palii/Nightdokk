@@ -17,6 +17,16 @@ describe('AiLimitsBar', () => {
     expect(screen.getByRole('meter')).toHaveAccessibleName(`claude 5h remaining · ${status} · Resets in 1h`);
   });
 
+  it('shows a window that has not started without a reset, in the row and in the details', () => {
+    render(<AiLimitsBar limits={[{ provider: 'claude', windows: [{ kind: '5h', remainingPct: 100 }] }]} />);
+
+    expect(screen.getByRole('meter')).toHaveAccessibleName('claude 5h remaining · Healthy');
+    fireEvent.click(screen.getByRole('button', { name: 'Show provider limits' }));
+    const detail = screen.getByRole('group', { name: 'Provider limits in detail' });
+    expect(detail).toHaveTextContent('100% left');
+    expect(detail).not.toHaveTextContent('resets');
+  });
+
   it('renders provider windows and unavailable telemetry honestly', () => {
     render(
       <AiLimitsBar

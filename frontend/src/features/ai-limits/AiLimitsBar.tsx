@@ -121,7 +121,7 @@ function LimitsDetail({ limits, missing }: { limits: readonly ProviderLimit[]; m
                     <Level remainingPct={remainingPct} />
                   </span>
                   <strong className="font-medium text-heading">{remainingPct}% left</strong>
-                  <span className="col-span-3 text-right text-text-muted">resets in {resetsIn}</span>
+                  {resetsIn !== undefined && <span className="col-span-3 text-right text-text-muted">resets in {resetsIn}</span>}
                 </div>
               );
             })
@@ -147,7 +147,7 @@ function LimitsRow({ limits, node, missing }: Required<AiLimitsBarProps>) {
             ) : (
               limit.windows.map(({ kind, remainingPct, resetsIn }) => {
                 const label = quotaStatus(remainingPct);
-                const detail = `${label} · Resets in ${resetsIn}`;
+                const detail = resetsIn === undefined ? label : `${label} · Resets in ${resetsIn}`;
                 return (
                   <span
                     key={kind}
