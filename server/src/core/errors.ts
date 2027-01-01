@@ -1,8 +1,12 @@
-export class NotFoundError extends Error {
+export class ExpectedError extends Error {
+  override readonly name: string = 'ExpectedError';
+}
+
+export class NotFoundError extends ExpectedError {
   override readonly name: string = 'NotFoundError';
 }
 
-export class InvalidValueError extends Error {
+export class InvalidValueError extends ExpectedError {
   override readonly name: string = 'InvalidValueError';
 }
 
@@ -48,37 +52,37 @@ export class InvalidTransitionError extends InvalidValueError {
   }
 }
 
-export class BackupFailedError extends Error {
+export class BackupFailedError extends ExpectedError {
   override readonly name = 'BackupFailedError';
 }
 
-export class BranchMovedError extends Error {
+export class BranchMovedError extends ExpectedError {
   override readonly name = 'BranchMovedError';
 }
 
-export class VcsError extends Error {
+export class VcsError extends ExpectedError {
   override readonly name = 'VcsError';
 }
 
-export class DiskFullError extends Error {
+export class DiskFullError extends ExpectedError {
   override readonly name = 'DiskFullError';
 }
 
-export class NodeTimeoutError extends Error {
+export class NodeTimeoutError extends ExpectedError {
   override readonly name = 'NodeTimeoutError';
   constructor(options?: ErrorOptions) {
     super('Podman did not finish in time', options);
   }
 }
 
-export class NodeUnavailableError extends Error {
+export class NodeUnavailableError extends ExpectedError {
   override readonly name = 'NodeUnavailableError';
   constructor(options?: ErrorOptions) {
     super('Podman is not responding', options);
   }
 }
 
-export class ContainerNotStoppedError extends Error {
+export class ContainerNotStoppedError extends ExpectedError {
   override readonly name = 'ContainerNotStoppedError';
   constructor(reason: Error) {
     super(`The container did not stop: ${reason.message}`, { cause: reason });
@@ -92,9 +96,31 @@ export class StoppingError extends Error {
   }
 }
 
-export class SessionIsClosingError extends Error {
+export class SessionIsClosingError extends ExpectedError {
   override readonly name = 'SessionIsClosingError';
   constructor() {
     super('The session is being closed');
+  }
+}
+
+export class ExecutorFailedError extends ExpectedError {
+  override readonly name = 'ExecutorFailedError';
+}
+
+export class UnknownSourceRefError extends InvalidValueError {
+  override readonly name = 'UnknownSourceRefError';
+}
+
+export class NodeMismatchError extends InvalidValueError {
+  override readonly name = 'NodeMismatchError';
+  constructor() {
+    super('node_id must match the configured local execution node');
+  }
+}
+
+export class UnsavedFailedStartError extends Error {
+  override readonly name = 'UnsavedFailedStartError';
+  constructor(error: string, options?: ErrorOptions) {
+    super(`The start failed, and that is not saved yet: ${error}`, options);
   }
 }

@@ -27,8 +27,6 @@ export interface SessionsForRuns {
   start(session: Session, prompt: string, options: StartOptions): Promise<Session>;
   continueWork(session: Session, prompt: string, saveWith: () => undefined): Promise<Session>;
   archiveSteps(sessionIds: readonly string[], endRun: () => undefined): void;
-  cancel(sessionId: string): Session;
-  getSession(sessionId: string): Session;
   mayStillRun(session: Session): Promise<boolean>;
   fetchBranch(sessionId: string): Promise<BranchFetch | null>;
   readonly signIns: SignInQuestions;
@@ -71,7 +69,12 @@ export interface ContainersInUse {
   has(ownerId: string): boolean;
 }
 
+export interface ServerDisk {
+  checkFreeSpace(): Promise<void>;
+}
+
 export interface SessionHost {
+  readonly serverDisk: ServerDisk;
   readonly executors: Executors;
   readonly clock: ClockPort;
   readonly connections: ConnectionsPort;

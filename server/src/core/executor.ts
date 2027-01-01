@@ -1,3 +1,4 @@
+import { ExpectedError } from './errors.ts';
 import type { EventPayloads } from './events.ts';
 import type { WorktreeInfo, WorktreeStatus } from './project.ts';
 import type { Conversation, GitHubRepository, NewAnswer, NewPullRequest, PullRequest, PullRequestReading } from './pullRequests.ts';
@@ -51,7 +52,7 @@ export interface ContainerLoad {
   }[];
 }
 
-export class NoSuchContainerError extends Error {
+export class NoSuchContainerError extends ExpectedError {
   override readonly name = 'NoSuchContainerError';
 }
 
@@ -138,7 +139,7 @@ export interface SessionFilesPort {
   createFolders(sessionId: string): Promise<void>;
   copyArtifacts(sourceSessionId: string, targetSessionId: string): Promise<void>;
   readArtifact(file: { session: string; path: string; offset: number; size: number }): Promise<FilePiece>;
-  writeAttachment(piece: { session: string; name: string; offset: number; content: Uint8Array }): Promise<void>;
+  writeAttachment(file: { session: string; name: string; content: Uint8Array }): Promise<void>;
   removeAttachment(sessionId: string, name: string): Promise<void>;
   deleteArtifacts(sessionId: string): Promise<void>;
   startCheck(checkId: string): Promise<void>;
@@ -181,4 +182,8 @@ export interface Executor {
 
 export interface Executors {
   of(nodeId: string): Executor;
+}
+
+export interface ExecutorsForRecovery {
+  beforeRecovery(nodeId: string): Executor;
 }

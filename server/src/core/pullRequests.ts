@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ExpectedError } from './errors.ts';
 import { model } from './model.ts';
 import { CommitSha } from './project.ts';
 import { Time } from './time.ts';
@@ -17,7 +18,7 @@ export const RemoteProblem = z.enum([
 ]);
 export type RemoteProblem = z.infer<typeof RemoteProblem>;
 
-export class RemoteError extends Error {
+export class RemoteError extends ExpectedError {
   override readonly name = 'RemoteError';
   readonly problem: RemoteProblem;
   constructor(problem: RemoteProblem, message: string, options?: ErrorOptions) {

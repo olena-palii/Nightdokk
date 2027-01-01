@@ -6,4 +6,4 @@ export interface InstalledFeature {
   readonly jobs: readonly BackgroundJob[];
 }
 
-export type InstallFeature<Needs> = (needs: Needs) => InstalledFeature;
+export type InstallFeature<Needs, Given = object> = (needs: Needs) => InstalledFeature & Given;

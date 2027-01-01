@@ -28,7 +28,7 @@ function requireOrder(wanted: Lock): void {
   }
 }
 
-export const withoutLocks = <T>(work: () => T): T => held.run([], work);
+export const inNewContext: <T>(work: () => T) => T = AsyncLocalStorage.snapshot();
 
 export class Lock {
   readonly kind: LockKind;

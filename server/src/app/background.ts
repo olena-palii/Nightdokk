@@ -1,6 +1,6 @@
 import { setTimeout as wait } from 'node:timers/promises';
 import { StoppingError } from '../core/errors.ts';
-import { withoutLocks } from '../core/lock.ts';
+import { inNewContext } from '../core/lock.ts';
 import type { Log } from '../core/log.ts';
 
 export interface BackgroundJob {
@@ -23,7 +23,7 @@ export async function guarded(log: Log, work: () => void | Promise<void>, failur
 export const spawnWith =
   (log: Log): Spawn =>
   (work, failure) =>
-    void withoutLocks(() => guarded(log, work, failure));
+    void inNewContext(() => Promise.resolve().then(() => guarded(log, work, failure)));
 
 export async function repeat(milliseconds: number, stopped: AbortSignal, look: () => Promise<unknown>): Promise<void> {
   for (;;) {

@@ -12,6 +12,8 @@ const SOURCES = [
   readFileSync(path.join(PYTHON, 'core/state_machine.py'), 'utf8'),
   readFileSync(path.join(PYTHON, 'core/connection.py'), 'utf8'),
   readFileSync(path.join(PYTHON, 'app/stopping.py'), 'utf8'),
+  readFileSync(path.join(PYTHON, 'app/session_requests.py'), 'utf8'),
+  readFileSync(path.join(PYTHON, 'app/failed_starts.py'), 'utf8'),
 ];
 const WITH_TEXT = /^class (\w+)\([^)]*\):(?:(?!^class )[\s\S])*?super\(\)\.__init__\(\s*(f?"[^\n]*")\s*\)/gm;
 
@@ -37,6 +39,8 @@ const OURS: Error[] = [
   new StartRefusedError(),
   new errors.StoppingError(),
   new errors.SessionIsClosingError(),
+  new errors.NodeMismatchError(),
+  new errors.UnsavedFailedStartError('X'),
 ];
 
 it('every error says the same as the Python one', () => {
@@ -57,7 +61,10 @@ it('the kinds that the API answers with 404 and 409 stay apart', () => {
     'ProjectInUseError',
     'DuplicateProjectNameError',
     'InvalidTransitionError',
+    'NodeMismatchError',
   ]);
+  const unexpected = OURS.filter((error) => !(error instanceof errors.ExpectedError)).map(({ name }) => name);
+  expect(unexpected).toEqual(['StartRefusedError', 'StoppingError', 'UnsavedFailedStartError']);
   expect(new errors.DiskFullError('Full').name).toBe('DiskFullError');
   expect(new RemoteError('refused', 'No')).toMatchObject({ name: 'RemoteError', problem: 'refused', message: 'No' });
 });

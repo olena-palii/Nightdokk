@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { Lock, LockOrderError, Locks, withoutLocks } from './lock.ts';
+import { Lock, LockOrderError, Locks, inNewContext } from './lock.ts';
 
 const nothing = (): undefined => undefined;
 
@@ -45,14 +45,14 @@ it('two turns of one kind, or the same lock twice, fail at once instead of waiti
   expect(sessions.isHeld('a')).toBe(false);
 });
 
-it('work that outlives its lock, or starts without locks, may take one again', async () => {
+it('work that outlives its lock, or starts in a new context, may take one again', async () => {
   const lock = new Lock('session');
   const over = Promise.withResolvers<undefined>();
   let later = Promise.resolve('');
   let apart = Promise.resolve('');
   await lock.hold(() => {
     later = over.promise.then(() => lock.hold(() => 'later'));
-    apart = withoutLocks(() => lock.hold(() => 'apart'));
+    apart = inNewContext(() => lock.hold(() => 'apart'));
   });
   over.resolve(undefined);
   expect(await Promise.all([later, apart])).toEqual(['later', 'apart']);

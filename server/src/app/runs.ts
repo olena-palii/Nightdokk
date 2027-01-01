@@ -1,3 +1,5 @@
+import type { ProjectPlace } from '../core/executor.ts';
+import type { PullRequestFacts } from '../core/pullRequests.ts';
 import type { OrchestratorRun } from '../core/run.ts';
 import type { QueueHold } from '../core/starts.ts';
 
@@ -16,4 +18,16 @@ export interface CheckLogs {
 
 export interface LocalCheckRuns {
   isChecked(runId: string): boolean;
+}
+
+export interface RunPullRequestsPort {
+  facts(run: OrchestratorRun, head: string | null): Promise<PullRequestFacts | null>;
+  remarks(run: OrchestratorRun, sessionId: string): Promise<string[]>;
+  add(runId: string, commit: string): void;
+  sentBack(runId: string): void;
+  stopMerge(runId: string): void;
+}
+
+export interface RunSources {
+  folderOf(run: OrchestratorRun): Promise<ProjectPlace['folder'] | QueueHold>;
 }
