@@ -2,10 +2,10 @@ from collections.abc import Callable
 from functools import partial
 
 from nightdokk.app.session_host import SessionHost
+from nightdokk.core.models import DiskFullError
 from nightdokk.core.orchestrator import OrchestratorSpec
 from nightdokk.core.ports import LimitRepositoryPort, SessionRepositoryPort
 from nightdokk.core.queue_holds import QueueHold, limit_hold
-from nightdokk.core.state_machine import SessionState
 
 
 class QueueGate:
@@ -24,7 +24,7 @@ class QueueGate:
         self._image = image
 
     def limits_now(self) -> Callable[[str], QueueHold | None]:
-        running = self._sessions.list_sessions(state=SessionState.RUNNING)
+        running = self._sessions.list_running_sessions()
         return partial(
             limit_hold,
             windows=self._limits.list_limits(),
@@ -37,9 +37,16 @@ class QueueGate:
         try:
             for root in (self._storage.workspaces, self._storage.artifacts):
                 self._execution.check_disk_space_bytes(root)
-        except OSError as exc:
+        except DiskFullError as exc:
             holds.append(QueueHold(kind="disk_full", message=str(exc)))
-        if not self._execution.has_image(self._image):
+        except OSError as exc:
+            message = f"The free disk space could not be checked: {exc}"
+            holds.append(QueueHold(kind="disk_unchecked", message=message))
+        has_image = self._execution.has_image(self._image)
+        if has_image is None:
+            message = f"Podman could not check whether the session image {self._image} exists"
+            holds.append(QueueHold(kind="image_unchecked", message=message))
+        elif not has_image:
             message = f"The session image {self._image} is missing. Build it: npm run image:build"
             holds.append(QueueHold(kind="image_missing", message=message))
         return tuple(holds)

@@ -52,6 +52,16 @@ def answers_within(seconds: float, arguments: tuple[str, ...]) -> bool:
 _answers = partial(answers_within, ANSWER_SECONDS)
 
 
+def image_exists(podman: str, image: str, seconds: float = ANSWER_SECONDS) -> bool | None:
+    try:
+        code = subprocess.run(
+            (podman, "image", "exists", image), check=False, capture_output=True, timeout=seconds
+        ).returncode
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return {0: True, 1: False}.get(code)
+
+
 def follow_within(
     arguments: tuple[str, ...], seconds: float | None, longest: int = -1
 ) -> Iterator[str]:

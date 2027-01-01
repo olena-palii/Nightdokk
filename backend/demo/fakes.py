@@ -2,7 +2,7 @@ from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from nightdokk.core.models import LimitWindow, NetworkBlockedPayload, StopKind
+from nightdokk.core.models import DiskFullError, LimitWindow, NetworkBlockedPayload, StopKind
 from nightdokk.core.ports import (
     CompletedEvent,
     ContainerInfo,
@@ -160,7 +160,7 @@ class FakeExecutionNode:
 
     def check_disk_space_bytes(self, path: Path) -> int:
         if self.disk_full:
-            raise OSError("disk full")
+            raise DiskFullError("disk full")
         return 10**10
 
 

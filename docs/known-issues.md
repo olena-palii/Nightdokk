@@ -47,6 +47,7 @@ Last checked against the code: 2026-12-22.
 |---|---|---|
 | Logging is minimal. Orphaned containers are stopped without a log entry, and an event over 8 KB is replaced by a marker. | `app/reconciler.py`, `adapters/sqlite/sessions.py` | `observability` |
 | An agent that creates a folder named `stream.jsonl.gz` or `stream.jsonl.gz.tmp` in `/artifacts` makes the compression of its log fail. The log stays uncompressed until retention deletes it. | `archive_stream` in `app/stream_files.py` | `agent-artifacts` |
+| Every second, the check for stalled sessions and the start of missing log readers look up the running sessions with a query that reads the whole session history, so both get slower as it grows. `list_running_sessions` uses the index. | `app/limits.py`, `app/log_readers.py` | – |
 | A node's heartbeat is never updated. | `core/models.py` | `limits-header` |
 | The network proxy listens on every interface, so other containers on Podman's `podman` network can use it with that session's allowlist. Binding to the session network alone needs its address before the proxy starts. | `adapters/egress_proxy.py` | – |
 | A refused-hosts summary is lost if the proxy is killed instead of stopped, for example by memory; the session then changes state without a `network_blocked` event. | `adapters/podman.py` | – |

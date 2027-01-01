@@ -27,6 +27,7 @@ from nightdokk.adapters.podman_commands import (
     PodmanCommands,
     answers_within,
     follow_within,
+    image_exists,
     run_within,
 )
 from nightdokk.core.egress import EgressPolicy
@@ -264,19 +265,32 @@ def test_podman_is_available_only_while_it_answers_in_time(
 
 
 @pytest.mark.parametrize(
-    ("image", "found"), [("localhost/built:dev", True), ("localhost/gone:dev", False)]
+    ("image", "found"),
+    [
+        ("localhost/built:dev", True),
+        ("localhost/gone:dev", False),
+        ("localhost/unreadable:dev", None),
+    ],
 )
-def test_only_an_image_that_podman_cannot_download_counts_as_missing(
-    tmp_path: Path, image: str, found: bool
+def test_an_image_is_missing_only_when_podman_says_so_and_cannot_download_it(
+    tmp_path: Path, image: str, found: bool | None
 ) -> None:
     podman = tmp_path / "podman"
     podman.write_text(
-        '#!/bin/sh\n[ "$1 $2" = "image exists" ] || exit 125\n[ "$3" = localhost/built:dev ]\n'
+        '#!/bin/sh\n[ "$1 $2" = "image exists" ] || exit 125\n'
+        "case $3 in */built:dev) exit 0;; */gone:dev) exit 1;; *) exit 125;; esac\n"
     )
     podman.chmod(0o755)
     node = LocalPodmanNode(podman, INSTANCE, limits=NO_DISK_GUARD)
     assert node.has_image(image) is found
     assert node.has_image("quay.io/not/here:yet")
+
+
+def test_an_image_check_that_hangs_says_nothing_about_the_image(tmp_path: Path) -> None:
+    podman = tmp_path / "podman"
+    podman.write_text("#!/bin/sh\nexec sleep 60\n")
+    podman.chmod(0o755)
+    assert image_exists(str(podman), "localhost/built:dev", 0.2) is None
 
 
 def test_a_stop_that_hangs_times_out(tmp_path: Path) -> None:

@@ -9,6 +9,7 @@ from yaml import safe_load
 
 from demo.fakes import NOW, FakeClock, FakeExecutionNode
 from nightdokk.adapters.sqlite.database import Database
+from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
 from nightdokk.adapters.sqlite.usage import SqliteLimitRepository
 from nightdokk.app.limits import LimitScheduler
 from nightdokk.core.models import LimitWindow, OrchestratorRunState, Session
@@ -345,6 +346,59 @@ def test_a_run_stays_queued_when_podman_stops_answering_right_before_its_start(
     line.node.available = True
     line.runner.tick()
     assert line.states([held, next_up]) == [State.QUEUED, State.RUNNING]
+
+
+@pytest.mark.parametrize(
+    ("name", "kind"),
+    [("check_disk_space_bytes", "disk_unchecked"), ("has_image", "image_unchecked")],
+)
+def test_a_check_that_fails_holds_the_queue_without_naming_a_wrong_reason(
+    line: Line, monkeypatch: pytest.MonkeyPatch, name: str, kind: str
+) -> None:
+    def fail(_: object) -> None:
+        if name == "check_disk_space_bytes":
+            raise PermissionError("not allowed")
+
+    for run_id in line.working:
+        line.print(run_id, "done")
+    line.runner.tick()
+    with monkeypatch.context() as broken:
+        broken.setattr(line.node, name, fail)
+        waiting = [line.start(), line.start()]
+        line.runner.tick()
+
+        assert line.states(waiting) == [State.QUEUED] * 2
+        assert line.holds() == [(kind, None, None)]
+
+    line.runner.tick()
+    assert line.states(waiting) == [State.RUNNING] * 2
+    assert line.holds() == []
+
+
+def test_limits_are_read_only_when_a_queued_run_could_start(
+    line: Line, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reads: list[None] = []
+    read = SqliteSessionRepository.list_running_sessions
+
+    def count(repository: SqliteSessionRepository) -> list[Session]:
+        reads.append(None)
+        return read(repository)
+
+    monkeypatch.setattr(SqliteSessionRepository, "list_running_sessions", count)
+    waiting = line.start()
+    line.runner.tick()
+    assert reads == []
+
+    line.print(line.working[0], "done")
+    line.node.available = False
+    line.runner.tick()
+    assert reads == []
+
+    line.node.available = True
+    line.runner.tick()
+    assert line.states([waiting]) == [State.RUNNING]
+    assert len(reads) == 1
 
 
 def test_no_problem_is_shown_once_the_last_place_is_taken(line: Line) -> None:

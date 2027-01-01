@@ -900,7 +900,7 @@ export interface components {
       badge_icon: string | null;
     };
     QueueHold: {
-      kind: 'disk_full' | 'image_missing' | 'usage_limit';
+      kind: 'disk_full' | 'disk_unchecked' | 'image_missing' | 'image_unchecked' | 'usage_limit';
       message: string;
       provider: string | null;
       until: string | null;

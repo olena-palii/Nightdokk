@@ -202,19 +202,18 @@ class OrchestratorRunner:
                 self._state(run, OrchestratorRunState.RUNNING, run.current_step_id)
 
     def _start_queued(self) -> None:
-        if not self._runs.list_queued_runs():
+        queued = self._runs.list_queued_runs()
+        free = self._free_places() if queued else 0
+        if free <= 0 or not self._execution.is_available():
             self.queue_holds = ()
             return
         round_ = QueueRound(self._gate)
         try:
-            self._launch_queued(round_)
+            self._launch_queued(round_, queued, free)
         finally:
             self.queue_holds = tuple(dict.fromkeys(round_.holds))
 
-    def _launch_queued(self, round_: QueueRound) -> None:
-        queued, free = self._runs.list_queued_runs(), self._free_places()
-        if free <= 0 or not self._execution.is_available():
-            return
+    def _launch_queued(self, round_: QueueRound, queued: list[OrchestratorRun], free: int) -> None:
         for run in queued:
             try:
                 spec = read_profile(self._snapshots, run.snapshot_id)
