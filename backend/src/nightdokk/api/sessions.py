@@ -1,6 +1,7 @@
 import asyncio
 from collections.abc import AsyncIterator, Iterator
 from dataclasses import dataclass
+from time import monotonic
 from typing import Annotated, BinaryIO
 from uuid import UUID
 
@@ -23,6 +24,7 @@ from nightdokk.core.ports import ProjectNotFoundError
 from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
 
 MAX_REPLY_UPLOAD_BYTES = 25 * 1024 * 1024
+SIGN_OF_LIFE_SECONDS = 15
 
 
 class AcknowledgeStop(DomainModel):
@@ -66,6 +68,7 @@ async def _event_frames(
     service: SessionService, session_id: UUID, request: Request, after_id: int
 ) -> AsyncIterator[str]:
     cursor = after_id
+    sent = monotonic()
     while not service.starts.stopping and not await request.is_disconnected():
         session_before_events = await asyncio.to_thread(service.get_session, session_id)
         events = await asyncio.to_thread(service.events_after, session_id, cursor)
@@ -74,9 +77,13 @@ async def _event_frames(
                 return
             cursor = event.id
             yield f"id: {event.id}\ndata: {event.model_dump_json()}\n\n"
+            sent = monotonic()
         archived = session_before_events.archived_at is not None
         if archived or session_before_events.state in TERMINAL_STATES:
             break
+        if monotonic() - sent >= SIGN_OF_LIFE_SECONDS:
+            yield "event: alive\ndata: {}\n\n"
+            sent = monotonic()
         await asyncio.sleep(0.25)
 
 
