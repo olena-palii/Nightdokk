@@ -22,7 +22,6 @@ export const MANAGER_PROFILES: readonly ManagerProfile[] = [
       { what: "Create tasks", rule: "itself" },
       { what: "Change the status of a task", rule: "itself" },
       { what: "Start runs", rule: "itself" },
-      { what: "Send a run back", rule: "itself" },
     ],
     wakes: "You write, a run asks a question, or a run ends",
     opensOn: ["Its own board"],

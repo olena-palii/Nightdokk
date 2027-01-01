@@ -12,7 +12,7 @@ const STAGE_NOTE: Record<RunStageId, string> = {
   checks: 'Gate 1. The pull request must meet all three. If it does not, the run goes back to Work by itself.',
   agent_review:
     'Gate 2. The steps that are on run one at a time, in this order. One with areas or sizes runs only when the change matches them.',
-  review: 'You approve the commit or request changes. There is nothing to set.',
+  review: 'You or the manager approve the commit or request changes. Each manager says who, on its Settings tab.',
 };
 
 const PULL_REQUEST_CONDITIONS = [

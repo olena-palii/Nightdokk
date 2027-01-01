@@ -14,7 +14,7 @@ from nightdokk.core.models import (
     Session,
     TruncatedPayload,
 )
-from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
+from nightdokk.core.state_machine import TERMINAL_STATES, WORKING_STATES, SessionState
 
 SESSION_COLUMNS = """
     sessions.*, EXISTS (
@@ -176,6 +176,14 @@ class SqliteSessionRepository:
                 (json.dumps(tuple(TERMINAL_STATES)),),
             ).fetchall()
         return [row_to_session(row) for row in rows]
+
+    def has_working_session(self) -> bool:
+        with self._database.connect() as conn:
+            row = conn.execute(
+                "SELECT 1 FROM sessions WHERE state IN (SELECT value FROM json_each(?)) LIMIT 1",
+                (json.dumps(tuple(WORKING_STATES)),),
+            ).fetchone()
+        return row is not None
 
 
 class SqliteActionRepository:

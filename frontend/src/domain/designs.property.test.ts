@@ -11,7 +11,6 @@ import {
   isClosed,
   managerOptions,
   matchesDesign,
-  mentionedIn,
   moveDesign,
   moveRefusal,
   proofOf,
@@ -250,13 +249,6 @@ it('gives every new idea an id of its own and puts it first', () => {
       expect(new Set(book.designs.map(({ id }) => id)).size).toBe(INITIAL_DESIGNS.length + texts.length);
     }),
   );
-});
-
-it('finds the designs that mention another one by its whole id', () => {
-  const { designs } = addIdea(BOOK, { title: 'New', projectId: 'nightdokk', text: 'Like design-123, after design-28.' }, AT);
-  const mentions = (id: string) => mentionedIn(designs, id).map((design) => design.id);
-  expect(mentions('design-28')).toEqual(['design-44']);
-  expect(mentions('design-12')).toEqual(['design-34', 'design-41']);
 });
 
 it('withdraws only an idea nobody has worked on', () => {

@@ -8,7 +8,7 @@ from threading import Event
 from nightdokk.app.limits import LimitScheduler
 from nightdokk.app.node_watch import NodeWatch
 from nightdokk.app.stopping import StoppingError
-from nightdokk.core.ports import ClockPort, NodeUnavailableError
+from nightdokk.core.ports import ClockPort, NodeUnavailableError, SessionRepositoryPort
 
 _logger = logging.getLogger(__name__)
 _QUOTA_REFRESH = timedelta(minutes=1)
@@ -29,6 +29,26 @@ def _guarded(job: Callable[[], None], failure: str) -> bool:
         _logger.exception(failure)
         return False
     return True
+
+
+class KeepAwake:
+    def __init__(
+        self,
+        sessions: SessionRepositoryPort,
+        node: NodeWatch,
+        hold: Callable[[bool], None],
+    ) -> None:
+        self._sessions = sessions
+        self._node = node
+        self._hold = hold
+
+    def tick(self) -> None:
+        self._hold(self._sessions.has_working_session() and not self._node.down)
+
+    def run(self, stopped: Event) -> None:
+        while not stopped.wait(1):
+            _guarded(self.tick, "The computer could not be kept awake")
+        self._hold(False)
 
 
 @dataclass(frozen=True)

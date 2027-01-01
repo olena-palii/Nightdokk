@@ -43,7 +43,10 @@ function returnsByGate(runs: readonly Run[]): EfficiencyMetrics['returns'] {
     review: { times: 0, runs: 0 },
   };
   for (const run of runs) {
-    const gates = run.loops.map(loopGate).filter((gate): gate is ReturnGate => gate !== 'work');
+    const gates = run.loops
+      .filter((loop) => !loop.byManager)
+      .map(loopGate)
+      .filter((gate): gate is ReturnGate => gate !== 'work');
     for (const gate of gates) returns[gate].times += 1;
     for (const gate of new Set(gates)) returns[gate].runs += 1;
   }
