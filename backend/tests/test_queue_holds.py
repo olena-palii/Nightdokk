@@ -157,6 +157,39 @@ def test_a_new_run_waits_too_when_the_queue_is_empty(line: Line) -> None:
     assert len(line.node.launched) == 3
 
 
+def test_a_held_run_shows_its_reason_before_the_next_round(line: Line) -> None:
+    line.node.disk_full = True
+    for run_id in line.working:
+        line.print(run_id, "done")
+    line.runner.tick()
+    _use_up(line, "claude")
+
+    line.start()
+    assert line.holds() == [("disk_full", None, None)]
+
+    line.start(parsed(OTHER))
+    reset = NOW + timedelta(hours=1, minutes=1)
+    assert line.holds() == [("disk_full", None, None), ("usage_limit", "claude", reset)]
+
+
+@pytest.mark.parametrize("resumed", [False, True])
+def test_a_new_run_does_not_overtake_a_paused_run_between_two_rounds(
+    line: Line, resumed: bool
+) -> None:
+    for run_id in line.working:
+        line.print(run_id, "id", "quota")
+    line.runner.tick()
+    line.clock.offset = timedelta(minutes=6)
+    if resumed:
+        line.limits.tick()
+
+    waiting = line.start()
+    assert line.states([waiting]) == [State.QUEUED]
+
+    line.after(seconds=0)
+    assert line.states([*line.working, waiting]) == [State.RUNNING] * 3 + [State.QUEUED]
+
+
 def _use_up(line: Line, provider: str) -> None:
     SqliteLimitRepository(line.database).upsert_limit(
         LimitWindow(

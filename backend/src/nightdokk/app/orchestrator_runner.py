@@ -154,14 +154,24 @@ class OrchestratorRunner:
         with self._lock, self._sessions.starts.starting():
             line_is_empty = not self._runs.list_queued_runs()
             self._runs.create_run(run, tags)
-            may_start = line_is_empty and self._free_places() > 0
-            if not may_start or QueueRound(self._gate).is_held(spec):
+            may_start = self._free_places() > 0 and not self._is_held(spec)
+            if not (may_start and line_is_empty) or self._has_paused_run():
                 return run
             try:
                 return self._launch(run, spec, self._first_start(run, spec))
             except _START_ERRORS as exc:
                 self._fail_unstarted(run, exc)
                 raise
+
+    def _is_held(self, spec: OrchestratorSpec) -> bool:
+        round_ = QueueRound(self._gate)
+        is_held = round_.is_held(spec)
+        self.queue_holds = tuple(dict.fromkeys((*self.queue_holds, *round_.holds)))
+        return is_held
+
+    def _has_paused_run(self) -> bool:
+        states = (run.state for run in self._runs.list_running_runs())
+        return OrchestratorRunState.PAUSED_LIMIT in states
 
     def _free_places(self) -> int:
         loads = (

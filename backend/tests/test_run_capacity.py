@@ -318,6 +318,7 @@ def test_a_run_resumed_from_a_usage_limit_above_the_limit_holds_the_queue_until_
     assert isinstance(clock, FakeClock)
     clock.offset = timedelta(minutes=20)
     (replacement,) = _queue(direct)
+    direct.runner.tick()
     assert _state(direct, replacement) == State.RUNNING
 
     with database.write() as conn:
