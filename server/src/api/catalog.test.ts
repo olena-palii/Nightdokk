@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { create } from '../core/model.ts';
 import { LimitWindow } from '../core/usage.ts';
 import { registerLocalNode } from '../database/catalog.ts';
+import { SqliteLimitRepository } from '../database/usage.ts';
 import { NOW } from '../test/samples.ts';
 import { storedApi } from '../test/storedApi.ts';
 import { emptyDatabase } from '../test/storedSession.ts';
@@ -27,9 +28,10 @@ it('the computer that runs the agents is listed', async () => {
 });
 
 it('the limits are listed as they are stored', async () => {
-  const { ask, world } = storedApi(emptyDatabase());
+  const database = emptyDatabase();
+  const { ask } = storedApi(database);
   const known = { provider: 'codex', account_id: 'default', window_kind: '5h', source: 'provider_telemetry', updated_at: NOW } as const;
-  world.limits = [create(LimitWindow, { ...known, remaining_pct: 42 })];
+  new SqliteLimitRepository(database).upsertLimit(create(LimitWindow, { ...known, remaining_pct: 42 }));
 
   expect(await ask('/api/limits')).toEqual({ status: 200, body: [{ ...known, remaining_pct: 42, resets_at: null }] });
 });

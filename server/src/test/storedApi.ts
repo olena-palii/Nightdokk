@@ -9,18 +9,18 @@ import { NotFoundError } from '../core/errors.ts';
 import type { WorktreeStatus } from '../core/project.ts';
 import { buildRuns } from '../core/runs.ts';
 import type { SignIn } from '../core/starts.ts';
-import type { LimitWindow } from '../core/usage.ts';
 import { SqliteArtifactRepository } from '../database/artifacts.ts';
 import { SqliteNodeRepository, SqliteProjectRepository } from '../database/catalog.ts';
 import type { Database } from '../database/database.ts';
 import { SqliteRunRepository } from '../database/runs.ts';
 import { SqliteSessionRepository } from '../database/sessions.ts';
+import { SqliteLimitRepository } from '../database/usage.ts';
 import { ID } from './samples.ts';
 
 const notPretended = (name: string) => () => Promise.reject(new Error(`The test did not say what ${name} answers`));
 
 export function storedApi(database: Database) {
-  const world = { limits: [] as LimitWindow[], signIns: [] as SignIn[] };
+  const world = { signIns: [] as SignIn[] };
   const files = {
     files: vi.fn<SessionReadingParts['files']['files']>(notPretended('files')),
     previewArchive: vi.fn<SessionReadingParts['files']['previewArchive']>(notPretended('previewArchive')),
@@ -46,7 +46,7 @@ export function storedApi(database: Database) {
     startId: 'this start',
     log,
     routes: [
-      catalogRoutes({ nodes, limits: { listLimits: () => world.limits }, signIns: { listSignIns: () => world.signIns } }),
+      catalogRoutes({ nodes, limits: new SqliteLimitRepository(database), signIns: { listSignIns: () => world.signIns } }),
       projectRoutes({ projects: new SqliteProjectRepository(database), worktrees: { worktreeStatuses } }),
       runRoutes({ runs, nodes, queue: { queueHolds } }),
       sessionReadingRoutes({
