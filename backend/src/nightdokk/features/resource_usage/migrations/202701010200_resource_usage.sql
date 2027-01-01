@@ -3,3 +3,4 @@ CREATE TABLE session_resource_usage (
     cpu_peak REAL,
     memory_peak_bytes INTEGER NOT NULL
 );
+CREATE INDEX sessions_by_state ON sessions (state);

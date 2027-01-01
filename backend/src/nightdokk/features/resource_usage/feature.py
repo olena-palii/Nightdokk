@@ -12,8 +12,6 @@ from nightdokk.features.resource_usage.api import build_resource_usage_router
 from nightdokk.features.resource_usage.service import ResourceUsage
 from nightdokk.features.resource_usage.sqlite import SqliteResourceUsageRepository
 
-_STOP_SECONDS = 5
-
 
 def install(
     app: FastAPI,
@@ -40,6 +38,6 @@ def _measure_while_served(app: FastAPI, usage: ResourceUsage) -> None:
                 yield state
             finally:
                 stopped.set()
-                await asyncio.to_thread(thread.join, _STOP_SECONDS)
+                await asyncio.to_thread(thread.join)
 
     app.router.lifespan_context = lifespan

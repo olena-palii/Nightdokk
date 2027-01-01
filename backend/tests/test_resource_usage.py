@@ -1,4 +1,7 @@
 import json
+import sqlite3
+from collections.abc import Generator
+from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 from threading import Event, Thread
@@ -12,10 +15,12 @@ from nightdokk.adapters.podman import INSTANCE_LABEL, SESSION_LABEL, PodmanLimit
 from nightdokk.adapters.podman_commands import PodmanCommands
 from nightdokk.adapters.podman_stats import PodmanContainerLoad
 from nightdokk.adapters.sqlite.database import Database
+from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
 from nightdokk.app.session_host import SessionStorage
 from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
 from nightdokk.core.container_load import ContainerCeiling, ContainerReading
 from nightdokk.core.flags import FeatureFlags
+from nightdokk.features.resource_usage import feature
 from nightdokk.features.resource_usage.models import ContainerLoad
 from nightdokk.features.resource_usage.service import ResourceUsage
 from nightdokk.features.resource_usage.sqlite import SqliteResourceUsageRepository
@@ -325,3 +330,56 @@ def test_samples_start_ten_seconds_apart_however_long_they_take(
     usage.run(stopped, lambda: clock[0])
 
     assert stopped.asked == [10, 7, 6, 9]
+
+
+def test_asking_whether_an_agent_works_does_not_read_every_session(tmp_path: Path) -> None:
+    database, _, _, _ = _stored(tmp_path)
+    connect = database.connect
+    statements: list[str] = []
+
+    @contextmanager
+    def traced() -> Generator[sqlite3.Connection]:
+        with connect() as conn:
+            conn.set_trace_callback(statements.append)
+            yield conn
+
+    database.connect = traced
+    SqliteSessionRepository(database).has_working_session()
+    database.connect = connect
+    [query] = [statement for statement in statements if "FROM sessions" in statement]
+
+    with connect() as conn:
+        plan = [str(row["detail"]) for row in conn.execute(f"EXPLAIN QUERY PLAN {query}")]
+
+    assert any("sessions_by_state" in step for step in plan)
+    assert "SCAN sessions" not in plan
+
+
+def test_the_app_waits_for_the_measurement_without_a_limit_before_it_closes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    order: list[str] = []
+
+    class Sampler(Thread):
+        def join(self, timeout: float | None = None) -> None:
+            order.append(f"waited {timeout}")
+            super().join(timeout)
+
+    close = Database.close
+
+    def closed(database: Database) -> None:
+        order.append("closed")
+        close(database)
+
+    monkeypatch.setattr(feature, "Thread", Sampler)
+
+    def run(usage: ResourceUsage, stopped: Event) -> None:
+        return None
+
+    monkeypatch.setattr(ResourceUsage, "run", run)
+    monkeypatch.setattr(Database, "close", closed)
+
+    with _app(tmp_path, _Source()):
+        pass
+
+    assert order == ["waited None", "closed"]
