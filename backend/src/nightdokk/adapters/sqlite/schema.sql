@@ -171,6 +171,12 @@ CREATE TABLE "session_actions" (
 
 CREATE UNIQUE INDEX one_waiting_action_per_session ON session_actions (session_id) WHERE state = 'waiting';
 
+CREATE TABLE session_resource_usage (
+    session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+    cpu_peak REAL,
+    memory_peak_bytes INTEGER NOT NULL
+);
+
 CREATE TABLE sessions (
     id TEXT PRIMARY KEY,
     node_id TEXT NOT NULL REFERENCES nodes(id),
@@ -209,6 +215,8 @@ CREATE TABLE sessions (
 );
 
 CREATE INDEX sessions_by_run ON sessions (orchestrator_run_id);
+
+CREATE INDEX sessions_by_state ON sessions (state);
 
 CREATE TABLE settings (
     id INTEGER PRIMARY KEY CHECK (id = 1),
