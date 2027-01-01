@@ -8,6 +8,7 @@ from nightdokk.app.session_turns import SessionTurns
 from nightdokk.core.connection import ConnectionsPort
 from nightdokk.core.models import Session
 from nightdokk.core.ports import ClockPort, ExecutionNodePort, VcsPort
+from nightdokk.core.session_files import SessionFilesPort
 
 type Spawn = Callable[[Callable[[], None]], None]
 
@@ -35,6 +36,7 @@ class SessionStorage:
 class SessionHost:
     execution: ExecutionNodePort
     vcs: VcsPort
+    files: SessionFilesPort
     clock: ClockPort
     storage: SessionStorage
     spawn: Spawn

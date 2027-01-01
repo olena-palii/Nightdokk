@@ -12,7 +12,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from demo.fakes import FakeClock, FakeConnection, FakeExecutionNode, FakeProvider
-from nightdokk import bootstrap
+from nightdokk import server
 from nightdokk.adapters.podman import (
     INSTANCE_LABEL,
     NODE_LABEL,
@@ -257,7 +257,7 @@ def test_the_api_starts_while_the_recovery_still_waits_for_podman(
 ) -> None:
     _, lost, _ = _sessions(dock)
     node = ListingNode()
-    monkeypatch.setattr(bootstrap, "_FIRST_RECOVERY_SECONDS", 0.1)
+    monkeypatch.setattr(server, "_FIRST_RECOVERY_SECONDS", 0.1)
 
     with TestClient(dock.app(node)) as client:
         try:

@@ -9,6 +9,7 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from demo.fakes import NOW, FakeClock, FakeConnections, FakeExecutionNode
+from nightdokk.adapters.session_files import LocalSessionFiles
 from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository, SqliteSnapshotRepository
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.orchestrators import SqliteOrchestratorRepository
@@ -42,6 +43,7 @@ def _host(clock: FakeClock, workspaces: Path, artifacts: Path) -> SessionHost:
     return SessionHost(
         execution=FakeExecutionNode(),
         vcs=GitVcsAdapter(Path(GIT)),
+        files=LocalSessionFiles(workspaces, artifacts),
         clock=clock,
         storage=SessionStorage(workspaces, artifacts, 100, 4096),
         spawn=Jobs(),

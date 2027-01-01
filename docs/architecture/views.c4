@@ -2,7 +2,8 @@ views {
   view index {
     title 'Nightdokk and what it talks to'
     include *, nightdokk.*
-    exclude nightdokk
+    // Nothing starts the server yet.
+    exclude nightdokk, nightdokk.server
     autoLayout TopBottom
   }
 

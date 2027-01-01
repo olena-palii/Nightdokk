@@ -12,7 +12,6 @@ from nightdokk.app.queue_gate import QueueGate, QueueRound
 from nightdokk.app.run_profiles import ProfileUnreadableError, read_profile
 from nightdokk.app.run_remarks import RunRemarks
 from nightdokk.app.sessions import SessionService
-from nightdokk.app.step_artifacts import copy_artifacts
 from nightdokk.app.stopping import StoppingError
 from nightdokk.app.workspaces import CloneSource, SharedWorkspace
 from nightdokk.core.approvals import require_moved, require_open_approval
@@ -482,12 +481,11 @@ class OrchestratorRunner:
         known = self._runs.run_facts(run.id).head
         prompt = new_agent_prompt(profile.prompt, known, earlier, remarks)
         workspace = self._sessions.host.storage.workspace(previous)
-        stage = partial(copy_artifacts, self._sessions.artifact_directory(previous.id))
 
         def save_return(session: Session) -> None:
             if move.is_return:
                 self._save_return(run, move.reason, TakenOver(session, new_agent=True))
 
-        source = SharedWorkspace(stage, save_return)
+        source = SharedWorkspace(previous.id, save_return)
         start = _WorkStart(prompt, str(workspace), source, previous.needs_graphics)
         return self._launch(run, profile, start)

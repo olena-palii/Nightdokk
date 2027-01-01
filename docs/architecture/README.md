@@ -6,7 +6,7 @@ The code is split into parts: a part is a folder (or a few files) with one job. 
 
 `npm run architecture` opens the diagrams in the browser: the hand-drawn views of [`views.c4`](views.c4), and, made from the rules, one view per part and one per container.
 
-The tables also have columns for a few outside libraries, after a thick line: `react` in the Web UI, `fastapi`, `sqlite3` and `subprocess` in the Control Plane. Only the parts with a rule to one may import it; other libraries are not checked. A library names its packages in `metadata { package }`.
+The tables also have columns for a few outside libraries, after a thick line: `react` in the Web UI, `fastapi`, `sqlite3` and `subprocess` in the Control Plane, `hono`, `node:sqlite` and `node:child_process` in the Server. Only the parts with a rule to one may import it; other libraries are not checked. A library names its packages in `metadata { package }`.
 
 The commit hook also draws three hand-drawn views to PNG for [`SPEC.md`](../../SPEC.md): `index`, `startSession` and `finishSession`, each again only when LikeC4's hash of it changes.
 
@@ -60,6 +60,25 @@ In the tables, ✓: allowed and used; T: only types are allowed, and used; ○: 
 | 13 | *sqlite3* | package `sqlite3` | The database driver: only the SQLite adapters use it |
 | 14 | *subprocess* | package `subprocess` | Runs other programs (podman, git, gh): only the adapters for them use it |
 
+### Server
+
+<img src="images/server-layers.png" alt="Server: who may import whom" width="640">
+
+| # | Part | Folders or packages | Description |
+| --- | --- | --- | --- |
+| 1 | start/ `#closed` | `server/src/start` | Creates the parts, connects them and starts the server |
+| 2 | api/ | `server/src/api` | HTTP endpoints and the live event stream |
+| 3 | features/ | `server/src/features` | One folder per product feature |
+| 4 | app/ | `server/src/app` | Use cases: sessions, runs and the queue |
+| 5 | core/ `#shared` | `server/src/core` | Types, rules and the interfaces between the parts; imports none of them, and all may import it |
+| 6 | database/ | `server/src/database` | The database, its migrations and what is stored in it |
+| 7 | executor/ | `server/src/executor` | Starts the Python executor for Podman, Git and the files of agents, and talks to it |
+| 8 | providers/ | `server/src/providers` | Builds each agent CLI command and reads its output: Claude, Codex, Antigravity |
+| 9 | Tests `#closed` | `server/src/test`<br>`server/src/**/*.test.ts` | Unit tests next to the code, and their setup; they may import any part of the server |
+| 10 | *hono* | package `hono`<br>package `@hono/zod-openapi`<br>package `@hono/node-server` | The web framework: only the HTTP parts and start/ use it |
+| 11 | *node:sqlite* | package `node:sqlite` | The database driver: only database/ uses it |
+| 12 | *node:child_process* | package `node:child_process`<br>package `child_process` | Runs other programs: only executor/ uses it |
+
 <!-- end generated -->
 
 ## How it is checked
@@ -67,7 +86,7 @@ In the tables, ✓: allowed and used; T: only types are allowed, and used; ○: 
 `npm run check:architecture` runs in the pre-commit hook when code or the model changes, and before each push on the whole code. CI does not run it, so do not skip the hooks with `--no-verify`. It fails when:
 
 - an import between two layers is allowed by no rule, or goes into a `#closed` part from outside it;
-- a source file of `frontend/src/` or `backend/src/nightdokk/` belongs to no part;
+- a source file of `frontend/src/`, `server/src/` or `backend/src/nightdokk/` belongs to no part;
 - a part has no description, or one longer than 120 characters;
 - the tables, `views.generated.c4` or the generated part of this page do not match the model and the code;
 - ESLint or import-linter has a rule on our own folders or on a library of the model, which belongs in the model;
