@@ -123,6 +123,11 @@ it('turns a saved coordinator and its three work agents into the work agent of t
   expect(migrateLibrary(library(oldProfile()))).toEqual(library(INITIAL_STAGE_DEFINITIONS));
 });
 
+it('takes the instructions of the first published prototype for the default ones', () => {
+  const first: unknown = JSON.parse(JSON.stringify(oldProfile()).replaceAll('which agents work', 'which helpers work'));
+  expect(migrateLibrary(library(first))).toEqual(library(INITIAL_STAGE_DEFINITIONS));
+});
+
 it('leaves out the skill of a work agent that was turned off', () => {
   const lowCost = INITIAL_PROFILES.find(({ name }) => name === 'Low cost');
   const migrated = migrateLibrary(library(oldProfile({ model: 'claude-haiku', effort: 'low', refactor: false }))) as {
@@ -135,7 +140,15 @@ it('keeps the run limits, the instructions and the added skills that you wrote',
   const [coordinator, reproduce, implement, ...rest] = oldProfile();
   if (!coordinator || !reproduce || !implement) throw new Error('Missing old stage');
   const limits = { maxRounds: 4 };
-  const own = { ...coordinator, versions: coordinator.versions.map((version) => ({ ...version, instructions: 'Mine', limits })) };
+  const own = {
+    ...coordinator,
+    versions: coordinator.versions.map((version) => ({
+      ...version,
+      instructions: 'Mine',
+      limits,
+      steps: version.steps.map((step) => ({ ...step, skills: [...step.skills, 'web-research'] })),
+    })),
+  };
   const added = {
     ...implement,
     versions: implement.versions.map((version) => ({
@@ -147,7 +160,7 @@ it('keeps the run limits, the instructions and the added skills that you wrote',
   expect(migrated.saved[0]?.stages[0]?.versions.at(-1)).toMatchObject({
     instructions: 'Mine',
     limits,
-    steps: [{ skills: ['reproduce', 'implement', 'refactor', 'design-review'] }],
+    steps: [{ skills: ['reproduce', 'implement', 'refactor', 'web-research', 'design-review'] }],
   });
 });
 

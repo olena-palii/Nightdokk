@@ -1,6 +1,6 @@
 # One agent does a run
 
-Status: approved on 2027-01-01. Built in the prototype, not yet in the product (`independent-review` and `run-report` in the [roadmap](../roadmap.md)).
+Status: approved on 2027-01-01. Partly built in the prototype, not yet in the product (`independent-review` and `run-report` in the [roadmap](../roadmap.md)).
 
 ## Goal
 

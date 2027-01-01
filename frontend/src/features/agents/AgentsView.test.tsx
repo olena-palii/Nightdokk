@@ -391,6 +391,18 @@ describe('AgentsView', () => {
     expect(within(proof).getByText('Files larger than 50 MB')).toBeInTheDocument();
   });
 
+  it('has no Reproduce row where there was nothing to reproduce', () => {
+    render(
+      <PrototypeStoreProvider>
+        <AgentsViewHarness initialSelectedRunId="run-115" initialDetailTab="overview" />
+      </PrototypeStoreProvider>,
+    );
+
+    const proof = screen.getByRole('region', { name: 'Stage proof' });
+    expect(within(proof).getByText('Change')).toBeInTheDocument();
+    expect(within(proof).queryByText('Reproduce')).not.toBeInTheDocument();
+  });
+
   it('explains a missing diff after the worktree was removed', () => {
     render(
       <PrototypeStoreProvider>
