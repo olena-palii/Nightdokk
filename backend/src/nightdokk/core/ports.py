@@ -28,6 +28,7 @@ from nightdokk.core.models import (
 )
 from nightdokk.core.provider_limits import LimitQuestion
 from nightdokk.core.run_query import RunQuery
+from nightdokk.core.run_requests import RunPullRequest
 from nightdokk.core.run_stages import RunFacts
 from nightdokk.core.state_machine import SessionState
 
@@ -285,6 +286,7 @@ class RunRecords:
     tags: Mapping[UUID, tuple[str, ...]]
     facts: Mapping[UUID, RunFacts]
     questions: Mapping[UUID, str]
+    pull_requests: Mapping[UUID, RunPullRequest]
 
 
 class RunRepositoryPort(Protocol):

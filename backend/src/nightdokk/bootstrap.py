@@ -13,22 +13,19 @@ from uuid import NAMESPACE_URL, uuid5
 from fastapi import FastAPI
 
 from nightdokk import __version__
-from nightdokk.adapters import env
+from nightdokk.adapters import env, gitleaks
 from nightdokk.adapters.clock import SystemClock
 from nightdokk.adapters.code_repository import GitCodeRepository
 from nightdokk.adapters.connection import TlsConnection
 from nightdokk.adapters.env import DatabaseFiles
-from nightdokk.adapters.github import GitHubCli
-from nightdokk.adapters.gitleaks import INSTALLER as GITLEAKS_INSTALLER
-from nightdokk.adapters.gitleaks import Gitleaks
 from nightdokk.adapters.host import LocalHost, SleepGuard
 from nightdokk.adapters.lan import LinkSocket, NoHomeNetworkError, home_address, when_stdin_closes
+from nightdokk.adapters.on_github import on_github
 from nightdokk.adapters.podman import LocalPodmanNode, image_is_old
 from nightdokk.adapters.podman_stats import PodmanContainerLoad
 from nightdokk.adapters.providers.antigravity import AntigravityProvider
 from nightdokk.adapters.providers.claude import ClaudeProvider
 from nightdokk.adapters.providers.codex import CodexProvider
-from nightdokk.adapters.push import GitPush
 from nightdokk.adapters.session_files import LocalSessionFiles
 from nightdokk.adapters.sqlite.catalog import (
     SqliteNodeRepository,
@@ -86,7 +83,7 @@ from nightdokk.app.orchestrator_runner import (
     Placement,
     StepHooks,
 )
-from nightdokk.app.projects import InvalidProjectPathError, ProjectService
+from nightdokk.app.projects import ProjectService
 from nightdokk.app.queue_gate import QueueGate
 from nightdokk.app.reconciler import StartupReconciler
 from nightdokk.app.retention import RetentionPolicy, RetentionService
@@ -100,11 +97,11 @@ from nightdokk.core.connection import AwakeClockPort, ConnectionPort
 from nightdokk.core.container_load import ContainerLoadPort
 from nightdokk.core.flags import FeatureFlags
 from nightdokk.core.ports import (
-    DuplicateProjectNameError,
     ExecutionNodePort,
     PageVersionReader,
     ProviderPort,
 )
+from nightdokk.core.pull_requests import Remotes
 from nightdokk.core.run_capacity import MAX_WORKING_RUNS
 from nightdokk.features.analytics import feature as analytics
 from nightdokk.features.doctor import feature as doctor
@@ -114,7 +111,9 @@ from nightdokk.features.local_checks import feature as local_checks
 from nightdokk.features.prototype_link import feature as prototype_link
 from nightdokk.features.pull_requests import feature as pull_requests
 from nightdokk.features.remote_access import feature as remote_access
+from nightdokk.features.request_checks import feature as request_checks
 from nightdokk.features.resource_usage import feature as resource_usage
+from nightdokk.features.run_copies import feature as run_copies
 from nightdokk.features.settings import feature as settings
 from nightdokk.features.update_try import feature as update_try
 from nightdokk.features.updates import feature as updates
@@ -140,21 +139,12 @@ class SessionRuntime:
     keep_awake: Callable[[bool], None] = lambda _: None
     container_load: ContainerLoadPort | None = None
     limit_source: LimitSource | None = None
-    remotes: pull_requests.Remotes | None = None
-    secrets: Gitleaks | None = None
+    remotes: Remotes | None = None
+    secrets: gitleaks.Gitleaks | None = None
 
 
 _logger = logging.getLogger(__name__)
-
-
 _RESTART_EXIT_CODE = 75
-
-
-def _register_home(projects: ProjectService, home: Path) -> None:
-    try:
-        projects.ensure_project("Nightdokk", home)
-    except (InvalidProjectPathError, DuplicateProjectNameError, OSError):
-        _logger.exception("Nightdokk could not register its own repository as a project")
 
 
 def _migrated(database: DatabaseFiles) -> Database:
@@ -192,6 +182,8 @@ def _compose(
     limits = SqliteLimitRepository(db)
     sessions = SqliteSessionRepository(db)
     usage = SqliteTokenUsageRepository(db)
+    copies = run_copies.build(db, runtime.remotes, clock)
+    requested = pull_requests.build(db, runtime.remotes, clock)
     repositories = SessionRepositories(
         sessions=sessions,
         events=SqliteEventRepository(db),
@@ -201,6 +193,7 @@ def _compose(
         artifacts=SqliteArtifactRepository(db),
         projects=projects,
         sign_ins=SqliteSignInRepository(db),
+        copy_for_run=copies.copy_for_run,
     )
     service = SessionService(
         repositories=repositories,
@@ -217,9 +210,7 @@ def _compose(
     gate = QueueGate(host, repositories, service.sign_ins, runtime.image)
     runner = OrchestratorRunner(
         repositories=OrchestratorRepositories(
-            runs=SqliteOrchestratorRepository(db),
-            snapshots=snapshots,
-            projects=projects,
+            runs=SqliteOrchestratorRepository(db), snapshots=snapshots, projects=projects
         ),
         sessions=service,
         placement=Placement(node_id, MAX_WORKING_RUNS, gate),
@@ -227,6 +218,8 @@ def _compose(
             branches.fetch_once,
             partial(read_check_log, host.storage.artifacts),
             local_checks.run_is_checked(db, home),
+            requested.requests,
+            copies.source,
         ),
     )
     retention = RetentionService(
@@ -256,11 +249,12 @@ def _compose(
         ),
     )
     project_service = ProjectService(projects=projects, vcs=host.vcs, clock=clock)
-    _register_home(project_service, home)
+    project_service.register_home(home)
     runs = RunService(SqliteRunRepository(db), sessions, usage, node)
     runs.held_runs = lambda: runner.held_runs
-    stored = RequestRepositories(projects, snapshots)
-    requests = SessionRequests(service, stored, node_id, execution)
+    requests = SessionRequests(
+        service, RequestRepositories(projects, snapshots), node_id, execution
+    )
     catalog = CatalogService(nodes, limits)
     routers = [
         build_api_router(HealthService(version=__version__, flags=flags)),
@@ -271,12 +265,12 @@ def _compose(
         build_limits_router(catalog),
         build_sign_ins_router(service.sign_ins),
         build_nodes_router(catalog),
+        request_checks.router(db),
     ]
-    published = (
-        (pull_requests.build(db, runtime.remotes, clock),) if runtime.remotes is not None else ()
-    )
     beside = (
-        *published,
+        *copies.beside,
+        *requested.beside,
+        *request_checks.build(db, runtime.remotes, runtime.storage.artifacts, clock),
         *((runtime.secrets,) if runtime.secrets is not None else ()),
         KeepAwake(sessions, node, runtime.keep_awake),
         KeepChecking(service, connections),
@@ -385,10 +379,8 @@ def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, Se
             installed=installed_version(os.environ, _CODE_FOLDER),
             keep_awake=SleepGuard(sys.platform).hold,
             container_load=PodmanContainerLoad(podman, instance_id, limits),
-            remotes=pull_requests.Remotes(
-                GitHubCli(LocalHost().run_until), GitPush(git), GitVcsAdapter(git).remote_url
-            ),
-            secrets=Gitleaks(LocalHost().run_until, _CODE_FOLDER / GITLEAKS_INSTALLER),
+            remotes=on_github(git, database_path.parent / "projects"),
+            secrets=gitleaks.Gitleaks(LocalHost().run_until, _CODE_FOLDER / gitleaks.INSTALLER),
         ),
     )
 

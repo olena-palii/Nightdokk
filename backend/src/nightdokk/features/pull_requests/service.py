@@ -1,36 +1,31 @@
 import logging
-from collections.abc import Callable
-from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
-from pathlib import Path
 from threading import Event
 from uuid import UUID
 
 from nightdokk.core.ports import ClockPort, VcsError
-from nightdokk.core.pull_request_checks import PullRequestState, Verdict, Wait, judge_wait
+from nightdokk.core.pull_request_checks import (
+    PullRequestState,
+)
 from nightdokk.core.pull_requests import (
     BranchPush,
-    GitHubPort,
     GitHubRepository,
     IsStopped,
     NewPullRequest,
     PullRequest,
-    PushPort,
     RemoteError,
     RemoteProblem,
+    Remotes,
     body_from,
-    github_repository,
-    repository_of,
     title_from,
 )
-from nightdokk.features.pull_requests.models import Publication, Published
+from nightdokk.core.run_pull_requests import PullRequestFacts
+from nightdokk.features.pull_requests.models import Publication
 from nightdokk.features.pull_requests.ports import PullRequestRepositoryPort
 
 _logger = logging.getLogger(__name__)
 _LOOK_SECONDS = 2
 _TRY_AGAIN = timedelta(minutes=1)
-_READ_WAITING = timedelta(seconds=30)
-_READ_AGAIN = timedelta(minutes=5)
 _ENDED = (PullRequestState.CLOSED, PullRequestState.MERGED)
 
 
@@ -41,29 +36,26 @@ def _key(publication: Publication) -> _Key:
     return publication.run_id, publication.commit, publication.cancelled
 
 
-def _next_read(published: Published) -> datetime:
-    if published.read_at is None or published.judgement is None:
-        return published.waiting_since
-    waits = published.judgement.verdict == Verdict.WAITING
-    return published.read_at + (_READ_WAITING if waits else _READ_AGAIN)
-
-
-@dataclass(frozen=True)
-class Remotes:
-    github: GitHubPort
-    git: PushPort
-    remote_url: Callable[[Path], str | None]
-
-
 class PullRequests:
     def __init__(
-        self, repository: PullRequestRepositoryPort, remotes: Remotes, clock: ClockPort
+        self,
+        repository: PullRequestRepositoryPort,
+        remotes: Remotes,
+        clock: ClockPort,
     ) -> None:
-        self._repository = repository
-        self._remotes = remotes
-        self._clock = clock
         self._try_at: dict[_Key, datetime] = {}
-        self._read_at: dict[UUID, datetime] = {}
+        self._repository, self._clock = repository, clock
+        self._remotes = remotes
+
+    def facts(self, run_id: UUID, head: str | None) -> PullRequestFacts | None:
+        saved = self._repository.request_of(run_id)
+        if saved is None:
+            return None
+        has_work = saved.wanted is not None
+        if head is not None and not has_work:
+            has_work = self._remotes.git.has_work(saved.folder, head, saved.base)
+        state = PullRequestState(saved.state) if saved.state in PullRequestState else None
+        return PullRequestFacts(state, saved.wanted, has_work)
 
     def add(self, run_id: UUID, commit: str) -> None:
         self._repository.add(run_id, commit)
@@ -85,62 +77,19 @@ class PullRequests:
                 return
             if self._try_at.get(_key(publication), now) <= now:
                 self._carry_out(publication, is_stopped)
-        self._watch(is_stopped)
-
-    def _show_problem(
-        self, tried: Publication | Published, exc: RemoteError | VcsError, is_stopped: IsStopped
-    ) -> None:
-        problem = exc.problem if isinstance(exc, RemoteError) else RemoteProblem.LOCAL_GIT
-        if not is_stopped():
-            self._repository.save_problem(tried.run_id, tried.commit, problem, str(exc))
-
-    def _watch(self, is_stopped: IsStopped) -> None:
-        listed = self._repository.published()
-        runs = {published.run_id for published in listed}
-        self._read_at = {run: at for run, at in self._read_at.items() if run in runs}
-        for published in listed:
-            if is_stopped():
-                return
-            now = self._clock.now()
-            if max(_next_read(published), self._read_at.get(published.run_id, now)) <= now:
-                self._read(published, is_stopped)
-
-    def _read(self, published: Published, is_stopped: IsStopped) -> None:
-        now = self._clock.now()
-        try:
-            remote = repository_of(published.url)
-            if remote is None:
-                raise RemoteError(RemoteProblem.NO_GITHUB, f"{published.url} is not on GitHub")
-            reading = self._remotes.github.read(remote, published.number, is_stopped)
-        except (RemoteError, VcsError) as exc:
-            self._read_at[published.run_id] = now + _TRY_AGAIN
-            self._show_problem(published, exc, is_stopped)
-        except Exception:
-            self._read_at[published.run_id] = now + _TRY_AGAIN
-            _logger.exception("The checks of run %s were not read", published.run_id)
-        else:
-            wait = Wait(published.commit, published.waiting_since, published.judgement)
-            found, since = judge_wait(reading, wait, now)
-            judged = replace(published, judgement=found, waiting_since=since, read_at=now)
-            self._repository.save_judgement(judged)
-
-    def _remote(self, folder: Path) -> GitHubRepository:
-        remote = github_repository(self._remotes.remote_url(folder))
-        if remote is None:
-            raise RemoteError(RemoteProblem.NO_GITHUB, "The project has no address on GitHub")
-        return remote
 
     def _carry_out(self, publication: Publication, is_stopped: IsStopped) -> None:
         self._try_at[_key(publication)] = self._clock.now() + _TRY_AGAIN
         try:
             self._publish(publication, is_stopped)
         except (RemoteError, VcsError) as exc:
-            self._show_problem(publication, exc, is_stopped)
+            if not is_stopped():
+                self._repository.save_problem(publication.run_id, publication.commit, exc)
         except Exception:
             _logger.exception("The pull request of run %s was not changed", publication.run_id)
 
     def _publish(self, publication: Publication, is_stopped: IsStopped) -> None:
-        remote = self._remote(publication.folder)
+        remote = self._remotes.repository(publication.folder)
         found = self._remotes.github.find(remote, publication.branch, is_stopped)
         if found is None and publication.url is not None:
             message = f"{publication.url} is not a pull request of {remote.owner}/{remote.name}"

@@ -34,6 +34,7 @@ class SqliteCheckRepository:
                 WHERE c.handed_over = 1 AND c.checks_passed IS NULL
                   AND r.state NOT IN ('failed', 'cancelled')
                   AND p.repo_path = ?
+                  AND NOT EXISTS (SELECT 1 FROM run_copies AS g WHERE g.run_id = h.run_id)
                 ORDER BY r.created_at, r.id
                 """,
                 (str(self._home),),

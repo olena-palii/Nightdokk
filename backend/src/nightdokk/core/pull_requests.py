@@ -62,6 +62,8 @@ class GitHubPort(Protocol):
         self, repository: GitHubRepository, number: int, is_stopped: IsStopped
     ) -> PullRequestReading: ...
 
+    def log(self, repository: GitHubRepository, url: str, is_stopped: IsStopped) -> str: ...
+
     def find(
         self, repository: GitHubRepository, branch: str, is_stopped: IsStopped
     ) -> PullRequest | None: ...
@@ -74,6 +76,12 @@ class GitHubPort(Protocol):
         self, repository: GitHubRepository, number: int, is_stopped: IsStopped
     ) -> PullRequest: ...
 
+    def reopen(
+        self, repository: GitHubRepository, number: int, is_stopped: IsStopped
+    ) -> PullRequest: ...
+
+    def rerun(self, repository: GitHubRepository, commit: str, is_stopped: IsStopped) -> bool: ...
+
 
 @dataclass(frozen=True)
 class BranchPush:
@@ -83,14 +91,45 @@ class BranchPush:
     commit: str
 
 
+@dataclass(frozen=True)
+class ProjectCopy:
+    folder: Path
+    url: str
+    base: str
+
+
+class CopyPort(Protocol):
+    def refresh(self, copy: ProjectCopy, is_stopped: IsStopped) -> None: ...
+
+
 class PushPort(Protocol):
     def push(self, push: BranchPush, is_stopped: IsStopped) -> bool: ...
 
     def new_subjects(self, folder: Path, commit: str) -> list[str]: ...
 
+    def has_work(self, folder: Path, commit: str, base: str) -> bool: ...
 
-def repository_of(pull_request_url: str) -> GitHubRepository | None:
-    return github_repository(pull_request_url.rpartition("/pull/")[0])
+
+@dataclass(frozen=True)
+class Remotes:
+    github: GitHubPort
+    git: PushPort
+    copies: CopyPort
+    remote_url: Callable[[Path], str | None]
+    projects: Path
+
+    def repository(self, folder: Path) -> GitHubRepository:
+        remote = github_repository(self.remote_url(folder))
+        if remote is None:
+            raise RemoteError(RemoteProblem.NO_GITHUB, "The project has no address on GitHub")
+        return remote
+
+
+def repository_of(pull_request_url: str) -> GitHubRepository:
+    found = github_repository(pull_request_url.rpartition("/pull/")[0])
+    if found is None:
+        raise RemoteError(RemoteProblem.NO_GITHUB, f"{pull_request_url} is not on GitHub")
+    return found
 
 
 def github_repository(remote: str | None) -> GitHubRepository | None:

@@ -41,9 +41,12 @@ from nightdokk.core.models import (
 from nightdokk.core.ports import ContainerInfo, ContainerSpec, ErrorEvent, ProviderEvent
 from nightdokk.core.run_capacity import MAX_WORKING_RUNS
 from nightdokk.core.run_profile import RunProfile
+from nightdokk.core.run_pull_requests import NoPullRequests
 from nightdokk.core.runs import WorkflowRun, build_runs
 from nightdokk.core.secret_search import SecretSearchPort
 from nightdokk.core.state_machine import SessionState
+from nightdokk.features.pull_requests.feature import RunsOnGitHub
+from nightdokk.features.run_copies.feature import CopiesForRuns
 from support import GIT, CancelDuringLaunch, Lifecycle, session_repositories
 
 WORK = RunProfile(
@@ -250,6 +253,8 @@ class LoggingNode(FakeExecutionNode):
     log: str | None = None
     checked = True
     secrets: SecretSearchPort | None = None
+    on_github: RunsOnGitHub = RunsOnGitHub(NoPullRequests())
+    copies: CopiesForRuns = CopiesForRuns()
     containers_gone = False
     asked: list[tuple[UUID, str]]
 
@@ -299,14 +304,16 @@ def start_direct_run_in(
     profile, environment = profile_and_environment
     db, seed = stored
     projects = SqliteProjectRepository(db)
+    github = execution if isinstance(execution, LoggingNode) else LoggingNode
+    repositories = replace(session_repositories(db), copy_for_run=github.copies.copy_for_run)
     service = SessionService(
-        repositories=session_repositories(db),
+        repositories=repositories,
         host=replace(base.host, execution=execution),
         providers={"codex": TestProvider()},
         image="test-image",
     )
     branches = BranchFetcher(
-        repositories=session_repositories(db),
+        repositories=repositories,
         host=service.host,
         environment=environment,
         secrets=execution.secrets if isinstance(execution, LoggingNode) else None,
@@ -321,7 +328,13 @@ def start_direct_run_in(
         ),
         sessions=service,
         placement=Placement(seed.node_id, MAX_WORKING_RUNS, gate),
-        hooks=StepHooks(branches.fetch_once, _check_log(execution), _is_checked(execution)),
+        hooks=StepHooks(
+            branches.fetch_once,
+            _check_log(execution),
+            _is_checked(execution),
+            github.on_github.requests,
+            github.copies.source,
+        ),
     )
     run = runner.start(profile, seed.project_id)
     return DirectRun(service, runner, branches, runs, run)

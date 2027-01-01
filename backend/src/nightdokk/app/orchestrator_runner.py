@@ -1,8 +1,9 @@
 import hashlib
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from functools import partial
+from pathlib import Path
 from threading import RLock
 from uuid import UUID, uuid4
 
@@ -33,6 +34,7 @@ from nightdokk.core.next_move import (
     Fail,
     Follow,
     MoveFacts,
+    Publish,
     SettledMove,
     StartNewAgent,
     StartWork,
@@ -49,13 +51,13 @@ from nightdokk.core.queue_holds import QueueHold
 from nightdokk.core.run_capacity import free_places
 from nightdokk.core.run_ports import OrchestratorRepositoryPort
 from nightdokk.core.run_profile import WORK_STEP, RunProfile
+from nightdokk.core.run_pull_requests import NoPullRequests, RunPullRequestsPort
 from nightdokk.core.run_returns import (
     ChecksFailed,
     ReturnReason,
-    RunReturn,
     TakenOver,
     in_one_line,
-    reason_of,
+    lost_remark,
     run_return,
 )
 from nightdokk.core.run_stages import (
@@ -85,6 +87,8 @@ class StepHooks:
     fetch_branch: Callable[[UUID], BranchFetch | None]
     check_log: Callable[[UUID, str], str | None]
     is_checked: Callable[[UUID], bool]
+    pull_requests: RunPullRequestsPort = field(default_factory=NoPullRequests)
+    run_source: Callable[[UUID], Path | QueueHold | None] = lambda _: None
 
 
 @dataclass(frozen=True)
@@ -101,13 +105,6 @@ class _WorkStart:
     source: CloneSource | SharedWorkspace | None
     needs_graphics: bool = False
     session_id: UUID = field(default_factory=uuid4)
-
-
-def _lost_remark(last: Session, returns: Sequence[RunReturn]) -> ReturnReason | None:
-    if not returns or not last.recovery.conversation_lost:
-        return None
-    continued = returns[-1].session_id == last.id and not returns[-1].new_agent
-    return reason_of(returns[-1]) if continued else None
 
 
 class OrchestratorRunner:
@@ -170,7 +167,8 @@ class OrchestratorRunner:
             if not may_start or QueueRound(self._gate).is_held(profile.provider):
                 return run
             try:
-                return self._launch(run, profile, self._first_start(run, profile))
+                start = self._first_start(run, profile)
+                return run if isinstance(start, QueueHold) else self._launch(run, profile, start)
             except _START_ERRORS as exc:
                 self._fail_unstarted(run, exc)
                 raise
@@ -189,13 +187,14 @@ class OrchestratorRunner:
         attempts = self._runs.step_sessions(run.id)
         return attempts[-1].state if attempts else None
 
-    def _first_start(self, run: OrchestratorRun, profile: RunProfile) -> _WorkStart:
-        project = self._projects.get_project(run.project_id)
-        return _WorkStart(
-            profile.prompt,
-            run.source_ref or str(project.repo_path),
-            CloneSource(project.repo_path) if run.source_ref is None else None,
-        )
+    def _first_start(self, run: OrchestratorRun, profile: RunProfile) -> _WorkStart | QueueHold:
+        if run.source_ref is not None:
+            return _WorkStart(profile.prompt, run.source_ref, None)
+        folder = self._hooks.run_source(run.id)
+        if isinstance(folder, QueueHold):
+            return folder
+        folder = folder or self._projects.get_project(run.project_id).repo_path
+        return _WorkStart(profile.prompt, str(folder), CloneSource(folder))
 
     def _fail_unstarted(self, run: OrchestratorRun, exc: Exception) -> None:
         if self._runs.get_run(run.id).state != run.state:
@@ -231,6 +230,9 @@ class OrchestratorRunner:
             try:
                 profile = read_profile(self._snapshots, run)
                 start = self._first_start(run, profile)
+                if isinstance(start, QueueHold):
+                    round_.hold(run.id, start)
+                    continue
                 if round_.is_held(profile.provider, start.session_id, run.id):
                     continue
                 if not self._execution.is_available():
@@ -303,7 +305,7 @@ class OrchestratorRunner:
     def tick(self) -> None:
         with self._lock:
             self._reconcile_started()
-            for run in self._runs.list_running_runs():
+            for run in (*self._runs.list_running_runs(), *self._waiting_for_github()):
                 try:
                     self._move_on(run)
                 except StoppingError:
@@ -312,9 +314,18 @@ class OrchestratorRunner:
                     _logger.exception("Workflow run %s could not move on", run.id)
             self._start_queued()
 
+    def _waiting_for_github(self) -> list[OrchestratorRun]:
+        waiting = self._runs.list_waiting_runs()
+        return [run for run in waiting if self._is_on_github(run.id)]
+
+    def _is_on_github(self, run_id: UUID) -> bool:
+        return self._hooks.pull_requests.facts(run_id, None) is not None
+
     def approve(self, run_id: UUID, session_id: UUID) -> OrchestratorRun:
         with self._lock, self._sessions.starts.starting():
             run = self._runs.get_run(run_id)
+            if self._is_on_github(run_id):
+                raise ValueError("Merge the pull request of this run on GitHub instead")
             require_open_approval(run, self._runs.step_sessions(run_id), session_id)
             require_node(self._execution)
             moved = self._move_on(run, approved=True)
@@ -335,7 +346,9 @@ class OrchestratorRunner:
         link = attempts[-1].orchestrator if attempts else None
         if link is not None:
             run = run.validated_copy(current_step_id=link.step_id)
-        facts = replace(self._facts(run, attempts), approved=approved)
+        facts = self._facts(run, attempts)
+        pull_request = self._hooks.pull_requests.facts(run.id, facts.commits.head)
+        facts = replace(facts, approved=approved, pull_request=pull_request)
         move = next_move(facts)
         if not isinstance(move, StartWork | ContinueWork | StartNewAgent):
             return self._carry_out(run, facts.step_id, move)
@@ -372,7 +385,7 @@ class OrchestratorRunner:
                 last.state,
                 fetch=fetch,
                 has_conversation=last.provider_session_id is not None,
-                lost_remark=_lost_remark(last, returns),
+                lost_remark=lost_remark(last, returns),
             ),
             commits=self._runs.run_facts(run.id),
             is_checked=self._hooks.is_checked(run.id),
@@ -398,6 +411,11 @@ class OrchestratorRunner:
                 return run
             case Follow(state):
                 return self._state(run, state, step_id)
+            case Publish(commit):
+                self._hooks.pull_requests.add(run.id, commit)
+                return run
+            case AskForApproval() if run.state == OrchestratorRunState.WAITING_INPUT:
+                return run
             case AskForApproval():
                 return self._state(run, OrchestratorRunState.WAITING_INPUT, step_id)
             case Complete():
@@ -413,7 +431,10 @@ class OrchestratorRunner:
             profile = read_profile(self._snapshots, run)
             if not self._sessions.sign_ins.may_start(profile.provider, None):
                 return self._state(run, OrchestratorRunState.QUEUED, run.current_step_id)
-            return self._launch(run, profile, self._first_start(run, profile))
+            start = self._first_start(run, profile)
+            if isinstance(start, QueueHold):
+                return self._state(run, OrchestratorRunState.QUEUED, run.current_step_id)
+            return self._launch(run, profile, start)
         except _START_ERRORS as exc:
             self._fail_unstarted(run, exc)
             return self._runs.get_run(run.id)
@@ -435,7 +456,11 @@ class OrchestratorRunner:
         if self._may_still_run(session.id):
             return run
         step_id = run.current_step_id or WORK_STEP
-        save = partial(self._save_return, run, reason, TakenOver(session, new_agent=False))
+
+        def save() -> None:
+            self._save_return(run, reason, TakenOver(session, new_agent=False))
+            self._state(run, OrchestratorRunState.RUNNING, step_id)
+
         with self._sessions.starts.starting():
             try:
                 self._sessions.continue_work(session, self._remark(run, reason), save)
@@ -444,7 +469,7 @@ class OrchestratorRunner:
                     return run
                 failure = LaunchFailedReason(step_id=step_id, error=str(exc))
                 return self._state(run, OrchestratorRunState.FAILED, step_id, failure)
-            return self._state(run, OrchestratorRunState.RUNNING, step_id)
+            return self._runs.get_run(run.id)
 
     def _start_new_agent(
         self, run: OrchestratorRun, move: StartNewAgent, previous: Session

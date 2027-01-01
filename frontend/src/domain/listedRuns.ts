@@ -13,13 +13,16 @@ import {
 } from './orchestratorRuns';
 import { OWNER_MOVE_LABELS } from './ownerMove';
 import type { RunStep } from './runDetails';
+import { requestProgress, requestQuestionText } from './runPullRequests';
 import type { AgentTab } from './route';
 import type { RunTrouble } from './runTrouble';
 import { STAGE_STATES, type StageBoxState } from './stages';
 
-type Standing = Pick<ListedRun, 'state'> & Partial<Pick<ListedRun, 'approval'>>;
+type Standing = Pick<ListedRun, 'state'> & Partial<Pick<ListedRun, 'approval' | 'pull_request' | 'question'>>;
 
-export const isReadyForYou = ({ state, approval }: Standing) => state === 'waiting_input' && Boolean(approval);
+const isReadyToMerge = ({ pull_request, question }: Standing) => Boolean(pull_request && !pull_request.question && !question);
+
+export const isReadyForYou = (run: Standing) => run.state === 'waiting_input' && (Boolean(run.approval) || isReadyToMerge(run));
 
 export function listedTab(run: Standing): AgentTab {
   const { state } = run;
@@ -65,7 +68,9 @@ function passedStage(run: Pick<ListedRun, 'skipped_stages'>, id: RunStageId): { 
   return isSkipped(run, id) ? { state: 'skipped', note: SKIPPED_STAGE_NOTES[id] } : { state: 'done' };
 }
 
-export function listedStages(run: Pick<ListedRun, 'stage' | 'skipped_stages' | 'state' | 'reason' | 'approval'>) {
+export function listedStages(
+  run: Pick<ListedRun, 'stage' | 'skipped_stages' | 'state' | 'reason' | 'approval' | 'pull_request' | 'question'>,
+) {
   const current = RUN_STAGES.indexOf(run.stage);
   const here: StageBoxState = run.state === 'completed' && run.stage !== 'review' ? 'not_started' : listedSignal(run).state;
   return RUN_STAGES.map((id, index) => {
@@ -97,8 +102,10 @@ export interface ListedStatus {
   text: string;
 }
 
-function waitingStatus({ question }: ListedRun): ListedStatus {
+function waitingStatus({ question, pull_request }: ListedRun): ListedStatus {
   if (question) return { lead: OWNER_MOVE_LABELS.question, text: question.prompt };
+  const asked = pull_request && requestQuestionText(pull_request);
+  if (asked) return { lead: OWNER_MOVE_LABELS.question, text: asked };
   return { lead: OWNER_MOVE_LABELS.review, text: READY_LABEL };
 }
 
@@ -132,7 +139,7 @@ const stateOnly = ({ state }: ListedRun): ListedStatus => ({ lead: null, text: S
 
 const workingStatus = (run: ListedRun): ListedStatus => ({
   lead: RUN_STAGE_LABELS[run.stage].label,
-  text: STATE_LABEL[run.state],
+  text: run.stage === 'checks' && run.pull_request ? requestProgress(run.pull_request) : STATE_LABEL[run.state],
 });
 
 const STATUS_OF: Record<ListedState, (run: ListedRun) => ListedStatus> = {

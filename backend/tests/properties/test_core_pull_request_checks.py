@@ -9,6 +9,7 @@ from nightdokk.core.pull_request_checks import (
     PullRequestReading,
     PullRequestState,
     Verdict,
+    failed_log,
     judge,
 )
 
@@ -114,6 +115,35 @@ def test_a_project_without_checks_is_told_after_15_minutes() -> None:
 
     assert judge(reading, COMMIT, timedelta(minutes=14)).verdict == Verdict.WAITING
     assert judge(reading, COMMIT, timedelta(minutes=15)).verdict == Verdict.NO_CHECKS
+
+
+LINES = st.lists(st.sampled_from(["ok", "##[error]boom", "2027-01-01T00:00:00.1Z after"]))
+
+
+@given(st.lists(LINES, min_size=1, max_size=5), st.integers(0, 4000))
+def test_a_log_names_every_failed_check_and_stays_short(logs: list[list[str]], more: int) -> None:
+    failed = [
+        (CheckResult(name=f"check {index}", outcome=CheckOutcome.FAILED), "\n".join(lines * more))
+        for index, lines in enumerate(logs)
+    ]
+
+    text = failed_log(failed)
+
+    assert all(f"The check {check.name} failed." in text for check, _ in failed)
+    assert len(text) <= 10_000 + 200 * len(failed)
+    assert "2027-01-01T" not in text
+
+
+def test_a_log_ends_at_its_last_error_and_keeps_what_led_to_it() -> None:
+    tests = CheckResult(name="tests", outcome=CheckOutcome.FAILED, url="https://example.test/1")
+    lint = CheckResult(name="lint", outcome=CheckOutcome.FAILED)
+    error = "2027-01-01T10:00:01Z ##[error]it broke"
+    log = f"2027-01-01T10:00:00.123Z \x1b[31mred\x1b[0m\n{error}\nclean up"
+
+    assert failed_log([(tests, log), (lint, "")]) == (
+        "The check tests failed. https://example.test/1\nred\n##[error]it broke\n\n"
+        "The check lint failed. It has no page.\nIts log is not available."
+    )
 
 
 def test_a_failed_check_waits_until_github_knows_about_a_conflict() -> None:

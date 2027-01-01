@@ -158,6 +158,7 @@ def _records(plan: Plan) -> RunRecords:
         tags=tags,
         facts=facts,
         questions=questions,
+        pull_requests={},
     )
 
 
@@ -273,6 +274,7 @@ def test_a_step_of_a_run_that_was_not_read_is_rejected() -> None:
                 tags={},
                 facts={},
                 questions={},
+                pull_requests={},
             )
         )
 

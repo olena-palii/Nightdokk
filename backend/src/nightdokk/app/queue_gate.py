@@ -74,6 +74,10 @@ class QueueRound:
         self.holds.clear()
         self.held_runs.clear()
 
+    def hold(self, run_id: UUID, hold: QueueHold) -> None:
+        self.holds.append(hold)
+        self.held_runs[run_id] = hold
+
     def is_held(
         self, provider: str, session_id: UUID | None = None, run_id: UUID | None = None
     ) -> bool:

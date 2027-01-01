@@ -12,7 +12,7 @@ from nightdokk.core.run_returns import RunReturn
 from nightdokk.core.run_stages import RunFacts
 
 FACTS = """
-    SELECT h.run_id, h.commit_sha, c.handed_over, c.checks_passed, c.reviewed
+    SELECT h.run_id, h.commit_sha, c.handed_over, c.checks_passed, c.unchecked, c.reviewed
     FROM run_heads AS h
     JOIN run_commits AS c ON c.run_id = h.run_id AND c.commit_sha = h.commit_sha
     WHERE h.run_id IN (SELECT value FROM json_each(:ids))
@@ -26,6 +26,7 @@ def head_facts(row: sqlite3.Row) -> RunFacts:
         head=head,
         handed_over=frozenset({head}) if row["handed_over"] else frozenset(),
         checks_passed={} if verdict is None else {head: bool(verdict)},
+        unchecked=frozenset({head}) if row["unchecked"] else frozenset(),
         reviewed=frozenset({head}) if row["reviewed"] else frozenset(),
     )
 
@@ -94,6 +95,13 @@ class SqliteOrchestratorRepository:
         with self._database.connect() as conn:
             rows = conn.execute(
                 "SELECT * FROM orchestrator_runs WHERE state IN ('running', 'paused_limit')"
+            ).fetchall()
+        return [row_to_run(row) for row in rows]
+
+    def list_waiting_runs(self) -> list[OrchestratorRun]:
+        with self._database.connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM orchestrator_runs WHERE state = 'waiting_input' ORDER BY rowid"
             ).fetchall()
         return [row_to_run(row) for row in rows]
 

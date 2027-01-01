@@ -271,6 +271,38 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/runs/{run_id}/checks/again': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['check_again_api_runs__run_id__checks_again_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/runs/{run_id}/checks/skip': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['continue_without_checks_api_runs__run_id__checks_skip_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/runs/{run_id}/issues': {
     parameters: {
       query?: never;
@@ -595,6 +627,9 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    AboutCommit: {
+      commit: string;
+    };
     AcknowledgeStop: {
       number: number;
     };
@@ -760,6 +795,12 @@ export interface components {
       tags: string[];
       title: string;
     };
+    Judgement: {
+      checks: string[];
+      passed: number;
+      total: number;
+      verdict: components['schemas']['Verdict'];
+    };
     LastUpdate: {
       commits: components['schemas']['MissingCommit'][];
       count: number;
@@ -868,8 +909,9 @@ export interface components {
       provider: string;
       works: boolean | null;
     };
+    PullRequestState: 'open' | 'closed' | 'merged';
     QueueHold: {
-      kind: 'disk_full' | 'disk_unchecked' | 'image_missing' | 'image_unchecked' | 'usage_limit' | 'signed_out' | 'overloaded';
+      kind: 'disk_full' | 'disk_unchecked' | 'image_missing' | 'image_unchecked' | 'usage_limit' | 'signed_out' | 'github' | 'overloaded';
       message: string;
       provider: string | null;
       until: string | null;
@@ -901,6 +943,9 @@ export interface components {
       endpoint: string;
       kind: 'remote_agent';
     };
+    RemoteProblem: 'unreachable' | 'signed_out' | 'no_right' | 'refused' | 'branch_moved' | 'no_github' | 'local_git' | 'elsewhere';
+    RequestQuestion:
+      'broken' | 'no_checks' | 'silent' | 'other_head' | 'signed_out' | 'no_right' | 'refused' | 'branch_moved' | 'no_github' | 'elsewhere';
     ResumeProblem: {
       error: string;
       kind: 'node_unavailable' | 'no_connection' | 'signed_out' | 'overloaded' | 'retrying';
@@ -919,6 +964,17 @@ export interface components {
       kind: 'rounds_exhausted';
       rounds: number;
       step_id: string;
+    };
+    RunPullRequest: {
+      commit: string | null;
+      judgement: components['schemas']['Judgement'] | null;
+      message: string | null;
+      number: number | null;
+      problem: components['schemas']['RemoteProblem'] | null;
+      question: components['schemas']['RequestQuestion'] | null;
+      read_at: string | null;
+      state: components['schemas']['PullRequestState'] | null;
+      url: string | null;
     };
     RunQueue: {
       holds: components['schemas']['QueueHold'][];
@@ -1101,6 +1157,7 @@ export interface components {
       msg: string;
       type: string;
     };
+    Verdict: 'closed' | 'merged' | 'other_head' | 'conflict' | 'failed' | 'broken' | 'no_checks' | 'silent' | 'waiting' | 'passed';
     WarningPayload: {
       provider: string;
       shape: string;
@@ -1115,6 +1172,7 @@ export interface components {
       kind: 'workflow';
       node_id: string;
       project_id: string;
+      pull_request: components['schemas']['RunPullRequest'] | null;
       question: components['schemas']['OpenQuestion'] | null;
       reason:
         | (
@@ -1683,6 +1741,72 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['SessionRun'] | components['schemas']['WorkflowRun'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  check_again_api_runs__run_id__checks_again_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AboutCommit'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AboutCommit'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  continue_without_checks_api_runs__run_id__checks_skip_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AboutCommit'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AboutCommit'];
         };
       };
       422: {

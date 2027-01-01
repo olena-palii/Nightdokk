@@ -18,6 +18,7 @@ class QueueHold(DomainModel):
         "image_unchecked",
         "usage_limit",
         "signed_out",
+        "github",
         "overloaded",
     ]
     provider: str | None = None

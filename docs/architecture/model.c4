@@ -429,7 +429,13 @@ model {
           description 'Serves the built prototype, and nothing else, to devices of the home network'
         }
         pull_requests = module 'pull_requests/' {
-          description 'Pushes a run\'s branch to GitHub, opens its one pull request, reads its checks, and closes it after a cancel'
+          description 'Pushes a run\'s branch to GitHub, opens its one pull request, and closes it after a cancel'
+        }
+        request_checks = module 'request_checks/' {
+          description 'Reads the checks of each open pull request and records whether the commit passed'
+        }
+        run_copies = module 'run_copies/' {
+          description 'Keeps a copy of a project, fetched from GitHub, from which its runs start'
         }
         remote_access = module 'remote_access/' {
           description 'Opens the product to devices of the home network, makes one-time links and removes devices'
@@ -762,6 +768,10 @@ model {
   control.features.local_checks -[uses]-> control.core.ports 'uses'
   control.features.pull_requests -[uses]-> control.adapters.sqlite 'stores the pull request of a run through'
   control.features.pull_requests -[uses]-> control.core.ports 'reads the time through'
+  control.features.request_checks -[uses]-> control.adapters.sqlite 'stores what the checks said through'
+  control.features.request_checks -[uses]-> control.core.ports 'reads the time through'
+  control.features.run_copies -[uses]-> control.adapters.sqlite 'remembers which runs started from a copy through'
+  control.features.run_copies -[uses]-> control.core.ports 'reads the time through'
   control.adapters.sqlite -[implements]-> control.core.ports 'implements'
   control.adapters.podman -[implements]-> control.core.ports 'implements'
   control.adapters.git -[implements]-> control.core.ports 'implements'

@@ -9,7 +9,7 @@ import { Button } from '@/ui';
 
 const UNCONFIRMED = 'Nightdokk did not answer, so the run may already be cancelled. This page shows it once Nightdokk answers again.';
 
-export function CancelOpenedRun({ run }: { run: RunDetail }) {
+export function CancelOpenedRun({ run, label = 'Cancel' }: { run: RunDetail; label?: string }) {
   const [confirming, setConfirming] = useState(false);
   const [unconfirmed, setUnconfirmed] = useState(false);
   const { cancel } = useRunDetailsStore();
@@ -30,7 +30,7 @@ export function CancelOpenedRun({ run }: { run: RunDetail }) {
   return (
     <>
       <Button variant="secondary" size="sm" disabled={sending} onClick={() => setConfirming(true)}>
-        Cancel
+        {label}
       </Button>
       <CancelRunDialog
         open={confirming}

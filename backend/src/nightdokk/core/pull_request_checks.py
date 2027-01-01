@@ -1,3 +1,5 @@
+import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
@@ -9,6 +11,9 @@ from nightdokk.core.models import CommitSha, DomainModel
 NO_CHECKS_AFTER = timedelta(minutes=15)
 SILENT_AFTER = timedelta(hours=2)
 OTHER_HEAD_AFTER = timedelta(minutes=5)
+LOG_CHARS = 10_000
+
+_NOISE = re.compile(r"^\ufeff?\d{4}-\d\d-\d\dT[\d:.]+Z ?|\x1b\[[0-9;]*[A-Za-z]", re.MULTILINE)
 
 
 class PullRequestState(StrEnum):
@@ -56,6 +61,8 @@ class Verdict(StrEnum):
 class Judgement(DomainModel):
     verdict: Verdict
     checks: tuple[str, ...] = Field(default=())
+    passed: int = Field(default=0, ge=0)
+    total: int = Field(default=0, ge=0)
 
 
 _ENDED = {
@@ -83,6 +90,15 @@ def _while_unfinished(reading: PullRequestReading, waited: timedelta) -> Judgeme
 
 
 def judge(reading: PullRequestReading, commit: CommitSha, waited: timedelta) -> Judgement:
+    judgement = _judge(reading, commit, waited)
+    if reading.head != commit:
+        return judgement
+    passed = _named(reading, CheckOutcome.PASSED)
+    names = {check.name for check in reading.checks} | reading.required
+    return judgement.validated_copy(passed=len(passed), total=len(names))
+
+
+def _judge(reading: PullRequestReading, commit: CommitSha, waited: timedelta) -> Judgement:
     if reading.state in _ENDED:
         return Judgement(verdict=_ENDED[reading.state])
     if reading.head != commit:
@@ -100,6 +116,22 @@ def judge(reading: PullRequestReading, commit: CommitSha, waited: timedelta) -> 
         if names := _named(reading, outcome):
             return Judgement(verdict=verdict, checks=names)
     return Judgement(verdict=Verdict.PASSED)
+
+
+def _failed_part(log: str, limit: int) -> str:
+    lines = _NOISE.sub("", log).splitlines()
+    errors = [number for number, line in enumerate(lines) if line.startswith("##[error]")]
+    text = "\n".join(lines[: errors[-1] + 1] if errors else lines)
+    return text if len(text) <= limit else "…" + text[len(text) - limit :]
+
+
+def failed_log(failed: Sequence[tuple[CheckResult, str]]) -> str:
+    limit = LOG_CHARS // max(len(failed), 1)
+    return "\n\n".join(
+        f"The check {check.name} failed. {check.url or 'It has no page.'}\n"
+        f"{_failed_part(log, limit) or 'Its log is not available.'}"
+        for check, log in failed
+    )
 
 
 _LATE = (Verdict.OTHER_HEAD, Verdict.NO_CHECKS, Verdict.SILENT)

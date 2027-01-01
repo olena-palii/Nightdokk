@@ -78,5 +78,10 @@ export function useApiRunDetails(runId: string | null, shown = true): RunDetails
     [change, thenRefresh],
   );
 
-  return { load: loadOf(data, problem), approve, answer, cancel };
+  const answerChecks = useCallback<RunDetailsStore['answerChecks']>(
+    (id, commit, choice) => thenRefresh(() => api.answerChecks(id, commit, choice)),
+    [thenRefresh],
+  );
+
+  return { load: loadOf(data, problem), approve, answer, answerChecks, cancel };
 }

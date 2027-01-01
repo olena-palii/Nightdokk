@@ -501,8 +501,8 @@ def test_a_red_command_stops_the_script_with_the_red_exit_code(tmp_path: Path) -
     assert not (tmp_path / "never").exists()
 
 
-def test_only_local_checks_write_a_verdict() -> None:
-    writer = re.compile(r"\bchecks_passed\s*=\s*[?:\d]|record_verdict", re.IGNORECASE)
+def test_only_the_two_kinds_of_checks_write_a_verdict() -> None:
+    writer = re.compile(r"\bSET checks_passed\s*=\s*[?:\d]|record_verdict", re.IGNORECASE)
     writers = sorted(
         path.relative_to(SOURCE).as_posix()
         for path in SOURCE.rglob("*.py")
@@ -513,6 +513,7 @@ def test_only_local_checks_write_a_verdict() -> None:
         "features/local_checks/ports.py",
         "features/local_checks/service.py",
         "features/local_checks/sqlite.py",
+        "features/request_checks/sqlite.py",
     ]
 
 
