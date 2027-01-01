@@ -16,6 +16,7 @@ interface AppShellProps {
   project?: { name: string; icon: ReactNode };
   mapLinks?: ReactNode;
   settings?: { active: boolean; onOpen: () => void };
+  notice?: ReactNode;
   tools?: ReactNode;
   pageKey: string;
   pages: readonly ShellPageContent[];
@@ -32,7 +33,7 @@ function MenuToggle({ collapsed, onToggle }: { collapsed: boolean; onToggle: () 
   );
 }
 
-export function AppShell({ groups, project, mapLinks, tools, settings, pageKey, pages, managers, summary }: AppShellProps) {
+export function AppShell({ groups, project, mapLinks, notice, tools, settings, pageKey, pages, managers, summary }: AppShellProps) {
   const [launcher, setLauncher] = useState<HTMLElement | null>(null);
   const dock = useMemo<ManagerDock>(() => ({ launcher }), [launcher]);
   const readingMode = useReadingModeState(pageKey);
@@ -63,6 +64,9 @@ export function AppShell({ groups, project, mapLinks, tools, settings, pageKey, 
               <Compass groups={groups} links={mapLinks} project={project} />
             </div>
           </header>
+          <div aria-live="polite" className="shell-notice">
+            {notice}
+          </div>
           <div className="workspace-body">
             <SideNav groups={groups} />
             {pages.map(({ id, ...page }, index) => (

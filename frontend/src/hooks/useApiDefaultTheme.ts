@@ -3,7 +3,7 @@ import { api } from '@/api/client';
 import type { DefaultThemeStore } from '@/store/defaultTheme';
 import { useApiSetting } from './useApiSetting';
 
-const loadDefaultTheme = async () => (await api.themeSettings()).default_theme;
+const loadDefaultTheme = async (signal: AbortSignal) => (await api.themeSettings(signal)).default_theme;
 
 export function useApiDefaultTheme(): DefaultThemeStore {
   const [defaultTheme, changed] = useApiSetting(loadDefaultTheme);

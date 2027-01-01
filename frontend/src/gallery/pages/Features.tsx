@@ -4,6 +4,7 @@ import { AgentsView, type AgentsViewProps } from '@/features/agents/AgentsView';
 import { RunDetailPanel } from '@/features/agents/RunDetailPanel';
 import type { DetailTab } from '@/domain/detailTabs';
 import { AiLimitsBar } from '@/features/ai-limits/AiLimitsBar';
+import { SilenceNote } from '@/features/connection-note/ConnectionNotice';
 import type { AgentTab, IssueDialogMode, IssueTab } from '@/domain/route';
 import { BoardsManagerBot } from '@/features/boards-manager/BoardsManagerBot';
 import { BoardsView } from '@/features/boards/BoardsView';
@@ -29,6 +30,8 @@ import { Example, Section } from '@/gallery/chrome';
 import { RUN_SCENARIOS } from '@/gallery/runScenarios';
 import { useRunsStore } from '@/store/runs';
 
+const ALWAYS_JUST_NOW = Infinity;
+
 export function HeaderWidgetsPage() {
   const [selectedIds, setSelectedIds] = useState<string[]>(['nightdokk']);
 
@@ -49,6 +52,18 @@ export function HeaderWidgetsPage() {
           <Panel padding="sm">
             <AiLimitsBar limits={INITIAL_LIMITS.map((limit, index) => (index === 0 ? { ...limit, signIn: 'missing' } : limit))} />
           </Panel>
+        </Example>
+      </Section>
+
+      <Section title="Connection" className="flex-col items-stretch">
+        <Example title="During an update">
+          <SilenceNote since={ALWAYS_JUST_NOW} isUpdating />
+        </Example>
+        <Example title="No answer">
+          <SilenceNote since={ALWAYS_JUST_NOW} isUpdating={false} />
+        </Example>
+        <Example title="No answer for a long time">
+          <SilenceNote since={0} isUpdating={false} />
         </Example>
       </Section>
 
