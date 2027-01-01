@@ -95,8 +95,8 @@ for (const { width, height } of [tabletPortrait, laptop]) {
 
 test('saved profiles restore the manager and stages and remain blind through judging', async ({ page }) => {
   await page.goto('/prototype.html#/stages');
-  await page.getByRole('button', { name: 'Work agent', exact: true }).click();
-  await pick(page.getByLabel('Work agent model'), 'gpt-sol');
+  await page.getByRole('button', { name: 'Run agent', exact: true }).click();
+  await pick(page.getByLabel('Run agent model'), 'gpt-sol');
   await page.getByRole('button', { name: /Back to Agent setup/ }).click();
   const step = page.getByRole('switch', { name: 'Enable Diff & risk summary' });
   await step.click();
@@ -111,8 +111,8 @@ test('saved profiles restore the manager and stages and remain blind through jud
   await pick(profile(page), 'Standard');
   await expect(step).toHaveAttribute('aria-checked', 'true');
   await pick(profile(page), 'Compact');
-  await page.getByRole('button', { name: 'Work agent', exact: true }).click();
-  await expect(page.getByLabel('Work agent model')).toHaveAttribute('data-value', 'gpt-sol');
+  await page.getByRole('button', { name: 'Run agent', exact: true }).click();
+  await expect(page.getByLabel('Run agent model')).toHaveAttribute('data-value', 'gpt-sol');
 
   await page.goto('/prototype.html#/blind-tests/new');
   const main = page.getByRole('main');
@@ -132,7 +132,7 @@ test('saved profiles restore the manager and stages and remain blind through jud
   await expect(button('Add version')).toBeDisabled();
   await pick(third, 'Standard');
   await expect(main.getByLabel('Version 4 orchestrator profile')).toHaveAttribute('data-value', 'Compact');
-  const manager = main.getByText(/Work agent · GPT Sol · coder/);
+  const manager = main.getByText(/Run agent · GPT Sol · coder/);
   await expect(manager).toBeHidden();
   await main.getByText('Profile details').last().click();
   await expect(manager).toBeVisible();

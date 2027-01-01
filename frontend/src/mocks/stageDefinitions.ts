@@ -40,7 +40,7 @@ function versioned(
   ];
 }
 
-const WORK_NAME = "Work agent";
+const WORK_NAME = "Run agent";
 const WORK_SUMMARY = "Makes the task clear, changes the code, answers the review and writes the report.";
 const WORK_SKILLS = ["reproduce", "implement", "refactor"];
 
@@ -71,7 +71,7 @@ export const INITIAL_STAGE_DEFINITIONS: StageDefinition[] = [
     main: 2,
     versions: versioned(
       "Read the whole diff and the list of decided issues. Report each issue with its place and its reason. Change no file.",
-      "Report only what the work agent can act on.",
+      "Report only what the run agent can act on.",
       { maxRounds: 2, maxMinutes: 30, maxTokens: 120_000 },
       {
         v1: [

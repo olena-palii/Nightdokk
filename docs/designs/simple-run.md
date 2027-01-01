@@ -23,9 +23,9 @@ Three agents and a coordinator pass the task to each other. Each one reads it ag
 
 ```mermaid
 flowchart TD
-    A["The work agent does the task"] --> B["Checks"]
+    A["The run agent does the task"] --> B["Checks"]
     B --> C["The review steps that fit<br/>read the change"]
-    C -->|"findings"| D["The work agent fixes them,<br/>or writes why not"]
+    C -->|"findings"| D["The run agent fixes them,<br/>or writes why not"]
     D --> B
     C -->|"nothing left"| E["You or the manager approve"]
 ```
@@ -34,11 +34,11 @@ flowchart TD
 
 The checks stay in every run. The limits of a run count as before.
 
-### Work agent
+### Run agent
 
-![The work agent in Agent setup](simple-run/setup.png)
+![The run agent in Agent setup](simple-run/setup.png)
 
-*Changed: **one work agent** instead of a coordinator and three agents.*
+*Changed: **one run agent** instead of a coordinator and three agents.*
 
 | Skill | When the agent uses it |
 | --- | --- |
@@ -57,7 +57,7 @@ Before the work it writes a short plan: what to do, and when it is done. It asks
 You add as many steps as you want. Each can have areas, such as `ui` or `docs`, and sizes of the change. It runs only when the change fits both.
 
 - The steps that fit run at the same time, if the computer can carry them.
-- When all have finished, their findings go to the work agent together, as one round.
+- When all have finished, their findings go to the run agent together, as one round.
 - If no step fits, the run goes on without a review, and says so.
 
 For example, a tiny change in documents needs no review, because the manager reads it anyway.
@@ -70,11 +70,11 @@ One message of yours often has many topics. So the lead puts into each task:
 - what should come out of it, in one or two sentences,
 - links to the design and to your whole message.
 
-The work agent and the reviewers read the task itself, not what someone retold.
+The run agent and the reviewers read the task itself, not what someone retold.
 
 ### Answers to the review
 
-The work agent decides about each finding and writes the reason:
+The run agent decides about each finding and writes the reason:
 
 | Decision | When |
 | --- | --- |
@@ -90,7 +90,7 @@ The next review looks only at the new result. Each step gets the list of refused
 
 *Changed: **Found but not fixed** is now the last section of the report.*
 
-The system writes this list, so the work agent cannot leave anything out. Whoever approves reads it:
+The system writes this list, so the run agent cannot leave anything out. Whoever approves reads it:
 
 - **The manager** checks whether each refusal fits the whole board.
 - It also looks at how the problems were fixed.

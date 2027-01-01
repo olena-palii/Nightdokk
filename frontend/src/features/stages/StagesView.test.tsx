@@ -28,16 +28,16 @@ function renderStages(initial: string | null = null, profile?: string) {
 
 describe('StagesView', () => {
   beforeEach(() => localStorage.clear());
-  it('names the work agent and the review, with no switch for the work agent and none of the old roles', () => {
+  it('names the run agent and the review, with no switch for the run agent and none of the old roles', () => {
     const { onSelectStage } = renderStages(null);
-    for (const label of ['Work agent', 'Agent review']) expect(screen.getByRole('button', { name: label })).toBeVisible();
+    for (const label of ['Run agent', 'Agent review']) expect(screen.getByRole('button', { name: label })).toBeVisible();
     for (const label of ['Coordinator', 'Reproduce', 'Implement', 'Refactor', 'Verify', 'CI', 'Review']) {
       expect(screen.queryByRole('button', { name: label })).not.toBeInTheDocument();
     }
-    expect(screen.queryByRole('switch', { name: 'Enable Work agent' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Enable Run agent' })).not.toBeInTheDocument();
     for (const skill of ['reproduce', 'implement', 'refactor']) expect(screen.getByRole('link', { name: skill })).toBeVisible();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Work agent' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Run agent' }));
     expect(onSelectStage).toHaveBeenCalledWith('work');
   });
 
@@ -48,7 +48,7 @@ describe('StagesView', () => {
     expect(onBack).toHaveBeenCalledOnce();
 
     show('work');
-    chooseValue(screen.getByRole('combobox', { name: 'Work agent effort' }), 'high');
+    chooseValue(screen.getByRole('combobox', { name: 'Run agent effort' }), 'high');
     show(null, 'Low cost');
     expect(screen.getByRole('region', { name: 'Profile: Low cost, unsaved edits' })).toBeVisible();
   });
@@ -72,7 +72,7 @@ describe('StagesView', () => {
 
   it('opens a stage from a visible button', () => {
     const { onSelectStage } = renderStages(null);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Work agent' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Run agent' }));
     expect(onSelectStage).toHaveBeenLastCalledWith('work');
   });
 
@@ -88,15 +88,15 @@ describe('StagesView', () => {
     expect(screen.getByText('Profile: Low cost, unsaved edits')).toBeVisible();
   });
 
-  it('keeps run limits on the profile and off the work agent', () => {
+  it('keeps run limits on the profile and off the run agent', () => {
     renderStages(null);
     fireEvent.click(screen.getByRole('button', { name: 'Increase Run max rounds' }));
     expect(screen.getByRole('region', { name: 'Unsaved edits' })).toHaveTextContent('Run limits: 7 rounds · 90m · 500k tok → 8 rounds');
   });
 
-  it('shows the work agent with instructions, one agent, and no limits or list of steps', () => {
+  it('shows the run agent with instructions, one agent, and no limits or list of steps', () => {
     renderStages('work');
-    expect(screen.getByRole('heading', { name: 'Work agent' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Run agent' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Instructions' })).toBeVisible();
     expect(screen.getAllByRole('combobox', { name: /(model|agent)$/ })).toHaveLength(2);
     expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
@@ -167,15 +167,15 @@ describe('StagesView', () => {
     );
   });
 
-  it('offers no areas or PR sizes for the work agent', () => {
+  it('offers no areas or PR sizes for the run agent', () => {
     renderStages('work');
-    expect(screen.getByRole('group', { name: 'Work agent skills' })).toBeVisible();
+    expect(screen.getByRole('group', { name: 'Run agent skills' })).toBeVisible();
     expect(screen.queryByRole('group', { name: /^(Areas|PR sizes)/ })).not.toBeInTheDocument();
   });
 
   it('links the agent field to the agent it has chosen', () => {
     renderStages('work');
-    chooseValue(screen.getByRole('combobox', { name: 'Work agent agent' }), 'tester');
+    chooseValue(screen.getByRole('combobox', { name: 'Run agent agent' }), 'tester');
     expect(screen.getByRole('link', { name: 'View agent: tester' })).toHaveAttribute('href', expect.stringMatching(/\/tester$/));
   });
 
@@ -187,26 +187,26 @@ describe('StagesView', () => {
     expect(screen.getByRole('button', { name: 'Move Diff & risk summary up' })).toBeEnabled();
   });
 
-  it('starts an experiment of the work agent and shows its performance', () => {
+  it('starts an experiment of the run agent and shows its performance', () => {
     const { onTrackExperiment } = renderStages('work');
     fireEvent.click(screen.getByRole('button', { name: 'Track v2 as experiment' }));
-    expect(onTrackExperiment).toHaveBeenCalledWith('work', 'Work agent', 'v2');
-    expect(screen.getByRole('heading', { name: 'Performance for Work agent' })).toBeVisible();
+    expect(onTrackExperiment).toHaveBeenCalledWith('work', 'Run agent', 'v2');
+    expect(screen.getByRole('heading', { name: 'Performance for Run agent' })).toBeVisible();
   });
 
   it('shows the version in use beside the name of a model', () => {
     renderStages('work');
-    expect(screen.getByRole('combobox', { name: 'Work agent model' })).toHaveTextContent(/5\.6/);
+    expect(screen.getByRole('combobox', { name: 'Run agent model' })).toHaveTextContent(/5\.6/);
   });
 
-  it('sets the effort of the work agent from the levels its model supports and resets it when the model drops it', () => {
+  it('sets the effort of the run agent from the levels its model supports and resets it when the model drops it', () => {
     renderStages('work');
-    const effort = screen.getByRole('combobox', { name: 'Work agent effort' });
+    const effort = screen.getByRole('combobox', { name: 'Run agent effort' });
     chooseValue(effort, 'max');
     expect(effort).toHaveAttribute('data-value', 'max');
 
-    chooseValue(screen.getByRole('combobox', { name: 'Work agent model' }), 'gpt-sol');
-    const reset = screen.getByRole('combobox', { name: 'Work agent effort' });
+    chooseValue(screen.getByRole('combobox', { name: 'Run agent model' }), 'gpt-sol');
+    const reset = screen.getByRole('combobox', { name: 'Run agent effort' });
     expect(reset).toHaveAttribute('data-value', 'medium');
     expect(openList(reset).queryByRole('option', { name: 'Max' })).not.toBeInTheDocument();
   });

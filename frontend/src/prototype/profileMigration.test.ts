@@ -100,7 +100,7 @@ function oldProfile(work: { model?: string; effort?: string; refactor?: boolean 
     ...stage,
     versions: stage.versions.map((version) => ({
       ...version,
-      instructions: version.instructions.replace('the work agent can act on', 'the coordinator can act on'),
+      instructions: version.instructions.replace('the run agent can act on', 'the coordinator can act on'),
     })),
   }));
   return [
@@ -119,7 +119,7 @@ const library = (stages: unknown) => ({
   deprecated: [],
 });
 
-it('turns a saved coordinator and its three work agents into the work agent of today', () => {
+it('turns a saved coordinator and its three run agents into the run agent of today', () => {
   expect(migrateLibrary(library(oldProfile()))).toEqual(library(INITIAL_STAGE_DEFINITIONS));
 });
 
@@ -128,7 +128,7 @@ it('takes the instructions of the first published prototype for the default ones
   expect(migrateLibrary(library(first))).toEqual(library(INITIAL_STAGE_DEFINITIONS));
 });
 
-it('leaves out the skill of a work agent that was turned off', () => {
+it('leaves out the skill of a run agent that was turned off', () => {
   const lowCost = INITIAL_PROFILES.find(({ name }) => name === 'Low cost');
   const migrated = migrateLibrary(library(oldProfile({ model: 'claude-haiku', effort: 'low', refactor: false }))) as {
     saved: { stages: Stages }[];

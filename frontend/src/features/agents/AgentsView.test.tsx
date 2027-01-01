@@ -71,7 +71,7 @@ describe('AgentsView', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Chat/ }));
     const conversation = within(screen.getByRole('log', { name: 'Conversation' }));
     fireEvent.click(screen.getByRole('button', { name: 'Queue a correction' }));
-    fireEvent.change(screen.getByLabelText('Message Work agent'), {
+    fireEvent.change(screen.getByLabelText('Message Run agent'), {
       target: { value: 'Keep the CSV headers' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Queue' }));

@@ -114,7 +114,7 @@ describe('SessionsView', () => {
     fireEvent.change(screen.getByRole('searchbox', { name: 'Filter sessions' }), { target: { value: 'run-103' } });
     const rows = screen.getAllByRole('row').slice(1);
     expect(rows).toHaveLength(2);
-    for (const role of ['Work agent', 'Verify'])
+    for (const role of ['Run agent', 'Verify'])
       expect(screen.getByRole('button', { name: `${role} · Add CSV import validation for multi-currency statements` })).toBeVisible();
     expect(screen.getAllByRole('button', { name: 'run-103' })).toHaveLength(2);
 
@@ -138,7 +138,7 @@ describe('SessionsView', () => {
 
   it('sends a permission request of an agent session to its run', () => {
     const asking = agentSessionRuns(INITIAL_RUNS).find(
-      (session) => session.agentOf?.runId === 'run-110' && session.agentOf.role === 'Work agent',
+      (session) => session.agentOf?.runId === 'run-110' && session.agentOf.role === 'Run agent',
     );
     render(
       <PrototypeStoreProvider>

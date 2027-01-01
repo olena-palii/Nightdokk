@@ -53,7 +53,7 @@ describe('sessions of a run’s agents', () => {
       step('s3', 'coder', 'running'),
       step('s4', 'tester', 'pending'),
     ]);
-    expect(agentSessionRuns([parent]).map((session) => session.agentOf?.role)).toEqual(['Work agent', 'Review']);
+    expect(agentSessionRuns([parent]).map((session) => session.agentOf?.role)).toEqual(['Run agent', 'Review']);
     expect(sessionOfStep(parent, 's1')).toBe(sessionOfStep(parent, 's3'));
     expect(sessionOfStep(parent, 's2')).not.toBe(sessionOfStep(parent, 's1'));
     expect(sessionOfStep(parent, 's4')).toBeUndefined();

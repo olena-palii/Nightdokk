@@ -15,7 +15,7 @@ function stepEvent(run: Run, step: RunStep, at: string): StreamEvent {
     case "running":
       return { ...base, kind: "text", text: `Working on: ${step.label}.` };
     case "waiting":
-      return { ...base, kind: "text", text: `Stopped at: ${step.label}. I go on when the work agent has answered.` };
+      return { ...base, kind: "text", text: `Stopped at: ${step.label}. I go on when the run agent has answered.` };
     case "cancelled":
       return { ...base, kind: "text", text: `Stopped before the end: ${step.label}.` };
     default:
@@ -46,7 +46,7 @@ function stepsByAgent(run: Run): [RunStep, ...RunStep[]][] {
   return [...groups.values()];
 }
 
-const WORK_AGENT = "Work agent";
+const WORK_AGENT = "Run agent";
 
 function mainSession(run: Run): Omit<AgentSession, "id"> {
   const stepIds = run.steps.filter((step) => step.stage === "work" && step.state !== "pending").map((step) => step.id);

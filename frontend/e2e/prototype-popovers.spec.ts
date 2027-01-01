@@ -122,7 +122,7 @@ for (const { width, height } of [laptop, tabletLandscape, tabletPortrait, phone]
   });
 }
 
-const MODEL = 'Work agent model';
+const MODEL = 'Run agent model';
 
 for (const { hash, name } of [
   { hash: '#/stages/work', name: MODEL },

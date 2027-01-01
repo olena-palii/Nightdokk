@@ -4,7 +4,7 @@ Status: approved. Built in the prototype, not yet in the product (`independent-r
 
 ## Goal
 
-Before a result comes to you, other agents look for mistakes in it. The work agent fixes each one or writes why not.
+Before a result comes to you, other agents look for mistakes in it. The run agent fixes each one or writes why not.
 
 ## Why
 
@@ -15,7 +15,7 @@ Checks find only what they test. An agent rarely sees its own mistakes. Today yo
 ## Words
 
 - **Run:** the work of agents on one task.
-- **Work agent:** the agent that changes the code.
+- **Run agent:** the agent that changes the code.
 - **Review agent:** an agent that looks for mistakes in the change and changes nothing.
 - **Finding:** one mistake that a review agent found.
 
@@ -25,7 +25,7 @@ Checks find only what they test. An agent rarely sees its own mistakes. Today yo
 
 ```mermaid
 flowchart TD
-    A["The work agent works"] --> B["GitHub checks the change"]
+    A["The run agent works"] --> B["GitHub checks the change"]
     B -->|"green"| C["The review agents that fit<br/>read the change"]
     C -->|"all findings together"| A
     C -->|"nothing left to fix"| D["You review the result"]
@@ -48,18 +48,18 @@ If the change is different after the review, also after your own remarks, it is 
 You set the review agents in Agent setup, as in the prototype. For each one you choose the AI, and for which areas of the project and which sizes of a change it starts. We begin with the reviews you already use today: Codex for the backend, Gemini for larger changes elsewhere.
 
 - A review agent gets your task, the change and the rules of the project.
-- It does not read how the work agent worked, only the result.
+- It does not read how the run agent worked, only the result.
 
 **Decision:** approved
 
 ### What happens to a finding
 
-Every finding is saved, also a small one. The work agent gets them when all review agents have finished.
+Every finding is saved, also a small one. The run agent gets them when all review agents have finished.
 
 | Who | What they do |
 | --- | --- |
 | Review agent | Says what is wrong, and suggests how serious it is, from P0 (most serious) to P4 |
-| Work agent | Fixes each finding, or writes why not |
+| Run agent | Fixes each finding, or writes why not |
 | You or the manager | See before the approval what was not fixed and why |
 
 [One agent does a run](simple-run.md#answers-to-the-review) says more about this.
@@ -107,7 +107,7 @@ Only you can continue without a review. The run then shows that nobody reviewed 
 
 | What may happen | What we do about it |
 | --- | --- |
-| The review agent finds a mistake where there is none, and the work goes round for nothing | The work agent can say that it is not a problem. The number of rounds has a limit |
+| The review agent finds a mistake where there is none, and the work goes round for nothing | The run agent can say that it is not a problem. The number of rounds has a limit |
 | Both agents miss a mistake | You or the manager still look at the result before it is approved |
 | Text in the change tricks the review agent into saying that all is well | The rules of the review come from the project as it was before the change |
 
