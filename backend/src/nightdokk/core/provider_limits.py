@@ -1,9 +1,9 @@
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
-from nightdokk.core.models import LimitWindowKind
+from nightdokk.core.models import LimitWindow, LimitWindowKind
 
 
 @dataclass(frozen=True)
@@ -30,3 +30,13 @@ class LimitRequest:
 
 class LimitAskerPort(Protocol):
     def ask_limits(self, request: LimitRequest) -> tuple[LimitReading, ...]: ...
+
+
+class LimitRepositoryPort(Protocol):
+    def upsert_limit(self, window: LimitWindow) -> None: ...
+
+    def replace_telemetry(
+        self, provider: str, asked_at: datetime, windows: Sequence[LimitWindow]
+    ) -> None: ...
+
+    def list_limits(self) -> list[LimitWindow]: ...

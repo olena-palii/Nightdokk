@@ -48,7 +48,7 @@ class LimitReader:
         if self._asker is None or self._under_way:
             return
         due = self._due(self._host.clock.now())
-        if not due or not self._host.execution.is_available():
+        if not due:
             return
         self._under_way = True
         try:
@@ -78,6 +78,8 @@ class LimitReader:
 
     def _ask_each(self, asker: LimitAskerPort, requests: list[LimitRequest]) -> None:
         try:
+            if not self._host.execution.is_available():
+                return
             for request in requests:
                 self._ask(asker, request)
         finally:
@@ -87,17 +89,18 @@ class LimitReader:
         asked = self._host.clock.now()
         self._asked_at[request.provider] = asked
         try:
-            for reading in asker.ask_limits(request):
-                self._stores.limits.upsert_limit(
-                    LimitWindow(
-                        provider=request.provider,
-                        account_id="default",
-                        window_kind=reading.window_kind,
-                        remaining_pct=reading.remaining_pct,
-                        resets_at=reading.resets_at,
-                        source="provider_telemetry",
-                        updated_at=asked,
-                    )
+            windows = [
+                LimitWindow(
+                    provider=request.provider,
+                    account_id="default",
+                    window_kind=reading.window_kind,
+                    remaining_pct=reading.remaining_pct,
+                    resets_at=reading.resets_at,
+                    source="provider_telemetry",
+                    updated_at=asked,
                 )
+                for reading in asker.ask_limits(request)
+            ]
+            self._stores.limits.replace_telemetry(request.provider, asked, windows)
         except Exception:
             _logger.exception("The usage limits of %s could not be read", request.provider)
