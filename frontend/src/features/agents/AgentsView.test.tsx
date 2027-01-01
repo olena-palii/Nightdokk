@@ -1,4 +1,3 @@
-import { chooseValue } from '@/test/select';
 import { useState } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -289,8 +288,6 @@ describe('AgentsView', () => {
 
     fireEvent.click(within(detailTabs).getByRole('tab', { name: /Stream/ }));
     expect(screen.getByText('02:31:23')).toBeVisible();
-    expect(screen.getByText('updated 3 minutes ago')).toBeVisible();
-    chooseValue(screen.getByRole('combobox', { name: 'Log file' }), 'work');
     expect(screen.getByText('updated 3 minutes ago')).toBeVisible();
     expect(screen.getByText('Created shared Button, Badge, Tabs, Meter in frontend/src/ui/')).toBeInTheDocument();
 

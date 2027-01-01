@@ -82,7 +82,7 @@ The run agent decides about each finding and writes the reason:
 | Later | True, but not part of this task |
 | Not a problem | The review is wrong, or only prefers another way |
 
-The next review looks only at the new result. Each step gets the list of refused findings, so that it does not repeat them. It does not argue about them.
+The next review looks only at the new result. It checks that each fixed finding is really fixed and that the fix broke nothing. Each step gets the list of refused findings, so that it does not repeat them. It does not argue about them.
 
 ### Before the approval
 
