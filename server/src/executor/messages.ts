@@ -121,6 +121,7 @@ export interface components {
       names: string[];
     };
     FilePiece: {
+      version: string;
       content: string;
       is_last: boolean;
     };
@@ -184,8 +185,8 @@ export interface components {
     LoadReading: {
       container: string;
       session: string;
-      cpu_nanos: number;
-      taken_nanos: number;
+      cpu_micros: number;
+      taken_micros: number;
       memory_bytes: number;
     };
     LogRequest: {

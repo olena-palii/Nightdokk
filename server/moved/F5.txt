@@ -3,3 +3,6 @@ backend/src/nightdokk/executor/channel.py | stays
 backend/src/nightdokk/executor/messages.py | stays
 backend/src/nightdokk/executor/schema.py | stays
 backend/tests/test_executor_channel.py | stays
+backend/src/nightdokk/executor/errors.py | stays
+backend/tests/test_executor_messages.py | stays
+backend/src/nightdokk/executor/fields.py | stays

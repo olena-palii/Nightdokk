@@ -75,7 +75,9 @@ it('ends the executor and its waiting work when the server is killed', { timeout
   await everyHolderOfStderrEnded;
 });
 
-it('reports an executor that cannot start', async () => {
-  const missing = { ...EXECUTOR_PROGRAM, python: path.join(import.meta.dirname, 'no-python') };
-  await expect(startExecutor(missing)).rejects.toMatchObject(NOT_RESPONDING);
+it.each([
+  ['its program is missing', path.join(import.meta.dirname, 'no-python')],
+  ['Node refuses its name', 'python\0'],
+])('reports an executor that cannot start, because %s', async (_, python) => {
+  await expect(startExecutor({ ...EXECUTOR_PROGRAM, python })).rejects.toMatchObject(NOT_RESPONDING);
 });

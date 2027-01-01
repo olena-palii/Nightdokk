@@ -1,22 +1,19 @@
 import json
+from typing import get_args
 
 from pydantic.json_schema import JsonSchemaMode, models_json_schema
 
+from nightdokk.executor.fields import Message
 from nightdokk.executor.messages import (
     MAX_LINE_BYTES,
     METHODS,
-    CancelMessage,
-    FailureMessage,
-    HelloMessage,
-    LineMessage,
-    Message,
+    FromExecutor,
     Method,
-    RequestMessage,
-    ResultMessage,
+    ToExecutor,
 )
 
-_TO_EXECUTOR = (RequestMessage, CancelMessage)
-_FROM_EXECUTOR = (HelloMessage, LineMessage, ResultMessage, FailureMessage)
+_TO_EXECUTOR: tuple[type[Message], ...] = get_args(ToExecutor.__value__)
+_FROM_EXECUTOR: tuple[type[Message], ...] = get_args(FromExecutor.__value__)
 _MODE: JsonSchemaMode = "validation"
 
 

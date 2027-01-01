@@ -14,19 +14,20 @@ interface MessageSchema {
 const { $defs } = JSON.parse(readFileSync(path.join(import.meta.dirname, 'messages.schema.json'), 'utf8')) as MessageSchema;
 const checks = new Map<string, z.ZodType>();
 
-function check($ref: string, value: unknown): unknown {
-  let found = checks.get($ref);
-  if (found === undefined) {
-    found = z.fromJSONSchema({ $ref, $defs });
-    checks.set($ref, found);
-  }
-  return found.parse(value);
+export function messageCheck($ref: string, definitions: object = $defs): z.ZodType {
+  return z.fromJSONSchema({ $ref, $defs: definitions as Record<string, z.core.JSONSchema.JSONSchema> });
+}
+
+function checkMessage($ref: string, value: unknown): unknown {
+  const check = checks.get($ref) ?? messageCheck($ref);
+  checks.set($ref, check);
+  return check.parse(value);
 }
 
 export function readMessage(line: string): FromExecutor {
-  return check('#/$defs/FromExecutor', JSON.parse(line)) as FromExecutor;
+  return checkMessage('#/$defs/FromExecutor', JSON.parse(line)) as FromExecutor;
 }
 
 export function readResult<M extends keyof Methods>(method: M, result: unknown): Methods[M]['result'] {
-  return check($defs.Methods.properties[method].properties.result.$ref, result) as Methods[M]['result'];
+  return checkMessage($defs.Methods.properties[method].properties.result.$ref, result) as Methods[M]['result'];
 }

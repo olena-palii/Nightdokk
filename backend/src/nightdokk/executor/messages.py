@@ -1,38 +1,24 @@
-import base64
 from dataclasses import dataclass
-from typing import Annotated, Any, Literal
-from uuid import UUID
+from typing import Any, Literal
 
-from pydantic import EncodedBytes, Field, NonNegativeInt
-from pydantic.types import EncoderProtocol
+from pydantic import Field
 
-from nightdokk.core.models import CommitSha, DomainModel
-from nightdokk.core.pull_requests import RemoteProblem
+from nightdokk.executor.fields import Commit, Content, Count, ExitCode, Id, Message
 
+PROTOCOL: Literal[1] = 1
 MAX_LINE_BYTES = 8 * 1024 * 1024
 MAX_FILE_PIECE_BYTES = 1024 * 1024
 
-
-class _Base64(EncoderProtocol):
-    @classmethod
-    def decode(cls, data: bytes) -> bytes:
-        return base64.b64decode(data, validate=True)
-
-    @classmethod
-    def encode(cls, value: bytes) -> bytes:
-        return base64.b64encode(value)
-
-    @classmethod
-    def get_json_format(cls) -> str:
-        return "base64"
-
-
-Content = Annotated[bytes, EncodedBytes(encoder=_Base64)]
-
-
-class Message(DomainModel):
-    pass
-
+type RemoteProblem = Literal[
+    "unreachable",
+    "signed_out",
+    "no_right",
+    "refused",
+    "branch_moved",
+    "no_github",
+    "local_git",
+    "elsewhere",
+]
 
 type ErrorKind = Literal[
     "node_timeout",
@@ -50,7 +36,7 @@ type ErrorKind = Literal[
 
 class Hello(Message):
     protocol: Literal[1] = Field(description="Goes up with every change of a message")
-    node: UUID
+    node: Id
 
 
 class HelloMessage(Message):
@@ -58,28 +44,28 @@ class HelloMessage(Message):
 
 
 class RequestMessage(Message):
-    id: NonNegativeInt
+    id: Count
     method: str
     params: dict[str, object]
 
 
 class CancelMessage(Message):
-    cancel: NonNegativeInt = Field(description="The id of a request. Its answer still comes")
+    cancel: Count = Field(description="The id of a request. Its answer still comes")
 
 
 class ResultMessage(Message):
-    id: NonNegativeInt
+    id: Count
     result: dict[str, object]
 
 
 class LinePiece(Message):
-    index: NonNegativeInt
+    index: Count
     text: str
     is_last: bool = Field(description="False while more pieces of the same line follow")
 
 
 class LineMessage(Message):
-    id: NonNegativeInt
+    id: Count
     line: LinePiece
 
 
@@ -90,8 +76,12 @@ class Failure(Message):
 
 
 class FailureMessage(Message):
-    id: NonNegativeInt
+    id: Count
     error: Failure
+
+
+type ToExecutor = RequestMessage | CancelMessage
+type FromExecutor = HelloMessage | LineMessage | ResultMessage | FailureMessage
 
 
 class Nothing(Message):
@@ -99,17 +89,17 @@ class Nothing(Message):
 
 
 class LineCount(Message):
-    lines: NonNegativeInt
+    lines: Count
 
 
 class Echo(Message):
     lines: tuple[str, ...]
-    repeat: NonNegativeInt
+    repeat: Count
 
 
 class Place(Message):
     kind: Literal["session", "check"]
-    id: UUID
+    id: Id
 
 
 class ContainerId(Message):
@@ -117,7 +107,7 @@ class ContainerId(Message):
 
 
 class ContainerOrder(Message):
-    attempt: UUID = Field(description="New for each start, the same when a create is repeated")
+    attempt: Id = Field(description="New for each start, the same when a create is repeated")
     owner: Place = Field(description="Its artifacts are mounted")
     workspace: Place = Field(description="The session whose clone is mounted, or the check")
     image: str
@@ -129,12 +119,12 @@ class ContainerOrder(Message):
 
 class ContainerState(Message):
     id: str
-    attempt: UUID | None
-    session: UUID
+    attempt: Id | None
+    session: Id
     running: bool
     started: bool
     network_open: bool
-    exit_code: int | None
+    exit_code: ExitCode | None
 
 
 class ContainerStates(Message):
@@ -143,12 +133,12 @@ class ContainerStates(Message):
 
 class RefusedHost(Message):
     host: str
-    count: NonNegativeInt
+    count: Count
 
 
 class RefusedHosts(Message):
     hosts: tuple[RefusedHost, ...]
-    more_hosts: NonNegativeInt
+    more_hosts: Count
 
 
 class NetworkReport(Message):
@@ -157,22 +147,22 @@ class NetworkReport(Message):
 
 class LogRequest(Message):
     container: str
-    after: NonNegativeInt = Field(description="Lines to leave out at the start")
+    after: Count = Field(description="Lines to leave out at the start")
     follow: bool
-    max_bytes: NonNegativeInt | None
+    max_bytes: Count | None
 
 
 class Ceiling(Message):
-    cpus: NonNegativeInt
-    memory_bytes: NonNegativeInt
+    cpus: Count
+    memory_bytes: Count
 
 
 class LoadReading(Message):
     container: str
-    session: UUID
-    cpu_nanos: NonNegativeInt
-    taken_nanos: NonNegativeInt
-    memory_bytes: NonNegativeInt
+    session: Id
+    cpu_micros: Count
+    taken_micros: Count
+    memory_bytes: Count
 
 
 class Load(Message):
@@ -210,17 +200,17 @@ class ImageAnswer(Message):
 
 
 class FreeSpace(Message):
-    free_bytes: NonNegativeInt
+    free_bytes: Count
 
 
 class ProjectFolder(Message):
-    project: UUID
+    project: Id
     folder: str = Field(description="A path on the computer of this executor")
     worktrees: str | None = Field(description="A path on the computer of this executor")
 
 
 class ProjectId(Message):
-    project: UUID
+    project: Id
 
 
 class FolderPath(Message):
@@ -235,7 +225,7 @@ class FolderAnswer(Message):
 class Worktree(Message):
     path: str = Field(description="A path on the computer of this executor")
     branch: str | None
-    head: CommitSha
+    head: Commit
 
 
 class Worktrees(Message):
@@ -251,35 +241,35 @@ class WorktreeStates(Message):
 
 
 class CloneOrder(Message):
-    project: UUID
+    project: Id
     worktree: str | None = Field(description="The path of a listed worktree, or the project itself")
     branch: str
     workspace: Place
 
 
 class CommitCloneOrder(Message):
-    project: UUID
-    commit: CommitSha
+    project: Id
+    commit: Commit
     workspace: Place
 
 
 class WorkspaceBranch(Message):
-    project: UUID
+    project: Id
     workspace: Place
     branch: str
 
 
 class BranchFetch(WorkspaceBranch):
-    checked: CommitSha | None
+    checked: Commit | None
 
 
 class BranchFetched(Message):
     changed: bool
-    head: CommitSha
+    head: Commit
 
 
 class BranchHead(Message):
-    head: CommitSha
+    head: Commit
 
 
 class WorkspaceId(Message):
@@ -304,10 +294,10 @@ class FileNames(Message):
 
 
 class BranchPushOrder(Message):
-    project: UUID
+    project: Id
     url: str
     branch: str
-    commit: CommitSha
+    commit: Commit
 
 
 class PushAnswer(Message):
@@ -315,8 +305,8 @@ class PushAnswer(Message):
 
 
 class ProjectCommit(Message):
-    project: UUID
-    commit: CommitSha
+    project: Id
+    commit: Commit
 
 
 class Subjects(Message):
@@ -330,7 +320,7 @@ class Repository(Message):
 
 class PullRequestNumber(Message):
     repository: Repository
-    number: NonNegativeInt
+    number: Count
 
 
 class PullRequestSearch(Message):
@@ -347,7 +337,7 @@ class PullRequestOrder(Message):
 
 
 class PullRequestInfo(Message):
-    number: NonNegativeInt
+    number: Count
     url: str
     state: Literal["open", "closed", "merged"]
 
@@ -365,7 +355,7 @@ class CheckInfo(Message):
 
 class PullRequestChecks(Message):
     state: Literal["open", "closed", "merged"]
-    head: CommitSha
+    head: Commit
     has_conflict: bool | None
     checks: tuple[CheckInfo, ...]
     all_listed: bool
@@ -373,40 +363,41 @@ class PullRequestChecks(Message):
 
 
 class SessionId(Message):
-    session: UUID
+    session: Id
 
 
 class ArtifactCopy(Message):
-    source: UUID
-    target: UUID
+    source: Id
+    target: Id
 
 
 class FileRequest(Message):
-    session: UUID
+    session: Id
     path: str = Field(description="Inside the artifacts of the session")
-    offset: NonNegativeInt
+    offset: Count
     size: int = Field(gt=0, le=MAX_FILE_PIECE_BYTES)
 
 
 class FilePiece(Message):
+    version: str = Field(description="Another one when the file was changed or replaced")
     content: Content
     is_last: bool
 
 
 class AttachmentPiece(Message):
-    session: UUID
+    session: Id
     name: str
-    offset: NonNegativeInt
+    offset: Count
     content: Content
 
 
 class AttachmentName(Message):
-    session: UUID
+    session: Id
     name: str
 
 
 class CheckId(Message):
-    check: UUID
+    check: Id
 
 
 @dataclass(frozen=True)

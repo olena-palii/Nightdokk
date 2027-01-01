@@ -8,39 +8,29 @@ from uuid import UUID
 
 from pydantic import TypeAdapter, ValidationError
 
-from nightdokk.core.models import DiskFullError
-from nightdokk.core.ports import BranchMovedError, NodeTimeoutError, NodeUnavailableError, VcsError
-from nightdokk.core.pull_requests import RemoteError
+from nightdokk.executor.errors import failure, refusal, sendable
+from nightdokk.executor.fields import Message
 from nightdokk.executor.messages import (
     MAX_LINE_BYTES,
     METHODS,
+    PROTOCOL,
     CancelMessage,
     ErrorKind,
-    Failure,
     FailureMessage,
     Hello,
     HelloMessage,
     LineMessage,
     LinePiece,
-    Message,
     Method,
     RequestMessage,
     ResultMessage,
+    ToExecutor,
 )
 
 type Spawn = Callable[[Callable[[], None]], None]
 
 _PIECE_CHARACTERS = 256 * 1024
-_ERROR_CHARACTERS = 16 * 1024
-_KINDS: tuple[tuple[type[Exception], ErrorKind], ...] = (
-    (NodeTimeoutError, "node_timeout"),
-    (NodeUnavailableError, "node_unavailable"),
-    (BranchMovedError, "branch_moved"),
-    (VcsError, "vcs"),
-    (RemoteError, "remote"),
-    (DiskFullError, "disk_full"),
-)
-_INCOMING: TypeAdapter[RequestMessage | CancelMessage] = TypeAdapter(RequestMessage | CancelMessage)
+_INCOMING: TypeAdapter[ToExecutor] = TypeAdapter(ToExecutor)
 _KNOWN = {method.name: method for method in METHODS}
 
 
@@ -48,23 +38,8 @@ class BadMessageError(RuntimeError):
     pass
 
 
-def _sendable(text: str) -> str:
-    return text.encode("utf-8", "replace").decode("utf-8")
-
-
-def _kind(exc: Exception) -> ErrorKind:
-    for error, kind in _KINDS:
-        if isinstance(exc, error):
-            return kind
-    return "failed"
-
-
-def _failure(exc: Exception) -> Failure:
-    return Failure(
-        kind=_kind(exc),
-        message=_sendable(str(exc) or type(exc).__name__)[:_ERROR_CHARACTERS],
-        problem=exc.problem if isinstance(exc, RemoteError) else None,
-    )
+class ServerGoneError(RuntimeError):
+    pass
 
 
 class _Output:
@@ -78,8 +53,11 @@ class _Output:
             raise ValueError(f"The answer is too long: {len(line)} bytes")
         rest = memoryview(line + b"\n")
         with self._lock:
-            while rest:
-                rest = rest[os.write(self._descriptor, rest) :]
+            try:
+                while rest:
+                    rest = rest[os.write(self._descriptor, rest) :]
+            except BrokenPipeError as exc:
+                raise ServerGoneError from exc
 
 
 @dataclass
@@ -100,7 +78,7 @@ class Call:
         self._stopped.set()
 
     def send_line(self, text: str) -> None:
-        whole = _sendable(text)
+        whole = sendable(text)
         for start in range(0, max(len(whole), 1), _PIECE_CHARACTERS):
             end = start + _PIECE_CHARACTERS
             piece = LinePiece(index=self._lines, text=whole[start:end], is_last=end >= len(whole))
@@ -138,7 +116,7 @@ class Channel:
         self._calls: dict[int, Call] = {}
 
     def serve(self, node: UUID, requests: BinaryIO) -> None:
-        self._output.send(HelloMessage(hello=Hello(protocol=1, node=node)))
+        self._output.send(HelloMessage(hello=Hello(protocol=PROTOCOL, node=node)))
         try:
             while (line := _read_line(requests)) is not None:
                 self._accept(_parse(line))
@@ -157,7 +135,7 @@ class Channel:
     def _run(self, request: RequestMessage, call: Call) -> None:
         try:
             self._reply(request, call)
-        except BrokenPipeError:
+        except ServerGoneError:
             call.stop()
         finally:
             self._calls.pop(request.id, None)
@@ -165,10 +143,10 @@ class Channel:
     def _reply(self, request: RequestMessage, call: Call) -> None:
         try:
             self._output.send(self._answer(request, call))
-        except BrokenPipeError:
+        except ServerGoneError:
             raise
         except Exception as exc:
-            self._output.send(FailureMessage(id=request.id, error=_failure(exc)))
+            self._output.send(FailureMessage(id=request.id, error=failure(exc)))
 
     def _answer(self, request: RequestMessage, call: Call) -> Message:
         handler = self._handlers.get(request.method)
@@ -189,5 +167,4 @@ def _problems(exc: ValidationError) -> str:
 
 
 def _refusal(request: RequestMessage, kind: ErrorKind, message: str) -> FailureMessage:
-    text = _sendable(message)[:_ERROR_CHARACTERS]
-    return FailureMessage(id=request.id, error=Failure(kind=kind, message=text, problem=None))
+    return FailureMessage(id=request.id, error=refusal(kind, message))

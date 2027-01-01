@@ -79,7 +79,7 @@ jobs:
             backend=$(has '^(backend/|scripts/.*\.py$|scripts/auth-status\.mjs$)')
             models=$(has '^backend/(models/|pyproject\.toml$|uv\.lock$|\.python-version$)')
             frontend=$(has '^(frontend/|\.prettierrc$|scripts/ports\.mjs$)')
-            server=$(has '^(server/|backend/src/nightdokk/executor/|backend/uv\.lock$|\.prettierrc$|frontend/eslint-no-comments\.js$)')
+            server=$(has '^(server/|backend/(src/nightdokk/(executor|core)/|tests/fixtures/executor_messages\.json$|pyproject\.toml$|uv\.lock$|\.python-version$)|\.prettierrc$|frontend/eslint-no-comments\.js$)')
           fi
           echo "backend=$backend" >> "$GITHUB_OUTPUT"
           echo "models=$models" >> "$GITHUB_OUTPUT"

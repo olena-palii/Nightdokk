@@ -63,12 +63,22 @@ def _failing(error: Exception) -> Handler[Nothing, Nothing]:
         (DiskFullError("1 GB left"), "disk_full", "1 GB left"),
         (RuntimeError("exit code 125"), "failed", "exit code 125"),
         (ValueError(), "failed", "ValueError"),
+        (BrokenPipeError("git ended"), "failed", "git ended"),
         (OSError("name \udcff"), "failed", "name ?"),
     ],
 )
 def test_an_error_keeps_its_kind(error: Exception, kind: str, message: str) -> None:
     expected = {"kind": kind, "message": message, "problem": None}
     assert _answers(_request(4), _failing(error)) == [{"id": 4, "error": expected}]
+
+
+def test_a_long_error_keeps_its_start_and_its_reason() -> None:
+    error = RuntimeError(f"podman failed {'prompt ' * 10_000}: no such image")
+    [answer] = _answers(_request(4), _failing(error))
+    text = json.dumps(answer)
+    assert "podman failed prompt" in text
+    assert ": no such image" in text
+    assert len(text) < 20_000
 
 
 def test_an_error_of_github_keeps_its_problem() -> None:
