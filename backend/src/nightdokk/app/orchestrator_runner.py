@@ -309,6 +309,9 @@ class OrchestratorRunner:
 
     def _move_on(self, run: OrchestratorRun, *, approved: bool = False) -> OrchestratorRun:
         attempts = self._runs.step_sessions(run.id)
+        link = attempts[-1].orchestrator if attempts else None
+        if link is not None:
+            run = run.validated_copy(current_step_id=link.step_id)
         facts = replace(self._facts(run, attempts), approved=approved)
         move = next_move(facts)
         if not isinstance(move, StartWork):
