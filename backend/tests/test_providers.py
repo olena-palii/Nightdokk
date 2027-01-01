@@ -283,6 +283,34 @@ def test_claude_runs() -> None:
     assert signed_out.message.startswith("Failed to authenticate")
 
 
+def _claude_result(**fields: object) -> tuple[ProviderEvent, ...]:
+    line = {"type": "result", "subtype": "success", "is_error": False, "result": "Hello"}
+    return CLAUDE.parse_stream_line(json.dumps(line | fields))
+
+
+def test_claude_that_a_hook_stopped_at_work_has_not_finished() -> None:
+    assert parse_fixture(CLAUDE, "claude/hook-stopped.jsonl")[1:] == [
+        ToolCallEvent("Bash", running=True),
+        ToolResultEvent(1),
+        TokenUsageEvent("claude-opus-5-5", TokenCounts(10, 5)),
+        ErrorEvent("Claude stopped before it finished its answer: hook_stopped"),
+    ]
+
+
+@pytest.mark.parametrize("reason", [None, "completed", "stop_hook_prevented"])
+def test_claude_finishes_with_a_normal_end(reason: str | None) -> None:
+    assert _claude_result(terminal_reason=reason, num_turns=1) == (CompletedEvent(),)
+
+
+def test_an_empty_claude_result_without_a_turn_is_no_end() -> None:
+    cache = {"cacheReadInputTokens": 0, "cacheCreationInputTokens": 0}
+    usage = {"inputTokens": 1, "outputTokens": 1, **cache}
+    empty = {"num_turns": 0, "result": "", "modelUsage": {"claude-opus-5-5": usage}}
+    assert _claude_result(**empty) == ()
+    assert _claude_result(num_turns=0, result="## Context Usage") == (CompletedEvent(),)
+    assert _claude_result(num_turns=1, result="") == (CompletedEvent(),)
+
+
 def test_codex_runs() -> None:
     assert parse_fixture(CODEX, "codex/search-and-edit.jsonl")[1:] == [
         ToolCallEvent("web_search", running=True),

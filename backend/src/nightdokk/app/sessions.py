@@ -420,7 +420,7 @@ class SessionService:
 
         def save(session: Session) -> Session:
             if code == 0:
-                return self._states.save_ending(session, Ending(state=SessionState.COMPLETED))
+                return self._states.save_failure(session, recovery.UNFINISHED)
             now = self._clock.now()
             return self._states.hold(session, recovery.hold_for_exit(session, code, now, available))
 
