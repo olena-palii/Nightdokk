@@ -80,6 +80,8 @@ def apply_migrations(conn: sqlite3.Connection, migration_files: Sequence[Path]) 
     conn.commit()
     rows = conn.execute("SELECT name FROM schema_migrations;").fetchall()
     applied = {str(row[0]) for row in rows}
+    if not applied:
+        conn.execute("CREATE TEMP TABLE IF NOT EXISTS new_database (id INTEGER)")
 
     newly_applied: list[str] = []
     for migration_file in migration_files:

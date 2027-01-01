@@ -15,6 +15,7 @@ from nightdokk.core.ports import BackupFailedError, RetentionRepositoryPort
 _DAILY = re.compile(r"daily-(\d{4}-\d{2}-\d{2})\.db")
 _WEEKLY = re.compile(r"weekly-\d{4}-W\d{2}\.db")
 _WORKSPACE_TTL = timedelta(days=7)
+_UNREAD_FOLDER = "The backup folder could not be read"
 _logger = logging.getLogger(__name__)
 
 
@@ -106,13 +107,17 @@ class RetentionService:
     def _decide(self) -> None:
         if self._repository.auto_backup() is not None:
             return
+        shown = self._repository.backup_failure()
+        copy_failed = shown is not None and not shown.startswith(_UNREAD_FOLDER)
         try:
             switched_off = _has_backups(self._backups)
         except OSError as exc:
             _logger.exception("It is not known yet whether daily backups were switched off")
-            self._repository.set_backup_failure(f"The backup folder could not be read: {exc}")
+            if not copy_failed:
+                self._repository.set_backup_failure(f"{_UNREAD_FOLDER}: {exc}")
             return
-        self._repository.set_backup_failure(None)
+        if not copy_failed:
+            self._repository.set_backup_failure(None)
         self._repository.set_auto_backup(not switched_off)
 
     def _change(self, enabled: bool) -> None:

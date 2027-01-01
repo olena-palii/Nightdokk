@@ -226,3 +226,40 @@ def test_switching_off_during_a_copy_that_fails_leaves_no_failure(
     assert sorted(statuses) == [200, 503]
     saved = client.get("/api/settings/backup").json()
     assert saved == {"auto_backup": False, "failure": None}
+
+
+def test_an_owner_who_switched_backups_off_before_adding_a_project_keeps_them_off(
+    tmp_path: Path,
+) -> None:
+    _older_installation(tmp_path, auto_backup=0)
+    with closing(sqlite3.connect(tmp_path / "test.db")) as conn, conn:
+        conn.execute("DELETE FROM projects")
+    (tmp_path / "backups").mkdir()
+    (tmp_path / "backups" / "daily-2026-12-01.db").write_bytes(b"")
+
+    assert _on(_client(tmp_path)) is False
+
+
+def test_a_failed_switch_on_stays_shown_when_the_default_is_decided_later(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _older_installation(tmp_path, auto_backup=0)
+    upgraded = Database(tmp_path / "test.db")
+    upgraded.migrate()
+    upgraded.close()
+    backups = tmp_path / "backups"
+    backups.write_text("not a folder")
+    client = _client(tmp_path)
+    backups.unlink()
+    backups.mkdir()
+    (backups / "daily-2026-12-01.db").write_bytes(b"")
+
+    def full_disk(repository: SqliteRetentionRepository, destination: Path) -> None:
+        raise BackupFailedError("the disk is full")
+
+    monkeypatch.setattr(SqliteRetentionRepository, "backup_to", full_disk)
+    assert _turn_on(client)[0] == 503
+
+    saved = _client(tmp_path).get("/api/settings/backup").json()
+
+    assert saved == {"auto_backup": False, "failure": "the disk is full"}
