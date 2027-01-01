@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { commitOf, readGit } from '../supervisor.mjs';
 import { isOpen, stateFile, UpdateStore, versionsFolder } from './store.mjs';
 
 export function isInstalled(versions, folder) {
@@ -20,6 +21,17 @@ export function chosenVersion(databasePath, project) {
   store.close();
   if (state.project !== project) return null;
   return isLost(state.current) && isOpen(state.update) ? null : state.current;
+}
+
+export function newerCheckoutHint(project, folder) {
+  if (readGit(project, 'symbolic-ref', '--short', 'HEAD') !== 'main') return null;
+  if (readGit(project, 'status', '--porcelain', '--untracked-files=no') !== '') return null;
+  if (readGit(project, 'merge-base', '--is-ancestor', 'HEAD', 'refs/remotes/origin/main') === null) return null;
+  const running = commitOf(folder);
+  const [older, newer] = (running && readGit(project, 'rev-list', '--left-right', '--count', `${running}...HEAD`))?.split('\t') ?? [];
+  if (older !== '0' || newer === '0') return null;
+  const commits = newer === '1' ? '1 commit' : `${newer} commits`;
+  return `This is the installed version ${running.slice(0, 7)}. Your checkout in ${project} is ${commits} newer. To use the newest version: npm run update`;
 }
 
 export function unknownMigrations(databasePath, folder) {

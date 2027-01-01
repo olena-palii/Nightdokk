@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from nightdokk.app.egress import manifest_names
 from nightdokk.app.workspaces import UnsafeWorkspaceError
 from nightdokk.core.egress import egress_policy
 from nightdokk.core.models import Session
@@ -10,8 +9,8 @@ from nightdokk.core.ports import ContainerSpec, ExecutionNodePort, ProviderPort
 
 @dataclass(frozen=True)
 class LaunchPlace:
-    repository: Path
     remote_url: str | None
+    manifests: frozenset[str]
     workspace: Path
     artifacts: Path
     image: str
@@ -33,8 +32,6 @@ def container_spec(
         place.artifacts,
         command,
         provider=session.provider,
-        egress=egress_policy(
-            provider.api_hosts, place.remote_url, manifest_names(place.repository)
-        ),
+        egress=egress_policy(provider.api_hosts, place.remote_url, place.manifests),
         needs_graphics=session.needs_graphics,
     )

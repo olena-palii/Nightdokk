@@ -191,7 +191,7 @@ flowchart LR
 
 `agent-artifacts` fixes the problem listed first in [known issues](./known-issues.md#fix-first).
 
-Build `agent-artifacts` on one new module that owns a session's `/artifacts` folder. Today `app/sessions.py`, `app/stream_files.py`, `app/orchestrator_runner.py`, and `app/session_requests.py` each know part of its rules. The module knows which files in the folder are Nightdokk's own, opens a file without following symbolic links, copies the agent's files to the next step, and archives the log. The list of agent files then leaves out Nightdokk's own files without a second copy of their names. `app/retention.py` and `features/local_checks/` stay as they are.
+Build `agent-artifacts` on `adapters/session_files.py`, which owns a session's `/artifacts` folder. It opens a file without following symbolic links and copies the agent's files to the next step. `app/stream_files.py` still writes and archives the log there. Move that into the module too, so that only it knows which files in the folder are Nightdokk's own. The list of agent files then leaves out Nightdokk's own files without a second copy of their names. `app/retention.py` and `features/local_checks/` stay as they are.
 
 `saved-endings` and `saved-starts` are the last two steps of one [design](./designs/session-actions.md), which says why, and what must always hold. One executor (`app/session_executor.py`) already runs every action that changes the containers of a session, and a cancel, the end of an answer and an archive are already saved. Nightdokk works after each step, and all guarantees hold after the last. Its model is `backend/models/session_action_model.py`. Change both first if the design changes.
 

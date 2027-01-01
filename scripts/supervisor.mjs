@@ -1,6 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
+import { endGroup } from './process-groups.mjs';
 
 export const RESTART_EXIT_CODE = 75;
 
@@ -17,17 +18,15 @@ const LIMITS = {
 const STOP_SIGNALS = ['SIGTERM', 'SIGINT', 'SIGHUP', 'SIGQUIT'];
 const TRY_MS = 2_000;
 const PAUSE_MS = 250;
-const GROUP_PAUSE_MS = 20;
 
-export function commitOf(folder) {
+export function readGit(folder, ...args) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
-  const { status, stdout } = spawnSync('git', ['--git-dir=.git', '--work-tree=.', 'rev-parse', '--verify', 'HEAD^{commit}'], {
-    cwd: folder,
-    encoding: 'utf8',
-    env,
-  });
+  const own = ['--no-optional-locks', '-c', 'core.fsmonitor=false', '--git-dir=.git', '--work-tree=.'];
+  const { status, stdout } = spawnSync('git', [...own, ...args], { cwd: folder, encoding: 'utf8', env });
   return status === 0 ? stdout.trim() : null;
 }
+
+export const commitOf = (folder) => readGit(folder, 'rev-parse', '--verify', 'HEAD^{commit}');
 
 async function answers(url, id, signal) {
   while (!signal.aborted) {
@@ -41,28 +40,6 @@ async function answers(url, id, signal) {
   return false;
 }
 
-function signalGroup(leader, signal) {
-  try {
-    return process.kill(-leader, signal);
-  } catch (error) {
-    if (error.code === 'ESRCH') return false;
-    if (error.code === 'EPERM') return true;
-    throw error;
-  }
-}
-
-export async function endGroup(leader, waitMs) {
-  for (const signal of ['SIGTERM', 'SIGKILL']) {
-    if (!signalGroup(leader, signal)) return true;
-    const deadline = Date.now() + waitMs;
-    while (Date.now() < deadline) {
-      await delay(GROUP_PAUSE_MS);
-      if (!signalGroup(leader, 0)) return true;
-    }
-  }
-  return false;
-}
-
 const ONE_VERSION = { next: (folder) => folder, accept: () => {}, failed: () => false };
 
 export class Supervisor {
@@ -70,6 +47,7 @@ export class Supervisor {
   #backendCommand;
   #buildPages;
   #commitOf;
+  #groups;
   #healthUrl;
   #left = false;
   #limits;
@@ -78,7 +56,15 @@ export class Supervisor {
   #stopped = new AbortController();
   #stopping = false;
 
-  constructor({ backendCommand, healthUrl, buildPages = async () => new Map(), commitOf: readCommit = commitOf, limits = {} }) {
+  constructor({
+    backendCommand,
+    healthUrl,
+    buildPages = async () => new Map(),
+    commitOf: readCommit = commitOf,
+    groups = { launched: () => {}, gone: () => {} },
+    limits = {},
+  }) {
+    this.#groups = groups;
     this.#commitOf = readCommit;
     this.#backendCommand = backendCommand;
     this.#buildPages = buildPages;
@@ -86,7 +72,7 @@ export class Supervisor {
     this.#limits = { ...LIMITS, ...limits };
   }
 
-  async run(first, { onHealthy = () => {}, onRestart = () => {}, versions = ONE_VERSION } = {}) {
+  async run(first, { open = async () => {}, onHealthy = () => {}, onRestart = () => {}, versions = ONE_VERSION } = {}) {
     let restarts = [];
     let crashes = 0;
     let healthySince = null;
@@ -130,7 +116,12 @@ export class Supervisor {
         const reason = found && version ? 'changed since the start' : 'has no commit that Git can read';
         return `The code in ${folder} ${reason}, so Nightdokk stops. Run npm start to use it`;
       };
-      const { healthy, code, asked, problem, refused } = await this.#start(folder, { refusal, accept: versions.accept, onHealthy: show });
+      const { healthy, code, asked, problem, refused } = await this.#start(folder, {
+        refusal,
+        open,
+        accept: versions.accept,
+        onHealthy: show,
+      });
       if (this.#stopping) return 0;
       if (!healthy) {
         console.error(problem);
@@ -177,7 +168,7 @@ export class Supervisor {
     for (const { child } of this.#running) child.kill('SIGINT');
   }
 
-  async #start(folder, { refusal, accept, onHealthy }) {
+  async #start(folder, { refusal, open, accept, onHealthy }) {
     const late = new AbortController();
     const endAfter = (milliseconds) =>
       setTimeout(() => {
@@ -188,6 +179,7 @@ export class Supervisor {
     try {
       return await this.#startBefore(late.signal, folder, {
         refusal,
+        open,
         accept,
         onAnswer: () => clearTimeout(deadlines.health),
         onHealthy: (pages) => {
@@ -201,7 +193,7 @@ export class Supervisor {
     }
   }
 
-  async #startBefore(late, folder, { refusal, accept, onAnswer, onHealthy }) {
+  async #startBefore(late, folder, { refusal, open, accept, onAnswer, onHealthy }) {
     const output = (...program) => this.#output(...program);
     const early = refusal();
     const command = early ? null : await this.#backendCommand(folder, output);
@@ -218,7 +210,13 @@ export class Supervisor {
     const answered = await this.#becomesHealthy(backend, id, late);
     if (answered) onAnswer();
     const built = answered ? await pages : null;
-    const site = this.#stopping ? null : built;
+    const closed =
+      built &&
+      (await open().then(
+        () => null,
+        (error) => `The site cannot be opened: ${error.message}`,
+      ));
+    const site = this.#stopping || closed ? null : built;
     if (site === null) this.#endAll();
     else {
       accept(folder);
@@ -229,8 +227,9 @@ export class Supervisor {
     this.#backend = null;
     await building;
     const asksAgain = answered && code === RESTART_EXIT_CODE;
-    const problem = answered ? 'The start ended before the site was built' : `The backend did not become healthy at ${this.#healthUrl}`;
-    return { healthy: site !== null || asksAgain, code, asked: backend.askedToStop, problem };
+    const unbuilt = answered ? 'The start ended before the site was built' : `The backend did not become healthy at ${this.#healthUrl}`;
+    const problem = closed || unbuilt;
+    return { healthy: site !== null || (asksAgain && !closed), code, asked: backend.askedToStop, problem };
   }
 
   #launchAs(id, file, args, options) {
@@ -258,6 +257,7 @@ export class Supervisor {
   #launch(file, args, options) {
     if (this.#stopping) return null;
     const child = spawn(file, args, { ...options, detached: true });
+    if (child.pid) this.#groups.launched(child.pid);
     const running = { child };
     this.#running.add(running);
     running.exited = new Promise((resolve) => {
@@ -276,6 +276,7 @@ export class Supervisor {
         if (!allEnded) console.error(`A program that ${file} started does not end, so Nightdokk stops`);
         this.#left ||= !allEnded;
         this.#running.delete(running);
+        if (allEnded && child.pid) this.#groups.gone(child.pid);
         running.askedToStop = !running.endedHere && (code === 0 || STOP_SIGNALS.includes(signal));
         resolve(!allEnded || code === null || code < 0 ? 1 : code);
       });

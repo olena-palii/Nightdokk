@@ -171,12 +171,6 @@ model {
             file 'backend/src/nightdokk/app/queue_gate.py'
           }
         }
-        stepArtifacts = module 'Step artifacts' {
-          description 'Copies the files a step handed over into the next step\'s folder, without following links'
-          metadata {
-            file 'backend/src/nightdokk/app/step_artifacts.py'
-          }
-        }
         runProfiles = module 'Run profiles' {
           description 'Reads the stored profile of a workflow run'
           metadata {
@@ -349,12 +343,6 @@ model {
           description 'Decides how long a failed turn or resume waits and whether it is retried, continued, or failed'
           metadata {
             file 'backend/src/nightdokk/app/recovery.py'
-          }
-        }
-        egress = module 'Manifests' {
-          description 'Finds the manifests in your checkout that decide which registries a session reaches'
-          metadata {
-            file 'backend/src/nightdokk/app/egress.py'
           }
         }
         workspaces = module 'Workspaces' {
@@ -540,6 +528,9 @@ model {
         git = module 'GitVcsAdapter' {
           description 'Runs the git CLI'
         }
+        session_files = module 'LocalSessionFiles' {
+          description 'Creates, opens, copies and deletes the files of a session and of a local check, without following links'
+        }
         providers = module 'Providers' {
           description 'Builds each agent CLI command and reads its output: Claude, Codex, Antigravity'
         }
@@ -591,6 +582,92 @@ model {
       }
     }
 
+    server = container 'Server' {
+      technology 'TypeScript, Node.js'
+      description 'Takes over from the Control Plane once it is complete; nothing starts it yet'
+
+      start = module 'start/' {
+        #closed
+        description 'Creates the parts, connects them and starts the server'
+        metadata {
+          path 'server/src/start'
+        }
+      }
+      api = module 'api/' {
+        description 'HTTP endpoints and the live event stream'
+        metadata {
+          path 'server/src/api'
+        }
+      }
+      features = module 'features/' {
+        description 'One folder per product feature'
+        metadata {
+          path 'server/src/features'
+        }
+      }
+      services = module 'app/' {
+        description 'Use cases: sessions, runs and the queue'
+        metadata {
+          path 'server/src/app'
+        }
+      }
+      core = module 'core/' {
+        #shared
+        description 'Types, rules and the interfaces between the parts; imports none of them, and all may import it'
+        metadata {
+          path 'server/src/core'
+        }
+      }
+      database = module 'database/' {
+        description 'The database, its migrations and what is stored in it'
+        metadata {
+          path 'server/src/database'
+        }
+      }
+      executor = module 'executor/' {
+        description 'Starts the Python executor for Podman, Git and the files of agents, and talks to it'
+        metadata {
+          path 'server/src/executor'
+        }
+      }
+      providers = module 'providers/' {
+        description 'Builds each agent CLI command and reads its output: Claude, Codex, Antigravity'
+        metadata {
+          path 'server/src/providers'
+        }
+      }
+      tests = module 'Tests' {
+        #closed
+        description 'Unit tests next to the code, and their setup; they may import any part of the server'
+        metadata {
+          path ['server/src/test', 'server/src/**/*.test.ts']
+        }
+      }
+
+      libraries = layer 'Libraries' {
+        description 'Outside libraries that only some parts may import'
+
+        hono = library 'hono' {
+          description 'The web framework: only the HTTP parts and start/ use it'
+          metadata {
+            package ['hono', '@hono/zod-openapi', '@hono/node-server']
+          }
+        }
+        sqlite = library 'node:sqlite' {
+          description 'The database driver: only database/ uses it'
+          metadata {
+            package 'node:sqlite'
+          }
+        }
+        childProcess = library 'node:child_process' {
+          description 'Runs other programs: only executor/ uses it'
+          metadata {
+            package ['node:child_process', 'child_process']
+          }
+        }
+      }
+    }
+
     db = store 'SQLite database' {
       technology 'SQLite, WAL mode'
       description 'Nightdokk\'s own database file on this machine: projects, sessions, events, token usage, limits'
@@ -624,8 +701,8 @@ model {
     technology 'HTTP/JSON, server-sent events'
   }
   control.adapters.sqlite -[uses]-> db 'reads and writes'
-  control.services.sessions -[uses]-> files 'writes output, reads artifacts'
-  control.services.retention -[uses]-> files 'removes old folders'
+  control.services.sessions -[uses]-> files 'writes output'
+  control.adapters.session_files -[uses]-> files 'creates, opens, copies and deletes'
   control.adapters.git -[uses]-> repos 'lists worktrees, clones from, fetches session branches into'
   control.adapters.git -[uses]-> files 'creates a clone per session'
   control.adapters.podman -[uses]-> sandbox 'starts, stops, reads output' {
@@ -698,6 +775,7 @@ model {
   control.adapters.sqlite -[implements]-> control.core.ports 'implements'
   control.adapters.podman -[implements]-> control.core.ports 'implements'
   control.adapters.git -[implements]-> control.core.ports 'implements'
+  control.adapters.session_files -[implements]-> control.core.ports 'implements'
   control.adapters.providers -[implements]-> control.core.ports 'implements'
 
   // Import rules. A rule says which part may import which; an import between two layers that
@@ -785,4 +863,31 @@ model {
   control.checks -[imports]-> control.libraries.subprocess
   control.features.storage -[imports]-> control.libraries.sqlite3
   control.adapters -[imports]-> control.libraries.subprocess
+
+  // start/ connects everything. A feature stores and serves its own data, so it reaches database/ and api/.
+  server.start -[imports]-> server.api
+  server.start -[imports]-> server.features
+  server.start -[imports]-> server.services
+  server.start -[imports]-> server.database
+  server.start -[imports]-> server.executor
+  server.start -[imports]-> server.providers
+  server.start -[imports]-> server.libraries.hono
+  server.api -[imports]-> server.services
+  server.api -[imports]-> server.libraries.hono
+  server.features -[imports]-> server.services
+  server.features -[imports]-> server.database
+  server.features -[imports]-> server.api
+  server.features -[imports]-> server.libraries.hono
+  server.tests -[imports]-> server.start
+  server.tests -[imports]-> server.api
+  server.tests -[imports]-> server.features
+  server.tests -[imports]-> server.services
+  server.tests -[imports]-> server.database
+  server.tests -[imports]-> server.executor
+  server.tests -[imports]-> server.providers
+  server.tests -[imports]-> server.libraries.hono
+  server.tests -[imports]-> server.libraries.sqlite
+  server.tests -[imports]-> server.libraries.childProcess
+  server.database -[imports]-> server.libraries.sqlite
+  server.executor -[imports]-> server.libraries.childProcess
 }

@@ -1,21 +1,16 @@
 import argparse
-import asyncio
 import logging
 import os
 import shutil
 import signal
 import sys
-from collections.abc import AsyncGenerator, Callable, Mapping
-from contextlib import asynccontextmanager
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import timedelta
 from functools import partial
 from pathlib import Path
-from threading import Event, Thread
 from uuid import NAMESPACE_URL, uuid5
 
 from fastapi import FastAPI
-from starlette.types import Lifespan
 
 from nightdokk import __version__
 from nightdokk.adapters import env, gitleaks
@@ -31,6 +26,7 @@ from nightdokk.adapters.podman_stats import PodmanContainerLoad
 from nightdokk.adapters.providers.antigravity import AntigravityProvider
 from nightdokk.adapters.providers.claude import ClaudeProvider
 from nightdokk.adapters.providers.codex import CodexProvider
+from nightdokk.adapters.session_files import LocalSessionFiles
 from nightdokk.adapters.sqlite.catalog import (
     SqliteNodeRepository,
     SqliteProjectRepository,
@@ -67,7 +63,6 @@ from nightdokk.api.sessions import SessionApi, build_sessions_router
 from nightdokk.api.sign_ins import build_sign_ins_router
 from nightdokk.app.background import (
     BackgroundLoop,
-    Beside,
     Jobs,
     KeepAwake,
     KeepChecking,
@@ -88,7 +83,7 @@ from nightdokk.app.orchestrator_runner import (
     Placement,
     StepHooks,
 )
-from nightdokk.app.projects import InvalidProjectPathError, ProjectService
+from nightdokk.app.projects import ProjectService
 from nightdokk.app.queue_gate import QueueGate
 from nightdokk.app.reconciler import StartupReconciler
 from nightdokk.app.retention import RetentionPolicy, RetentionService
@@ -102,7 +97,6 @@ from nightdokk.core.connection import AwakeClockPort, ConnectionPort
 from nightdokk.core.container_load import ContainerLoadPort
 from nightdokk.core.flags import FeatureFlags
 from nightdokk.core.ports import (
-    DuplicateProjectNameError,
     ExecutionNodePort,
     PageVersionReader,
     ProviderPort,
@@ -123,7 +117,7 @@ from nightdokk.features.run_copies import feature as run_copies
 from nightdokk.features.settings import feature as settings
 from nightdokk.features.update_try import feature as update_try
 from nightdokk.features.updates import feature as updates
-from nightdokk.server import DockServer
+from nightdokk.server import STOP_WAIT, DockServer, lifespan_of
 
 _CODE_FOLDER = Path(__file__).resolve().parents[3]
 
@@ -152,45 +146,7 @@ class SessionRuntime:
 _logger = logging.getLogger(__name__)
 
 
-_STOP_WAIT = timedelta(seconds=60)
 _RESTART_EXIT_CODE = 75
-_FIRST_RECOVERY_SECONDS = 10
-
-
-def _lifespan(
-    database: Database,
-    service: SessionService,
-    jobs: BackgroundLoop,
-    beside: tuple[Beside, ...],
-) -> Lifespan[FastAPI]:
-    @asynccontextmanager
-    async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
-        stopped, tried_to_recover = Event(), Event()
-        thread = Thread(target=jobs.run, args=(stopped, tried_to_recover), daemon=True)
-        thread.start()
-        guards = [Thread(target=loop.run, args=(stopped,), daemon=True) for loop in beside]
-        for guard in guards:
-            guard.start()
-        await asyncio.to_thread(tried_to_recover.wait, _FIRST_RECOVERY_SECONDS)
-        try:
-            yield
-        finally:
-            service.starts.stop(_STOP_WAIT.total_seconds())
-            stopped.set()
-            if not await asyncio.to_thread(service.starts.wait):
-                _logger.warning("Sessions were still being prepared when the stop deadline passed")
-            for guard in guards:
-                await asyncio.to_thread(guard.join)
-            database.close()
-
-    return lifespan
-
-
-def _register_home(projects: ProjectService, home: Path) -> None:
-    try:
-        projects.ensure_project("Nightdokk", home)
-    except (InvalidProjectPathError, DuplicateProjectNameError, OSError):
-        _logger.exception("Nightdokk could not register its own repository as a project")
 
 
 def _migrated(database: DatabaseFiles) -> Database:
@@ -217,7 +173,13 @@ def _compose(
     execution = NodeGate(runtime.execution)
     connections = ConnectionWatch(runtime.connection, runtime.providers, clock, in_thread)
     host = SessionHost(
-        execution, GitVcsAdapter(git_binary), clock, runtime.storage, in_thread, connections
+        execution=execution,
+        vcs=GitVcsAdapter(git_binary),
+        files=LocalSessionFiles(runtime.storage.workspaces, runtime.storage.artifacts),
+        clock=clock,
+        storage=runtime.storage,
+        spawn=in_thread,
+        connections=connections,
     )
     limits = SqliteLimitRepository(db)
     sessions = SqliteSessionRepository(db)
@@ -289,7 +251,7 @@ def _compose(
         ),
     )
     project_service = ProjectService(projects=projects, vcs=host.vcs, clock=clock)
-    _register_home(project_service, home)
+    project_service.register_home(home)
     runs = RunService(SqliteRunRepository(db), sessions, usage, node)
     runs.held_runs = lambda: runner.held_runs
     requests = SessionRequests(
@@ -319,7 +281,7 @@ def _compose(
     app = create_fastapi_app(
         __version__,
         routers,
-        lifespan=_lifespan(db, service, jobs, beside),
+        lifespan=lifespan_of(db, service, jobs, beside),
     )
     analytics.install(app, db)
     issues.install(app, db, clock)
@@ -336,7 +298,7 @@ def _compose(
             clock,
             home_address,
             lambda folder: build_pages(folder, lambda: service.starts.stopping),
-            lambda: service.starts.stop(_STOP_WAIT.total_seconds()),
+            lambda: service.starts.stop(STOP_WAIT.total_seconds()),
             built_site=built_site_of(runtime.installed),
             newer_pages=lambda: newer_pages_for_devices(runtime.page_version),
         ),
@@ -486,8 +448,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="nightdokk")
     parser.add_argument("--host", required=True)
     parser.add_argument("--port", type=int, required=True)
-    parser.add_argument("--stop-seconds", type=int, default=int(_STOP_WAIT.total_seconds()))
+    parser.add_argument("--stop-seconds", type=int, default=int(STOP_WAIT.total_seconds()))
     parser.add_argument("--only-known-database", action="store_true")
+    parser.set_defaults(logs_requests=env.logs_requests_from_env(os.environ))
     arguments = parser.parse_args()
     try:
         app, sessions = _compose_from_env(only_known_database=arguments.only_known_database)

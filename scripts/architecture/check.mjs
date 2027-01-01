@@ -21,7 +21,7 @@ import {
 export const README = `${MODEL_DIR}/README.md`;
 export const viewImageOf = (id) => `view-${id}.png`;
 export const FINGERPRINTS_FILE = `${MODEL_DIR}/images/fingerprints.json`;
-const ESLINT_CONFIG = 'frontend/eslint.config.js';
+const ESLINT_CONFIGS = ['frontend/eslint.config.js', 'server/eslint.config.js'];
 const IMPORT_LINTER_CONFIG = 'backend/pyproject.toml';
 const REGENERATE = 'run `npm run architecture:images` and commit the result';
 
@@ -68,7 +68,9 @@ export const findEndpointStorageImports = (fileImports) =>
   );
 
 export const codeFilesOf = (files) =>
-  files.filter((file) => (file.startsWith('frontend/src/') && isTsFile(file)) || (file.startsWith('backend/src/') && file.endsWith('.py')));
+  files.filter(
+    (file) => (/^(frontend|server)\/src\//.test(file) && isTsFile(file)) || (file.startsWith('backend/src/') && file.endsWith('.py')),
+  );
 
 export async function collect({ withoutViews = false } = {}) {
   const model = await loadModel({ withoutViews });
@@ -131,8 +133,10 @@ async function main() {
     report(`Parts in ${MODEL_DIR} need a description of 1 to ${MAX_DESCRIPTION} characters:`, findDescriptionProblems(model.units)),
     report(`Generated files that do not match the model and the imports in the code; ${REGENERATE}:`, findStale(collected, readIfExists)),
     report(
-      `Rules on our folders and the model's libraries belong in ${MODEL_DIR}/model.c4; remove them from ${ESLINT_CONFIG}:`,
-      findEslintFolderRules(readIfExists(ESLINT_CONFIG) ?? '', Object.keys(model.packageOwners)).map((line) => `${ESLINT_CONFIG}:${line}`),
+      `Rules on our folders and the model's libraries belong in ${MODEL_DIR}/model.c4; remove them from the ESLint config:`,
+      ESLINT_CONFIGS.flatMap((config) =>
+        findEslintFolderRules(readIfExists(config) ?? '', Object.keys(model.packageOwners)).map((line) => `${config}:${line}`),
+      ),
     ),
     report(
       `Rules on our layers and the model's libraries belong in ${MODEL_DIR}/model.c4; remove them from ${IMPORT_LINTER_CONFIG}:`,
