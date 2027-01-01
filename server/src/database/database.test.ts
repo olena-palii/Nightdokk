@@ -80,6 +80,20 @@ it('a transaction refuses work that returns a promise, and saves nothing of it',
   await setImmediate();
 });
 
+it('a transaction that SQLite ended after a full disk saves nothing more', () => {
+  const database = emptyDatabase();
+  database.runScript('CREATE TABLE notes (text TEXT); PRAGMA max_page_count = 1');
+  const fill = () => database.runScript("INSERT INTO notes VALUES (printf('%.2000000c', 'x'))");
+  const goOnAfterTheError = () =>
+    database.transaction(() => {
+      setTheme(database, 'before');
+      expect(fill).toThrow('full');
+      return setTheme(database, 'after');
+    });
+  expect(goOnAfterTheError).toThrow('SQLite ended this transaction after an error');
+  expect(themeOf(database)).toBeNull();
+});
+
 it('another connection waits for its turn to write and sees only what is saved', () => {
   const file = path.join(temporaryFolder(), 'test.db');
   const [first, second] = [emptyDatabase(file), emptyDatabase(file)];

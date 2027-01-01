@@ -6,14 +6,14 @@ import { change } from '../core/model.ts';
 import { sha256Of } from '../core/project.ts';
 import { Session } from '../core/session.ts';
 import { later } from '../core/time.ts';
-import { Database } from '../database/database.ts';
+import { Database, realFile } from '../database/database.ts';
 import { migrate } from '../database/migrations.ts';
 import { SqliteSessionRepository } from '../database/sessions.ts';
 import { inserted, sql } from '../database/sql.ts';
 import { aSession, ID, idOf, NOW } from './samples.ts';
 
 export function temporaryFolder(): string {
-  const folder = mkdtempSync(path.join(tmpdir(), 'nightdokk-'));
+  const folder = realFile(mkdtempSync(path.join(tmpdir(), 'nightdokk-')));
   onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
   return folder;
 }

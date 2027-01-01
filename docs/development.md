@@ -91,7 +91,7 @@ Differences from Python on purpose are in [`wanted.md`](../server/moved/wanted.m
 
 ### The database
 
-`server/src/database/` holds the database of the TypeScript server. `openDatabase(file)` refuses a file that another program made, takes the lock and applies the migrations. Nothing starts it yet.
+`server/src/database/` holds the database of the TypeScript server. `openDatabase(file)` refuses a file that another program made, takes the lock, waiting for at most half a second, and applies the migrations. Nothing starts it yet.
 
 A repository is a class that gets the `Database` and has the interface of `core/repositories.ts`. `artifacts.ts` is the shortest example:
 
@@ -110,7 +110,7 @@ listArtifacts(sessionId: string): Artifact[] {
 - **Queries** are written with `sql`. A value in `${}` is sent beside the query and never becomes a part of it. Another `sql` text in `${}` becomes a part. A boolean is saved as 0 or 1, so compare with `=== 1` when you read it.
 - **Columns** are always named. `sql` refuses `SELECT *` and `RETURNING *`: a later version may add a column, and the version before must still read the table after a rollback. `columns` writes a list of names, `inserted` the names and values of a new row, and `assigned` the part after `SET`.
 - **Calls:** `all` returns rows, `get` one row or `undefined`, and `run` the number of changed rows. All of them block Node, so a query must be short.
-- **A transaction** is needed as soon as two statements belong together. An error rolls back the outermost one. Don't catch an error of an inner `transaction` inside the outer one: what the inner one wrote before the error would be saved.
+- **A transaction** is needed as soon as two statements belong together. An error rolls back the outermost one. Inside one, catch only an error of a single statement for which `isConstraintError` is true. If you catch an error of an inner `transaction`, what it wrote before the error is saved. After an error such as a full disk, SQLite ends the whole transaction, and every later call in it fails.
 - **Rows** are checked when they are read, with `read` and the Zod schema of the type. Sessions come from `SESSION_COLUMNS` and `rowToSession`, also in a query of another repository.
 - **Errors:** `isConstraintError` tells a broken `UNIQUE`, `CHECK` or foreign key from other errors, and `isDatabaseError` an error of SQLite from others. Only `database.ts` imports `node:sqlite`.
 - **Tests** use a real database: `emptyDatabase()` or `storedSession()` of `src/test/storedSession.ts`.

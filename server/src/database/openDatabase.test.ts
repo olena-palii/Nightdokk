@@ -1,13 +1,13 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { execPath } from 'node:process';
 import { DatabaseSync } from 'node:sqlite';
 import { expect, it, onTestFinished } from 'vitest';
 import { sha256Of } from '../core/project.ts';
 import { temporaryFolder } from '../test/storedSession.ts';
-import { isLocked, lockDatabase, readWithoutTrace } from './database.ts';
+import { isLocked, lockDatabase, lockFile, readWithoutTrace } from './database.ts';
 import { openDatabase } from './openDatabase.ts';
 import { sql } from './sql.ts';
 
@@ -15,7 +15,7 @@ const SLOW = 60_000;
 const newFile = () => path.join(temporaryFolder(), 'server', 'nightdokk.db');
 
 function startOwner(file: string, ...moment: string[]) {
-  const owner = spawn(execPath, [path.join(import.meta.dirname, '../test/databaseOwner.ts'), file, ...moment]);
+  const owner = spawn(execPath, ['--expose-gc', path.join(import.meta.dirname, '../test/databaseOwner.ts'), file, ...moment]);
   onTestFinished(() => void owner.kill('SIGKILL'));
   return owner;
 }
@@ -31,17 +31,21 @@ it('a second server on the same file is refused until the first one closes', () 
   openDatabase(file).close();
 });
 
-it('a killed server frees the lock at once', { timeout: SLOW }, async () => {
-  const file = newFile();
-  const owner = startOwner(file);
-  await once(owner.stdout, 'data');
-  expect(isLocked(file)).toBe(true);
-  expect(() => openDatabase(file)).toThrow('Another Nightdokk is already using');
-  owner.kill('SIGKILL');
-  await once(owner, 'exit');
-  expect(isLocked(file)).toBe(false);
-  openDatabase(file).close();
-});
+it(
+  'a server that only keeps its database holds the lock also after its memory is cleaned, and a killed one frees it at once',
+  { timeout: SLOW },
+  async () => {
+    const file = newFile();
+    const owner = startOwner(file);
+    await once(owner.stdout, 'data');
+    expect(isLocked(file)).toBe(true);
+    expect(() => openDatabase(file)).toThrow('Another Nightdokk is already using');
+    owner.kill('SIGKILL');
+    await once(owner, 'exit');
+    expect(isLocked(file)).toBe(false);
+    openDatabase(file).close();
+  },
+);
 
 it('a crash in the middle of a write leaves nothing behind', { timeout: SLOW }, async () => {
   const file = newFile();
@@ -96,6 +100,31 @@ it.each([
   const before = contentOf(folder);
   expect(() => openDatabase(file)).toThrow(/is not a database/);
   expect(contentOf(folder)).toEqual(before);
+});
+
+it('a link to the database leads to the same lock', () => {
+  const file = newFile();
+  const link = path.join(path.dirname(path.dirname(file)), 'link.db');
+  const first = openDatabase(file);
+  symlinkSync(file, link);
+  expect(isLocked(link)).toBe(true);
+  expect(() => openDatabase(link)).toThrow('Another Nightdokk is already using');
+  first.close();
+});
+
+it('a moment in which another program looks at the lock does not refuse a start', { timeout: SLOW }, async () => {
+  const file = newFile();
+  openDatabase(file).close();
+  const program = `
+    const { DatabaseSync } = require('node:sqlite');
+    const look = new DatabaseSync(process.argv[1], { readOnly: true });
+    look.exec('BEGIN; SELECT name FROM sqlite_master');
+    process.stdout.write('looking');
+    setTimeout(() => look.close(), 100);
+  `;
+  const other = spawn(execPath, ['-e', program, lockFile(file)]);
+  await once(other.stdout, 'data');
+  openDatabase(file).close();
 });
 
 it('starts beside the old file, which stays as it is', () => {

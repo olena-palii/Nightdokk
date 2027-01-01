@@ -1,4 +1,5 @@
 import { argv, kill, pid, stdin, stdout } from 'node:process';
+import { setImmediate } from 'node:timers/promises';
 import { openDatabase } from '../database/openDatabase.ts';
 import { sql } from '../database/sql.ts';
 
@@ -11,5 +12,8 @@ if (moment === 'in the middle of a write') {
     kill(pid, 'SIGKILL');
   });
 }
+await setImmediate();
+if (globalThis.gc === undefined) throw new Error('Start it with --expose-gc');
+await globalThis.gc({ execution: 'async' });
 stdout.write('ready\n');
 stdin.resume();

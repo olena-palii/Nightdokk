@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { backup, DatabaseSync, type SQLOutputValue, type StatementSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
@@ -8,6 +8,7 @@ import type { Sql } from './sql.ts';
 const BUSY = 5;
 const CONSTRAINT = 19;
 const BUSY_TIMEOUT_MS = 5000;
+const LOCK_TIMEOUT_MS = 500;
 const ALL_PAGES = 2 ** 31 - 1;
 
 export type Row = Readonly<Record<string, SQLOutputValue>>;
@@ -46,6 +47,7 @@ export class Database implements TransactionPort {
   readonly #file: string;
   readonly #connection: DatabaseSync;
   readonly #statements = new Map<string, StatementSync>();
+  #isInTransaction = false;
 
   constructor(file: string) {
     mkdirSync(path.dirname(file), { recursive: true });
@@ -54,15 +56,18 @@ export class Database implements TransactionPort {
   }
 
   transaction<T>(work: SynchronousWork<T>): T {
-    if (this.#connection.isTransaction) return resultOf(work);
+    if (this.#isInTransaction) return resultOf(work);
     this.#connection.exec('BEGIN IMMEDIATE');
+    this.#isInTransaction = true;
     try {
       const result = resultOf(work);
       this.#connection.exec('COMMIT');
       return result;
     } catch (error) {
-      this.#rollBack();
+      if (this.#connection.isTransaction) this.#connection.exec('ROLLBACK');
       throw error;
+    } finally {
+      this.#isInTransaction = false;
     }
   }
 
@@ -79,6 +84,7 @@ export class Database implements TransactionPort {
   }
 
   runScript(script: string): void {
+    this.#requireWholeTransaction();
     this.#connection.exec(script);
   }
 
@@ -102,11 +108,12 @@ export class Database implements TransactionPort {
     this.#connection.close();
   }
 
-  #rollBack(): void {
-    if (this.#connection.isTransaction) this.#connection.exec('ROLLBACK');
+  #requireWholeTransaction(): void {
+    if (this.#isInTransaction && !this.#connection.isTransaction) throw new Error('SQLite ended this transaction after an error');
   }
 
   #prepared({ text }: Sql): StatementSync {
+    this.#requireWholeTransaction();
     const known = this.#statements.get(text);
     if (known !== undefined) return known;
     const statement = this.#connection.prepare(text);
@@ -126,7 +133,11 @@ export function readWithoutTrace(file: string, query: Sql): Row[] {
   }
 }
 
-export const lockFile = (database: string): string => `${database}.lock`;
+export const realFile = (file: string): string => (existsSync(file) ? realpathSync(file) : file);
+
+export const lockFile = (database: string): string => `${realFile(database)}.lock`;
+
+const heldLocks = new Set<DatabaseSync>();
 
 export interface DatabaseLock {
   release(): void;
@@ -136,7 +147,7 @@ export function lockDatabase(database: string): DatabaseLock {
   const file = lockFile(database);
   mkdirSync(path.dirname(file), { recursive: true });
   if (!existsSync(file)) writeFileSync(file, '', { mode: 0o600 });
-  const lock = new DatabaseSync(file, { timeout: 0 });
+  const lock = new DatabaseSync(file, { timeout: LOCK_TIMEOUT_MS });
   try {
     lock.exec('BEGIN EXCLUSIVE');
   } catch (error) {
@@ -144,7 +155,13 @@ export function lockDatabase(database: string): DatabaseLock {
     if (hasResult(error, BUSY)) throw new Error(`Another Nightdokk is already using ${database}`, { cause: error });
     throw error;
   }
-  return { release: () => lock.close() };
+  heldLocks.add(lock);
+  return {
+    release: () => {
+      heldLocks.delete(lock);
+      lock.close();
+    },
+  };
 }
 
 export function isLocked(database: string): boolean {

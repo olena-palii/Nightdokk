@@ -1,4 +1,4 @@
-import { Database, lockDatabase } from './database.ts';
+import { Database, lockDatabase, realFile } from './database.ts';
 import { migrate, refuseUnknownDatabase } from './migrations.ts';
 
 export interface OpenDatabase {
@@ -17,7 +17,8 @@ function openMigrated(file: string): Database {
   return database;
 }
 
-export function openDatabase(file: string): OpenDatabase {
+export function openDatabase(name: string): OpenDatabase {
+  const file = realFile(name);
   refuseUnknownDatabase(file);
   const lock = lockDatabase(file);
   try {
