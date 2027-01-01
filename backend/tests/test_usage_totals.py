@@ -1,0 +1,154 @@
+import json
+from collections.abc import Callable
+from datetime import timedelta
+
+import pytest
+
+from demo.fakes import FakeProvider
+from nightdokk.adapters.providers.antigravity import AntigravityProvider
+from nightdokk.adapters.providers.claude import ClaudeProvider
+from nightdokk.adapters.providers.codex import CodexProvider
+from nightdokk.adapters.sqlite.database import Database, migration_directories, migration_files
+from nightdokk.adapters.sqlite.usage import SqliteTokenUsageRepository
+from nightdokk.app.stream_files import OutputLimits
+from nightdokk.core.models import Session
+from nightdokk.core.ports import ProviderEvent, TokenCounts, UsageRecord
+from support import Lifecycle, after_a_restart, open_question
+
+
+def _claude(total: int, **result: object) -> list[str]:
+    usage = {
+        "inputTokens": total,
+        "outputTokens": 0,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+    }
+    line = {"type": "result", "subtype": "success", "is_error": False, "result": "?"}
+    return [
+        '{"type":"system","subtype":"init","session_id":"c1"}\n',
+        json.dumps(line | {"modelUsage": {"claude-sonnet-5-6": usage}} | result) + "\n",
+    ]
+
+
+def _codex(total: int) -> list[str]:
+    usage = {"input_tokens": total, "output_tokens": 0, "cached_input_tokens": 0}
+    return [
+        '{"type":"thread.started","thread_id":"c1"}\n',
+        json.dumps({"type": "turn.completed", "usage": usage}) + "\n",
+    ]
+
+
+def _antigravity(total: int) -> list[str]:
+    result = {"status": "SUCCESS", "usage": {"input_tokens": total, "output_tokens": 0}}
+    return [
+        '{"event":"init","conversation_id":"c1"}\n',
+        json.dumps({"event": "result", "result": result}) + "\n",
+    ]
+
+
+def _recorded(database: Database, session: Session) -> int:
+    counts = SqliteTokenUsageRepository(database).usage_by_model(session.id)
+    return sum(model.input_tokens for model in counts.values())
+
+
+def test_a_resumed_conversation_is_counted_once(
+    lifecycle: Lifecycle,
+    stored_session: tuple[Database, Session],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    claude = ClaudeProvider("claude")
+
+    def read(_: FakeProvider, line: str) -> tuple[ProviderEvent, ...]:
+        return claude.parse_stream_line(line)
+
+    def never_full(*_: object, **__: object) -> bool:
+        return False
+
+    monkeypatch.setattr(FakeProvider, "parse_stream_line", read)
+    monkeypatch.setattr(OutputLimits, "is_full", never_full)
+    service, session, execution, clock, _ = lifecycle
+    database = stored_session[0]
+
+    execution.lines = _claude(100, stop_reason="refusal")
+    service.start(session, "hello")
+    service.consume_logs(session.id)
+    assert _recorded(database, session) == 100
+
+    service = after_a_restart(service, database)
+    execution.lines = _claude(
+        250, is_error=True, subtype="error_during_execution", api_error_status=500
+    )
+    service.reply(session.id, open_question(service, session.id), "go on")
+    service.consume_logs(session.id)
+    assert _recorded(database, session) == 250
+
+    clock.offset += timedelta(days=1)
+    execution.lines = _claude(400)
+    service.resume_limit(session.id)
+    service.consume_logs(session.id)
+    assert _recorded(database, session) == 400
+
+
+@pytest.mark.parametrize(
+    ("provider", "turn"),
+    [
+        (ClaudeProvider("claude"), _claude),
+        (CodexProvider("codex"), _codex),
+        (AntigravityProvider("agy"), _antigravity),
+    ],
+)
+def test_every_provider_reports_the_total_of_its_conversation(
+    provider: ClaudeProvider | CodexProvider | AntigravityProvider,
+    turn: Callable[[int], list[str]],
+    stored_session: tuple[Database, Session],
+) -> None:
+    database, session = stored_session
+    usage = SqliteTokenUsageRepository(database)
+    for total in (100, 200, 300):
+        for line in turn(total):
+            for event in provider.parse_stream_line(line):
+                if event.kind == "token_usage":
+                    usage.record_usage(
+                        UsageRecord(
+                            session.id,
+                            "p",
+                            "default",
+                            event.model,
+                            event.counts,
+                            session.created_at,
+                            ("c1", event.total_of),
+                        )
+                    )
+    assert _recorded(database, session) == 300
+
+
+def test_a_conversation_saved_before_the_update_goes_on_from_its_highest_total(
+    stored_session: tuple[Database, Session],
+) -> None:
+    database, session = stored_session
+    (migration,) = [
+        path for path in migration_files(migration_directories()) if "usage_totals" in path.name
+    ]
+    with database.write() as conn:
+        conn.execute("DROP TABLE usage_totals")
+        conn.execute("UPDATE sessions SET provider_session_id = 'c1'")
+        conn.executemany(
+            "INSERT INTO token_usage (session_id, provider, model, input_tokens, recorded_at) "
+            "VALUES (?, 'claude', 'opus', ?, '2026-12-01T00:00:00+00:00')",
+            [(str(session.id), total) for total in (100, 250)],
+        )
+    with database.connect() as conn:
+        conn.executescript(migration.read_text(encoding="utf-8"))
+    usage = SqliteTokenUsageRepository(database)
+    usage.record_usage(
+        UsageRecord(
+            session.id,
+            "claude",
+            "default",
+            "opus",
+            TokenCounts(400, 0),
+            session.created_at,
+            ("c1", "opus"),
+        )
+    )
+    assert _recorded(database, session) == 100 + 250 + 150

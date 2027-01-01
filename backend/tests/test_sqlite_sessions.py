@@ -2,7 +2,7 @@ import json
 import sqlite3
 from datetime import timedelta
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from pydantic import ValidationError
@@ -117,9 +117,11 @@ def test_token_aggregation_and_artifact_round_trip(
         UsageRecord(session.id, "codex", "default", "x", TokenCounts(5, 2, 1, 3), NOW)
     )
     usage.record_usage(
-        UsageRecord(session.id, "codex", "default", "x", TokenCounts(7, 4, 2, 1), NOW)
+        UsageRecord(session.id, "codex", "default", "x", TokenCounts(7, 4, 2, 1), NOW, ("next", ""))
     )
-    usage.record_usage(UsageRecord(session.id, "codex", "default", "y", TokenCounts(1, 0), NOW))
+    usage.record_usage(
+        UsageRecord(session.id, "codex", "default", "y", TokenCounts(1, 0), NOW, ("other", ""))
+    )
     assert usage.usage_by_model(session.id) == {
         "x": TokenCounts(12, 6, 3, 4),
         "y": TokenCounts(1, 0),
@@ -136,6 +138,17 @@ def test_token_aggregation_and_artifact_round_trip(
     )
     artifacts.add_artifact(artifact)
     assert artifacts.list_artifacts(session.id) == [artifact]
+
+
+def _saved_before_the_update(db: Database, session_id: UUID) -> int:
+    with db.connect() as conn, conn:
+        identifier = conn.execute(
+            "INSERT INTO token_usage (session_id, provider, model, input_tokens, output_tokens, "
+            "recorded_at) VALUES (?, 'codex', 'x', 5, 2, ?)",
+            (str(session_id), NOW.isoformat()),
+        ).lastrowid
+    assert identifier is not None
+    return identifier
 
 
 def test_upgrade_preserves_and_aggregates_token_usage(tmp_path: Path) -> None:
@@ -184,18 +197,18 @@ def test_upgrade_preserves_and_aggregates_token_usage(tmp_path: Path) -> None:
         conn.execute("ALTER TABLE sessions DROP COLUMN question_id")
         conn.execute("ALTER TABLE sessions DROP COLUMN archived_at")
     usage = SqliteTokenUsageRepository(db)
-    original = usage.record_usage(
-        UsageRecord(session.id, "codex", "default", "x", TokenCounts(5, 2), NOW)
-    )
+    original_id = _saved_before_the_update(db, session.id)
     assert "002_nullable_token_usage_model.sql" in db.migrate()
     migrated = SqliteSessionRepository(db).get_session(session.id)
     assert migrated.needs_graphics is False
     assert migrated.pinned is False
     unknown = usage.record_usage(
-        UsageRecord(session.id, "codex", "default", None, TokenCounts(1, 2), NOW)
+        UsageRecord(session.id, "codex", "default", None, TokenCounts(1, 2), NOW, ("first", ""))
     )
-    usage.record_usage(UsageRecord(session.id, "codex", "default", None, TokenCounts(2, 4), NOW))
-    assert unknown.model is None and unknown.id > original.id
+    usage.record_usage(
+        UsageRecord(session.id, "codex", "default", None, TokenCounts(2, 4), NOW, ("next", ""))
+    )
+    assert unknown is not None and unknown.model is None and unknown.id > original_id
     assert usage.usage_by_model(session.id) == {"x": TokenCounts(5, 2), None: TokenCounts(3, 6)}
     with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY"):
         usage.record_usage(UsageRecord(uuid4(), "codex", "default", None, TokenCounts(1, 1), NOW))

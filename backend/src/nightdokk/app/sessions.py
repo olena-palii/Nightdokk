@@ -286,10 +286,16 @@ class SessionService:
             case SessionIdEvent(session_id=identifier):
                 session = session.validated_copy(provider_session_id=identifier)
                 self._sessions.update_session(session)
-            case TokenUsageEvent(model=model, counts=counts):
+            case TokenUsageEvent(model=model, counts=counts, total_of=total_of):
                 self._usage.record_usage(
                     UsageRecord(
-                        session.id, session.provider, "default", model, counts, self._clock.now()
+                        session.id,
+                        session.provider,
+                        "default",
+                        model,
+                        counts,
+                        self._clock.now(),
+                        (session.provider_session_id or "", total_of),
                     )
                 )
             case ToolCallEvent(name=name):

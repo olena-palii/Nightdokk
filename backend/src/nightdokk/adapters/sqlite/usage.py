@@ -1,5 +1,6 @@
 import json
-from dataclasses import asdict
+import sqlite3
+from dataclasses import asdict, astuple
 from uuid import UUID
 
 from nightdokk.adapters.sqlite.database import Database
@@ -13,12 +14,38 @@ from nightdokk.core.ports import (
 )
 
 
+def _add_to_total(conn: sqlite3.Connection, record: UsageRecord) -> TokenCounts:
+    key = (str(record.session_id), *record.total_key)
+    row = conn.execute(
+        """
+        SELECT input_tokens, output_tokens, cache_read_tokens, cache_write_tokens
+        FROM usage_totals WHERE session_id = ? AND conversation_id = ? AND total_of = ?
+        """,
+        key,
+    ).fetchone()
+    known = (0, 0, 0, 0) if row is None else tuple(row)
+    total = tuple(map(max, known, astuple(record.counts)))
+    conn.execute(
+        """
+        INSERT OR REPLACE INTO usage_totals (
+            session_id, conversation_id, total_of, input_tokens, output_tokens,
+            cache_read_tokens, cache_write_tokens
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+        """,
+        (*key, *total),
+    )
+    return TokenCounts(*(new - old for new, old in zip(total, known, strict=True)))
+
+
 class SqliteTokenUsageRepository:
     def __init__(self, database: Database) -> None:
         self._database = database
 
-    def record_usage(self, record: UsageRecord) -> TokenUsage:
+    def record_usage(self, record: UsageRecord) -> TokenUsage | None:
         with self._database.write() as conn:
+            added = _add_to_total(conn, record)
+            if added == TokenCounts(0, 0):
+                return None
             row = conn.execute(
                 """
                 INSERT INTO token_usage (
@@ -35,7 +62,7 @@ class SqliteTokenUsageRepository:
                     "account_id": record.account_id,
                     "model": record.model,
                     "recorded_at": record.recorded_at.isoformat(),
-                    **asdict(record.counts),
+                    **asdict(added),
                 },
             ).fetchone()
             return TokenUsage.model_validate_json(json.dumps(dict(row)))

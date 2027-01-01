@@ -92,7 +92,7 @@ class FailingProvider(FakeProvider):
         if line.strip() == "failure":
             return (ErrorEvent("failed"),)
         return tuple(
-            TokenUsageEvent("codex-test", event.counts)
+            TokenUsageEvent("codex-test", event.counts, event.total_of)
             if isinstance(event, TokenUsageEvent)
             else event
             for event in super().parse_stream_line(line)
@@ -227,7 +227,7 @@ def test_every_session_and_workflow_run_is_returned_with_its_usage(
         rows = [usage[session_id] for session_id in run["session_ids"] if session_id in usage]
         assert run["usage"] == _total(rows)
     assert by_title["build"]["usage"]["input_tokens"] == 5 + 2 + 5 + 2
-    assert by_title["Finish"]["usage"] == {**_total([]), "input_tokens": 12, "output_tokens": 7}
+    assert by_title["Finish"]["usage"] == {**_total([]), "input_tokens": 7, "output_tokens": 4}
 
 
 def test_each_run_says_why_it_stopped(runs_api: tuple[TestClient, str, Database]) -> None:

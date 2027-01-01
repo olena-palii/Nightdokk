@@ -24,7 +24,7 @@ from support import GIT
 class QuotaProvider(FakeProvider):
     def parse_stream_line(self, line: str) -> tuple[ProviderEvent, ...]:
         if line.strip() == "named-usage":
-            return (TokenUsageEvent("test-model", TokenCounts(10, 4, 3, 2)),)
+            return (TokenUsageEvent("test-model", TokenCounts(10, 4, 3, 2), "test-model"),)
         return super().parse_stream_line(line)
 
     def fetch_quota(self) -> list[LimitWindow]:

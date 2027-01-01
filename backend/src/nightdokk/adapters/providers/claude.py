@@ -199,6 +199,7 @@ def _result_events(line: str, result: _Line, is_error: bool) -> tuple[ProviderEv
                 counts.cacheReadInputTokens,
                 counts.cacheCreationInputTokens,
             ),
+            total_of=model,
         )
         for model, counts in (result.modelUsage or {}).items()
     )

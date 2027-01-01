@@ -247,7 +247,8 @@ The schema is defined by the [engine migrations](./backend/src/nightdokk/adapter
 | `issue_tags` | Tags of an issue, of the same shape as `run_tags`, so tag reports can join the two |
 | `run_commits` | Per run and commit: whether the work was handed over, the verdict of the whole check set, and whether agent review finished |
 | `events` | Structured session events: state changes, tool calls, questions, replies |
-| `token_usage` | Tokens per session and model |
+| `token_usage` | Tokens per session and model, one row for what a report added |
+| `usage_totals` | The highest total each CLI has reported for a conversation |
 | `limit_windows` | The latest 5h/7d limit per provider and account |
 | `artifacts` | Files in a session's artifacts folder |
 
@@ -422,7 +423,7 @@ A line a parser does not recognize, such as a new line type after a CLI update o
 Two numbers are kept strictly apart:
 
 - **The provider's 5h/7d limit** comes only from the provider. If it reports nothing, the UI says "unavailable"; a percentage is never estimated from token counts. Today the only source is a usage limit being hit, which sets the 5h window to 0%.
-- **Token usage** is counted per session and model, for comparisons.
+- **Token usage** is counted per session and model, for comparisons. Claude Code, Codex and Antigravity report what the whole conversation has used so far, after every turn that follows a reply, a resume or a retry too. Nightdokk records only what that total grew by. A CLI that was killed can report a lower total later, which records nothing until the total passes the highest one, so such a session can show less than it used. Codex and Antigravity keep one total for all models of a conversation, so what it grew by is recorded under the model of that turn.
 
 ## 8. Product UI
 

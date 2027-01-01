@@ -45,7 +45,9 @@ def test_tag_analytics(stored_session: tuple[Database, Session]) -> None:
         ("before", "after"),
     )
     usage.record_usage(UsageRecord(first.id, "codex", "default", "x", TokenCounts(10, 4), NOW))
-    usage.record_usage(UsageRecord(first.id, "codex", "default", "x", TokenCounts(4, 2), NOW))
+    usage.record_usage(
+        UsageRecord(first.id, "codex", "default", "x", TokenCounts(4, 2), NOW, ("next", ""))
+    )
     usage.record_usage(UsageRecord(identifier, "codex", "default", "y", TokenCounts(20, 10), NOW))
 
     app = FastAPI()

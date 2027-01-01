@@ -228,7 +228,7 @@ def test_a_failed_result_keeps_its_tokens_and_errors(
         "modelUsage": {"opus": usage},
     }
     assert PROVIDER.parse_stream_line(json.dumps(line)) == (
-        TokenUsageEvent("opus", TokenCounts(read, written, cached, write)),
+        TokenUsageEvent("opus", TokenCounts(read, written, cached, write), "opus"),
         ErrorEvent("first\nsecond"),
     )
 
