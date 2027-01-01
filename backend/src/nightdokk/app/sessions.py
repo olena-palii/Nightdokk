@@ -191,10 +191,13 @@ class SessionService:
         save_with: Callable[[], None] = lambda: None,
     ) -> Session:
         repository = self._projects.get_project(session.project_id).repo_path
+        remote_url = self._vcs.remote_url(repository)
+        workspace = self._storage.workspace(session)
+        check_workspace(self._execution, session.provider, workspace)
         place = LaunchPlace(
-            repository,
-            self._vcs.remote_url(repository),
-            self._storage.workspace(session),
+            remote_url,
+            self._vcs.manifest_names(repository),
+            workspace,
             self.artifact_directory(session.id),
             self._image,
         )
@@ -205,7 +208,6 @@ class SessionService:
             self.sign_ins.note_start(session, is_held=is_held)
             return True
 
-        check_workspace(self._execution, session.provider, place.workspace)
         spec = container_spec(session, self._providers[session.provider], command, place)
         session = self.executor.launch(session, replace(spec, may_start=starts), save_with)
         if session.state == SessionState.RUNNING and session.container_id is not None:

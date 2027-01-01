@@ -489,8 +489,8 @@ test('a stop ends the program under way with everything it started', async (cont
   assert.throws(() => process.kill(child, 0), { code: 'ESRCH' });
 });
 
-async function followed(context, act) {
-  const world = updater(context);
+async function followed(context, act, { takeoverMs = 300 } = {}) {
+  const world = updater(context, { takeoverMs });
   commit(world.remote, { 'version.txt': 'second' });
   const supervisor = holdLock(world.versions, 'supervisor');
   const store = new UpdateStore(world.versions);
@@ -529,6 +529,24 @@ test('the command ends when Nightdokk stops during the switch', async (context) 
   assert.deepEqual([update.phase, update.isUnfinished], ['trying', true]);
   assert.equal(state().update.id, update.id);
   assert.deepEqual(folders(), [path.basename(update.to.folder)]);
+});
+
+test('the command goes on while the scripts of the new version take over', async (context) => {
+  const read = UpdateStore.prototype.read;
+  let looks = null;
+  let finish;
+  context.mock.method(UpdateStore.prototype, 'read', function run() {
+    if (looks !== null && ++looks === 4) finish();
+    return read.call(this);
+  });
+  const takeOver = ({ now, supervisor }) => {
+    now('trying');
+    supervisor.release();
+    finish = () => now('done');
+    looks = 0;
+  };
+  const { update } = await followed(context, takeOver, { takeoverMs: 20_000 });
+  assert.equal(update.phase, 'done');
 });
 
 test('the command ends when the new version does not start and the one before it cannot', { timeout: 10_000 }, async (context) => {

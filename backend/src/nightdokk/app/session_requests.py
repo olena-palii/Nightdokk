@@ -163,13 +163,14 @@ class SessionRequests:
         )
 
     def files(self, session_id: UUID) -> SessionFiles:
-        workspace = self._service.host.storage.workspace(self._service.get_session(session_id))
-        return SessionFiles(path=str(workspace) if workspace.is_dir() else None)
+        host = self._service.host
+        workspace = host.storage.workspace(self._service.get_session(session_id))
+        return SessionFiles(path=str(workspace) if host.vcs.is_folder(workspace) else None)
 
     def _has_uncommitted_changes(self, session: Session) -> bool | None:
         host = self._service.host
         workspace = host.storage.workspace(session)
-        if not workspace.exists():
+        if not host.vcs.has_workspace(workspace):
             return False
         try:
             return host.vcs.has_uncommitted_changes(workspace)
