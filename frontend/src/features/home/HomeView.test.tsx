@@ -44,7 +44,7 @@ describe('Home', () => {
   it('lists what needs you, what is done and what works, in this order', () => {
     render(<PrototypeApp />);
     expect(screen.getAllByRole('heading', { level: 2 }).map(({ textContent }) => textContent)).toEqual([
-      'Needs you · 4',
+      'Needs you · 5',
       'Done · 15 new',
       expect.stringMatching(/^Working · /),
     ]);
@@ -53,7 +53,8 @@ describe('Home', () => {
         .getAllByRole('button')
         .map((button) => button.getAttribute('aria-label')),
     ).toEqual([
-      'Read: A container sees only the folders it needs',
+      'Answer: A container sees only the folders it needs',
+      'Read: Sort the inbox with the keyboard',
       'Answer: 5 questions of Run reliability',
       'Answer: May the agent push the review fix of the hover colors? of Nightdokk lead',
       'See result: Move the run filters into one menu',
@@ -88,7 +89,7 @@ describe('Home', () => {
     expect(pane.getByRole('button', { name: 'Request changes' })).toBeDisabled();
     await returnBy(() => fireEvent.click(pane.getByRole('button', { name: 'Approve & merge' })));
     expect(screen.queryByRole('article', { name: 'Agent report' })).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Needs you · 3' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Needs you · 4' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Done · 16 new' })).toBeVisible();
     expect(
       screen.getByRole('button', { name: 'Answer: May the agent push the review fix of the hover colors? of Nightdokk lead' }),
@@ -110,7 +111,7 @@ describe('Home', () => {
     press('Answer: May the agent push the review fix of the hover colors? of Nightdokk lead');
     press(/Yes, push it/);
     await returnBy(() => press('Send 1 answer'));
-    expect(screen.getByRole('heading', { name: 'Needs you · 3' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Needs you · 4' })).toBeVisible();
     expect(screen.queryByRole('button', { name: /review fix of the hover colors/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'See result: Move the run filters into one menu' })).toHaveFocus();
   });
@@ -230,12 +231,12 @@ describe('Home', () => {
 
   it('opens a design in the panel, and drops its row once you approve it there', async () => {
     render(<PrototypeApp />);
-    press('Read: A container sees only the folders it needs');
-    expect(window.location.hash).toBe('#/home/design/design-34');
-    const pane = within(screen.getByRole('region', { name: 'A container sees only the folders it needs' }));
+    press('Read: Sort the inbox with the keyboard');
+    expect(window.location.hash).toBe('#/home/design/design-38');
+    const pane = within(screen.getByRole('region', { name: 'Sort the inbox with the keyboard' }));
     expect(pane.getByRole('article', { name: 'Text of the design' })).toBeVisible();
     await returnBy(() => fireEvent.click(pane.getByRole('button', { name: 'Approve' })));
-    expect(screen.getByRole('heading', { name: 'Needs you · 3' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Needs you · 4' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Answer: 5 questions of Run reliability' })).toHaveFocus();
   });
 

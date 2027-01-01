@@ -1,4 +1,4 @@
-import { approvalRefusal, isClosed, type Design } from '@/domain/designs';
+import { approvalRefusal, isClosed, openQuestions, type Design } from '@/domain/designs';
 import { changesSinceApproval, changesToApprove, currentVersion, lastApproval } from '@/domain/designText';
 import { count, momentLabel } from '@/features/design-parts/labels';
 import { useDesignsStore } from '@/store/designs';
@@ -59,7 +59,7 @@ function ApprovalRequest({ design, onCompare }: ApprovalPanelProps) {
 
 export function ApprovalPanel(props: ApprovalPanelProps) {
   const { design } = props;
-  if (isClosed(design) || design.status === 'idea') return null;
+  if (isClosed(design) || design.status === 'idea' || openQuestions(design).length > 0) return null;
   const refusal = approvalRefusal(design);
   const approval = lastApproval(design);
   if (!approval && refusal !== null) return <p className="text-style-caption">Not approved yet. {refusal}</p>;

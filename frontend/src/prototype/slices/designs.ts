@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { acceptProof, addIdea, approveDesign, moveDesign, writeDesign, type Design, type DesignBook, type NewIdea } from '@/domain/designs';
+import { answerDesign, draftDesignAnswer } from '@/domain/designQuestions';
 import { storyRefusal, withStartedWork } from '@/domain/designStories';
 import { updateById } from '@/domain/lists';
 import { NOW, TODAY } from '@/domain/today';
@@ -50,6 +51,8 @@ export function useMockDesigns({ boards, tickets }: Pick<BoardsStore, 'boards' |
     () => ({
       write: (id, version) => change(id, (design) => writeDesign(design, { ...version, at: AT })),
       approveVersion: (id, version) => change(id, (design) => approveDesign(design, version, AT)),
+      draftAnswer: (id, question, draft) => change(id, (design) => draftDesignAnswer(design, question, draft)),
+      answerQuestions: (id) => change(id, (design) => answerDesign(design, AT)),
       removeDesign: (storyId) =>
         setBook((previous) => ({
           ...previous,

@@ -12,6 +12,14 @@ export interface PageState {
 const press = (name: string | RegExp) => (page: Page) => page.getByRole('button', { name }).first().click();
 const tab = (name: string | RegExp) => (page: Page) => page.getByRole('tab', { name }).first().click();
 
+const answerAll = async (page: Page) => {
+  await tab(/^Questions/)(page);
+  await press(/No, only the project it works on/)(page);
+  await press(/It asks you/)(page);
+  await press('Send 2 answers')(page);
+  await tab(/^History/)(page);
+};
+
 const RUN_TABS = ['chat', 'report', 'overview', 'plan', 'decisions', 'stream', 'changes', 'effort', 'issues'];
 
 const PICTURE =
@@ -44,7 +52,8 @@ export const pageStates: PageState[] = [
   { name: 'Home, the tasks of a manager', route: 'home', open: press('Run reliability, 12 tasks') },
   { name: 'Home, a report to approve', route: 'home/report/run-075' },
   { name: 'Home, the questions of a manager', route: 'home/questions/run-reliability' },
-  { name: 'Home, a design to read', route: 'home/design/design-34' },
+  { name: 'Home, a design with questions', route: 'home/design/design-34' },
+  { name: 'Home, a design to read', route: 'home/design/design-38' },
   { name: 'Home, the work of the project lead', route: 'home', open: press('Nightdokk lead, 2 queued, 1 failed') },
   { name: 'Designs', route: 'designs' },
   { name: 'Designs, new idea', route: 'designs', open: press('New idea'), modal: true },
@@ -68,7 +77,9 @@ export const pageStates: PageState[] = [
   { name: 'Design, changes since the approval', route: 'designs/design-28', open: press('Show changes') },
   { name: 'Idea', route: 'designs/design-43' },
   { name: 'Idea, discussion with a manager', route: 'designs/design-43', open: press('Start discussion') },
-  { name: 'Design, not approved yet', route: 'designs/design-34' },
+  { name: 'Design, with questions', route: 'designs/design-34' },
+  { name: 'Design, questions', route: 'designs/design-34', open: tab(/^Questions/) },
+  { name: 'Design, answered questions in the history', route: 'designs/design-34', open: answerAll },
   { name: 'Design without a story', route: 'designs/design-38' },
   { name: 'Design, mentioned in tickets and designs', route: 'designs/design-12' },
   { name: 'Task, mentions of a design', route: 'task/tsk-13' },

@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
+import { openQuestions } from '@/domain/designs';
 import type { Manager } from '@/domain/managers';
+import { useDesignsAsking } from '@/features/design-questions/useDesignsAsking';
 import { dayHeading } from '@/domain/runDays';
 import { dayOf } from '@/domain/today';
 import type { ManagerTab } from '@/domain/route';
@@ -26,9 +28,9 @@ const TABS: readonly TabItem<ManagerTab>[] = [
   { id: 'settings', label: 'Settings', icon: <Glyph name="settings" size={16} />, atEnd: true },
 ];
 
-function tabsOf({ questions, archivedOn, lead }: Manager): readonly TabItem<ManagerTab>[] {
+function tabsOf({ archivedOn, lead }: Manager, open: number): readonly TabItem<ManagerTab>[] {
   const tabs = lead ? TABS.filter(({ id }) => id !== 'plan') : TABS;
-  return tabs.map((tab) => (tab.id === 'questions' && questions.length > 0 && !archivedOn ? { ...tab, count: questions.length } : tab));
+  return tabs.map((tab) => (tab.id === 'questions' && open > 0 && !archivedOn ? { ...tab, count: open } : tab));
 }
 
 interface OpenTab {
@@ -48,7 +50,7 @@ function TabContent({ manager, tab, proofId }: OpenTab) {
     case 'proof':
       return <ProofTab manager={manager} proofId={proofId} />;
     case 'questions':
-      return <QuestionsTab manager={manager} />;
+      return <QuestionsTab manager={manager} withDesigns />;
     case 'settings':
       return <ManagerSettingsTab manager={manager} />;
   }
@@ -76,6 +78,7 @@ function ManagerCard({ manager, tab, proofId, onTabChange, titleTag: Title, acti
   const { changeEmoji } = useManagersStore();
   const { boards } = useBoardsStore();
   const board = boards.find(({ id }) => id === manager.boardId);
+  const open = useDesignsAsking(manager).reduce((sum, design) => sum + openQuestions(design).length, manager.questions.length);
   return (
     <Panel as="section" aria-label={manager.name} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <header className="space-y-0.5 px-5 pt-4 pb-2">
@@ -104,7 +107,7 @@ function ManagerCard({ manager, tab, proofId, onTabChange, titleTag: Title, acti
           {manager.archivedOn ? <span>archived {dayHeading(dayOf(manager.archivedOn)).date}</span> : null}
         </p>
       </header>
-      <Tabs label="Manager details" tabs={tabsOf(manager)} value={tab} onChange={onTabChange} className="shrink-0 px-3" />
+      <Tabs label="Manager details" tabs={tabsOf(manager, open)} value={tab} onChange={onTabChange} className="shrink-0 px-3" />
       <TabPanel key={`${manager.id}-${tab}`} manager={manager} tab={tab} proofId={proofId} />
     </Panel>
   );

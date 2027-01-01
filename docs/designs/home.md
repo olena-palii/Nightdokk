@@ -31,7 +31,8 @@ The order is **Needs you**, **Done**, **Working**, because there is nothing to d
 
 | Needs you | Button | What opens |
 | --- | --- | --- |
-| A design | Read | The design |
+| A design with [questions](design-questions.md) | Answer | The questions, then the design |
+| A design without questions | Read | The design |
 | Questions of a manager, all in one row | Answer | All its questions, sent together |
 | Finished work | See result | Its report, with **Approve & merge** |
 

@@ -139,6 +139,20 @@ const DESIGNS: readonly Design[] = [
   design({
     id: "design-34", title: "A container sees only the folders it needs", status: "design", storyId: "st-7", projectId: "nightdokk", author: "Run reliability",
     tags: ["area/infra", "feature/containers"], createdAt: "2026-12-12 14:00",
+    questions: [
+      {
+        question: "May an agent read your other projects?", askedBy: "lead-nightdokk",
+        reason: "You have not decided this, and it changes what an agent can see.",
+        options: ["No, only the project it works on", "Yes, but it cannot change them"],
+        recommended: { option: "A", reason: "A mistake in one project cannot reach another one." },
+      },
+      {
+        question: "What happens when an agent needs one more folder?", askedBy: "lead-nightdokk",
+        reason: "The writer and the design reviewer do not agree.",
+        options: ["It asks you", "It works without the folder"],
+        recommended: { option: "A", reason: "You see why it needs the folder." },
+      },
+    ],
     text: document({
       Goal: "A run cannot read files of another project, even by mistake.",
       Design: `The page of a run lists the folders its container can open.\n\n![Folders of a run, before and after](folders)\n\nA run that asks for another folder stops and asks you. The question looks like in design-12.`,
@@ -178,7 +192,6 @@ const DESIGNS: readonly Design[] = [
       "Out of scope": list("Keys on other pages"),
       "Acceptance criteria": list("Every action of a note has its key", "The keys do nothing while I write"),
     }),
-    approvals: [{ version: 1, at: "2026-12-13 08:10" }],
   }),
   design({
     id: "design-41", title: "Answer a run with a picture", status: "idea", projectId: "nightdokk",
