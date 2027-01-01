@@ -13,9 +13,10 @@ from nightdokk.core.pull_request_checks import (
     PullRequestReading,
     PullRequestState,
     Verdict,
+    Wait,
     failed_log,
     judge,
-    waits_since,
+    judge_wait,
 )
 from nightdokk.core.pull_requests import IsStopped, RemoteError, Remotes, repository_of
 from nightdokk.features.request_checks.models import Published
@@ -85,8 +86,8 @@ class RequestChecks:
         github, number = self._remotes.github, published.number
         reading = github.read(remote, number, is_stopped)
         now = self._clock.now()
-        since = waits_since(published.judgement, published.waiting_since, now)
-        judgement = judge(reading, published.commit, now - since)
+        wait = Wait(published.commit, published.waiting_since, published.judgement)
+        judgement, since = judge_wait(reading, wait, now)
         if judgement.verdict == Verdict.BROKEN and not published.was_rerun:
             self._repository.want_recheck(published, Judgement(verdict=Verdict.WAITING))
             return
