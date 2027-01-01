@@ -1,0 +1,143 @@
+backend/src/nightdokk/adapters/providers/codex.py | 9ea68d534226 | moved to server/src/providers/codex.ts
+  _STDIN_NOTICE
+  _CONVERSATION_LOST
+  _RECONNECTING
+  _USED_UP
+  _OVERLOADED
+  _ITEM_EVENTS
+  _TOOL_ITEMS
+  _ITEMS
+  _Usage
+  _Item
+  _Failure
+  _Line
+  _error_event
+  _error_events
+  CodexProvider
+  CodexProvider.api_hosts
+  CodexProvider.ai_host
+  CodexProvider.build_command
+  CodexProvider.parse_stream_line
+  CodexProvider._events | moved to server/src/providers/codex.ts events
+  CodexProvider.limit_question
+backend/src/nightdokk/adapters/providers/codex_limits.py | 067146df6dcc | moved to server/src/providers/codexLimits.ts
+  _REQUEST_ID
+  _SIGN_IN_NEEDED
+  _CLIENT | replaced by INPUT in server/src/providers/codexLimits.ts
+  _INPUT
+  _AGENTS_LIMIT
+  _KINDS
+  _Seconds | replaced by TimeInNumbers and AwareDatetime in server/src/providers/limitTimes.ts
+  _Strict | replaced by the strict types of Zod in server/src/providers/codexLimits.ts
+  _Window
+  _Limit
+  _Limits
+  _Failure
+  _Reply
+  _reading
+  _agents_limit
+  _read_answer
+  codex_limit_question
+backend/src/nightdokk/adapters/providers/antigravity.py | 14d91d409d43 | moved to server/src/providers/antigravity.ts
+  _SILENT_STEPS
+  _NETWORK_ERRORS
+  _AGENT_ERROR
+  _NO_ANSWER | replaced by REQUEST_ERROR and hadNoAnswer in server/src/providers/antigravity.ts
+  _CONVERSATION_LOST
+  _TOOL_STEPS
+  _Usage
+  _Step
+  _Result
+  _Line
+  _step_events
+  _error_event
+  AntigravityProvider
+  AntigravityProvider.api_hosts
+  AntigravityProvider.ai_host
+  AntigravityProvider.build_command
+  AntigravityProvider.parse_stream_line
+  AntigravityProvider._events | moved to server/src/providers/antigravity.ts events
+  AntigravityProvider._result_events | moved to server/src/providers/antigravity.ts resultEvents
+  AntigravityProvider.limit_question
+backend/src/nightdokk/adapters/providers/antigravity_limits.py | 1d9667814ea6 | moved to server/src/providers/antigravityLimits.ts
+  _SIGNED_OUT
+  _NOT_REPORTED
+  _NOT_STARTED
+  _Strict | replaced by the strict types of Zod in server/src/providers/antigravityLimits.ts
+  _Name
+  _Bucket
+  _FiveHours
+  _Week
+  _AGENTS_BUCKETS
+  _Group
+  _Data | replaced by Answer in server/src/providers/antigravityLimits.ts
+  _Command | replaced by Answer in server/src/providers/antigravityLimits.ts
+  _Answer
+  _reading
+  _read_answer
+  antigravity_limit_question
+backend/tests/properties/test_adapters_providers_codex.py | 2d7b8ead2d25 | moved to server/src/providers/codex.property.test.ts
+  test_any_text_that_is_not_an_object_is_reported
+  test_a_new_line_type_is_reported
+  test_negative_token_counts_are_reported_not_counted
+  test_prompt_is_never_read_as_an_option
+  test_any_shape_of_a_known_line_is_read_or_reported
+  test_a_line_that_says_nothing_new_gives_no_event
+  test_a_broken_field_is_reported_on_a_quiet_line
+  test_every_tool_item_is_a_call_and_then_a_result
+  test_a_new_item_type_is_reported
+  test_token_counts_keep_their_values
+  test_a_reconnect_is_reported_and_does_not_end_the_turn
+  test_a_failure_without_a_failed_turn_keeps_its_message
+backend/tests/properties/test_adapters_providers_codex_limits.py | 7a149f143d80 | moved to server/src/providers/codexLimits.property.test.ts
+  test_what_is_left_is_what_was_not_used
+  test_other_output_is_never_taken_for_an_answer
+  test_the_reply_to_the_greeting_and_notices_are_skipped
+  test_a_window_without_a_length_is_not_guessed
+  test_a_window_that_looks_different_is_no_answer
+  test_a_window_of_another_length_is_left_out
+  test_only_the_limit_that_agents_use_counts
+  test_an_account_without_limits_gives_an_empty_answer
+  test_limits_that_could_not_be_read_are_a_failure_not_an_empty_answer
+  test_the_question_starts_no_turn
+backend/tests/properties/test_adapters_providers_antigravity.py | 924d9760256d | moved to server/src/providers/antigravity.property.test.ts
+  test_any_text_that_is_not_an_object_is_reported
+  test_a_new_line_type_is_reported
+  test_prompt_is_never_read_as_an_option
+  test_any_shape_of_a_known_line_is_read_or_reported
+  test_a_quiet_step_with_a_broken_state_is_reported
+  test_a_broken_field_is_reported_on_a_quiet_line
+  test_every_tool_step_is_a_call_and_then_a_result
+  test_a_tool_step_without_a_name_is_reported
+  test_negative_token_counts_are_reported_not_counted
+  test_token_usage_names_the_chosen_model
+  test_result_keeps_token_counts_and_ends_one_way
+backend/tests/properties/test_adapters_providers_antigravity_limits.py | 443260f66135 | moved to server/src/providers/antigravityLimits.property.test.ts
+  test_what_is_left_is_the_fraction_as_a_percentage
+  test_other_output_is_never_taken_for_an_answer
+  test_only_the_common_limits_of_the_default_model_count
+  test_a_limit_that_looks_different_is_no_answer
+  test_a_window_that_has_not_started_has_no_reset
+  test_an_account_without_these_limits_gives_an_empty_answer
+  test_an_account_whose_administrator_sees_the_usage_has_no_limits_to_show
+  test_an_explanation_in_another_form_is_no_answer
+  test_an_unexplained_empty_answer_is_a_failure
+  test_an_answer_that_reports_a_failure_is_no_answer
+  test_the_program_may_spread_its_answer_over_lines
+backend/tests/test_providers.py | 1f5901ea6b3b | parts moved to server/src/providers/claude.test.ts, server/src/providers/codex.test.ts, server/src/providers/antigravity.test.ts
+  test_codex_stream
+  test_resume_commands
+  test_every_provider_gets_its_web_tools_turned_off
+  test_the_image_hook_denies_every_web_tool_through_a_root_owned_script
+  test_recorded_output_warns_only_about_the_recorded_codex_errors
+  test_each_provider_says_that_a_conversation_is_lost
+  test_an_agent_that_reads_about_a_lost_conversation_has_not_lost_its_own
+  test_codex_runs
+  test_codex_that_reconnects_finishes_its_turn
+  test_a_lost_connection_is_no_failure_of_the_agent
+  test_a_refused_antigravity_account_is_an_error_and_no_lost_connection
+  test_an_antigravity_request_without_an_answer_is_a_lost_connection
+  test_a_refusal_of_claude_or_codex_is_no_lost_connection
+  test_antigravity_runs
+  test_a_changed_line_is_reported_with_its_shape
+  test_codex_tells_a_used_up_limit_and_an_overload_from_other_errors

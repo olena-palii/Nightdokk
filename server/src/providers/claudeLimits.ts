@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import { ExpectedError } from '../core/errors.ts';
 import type { LimitQuestion, LimitReading } from '../core/providers.ts';
-import { Time } from '../core/time.ts';
 import type { LimitWindowKind } from '../core/usage.ts';
+import { AwareDatetime } from './limitTimes.ts';
+import { valueIn } from './lines.ts';
 
 const REQUEST_ID = 'nightdokk-limits';
 const REQUEST = `{"type": "control_request", "request_id": "${REQUEST_ID}", "request": {"subtype": "get_usage"}}`;
@@ -18,18 +19,6 @@ const OPTIONS = [
   '--setting-sources',
   '',
 ];
-const AWARE_TIME = /^(\d{4}-\d{2}-\d{2})[Tt _](\d{2}:\d{2})(:\d{2}(?:[.,]\d+)?)?([Zz]|[+-]\d{2}:?\d{2})$/;
-
-const withColon = (zone: string): string => (zone.length === 5 ? `${zone.slice(0, 3)}:${zone.slice(3)}` : zone);
-
-function isoOf(text: string): string {
-  const found = AWARE_TIME.exec(text);
-  if (found === null) return text;
-  const [, date = '', minute = '', seconds = ':00', zone = ''] = found;
-  return `${date}T${minute}${seconds.replace(',', '.')}${withColon(zone.toUpperCase())}`;
-}
-
-const AwareDatetime = z.string().transform(isoOf).pipe(Time);
 
 const Window = z.object({
   utilization: z.number().min(0).nullish(),
@@ -50,16 +39,8 @@ function reading(kind: LimitWindowKind, window: z.output<typeof Window> | null |
   return [{ window_kind: kind, remaining_pct: Math.max(0, 100 - used), resets_at: window?.resets_at ?? null }];
 }
 
-function replyIn(line: string): z.output<typeof Reply> | null {
-  try {
-    return Answer.safeParse(JSON.parse(line)).data?.response ?? null;
-  } catch {
-    return null;
-  }
-}
-
 function readAnswer(line: string): readonly LimitReading[] | null {
-  const reply = replyIn(line);
+  const reply = valueIn(line, Answer)?.response;
   if (reply?.request_id !== REQUEST_ID) return null;
   const usage = reply.response;
   if (usage?.rate_limits_available === false) return [];

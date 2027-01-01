@@ -1,0 +1,26 @@
+backend/src/nightdokk/api/errors.py | a683e1605a43 | moved to server/src/api/errors.ts
+backend/src/nightdokk/api/routes.py | c85cab2c6bac | moved to server/src/api/health.ts, server/src/api/app.ts
+  build_api_router | replaced by healthRoutes in server/src/api/health.ts
+  create_fastapi_app | replaced by createApi in server/src/api/app.ts
+backend/src/nightdokk/app/health.py | 68a409cd54d7 | moved to server/src/api/health.ts
+  HealthStatus | replaced by HealthResponse in server/src/api/health.ts
+  HealthService | replaced by healthRoutes in server/src/api/health.ts
+  HealthService.get_health | replaced by healthRoutes in server/src/api/health.ts
+backend/src/nightdokk/api_schema.py | fb91ac579ca1 | moved to server/src/start/apiSchema.ts, server/src/api/document.ts
+  _event_payloads | replaced by EventPayloads in server/src/api/sessionSchemas.ts
+  api_schema | replaced by apiDocument in server/src/api/document.ts
+backend/src/nightdokk/api/sessions.py | 58ebb8c1fe99 | parts moved to server/src/api/sessions.ts, server/src/api/liveEvents.ts, server/src/api/forms.ts
+  MAX_REPLY_UPLOAD_BYTES
+  SIGN_OF_LIFE_SECONDS | replaced by SIGN_OF_LIFE_MS in server/src/api/liveEvents.ts
+  AcknowledgeStop
+  EventStreamResponse | replaced by streamEvents in server/src/api/liveEvents.ts
+  EventStreamResponse.media_type | replaced by streamEvents in server/src/api/liveEvents.ts
+  _read_uploads | replaced by withForm in server/src/api/forms.ts
+  _is_over
+  _event_frames | replaced by sendEvents in server/src/api/liveEvents.ts
+  _last_event_id | replaced by lastEventId in server/src/api/liveEvents.ts
+  POST /api/sessions/{session_id}/stop/acknowledge
+  POST /api/sessions/{session_id}/reply
+  GET /api/sessions/{session_id}/events/stream
+backend/tests/test_health_api.py | bb300fb68e59 | moved to server/src/api/app.test.ts
+backend/tests/test_event_stream_signs.py | 663260a283e5 | moved to server/src/api/liveEvents.test.ts
