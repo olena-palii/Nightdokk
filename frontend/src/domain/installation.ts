@@ -30,19 +30,14 @@ export interface Press {
 export interface Reading {
   last: Installation | null;
   problem: string | null;
-  silentSince: number | null;
+  silent: boolean;
   press: Press | null;
 }
 
 export type InstallationView =
-  | { status: 'loading' }
-  | { status: 'ready'; value: Installation }
-  | { status: 'restarting'; since: number }
-  | { status: 'unavailable'; reason: string };
+  { status: 'loading' } | { status: 'ready'; value: Installation } | { status: 'restarting' } | { status: 'unavailable'; reason: string };
 
-export const NOTHING_READ: Reading = { last: null, problem: null, silentSince: null, press: null };
-
-const LONG_SILENCE_MS = 5 * 60_000;
+export const NOTHING_READ: Reading = { last: null, problem: null, silent: false, press: null };
 
 export const isUnderWay = ({ phase }: Installation) => phase === 'preparing' || phase === 'switching';
 
@@ -55,21 +50,21 @@ function afterProof(press: Press | null, last: Installation): Press | null {
 export const afterAnswer = ({ press }: Reading, last: Installation): Reading => ({
   last,
   problem: null,
-  silentSince: null,
+  silent: false,
   press: afterProof(press, last),
 });
 
 export const afterRefusal = (reading: Reading, problem: string): Reading => ({
   ...reading,
   problem,
-  silentSince: null,
+  silent: false,
   press: reading.press?.answered ? null : reading.press,
 });
 
-export const afterSilence = (reading: Reading, problem: string, now: number): Reading => ({
+export const afterSilence = (reading: Reading, problem: string): Reading => ({
   ...reading,
   problem,
-  silentSince: reading.silentSince ?? now,
+  silent: true,
 });
 
 export const afterLeaving = ({ last, press }: Reading): Reading => ({
@@ -91,10 +86,10 @@ export function afterPressAnswer(reading: Reading, problem: string | null): Read
 
 export const isStarting = ({ press }: Reading) => press !== null && press.problem === null && !press.proven;
 
-export function viewOf({ last, problem, silentSince, press }: Reading): InstallationView {
+export function viewOf({ last, problem, silent, press }: Reading): InstallationView {
   if (problem === null) return last ? { status: 'ready', value: last } : { status: 'loading' };
   const hasBegun = press?.answered === true || (last !== null && isUnderWay(last));
-  if (hasBegun && silentSince !== null) return { status: 'restarting', since: silentSince };
+  if (silent) return { status: hasBegun ? 'restarting' : 'loading' };
   return { status: 'unavailable', reason: problem };
 }
 
@@ -116,5 +111,3 @@ export function needsReload(firstCommit: string | null, installation: Installati
   const { running_commit: running } = installation;
   return firstCommit !== null && running !== null && running !== firstCommit && !isUnderWay(installation);
 }
-
-export const isSilentForLong = (since: number, now: number) => now - since >= LONG_SILENCE_MS;

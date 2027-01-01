@@ -356,6 +356,12 @@
 .back-row > .focus-toggle {
   margin-block: calc(-1 * var(--space-1));
 }
+.shell-notice {
+  flex: none;
+}
+.shell-notice:not(:empty) {
+  padding: var(--space-2) var(--gutter);
+}
 .workspace-tools {
   display: flex;
   flex: none;

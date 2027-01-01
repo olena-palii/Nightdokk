@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { api } from '@/api/client';
+import { api, NoAnswerError } from '@/api/client';
 import type { SessionFilesStore } from '@/store/sessionFiles';
 import { keepFresh } from './keepFresh';
 
@@ -11,7 +11,14 @@ export function useApiSessionFiles(shown: boolean): SessionFilesStore {
       watchPath: (sessionId, onPath, onProblem) => {
         if (!shown) return () => undefined;
         const read = (signal: AbortSignal) => api.sessionFiles(sessionId, signal);
-        return keepFresh({ read, everyMs: EVERY_MS, onData: ({ path }) => onPath(path), onProblem }).stop;
+        return keepFresh({
+          read,
+          everyMs: EVERY_MS,
+          onData: ({ path }) => onPath(path),
+          onProblem: (problem) => {
+            if (!(problem instanceof NoAnswerError)) onProblem(problem);
+          },
+        }).stop;
       },
     }),
     [shown],
