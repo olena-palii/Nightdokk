@@ -213,6 +213,37 @@ describe('the limits and the node in the product footer', () => {
     expect(screen.getByRole('button', { name: 'Try again with claude' })).toBeEnabled();
   });
 
+  it('forgets a failed press once a sign-in was tried', async () => {
+    const missing = [{ provider: 'claude', works: false, may_try: false }];
+    signIns = missing;
+    await open();
+    down = '/api/sign-ins/claude/try-again';
+    fireEvent.click(screen.getByRole('button', { name: 'Show provider limits' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again with claude' }));
+    await seconds(1);
+    expect(screen.getByRole('alert')).toBeVisible();
+
+    signIns = [{ provider: 'claude', works: false, may_try: true }];
+    await seconds(10);
+    expect(screen.getByText(/tries the new sign-in/)).toBeVisible();
+    signIns = missing;
+    await seconds(10);
+
+    expect(screen.getByRole('button', { name: 'Try again with claude' })).toBeEnabled();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('shows what the press changed also when the next look fails', async () => {
+    signIns = [{ provider: 'claude', works: false, may_try: false }];
+    await open();
+    down = '/api/sign-ins';
+    fireEvent.click(screen.getByRole('button', { name: 'Show provider limits' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again with claude' }));
+    await seconds(1);
+
+    expect(screen.getByText(/tries the new sign-in/)).toBeVisible();
+  });
+
   it('shows a stopped Podman at the next look', async () => {
     await open();
     nodes = [node('offline')];

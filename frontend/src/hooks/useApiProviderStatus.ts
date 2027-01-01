@@ -70,13 +70,13 @@ function useBrowserTime() {
 export function useApiProviderStatus() {
   const nodes = useLiveData(readNodes, { everyMs: POLL_MS });
   const limits = useLiveData(readLimits, { everyMs: POLL_MS });
-  const { data: signIns, refresh } = useLiveData(readSignIns, { everyMs: POLL_MS });
+  const { data: signIns, change } = useLiveData(readSignIns, { everyMs: POLL_MS });
   const onTryAgain = useCallback(
     async (provider: ProviderId) => {
-      await api.trySignInAgain(provider);
-      await refresh();
+      const answer = await api.trySignInAgain(provider);
+      change((known) => [...(known ?? []).filter((signIn) => signIn.provider !== provider), answer]);
     },
-    [refresh],
+    [change],
   );
   const node = nodeHealth(nodes.problem === null ? (nodes.data ?? NO_NODES) : NO_NODES);
   const time = useBrowserTime();

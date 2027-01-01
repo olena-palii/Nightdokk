@@ -110,7 +110,7 @@ function LimitsDetail({ limits, missing, onTryAgain }: Pick<AiLimitsBarProps, 'l
         <section key={limit.provider} aria-label={`${limit.provider} limits in detail`} className="flex flex-col gap-1.5">
           <ProviderLabel provider={limit.provider} />
           {limit.signIn !== undefined ? (
-            <SignedOutNotice provider={limit.provider} isTrying={limit.signIn === 'trying'} onTryAgain={onTryAgain} />
+            <SignedOutNotice key={limit.signIn} provider={limit.provider} isTrying={limit.signIn === 'trying'} onTryAgain={onTryAgain} />
           ) : limit.reachedResetsIn !== undefined ? (
             <p className="text-style-caption text-text-secondary first-letter:uppercase">{reached(limit.reachedResetsIn)}</p>
           ) : limit.windows === null ? (
