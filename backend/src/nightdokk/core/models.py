@@ -270,6 +270,7 @@ class Recovery(DomainModel):
     failed_resumes: int = Field(default=0, ge=0)
     outside_stops: int = Field(default=0, ge=0)
     lost_connections: int = Field(default=0, ge=0)
+    conversation_lost: bool = False
     problem: ResumeProblem | None = None
 
 
@@ -327,7 +328,7 @@ class Session(DomainModel):
     def validated_copy(self, **changes: object) -> Self:
         state = changes.get("state", self.state)
         if isinstance(state, SessionState) and state != self.state:
-            transition(self.state, state)
+            transition(self.state, state, of_run=self.orchestrator is not None)
         return super().validated_copy(**changes)
 
     @model_validator(mode="after")
