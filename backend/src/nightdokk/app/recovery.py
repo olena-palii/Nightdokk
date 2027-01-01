@@ -92,26 +92,11 @@ def hold_for_exit(
     return Hold(now + RETRY_DELAY * RETRY_GROWTH**stops, stopped)
 
 
-def _known_reset(
-    limits: LimitRepositoryPort, session: Session, resets_at: datetime | None, now: datetime
-) -> datetime | None:
-    if resets_at is not None:
-        limits.upsert_limit(
-            LimitWindow(
-                provider=session.provider,
-                account_id="default",
-                window_kind="5h",
-                remaining_pct=0.0,
-                resets_at=resets_at,
-                source="rate_limit_signal",
-                updated_at=now,
-            )
-        )
-        return resets_at
+def _used_up_until(limits: LimitRepositoryPort, provider: str, now: datetime) -> datetime | None:
     known = [
         window.resets_at
         for window in limits.list_limits()
-        if window.provider == session.provider
+        if window.provider == provider
         and window.remaining_pct == 0.0
         and window.resets_at is not None
         and window.resets_at > now
@@ -119,10 +104,30 @@ def _known_reset(
     return max(known, default=None)
 
 
+def _known_reset(
+    limits: LimitRepositoryPort, session: Session, event: RateLimitEvent, now: datetime
+) -> datetime | None:
+    if event.resets_at is not None:
+        if event.window is not None:
+            limits.upsert_limit(
+                LimitWindow(
+                    provider=session.provider,
+                    account_id="default",
+                    window_kind=event.window,
+                    remaining_pct=0.0,
+                    resets_at=event.resets_at,
+                    source="rate_limit_signal",
+                    updated_at=now,
+                )
+            )
+        return event.resets_at
+    return _used_up_until(limits, session.provider, now)
+
+
 def hold_for_limit(
-    limits: LimitRepositoryPort, session: Session, resets_at: datetime | None, now: datetime
+    limits: LimitRepositoryPort, session: Session, event: RateLimitEvent, now: datetime
 ) -> Hold | Fail:
-    reset = _known_reset(limits, session, resets_at, now)
+    reset = _known_reset(limits, session, event, now)
     recovery = session.recovery
     tried, next_try = recovery.limit_reset, recovery.next_limit_try
     if reset is not None and tried is not None and reset <= tried:
@@ -132,6 +137,19 @@ def hold_for_limit(
         return Hold(reset + RESET_MARGIN, waiting)
     next_try = now + UNKNOWN_RESET
     return Hold(next_try, recovery.validated_copy(next_limit_try=next_try))
+
+
+def hold_for_learned_reset(
+    limits: LimitRepositoryPort, session: Session, now: datetime
+) -> Hold | None:
+    paused, recovery = session.paused_limit, session.recovery
+    if paused is None or paused.resume_at != recovery.next_limit_try:
+        return None
+    reset = _used_up_until(limits, session.provider, now)
+    if reset is None:
+        return None
+    waiting = recovery.validated_copy(limit_reset=reset, next_limit_try=None, problem=None)
+    return Hold(reset + RESET_MARGIN, waiting)
 
 
 def hold_for_connection(session: Session, error: str, now: datetime) -> Hold | Fail:
@@ -177,7 +195,7 @@ def hold_for_event(
     if isinstance(event, RetryEvent):
         outcome = hold_for_retry(session.recovery, event, now)
     else:
-        outcome = hold_for_limit(limits, session, event.resets_at, now)
+        outcome = hold_for_limit(limits, session, event, now)
     if session.provider_session_id is None and isinstance(outcome, Hold):
         return Fail("The provider reported no session to resume")
     return outcome

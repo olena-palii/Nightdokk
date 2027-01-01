@@ -121,6 +121,34 @@ def test_nothing_is_asked_while_podman_does_not_answer(world: Limits) -> None:
     assert len(asker.asked) == 1
 
 
+def test_a_refusal_without_a_reset_is_followed_by_one_question(world: Limits) -> None:
+    asker = FakeLimitAsker()
+    reader = world.reader(asker, world.session.provider, "other")
+    reader.tick()
+    run_jobs(world.service)
+    asker.asked.clear()
+    world.clock.offset += timedelta(seconds=10)
+    world.service.start(world.session, "hello")
+    world.node.lines = ["id\n", "unknown reset\n"]
+    world.service.consume_logs(world.session.id)
+    for _ in range(3):
+        world.clock.offset += timedelta(seconds=10)
+        reader.tick()
+        run_jobs(world.service)
+    assert [request.provider for request in asker.asked] == [world.session.provider]
+
+
+def test_an_answer_that_names_a_window_twice_is_a_failure(world: Limits) -> None:
+    world.reader(FakeLimitAsker(FIVE_HOURS), "claude").tick()
+    run_jobs(world.service)
+    before = world.stored.list_limits()
+    world.clock.offset += timedelta(hours=1)
+    twice = FakeLimitAsker(LimitReading("5h", 10.0, None), LimitReading("5h", 90.0, None))
+    world.reader(twice, "claude").tick()
+    run_jobs(world.service)
+    assert world.stored.list_limits() == before
+
+
 def test_podman_is_checked_on_the_thread_of_the_question(world: Limits) -> None:
     asker = FakeLimitAsker()
     world.node.available = False

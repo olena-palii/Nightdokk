@@ -15,6 +15,7 @@ export const SUPERVISOR_FILES = [
   'scripts/image-label.mjs',
   'scripts/ports.mjs',
   'scripts/run.mjs',
+  'scripts/sign-in-mark.mjs',
   'scripts/site.mjs',
   'scripts/supervisor.mjs',
   'scripts/updates/choice.mjs',
