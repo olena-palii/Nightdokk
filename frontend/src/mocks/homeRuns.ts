@@ -89,7 +89,7 @@ export const LEAD_QUESTIONS: Readonly<Record<string, readonly OpenQuestion[]>> =
       question: 'May the agent push the review fix of the hover colors?',
       reason: 'The task “Unify hover colors on secondary buttons” waits for it.',
       options: ['Yes, push it', 'No, let me look first'],
-      recommended: { option: 'A', reason: 'The checks of the fix passed.' },
+      recommended: { option: 'A', reason: 'It fixes what a check found, and the checks run again after the push.' },
     },
   ],
 };

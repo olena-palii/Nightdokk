@@ -9,6 +9,7 @@ import {
   type PointerEvent,
   type ReactNode,
   type RefObject,
+  type FocusEvent,
 } from 'react';
 import type { PrototypeRoute } from '@/domain/route';
 import { RecordLink } from '@/features/linked-text/RecordLink';
@@ -73,7 +74,11 @@ function PaneHead({ headingId, title, note, link, beside, onClose }: PaneHeadPro
 
 function useQuietFocus() {
   const [quiet, setQuiet] = useState(() => !isKeyboardUser());
-  return { 'data-quiet': quiet ? '' : undefined, onBlur: () => setQuiet(false) };
+  const onBlur = ({ currentTarget }: FocusEvent) => {
+    const leftTheWindowOnly = document.activeElement === currentTarget;
+    if (!leftTheWindowOnly) setQuiet(false);
+  };
+  return { 'data-quiet': quiet ? '' : undefined, onBlur };
 }
 
 export function HomePane({ title, note, kind, link, size, footer, onClose, children }: HomePaneProps) {
