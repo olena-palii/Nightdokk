@@ -10,7 +10,7 @@ export interface RunCells<Row> {
   id: Cell<Row>;
   name: Cell<Row>;
   status: Cell<Row>;
-  stage: Cell<Row>;
+  stage?: Cell<Row>;
   project?: Cell<Row>;
   ai?: Cell<Row>;
   time: Cell<Row>;
@@ -31,7 +31,7 @@ export interface RunTableProps<Row extends RowItem> {
 type Heads = Pick<RunTableProps<RowItem>, 'nameLabel' | 'timeLabel' | 'wideStatus'>;
 
 function runColumns<Row>(cells: RunCells<Row>, { nameLabel, timeLabel, wideStatus }: Heads): RowColumn<Row>[] {
-  const { project, ai, merged } = cells;
+  const { stage, project, ai, merged } = cells;
   const columns: (RowColumn<Row> | undefined)[] = [
     { id: 'state', label: 'State', width: 'w-12', cell: cells.state },
     {
@@ -47,7 +47,7 @@ function runColumns<Row>(cells: RunCells<Row>, { nameLabel, timeLabel, wideStatu
       cell: cells.name,
     },
     { id: 'status', label: 'Status', cell: cells.status },
-    { id: 'stage', label: 'Stage', width: 'w-34', cell: cells.stage },
+    stage && { id: 'stage', label: 'Stage', width: 'w-34', cell: stage },
     project && { id: 'project', label: 'Project', width: 'w-32', cell: project },
     ai && { id: 'ai', label: 'AI', width: 'w-12', cell: ai },
     { id: 'time', label: timeLabel, width: 'w-36', align: 'right', cell: cells.time },

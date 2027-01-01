@@ -1,5 +1,5 @@
 import { settingsOf, type Manager } from '@/domain/managers';
-import { RecordLink } from '@/features/linked-text/LinkedText';
+import { RecordLink } from '@/features/linked-text/RecordLink';
 import { useModelOptions } from '@/features/model-options/useModelOptions';
 import { Part } from '@/features/page-part/Part';
 import { EffortSelect, withModel } from '@/features/stage-config/stepEffort';

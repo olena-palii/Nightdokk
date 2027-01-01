@@ -11,15 +11,19 @@ export interface RejectedEvent {
 }
 
 interface Stream {
-  sessionId: string;
-  events: SessionEvent[];
-  rejected: RejectedEvent[];
+  sessionId: string | null;
+  events: readonly SessionEvent[];
+  rejected: readonly RejectedEvent[];
 }
 
-const emptyStream = (sessionId: string): Stream => ({ sessionId, events: [], rejected: [] });
+const SHOW_EVERY_MS = 100;
 
-function withEvent(stream: Stream, event: SessionEvent): Stream {
-  return stream.events.some(({ id }) => id === event.id) ? stream : { ...stream, events: [...stream.events, event] };
+const emptyStream = (sessionId: string | null): Stream => ({ sessionId, events: [], rejected: [] });
+
+function withEvents(stream: Stream, arrived: readonly SessionEvent[]): Stream {
+  const events = [...stream.events];
+  for (const event of arrived) if (event.id > (events.at(-1)?.id ?? 0)) events.push(event);
+  return events.length === stream.events.length ? stream : { ...stream, events };
 }
 
 function withRejected(stream: Stream, rejected: RejectedEvent): Stream {
@@ -30,13 +34,22 @@ function endsStream(event: SessionEvent): boolean {
   return event.kind === 'state_changed' && 'state' in event.payload && FINAL_STATES.includes(event.payload.state);
 }
 
-export function useEventStream(sessionId: string) {
+export function useEventStream(sessionId: string | null, shown = true) {
   const [stream, setStream] = useState(() => emptyStream(sessionId));
 
   useEffect(() => {
+    if (sessionId === null || !shown) return undefined;
     const source = api.eventStream(sessionId);
+    let arrived: SessionEvent[] = [];
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const update = (change: (stream: Stream) => Stream) =>
       setStream((previous) => change(previous.sessionId === sessionId ? previous : emptyStream(sessionId)));
+    const showArrived = () => {
+      const events = arrived;
+      arrived = [];
+      timer = undefined;
+      update((previous) => withEvents(previous, events));
+    };
     source.addEventListener('message', ({ data }: MessageEvent<string>) => {
       const event = parseSessionEvent(data, sessionId);
       if ('problem' in event) {
@@ -44,11 +57,15 @@ export function useEventStream(sessionId: string) {
         update((previous) => withRejected(previous, { problem: event.problem, data }));
         return;
       }
-      update((previous) => withEvent(previous, event));
+      arrived.push(event);
+      timer ??= setTimeout(showArrived, SHOW_EVERY_MS);
       if (endsStream(event)) source.close();
     });
-    return () => source.close();
-  }, [sessionId]);
+    return () => {
+      clearTimeout(timer);
+      source.close();
+    };
+  }, [sessionId, shown]);
 
   return stream.sessionId === sessionId ? stream : emptyStream(sessionId);
 }

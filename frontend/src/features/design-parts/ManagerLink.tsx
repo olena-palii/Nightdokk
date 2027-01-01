@@ -1,4 +1,4 @@
-import { RecordLink } from '@/features/linked-text/LinkedText';
+import { RecordLink } from '@/features/linked-text/RecordLink';
 import { useManagersStore } from '@/store/managers';
 
 export function ManagerLink({ name }: { name: string }) {

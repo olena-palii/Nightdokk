@@ -1,24 +1,11 @@
 import { useCallback } from 'react';
 import { api, ApiError } from '@/api/client';
 import type { RunDetailsLoad, RunDetailsStore } from '@/store/runDetails';
+import { sessionReason } from './sessionReason';
 import { useLiveData } from './useLiveData';
-
-type StepReason = Extract<RunDetailsLoad, { phase: 'found' }>['steps'][number]['reason'];
+import { useThenRefresh } from './useThenRefresh';
 
 type Loaded = { phase: 'missing' } | Omit<Extract<RunDetailsLoad, { phase: 'found' }>, 'offline'>;
-
-type ApiSession = Awaited<ReturnType<typeof api.session>>;
-
-function stepReason(session: Pick<ApiSession, 'state' | 'cancelling' | 'error_message' | 'paused_limit' | 'recovery'>): StepReason {
-  if (session.cancelling) return { kind: 'cancelling' };
-  if (session.paused_limit !== null) {
-    const { resume_at } = session.paused_limit;
-    const { problem } = session.recovery;
-    if (problem === null) return { kind: 'usage_limit', resume_at };
-    return problem.kind === 'node_unavailable' ? { kind: problem.kind } : { kind: problem.kind, resume_at, error: problem.error };
-  }
-  return session.state === 'failed' ? { kind: 'session_failed', error: session.error_message } : null;
-}
 
 async function readRun(signal: AbortSignal, runId: string): Promise<Loaded> {
   const run = await api.run(runId, signal);
@@ -30,7 +17,7 @@ async function readRun(signal: AbortSignal, runId: string): Promise<Loaded> {
         id: session.id,
         title: session.title,
         state: session.state,
-        reason: stepReason(session),
+        reason: sessionReason(session),
         agent: session.agent,
         step_id: session.orchestrator?.step_id ?? null,
         started_at: session.started_at,
@@ -65,27 +52,8 @@ function loadOf(data: Loaded | null, problem: unknown): RunDetailsLoad {
 export function useApiRunDetails(runId: string | null, shown = true): RunDetailsStore {
   const { data, problem, refresh } = useLiveData(loadRun, { of: runId, paused: !shown, isFinal: isFinished });
 
-  const answer = useCallback(
-    async (sessionId: string, question: number, text: string) => {
-      try {
-        await api.reply(sessionId, question, text, []);
-      } finally {
-        await refresh();
-      }
-    },
-    [refresh],
-  );
-
-  const approve = useCallback(
-    async (id: string, sessionId: string) => {
-      try {
-        await api.approve(id, sessionId);
-      } finally {
-        await refresh();
-      }
-    },
-    [refresh],
-  );
+  const { thenRefresh, answer } = useThenRefresh(refresh);
+  const approve = useCallback((id: string, sessionId: string) => thenRefresh(() => api.approve(id, sessionId)), [thenRefresh]);
 
   return { load: loadOf(data, problem), approve, answer };
 }

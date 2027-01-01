@@ -1,6 +1,7 @@
 import type { Design } from '@/domain/designs';
 import { coverageOf, withoutBullet } from '@/domain/designLines';
-import { LinkedText, RecordLink } from '@/features/linked-text/LinkedText';
+import { LinkedText } from '@/features/linked-text/LinkedText';
+import { RecordLink } from '@/features/linked-text/RecordLink';
 import { Part } from '@/features/page-part/Part';
 import { Panel } from '@/ui';
 
