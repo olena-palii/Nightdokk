@@ -93,7 +93,6 @@ model {
   nightdokk.control.services.logReaders -[importsModule]-> nightdokk.control.services.sessionHost 'SessionHost, Spawn'
   nightdokk.control.services.logArchive -[importsModule]-> nightdokk.control.services.streamFiles 'archive_stream'
   nightdokk.control.services.logArchive -[importsModule]-> nightdokk.control.services.sessionHost 'SessionHost'
-  nightdokk.control.services.launching -[importsModule]-> nightdokk.control.services.egress 'manifest_names'
   nightdokk.control.services.launching -[importsModule]-> nightdokk.control.services.workspaces 'UnsafeWorkspaceError'
   nightdokk.control.services.retention -[importsModule]-> nightdokk.control.services.branches 'BranchFetcher'
   nightdokk.control.services.retention -[importsModule]-> nightdokk.control.services.sessionHost 'SessionHost'

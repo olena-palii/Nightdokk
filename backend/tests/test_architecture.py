@@ -229,3 +229,85 @@ def test_only_the_agent_files_know_where_a_cli_keeps_its_state() -> None:
         for line in sorted(_state_names(path.read_text(encoding="utf-8")))
     ]
     assert offenders == [], f"Ask nightdokk.adapters.agent_files: {offenders}"
+
+
+_DISK_LIBRARIES = {"gzip", "os", "shutil", "stat", "tempfile"}
+_DISK_CALLS = {
+    "chmod",
+    "exists",
+    "glob",
+    "is_dir",
+    "is_file",
+    "is_symlink",
+    "iterdir",
+    "lstat",
+    "mkdir",
+    "read_bytes",
+    "read_text",
+    "rename",
+    "resolve",
+    "rglob",
+    "rmdir",
+    "stat",
+    "touch",
+    "unlink",
+    "walk",
+    "write_bytes",
+    "write_text",
+}
+_STILL_ON_THE_DISK = {
+    "app/check_logs.py",
+    "app/log_archive.py",
+    "app/retention.py",
+    "app/session_requests.py",
+    "app/sessions.py",
+    "app/sign_ins.py",
+    "app/step_artifacts.py",
+    "app/stream_files.py",
+    "core/forbidden.py",
+}
+
+
+def _touches_the_disk(source: str) -> bool:
+    for node in ast.walk(ast.parse(source)):
+        match node:
+            case ast.Import(names=names):
+                modules = {alias.name.split(".")[0] for alias in names}
+            case ast.ImportFrom(module=str(module)):
+                modules = {module.split(".")[0]}
+            case ast.Call(func=ast.Name(id="open")):
+                return True
+            case ast.Call(func=ast.Attribute(attr="open"), args=[] | [ast.Constant(), *_]):
+                return True
+            case _:
+                continue
+        if modules & _DISK_LIBRARIES:
+            return True
+    return _uses(source, _DISK_CALLS)
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "import os",
+        "from shutil import rmtree",
+        "folder.is_dir()",
+        "folder.stat()",
+        "open(path)",
+        "path.open()",
+        "path.open('rb')",
+    ],
+)
+def test_every_way_to_touch_the_disk_is_noticed(source: str) -> None:
+    assert _touches_the_disk(source)
+
+
+def test_the_decisions_leave_the_disk_to_the_executor() -> None:
+    package = BACKEND / "src" / "nightdokk"
+    found = {
+        path.relative_to(package).as_posix()
+        for folder in ("app", "core")
+        for path in (package / folder).rglob("*.py")
+        if _touches_the_disk(path.read_text(encoding="utf-8"))
+    }
+    assert found == _STILL_ON_THE_DISK, "Ask a port in nightdokk.core.ports"
