@@ -31,12 +31,10 @@ function migrateVersion(version: unknown): unknown {
 const MAIN_STEPS = ['rep-test', 'imp-code', 'ref-clean'];
 const OLD_ROLES = ['reproduce', 'implement', 'refactor'];
 const OLD_ROLE_SKILLS = ['repo-search', 'test-suite', 'code-review'];
-const OLD_COORDINATOR_TEXT =
-  'Check that the task has enough input and ask the owner when it does not. Choose which agents work and in what order. Decide what to do with everything the checks and the reviewers return.';
-const OLD_INSTRUCTIONS = [
-  OLD_COORDINATOR_TEXT,
-  `${OLD_COORDINATOR_TEXT} Record every decision with its reason, and ask the owner only when you cannot decide.`,
-];
+const OLD_INSTRUCTIONS = ['agents', 'helpers'].flatMap((workers) => {
+  const text = `Check that the task has enough input and ask the owner when it does not. Choose which ${workers} work and in what order. Decide what to do with everything the checks and the reviewers return.`;
+  return [text, `${text} Record every decision with its reason, and ask the owner only when you cannot decide.`];
+});
 
 const RENAMED_STAGES: Readonly<Record<string, string>> = { Review: 'Agent review' };
 
@@ -75,8 +73,8 @@ function isWorking(role: OldStage): boolean {
   return role.enabled !== false && steps.some((step) => step.enabled);
 }
 
-function workSkills(working: readonly OldStage[]): string[] {
-  const added = working.flatMap((role) => {
+function workSkills(coordinator: OldStage, working: readonly OldStage[]): string[] {
+  const added = [coordinator, ...working].flatMap((role) => {
     const skills = pickStep(mainOf(role))?.skills;
     return Array.isArray(skills) ? skills.map(String).filter((skill) => !OLD_ROLE_SKILLS.includes(skill)) : [];
   });
@@ -88,7 +86,7 @@ function workStage(coordinator: OldStage, roles: readonly OldStage[]) {
   const working = roles.filter(isWorking);
   const lead = working.find((role) => role.id === 'implement') ?? working[0] ?? roles[0];
   if (!seed || !lead) return null;
-  const skills = workSkills(working);
+  const skills = workSkills(coordinator, working);
   const led = mainOf(coordinator);
   const own = record(led) && !OLD_INSTRUCTIONS.includes(String(led.instructions)) ? led.instructions : undefined;
   const versions = lead.versions.map((version, index) => {
