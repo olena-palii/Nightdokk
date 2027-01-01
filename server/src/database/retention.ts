@@ -73,8 +73,9 @@ export class SqliteRetentionRepository implements RetentionRepositoryPort, Backu
 
   backupState(): { enabled: boolean; failure: string | null } {
     const row = this.#database.get(sql`SELECT auto_backup, backup_failure FROM settings WHERE id = 1`);
-    const saved = typeof row?.backup_failure === 'string' ? row.backup_failure : null;
-    return { enabled: row?.auto_backup === 1, failure: this.#unsaved === null ? saved : this.#unsaved.failure };
+    if (row === undefined) throw new Error('The database has lost its settings');
+    const saved = row.backup_failure === null ? null : String(row.backup_failure);
+    return { enabled: row.auto_backup === 1, failure: this.#unsaved === null ? saved : this.#unsaved.failure };
   }
 
   setBackupFailure(failure: string | null): void {

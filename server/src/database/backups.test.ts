@@ -91,6 +91,15 @@ it('makes no copy while backups are off, and a second one on the same day change
   expect(copiesIn(folder)).toEqual(first);
 });
 
+it('lost settings fail instead of counting as switched off', async () => {
+  const { database, folder, backups } = world();
+  database.run(sql`DELETE FROM settings`);
+  expect(() => backups.backupState()).toThrow('lost its settings');
+  await expect(backups.backUpIfOn(NOW)).rejects.toThrow('lost its settings');
+  await expect(backups.setAutoBackup(true)).rejects.toThrow('lost its settings');
+  expect(() => readdirSync(folder)).toThrow('ENOENT');
+});
+
 it('switching on again makes a new copy of today', async () => {
   const { database, folder, backups } = world();
   await backups.setAutoBackup(true);
