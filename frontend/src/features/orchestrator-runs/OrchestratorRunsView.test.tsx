@@ -128,7 +128,7 @@ describe('the runs on the Agents page', () => {
     fireEvent.click(submit());
     await act(() => vi.advanceTimersByTimeAsync(0));
     await act(() => vi.advanceTimersByTimeAsync(0));
-    expect(start).toHaveBeenLastCalledWith(task, []);
+    expect(start).toHaveBeenLastCalledWith(task, [], expect.any(String));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(window.location.hash).toBe('#/agents/orchestrators/44444444-dddd/chat');
     expect(screen.getByRole('heading', { level: 2, name: 'Sort the projects' })).toBeInTheDocument();
@@ -175,6 +175,7 @@ describe('the runs on the Agents page', () => {
         fail = () => reject(new Error('offline'));
       }),
     );
+    vi.spyOn(api, 'run').mockRejectedValue(new Error('offline'));
     await open([finished]);
     fireEvent.click(screen.getByRole('button', { name: 'Create new' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Task' }), { target: { value: 'Sort the projects' } });

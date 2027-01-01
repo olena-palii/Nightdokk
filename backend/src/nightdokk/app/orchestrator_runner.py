@@ -51,6 +51,7 @@ from nightdokk.core.run_stages import (
     transition_run,
     work_outcome,
 )
+from nightdokk.core.run_start import UNNAMED, NewRun
 from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
 
 _logger = logging.getLogger(__name__)
@@ -154,7 +155,7 @@ class OrchestratorRunner:
         spec: OrchestratorSpec,
         project_id: UUID,
         source_ref: str | None,
-        tags: tuple[str, ...] = (),
+        new: NewRun = UNNAMED,
     ) -> OrchestratorRun:
         self._projects.get_project(project_id)
         require_node(self._execution)
@@ -172,7 +173,7 @@ class OrchestratorRunner:
             )
         )
         run = OrchestratorRun(
-            id=uuid4(),
+            id=new.id or uuid4(),
             project_id=project_id,
             node_id=node.id,
             snapshot_id=snapshot.id,
@@ -185,7 +186,7 @@ class OrchestratorRunner:
         )
         with self._lock, self._sessions.starts.starting():
             line_is_empty = not self._runs.list_queued_runs()
-            self._runs.create_run(run, tags)
+            self._runs.create_run(run, new.tags)
             if not (line_is_empty and self._free_places() > 0):
                 return run
             try:
