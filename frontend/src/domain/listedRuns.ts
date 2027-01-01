@@ -101,7 +101,13 @@ function waitingStatus({ question }: ListedRun): ListedStatus {
   return { lead: OWNER_MOVE_LABELS.review, text: READY_LABEL };
 }
 
+function overloadedStatus(resumeAt: Date): ListedStatus {
+  const lead = resumeAt.getTime() > Date.now() ? `Next try after ${formatMoment(resumeAt)}` : null;
+  return { lead, text: 'The AI is overloaded. Continues by itself' };
+}
+
 export function pausedStatus({ reason }: Pick<ListedRun, 'reason'>): ListedStatus {
+  if (reason?.kind === 'overloaded') return overloadedStatus(new Date(reason.resume_at));
   if (reason?.kind !== 'usage_limit' && reason?.kind !== 'retrying') return { lead: null, text: STATE_LABEL.paused_limit };
   return {
     lead: `Resumes ${formatMoment(new Date(reason.resume_at))}`,

@@ -1,4 +1,5 @@
 export const WORKSPACE_PAGES = [
+  'home',
   'agents',
   'sessions',
   'stages',

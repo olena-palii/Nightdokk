@@ -62,7 +62,8 @@ _NOTICES = frozenset(
     }
 )
 _SIGNED_OUT = ("Failed to authenticate", "Not logged in")
-_TOO_MANY_REQUESTS = 429
+_OVERLOADED = (429, 529)
+_OVERLOADED_MESSAGE = "529 Overloaded"
 _NO_CONNECTION = "connection_failed"
 _CONVERSATION_GONE = "resume_target_not_found"
 _GONE_MESSAGE = (
@@ -177,6 +178,10 @@ def _results_closed(message: _Message | str | None) -> tuple[ProviderEvent, ...]
     return (ToolResultEvent(closed),) if closed else ()
 
 
+def _is_overload(status: int | None, text: str) -> bool:
+    return status in _OVERLOADED or (status is None and _OVERLOADED_MESSAGE in text)
+
+
 def _error_event(result: _Line) -> ProviderEvent:
     if result.startup_failure_reason == _CONVERSATION_GONE:
         return ErrorEvent(_GONE_MESSAGE)
@@ -191,8 +196,8 @@ def _error_event(result: _Line) -> ProviderEvent:
         return RetryEvent("turn_limit", text)
     if status is None and result.api_error == _NO_CONNECTION:
         return ConnectionLostEvent(text)
-    if status == _TOO_MANY_REQUESTS:
-        return RateLimitEvent(None)
+    if _is_overload(status, text):
+        return RateLimitEvent(None, overloaded=True)
     if status is not None and 500 <= status < 600:
         return RetryEvent("transient", text)
     return ErrorEvent(text)

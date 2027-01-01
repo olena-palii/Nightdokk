@@ -185,7 +185,8 @@ class SessionService:
         self,
         session: Session,
         command: tuple[str, ...],
-        may_start: Callable[[], bool] = lambda: True,
+        *,
+        is_held: bool = False,
     ) -> Session:
         repository = self._projects.get_project(session.project_id).repo_path
         place = LaunchPlace(
@@ -197,9 +198,9 @@ class SessionService:
         )
 
         def starts() -> bool:
-            if not may_start():
+            if is_held and not self._still_holds(session.provider):
                 return False
-            self.sign_ins.note_start(session)
+            self.sign_ins.note_start(session, is_held=is_held)
             return True
 
         spec = container_spec(session, self._providers[session.provider], command, place)
@@ -260,11 +261,8 @@ class SessionService:
             raise ValueError("The session has no expired quota pause")
         with self.starts.starting():
             cut_off = session.recovery.lost_connections > 0
-            return self._resume(
-                session,
-                CONTINUE_A_CUT_OFF_ANSWER if cut_off else CONTINUE,
-                lambda: self._still_holds(session.provider),
-            )
+            prompt = CONTINUE_A_CUT_OFF_ANSWER if cut_off else CONTINUE
+            return self._resume(session, prompt, is_held=True)
 
     def _still_holds(self, provider: str) -> bool:
         connections = self.host.connections
@@ -289,15 +287,13 @@ class SessionService:
     def note_problem(self, expected: Session, found: ResumeProblem) -> None:
         self.executor.note_problem(expected, found)
 
-    def _resume(
-        self, session: Session, prompt: str, may_start: Callable[[], bool] = lambda: True
-    ) -> Session:
+    def _resume(self, session: Session, prompt: str, *, is_held: bool = False) -> Session:
         if session.provider_session_id is None:
             raise ValueError("The provider has not reported a resumable session ID")
         command = self._providers[session.provider].build_command(
             prompt, session.provider_session_id, session.mode
         )
-        return self._launch(session, command, may_start)
+        return self._launch(session, command, is_held=is_held)
 
     def _stop_or_wait(self, session: Session, event: StopEvent) -> Session:
         if event.stop == StopKind.SIGN_IN and session.provider_session_id is not None:
@@ -415,7 +411,10 @@ class SessionService:
 
     def _record_line(self, reader: LogReader, session: Session, line: OutputLine) -> Session:
         warnings = new_warnings(line.events, self._events, reader.session_id)
-        events = [event for event in line.events if not isinstance(event, WarningEvent)]
+        found = [event for event in line.events if not isinstance(event, WarningEvent)]
+        events = recovery.with_known_limits(
+            self._limits, session.provider, found, self._clock.now()
+        )
         position = reader.saved.save(line.raw, session)
         proven = line.is_surely_from_the_agent()
         offset = line.index + 1 if proven else session.stream_line_offset

@@ -5,6 +5,9 @@ import { api, ApiError, NoAnswerError } from '@/api/client';
 import { keepFresh, readAllAgain } from './keepFresh';
 import { useApiBackups } from './useApiBackups';
 import { useApiConnection } from './useApiConnection';
+import { useApiRemoteAccess } from './useApiRemoteAccess';
+import { useApiRunIssues } from './useApiRunIssues';
+import { useApiSessionFiles } from './useApiSessionFiles';
 import { useApiSetting } from './useApiSetting';
 
 const never = (signal: AbortSignal) =>
@@ -254,4 +257,104 @@ it('an older explanation does not replace the one of a newer request', async () 
   await vi.advanceTimersByTimeAsync(2_000);
   expect(new Set(problems)).toEqual(new Set([SILENT]));
   fresh.stop();
+});
+
+it('a recovery that waits behind a slow one adds no second rhythm of reads, and none after the reader has left', async () => {
+  const read = vi.fn(() => new Promise<string>((resolve) => setTimeout(() => resolve('data'), 6_000)));
+  const fresh = keepFresh({ read, everyMs: 10_000, onData: () => undefined, onProblem: () => undefined });
+  readAllAgain();
+  await vi.advanceTimersByTimeAsync(5_000);
+  readAllAgain();
+  await vi.advanceTimersByTimeAsync(1_000);
+  read.mockClear();
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(read).toHaveBeenCalledTimes(3);
+  fresh.stop();
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(read).toHaveBeenCalledTimes(3);
+});
+
+it('a setting that cannot be read after it was saved is read again until it can, and then no more', async () => {
+  vi.spyOn(api, 'health').mockImplementation(healthy);
+  const load = vi.fn(() => Promise.resolve('first'));
+  const { result } = renderHook(() => useApiSetting(load));
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  load.mockRejectedValueOnce(new ApiError(503, 'It is busy')).mockResolvedValue('saved');
+  await act(async () => {
+    result.current[1]('saved');
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(result.current[0]).toEqual({ status: 'unavailable', reason: 'It is busy' });
+  await act(() => vi.advanceTimersByTimeAsync(5_000));
+  expect(result.current[0]).toEqual({ status: 'ready', value: 'saved' });
+  load.mockClear();
+  await act(() => vi.advanceTimersByTimeAsync(30_000));
+  expect(load).not.toHaveBeenCalled();
+});
+
+it('a recovery that waits behind a slow one is read also when a setting has its answer', async () => {
+  vi.spyOn(api, 'health').mockImplementation(healthy);
+  const load = vi.fn(() => Promise.resolve('first'));
+  const { result } = renderHook(() => useApiSetting(load));
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  load.mockImplementationOnce(() => new Promise((resolve) => setTimeout(() => resolve('first'), 6_000))).mockResolvedValue('changed');
+  readAllAgain();
+  await act(() => vi.advanceTimersByTimeAsync(4_000));
+  readAllAgain();
+  await act(() => vi.advanceTimersByTimeAsync(2_000));
+  expect(result.current[0]).toEqual({ status: 'ready', value: 'changed' });
+  load.mockClear();
+  await act(() => vi.advanceTimersByTimeAsync(30_000));
+  expect(load).not.toHaveBeenCalled();
+});
+
+describe('a part of the page that reads by itself', () => {
+  const firstHealth = () => vi.spyOn(api, 'health').mockRejectedValue(new NoAnswerError());
+
+  it('says nothing about the files of a session in a silence, and says its own problem', async () => {
+    const health = firstHealth();
+    const read = vi.spyOn(api, 'sessionFiles').mockRejectedValue(new NoAnswerError());
+    const { result } = renderHook(() => useApiSessionFiles(true));
+    const problem = vi.fn();
+    const stop = result.current.watchPath('one', () => undefined, problem);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(read.mock.calls.length).toBeGreaterThan(1);
+    expect(problem).not.toHaveBeenCalled();
+    health.mockImplementation(healthy);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(problem).toHaveBeenCalledWith(new Error(late));
+    stop();
+  });
+
+  it('keeps the issues of a run, or still loads them, in a silence', async () => {
+    const health = firstHealth();
+    const read = vi.spyOn(api, 'runIssues').mockRejectedValue(new NoAnswerError());
+    const { result } = renderHook(() => useApiRunIssues('one'));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(result.current.load).toEqual({ phase: 'loading' });
+    read.mockResolvedValueOnce([]);
+    await act(async () => {
+      readAllAgain();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await act(async () => {
+      readAllAgain();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(result.current.load).toEqual({ phase: 'found', issues: [], refreshError: null });
+    health.mockImplementation(healthy);
+    await act(async () => {
+      readAllAgain();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(result.current.load).toEqual({ phase: 'found', issues: [], refreshError: late });
+  });
+
+  it('still loads remote access when it was never read before a silence', async () => {
+    firstHealth();
+    vi.spyOn(api, 'remoteAccess').mockRejectedValue(new NoAnswerError());
+    const { result } = renderHook(() => useApiRemoteAccess());
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(result.current.status).toBe('loading');
+  });
 });

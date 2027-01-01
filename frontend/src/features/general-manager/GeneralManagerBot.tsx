@@ -1,18 +1,13 @@
 import { useManagerChat } from '@/features/manager-chat/useManagerChat';
 import { useManagersStore } from '@/store/managers';
 import { FloatingChat } from '@/ui';
+import { LeadChat } from './LeadChat';
 
 export function GeneralManagerBot() {
   const { chosen } = useManagersStore();
   const chat = useManagerChat(false);
   if (chosen.lead) {
-    return (
-      <FloatingChat
-        {...chat}
-        welcome="Write anything about the project. I make a task of something small, a board of something large, and keep your ideas."
-        inputPlaceholder="Write or dictate anything…"
-      />
-    );
+    return <LeadChat {...chat} />;
   }
   return (
     <FloatingChat

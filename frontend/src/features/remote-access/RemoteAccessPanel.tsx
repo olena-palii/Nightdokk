@@ -199,6 +199,7 @@ function AccessSwitch() {
         />
       </div>
       {busy && !enabled ? <Preparing /> : <AccessProblem />}
+      {status === 'loading' ? <p className="text-style-caption">Loading…</p> : null}
       {status === 'unavailable' && !isSilent ? (
         <Failure>Remote access settings are unavailable: there is no live connection.</Failure>
       ) : null}

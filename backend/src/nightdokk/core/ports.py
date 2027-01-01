@@ -417,6 +417,7 @@ class WaitingInputEvent:
 class RateLimitEvent:
     resets_at: datetime | None
     window: LimitWindowKind | None = None
+    overloaded: bool = False
     kind: Literal["rate_limit"] = "rate_limit"
 
 

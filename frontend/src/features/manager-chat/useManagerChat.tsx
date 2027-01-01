@@ -4,17 +4,18 @@ import { usePlanOf } from '@/features/manager-plan/usePlan';
 import { EffortSelect } from '@/features/stage-config/stepEffort';
 import { useChatDraft } from '@/store/chatDrafts';
 import { useManagersStore } from '@/store/managers';
-import { ManagerPicker } from './ManagerPicker';
+import { ManagerPicker, type LeadChoice } from './ManagerPicker';
 import { directionReply, directionSummary, type DirectionContext } from './managerReplies';
 import { useChatLog } from './useChatLog';
 
 const DIRECTION_ACTIONS = [{ label: 'Plan', prompt: 'Where are we?' }];
 const LEAD_REPLY = 'Noted. Boards and managers are not built yet, so I only answer here.';
 
-export function useManagerChat(startsOpen: boolean, pageReply?: (prompt: string) => string | null) {
-  const { profiles, chosen, chatOpen, setChatOpen, changeGoal, changeSettings } = useManagersStore();
+export function useManagerChat(startsOpen: boolean, pageReply?: (prompt: string) => string | null, leadChoice?: LeadChoice) {
+  const { profiles, chosen: kept, chatOpen, setChatOpen, changeGoal, changeSettings } = useManagersStore();
   const [ownOpen, setOwnOpen] = useState(startsOpen);
   const planOf = usePlanOf();
+  const chosen = leadChoice?.lead ?? kept;
   const profile = profiles.find((item) => item.name === chosen.profile);
   if (!profile) throw new Error(`Manager ${chosen.name} has an unknown profile`);
   const context: DirectionContext = {
@@ -35,7 +36,7 @@ export function useManagerChat(startsOpen: boolean, pageReply?: (prompt: string)
     title,
     author: chosen.lead ? chosen.name : 'Manager',
     emoji: chosen.emoji,
-    picker: <ManagerPicker />,
+    picker: <ManagerPicker leadChoice={leadChoice} />,
     kept: { draft, files, update },
     messages,
     onSend: send,

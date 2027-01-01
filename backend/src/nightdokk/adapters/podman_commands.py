@@ -4,6 +4,7 @@ import threading
 from collections.abc import Callable, Generator, Iterator
 from dataclasses import dataclass
 from functools import partial
+from pathlib import Path
 from typing import IO
 
 from pydantic import TypeAdapter
@@ -19,6 +20,7 @@ _LONGEST_ANSWER = 1024 * 1024
 _LONGER_LIMITS = {"create": 300, "start": 60}
 _CGROUP_CONTROLLERS = frozenset({"cpu", "memory", "pids"})
 _Controllers = TypeAdapter(list[str])
+_HAS_SELINUX = Path("/sys/fs/selinux/enforce").exists()
 
 type PodmanRunner = Callable[[tuple[str, ...]], str]
 type PodmanFollower = Callable[[tuple[str, ...], float | None], Iterator[str]]
@@ -140,6 +142,7 @@ class PodmanCommands:
     answers: Callable[[tuple[str, ...]], bool] = _answers
     read: PodmanFollower = _read
     converse: PodmanConversation = _converse
+    selinux: bool = _HAS_SELINUX
 
 
 class PodmanCli:

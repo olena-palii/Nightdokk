@@ -3,6 +3,9 @@ import { NoAnswerError } from '@/api/client';
 import type { SavedSetting } from '@/store/savedSetting';
 import { keepFresh, type FreshData } from './keepFresh';
 
+const TRY_AGAIN_MS = 5_000;
+const isRead = () => true;
+
 export function useApiSetting<T>(load: (signal: AbortSignal) => Promise<T>) {
   const [setting, setSetting] = useState<SavedSetting<T>>({ status: 'loading' });
   const last = useRef<SavedSetting<T>>({ status: 'loading' });
@@ -16,7 +19,8 @@ export function useApiSetting<T>(load: (signal: AbortSignal) => Promise<T>) {
   useEffect(() => {
     const fresh = keepFresh({
       read: load,
-      everyMs: null,
+      everyMs: TRY_AGAIN_MS,
+      isFinal: isRead,
       onData: show,
       onProblem: (error) => {
         if (error instanceof NoAnswerError) setSetting(last.current);

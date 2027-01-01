@@ -30,7 +30,7 @@ import { Example, Section } from '@/gallery/chrome';
 import { RUN_SCENARIOS } from '@/gallery/runScenarios';
 import { useRunsStore } from '@/store/runs';
 
-const OPENED_AT = Date.now();
+const ALWAYS_JUST_NOW = Infinity;
 
 export function HeaderWidgetsPage() {
   const [selectedIds, setSelectedIds] = useState<string[]>(['nightdokk']);
@@ -57,10 +57,10 @@ export function HeaderWidgetsPage() {
 
       <Section title="Connection" className="flex-col items-stretch">
         <Example title="During an update">
-          <SilenceNote since={OPENED_AT} isUpdating />
+          <SilenceNote since={ALWAYS_JUST_NOW} isUpdating />
         </Example>
         <Example title="No answer">
-          <SilenceNote since={OPENED_AT} isUpdating={false} />
+          <SilenceNote since={ALWAYS_JUST_NOW} isUpdating={false} />
         </Example>
         <Example title="No answer for a long time">
           <SilenceNote since={0} isUpdating={false} />
