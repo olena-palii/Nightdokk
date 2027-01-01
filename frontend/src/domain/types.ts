@@ -329,36 +329,12 @@ export interface Run {
   review: RunReviewReport;
 }
 
-export const inboxTargets = ['task', 'note', 'issue', 'idea'] as const;
-export type InboxTarget = (typeof inboxTargets)[number];
-
-export type InboxConversion = { text: string; place: string; images: number } & (
-  | { target: 'task'; boardId: string }
-  | { target: 'note'; noteId: string }
-  | { target: 'issue'; issueId: string }
-  | { target: 'idea'; designId: string }
-);
-
 export const soundEvents = ['request', 'ready', 'limit'] as const;
 export type SoundEvent = (typeof soundEvents)[number];
 
 export interface SoundSettings {
   enabled: boolean;
   volume: number;
-}
-
-export interface InboxImage {
-  id: string;
-  name: string;
-  url: string;
-}
-
-export interface InboxItem {
-  id: string;
-  text: string;
-  projectId: string | null;
-  createdMinAgo: number;
-  images?: readonly InboxImage[];
 }
 
 export const boardColumns = ['backlog', 'ready', 'doing', 'review', 'done'] as const;
@@ -379,7 +355,6 @@ export interface Ticket {
   title: string;
   versions?: readonly DescriptionVersion[];
   files?: readonly File[];
-  images?: readonly InboxImage[];
   comments?: readonly TaskComment[];
   relatedTo?: readonly string[];
   history?: readonly StatusChange[];
@@ -442,7 +417,6 @@ export interface BoardChatMessage {
 }
 
 export interface Note {
-  images?: readonly InboxImage[];
   id: string;
   path: string;
   title: string;
@@ -452,7 +426,6 @@ export interface Note {
 }
 
 export interface IssueRecord {
-  images?: readonly InboxImage[];
   source: 'agent' | 'review';
   id: string;
   key: string;

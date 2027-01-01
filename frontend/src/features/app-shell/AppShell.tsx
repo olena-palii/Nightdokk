@@ -16,7 +16,6 @@ interface AppShellProps {
   project?: { name: string; icon: ReactNode };
   mapLinks?: ReactNode;
   settings?: { active: boolean; onOpen: () => void };
-  inbox?: ReactNode;
   tools?: ReactNode;
   pageKey: string;
   pages: readonly ShellPageContent[];
@@ -33,7 +32,7 @@ function MenuToggle({ collapsed, onToggle }: { collapsed: boolean; onToggle: () 
   );
 }
 
-export function AppShell({ groups, project, mapLinks, tools, settings, inbox, pageKey, pages, managers, summary }: AppShellProps) {
+export function AppShell({ groups, project, mapLinks, tools, settings, pageKey, pages, managers, summary }: AppShellProps) {
   const [launcher, setLauncher] = useState<HTMLElement | null>(null);
   const dock = useMemo<ManagerDock>(() => ({ launcher }), [launcher]);
   const readingMode = useReadingModeState(pageKey);
@@ -59,7 +58,6 @@ export function AppShell({ groups, project, mapLinks, tools, settings, inbox, pa
               <p>{summary}</p>
             </div>
             <div className="mast-actions">
-              {inbox ? <div className="mast-inbox">{inbox}</div> : null}
               {settings ? <SettingsButton onClick={settings.onOpen} active={settings.active} /> : null}
               <ThemeButton />
               <Compass groups={groups} links={mapLinks} project={project} />

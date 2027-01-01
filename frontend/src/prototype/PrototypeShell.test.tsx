@@ -10,6 +10,12 @@ describe('PrototypeApp', () => {
     window.location.hash = '';
   });
 
+  it('leads an old link to the Inbox to the start page', () => {
+    window.location.hash = '#/inbox';
+    render(<PrototypeApp />);
+    expect(window.location.hash).toMatch(/^#\/agents\//);
+  });
+
   it('opens a board plan at once on the Plan tab and returns to the board', async () => {
     window.location.hash = '#/boards/brd-1';
     render(<PrototypeApp />);

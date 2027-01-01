@@ -18,7 +18,6 @@ import { provideDefaultTheme } from '@/store/defaultTheme';
 import { provideDemoControls } from '@/store/demo';
 import { provideDesigns } from '@/store/designs';
 import { provideExperiments } from '@/store/experiments';
-import { provideInbox } from '@/store/inbox';
 import { provideInsights } from '@/store/insights';
 import { provideIssues } from '@/store/issues';
 import { provideLibrary } from '@/store/library';
@@ -44,7 +43,6 @@ import { useMockDefaultTheme } from './slices/defaultTheme';
 import { useMockDesigns } from './slices/designs';
 import { useMockDemo } from './slices/demo';
 import { useMockExperiments } from './slices/experiments';
-import { useMockInbox } from './slices/inbox';
 import { MOCK_INSIGHTS } from './slices/insights';
 import { useMockIssues } from './slices/issues';
 import { useMockLibrary } from './slices/library';
@@ -70,7 +68,7 @@ export interface PrototypeStoreProviderProps {
 function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[]): Provide[] {
   const projects = useMockProjects(initialProjectClones);
   const { nextKey } = projects;
-  const { projects: projectList, selectedProjectIds } = projects.store;
+  const { projects: projectList } = projects.store;
   const runs = useMockRuns(initialRuns);
   const { setRuns } = runs;
   const limits = useMockLimits();
@@ -91,19 +89,6 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
   const managers = useMockManagers({ projects: projectList, boards: boards.store.boards, setBoards: boards.setBoards, reviewWaitingRuns });
   const boardsStore = useMemo(() => ({ ...boards.store, ...managers.boardArchive }), [boards.store, managers.boardArchive]);
   const issues = useMockIssues({ ...boards.store, runs: runs.store.runs, nextKey });
-  const inbox = useMockInbox({
-    projects: projectList,
-    selectedProjectIds,
-    boards: boards.store.boards,
-    stories: boards.store.stories,
-    nextKey,
-    addNote: notes.store.addNote,
-    createIdea: designs.store.createIdea,
-    removeIdea: designs.removeIdea,
-    setIssues: issues.setIssues,
-    setBoards: boards.setBoards,
-    setTickets: boards.setTickets,
-  });
   const experiments = useMockExperiments();
   const chats = useMockChats();
   const sounds = useMockSounds();
@@ -126,7 +111,6 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
     provideBoards(boardsStore),
     provideDesigns(designs.store),
     provideIssues(issues.store),
-    provideInbox(inbox.store),
     provideExperiments(experiments.store),
     provideChats(chats.store),
     provideSounds(sounds.store),

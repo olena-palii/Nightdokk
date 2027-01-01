@@ -94,10 +94,8 @@ export const pageStates: PageState[] = [
       await page.getByRole('button', { name: '← Back to Designs' }).waitFor();
     },
   },
-  { name: 'Inbox', route: 'inbox' },
-  { name: 'Inbox, note became an idea', route: 'inbox', open: press(/into a design idea$/) },
-  { name: 'Workspace map', route: 'inbox', open: press('Workspace map'), closesOnEscape: '.port-map' },
-  { name: 'Provider limits', route: 'inbox', open: press('Show provider limits'), closesOnEscape: '[data-popover]' },
+  { name: 'Workspace map', route: 'projects', open: press('Workspace map'), closesOnEscape: '.port-map' },
+  { name: 'Provider limits', route: 'projects', open: press('Show provider limits'), closesOnEscape: '[data-popover]' },
   { name: 'Agents, requests', route: 'agents/requests' },
   { name: 'Agents, ready for review', route: 'agents/ready' },
   { name: 'Agents, running', route: 'agents/orchestrators' },

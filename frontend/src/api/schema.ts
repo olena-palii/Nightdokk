@@ -31,38 +31,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/api/inbox': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get: operations['list_inbox_api_inbox_get'];
-    put?: never;
-    post: operations['capture_to_inbox_api_inbox_post'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/inbox/{item_id}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post?: never;
-    delete: operations['dismiss_inbox_item_api_inbox__item_id__delete'];
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   '/api/issues/{issue_id}/decision': {
     parameters: {
       query?: never;
@@ -759,11 +727,6 @@ export interface components {
       status: string;
       version: string;
     };
-    InboxItem: {
-      created_at: string;
-      id: string;
-      text: string;
-    };
     InputRequestedPayload: {
       prompt: string;
     };
@@ -830,9 +793,6 @@ export interface components {
     NetworkBlockedPayload: {
       hosts: components['schemas']['BlockedHost'][];
       more_hosts: number;
-    };
-    NewInboxItem: {
-      text: string;
     };
     NewIssue: {
       details?: string;
@@ -1230,85 +1190,6 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['HealthResponse'];
-        };
-      };
-    };
-  };
-  list_inbox_api_inbox_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['InboxItem'][];
-        };
-      };
-    };
-  };
-  capture_to_inbox_api_inbox_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['NewInboxItem'];
-      };
-    };
-    responses: {
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['InboxItem'];
-        };
-      };
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  dismiss_inbox_item_api_inbox__item_id__delete: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        item_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['InboxItem'];
-        };
-      };
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
         };
       };
     };
