@@ -203,6 +203,9 @@ class Model:
         if s.session == "running" and not s.goal and s.stops:
             ending = s._replace(goal="paused", close=waits, stops=s.stops - 1)
             yield Step("the end of the turn is saved", ending, optional=True)
+        if s.session == "running" and not s.goal and s.container(s.saved).agent == "ended":
+            paused = s._replace(goal="paused", close=waits)
+            yield Step("the log reader sees that the agent ended", paused)
         if s.session == "running" and not s.goal and _was_stopped(s):
             stopped = s._replace(goal="failed", close=waits)
             yield Step("the log reader sees that the container was stopped", stopped)
@@ -389,6 +392,10 @@ class Model:
             yield Step("the launch sees no cancel", s._replace(launch=place._replace(at="send")))
         else:
             yield Step("the launch sees no cancel and sends the start", sent)
+        if place.at == "check" and s.save_failures:
+            fewer = s.save_failures - 1
+            failed = given_back._replace(save_failures=fewer, reason_to_fail=True)
+            yield Step("the start cannot be noted", failed)
         if place.at == "check" and s.session == "paused":
             yield Step("the connection does not hold, so nothing starts", given_back)
 

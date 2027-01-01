@@ -30,6 +30,7 @@ class Protection(StrEnum):
     HALF_LINE_REMOVED = "opening the log removes half a line"
     HALF_LINE_OF_ANY_CONTAINER = "it removes it also when another container wrote it"
     ARCHIVE_REMOVES_HALF_LINE = "the archive removes half a line before it removes the marker"
+    CUT_FLUSHED = "the removal of half a line is flushed before the marker goes"
     WRITTEN_LINES_SKIPPED = "a line that was written already is not written again"
     TAIL_KEPT = "lines after the saved place are kept"
     ONLY_EVENTS_COUNT = "only a line that the agent surely wrote moves the saved place"
@@ -72,6 +73,7 @@ class State(NamedTuple):
     marker: Marker | None = None
     unflushed_marker: bool = False
     earlier_marker: Marker | None = None
+    unflushed_cut: bool = False
     reader: Reader = Reader()
     old_reader: Reader | None = None
     turn: str = ""
@@ -173,7 +175,8 @@ class Model:
         mine = others or marker.container == container
         if not mine or not self.has(Protection.HALF_LINE_REMOVED):
             return s
-        return s._replace(file=s.file[:-1], unfinished=False)
+        cut = not self.has(Protection.CUT_FLUSHED)
+        return s._replace(file=s.file[:-1], unfinished=False, unflushed_cut=cut)
 
     def _reads(self, s: State, who: Who, reader: Reader) -> Iterator[Step]:
         log, again = s.logs[reader.container], reader.opens_again()
@@ -260,6 +263,7 @@ class Model:
             file=(*s.file, line),
             marker=Marker(reader.container, offset, tail_from, size),
             unfinished=False,
+            unflushed_cut=False,
         )
         if not self.has(Protection.MARKER_FLUSHED):
             written = written._replace(unflushed_marker=True, earlier_marker=s.marker)
@@ -306,6 +310,9 @@ class Model:
         if not self.has(Protection.FLUSHED) and s.file:
             lost = ended._replace(file=s.file[:-1], unfinished=False)
             yield Step("the computer loses power, and the last line with it", lost, optional=True)
+        if s.unflushed_cut:
+            back = ended._replace(file=(*s.file, HALF), unfinished=True, unflushed_cut=False)
+            yield Step("the computer loses power, and half a line is back", back, optional=True)
         if s.unflushed_marker:
             lost = ended._replace(marker=s.earlier_marker, unflushed_marker=False)
             yield Step("the computer loses power, and the marker with it", lost, optional=True)
