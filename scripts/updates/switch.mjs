@@ -30,6 +30,7 @@ export const sourcesOf = (folder) => gitIdsOf(folder, SUPERVISOR_FILES);
 
 export class VersionSwitch {
   #before;
+  #code;
   #complained = false;
   #databasePath;
   #failure = null;
@@ -57,6 +58,7 @@ export class VersionSwitch {
     this.#project = env.NIGHTDOKK_PROJECT_DIR;
     this.#follow = follow;
     this.#before = code;
+    this.#code = code;
     this.#sources = sourcesOf(code);
     this.#kept = kept;
     const { update, problem } = kept?.start ?? {};
@@ -82,6 +84,14 @@ export class VersionSwitch {
 
   pagesOf(folder) {
     return isInstalled(this.#versions, folder) ? readPages(path.join(folder, 'frontend/dist')) : null;
+  }
+
+  earlierPages() {
+    try {
+      return this.#open && this.pagesOf(this.#open.from.folder);
+    } catch {
+      return null;
+    }
   }
 
   guards(folder) {
@@ -213,7 +223,8 @@ export class VersionSwitch {
 
   #handOver(folder, { id, from }) {
     const problem = this.#failure?.problem;
-    this.#takeover = { folder, back: problem ? null : from.folder, update: id, problem };
+    const before = canBeKept(from.folder) ? from.folder : this.#code;
+    this.#takeover = { folder, back: problem ? null : before, update: id, problem };
     console.log('Nightdokk starts again with the start scripts of that version');
     return null;
   }

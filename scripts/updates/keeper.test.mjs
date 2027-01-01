@@ -64,7 +64,7 @@ const asksForNew = `${SCRIPTS}
   if (start.problem) { say('goes on'); process.send({ serves: true }, () => process.exit(7)); }
   else {
     process.send({ serves: true });
-    process.send({ next: { folder: 'ROOT/new', back: 'ROOT/old', update: 'one', sitePort: 5999 } });
+    process.send({ next: { folder: 'ROOT/new', back: 'ROOT/old', update: 'one', sitePort: 5999, backendPort: 8999 } });
     await wait(300);
     say('end');
     process.exit(0);
@@ -91,8 +91,8 @@ for (const [kind, [code, reason]] of Object.entries(FAILING)) {
     const { ended, names, events } = world(context, { old: asksForNew, new: code });
     assert.deepEqual(await ended, [7, null]);
     assert.equal(names().at(-1), 'old goes on');
-    const { update, back, problem, sitePort } = events().at(-1);
-    assert.deepEqual([update, back, sitePort], ['one', null, 5999]);
+    const { update, back, problem, sitePort, backendPort } = events().at(-1);
+    assert.deepEqual([update, back, sitePort, backendPort], ['one', null, 5999, 8999]);
     assert.match(problem, reason);
   });
 }
@@ -117,20 +117,28 @@ test('scripts that serve are not ended at the deadline', async (context) => {
   assert.deepEqual(await ended, [3, null]);
 });
 
-test('a backend that broken scripts left behind has ended before the ones before start', async (context) => {
-  const leaves = `${SCRIPTS}
-    const child = spawn(process.execPath, ['-e', ${JSON.stringify(HOLD)}], { detached: true, stdio: 'ignore' });
-    writeFileSync('ROOT/pid', String(child.pid));
-    say('backend', { pid: child.pid });
-    process.send({ launched: child.pid }, () => { throw new Error('broken'); });
-  `;
+const leavesABackend = `${SCRIPTS}
+  const child = spawn(process.execPath, ['-e', ${JSON.stringify(HOLD)}], { detached: true, stdio: 'ignore' });
+  process.send({ launched: child.pid });
+  writeFileSync('ROOT/pid', String(child.pid));
+  say('backend', { pid: child.pid });
+  process.kill(process.pid, 'SIGKILL');
+`;
+
+test('a backend of scripts that were killed right after they told of it has ended before the ones before start', async (context) => {
   const old = asksForNew.replace(
     "say('goes on');",
     "const { readFileSync } = await import('node:fs'); const pid = Number(readFileSync('ROOT/pid', 'utf8')); let runs = true; try { process.kill(pid, 0); } catch { runs = false; } say('goes on', { runs });",
   );
-  const { ended, events } = world(context, { old, new: leaves });
+  const { ended, events } = world(context, { old, new: leavesABackend });
   assert.deepEqual(await ended, [7, null]);
   assert.equal(events().at(-1).runs, false);
+});
+
+test('nothing starts beside a backend whose end cannot be confirmed', async (context) => {
+  const { ended, names } = world(context, { old: asksForNew, new: leavesABackend }, { limits: { stopMs: 0 } });
+  assert.deepEqual(await ended, [1, null]);
+  assert.deepEqual(names().slice(-2), ['new begin', 'new backend']);
 });
 
 test('a stop ends the scripts and starts nothing more, also while they hand over', async (context) => {

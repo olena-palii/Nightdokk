@@ -301,6 +301,32 @@ test('a version with other scripts is left to them, and the switch stays open', 
   assert.equal(update().phase, 'trying');
 });
 
+test('the loaded scripts are the way back from a version that has no keeper', async (context) => {
+  const { installed, start } = world(context, { files: { 'scripts/run.mjs': 'two', [KEEPER]: 'keeper' } });
+  const loaded = `${installed}-loaded`;
+  write(loaded, { 'scripts/run.mjs': 'one', [KEEPER]: 'keeper' });
+  const { next, versions } = start({ code: loaded, kept: keptBy() });
+  versions.hooks().accept(loaded);
+  assert.equal(await next(), null);
+  assert.equal(versions.takeover.back, loaded);
+});
+
+test('scripts that take over have the pages of the version before, if an update had built them', async (context) => {
+  const { installed, store, start } = world(context, { phase: 'trying', files: { [KEEPER]: 'keeper' } });
+  const before = `${installed}-before`;
+  write(before, { 'frontend/dist/index.html': 'earlier pages' });
+  const from = (folder) => store.change((state) => ({ ...state, update: { ...state.update, from: { ...state.update.from, folder } } }));
+  const project = store.read().update.from.folder;
+  from(before);
+  const { next, versions } = start({ code: installed, kept: keptBy({ folder: installed, update: 'one' }) });
+  await next();
+  assert.equal(versions.earlierPages().get('/index.html').body.toString(), 'earlier pages');
+
+  from(project);
+  await next();
+  assert.equal(versions.earlierPages(), null);
+});
+
 test('the scripts of the new version go on with the switch, and only a changed keeper needs a new start', async (context) => {
   const { installed, update, from, start } = world(context, { phase: 'trying', files: { 'scripts/run.mjs': 'two', [KEEPER]: 'keeper' } });
   const { next, accept, versions } = start({ code: installed, kept: keptBy({ folder: installed, update: 'one' }) });

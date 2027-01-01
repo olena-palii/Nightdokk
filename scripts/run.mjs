@@ -293,10 +293,11 @@ async function runStack(mode, { own = false, kept = null } = {}) {
     ensurePodman({ start: true });
   }
 
-  const port = String(await freePort(BACKEND_PORT));
+  const before = kept?.start ?? {};
+  const port = String(await freePort(before.backendPort ?? BACKEND_PORT));
   const backendUrl = `http://127.0.0.1:${port}`;
-  if (port !== String(BACKEND_PORT)) {
-    console.log(`Port ${BACKEND_PORT} is in use, so the backend runs on ${backendUrl}`);
+  if (port !== String(before.backendPort ?? BACKEND_PORT)) {
+    console.log(`Port ${before.backendPort ?? BACKEND_PORT} is in use, so the backend runs on ${backendUrl}`);
   }
 
   const folder = process.cwd();
@@ -325,7 +326,10 @@ async function runStack(mode, { own = false, kept = null } = {}) {
   let shown = false;
   let sitePort = null;
   const open = async () => {
-    if (site) sitePort ??= await site.open(kept?.start.sitePort ?? FRONTEND_PORT);
+    if (!site || sitePort) return;
+    const earlier = takesOver && versions.earlierPages();
+    if (earlier) site.showPages(earlier);
+    sitePort = await site.open(before.sitePort ?? FRONTEND_PORT);
   };
   const stop = (code) => {
     exitCode ??= code;
@@ -350,7 +354,7 @@ async function runStack(mode, { own = false, kept = null } = {}) {
       frontend = startFrontend(port);
       frontendExited = new Promise((resolve) => frontend.once('exit', resolve));
       frontendExited.then((code) => stop(code ?? 0));
-    } else if (site && !takesOver) announce(sitePort, versions.newerCheckoutHint());
+    } else if (site && sitePort !== before.sitePort) announce(sitePort, versions.newerCheckoutHint());
   };
   if (mode === 'start') console.log('Preparing the site...');
   versions?.watch({ restart: () => supervisor.restart(), showPages: (pages) => site?.showPages(pages) });
@@ -368,7 +372,8 @@ async function runStack(mode, { own = false, kept = null } = {}) {
     }),
   );
   await frontendExited;
-  if (versions?.takeover) await tellKeeper({ next: { ...versions.takeover, sitePort: sitePort ?? kept.start.sitePort } });
+  if (versions?.takeover)
+    await tellKeeper({ next: { ...versions.takeover, sitePort: sitePort ?? before.sitePort, backendPort: Number(port) } });
   process.exit(exitCode);
 }
 

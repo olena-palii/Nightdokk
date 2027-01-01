@@ -13,6 +13,7 @@ class Protection(Enum):
     REMEMBER_A_STOP = "after a stop the keeper starts nothing"
     OWN_SCRIPTS = "a version is started only by its own scripts"
     OPEN_BEFORE_THE_RESULT = "a start counts only when the site is open too"
+    STOP_BESIDE_A_BACKEND = "nothing starts while something that was left does not end"
 
 
 class Quality(Enum):
@@ -66,6 +67,8 @@ class State:
     tries: int = 0
     two_backends: bool = False
     started_after_a_stop: bool = False
+    untold: bool = False
+    beside_a_backend: bool = False
 
 
 @dataclass(frozen=True)
@@ -193,8 +196,10 @@ class Model:
 
     def _keeper(self, state: State) -> Iterator[Action]:
         has_left = state.backend is not Version.NONE and state.scripts is Version.NONE
-        if has_left and self.has(Protection.END_WHAT_IS_LEFT):
+        if has_left and not state.untold and self.has(Protection.END_WHAT_IS_LEFT):
             yield Action("end what is left", replace(state, backend=Version.NONE))
+            if state.trouble < TROUBLE:
+                yield from self._does_not_end(replace(state, trouble=state.trouble + 1))
         elif state.stop and self.has(Protection.REMEMBER_A_STOP):
             yield Action("the keeper ends", replace(state, keeper=False))
         elif state.asked is not Version.NONE:
@@ -210,6 +215,16 @@ class Model:
         else:
             yield Action("the keeper ends", replace(state, keeper=False, may_go_back=False))
 
+    def _does_not_end(self, state: State) -> Iterator[Action]:
+        ends = replace(state, keeper=False, may_go_back=False, asked=Version.NONE)
+        if self.has(Protection.STOP_BESIDE_A_BACKEND):
+            yield Action("what is left does not end, so the keeper ends", ends, must_happen=False)
+        elif state.may_go_back:
+            back = self._started(state, Version.OLD, failure=True, back=False)
+            yield Action(
+                "what is left does not end, and the keeper goes on", back, must_happen=False
+            )
+
     def _started(self, state: State, version: Version, *, failure: bool, back: bool) -> State:
         return replace(
             state,
@@ -221,18 +236,24 @@ class Model:
             asked_failure=False,
             two_backends=state.two_backends or state.scripts is not Version.NONE,
             started_after_a_stop=state.started_after_a_stop or state.stop,
+            beside_a_backend=state.beside_a_backend
+            or (state.backend is not Version.NONE and not state.untold),
         )
 
     def _by_hand(self, state: State) -> State:
         chosen = Version.NEW if state.phase is Phase.DONE else Version.OLD
-        started = self._started(state, chosen, failure=False, back=False)
-        return replace(started, keeper=True, backend=Version.NONE, tries=0)
+        gone = replace(state, backend=Version.NONE, untold=False)
+        started = self._started(gone, chosen, failure=False, back=False)
+        return replace(started, keeper=True, tries=0)
 
     def _trouble(self, state: State) -> Iterator[Action]:
         if state.trouble >= TROUBLE or state.stop:
             return
         later = replace(state, trouble=state.trouble + 1)
         yield Action("the scripts are killed", self._ended(later, left=True), must_happen=False)
+        if state.step is Step.LAUNCHED:
+            untold = replace(self._ended(later, left=True), untold=True)
+            yield Action("killed before the keeper knew the backend", untold, must_happen=False)
         if state.keeper and state.step in {Step.SERVE, Step.LAUNCHED}:
             yield Action(
                 "the keeper is killed", replace(later, keeper=False, alone=True), must_happen=False
@@ -250,6 +271,7 @@ def broken(state: State, model: Model) -> set[str]:
     checks = {
         "two scripts run at once": state.two_backends,
         "something starts after a stop": state.started_after_a_stop,
+        "something starts beside a backend that the keeper knows": state.beside_a_backend,
         "a stop leaves a backend behind": ends
         and state.stop
         and untroubled

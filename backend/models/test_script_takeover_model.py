@@ -22,6 +22,11 @@ MISSING = [
         Quality.SITE_DOES_NOT_OPEN,
         "a bad update counts as done",
     ),
+    (
+        Protection.STOP_BESIDE_A_BACKEND,
+        Quality.SCRIPTS_CRASH_WITH_A_BACKEND,
+        "something starts beside a backend that the keeper knows",
+    ),
 ]
 
 

@@ -49,8 +49,12 @@ export class Keeper {
     let start = { folder };
     let args = options;
     while (true) {
-      const { code, next, serves, reason } = await this.#runScripts(start, args);
+      const { allEnded, code, next, serves, reason } = await this.#runScripts(start, args);
       if (this.#stopping) return code ?? 0;
+      if (!allEnded) {
+        console.error('A program that the start scripts left behind does not end, so Nightdokk stops');
+        return code || 1;
+      }
       if (next) start = next;
       else if (!serves && start.back) start = this.#before(start, reason);
       else return code ?? 1;
@@ -58,10 +62,10 @@ export class Keeper {
     }
   }
 
-  #before({ back, update, sitePort }, reason) {
+  #before(start, reason) {
     const problem = `The start scripts of the new version ${reason}`;
     console.error(`${problem}, so the version before it starts again`);
-    return { folder: back, back: null, update, sitePort, problem };
+    return { ...start, folder: start.back, back: null, problem };
   }
 
   #stop(signal) {
@@ -97,8 +101,8 @@ export class Keeper {
     });
     clearTimeout(late);
     this.#child = null;
-    await Promise.all([...groups].map((leader) => endGroup(leader, this.#limits.stopMs)));
-    return { ...ended, code, reason: ended.reason ?? `ended with ${code ?? signal}` };
+    const left = await Promise.all([...groups].map((leader) => endGroup(leader, this.#limits.stopMs)));
+    return { ...ended, allEnded: left.every(Boolean), code, reason: ended.reason ?? `ended with ${code ?? signal}` };
   }
 
   #endLate(child, ended) {
