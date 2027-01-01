@@ -116,7 +116,7 @@ def test_resume_commands_and_quota() -> None:
         "--print",
         "--dangerously-skip-permissions",
         "--disallowedTools",
-        "WebFetch,WebSearch,Monitor,ScheduleWakeup,CronCreate",
+        "WebFetch,WebSearch,Monitor,ScheduleWakeup,CronCreate,Workflow",
         "--output-format",
         "stream-json",
         "--verbose",
@@ -176,7 +176,7 @@ def _disallowed(claude: tuple[str, ...]) -> set[str]:
 @pytest.mark.parametrize("resume", [None, "abc"])
 def test_claude_gets_no_tool_that_works_on_after_its_answer(resume: str | None) -> None:
     claude = CLAUDE.build_command("prompt", resume, "autonomous")
-    assert {"Monitor", "ScheduleWakeup", "CronCreate"} <= _disallowed(claude)
+    assert {"Monitor", "ScheduleWakeup", "CronCreate", "Workflow"} <= _disallowed(claude)
 
 
 @pytest.mark.parametrize("resume", [None, "abc"])

@@ -95,7 +95,7 @@ The image has [`containers/claude/managed-settings.json`](./containers/claude/ma
 
 #### Tools that outlive the answer
 
-`Monitor`, `ScheduleWakeup` and `CronCreate` let Claude end its answer and go on later. Nightdokk stops the container at the first result, so the promised work would never happen and the session would still show as completed. Nightdokk turns them off with `--disallowedTools`, in subagents too. With Claude Code 2.1.346, a subagent and a `Workflow` need no such rule, because the result comes only after they have ended.
+`Monitor`, `ScheduleWakeup` and `CronCreate` let Claude end its answer and go on later. Nightdokk stops the container at the first result, so the promised work would never happen and the session would still show as completed. `Workflow` runs in the background too: Claude Code 2.1.346 holds the result back for it, but after 10 minutes it stops the workflow and reports success. Nightdokk turns all four off with `--disallowedTools`, in subagents too. Subagents stay, because Claude waits for them.
 
 #### The provider login
 
