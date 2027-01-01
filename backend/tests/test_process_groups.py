@@ -1,4 +1,6 @@
+import errno
 import os
+import select
 import signal
 import subprocess
 from pathlib import Path
@@ -47,6 +49,22 @@ def test_a_stop_ends_a_command_whose_child_missed_the_first_kill(
 
     assert done.exit_code == 130
     assert owned == [True, True]
+    assert monotonic() - began < 20
+
+
+def test_a_stop_ends_a_command_when_its_end_cannot_be_watched(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def no_more_files() -> None:
+        raise OSError(errno.EMFILE, "Too many open files")
+
+    script, started = _script_with_a_child(tmp_path)
+    monkeypatch.setattr(select, "kqueue", no_more_files, raising=False)
+    began = monotonic()
+
+    done = LocalHost().run_until(started.exists, (str(script),))
+
+    assert done.exit_code == 130
     assert monotonic() - began < 20
 
 

@@ -32,17 +32,15 @@ def _signal_group(group: int) -> None:
 
 def _signal_group_and_see_its_leader_end(leader: int) -> None:
     if sys.platform == "darwin":
-        with closing(select.kqueue()) as queue:
+        with suppress(OSError), closing(select.kqueue()) as queue:
             end = select.kevent(
                 leader, select.KQ_FILTER_PROC, select.KQ_EV_ADD, select.KQ_NOTE_EXIT
             )
-            try:
-                queue.control([end], 0, 0)
-            except ProcessLookupError:
-                _signal_group(leader)
-                return
+            queue.control([end], 0, 0)
             _signal_group(leader)
             queue.control(None, 1, None)
+            return
+        _signal_group(leader)
     else:
         _signal_group(leader)
         os.waitid(os.P_PID, leader, os.WEXITED | os.WNOWAIT)
