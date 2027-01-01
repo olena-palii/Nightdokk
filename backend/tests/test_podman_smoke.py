@@ -10,6 +10,7 @@ import pytest
 from nightdokk.adapters.podman import SESSION_LABEL, LocalPodmanNode, PodmanLimits
 from nightdokk.adapters.podman_commands import PodmanCommands
 from nightdokk.adapters.providers.claude import ClaudeProvider
+from nightdokk.adapters.providers.codex import CodexProvider
 from nightdokk.core.egress import EgressPolicy
 from nightdokk.core.ports import ContainerSpec, NodeTimeoutError
 from nightdokk.core.provider_limits import LimitRequest
@@ -154,13 +155,20 @@ def test_what_a_cut_off_launch_left_is_found_and_removed(tmp_path: Path) -> None
     assert (left(("network", "ls")), left(("ps", "--all"))) == ([], [])
 
 
-def test_a_signed_out_provider_says_it_has_no_limits_and_leaves_nothing_behind() -> None:
+@pytest.mark.parametrize(
+    ("name", "provider"), [("claude", ClaudeProvider("claude")), ("codex", CodexProvider("codex"))]
+)
+def test_a_signed_out_provider_says_it_has_no_limits_and_leaves_nothing_behind(
+    name: str, provider: ClaudeProvider | CodexProvider
+) -> None:
     assert PODMAN is not None
     volume = f"nightdokk-smoke-{uuid4()}"
     instance = uuid4()
 
     def with_throwaway(arguments: tuple[str, ...]) -> tuple[str, ...]:
-        return tuple(part.replace("nightdokk-claude-state", volume) for part in arguments)
+        replaced = tuple(part.replace(f"nightdokk-{name}-state", volume) for part in arguments)
+        assert replaced != arguments
+        return replaced
 
     def converse(
         arguments: tuple[str, ...], typed: tuple[str, ...], seconds: float
@@ -168,8 +176,7 @@ def test_a_signed_out_provider_says_it_has_no_limits_and_leaves_nothing_behind()
         return PodmanCommands().converse(with_throwaway(arguments), typed, seconds)
 
     node = LocalPodmanNode(Path(PODMAN), instance, commands=PodmanCommands(converse=converse))
-    claude = ClaudeProvider("claude")
-    request = LimitRequest("claude", IMAGE, claude.api_hosts, claude.limit_question())
+    request = LimitRequest(name, IMAGE, provider.api_hosts, provider.limit_question())
     try:
         assert node.ask_limits(request) == ()
     finally:
