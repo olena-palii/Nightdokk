@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 from nightdokk.adapters.github_checks import READ, RULES, ChecksAnswer, reading, required_checks
 from nightdokk.adapters.github_comments import (
     COMMENTS,
+    REOPEN,
     REPLY,
     RESOLVE,
     CommentsAnswer,
@@ -271,5 +272,6 @@ class GitHubCli:
             given = ("-f", f"query={REPLY}", "-f", f"thread={new.thread}", *body)
             self._api(is_stopped, "graphql", *given)
 
-    def resolve(self, thread: str, is_stopped: IsStopped) -> None:
-        self._api(is_stopped, "graphql", "-f", f"query={RESOLVE}", "-f", f"thread={thread}")
+    def set_resolved(self, thread: str, resolved: bool, is_stopped: IsStopped) -> None:
+        query = RESOLVE if resolved else REOPEN
+        self._api(is_stopped, "graphql", "-f", f"query={query}", "-f", f"thread={thread}")

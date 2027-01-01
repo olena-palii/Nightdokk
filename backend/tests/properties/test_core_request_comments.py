@@ -6,15 +6,16 @@ from hypothesis import strategies as st
 
 from demo.fakes import NOW
 from nightdokk.core.request_comments import (
+    AnswerStep,
     Conversation,
     NewAnswer,
     Said,
     ToldComment,
+    answer_step,
     answer_text,
     answered,
     are_settled,
     comments_remark,
-    may_resolve,
     open_comments,
 )
 
@@ -73,7 +74,10 @@ def test_an_answered_comment_never_comes_back(conversations: list[Conversation],
     assert answered(after) == {comment.id for comment in found}
     assert open_comments(after, ()) == ()
     for comment in found:
-        assert may_resolve(after, comment.id) == (comment.thread is not None)
+        step = AnswerStep.DONE if comment.thread is None else AnswerStep.RESOLVE
+        assert answer_step(after, comment.id, has_text=True) == step
+        assert answer_step(after, comment.id, has_text=False) == AnswerStep.DONE
+        assert answer_step(conversations, comment.id, has_text=True) == AnswerStep.WRITE
 
 
 @given(_conversations(), SAID)
@@ -81,12 +85,17 @@ def test_a_thread_with_a_newer_comment_is_not_resolved(
     conversations: list[Conversation], newer: Said
 ) -> None:
     for comment in open_comments(conversations, ()):
+        if comment.thread is None:
+            continue
         said = replace(newer, id="N", may_change=True, is_draft=False)
+        answered_first = _with_answer(conversations, comment.id, "done")
         longer = [
             replace(each, said=(*each.said, said)) if each.thread == comment.thread else each
-            for each in conversations
+            for each in answered_first
         ]
-        assert not may_resolve(longer, comment.id)
+        assert answer_step(longer, comment.id, has_text=True) == AnswerStep.DONE
+        closed = [replace(each, resolved=True) for each in longer]
+        assert answer_step(closed, comment.id, has_text=True) == AnswerStep.REOPEN
 
 
 @given(st.text(), st.text(alphabet="abc123", min_size=1))

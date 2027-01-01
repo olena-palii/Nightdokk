@@ -536,7 +536,7 @@ def test_a_comment_answered_without_a_commit_does_not_come_back(world: World) ->
     world.github.write("owner", "I do not agree")
     world.later(minutes=6)
     assert world.run().state == State.WAITING_INPUT
-    world.github.set_resolved("T1", resolved=False)
+    world.github.mark_resolved("T1", resolved=False)
     world.later(minutes=1)
     assert world.run().state == State.RUNNING
     told = world.node.launched[-1].command[-1]
@@ -613,3 +613,22 @@ def test_a_comment_written_while_the_agent_works_gets_its_own_answer(world: Worl
     world.later(minutes=1)
     assert [answer.comment for answer in world.github.answers] == ["C0", "C1"]
     assert world.github.conversations[0].resolved
+
+
+def test_a_comment_written_while_its_thread_is_resolved_is_not_lost(world: World) -> None:
+    _ready(world)
+    world.github.write("owner", "Why?")
+    world.later(minutes=6)
+    _answer(world, "Because")
+    world.work(None)
+
+    def write_once() -> None:
+        world.github.before_resolving = lambda: None
+        world.github.write("owner", "And one more thing")
+
+    world.github.before_resolving = write_once
+    world.settle()
+    world.later(minutes=1)
+    assert not world.github.conversations[0].resolved
+    world.later(minutes=6)
+    assert "And one more thing" in world.node.launched[-1].command[-1]

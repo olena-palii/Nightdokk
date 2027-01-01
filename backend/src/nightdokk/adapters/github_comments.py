@@ -36,6 +36,11 @@ mutation($thread: ID!) {
   resolveReviewThread(input: {threadId: $thread}) { thread { isResolved } }
 }
 """
+REOPEN = """
+mutation($thread: ID!) {
+  unresolveReviewThread(input: {threadId: $thread}) { thread { isResolved } }
+}
+"""
 _MAY_BE_TRUSTED = {"OWNER", "MEMBER", "COLLABORATOR"}
 
 
