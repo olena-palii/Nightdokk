@@ -76,7 +76,6 @@ CONTINUE_A_CUT_OFF_ANSWER = (
     f"or other command already happened. Then go on. {CONTINUE}"
 )
 SILENT = "No output after the connection was lost"
-NOT_HELD = "The connection to the provider has not held for one minute"
 
 
 class SessionService:
@@ -270,7 +269,7 @@ class SessionService:
         return self.executor.wait_for_connection(session_id, SILENT, while_running(still))
 
     def note_no_connection(self, expected: Session) -> None:
-        self.executor.note_no_connection(expected, NOT_HELD)
+        self.executor.note_no_connection(expected)
 
     def _resume(
         self, session: Session, prompt: str, may_start: Callable[[], bool] = lambda: True

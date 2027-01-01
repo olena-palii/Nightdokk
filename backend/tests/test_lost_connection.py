@@ -100,7 +100,7 @@ def test_a_brief_wake_at_night_starts_no_agent(
     watch = ConnectionWatch(connection, {"codex": FakeProvider()}, clock, lambda job: job())
     _lose(lifecycle)
     scheduler = LimitScheduler(service, clock)
-    for name in ("check", "check_now", "holds", "broke_since"):
+    for name in ("note_start", "check", "check_now", "holds", "broke_since"):
         monkeypatch.setattr(service.host.connections, name, getattr(watch, name))
     checks = KeepChecking(service, service.host.connections)
     for _ in range(10):
@@ -387,6 +387,43 @@ def test_a_usage_limit_names_the_connection_until_it_has_held(lifecycle: Lifecyc
     LimitScheduler(service, clock).tick()
     assert _state(lifecycle) is SessionState.PAUSED_LIMIT
     assert _problem(lifecycle) == "no_connection"
+
+
+@pytest.mark.parametrize("closes", [None, "accept_cancel", "accept_archive"])
+def test_a_usage_limit_names_the_connection_when_the_last_look_refuses(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, closes: str | None
+) -> None:
+    service, session, execution, clock, _ = lifecycle
+    service.start(session, "hello")
+    _read(lifecycle, "id", "quota")
+    connections = _connections(service)
+    clock.offset = timedelta(minutes=6)
+
+    def lose(_: str) -> bool:
+        connections.steady = False
+        if closes is not None:
+            getattr(service.executor, closes)(session.id)
+        return True
+
+    monkeypatch.setattr(connections, "check_now", lose)
+    LimitScheduler(service, clock).tick()
+    assert service.get_session(session.id).is_closing is (closes is not None)
+    assert _problem(lifecycle) == ("no_connection" if closes is None else None)
+    assert len(execution.launched) == 1
+
+
+def test_the_clocks_are_noted_right_before_each_start(lifecycle: Lifecycle) -> None:
+    service, session, _, clock, _ = lifecycle
+    connections = _connections(service)
+    service.start(session, "hello")
+    assert connections.started == ["codex"]
+    _read(lifecycle, "id", "lost")
+    connections.steady = False
+    LimitScheduler(service, clock).tick()
+    assert connections.started == ["codex"]
+    connections.steady = True
+    LimitScheduler(service, clock).tick()
+    assert connections.started == ["codex", "codex"]
 
 
 def test_a_waiting_session_survives_a_restart_of_nightdokk(

@@ -13,6 +13,7 @@ PROTECTS = {
     Rule.MINUTE: design.HELD,
     Rule.LIMIT_TOO: design.HELD,
     Rule.UNWATCHED: design.HELD,
+    Rule.NOTE_START: design.NO_FAILURE,
     Rule.KEEP_CHECKING: design.WAITS,
     Rule.HOLDS_AT_START: design.HELD,
     Rule.ANSWERED: design.HELD,

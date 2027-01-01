@@ -64,7 +64,7 @@ def test_a_check_right_now_does_not_wait_for_the_next_one(watched: Watched) -> N
     watched.connection.up = False
     assert watched.watch.check_now("codex")
     assert not watched.watch.holds("codex")
-    assert watched.watch.broke_since("codex", watched.clock.now())
+    assert watched.watch.broke_since("codex", watched.clock.now() - SECOND)
 
 
 def test_a_failed_check_starts_the_minute_again(watched: Watched) -> None:
@@ -116,6 +116,48 @@ def test_checks_that_were_missed_start_the_minute_again(watched: Watched) -> Non
     assert not watched.watch.holds("codex")
     watched.pass_time(59)
     assert not watched.watch.holds("codex")
+
+
+@pytest.mark.parametrize("seconds", [2, 15, 24, 40])
+@pytest.mark.parametrize("idle", [0, 3600])
+def test_a_sleep_between_the_start_of_an_agent_and_the_first_check_is_a_break(
+    watched: Watched, seconds: int, idle: int
+) -> None:
+    if idle:
+        watched.pass_time(91)
+        watched.clock.offset += idle * SECOND
+    watched.watch.note_start("codex")
+    last_output = watched.clock.now()
+    watched.clock.sleep(seconds * SECOND)
+    watched.pass_time(91)
+    assert watched.watch.broke_since("codex", last_output)
+
+
+@pytest.mark.parametrize("idle", [0, 3600])
+def test_a_first_check_right_after_the_start_is_no_break(watched: Watched, idle: int) -> None:
+    if idle:
+        watched.pass_time(91)
+        watched.clock.offset += idle * SECOND
+    watched.watch.note_start("codex")
+    last_output = watched.clock.now()
+    assert not watched.watch.holds("codex")
+    watched.pass_time(91)
+    assert not watched.watch.broke_since("codex", last_output)
+
+
+def test_a_start_hides_no_break_from_an_agent_that_already_runs(watched: Watched) -> None:
+    watched.pass_time(91)
+    last_output = watched.clock.now()
+    watched.clock.sleep(15 * SECOND)
+    watched.watch.note_start("codex")
+    watched.pass_time(91)
+    assert watched.watch.broke_since("codex", last_output)
+
+
+def test_a_start_between_two_checks_keeps_the_minute(watched: Watched) -> None:
+    watched.pass_time(91)
+    watched.watch.note_start("codex")
+    assert watched.watch.holds("codex")
 
 
 def test_slow_answers_do_not_start_the_minute_again(watched: Watched) -> None:

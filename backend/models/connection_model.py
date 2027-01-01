@@ -28,6 +28,7 @@ class Rule(StrEnum):
     MINUTE = "the connection has to hold for one minute"
     LIMIT_TOO = "a pause for a usage limit waits for the connection too"
     UNWATCHED = "time that nobody watched counts as a break, such as a sleep of any length"
+    NOTE_START = "the first check after a start is compared with the clocks at the start"
     KEEP_CHECKING = "the connection is checked while a session waits, not only while one runs"
     HOLDS_AT_START = "a resume looks at the connection again right before the agent starts"
     ANSWERED = "a resume waits for the answer of a check that is under way"
@@ -43,7 +44,8 @@ class State(NamedTuple):
     session: str = "running"
     up: bool = True
     clean: int = MINUTE
-    since: int = MINUTE
+    since: int = NEVER
+    compared: bool = False
     asked: str = ""
     has_asked: bool = False
     unwatched: bool = False
@@ -118,14 +120,15 @@ class Model:
         yield Step("a check fails" if s.asked == "down" else "a check succeeds", answered)
 
     def _answered(self, s: State, answer: str) -> State:
-        answered = s._replace(asked="", unwatched=False)
+        answered = s._replace(asked="", unwatched=False, compared=True)
         running = s.session == "running"
         if answer == "down":
             down = answered._replace(since=NEVER, clean=0)
             if running:
                 down = down._replace(was_cut=True, saw_break=True)
             return down
-        unwatched = s.unwatched and self.has(Rule.UNWATCHED)
+        known = s.compared or self.has(Rule.NOTE_START)
+        unwatched = s.unwatched and known and self.has(Rule.UNWATCHED)
         if unwatched and running:
             answered = answered._replace(saw_break=True)
         since = 0 if unwatched or s.since == NEVER else s.since
@@ -231,7 +234,7 @@ class Model:
     def restarts(self, s: State) -> Iterator[Step]:
         if s.faults:
             fresh = s._replace(faults=s.faults - 1, since=NEVER, asked="")
-            fresh = fresh._replace(has_asked=False, resume="", unwatched=True)
+            fresh = fresh._replace(has_asked=False, resume="", unwatched=True, compared=True)
             yield Step("Nightdokk restarts", fresh, optional=True)
 
     def steps(self, s: State) -> Iterator[Step]:

@@ -71,6 +71,7 @@ class FakeConnections:
         self.broke_at: datetime | None = None
         self.checked: set[str] = set()
         self.looked: list[str] = []
+        self.started: list[str] = []
         self.checking = False
 
     def check(self, names: Collection[str]) -> None:
@@ -78,6 +79,9 @@ class FakeConnections:
 
     def holds(self, name: str) -> bool:
         return self.steady and not self.down
+
+    def note_start(self, name: str) -> None:
+        self.started.append(name)
 
     def check_now(self, name: str) -> bool:
         if not self.checking:

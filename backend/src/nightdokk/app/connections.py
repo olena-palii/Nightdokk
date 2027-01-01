@@ -22,12 +22,8 @@ class _Moment:
     awake_seconds: float
 
 
-def _awake(before: _Moment, now: _Moment) -> timedelta:
-    return timedelta(seconds=now.awake_seconds - before.awake_seconds)
-
-
 def _was_watched(before: _Moment, now: _Moment) -> bool:
-    awake = _awake(before, now)
+    awake = timedelta(seconds=now.awake_seconds - before.awake_seconds)
     return awake < _MISSED_CHECK and now.time - before.time - awake < _ASLEEP
 
 
@@ -36,7 +32,6 @@ class _Seen:
     checked: _Moment
     holds_since: datetime | None
     broke_at: datetime | None
-    unwatched: bool = False
 
 
 def _after_answer(before: _Seen | None, reached: bool, now: _Moment) -> _Seen:
@@ -44,8 +39,7 @@ def _after_answer(before: _Seen | None, reached: bool, now: _Moment) -> _Seen:
         return _Seen(now, None, now.time)
     if before is not None and _was_watched(before.checked, now):
         return replace(before, checked=now, holds_since=before.holds_since or now.time)
-    missed = before is None or _awake(before.checked, now) >= _MISSED_CHECK
-    return _Seen(now, now.time, now.time, unwatched=missed)
+    return _Seen(now, now.time, now.time)
 
 
 class ConnectionWatch:
@@ -64,6 +58,14 @@ class ConnectionWatch:
         self._seen: dict[str, _Seen] = {}
         self._asked_at: dict[str, datetime] = {}
         self._under_way: set[str] = set()
+
+    def note_start(self, name: str) -> None:
+        with self._lock:
+            seen, now = self._seen.get(name), self._moment()
+            if seen is None:
+                self._seen[name] = _Seen(now, None, None)
+            elif not _was_watched(seen.checked, now):
+                self._seen[name] = _Seen(now, None, now.time)
 
     def check(self, names: Collection[str]) -> None:
         now = self._clock.now()
@@ -113,6 +115,4 @@ class ConnectionWatch:
 
     def broke_since(self, name: str, moment: datetime) -> bool:
         seen = self._seen.get(name)
-        if seen is None or seen.broke_at is None:
-            return False
-        return seen.broke_at - moment >= (_MISSED_CHECK if seen.unwatched else timedelta())
+        return seen is not None and seen.broke_at is not None and seen.broke_at > moment

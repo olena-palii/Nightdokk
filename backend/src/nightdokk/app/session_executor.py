@@ -25,6 +25,8 @@ from nightdokk.core.state_machine import SessionState
 
 _logger = logging.getLogger(__name__)
 
+NOT_HELD = "The connection to the provider has not held for one minute"
+
 type Still = Callable[[Session], bool]
 
 
@@ -34,6 +36,7 @@ class SessionExecutor:
         self._actions = repositories.actions
         self._execution = host.execution
         self._clock = host.clock
+        self._connections = host.connections
         self._turns = host.turns
         self.containers = SessionContainers(repositories, host.execution, host.clock)
         self.states = SessionStates(repositories, host.clock)
@@ -54,6 +57,7 @@ class SessionExecutor:
             try:
                 new = self._execution.start_container(self._guarded(session, spec))
             except StartRefusedError:
+                self._name_the_connection(session)
                 return self.sessions.get_session(session.id)
             clean = session.recovery.validated_copy(failed_resumes=0, problem=None)
             started = session.validated_copy(container_id=new, recovery=clean, stream_line_offset=0)
@@ -69,7 +73,10 @@ class SessionExecutor:
                 return False
             current = self.sessions.get_session(session.id)
             refuses = current.is_closing or current.archived_at is not None
-            return not refuses and current.state == session.state
+            if refuses or current.state != session.state:
+                return False
+            self._connections.note_start(session.provider)
+            return True
 
         return replace(spec, may_start=may_start)
 
@@ -225,19 +232,24 @@ class SessionExecutor:
             if free:
                 self._save_ending(expected.id, still, hold)
 
-    def note_no_connection(self, expected: Session, error: str) -> None:
+    def _name_the_connection(self, expected: Session) -> None:
         def still(session: Session) -> bool:
+            problem = session.recovery.problem
+            named = problem is not None and problem.kind == "no_connection"
             same = session.container_id == expected.container_id
-            return same and session.state == expected.state and not session.is_closing
+            return same and session.state == expected.state and not named
 
         def note(session: Session) -> Session:
-            session = recovery.without_connection(session, error)
+            session = recovery.without_connection(session, NOT_HELD)
             self.sessions.update_session(session)
             return session
 
+        self._save_ending(expected.id, still, note)
+
+    def note_no_connection(self, expected: Session) -> None:
         with self._turns.turn_if_free(expected.id) as free:
             if free:
-                self._save_ending(expected.id, still, note)
+                self._name_the_connection(expected)
 
     def change_containers(self, session_id: UUID, change: Callable[[Session], None]) -> None:
         with self._turns.turn_if_free(session_id) as free:
