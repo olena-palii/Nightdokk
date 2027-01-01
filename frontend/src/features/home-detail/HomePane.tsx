@@ -24,7 +24,7 @@ export interface PaneSize {
 
 export interface HomePaneProps {
   title: ReactNode;
-  note?: string;
+  note?: ReactNode;
   kind: string;
   link?: { label: string; to: PrototypeRoute };
   size?: PaneSize;

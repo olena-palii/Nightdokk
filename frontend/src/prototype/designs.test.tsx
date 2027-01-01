@@ -97,8 +97,9 @@ describe('the list of designs', () => {
     expect(row('design-28').getByText('6 changes').parentElement).toHaveAttribute('data-tone', 'attention');
     expect(row('design-28').getByText('6 changes since your approval')).toBeInTheDocument();
     expect(row('design-31').getByText('1 change').parentElement).toHaveAttribute('data-tone', 'quiet');
-    expect(row('design-34').getByText('To approve')).toBeVisible();
-    expect(row('design-38').queryByText(/change|approve/)).not.toBeInTheDocument();
+    expect(row('design-34').getByText('2 questions')).toBeVisible();
+    expect(row('design-38').getByText('To approve')).toBeVisible();
+    expect(row('design-37').queryByText(/change|approve|question/)).not.toBeInTheDocument();
   });
 
   it('keeps the tab while the user looks at a design and comes back', async () => {
@@ -187,10 +188,10 @@ const titles = () => screen.getAllByRole('heading', { level: 2 }).map((title) =>
 
 it('reads as one document that ends with the criteria, and shows the plan on its own tab', () => {
   open('#/designs/design-34');
-  expect(titles()).toEqual(['Not approved yet', 'Goal', 'Design', 'Guarantees', 'Out of scope', 'Accepted limits', 'Acceptance criteria']);
+  expect(titles()).toEqual(['Goal', 'Design', 'Guarantees', 'Out of scope', 'Accepted limits', 'Acceptance criteria']);
   expect(within(region('Design')).getByRole('slider', { name: 'Folders, before and after' })).toBeVisible();
   openTab(/^Plan$/);
-  expect(titles()).toEqual(['Not approved yet', 'In progress', 'Can start', 'Done']);
+  expect(titles()).toEqual(['In progress', 'Can start', 'Done']);
   expect(within(region('Can start')).getByRole('row', { name: /ND-27/ })).toBeVisible();
   expect(screen.queryByRole('article', { name: 'Text of the design' })).not.toBeInTheDocument();
 });
@@ -564,7 +565,7 @@ describe('the status of a design', () => {
 
   it('becomes In progress when a task of its story starts, without the approval', () => {
     open('#/designs/design-34');
-    expect(heading('Not approved yet', 2)).toBeVisible();
+    expect(screen.getByRole('tab', { name: /^Questions/ })).toBeVisible();
     fireEvent.click(screen.getByRole('link', { name: /^ND-25/ }));
     fireEvent.click(screen.getByRole('link', { name: /Audit container mount exclusions/ }));
     chooseValue(screen.getByRole('combobox', { name: /^Status of Audit/ }), 'doing');

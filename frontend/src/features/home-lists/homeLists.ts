@@ -17,6 +17,7 @@ export interface NeedsYouItem {
   title: string;
   manager: Manager;
   target: HomeTarget;
+  asked?: { count: number; by: readonly Manager[] };
 }
 
 export interface HomeTask {
