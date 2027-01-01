@@ -8,6 +8,7 @@ from nightdokk.core.models import (
     OrchestratorRun,
     Session,
 )
+from nightdokk.core.run_returns import RunReturn
 from nightdokk.core.run_stages import RunFacts
 
 FACTS = """
@@ -110,6 +111,23 @@ class SqliteOrchestratorRepository:
         with self._database.connect() as conn:
             row = conn.execute(FACTS, {"ids": json.dumps([str(run_id)])}).fetchone()
         return RunFacts(head=None) if row is None else head_facts(row)
+
+    def count_returns(self, run_id: UUID) -> int:
+        with self._database.connect() as conn:
+            row = conn.execute(
+                "SELECT count(*) FROM run_returns WHERE run_id = ?", (str(run_id),)
+            ).fetchone()
+        return int(row[0])
+
+    def add_return(self, returned: RunReturn) -> None:
+        with self._database.write() as conn:
+            conn.execute(
+                """INSERT INTO run_returns
+                   (run_id, number, source, commit_sha, report, session_id, created_at)
+                   VALUES (:run_id, :number, :source, :commit_sha, :report, :session_id,
+                           :created_at)""",
+                returned.model_dump(mode="json"),
+            )
 
     def record_head(self, run_id: UUID, commit: str, *, handed_over: bool) -> None:
         values = {"run_id": str(run_id), "commit": commit, "handed_over": int(handed_over)}
