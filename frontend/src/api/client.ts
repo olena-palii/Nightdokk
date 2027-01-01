@@ -62,6 +62,20 @@ function tagAnalytics(tags?: string[]): Promise<Get<'/api/analytics/tags'>> {
   return request<Get<'/api/analytics/tags'>>(tags === undefined ? path : `${path}?${new URLSearchParams({ tags: tags.join(',') })}`);
 }
 
+const RUNS_ON_A_PAGE = 500;
+
+async function sessionRuns(signal: AbortSignal): Promise<Get<'/api/runs'>> {
+  const all: Get<'/api/runs'> = [];
+  let before = '';
+  for (;;) {
+    const page = await request<Get<'/api/runs'>>(`/api/runs?kind=session&limit=${String(RUNS_ON_A_PAGE)}${before}`, { signal });
+    all.push(...page);
+    const last = page.at(-1);
+    if (last === undefined || page.length < RUNS_ON_A_PAGE) return all;
+    before = `&before=${encodeURIComponent(last.id)}`;
+  }
+}
+
 export const api = {
   tagAnalytics,
   health: () => request<Get<'/api/health'>>('/api/health'),
@@ -91,7 +105,7 @@ export const api = {
   disconnectThisDevice: () =>
     request<Delete<'/api/remote-access/devices/current'>>('/api/remote-access/devices/current', { method: 'DELETE' }),
   runs: (signal: AbortSignal) => request<Get<'/api/runs'>>('/api/runs?kind=workflow&limit=500', { signal }),
-  sessionRuns: (signal: AbortSignal) => request<Get<'/api/runs'>>('/api/runs?kind=session&limit=500', { signal }),
+  sessionRuns,
   allSessions: (signal: AbortSignal) => request<Get<'/api/sessions'>>('/api/sessions', { signal }),
   run: (id: string, signal: AbortSignal) => request<Get<'/api/runs/{run_id}'>>(`/api/runs/${encodeURIComponent(id)}`, { signal }),
   startRun: (task: string, tags: readonly string[]) =>

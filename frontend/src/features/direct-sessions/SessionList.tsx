@@ -1,5 +1,5 @@
 import { listedSignal, localDay, shortId } from '@/domain/listedRuns';
-import { archiveDay, sessionStatus, type ListedSession } from '@/domain/listedSessions';
+import { archiveDay, sessionStatus, showsFailure, type ListedSession } from '@/domain/listedSessions';
 import type { SessionTab } from '@/domain/route';
 import { RowTitle } from '@/features/row-list/RowTitle';
 import { RowLink } from '@/features/row-parts/RowLink';
@@ -39,7 +39,7 @@ export function SessionList({ sessions, tab, selectedId, onSelect, onOpenRun }: 
             )}
           </div>
         ),
-        status: (session) => <StatusText {...sessionStatus(session)} failed={session.state === 'failed'} />,
+        status: (session) => <StatusText {...sessionStatus(session)} failed={showsFailure(session)} />,
         time: (session) => <TimeCell work={session} now={now} />,
       }}
       days={tab === 'archived' ? { dayOf: archiveDay, today: localDay(new Date(now)) } : undefined}

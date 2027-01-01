@@ -61,9 +61,11 @@ export function sessionStatus(session: ListedSession): ListedStatus {
   return (isOpen(session) ? openStatus(session) : null) ?? { lead: null, text: error ?? STATE_LABEL[state] };
 }
 
+export const showsFailure = (session: ListedSession) => session.state === 'failed' && !(isOpen(session) && session.archiving);
+
 export function sessionTrouble(session: ListedSession): RunTrouble | null {
   const { lead, text } = sessionStatus(session);
-  if (session.state === 'failed') return { tone: 'danger', text };
+  if (showsFailure(session)) return { tone: 'danger', text };
   if (!isOpen(session)) return null;
   if (session.archiving || shownState(session) === 'paused_limit')
     return { tone: 'quiet', text: lead === null ? text : `${text}. ${lead}` };

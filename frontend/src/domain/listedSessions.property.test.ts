@@ -7,6 +7,7 @@ import {
   sessionsOnTab,
   sessionStatus,
   sessionTrouble,
+  showsFailure,
   type ListedSession,
 } from './listedSessions';
 import { STATE_LABEL, type ListedState } from './orchestratorRuns';
@@ -70,6 +71,16 @@ it('always says something, and asks nothing of you once a session is archived', 
         expect(sessionStatus(item).lead).toBeNull();
         expect(sessionTrouble(item) !== null).toBe(item.state === 'failed');
       }
+    }),
+  );
+});
+
+it('shows a failure except while the session is being archived', () => {
+  fc.assert(
+    fc.property(session, (item) => {
+      const notice = item.archiving && item.archived_at === null;
+      expect(showsFailure(item)).toBe(item.state === 'failed' && !notice);
+      expect(sessionTrouble(item)?.tone === 'danger').toBe(showsFailure(item));
     }),
   );
 });
