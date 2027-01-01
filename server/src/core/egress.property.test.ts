@@ -19,7 +19,7 @@ it('any remote gives a lowercase host or none', () => {
   fc.assert(
     fc.property(anyRemote, (url) => {
       const host = remoteHost(url);
-      if (host !== null) expect([host, host.includes('/')]).toEqual([host.toLowerCase(), false]);
+      if (host !== null) expect([host, host === '', host.includes('/')]).toEqual([host.toLowerCase(), false, false]);
     }),
   );
 });
