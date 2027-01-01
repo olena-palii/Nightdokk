@@ -21,6 +21,12 @@ class MentionRefused:
 type ReturnReason = ChecksFailed | MentionRefused
 
 
+@dataclass(frozen=True)
+class TakenOver:
+    session: Session
+    new_agent: bool
+
+
 class RunReturn(DomainModel):
     run_id: UUID
     number: int = Field(ge=1)
@@ -28,6 +34,7 @@ class RunReturn(DomainModel):
     commit_sha: CommitSha | None = None
     report: str | None = None
     session_id: UUID
+    new_agent: bool
     created_at: AwareDatetime
 
 
@@ -49,8 +56,9 @@ def in_one_line(returned: RunReturn) -> str:
 
 
 def run_return(
-    reason: ReturnReason, number: int, session: Session, now: AwareDatetime
+    reason: ReturnReason, number: int, taken: TakenOver, now: AwareDatetime
 ) -> RunReturn:
+    session = taken.session
     if session.orchestrator is None:
         raise ValueError("Only the session of a run can take its work back")
     return RunReturn(
@@ -60,5 +68,6 @@ def run_return(
         commit_sha=reason.commit if isinstance(reason, ChecksFailed) else None,
         report=reason.report if isinstance(reason, MentionRefused) else None,
         session_id=session.id,
+        new_agent=taken.new_agent,
         created_at=now,
     )

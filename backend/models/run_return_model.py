@@ -15,6 +15,7 @@ class Protection(StrEnum):
     FORGETS_THE_RESULT = "the old result is removed when the session works again"
     LOOKS_AGAIN = "the fetch looks again whether the session is still over"
     REPLACES_ONCE = "a new agent starts only for the session that took the last return"
+    REMEMBERS_THE_NEW_AGENT = "a return remembers that a new agent already took it over"
     COUNTS_NO_REPLACEMENT = "a new agent in place of a lost one is no new return"
 
 
@@ -26,14 +27,16 @@ class State(NamedTuple):
     is_fetched: bool = False
     verdict: str = "none"
     is_lost: bool = False
+    is_silent: bool = False
     took_the_return: bool = False
     finished_rounds: int = 0
     returns: int = 0
-    replacements: int = 0
+    new_agents: int = 0
     tick: str = "idle"
     fetcher: str = "idle"
     was_stopped_by_a_fetch: bool = False
     losses: int = 0
+    silences: int = 0
     save_failures: int = 0
     start_failures: int = 0
     restarts: int = 0
@@ -75,6 +78,9 @@ class Model:
         done = s._replace(works=False)
         finished = done._replace(session="completed", finished_rounds=s.finished_rounds + 1)
         yield Step("the agent finishes its round", finished)
+        if s.silences:
+            silent = finished._replace(is_silent=True, silences=s.silences - 1)
+            yield Step("it finishes, and its provider never reported a conversation", silent)
         yield Step("the agent fails", done._replace(session="failed"))
         if s.losses:
             lost = done._replace(session="failed", is_lost=True, losses=s.losses - 1)
@@ -121,7 +127,12 @@ class Model:
         if s.tick == "count":
             returns = s.returns + (not self.has(Protection.COUNTS_TOGETHER))
             yield Step("the move begins", s._replace(tick="start", returns=returns))
-        if s.tick == "start":
+        if s.tick == "start" and s.is_silent:
+            returns = s.returns + self.has(Protection.COUNTS_TOGETHER)
+            forgets = not self.has(Protection.REMEMBERS_THE_NEW_AGENT)
+            taken = _with_a_new_agent(s)._replace(returns=returns, took_the_return=forgets)
+            yield Step("the new session is saved with the return", taken)
+        elif s.tick == "start":
             strays = 0 if self.has(Protection.STOPS_OTHERS) else s.strays
             started = s._replace(strays=strays + 1, tick="save")
             yield Step("a container starts", started)
@@ -153,22 +164,26 @@ class Model:
     def _replaces(self, s: State) -> Iterator[Step]:
         if s.tick == "replace":
             counted = not self.has(Protection.COUNTS_NO_REPLACEMENT)
-            created = s._replace(
-                session="provisioning",
-                is_fetched=False,
-                verdict="none",
-                is_lost=False,
-                took_the_return=False,
-                replacements=s.replacements + 1,
-                returns=s.returns + counted,
-                tick="start the new agent",
-            )
+            created = _with_a_new_agent(s)._replace(returns=s.returns + counted)
             yield Step("the new session is saved", created)
         if s.tick == "start the new agent":
             yield Step("its container starts", s._replace(strays=s.strays + 1, tick="save it"))
         if s.tick == "save it":
             saved = s._replace(session="running", works=True, strays=s.strays - 1, tick="idle")
             yield Step("the new agent works", saved)
+
+
+def _with_a_new_agent(s: State) -> State:
+    return s._replace(
+        session="provisioning",
+        is_fetched=False,
+        verdict="none",
+        is_lost=False,
+        is_silent=False,
+        took_the_return=False,
+        new_agents=s.new_agents + 1,
+        tick="start the new agent",
+    )
 
 
 def _waits_for_a_fetch(s: State) -> bool:
@@ -182,8 +197,8 @@ def broken_guarantees(s: State) -> Iterator[str]:
         yield "a return is counted that no finished round caused"
     if s.was_stopped_by_a_fetch:
         yield "a fetch of the last round stopped the agent of this one"
-    if s.replacements > s.returns:
-        yield "a lost conversation starts new agents without a limit"
+    if s.new_agents > s.returns:
+        yield "one return starts two new agents"
     if s.run in OVER and (s.works or s.strays):
         yield "an agent works for a run that is over"
 

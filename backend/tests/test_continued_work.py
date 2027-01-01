@@ -210,6 +210,27 @@ def test_a_new_agent_takes_over_a_lost_conversation_once_and_counts_no_round(red
     assert len(_sessions(direct)) == 2
 
 
+def test_a_new_agent_that_took_a_return_over_is_not_replaced(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session]
+) -> None:
+    execution, database = LoggingNode(), stored_session[0]
+    direct = start_direct_run(lifecycle[0], stored_session, execution)
+    silent = direct, execution, database
+    git(execution.launched[0].workspace, "commit", "--allow-empty", "-m", "broken")
+    _say(silent, "done")
+    direct.runner.tick()
+    with database.write() as conn:
+        conn.execute("UPDATE run_commits SET checks_passed = 0")
+    direct.runner.tick()
+    assert _returns(direct) == [(1, _sessions(direct)[1].id)]
+
+    _say(silent, "id", "forgotten")
+    direct.runner.tick()
+
+    assert _state(direct) == OrchestratorRunState.FAILED
+    assert len(_sessions(direct)) == 2
+
+
 def test_a_new_agent_also_reads_why_the_work_came_back_before(red: Loop) -> None:
     direct, execution, _ = red
     direct.runner.tick()

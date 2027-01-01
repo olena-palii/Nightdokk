@@ -54,6 +54,7 @@ from nightdokk.core.run_returns import (
     ChecksFailed,
     ReturnReason,
     RunReturn,
+    TakenOver,
     in_one_line,
     reason_of,
     run_return,
@@ -102,8 +103,10 @@ class _WorkStart:
 
 
 def _lost_remark(last: Session, returns: Sequence[RunReturn]) -> ReturnReason | None:
-    took_it = bool(returns) and returns[-1].session_id == last.id
-    return reason_of(returns[-1]) if took_it and last.recovery.conversation_lost else None
+    if not returns or not last.recovery.conversation_lost:
+        return None
+    continued = returns[-1].session_id == last.id and not returns[-1].new_agent
+    return reason_of(returns[-1]) if continued else None
 
 
 class OrchestratorRunner:
@@ -417,15 +420,15 @@ class OrchestratorRunner:
         log = None if commit is None else self._hooks.check_log(run.id, commit)
         return checks_remark(commit, log)
 
-    def _save_return(self, run: OrchestratorRun, reason: ReturnReason, session: Session) -> None:
-        number = len(self._runs.list_returns(run.id)) + 1
-        self._runs.add_return(run_return(reason, number, session, self._clock.now()))
+    def _save_return(self, run: OrchestratorRun, reason: ReturnReason, taken: TakenOver) -> None:
+        number, now = len(self._runs.list_returns(run.id)) + 1, self._clock.now()
+        self._runs.add_return(run_return(reason, number, taken, now))
 
     def _continue_work(
         self, run: OrchestratorRun, reason: ReturnReason, session: Session
     ) -> OrchestratorRun:
         step_id = run.current_step_id or WORK_STEP
-        save = partial(self._save_return, run, reason, session)
+        save = partial(self._save_return, run, reason, TakenOver(session, new_agent=False))
         with self._sessions.starts.starting():
             try:
                 self._sessions.continue_work(session, self._remark(run, reason), save)
@@ -449,7 +452,7 @@ class OrchestratorRunner:
 
         def save_return(session: Session) -> None:
             if move.is_return:
-                self._save_return(run, move.reason, session)
+                self._save_return(run, move.reason, TakenOver(session, new_agent=True))
 
         source = SharedWorkspace(stage, save_return)
         start = _WorkStart(prompt, str(workspace), source, previous.needs_graphics)

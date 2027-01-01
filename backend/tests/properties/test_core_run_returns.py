@@ -10,6 +10,7 @@ from nightdokk.core.run_returns import (
     ChecksFailed,
     MentionRefused,
     ReturnReason,
+    TakenOver,
     in_one_line,
     reason_of,
     run_return,
@@ -42,13 +43,16 @@ def _session(link: OrchestratorLink | None) -> Session:
     )
 
 
-@given(REASONS, st.integers(min_value=1))
-def test_a_return_keeps_its_source_and_what_was_wrong(reason: ReturnReason, number: int) -> None:
+@given(REASONS, st.integers(min_value=1), st.booleans())
+def test_a_return_keeps_its_source_and_what_was_wrong(
+    reason: ReturnReason, number: int, new_agent: bool
+) -> None:
     session = _session(OrchestratorLink(run_id=RUN, step_id="implement"))
 
-    saved = run_return(reason, number, session, NOW)
+    saved = run_return(reason, number, TakenOver(session, new_agent), NOW)
 
     assert (saved.run_id, saved.number, saved.session_id) == (RUN, number, session.id)
+    assert saved.new_agent == new_agent
     assert reason_of(saved) == reason
     if isinstance(reason, ChecksFailed):
         assert (saved.source, saved.commit_sha, saved.report) == ("checks", reason.commit, None)
@@ -62,8 +66,9 @@ def test_an_earlier_return_is_named_in_one_line_without_its_report(
     commit: str | None, report: str
 ) -> None:
     session = _session(OrchestratorLink(run_id=RUN, step_id="implement"))
-    red = in_one_line(run_return(ChecksFailed(commit), 1, session, NOW))
-    refused = in_one_line(run_return(MentionRefused(report), 1, session, NOW))
+    taken = TakenOver(session, new_agent=False)
+    red = in_one_line(run_return(ChecksFailed(commit), 1, taken, NOW))
+    refused = in_one_line(run_return(MentionRefused(report), 1, taken, NOW))
 
     assert "checks" in red
     assert commit is None or commit in red
@@ -74,4 +79,4 @@ def test_an_earlier_return_is_named_in_one_line_without_its_report(
 @given(REASONS)
 def test_a_session_of_no_run_cannot_take_work_back(reason: ReturnReason) -> None:
     with pytest.raises(ValueError, match="Only the session of a run"):
-        run_return(reason, 1, _session(None), NOW)
+        run_return(reason, 1, TakenOver(_session(None), new_agent=True), NOW)

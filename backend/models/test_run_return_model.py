@@ -2,13 +2,14 @@ import pytest
 
 from run_return_model import Model, Protection, State, explore
 
-EVERY_FAILURE = State(losses=3, save_failures=1, start_failures=1, restarts=2)
+EVERY_FAILURE = State(losses=3, silences=1, save_failures=1, start_failures=1, restarts=2)
 BROKEN_WITHOUT = {
     Protection.COUNTS_TOGETHER: "a return is counted that no finished round caused",
     Protection.STOPS_OTHERS: "two work agents of a run work at the same time",
     Protection.FORGETS_THE_RESULT: "a return is counted that no finished round caused",
     Protection.LOOKS_AGAIN: "a fetch of the last round stopped the agent of this one",
-    Protection.REPLACES_ONCE: "a lost conversation starts new agents without a limit",
+    Protection.REPLACES_ONCE: "one return starts two new agents",
+    Protection.REMEMBERS_THE_NEW_AGENT: "one return starts two new agents",
     Protection.COUNTS_NO_REPLACEMENT: "a return is counted that no finished round caused",
 }
 
