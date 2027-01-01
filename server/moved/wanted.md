@@ -43,10 +43,10 @@ The length of a text is not a difference: an emoji counts as one character in bo
 
 ## HTTP
 
-- **Wrong input** is answered with 422 and a list with `type`, `loc`, `msg` and `input`, as in Python, but `type` and `msg` come from Zod. Only one part of the request is named (query, then path, then body), because the library stops at the first wrong one. The pages show only `msg`.
-- **A body that is not JSON** gets 400, and a JSON body sent as another type gets 415. Python answers 422 for both. The pages and the commands in the README send JSON as JSON.
+- **Wrong input** is answered with 422 and a list with `type`, `loc`, `msg` and `input`, as in Python, but `type` and `msg` come from Zod, and there is no `ctx`. Only one part of the request is named (query, then path, then body), because the library stops at the first wrong one. The pages show only `msg`.
+- **A body that is not JSON** gets 400, and a JSON body sent as another type gets 415. Python answers 422 for both. Invalid UTF-8 in a JSON body gets 400 in both, and is never replaced by `�`. The pages and the commands in the README send JSON as JSON.
 - **A form that ends in the middle** gets 400. Python takes the fields that arrived whole and drops the rest, so an upload could be missing without an error.
-- **A wrong method on a known path** gets 404 instead of 405, and a path with a slash at its end gets 404 instead of a redirect. The pages use neither.
+- **A wrong method on a known path** gets 404 instead of 405, and a path with a slash at its end gets 404 instead of a redirect. `HEAD` on the path of a `GET` gets 200 instead of 405. The pages use none of them.
 
 ## Several computers
 
