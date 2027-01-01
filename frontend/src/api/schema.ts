@@ -762,6 +762,10 @@ export interface components {
       status: string;
       version: string;
     };
+    HeldReason: {
+      hold: components['schemas']['QueueHold'];
+      kind: 'held';
+    };
     InputRequestedPayload: {
       prompt: string;
     };
@@ -1179,6 +1183,7 @@ export interface components {
             | components['schemas']['RoundsExhaustedReason']
             | components['schemas']['ProfileUnreadableReason']
             | components['schemas']['CancellingReason']
+            | components['schemas']['HeldReason']
             | components['schemas']['UsageLimitReason']
             | components['schemas']['NodeUnavailableReason']
             | components['schemas']['NoConnectionReason']

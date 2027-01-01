@@ -1,6 +1,6 @@
 # Using up the limit of Claude and Codex
 
-Status: approved by the owner on 1 January 2027. Built for Claude.
+Status: approved by the owner on 1 January 2027. Built.
 
 ## Goal
 
@@ -55,11 +55,15 @@ The queue and the paused sessions already ask one function whether an agent may 
 
 ### A used-up limit
 
-This worked before. The session waits until one minute after the reset and then continues its conversation, and queued runs of the provider wait too.
+For Claude this worked before. The session waits until one minute after the reset and then continues its conversation, and queued runs of the provider wait too.
+
+- **Codex** says "You've hit your usage limit" without an exact reset. Before, that failed the run. Now Nightdokk asks Codex for its limits at once and waits for the reset it names. Until the reset is known, the session tries once an hour.
+- **Old numbers never hold a run.** A number that Nightdokk asked for counts for 2 hours, for queued and for paused runs. A refusal counts until its reset. The footer keeps showing an old 0% until its reset, because that is the last thing that is known.
+- **A queued run says why it waits,** and until when if that is known: the reset, or the end of the 2 minutes after an overload. It says so in the place where "Waits for a free place" stands.
 
 ### An overload
 
-Claude reports an overload as a 429 without a reset or as a 529. Before, a 429 held all work of Claude for an hour, and a 529 failed the run at the fourth time.
+Claude reports an overload as a 429 without a reset or as a 529. Codex says that its model is at capacity, or that its last status was 429. Before, a 429 held all work of Claude for an hour, and a 529 failed the run at the fourth time.
 
 - **The session waits** 2 minutes, then 5, then 15 minutes after each refusal in a row. It never fails because of an overload. When an agent makes progress, the count starts again.
 - **For 2 minutes** no queued run and no paused session of the provider starts.
@@ -106,8 +110,10 @@ The model leaves out the length of the pauses, because only their order matters.
 
 ### Limits
 
-- Only Claude's overload is recognised.
+- Antigravity's used-up limit and overload are not recognised, because there is no example of its messages.
+- The messages come from the programs of Claude and Codex. No real one was recorded.
 - A used-up limit that Claude reports without a reset, while its numbers cannot be read either, looks like an overload. The session then tries every 15 minutes until the reset.
 - An overload that comes while a queued run is being prepared does not stop that run. One agent then starts within the 2 minutes. If it is refused too, its session waits and goes on by itself.
+- The agent of an answer counts as starting only when it runs, a few seconds after its start began. After an overload one agent too many can start in that time.
 - A limit that is given back before its reset still holds the work until the first reset time.
 - An agent that starts and then thinks for minutes without a tool call counts as starting during that time.

@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -46,6 +47,13 @@ def reason_of(returned: RunReturn) -> ReturnReason:
     if returned.source == "checks":
         return ChecksFailed(returned.commit_sha)
     return MentionRefused(returned.report or "")
+
+
+def lost_remark(last: Session, returns: Sequence[RunReturn]) -> ReturnReason | None:
+    if not returns or not last.recovery.conversation_lost:
+        return None
+    continued = returns[-1].session_id == last.id and not returns[-1].new_agent
+    return reason_of(returns[-1]) if continued else None
 
 
 def in_one_line(returned: RunReturn) -> str:

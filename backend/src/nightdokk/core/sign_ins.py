@@ -13,6 +13,7 @@ from nightdokk.core.ports import (
     ToolCallEvent,
     WaitingInputEvent,
 )
+from nightdokk.core.start_pace import StartPace
 
 
 class SignedOutReason(DomainModel):
@@ -60,6 +61,8 @@ class SignInRepositoryPort(Protocol):
     def answer_start(
         self, provider: str, session_id: UUID | None, now: Callable[[], datetime]
     ) -> StartAnswer: ...
+
+    def get_pace(self, provider: str) -> StartPace: ...
 
     def note_held_start(
         self, session_id: UUID, provider: str, now: Callable[[], datetime]

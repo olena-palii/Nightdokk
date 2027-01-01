@@ -245,6 +245,7 @@ def test_a_run_waits_in_the_queue_with_the_reason_until_github_answers(world: Wo
     assert world.run().state == State.QUEUED
     assert [hold.kind for hold in world.direct.runner.queue_holds] == ["github"]
     assert world.direct.runner.queue_holds[0].message == "find did not work"
+    assert world.direct.runner.held_runs == {world.run().id: world.direct.runner.queue_holds[0]}
 
     world.github.fails_before = lambda _: False
     world.later(minutes=1)

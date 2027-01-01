@@ -291,6 +291,7 @@ def _compose(
     project_service = ProjectService(projects=projects, vcs=host.vcs, clock=clock)
     _register_home(project_service, home)
     runs = RunService(SqliteRunRepository(db), sessions, usage, node)
+    runs.held_runs = lambda: runner.held_runs
     requests = SessionRequests(
         service, RequestRepositories(projects, snapshots), node_id, execution
     )

@@ -41,6 +41,9 @@ export const pageStates: PageState[] = [
   { name: 'Notes, new note', route: 'notes', open: press('New note'), modal: true },
   { name: 'Notes, new tag', route: 'notes/note-3', open: press('Add tag'), closesOnEscape: '[aria-label="New tag"]' },
   { name: 'Home', route: 'home' },
+  { name: 'Home, the tasks of a manager', route: 'home', open: press('Run reliability, 12 tasks') },
+  { name: 'Home, a report to approve', route: 'home/report/run-075' },
+  { name: 'Home, the questions of a manager', route: 'home/questions/run-reliability' },
   { name: 'Designs', route: 'designs' },
   { name: 'Designs, new idea', route: 'designs', open: press('New idea'), modal: true },
   {
@@ -187,7 +190,7 @@ export const pageStates: PageState[] = [
     route: 'boards/brd-1',
     open: async (page: Page) => {
       await boardView('Timeline')(page);
-      await press('Show 13 done')(page);
+      await press('Show 15 done')(page);
     },
   },
   {

@@ -35,6 +35,11 @@ class StartPace(DomainModel):
             return False
         return timedelta() <= now - self.overloaded_at < OVERLOAD_PAUSE
 
+    def pause_ends(self, now: datetime) -> datetime | None:
+        if self.overloaded_at is None or not self.is_pausing(now):
+            return None
+        return self.overloaded_at + OVERLOAD_PAUSE
+
     def is_usual(self, now: datetime) -> bool:
         return not self.fewer and not self.is_pausing(now)
 

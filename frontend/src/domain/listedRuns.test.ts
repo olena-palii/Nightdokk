@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { finishDay, listedSignal, listedStages, listedStatus, listedTab, listedTrouble, runsOnTab, secondsSoFar } from './listedRuns';
-import type { ListedReason, ListedRun } from './orchestratorRuns';
+import type { ListedReason, ListedRun, QueueProblem } from './orchestratorRuns';
 import type { RunStep } from './runDetails';
 
 const base: ListedRun = {
@@ -72,6 +72,42 @@ describe('the status of a listed run', () => {
     const text = 'The AI is overloaded. Continues by itself';
     expect(overloaded('2099-12-01T09:00:00Z')).toEqual({ lead: expect.stringMatching(/^Next try after 1 Dec/) as string, text });
     expect(overloaded('2020-12-01T09:00:00Z')).toEqual({ lead: null, text });
+  });
+});
+
+describe('a queued run', () => {
+  const status = (kind: QueueProblem, until: string | null = null) =>
+    listedStatus(run({ state: 'queued', reason: { kind: 'held', hold: { kind, message: 'What holds it', until } } }));
+
+  it('says why it waits and until when', () => {
+    const limit = status('usage_limit', '2026-12-01T09:00:00Z');
+    expect(limit.lead).toMatch(/^Starts after 1 Dec/);
+    expect(limit.text).toBe('Waits for a usage limit to reset');
+    expect(status('usage_limit')).toEqual({ lead: null, text: 'Paused runs continue first' });
+    const overload = status('overloaded', '2026-12-01T09:00:00Z');
+    expect(overload.lead).toMatch(/^Starts after 1 Dec/);
+    expect(overload.text).toBe('The AI is overloaded. Starts by itself');
+    expect(status('overloaded').text).toBe('What holds it');
+    expect(status('disk_full').text).toBe('What holds it');
+  });
+
+  it('tells a sign-out from the wait for the first run after a sign-in', () => {
+    const hold = { kind: 'signed_out' as const, until: null };
+    const text = (message: string) => listedStatus(run({ state: 'queued', reason: { kind: 'held', hold: { ...hold, message } } })).text;
+    expect(text('Signed out of codex')).toBe('Signed out of codex');
+    expect(text('One run tries the sign-in first')).toBe('One run tries the sign-in first');
+  });
+
+  it('shows the reason and the time at the top of the opened run', () => {
+    const hold = { kind: 'usage_limit' as const, message: 'Used up', until: '2026-12-01T09:00:00Z' };
+    const held = run({ state: 'queued', reason: { kind: 'held', hold } });
+    const text = expect.stringMatching(/^Waits for a usage limit to reset\. Starts after 1 Dec/) as string;
+    expect(listedTrouble(held, [])).toEqual({ tone: 'quiet', text });
+    expect(listedTrouble(run({ state: 'queued', reason: null }), [])).toBeNull();
+  });
+
+  it('waits for a free place when nothing holds it', () => {
+    expect(listedStatus(run({ state: 'queued', reason: null })).text).toBe('Waits for a free place');
   });
 });
 

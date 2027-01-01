@@ -2,7 +2,7 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from datetime import datetime
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Literal, Protocol
 from uuid import UUID
 
@@ -293,20 +293,6 @@ class ArtifactRepositoryPort(Protocol):
 
 
 @dataclass(frozen=True)
-class ReadOnlyFile:
-    path: PurePosixPath
-    content: str
-
-
-@dataclass(frozen=True)
-class EmptyFolder:
-    path: PurePosixPath
-
-
-type LockedPath = ReadOnlyFile | EmptyFolder
-
-
-@dataclass(frozen=True)
 class ContainerSpec:
     session_id: UUID
     node_id: UUID
@@ -317,7 +303,6 @@ class ContainerSpec:
     provider: str | None
     egress: EgressPolicy
     needs_graphics: bool = False
-    locked: tuple[LockedPath, ...] = ()
     may_start: Callable[[], bool] = field(default=lambda: True, compare=False)
 
 
@@ -348,6 +333,8 @@ class ContainerNotStoppedError(RuntimeError):
 
 
 class ExecutionNodePort(Protocol):
+    def workspace_problem(self, provider: str, workspace: Path) -> str | None: ...
+
     def start_container(self, spec: ContainerSpec) -> str: ...
 
     def stop_container(self, container_id: str) -> None: ...
@@ -482,7 +469,3 @@ class ProviderPort(Protocol):
     def parse_stream_line(self, line: str) -> tuple[ProviderEvent, ...]: ...
 
     def limit_question(self) -> LimitQuestion | None: ...
-
-    def locked_paths(self) -> tuple[LockedPath, ...]: ...
-
-    def workspace_problem(self, workspace: Path) -> str | None: ...
