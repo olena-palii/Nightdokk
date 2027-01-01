@@ -365,15 +365,32 @@ describe('a run with a pull request', () => {
     expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
   });
 
-  it('is ready for you without an Approve, and can check again only what was not checked', async () => {
+  it('is ready for you with one button, and can check again only what was not checked', async () => {
     const ready = { ...waits, state: 'waiting_input', stage: 'review', skipped_stages: ['checks', 'agent_review'] };
     runs = [run('dddddddd-4', 'Show the backup time', ready), run('eeeeeeee-5', 'Green', { ...ready, skipped_stages: ['agent_review'] })];
     await open('#/agents/ready/dddddddd-4/overview');
-    expect(decision()).toHaveTextContent('Pull request #281 waits for your review. Merge it on GitHub');
+    expect(decision()).toHaveTextContent('Pull request #281 waits for your review');
     expect(screen.getByRole('button', { name: 'Check again' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
     await press('Green');
     expect(screen.queryByRole('button', { name: 'Check again' })).not.toBeInTheDocument();
+  });
+
+  it('merges a ready run with one press and says while it waits for GitHub', async () => {
+    const answer = vi.spyOn(api, 'answerPullRequest').mockResolvedValue({ commit });
+    const judgement = { verdict: 'passed', conflict: false, passed: 8, total: 8 };
+    const ready = { ...waits, state: 'waiting_input', stage: 'review', pull_request: { ...pullRequest, judgement } };
+    runs = [run('dddddddd-4', 'Show the backup time', ready)];
+    await open('#/agents/ready/dddddddd-4/overview');
+    expect(decision()).toHaveTextContent('Pull request #281 waits for your review');
+    runs = [
+      run('dddddddd-4', 'Show the backup time', {
+        ...ready,
+        pull_request: { ...pullRequest, judgement, merge: { state: 'wanted', message: null } },
+      }),
+    ];
+    await press('Approve & merge');
+    expect(answer).toHaveBeenCalledExactlyOnceWith('dddddddd-4', commit, 'merge');
   });
 
   it('offers Fix conflict for a ready run that does not fit anymore', async () => {

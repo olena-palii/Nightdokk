@@ -144,6 +144,16 @@ CREATE TABLE remote_access (
     port INTEGER NOT NULL
 );
 
+CREATE TABLE run_approvals (
+    run_id TEXT PRIMARY KEY REFERENCES orchestrator_runs(id),
+    commit_sha TEXT NOT NULL,
+    approved_by TEXT NOT NULL CHECK (approved_by = 'owner'),
+    approved_at TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('wanted', 'sending', 'refused', 'merged')),
+    message TEXT,
+    merged_commit TEXT
+);
+
 CREATE TABLE run_comments (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     run_id TEXT NOT NULL REFERENCES orchestrator_runs(id) ON DELETE CASCADE,

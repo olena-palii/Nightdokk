@@ -121,6 +121,7 @@ from nightdokk.features.remote_access import feature as remote_access
 from nightdokk.features.request_answers import feature as request_answers
 from nightdokk.features.request_checks import feature as request_checks
 from nightdokk.features.request_comments import feature as request_comments
+from nightdokk.features.request_merges import feature as request_merges
 from nightdokk.features.resource_usage import feature as resource_usage
 from nightdokk.features.run_copies import feature as run_copies
 from nightdokk.features.settings import feature as settings
@@ -304,12 +305,13 @@ def _compose(
         build_limits_router(catalog),
         build_sign_ins_router(service.sign_ins),
         build_nodes_router(catalog),
-        request_answers.router(db),
+        request_answers.router(db, clock),
     ]
     beside = (
         *copies.beside,
         *requested.beside,
         *request_checks.build(db, runtime.remotes, runtime.storage.artifacts, clock),
+        *request_merges.build(db, runtime.remotes, clock),
         *request_comments.build(db, runtime, clock, os.environ),
         *((runtime.secrets,) if runtime.secrets is not None else ()),
         KeepAwake(sessions, node, runtime.keep_awake),
@@ -390,7 +392,6 @@ def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, Se
         "codex": CodexProvider("codex"),
         "antigravity": AntigravityProvider("agy"),
     }
-
     git = Path(git_binary)
     return _compose(
         flags=env.load_feature_flags_from_env(),

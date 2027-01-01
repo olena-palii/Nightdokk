@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { asksAboutChecks, hasConflict } from '@/domain/runPullRequests';
+import { isReadyForYou } from '@/domain/listedRuns';
+import { asksAboutChecks, hasConflict, mayMerge } from '@/domain/runPullRequests';
 import type { RequestAnswer, RunPullRequest } from '@/domain/orchestratorRuns';
 import type { RunDetail } from '@/domain/runDetails';
 import { Button } from '@/ui';
@@ -18,6 +19,11 @@ export function RequestAnswers({ run, request, sending, stop, onChoose }: Reques
   const conflicts = request.question === null && hasConflict(request);
   return (
     <>
+      {isReadyForYou(run) && mayMerge(request) && (
+        <Button size="sm" variant="success" disabled={sending} onClick={() => onChoose('merge')}>
+          Approve &amp; merge
+        </Button>
+      )}
       {conflicts && (
         <Button size="sm" variant="primary" disabled={sending} onClick={() => onChoose('conflict/fix')}>
           Fix conflict

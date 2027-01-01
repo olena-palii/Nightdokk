@@ -330,7 +330,7 @@ class OrchestratorRunner:
         with self._lock, self._sessions.starts.starting():
             run = self._runs.get_run(run_id)
             if self._is_on_github(run_id):
-                raise ValueError("Merge the pull request of this run on GitHub instead")
+                raise ValueError("This run is approved by merging its pull request on GitHub")
             require_open_approval(run, self._runs.step_sessions(run_id), session_id)
             require_node(self._execution)
             moved = self._move_on(run, approved=True)
@@ -344,6 +344,8 @@ class OrchestratorRunner:
                 return run
             if run.state == OrchestratorRunState.COMPLETED:
                 raise ValueError("The run is completed, so it cannot be cancelled")
+            if not self._hooks.pull_requests.stop_merge(run_id):
+                raise ValueError("The merge is already on its way to GitHub")
             return self._state(run, OrchestratorRunState.CANCELLED, None, run.failure)
 
     def _move_on(self, run: OrchestratorRun, *, approved: bool = False) -> OrchestratorRun:

@@ -1,3 +1,4 @@
+from datetime import datetime
 from uuid import UUID
 
 from nightdokk.adapters.sqlite.database import Database
@@ -33,6 +34,37 @@ class SqliteRequestAnswersRepository:
                 WHERE run_id = :run AND EXISTS ({_HAS_NO_ANSWER})
                 """,  # noqa: S608
                 {"run": str(run_id), "commit": commit},
+            )
+            return done.rowcount == 1
+
+    def approve(self, run_id: UUID, commit: str, at: datetime) -> bool:
+        with self._database.write() as conn:
+            done = conn.execute(
+                """
+                INSERT INTO run_approvals (run_id, commit_sha, approved_by, approved_at, state)
+                SELECT q.run_id, q.wanted_commit, 'owner', :at, 'wanted'
+                FROM run_pull_requests AS q
+                JOIN orchestrator_runs AS r ON r.id = q.run_id
+                JOIN run_commits AS c ON c.run_id = q.run_id AND c.commit_sha = q.wanted_commit
+                WHERE q.run_id = :run AND q.wanted_commit = :commit
+                  AND q.published_commit = :commit AND q.state = 'open'
+                  AND q.recheck IS NULL AND q.conflict_fix IS NULL
+                  AND r.state = 'waiting_input' AND (c.checks_passed = 1 OR c.unchecked = 1)
+                  AND json_extract(q.judgement_json, '$.conflict') = 0
+                  AND NOT EXISTS (
+                    SELECT 1 FROM run_comments AS n
+                    WHERE n.run_id = q.run_id AND n.state IN ('open', 'told')
+                  )
+                ON CONFLICT (run_id) DO UPDATE SET
+                    commit_sha = excluded.commit_sha,
+                    approved_at = excluded.approved_at,
+                    message = NULL,
+                    state = CASE
+                        WHEN run_approvals.state = 'sending'
+                          AND run_approvals.commit_sha = excluded.commit_sha
+                        THEN 'sending' ELSE 'wanted' END
+                """,
+                {"run": str(run_id), "commit": commit, "at": at.isoformat()},
             )
             return done.rowcount == 1
 

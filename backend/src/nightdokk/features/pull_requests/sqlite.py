@@ -102,16 +102,29 @@ class SqlitePullRequestRepository:
     def save_problem(self, run_id: UUID, exc: RemoteError | VcsError) -> None:
         save_remote_problem(self._database, run_id, exc)
 
+    def stop_merge(self, run_id: UUID) -> bool:
+        with self._database.write() as conn:
+            conn.execute(
+                "DELETE FROM run_approvals WHERE run_id = ? AND state IN ('wanted', 'refused')",
+                (str(run_id),),
+            )
+            row = conn.execute(
+                "SELECT 1 FROM run_approvals WHERE run_id = ? AND state = 'sending'",
+                (str(run_id),),
+            ).fetchone()
+        return row is None
+
     def request_of(self, run_id: UUID) -> SavedRequest | None:
         with self._database.connect() as conn:
             row = conn.execute(
                 """
                 SELECT r.project_id, p.default_branch, q.state, q.wanted_commit, q.judgement_json,
-                    q.conflict_fix
+                    q.conflict_fix, a.state AS merge
                 FROM run_copies AS c
                 JOIN orchestrator_runs AS r ON r.id = c.run_id
                 JOIN projects AS p ON p.id = r.project_id
                 LEFT JOIN run_pull_requests AS q ON q.run_id = c.run_id
+                LEFT JOIN run_approvals AS a ON a.run_id = c.run_id
                 WHERE c.run_id = ?
                 """,
                 (str(run_id),),
@@ -127,4 +140,5 @@ class SqlitePullRequestRepository:
             wanted=row["wanted_commit"],
             judgement=None if judged is None else Judgement.model_validate_json(judged),
             may_fix_conflict=row["conflict_fix"] == "ready",
+            is_merging=row["merge"] == "sending",
         )

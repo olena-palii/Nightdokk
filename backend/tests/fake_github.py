@@ -139,6 +139,25 @@ class FakeGitHub:
         self._answer("reopen")
         return opened
 
+    merges: list[tuple[str, str]] = field(default_factory=list[tuple[str, str]])
+    refusal: str | None = None
+
+    def merge(
+        self,
+        repository: GitHubRepository,
+        number: int,
+        commit_and_title: tuple[str, str],
+        is_stopped: IsStopped,
+    ) -> str:
+        self._reach("merge")
+        if self.refusal is not None:
+            raise RemoteError(RemoteProblem.REFUSED, self.refusal)
+        assert commit_and_title[0] == self.reading.head
+        self.end(number, PullRequestState.MERGED)
+        self.merges.append(commit_and_title)
+        self._answer("merge")
+        return "f" * 40
+
     def rerun(self, repository: GitHubRepository, commit: str, is_stopped: IsStopped) -> bool:
         self._reach("rerun")
         self.reruns += 1

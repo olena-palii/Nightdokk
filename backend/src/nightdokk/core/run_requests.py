@@ -1,9 +1,15 @@
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import AwareDatetime
 
 from nightdokk.core.models import CommitSha, DomainModel, OrchestratorRunState
-from nightdokk.core.pull_request_checks import Judgement, PullRequestState, Verdict
+from nightdokk.core.pull_request_checks import (
+    WITHOUT_ANSWER,
+    Judgement,
+    PullRequestState,
+    Verdict,
+)
 from nightdokk.core.pull_requests import RemoteProblem
 from nightdokk.core.run_stages import RunFacts
 
@@ -21,6 +27,11 @@ class RequestQuestion(StrEnum):
     ELSEWHERE = "elsewhere"
 
 
+class RequestMerge(DomainModel):
+    state: Literal["wanted", "sending", "refused", "merged"]
+    message: str | None = None
+
+
 class RunPullRequest(DomainModel):
     commit: CommitSha | None = None
     number: int | None = None
@@ -31,11 +42,11 @@ class RunPullRequest(DomainModel):
     problem: RemoteProblem | None = None
     message: str | None = None
     question: RequestQuestion | None = None
+    merge: RequestMerge | None = None
 
 
 _GOES_ON = (OrchestratorRunState.RUNNING, OrchestratorRunState.WAITING_INPUT)
 _WAITS_BY_ITSELF = (RemoteProblem.UNREACHABLE, RemoteProblem.LOCAL_GIT)
-WITHOUT_ANSWER = (Verdict.BROKEN, Verdict.NO_CHECKS, Verdict.SILENT)
 
 
 def request_question(

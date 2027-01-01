@@ -36,9 +36,22 @@ const CONFLICT = 'The main branch changed in the same place, so the change does 
 
 export const hasConflict = ({ judgement }: RunPullRequest) => judgement?.conflict === true;
 
+export const isMerging = ({ merge }: RunPullRequest) => merge?.state === 'wanted' || merge?.state === 'sending';
+
+export const approvalText = ({ merge }: RunPullRequest) => (merge?.state === 'merged' ? (merge.message ?? 'Approved by you') : null);
+
+export const mayMerge = (pullRequest: RunPullRequest) =>
+  pullRequest.question === null && !hasConflict(pullRequest) && !isMerging(pullRequest);
+
 export function readyText(pullRequest: RunPullRequest): string {
   const named = `Pull request #${String(pullRequest.number)}`;
-  return hasConflict(pullRequest) ? `${named} has a merge conflict. ${CONFLICT}` : `${named} waits for your review. Merge it on GitHub`;
+  if (hasConflict(pullRequest)) return `${named} has a merge conflict. ${CONFLICT}`;
+  const { state, message } = pullRequest.merge ?? {};
+  if (isMerging(pullRequest))
+    return message ? `${named} is approved. GitHub does not answer now: ${message}` : `${named} is approved. Merging it now`;
+  return state === 'refused'
+    ? `GitHub refused to merge pull request #${String(pullRequest.number)}: ${message ?? 'no reason given'}`
+    : `${named} waits for your review`;
 }
 
 export function requestProgress(pullRequest: RunPullRequest): string {

@@ -1,11 +1,16 @@
 from uuid import UUID
 
+from nightdokk.core.ports import ClockPort
 from nightdokk.features.request_answers.ports import RequestAnswersRepositoryPort
 
 
 class RequestAnswers:
-    def __init__(self, repository: RequestAnswersRepositoryPort) -> None:
-        self._repository = repository
+    def __init__(self, repository: RequestAnswersRepositoryPort, clock: ClockPort) -> None:
+        self._repository, self._clock = repository, clock
+
+    def approve(self, run_id: UUID, commit: str) -> None:
+        if not self._repository.approve(run_id, commit, self._clock.now()):
+            raise ValueError("This commit cannot be merged now. Look at the run again")
 
     def continue_without_checks(self, run_id: UUID, commit: str) -> None:
         if not self._repository.continue_without_checks(run_id, commit):

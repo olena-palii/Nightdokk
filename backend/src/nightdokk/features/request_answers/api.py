@@ -29,6 +29,12 @@ def build_request_answers_router(answers: RequestAnswers) -> APIRouter:
             answers.check_again(run_id, body.commit)
         return body
 
+    @router.post("/merge")
+    def approve_and_merge(run_id: UUID, body: AboutCommit) -> AboutCommit:
+        with http_errors((ValueError, 409)):
+            answers.approve(run_id, body.commit)
+        return body
+
     @router.post("/conflict/fix")
     def fix_conflict(run_id: UUID, body: AboutCommit) -> AboutCommit:
         with http_errors((ValueError, 409)):

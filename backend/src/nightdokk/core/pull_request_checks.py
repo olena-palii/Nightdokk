@@ -41,6 +41,8 @@ class PullRequestReading(DomainModel):
     checks: tuple[CheckResult, ...] = ()
     all_listed: bool = True
     required: frozenset[str] = frozenset()
+    title: str = ""
+    merged_as: CommitSha | None = None
 
 
 class Verdict(StrEnum):
@@ -54,6 +56,9 @@ class Verdict(StrEnum):
     SILENT = "silent"
     WAITING = "waiting"
     PASSED = "passed"
+
+
+WITHOUT_ANSWER = (Verdict.BROKEN, Verdict.NO_CHECKS, Verdict.SILENT)
 
 
 class Judgement(DomainModel):
