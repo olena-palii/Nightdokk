@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import { InvalidValueError } from '../core/errors.ts';
 import type { LimitQuestion, ProviderEvent, ProviderPort } from '../core/providers.ts';
-import { timeOf, type Time } from '../core/time.ts';
 import type { LimitWindowKind } from '../core/usage.ts';
+import { AgentProgram } from './agentProgram.ts';
 import { claudeLimitQuestion } from './claudeLimits.ts';
-import { parseLine, tag, TokenCount, warningFor } from './lines.ts';
+import { timeOfSeconds } from './limitTimes.ts';
+import { parseLine, tag, TokenCount, warningFor, Whole } from './lines.ts';
 
 const SYSTEM_NOTICES = new Set([
   'api_retry',
@@ -50,7 +51,6 @@ const WINDOWS = new Map<string | null, LimitWindowKind>([
 ]);
 
 const Text = z.string().nullish();
-const Whole = z.number().refine(Number.isInteger);
 
 const ModelUsage = z.object({
   canonicalModel: Text,
@@ -116,19 +116,10 @@ function messageEvents(line: string, { content }: Message): ProviderEvent[] {
   return content.map((block) => blockEvent(line, block)).filter((event) => event !== null);
 }
 
-function resetTime(seconds: number): Time | null {
-  try {
-    return timeOf(new Date(seconds * 1000));
-  } catch (error) {
-    if (error instanceof InvalidValueError) return null;
-    throw error;
-  }
-}
-
 function limitEvents(line: string, info: RateLimitInfo): ProviderEvent[] {
   if (info.status !== 'rejected') return [];
   if (typeof info.resetsAt !== 'number') return [warningFor(line, 'without resetsAt')];
-  const resetsAt = resetTime(info.resetsAt);
+  const resetsAt = timeOfSeconds(info.resetsAt);
   if (resetsAt === null) return [warningFor(line, 'with an impossible resetsAt')];
   const window = WINDOWS.get(info.rateLimitType ?? null) ?? null;
   return [{ kind: 'rate_limit', resets_at: resetsAt, window, overloaded: false }];
@@ -212,23 +203,16 @@ function events(line: string, event: Line): ProviderEvent[] {
   return [warningFor(line)];
 }
 
-export class ClaudeProvider implements ProviderPort {
+export class ClaudeProvider extends AgentProgram implements ProviderPort {
   readonly apiHosts: ReadonlySet<string> = new Set(['api.anthropic.com', 'platform.claude.com']);
   readonly aiHost = 'api.anthropic.com';
-  readonly #binary: string;
-  readonly #model: string | null;
-
-  constructor(binary: string, model: string | null = null) {
-    this.#binary = binary;
-    this.#model = model;
-  }
 
   buildCommand(prompt: string, resumeSessionId: string | null, mode: string): readonly string[] {
     if (mode !== 'autonomous') throw new InvalidValueError(`Unsupported Claude mode: ${mode}`);
     const resume = resumeSessionId === null ? [] : ['--resume', resumeSessionId];
-    const model = this.#model === null ? [] : ['--model', this.#model];
+    const model = this.model === null ? [] : ['--model', this.model];
     return [
-      this.#binary,
+      this.binary,
       '--print',
       '--dangerously-skip-permissions',
       '--disallowedTools',
@@ -248,6 +232,6 @@ export class ClaudeProvider implements ProviderPort {
   }
 
   limitQuestion(): LimitQuestion {
-    return claudeLimitQuestion(this.#binary);
+    return claudeLimitQuestion(this.binary);
   }
 }
