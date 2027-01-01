@@ -18,6 +18,8 @@ class Protection(StrEnum):
     TRY_ENDS = "a try that ends without an answer makes room for the next one"
     MARK_STAYS = "the mark of a sign-in stays until it is stored"
     SIGN_IN_HAS_A_PLACE = "a sign-in counts against agents that started before it, not after"
+    MARK_READ_FIRST = "a mark is read before the next agent gets its number"
+    EVERY_SIGN_OUT_WAITS = "every session that meets a sign-out waits for a sign-in"
     WAITING_MAY_TRY = "a waiting session can be the try"
 
 
@@ -162,6 +164,8 @@ class Model:
         return self._without_work(started)._replace(unsaved_try=late)
 
     def _with_agent(self, s: State, *, is_held: bool, is_try: bool = False) -> State:
+        if s.mark and self.has(Protection.MARK_READ_FIRST):
+            s = self._read_mark(s)
         agent = Agent(s.starts + 1, s.signed_in, is_held, is_try)
         return s._replace(starts=s.starts + 1, agents=_sorted((*s.agents, agent)))
 
@@ -183,7 +187,7 @@ class Model:
             yield Step(
                 "an agent ends and shows nothing", self._try_over(rest) if agent.is_try else rest
             )
-            if agent.is_held and s.pauses:
+            if s.pauses:
                 paused = rest._replace(
                     waiting=s.waiting + 1,
                     pauses=s.pauses - 1,
@@ -201,8 +205,10 @@ class Model:
         if works:
             again = agent._replace(shown="", is_try=False)
             s = s._replace(agents=_sorted((*s.agents, again)))
-        elif agent.is_held:
+        elif agent.is_held or self.has(Protection.EVERY_SIGN_OUT_WAITS):
             s = s._replace(waiting=s.waiting + 1)
+        else:
+            s = s._replace(problem="a session that met a sign-out does not wait")
         if agent.is_try:
             s = self._try_over(s)
         if works and s.truth.works:
@@ -227,27 +233,32 @@ class Model:
             late = self._told(s._replace(unsaved=None), start, works)
             yield Step("what the line shows is saved late", late)
         if s.mark:
-            yield Step("the sign-in is stored", self._signed_in(s)._replace(mark=False))
+            yield Step("the mark of the sign-in is read", self._read_mark(s))
         if s.signed_in and s.sign_outs:
             out = s._replace(signed_in=False, is_told=False, sign_outs=s.sign_outs - 1)
             yield Step("the provider signs you out", out)
         if not s.signed_in:
-            told = s._replace(signed_in=True, mark=True, is_told=True)
-            yield Step("you sign in", told)
+            number = s.starts + 1
+            truth = s.truth._replace(sign_in=number)
+            signed_in = s._replace(signed_in=True, starts=number, truth=truth)
+            yield Step("you sign in", signed_in._replace(mark=True, is_told=True))
             if s.lost_marks:
-                lost = s._replace(signed_in=True, lost_marks=s.lost_marks - 1)
+                lost = signed_in._replace(lost_marks=s.lost_marks - 1)
                 yield Step("you sign in, and Nightdokk is not told", lost)
         if not s.stored.may_try and not s.mark:
-            pressed = self._signed_in(s)._replace(is_told=s.signed_in)
+            number = s.starts + 1
+            pressed = s._replace(
+                starts=number,
+                stored=s.stored._replace(sign_in=number),
+                truth=s.truth._replace(sign_in=number),
+                is_told=s.signed_in,
+            )
             yield Step("you press Try again", pressed)
 
-    def _signed_in(self, s: State) -> State:
+    def _read_mark(self, s: State) -> State:
         number = s.starts + 1
-        return s._replace(
-            starts=number,
-            stored=s.stored._replace(sign_in=number),
-            truth=s.truth._replace(sign_in=number),
-        )
+        stored = s.stored._replace(sign_in=number)
+        return s._replace(mark=False, starts=number, stored=stored)
 
     def _crash(self, s: State) -> Iterator[Step]:
         if not s.crashes:

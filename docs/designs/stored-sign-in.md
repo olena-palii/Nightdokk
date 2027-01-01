@@ -34,11 +34,11 @@ No row means that nothing is known, and nothing waits.
 - **While `works` is false,** queued runs and waiting sessions of this provider start only if you signed in after the agent that showed the sign-out had started (`signed_in_at` is higher than `shown_by`), and only one at a time. That one is the try. Waiting sessions come before queued runs, as after a usage limit.
 - **The try ends** when it shows something, or when its session is over. If it ended without showing anything, for example because its start failed, the next one tries.
 
-An agent that you start yourself never waits: a single session, an answer, a later step of a run. If it works, it proves the sign-in like any other.
+The start of a single session, of a later step of a run or after an answer is never held. If such an agent works, it proves the sign-in like any other. If it shows a sign-out, its session waits like every other session that met one.
 
 ### How Nightdokk learns of a sign-in
 
-`npm run auth:<provider>` writes a mark when the sign-in has succeeded: the file `sign-ins/<provider>` next to the database, with a new random value each time. It is written under another name first and then renamed, so Nightdokk never reads half a mark. Nightdokk reads the files every second and after a start, and compares the value with `seen_mark`. A new value is a new sign-in, and both are saved in one write. Nothing deletes the file, so a restart at any moment loses nothing, and reading the same mark twice does nothing.
+`npm run auth:<provider>` writes a mark when the sign-in has succeeded: the file `sign-ins/<provider>` next to the database, with a new random value each time. It is written under another name first and then renamed, so Nightdokk never reads half a mark. Nightdokk reads the files every second, and compares the value with `seen_mark`. A new value is a new sign-in, and both are saved in one write. It also reads the mark of a provider before each agent of it gets its number. Otherwise an old sign-in that is read late would get a higher number than an agent that has shown a sign-out since, and would start a try for nothing. Nothing deletes the file, so a restart at any moment loses nothing, and reading the same mark twice does nothing.
 
 An API call instead of a file would need the file as well, for the time when Nightdokk does not run.
 
@@ -48,7 +48,7 @@ If you sign in another way, or the mark cannot be written, **Try again** does th
 
 1. After a known sign-out, no queued run and no waiting session of the provider starts before a sign-in or **Try again**.
 2. Only one of them tries at a time, until an agent has shown that the sign-in works.
-3. What an agent showed stays known, whatever happens to its session, its run or Nightdokk. The newest agent decides.
+3. What an agent showed stays known, whatever happens to its session, its run or Nightdokk. The newest agent decides. A session with a conversation that meets a sign-out waits and does not fail.
 4. After a sign-in that Nightdokk was told of, the work goes on without you, also after a restart in between.
 5. Work never waits for ever: there is always a sign-in or **Try again** that lets it go on.
 
@@ -88,9 +88,9 @@ Nothing is created that somebody has to clean up. Nothing waits for an outside c
 
 ## Model
 
-`backend/models/sign_in_model.py` tries every order of these steps: one queued run, one waiting session, one agent that is not held, one sign-out, one sign-in that Nightdokk is not told of, one pause of an agent and one restart, with two places. That is 67,247 states, and every guarantee holds. When one of its ten protections is switched off, it finds a broken guarantee each time.
+`backend/models/sign_in_model.py` tries every order of these steps: one queued run, one waiting session, one agent that is not held, one sign-out, one sign-in that Nightdokk is not told of, one pause of an agent and one restart, with two places. That is 69,313 states. It also starts from an earlier sign-in whose mark is not read yet, which adds 13,169. Every guarantee holds. When one of its twelve protections is switched off, it finds a broken guarantee each time.
 
-It changed the design twice. A try has to end when another agent proves the sign-in, or it would block a later one. And a sign-out of an old agent must not erase a newer sign-in.
+It changed the design: a try has to end when another agent proves the sign-in, or it would block a later one. The review of this design added two steps to the model: every session that meets a sign-out waits, and a mark that is read late.
 
 It leaves out: other providers, because each has its own row; a refused write, because it changes nothing and is done again; and more than one restart.
 
