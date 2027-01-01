@@ -18,5 +18,6 @@ export function useSaving() {
       setSaving(false);
     }
   };
-  return { saving, save, problem: failure ? <Problem>The change was not saved: {failure}</Problem> : null };
+  const forget = () => setFailure(null);
+  return { saving, save, forget, refusal: failure, problem: failure ? <Problem>The change was not saved: {failure}</Problem> : null };
 }

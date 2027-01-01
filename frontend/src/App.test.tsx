@@ -84,7 +84,7 @@ async function openSettings() {
 describe('the product Settings page', () => {
   beforeEach(() => {
     settings = {
-      '/api/settings/backup': { auto_backup: false },
+      '/api/settings/backup': { auto_backup: false, failure: null },
       '/api/settings/theme': { default_theme: null },
       '/api/updates': currentVersion,
       '/api/updates/installation': notStarted,
@@ -126,6 +126,24 @@ describe('the product Settings page', () => {
     render(<App />);
 
     expect(await screen.findByRole('switch', { name: 'Daily backups', checked: true })).toBeInTheDocument();
+  });
+
+  it('shows on the Settings page that the last backup failed', async () => {
+    settings['/api/settings/backup'] = { auto_backup: true, failure: 'The copy did not pass the check' };
+    await openSettings();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The last backup failed: The copy did not pass the check');
+  });
+
+  it('shows a backup that fails while the Settings page is open', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await openSettings();
+    await screen.findByRole('switch', { name: 'Daily backups' });
+    settings['/api/settings/backup'] = { auto_backup: true, failure: 'No space left' };
+
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The last backup failed: No space left');
   });
 
   it('shows the running version in the map and opens the missing commits from there', async () => {
@@ -786,10 +804,42 @@ describe('the product Settings page', () => {
   it('says the change was not saved, and why, when the backend cannot make the copy', async () => {
     await openSettings();
     const toggle = await screen.findByRole('switch', { name: 'Daily backups', checked: false });
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      if (init?.method !== 'PUT') return reply(settings[url]);
+      settings[url] = { auto_backup: false, failure: 'The backup folder could not be written: disk full' };
+      return reply({ detail: 'The backup folder could not be written: disk full' }, 503);
+    });
+    fireEvent.click(toggle);
+    expect(await screen.findByText(/The last backup failed/)).toHaveTextContent('disk full');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(toggle).not.toBeChecked();
+  });
+
+  it('does not bring back an old refusal after the backups were switched on elsewhere', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await openSettings();
+    const toggle = await screen.findByRole('switch', { name: 'Daily backups', checked: false });
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      if (init?.method !== 'PUT') return reply(settings[url]);
+      settings[url] = { auto_backup: false, failure: 'disk full' };
+      return reply({ detail: 'disk full' }, 503);
+    });
+    fireEvent.click(toggle);
+    await screen.findByText(/The last backup failed/);
+
+    settings['/api/settings/backup'] = { auto_backup: true, failure: null };
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+
+    expect(toggle).toBeChecked();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('keeps saying that the change was not saved when the backup state cannot be read again', async () => {
+    await openSettings();
+    const toggle = await screen.findByRole('switch', { name: 'Daily backups', checked: false });
     vi.stubGlobal('fetch', () => reply({ detail: 'The backup folder could not be written: disk full' }, 503));
     fireEvent.click(toggle);
-    expect(await screen.findByRole('alert')).toHaveTextContent('disk full');
-    expect(toggle).not.toBeChecked();
+    expect(await screen.findByText(/The change was not saved/)).toHaveTextContent('disk full');
   });
 
   it('turns remote access on, makes a link, and hides the link once a device used it', async () => {

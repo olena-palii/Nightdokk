@@ -61,6 +61,7 @@ def test_prunes_expired_storage_and_preserves_analytics(
     stored_session: tuple[Database, Session], tmp_path: Path
 ) -> None:
     db, initial = stored_session
+    SqliteRetentionRepository(db).set_auto_backup(False)
     sessions = SqliteSessionRepository(db)
     events = SqliteEventRepository(db)
     usage = SqliteTokenUsageRepository(db)

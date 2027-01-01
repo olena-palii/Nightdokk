@@ -29,6 +29,7 @@ class StartRun(BaseModel):
 
     task: str = Field(min_length=1, max_length=MAX_TASK)
     tags: list[str] = Field(default_factory=list)
+    key: UUID | None = None
 
 
 def build_runs_router(
@@ -44,7 +45,7 @@ def build_runs_router(
     @router.post("", status_code=201)
     def start_run(body: StartRun) -> Run:
         with http_errors((ValueError, 422), (LookupError, 409), (UNAVAILABLE, 503)):
-            return service.get_run(starter.start(body.task, body.tags).id)
+            return service.get_run(starter.start(body.task, body.tags, body.key).id)
 
     @router.get("/{run_id}")
     def get_run(run_id: UUID) -> Run:

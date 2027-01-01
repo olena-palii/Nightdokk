@@ -26,6 +26,7 @@ _PROBE = (
     "grep CapEff /proc/self/status; "
     "touch /usr/local/probe 2>/dev/null || echo read-only-root; "
     "echo kept >> /home/agent/.claude/probe; "
+    "stat -c '%U %a' /etc/claude-code/managed-settings.json; "
     "cat /home/agent/.claude/probe"
 )
 
@@ -57,7 +58,7 @@ def test_hardened_container_keeps_the_provider_volume_and_no_self_update(tmp_pat
         "claude",
         egress=EgressPolicy(frozenset()),
     )
-    expected = ["1000", "1 true", "CapEff:\t0000000000000000", "read-only-root", "kept"]
+    expected = ["1000", "1 true", "CapEff:\t0000000000000000", "read-only-root", "root 644", "kept"]
     containers: list[str] = []
     try:
         for lines in (expected, [*expected, "kept"]):

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StartRunDialog } from '@/features/orchestrator-runs/StartRunDialog';
 import { provideOrchestratorRuns, type OrchestratorRunsStore } from '@/store/orchestratorRuns';
-import { forgetOldUnsent, readUnsent, writeUnsent } from './unsentText';
+import { dropUnsentKey, forgetOldUnsent, keyOfUnsent, readUnsent, writeUnsent } from './unsentText';
 
 const start = vi.fn<OrchestratorRunsStore['start']>();
 const store: OrchestratorRunsStore = { connection: 'live', answered: true, runs: [], readAgain: () => undefined, start };
@@ -61,6 +61,15 @@ describe('a text that is not sent yet', () => {
     await sending[end]();
     expect(field()).toHaveValue('Second');
     expect(readUnsent('new-run')).toBe('Second');
+  });
+
+  it('keeps the key of a newer sending when an older one answers late', () => {
+    writeUnsent('new-run', 'First');
+    const old = keyOfUnsent('new-run');
+    writeUnsent('new-run', 'Second');
+    const newer = keyOfUnsent('new-run');
+    dropUnsentKey('new-run', old);
+    expect(keyOfUnsent('new-run')).toBe(newer);
   });
 
   it('stays after a failed sending', async () => {

@@ -21,6 +21,7 @@ Last checked against the code: 2026-12-22.
 | Nothing can pause a session, although the `paused_user` state exists. | `app/sessions.py` | `run-pause` |
 | Each workflow step, retries included, starts an agent without memory of earlier attempts. | `app/orchestrator_runner.py` | `stage-loops` |
 | The 5h/7d limits appear only after a limit is hit, because no provider reports its quota. | `fetch_quota` in `adapters/providers/` | `provider-quota` |
+| Nothing deletes old Claude conversations any more, also those of archived sessions, so the state volume of Claude keeps growing. No check looks at this volume by itself: `npm run doctor` only reports less than 5 GB free on the whole disk where Podman keeps it, and the 5 GB check before a session starts is for your disk, not the Podman machine's. | `containers/claude/managed-settings.json` | – |
 | Token totals are missing while a turn is running, and no price is stored. | `adapters/providers/` | `run-budget` |
 | `pr_url` is never set. | `core/models.py` | `pr-create` |
 | The Claude parser has no recording of a successful run, only of a signed-out one; the successful sample is written from the documented message shapes. | `backend/tests/fixtures/providers/claude/` | – |

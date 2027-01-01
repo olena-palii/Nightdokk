@@ -1,10 +1,12 @@
 import logging
 import os
+import select
 import signal
 import socket
 import subprocess
+import sys
 from collections.abc import Callable
-from contextlib import suppress
+from contextlib import closing, suppress
 from dataclasses import dataclass
 from pathlib import Path
 from time import monotonic
@@ -21,6 +23,34 @@ class Completed:
     exit_code: int
     stdout: str
     stderr: str
+
+
+def _signal_group(group: int) -> None:
+    with suppress(ProcessLookupError, PermissionError):
+        os.killpg(group, signal.SIGKILL)
+
+
+def _signal_group_and_see_its_leader_end(leader: int) -> None:
+    if sys.platform == "darwin":
+        with suppress(OSError), closing(select.kqueue()) as queue:
+            end = select.kevent(
+                leader, select.KQ_FILTER_PROC, select.KQ_EV_ADD, select.KQ_NOTE_EXIT
+            )
+            queue.control([end], 0, 0)
+            _signal_group(leader)
+            queue.control(None, 1, None)
+            return
+        _signal_group(leader)
+    else:
+        _signal_group(leader)
+        os.waitid(os.P_PID, leader, os.WEXITED | os.WNOWAIT)
+
+
+def kill_group[T: (str, bytes)](process: subprocess.Popen[T]) -> None:
+    if process.returncode is None:
+        _signal_group_and_see_its_leader_end(process.pid)
+        _signal_group(process.pid)
+        process.wait()
 
 
 class LocalHost:
@@ -113,8 +143,7 @@ def _completed(process: subprocess.Popen[str], stopped: Callable[[], bool]) -> C
 
 def _end_with_children(process: subprocess.Popen[str]) -> None:
     if process.returncode is None:
-        with suppress(ProcessLookupError, PermissionError):
-            os.killpg(process.pid, signal.SIGKILL)
+        kill_group(process)
         process.communicate()
 
 

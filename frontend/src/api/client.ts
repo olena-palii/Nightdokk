@@ -87,7 +87,7 @@ async function sessionRuns(signal: AbortSignal): Promise<Get<'/api/runs'>> {
 export const api = {
   tagAnalytics,
   health: () => request<Get<'/api/health'>>('/api/health'),
-  backupSettings: () => request<Get<'/api/settings/backup'>>('/api/settings/backup'),
+  backupSettings: (signal: AbortSignal) => request<Get<'/api/settings/backup'>>('/api/settings/backup', { signal }),
   changeBackupSettings: (body: BackupSettings) =>
     request<Put<'/api/settings/backup'>>('/api/settings/backup', {
       method: 'PUT',
@@ -118,11 +118,11 @@ export const api = {
     request<Get<'/api/runs'>>(`/api/runs?kind=session&asking=true&limit=${String(RUNS_ON_A_PAGE)}`, { signal }),
   allSessions: (signal: AbortSignal) => request<Get<'/api/sessions'>>('/api/sessions', { signal }),
   run: (id: string, signal: AbortSignal) => request<Get<'/api/runs/{run_id}'>>(`/api/runs/${encodeURIComponent(id)}`, { signal }),
-  startRun: (task: string, tags: readonly string[]) =>
+  startRun: (task: string, tags: readonly string[], key: string) =>
     request<Post<'/api/runs'>>('/api/runs', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ task, tags }),
+      body: JSON.stringify({ task, tags, key }),
     }),
   approve: (runId: string, sessionId: string) =>
     request<Post<'/api/orchestrators/{run_id}/approve'>>(`/api/orchestrators/${encodeURIComponent(runId)}/approve`, {

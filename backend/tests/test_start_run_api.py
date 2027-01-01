@@ -1,6 +1,7 @@
 import subprocess
 from collections.abc import Iterator
 from pathlib import Path
+from threading import Event, Thread
 from uuid import uuid4
 
 import pytest
@@ -233,3 +234,58 @@ def test_a_run_is_refused_and_not_stored_while_podman_does_not_answer(
     assert response.status_code == 503
     assert response.json() == {"detail": "Podman is not responding"}
     assert client.get("/api/runs").json() == []
+
+
+def test_a_start_sent_again_with_its_key_is_answered_with_the_same_run(
+    client: TestClient, execution: FakeExecutionNode
+) -> None:
+    body = {"task": "Fix the login", "key": uuid4().hex}
+    first = client.post("/api/runs", json=body).json()
+    execution.available = False
+
+    again = client.post("/api/runs", json=body)
+
+    assert again.status_code == 201
+    assert again.json()["id"] == first["id"]
+    assert [run["id"] for run in client.get("/api/runs?kind=workflow").json()] == [first["id"]]
+
+
+def test_two_keys_start_two_runs_of_one_task(client: TestClient) -> None:
+    first, second = (
+        client.post("/api/runs", json={"task": "Fix the login", "key": uuid4().hex}).json()
+        for _ in range(2)
+    )
+
+    assert first["id"] != second["id"]
+
+
+def test_the_same_key_sent_while_the_run_is_starting_makes_one_run(
+    client: TestClient, execution: FakeExecutionNode, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reached, release = Event(), Event()
+    answers = execution.is_available
+
+    def held() -> bool:
+        reached.set()
+        release.wait(timeout=10)
+        return answers()
+
+    monkeypatch.setattr(execution, "is_available", held)
+    body = {"task": "Fix the login", "key": uuid4().hex}
+    replies: list[tuple[int, str]] = []
+
+    def send() -> None:
+        reply = client.post("/api/runs", json=body)
+        replies.append((reply.status_code, str(reply.json().get("id"))))
+
+    sends = [Thread(target=send) for _ in "ab"]
+    sends[0].start()
+    assert reached.wait(timeout=10)
+    sends[1].start()
+    sends[1].join(timeout=0.5)
+    release.set()
+    for thread in sends:
+        thread.join(timeout=30)
+
+    assert [status for status, _ in replies] == [201, 201]
+    assert replies[0] == replies[1]
