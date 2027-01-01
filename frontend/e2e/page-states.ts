@@ -103,6 +103,22 @@ export const pageStates: PageState[] = [
   { name: 'Agents, done', route: 'agents/done' },
   { name: 'Agents, create new', route: 'agents/orchestrators', open: press('Create new'), modal: true },
   { name: 'Agents, manager', route: 'agents/orchestrators', open: press(/^Open .* Manager$/) },
+  {
+    name: 'Agents, manager on the full screen',
+    route: 'agents/orchestrators',
+    open: async (page) => {
+      await page.getByRole('button', { name: /^Open .* Manager$/ }).click();
+      await page.getByRole('button', { name: /^Full screen for / }).click();
+    },
+  },
+  {
+    name: 'Agents, list of managers and project leads',
+    route: 'agents/orchestrators',
+    open: async (page) => {
+      await page.getByRole('button', { name: /^Open .* Manager$/ }).click();
+      await page.getByRole('combobox', { name: 'Manager to talk to' }).click();
+    },
+  },
   { name: 'Agents, permission request', route: 'agents/requests/run-110/chat' },
   { name: 'Agents, link a board task', route: 'agents/orchestrators/run-118/overview', open: press('No task'), modal: true },
   ...RUN_TABS.map((name) => ({ name: `Run beside the list, ${name}`, route: `agents/orchestrators/run-104/${name}` })),

@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 name = "nightdokk"
 version = "0.1.0"
 description = "Personal web Control Plane and orchestrator for isolated CLI AI agents"
-license = "Apache-2.0"
+license = "MIT"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115.0",
@@ -102,6 +102,7 @@ ignore_names = [
     "build_app_from_env",
     "last_heartbeat_at",
     "capabilities",
+    "commit_sha",
     "accent_color",
     "background_style",
     "badge_icon",

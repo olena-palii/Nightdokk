@@ -47,6 +47,7 @@ import { provideSessionFiles } from '@/store/sessionFiles';
 import { provideSessionLog } from '@/store/sessionLog';
 import { provideSessions } from '@/store/sessions';
 import { provideUpdates } from '@/store/updates';
+import { tabCounts } from '@/features/list-split/tabCounts';
 import { EmptyState, SPLIT_ROOM, useMediaQuery, type WorkspaceNavGroup } from '@/ui';
 
 const SETTINGS_HASH = formatRoute({ page: 'settings' });
@@ -102,8 +103,7 @@ function ProductAgents({ hash, shown, history }: PageProps) {
   const besideList = useMediaQuery(SPLIT_ROOM);
   const parsed = parseRoute(hash);
   const route = parsed.page === 'agents' ? parsed : agentsRoute('requests');
-  const tab = route.tab === 'ready' ? 'requests' : route.tab;
-  const { runId, detailTab } = route;
+  const { tab, runId, detailTab } = route;
   const details = useApiRunDetails(runId, shown);
   const resources = useApiRunResources(runId, shown);
   const go = goTo(history);
@@ -241,21 +241,32 @@ const open = (target: string) => () => {
 };
 
 interface RunCounts {
+  ready: number;
   requests: number;
   running: number;
 }
 
 function countRuns({ connection, runs }: OrchestratorRunsStore): RunCounts | null {
   if (connection !== 'live') return null;
+  const countOn = tabCounts(runs, listedTab);
   return {
-    requests: runs.filter((run) => listedTab(run) === 'requests').length,
+    ready: countOn('ready') ?? 0,
+    requests: countOn('requests') ?? 0,
     running: runs.filter((run) => shownState(run) === 'running').length,
   };
 }
 
-function RunSummary({ requests, running }: RunCounts) {
+function startTab({ requests, ready }: RunCounts, otherwise: AgentTab): AgentTab {
+  if (requests > 0) return 'requests';
+  return ready > 0 ? 'ready' : otherwise;
+}
+
+function RunSummary({ ready, requests, running }: RunCounts) {
   return (
     <>
+      <button type="button" onClick={() => openAgents('ready')}>
+        {ready} ready
+      </button>
       <button type="button" onClick={() => openAgents('requests')}>
         {requests} requests
       </button>
@@ -272,9 +283,9 @@ function navGroups(page: ReturnType<typeof pageAt>, counts: RunCounts | null, ca
     page: 'agents',
     label: 'Agents',
     active: page === 'agents' || page === 'run',
-    count: counts?.requests,
+    count: counts === null ? undefined : counts.requests + counts.ready,
     tone: 'attention',
-    onClick: () => openAgents('requests'),
+    onClick: () => openAgents(counts === null ? 'requests' : startTab(counts, 'requests')),
   } as const;
   const inbox = {
     id: 'inbox',
@@ -304,7 +315,7 @@ function useStartTab({ replace }: PageHistory, counts: RunCounts | null) {
   useEffect(() => {
     if (decided.current || counts === null) return;
     decided.current = true;
-    if (NO_ADDRESS.test(window.location.hash)) replace(formatRoute(agentsRoute(counts.requests > 0 ? 'requests' : 'orchestrators')));
+    if (NO_ADDRESS.test(window.location.hash)) replace(formatRoute(agentsRoute(startTab(counts, 'orchestrators'))));
   }, [counts, replace]);
 }
 

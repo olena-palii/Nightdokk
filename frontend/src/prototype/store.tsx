@@ -88,7 +88,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
     (list: readonly Manager[], managerId: string) => setRuns((previous) => reviewRuns(previous, managerId, { managers: list, tickets })),
     [setRuns, tickets],
   );
-  const managers = useMockManagers({ boards: boards.store.boards, setBoards: boards.setBoards, reviewWaitingRuns });
+  const managers = useMockManagers({ projects: projectList, boards: boards.store.boards, setBoards: boards.setBoards, reviewWaitingRuns });
   const boardsStore = useMemo(() => ({ ...boards.store, ...managers.boardArchive }), [boards.store, managers.boardArchive]);
   const issues = useMockIssues({ ...boards.store, runs: runs.store.runs, nextKey });
   const inbox = useMockInbox({

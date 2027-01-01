@@ -111,7 +111,7 @@ def test_a_red_verdict_starts_the_next_work_step_with_the_log_and_new_facts_star
     direct.runner.tick()
 
     assert _state(direct) == OrchestratorRunState.COMPLETED
-    assert run_stage(database, direct.run.id) == "agent_review"
+    assert run_stage(database, direct.run.id) == "review"
     assert len(execution.launched) == 2
 
 
@@ -120,7 +120,7 @@ def test_a_run_that_stays_red_fails_after_the_round_cap_with_its_reason(
 ) -> None:
     direct, execution, database = looping
     broken = _first_commit(execution, "broken")
-    for _ in range(5):
+    for _ in range(7):
         _finish_last(direct, execution)
         direct.runner.tick()
         _verdict(database, broken, passed=False)
@@ -132,10 +132,10 @@ def test_a_run_that_stays_red_fails_after_the_round_cap_with_its_reason(
     assert json.loads(run.failure.model_dump_json()) == {
         "kind": "rounds_exhausted",
         "step_id": "implement",
-        "rounds": 5,
+        "rounds": 7,
         "cause": "checks",
     }
-    assert len(execution.launched) == 5
+    assert len(execution.launched) == 7
 
 
 def test_a_missing_log_still_sends_the_run_back_to_work(
@@ -206,6 +206,25 @@ def test_a_run_that_needs_approval_waits_for_the_verdict_then_asks_once(
     direct.runner.approve(direct.run.id, direct.first().id)
     direct.runner.tick()
     assert _state(direct) == OrchestratorRunState.COMPLETED
+
+
+def test_green_work_stands_in_you_only_while_it_waits_for_you(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session]
+) -> None:
+    execution, database = LoggingNode(), stored_session[0]
+    direct = start_direct_run(lifecycle[0], stored_session, execution, GATED)
+    commit = _first_commit(execution, "implemented")
+    _finish_last(direct, execution)
+    direct.runner.tick()
+
+    _verdict(database, commit, passed=True)
+    assert run_stage(database, direct.run.id) == "checks"
+
+    direct.runner.tick()
+    assert run_stage(database, direct.run.id) == "review"
+
+    direct.runner.cancel(direct.run.id)
+    assert run_stage(database, direct.run.id) == "checks"
 
 
 @pytest.mark.parametrize("needs_graphics", [True, False])

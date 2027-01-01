@@ -101,6 +101,7 @@ export interface Manager {
   log: readonly LogEntry[];
   proofs: readonly Proof[];
   archivedOn?: string;
+  lead?: true;
   questions: readonly OpenQuestion[];
 }
 

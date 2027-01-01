@@ -14,6 +14,7 @@ const run = (id: string, title: string, fields: object = {}) =>
     kind: 'workflow',
     state: 'running',
     stage: 'work',
+    skipped_stages: [],
     reason: null,
     approval: null,
     question: null,
@@ -31,7 +32,12 @@ const run = (id: string, title: string, fields: object = {}) =>
 
 const question = { session_id: 'step-1', id: 7, prompt: 'Which file?\nA) The first\nB) The second' };
 const asking = run('aaaaaaaa-1', 'Fix the login', { state: 'waiting_input', question });
-const waiting = run('bbbbbbbb-2', 'Add a map', { state: 'waiting_input', stage: 'agent_review', approval: { session_id: 'step-1' } });
+const waiting = run('bbbbbbbb-2', 'Add a map', {
+  state: 'waiting_input',
+  stage: 'review',
+  skipped_stages: ['agent_review'],
+  approval: { session_id: 'step-1' },
+});
 const broken = run('cccccccc-3', 'Export the numbers', { state: 'failed', reason: { kind: 'step_failed', step_id: 'implement' } });
 const step = {
   id: 'step-1',
@@ -81,19 +87,32 @@ const change = (id: string, fields: object) => {
 const answerBox = () => screen.getByRole('textbox', { name: 'Reply to Fix the login' });
 
 describe('an opened run', () => {
-  it('approves the step it shows, and stays open when the run is done', async () => {
+  it('says that the work is ready for you and that nobody reviewed it, and names no step', async () => {
+    await open(`#/agents/ready/${waiting.id}/overview`);
+    const head = screen.getByRole('group', { name: 'Run status' });
+    expect(head).toHaveTextContent('Ready for your review');
+    expect(within(head).getByRole('img')).toHaveAccessibleName(/; No agent review yet; You: ready for review$/);
+    expect(screen.getByText('No agent review yet')).toBeVisible();
+    fireEvent.click(screen.getByRole('tab', { name: 'Effort' }));
+    await settle();
+    expect(screen.getByRole('region', { name: 'Step times' })).toHaveTextContent('Work');
+    expect(document.body).not.toHaveTextContent(/implement/i);
+  });
+
+  it('approves the work it shows, and stays open when the run is done', async () => {
     const approve = vi.spyOn(api, 'approve').mockImplementation(() => {
       change(waiting.id, { state: 'completed', approval: null });
       return Promise.resolve({} as Awaited<ReturnType<typeof api.approve>>);
     });
-    await open('#/agents/requests');
+    await open('#/agents/ready');
     await press('Add a map');
-    expect(screen.getByRole('region', { name: 'Decision' })).toHaveTextContent('Step implement waits for your approval');
+    expect(screen.getByRole('region', { name: 'Decision' })).toHaveTextContent('Ready for your review');
     await press('Approve');
     expect(approve).toHaveBeenCalledExactlyOnceWith(waiting.id, 'step-1');
     expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Run status' })).toHaveTextContent('Done');
-    expect(screen.getByRole('tab', { name: /Requests/ })).toHaveTextContent('2');
+    expect(screen.getByRole('tab', { name: /^Ready/ })).toHaveTextContent('0');
+    expect(screen.getByRole('tab', { name: /^Done/ })).toHaveTextContent('1');
   });
 
   it('says why an approval was refused, and lets you try again', async () => {
@@ -272,7 +291,7 @@ describe('an opened run', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
     await settle();
     expect(screen.getByRole('region', { name: 'Run note' })).toHaveTextContent('The agent asks: Which file?');
-    await press('Add a map');
+    await press('Export the numbers');
     await press('Fix the login');
     expect(answerBox()).toHaveValue('The first one');
   });
@@ -280,7 +299,7 @@ describe('an opened run', () => {
   it('shows why a step failed, and what each step took', async () => {
     vi.mocked(api.session).mockResolvedValue({ ...step, state: 'failed', error_message: 'No space left' } as unknown as Session);
     await open(`#/agents/requests/${broken.id}/effort`);
-    expect(screen.getByRole('note', { name: 'Run failure' })).toHaveTextContent('Step implement failed: No space left');
+    expect(screen.getByRole('note', { name: 'Run failure' })).toHaveTextContent('The work failed: No space left');
     const row = within(screen.getByRole('region', { name: 'Step times' })).getByRole('listitem');
     expect(row).toHaveTextContent('coder · claude-opus-5-6');
     expect(row).toHaveTextContent('12m · 90k tokens');
@@ -288,7 +307,7 @@ describe('an opened run', () => {
 
   it('opens on its own page in a small window, with the way back to the list', async () => {
     window.innerWidth = 390;
-    await open('#/agents/requests');
+    await open('#/agents/ready');
     await press('Add a map');
     expect(window.location.hash).toBe(`#/run/${waiting.id}`);
     expect(screen.getByRole('heading', { level: 1, name: 'Add a map' })).toBeInTheDocument();
