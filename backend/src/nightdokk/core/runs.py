@@ -24,7 +24,7 @@ from nightdokk.core.models import (
     UsageLimitReason,
 )
 from nightdokk.core.ports import RunRecords, TokenCounts
-from nightdokk.core.run_stages import RunStage, stage
+from nightdokk.core.run_stages import RunStage, skipped_stages, stage
 from nightdokk.core.sign_ins import SignedOutReason
 from nightdokk.core.state_machine import TERMINAL_STATES, WORKING_STATES, SessionState
 
@@ -92,6 +92,7 @@ class WorkflowRun(RunBase):
     current_step_id: str | None
     approval: OpenApproval | None
     stage: RunStage
+    skipped_stages: tuple[RunStage, ...]
     steps: tuple[StepEffort, ...]
 
 
@@ -212,6 +213,9 @@ def _workflow_run(
     asking = steps[-1] if steps and steps[-1].question_id is not None else None
     asking = None if state in TERMINAL_STATES else asking
     state = SessionState.WAITING_INPUT if asking else state
+    approval = open_approval(run, steps)
+    finished = approval is not None or run.state == OrchestratorRunState.COMPLETED
+    facts = records.facts[run.id]
     started = [step.started_at for step in steps if step.started_at is not None]
     return WorkflowRun(
         id=run.id,
@@ -229,8 +233,9 @@ def _workflow_run(
         finished_at=run.updated_at if state in TERMINAL_STATES else None,
         updated_at=run.updated_at,
         current_step_id=run.current_step_id,
-        approval=open_approval(run, steps),
-        stage=stage(records.facts[run.id]),
+        approval=approval,
+        stage=stage(facts, finished=finished),
+        skipped_stages=skipped_stages(facts, finished=finished),
         steps=tuple(
             StepEffort(
                 session_id=step.id,

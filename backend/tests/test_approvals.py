@@ -26,7 +26,7 @@ from nightdokk.core.run_capacity import MAX_WORKING_RUNS
 from support import Lifecycle
 from test_orchestrator_runner import GATED, DirectRun, LoggingNode, start_direct_run
 
-NOT_CURRENT = "The run is waiting for the approval of another step"
+NOT_CURRENT = "The run moved on, and newer work waits for your review"
 NOT_WAITING = "Orchestrator run is not waiting for approval"
 
 

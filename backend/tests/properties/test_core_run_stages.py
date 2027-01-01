@@ -1,7 +1,10 @@
+from collections.abc import Iterator
+
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from nightdokk.core import run_stages
 from nightdokk.core.models import OrchestratorRunState
 from nightdokk.core.run_stages import (
     IssueFact,
@@ -9,6 +12,7 @@ from nightdokk.core.run_stages import (
     RunStage,
     WorkOutcome,
     rework_prompt,
+    skipped_stages,
     stage,
     transition_run,
     work_outcome,
@@ -61,21 +65,69 @@ def _green(facts: RunFacts) -> bool:
     return facts.head is not None and facts.checks_passed.get(facts.head) is True
 
 
-@given(facts)
-def test_review_opens_only_when_every_gate_holds_for_the_current_commit(facts: RunFacts) -> None:
+@pytest.fixture(scope="module", params=[False, True], ids=["agent review missing", "built"])
+def built(request: pytest.FixtureRequest) -> Iterator[bool]:
+    is_built = bool(request.param)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(run_stages, "AGENT_REVIEW_IS_BUILT", is_built)
+        yield is_built
+
+
+def test_temporary_until_agent_review_is_built_its_gate_stands_open() -> None:
+    commit = COMMITS[0]
+    unread = RunFacts(head=commit, handed_over=frozenset({commit}), checks_passed={commit: True})
+
+    assert run_stages.AGENT_REVIEW_IS_BUILT is False
+    assert stage(unread, finished=True) == RunStage.REVIEW
+    assert skipped_stages(unread, finished=True) == (RunStage.AGENT_REVIEW,)
+
+
+@given(facts=facts)
+def test_finished_work_goes_to_you_only_when_every_gate_holds_for_its_commit(
+    built: bool, facts: RunFacts
+) -> None:
     gates = (
-        facts.head is not None
-        and facts.head in facts.handed_over
-        and _green(facts)
-        and facts.head in facts.reviewed
+        _green(facts)
+        and (facts.head in facts.reviewed or not built)
         and all(issue.decided for issue in facts.issues)
     )
-    assert (stage(facts) == RunStage.REVIEW) == gates
+    handed_over = facts.head in facts.handed_over
+    assert (stage(facts, finished=True) == RunStage.REVIEW) == (gates or not handed_over)
+
+
+@given(facts=facts)
+def test_a_run_that_is_not_finished_never_stands_in_you(built: bool, facts: RunFacts) -> None:
+    assert stage(facts) != RunStage.REVIEW
+    assert skipped_stages(facts) == ()
+
+
+@given(facts=facts)
+def test_finished_work_without_a_commit_goes_to_you_and_passes_no_gate(
+    built: bool, facts: RunFacts
+) -> None:
+    if facts.head not in facts.handed_over:
+        assert stage(facts, finished=True) == RunStage.REVIEW
+        assert skipped_stages(facts, finished=True) == (RunStage.CHECKS, RunStage.AGENT_REVIEW)
+
+
+@given(facts=facts, finished=st.booleans())
+def test_a_gate_is_skipped_exactly_when_the_run_is_past_it_without_passing(
+    built: bool, facts: RunFacts, finished: bool
+) -> None:
+    skipped = skipped_stages(facts, finished=finished)
+    if stage(facts, finished=finished) != RunStage.REVIEW:
+        assert skipped == ()
+    else:
+        assert (RunStage.CHECKS in skipped) == (
+            not _green(_only_head_facts(facts)) or (facts.head not in facts.handed_over)
+        )
+        read = facts.head in facts.handed_over and facts.head in facts.reviewed
+        assert (RunStage.AGENT_REVIEW in skipped) != read
 
 
 @given(facts)
 def test_agent_review_starts_only_after_green_checks(facts: RunFacts) -> None:
-    if stage(facts) in {RunStage.AGENT_REVIEW, RunStage.REVIEW}:
+    if stage(facts) == RunStage.AGENT_REVIEW:
         assert _green(facts)
 
 
@@ -108,12 +160,13 @@ def test_a_red_verdict_sends_the_run_back_to_work_until_it_is_recorded_green(
     red = handed_over.validated_copy(checks_passed={**facts.checks_passed, head: False})
     assert stage(red) == RunStage.WORK
     green = red.validated_copy(checks_passed={**red.checks_passed, head: True})
-    assert stage(green) in {RunStage.AGENT_REVIEW, RunStage.REVIEW}
+    assert stage(green, finished=True) in {RunStage.AGENT_REVIEW, RunStage.REVIEW}
 
 
-@given(facts)
-def test_facts_for_other_commits_do_not_count(facts: RunFacts) -> None:
-    assert stage(facts) == stage(_only_head_facts(facts))
+@given(facts, st.booleans())
+def test_facts_for_other_commits_do_not_count(facts: RunFacts, finished: bool) -> None:
+    only_head = _only_head_facts(facts)
+    assert stage(facts, finished=finished) == stage(only_head, finished=finished)
 
 
 @given(facts)

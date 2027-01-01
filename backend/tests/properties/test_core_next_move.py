@@ -1,0 +1,189 @@
+from dataclasses import replace
+from typing import assert_never
+
+from hypothesis import given
+from hypothesis import strategies as st
+
+from demo.fakes import NOW
+from nightdokk.core.models import (
+    BranchFetchDone,
+    BranchFetchFailed,
+    BranchFetchRefused,
+    OrchestratorRunState,
+)
+from nightdokk.core.next_move import (
+    AskForApproval,
+    Cancel,
+    ChecksFailed,
+    Complete,
+    Fail,
+    Follow,
+    MentionRefused,
+    Move,
+    MoveFacts,
+    StartWork,
+    Wait,
+    WorkFacts,
+    next_move,
+)
+from nightdokk.core.run_stages import MAX_WORK_ROUNDS, RunFacts, transition_run
+from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
+
+HEAD = "a" * 40
+Run = OrchestratorRunState
+DONE = BranchFetchDone(kind="fetched", at=NOW, head=HEAD)
+BROKEN = BranchFetchFailed(at=NOW, error="diverged")
+REFUSED = BranchFetchRefused(at=NOW, report="a name")
+UNHANDED = RunFacts(head=HEAD)
+UNCHECKED = RunFacts(head=HEAD, handed_over=frozenset({HEAD}))
+GREEN = UNCHECKED.validated_copy(checks_passed={HEAD: True})
+RED = UNCHECKED.validated_copy(checks_passed={HEAD: False})
+
+ENDED = MoveFacts(
+    run_state=Run.RUNNING,
+    step_id="implement",
+    work=WorkFacts(SessionState.COMPLETED, fetch=DONE),
+    rounds=1,
+    commits=GREEN,
+    is_checked=True,
+    needs_approval=True,
+)
+
+WORK = st.builds(
+    WorkFacts,
+    state=st.sampled_from(SessionState),
+    may_still_run=st.booleans(),
+    fetch=st.sampled_from([None, DONE, BROKEN, REFUSED]),
+)
+FACTS = st.builds(
+    MoveFacts,
+    run_state=st.sampled_from([Run.RUNNING, Run.PAUSED_LIMIT, Run.WAITING_INPUT]),
+    step_id=st.just("implement"),
+    work=st.none() | WORK,
+    rounds=st.integers(min_value=0, max_value=MAX_WORK_ROUNDS + 1),
+    commits=st.sampled_from([RunFacts(head=None), UNHANDED, UNCHECKED, GREEN, RED]),
+    is_checked=st.booleans(),
+    needs_approval=st.booleans(),
+    approved=st.booleans(),
+    profile_error=st.sampled_from([None, "damaged"]),
+)
+
+
+def _target(move: Move) -> OrchestratorRunState | None:
+    match move:
+        case Wait():
+            return None
+        case Follow(state):
+            return state
+        case StartWork():
+            return Run.RUNNING
+        case AskForApproval():
+            return Run.WAITING_INPUT
+        case Complete():
+            return Run.COMPLETED
+        case Cancel():
+            return Run.CANCELLED
+        case Fail():
+            return Run.FAILED
+        case _:
+            assert_never(move)
+
+
+def _ended(facts: MoveFacts) -> bool:
+    work = facts.work
+    return work is None or (work.state in TERMINAL_STATES and not work.may_still_run)
+
+
+@given(FACTS)
+def test_every_move_is_one_the_run_may_make(facts: MoveFacts) -> None:
+    target = _target(next_move(facts))
+    if target is not None and not (facts.run_state == target == Run.WAITING_INPUT):
+        assert transition_run(facts.run_state, target) == target
+
+
+@given(FACTS)
+def test_nothing_starts_or_ends_while_the_agent_may_still_work(facts: MoveFacts) -> None:
+    if not _ended(facts):
+        assert isinstance(next_move(facts), Wait | Follow)
+
+
+@given(FACTS)
+def test_work_starts_again_only_for_a_reason_and_within_the_limit(facts: MoveFacts) -> None:
+    move = next_move(facts)
+    if not isinstance(move, StartWork):
+        return
+    if facts.work is None:
+        assert move.reason is None
+        return
+    assert facts.work.state == SessionState.COMPLETED
+    assert facts.rounds < MAX_WORK_ROUNDS
+    assert facts.profile_error is None
+    if isinstance(move.reason, ChecksFailed):
+        assert (facts.is_checked, facts.commits) == (True, RED)
+    else:
+        assert move.reason == MentionRefused(REFUSED.report)
+        assert facts.work.fetch == REFUSED
+
+
+@given(FACTS)
+def test_only_finished_work_that_is_not_red_is_shown_or_completed(facts: MoveFacts) -> None:
+    move = next_move(facts)
+    if not isinstance(move, AskForApproval | Complete):
+        return
+    assert facts.work == WorkFacts(SessionState.COMPLETED, fetch=DONE)
+    assert not facts.is_checked or facts.commits not in (RED, UNCHECKED)
+    assert isinstance(move, Complete) == (facts.approved or not facts.needs_approval)
+
+
+def test_a_run_without_work_starts_it() -> None:
+    assert next_move(replace(ENDED, work=None, rounds=0)) == StartWork()
+
+
+def test_a_run_follows_the_pause_of_its_agent() -> None:
+    paused = replace(ENDED, work=WorkFacts(SessionState.PAUSED_LIMIT))
+    assert next_move(paused) == Follow(Run.PAUSED_LIMIT)
+    assert next_move(replace(paused, run_state=Run.PAUSED_LIMIT)) == Wait()
+    resumed = replace(ENDED, work=WorkFacts(SessionState.RUNNING), run_state=Run.PAUSED_LIMIT)
+    assert next_move(resumed) == Follow(Run.RUNNING)
+    assert next_move(replace(resumed, run_state=Run.RUNNING)) == Wait()
+
+
+def test_finished_work_waits_for_its_container_its_commits_and_its_checks() -> None:
+    stopping = WorkFacts(SessionState.COMPLETED, may_still_run=True)
+    assert next_move(replace(ENDED, work=stopping)) == Wait()
+    assert next_move(replace(ENDED, work=WorkFacts(SessionState.COMPLETED))) == Wait()
+    assert next_move(replace(ENDED, commits=UNCHECKED)) == Wait()
+
+
+def test_green_work_is_shown_and_completed_once_you_approve() -> None:
+    assert next_move(ENDED) == AskForApproval()
+    assert next_move(replace(ENDED, approved=True)) == Complete()
+    assert next_move(replace(ENDED, needs_approval=False)) == Complete()
+    assert next_move(replace(ENDED, commits=RED, is_checked=False)) == AskForApproval()
+
+
+def test_each_reason_to_return_to_work_is_named() -> None:
+    red = replace(ENDED, commits=RED, rounds=MAX_WORK_ROUNDS - 1)
+    refused = replace(red, work=WorkFacts(SessionState.COMPLETED, fetch=REFUSED))
+    assert next_move(red) == StartWork(ChecksFailed(HEAD))
+    assert next_move(refused) == StartWork(MentionRefused("a name"))
+
+
+def test_each_reason_to_fail_is_named() -> None:
+    def kind(facts: MoveFacts) -> str:
+        move = next_move(facts)
+        assert isinstance(move, Fail)
+        return move.reason.kind
+
+    red = replace(ENDED, commits=RED, rounds=MAX_WORK_ROUNDS)
+    failed = WorkFacts(SessionState.FAILED, fetch=REFUSED)
+    assert kind(replace(ENDED, work=failed)) == "step_failed"
+    assert kind(replace(ENDED, work=failed, profile_error="damaged")) == "profile_unreadable"
+    assert kind(replace(ENDED, work=replace(failed, fetch=BROKEN))) == "branch_fetch_failed"
+    assert kind(replace(ENDED, profile_error="damaged")) == "profile_unreadable"
+    assert kind(replace(red, rounds=1, profile_error="damaged")) == "profile_unreadable"
+    assert kind(red) == "rounds_exhausted"
+
+
+def test_a_cancelled_agent_cancels_its_run() -> None:
+    assert next_move(replace(ENDED, work=WorkFacts(SessionState.CANCELLED))) == Cancel()
