@@ -1,6 +1,7 @@
 import os
 import shutil
 import subprocess
+from collections.abc import Generator
 from pathlib import Path
 from uuid import uuid4
 
@@ -8,8 +9,10 @@ import pytest
 
 from nightdokk.adapters.podman import SESSION_LABEL, LocalPodmanNode, PodmanLimits
 from nightdokk.adapters.podman_commands import PodmanCommands
+from nightdokk.adapters.providers.claude import ClaudeProvider
 from nightdokk.core.egress import EgressPolicy
 from nightdokk.core.ports import ContainerSpec, NodeTimeoutError
+from nightdokk.core.provider_limits import LimitRequest
 
 IMAGE = os.environ.get("NIGHTDOKK_SMOKE_IMAGE", "")
 PODMAN = shutil.which("podman")
@@ -149,3 +152,29 @@ def test_what_a_cut_off_launch_left_is_found_and_removed(tmp_path: Path) -> None
             node.discard_container(agent)
         node.remove_abandoned_networks()
     assert (left(("network", "ls")), left(("ps", "--all"))) == ([], [])
+
+
+def test_a_signed_out_provider_says_it_has_no_limits_and_leaves_nothing_behind() -> None:
+    assert PODMAN is not None
+    volume = f"nightdokk-smoke-{uuid4()}"
+    instance = uuid4()
+
+    def with_throwaway(arguments: tuple[str, ...]) -> tuple[str, ...]:
+        return tuple(part.replace("nightdokk-claude-state", volume) for part in arguments)
+
+    def converse(
+        arguments: tuple[str, ...], typed: tuple[str, ...], seconds: float
+    ) -> Generator[str]:
+        return PodmanCommands().converse(with_throwaway(arguments), typed, seconds)
+
+    node = LocalPodmanNode(Path(PODMAN), instance, commands=PodmanCommands(converse=converse))
+    claude = ClaudeProvider("claude")
+    request = LimitRequest("claude", IMAGE, claude.api_hosts, claude.limit_question())
+    try:
+        assert node.ask_limits(request) == ()
+    finally:
+        _podman(PODMAN, "volume", "rm", "--force", volume)
+    mine = f"label=nightdokk.instance_id={instance}"
+    leftovers = _podman(PODMAN, "ps", "--all", "--quiet", "--filter", mine)
+    networks = _podman(PODMAN, "network", "ls", "--quiet", "--filter", mine)
+    assert (leftovers, networks) == ("", "")

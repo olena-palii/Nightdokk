@@ -26,6 +26,7 @@ from nightdokk.core.models import (
     WorktreeInfo,
     WorktreeStatus,
 )
+from nightdokk.core.provider_limits import LimitQuestion
 from nightdokk.core.run_query import RunQuery
 from nightdokk.core.run_stages import RunFacts
 from nightdokk.core.state_machine import SessionState
@@ -491,7 +492,7 @@ class ProviderPort(Protocol):
 
     def parse_stream_line(self, line: str) -> tuple[ProviderEvent, ...]: ...
 
-    def fetch_quota(self) -> list[LimitWindow]: ...
+    def limit_question(self) -> LimitQuestion | None: ...
 
     def locked_paths(self) -> tuple[LockedPath, ...]: ...
 

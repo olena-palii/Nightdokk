@@ -5,9 +5,10 @@ from typing import Literal
 from pydantic import BaseModel, ValidationError
 
 from nightdokk.adapters.providers import TokenCount
+from nightdokk.adapters.providers.claude_limits import claude_limit_question
 from nightdokk.adapters.providers.lines import parse_line, tag, warning_for
 from nightdokk.core.connection import ConnectionLostEvent
-from nightdokk.core.models import LimitWindow, StopKind
+from nightdokk.core.models import StopKind
 from nightdokk.core.ports import (
     CompletedEvent,
     ErrorEvent,
@@ -23,6 +24,7 @@ from nightdokk.core.ports import (
     ToolResultEvent,
     WaitingInputEvent,
 )
+from nightdokk.core.provider_limits import LimitQuestion
 
 _SYSTEM_NOTICES = frozenset(
     {
@@ -273,5 +275,5 @@ class ClaudeProvider:
     def workspace_problem(self, workspace: Path) -> str | None:
         return None
 
-    def fetch_quota(self) -> list[LimitWindow]:
-        return []
+    def limit_question(self) -> LimitQuestion:
+        return claude_limit_question(self._binary)
