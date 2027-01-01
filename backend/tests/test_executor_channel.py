@@ -12,6 +12,7 @@ from nightdokk.core.models import DiskFullError
 from nightdokk.core.ports import BranchMovedError, NodeTimeoutError, NodeUnavailableError, VcsError
 from nightdokk.core.pull_requests import RemoteError, RemoteProblem
 from nightdokk.executor.channel import BadMessageError, Call, Channel, Handler, Spawn
+from nightdokk.executor.errors import NoSuchArtifactError
 from nightdokk.executor.messages import (
     ECHO,
     AttachmentPiece,
@@ -42,7 +43,7 @@ def _answers(
         Channel(output.fileno(), handlers, spawn).serve(_NODE, io.BytesIO(requests))
         output.seek(0)
         hello, *answers = [json.loads(line) for line in output]
-    assert hello == {"hello": {"protocol": 2, "node": str(_NODE)}}
+    assert hello == {"hello": {"protocol": 3, "node": str(_NODE)}}
     return answers
 
 
@@ -58,6 +59,8 @@ def _failing(error: Exception) -> Handler[Nothing, Nothing]:
     [
         (NodeTimeoutError(), "node_timeout", "Podman did not finish in time"),
         (NodeUnavailableError(), "node_unavailable", "Podman is not responding"),
+        (NoSuchArtifactError("no answers.json"), "no_such_artifact", "no answers.json"),
+        (FileNotFoundError("no podman"), "failed", "no podman"),
         (BranchMovedError("main moved"), "branch_moved", "main moved"),
         (VcsError("no branch"), "vcs", "no branch"),
         (DiskFullError("1 GB left"), "disk_full", "1 GB left"),
