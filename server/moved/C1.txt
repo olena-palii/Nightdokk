@@ -1,0 +1,26 @@
+backend/src/nightdokk/adapters/sqlite/catalog.py | d5ff8ac3f37b | moved to server/src/database/catalog.ts
+  _parse_snapshot_kind | replaced by SnapshotKind in server/src/core/project.ts
+  _row_to_snapshot | replaced by read with ConfigSnapshot in server/src/database/catalog.ts
+backend/src/nightdokk/adapters/sqlite/orchestrators.py | 4aa4380c6071 | moved to server/src/database/orchestrators.ts
+  FACTS | replaced by factsOfRuns in server/src/database/orchestrators.ts
+  head_facts | replaced by rowToFacts in server/src/database/orchestrators.ts
+  _STEP_SESSIONS | replaced by stepSessions in server/src/database/orchestrators.ts
+backend/src/nightdokk/adapters/sqlite/runs.py | 4b8eb8711604 | moved to server/src/database/runs.ts
+  _HEADS | replaced by headsQuery in server/src/database/runs.ts
+  _STEPS | replaced by the query of sessions in #records in server/src/database/runs.ts
+  _PULL_REQUESTS | replaced by #pullRequests in server/src/database/runs.ts
+  _USAGE | replaced by #usage in server/src/database/runs.ts
+  _MODELS | replaced by #models in server/src/database/runs.ts
+  _TAGS | replaced by the query of tags in #records in server/src/database/runs.ts
+  _QUESTIONS | replaced by #questions in server/src/database/runs.ts
+  _QUESTION_PAYLOAD | replaced by QuestionPayload in server/src/database/runs.ts
+  _facts | replaced by factsOfRuns in server/src/database/orchestrators.ts
+  _pull_requests | replaced by #pullRequests in server/src/database/runs.ts
+  _questions | replaced by #questions in server/src/database/runs.ts
+  _records | replaced by #records in server/src/database/runs.ts
+  _snapshot | left out, because there is one connection and no write can come between the queries of one synchronous call
+backend/src/nightdokk/adapters/sqlite/remote_problems.py | e5d9d940ded6 | moved to server/src/database/remoteProblems.ts
+backend/tests/test_sqlite_repositories.py | 28cce2383de3 | moved to server/src/database/catalog.test.ts
+backend/tests/test_archive.py | ca1343c6df4f | parts moved to server/src/database/orchestrators.test.ts
+  test_the_upgrade_archives_ended_sessions_but_none_of_a_run_that_is_not_over | left out, because it moves old data
+  test_the_update_takes_the_name_of_the_step_out_of_the_titles_of_sessions | left out, because it moves old data
