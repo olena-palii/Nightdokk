@@ -35,5 +35,16 @@ def test_only_a_title_over_80_characters_is_cut() -> None:
 @given(TASKS)
 def test_the_task_reaches_the_prompt_unchanged(task: str) -> None:
     assert run_prompt(task).endswith(f"<task>\n{task}\n</task>\n")
+
+
+@given(TASKS)
+def test_the_agent_is_told_to_stay_on_its_branch_before_it_reads_the_task(task: str) -> None:
+    instructions = run_prompt(task).removesuffix(f"<task>\n{task}\n</task>\n")
+    assert "do not switch to another one" in instructions
+    assert "do not amend, rebase or reset commits from before this session" in instructions
+
+
+@given(TASKS)
+def test_the_only_step_of_the_built_in_workflow_gets_the_prompt(task: str) -> None:
     (step,) = built_in_workflow(task).steps
     assert step.prompt == run_prompt(task)
