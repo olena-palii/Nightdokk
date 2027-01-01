@@ -121,6 +121,8 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ session_id: sessionId }),
     }),
+  cancelRun: (runId: string) =>
+    request<Post<'/api/runs/{run_id}/cancel'>>(`/api/runs/${encodeURIComponent(runId)}/cancel`, { method: 'POST' }),
   runResources: (runId: string, signal: AbortSignal) =>
     request<Get<'/api/runs/{run_id}/resources'>>(`/api/runs/${encodeURIComponent(runId)}/resources`, { signal }),
   runIssues: (runId: string, signal: AbortSignal) => request<Get<'/api/runs/{run_id}/issues'>>(runIssuesPath(runId), { signal }),

@@ -99,7 +99,7 @@ The order of work. A phase is finished when its features are built; the next one
 
 | Phase | What it gives you | Features | Milestone |
 |---|---|---|---|
-| 1. Runs and gates | The Orchestrators tab with its runs, starting a run with a task in your words, and a run that goes through Work, Checks, Agent review, and Review by rules in code, on a fixed route and without a coordinator yet. Issues, the comments of Agent review on the pull request, limits (rounds, budget, tokens, and their settings), and how much of the machine a container uses come with it | `app-shell`, `runs-list`, `run-details`, `start-run`, `stage-loops`, `pr-create`, `pr-status`, `issues`, `independent-review`, `review-comments`, `round-limit`, `turn-recovery`, `run-budget`, `limit-settings`, `run-cancel`, `provider-config-lock` | mvp |
+| 1. Runs and gates | The Orchestrators tab with its runs, starting a run with a task in your words, and a run that goes through Work, Checks, Agent review, and Review by rules in code, on a fixed route and without a coordinator yet. Issues, the comments of Agent review on the pull request, limits (rounds, budget, tokens, and their settings), and how much of the machine a container uses come with it | `app-shell`, `runs-list`, `run-details`, `start-run`, `stage-loops`, `pr-create`, `pr-status`, `issues`, `independent-review`, `review-comments`, `round-limit`, `turn-recovery`, `run-budget`, `limit-settings`, `provider-config-lock` | mvp |
 | 2. The coordinator | Every run gets its coordinator: it makes the task clear, keeps the plan, chooses the route, and decides what happens to each issue, with every decision on record. Orchestrator profiles and the rules and skills of each agent come with it | `coordinator`, `run-plan`, `workflow-choice`, `issue-triage`, `run-decisions`, `agent-rules`, `orchestrator-profiles` | mvp |
 | 3. Results | How a run returns its work: the pull request's problems sent back to Work, the coordinator's report, your feedback, and the merge | `pr-problems`, `run-report`, `request-changes`, `merge-run` | mvp |
 | 4. Run details | More tabs and information per run: activity, writing to the coordinator, proof per stage, the diff, files, the full report page, the ready list, taking a run over, numbers per step, the state of Agent review on GitHub, and what a finished run teaches | `run-activity`, `run-message`, `stage-proof`, `run-diff`, `agent-artifacts`, `run-files`, `report-page`, `ready-list`, `run-takeover`, `step-stats`, `review-status`, `run-retro` | next |
@@ -118,7 +118,7 @@ A wave is the earliest moment a feature can start, not a deadline. Each mileston
 <!-- generated:waves -->
 | Milestone | Wave | Can start | Same code, so one after another |
 |---|---|---|---|
-| mvp | 1 | `stage-loops`, `pr-create`, `agent-rules`, `run-budget`, `provider-config-lock`, `run-cancel`, `turn-recovery` | **sessions:** `agent-rules`, `run-budget`, `run-cancel`, `turn-recovery`<br>**providers:** `provider-config-lock`, `turn-recovery` |
+| mvp | 1 | `stage-loops`, `pr-create`, `agent-rules`, `run-budget`, `provider-config-lock`, `turn-recovery` | **sessions:** `agent-rules`, `run-budget`, `turn-recovery`<br>**providers:** `provider-config-lock`, `turn-recovery` |
 | mvp | 2 | `coordinator`, `pr-status`, `round-limit` | **runner:** `coordinator`, `round-limit` |
 | mvp | 3 | `run-plan`, `independent-review`, `workflow-choice`, `limit-settings`, `run-decisions` | **runner:** `run-plan`, `independent-review`, `workflow-choice`, `limit-settings`<br>**runs-ui:** `run-plan`, `run-decisions` |
 | mvp | 4 | `issue-triage`, `review-comments`, `orchestrator-profiles` | **runner:** `issue-triage`, `review-comments`, `orchestrator-profiles` |
@@ -146,10 +146,7 @@ flowchart LR
   subgraph s0["Foundations"]
     provider-config-lock["provider-config-lock"]
   end
-  subgraph s1["Runs"]
-    run-cancel["run-cancel"]
-  end
-  subgraph s2["Stages"]
+  subgraph s1["Stages"]
     stage-loops["stage-loops"]
     round-limit["round-limit"]
     independent-review["independent-review"]
@@ -161,12 +158,12 @@ flowchart LR
     issue-triage["issue-triage"]
     run-decisions["run-decisions"]
   end
-  subgraph s3["Limits and pause"]
+  subgraph s2["Limits and pause"]
     turn-recovery["turn-recovery"]
     run-budget["run-budget"]
     limit-settings["limit-settings"]
   end
-  subgraph s4["Pull request and report"]
+  subgraph s3["Pull request and report"]
     pr-create["pr-create"]
     pr-status["pr-status"]
     run-report["run-report"]
@@ -174,7 +171,7 @@ flowchart LR
     request-changes["request-changes"]
     pr-problems["pr-problems"]
   end
-  subgraph s5["Agents and skills"]
+  subgraph s4["Agents and skills"]
     agent-rules["agent-rules"]
   end
   stage-loops --> round-limit
@@ -319,7 +316,6 @@ flowchart LR
 |---|---|---|---|---|
 | `run-activity` | Live activity in the chat: each tool call with its state (running, done, failed), what it printed, commands shown as a terminal; how long the agent thought; its own task list; replies as Markdown with copyable, coloured code. Tool calls keep the provider's call id, so a result always finds its call, and a call that loads a skill keeps the skill's name, which outlives the 90 days events are kept | next | – | `runs-ui`, `sessions`, `providers` |
 | `run-message` | Write to a run's coordinator at any time: it answers, and passes what you wrote on to the current work agent after its turn, or interrupts it if you say so. Files can be dropped, pasted or picked, up to 10 of 20 MB each and 50 MB in total, which raises today's limit of 25 MB in total, and a message that fails to send stays in the box | next | `run-activity`, `coordinator`, `saved-starts` | `sessions` |
-| `run-cancel` | Cancel a run from its details or the list, also one that works, waits in the queue or is in Review; its container stops and its commits are still fetched. Cancelling a failed run is built in the backend (`POST /api/runs/{id}/cancel`) | mvp | – | `runs-ui`, `sessions` |
 | `run-retry` | Run a failed run or step again, such as after a provider error or a crashed container, on the same branch | next | `stage-loops` | `sessions` |
 | `run-takeover` | Take a run over, add commits by hand, and give it back to Checks | next | `run-pause`, `independent-review` | `sessions`, `git` |
 | `session-caches` | Agents start with the project's toolchain and shared package caches (npm, uv, cargo), so a run does not download everything again | next | – | `sessions` |
@@ -343,7 +339,6 @@ flowchart LR
   agent-artifacts(["agent-artifacts"]):::outside
   run-activity["run-activity"]
   run-message["run-message"]
-  run-cancel["run-cancel"]
   run-retry["run-retry"]
   run-takeover["run-takeover"]
   session-caches["session-caches"]
@@ -366,7 +361,6 @@ flowchart LR
   run-message --> multi-answer
   run-activity --> tool-approvals
   run-activity --> session-mirror
-  class run-cancel mvp
   classDef outside stroke-dasharray: 4 4
   classDef mvp stroke-width:3px
   classDef later color:#888

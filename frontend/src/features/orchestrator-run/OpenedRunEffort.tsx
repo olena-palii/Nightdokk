@@ -8,21 +8,27 @@ import { OpenedRunLoad } from '@/features/run-load/OpenedRunLoad';
 import { lookOf, quotaLook, StepsChart, type ChartStep } from '@/features/run-timeline/StepsChart';
 import { EmptyState, useNow } from '@/ui';
 
-const lookOfStep = ({ state, reason }: RunStep) =>
-  reason?.kind === 'usage_limit' ? quotaLook : lookOf(STEP_STATE[state], STATE_LABEL[state]);
+function lookOfStep({ reason }: RunStep, state: RunStep['state']) {
+  return reason?.kind === 'usage_limit' && state !== 'cancelled' ? quotaLook : lookOf(STEP_STATE[state], STATE_LABEL[state]);
+}
+
+const endOf = ({ reason, finished_at }: RunDetail) => (reason?.kind === 'cancelling' ? null : finished_at);
+const endedState = (run: RunDetail, step: RunStep): RunStep['state'] =>
+  endOf(run) !== null && step.finished_at === null ? 'cancelled' : step.state;
 
 function StepFacts({ step }: { step: RunStep }) {
   return <span>{[step.agent, ...step.models].join(' · ')}</span>;
 }
 
 function chartStep(run: RunDetail, step: RunStep, now: number): ChartStep {
-  const time = stepTime(run, step, now);
+  const time = stepTime({ ...run, finished_at: endOf(run) }, step, now);
   const tokens = tokensOf(step);
+  const state = endedState(run, step);
   return {
     id: step.id,
     label: step.step_id ?? step.title,
-    look: lookOfStep(step),
-    working: STEP_STATE[step.state] === 'running',
+    look: lookOfStep(step, state),
+    working: STEP_STATE[state] === 'running',
     reached: time !== null,
     start: time?.start ?? 0,
     minutes: time?.minutes ?? 0,
