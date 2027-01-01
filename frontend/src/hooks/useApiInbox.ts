@@ -8,8 +8,8 @@ function describe(problem: unknown) {
   return problem instanceof Error ? problem.message : 'The inbox could not be loaded.';
 }
 
-export function useApiInbox(): CapturedInboxStore {
-  const { data, problem, change, readAgain } = useLiveData(api.inbox);
+export function useApiInbox(shown: boolean): CapturedInboxStore {
+  const { data, problem, change, readAgain } = useLiveData(api.inbox, { everyMs: shown ? 5_000 : null });
 
   const capture = useCallback(
     async (text: string) => {

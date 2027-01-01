@@ -220,7 +220,7 @@ export function App() {
   useStartTab(history, counts);
   const remoteAccess = useApiRemoteAccess();
   const defaultTheme = useApiDefaultTheme();
-  const inbox = useApiInbox();
+  const inbox = useApiInbox(page === 'inbox');
   const updates = useApiUpdates();
   const installation = useApiInstallation(showsUpdate(hash), updates.version);
   const stores = [

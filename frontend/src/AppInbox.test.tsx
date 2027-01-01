@@ -96,7 +96,11 @@ describe('the product inbox', () => {
       if (init?.method !== 'POST') return url === '/api/inbox' ? reply(kept) : new Promise<Response>(() => undefined);
       posts();
       return new Promise<Response>((resolve) => {
-        answer = () => resolve(new Response(JSON.stringify({ id: 'a', text: 'first', created_at: new Date().toISOString() })));
+        answer = () => {
+          const saved = { id: 'a', text: 'first', created_at: new Date().toISOString() };
+          kept = [saved];
+          resolve(new Response(JSON.stringify(saved)));
+        };
       });
     });
     render(<App />);
@@ -109,9 +113,31 @@ describe('the product inbox', () => {
       await Promise.resolve();
     });
 
-    await screen.findByText('Saved to inbox');
+    openInbox();
+    expect(await screen.findByText('first')).toBeVisible();
     expect(save()).toBeEnabled();
     expect(field().value).toBe('first and more');
+    expect(screen.queryByText('Saved to inbox')).not.toBeInTheDocument();
     expect(posts).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the list again and again only while the Inbox is open', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const reads = vi.fn();
+    vi.stubGlobal('fetch', (url: string) => {
+      if (url !== '/api/inbox') return new Promise<Response>(() => undefined);
+      reads();
+      return reply(kept);
+    });
+    render(<App />);
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(reads).toHaveBeenCalledTimes(1);
+
+    openInbox();
+    await screen.findByText('Inbox is clear.');
+    kept = [{ id: 'phone', text: 'From the phone', created_at: new Date().toISOString() }];
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(screen.getByText('From the phone')).toBeVisible();
+    vi.useRealTimers();
   });
 });
