@@ -3,11 +3,17 @@ from nightdokk.core.ports import BranchMovedError, NodeTimeoutError, NodeUnavail
 from nightdokk.core.pull_requests import RemoteError
 from nightdokk.executor.messages import ErrorKind, Failure
 
+
+class NoSuchArtifactError(Exception):
+    pass
+
+
 _START_CHARACTERS = 4 * 1024
 _END_CHARACTERS = 12 * 1024
 _KINDS: tuple[tuple[type[Exception], ErrorKind], ...] = (
     (NodeTimeoutError, "node_timeout"),
     (NodeUnavailableError, "node_unavailable"),
+    (NoSuchArtifactError, "no_such_artifact"),
     (BranchMovedError, "branch_moved"),
     (VcsError, "vcs"),
     (RemoteError, "remote"),
