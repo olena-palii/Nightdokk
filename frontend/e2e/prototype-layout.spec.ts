@@ -78,7 +78,7 @@ const TOP_LEVEL_ROUTES = [
   '#/library',
   '#/issues/issues',
   '#/issues/tags',
-  '#/statistics/history',
+  '#/history',
   '#/experiments',
   '#/settings',
 ] as const;
@@ -121,7 +121,7 @@ for (const { width, height } of [phone, tabletPortrait, laptop]) {
   }
 }
 
-for (const hash of ['#/sessions/active', '#/boards', '#/statistics/history']) {
+for (const hash of ['#/sessions/active', '#/boards', '#/history']) {
   test(`the open Map is the top element at every point of its box on ${hash}`, async ({ page }) => {
     await page.setViewportSize(laptop);
     await page.goto(`/prototype.html${hash}`);
@@ -147,31 +147,20 @@ for (const hash of ['#/sessions/active', '#/boards', '#/statistics/history']) {
   });
 }
 
-for (const { hash, tabs } of [
-  { hash: '#/library', tabs: null },
-  { hash: '#/statistics/history', tabs: 'Statistics sections' },
-]) {
-  test(`the page title and its tabs keep their place while ${hash} scrolls`, async ({ page }) => {
+for (const hash of ['#/library', '#/history']) {
+  test(`the page title keeps its place while ${hash} scrolls`, async ({ page }) => {
     await page.setViewportSize(phone);
     await page.goto(`/prototype.html${hash}`);
     const title = page.getByRole('heading', { level: 1 });
     const main = page.getByRole('main');
     const lastLink = main.getByRole('link').last();
-    const kept = tabs ? [title, page.getByRole('tablist', { name: tabs })] : [title];
-    const places = async () => {
-      const boxes = [];
-      for (const item of kept) {
-        await expect(item).toBeVisible();
-        boxes.push(await item.boundingBox());
-      }
-      return boxes;
-    };
-    const before = await places();
+    await expect(title).toBeVisible();
+    const before = await title.boundingBox();
     await expect(lastLink).not.toBeInViewport();
     await main.hover({ position: { x: 4, y: 4 } });
     await page.mouse.wheel(0, 10000);
     await expect(lastLink).toBeInViewport();
-    expect(await places()).toEqual(before);
+    expect(await title.boundingBox()).toEqual(before);
   });
 }
 

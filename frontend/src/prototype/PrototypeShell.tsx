@@ -18,6 +18,7 @@ import { AppShell } from '@/features/app-shell/AppShell';
 import { MapLink } from '@/features/app-shell/MapLink';
 import { DockMark } from '@/ui';
 import { DictationLanguageContext } from '@/ui/Dictation';
+import { ROLLBACK_PROJECT } from '@/domain/rollback';
 import { agentsRoute, formatRoute, type PrototypeRoute } from '@/domain/route';
 import { ActivePage } from './ActivePage';
 import { useRoutes } from './useRoutes';
@@ -199,8 +200,19 @@ function useManagerOfPage(page: OwnPage | null) {
   }, [page, ownerId, chooseManager]);
 }
 
+function useLeadOfHistory(onHistory: boolean) {
+  const { chooseManager } = useManagersStore();
+  const { selectedProjectIds } = useProjectsStore();
+  const only = selectedProjectIds.length === 1 ? selectedProjectIds[0] : undefined;
+  const projectId = onHistory ? (only ?? ROLLBACK_PROJECT) : null;
+  useEffect(() => {
+    if (projectId) chooseManager(`lead-${projectId}`);
+  }, [projectId, chooseManager]);
+}
+
 function ManagerBots({ route }: { route: PrototypeRoute }) {
   useManagerOfPage(ownPage(route));
+  useLeadOfHistory(route.page === 'history');
   return (
     <>
       <PageManagerBot route={route} />

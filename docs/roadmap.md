@@ -17,7 +17,8 @@ One calm browser workspace for everything that happens around CLI agents:
 | **Boards** | Which stories are moving, and which task is mine or an agent's? |
 | **Projects** | Which repositories do I work in? |
 | **Notes** | What have I learned (Obsidian vault)? |
-| **Statistics** (Overview · Profiles · Agents & Skills · Reviews · Compare · History) | Where do time and tokens go, what happened in each project, and which setup works better? |
+| **Statistics** (Overview · Profiles · Agents & Skills · Reviews · Compare) | Where do time and tokens go, and which setup works better? |
+| **Project history** | What happened in each project, and which change do I take out of Nightdokk? |
 | **Experiments** | Did a change to how agents work help? |
 | **Stages and Blind test** | How do individual agents and orchestrators compare on the same tasks? |
 | **Issues** (Issues · Prevention) | Which failures repeat, and did an experiment stop them? |
@@ -743,7 +744,7 @@ Day totals add up to the project total, which matches `token_usage`. It reads ex
 
 | Feature | What you get | Milestone | Needs | Touches |
 |---|---|---|---|---|
-| `project-history` | What happened in a project by day, with agents and tokens | next | `projects-page` | – |
+| `project-history` | A page with what happened in a project by day, with agents and tokens, and a rollback of one change of Nightdokk ([design](./designs/project-history.md)) | next | `projects-page` | – |
 | `pr-insights` | The Overview tab of Statistics charts merged pull requests and the median time to merge, by day, week, or month | later | `project-history`, `merge-run` | – |
 
 <!-- generated:diagram -->
@@ -1026,7 +1027,7 @@ Open-source projects that solve a part of the same problem, compared with this p
 - Ready fills itself: a task that nobody has started is in Ready when every task it waits for is done, and in Waiting otherwise. You cannot drag a task between the two.
 - The Control Plane stays in Python. A program on a remote node may be written in Rust or Go, because the protocol between them, the API and event types, and the SQL migrations do not depend on a language.
 - SQLite stays until `load-test` shows a limit. Storage is behind repository ports, so it can be replaced.
-- The sidebar shows the pages of daily work and Agents & Skills in one flat list without groups. The Map groups all pages into families: Notes with Designs; Agents with Sessions; Projects with Boards; Statistics with Blind test; Issues with Prevention and Experiments; Setup with Agent setup, Agents & Skills and Settings.
+- The sidebar shows the pages of daily work and Agents & Skills in one flat list without groups. The Map groups all pages into families: Notes with Designs; Agents with Sessions; Projects with Boards, Project docs and Project history; Statistics with Blind test; Issues with Prevention and Experiments; Setup with Agent setup, Agents & Skills and Settings.
 - Sessions Nightdokk started can ask for permission before a tool call; you allow or deny that one call in Nightdokk, by its id, and a denial can carry a reason the agent reads. Orchestrator steps in containers run without asking by default, because the container is the boundary.
 - Sessions Nightdokk did not start, such as Claude Desktop's, are shown read-only: Nightdokk never writes to them or answers their permissions. Taking one over is not planned.
 - Agents get rules and skills mounted read-only from a copy taken at one commit, not copied into their worktree and not passed as prompt flags (`agent-rules`).

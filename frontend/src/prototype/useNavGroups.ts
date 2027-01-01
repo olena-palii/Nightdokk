@@ -120,6 +120,7 @@ function families(route: PrototypeRoute, counts: NavCounts): NavGroup[] {
           route: { page: 'docs', projectId: null, branch: null, path: null },
           active: route.page === 'docs',
         },
+        { page: 'history', label: 'Project history', route: { page: 'history' }, active: route.page === 'history' },
       ],
     },
     {

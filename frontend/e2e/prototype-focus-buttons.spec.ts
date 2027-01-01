@@ -21,7 +21,7 @@ const headedRoutes = [
   'boards/brd-1',
   'projects',
   'docs',
-  'statistics/history',
+  'history',
   'blind-tests',
   'issues/issues',
   'issues/tags',

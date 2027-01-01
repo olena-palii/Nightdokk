@@ -18,6 +18,7 @@ import { experimentStartingToday } from '@/domain/experiment';
 import { agents } from '@/features/definition-link/definitions';
 import { NotesView } from '@/features/notes/NotesView';
 import { StatisticsView } from '@/features/statistics/StatisticsView';
+import { HistoryPage } from '@/features/project-history/ProjectHistory';
 import { ManagerFullView } from '@/features/manager-details/ManagerDetails';
 import { ManagerProfilesView } from '@/features/manager-profiles/ManagerProfilesView';
 import type { SetupTab } from '@/features/agent-setup/SetupHead';
@@ -237,13 +238,12 @@ function LibraryPage({ route, nav: { navigate, replace, backRoute, goBack } }: P
   );
 }
 
-function StatisticsRoutePage({ route, nav: { navigate, openRunById } }: PageProps<'statistics'>) {
+function StatisticsRoutePage({ route, nav: { navigate } }: PageProps<'statistics'>) {
   return (
     <StatisticsView
       tab={route.tab}
       reviewsPart={route.tab === 'reviews' ? route.part : 'findings'}
       onTabChange={(tab, part) => navigate(statisticsRoute(tab, part))}
-      onOpenRun={openRunById}
     />
   );
 }
@@ -341,6 +341,7 @@ const PAGES: { [P in Page]: (props: PageProps<P>) => ReactNode } = {
   projects: () => <ProjectsView />,
   docs: ({ route, nav }) => <ProjectDocsView address={route} onOpen={(address) => nav.navigate({ page: 'docs', ...address })} />,
   statistics: StatisticsRoutePage,
+  history: ({ nav }) => <HistoryPage onOpenRun={nav.openRunById} />,
   boards: BoardsPage,
   task: BoardTaskPage,
   notes: NotesPage,

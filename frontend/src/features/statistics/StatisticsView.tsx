@@ -4,7 +4,6 @@ import { workingRuns } from '@/domain/runCounts';
 import { CohortComparison } from '@/features/cohort-comparison/CohortComparison';
 import { PROVIDER_PAIR, type CohortPair } from '@/features/cohort-filter/cohortTypes';
 import { samePeriod } from '@/features/period-switch/overviewPeriods';
-import { HistoryPage } from '@/features/project-history/ProjectHistory';
 import { useInsightsStore } from '@/store/insights';
 import { useProjectsStore } from '@/store/projects';
 import { useRunsStore } from '@/store/runs';
@@ -18,7 +17,6 @@ export interface StatisticsViewProps {
   tab: StatisticsTab;
   reviewsPart: ReviewsPart;
   onTabChange: (tab: StatisticsTab, part?: ReviewsPart) => void;
-  onOpenRun: (runId: string) => void;
 }
 
 const TABS: readonly TabItem<StatisticsTab>[] = [
@@ -27,10 +25,9 @@ const TABS: readonly TabItem<StatisticsTab>[] = [
   { id: 'definitions', label: 'Agents & Skills' },
   { id: 'reviews', label: 'Reviews' },
   { id: 'compare', label: 'Compare' },
-  { id: 'history', label: 'History' },
 ];
 
-export function StatisticsView({ tab, reviewsPart, onTabChange, onOpenRun }: StatisticsViewProps) {
+export function StatisticsView({ tab, reviewsPart, onTabChange }: StatisticsViewProps) {
   const { runs } = useRunsStore();
   const { isProjectVisible } = useProjectsStore();
   const { checkWaits, mergedPullRequests, skillInvocations } = useInsightsStore();
@@ -70,7 +67,6 @@ export function StatisticsView({ tab, reviewsPart, onTabChange, onOpenRun }: Sta
           onChangeB={(b) => setPair((current) => ({ ...current, b }))}
         />
       ) : null}
-      {tab === 'history' ? <HistoryPage onOpenRun={onOpenRun} /> : null}
     </section>
   );
 }

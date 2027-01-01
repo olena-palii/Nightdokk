@@ -11,6 +11,7 @@ const ROUTES: readonly [address: string, route: PrototypeRoute][] = [
   ['#/manager-setup', { page: 'manager-setup', profile: null }],
   ['#/stages/profile/Low%20cost', { page: 'stages', stageKey: null, profile: 'Low cost' }],
   ['#/stages/verify/v1', { page: 'stages', stageKey: 'verify', version: 'v1' }],
+  ['#/history', { page: 'history' }],
   ['#/statistics/compare', { page: 'statistics', tab: 'compare' }],
   ['#/statistics/reviews', { page: 'statistics', tab: 'reviews', part: 'findings' }],
   ['#/statistics/reviews/cost', { page: 'statistics', tab: 'reviews', part: 'cost' }],
@@ -40,6 +41,7 @@ describe('routes', () => {
     ['#/agents/sessions/run-104/effort', '#/sessions/active/run-104/effort'],
     ['#/agents/sessions/run-104/overview/plan', '#/sessions/active/run-104/plan'],
     ['#/run/run-104/overview/plan', '#/run/run-104/plan'],
+    ['#/statistics/history', '#/history'],
     ['#/knowledge', '#/notes'],
     ['#/knowledge/note-3', '#/notes/note-3'],
   ])('reads the old address %s as %s', (old, now) => {
