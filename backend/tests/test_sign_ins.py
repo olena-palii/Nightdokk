@@ -13,7 +13,7 @@ from nightdokk.app.limits import LimitScheduler
 from nightdokk.app.sign_ins import SignIns
 from nightdokk.core.models import Session
 from nightdokk.core.sign_ins import SignIn
-from support import Lifecycle, younger
+from support import Lifecycle, open_question, younger
 
 
 class Agents:
@@ -237,15 +237,19 @@ def test_agents_that_already_run_during_the_update_keep_their_order(
     agents: Agents, stored_session: tuple[Database, Session]
 ) -> None:
     database = stored_session[0]
-    older, newer = agents.start(), agents.start()
-    [migration] = (
+    newer, older = agents.start(), agents.start()
+    agents.shows(newer, "wait")
+    agents.service.reply(newer.id, open_question(agents.service, newer.id), "Go on")
+    migrations = sorted(
         path
         for folder in migration_directories()
-        for path in folder.glob("*_provider_sign_ins.sql")
+        for name in ("*_provider_sign_ins.sql", "*_sign_in_tries.sql")
+        for path in folder.glob(name)
     )
     with database.connect() as conn:
         conn.executescript("DROP TABLE agent_starts; DROP TABLE provider_sign_ins;")
-        conn.executescript(migration.read_text(encoding="utf-8"))
+        for migration in migrations:
+            conn.executescript(migration.read_text(encoding="utf-8"))
 
     agents.shows(newer, "signed out")
     assert agents.shows(older, "progress").is_signed_out

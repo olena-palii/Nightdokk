@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from functools import partial
 
+from nightdokk.app.recovery import UNKNOWN_RESET
 from nightdokk.app.session_host import SessionHost
 from nightdokk.app.session_repositories import SessionRepositories
 from nightdokk.core.models import LimitWindow
@@ -60,12 +61,20 @@ class LimitReader:
     def _due(self, now: datetime) -> list[LimitRequest]:
         working = {session.provider for session in self._stores.sessions.list_running_sessions()}
         windows = self._stores.limits.list_limits()
+        waiting = self._stores.sessions.list_resumable_sessions()
 
         def is_due(name: str) -> bool:
             asked = self._asked_at.get(name)
             if asked is None or asked > now:
                 return True
             if now - asked >= (WHILE_WORKING if name in working else WHILE_IDLE):
+                return True
+            if any(
+                session.provider == name
+                and (next_try := session.recovery.next_limit_try) is not None
+                and asked < next_try - UNKNOWN_RESET
+                for session in waiting
+            ):
                 return True
             return any(
                 window.provider == name

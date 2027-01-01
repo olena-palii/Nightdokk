@@ -9,7 +9,7 @@ from nightdokk.app.limits import LimitScheduler
 from nightdokk.core.models import OrchestratorRunState, Session
 from nightdokk.core.runs import build_runs
 from nightdokk.core.sign_ins import SignedOutReason
-from support import Lifecycle
+from support import Lifecycle, younger
 from test_orchestrator_runner import runner_api
 from test_queue_holds import OTHER, Line, parsed
 
@@ -21,6 +21,7 @@ State = OrchestratorRunState
 class SignedOut(Line):
     def __init__(self, lifecycle: Lifecycle, stored: tuple[Database, Session]) -> None:
         super().__init__(lifecycle, stored)
+        self.single = stored[1]
         self.queued = [self.start() for _ in range(3)]
 
     def sign_out(self, *run_ids: UUID) -> None:
@@ -31,6 +32,14 @@ class SignedOut(Line):
         folder = self.service.host.storage.sign_in_marks
         folder.mkdir(exist_ok=True)
         (folder / "codex").write_text(value, encoding="utf-8")
+
+    def start_single(self) -> UUID:
+        self.single = younger(self.single)
+        return self.service.start(self.single, "Work").id
+
+    def single_prints(self, session_id: UUID, *lines: str) -> None:
+        self.node.lines = list(lines)
+        self.service.consume_logs(session_id)
 
     def every(self) -> list[State]:
         return self.states([*self.working, *self.queued])
@@ -138,6 +147,52 @@ def test_a_queued_run_tries_when_no_session_waits_and_the_others_wait_for_it(
     line.after(seconds=1)
 
     assert line.states(line.queued) == [State.RUNNING, State.QUEUED, State.QUEUED]
+
+
+def test_a_try_that_pauses_goes_on_by_itself_and_the_others_still_wait(line: SignedOut) -> None:
+    line.sign_out(*line.working)
+    line.sign_in("new")
+    line.after(seconds=1)
+    tries = line.working_now()
+    line.print(tries[0], "id", "flaky")
+    line.after(seconds=1)
+    assert line.working_now() == []
+
+    line.after(minutes=1)
+    line.after(seconds=1)
+
+    assert line.working_now() == tries
+
+
+def test_a_try_that_works_is_over_even_when_a_newer_agent_was_signed_out(line: SignedOut) -> None:
+    line.sign_out(*line.working)
+    line.sign_in("new")
+    line.after(seconds=1)
+    tries = line.working_now()
+    line.single_prints(line.start_single(), "signed out")
+    line.print(tries[0], "id", "wait")
+
+    line.sign_in("newer")
+    line.after(seconds=1)
+
+    assert len([run_id for run_id in line.working_now() if run_id not in tries]) == 1
+
+
+def test_a_silent_try_blocks_no_later_try_once_another_agent_has_worked(line: SignedOut) -> None:
+    line.sign_out(*line.working)
+    line.sign_in("new")
+    line.after(seconds=1)
+    silent = line.working_now()
+    line.single_prints(line.start_single(), "done")
+    line.after(seconds=1)
+    line.sign_out(*(run_id for run_id in line.working_now() if run_id not in silent))
+    line.after(seconds=1)
+    assert line.working_now() == silent
+
+    line.sign_in("newer")
+    line.after(seconds=1)
+
+    assert len(line.working_now()) == 2
 
 
 def test_a_try_is_remembered_after_a_restart(line: SignedOut) -> None:
