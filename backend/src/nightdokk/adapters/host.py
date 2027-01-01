@@ -1,6 +1,5 @@
 import logging
 import os
-import signal
 import socket
 import subprocess
 from collections.abc import Callable
@@ -8,6 +7,8 @@ from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from time import monotonic
+
+from nightdokk.adapters.process_groups import kill_group
 
 _TIMEOUT_SECONDS = 120
 _LOOK_SECONDS = 0.1
@@ -113,8 +114,7 @@ def _completed(process: subprocess.Popen[str], stopped: Callable[[], bool]) -> C
 
 def _end_with_children(process: subprocess.Popen[str]) -> None:
     if process.returncode is None:
-        with suppress(ProcessLookupError, PermissionError):
-            os.killpg(process.pid, signal.SIGKILL)
+        kill_group(process)
         process.communicate()
 
 
