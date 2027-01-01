@@ -134,12 +134,13 @@ def test_a_conversation_saved_before_the_update_goes_on_from_its_latest_report(
         conn.execute("UPDATE sessions SET provider_session_id = 'c1'")
         conn.executemany(
             "INSERT INTO token_usage (session_id, provider, model, input_tokens, recorded_at) "
-            "VALUES (?, 'claude', 'opus', ?, ?)",
+            "VALUES (?, 'claude', ?, ?, ?)",
             [
-                (str(session.id), 1000, "2026-12-01T00:00:00+00:00"),
-                (str(session.id), 250, "2026-12-02T00:00:00.100000+00:00"),
-                (str(session.id), 100, "2026-12-02T00:00:00.200000+00:00"),
-                (str(session.id), 0, "2026-12-03T00:00:00+00:00"),
+                (str(session.id), "haiku", 500, "2026-12-01T00:00:00+00:00"),
+                (str(session.id), "opus", 1000, "2026-12-01T00:00:00+00:00"),
+                (str(session.id), "opus", 250, "2026-12-02T00:00:00.100000+00:00"),
+                (str(session.id), "opus", 100, "2026-12-02T00:00:00.200000+00:00"),
+                (str(session.id), "opus", 0, "2026-12-03T00:00:00+00:00"),
             ],
         )
     with database.connect() as conn:
@@ -157,4 +158,15 @@ def test_a_conversation_saved_before_the_update_goes_on_from_its_latest_report(
                 ("c1", name),
             )
         )
-    assert _recorded(database, session) == 1000 + 250 + 100 + (300 + 180) - (250 + 100)
+    usage.record_usage(
+        UsageRecord(
+            session.id,
+            "claude",
+            "default",
+            "haiku",
+            TokenCounts(70, 0),
+            session.created_at,
+            ("c1", "haiku"),
+        )
+    )
+    assert _recorded(database, session) == 500 + 70 + 1000 + 250 + 100 + (300 + 180) - (250 + 100)
