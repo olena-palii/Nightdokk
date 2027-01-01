@@ -92,7 +92,11 @@ def _tail(log: str) -> str:
 
 ALLOWED_RUN_TRANSITIONS: dict[OrchestratorRunState, frozenset[OrchestratorRunState]] = {
     OrchestratorRunState.QUEUED: frozenset(
-        {OrchestratorRunState.RUNNING, OrchestratorRunState.FAILED}
+        {
+            OrchestratorRunState.RUNNING,
+            OrchestratorRunState.FAILED,
+            OrchestratorRunState.CANCELLED,
+        }
     ),
     OrchestratorRunState.RUNNING: frozenset(
         {
@@ -118,6 +122,7 @@ ALLOWED_RUN_TRANSITIONS: dict[OrchestratorRunState, frozenset[OrchestratorRunSta
             OrchestratorRunState.RUNNING,
             OrchestratorRunState.COMPLETED,
             OrchestratorRunState.FAILED,
+            OrchestratorRunState.CANCELLED,
         }
     ),
     OrchestratorRunState.COMPLETED: frozenset(),

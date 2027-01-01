@@ -64,6 +64,7 @@ from nightdokk.api.sessions import SessionApi, build_sessions_router
 from nightdokk.app.background import BackgroundLoop, Jobs, KeepAwake
 from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.catalog import CatalogService
+from nightdokk.app.check_logs import read_check_log
 from nightdokk.app.health import HealthService
 from nightdokk.app.limits import LimitScheduler, QuotaRefresher
 from nightdokk.app.node_gate import NodeGate
@@ -245,7 +246,7 @@ def _compose(
         placement=Placement(node_id, MAX_WORKING_RUNS),
         hooks=StepHooks(
             branches.fetch_once,
-            local_checks.log_reader(host.storage.artifacts),
+            partial(read_check_log, host.storage.artifacts),
             local_checks.run_is_checked(db, home),
         ),
     )

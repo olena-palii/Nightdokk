@@ -41,7 +41,8 @@ async function loadRun(signal: AbortSignal, runId: string): Promise<Loaded> {
   }
 }
 
-const isFinished = (loaded: Loaded) => loaded.phase === 'found' && loaded.run.finished_at !== null;
+const isFinished = (loaded: Loaded) =>
+  loaded.phase === 'found' && loaded.run.finished_at !== null && loaded.run.reason?.kind !== 'cancelling';
 
 function loadOf(data: Loaded | null, problem: unknown): RunDetailsLoad {
   if (data?.phase === 'found') return { ...data, offline: problem !== null };
@@ -55,5 +56,7 @@ export function useApiRunDetails(runId: string | null, shown = true): RunDetails
   const { thenRefresh, answer } = useThenRefresh(refresh);
   const approve = useCallback((id: string, sessionId: string) => thenRefresh(() => api.approve(id, sessionId)), [thenRefresh]);
 
-  return { load: loadOf(data, problem), approve, answer };
+  const cancel = useCallback((id: string) => thenRefresh(() => api.cancelRun(id)), [thenRefresh]);
+
+  return { load: loadOf(data, problem), approve, answer, cancel };
 }

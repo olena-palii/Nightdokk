@@ -4,7 +4,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from datetime import timedelta
 from pathlib import Path
-from threading import Event
+from threading import Event, Thread
 from uuid import UUID, uuid4
 
 import pytest
@@ -14,6 +14,7 @@ from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.orchestrators import SqliteOrchestratorRepository
 from nightdokk.adapters.sqlite.runs import SqliteRunRepository
+from nightdokk.app.check_logs import check_log
 from nightdokk.app.session_host import SessionHost
 from nightdokk.app.stopping import StartGate
 from nightdokk.core.models import OrchestratorRun, OrchestratorRunState, Session
@@ -22,10 +23,10 @@ from nightdokk.core.runs import WorkflowRun, build_runs
 from nightdokk.features.local_checks.models import NIGHTDOKK_CHECKS, CheckSet
 from nightdokk.features.local_checks.service import (
     RETRY_AFTER,
+    STOP_AGAIN_AFTER,
     CheckRuntime,
     CheckSettings,
     LocalChecks,
-    check_log,
 )
 from nightdokk.features.local_checks.sqlite import SqliteCheckRepository
 from support import GIT, Lifecycle
@@ -393,6 +394,63 @@ def test_only_one_check_set_runs_at_a_time(checked: Checked) -> None:
     queued[0]()
     checks.tick()
     assert len(queued) == 2
+
+
+class WaitingNode(HangingNode):
+    def __init__(self, *, stop_fails: bool) -> None:
+        super().__init__()
+        self.reading = Event()
+        self.stops = 0
+        self.stop_fails = stop_fails
+
+    def stream_logs(self, container_id: str) -> Iterator[str]:
+        self.reading.set()
+        yield from super().stream_logs(container_id)
+
+    def stop_container(self, container_id: str) -> None:
+        self.stops += 1
+        if self.stop_fails and self.stops == 1:
+            raise RuntimeError("podman stop failed")
+        super().stop_container(container_id)
+
+
+@pytest.mark.parametrize("stop_fails", [False, True])
+def test_the_checks_of_a_cancelled_run_stop_and_make_room_for_the_next(
+    checked: Checked, *, stop_fails: bool
+) -> None:
+    node = WaitingNode(stop_fails=stop_fails)
+    checked.node = node
+    node.check_exit_code = 137
+    commit = checked.commit("implemented")
+    checked.hand_over(commit)
+    checks = checked.checks()
+    checking = Thread(target=checks.tick, daemon=True)
+    checking.start()
+    assert node.reading.wait(5)
+
+    checks.tick()
+    assert node.stops == 0
+
+    runs = SqliteOrchestratorRepository(checked.database)
+    run = runs.get_run(checked.run_id)
+    runs.update_run(run.validated_copy(state=OrchestratorRunState.CANCELLED))
+    checks.tick()
+    if stop_fails:
+        checks.tick()
+        assert node.stops == 1
+        checked.lifecycle[3].offset = STOP_AGAIN_AFTER
+        checks.tick()
+    checking.join(5)
+
+    assert not checking.is_alive()
+    assert node.checks_removed == ["check-1"]
+    assert checked.verdicts() == [(commit, None)]
+
+    second = run.validated_copy(id=uuid4())
+    runs.create_run(second)
+    replace(checked, run_id=second.id).hand_over(commit)
+    checks.tick()
+    assert len(node.checks) == 2
 
 
 def test_a_check_set_needs_a_command() -> None:

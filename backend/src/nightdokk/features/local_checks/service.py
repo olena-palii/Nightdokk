@@ -2,14 +2,14 @@ import logging
 import shutil
 from collections import deque
 from contextlib import AbstractContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from functools import partial
-from pathlib import Path
 from threading import Event, Lock, Timer
 from typing import Protocol
 from uuid import UUID, uuid4
 
+from nightdokk.app.check_logs import check_log, write_check_log
 from nightdokk.app.containers_in_use import ContainersInUse
 from nightdokk.app.egress import manifest_names
 from nightdokk.app.session_host import SessionStorage, Spawn
@@ -22,6 +22,7 @@ _logger = logging.getLogger(__name__)
 
 LOG_LINES = 5000
 RETRY_AFTER = timedelta(minutes=10)
+STOP_AGAIN_AFTER = timedelta(seconds=10)
 
 
 class CheckHost(Protocol):
@@ -68,21 +69,17 @@ def nightdokk_settings(image: str, node_id: UUID) -> CheckSettings:
 
 
 @dataclass(frozen=True)
+class _Running:
+    pending: PendingCheck
+    container: str
+    stop_from: datetime
+
+
+@dataclass(frozen=True)
 class _Finished:
     output: tuple[str, ...]
     exit_code: int | None
     timed_out: bool
-
-
-def check_log(artifacts: Path, run_id: UUID, commit: str) -> Path:
-    return artifacts / "checks" / str(run_id) / f"{commit}.log"
-
-
-def read_check_log(artifacts: Path, run_id: UUID, commit: str) -> str | None:
-    try:
-        return check_log(artifacts, run_id, commit).read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return None
 
 
 class LocalChecks:
@@ -99,11 +96,13 @@ class LocalChecks:
         self._spawn = runtime.spawn
         self._lock = Lock()
         self._busy = False
+        self._running: _Running | None = None
         self._retry_at: dict[tuple[UUID, str], datetime] = {}
 
     def tick(self) -> None:
         with self._lock:
             if self._busy:
+                self._stop_unneeded()
                 return
             pending = self._next()
             if pending is None:
@@ -115,6 +114,14 @@ class LocalChecks:
             with self._lock:
                 self._busy = False
             raise
+
+    def _stop_unneeded(self) -> None:
+        running, now = self._running, self._host.clock.now()
+        if running is None or now < running.stop_from:
+            return
+        if running.pending not in self._repository.pending_checks():
+            self._running = replace(running, stop_from=now + STOP_AGAIN_AFTER)
+            self._stop(running.container)
 
     def _next(self) -> PendingCheck | None:
         now = self._host.clock.now()
@@ -171,7 +178,7 @@ class LocalChecks:
                 egress=egress,
             )
             with self._host.in_use.using(check_id):
-                finished = self._container(spec)
+                finished = self._container(pending, spec)
         finally:
             if folder.exists():
                 shutil.rmtree(folder)
@@ -183,10 +190,12 @@ class LocalChecks:
             )
         return passed
 
-    def _container(self, spec: ContainerSpec) -> _Finished:
+    def _container(self, pending: PendingCheck, spec: ContainerSpec) -> _Finished:
         execution = self._host.execution
         with self._starts.starting():
             container = execution.start_container(spec)
+        with self._lock:
+            self._running = _Running(pending, container, self._host.clock.now())
         timed_out = Event()
 
         def stop() -> None:
@@ -202,6 +211,8 @@ class LocalChecks:
             exit_code = execution.inspect_container(container).exit_code
         finally:
             timer.cancel()
+            with self._lock:
+                self._running = None
             self._stop(container)
             execution.remove_container(container)
         return _Finished(tuple(output), exit_code, timed_out.is_set())
@@ -221,7 +232,6 @@ class LocalChecks:
             summary = "The checks passed."
         else:
             summary = "A check failed."
-        path = check_log(self._host.storage.artifacts, pending.run_id, pending.commit)
-        path.parent.mkdir(parents=True, exist_ok=True)
         lines = (f"Checks of commit {pending.commit}", *finished.output, summary)
-        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        path = check_log(self._host.storage.artifacts, pending.run_id, pending.commit)
+        write_check_log(path, lines)

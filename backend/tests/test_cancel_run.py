@@ -10,6 +10,7 @@ from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.orchestrators import SqliteOrchestratorRepository
 from nightdokk.adapters.sqlite.sessions import SqliteActionRepository
 from nightdokk.core.models import (
+    BranchFetchDone,
     LaunchFailedReason,
     OrchestratorRun,
     OrchestratorRunState,
@@ -22,8 +23,10 @@ from test_orchestrator_runner import (
     TWO_STEP_PIPELINE,
     DirectRun,
     LoggingNode,
+    git,
     start_direct_run,
 )
+from test_stage_loops import GATED
 
 
 @pytest.fixture
@@ -175,20 +178,65 @@ def test_a_failed_run_without_a_session_can_be_cancelled(direct: DirectRun) -> N
     assert not direct.first().archiving
 
 
-@pytest.mark.parametrize(
-    "state",
-    [
-        state
-        for state in OrchestratorRunState
-        if state not in (OrchestratorRunState.FAILED, OrchestratorRunState.CANCELLED)
-    ],
-)
-def test_a_run_that_did_not_fail_is_not_cancelled(
-    direct: DirectRun, state: OrchestratorRunState
-) -> None:
-    run = _add_run(direct, state)
+def test_a_completed_run_is_not_cancelled(direct: DirectRun) -> None:
+    run = _add_run(direct, OrchestratorRunState.COMPLETED)
 
-    with pytest.raises(ValueError, match=f"Only a failed run can be cancelled.*{state}"):
+    with pytest.raises(ValueError, match="The run is completed"):
         direct.runner.cancel(run.id)
 
     assert direct.runs.get_run(run.id) == run
+
+
+def test_a_queued_run_that_you_cancel_never_starts(direct: DirectRun) -> None:
+    run = _add_run(direct, OrchestratorRunState.QUEUED)
+
+    direct.runner.cancel(run.id)
+    direct.runner.tick()
+
+    assert direct.runs.get_run(run.id).state is OrchestratorRunState.CANCELLED
+    assert direct.runs.step_sessions(run.id) == []
+
+
+def test_a_working_run_that_you_cancel_stops_its_agent_and_stays_cancelled(
+    direct: DirectRun,
+) -> None:
+    execution = direct.service.host.execution
+    assert isinstance(execution, FakeExecutionNode)
+    execution.running = True
+    git(execution.launched[0].workspace, "commit", "--allow-empty", "-m", "half done")
+
+    cancelled = direct.runner.cancel(direct.run.id)
+    execution.running = None
+    run_jobs(direct.service)
+    direct.branches.tick()
+    direct.runner.tick()
+
+    assert (cancelled.state, cancelled.failure) == (OrchestratorRunState.CANCELLED, None)
+    assert direct.runs.get_run(direct.run.id) == cancelled
+    stopped = direct.first()
+    assert stopped.state is SessionState.CANCELLED
+    assert stopped.archived_at is not None
+    assert "1" in execution.stopped
+    assert isinstance(stopped.branch_fetch, BranchFetchDone)
+    assert len(direct.runs.step_sessions(direct.run.id)) == 1
+
+
+def test_a_run_that_waits_for_your_approval_can_be_cancelled_and_not_approved_after(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session]
+) -> None:
+    execution = LoggingNode()
+    execution.checked = False
+    direct = start_direct_run(lifecycle[0], stored_session, execution, GATED)
+    direct.finish_first(execution)
+    direct.runner.tick()
+    assert direct.runs.get_run(direct.run.id).state is OrchestratorRunState.WAITING_INPUT
+
+    cancelled = direct.runner.cancel(direct.run.id)
+
+    with pytest.raises(ValueError, match="approv"):
+        direct.runner.approve(direct.run.id, direct.first().id)
+    run_jobs(direct.service)
+    direct.runner.tick()
+    assert direct.runs.get_run(direct.run.id) == cancelled
+    assert direct.first().state is SessionState.COMPLETED
+    assert direct.first().archived_at is not None

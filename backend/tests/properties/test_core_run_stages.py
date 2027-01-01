@@ -19,10 +19,10 @@ COMMITS = [c * 40 for c in "abcd"]
 NEW_COMMIT = "e" * 40
 
 LIFECYCLE: dict[str, set[str]] = {
-    "queued": {"running", "failed"},
+    "queued": {"running", "failed", "cancelled"},
     "running": {"running", "waiting_input", "paused_limit", "completed", "failed", "cancelled"},
     "paused_limit": {"running", "waiting_input", "completed", "failed", "cancelled"},
-    "waiting_input": {"running", "completed", "failed"},
+    "waiting_input": {"running", "completed", "failed", "cancelled"},
     "completed": set(),
     "failed": {"cancelled"},
     "cancelled": set(),

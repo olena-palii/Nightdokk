@@ -134,6 +134,35 @@ describe('an opened run', () => {
     );
   });
 
+  it('cancels a run after asking, and follows it until its agent has stopped', async () => {
+    const cancel = vi.spyOn(api, 'cancelRun').mockImplementation(() => {
+      change(asking.id, { state: 'cancelled', question: null, reason: { kind: 'cancelling' }, finished_at: '2026-12-05T12:00:00Z' });
+      return Promise.resolve({} as Awaited<ReturnType<typeof api.cancelRun>>);
+    });
+    await open(`#/agents/requests/${asking.id}/overview`);
+    await press('Cancel');
+    expect(screen.getByRole('dialog', { name: 'Cancel run?' })).toHaveTextContent('This will stop aaaaaaaa.');
+    expect(cancel).not.toHaveBeenCalled();
+    await press('Cancel run');
+    expect(cancel).toHaveBeenCalledExactlyOnceWith(asking.id);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+    expect(screen.getByText('The agent is being stopped')).toBeInTheDocument();
+    change(asking.id, { reason: null });
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(screen.queryByText('The agent is being stopped')).not.toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Run status' })).toHaveTextContent('Cancelled');
+  });
+
+  it('keeps the question open and says why when a run was not cancelled', async () => {
+    vi.spyOn(api, 'cancelRun').mockRejectedValue(new Error('offline'));
+    await open(`#/agents/requests/${broken.id}/overview`);
+    await press('Cancel');
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('This will stop');
+    await press('Cancel run');
+    expect(screen.getByRole('alert')).toHaveTextContent('The run was not cancelled: offline');
+  });
+
   it('sends one approval, however often you press', async () => {
     const approve = vi.spyOn(api, 'approve').mockReturnValue(new Promise(() => undefined));
     await open(`#/agents/requests/${waiting.id}/overview`);
