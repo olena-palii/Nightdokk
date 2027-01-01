@@ -76,7 +76,7 @@ jobs:
           all='^(\.github/workflows/ci\.yml|package\.json)$'
           has() { grep -qE "$1" <<<"$files" && echo true || echo false; }
           if [ "$(has "$all")" = true ]; then backend=true; models=true; frontend=true; server=true; else
-            backend=$(has '^(backend/|scripts/.*\.py$)')
+            backend=$(has '^(backend/|scripts/.*\.py$|scripts/auth-status\.mjs$)')
             models=$(has '^backend/(models/|pyproject\.toml$|uv\.lock$|\.python-version$)')
             frontend=$(has '^(frontend/|\.prettierrc$|scripts/ports\.mjs$)')
             server=$(has '^(server/|\.prettierrc$|frontend/eslint-no-comments\.js$)')

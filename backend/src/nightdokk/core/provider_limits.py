@@ -1,9 +1,11 @@
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Protocol
 
 from nightdokk.core.models import LimitWindow, LimitWindowKind
+
+NUMBERS_LAST = timedelta(hours=2)
 
 
 @dataclass(frozen=True)
@@ -26,6 +28,11 @@ class LimitRequest:
     image: str
     hosts: frozenset[str]
     question: LimitQuestion
+
+
+def is_used_up(window: LimitWindow, now: datetime) -> bool:
+    is_old = window.source == "provider_telemetry" and now - window.updated_at > NUMBERS_LAST
+    return window.remaining_pct == 0.0 and not is_old
 
 
 class LimitAskerPort(Protocol):

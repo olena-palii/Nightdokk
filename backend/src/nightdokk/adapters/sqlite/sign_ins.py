@@ -105,6 +105,10 @@ class SqliteSignInRepository:
             )
             return StartAnswer.MAY_START if claimed.rowcount else StartAnswer.AFTER_THE_TRY
 
+    def get_pace(self, provider: str) -> StartPace:
+        with self._database.connect() as conn:
+            return self._pace(conn, provider)
+
     def note_held_start(
         self, session_id: UUID, provider: str, now: Callable[[], datetime]
     ) -> StartAnswer:
