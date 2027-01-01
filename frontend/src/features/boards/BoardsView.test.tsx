@@ -47,7 +47,7 @@ describe('BoardsView', () => {
 
   it('navigates board tabs with arrow keys, Home and End', () => {
     function BoardNavigation() {
-      const [boardId, setBoardId] = useState('brd-1');
+      const [boardId, setBoardId] = useState('brd-small-nd');
       return <BoardsView boardId={boardId} onSelectBoard={setBoardId} onOpenRun={vi.fn()} />;
     }
 
@@ -442,8 +442,8 @@ describe('BoardsView', () => {
     const pane = () => screen.queryByRole('region', { name: 'Details of Add Playwright visual smoke test' });
     fireEvent.click(screen.getByRole('button', { name: 'Add Playwright visual smoke test' }));
     expect(pane()).toBeInTheDocument();
-    const [first, second] = screen.getAllByRole('tab', { name: /./ });
-    if (!first || !second) throw new Error('The mocks need two boards');
+    const first = screen.getByRole('tab', { name: /^Prototype Refactor/ });
+    const second = screen.getByRole('tab', { name: /^Release v0.2/ });
     fireEvent.click(second);
     expect(pane()).not.toBeInTheDocument();
     fireEvent.click(first);
