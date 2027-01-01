@@ -144,8 +144,6 @@ class SessionRuntime:
 
 
 _logger = logging.getLogger(__name__)
-
-
 _RESTART_EXIT_CODE = 75
 
 
