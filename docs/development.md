@@ -590,6 +590,14 @@ backend/src/nightdokk/adapters/git.py | stays
 
 An `__init__`, a field and a member of an enum have no entry, because they go with their class. The script only finds what has no partner. Whether the partner does the same is the question of the skill [`completeness-review`](../.claude/skills/completeness-review/SKILL.md). `npm run check:moved -- --all` also fails while anything is open.
 
+A test of the reader of an agent's output needs lines that the agent really printed. This command turns a saved log of Claude Code into such a recording:
+
+```bash
+node server/src/providers/record.ts < stream.jsonl > recording.jsonl
+```
+
+It keeps the fields of each line, numbers outside tool input and output, tool and model names, and the words the reader decides on. It blanks every other text, and with them paths, ids and sign-ins. A lowercase word in a field such as `type` or `status` stays, so read the recording before you commit it.
+
 ## Test speed
 
 Vitest runs many frontend test files in one worker, and those files share the loaded modules and the page. Loading them once per worker instead of once per file is what makes the tests fast.

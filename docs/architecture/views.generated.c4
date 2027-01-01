@@ -599,7 +599,7 @@ views {
     }
     include nightdokk.server.tests -> nightdokk.server.providers with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.tests -> nightdokk.server.libraries.hono with {
       title 'imports'
@@ -961,7 +961,7 @@ views {
     description 'Builds each agent CLI command and reads its output: Claude, Codex, Antigravity'
     include nightdokk.server.providers
     include nightdokk.server.providers -> nightdokk.server.core with {
-      line dashed
+      line solid
     }
     exclude * -> * where kind is uses
     exclude * -> * where kind is implements
@@ -999,7 +999,7 @@ views {
     }
     include nightdokk.server.tests -> nightdokk.server.providers with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.tests -> nightdokk.server.libraries.hono with {
       title 'imports'
