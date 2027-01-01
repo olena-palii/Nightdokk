@@ -255,7 +255,6 @@ def _compose(
         host=host,
         policy=RetentionPolicy(backups=database.backups),
     )
-    retention.decide_auto_backup()
     node = NodeWatch(execution)
 
     checks = local_checks.build(

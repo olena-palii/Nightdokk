@@ -1149,7 +1149,7 @@ Open-source projects that solve a part of the same problem, compared with this p
 - A manager is the same chat on every page. The page gives it its context, and a role, versioned in Agents & Skills like an agent's, says what it is for, what it does on its own, what only after you confirm, and what never.
 - The backend reads and writes the vault's Markdown files itself (`vault-notes`, `note-editing`), so notes work while Obsidian is closed. The Obsidian CLI talks to the running app, so it is only an extra when Obsidian is open: search, tags, renames that update links, and unresolved links. Opening a note stays an `obsidian://` link, and the prototype does not change.
 - Every action on a session is saved in the database first, and one executor per session carries it out. A cancel is remembered while Podman does not answer, and replies wait only for others of the same session. The reasons are in the [design](./designs/session-actions.md).
-- Daily backups are on from the start, also for an installation that never chose, and every daily and weekly copy passes SQLite's `quick_check` before it counts. You can switch them off in Settings.
+- Daily backups are on from the start for a new installation, and every daily and weekly copy passes SQLite's `quick_check` before it counts. An older installation keeps its setting. You can switch them on or off in Settings.
 
 **Open**
 

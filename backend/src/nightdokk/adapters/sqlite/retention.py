@@ -66,19 +66,14 @@ class SqliteRetentionRepository:
         if found != "ok":
             raise BackupFailedError(f"The copy did not pass SQLite's quick_check: {found}")
 
-    def auto_backup(self) -> bool | None:
+    def auto_backup(self) -> bool:
         with self._database.connect() as conn:
-            row = conn.execute(
-                "SELECT auto_backup, backup_choice_open FROM settings WHERE id = 1"
-            ).fetchone()
-        return None if row["backup_choice_open"] else bool(row["auto_backup"])
+            row = conn.execute("SELECT auto_backup FROM settings WHERE id = 1").fetchone()
+        return bool(row["auto_backup"])
 
     def set_auto_backup(self, enabled: bool) -> None:
         with self._database.write() as conn:
-            conn.execute(
-                "UPDATE settings SET auto_backup = ?, backup_choice_open = 0 WHERE id = 1",
-                (int(enabled),),
-            )
+            conn.execute("UPDATE settings SET auto_backup = ? WHERE id = 1", (int(enabled),))
 
     def backup_failure(self) -> str | None:
         with self._database.connect() as conn:

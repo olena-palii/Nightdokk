@@ -1,4 +1,3 @@
-import logging
 import re
 import shutil
 from dataclasses import dataclass
@@ -15,8 +14,6 @@ from nightdokk.core.ports import BackupFailedError, RetentionRepositoryPort
 _DAILY = re.compile(r"daily-(\d{4}-\d{2}-\d{2})\.db")
 _WEEKLY = re.compile(r"weekly-\d{4}-W\d{2}\.db")
 _WORKSPACE_TTL = timedelta(days=7)
-_UNREAD_FOLDER = "The backup folder could not be read"
-_logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -37,14 +34,6 @@ def read_daily_backups(backups: Path) -> DailyBackups:
         except ValueError:
             invalid.append(path.name)
     return DailyBackups(tuple(days), tuple(invalid))
-
-
-def _has_backups(backups: Path) -> bool:
-    try:
-        names = [path.name for path in backups.iterdir()]
-    except FileNotFoundError:
-        return False
-    return any(_DAILY.fullmatch(name) or _WEEKLY.fullmatch(name) for name in names)
 
 
 @dataclass(frozen=True)
@@ -86,39 +75,18 @@ class RetentionService:
             self._prune(session, workspace_cutoff, artifact_cutoff)
 
         with self._switch:
-            self._decide()
             if self._repository.auto_backup():
                 self._back_up(now)
 
     def auto_backup(self) -> bool:
-        return bool(self._repository.auto_backup())
+        return self._repository.auto_backup()
 
     def backup_failure(self) -> str | None:
         return self._repository.backup_failure()
 
-    def decide_auto_backup(self) -> None:
-        with self._switch:
-            self._decide()
-
     def set_auto_backup(self, enabled: bool) -> None:
         with self._switch:
             self._change(enabled)
-
-    def _decide(self) -> None:
-        if self._repository.auto_backup() is not None:
-            return
-        shown = self._repository.backup_failure()
-        copy_failed = shown is not None and not shown.startswith(_UNREAD_FOLDER)
-        try:
-            switched_off = _has_backups(self._backups)
-        except OSError as exc:
-            _logger.exception("It is not known yet whether daily backups were switched off")
-            if not copy_failed:
-                self._repository.set_backup_failure(f"{_UNREAD_FOLDER}: {exc}")
-            return
-        if not copy_failed:
-            self._repository.set_backup_failure(None)
-        self._repository.set_auto_backup(not switched_off)
 
     def _change(self, enabled: bool) -> None:
         if not enabled:

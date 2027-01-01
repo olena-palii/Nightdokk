@@ -67,35 +67,17 @@ def _on(client: TestClient) -> bool:
     return client.get("/api/settings/backup").json()["auto_backup"]
 
 
-@pytest.mark.parametrize(
-    ("stored", "copies", "on"),
-    [
-        (0, (), True),
-        (0, ("daily-2026-12-01.db",), False),
-        (0, ("weekly-2026-W49.db",), False),
-        (0, ("schema-006-1a2b3c4d.db",), True),
-        (1, ("daily-2026-12-01.db",), True),
-    ],
-)
-def test_an_older_installation_gets_backups_unless_its_owner_switched_them_off(
-    tmp_path: Path, stored: int, copies: tuple[str, ...], on: bool
-) -> None:
+@pytest.mark.parametrize("stored", [0, 1])
+def test_an_older_installation_keeps_its_stored_setting(tmp_path: Path, stored: int) -> None:
     _older_installation(tmp_path, auto_backup=stored)
-    (tmp_path / "backups").mkdir()
-    for name in copies:
-        (tmp_path / "backups" / name).write_bytes(b"")
 
-    assert _on(_client(tmp_path)) is on
+    assert _on(_client(tmp_path)) is bool(stored)
 
 
-def test_the_default_is_decided_only_once(tmp_path: Path) -> None:
+def test_an_older_installation_without_projects_is_not_taken_for_a_new_one(tmp_path: Path) -> None:
     _older_installation(tmp_path, auto_backup=0)
-    copy = tmp_path / "backups" / "daily-2026-12-01.db"
-    copy.parent.mkdir()
-    copy.write_bytes(b"")
-    assert _on(_client(tmp_path)) is False
-
-    copy.unlink()
+    with closing(sqlite3.connect(tmp_path / "test.db")) as conn, conn:
+        conn.execute("DELETE FROM projects")
 
     assert _on(_client(tmp_path)) is False
 
@@ -174,26 +156,6 @@ def test_a_new_installation_beside_old_copies_has_backups_on(tmp_path: Path) -> 
     assert _on(_client(tmp_path)) is True
 
 
-def test_a_folder_that_cannot_be_read_decides_nothing_until_it_can(tmp_path: Path) -> None:
-    _older_installation(tmp_path, auto_backup=0)
-    upgraded = Database(tmp_path / "test.db")
-    upgraded.migrate()
-    upgraded.close()
-    backups = tmp_path / "backups"
-    backups.write_text("not a folder")
-
-    client = _client(tmp_path)
-
-    saved = client.get("/api/settings/backup").json()
-    assert saved["auto_backup"] is False
-    assert "could not be read" in saved["failure"]
-    backups.unlink()
-    backups.mkdir()
-    (backups / "daily-2026-12-01.db").write_bytes(b"")
-    again = _client(tmp_path).get("/api/settings/backup").json()
-    assert again == {"auto_backup": False, "failure": None}
-
-
 def test_switching_off_during_a_copy_that_fails_leaves_no_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -226,40 +188,3 @@ def test_switching_off_during_a_copy_that_fails_leaves_no_failure(
     assert sorted(statuses) == [200, 503]
     saved = client.get("/api/settings/backup").json()
     assert saved == {"auto_backup": False, "failure": None}
-
-
-def test_an_owner_who_switched_backups_off_before_adding_a_project_keeps_them_off(
-    tmp_path: Path,
-) -> None:
-    _older_installation(tmp_path, auto_backup=0)
-    with closing(sqlite3.connect(tmp_path / "test.db")) as conn, conn:
-        conn.execute("DELETE FROM projects")
-    (tmp_path / "backups").mkdir()
-    (tmp_path / "backups" / "daily-2026-12-01.db").write_bytes(b"")
-
-    assert _on(_client(tmp_path)) is False
-
-
-def test_a_failed_switch_on_stays_shown_when_the_default_is_decided_later(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _older_installation(tmp_path, auto_backup=0)
-    upgraded = Database(tmp_path / "test.db")
-    upgraded.migrate()
-    upgraded.close()
-    backups = tmp_path / "backups"
-    backups.write_text("not a folder")
-    client = _client(tmp_path)
-    backups.unlink()
-    backups.mkdir()
-    (backups / "daily-2026-12-01.db").write_bytes(b"")
-
-    def full_disk(repository: SqliteRetentionRepository, destination: Path) -> None:
-        raise BackupFailedError("the disk is full")
-
-    monkeypatch.setattr(SqliteRetentionRepository, "backup_to", full_disk)
-    assert _turn_on(client)[0] == 503
-
-    saved = _client(tmp_path).get("/api/settings/backup").json()
-
-    assert saved == {"auto_backup": False, "failure": "the disk is full"}
