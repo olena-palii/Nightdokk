@@ -78,6 +78,7 @@
     justify-content: space-between;
     gap: var(--toolbar-gap) 0.75rem;
     flex-wrap: wrap;
+    min-height: 2.25rem;
   }
   .back-row {
     order: -1;

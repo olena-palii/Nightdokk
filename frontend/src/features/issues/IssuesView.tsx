@@ -95,7 +95,6 @@ export function IssuesView({
     <section aria-label="Issues">
       <PageHeader
         title={tab === 'issues' ? 'Issues' : 'Prevention'}
-        subtitle={tab === 'issues' ? undefined : 'One row per kind of issue. Look first at the kinds that came back after an experiment.'}
         actionsClassName="min-[400px]:flex-nowrap"
         actions={
           tab === 'issues' ? (
@@ -116,12 +115,14 @@ export function IssuesView({
         }
       />
       <ImprovementLoop current={tab === 'issues' ? 'issues' : 'prevention'} />
+      <p className="text-style-caption mb-3 max-sm:hidden">
+        {tab === 'issues'
+          ? `What went wrong in the runs. ${String(openCount)} open, ${String(listedIssues.length - openCount)} resolved.`
+          : 'One row per kind of issue. Look first at the kinds that came back after an experiment.'}
+      </p>
 
       {tab === 'issues' ? (
         <>
-          <p className="text-style-caption mb-3">
-            What went wrong in the runs. {openCount} open, {listedIssues.length - openCount} resolved.
-          </p>
           <TagFilter tag={tag} onClear={clearTag} onOpenReport={openTag} />
           <IssueTable
             issues={listedIssues}
