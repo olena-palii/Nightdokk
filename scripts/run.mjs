@@ -12,6 +12,7 @@ import { freePort } from './ports.mjs';
 import { markSignIn } from './sign-in-mark.mjs';
 import { buildPages, Site } from './site.mjs';
 import { Supervisor } from './supervisor.mjs';
+import { Keeper, takeKept, tellKeeper } from './updates/keeper.mjs';
 
 const BACKEND_PORT = 8000;
 const FRONTEND_PORT = 5173;
@@ -252,17 +253,17 @@ function startFrontend(port) {
   });
 }
 
-async function openSite(site) {
-  const url = `http://localhost:${await site.open(FRONTEND_PORT)}`;
+function announce(port) {
+  const url = `http://localhost:${port}`;
   console.log(`Nightdokk is open at ${url}`);
   if (process.env.BROWSER === 'none') return;
   openUrl(url).on('error', (error) => console.error(`Open ${url} in a browser: ${error.message}`));
 }
 
-async function openVersions(env, code, { follow, own }) {
+async function openVersions(env, code, { follow, own, kept }) {
   const { VersionSwitch } = await import('./updates/switch.mjs');
   try {
-    const versions = new VersionSwitch({ env, code, follow });
+    const versions = new VersionSwitch({ env, code, follow, kept });
     if (own) versions.refuseAnOpenUpdate();
     versions.warnAboutOlderCode(code);
     return versions;
@@ -272,8 +273,9 @@ async function openVersions(env, code, { follow, own }) {
   }
 }
 
-async function runStack(mode, { own = false } = {}) {
-  if (mode === 'start' || mode === 'backend') {
+async function runStack(mode, { own = false, kept = null } = {}) {
+  const takesOver = Boolean(kept?.start.update);
+  if ((mode === 'start' || mode === 'backend') && !takesOver) {
     ensurePodman({ start: true });
   }
 
@@ -285,9 +287,10 @@ async function runStack(mode, { own = false } = {}) {
 
   const folder = process.cwd();
   const settings = mode === 'demo' ? process.env : backendEnv(process.env, folder);
-  const updates = { NIGHTDOKK_UPDATES: mode === 'start' ? 'on' : 'off', NIGHTDOKK_STARTED_AT: new Date().toISOString() };
+  const startedAt = kept?.startedAt ?? new Date().toISOString();
+  const updates = { NIGHTDOKK_UPDATES: mode === 'start' ? 'on' : 'off', NIGHTDOKK_STARTED_AT: startedAt };
   const env = { ...settings, NIGHTDOKK_BACKEND_PORT: port, ...updates };
-  const versions = mode === 'demo' ? null : await openVersions(env, folder, { follow: mode === 'start', own });
+  const versions = mode === 'demo' ? null : await openVersions(env, folder, { follow: mode === 'start', own, kept });
   if (versions) {
     env.NIGHTDOKK_START_SCRIPTS = JSON.stringify(versions.loadedScripts);
     env.NIGHTDOKK_UPDATE_STATE = versions.stateFile;
@@ -296,6 +299,7 @@ async function runStack(mode, { own = false } = {}) {
     backendCommand: (code, output) => backendCommand(mode, port, env, code, output, versions?.guards(code)),
     healthUrl: `${backendUrl}/api/health`,
     ...(mode === 'start' && { buildPages: async (code, output) => versions.pagesOf(code) ?? buildPages(code, output) }),
+    groups: { launched: (launched) => tellKeeper({ launched }), gone: (gone) => tellKeeper({ gone }) },
     limits: { stopMs: STOP_MS, ...(mode === 'demo' && { crashPausesMs: [] }) },
   });
 
@@ -304,6 +308,10 @@ async function runStack(mode, { own = false } = {}) {
   let frontendExited = null;
   let exitCode = null;
   let shown = false;
+  let sitePort = null;
+  const open = async () => {
+    if (site) sitePort ??= await site.open(kept?.start.sitePort ?? FRONTEND_PORT);
+  };
   const stop = (code) => {
     exitCode ??= code;
     site?.close();
@@ -327,19 +335,25 @@ async function runStack(mode, { own = false } = {}) {
       frontend = startFrontend(port);
       frontendExited = new Promise((resolve) => frontend.once('exit', resolve));
       frontendExited.then((code) => stop(code ?? 0));
-    } else if (site) {
-      openSite(site).catch((error) => {
-        console.error(`The site cannot be opened: ${error.message}`);
-        stop(1);
-      });
-    }
+    } else if (site && !takesOver) announce(sitePort);
   };
   if (mode === 'start') console.log('Preparing the site...');
   versions?.watch({ restart: () => supervisor.restart(), showPages: (pages) => site?.showPages(pages) });
+  const hooks = versions?.hooks();
+  const accept = (code) => {
+    hooks.accept(code);
+    tellKeeper({ serves: true });
+  };
   stop(
-    await supervisor.run(folder, { onHealthy: show, onRestart: () => site?.closeApi(), ...(versions && { versions: versions.hooks() }) }),
+    await supervisor.run(folder, {
+      open,
+      onHealthy: show,
+      onRestart: () => site?.closeApi(),
+      ...(hooks && { versions: { ...hooks, accept } }),
+    }),
   );
   await frontendExited;
+  if (versions?.takeover) await tellKeeper({ next: { ...versions.takeover, sitePort: sitePort ?? kept.start.sitePort } });
   process.exit(exitCode);
 }
 
@@ -366,10 +380,18 @@ async function runChosen(name, args) {
   process.exit(1);
 }
 
+async function keepStarting(args) {
+  const code = realpathSync.native(process.cwd());
+  const env = backendEnv(process.env, code);
+  process.chdir(env.NIGHTDOKK_PROJECT_DIR);
+  process.exit(await new Keeper({ env }).run(code, args));
+}
+
+const kept = takeKept();
 const command = process.argv[2];
 const options = process.argv.slice(3).filter((option) => option !== HERE);
 const own = process.argv.includes(HERE);
-if (!own && ['start', 'update', 'doctor', 'image:build'].includes(command)) await runChosen(command, options);
+if (!kept && !own && ['start', 'update', 'doctor', 'image:build'].includes(command)) await runChosen(command, options);
 if (command === 'setup') {
   runSetup();
 } else if (command === 'image:build') {
@@ -388,8 +410,10 @@ if (command === 'setup') {
   sharePrototype();
 } else if (command === 'prototype:link') {
   runSyncOrExit('uv', prototypeLinkArgs());
+} else if (command === 'start' && !kept) {
+  await keepStarting(process.argv.slice(3));
 } else if (command === 'start' || command === 'demo' || command === 'backend') {
-  await runStack(command, { own });
+  await runStack(command, { own, kept });
 } else {
   console.error(
     'Usage: node scripts/run.mjs <setup|image:build|auth <claude|codex|antigravity>|auth:status|doctor|update|start|demo|backend|open|prototype:share|prototype:link>',

@@ -1,9 +1,9 @@
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { readPages } from '../site.mjs';
 import { commitOf } from '../supervisor.mjs';
 import { isInstalled, isLost, unknownMigrations } from './choice.mjs';
+import { gitIdsOf } from './git-ids.mjs';
+import { canBeKept } from './keeper.mjs';
 import { holdLock, isOpen, stateFile, UpdateStore, versionsFolder } from './store.mjs';
 
 const POLL_MS = 1_000;
@@ -14,26 +14,19 @@ export const SUPERVISOR_FILES = [
   'scripts/backend-env.mjs',
   'scripts/image-label.mjs',
   'scripts/ports.mjs',
+  'scripts/process-groups.mjs',
   'scripts/run.mjs',
   'scripts/sign-in-mark.mjs',
   'scripts/site.mjs',
   'scripts/supervisor.mjs',
   'scripts/updates/choice.mjs',
+  'scripts/updates/git-ids.mjs',
+  'scripts/updates/keeper.mjs',
   'scripts/updates/store.mjs',
   'scripts/updates/switch.mjs',
 ];
 
-export function sourcesOf(folder) {
-  const gitIdOf = (file) => {
-    try {
-      const content = readFileSync(path.join(folder, file));
-      return createHash('sha1').update(`blob ${content.length}\0`).update(content).digest('hex');
-    } catch {
-      return null;
-    }
-  };
-  return Object.fromEntries(SUPERVISOR_FILES.map((file) => [file, gitIdOf(file)]));
-}
+export const sourcesOf = (folder) => gitIdsOf(folder, SUPERVISOR_FILES);
 
 export class VersionSwitch {
   #before;
@@ -41,16 +34,18 @@ export class VersionSwitch {
   #databasePath;
   #failure = null;
   #follow;
+  #kept;
   #lock;
   #open = null;
   #serving = false;
   #shown = null;
   #sources;
   #store;
+  #takeover = null;
   #unsaved = null;
   #versions;
 
-  constructor({ env, follow, code }) {
+  constructor({ env, follow, code, kept = null }) {
     const databasePath = env.NIGHTDOKK_DB_PATH;
     const versions = versionsFolder(databasePath);
     this.#lock = holdLock(versions, 'supervisor', LOCK_WAIT_MS);
@@ -61,6 +56,9 @@ export class VersionSwitch {
     this.#follow = follow;
     this.#before = code;
     this.#sources = sourcesOf(code);
+    this.#kept = kept;
+    const { update, problem } = kept?.start ?? {};
+    if (problem) this.#failure = { id: update, problem };
   }
 
   get stateFile() {
@@ -68,7 +66,11 @@ export class VersionSwitch {
   }
 
   get loadedScripts() {
-    return this.#sources;
+    return this.#kept?.files ?? this.#sources;
+  }
+
+  get takeover() {
+    return this.#takeover;
   }
 
   close() {
@@ -190,10 +192,24 @@ export class VersionSwitch {
       if (this.#failure?.id !== update.id) this.#failure = this.#incomplete(update);
       if (this.#failure) console.error('The update failed, so the version before it starts again');
       folder = (this.#failure ? update.from : update.to).folder;
+      if (this.#needsItsOwnScripts(folder)) return this.#handOver(folder, update);
     }
     this.#unsaved = (now) => ({ ...now, running: folder, page: null });
     this.#saveResult();
     return folder;
+  }
+
+  #needsItsOwnScripts(folder) {
+    if (!this.#kept || !canBeKept(folder)) return false;
+    const its = sourcesOf(folder);
+    return SUPERVISOR_FILES.some((file) => its[file] !== this.#sources[file]);
+  }
+
+  #handOver(folder, { id, from }) {
+    const problem = this.#failure?.problem;
+    this.#takeover = { folder, back: problem ? null : from.folder, update: id, problem };
+    console.log('Nightdokk starts again with the start scripts of that version');
+    return null;
   }
 
   #incomplete({ id, to }) {
@@ -237,8 +253,9 @@ export class VersionSwitch {
   }
 
   #resultOf(folder) {
-    const now = sourcesOf(folder);
-    const startAgain = SUPERVISOR_FILES.filter((file) => now[file] !== this.#sources[file]);
+    const loaded = this.#kept && canBeKept(folder) ? this.#kept.files : this.#sources;
+    const now = gitIdsOf(folder, Object.keys(loaded));
+    const startAgain = Object.keys(loaded).filter((file) => now[file] !== loaded[file]);
     return this.#failure ? { phase: 'failed', problem: this.#failure.problem, startAgain } : { phase: 'done', problem: null, startAgain };
   }
 
