@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import { NotFoundError } from '../core/errors.ts';
 import { read, readJson } from '../core/model.ts';
-import type { SessionRepositoryPort, SynchronousWork } from '../core/repositories.ts';
+import type { SessionRepositoryPort } from '../core/repositories.ts';
 import { Session } from '../core/session.ts';
 import { type SessionState, TERMINAL_STATES, WORKING_STATES } from '../core/stateMachine.ts';
-import type { Database, Row } from './database.ts';
+import type { Row } from './database.ts';
+import { TransactionalRepository } from './repository.ts';
 import { assigned, columns, inserted, sql } from './sql.ts';
 
 const PLAIN_COLUMNS = [
@@ -109,38 +110,28 @@ export function rowToSession(row: Row): Session {
 
 const sessionNotFound = (id: string): NotFoundError => new NotFoundError(`Session not found: ${id}`);
 
-export class SqliteSessionRepository implements SessionRepositoryPort {
-  readonly #database: Database;
-
-  constructor(database: Database) {
-    this.#database = database;
-  }
-
-  transaction<T>(work: SynchronousWork<T>): T {
-    return this.#database.transaction(work);
-  }
-
+export class SqliteSessionRepository extends TransactionalRepository implements SessionRepositoryPort {
   createSession(session: Session, tags: readonly string[] = []): void {
     const run_id = session.orchestrator?.run_id ?? session.id;
-    this.#database.transaction(() => {
-      this.#database.run(sql`INSERT INTO sessions ${inserted(sessionValues(session))}`);
-      for (const tag of new Set(tags)) this.#database.run(sql`INSERT OR IGNORE INTO run_tags ${inserted({ run_id, tag })}`);
+    this.database.transaction(() => {
+      this.database.run(sql`INSERT INTO sessions ${inserted(sessionValues(session))}`);
+      for (const tag of new Set(tags)) this.database.run(sql`INSERT OR IGNORE INTO run_tags ${inserted({ run_id, tag })}`);
     });
   }
 
   getSession(sessionId: string): Session {
-    const row = this.#database.get(sql`SELECT ${SESSION_COLUMNS} FROM sessions WHERE id = ${sessionId}`);
+    const row = this.database.get(sql`SELECT ${SESSION_COLUMNS} FROM sessions WHERE id = ${sessionId}`);
     if (row === undefined) throw sessionNotFound(sessionId);
     return rowToSession(row);
   }
 
   updateSession(session: Session): void {
-    const changed = this.#database.run(sql`UPDATE sessions SET ${assigned(sessionValues(session))} WHERE id = ${session.id}`);
+    const changed = this.database.run(sql`UPDATE sessions SET ${assigned(sessionValues(session))} WHERE id = ${session.id}`);
     if (changed === 0) throw sessionNotFound(session.id);
   }
 
   listSessions({ projectId, state, tag }: { projectId?: string; state?: SessionState; tag?: string } = {}): Session[] {
-    return this.#database
+    return this.database
       .all(
         sql`
           SELECT ${SESSION_COLUMNS} FROM sessions
@@ -157,7 +148,7 @@ export class SqliteSessionRepository implements SessionRepositoryPort {
   }
 
   listResumableSessions(): Session[] {
-    return this.#database
+    return this.database
       .all(
         sql`
           SELECT ${SESSION_COLUMNS} FROM sessions
@@ -169,11 +160,11 @@ export class SqliteSessionRepository implements SessionRepositoryPort {
   }
 
   listRunningSessions(): Session[] {
-    return this.#database.all(sql`SELECT ${SESSION_COLUMNS} FROM sessions WHERE state = 'running'`).map(rowToSession);
+    return this.database.all(sql`SELECT ${SESSION_COLUMNS} FROM sessions WHERE state = 'running'`).map(rowToSession);
   }
 
   listUnfetchedSessions(): Session[] {
-    return this.#database
+    return this.database
       .all(
         sql`
           SELECT ${SESSION_COLUMNS} FROM sessions
@@ -187,6 +178,6 @@ export class SqliteSessionRepository implements SessionRepositoryPort {
 
   hasWorkingSession(): boolean {
     const states = JSON.stringify([...WORKING_STATES]);
-    return this.#database.get(sql`SELECT 1 FROM sessions WHERE state IN (SELECT value FROM json_each(${states})) LIMIT 1`) !== undefined;
+    return this.database.get(sql`SELECT 1 FROM sessions WHERE state IN (SELECT value FROM json_each(${states})) LIMIT 1`) !== undefined;
   }
 }

@@ -53,3 +53,5 @@ export function assigned(fields: Fields): Sql {
   const names = checkedNames(Object.keys(fields));
   return new Sql(names.map((name) => `${name} = ?`).join(', '), Object.values(fields).map(bound));
 }
+
+export const oneOf = (values: readonly string[]): Sql => sql`(SELECT value FROM json_each(${JSON.stringify(values)}))`;
