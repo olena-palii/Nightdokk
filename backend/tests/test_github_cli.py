@@ -4,12 +4,12 @@ import pytest
 
 from nightdokk.adapters.github import GitHubCli
 from nightdokk.adapters.host import Completed
+from nightdokk.core.pull_request_checks import PullRequestState
 from nightdokk.core.pull_requests import (
     GitHubRepository,
     IsStopped,
     NewPullRequest,
     PullRequest,
-    PullRequestState,
     RemoteError,
     RemoteProblem,
     github_repository,

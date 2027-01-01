@@ -1,0 +1,143 @@
+import json
+
+import pytest
+
+from nightdokk.adapters.github import GitHubCli
+from nightdokk.adapters.host import Completed
+from nightdokk.core.pull_request_checks import PullRequestReading
+from nightdokk.core.pull_requests import GitHubRepository, IsStopped, RemoteError, RemoteProblem
+
+HEAD = "a" * 40
+RULES = [
+    {"type": "deletion"},
+    {
+        "type": "required_status_checks",
+        "parameters": {"required_status_checks": [{"context": "tests", "integration_id": 1}]},
+    },
+]
+
+
+def _job(conclusion: str | None, *, steps: int = 3, status: str = "COMPLETED") -> dict[str, object]:
+    return {
+        "__typename": "CheckRun",
+        "name": "tests",
+        "status": status,
+        "conclusion": conclusion,
+        "detailsUrl": "https://example.test/job",
+        "checkSuite": {"workflowRun": {"databaseId": 5}},
+        "steps": {"totalCount": steps},
+    }
+
+
+def _status(state: str) -> dict[str, object]:
+    return {"__typename": "StatusContext", "context": "ci", "state": state, "targetUrl": None}
+
+
+def _suite(status: str, conclusion: str | None, workflow: str | None) -> dict[str, object]:
+    run = None if workflow is None else {"workflow": {"name": workflow}}
+    return {"status": status, "conclusion": conclusion, "workflowRun": run}
+
+
+def _answer(
+    *contexts: dict[str, object],
+    suites: tuple[dict[str, object], ...] = (),
+    more: bool = False,
+    mergeable: str = "MERGEABLE",
+    oid: str = HEAD,
+) -> Completed:
+    listed = {"contexts": {"pageInfo": {"hasNextPage": more}, "nodes": list(contexts)}}
+    commit = {
+        "oid": oid,
+        "checkSuites": {"nodes": list(suites)},
+        "statusCheckRollup": listed if contexts else None,
+    }
+    request = {
+        "state": "OPEN",
+        "headRefOid": HEAD,
+        "mergeable": mergeable,
+        "commits": {"nodes": [{"commit": commit}]},
+    }
+    return Completed(0, json.dumps({"data": {"repository": {"pullRequest": request}}}), "")
+
+
+def _read(answer: Completed, rules: Completed | None = None) -> PullRequestReading:
+    answers = [answer, rules or Completed(0, json.dumps(RULES), "")]
+    commands: list[tuple[str, ...]] = []
+
+    def gh(is_stopped: IsStopped, command: tuple[str, ...]) -> Completed:
+        commands.append(command)
+        return answers[len(commands) - 1]
+
+    found = GitHubCli(gh).read(
+        GitHubRepository("someone", "project"), 12, "release/1", lambda: False
+    )
+    assert "number=12" in commands[0]
+    assert any("repos/someone/project/rules/branches/release%2F1" in part for part in commands[1])
+    return found
+
+
+@pytest.mark.parametrize(
+    ("context", "outcome"),
+    [
+        (_job("SUCCESS"), "passed"),
+        (_job("SKIPPED", steps=0), "passed"),
+        (_job("NEUTRAL"), "passed"),
+        (_job("FAILURE"), "failed"),
+        (_job("FAILURE", steps=0), "broken"),
+        (_job("CANCELLED"), "broken"),
+        (_job("TIMED_OUT"), "broken"),
+        (_job(None, status="IN_PROGRESS"), "pending"),
+        (_job(None, status="QUEUED"), "pending"),
+        (_status("SUCCESS"), "passed"),
+        (_status("FAILURE"), "failed"),
+        (_status("ERROR"), "broken"),
+        (_status("PENDING"), "pending"),
+        (_status("EXPECTED"), "pending"),
+    ],
+)
+def test_each_state_of_a_check_is_read(context: dict[str, object], outcome: str) -> None:
+    (check,) = _read(_answer(context)).checks
+
+    assert check.outcome == outcome
+
+
+def test_a_failed_check_of_an_app_without_steps_did_fail() -> None:
+    of_an_app = {**_job("FAILURE"), "checkSuite": {"workflowRun": None}, "steps": None}
+
+    assert [check.outcome for check in _read(_answer(of_an_app)).checks] == ["failed"]
+
+
+@pytest.mark.parametrize(
+    ("mergeable", "conflict"), [("MERGEABLE", False), ("CONFLICTING", True), ("UNKNOWN", None)]
+)
+def test_a_conflict_that_github_still_looks_for_is_unknown(
+    mergeable: str, conflict: bool | None
+) -> None:
+    assert _read(_answer(mergeable=mergeable)).has_conflict is conflict
+
+
+def test_the_list_is_complete_only_when_every_workflow_ended() -> None:
+    done, waits = _suite("COMPLETED", "SUCCESS", "CI"), _suite("QUEUED", None, "CI")
+    idle_app = _suite("QUEUED", None, None)
+
+    assert _read(_answer(_job("SUCCESS"), suites=(done, idle_app))).all_listed
+    assert not _read(_answer(_job("SUCCESS"), suites=(done, waits))).all_listed
+    assert not _read(_answer(_job("SUCCESS"), more=True)).all_listed
+    assert not _read(_answer(_job("SUCCESS"), oid="b" * 40)).all_listed
+
+
+def test_a_workflow_that_could_not_start_is_a_broken_check() -> None:
+    (check,) = _read(_answer(suites=(_suite("COMPLETED", "STARTUP_FAILURE", "CI"),))).checks
+
+    assert (check.name, check.outcome) == ("CI", "broken")
+
+
+def test_the_checks_that_the_project_requires_are_read() -> None:
+    assert _read(_answer()).required == {"tests"}
+
+
+def test_an_answer_that_cannot_be_read_is_no_answer() -> None:
+    with pytest.raises(RemoteError) as failed:
+        _read(Completed(0, '{"data": {"repository": {"pullRequest": null}}}', ""))
+
+    assert failed.value.problem == RemoteProblem.UNREACHABLE

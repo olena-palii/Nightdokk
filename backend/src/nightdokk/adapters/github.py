@@ -1,17 +1,19 @@
 import re
 from collections.abc import Callable
 from typing import Annotated, Literal
+from urllib.parse import quote
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
+from nightdokk.adapters.github_checks import READ, RULES, ChecksAnswer, reading, required_checks
 from nightdokk.adapters.host import Completed
 from nightdokk.adapters.remote_errors import remote_error, signed_out
+from nightdokk.core.pull_request_checks import PullRequestReading, PullRequestState
 from nightdokk.core.pull_requests import (
     GitHubRepository,
     IsStopped,
     NewPullRequest,
     PullRequest,
-    PullRequestState,
     RemoteError,
     RemoteProblem,
 )
@@ -89,6 +91,11 @@ class _Changed(BaseModel):
     merged_at: str | None = None
 
 
+_ANSWER = TypeAdapter(_Answer)
+_CHANGED = TypeAdapter(_Changed)
+_CHECKS = TypeAdapter(ChecksAnswer)
+
+
 def _problem(done: Completed) -> RemoteError:
     said = done.stderr.strip() or f"gh ended with exit code {done.exit_code}"
     if done.exit_code == _NOT_INSTALLED:
@@ -109,9 +116,9 @@ def _require_rights(headers: str, permission: str | None) -> None:
         raise RemoteError(RemoteProblem.NO_RIGHT, message)
 
 
-def _read[T: BaseModel](model: type[T], text: str) -> T:
+def _read[T](model: TypeAdapter[T], text: str) -> T:
     try:
-        return model.model_validate_json(text)
+        return model.validate_json(text)
     except ValidationError as exc:
         message = "GitHub gave an answer that cannot be read"
         raise RemoteError(RemoteProblem.UNREACHABLE, message) from exc
@@ -141,7 +148,7 @@ class GitHubCli:
         given = [part for name, value in fields.items() for part in ("-f", f"{name}={value}")]
         said = self._api(is_stopped, "graphql", "--include", "-f", f"query={_FIND}", *given)
         headers, _, body = said.replace("\r\n", "\n").partition("\n\n")
-        found = _read(_Answer, body).data.repository
+        found = _read(_ANSWER, body).data.repository
         _require_rights(headers, found.permission)
         own = [node for node in found.pull_requests.nodes if not node.is_cross_repository]
         if not own:
@@ -156,11 +163,21 @@ class GitHubCli:
         fields = {"title": new.title, "body": new.body, "head": new.branch, "base": new.base}
         given = [part for name, value in fields.items() for part in ("-f", f"{name}={value}")]
         said = self._api(is_stopped, "--method", "POST", path, *given)
-        return _pull_request(_read(_Changed, said))
+        return _pull_request(_read(_CHANGED, said))
 
     def close(
         self, repository: GitHubRepository, number: int, is_stopped: IsStopped
     ) -> PullRequest:
         path = f"repos/{repository.owner}/{repository.name}/pulls/{number}"
         said = self._api(is_stopped, "--method", "PATCH", path, "-f", "state=closed")
-        return _pull_request(_read(_Changed, said))
+        return _pull_request(_read(_CHANGED, said))
+
+    def read(
+        self, repository: GitHubRepository, number: int, base: str, is_stopped: IsStopped
+    ) -> PullRequestReading:
+        names = ("-f", f"owner={repository.owner}", "-f", f"name={repository.name}")
+        given = (*names, "-F", f"number={number}", "-f", f"query={READ}")
+        answer = _read(_CHECKS, self._api(is_stopped, "graphql", *given))
+        path = f"repos/{repository.owner}/{repository.name}/rules/branches/{quote(base, safe='')}"
+        rules = _read(RULES, self._api(is_stopped, f"{path}?per_page=100"))
+        return reading(answer, required_checks(rules))

@@ -1,12 +1,12 @@
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 
+from nightdokk.core.pull_request_checks import PullRequestReading, PullRequestState
 from nightdokk.core.pull_requests import (
     GitHubRepository,
     IsStopped,
     NewPullRequest,
     PullRequest,
-    PullRequestState,
     RemoteError,
     RemoteProblem,
 )
@@ -19,6 +19,12 @@ class FakeGitHub:
     fails_before: Callable[[str], bool] = lambda _: False
     loses_answer: Callable[[str], bool] = lambda _: False
     problem: RemoteProblem = RemoteProblem.UNREACHABLE
+    reading: PullRequestReading = field(
+        default_factory=lambda: PullRequestReading(
+            state=PullRequestState.OPEN, head="a" * 40, has_conflict=None
+        )
+    )
+    reads: int = 0
 
     def _reach(self, call: str) -> None:
         if self.fails_before(call):
@@ -27,6 +33,15 @@ class FakeGitHub:
     def _answer(self, call: str) -> None:
         if self.loses_answer(call):
             raise RemoteError(RemoteProblem.UNREACHABLE, f"the answer to {call} was lost")
+
+    def read(
+        self, repository: GitHubRepository, number: int, base: str, is_stopped: IsStopped
+    ) -> PullRequestReading:
+        self.reads += 1
+        self._reach("read")
+        made = [each for requests in self.requests.values() for each in requests]
+        state = next(each.state for each in made if each.number == number)
+        return self.reading.validated_copy(state=state)
 
     def find(
         self, repository: GitHubRepository, branch: str, is_stopped: IsStopped

@@ -5,6 +5,8 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Protocol
 
+from nightdokk.core.pull_request_checks import PullRequestReading, PullRequestState
+
 type IsStopped = Callable[[], bool]
 
 _GITHUB_REMOTE = re.compile(
@@ -26,12 +28,6 @@ class RemoteError(RuntimeError):
     def __init__(self, problem: RemoteProblem, message: str) -> None:
         super().__init__(message)
         self.problem = problem
-
-
-class PullRequestState(StrEnum):
-    OPEN = "open"
-    CLOSED = "closed"
-    MERGED = "merged"
 
 
 @dataclass(frozen=True)
@@ -60,6 +56,10 @@ class NewPullRequest:
 
 
 class GitHubPort(Protocol):
+    def read(
+        self, repository: GitHubRepository, number: int, base: str, is_stopped: IsStopped
+    ) -> PullRequestReading: ...
+
     def find(
         self, repository: GitHubRepository, branch: str, is_stopped: IsStopped
     ) -> PullRequest | None: ...

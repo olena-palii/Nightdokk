@@ -438,6 +438,22 @@ The first four hold every run. A usage limit holds only the runs of that provide
 
 So a stop, a lost answer or an error between two steps opens no second pull request: the next try finds what the last one did. A problem is saved with its kind (`unreachable`, `signed_out`, `no_right`, `refused`, `branch_moved`, `no_github`) and tried again after a minute. `models/pull_request_model.py` tries the orders. Nightdokk calls the GitHub CLI `gh` with your sign-in and never reads the token, and Git gets it from `gh` too. The hooks of the project and your global Git settings do not apply to such a push. The branch of a cancelled run stays on GitHub.
 
+The same thread reads each open pull request whose commit is on GitHub: every 30 seconds while the answer is `waiting`, else every 5 minutes. `judge()` in `core/pull_request_checks.py` turns what GitHub says into one answer, the first that fits:
+
+| Answer | When |
+|---|---|
+| `closed`, `merged` | Someone ended the pull request on GitHub. It is read no more. |
+| `other_head` | The branch has had another commit for 5 minutes. |
+| `conflict` | The branch does not merge into the main branch. |
+| `no_checks` | No check has appeared for 15 minutes. |
+| `silent` | A check has not ended for 2 hours. |
+| `waiting` | A check runs, a check that the project requires has not appeared, a workflow has not ended, or GitHub still looks for conflicts. |
+| `failed` | Every check ended, and at least one failed. |
+| `broken` | Every check ended, and none failed, but at least one never did its work: it was cancelled, ran out of time, or did not start. |
+| `passed` | Every check ended well, and there is no conflict. |
+
+The times count from the moment the commit got to GitHub and go on after a restart. A read that fails keeps the last answer and is tried again after a minute. An answer belongs to one commit: a newer commit starts without one.
+
 ## 7. Providers and limits
 
 | Provider | CLI call | Reports questions | Reports usage limits |

@@ -168,6 +168,9 @@ CREATE TABLE run_pull_requests (
     state TEXT CHECK (state IN ('open', 'closed', 'merged', 'none')),
     problem TEXT,
     problem_message TEXT,
+    published_at TEXT,
+    judgement_json TEXT,
+    read_at TEXT,
     CHECK ((number IS NULL) = (url IS NULL)),
     CHECK ((problem IS NULL) = (problem_message IS NULL))
 );

@@ -7,6 +7,7 @@ from threading import Event
 from uuid import UUID
 
 from nightdokk.core.ports import ClockPort
+from nightdokk.core.pull_request_checks import PullRequestState, Verdict, judge
 from nightdokk.core.pull_requests import (
     BranchPush,
     GitHubPort,
@@ -14,7 +15,6 @@ from nightdokk.core.pull_requests import (
     IsStopped,
     NewPullRequest,
     PullRequest,
-    PullRequestState,
     PushPort,
     RemoteError,
     RemoteProblem,
@@ -22,12 +22,14 @@ from nightdokk.core.pull_requests import (
     github_repository,
     title_from,
 )
-from nightdokk.features.pull_requests.models import Publication
+from nightdokk.features.pull_requests.models import Publication, Published
 from nightdokk.features.pull_requests.ports import PullRequestRepositoryPort
 
 _logger = logging.getLogger(__name__)
 _LOOK_SECONDS = 2
 _TRY_AGAIN = timedelta(minutes=1)
+_READ_WAITING = timedelta(seconds=30)
+_READ_AGAIN = timedelta(minutes=5)
 _ENDED = (PullRequestState.CLOSED, PullRequestState.MERGED)
 
 
@@ -36,6 +38,13 @@ type _Key = tuple[UUID, str, bool]
 
 def _key(publication: Publication) -> _Key:
     return publication.run_id, publication.commit, publication.cancelled
+
+
+def _next_read(published: Published) -> datetime:
+    if published.read_at is None or published.judgement is None:
+        return published.published_at
+    waits = published.judgement.verdict == Verdict.WAITING
+    return published.read_at + (_READ_WAITING if waits else _READ_AGAIN)
 
 
 @dataclass(frozen=True)
@@ -53,6 +62,7 @@ class PullRequests:
         self._remotes = remotes
         self._clock = clock
         self._try_at: dict[_Key, datetime] = {}
+        self._read_at: dict[UUID, datetime] = {}
 
     def add(self, run_id: UUID, commit: str) -> None:
         self._repository.add(run_id, commit)
@@ -74,6 +84,42 @@ class PullRequests:
                 return
             if self._try_at.get(_key(publication), now) <= now:
                 self._carry_out(publication, is_stopped)
+        self._watch(is_stopped)
+
+    def _watch(self, is_stopped: IsStopped) -> None:
+        listed = self._repository.published()
+        runs = {published.run_id for published in listed}
+        self._read_at = {run: at for run, at in self._read_at.items() if run in runs}
+        for published in listed:
+            if is_stopped():
+                return
+            now = self._clock.now()
+            if max(_next_read(published), self._read_at.get(published.run_id, now)) <= now:
+                self._read(published, is_stopped)
+
+    def _read(self, published: Published, is_stopped: IsStopped) -> None:
+        now = self._clock.now()
+        try:
+            remote = self._remote(published.folder)
+            reading = self._remotes.github.read(
+                remote, published.number, published.base, is_stopped
+            )
+        except RemoteError as exc:
+            self._read_at[published.run_id] = now + _TRY_AGAIN
+            if not is_stopped():
+                self._repository.save_problem(published.run_id, exc.problem, str(exc))
+        except Exception:
+            self._read_at[published.run_id] = now + _TRY_AGAIN
+            _logger.exception("The checks of run %s were not read", published.run_id)
+        else:
+            judgement = judge(reading, published.commit, now - published.published_at)
+            self._repository.save_judgement(published, judgement, now)
+
+    def _remote(self, folder: Path) -> GitHubRepository:
+        remote = github_repository(self._remotes.remote_url(folder))
+        if remote is None:
+            raise RemoteError(RemoteProblem.NO_GITHUB, "The project has no address on GitHub")
+        return remote
 
     def _carry_out(self, publication: Publication, is_stopped: IsStopped) -> None:
         self._try_at[_key(publication)] = self._clock.now() + _TRY_AGAIN
@@ -86,9 +132,7 @@ class PullRequests:
             _logger.exception("The pull request of run %s was not changed", publication.run_id)
 
     def _publish(self, publication: Publication, is_stopped: IsStopped) -> None:
-        remote = github_repository(self._remotes.remote_url(publication.folder))
-        if remote is None:
-            raise RemoteError(RemoteProblem.NO_GITHUB, "The project has no address on GitHub")
+        remote = self._remote(publication.folder)
         found = self._remotes.github.find(remote, publication.branch, is_stopped)
         if publication.cancelled and found is not None and found.state not in _ENDED:
             found = self._remotes.github.close(remote, found.number, is_stopped)
@@ -98,7 +142,7 @@ class PullRequests:
         self._push(publication, remote, is_stopped)
         if found is None:
             found = self._open(publication, remote, is_stopped)
-        self._repository.save_published(publication, found)
+        self._repository.save_published(publication, found, self._clock.now())
 
     def _push(
         self, publication: Publication, remote: GitHubRepository, is_stopped: IsStopped
