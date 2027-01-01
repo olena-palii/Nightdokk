@@ -1,5 +1,6 @@
 import logging
 from collections.abc import Callable, Iterable
+from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event
@@ -19,6 +20,8 @@ class _Leak(BaseModel):
 
 _LEAKS = TypeAdapter(list[_Leak])
 _TRY_AGAIN_SECONDS = 60
+_HIDES_FILE_SIGNATURES = " " * 65536
+_MUST_BE_FOUND = f"ghp_{sha256(b'nightdokk').hexdigest()[:36]}"
 INSTALLER = Path("scripts/security/gitleaks.mjs")
 
 _logger = logging.getLogger(__name__)
@@ -48,17 +51,24 @@ class Gitleaks:
         return self._program is not None and self._program.is_file()
 
     def find(self, texts: Iterable[AddedText]) -> list[FoundSecret]:
-        lines: list[str] = []
-        places: list[str] = []
+        lines = [_HIDES_FILE_SIGNATURES]
+        places = [""]
         for added in texts:
             of_text = added.text.split("\n")
             lines.extend(of_text)
             places.extend([added.where] * len(of_text))
+        lines.append(_MUST_BE_FOUND)
         with TemporaryDirectory(prefix="nightdokk-secrets-") as directory:
             text, report = Path(directory) / "text", Path(directory) / "report.json"
             text.write_text("\n".join(lines), encoding="utf-8", errors="replace", newline="\n")
             leaks = self._search(text, report)
-        return [FoundSecret(leak.rule, places[leak.line - 1]) for leak in leaks]
+        if len(lines) not in {leak.line for leak in leaks}:
+            raise RuntimeError("The search for secrets skipped the texts")
+        return [
+            FoundSecret(leak.rule, places[leak.line - 1])
+            for leak in leaks
+            if leak.line < len(lines)
+        ]
 
     def _search(self, text: Path, report: Path) -> list[_Leak]:
         done = self._start(

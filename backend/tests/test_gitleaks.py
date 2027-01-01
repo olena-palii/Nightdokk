@@ -21,7 +21,9 @@ class Program:
     def __init__(self, folder: Path) -> None:
         self.installs = [Completed(0, f"{folder / 'gitleaks'}\n", "")]
         self.exit_code = 0
-        self.report = "[]"
+        self.report: str | None = None
+        self.leaks: list[dict[str, object]] = []
+        self.skips = False
         self.searched: list[str] = []
         self.commands: list[tuple[str, ...]] = []
 
@@ -29,8 +31,12 @@ class Program:
         self.commands.append(command)
         if command[0] == "node":
             return self.installs.pop(0)
-        self.searched.append(Path(command[2]).read_text(encoding="utf-8"))
-        Path(command[command.index("--report-path") + 1]).write_text(self.report, encoding="utf-8")
+        text = Path(command[2]).read_text(encoding="utf-8")
+        self.searched.append(text)
+        last = {"RuleID": "ours", "StartLine": len(text.split("\n"))}
+        report = json.dumps([] if self.skips else [*self.leaks, last])
+        target = Path(command[command.index("--report-path") + 1])
+        target.write_text(report if self.report is None else self.report, encoding="utf-8")
         return Completed(self.exit_code, "", "it broke")
 
 
@@ -48,13 +54,15 @@ def _ready(program: Program) -> Gitleaks:
 
 
 def test_a_finding_names_the_place_of_its_line(program: Program) -> None:
-    program.report = json.dumps(
-        [{"RuleID": "one", "StartLine": 3}, {"RuleID": "two", "StartLine": 5, "Secret": "x"}]
-    )
+    program.leaks = [
+        {"RuleID": "one", "StartLine": 4},
+        {"RuleID": "two", "StartLine": 6, "Secret": "x"},
+    ]
 
     found = _ready(program).find(TEXTS)
 
-    assert program.searched == ["fix: one\n\nand two\nKEY = 1\nOTHER = 2"]
+    (searched,) = program.searched
+    assert searched.split("\n")[1:-1] == ["fix: one", "", "and two", "KEY = 1", "OTHER = 2"]
     assert found == [
         FoundSecret("one", "the message of commit aaaaaaaa"),
         FoundSecret("two", "app.py:4 (commit aaaaaaaa)"),
@@ -77,6 +85,19 @@ def test_a_search_that_broke_is_never_a_clean_one(
 
     with pytest.raises(RuntimeError, match="search for secrets"):
         _ready(program).find(TEXTS)
+
+
+def test_texts_that_gitleaks_skipped_are_not_clean(program: Program) -> None:
+    program.skips = True
+
+    with pytest.raises(RuntimeError, match="skipped"):
+        _ready(program).find(TEXTS)
+
+
+def test_no_text_of_an_agent_stands_where_a_file_type_is_recognized(program: Program) -> None:
+    assert _ready(program).find([AddedText("the message", "%PDF-1.4")]) == []
+
+    assert program.searched[0].index("%PDF") > 33_000
 
 
 class Passing(Event):

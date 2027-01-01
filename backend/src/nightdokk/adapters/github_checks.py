@@ -16,18 +16,16 @@ query($owner: String!, $name: String!, $number: Int!) {
       title state headRefOid mergeable baseRefName mergeCommit { oid }
       baseRef { refUpdateRule { requiredStatusCheckContexts } }
       potentialMergeCommit { ...Checks }
-      commits(last: 1) { nodes { commit {
-        oid
-        checkSuites(first: 100) {
-          pageInfo { hasNextPage }
-          nodes { status conclusion workflowRun { databaseId event workflow { databaseId name } } }
-        }
-        ...Checks
-      } } }
+      commits(last: 1) { nodes { commit { ...Checks } } }
     }
   }
 }
 fragment Checks on Commit {
+  oid
+  checkSuites(first: 100) {
+    pageInfo { hasNextPage }
+    nodes { status conclusion workflowRun { databaseId event workflow { databaseId name } } }
+  }
   statusCheckRollup { contexts(first: 100) {
     pageInfo { hasNextPage }
     nodes {
@@ -132,13 +130,20 @@ class _Rollup(BaseModel):
     contexts: _Contexts
 
 
-class _Checked(BaseModel):
-    rollup: Annotated[_Rollup | None, Field(alias="statusCheckRollup")]
-
-
-class _Commit(_Checked):
+class _Commit(BaseModel):
     oid: str
     suites: Annotated[_Suites, Field(alias="checkSuites")]
+    rollup: Annotated[_Rollup | None, Field(alias="statusCheckRollup")]
+
+    @property
+    def contexts(self) -> list[_CheckRun | _Status]:
+        return [] if self.rollup is None else self.rollup.contexts.nodes
+
+    @property
+    def is_all_listed(self) -> bool:
+        pages = [self.suites.page, *([self.rollup.contexts.page] if self.rollup else [])]
+        ended = all(each.status == "COMPLETED" for each in self.suites.nodes if each.run)
+        return ended and not any(page.has_more for page in pages)
 
 
 class _CommitNode(BaseModel):
@@ -170,7 +175,7 @@ class _PullRequest(BaseModel):
     head: Annotated[str, Field(alias="headRefOid")]
     mergeable: Literal["MERGEABLE", "CONFLICTING", "UNKNOWN"]
     commits: _Commits
-    test_merge: Annotated[_Checked | None, Field(alias="potentialMergeCommit")]
+    test_merge: Annotated[_Commit | None, Field(alias="potentialMergeCommit")]
 
     @field_validator("state", mode="before")
     @classmethod
@@ -221,10 +226,9 @@ def required_checks(rules: list[_Rule]) -> frozenset[str]:
 
 
 def _suite_results(commit: _Commit) -> list[CheckResult]:
-    contexts = [] if commit.rollup is None else commit.rollup.contexts.nodes
     explained = {
         each.suite.run.id
-        for each in contexts
+        for each in commit.contexts
         if isinstance(each, _CheckRun)
         and each.suite.run is not None
         and each.result().outcome in (CheckOutcome.FAILED, CheckOutcome.BROKEN)
@@ -244,20 +248,15 @@ def reading(answer: ChecksAnswer, required: frozenset[str]) -> PullRequestReadin
     commit = next(
         (node.commit for node in found.commits.nodes if node.commit.oid == found.head), None
     )
-    checked = (commit, found.test_merge)
-    contexts = [each.rollup.contexts for each in checked if each and each.rollup]
-    suites = [] if commit is None else [suite for suite in commit.suites.nodes if suite.run]
-    listed = [node.result() for each in contexts for node in each.nodes]
-    broken = [] if commit is None else _suite_results(commit)
+    checked = [each for each in (commit, found.test_merge) if each is not None]
+    listed = [context.result() for each in checked for context in each.contexts]
+    broken = [result for each in checked for result in _suite_results(each)]
     return PullRequestReading(
         state=found.state,
         head=found.head,
         has_conflict={"MERGEABLE": False, "CONFLICTING": True}.get(found.mergeable),
         checks=(*listed, *broken),
-        all_listed=commit is not None
-        and not commit.suites.page.has_more
-        and all(suite.status == "COMPLETED" for suite in suites)
-        and not any(each.page.has_more for each in contexts),
+        all_listed=commit is not None and all(each.is_all_listed for each in checked),
         required=required | found.protected_by,
         title=found.title,
         merged_as=None if found.merged_as is None else found.merged_as.oid,
