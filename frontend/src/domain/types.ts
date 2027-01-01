@@ -487,9 +487,12 @@ export {
   type FocusMetric,
 } from './experiment';
 
+export type NodeHealth = 'online' | 'offline' | 'unknown';
+
 export interface ProviderLimit {
   provider: ProviderId;
   windows: { kind: '5h' | '7d'; remainingPct: number; resetsIn: string }[] | null;
+  reachedResetsIn?: string;
 }
 
 export type { AgentTelemetry, SkillInvocation, SkillInvocations } from './runInsights';

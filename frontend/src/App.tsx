@@ -3,6 +3,7 @@ import { sessionAddress, sessionAt, sessionDetailTab } from '@/domain/sessionAdd
 import { agentsRoute, formatRoute, INBOX_ROUTE, parseRoute, sessionsRoute, type AgentTab, type PrototypeRoute } from '@/domain/route';
 import { listedTab, shownState } from '@/domain/listedRuns';
 import { waitingItems } from '@/domain/waitingItems';
+import { AiLimitsBar } from '@/features/ai-limits/AiLimitsBar';
 import { AppShell } from '@/features/app-shell/AppShell';
 import { CapturedInboxView } from '@/features/attention/CapturedInboxView';
 import { QuickCaptureForm } from '@/features/quick-capture/QuickCaptureForm';
@@ -24,6 +25,7 @@ import { useApiBackups } from '@/hooks/useApiBackups';
 import { useApiDefaultTheme } from '@/hooks/useApiDefaultTheme';
 import { useApiInbox } from '@/hooks/useApiInbox';
 import { useApiInstallation } from '@/hooks/useApiInstallation';
+import { useApiProviderStatus } from '@/hooks/useApiProviderStatus';
 import { useApiRemoteAccess } from '@/hooks/useApiRemoteAccess';
 import { useApiRunDetails } from '@/hooks/useApiRunDetails';
 import { useApiRunResources } from '@/hooks/useApiRunResources';
@@ -318,6 +320,7 @@ export function App() {
   const hash = place.address;
   const page = pageAt(hash);
   const runs = useApiRuns();
+  const providerStatus = useApiProviderStatus();
   const counts = countRuns(runs);
   useStartTab(history, counts);
   useWaitingNotice(useWaiting(runs));
@@ -346,6 +349,11 @@ export function App() {
           </>
         }
         inbox={<QuickCaptureForm pictures={false} onCapture={inbox.capture} />}
+        tools={
+          <div className="limits">
+            <AiLimitsBar {...providerStatus} missing="unknown" />
+          </div>
+        }
         groups={navGroups(page, counts, inbox.items?.length)}
         mapLinks={<MapLink href="/prototype.html">Open prototype</MapLink>}
         pages={pages.map((open) => {

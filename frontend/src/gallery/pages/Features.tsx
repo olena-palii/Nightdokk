@@ -40,12 +40,12 @@ export function HeaderWidgetsPage() {
       <Section title="AI Provider Limits" className="flex-col items-stretch">
         <Example title="Online node with 5h / 7d quotas & unavailable telemetry">
           <Panel padding="sm">
-            <AiLimitsBar limits={INITIAL_LIMITS} nodeOnline />
+            <AiLimitsBar limits={INITIAL_LIMITS} />
           </Panel>
         </Example>
         <Example title="Offline node">
           <Panel padding="sm">
-            <AiLimitsBar limits={INITIAL_LIMITS} nodeOnline={false} />
+            <AiLimitsBar limits={INITIAL_LIMITS} node="offline" />
           </Panel>
         </Example>
       </Section>
