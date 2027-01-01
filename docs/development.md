@@ -278,7 +278,7 @@ The code that uses these messages has to follow these rules:
 - **Secrets and forbidden phrases.** `secrets.find_in_branch` and `git.added_by_branch` read the branch one after the other. Compare the `head` of both answers, and fetch the branch only with that commit as `checked`.
 - **Time limits.** The client waits for an answer without a limit. Each caller needs its own.
 - **A new start.** Nothing starts the executor again after it ends. Until the new one has said `hello`, the server treats it as "Podman is not responding".
-- **Errors.** `errors.py` turns the exception classes of `core/` into kinds of errors. Move those classes together with the Podman and Git code.
+- **Errors.** `errors.py` turns the exception classes of `core/` into kinds of errors. `files.read_artifact` raises `NoSuchArtifactError` when the file, or a folder on the way to it, does not exist. Every other problem with the file stays `failed`. Move those classes together with the Podman and Git code.
 
 The tests in `server/src/executor/` start the real Python process from `backend/.venv`, which `npm run setup` creates.
 
