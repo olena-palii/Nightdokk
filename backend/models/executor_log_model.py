@@ -17,14 +17,19 @@ class Protection(StrEnum):
     OPENED_AGAIN = "after a failure the log is opened again, and the write is not repeated"
     LINES_BY_REQUEST = "a line counts only for the request that asked for it"
     TAKES_TURNS = "opening, writing and archiving one log take turns"
+    SESSION_TURN_FIRST = (
+        "whoever needs the turns of the session and the log takes the session's first"
+    )
     LOOKS_FIRST = "a reader looks at the session before it touches the log"
     ONE_LOOK_PER_WRITE = "a write uses the saved place that its first look saw"
     LOOKS_AGAIN = "a reader looks at the session again before it saves"
     ONE_SERVER = "a new server waits until the old one has ended"
     MARKER_FIRST = "the marker is written before the line"
+    MARKER_FLUSHED = "the folder of the marker is flushed before the line is written"
     MARKER_KEPT = "the marker stays until the saved place moves on"
     HALF_LINE_REMOVED = "opening the log removes half a line"
     HALF_LINE_OF_ANY_CONTAINER = "it removes it also when another container wrote it"
+    ARCHIVE_REMOVES_HALF_LINE = "the archive removes half a line before it removes the marker"
     WRITTEN_LINES_SKIPPED = "a line that was written already is not written again"
     TAIL_KEPT = "lines after the saved place are kept"
     ONLY_EVENTS_COUNT = "only a line that the agent surely wrote moves the saved place"
@@ -65,12 +70,17 @@ class State(NamedTuple):
     file: tuple[str, ...] = ()
     unfinished: bool = False
     marker: Marker | None = None
+    unflushed_marker: bool = False
+    earlier_marker: Marker | None = None
     reader: Reader = Reader()
     old_reader: Reader | None = None
     turn: str = ""
+    session_turn: str = ""
     late_line: int | None = None
     old_server: str = ""
     written: int = 0
+    is_over: bool = False
+    closed: bool = False
     archived: bool = False
     problem: str = ""
     failures: int = 0
@@ -81,10 +91,15 @@ class State(NamedTuple):
 class Step(NamedTuple):
     label: str
     state: State
+    optional: bool = False
 
 
 def _is_event(line: str) -> bool:
     return line.startswith("event")
+
+
+def _ends_session(s: State, reader: Reader) -> bool:
+    return _is_event(reader.line) and reader.line == s.logs[reader.container][-1]
 
 
 @dataclass(frozen=True)
@@ -99,6 +114,7 @@ class Model:
         if s.old_reader is not None:
             yield from self._reads_on(s, "old_reader", s.old_reader)
         yield from self._session(s)
+        yield from self._archives(s)
         if s.restarts:
             yield from self._restarts(s)
         if s.old_server:
@@ -106,7 +122,12 @@ class Model:
             yield Step("the old server finishes its write", landed)
 
     def _reads_on(self, s: State, who: Who, reader: Reader) -> Iterator[Step]:
+        claims = _ends_session(s, reader) and s.session_turn != who
         match reader.at:
+            case "write" if claims and self.has(Protection.SESSION_TURN_FIRST):
+                yield from self._takes_session_turn(s, who)
+            case "save" if claims and not self.has(Protection.SESSION_TURN_FIRST):
+                yield from self._takes_session_turn(s, who)
             case "open" | "write" if s.turn and self.has(Protection.TAKES_TURNS):
                 return
             case "open" | "write" if self._is_over(s, reader):
@@ -123,6 +144,11 @@ class Model:
                 yield from self._saves(s, who, reader)
             case _:
                 return
+
+    def _takes_session_turn(self, s: State, who: Who) -> Iterator[Step]:
+        if not s.session_turn:
+            label = f"the {who} takes the turn of the session"
+            yield Step(label, s._replace(session_turn=who))
 
     def _is_over(self, s: State, reader: Reader) -> bool:
         return self.has(Protection.LOOKS_FIRST) and not _is_read(s, reader)
@@ -201,10 +227,10 @@ class Model:
             again = reader.opens_again()
             if not self.has(Protection.OPENED_AGAIN):
                 again = reader._replace(at="write")
-            fewer = s._replace(failures=s.failures - 1, turn="")
-            for label, left in self._cut_off(fewer, reader):
+            fewer = s._replace(failures=s.failures - 1)
+            for label, left, _ in self._cut_off(fewer, reader):
                 yield Step(f"the disk fails: {label}", _with(left, who, again))
-            whole = written._replace(failures=s.failures - 1, turn="")
+            whole = written._replace(failures=s.failures - 1)
             yield Step("the disk fails: after the line", _with(whole, who, again))
 
     def _cut_off(self, s: State, reader: Reader) -> Iterator[Step]:
@@ -235,15 +261,19 @@ class Model:
             marker=Marker(reader.container, offset, tail_from, size),
             unfinished=False,
         )
+        if not self.has(Protection.MARKER_FLUSHED):
+            written = written._replace(unflushed_marker=True, earlier_marker=s.marker)
         written = written._replace(written=max(s.written, _kept(written)))
         return written, Memory(offset, tail_from), size
 
     def _saves(self, s: State, who: Who, reader: Reader) -> Iterator[Step]:
-        s = s._replace(turn="" if s.turn == who else s.turn)
         if self.has(Protection.LOOKS_AGAIN) and not _is_read(s, reader):
             yield Step(f"the {who} sees that the session went on", _ended(s, who))
             return
         reads = reader._replace(at="read", next_line=reader.next_line + 1)
+        if _ends_session(s, reader):
+            reads = reads._replace(at="done")
+            s = s._replace(is_over=True)
         if not self.has(Protection.FILE_FIRST):
             yield Step(f"the {who} reads on", _with(s, who, reads))
             return
@@ -252,7 +282,7 @@ class Model:
             moved = moved._replace(problem="a saved line is at its place in the log")
         yield Step(f"{reader.line} is saved", _with(moved, who, reads))
         if s.failures:
-            fewer = s._replace(failures=s.failures - 1)
+            fewer = s._replace(failures=s.failures - 1, is_over=False)
             yield Step(f"{reader.line} is not saved", _with(fewer, who, reader.opens_again()))
 
     def _moved_past(self, s: State, reader: Reader) -> State:
@@ -265,52 +295,74 @@ class Model:
 
     def _restarts(self, s: State) -> Iterator[Step]:
         ended = s._replace(
-            reader=Reader(s.container, "done" if s.archived else "open"),
+            reader=Reader(s.container, "done" if s.is_over or s.closed else "open"),
             old_reader=None,
             turn="",
+            session_turn="",
             late_line=None,
             restarts=s.restarts - 1,
         )
-        yield Step("the server restarts", ended)
+        yield Step("the server restarts", ended, optional=True)
         if not self.has(Protection.FLUSHED) and s.file:
             lost = ended._replace(file=s.file[:-1], unfinished=False)
-            yield Step("the computer loses power, and the last line with it", lost)
+            yield Step("the computer loses power, and the last line with it", lost, optional=True)
+        if s.unflushed_marker:
+            lost = ended._replace(marker=s.earlier_marker, unflushed_marker=False)
+            yield Step("the computer loses power, and the marker with it", lost, optional=True)
         for reader in (s.reader, s.old_reader):
             if reader is None or reader.at != "writing":
                 continue
-            for label, left in self._cut_off(ended, reader):
-                yield Step(f"the server restarts {label}", left)
+            for label, left, _ in self._cut_off(ended, reader):
+                yield Step(f"the server restarts {label}", left, optional=True)
             if not self.has(Protection.ONE_SERVER):
                 late = ended._replace(old_server=reader.line)
-                yield Step("the server restarts, and the old one still writes", late)
+                yield Step("the server restarts, and the old one still writes", late, optional=True)
 
     def _session(self, s: State) -> Iterator[Step]:
-        if not s.ends or s.archived:
+        if not s.ends or s.closed:
             return
         left = s._replace(ends=s.ends - 1)
-        if s.container + 1 < len(s.logs) and s.old_reader is None:
+        if s.container + 1 < len(s.logs) and s.old_reader is None and not s.session_turn:
             following = s.container + 1
             old = None if s.reader.at == "done" else s.reader
-            turn = "old_reader" if s.turn == "reader" else s.turn
             goes_on = left._replace(
                 container=following,
                 offset=0,
+                is_over=False,
                 reader=Reader(following),
                 old_reader=old,
-                turn=turn,
+                turn="old_reader" if s.turn == "reader" else s.turn,
                 late_line=None,
             )
-            yield Step("the session goes on in a new container", goes_on)
-        if not (s.turn and self.has(Protection.TAKES_TURNS)):
-            archived = self._without_half_line(left, s.container)._replace(archived=True)
-            yield Step("the session ends, and its log is archived", archived)
+            yield Step("the session goes on in a new container", goes_on, optional=True)
+        yield Step("the archive is saved", left._replace(closed=True), optional=True)
+
+    def _archives(self, s: State) -> Iterator[Step]:
+        if not s.closed or s.archived:
+            return
+        if s.session_turn != "archive":
+            if not s.session_turn:
+                yield Step("the archive takes the turn", s._replace(session_turn="archive"))
+            return
+        if s.turn and self.has(Protection.TAKES_TURNS):
+            return
+        if self.has(Protection.ARCHIVE_REMOVES_HALF_LINE):
+            s = self._without_half_line(s, s.container)
+        unmarked = s._replace(marker=None)
+        yield Step("the log is compressed", unmarked._replace(archived=True, session_turn=""))
+        if s.failures:
+            failed = unmarked._replace(failures=s.failures - 1, session_turn="")
+            yield Step("the log is not compressed", failed)
 
 
 def _is_read(s: State, reader: Reader) -> bool:
-    return reader.container == s.container and not s.archived
+    return reader.container == s.container and not s.closed
 
 
 def _with(s: State, who: Who, reader: Reader) -> State:
+    if reader.at not in {"writing", "save"}:
+        free = {name: "" for name in ("turn", "session_turn") if getattr(s, name) == who}
+        s = s._replace(**free)
     if who == "reader":
         return s._replace(reader=reader)
     return s._replace(old_reader=None if reader.at == "done" else reader)
@@ -335,7 +387,14 @@ def _in_order(s: State) -> bool:
     return place == len(known)
 
 
-def broken_guarantees(s: State) -> Iterator[str]:
+def _waits_for_ever(s: State) -> bool:
+    reads = s.reader.at != "done" or s.old_reader is not None
+    return reads or bool(s.turn or s.session_turn) or s.closed != s.archived
+
+
+def broken_guarantees(s: State, *, settled: bool) -> Iterator[str]:
+    if settled and _waits_for_ever(s):
+        yield "nothing waits for ever"
     if s.problem:
         yield s.problem
     if not _in_order(s):
@@ -348,7 +407,7 @@ def broken_guarantees(s: State) -> Iterator[str]:
 
 
 def _broken_events(s: State) -> Iterator[str]:
-    is_over = s.reader.at == "done" and not s.archived
+    is_over = s.reader.at == "done" and not s.closed
     for number, log in enumerate(s.logs):
         events = tuple(line for line in log if _is_event(line))
         seen = tuple(line for line in s.handled if line in log)
@@ -376,11 +435,13 @@ def explore(model: Model, starts: list[State]) -> Explored:
     broken: dict[str, list[str]] = {}
     while queue:
         state = queue.popleft()
-        for guarantee in broken_guarantees(state):
+        steps = list(model.steps(state))
+        settled = all(step.optional for step in steps)
+        for guarantee in broken_guarantees(state, settled=settled):
             broken.setdefault(guarantee, _path(came_from, state))
         if broken and model.without is not None:
             break
-        for step in model.steps(state):
+        for step in steps:
             if step.state not in came_from:
                 came_from[step.state] = (state, step.label)
                 queue.append(step.state)

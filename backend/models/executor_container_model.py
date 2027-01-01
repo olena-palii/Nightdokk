@@ -5,6 +5,7 @@ from enum import StrEnum
 from typing import Literal, NamedTuple
 
 FINAL = frozenset({"cancelled", "failed"})
+ABSENT = frozenset({"gone", "killed"})
 
 type Operation = Literal["create", "start", "stop", "discard", "remove"]
 type Answer = Literal["done", "failed", "lost"]
@@ -15,6 +16,7 @@ class Protection(StrEnum):
     LOST_IS_NOT_FAILED = "a lost answer is not a failed start"
     STARTED_ONCE = "a start without an answer is not sent again"
     SEEN_AT_WORK_KEPT = "an agent that started without an answer is kept"
+    REMOVAL_IS_FINAL = "a container is never followed once its removal is sent"
     CLEARED_FIRST = "a container is removed before another one takes its place"
     OLD_STOPPED_FIRST = "a launch first stops what an earlier one left"
     LOOKS_BEFORE_START = "the server looks for a cancel after the create"
@@ -29,8 +31,10 @@ class Protection(StrEnum):
 
 class Container(NamedTuple):
     attempt: int
+    launch: int
     agent: str = "created"
     runs: int = 0
+    seen_started: bool = False
 
 
 class Call(NamedTuple):
@@ -53,6 +57,7 @@ class State(NamedTuple):
     saved: int = 0
     containers: tuple[Container, ...] = ()
     attempt: int = 1
+    launched: int = 1
     turn: str = "launch"
     launch: Place = Place("create")
     close: Place = IDLE
@@ -67,14 +72,15 @@ class State(NamedTuple):
     restarts: int = 0
     reason_to_fail: bool = False
     started_after_cancel: bool = False
-    replaced_at_work: bool = False
+    crashed: bool = False
+    fetched: bool = False
 
     def container(self, number: int) -> Container:
         return self.containers[number - 1]
 
     def present(self) -> tuple[tuple[int, Container], ...]:
         numbered = enumerate(self.containers, start=1)
-        return tuple((number, found) for number, found in numbered if found.agent != "gone")
+        return tuple((number, found) for number, found in numbered if found.agent not in ABSENT)
 
     def needs(self, number: int) -> bool:
         return self.session == "running" and number == self.saved
@@ -95,28 +101,36 @@ class Outcome(NamedTuple):
     answer: Answer
 
 
+def _with_container(s: State, number: int, changed: Container) -> State:
+    before, after = s.containers[: number - 1], s.containers[number:]
+    return s._replace(containers=(*before, changed, *after))
+
+
 def performed(s: State, call: Call) -> State:
     if call.operation == "create":
-        return s._replace(containers=(*s.containers, Container(call.target)))
+        return s._replace(containers=(*s.containers, Container(call.target, s.launched)))
     container = s.container(call.target)
     match call.operation, container.agent:
-        case "start", "created" | "exited":
+        case "start", "created" | "ended" | "stopped":
             changed = container._replace(agent="running", runs=container.runs + 1)
         case "stop", "running":
-            changed = container._replace(agent="exited")
-        case ("discard", _) | ("remove", "created" | "exited"):
+            changed = container._replace(agent="stopped")
+        case "discard", "running":
+            changed = container._replace(agent="killed")
+        case "discard" | "remove", "created" | "ended" | "stopped":
             changed = container._replace(agent="gone")
         case _:
             return s
-    before, after = s.containers[: call.target - 1], s.containers[call.target :]
-    return s._replace(containers=(*before, changed, *after))
+    return _with_container(s, call.target, changed)
 
 
 def _is_refused(s: State, call: Call) -> bool:
     if call.operation == "create":
         return False
     agent = s.container(call.target).agent
-    return (call.operation, agent) in {("start", "gone"), ("remove", "running")}
+    return (call.operation == "start" and agent in ABSENT) or (
+        call.operation == "remove" and agent == "running"
+    )
 
 
 def outcomes(s: State, call: Call) -> Iterator[Outcome]:
@@ -177,8 +191,9 @@ class Model:
     def _exits(self, s: State) -> Iterator[Step]:
         for number, container in s.present():
             if container.agent == "running":
-                exited = performed(s, Call("stop", number))
-                yield Step(f"the agent in {number} ends", exited, optional=True)
+                ended = _with_container(s, number, container._replace(agent="ended"))
+                label = f"the agent in {number} ends by itself"
+                yield Step(label, ended, optional=True)
 
     def _user(self, s: State) -> Iterator[Step]:
         waits = s.close if s.close != IDLE else Place("wait")
@@ -188,9 +203,9 @@ class Model:
         if s.session == "running" and not s.goal and s.stops:
             ending = s._replace(goal="paused", close=waits, stops=s.stops - 1)
             yield Step("the end of the turn is saved", ending, optional=True)
-        if s.session == "running" and not s.goal and s.container(s.saved).agent == "gone":
-            missing = s._replace(goal="failed", close=waits)
-            yield Step("the log cannot be read, because the container is gone", missing)
+        if s.session == "running" and not s.goal and _was_stopped(s):
+            stopped = s._replace(goal="failed", close=waits)
+            yield Step("the log reader sees that the container was stopped", stopped)
 
     def _restarts(self, s: State) -> Iterator[Step]:
         if not s.restarts:
@@ -203,6 +218,7 @@ class Model:
             recovery=Place("list"),
             restarts=s.restarts - 1,
             reason_to_fail=True,
+            crashed=True,
         )
         yield Step("the server restarts", calm, optional=True)
         for call in self._sent(s):
@@ -277,6 +293,7 @@ class Model:
                 turn="launch",
                 launches=s.launches - 1,
                 attempt=s.attempt + 1,
+                launched=s.launched + 1,
             )
             yield Step("a launch begins", begun, optional=True)
 
@@ -312,16 +329,18 @@ class Model:
                 following = {"done": "save", "lost": again, "failed": "give back"}[answer]
                 return after._replace(launch=place._replace(at=following))
             case _:
-                return self._after_clear(after, answer)
+                return self._after_clear(place, after, answer)
 
     def _after_create(self, after: State, answer: Answer) -> State:
         if answer == "done":
             return after._replace(launch=Place("check", len(after.containers)))
         return after._replace(launch=Place("find")) if answer == "lost" else _launch_over(after)
 
-    def _after_clear(self, after: State, answer: Answer) -> State:
+    def _after_clear(self, place: Place, after: State, answer: Answer) -> State:
         if answer == "done" or not self.has(Protection.CLEARED_FIRST):
             return after._replace(launch=Place("create"), attempt=after.attempt + 1)
+        if not self.has(Protection.REMOVAL_IS_FINAL):
+            return after._replace(launch=place._replace(at="look at it"))
         return after if answer == "lost" else _launch_over(after)
 
     def _looks(self, s: State) -> Iterator[Step]:
@@ -346,11 +365,14 @@ class Model:
         return s._replace(launch=Place(following, number))
 
     def _seen(self, s: State, number: int) -> State:
-        started = s.container(number).runs > 0
-        if started and self.has(Protection.SEEN_AT_WORK_KEPT):
-            return s._replace(launch=Place("save", number))
-        replaced = s.replaced_at_work or started
-        return s._replace(launch=Place("clear", number), replaced_at_work=replaced)
+        container = s.container(number)
+        if container.agent in ABSENT:
+            return s._replace(launch=Place("create"), attempt=s.attempt + 1)
+        if not container.runs:
+            return s._replace(launch=Place("clear", number))
+        following = "save" if self.has(Protection.SEEN_AT_WORK_KEPT) else "clear"
+        seen = _with_container(s, number, container._replace(seen_started=True))
+        return seen._replace(launch=Place(following, number))
 
     def _sends_start(self, s: State) -> Iterator[Step]:
         place = s.launch
@@ -384,39 +406,46 @@ class Model:
         return tuple(
             Call("discard" if container.agent == "created" and removed else "stop", number)
             for number, container in s.present()
-            if container.agent != "exited"
+            if container.agent in {"created", "running"}
         )
 
     def _closes(self, s: State) -> Iterator[Step]:
-        again = s._replace(close=Place("wait"), turn="")
         match s.close.at:
+            case "idle" if s.session in FINAL and not (s.fetched or s.turn):
+                fetches = s._replace(close=Place("list"), turn="close")
+                yield Step("the branch fetch begins", fetches)
             case "wait" if not s.turn or not self.has(Protection.CANCEL_WAITS):
                 yield Step("the close begins", s._replace(close=Place("list"), turn="close"))
             case "list":
                 for label, left, answer in listings(s):
                     todo = self._to_stop(s)
                     stop = left._replace(close=Place("stop" if todo else "write", todo=todo))
-                    waits = left._replace(close=again.close, turn="")
-                    yield Step(f"close: {label}", stop if answer == "done" else waits)
+                    yield Step(f"close: {label}", stop if answer == "done" else _close_waits(left))
             case "stop":
                 yield from self._stops_to_close(s)
             case "write":
-                closed = s._replace(session=s.goal, goal="", close=IDLE, turn="")
-                yield Step(f"the session is {s.goal}", closed)
-                if s.save_failures:
-                    fewer = again._replace(save_failures=s.save_failures - 1)
-                    yield Step("the close is not saved", fewer)
+                yield from self._ends_close(s)
             case _:
                 return
+
+    def _ends_close(self, s: State) -> Iterator[Step]:
+        over = s._replace(close=IDLE, turn="")
+        if not s.goal:
+            yield Step("the branch is fetched", over._replace(fetched=True))
+            return
+        yield Step(f"the session is {s.goal}", over._replace(session=s.goal, goal=""))
+        if s.save_failures:
+            fewer = s._replace(save_failures=s.save_failures - 1)
+            yield Step("the close is not saved", _close_waits(fewer))
 
     def _stops_to_close(self, s: State) -> Iterator[Step]:
         rest = _without_first(s.close)
         following = rest if rest.todo else Place("write")
         for label, left, answer in outcomes(s, s.close.todo[0]):
             trusted = answer == "lost" and not self.has(Protection.LOST_STOP_REPEATED)
-            goes_on = left._replace(close=following)
-            waits = left._replace(close=Place("wait"), turn="")
-            yield Step(f"close: {label}", goes_on if answer == "done" or trusted else waits)
+            goes_on = answer == "done" or trusted
+            after = left._replace(close=following) if goes_on else _close_waits(left)
+            yield Step(f"close: {label}", after)
 
     def _cleans(self, s: State) -> Iterator[Step]:
         match s.cleanup.at:
@@ -447,6 +476,14 @@ class Model:
         return tuple(stops.get(number, Call("remove", number)) for number in s.unneeded())
 
 
+def _was_stopped(s: State) -> bool:
+    return s.container(s.saved).agent in {"stopped", *ABSENT}
+
+
+def _close_waits(s: State) -> State:
+    return s._replace(close=Place("wait") if s.goal else IDLE, turn="")
+
+
 def _cleanup_over(s: State) -> State:
     return s._replace(cleanup=IDLE, turn="" if s.turn == "cleanup" else s.turn)
 
@@ -460,21 +497,30 @@ def _launch_over(s: State) -> State:
 def broken_guarantees(s: State, *, settled: bool) -> Iterator[str]:
     running = [number for number, container in s.present() if container.agent == "running"]
     if len(running) > 1:
-        yield "two agents never work on one task at once"
+        yield "two agents never work in one session at once"
     if any(container.runs > 1 for container in s.containers):
         yield "no agent is started twice"
-    if s.replaced_at_work:
-        yield "an agent that was seen at work is not replaced"
+    if s.session == "running":
+        yield from _broken_while_running(s)
+    if s.fetched and running:
+        yield "no agent runs once its branch is fetched"
     if s.session == "cancelled" and running:
         yield "after a cancel no agent runs"
     if s.started_after_cancel:
         yield "no start is sent after a cancel is saved"
-    if s.session == "running" and not _follows_its_own(s):
-        yield "a session follows only the agent of its own attempt"
     if s.session == "failed" and not s.reason_to_fail:
         yield "a lost answer fails no session"
     if settled:
         yield from _broken_in_the_end(s)
+
+
+def _broken_while_running(s: State) -> Iterator[str]:
+    if not _follows_its_own(s):
+        yield "a session follows only the agent of its own attempt"
+    if _replaced_its_own(s):
+        yield "a launch does not replace an agent that it saw started"
+    if not s.goal and _was_stopped(s) and not s.crashed:
+        yield "only a crash lets a session follow an agent that we stopped"
 
 
 def _follows_its_own(s: State) -> bool:
@@ -482,10 +528,17 @@ def _follows_its_own(s: State) -> bool:
     return container.attempt == s.attempt and container.runs > 0
 
 
+def _replaced_its_own(s: State) -> bool:
+    followed = s.container(s.saved)
+    others = (c for number, c in enumerate(s.containers, start=1) if number != s.saved)
+    return any(other.launch == followed.launch and other.seen_started for other in others)
+
+
 def _broken_in_the_end(s: State) -> Iterator[str]:
     if s.unneeded():
         yield "in the end every unneeded container is removed"
-    if s.goal or s.turn or s.session == "provisioning" or s.recovery != IDLE:
+    waits = s.session == "provisioning" or (s.session in FINAL and not s.fetched)
+    if s.goal or s.turn or waits or s.recovery != IDLE:
         yield "nothing waits for ever"
 
 
