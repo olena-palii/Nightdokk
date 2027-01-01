@@ -6,6 +6,7 @@ import pytest
 
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.sessions import SqliteEventRepository
+from nightdokk.app.recovery import UNFINISHED
 from nightdokk.app.stream_files import ReplyFile
 from nightdokk.core.models import Session
 from nightdokk.core.ports import (
@@ -104,7 +105,7 @@ def test_a_suppressed_warning_does_not_count_towards_the_event_limit(
     while events.count_events(session.id) < 30:
         events.append_event(session.id, "tool_call", "{}", clock.now())
     execution.lines = ["new a"]
-    assert service.consume_logs(session.id).state is SessionState.COMPLETED
+    assert service.consume_logs(session.id).error_message == UNFINISHED
 
 
 def test_preflight_failure_stores_no_session(lifecycle: Lifecycle) -> None:

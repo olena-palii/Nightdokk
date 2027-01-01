@@ -23,6 +23,7 @@ RESUME_DELAY = timedelta(minutes=1)
 RESUME_GROWTH = 2
 MAX_CONNECTION_DELAY = timedelta(minutes=15)
 NODE_CHECK_DELAY = timedelta(seconds=30)
+UNFINISHED = "The agent stopped before it finished its answer"
 STOPPED_FROM_OUTSIDE = (130, 137, 143)
 UNKNOWN_RESET = timedelta(hours=5, minutes=1)
 RESET_MARGIN = timedelta(minutes=1)

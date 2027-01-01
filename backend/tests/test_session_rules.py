@@ -25,6 +25,7 @@ from nightdokk.app.failed_starts import FailedStarts, UnsavedFailedStartError
 from nightdokk.app.limits import LimitScheduler
 from nightdokk.app.log_readers import LogReaders
 from nightdokk.app.reconciler import StartupReconciler
+from nightdokk.app.recovery import UNFINISHED
 from nightdokk.app.session_executor import SessionExecutor
 from nightdokk.app.session_turns import SessionTurns
 from nightdokk.app.sessions import SessionService
@@ -192,11 +193,17 @@ class Trial:
             self._before.setdefault(id(worker), self._state)
         self._check_now()
 
+    def _is_unfinished(self) -> bool:
+        if self._state != "failed":
+            return False
+        return self.world.sessions.get_session(self.world.session.id).error_message == UNFINISHED
+
     def _check_now(self) -> None:
         before, self._state = self._state, self.world.state()
         running = self.world.podman.running()
         ran = self.world.podman.launched()
         assert self._state != "completed" or ran, "a session completed that never ran"
+        assert ran or not self._is_unfinished(), "a session that never ran stopped at work"
         assert self._state in (before, *MOVES[before]), f"moved from {before} to {self._state}"
         assert len(running) <= 1, "two containers of one session run at once"
         assert self._state != "cancelled" or not running, "a cancelled session still runs"
@@ -537,7 +544,7 @@ def _reads_a_live_container(
         (FINISHED, "completed"),
         (ASKS, "waiting_input"),
         (Output(("a warning\n", "id\n", "wait\n")), "waiting_input"),
-        (Output(()), "completed"),
+        (Output(()), "failed"),
         (Output((), exit_code=1), "failed"),
     ],
     ids=["finished", "asks", "prints other text", "says nothing", "fails"],
@@ -834,7 +841,7 @@ BREAKS = {
         _call_every_container_started,
         _try_every_crash,
         Case("new", ("start",)),
-        "a session completed that never ran",
+        "a session that never ran stopped at work",
     ),
 }
 

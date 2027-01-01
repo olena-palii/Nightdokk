@@ -313,9 +313,11 @@ def test_silence_while_podman_does_not_answer_is_not_a_stall(lifecycle: Lifecycl
     assert pass_minutes(20) is SessionState.FAILED
 
 
-def _end_with(lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, code: int) -> Session:
+def _end_with(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, code: int, last: str = "progress"
+) -> Session:
     service, session, execution, _, _ = lifecycle
-    execution.lines = ["id\n", "progress\n"]
+    execution.lines = ["id\n", f"{last}\n"]
     inspect = execution.inspect_container
 
     def stopped(container_id: str) -> ContainerInfo:
@@ -346,6 +348,25 @@ def test_a_container_stopped_just_before_podman_waits_for_podman(
     scheduler.tick()
 
     assert service.get_session(session.id).state is SessionState.RUNNING
+
+
+def test_work_that_ends_without_the_end_of_the_answer_is_not_done(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, _, _, _ = lifecycle
+    service.start(session, "hello")
+    ended = _end_with(lifecycle, monkeypatch, 0)
+    assert ended.state is SessionState.FAILED
+    assert ended.error_message == "The agent stopped before it finished its answer"
+
+
+@pytest.mark.parametrize("code", [0, 137, 143])
+def test_an_answer_that_had_ended_is_done_however_the_container_ends(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, code: int
+) -> None:
+    service, session, _, _, _ = lifecycle
+    service.start(session, "hello")
+    assert _end_with(lifecycle, monkeypatch, code, "done").state is SessionState.COMPLETED
 
 
 def test_a_container_that_keeps_being_stopped_fails_the_session(
