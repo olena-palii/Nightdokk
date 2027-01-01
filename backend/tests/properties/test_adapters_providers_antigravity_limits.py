@@ -66,6 +66,8 @@ def test_only_the_common_limits_of_the_default_model_count() -> None:
         *(_bucket("5h", left) for left in (None, "0.5", True, 1.01, -0.1)),
         _bucket("weekly", 0.5, id="gemini-5h"),
         _bucket("5h", 0.5, reset_time="tomorrow"),
+        _bucket("5h", 0.5, id=5),
+        {"window": "5h", "remaining_fraction": 0.5},
     ],
 )
 def test_a_limit_that_looks_different_is_no_answer(bucket: object) -> None:
@@ -83,7 +85,7 @@ def test_an_account_without_these_limits_gives_an_empty_answer() -> None:
     assert QUESTION.read_answer(_answer({"id": "gemini-a", "remaining_fraction": 1})) == ()
 
 
-def _without_buckets(description: str | None) -> str:
+def _without_buckets(description: object) -> str:
     groups = [{"name": "Models", "description": description, "buckets": None}]
     return json.dumps(
         {"status": "SUCCESS", "command": {"name": "usage", "data": {"groups": groups}}}
@@ -93,6 +95,11 @@ def _without_buckets(description: str | None) -> str:
 def test_an_account_whose_administrator_sees_the_usage_has_no_limits_to_show() -> None:
     line = _without_buckets("Please contact your administrator for usage details.")
     assert QUESTION.read_answer(line) == ()
+
+
+def test_an_explanation_in_another_form_is_no_answer() -> None:
+    line = _without_buckets({"text": "Contact your administrator for usage details."})
+    assert QUESTION.read_answer(line) is None
 
 
 @pytest.mark.parametrize("line", [_answer(), _without_buckets(None), _without_buckets("Gemini")])

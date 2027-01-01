@@ -16,6 +16,10 @@ class _Strict(BaseModel):
     model_config = ConfigDict(strict=True)
 
 
+class _Name(_Strict):
+    id: str
+
+
 class _Bucket(_Strict):
     remaining_fraction: float = Field(ge=0, le=1)
     reset_time: AwareDatetime | None = None
@@ -36,7 +40,7 @@ _AGENTS_BUCKETS: dict[str, tuple[LimitWindowKind, type[_Bucket]]] = {
 
 
 class _Group(_Strict):
-    description: JsonValue = None
+    description: str | None = None
     buckets: list[dict[str, JsonValue]] | None = None
 
 
@@ -55,11 +59,12 @@ class _Answer(_Strict):
 
 
 def _reading(bucket: dict[str, JsonValue]) -> tuple[LimitReading, ...]:
-    name = bucket.get("id")
-    if not isinstance(name, str) or name not in _AGENTS_BUCKETS or bucket.get("disabled") is True:
+    text = json.dumps(bucket)
+    name = _Name.model_validate_json(text).id
+    if name not in _AGENTS_BUCKETS or bucket.get("disabled") is True:
         return ()
     kind, shape = _AGENTS_BUCKETS[name]
-    found = shape.model_validate_json(json.dumps(bucket))
+    found = shape.model_validate_json(text)
     reset = None if found.reset_time == _NOT_STARTED else found.reset_time
     return (LimitReading(kind, found.remaining_fraction * 100, reset),)
 
@@ -73,7 +78,9 @@ def _read_answer(line: str) -> tuple[LimitReading, ...] | None:
         readings = tuple(reading for bucket in buckets for reading in _reading(bucket))
     except ValidationError:
         return None
-    if not buckets and not any(_NOT_REPORTED in str(group.description).lower() for group in groups):
+    if not buckets and not any(
+        _NOT_REPORTED in (group.description or "").lower() for group in groups
+    ):
         raise RuntimeError(f"Antigravity answered without any usage limits: {line.strip()}")
     return readings
 
