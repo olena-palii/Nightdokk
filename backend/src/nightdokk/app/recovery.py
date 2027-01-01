@@ -123,14 +123,14 @@ def hold_for_limit(
 ) -> Hold | Fail:
     reset = _known_reset(limits, session, resets_at, now)
     recovery = session.recovery
-    held = recovery.limit_reset
-    if reset is not None and (held is None or reset > held):
-        waiting = recovery.validated_copy(limit_reset=reset, reset_unknown=False)
+    tried, next_try = recovery.limit_reset, recovery.next_limit_try
+    if reset is not None and tried is not None and reset <= tried:
+        return Fail(f"The usage limit was reached again without progress after {tried.isoformat()}")
+    if reset is not None and (next_try is None or reset > next_try):
+        waiting = recovery.validated_copy(limit_reset=reset, next_limit_try=None)
         return Hold(reset + RESET_MARGIN, waiting)
-    if reset is not None and not recovery.reset_unknown:
-        return Fail(f"The usage limit was reached again without progress after {reset.isoformat()}")
-    resumes = now + UNKNOWN_RESET
-    return Hold(resumes, recovery.validated_copy(limit_reset=resumes, reset_unknown=True))
+    next_try = now + UNKNOWN_RESET
+    return Hold(next_try, recovery.validated_copy(next_limit_try=next_try))
 
 
 def hold_for_connection(session: Session, error: str, now: datetime) -> Hold | Fail:
@@ -187,6 +187,6 @@ def progressed(session: Session, event: ProviderEvent) -> Session:
     if not isinstance(event, (ToolCallEvent, ToolResultEvent, CompletedEvent)):
         return session
     fresh = recovery.validated_copy(
-        retries=0, limit_reset=None, reset_unknown=False, lost_connections=0
+        retries=0, limit_reset=None, next_limit_try=None, lost_connections=0
     )
     return session if fresh == recovery else session.validated_copy(recovery=fresh)

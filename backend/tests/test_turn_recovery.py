@@ -118,6 +118,16 @@ def test_a_known_reset_that_did_not_help_is_followed_by_hourly_tries(
     assert _held_for(lifecycle) == timedelta(hours=1)
 
 
+def test_hourly_tries_do_not_forget_the_reset_that_was_already_tried(lifecycle: Lifecycle) -> None:
+    service, session, *_ = lifecycle
+    service.start(session, "hello")
+    _hit(lifecycle, "quota")
+    _resume(lifecycle)
+    _hit(lifecycle, "unknown reset")
+    _resume(lifecycle)
+    assert _hit(lifecycle, "quota") is SessionState.FAILED
+
+
 def test_progress_forgets_that_the_reset_was_unknown(lifecycle: Lifecycle) -> None:
     service, session, *_ = lifecycle
     service.start(session, "hello")
