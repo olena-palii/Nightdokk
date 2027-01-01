@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { ExecutorFailedError, NodeUnavailableError, StoppingError, UnknownProviderError } from '../core/errors.ts';
+import { ExecutorFailedError, NodeUnavailableError, StoppingError, UnknownProviderError, UnsavedFailedStartError } from '../core/errors.ts';
 import { inNewContext } from '../core/lock.ts';
 import { create } from '../core/model.ts';
 import { QueueHold } from '../core/starts.ts';
@@ -297,6 +297,21 @@ it('an unexpected error fails no run', async () => {
   world.folderOf = () => Promise.reject(new TypeError('a mistake in the code'));
   await expect(world.tick()).rejects.toThrow('a mistake in the code');
   expect(world.statesOf([waiting])).toEqual(['queued']);
+});
+
+it.each(['start', 'tick'] as const)('a run waits for a session that is not saved as failed: %s', async (way) => {
+  const world = new RunWorld();
+  const key = idOf(50);
+  const enter = () => world.queue.start(WORK, { node_id: ID, project_id: ID, key, tags: [] });
+  if (way === 'tick') {
+    world.computer.diskFull = true;
+    await enter();
+    world.computer.diskFull = false;
+  }
+  world.failNextStart = new UnsavedFailedStartError('no such image');
+  await expect(way === 'start' ? enter() : world.tick()).rejects.toThrow('no such image');
+  expect(world.runs.getRun(key)).toMatchObject({ state: 'running', failure: null });
+  expect(world.step(key).state).toBe('provisioning');
 });
 
 it('a run that got its session in another way is not launched again', async () => {

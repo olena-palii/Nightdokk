@@ -5,7 +5,14 @@ import { RunStarter } from '../app/runStarts.ts';
 import { RunStates } from '../app/runStates.ts';
 import type { RunSources } from '../app/runs.ts';
 import type { SessionsForRuns, SignInQuestions, StartOptions } from '../app/sessions.ts';
-import { DiskFullError, ExecutorFailedError, NodeUnavailableError, StoppingError, UnknownProviderError } from '../core/errors.ts';
+import {
+  DiskFullError,
+  ExecutorFailedError,
+  NodeUnavailableError,
+  StoppingError,
+  UnknownProviderError,
+  UnsavedFailedStartError,
+} from '../core/errors.ts';
 import type { Executor, Executors } from '../core/executor.ts';
 import { Locks } from '../core/lock.ts';
 import { create } from '../core/model.ts';
@@ -263,6 +270,7 @@ export class RunWorld {
     await this.computer.answer('start', () => undefined);
     const problem = this.failNextStart;
     this.failNextStart = null;
+    if (problem instanceof UnsavedFailedStartError) throw problem;
     const started = changeSession(prepared, problem === null ? { state: 'running' } : { state: 'failed', error_message: problem.message });
     this.sessions.updateSession(started);
     if (problem !== null) throw problem;

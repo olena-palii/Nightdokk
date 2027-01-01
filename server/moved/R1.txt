@@ -10,7 +10,7 @@ backend/src/nightdokk/app/orchestrator_runner.py | 476c59c70b87 | parts moved to
   _OVER
   _START_ERRORS | replaced by ExpectedError in server/src/core/errors.ts
   OrchestratorRepositories | replaced by QueueParts in server/src/app/runQueue.ts
-  Placement | replaced by the node_id of NewRun, the gate of QueueParts and runsAtOnce in server/src/app/nodes.ts
+  Placement | replaced by NewRun and QueueParts in server/src/app/runQueue.ts, and runsAtOnce in server/src/app/nodes.ts
   _WorkStart | moved to server/src/app/runLaunches.ts WorkStart
   OrchestratorRunner.start | moved to server/src/app/runQueue.ts RunQueue.start
   OrchestratorRunner._has_paused_run | moved to server/src/app/runQueue.ts RunQueue.hasPausedRun
