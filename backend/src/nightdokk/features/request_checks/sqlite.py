@@ -137,5 +137,5 @@ class SqliteRequestChecksRepository:
                 (str(run_id),),
             )
 
-    def save_problem(self, run_id: UUID, exc: RemoteError | VcsError) -> None:
-        save_remote_problem(self._database, run_id, exc)
+    def save_problem(self, run_id: UUID, commit: str, exc: RemoteError | VcsError) -> None:
+        save_remote_problem(self._database, run_id, commit, exc)

@@ -73,7 +73,7 @@ class RequestChecks(RepeatedLooks[Published]):
         except (RemoteError, VcsError) as exc:
             self._not_before[each.run_id] = now + _TRY_AGAIN
             if not is_stopped():
-                self._repository.save_problem(each.run_id, exc)
+                self._repository.save_problem(each.run_id, each.commit, exc)
         except Exception:
             self._not_before[each.run_id] = now + _TRY_AGAIN
             _logger.exception("The checks of run %s were not read", each.run_id)
