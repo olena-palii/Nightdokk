@@ -486,6 +486,7 @@ def main() -> None:
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--stop-seconds", type=int, default=int(_STOP_WAIT.total_seconds()))
     parser.add_argument("--only-known-database", action="store_true")
+    parser.set_defaults(logs_requests=env.logs_requests_from_env(os.environ))
     arguments = parser.parse_args()
     try:
         app, sessions = _compose_from_env(only_known_database=arguments.only_known_database)
